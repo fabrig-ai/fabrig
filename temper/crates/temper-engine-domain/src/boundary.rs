@@ -270,10 +270,19 @@ pub enum ProjectChartersFault {
     Refused(jig_domain_core::ProjectChartersFault),
 }
 
+/// A work's classes could not be read, so the project's classes were used.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WorkClassesDiagnostic {
+    pub work: u64,
+    pub way: Box<[u8]>,
+    pub why: &'static str,
+}
+
 /// An observation of the root, which decides nothing (domain/root.md, 3, and domain/root-translation.md, 2.4).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Fact {
     ProjectCharters(ProjectChartersDiagnostic),
+    WorkClassesUnreadable(WorkClassesDiagnostic),
     /// A forge table full past its bound or free again (protocol/service-process.md, 1.3).
     ForgeTable {
         words: Box<[u8]>,

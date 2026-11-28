@@ -2393,6 +2393,7 @@ pub enum Event {
         project: u32,
         task: u64,
         always: bool,
+        work_classes: Option<temper_protocol_reaches::Classes>,
         call: crate::DecidedCall,
     },
     MakingStarted {

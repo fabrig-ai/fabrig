@@ -3,6 +3,9 @@ use super::*;
 use skein_lib::Wall;
 use temper_protocol_reaches::{Class, Classes, Item, Kind, Offer, PathSet, Reach, Reason, Subject, Way};
 
+#[path = "decided/work.rs"]
+mod work;
+
 const CHANNEL: Token = Token::new(7);
 const CALL: u64 = 96;
 const STEPS: u32 = 200; // A root call's durable round trip, without forge IO.

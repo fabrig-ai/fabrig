@@ -1,6 +1,11 @@
-//! A task's live decision for its person (temper/docs/design/domain/forge/attention.md, 5).
+//! A task's live decision for its person (temper/docs/design/domain/forge/attention.md, 5–6).
 use super::{CallAnswer, CallKey, Decision, Domain, Env, Limits, ReplyTo, Work, decide_call, forge};
+use jig_domain_contract::ops::Parameter;
 use jig_domain_tasks as tasks;
+use temper_protocol_reaches::Classes;
+
+/// Text parameter of the work's recipes (temper/docs/design/domain/ways/contracts.md, 3).
+const WORK_CLASSES: u32 = 1;
 
 pub(crate) fn call(
     domain: &mut Domain,
@@ -10,9 +15,17 @@ pub(crate) fn call(
     key: CallKey,
     call: forge::DecidedCall,
 ) {
+    let tasks = &domain.engine.core().tasks;
     if let Some(party) = person(domain, key.task)
-        && let Some(context) = domain.engine.core().tasks.delegation(key.task)
+        && let Some(context) = tasks.delegation(key.task)
     {
+        let work_classes = match work_classes(tasks, key.task) {
+            Ok(classes) => classes,
+            Err(note) => {
+                super::diagnostics::emit(domain, crate::Fact::WorkClassesUnreadable(note));
+                None
+            }
+        };
         domain.work.push(Work::Forge(forge::Event::Decided {
             to,
             key: crate::translate::named_call(key),
@@ -20,11 +33,27 @@ pub(crate) fn call(
             project: context.project,
             task: key.task,
             always: always(domain, key.task),
+            work_classes,
             call,
         }));
     } else {
         decide_call(domain, &env.limits, decision, to, key, CallAnswer::Decided { took: None, reach: None });
     }
+}
+
+fn work_classes(tasks: &tasks::Domain, task: u64) -> Result<Option<Classes>, crate::WorkClassesDiagnostic> {
+    let (Some(row), Some(recipes)) = (tasks.task(task), tasks.work(task)) else { return Ok(None) };
+    let mut why = "missing classes text";
+    for parameter in &recipes.parameters {
+        if let Parameter::Bytes { name: WORK_CLASSES, value } = parameter {
+            match temper_protocol_temper_dir::read_classes(value) {
+                Ok(classes) => return Ok(Some(classes)),
+                Err(_) => why = "invalid classes text",
+            }
+            break;
+        }
+    }
+    Err(crate::WorkClassesDiagnostic { work: row.work, way: recipes.name.clone(), why })
 }
 
 /// HOW is render-only: the caller's current route, not part of the saved judgement
