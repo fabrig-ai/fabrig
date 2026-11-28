@@ -215,24 +215,25 @@ impl World {
         step(&mut self.d, &self.env, event, &mut out);
         out
     }
+    fn read_branch(&self, row: &LandingRow, branch: &[u8]) -> Result<Answer, Error> {
+        if branch == row.landing.branch.as_ref() {
+            return Ok(Answer::Commit(self.main));
+        }
+        for (i, member) in row.landing.members.iter().enumerate() {
+            if branch == member.branch.as_ref() {
+                return match self.prefixes[i] {
+                    Some(prefix) => Ok(Answer::Commit(prefix)),
+                    None => Err(Error::Missing),
+                };
+            }
+        }
+        Ok(Answer::Commit(if self.moved && branch == SOURCE_ABOVE { MOVED } else { fixtures::HEAD }))
+    }
     #[expect(clippy::wildcard_enum_match_arm, reason = "the fixture rejects unrelated forge reads")]
     fn read(&self, read: Read) -> Result<Answer, Error> {
         let row = self.d.landing(TASK).unwrap();
         match read {
-            Read::Branch { branch } => {
-                if branch == row.landing.branch {
-                    return Ok(Answer::Commit(self.main));
-                }
-                for (i, member) in row.landing.members.iter().enumerate() {
-                    if branch == member.branch {
-                        return match self.prefixes[i] {
-                            Some(prefix) => Ok(Answer::Commit(prefix)),
-                            None => Err(Error::Missing),
-                        };
-                    }
-                }
-                Ok(Answer::Commit(if self.moved && branch.as_ref() == SOURCE_ABOVE { MOVED } else { fixtures::HEAD }))
-            }
+            Read::Branch { branch } => self.read_branch(row, &branch),
             Read::Pull { number, .. } => {
                 if self.refused_pull == Some(number) {
                     return Err(Error::Forbidden);

@@ -595,7 +595,7 @@ fn way_rules_never_weaken_a_floor_wait_or_refusal() {
                 JudgeVerdict::Met => {}
                 JudgeVerdict::Wait => assert_ne!(with_way, JudgeVerdict::Met, "seed {seed}, requirement {requirement}"),
                 JudgeVerdict::Refuse => {
-                    assert_eq!(with_way, JudgeVerdict::Refuse, "seed {seed}, requirement {requirement}")
+                    assert_eq!(with_way, JudgeVerdict::Refuse, "seed {seed}, requirement {requirement}");
                 }
             }
         }
