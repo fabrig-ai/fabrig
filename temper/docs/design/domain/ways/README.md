@@ -11,9 +11,6 @@ reaches its requester. A way's file is
 (`jig/docs/design/domain/tasks/recipes.md`); the terminal's commands
 are `../../client/ctl/ways.md`.
 
-Its documents: this page, and `contracts.md`, the shapes this goal's
-changes share, which goes when they have landed.
-
 ## 1. In one page
 
 - **A start names a way, or takes its command's default** (2), from

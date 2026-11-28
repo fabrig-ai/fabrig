@@ -452,7 +452,7 @@ pub enum Application {
 }
 pub use temper_protocol_temper_dir::{Approval as WorkApproval, Command as WorkCommand, Freshness as WorkFreshness};
 
-/// A start's own values (temper/docs/design/domain/ways/contracts.md, 4 and 5).
+/// A start's own values (temper/docs/design/domain/ways/README.md, 2 and 3).
 #[derive(Clone, Hash, Debug, PartialEq, Eq)]
 pub struct StartWork {
     pub project: u32,

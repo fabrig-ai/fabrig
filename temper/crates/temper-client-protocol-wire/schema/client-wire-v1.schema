@@ -171,7 +171,7 @@ record UnderPrefix { owner: bytes 1024 name: bytes 1024 prefix: bytes 1024 }
 record NamePast { bound: u32 }
 enum OpenRefusal { several: SeveralRepositories, no_repository, not_a_repository, under_prefix: UnderPrefix, name_past: NamePast }
 record OpenRefused { reason: OpenRefusal }
-# Starts and moves of work (domain/ways/contracts.md, 5).
+# Starts and moves of work (temper/docs/design/domain/ways/README.md, 11).
 enum Command { chat, change, goal, milestone }
 record WorkBudgetAmount { amount: u64 = 0 }
 record WorkBudgetAllowed { cap: option u64 = none }

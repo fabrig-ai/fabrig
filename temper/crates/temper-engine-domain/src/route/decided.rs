@@ -4,7 +4,7 @@ use jig_domain_contract::ops::Parameter;
 use jig_domain_tasks as tasks;
 use temper_protocol_reaches::Classes;
 
-/// Text parameter of the work's recipes (temper/docs/design/domain/ways/contracts.md, 3).
+/// Text parameter of the work's recipes (temper/docs/design/domain/ways/README.md, 6).
 const WORK_CLASSES: u32 = 1;
 
 pub(crate) fn call(

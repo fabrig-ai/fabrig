@@ -539,7 +539,7 @@ pub fn own_hold(task: &tasks::TaskRecord) -> bool {
     }
 }
 
-/// The retained change-recipe text on a task made in a way (domain/ways/contracts.md, 3).
+/// The retained change-recipe text on a task made in a way (temper/docs/design/domain/ways/README.md, 6).
 pub const WAY_CHANGE: u32 = 21;
 
 /// The code-2 procedure's repository and landing parameters, shared by chat
