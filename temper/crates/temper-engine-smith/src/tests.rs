@@ -286,7 +286,7 @@ fn declarations_name_no_asking_tool_the_caller_lacks() {
     let decided = declaration_named(&control, b"decided").expect("control declaration");
     assert_eq!(
         decided.description.as_ref(),
-        b"Ask whether you may decide for your person. Carry on only if decided; otherwise the answer says how to ask."
+        b"May you decide for your person? Act only if decided; else see how to ask."
     );
     let schema = crate::json::parse(&decided.schema).expect("schema");
     let under = schema.required(b"properties").unwrap().required(b"under").unwrap().required(b"description").unwrap();
