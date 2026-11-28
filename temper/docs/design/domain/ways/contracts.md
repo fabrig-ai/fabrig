@@ -122,9 +122,12 @@ From `jig/docs/design/domain/tasks/recipes.md`.
   `Recipe::parameters`: text parameter 1, `write_change`'s text.
 - **On a change task:** bytes parameter 21, `WAY_CHANGE`, the same text,
   copied by the root from the recipe it is made from; where it is set,
-  parameters 11 and 14 are not, and the forge reads the producer and
-  the questions route from it. A change with parameter 21 and either is
-  refused at its start as malformed. The constant lives with the change
+  parameter 14 is not, and parameter 11 only in its form with no
+  producer (`;PRODUCER_LLM;REVIEW_LLM`, the `change` tool's `llm` alone);
+  the forge reads the producer and the questions route from 21, the
+  models from 11. A change with parameter 21 and 14, or 11 naming a
+  producer, is refused at its start as malformed. A closer's branch
+  stays its parameter 3, beside 21. The constant lives with the change
   procedure's other parameter numbers in
   `temper-engine-domain-forge-vocabulary`.
 
