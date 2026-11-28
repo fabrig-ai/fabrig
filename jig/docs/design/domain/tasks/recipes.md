@@ -44,9 +44,11 @@ Each recipe:
 
 - `name`, a name, unique among them;
 - `template`, a template's values (`../../protocol/configuration-templates.md`,
-  1) but its number, name and label: its executor, contract, `shallower`,
-  budget, deadline, `tracked`, flags, LLM choice and resources, and a
-  wake policy, or none for its charter's. Its agent executor names its
+  1) but its number, `name` and `shown`: its executor, contract,
+  `shallower`, budget, deadline, `tracked`, flags, label, grace, LLM
+  choice and resources, and a wake policy, or none for its charter's.
+  The label and flags are the shape's identity, which the application's
+  lists key on, as a template's are. Its agent executor names its
   charter as 6 says;
 - `delegates`, its edges: at most 8, each a recipe of the same work and
   `at_most`, a whole number or none for the task bound alone;
@@ -85,8 +87,8 @@ Each recipe:
   `delegates`; for a party adding to a gathering, the gathering's
   recipe's `gathers` is it. Within `at_most`: the parent's children made
   from that recipe, live and ended, are fewer than `at_most`. And made
-  from it: its executor, contract, flags, resources and `shallower` are
-  the template's, its charter as the template names it (6); what the
+  from it: its executor, contract, flags, label, resources and
+  `shallower` are the template's, its charter as the template names it (6); what the
   template leaves to the creation (a budget given, a deadline given, its
   LLM choice within the charter's, its words) is the creation's, checked
   as any creation's.

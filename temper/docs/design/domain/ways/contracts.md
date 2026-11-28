@@ -82,11 +82,18 @@ From `jig/docs/design/domain/tasks/recipes.md`.
   Option<Name>, parameters: Parameters }`, `Edge { recipe: Name,
   at_most: Option<u32> }`, `Parameters` the type a procedure task's
   parameters already have. `RecipeTemplate` holds a template's values
-  but its number, name and label, and a wake policy; jig's `Template`
-  may be reused where its members fit, its report saying which.
+  but its number, `name` and `shown` (its label and grace kept), and a
+  wake policy; jig's `Template` may be reused where its members fit, its
+  report saying which.
 - `RecipeCharter { Deployment(u32), Project(Name), Composed }`, the
   agent executor's charter in a `RecipeTemplate`; `Composed` names the
   set's charter for the work's name and the recipe's.
+- `CharterRef { Project(Name), Composed { way: Name, recipe: Name } }`,
+  on any creation's member as `charter: Option<CharterRef>`: where set,
+  the agent's charter is bound from the member's set by it, not by the
+  executor's number (`jig/docs/design/domain/tasks/recipes.md`, 6). A
+  recipe's `Project` and `Composed` fill it; the forge's way gates set
+  it for a gate of scope `project` or `composed`.
 - **On a creation's member** (`tasks::New` and the core's people and
   delegate members): `recipe: Option<Name>` and `recipes:
   Option<Box<Recipes>>`, the latter only on a root and only where the
@@ -103,7 +110,10 @@ From `jig/docs/design/domain/tasks/recipes.md`.
 ## 3. temper's parameters
 
 - **The work's,** in `Recipes::parameters`: text parameter 1, the
-  work's classes, `write_classes`'s text.
+  work's classes, `write_classes`'s text; text parameter 2, the work's
+  own landing values as its start set them, a `landing` table in
+  `../../protocol/way-file.md`, 4.3's form, which a move to the newest
+  resolves with again.
 - **A change's recipe, and an agent's holding a branch,** in
   `Recipe::parameters`: text parameter 1, `write_change`'s text.
 - **On a change task:** bytes parameter 21, `WAY_CHANGE`, the same text,
@@ -122,10 +132,17 @@ From `README.md`, 3 and 4.
 - `Resolving { way: &Way, ways: Option<&WaysToml>, stock: bool, name:
   Name, source: Box<[u8]>, revision: u64, questions: Questions, classes:
   &Classes, values: &WorkValues, charters: &[Name], composed: &[(Name,
-  Name)] }`: `ways` `None` for the stock's defaults; `questions` and
+  Name)], deployment: &[(Name, u32)], shapes: &[Template], text_bytes:
+  u32 }`: `ways` `None` for the stock's defaults; `questions` and
   `classes` the project's kinds 6 and 8 as the forge holds them;
   `charters` the names the project's set holds, `composed` its composed
-  keys, both empty for a stock way.
+  keys, both empty for a stock way; `deployment` the deployment's
+  named charters with their numbers; `shapes` the deployment's
+  templates 1, 2 and 8, whose label, flags, `shallower`, grace and
+  resources a recipe of that shape takes (an agent in a conversation
+  chat's, any other agent goal's, a gathering milestone's; a change the
+  members the `change` tool builds today); `text_bytes` jig's bound on a
+  text parameter.
 - `WorkValues { budget: Option<Budget>, deadline: Option<Deadline>,
   priority: Option<u32>, llm: Option<LlmChoice>, ci: Option<bool>,
   up_to_date: Option<bool>, approvals: Option<Box<[Approval]>> }`, jig's

@@ -2,9 +2,9 @@
 
 2026-11-28. Where jig's code lags or departs from [project-charters.md](project-charters.md).
 
-- **Not yet:** 2: a set holds no composed charter. 4: a task made in a
-  work records its project's newest set, not its work's.
-
+- **Not yet:** 2: a set holds no composed charter. [in flight: change 23061]
+- **Not yet:** 4: a task made in a work records its project's newest
+  set, not its work's. [in flight: change 23050]
 - **Design departs:** 4 and 6: a binding refused (a `settings` naming
   no offered charter, or a composed charter past a bound) is answered
   with the not-offered refusal a creation's charter gets today, which

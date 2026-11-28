@@ -450,6 +450,10 @@ setting of a project's, its classes (`../../protocol/configuration/settings-kind
 `temper-protocol-reaches`, a step crate on `skein-lib` and the client
 wire's records alone (`../../draft/what-reaches-you.md`, sections 2 to 5).
 
+- **A way's work has classes of its own,** resolved at its start, which
+  stand in for the project's for every decision in that work; the path
+  sets' classes, the fixed waits and Always ask still apply
+  (`../ways/README.md`, 8).
 - **The kinds,** `Kind`, named in the asker's call as the draft's table
   names them: `wording`, `retry`, `implementation`, `tests`, `dependency`,
   `departure` and `findings`, which a project's classes may move; `money`,

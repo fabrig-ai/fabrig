@@ -3,17 +3,6 @@
 2026-11-28. Where the design lags or departs from [ways-charters.md](ways-charters.md).
 
 - **Design lags:**
-  - 1: no way names a charter yet, so nothing checks that each charter
-    a way's agents run by has its file: `../protocol/temper-dir.md`, 8,
-    judges every charter file, not a way's names (`ways.execution.md`,
-    W4).
-  - 2: a charter composed in place from several files, for a way's
-    task, has no design (`jig/docs/design/domain/engine/project-charters.md`,
-    11).
-  - 3: each new task takes its project's newest set; a piece of work
-    reading its starting revision in every task it starts, until an
-    amendment moves it, has no design
-    (`jig/docs/design/domain/engine/project-charters.md`, 11).
   - 4: the preview is the terminal's alone
     (`../client/ctl/tools-reads.md`, 1); a page's is the next pass's.
 - **Design departs:**

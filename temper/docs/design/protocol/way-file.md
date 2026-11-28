@@ -211,8 +211,9 @@ What reaches the work's requester, written out
     what it says to every change touching one of its sets.
     `unless_only` is W8's, refused until then.
 - **`[tasks]`**, at most 8 gate recipes, each an agent with `contract =
-  "verdict"` and no other member (3), named as a way's tasks are. Only
-  `[defaults]` names them.
+  "verdict"` and no other member (3), its `agent` a charter's name and
+  never composed in place, named as a way's tasks are. Only `[defaults]`
+  names them.
 - **The stock's defaults,** where `ways.toml` says none, or where the
   repository has none: `landing.base` CI and up to date, `landing.held`
   neither, no approval; `gates.base` the stock review, a recipe
