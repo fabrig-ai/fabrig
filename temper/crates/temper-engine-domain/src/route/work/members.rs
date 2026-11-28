@@ -29,7 +29,7 @@ pub(crate) fn make(domain: &Domain, task: u64, recipe: Option<&[u8]>, values: Ma
         return Err(words(b"the task has no way; start from a template instead"));
     };
     let Some(from) = row.recipe.as_deref() else {
-        return Err(words(b"name one of the recipes this task can start: none"));
+        return Err(recipe_refusal(&recipes.name, &[]));
     };
     let from = recipes.named(from).expect("a live task's recipe is kept");
     let recipe = if call.milestone == Some(task) {
@@ -76,9 +76,15 @@ fn delegated<'a>(
     if requested.is_none() && candidates.len() == 1 {
         return Ok(*candidates.get(0).expect("one candidate"));
     }
+    Err(recipe_refusal(&recipes.name, candidates.as_slice()))
+}
+
+fn recipe_refusal(way: &[u8], candidates: &[&Recipe]) -> Refusal {
     let mut parts: List<&[u8]> = List::uncapped();
-    parts.push(b"name one of the recipes this task can start: ").expect("the refusal's first words");
-    for (at, candidate) in candidates.as_slice().iter().enumerate() {
+    for part in [b"in way `".as_slice(), way, b"`, name one of the recipes this task can start: "] {
+        parts.push(part).expect("the refusal's first words");
+    }
+    for (at, candidate) in candidates.iter().enumerate() {
         if at != 0 {
             parts.push(b", ").expect("one separator per candidate");
         }
@@ -87,7 +93,7 @@ fn delegated<'a>(
     if candidates.is_empty() {
         parts.push(b"none").expect("no candidate names");
     }
-    Err(Refusal::Words(bytes::concat(parts.as_slice())))
+    Refusal::Words(bytes::concat(parts.as_slice()))
 }
 
 pub(super) fn fill(

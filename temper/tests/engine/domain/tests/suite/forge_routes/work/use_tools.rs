@@ -152,8 +152,7 @@ fn nested() -> (World, engine::Assignment) {
     (world, parent)
 }
 
-#[test]
-fn a_milestone_goal_changes_by_its_only_change_recipe() {
+fn milestone_goal() -> (World, u64, engine::Assignment) {
     let mut world = world();
     worker(&mut world);
     let mut request = call(Command::Milestone, Some(GATHER));
@@ -164,6 +163,28 @@ fn a_milestone_goal_changes_by_its_only_change_recipe() {
     request.values.budget = Some(tasks::TemplateBudget::Amount(95_920));
     let (goal, _, _) = started(start(&mut world, 152, request), GATHER);
     let run = assigned(&mut world, goal);
+    (world, milestone, run)
+}
+
+#[test]
+fn a_milestone_goal_refuses_a_goal_without_an_agent_edge() {
+    let (mut world, _, run) = milestone_goal();
+    let before = world.root.deployment().tasks;
+    refused_tool(
+        &mut world,
+        &run,
+        91,
+        goal_tool(Some(b"build"), false),
+        b"in way `milestone`, name one of the recipes this task can start: none",
+    );
+    world.oracle_settle();
+    assert_eq!(world.root.deployment().tasks, before, "the refused goal allocates no task");
+}
+
+#[test]
+fn a_milestone_goal_changes_by_its_only_change_recipe() {
+    let (mut world, milestone, run) = milestone_goal();
+    let goal = run.task;
     let branch = format!("temper/{milestone}/g{goal}");
     let text = recipe_text(&world, goal, b"change");
     let first = ChangeCall { name: Some(b"first".as_slice().into()), ..change(None) };
@@ -196,7 +217,13 @@ fn a_milestone_goal_changes_by_its_only_change_recipe() {
 fn a_change_in_a_way_selects_an_edge_and_cannot_choose_another_branch() {
     let (mut world, run) = nested();
     let text = recipe_text(&world, run.task, b"other");
-    refused_tool(&mut world, &run, 92, one_change(change(None)), b"change, other");
+    refused_tool(
+        &mut world,
+        &run,
+        92,
+        one_change(change(None)),
+        b"in way `nest`, name one of the recipes this task can start: change, other",
+    );
     refused_tool(
         &mut world,
         &run,
@@ -243,7 +270,13 @@ fn a_way_goal_uses_its_edge_and_an_advisor_is_a_leaf() {
     let child_run = assigned(&mut world, child);
     let branch = format!("temper/{}/g{child}", run.task);
     assert!(world.fake.branch(b"org/repo", branch.as_bytes()).is_some(), "the recipe supplies the branch holding");
-    refused_tool(&mut world, &child_run, 92, one_change(change(None)), b"can start: none");
+    refused_tool(
+        &mut world,
+        &child_run,
+        92,
+        one_change(change(None)),
+        b"in way `nest`, name one of the recipes this task can start: none",
+    );
     let response = world.scripted_call(&run, 93, goal_tool(None, false));
     let engine::CallAnswer::DelegationRefused(problem) = response else { panic!("{response:?}") };
     let words = problem.recipe.expect("jig reports the exhausted edge");
