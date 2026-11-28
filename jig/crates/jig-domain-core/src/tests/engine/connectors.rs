@@ -341,25 +341,9 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
 
 #[test]
 fn uncased_asks_keep_their_core_request_mark() {
-    use jig_domain_fleet::{Kinds, Version};
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     let mut requests = Queue::uncapped();
-    for ask in [
-        Ask::Workers(Box::new([])),
-        Ask::Providers(Box::new([])),
-        Ask::Catalogue { models: Box::new([]) },
-        Ask::ClaimDone { task: TASK, attempt: 1, kinds: Kinds::Both, version: Version { charter: 1, revision: 2 } },
-        Ask::JobClaimed {
-            task: TASK,
-            attempt: 1,
-            kind: jig_domain_link::JobKind(1),
-            spec: Box::new([]),
-            deadline: skein_lib::Duration::ZERO,
-            result: 0,
-            grants: Box::new([]),
-            workspace: Box::new([]),
-        },
-    ] {
+    for ask in [Ask::Workers(Box::new([])), Ask::Providers(Box::new([])), Ask::Catalogue { models: Box::new([]) }] {
         requests.push(Request::Ask { connector: EMPTY.0, ask });
     }
     let mut expected = Queue::uncapped();

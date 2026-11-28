@@ -1285,8 +1285,13 @@ pub(crate) fn make_tree() -> (Core, Limits) {
     (make_tree_in(core, &limits), limits)
 }
 
-fn make_tree_in(mut core: Core, limits: &Limits) -> Core {
-    let root = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, Some(4));
+fn make_tree_in(core: Core, limits: &Limits) -> Core {
+    make_tree_with_holds(core, limits, Box::new([]))
+}
+
+fn make_tree_with_holds(mut core: Core, limits: &Limits, holdings: Box<[tasks::Holding]>) -> Core {
+    let mut root = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, Some(4));
+    root.holdings = holdings;
     send_task(
         &mut core,
         limits,

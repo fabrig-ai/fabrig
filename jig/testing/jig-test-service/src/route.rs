@@ -232,9 +232,7 @@ fn immediate(engine: &mut Engine, now: core::Now) {
         )
         | core::Now::Ask { .. }
         | core::Now::DropAssignment { .. }
-        | core::Now::RunPreparationFailed { .. }
         | core::Now::BriefFailed { .. }
-        | core::Now::RunPrepared { .. }
         | core::Now::PartBusy { .. }
         | core::Now::RestoreRefused => stop::invalid_restore(engine),
     }

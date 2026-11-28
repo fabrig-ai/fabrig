@@ -5,7 +5,7 @@ pub use jig_domain_core_vocabulary::settings::charters::*;
 use alloc::boxed::Box;
 use jig_domain_fleet as fleet;
 use jig_domain_tasks as tasks;
-use skein_lib::{List, Queue, Time, Wall};
+use skein_lib::{List, Time, Wall};
 
 use super::{CatalogueModel, Current, Edit, Item, Setting};
 use crate::{Core, Limits, Settings};
@@ -230,30 +230,6 @@ fn position(rows: &[crate::Model], model: &crate::Model) -> Option<u8> {
 }
 
 impl Core {
-    pub(crate) fn claim_done(&mut self, task: u64, attempt: u64, out: &mut Queue<crate::Request>) {
-        drop(self.replaced.remove(&task));
-        let proof = self.proofs.get(&task).expect("claim proof pre-reserved");
-        out.push(crate::Request::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::RunProof(
-            proof.clone(),
-        )))));
-        match self.tasks.task(task).expect("claimed task").executor {
-            tasks::Executor::Job { .. } => {
-                crate::routing::run::jobs::claimed(self, task, attempt, out);
-                return;
-            }
-            tasks::Executor::Agent { .. } => {}
-            tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => unreachable!("claimed executor"),
-        }
-        let version = self.charter_version(task).expect("agent charter version");
-        let kinds = match proof.host {
-            fleet::HostKind::Engine => fleet::Kinds::Engine,
-            fleet::HostKind::Worker => fleet::Kinds::Workers,
-        };
-        for &connector in self.connectors.as_ref() {
-            out.push(crate::Request::Ask { connector, ask: crate::Ask::ClaimDone { task, attempt, kinds, version } });
-        }
-    }
-
     /// The value read by this live agent's run, or its task before preparation.
     pub(crate) fn charter_version(&self, task: u64) -> Option<fleet::Version> {
         let row = self.tasks.task(task).expect("live agent task");

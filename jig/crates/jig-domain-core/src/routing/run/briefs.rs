@@ -2,7 +2,7 @@
 //! (jig/docs/design/domain/engine/briefs.md, 1.4).
 
 use crate::{
-    Core, Limits, Now, Request,
+    Core, Limits, Request,
     routing::{Work, children::append_tasks},
     vocabulary::connector_ask,
 };
@@ -340,7 +340,6 @@ fn fail(core: &mut Core, env: &Env<Limits>, task: u64, failure: parts::Failure, 
     super::preparation::clear_failed_preparation(core, task, out);
     let event = super::preparation::preparation_failure(task, failure, out);
     append_tasks(core, env, event, out);
-    out.push(Request::Now(Box::new(Now::RunPreparationFailed { task })));
 }
 
 pub(super) fn take_complete(core: &mut Core, task: u64) -> Box<[brief::GatherPlaced]> {

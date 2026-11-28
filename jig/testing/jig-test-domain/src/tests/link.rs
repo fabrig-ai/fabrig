@@ -235,7 +235,7 @@ fn prepare_brief_assignment(
     decision: &mut skein_lib::Decision<crate::Write, Delivery>,
     work: &mut Queue<crate::Work>,
 ) {
-    let fixture = fixtures::assignment();
+    let mut fixture = fixtures::assignment();
     let brief = Box::new([
         jig_domain_brief::GatherPlaced::Core { kind: jig_domain_brief::Core::Task, text: b"request".as_slice().into() },
         jig_domain_brief::GatherPlaced::Core {
@@ -243,26 +243,23 @@ fn prepare_brief_assignment(
             text: b"previous".as_slice().into(),
         },
     ]);
+    fixture.brief = brief;
+    fixture.answered = Box::new([]);
     crate::routes::route_core(
         domain,
         env,
         decision,
-        core_request(core::Request::Now(Box::new(core::Now::RunPrepared {
-            workspace: Box::new([]),
-            live: fixture.live,
+        core_request(core::Request::Held(Box::new(core::Held::Claimed(Box::new(core::Claimed {
             task: fixture.task,
             attempt: fixture.attempt,
-            conversation: fixture.conversation,
-            charter: fixture.charter,
-            run: fixture.run,
-            messages: fixture.messages,
-            transcript: fixture.transcript,
-            saved: Box::default(),
-            answered: Box::default(),
-            parts: Box::default(),
-            grants: fixture.grants,
-            brief,
-        }))),
+            workspace: Box::new([]),
+            run: core::ClaimedRun::Agent {
+                assignment: Box::new(fixture),
+                saved: Box::new([]),
+                kinds: fleet::Kinds::Workers,
+                version: fleet::Version { charter: 1, revision: 1 },
+            },
+        }))))),
         work,
     );
     crate::routes::route_core(
@@ -279,6 +276,22 @@ fn prepare_brief_assignment(
         work,
     );
 }
+fn release_claimed(
+    domain: &mut crate::Domain,
+    mut decision: skein_lib::Decision<crate::Write, Delivery>,
+) -> Queue<Delivery> {
+    let proof = core::RunProof::claimed(fixtures::RUN.raw(), fixtures::ATTEMPT.raw(), 1, None, fleet::HostKind::Worker);
+    decision.push_write(crate::Write::Save(crate::Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof)))));
+    domain.journal.accept(decision);
+    let commit = domain.journal.commit().expect("claim commit");
+    let mut released = Queue::uncapped();
+    let _before_commit = domain.journal.release(&mut released);
+    assert!(released.is_empty(), "the fleet start cannot leave before the claim commits");
+    domain.journal.committed(commit.number);
+    let _after_commit = domain.journal.release(&mut released);
+    released
+}
+
 #[test]
 fn an_assignment_carries_its_brief_s_sections_in_order() {
     let mut domain = fixtures::domain();
@@ -286,10 +299,11 @@ fn an_assignment_carries_its_brief_s_sections_in_order() {
     let mut decision = domain.journal.decide();
     let mut work = fixtures::work();
     prepare_brief_assignment(&mut domain, &env, &mut decision, &mut work);
-    domain.journal.accept(decision);
-    let mut released = Queue::uncapped();
-    crate::release(&mut domain, &env, &mut released);
-    let Request::Deliver(Delivery::Assigned { assignment, .. }) = released.pop().expect("assignment") else {
+    let mut released = release_claimed(&mut domain, decision);
+    let Some(Delivery::Fleet(fleet::Event::Start { .. })) = released.pop() else {
+        panic!("the claim holds a fleet start");
+    };
+    let Delivery::Assigned { assignment, .. } = released.pop().expect("assignment") else {
         panic!("typed assignment");
     };
     assert_eq!(
@@ -751,27 +765,29 @@ fn an_input_piece_reaches_the_core_with_its_provider_identity() {
 fn a_job_assignment_carries_its_workspace_items_through_the_commit() {
     let mut domain = fixtures::domain();
     let env = fixtures::env();
-    let mut out = Queue::uncapped();
-    jig_domain_hub_link::step(
-        &mut domain.hub_link,
-        env.now,
-        jig_domain_hub_link::Event::StartJob {
-            job: jig_domain_hub_link::JobStart {
-                task: fixtures::RUN.raw(),
-                attempt: fixtures::ATTEMPT.raw(),
-                workstream: 9,
+    let part = Token::new(5);
+    let task = fixtures::RUN.raw();
+    let attempt = fixtures::ATTEMPT.raw();
+    domain.first.keep_workspace(task, part, Box::from(b"workspace".as_slice()));
+    let mut decision = domain.journal.decide();
+    crate::routes::route_core(
+        &mut domain,
+        &env,
+        &mut decision,
+        core_request(core::Request::Held(Box::new(core::Held::Claimed(Box::new(core::Claimed {
+            task,
+            attempt,
+            workspace: Box::new([jig_domain_contract::parts::PartRef { connector: 1, part, size: 9 }]),
+            run: core::ClaimedRun::Job {
                 kind: JobKind(7),
                 spec: Box::from(b"spec".as_slice()),
                 deadline: Duration::from_secs(2),
                 result: 8,
                 grants: Box::new([]),
-                workspace: Some(Box::from(b"workspace".as_slice())),
             },
-        },
-        &mut out,
+        }))))),
+        &mut fixtures::work(),
     );
-    drop(out.pop().expect("fleet start"));
-    let mut decision = domain.journal.decide();
     link::held(
         &mut domain,
         env.now,
@@ -782,15 +798,16 @@ fn a_job_assignment_carries_its_workspace_items_through_the_commit() {
             attempt: fixtures::ATTEMPT,
         },
     );
-    domain.journal.accept(decision);
-    let mut released = Queue::uncapped();
-    crate::release(&mut domain, &env, &mut released);
-    let Request::Deliver(Delivery::AssignedJob { channel, job, items }) = released.pop().expect("committed job") else {
+    let mut released = release_claimed(&mut domain, decision);
+    let Some(Delivery::Fleet(fleet::Event::StartJob { .. })) = released.pop() else {
+        panic!("the claim holds a fleet start");
+    };
+    let Delivery::AssignedJob { channel, job, items } = released.pop().expect("committed job") else {
         panic!("job delivery")
     };
     assert_eq!(channel, fixtures::CHANNEL);
     assert_eq!((job.run, job.attempt, job.kind.0), (fixtures::RUN, fixtures::ATTEMPT, 7));
     assert_eq!(job.spec.as_ref(), b"spec");
-    assert_eq!(job.workspace, Some(host::Workspace { workstream: 9, items: fixtures::RUN }));
+    assert_eq!(job.workspace, Some(host::Workspace { workstream: task, items: fixtures::RUN }));
     assert_eq!(items.as_deref(), Some(b"workspace".as_slice()));
 }

@@ -143,9 +143,7 @@ impl ClientPeer {
             | core::Now::NotesRefused { .. }
             | core::Now::NoteBusy { .. }
             | core::Now::DropAssignment { .. }
-            | core::Now::RunPreparationFailed { .. }
             | core::Now::BriefFailed { .. }
-            | core::Now::RunPrepared { .. }
             | core::Now::PartBusy { .. }
             | core::Now::RestoreRefused => false,
         }

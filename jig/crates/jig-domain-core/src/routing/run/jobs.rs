@@ -138,40 +138,13 @@ pub(crate) fn prepared(
     if let Some(previous) = core.proofs.insert(task, proof).expect("claim proof room checked") {
         assert!(core.replaced.insert(task, previous) == Ok(None), "one pending replacement per task");
     }
-    drop(core.contexts.remove(&task));
-    assert!(
-        core.claiming.insert(task, (attempt, tasks::Reasons::ALL, None, None)) == Ok(None),
-        "one pending claim per task"
-    );
-    let workspace = core.brief_workspaces.get_mut(&task).expect("prepared job workspace");
-    let writes = core::mem::replace(&mut workspace.holds, Box::new([]));
-    work.push(Work::Event(Event::Tasks(tasks::Event::Claim {
-        session_end: None,
-        offered: jig_domain_tasks::Reasons::ALL,
-        reasons: jig_domain_tasks::Reasons::FIRST,
-        reply_to: ReplyTo::new(Token::new(task)),
-        task,
-        attempt,
-        budget: 0,
-        account: None,
-        resumed: false,
-        fresh: None,
-        writes,
-    })));
-    Queue::uncapped()
+    let run = job(core, task, kind);
+    let pending = super::claim::Pending::new(attempt, tasks::Reasons::ALL, None, None, run);
+    super::claim::begin(core, env, work, task, pending)
 }
 
-/// The connector handoff carries the start of a claimed job.
-pub(crate) fn claimed(core: &mut Core, task: u64, attempt: u64, out: &mut Queue<Request>) {
-    let _attempt = core.preparation_attempts.remove(&task);
-    let workspace = core.brief_workspaces.remove(&task).expect("claimed job workspace").parts;
+fn job(core: &Core, task: u64, kind: u32) -> crate::ClaimedRun {
     let row = core.tasks.task(task).expect("claimed job task");
-    let kind = match row.executor {
-        tasks::Executor::Job { kind } => jig_domain_link::JobKind(kind),
-        tasks::Executor::Agent { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => {
-            unreachable!("job claim handoff")
-        }
-    };
     let spec = row.spec.job.as_ref().expect("job spec admitted with executor");
     let result = match row.contract {
         tasks::Contract::Job { bytes } => bytes,
@@ -181,26 +154,17 @@ pub(crate) fn claimed(core: &mut Core, task: u64, attempt: u64, out: &mut Queue<
         | tasks::Contract::Approval { .. } => unreachable!("job result contract"),
     };
     let mut grants = List::with_capacity(core.accounts.credential_limit());
-    for number in core.run_credentials(task) {
+    for number in &core.proofs.get(&task).expect("prepared job proof").credentials {
         let grant = core.accounts.credential_grant(*number, core.run_now).expect("job claim checked credentials");
         if !grants.as_slice().contains(&grant) {
             grants.push(grant).expect("bounded job credentials");
         }
     }
-    let grants = grants.into_boxed();
-    for &connector in core.connectors.as_ref() {
-        out.push(Request::Ask {
-            connector,
-            ask: crate::Ask::JobClaimed {
-                task,
-                attempt,
-                kind,
-                spec: spec.bytes.clone(),
-                deadline: spec.deadline,
-                result,
-                grants: grants.clone(),
-                workspace: workspace.clone(),
-            },
-        });
+    crate::ClaimedRun::Job {
+        kind: jig_domain_link::JobKind(kind),
+        spec: spec.bytes.clone(),
+        deadline: spec.deadline,
+        result,
+        grants: grants.into_boxed(),
     }
 }

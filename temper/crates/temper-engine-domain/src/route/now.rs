@@ -1,19 +1,16 @@
 //! The core's immediate outputs: payload reads, preparation and the door
 //! (jig's `domain/root.md`, 4; `testing/jig-test-domain/src/routes.rs`).
 use super::{
-    CallAnswer, Decision, Delivery, Domain, Env, HostRequest, Limits, List, PreparedWorkspace, Request, Work,
-    forge_route, relay_call,
+    CallAnswer, Decision, Delivery, Domain, Env, HostRequest, Limits, List, Request, Work, forge_route, relay_call,
 };
-use crate::assemble::{finish_brief_plan, take_payload, take_sections};
+use crate::assemble::{finish_brief_plan, take_payload};
 use crate::boundary::Payload;
 use alloc::boxed::Box;
 use jig_domain_brief as brief;
 use jig_domain_contract::parts;
 use jig_domain_core as core;
-use jig_domain_link::Grant;
 use jig_domain_tasks as tasks;
 
-#[expect(clippy::too_many_lines, reason = "one exhaustive dispatcher routes the core's immediate vocabulary")]
 pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, now: core::Now) {
     match now {
         core::Now::PartBusy { key } => {
@@ -74,44 +71,6 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 brief::GatherFate::Permanent => "permanent",
             };
             super::diagnostics::emit(domain, crate::Fact::BriefFailed { task, counts, reason: failure.reason() });
-        }
-        core::Now::RunPreparationFailed { task } => {
-            drop(domain.brief_document_titles.remove(&task));
-            drop(domain.job_workspaces.remove(&task));
-        }
-        core::Now::RunPrepared {
-            task,
-            attempt,
-            conversation,
-            live,
-            charter,
-            run,
-            messages,
-            saved,
-            transcript,
-            parts,
-            answered,
-            grants,
-            brief,
-            workspace,
-        } => {
-            let prepared = Prepared {
-                task,
-                attempt,
-                conversation,
-                live,
-                charter,
-                run,
-                messages,
-                saved,
-                transcript,
-                parts,
-                answered,
-                grants,
-                brief,
-                workspace,
-            };
-            run_prepared(domain, env, prepared);
         }
         core::Now::DropAssignment { task } => {
             drop(domain.job_workspaces.remove(&task));
@@ -264,7 +223,6 @@ fn keep_workspace(
     task: u64,
     mut workspace: forge_route::RunWorkspace,
 ) -> Option<parts::Items> {
-    let claim_names = forge_route::claim_names(domain, &env.limits, task, &workspace.names, &workspace.designs)?;
     let mut holds = List::with_capacity(env.limits.tasks.holdings);
     for name in &workspace.names {
         holds.push(forge_route::hub_name(domain.config.forge_connector, name, &env.limits.tasks)?).ok()?;
@@ -283,7 +241,7 @@ fn keep_workspace(
         holds: holds.into_boxed(),
         credentials: credentials.into_boxed(),
     };
-    let inserted = domain.run_workspaces.insert((task, token), PreparedWorkspace { workspace, claim_names });
+    let inserted = domain.run_workspaces.insert((task, token), workspace);
     assert!(inserted.expect("one part per live task").is_none(), "one workspace per token");
     Some(items)
 }
@@ -311,119 +269,4 @@ pub(super) fn resume_workspaces(domain: &mut Domain, env: &Env<Limits>) {
         let context = domain.waiting_workspaces.remove(task).expect("collected preparation wait");
         plan_brief(domain, env, context);
     }
-}
-
-pub(super) fn take_workspace(domain: &mut Domain, task: u64, workspace: &[parts::PartRef]) -> PreparedWorkspace {
-    for item in workspace {
-        if item.connector == domain.config.forge_connector {
-            return domain.run_workspaces.remove(&(task, item.part)).expect("forge retains the prepared workspace");
-        }
-    }
-    unreachable!("temper's forge always names its prepared workspace")
-}
-
-struct Prepared {
-    task: u64,
-    attempt: u64,
-    conversation: u64,
-    live: core::LiveAsk,
-    charter: u32,
-    run: Box<core::RunCharter>,
-    messages: Box<[tasks::Word]>,
-    saved: Box<[tasks::SavedResource]>,
-    transcript: Box<[Box<[u8]>]>,
-    parts: Box<[jig_domain_link::KeptPart]>,
-    answered: Box<[core::CallKey]>,
-    grants: Box<[Grant]>,
-    brief: Box<[brief::GatherPlaced]>,
-    workspace: Box<[parts::PartRef]>,
-}
-
-fn run_prepared(domain: &mut Domain, env: &Env<Limits>, prepared: Prepared) {
-    let Prepared {
-        task,
-        attempt,
-        conversation,
-        live,
-        charter,
-        run,
-        messages,
-        saved,
-        transcript,
-        parts,
-        answered,
-        grants,
-        brief,
-        workspace: workspace_parts,
-    } = prepared;
-    for body in &transcript {
-        domain.hold_bytes(skein_lib::len_u64(body.len()));
-    }
-
-    for part in &parts {
-        domain.hold_bytes(skein_lib::len_u64(part.body.len()));
-    }
-    let PreparedWorkspace { workspace, claim_names } = take_workspace(domain, task, &workspace_parts);
-    let mut records = List::with_capacity(domain.limits.call_records);
-    for key in answered {
-        let answer = super::call_answer(domain, key).expect("live call part has its connector answer");
-        records
-            .push(crate::CallRecord { key, answer, settled: domain.engine.core().call_settled.get(&key).cloned() })
-            .expect("retained call bound");
-    }
-    let application_parts = crate::boundary::AssignmentParts {
-        sections: take_sections(domain, task, brief),
-        saved: forge_route::saved_tags(&saved, domain.config.forge_connector)
-            .expect("task saved names were admitted by the root"),
-        workspace: workspace.workspace.clone(),
-        workstream: workspace.workstream,
-        answered: records.into_boxed(),
-    };
-    domain.assignment_parts.insert(task, application_parts).expect("one temper assignment per task");
-    let assignment = jig_domain_hub_link::Assignment {
-        parts,
-        task,
-        attempt,
-        conversation,
-        live,
-        charter,
-        run,
-        brief: Box::new([]),
-        messages,
-        transcript,
-        answered: domain.engine.core().settled_calls(task, attempt),
-        grants,
-    };
-    let budget = assignment.run.budget;
-    domain.hub_link.keep_assignment(assignment);
-    drop(claim_workspace(domain, env, task, &workspace, claim_names));
-    domain.work.push(Work::Core(core::Event::ClaimPrepared { task, attempt, budget }));
-}
-
-pub(super) fn claim_workspace(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    task: u64,
-    workspace: &forge_route::RunWorkspace,
-    claim_names: Box<[super::forge::Name]>,
-) -> Box<[tasks::Name]> {
-    if workspace.names.is_empty() && workspace.designs.is_empty() {
-        return Box::new([]);
-    }
-    let hub_writes = workspace_holds(domain, env, workspace);
-    domain.work.push(Work::Forge(super::forge::Event::Names { task, resources: claim_names }));
-    for name in &workspace.own_holds {
-        domain.work.push(Work::Forge(super::forge::Event::Hold { entry: 0, task, resource: name.clone(), from: None }));
-    }
-    hub_writes
-}
-
-fn workspace_holds(domain: &Domain, env: &Env<Limits>, workspace: &forge_route::RunWorkspace) -> Box<[tasks::Name]> {
-    let mut hub_writes = List::with_capacity(env.limits.tasks.holdings);
-    for name in &workspace.names {
-        let resource = forge_route::hub_name(domain.config.forge_connector, name, &env.limits.tasks)
-            .expect("admitted forge branch name fits the hub's bound");
-        hub_writes.push(resource).expect("workspace write bound fits hub");
-    }
-    hub_writes.into_boxed()
 }

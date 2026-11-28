@@ -931,12 +931,6 @@ pub(crate) struct BriefConnector {
     pub(crate) gatherable: bool,
 }
 
-#[derive(Hash, Debug)]
-pub(crate) struct PreparedWorkspace {
-    pub(crate) workspace: forge_route::RunWorkspace,
-    pub(crate) claim_names: Box<[forge::Name]>,
-}
-
 /// A claimed job's workspace items, kept for every offer of its attempt: a
 /// worker that answers busy has the same attempt placed again (jig's
 /// `domain/engine/executors.md`, 5). They go when the attempt answers or its

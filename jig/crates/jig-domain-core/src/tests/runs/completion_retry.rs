@@ -41,9 +41,7 @@ fn current_stream(out: &[Request]) -> &Request {
                 | Now::NotesRefused { .. }
                 | Now::NoteBusy { .. }
                 | Now::DropAssignment { .. }
-                | Now::RunPreparationFailed { .. }
                 | Now::BriefFailed { .. }
-                | Now::RunPrepared { .. }
                 | Now::PartBusy { .. }
                 | Now::RestoreRefused => {}
             },
@@ -80,6 +78,7 @@ fn has_watch_end(out: &[Request]) -> bool {
                 | Held::Delivery { .. }
                 | Held::Connector(_, _)
                 | Held::SettledCall { .. }
+                | Held::Claimed(_)
                 | Held::Assign { .. }
                 | Held::Grant { .. }
                 | Held::Relayed { .. }

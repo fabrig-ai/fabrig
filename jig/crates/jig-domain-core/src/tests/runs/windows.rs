@@ -272,18 +272,24 @@ fn assert_prepares(
     assert_eq!(tail(&core, tail_bytes).as_ref(), expected_tail);
     let out = super::briefs::plan_fixture(&mut core, limits, 1);
     let mut prepared = false;
-    for request in out {
-        if let Request::Now(now) = request
-            && let Now::RunPrepared { run, transcript, conversation, attempt, .. } = *now
+    let mut began = false;
+    for request in &out {
+        if let Some(Assignment { run, transcript, conversation, attempt, .. }) =
+            super::briefs::agent_assignment(request)
         {
             assert_eq!(run.policy.resume, resume);
             assert_eq!(!transcript.is_empty(), resume);
-            assert_eq!(conversation, if resume { 1 } else { attempt });
+            assert_eq!(*conversation, if resume { 1 } else { *attempt });
             prepared = true;
         }
+        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Activity(row)))) = request
+            && let tasks::Line::RunBegan { fresh: why, .. } = &row.line
+        {
+            assert_eq!(*why, fresh, "the claim keeps why before the proof is replaced");
+            began = true;
+        }
     }
-    assert!(prepared, "window prepares a run");
-    assert_eq!(core.claiming.get(&1).unwrap().3, fresh, "preparation keeps why before the proof is replaced");
+    assert!(prepared && began, "window prepares and claims a run");
     assert_eq!(core.proofs.get(&1).unwrap().window.is_some(), resume);
     assert_eq!(core.proofs.get(&1).unwrap().endpoint, Some(1));
     assert_eq!(core.tasks.task(1).unwrap().tries, tries);

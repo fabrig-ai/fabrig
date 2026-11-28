@@ -291,6 +291,10 @@ pub enum Ask {
     Gather { task: u64, section: Token, budget: u32, deadline: Time },
     /// Cut a held section, answered by `Up::Sized` or `Up::Failed`.
     Cut { task: u64, section: Token, size: u32 },
+    /// Judgement: take what the workspace holds, answered by `Up::Claim`.
+    Claim { task: u64, attempt: u64, part: Token },
+    /// Notification: record the claimed attempt as writer of the workspace.
+    Claimed { task: u64, attempt: u64, part: Token },
     /// Release a section or workspace, planned or held; no answer.
     Drop { task: u64, part: Token },
 }
@@ -321,6 +325,12 @@ pub enum Up {
         task: u64,
         sections: Box<[Section]>,
         workspace: Workspace,
+    },
+    Claim {
+        task: u64,
+        attempt: u64,
+        part: Token,
+        taken: bool,
     },
     /// A section has been gathered or cut and is held at this size.
     Sized {

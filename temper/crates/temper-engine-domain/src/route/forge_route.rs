@@ -50,7 +50,7 @@ mod tier_route;
 pub(crate) use tier_route::start_tier_step;
 use tier_route::{describe_tier_effect, start_tier_run, tier_decision};
 
-pub(super) mod job_history;
+pub(crate) mod job_history;
 mod landing_route;
 pub(crate) use landing_route::Unavailable as LandingUnavailable;
 #[cfg(test)]
@@ -1311,6 +1311,57 @@ fn rerun_bound(domain: &Domain, project: u32) -> Option<u32> {
 
 /// Reconstruct the connector's provisional writer projection from the
 /// assignment only after the hub has durably admitted its writer slots.
+/// Take the forge names and holds in the same decision as the engine's claim.
+pub(super) fn claim_workspace(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    task: u64,
+    part: Token,
+) -> bool {
+    let Some(workspace) = domain.run_workspaces.get(&(task, part)) else { return false };
+    if workspace.names.is_empty() && workspace.designs.is_empty() {
+        return true;
+    }
+    let Some(resources) = claim_names(domain, &env.limits, task, &workspace.names, &workspace.designs) else {
+        return false;
+    };
+    let own_holds = workspace.own_holds.clone();
+    let mut out = Queue::uncapped();
+    let forge_env = super::environment_forge(env);
+    forge::step(&mut domain.forge, &forge_env, forge::Event::Names { task, resources }, &mut out);
+    for resource in own_holds {
+        forge::step(
+            &mut domain.forge,
+            &forge_env,
+            forge::Event::Hold { entry: 0, task, resource, from: None },
+            &mut out,
+        );
+    }
+    if super::refuse_forge_fit(domain) {
+        return false;
+    }
+    let mut claim = ClaimJudgement { task, taken: true };
+    outputs_judging(domain, env, decision, &mut out, Some(&mut claim));
+    claim.taken
+}
+
+pub(super) fn workspace_claimed(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    task: u64,
+    attempt: u64,
+    part: Token,
+) {
+    let workspace = &domain.run_workspaces.get(&(task, part)).expect("claimed forge workspace").workspace;
+    let (writes, designs, holders) =
+        claimed_writes(domain, env, task, workspace).expect("the claim retains its bounded forge writes");
+    if !writes.is_empty() || !designs.is_empty() {
+        super::forge_event(domain, env, decision, forge::Event::Claim { task, attempt, writes, designs, holders });
+    }
+}
+
 #[expect(clippy::type_complexity, reason = "the connector claim carries paired bounded names and ancestor holders")]
 pub(crate) fn claimed_writes(
     domain: &Domain,
@@ -4400,12 +4451,27 @@ fn change_decision_from_read(
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "one exhaustive connector output translation")]
 pub(crate) fn outputs(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
     out: &mut Queue<forge::Request>,
+) {
+    outputs_judging(domain, env, decision, out, None);
+}
+
+struct ClaimJudgement {
+    task: u64,
+    taken: bool,
+}
+
+#[expect(clippy::too_many_lines, reason = "one exhaustive connector output translation")]
+fn outputs_judging(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    out: &mut Queue<forge::Request>,
+    mut claim: Option<&mut ClaimJudgement>,
 ) {
     while let Some(request) = out.pop() {
         if let forge::Request::ChangeDecision { task, .. } | forge::Request::ReplayJudgement { task, .. } = &request {
@@ -4806,13 +4872,13 @@ pub(crate) fn outputs(
                 }
             }
             forge::Request::Taken { task, resource, by } => {
-                if admission_refused(domain, task) {
+                if admission_refused(domain, task, &mut claim) {
                     let words = holds::taken_words(domain, &resource, by);
                     holds::hold_as(domain, task, tasks::Hold::HoldsWaited, &words);
                 }
             }
             forge::Request::Refused { task } => {
-                if admission_refused(domain, task) {
+                if admission_refused(domain, task, &mut claim) {
                     holds::hold_as(
                         domain,
                         task,
@@ -4822,7 +4888,7 @@ pub(crate) fn outputs(
                 }
             }
             forge::Request::ResourceRefused { task, operation, resource, cause } => {
-                if admission_refused(domain, task) {
+                if admission_refused(domain, task, &mut claim) {
                     let words = holds::refused_words(domain, Some(task), operation, resource.as_ref(), cause);
                     match cause {
                         forge::RefusalCause::Limit { member, .. } => {
@@ -4847,7 +4913,7 @@ pub(crate) fn outputs(
                 );
                 super::diagnostics::emit(domain, crate::Fact::HeadRefused { task, words: words.clone() });
                 if let Some(task) = task
-                    && admission_refused(domain, task)
+                    && admission_refused(domain, task, &mut claim)
                 {
                     limit_holds::hold(
                         domain,
@@ -5339,9 +5405,11 @@ pub(crate) enum EffectFlight {
     },
 }
 
-fn admission_refused(domain: &mut Domain, task: u64) -> bool {
-    if domain.engine.core().claiming.contains_key(&task) {
-        domain.work.push(Work::Core(jig_domain_core::Event::ClaimRefused { task }));
+fn admission_refused(domain: &mut Domain, task: u64, claim: &mut Option<&mut ClaimJudgement>) -> bool {
+    if let Some(claim) = claim
+        && claim.task == task
+    {
+        claim.taken = false;
         return false;
     }
     let mut failed = None;

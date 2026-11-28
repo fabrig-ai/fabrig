@@ -466,8 +466,6 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::RunText { .. }
         | core::Event::Tasks(_)
         | core::Event::StartRecurring { .. }
-        | core::Event::ClaimPrepared { .. }
-        | core::Event::ClaimRefused { .. }
         | core::Event::ConnectorRepair { .. }
         | core::Event::PersonTask { .. }
         | core::Event::Period { .. }

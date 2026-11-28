@@ -110,7 +110,7 @@ pub(super) fn route_request(
         core::Request::Write(core::Write::Erase(key)) => write(domain, decision, Write::Erase(Key::Core(key))),
         core::Request::Held(held) => route_held(domain, env, decision, *held, work),
         core::Request::Now(now) => route_now(domain, env, *now, work),
-        core::Request::Ask { connector, ask } => route_core_ask(domain, env, decision, connector, ask),
+        core::Request::Ask { connector: _, ask } => route_core_ask(domain, ask),
         core::Request::ProjectMade { project } => hold(decision, Delivery::ProjectMade { project }),
     }
 }
@@ -134,6 +134,9 @@ fn route_held(
             .application_outcome(token)
             .expect("the connector retains every kept people token");
         hold(decision, Delivery::Application { to, number, outcome });
+    } else if let core::Held::Claimed(claimed) = held {
+        let event = crate::assemble::assemble(domain, *claimed);
+        crate::link::held(domain, env.now, decision, event);
     } else if let core::Held::Assign { channel, run, attempt, .. } = held {
         crate::link::held(domain, env.now, decision, jig_domain_hub_link::Event::Assign { channel, run, attempt });
     } else if let core::Held::SettledCall { to, call, .. } = held {
@@ -160,48 +163,7 @@ fn route_held(
     }
 }
 
-fn route_core_ask(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision<Write, Delivery>,
-    number: u16,
-    ask: core::Ask,
-) {
-    if let core::Ask::ClaimDone { task, attempt, kinds, version } = ask {
-        if number == 1 {
-            crate::link::held(
-                domain,
-                env.now,
-                decision,
-                jig_domain_hub_link::Event::Start { task, attempt, kinds, version },
-            );
-        }
-        return;
-    }
-    if let core::Ask::JobClaimed { task, attempt, kind, spec, deadline, result, grants, workspace } = ask {
-        if number == 1 {
-            take_workspaces(domain, task, &workspace);
-            crate::link::held(
-                domain,
-                env.now,
-                decision,
-                jig_domain_hub_link::Event::StartJob {
-                    job: jig_domain_hub_link::JobStart {
-                        task,
-                        attempt,
-                        workstream: task,
-                        kind,
-                        spec,
-                        deadline,
-                        result,
-                        grants,
-                        workspace: None,
-                    },
-                },
-            );
-        }
-        return;
-    }
+fn route_core_ask(domain: &mut Domain, ask: core::Ask) {
     if let core::Ask::Workers(workers) = ask {
         domain.now.push(crate::Request::Workers(workers));
         return;
@@ -255,49 +217,10 @@ fn route_now(domain: &mut Domain, env: &Env<Limits>, now: core::Now, work: &mut 
         core::Now::Undelivered { message, .. } => {
             drop(domain.hub_link.take_payload(message.words));
         }
-        core::Now::RunPrepared {
-            live,
-            task,
-            attempt,
-            conversation,
-            charter,
-            run,
-            messages,
-            transcript,
-            parts,
-            grants,
-            brief,
-            workspace,
-            ..
-        } => {
-            let answered = domain.engine.core().settled_calls(task, attempt);
-            take_workspaces(domain, task, &workspace);
-            crate::link::route(
-                domain,
-                env.now,
-                jig_domain_hub_link::Event::Prepared {
-                    assignment: crate::Assignment {
-                        parts,
-                        live,
-                        task,
-                        attempt,
-                        conversation,
-                        brief,
-                        charter,
-                        run,
-                        messages,
-                        transcript,
-                        answered,
-                        grants,
-                    },
-                },
-                work,
-            );
-        }
         core::Now::BriefFailed { task, failure } => {
             domain.brief_failures.push((task, failure));
         }
-        core::Now::RunPreparationFailed { task } | core::Now::DropAssignment { task } => {
+        core::Now::DropAssignment { task } => {
             drop(domain.hub_link.take_assignment(task));
         }
         core::Now::RestoreRefused => {
@@ -402,12 +325,6 @@ pub(crate) fn declaration(
         effects: effects.into_boxed(),
         projects_goals: true,
         plans: true,
-    }
-}
-
-fn take_workspaces(domain: &mut Domain, task: u64, workspace: &[jig::parts::PartRef]) {
-    for &part in workspace {
-        crate::numbered(domain, part.connector).take_workspace(task, part);
     }
 }
 

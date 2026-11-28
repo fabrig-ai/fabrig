@@ -120,9 +120,9 @@ pub use crate::{
         tasks_authority,
     },
     vocabulary::{
-        Ask, Assignment, Carried, CoreBriefBudgets, EscalationChoice, Event, Held, HoldingsRefusal, Limits, LinkNow,
-        NamedAction, Now, PayloadRefusal, ProposalChoice, PublicIndexLimits, Request, RetentionLimits, StepRefusal,
-        Timer, ToolKind, WatchRefusal, Write,
+        Ask, Assignment, Carried, Claimed, ClaimedRun, CoreBriefBudgets, EscalationChoice, Event, Held,
+        HoldingsRefusal, Limits, LinkNow, NamedAction, Now, PayloadRefusal, ProposalChoice, PublicIndexLimits, Request,
+        RetentionLimits, StepRefusal, Timer, ToolKind, WatchRefusal, Write,
     },
 };
 
@@ -268,7 +268,7 @@ pub struct Core {
     /// Restored claims not yet reported by a host.
     pub(crate) unreported_restored: Map<u64, u64>,
     /// Claims awaiting completion of their route: attempt and prepared offered kinds.
-    pub claiming: Map<u64, (u64, tasks::Reasons, Option<tasks::SessionEnd>, Option<tasks::Fresh>)>,
+    pub(crate) claiming: Map<u64, routing::run::claim::Pending>,
     /// Due task numbers. A deferred cold notes read waits for load room.
     pub(crate) due: Map<u64, bool>,
     /// Host adoption events held through startup.

@@ -523,11 +523,21 @@ fn a_repair_replaces_optional_core_sections_and_keeps_both_documents() {
             In::Connector(Connector(*connector), Up::Parts(parts::Up::Sized { task, section: *token, size: 1 })),
         );
     }
+    let Some(Out::Ask(connector, Ask::Parts(parts::Ask::Claim { task, attempt, part }))) = ready.pop() else {
+        panic!("the completed brief asks for the workspace judgement");
+    };
+    let mut ready = step(
+        &mut domain,
+        &env,
+        In::Connector(connector, Up::Parts(parts::Up::Claim { task, attempt, part, taken: true })),
+    );
     while let Some(output) = ready.pop() {
-        if let Out::Core(core::Request::Now(now)) = output
-            && let core::Now::RunPrepared { brief, .. } = *now
+        if let Out::Core(core::Request::Held(held)) = output
+            && let core::Held::Claimed(claimed) = *held
+            && let core::ClaimedRun::Agent { assignment, .. } = claimed.run
         {
-            let [brief::GatherPlaced::Core { kind: brief::Core::Task, .. }, sections @ ..] = brief.as_ref() else {
+            let [brief::GatherPlaced::Core { kind: brief::Core::Task, .. }, sections @ ..] = assignment.brief.as_ref()
+            else {
                 panic!("only optional core context is displaced")
             };
             assert_eq!(sections.len(), 4);
@@ -539,6 +549,75 @@ fn a_repair_replaces_optional_core_sections_and_keeps_both_documents() {
         }
     }
     panic!("run prepared with the placed brief");
+}
+
+#[test]
+fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
+    use crate::route::forge_route::RunWorkspace;
+    let (mut domain, mut env) = root(6, Box::new([]));
+    let task = make_agent(&mut domain, &env, tasks::Party::Deployment { project: 1 });
+    let plan = plan_from_engine(&mut domain, &env, task);
+    let attempt = plan.attempt;
+    let part = Token::new(7);
+    let connector = Connector(domain.config.forge_connector);
+    domain
+        .run_workspaces
+        .insert(
+            (task, part),
+            RunWorkspace {
+                size: 0,
+                workstream: task,
+                workspace: crate::ForgeWorkspace::default(),
+                writes: Box::new([]),
+                own_holds: Box::new([]),
+                designs: Box::new([]),
+                names: Box::new([forge::Name { forge: 1, repository: 1, what: forge::What::Repository }]),
+            },
+        )
+        .unwrap();
+    // The workspace was planned, but the forge cannot take another task's name.
+    env.limits.forge.tasks = 0;
+    let ask = step(
+        &mut domain,
+        &env,
+        In::Connector(
+            connector,
+            Up::Parts(parts::Up::Planned {
+                task,
+                sections: Box::new([]),
+                workspace: parts::Workspace::Items(parts::Items {
+                    token: part,
+                    size: 0,
+                    writes: Box::new([]),
+                    holds: Box::new([]),
+                    credentials: Box::new([]),
+                }),
+            }),
+        ),
+    );
+    route(&mut domain, &env, ask);
+    let Some(Work::Connector(source, Up::Parts(parts::Up::Claim { task: owner, attempt: named, part: token, taken }))) =
+        domain.work.pop()
+    else {
+        panic!("forge answers its judgement")
+    };
+    assert_eq!((source, owner, named, token), (connector, task, attempt, part));
+    assert!(!taken);
+    assert!(domain.work.is_empty(), "the refusal skips the ordinary hold route");
+    let answer =
+        step(&mut domain, &env, In::Connector(source, Up::Parts(parts::Up::Claim { task, attempt, part, taken })));
+    route(&mut domain, &env, answer);
+    let row = domain.engine.core().tasks.task(task).unwrap();
+    let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = row.phase else { panic!("preparation paused") };
+    let Some(tasks::RetryNotice::Refused { reason: Some(reason), .. }) = &row.retry_notice else {
+        panic!("claim refused")
+    };
+    assert_eq!(reason.as_ref(), b"claim: refused");
+    assert_eq!(row.attempt, 0);
+    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert!(domain.run_workspaces.is_empty());
+    assert!(domain.hub_link.assignment(task).is_none());
+    assert!(domain.engine.core().proofs.get(&task).is_none());
 }
 
 #[test]
@@ -628,6 +707,12 @@ fn gathered_document(handoff: DocumentHandoff) -> (crate::Assignment, u32) {
     assert!(domain.brief_document_titles.contains_key(&task));
     assert_eq!(domain.held_bytes(), 0, "gathered text is not yet charged to the assignment");
     route(&mut domain, &env, completed);
+    let Some(Work::Connector(source, answer @ Up::Parts(parts::Up::Claim { taken: true, .. }))) = domain.work.pop()
+    else {
+        panic!("forge takes its workspace");
+    };
+    let claimed = step(&mut domain, &env, In::Connector(source, answer));
+    route(&mut domain, &env, claimed);
     let assignment = crate::link::take_assignment(&mut domain, task).expect("prepared assignment");
     assert_eq!(domain.held_bytes(), crate::budget::section_bytes(&assignment.sections));
     assert!(domain.brief_document_titles.is_empty());

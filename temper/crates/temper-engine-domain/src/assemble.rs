@@ -7,10 +7,71 @@ use crate::route::{forge_route, forge_up};
 use alloc::boxed::Box;
 use jig_domain_brief::{GatherMissing, GatherPlaced};
 use jig_domain_contract::{Up, ops, parts};
+use jig_domain_core as core;
+use jig_domain_hub_link as hub;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Token, Writer};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
+
+pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> hub::Event {
+    let core::Claimed { task, attempt, workspace, run } = claimed;
+    let (workspace, workstream) = take_workspace(domain, task, &workspace);
+    match run {
+        core::ClaimedRun::Agent { mut assignment, saved, kinds, version } => {
+            for body in &assignment.transcript {
+                domain.hold_bytes(skein_lib::len_u64(body.len()));
+            }
+            for part in &assignment.parts {
+                domain.hold_bytes(skein_lib::len_u64(part.body.len()));
+            }
+            let mut records = List::with_capacity(domain.limits.call_records);
+            for row in &assignment.answered {
+                if let Some(answer) = crate::route::call_answer(domain, row.key) {
+                    records
+                        .push(crate::CallRecord { key: row.key, answer, settled: Some(row.call.clone()) })
+                        .expect("retained call bound");
+                }
+            }
+            let brief = ::core::mem::replace(&mut assignment.brief, Box::new([]));
+            let application_parts = crate::boundary::AssignmentParts {
+                sections: take_sections(domain, task, brief),
+                saved: forge_route::saved_tags(&saved, domain.config.forge_connector)
+                    .expect("task saved names were admitted by the root"),
+                workspace,
+                workstream,
+                answered: records.into_boxed(),
+            };
+            domain.assignment_parts.insert(task, application_parts).expect("one temper assignment per task");
+            hub::Event::Start { assignment, kinds, version, workstream }
+        }
+        core::ClaimedRun::Job { kind, spec, deadline, result, grants } => {
+            forge_route::job_history::claimed(domain, task, attempt, kind.0);
+            let workspace = if workspace.repositories.is_empty() {
+                None
+            } else {
+                let kept = crate::boundary::JobWorkspace { attempt, workspace, offered: false };
+                assert!(domain.job_workspaces.insert(task, kept).is_ok(), "one job assignment per task");
+                Some(Box::from(task.to_le_bytes().as_slice()))
+            };
+            hub::Event::StartJob {
+                job: hub::JobStart { task, attempt, workstream, kind, spec, deadline, result, grants, workspace },
+            }
+        }
+    }
+}
+
+fn take_workspace(domain: &mut Domain, task: u64, workspace: &[parts::PartRef]) -> (crate::ForgeWorkspace, u64) {
+    match workspace {
+        [] => (crate::ForgeWorkspace::default(), task),
+        [part] => {
+            assert_eq!(part.connector, domain.config.forge_connector, "only the forge plans a workspace");
+            let kept = domain.run_workspaces.remove(&(task, part.part)).expect("forge retains the claimed workspace");
+            (kept.workspace, kept.workstream)
+        }
+        [_, _, ..] => unreachable!("one workspace from the forge"),
+    }
+}
 
 pub(crate) fn gather(
     domain: &mut Domain,

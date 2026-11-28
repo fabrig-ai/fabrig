@@ -64,6 +64,7 @@ fn shared_slot_fixture() -> (Core, Limits) {
     let mut first = core.tasks.task(PREPARING).unwrap().clone();
     first.dependencies = Box::new([DEPENDENCY]);
     first.attempt = WINDOW.0;
+    core.counters.deployment.runs = WINDOW.0;
     let mut second = core.tasks.task(SECOND).unwrap().clone();
     second.spec.inputs = Box::new([INPUT]);
     let ledger = *core.tasks.funding(funder).unwrap();
@@ -187,7 +188,13 @@ fn two_preparations_share_one_load_slot_without_failing() {
             assert_no_failure(&now);
         }
     }
-    assert_both_preparing(&engine);
+    for task in [PREPARING, SECOND] {
+        let row = engine.core().tasks.task(task).unwrap();
+        let tasks::Phase::Active(tasks::Active::Claimed { .. }) = row.phase else {
+            panic!("both preparations can claim after the ordered reads");
+        };
+        assert_eq!(row.tries, tasks::Tries::NONE);
+    }
 }
 
 fn assert_both_preparing(engine: &Engine) {

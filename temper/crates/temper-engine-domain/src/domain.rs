@@ -101,7 +101,7 @@ pub struct Domain {
     pub(crate) restored_commits: Option<u64>,
     pub(crate) brief_connectors: Map<Token, BriefConnector>,
     pub(crate) brief_document_titles: Map<u64, Box<[Box<[u8]>]>>,
-    pub(crate) run_workspaces: Map<(u64, Token), crate::boundary::PreparedWorkspace>,
+    pub(crate) run_workspaces: Map<(u64, Token), forge_route::RunWorkspace>,
     pub(crate) waiting_workspaces: Map<u64, Box<jig_domain_contract::parts::Preparation>>,
     pub(crate) job_workspaces: Map<u64, crate::boundary::JobWorkspace>,
     pub(crate) push_claims: Map<u64, forge_route::push_admission::Claim>,

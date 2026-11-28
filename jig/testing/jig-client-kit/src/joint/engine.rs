@@ -198,6 +198,7 @@ pub fn held_event(held: core::Held) -> Option<Event> {
         | core::Held::PublicWait { .. }
         | core::Held::Applied { .. }
         | core::Held::SettledCall { .. }
+        | core::Held::Claimed(_)
         | core::Held::Assign { .. }
         | core::Held::Grant { .. }
         | core::Held::Relayed { .. }
@@ -255,9 +256,7 @@ pub fn now_event(now: core::Now) -> Option<Event> {
         | core::Now::NotesRefused { .. }
         | core::Now::NoteBusy { .. }
         | core::Now::DropAssignment { .. }
-        | core::Now::RunPreparationFailed { .. }
         | core::Now::BriefFailed { .. }
-        | core::Now::RunPrepared { .. }
         | core::Now::PartBusy { .. }
         | core::Now::RestoreRefused => return None,
     })

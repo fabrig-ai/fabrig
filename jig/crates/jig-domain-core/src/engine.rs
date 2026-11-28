@@ -99,6 +99,7 @@ pub fn append(mut requests: Queue<Request>, out: &mut Queue<Out>) {
                 | Held::Delivery { .. }
                 | Held::WatchEnded { .. }
                 | Held::SettledCall { .. }
+                | Held::Claimed(_)
                 | Held::Assign { .. }
                 | Held::ReadUsage { .. }
                 | Held::ReadList { .. }

@@ -311,7 +311,9 @@ fn documents(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, out: &mut 
         | parts::Ask::Abandon { .. }
         | parts::Ask::Gather { .. }
         | parts::Ask::Cut { .. }
-        | parts::Ask::Drop { .. } => return,
+        | parts::Ask::Drop { .. }
+        | parts::Ask::Claim { .. }
+        | parts::Ask::Claimed { .. } => return,
         parts::Ask::DropDocument { subject } => {
             domain.client_subjects.remove(&subject);
             domain.port.documents.remove(&subject);

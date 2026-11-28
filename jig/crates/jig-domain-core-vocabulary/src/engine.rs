@@ -53,6 +53,7 @@ impl In {
                     | parts::Up::Public { .. }
                     | parts::Up::Marked { .. }
                     | parts::Up::Planned { .. }
+                    | parts::Up::Claim { .. }
                     | parts::Up::Sized { .. }
                     | parts::Up::Failed { .. },
                 )

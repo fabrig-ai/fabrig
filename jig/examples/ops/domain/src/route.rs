@@ -268,7 +268,7 @@ pub(crate) fn core_request(
         core::Request::Write(core::Write::Erase(key)) => write(domain, decision, Write::Erase(Key::Core(key))),
         core::Request::Held(value) => core_held(domain, env, decision, *value, work),
         core::Request::Now(value) => core_now(domain, env, decision, *value, work),
-        core::Request::Ask { connector, ask } => core_ask(domain, env, decision, connector, ask, work),
+        core::Request::Ask { connector: _, ask } => core_ask(ask),
         core::Request::ProjectMade { project } => held(decision, Output::ProjectMade { project }),
     }
 }
@@ -316,6 +316,11 @@ fn core_held(
             .application_outcome(token)
             .expect("kept people token has its retained connector outcome");
         held(decision, Output::Application { to, outcome });
+        return;
+    }
+    if let core::Held::Claimed(claimed) = value {
+        let event = crate::assemble::assemble(*claimed);
+        crate::link::route(domain, env, decision, event, true, work);
         return;
     }
     if let core::Held::Assign { channel, run, attempt, .. } = value {
@@ -432,47 +437,7 @@ fn core_held(
 }
 
 // The remaining core asks are outside the connectors' port.
-fn core_ask(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision<Write, Output>,
-    number: u16,
-    ask: core::Ask,
-    work: &mut Queue<Work>,
-) {
-    let infrastructure = jig_ops_domain_connectors::connector(number) == Some(Connector::Infrastructure);
-    if let core::Ask::ClaimDone { task, attempt, kinds, version } = ask {
-        if infrastructure {
-            crate::link::route(domain, env, decision, LinkEvent::Start { task, attempt, kinds, version }, true, work);
-        }
-        return;
-    }
-    if let core::Ask::JobClaimed { task, attempt, kind, spec, deadline, result, grants, workspace } = ask {
-        if infrastructure {
-            assert!(workspace.is_empty(), "ops declares no workspace planner");
-            crate::link::route(
-                domain,
-                env,
-                decision,
-                LinkEvent::StartJob {
-                    job: jig_domain_hub_link::JobStart {
-                        task,
-                        attempt,
-                        workstream: task,
-                        kind,
-                        spec,
-                        deadline,
-                        result,
-                        grants,
-                        workspace: None,
-                    },
-                },
-                true,
-                work,
-            );
-        }
-        return;
-    }
+fn core_ask(ask: core::Ask) {
     if let core::Ask::Providers(_) | core::Ask::Workers(_) | core::Ask::Catalogue { .. } = ask {
         return;
     }
@@ -588,43 +553,8 @@ fn core_now(
             crate::link::route(domain, env, decision, jig_domain_hub_link::now(value), false, work);
         }
         core::Now::Undelivered { message, .. } => drop(domain.hub_link.take_payload(message.words)),
-        core::Now::RunPrepared {
-            live,
-            task,
-            attempt,
-            conversation,
-            charter,
-            run,
-            messages,
-            transcript,
-            grants,
-            brief,
-            ..
-        } => {
-            let budget = run.budget;
-            let assignment = jig_domain_hub_link::Assignment {
-                parts: Box::new([]),
-                charter,
-                live,
-                task,
-                attempt,
-                conversation,
-                run,
-                brief,
-                messages,
-                transcript,
-                grants,
-                answered: domain.engine.core().settled_calls(task, attempt),
-            };
-            if crate::assemble::assignment(domain, env, &assignment).is_some() {
-                domain.hub_link.keep_assignment(assignment);
-                work.push(Work::Core(core::Event::ClaimPrepared { task, attempt, budget }));
-            } else {
-                work.push(Work::Core(core::Event::ClaimRefused { task }));
-            }
-        }
         core::Now::BriefFailed { .. } => {}
-        core::Now::RunPreparationFailed { task } | core::Now::DropAssignment { task } => {
+        core::Now::DropAssignment { task } => {
             drop(domain.hub_link.take_assignment(task));
         }
         core::Now::RestoreRefused => {

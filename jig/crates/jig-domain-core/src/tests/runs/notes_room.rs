@@ -54,10 +54,10 @@ fn planned(out: &[Request]) -> List<u64> {
     // At most the fixture's two live tasks can finish their brief here.
     let mut tasks = List::with_capacity(TASKS);
     for request in out {
-        if let Request::Now(now) = request
-            && let Now::RunPrepared { task, .. } = now.as_ref()
+        if let Request::Held(held) = request
+            && let Held::Claimed(claimed) = held.as_ref()
         {
-            tasks.push(*task).expect("two fixture tasks");
+            tasks.push(claimed.task).expect("two fixture tasks");
         }
     }
     tasks
@@ -121,6 +121,7 @@ fn same_accounting(before: &tasks::TaskRecord, after: &tasks::TaskRecord) {
 fn four_ready() -> (Core, Limits) {
     let mut limits = limits();
     limits.tasks.tasks = 4;
+    limits.fleet.attempts = 4;
     limits.tasks.project_tasks = 4;
     limits.tasks.tree_tasks = 4;
     let mut core = core_with_limits(&limits);
@@ -165,8 +166,18 @@ fn finish_index(core: &mut Core, limits: &Limits, task: u64, mut owner: Token, p
     }
     assert_eq!(planned(&out).as_slice(), [task]);
     let after = core.tasks.task(task).expect("prepared task");
-    assert_eq!(after.phase, tasks::Phase::Active(tasks::Active::Preparing));
-    same_accounting(&before, after);
+    let mut claimed_spend = None;
+    for request in &out {
+        if let Some(assignment) = super::briefs::agent_assignment(request) {
+            assert_eq!(after.phase, tasks::Phase::Active(tasks::Active::Claimed { attempt: assignment.attempt }));
+            claimed_spend = Some(assignment.run.budget);
+        }
+    }
+    let mut expected = before;
+    expected.numbers.reserved = expected.numbers.reserved.checked_add(claimed_spend.expect("one claim")).unwrap();
+    assert!(after.attempt > expected.attempt);
+    expected.attempt = after.attempt;
+    same_accounting(&expected, after);
     out
 }
 
@@ -553,6 +564,7 @@ fn turn(number: u32) -> TranscriptRow {
 }
 
 fn previous_window(core: &mut Core, limits: &Limits, transient: u32, closed: bool) {
+    core.counters.deployment.runs = core.counters.deployment.runs.max(1);
     let mut proof = RunProof::claimed(FIRST, 1, 1, None, fleet::HostKind::Worker);
     proof.window = Some(CurrentWindow { attempt: 1, turn: 1, closed });
     core.proofs.insert(FIRST, proof).unwrap();
@@ -657,13 +669,13 @@ fn a_full_store_work_lane_does_not_delay_an_agent_without_a_window() {
         assert!(!core.loads.room(&limits));
         let out = prepare(&mut core, &limits, FIRST);
         assert!(preparation_loads(&out).is_empty());
-        assert_eq!(core.tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
+        let tasks::Phase::Active(tasks::Active::Claimed { .. }) = core.tasks.task(FIRST).unwrap().phase else {
+            panic!("a warm window claims without a load slot");
+        };
         assert!(core.due.is_empty());
-        assert!(core.contexts.contains_key(&FIRST));
+        assert!(!core.contexts.contains_key(&FIRST));
         for request in &out {
-            if let Request::Now(now) = request
-                && let Now::RunPrepared { task: FIRST, transcript, .. } = now.as_ref()
-            {
+            if let Some(Assignment { task: FIRST, transcript, .. }) = super::briefs::agent_assignment(request) {
                 assert!(transcript.is_empty(), "a run without a saved window carries no transcript");
             }
         }

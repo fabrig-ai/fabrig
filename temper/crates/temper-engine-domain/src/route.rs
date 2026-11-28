@@ -38,8 +38,8 @@ pub(crate) mod trials;
 pub(crate) mod ways;
 use crate::assemble::take_payload;
 use crate::boundary::{
-    Call, EscalationChoice, Event, ForgeWorkspace, MessageForm, Payload, PreparedWorkspace, ProposalChoice,
-    ProposedAction, Request, Tool, Work,
+    Call, EscalationChoice, Event, ForgeWorkspace, MessageForm, Payload, ProposalChoice, ProposedAction, Request, Tool,
+    Work,
 };
 use crate::domain::{
     Domain, close, emit, forge_release_ending, internal, journal_outputs, now, route, save, step_released,
@@ -554,7 +554,7 @@ fn route_engine_with_job(
                 let replaced = save(decision, &env.limits, Write::Erase(Key::Core(key)));
                 domain.release_bytes(replaced, "erased write's turn body was held");
             }
-            core::Request::Ask { connector, ask } => asks::application(domain, env, decision, connector, ask),
+            core::Request::Ask { connector: _, ask } => asks::application(domain, env, decision, ask),
             core::Request::Held(output) => {
                 let Some(output) = making::held(domain, *output) else { continue };
                 if let core::Held::PublicRead { reply, answer } = output {

@@ -262,21 +262,25 @@ fn a_refused_claim_keeps_the_conversation_for_the_next_resume() {
     let root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(saved))) = &world.store.rows[&key] else {
         panic!("durable proof")
     };
-    let limits = jig_test_profile::limits().core;
-    let mut core =
-        jig_test_profile::new_core(jig_test_profile::config(120).core, &limits).expect("fixture core configuration");
-    core.replaced.insert(task, saved.clone()).expect("one durable replacement");
-    let mut pending = saved.clone();
-    pending.attempt += 1;
-    pending.conversation = pending.attempt;
-    core.proofs.insert(task, pending.clone()).expect("one pending proof");
-    core.claiming.insert(task, (pending.attempt, tasks::Reasons::ALL, None, None)).expect("one pending claim");
-    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits };
-    let _decision = core::step(&mut core, &env, core::Event::ClaimRefused { task });
-    assert_eq!(core.proofs.get(&task), Some(saved));
-    assert!(core.replaced.is_empty());
-    core.begin_transcript(task, saved.attempt, saved.window.map(|window| (window.attempt, window.turn)));
-    assert_eq!(core.transcripts.get(&task).expect("next resume").from, saved.conversation);
+    let saved = saved.clone();
+    world.domain.refuse_next_claim();
+    world.say(122);
+    let retry = world.domain.core().tasks.task(task).expect("paused chat");
+    assert_eq!(retry.attempt, saved.attempt);
+    assert!(matches!(retry.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
+    assert_eq!(retry.tries, tasks::Tries::NONE);
+    assert_eq!(world.domain.core().proofs.get(&task), Some(&saved));
+    assert!(world.domain.core().replaced.is_empty());
+    let root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(kept))) = &world.store.rows[&key] else {
+        panic!("refusal keeps the durable proof")
+    };
+    assert_eq!(kept, &saved);
+    let deadline = world.domain.core().tasks.next_deadline().expect("claim retry timer");
+    world.advance(deadline.saturating_since(world.clocks().0));
+    let resumed = world.assigned.as_ref().expect("next resume");
+    assert!(resumed.attempt > saved.attempt);
+    assert_eq!(resumed.conversation, saved.conversation);
+    assert!(resumed.transcript.iter().any(|turn| turn.as_ref() == b"durable conversation"));
 }
 
 #[test]

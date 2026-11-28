@@ -441,6 +441,10 @@ impl Domain {
         self.first.script_plans();
     }
 
+    pub const fn refuse_next_claim(&mut self) {
+        self.first.refuse_next_claim();
+    }
+
     /// Fail each brief assembly until the world clears the script.
     pub fn script_brief_failure(&mut self, failure: Option<jig_domain_brief::GatherFailure>) {
         self.first.script_brief_failure(failure);
@@ -1224,6 +1228,7 @@ fn hold(decision: &mut Decision<Write, Delivery>, value: Delivery) {
 
 // The translations below are deliberately exhaustive: a new boundary variant
 // must make the testing application say how it crosses its root.
+mod assemble;
 mod client_documents;
 pub mod link;
 mod messages;

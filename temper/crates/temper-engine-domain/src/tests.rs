@@ -861,7 +861,6 @@ fn a_program_sign_out_counts_its_retained_worker_failures() {
 
 #[test]
 fn a_conversations_prepared_text_ask_reaches_its_assignment() {
-    use crate::boundary::PreparedWorkspace;
     use crate::route::forge_route::RunWorkspace;
     use jig_domain_contract::parts::PartRef;
     use jig_domain_core as core;
@@ -873,44 +872,50 @@ fn a_conversations_prepared_text_ask_reaches_its_assignment() {
         .run_workspaces
         .insert(
             (fixture.task, workspace_token),
-            PreparedWorkspace {
-                workspace: RunWorkspace {
-                    size: 0,
-                    workspace: crate::ForgeWorkspace::default(),
-                    workstream: fixture.task,
-                    writes: Box::new([]),
-                    names: Box::new([]),
-                    designs: Box::new([]),
-                    own_holds: Box::new([]),
-                },
-                claim_names: Box::new([]),
+            RunWorkspace {
+                size: 0,
+                workspace: crate::ForgeWorkspace::default(),
+                workstream: fixture.task,
+                writes: Box::new([]),
+                names: Box::new([]),
+                designs: Box::new([]),
+                own_holds: Box::new([]),
             },
         )
         .unwrap();
     let mut requests = Queue::with_capacity(1);
-    requests.push(core::Request::Now(Box::new(core::Now::RunPrepared {
-        workspace: Box::new([PartRef { connector: domain.config.forge_connector, part: workspace_token, size: 0 }]),
-        parts: Box::new([jig_domain_link::KeptPart {
-            attempt: 1,
-            turn: 2,
-            thread: 0,
-            call: 0,
-            kind: jig_domain_link::PartKind::Answer,
-            body: b"parts".as_slice().into(),
-        }]),
+    let connector = domain.config.forge_connector;
+    requests.push(core::Request::Held(Box::new(core::Held::Claimed(Box::new(core::Claimed {
+        workspace: Box::new([PartRef { connector, part: workspace_token, size: 0 }]),
         task: fixture.task,
         attempt: fixture.attempt,
-        conversation: fixture.conversation,
-        live: core::LiveAsk { text: true, reasoning: false, input: false },
-        charter: fixture.charter,
-        run: fixture.run,
-        messages: Box::new([]),
-        saved: Box::new([]),
-        transcript: Box::new([]),
-        answered: Box::new([]),
-        grants: Box::new([]),
-        brief: Box::new([]),
-    })));
+        run: core::ClaimedRun::Agent {
+            assignment: Box::new(core::Assignment {
+                task: fixture.task,
+                attempt: fixture.attempt,
+                conversation: fixture.conversation,
+                live: core::LiveAsk { text: true, reasoning: false, input: false },
+                charter: fixture.charter,
+                run: fixture.run,
+                messages: Box::new([]),
+                transcript: Box::new([]),
+                answered: Box::new([]),
+                grants: Box::new([]),
+                parts: Box::new([jig_domain_link::KeptPart {
+                    attempt: 1,
+                    turn: 2,
+                    thread: 0,
+                    call: 0,
+                    kind: jig_domain_link::PartKind::Answer,
+                    body: b"parts".as_slice().into(),
+                }]),
+                brief: Box::new([]),
+            }),
+            saved: Box::new([]),
+            kinds: jig_domain_fleet::Kinds::Workers,
+            version: jig_domain_fleet::Version { charter: fixture.charter, revision: 1 },
+        },
+    })))));
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
     let assignment = domain.hub_link.assignment(fixture.task).expect("prepared assignment");

@@ -3,7 +3,7 @@
 
 use crate::vocabulary::connector_ask;
 use crate::{
-    Core, Event, Limits, Now, Request, RunCharter, RunProof,
+    Assignment, ClaimedRun, Core, Event, Limits, Now, Request, RunCharter, RunProof,
     engine::store,
     routing::{NoteRoute, Work},
 };
@@ -13,7 +13,7 @@ use jig_domain_brief as brief;
 use jig_domain_contract as contract;
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, List, Queue, ReplyTo, Token};
+use skein_lib::{Env, List, Queue, ReplyTo};
 
 pub(crate) fn begin(core: &mut Core, task: u64) -> Option<u64> {
     let attempt = crate::fresh(&mut core.counters, crate::Family::Run)?;
@@ -32,15 +32,14 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
     let mut out = Queue::uncapped();
     let Some(context) = core.contexts.get(&task).cloned() else {
         super::briefs::release(core, task, &mut out);
-        out.push(Request::Now(Box::new(Now::RunPreparationFailed { task })));
         return out;
     };
     drop(core.dependency_results.remove(&task));
-    let Some(workspace) = core.brief_workspaces.get_mut(&task) else { return out };
+    let Some(workspace) = core.brief_workspaces.get(&task) else { return out };
     if workspace.unprepared {
         return hold(core, work, task, tasks::Hold::Effects);
     }
-    let writes = core::mem::replace(&mut workspace.writes, Box::new([]));
+    let writes = workspace.writes.clone();
     let attempt = *core.preparation_attempts.get(&task).expect("workspace owns a preparation attempt");
     drop(core.workspace_credentials.remove(&task));
     let Some(current) = super::parts::preparation_facts(core, &context) else {
@@ -181,7 +180,6 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         Box::new([])
     };
     let turns = if resume { core.resumed_turns(transcript) } else { Box::new([]) };
-    let answered = answered_calls(core, task, attempt, env.limits.call_records);
     let mut policy = allowance.choice.policy;
     let mut sources = List::with_capacity(tasks::MODELS.checked_add(1).expect("main source"));
     let mut models = List::with_capacity(tasks::MODELS.checked_add(1).expect("main model"));
@@ -224,11 +222,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         authority: context.authority,
         budget: allowance.spend,
     };
-    assert!(
-        core.claiming.insert(task, (attempt, offered, session_end, fresh)) == Ok(None),
-        "one pending claim per task"
-    );
-    out.push(Request::Now(Box::new(Now::RunPrepared {
+    let assignment = Box::new(Assignment {
         live: crate::LiveAsk {
             text: core.tasks.task(task).expect("live task").flags.conversation,
             reasoning: false,
@@ -240,45 +234,20 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         charter: core.charter_of(task).number,
         run: Box::new(run),
         messages,
-        saved: context.saved,
         transcript: turns,
         parts,
-        answered,
+        answered: Box::new([]),
         grants: grants.into_boxed(),
-        brief: super::briefs::take_complete(core, task),
-        workspace: core::mem::replace(
-            &mut core.brief_workspaces.get_mut(&task).expect("prepared workspace").parts,
-            Box::new([]),
-        ),
-    })));
-    out
-}
-
-fn answered_calls(core: &Core, task: u64, attempt: u64, limit: u32) -> Box<[crate::CallKey]> {
-    let mut answered = List::with_capacity(limit);
-    let mut after = None;
-    for _ in 0..core.call_parts.len() {
-        let mut next = None;
-        for (&key, _) in &core.call_parts {
-            if key.task == task
-                && key.attempt < attempt
-                && match after {
-                    Some(previous) => key > previous,
-                    None => true,
-                }
-                && match next {
-                    Some(previous) => key < previous,
-                    None => true,
-                }
-            {
-                next = Some(key);
-            }
-        }
-        let Some(key) = next else { break };
-        answered.push(key).expect("retained call bound");
-        after = Some(key);
-    }
-    answered.into_boxed()
+        brief: Box::new([]),
+    });
+    let version = core.charter_version(task).expect("agent charter version");
+    let kinds = match allowance.choice.placement.kind {
+        jig_domain_fleet::HostKind::Engine => jig_domain_fleet::Kinds::Engine,
+        jig_domain_fleet::HostKind::Worker => jig_domain_fleet::Kinds::Workers,
+    };
+    let run = ClaimedRun::Agent { assignment, saved: context.saved, kinds, version };
+    let pending = super::claim::Pending::new(attempt, offered, session_end, fresh, run);
+    super::claim::begin(core, env, work, task, pending)
 }
 
 pub(crate) fn start_messages(inbox: Box<[tasks::Word]>, most: u32, offered: tasks::Reasons) -> Box<[tasks::Word]> {
@@ -321,7 +290,6 @@ pub(super) fn hold(core: &mut Core, work: &mut Queue<Work>, task: u64, why: task
     let mut out = Queue::uncapped();
     clear_failed_preparation(core, task, &mut out);
     work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task, why })));
-    out.push(Request::Now(Box::new(Now::RunPreparationFailed { task })));
     out
 }
 
@@ -336,11 +304,10 @@ pub(super) fn wait_for_readiness(
     wait_for_preparation(core, work, task)
 }
 
-fn wait_for_preparation(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queue<Request> {
+pub(super) fn wait_for_preparation(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queue<Request> {
     let mut out = Queue::uncapped();
     clear_failed_preparation(core, task, &mut out);
     work.push(Work::Event(Event::Tasks(tasks::Event::PreparationWaiting { task })));
-    out.push(Request::Now(Box::new(Now::RunPreparationFailed { task })));
     out
 }
 
@@ -701,7 +668,6 @@ pub(crate) fn route_preparation_failed(
     clear_failed_preparation(core, task, &mut out);
     let event = preparation_failure(task, failure, &mut out);
     work.push(Work::Event(Event::Tasks(event)));
-    out.push(Request::Now(Box::new(Now::RunPreparationFailed { task })));
     out
 }
 
@@ -730,127 +696,6 @@ pub(crate) fn preparation_failure(task: u64, failure: brief::GatherFailure, out:
             tasks::Event::PreparationCounted { task, class: tasks::Class::Permanent, reason }
         }
     }
-}
-
-/// Check the next durable claim against live worker claims, including those
-/// whose fleet handoff trails their commit. The same claims must fit at a cold start.
-pub(crate) fn claim_fits(core: &Core, task: u64, attempt: u64) -> bool {
-    match core.claiming.get(&task) {
-        Some((prepared, ..)) if *prepared == attempt => {}
-        Some(_) | None => return true,
-    }
-    if core.workers_in_process
-        || core.proofs.get(&task).expect("prepared claim proof").host == jig_domain_fleet::HostKind::Engine
-    {
-        return true;
-    }
-    let mut held = 0_u32;
-    for (number, proof) in &core.proofs {
-        if proof.host == jig_domain_fleet::HostKind::Worker
-            && let Some(row) = core.tasks.task(*number)
-            && tasks::run_attempt(&row.phase).is_some()
-        {
-            held = held.checked_add(1).expect("bounded live tasks");
-        }
-    }
-    held < core.restart_attempts
-}
-
-pub(crate) fn route_claim_refused(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queue<Request> {
-    let mut out = Queue::uncapped();
-    if core.claiming.remove(&task).is_some() {
-        clear_failed_preparation(core, task, &mut out);
-        core.restore_replaced_proof(task);
-        out.push(Request::Now(Box::new(Now::DropAssignment { task })));
-        let event = preparation_failure(task, claim_failure(), &mut out);
-        work.push(Work::Event(Event::Tasks(event)));
-    }
-    out
-}
-
-fn claim_failure() -> brief::GatherFailure {
-    brief::GatherFailure {
-        fate: brief::GatherFate::Capacity,
-        section: b"claim",
-        words: Box::from(b"refused".as_slice()),
-    }
-}
-
-pub(crate) fn route_claim_prepared(
-    core: &mut Core,
-    env: &Env<Limits>,
-    work: &mut Queue<Work>,
-    task: u64,
-    attempt: u64,
-    budget: u64,
-) -> Queue<Request> {
-    if let Some(&(prepared, offered, session_end, fresh)) = core.claiming.get(&task)
-        && prepared == attempt
-    {
-        let mut reasons = tasks::Reasons::FIRST;
-        if let Some(context) = core.contexts.remove(&task) {
-            reasons = context.reasons;
-            let valid = match super::parts::preparation_facts(core, &context) {
-                Some(current) => match core.run_admission(&current, env.wall, Box::new([])) {
-                    crate::RunAdmission::Allow(allowance) => {
-                        let proof = core.proofs.get(&task).expect("pending proof");
-                        allowance.spend == budget
-                            && allowance.choice.accounts == proof.accounts
-                            && Some(allowance.choice.placement.channel) == proof.placement
-                    }
-                    crate::RunAdmission::Wait(_) | crate::RunAdmission::Hold(_) => false,
-                },
-                None => false,
-            };
-            if !valid {
-                let _: Option<(u64, tasks::Reasons, Option<tasks::SessionEnd>, Option<tasks::Fresh>)> =
-                    core.claiming.remove(&task);
-                core.restore_replaced_proof(task);
-                work.push(Work::Event(Event::Tasks(tasks::Event::PreparationWaiting { task })));
-                let mut out = Queue::uncapped();
-                super::briefs::release(core, task, &mut out);
-                out.push(Request::Now(Box::new(Now::DropAssignment { task })));
-                return out;
-            }
-        }
-
-        let earlier_transcript = match core.proofs.get(&task) {
-            Some(proof) => proof.conversation != attempt,
-            None => false,
-        };
-        let turned = match core.tasks.task(task) {
-            Some(row) => row.ever_turned,
-            None => false,
-        };
-        let resumed = earlier_transcript && turned;
-        let writes = match core.brief_workspaces.get_mut(&task) {
-            Some(workspace) => core::mem::replace(&mut workspace.holds, Box::new([])),
-            None => Box::new([]),
-        };
-        let mut out = Queue::uncapped();
-        super::briefs::release(core, task, &mut out);
-        work.push(Work::Event(Event::Tasks(tasks::Event::Claim {
-            session_end,
-            offered,
-            reasons,
-            account: match core.proofs.get(&task) {
-                Some(proof) => match proof.accounts.first() {
-                    Some(binding) => Some(binding.account),
-                    None => None,
-                },
-                None => None,
-            },
-            reply_to: ReplyTo::new(Token::new(task)),
-            task,
-            attempt,
-            resumed,
-            fresh,
-            budget,
-            writes,
-        })));
-        return out;
-    }
-    Queue::uncapped()
 }
 
 pub(crate) fn transcript_loaded(

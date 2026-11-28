@@ -35,7 +35,8 @@ pub(crate) struct Port {
     documents: Map<Token, crate::ClientDocument>,
     parts: Option<Queue<parts::PartsAsk>>,
     brief_failure: Option<parts::Failure>,
-    workspaces: Map<u64, Token>,
+    workspaces: Map<u64, WorkspacePart>,
+    refuse_claim: bool,
     plans: Map<u64, PendingPlan>,
     scripted_plans: Option<Queue<Event>>,
     releases: Option<Queue<u32>>,
@@ -57,6 +58,7 @@ impl Port {
             parts: None,
             brief_failure: None,
             workspaces: Map::with_capacity(limits.tasks),
+            refuse_claim: false,
             plans: Map::with_capacity(limits.tasks),
             scripted_plans: None,
             releases: None,
@@ -108,10 +110,24 @@ impl Domain {
         self.port.scripted_plans.as_mut()?.pop()
     }
 
-    /// The test host needs no workspace bytes from the resource checks.
-    pub fn take_workspace(&mut self, task: u64, part: parts::PartRef) {
-        assert_eq!(part.size, 0, "the test host takes no workspace bytes");
-        assert_eq!(self.port.workspaces.remove(&task), Some(part.part), "take the named workspace once");
+    /// Refuse the next workspace claim, planning an empty workspace if needed.
+    pub const fn refuse_next_claim(&mut self) {
+        self.port.refuse_claim = true;
+    }
+
+    pub fn keep_workspace(&mut self, task: u64, part: Token, items: Box<[u8]>) {
+        let kept = WorkspacePart { part, items };
+        assert!(
+            self.port.workspaces.insert(task, kept).expect("one workspace per task").is_none(),
+            "a workspace is taken or dropped before its replacement"
+        );
+    }
+
+    pub fn take_workspace(&mut self, task: u64, part: parts::PartRef) -> Box<[u8]> {
+        let kept = self.port.workspaces.remove(&task).expect("take the named workspace once");
+        assert_eq!(kept.part, part.part, "workspace take names the retained token");
+        assert_eq!(skein_lib::len_u64(kept.items.len()), u64::from(part.size), "workspace take names its size");
+        kept.items
     }
 
     /// Delay selected observations, never the judgement that names the holdings.
@@ -565,16 +581,31 @@ fn part_ask(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, raw: &mut Q
             drop(domain.port.plans.remove(&task));
             return;
         }
+        parts::Ask::Claim { task, attempt, part } => {
+            let retained =
+                if let Some(workspace) = domain.port.workspaces.get(&task) { workspace.part == part } else { false };
+            let taken = retained && !core::mem::replace(&mut domain.port.refuse_claim, false);
+            out.push(Out::Up(jig::Up::Parts(parts::Up::Claim { task, attempt, part, taken })));
+            return;
+        }
         parts::Ask::Drop { task, part } => {
-            if domain.port.workspaces.get(&task) == Some(&part) {
+            if let Some(workspace) = domain.port.workspaces.get(&task)
+                && workspace.part == part
+            {
                 let _previous = domain.port.workspaces.remove(&task);
             }
             return;
         }
-        parts::Ask::Cut { .. } => return,
+        parts::Ask::Claimed { .. } | parts::Ask::Cut { .. } => return,
         parts::Ask::DropDocument { subject } => Event::DocumentForget { subject },
     };
     crate::step_system(domain, env, event, raw);
+}
+
+#[derive(Hash, Debug)]
+struct WorkspacePart {
+    part: Token,
+    items: Box<[u8]>,
 }
 
 #[derive(Debug)]
@@ -601,7 +632,9 @@ fn plan(domain: &mut Domain, env: &Env<Limits>, preparation: &parts::Preparation
         None => Box::<[parts::Section]>::from([]),
     };
     let workspace = match plan_items(domain, &env.limits, preparation, out) {
-        Some(items) if items.writes.is_empty() && items.credentials.is_empty() => parts::Workspace::None,
+        Some(items) if !domain.port.refuse_claim && items.writes.is_empty() && items.credentials.is_empty() => {
+            parts::Workspace::None
+        }
         Some(items) => parts::Workspace::Items(items),
         None => parts::Workspace::Unprepared,
     };
@@ -619,10 +652,7 @@ fn plan(domain: &mut Domain, env: &Env<Limits>, preparation: &parts::Preparation
 
 fn answer_plan(domain: &mut Domain, task: u64, plan: PendingPlan, out: &mut Queue<Out>) {
     if let parts::Workspace::Items(items) = &plan.workspace {
-        assert!(
-            domain.port.workspaces.insert(task, items.token).expect("one workspace per task").is_none(),
-            "a workspace is taken or dropped before its replacement"
-        );
+        domain.keep_workspace(task, items.token, Box::new([]));
     }
     let PendingPlan { sections, workspace, .. } = plan;
     out.push(Out::Up(jig::Up::Parts(parts::Up::Planned { task, sections, workspace })));

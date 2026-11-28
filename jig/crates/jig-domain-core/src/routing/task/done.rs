@@ -21,11 +21,7 @@ pub(crate) fn done(
     let token = reply_to.into_token();
     match core.land_task(token) {
         Some(flight) => complete(core, env, flight, pending, out),
-        None => {
-            if let Some((attempt, _offered, _session_end, _fresh)) = core.claiming.remove(&token.raw()) {
-                core.claim_done(token.raw(), attempt, out);
-            }
-        }
+        None => crate::routing::run::claim::done(core, token.raw(), out),
     }
 }
 

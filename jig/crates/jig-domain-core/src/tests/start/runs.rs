@@ -179,7 +179,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
         let _action = core.start_done(&env, Phase::AdoptRuns, &mut out);
         open(&mut core, &env, &mut out);
 
-        // The root has prepared another claim, but has not handed it to the fleet.
+        // The engine is making another claim, before any fleet handoff.
         crate::tests::send_task(
             &mut core,
             &env.limits,
@@ -188,8 +188,73 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
         core.proofs
             .insert(DUE, RunProof::claimed(DUE, ATTEMPT, ATTEMPT, None, fleet::HostKind::Worker))
             .expect("pending proof");
-        core.claiming.insert(DUE, (ATTEMPT, tasks::Reasons::ALL, None, None)).expect("pending claim");
-        let mut writes = crate::step(&mut core, &env, Event::ClaimPrepared { task: DUE, attempt: ATTEMPT, budget: 1 });
+        let context = core.tasks.run_context(DUE).expect("prepared task context");
+        let version = core.charter_version(DUE).unwrap();
+        let run = crate::RunCharter {
+            revision: version.revision,
+            ended_by: context.ended_by,
+            sources: Box::new([]),
+            accounts: Box::new([]),
+            placement: fleet::PlacementConstraint { channel: Token::new(7), kind: fleet::HostKind::Worker },
+            policy: core.charter_of(DUE).policy.clone(),
+            contract: context.contract,
+            authority: context.authority,
+            budget: 1,
+        };
+        let assignment = Box::new(crate::Assignment {
+            task: DUE,
+            attempt: ATTEMPT,
+            conversation: ATTEMPT,
+            charter: version.charter,
+            live: crate::LiveAsk { text: false, reasoning: false, input: false },
+            run: Box::new(run),
+            brief: Box::new([]),
+            messages: Box::new([]),
+            transcript: Box::new([]),
+            parts: Box::new([]),
+            answered: Box::new([]),
+            grants: Box::new([]),
+        });
+        let pending = crate::routing::run::claim::Pending::new(
+            ATTEMPT,
+            tasks::Reasons::ALL,
+            None,
+            None,
+            crate::ClaimedRun::Agent { assignment, saved: context.saved, version, kinds: fleet::Kinds::Workers },
+        );
+        core.brief_workspaces
+            .insert(
+                DUE,
+                crate::routing::run::briefs::Workspace {
+                    parts: Box::new([]),
+                    holds: Box::new([]),
+                    credentials: Box::new([]),
+                    writes: Box::new([]),
+                    unprepared: false,
+                },
+            )
+            .expect("pending workspace");
+        core.brief_sections
+            .insert(DUE, crate::routing::run::briefs::Sections::Complete(Box::new([])))
+            .expect("pending brief");
+        core.claiming.insert(DUE, pending).expect("pending claim");
+        let mut writes = crate::step(
+            &mut core,
+            &env,
+            Event::Tasks(tasks::Event::Claim {
+                task: DUE,
+                attempt: ATTEMPT,
+                budget: 1,
+                session_end: None,
+                offered: tasks::Reasons::ALL,
+                reasons: tasks::Reasons::FIRST,
+                account: None,
+                reply_to: skein_lib::ReplyTo::new(Token::new(DUE)),
+                resumed: false,
+                fresh: None,
+                writes: Box::new([]),
+            }),
+        );
         assert_eq!(core.tasks.task(DUE).expect("prepared task").tries, tasks::Tries::NONE);
 
         // Apply the writer's records to a cold image, not its in-memory task state.

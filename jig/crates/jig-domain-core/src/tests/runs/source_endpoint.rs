@@ -188,11 +188,12 @@ fn prepare(core: &mut Core, limits: &Limits) -> (Box<RunCharter>, Box<[Grant]>) 
     core.begin_transcript(TASK, 0, None);
     let out = super::briefs::plan_fixture(core, limits, TASK);
     for request in out {
-        if let Request::Now(now) = request
-            && let Now::RunPrepared { run, grants, attempt, .. } = *now
+        if let Request::Held(held) = request
+            && let Held::Claimed(claimed) = *held
+            && let ClaimedRun::Agent { assignment, .. } = claimed.run
         {
-            assert!(core.claim_bindings_usable(TASK, attempt));
-            return (run, grants);
+            assert!(core.claim_bindings_usable(TASK, claimed.attempt));
+            return (assignment.run, assignment.grants);
         }
     }
     panic!("run prepared");

@@ -33,10 +33,7 @@ use crate::{
             calls::{named_action, route_named_answer, route_refused_payload},
             delegation::{delegate, route_period, route_start_recurring},
             payloads::{route_answer_payload, route_turn_payload},
-            preparation::{
-                plan_brief, route_activate, route_claim_prepared, route_claim_refused, route_preparation_failed,
-                start_brief, workspace_ready,
-            },
+            preparation::{plan_brief, route_activate, route_preparation_failed, start_brief, workspace_ready},
         },
         task::{route_connector_repair, route_person_task, route_tasks, tag_task_outputs},
         view::routes::{open, route_view},
@@ -585,14 +582,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             core.settling = true;
             stopping::empty()
         }
-        Event::ClaimPrepared { .. }
-        | Event::ClaimRefused { .. }
-        | Event::StartRecurring { .. }
-        | Event::Period { .. }
-            if core.settling =>
-        {
-            stopping::empty()
-        }
+        Event::StartRecurring { .. } | Event::Period { .. } if core.settling => stopping::empty(),
         Event::Stopping => stopping::start(core, env),
         Event::Act { reply_to, connector, key, act, carried } => party::deployment_acts::start(
             core,
@@ -679,8 +669,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Event::StartRecurring { project, authority, template } => {
             route_start_recurring(core, work, project, authority, template)
         }
-        Event::ClaimPrepared { task, attempt, budget } => route_claim_prepared(core, env, work, task, attempt, budget),
-        Event::ClaimRefused { task } => route_claim_refused(core, work, task),
         Event::PersonTask { seed, executor, llm, spec, contract } => {
             route_person_task(core, work, seed, executor, llm, spec, contract)
         }

@@ -124,20 +124,10 @@ pub(crate) fn writer_waiting(
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Request>,
 ) {
-    if core.claiming.remove(&task).is_some() {
-        crate::routing::run::briefs::release(core, task, out);
-        core.restore_replaced_proof(task);
-        out.push(Request::Now(Box::new(Now::DropAssignment { task })));
+    if crate::routing::run::claim::discard(core, task, out) {
         let mut follow = Queue::uncapped();
-        let event = crate::routing::run::preparation::preparation_failure(
-            task,
-            jig_domain_brief::GatherFailure {
-                fate: jig_domain_brief::GatherFate::Capacity,
-                section: b"claim",
-                words: Box::from(b"refused".as_slice()),
-            },
-            out,
-        );
+        let event =
+            crate::routing::run::preparation::preparation_failure(task, crate::routing::run::claim::failure(), out);
         crate::routing::step::step_tasks(core, env, event, &mut follow);
         for _ in 0..follow.len() {
             pending.push(follow.pop().expect("writer wait output count"));

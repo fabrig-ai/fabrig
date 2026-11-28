@@ -69,25 +69,6 @@ pub enum Ask {
     Catalogue {
         models: Box<[crate::settings::CatalogueModel]>,
     },
-
-    /// Complete a prepared claim through the connector that owns its writes.
-    ClaimDone {
-        task: u64,
-        attempt: u64,
-        kinds: fleet::Kinds,
-        version: fleet::Version,
-    },
-    /// Start a claimed job after its decision is durable (jig/docs/design/domain/engine/executors.md, 5).
-    JobClaimed {
-        task: u64,
-        attempt: u64,
-        kind: jig_domain_link::JobKind,
-        spec: Box<[u8]>,
-        deadline: skein_lib::Duration,
-        result: u32,
-        grants: Box<[jig_domain_link::Grant]>,
-        workspace: Box<[jig_domain_contract::parts::PartRef]>,
-    },
 }
 
 /// Store mutation issued by a child of the core.
@@ -113,9 +94,37 @@ pub enum Write {
     Erase(Key),
 }
 
+/// A run claimed with all its workspace parts, before the root takes them
+/// (`domain/engine/preparation.md`, 5).
+#[derive(Hash, Debug)]
+pub struct Claimed {
+    pub task: u64,
+    pub attempt: u64,
+    pub workspace: Box<[jig_domain_contract::parts::PartRef]>,
+    pub run: ClaimedRun,
+}
+
+#[derive(Hash, Debug)]
+pub enum ClaimedRun {
+    Agent {
+        assignment: Box<Assignment>,
+        saved: Box<[tasks::SavedResource]>,
+        kinds: fleet::Kinds,
+        version: fleet::Version,
+    },
+    Job {
+        kind: jig_domain_link::JobKind,
+        spec: Box<[u8]>,
+        deadline: skein_lib::Duration,
+        result: u32,
+        grants: Box<[jig_domain_link::Grant]>,
+    },
+}
+
 /// Core output that must follow the decision's commit.
 #[derive(Hash, Debug)]
 pub enum Held {
+    Claimed(Box<Claimed>),
     /// A contract release held until this decision is durable.
     Connector(jig_domain_contract::Connector, jig_domain_contract::Released),
     /// Terminal deployment act answer, released once its decision is durable.
@@ -567,31 +576,10 @@ pub enum Now {
     DropAssignment {
         task: u64,
     },
-    /// Core admission and claim preparation failed; discard root-owned assembly parts.
-    RunPreparationFailed {
-        task: u64,
-    },
     /// A brief failed, for the application's log (`domain/engine/briefs.md`, 1.1).
     BriefFailed {
         task: u64,
         failure: brief::GatherFailure,
-    },
-    /// Core-owned run parts are ready for root assembly with the connector workspace.
-    RunPrepared {
-        live: crate::LiveAsk,
-        task: u64,
-        attempt: u64,
-        conversation: u64,
-        charter: u32,
-        run: Box<RunCharter>,
-        messages: Box<[tasks::Word]>,
-        saved: Box<[tasks::SavedResource]>,
-        transcript: Box<[Box<[u8]>]>,
-        parts: Box<[jig_domain_link::KeptPart]>,
-        answered: Box<[CallKey]>,
-        grants: Box<[jig_domain_link::Grant]>,
-        brief: Box<[brief::GatherPlaced]>,
-        workspace: Box<[jig_domain_contract::parts::PartRef]>,
     },
     /// The first child admitted from a connector procedure's batch, if any.
     /// A restored task row was refused; the root must fail startup.
@@ -803,10 +791,6 @@ pub enum Event {
     Tasks(tasks::Event),
     /// An application asks for one admitted recurring core procedure.
     StartRecurring { project: u32, authority: tasks::Authority, template: tasks::RecurringTemplate },
-    /// The root has assembled the run assignment.
-    ClaimPrepared { task: u64, attempt: u64, budget: u64 },
-    /// A connector refused the held names of a pending task claim.
-    ClaimRefused { task: u64 },
     /// The root translated the holdings for a core-authorized connector repair.
     ConnectorRepair {
         seed: Box<crate::effects::connector::RepairSeed>,
@@ -1137,8 +1121,6 @@ impl Event {
             | Self::RunCall { .. }
             | Self::RunInput { .. }
             | Self::RunText { .. }
-            | Self::ClaimPrepared { .. }
-            | Self::ClaimRefused { .. }
             | Self::ConnectorRepair { .. }
             | Self::PersonTask { .. }
             | Self::PartPayload { .. }

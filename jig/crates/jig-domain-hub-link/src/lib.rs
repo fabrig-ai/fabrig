@@ -289,9 +289,8 @@ impl Link {
 #[derive(Debug)]
 pub enum Event {
     Asked { channel: Token, run: Token, attempt: Token, number: u64, answer: host::AskAnswer },
-    Prepared { assignment: Assignment },
     StartJob { job: JobStart },
-    Start { task: u64, attempt: u64, kinds: fleet::Kinds, version: fleet::Version },
+    Start { assignment: Box<Assignment>, workstream: u64, kinds: fleet::Kinds, version: fleet::Version },
     Hello { channel: Token, worker: u32, hello: jig_domain_link::Hello },
     Up { channel: Token, value: host::LinkUp },
     Lost { channel: Token },
@@ -333,13 +332,6 @@ pub enum Request {
 #[expect(clippy::too_many_lines, reason = "one exhaustive dispatcher routes the link boundary")]
 pub fn step(link: &mut Link, now: Time, event: Event, out: &mut Queue<Request>) {
     match event {
-        Event::Prepared { assignment } => {
-            let task = assignment.task;
-            let attempt = assignment.attempt;
-            let budget = assignment.run.budget;
-            link.keep_assignment(assignment);
-            out.push(Request::Core(core::Event::ClaimPrepared { task, attempt, budget }));
-        }
         Event::StartJob { job } => {
             let (task, attempt) = (job.task, job.attempt);
             let bound = jig_domain_link::JobBound {
@@ -359,17 +351,18 @@ pub fn step(link: &mut Link, now: Time, event: Event, out: &mut Queue<Request>) 
                 adopt: false,
             })));
         }
-        Event::Start { task, attempt, kinds, version } => {
-            let assignment = link.assignment(task).expect("prepared assignment");
-            assert!(assignment.attempt == attempt, "prepared attempt fence");
+        Event::Start { assignment, workstream, kinds, version } => {
+            let (task, attempt) = (assignment.task, assignment.attempt);
             let grants = grants::fleet(&assignment.grants);
+            let placement = assignment.run.placement;
+            link.keep_assignment(*assignment);
             out.push(Request::Core(core::Event::Fleet(fleet::Event::Start {
-                placement: Some(assignment.run.placement),
+                placement: Some(placement),
                 grants,
                 reply_to: ReplyTo::new(Token::new(task)),
                 run: Token::new(task),
                 attempt: Token::new(attempt),
-                workstream: task,
+                workstream,
                 assignment: fleet::Assignment { turns: Token::new(task), answered: Token::new(task) },
                 kinds,
                 version,

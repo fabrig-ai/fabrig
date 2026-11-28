@@ -2187,6 +2187,7 @@ fn a_grants_refusal_above_the_offered_message_is_invalid() {
 
 #[test]
 fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice() {
+    use jig_domain_contract::parts;
     let (mut core, limits) = ready(false);
     open(&mut core, &limits);
     granted(&mut core, &limits, 2);
@@ -2194,17 +2195,84 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
     let bindings = choice.accounts.clone();
     assert_eq!(bindings.len(), 2);
     assert_eq!(bindings[1], authority::AccountBinding { provider: 2, account: 3, source: 2 });
-    let mut proof = RunProof::claimed(OPEN_TASK, OPEN_ATTEMPT, OPEN_ATTEMPT, None, choice.placement.kind);
-    proof.placement = Some(choice.placement.channel);
-    proof.accounts = choice.accounts;
-    core.proofs.insert(OPEN_TASK, proof).unwrap();
-    assert!(core.claim_bindings_usable(OPEN_TASK, OPEN_ATTEMPT));
+    let part = Token::new(7);
+    core.connector_recipients.plans.insert(1).unwrap();
+    super::briefs::prepare(&mut core, &limits, OPEN_TASK);
+    let attempt = *core.preparation_attempts.get(&OPEN_TASK).unwrap();
+    drop(super::briefs::plan_fixture(&mut core, &limits, OPEN_TASK));
+    let out = watch_connector_outputs(
+        &mut core,
+        &limits,
+        1,
+        contract::Up::Parts(parts::Up::Planned {
+            task: OPEN_TASK,
+            sections: Box::new([]),
+            workspace: parts::Workspace::Items(parts::Items {
+                token: part,
+                size: 0,
+                writes: Box::new([]),
+                holds: Box::new([]),
+                credentials: Box::new([]),
+            }),
+        }),
+    );
+    let mut asked = false;
+    for request in &out {
+        if let Request::Ask {
+            connector: 1,
+            ask:
+                Ask::Connector(contract::Ask::Parts(parts::Ask::Claim {
+                    task: OPEN_TASK,
+                    attempt: named,
+                    part: asked_part,
+                })),
+        } = request
+        {
+            assert_eq!((*named, *asked_part), (attempt, part));
+            asked = true;
+        }
+    }
+    assert!(asked);
+    assert!(core.claim_bindings_usable(OPEN_TASK, attempt));
     let task = core.tasks.task(OPEN_TASK).unwrap().clone();
     account(&mut core, &limits, accounts::Event::Limited { account: 2, reset: None });
-    assert!(!core.claim_bindings_usable(OPEN_TASK, OPEN_ATTEMPT));
+    assert!(!core.claim_bindings_usable(OPEN_TASK, attempt));
     assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().accounts, bindings);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap(), &task);
-    assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
+    let out = watch_connector_outputs(
+        &mut core,
+        &limits,
+        1,
+        contract::Up::Parts(parts::Up::Claim { task: OPEN_TASK, attempt, part, taken: true }),
+    );
+    let mut dropped = false;
+    for request in &out {
+        if let Request::Ask {
+            connector: 1,
+            ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Drop { task: OPEN_TASK, part: dropped_part })),
+        } = request
+        {
+            assert_eq!(*dropped_part, part);
+            dropped = true;
+        }
+        if let Request::Held(held) = request
+            && let Held::Claimed(_) = held.as_ref()
+        {
+            panic!("the moved alternative cannot claim");
+        }
+        if let Request::Now(now) = request
+            && let Now::DropAssignment { .. } = now.as_ref()
+        {
+            panic!("there was no assignment");
+        }
+    }
+    assert!(dropped);
+    let row = core.tasks.task(OPEN_TASK).unwrap();
+    assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
+    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.retry_notice, None);
+    assert!(core.due.contains_key(&OPEN_TASK));
+    assert!(!core.proofs.contains_key(&OPEN_TASK));
 }
 
 #[test]

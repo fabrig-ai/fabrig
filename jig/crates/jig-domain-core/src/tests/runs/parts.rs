@@ -108,12 +108,11 @@ fn preparation_offers_person_words_and_keeps_an_uncovered_question() {
     core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
     preparation::begin(&mut core, 1).expect("fixture attempt");
     core.begin_transcript(1, 0, None);
+    let reasons = core.contexts.get(&1).unwrap().reasons;
     let out = plan_fixture(&mut core, &limits, 1);
     let mut prepared = None;
     for request in &out {
-        if let Request::Now(now) = request
-            && let Now::RunPrepared { run, messages, attempt, .. } = now.as_ref()
-        {
+        if let Some(Assignment { run, messages, attempt, .. }) = super::briefs::agent_assignment(request) {
             prepared = Some((run, messages, *attempt));
         }
     }
@@ -127,21 +126,10 @@ fn preparation_offers_person_words_and_keeps_an_uncovered_question() {
     let proof = core.proofs.get(&1).unwrap();
     assert_eq!(proof.outstanding.as_ref(), [2]);
     assert_eq!(proof.offered, Some(2));
-    let mut work = Queue::uncapped();
-    let reasons = core.contexts.get(&1).unwrap().reasons;
-    preparation::route_claim_prepared(
-        &mut core,
-        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
-        &mut work,
-        1,
-        attempt,
-        run.budget,
-    );
-    let Some(Work::Event(Event::Tasks(tasks::Event::Claim { offered, reasons: claimed, .. }))) = work.pop() else {
-        panic!("prepared claim");
-    };
-    assert_eq!(claimed, reasons);
-    assert_eq!(offered, Reasons::EMPTY);
+    let claimed = core.tasks.task(1).unwrap();
+    assert_eq!(claimed.attempt, attempt);
+    assert_eq!(claimed.reasons, reasons);
+    assert_eq!(claimed.offered, Reasons::EMPTY);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -394,16 +382,13 @@ fn arrivals_adding_reasons_invalidate_preparation_and_other_words_follow_parts()
             let out = finish_section(&mut core, &limits);
             let mut budget = None;
             for request in &out {
-                if let Request::Now(now) = request
-                    && let Now::RunPrepared { run, messages, attempt, .. } = now.as_ref()
-                {
+                if let Some(Assignment { run, messages, attempt, .. }) = super::briefs::agent_assignment(request) {
                     assert_eq!(run.policy.instructions.as_ref(), b"S\n\nF", "{arrival:?}: prepared instructions");
                     assert!(messages.is_empty(), "{arrival:?}: kept word absent at start");
-                    budget = Some((*attempt, run.budget));
+                    budget = Some(*attempt);
                 }
             }
-            let Some((attempt, budget)) = budget else { panic!("{arrival:?}: prepared run reaches claim") };
-            watch_outputs(&mut core, &limits, Event::ClaimPrepared { task: 1, attempt, budget });
+            let Some(attempt) = budget else { panic!("{arrival:?}: prepared run reaches claim") };
             let row = core.tasks.task(1).unwrap();
             assert_eq!(row.attempt, attempt, "{arrival:?}: claim made");
             assert_eq!(row.reasons, prepared.reasons, "{arrival:?}: prepared reasons claimed");
@@ -477,12 +462,11 @@ fn overlay_run_preparation_selects_default_then_overlay_parts() {
     core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
     preparation::begin(&mut core, 1).expect("fixture attempt");
     core.begin_transcript(1, 0, None);
+    let reasons = core.contexts.get(&1).unwrap().reasons;
     let out = plan_fixture(&mut core, &limits, 1);
     let mut prepared = None;
     for request in &out {
-        if let Request::Now(now) = request
-            && let Now::RunPrepared { run, messages, attempt, .. } = now.as_ref()
-        {
+        if let Some(Assignment { run, messages, attempt, .. }) = super::briefs::agent_assignment(request) {
             prepared = Some((run, messages, *attempt));
         }
     }
@@ -496,19 +480,8 @@ fn overlay_run_preparation_selects_default_then_overlay_parts() {
     let proof = core.proofs.get(&1).unwrap();
     assert_eq!(proof.outstanding.as_ref(), [2]);
     assert_eq!(proof.offered, Some(2));
-    let mut work = Queue::uncapped();
-    let reasons = core.contexts.get(&1).unwrap().reasons;
-    preparation::route_claim_prepared(
-        &mut core,
-        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
-        &mut work,
-        1,
-        attempt,
-        run.budget,
-    );
-    let Some(Work::Event(Event::Tasks(tasks::Event::Claim { offered, reasons: claimed, .. }))) = work.pop() else {
-        panic!("prepared claim");
-    };
-    assert_eq!(claimed, reasons);
-    assert_eq!(offered, Reasons::EMPTY);
+    let claimed = core.tasks.task(1).unwrap();
+    assert_eq!(claimed.attempt, attempt);
+    assert_eq!(claimed.reasons, reasons);
+    assert_eq!(claimed.offered, Reasons::EMPTY);
 }

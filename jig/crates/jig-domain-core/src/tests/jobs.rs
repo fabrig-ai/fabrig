@@ -246,6 +246,21 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
         }
     }
     assert!(dropped, "a job drops the offered section");
+    let mut asked = false;
+    for request in &out {
+        if let Request::Ask {
+            connector: 1,
+            ask:
+                Ask::Connector(contract::Ask::Parts(parts::Ask::Claim { task: 1, attempt: named, part: JOB_WORKSPACE })),
+        } = request
+        {
+            assert_eq!(*named, attempt);
+            asked = true;
+        }
+    }
+    assert!(asked, "the job's workspace connector judges the claim");
+    assert_eq!(core.tasks.task(1).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
+    let out = accept_job_workspace(&mut core, &limits, 1, attempt);
     let row = core.tasks.task(1).expect("claimed job");
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
     assert_eq!(row.numbers.reserved, 0);
@@ -258,15 +273,29 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
     assert_eq!(proof.placement, None);
     assert_eq!(proof.host, fleet::HostKind::Worker);
     assert!(core.transcripts.is_empty());
-    let mut starts = 0;
+    let mut starts = 0_u32;
     let mut saved = false;
     for request in out {
         match request {
-            Request::Ask { ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Drop { .. })), .. } => {}
-            Request::Ask { ask, .. } => {
-                let Ask::JobClaimed { task: 1, attempt: named, kind, spec, deadline, result, grants, workspace } = ask
+            Request::Ask {
+                connector: 1,
+                ask:
+                    Ask::Connector(contract::Ask::Parts(parts::Ask::Claimed {
+                        task: 1,
+                        attempt: named,
+                        part: JOB_WORKSPACE,
+                    })),
+            } => assert_eq!(named, attempt),
+            Request::Held(held) => {
+                let Held::Claimed(claimed) = *held else { panic!("claimed job") };
+                let Claimed {
+                    task: 1,
+                    attempt: named,
+                    run: ClaimedRun::Job { kind, spec, deadline, result, grants },
+                    workspace,
+                } = *claimed
                 else {
-                    panic!("unexpected job handoff: {ask:?}");
+                    panic!("unexpected job handoff: {claimed:?}");
                 };
                 assert!(saved, "proof saved before connector handoff");
                 assert_eq!(named, attempt);
@@ -276,16 +305,16 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
                 assert_eq!(result, 32);
                 assert!(grants.is_empty());
                 assert_eq!(workspace.as_ref(), [parts::PartRef { connector: 1, part: JOB_WORKSPACE, size: 3 }]);
-                starts += 1;
+                starts = starts.checked_add(1).unwrap();
             }
             Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(_)))) => saved = true,
             Request::Write(_) => {}
-            other @ (Request::ProjectMade { .. } | Request::Held(_) | Request::Now(_)) => {
+            other @ (Request::ProjectMade { .. } | Request::Ask { .. } | Request::Now(_)) => {
                 panic!("unexpected job claim: {other:?}");
             }
         }
     }
-    assert_eq!(starts, core.connectors.len());
+    assert_eq!(starts, 1);
     assert!(core.brief_workspaces.is_empty());
 }
 
@@ -325,10 +354,13 @@ fn a_jobs_credential_wait_keeps_it_due_and_its_claim_grants_only_the_application
     drop(fire_activation(&mut core, &limits, 1));
     let next = *core.preparation_attempts.get(&1).unwrap();
     assert!(next > attempt);
-    let out = job_plan(&mut core, &limits, Box::new([]), job_items(0, Box::new([7])));
+    drop(job_plan(&mut core, &limits, Box::new([]), job_items(0, Box::new([7]))));
+    let out = accept_job_workspace(&mut core, &limits, 1, next);
     let mut selected = None;
     for request in &out {
-        let Request::Ask { ask: Ask::JobClaimed { grants, .. }, .. } = request else { continue };
+        let Request::Held(held) = request else { continue };
+        let Held::Claimed(claimed) = held.as_ref() else { continue };
+        let ClaimedRun::Job { grants, .. } = &claimed.run else { continue };
         selected = Some(grants);
     }
     let grants = selected.expect("job start with application grant");
@@ -378,7 +410,7 @@ fn a_job_claims_the_names_its_connector_planned() {
     let (mut core, limits) = due_job_with_holds(Box::new([held.clone()]));
     drop(fire_activation(&mut core, &limits, 1));
     let attempt = *core.preparation_attempts.get(&1).unwrap();
-    let out = job_plan(
+    drop(job_plan(
         &mut core,
         &limits,
         Box::new([]),
@@ -401,7 +433,8 @@ fn a_job_claims_the_names_its_connector_planned() {
             holds: Box::new([held.clone(), held.clone()]),
             credentials: Box::new([]),
         }),
-    );
+    ));
+    let out = accept_job_workspace(&mut core, &limits, 1, attempt);
     assert_eq!(core.tasks.task(1).expect("job").phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
     assert_eq!(core.tasks.writer(&held).expect("prepared writer slot").writer, tasks::Writer::Run { task: 1, attempt });
     assert!(core.tasks.writer(&checked).is_none(), "authority paths do not name writer slots");
@@ -493,8 +526,24 @@ fn job_plan(
     watch_connector_outputs(core, limits, 1, contract::Up::Parts(parts::Up::Planned { task: 1, sections, workspace }))
 }
 
+fn accept_job_workspace(core: &mut Core, limits: &Limits, connector: u16, attempt: u64) -> Box<[Request]> {
+    watch_connector_outputs(
+        core,
+        limits,
+        connector,
+        contract::Up::Parts(parts::Up::Claim { task: 1, attempt, part: JOB_WORKSPACE, taken: true }),
+    )
+}
+
 fn prepared_job(core: &mut Core, limits: &Limits) -> Box<[Request]> {
-    job_plan(core, limits, Box::new([]), job_items(1, Box::new([])))
+    let attempt = *core.preparation_attempts.get(&1).unwrap();
+    let out = job_plan(core, limits, Box::new([]), job_items(1, Box::new([])));
+    for request in &out {
+        if let Request::Ask { ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Claim { .. })), .. } = request {
+            return accept_job_workspace(core, limits, 1, attempt);
+        }
+    }
+    out
 }
 
 #[test]
@@ -516,6 +565,9 @@ fn a_job_checks_the_combined_workspace_size_before_claim() {
             }),
         );
         if fits {
+            let attempt = *core.preparation_attempts.get(&1).unwrap();
+            assert!(accept_job_workspace(&mut core, &limits, 1, attempt).is_empty());
+            let out = accept_job_workspace(&mut core, &limits, 2, attempt);
             let tasks::Phase::Active(tasks::Active::Claimed { .. }) = core.tasks.task(1).unwrap().phase else {
                 panic!("items at the workspace bound are admitted: {out:?}");
             };
@@ -689,18 +741,22 @@ fn a_job_whose_host_is_lost_goes_due_without_spending_a_try() {
             assert_eq!(core.fleet.waiting(), 0);
         } else {
             let out = prepared_job(&mut core, &limits);
-            let mut returned = false;
+            let mut dropped = false;
             for request in out {
-                if let Request::Now(now) = &request
-                    && let Now::RunPreparationFailed { task: 1 } = **now
+                if let Request::Ask {
+                    ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Drop { task: 1, part: JOB_WORKSPACE })),
+                    ..
+                } = request
                 {
-                    returned = true;
+                    dropped = true;
                 }
-                if let Request::Ask { ask: Ask::JobClaimed { .. }, .. } = request {
-                    panic!("no handoff when the host is lost during preparation");
+                if let Request::Held(held) = request
+                    && let Held::Claimed(_) = *held
+                {
+                    panic!("no handoff after losing placement");
                 }
             }
-            assert!(returned);
+            assert!(dropped);
             assert!(!core.proofs.contains_key(&1));
         }
         assert_due(&core, TaskRunWait::Host);

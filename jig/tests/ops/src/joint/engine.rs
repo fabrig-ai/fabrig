@@ -338,6 +338,7 @@ impl Application for OpsApplication {
                 | core::Held::PublicWait { .. }
                 | core::Held::Applied { .. }
                 | core::Held::SettledCall { .. }
+                | core::Held::Claimed(_)
                 | core::Held::Assign { .. }
                 | core::Held::Grant { .. }
                 | core::Held::Relayed { .. }
@@ -391,9 +392,7 @@ impl Application for OpsApplication {
                 | core::Now::NotesRefused { .. }
                 | core::Now::NoteBusy { .. }
                 | core::Now::DropAssignment { .. }
-                | core::Now::RunPreparationFailed { .. }
                 | core::Now::BriefFailed { .. }
-                | core::Now::RunPrepared { .. }
                 | core::Now::PartBusy { .. }
                 | core::Now::RestoreRefused,
             )

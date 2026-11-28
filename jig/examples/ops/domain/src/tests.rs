@@ -477,10 +477,43 @@ fn started_chat() -> (Domain, Env<Limits>, Token) {
     started_chat_with_contract(1)
 }
 
-#[expect(clippy::too_many_lines, reason = "the complete chat fixture starts a run in the engine's hub")]
 fn started_chat_with_contract(contract: u16) -> (Domain, Env<Limits>, Token) {
+    let (mut domain, env, outputs) = chat_attempt(false);
+    let mut started = None;
+    for output in &outputs {
+        match output {
+            Output::Agent(host::ToAgent::Start { owner, .. }) => started = Some(*owner),
+            Output::Agent(_)
+            | Output::Commit { .. }
+            | Output::Switch
+            | Output::Load { .. }
+            | Output::ReadResult { .. }
+            | Output::CoreLoad(_)
+            | Output::Store(_)
+            | Output::Core(_)
+            | Output::Now(_)
+            | Output::Observability(_)
+            | Output::Infrastructure(_)
+            | Output::ApplicationDocument { .. }
+            | Output::ApplicationRead { .. }
+            | Output::Application { .. }
+            | Output::IncidentAssociationRefused { .. }
+            | Output::Read { .. }
+            | Output::ToChild(_)
+            | Output::ProjectMade { .. }
+            | Output::Stop => {}
+        }
+    }
+    let owner = started.expect("the assigned hub run asked its agent to start");
+    step(&mut domain, &env, Event::Agent(host::FromAgent::Decoded { owner, contract }));
+    step(&mut domain, &env, Event::Agent(host::FromAgent::Started { owner, agent: owner }));
+    settle(&mut domain, &env);
+    (domain, env, owner)
+}
+
+fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     use jig_domain_people as people;
-    let (mut domain, env) = fixture();
+    let (mut domain, mut env) = fixture();
     step(&mut domain, &env, Event::Restart { pending: false });
     for row in jig_test_profile::fixtures::account_rows(&jig_test_profile::config(17).core.settings.llm_providers) {
         let jig_test_domain::Record::Core(row) = row else { panic!("core account fixture") };
@@ -543,6 +576,9 @@ fn started_chat_with_contract(contract: u16) -> (Domain, Env<Limits>, Token) {
         }
     }
     let sign_in = sign_in.expect("signed in");
+    if unencodable {
+        env.limits.charter.section_body = 1;
+    }
     step(
         &mut domain,
         &env,
@@ -555,36 +591,7 @@ fn started_chat_with_contract(contract: u16) -> (Domain, Env<Limits>, Token) {
         })),
     );
     let outputs = settle(&mut domain, &env);
-    let mut started = None;
-    for output in &outputs {
-        match output {
-            Output::Agent(host::ToAgent::Start { owner, .. }) => started = Some(*owner),
-            Output::Agent(_)
-            | Output::Commit { .. }
-            | Output::Switch
-            | Output::Load { .. }
-            | Output::ReadResult { .. }
-            | Output::CoreLoad(_)
-            | Output::Store(_)
-            | Output::Core(_)
-            | Output::Now(_)
-            | Output::Observability(_)
-            | Output::Infrastructure(_)
-            | Output::ApplicationDocument { .. }
-            | Output::ApplicationRead { .. }
-            | Output::Application { .. }
-            | Output::IncidentAssociationRefused { .. }
-            | Output::Read { .. }
-            | Output::ToChild(_)
-            | Output::ProjectMade { .. }
-            | Output::Stop => {}
-        }
-    }
-    let owner = started.expect("the assigned hub run asked its agent to start");
-    step(&mut domain, &env, Event::Agent(host::FromAgent::Decoded { owner, contract }));
-    step(&mut domain, &env, Event::Agent(host::FromAgent::Started { owner, agent: owner }));
-    settle(&mut domain, &env);
-    (domain, env, owner)
+    (domain, env, outputs)
 }
 
 /// A relayed call name in smith's big-endian channel record.
@@ -599,6 +606,20 @@ fn call_name(activation: u64, completion: u32, position: u32) -> Box<[u8]> {
 #[test]
 fn a_committed_chat_assignment_starts_its_agent_through_the_engine_hub() {
     started_chat();
+}
+
+#[test]
+fn an_unencodable_charter_ends_the_claimed_attempt_as_invalid() {
+    let (domain, _, outputs) = chat_attempt(true);
+    for output in &outputs {
+        if let Output::Agent(host::ToAgent::Start { .. }) = output {
+            panic!("an unencodable charter never starts an agent");
+        }
+    }
+    let row = domain.engine.core().tasks.task(1).expect("claimed chat");
+    assert!(row.attempt > 0, "a charter encoding error does not refuse the preparation");
+    assert_eq!(row.tries.invalid, 1);
+    assert_eq!(row.refusals, 0);
 }
 
 #[test]
