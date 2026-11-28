@@ -132,9 +132,8 @@ fn refused_tool(world: &mut World, run: &engine::Assignment, number: u64, tool: 
 }
 
 fn nested() -> (World, engine::Assignment) {
-    let mut world = world();
-    publish(
-        &mut world,
+    let mut world = method_world(
+        unadopted(),
         &[
             (WAY_FILE, b"offer = ['nest']\n[default]\ngoal = 'nest'\n"),
             (b".temper/ways/nest.toml", NESTED),
@@ -142,7 +141,6 @@ fn nested() -> (World, engine::Assignment) {
             (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nPlan and delegate.\n"),
             (b".temper/charters/implementer.md", CHARTER_WORDS),
         ],
-        false,
     );
     worker(&mut world);
     let mut request = call(Command::Goal, None);
@@ -336,16 +334,14 @@ fn a_recipe_closer_lands_the_held_branch_at_its_recipe_destination() {
 
 #[test]
 fn a_standing_role_uses_the_project_defaults_without_setting_values() {
-    let mut world = world();
-    publish(
-        &mut world,
+    let mut world = method_world(
+        unadopted(),
         &[
             (WAY_FILE, b"offer = ['deliver', 'give']\n[default]\ngoal = 'deliver'\nchange = 'give'\n"),
             (CHARTER, CHARTER_WORDS),
             (b".temper/ways/give.toml", GIVE),
             (b".temper/ways/deliver.toml", GOAL),
         ],
-        false,
     );
     worker(&mut world);
     let role = role(&mut world);
