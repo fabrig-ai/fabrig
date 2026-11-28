@@ -286,12 +286,15 @@ pub(crate) fn start_refused(domain: &mut Domain, task: u64) {
             why: tasks::Hold::EffectFailed,
             source: Box::new(source(domain, Some(account.entry), account.words.clone())),
         }));
-    } else if let Some(context) = domain.engine.core().tasks.run_context(task)
-        && let Some(words) = super::close::refusal(domain, &context)
-    {
-        hold(domain, task, words);
     } else {
-        hold(domain, task, b"change procedure cannot start from its repository and branch parameters");
+        let words = match domain.engine.core().tasks.run_context(task) {
+            Some(context) if super::prepared_parameter_conflict(&context.spec.parameters) => {
+                Some(b"malformed prepared landing parameter 21: another source or producer was also given.".as_slice())
+            }
+            Some(context) => super::close::refusal(domain, &context),
+            None => None,
+        };
+        hold(domain, task, words.unwrap_or(b"change procedure cannot start from its repository and branch parameters"));
     }
 }
 
@@ -327,7 +330,7 @@ pub(in crate::route) fn hold_changed_charter(
         Some(Delegate::Produce | Delegate::Repair(_) | Delegate::Resolve { .. }) => {
             (b"producer", row.producing_charter, &row.producing_llm)
         }
-        Some(Delegate::Merge { .. } | Delegate::Close) | None => return false,
+        Some(Delegate::Merge { .. } | Delegate::Close | Delegate::Head { .. }) | None => return false,
     };
     let model_and_speed = match refusal {
         jig_domain_core::StepRefusal::Denied { findings, .. }

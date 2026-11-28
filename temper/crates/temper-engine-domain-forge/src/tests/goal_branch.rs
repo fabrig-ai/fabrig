@@ -1039,6 +1039,7 @@ fn a_closing_goal_keeps_its_branch_when_its_tip_is_unknown() {
 }
 
 #[test]
+#[expect(clippy::large_stack_arrays, reason = "the fixed test table holds change-sized fixtures by value")]
 fn a_closing_goal_keeps_its_branch_without_a_matching_landed_change() {
     use temper_engine_domain_forge_change as change;
     let matching = landed_row(Some(TIP));
@@ -2307,4 +2308,19 @@ fn a_release_waiting_for_goal_making_fails_at_its_step_figure() {
     let expected = Request::ReleaseFailed { task: GOAL, entry: None, words: b"no progress at release for 30 minutes: waiting for the goal branch's making; the last answer: forge timed out".as_slice().into() };
     assert!(failed.contains(&expected), "{failed:?}");
     assert!(d.hold(&name(GOAL_BRANCH)).is_some());
+}
+
+#[test]
+fn closing_a_goal_matches_the_prepared_landings_source_tip_not_its_head() {
+    let mut row = landed_row(Some(fixtures::HEAD));
+    row.branch = b"temper/7/c51".as_slice().into();
+    row.source = Some(GOAL_BRANCH.into());
+    row.source_head = Some(TIP);
+    let mut d = held_goal_with_change(row.clone());
+    let call = deleting_goal(&mut d, ReleaseEnding::Done);
+    complete_goal_delete(&mut d, call, Ok(Answer::Done));
+
+    row.source_head = Some(fixtures::HEAD);
+    let mut d = held_goal_with_change(row);
+    assert_kept_goal(&mut d);
 }

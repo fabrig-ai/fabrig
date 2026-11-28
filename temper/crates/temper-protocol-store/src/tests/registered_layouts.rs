@@ -1020,3 +1020,39 @@ fn a_change_hot_written_without_ci_recheck_defaults_it_to_none() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     assert_eq!(crate::records::decode(current.as_slice(), &bounds), Ok(stored));
 }
+
+#[test]
+fn prepared_landing_pins_default_on_old_change_parts() {
+    use super::fixtures;
+    use crate::records;
+    use skein_codec::layout::{Mode, Plan, Workspace};
+    use temper_engine_domain_forge_vocabulary as d;
+    let current = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current;
+    let before = current
+        .replacen("prepared_source: option bytes 4096 = none ", "", 1)
+        .replacen("source_head: option fixed 32 = none ", "", 1)
+        .replacen("prepared_base: option fixed 32 = none ", "", 1);
+    let prior = skein_codec::schema::parse(before.as_bytes()).unwrap();
+    let now = skein_codec::schema::parse(current.as_bytes()).unwrap();
+    let mut row = fixtures::change_row(temper_engine_domain_forge_change::State::Opening { requested: false });
+    row.opened_source = Some(d::ChangeSource { branch: b"opened".as_slice().into(), at: None });
+    let (cold, hot) = row.split();
+    for (tag, expected) in [
+        (b"change_cold".as_slice(), d::Stored::ChangeCold(Box::new(cold))),
+        (b"change_hot".as_slice(), d::Stored::ChangeHot(Box::new(hot))),
+    ] {
+        let old = prior.root(b"Row", Some(tag)).unwrap();
+        let new = now.root(b"Row", Some(tag)).unwrap();
+        let downgrade = Plan::between(Mode::Read, &now, new, &[], &prior, old, &[]).unwrap();
+        let upgrade = Plan::derive(&prior, old, &[], &now, new, &[]).unwrap();
+        let mut workspace = Workspace::new();
+        let mut earlier = skein_lib::Buffer::with_capacity(4096);
+        let mut restored = skein_lib::Buffer::with_capacity(4096);
+        assert!(workspace.fit(&downgrade));
+        downgrade.convert(&records::encode(&expected), &mut earlier, &mut workspace).unwrap();
+        assert!(workspace.fit(&upgrade));
+        upgrade.convert(earlier.as_slice(), &mut restored, &mut workspace).unwrap();
+        let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+        assert_eq!(records::decode(restored.as_slice(), &bounds), Ok(expected));
+    }
+}

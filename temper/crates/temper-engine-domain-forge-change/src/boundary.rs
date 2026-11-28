@@ -545,6 +545,8 @@ pub struct Facts {
     pub recheck: Recheck,
     /// The head its current repair was asked to repair, even after a push.
     pub repair_head: Option<Commit>,
+    /// The writable source tip, distinct from the checked head of a prepared landing.
+    pub source_head: Option<Commit>,
     /// Pending dependencies in the order of the change's dependencies.
     pub pending: Box<[Pending]>,
     pub ask: Option<Handed>,
@@ -693,6 +695,8 @@ pub enum Delegate {
     Gate { number: u64, head: Commit },
     /// Merge `base` into the head `from`, absent for a catch-up (temper/docs/design/domain/forge/change/repairs.md).
     Merge { base: Commit, from: Option<Commit> },
+    /// Prepare on the change's branch at `before`, at the row's pinned source and base.
+    Head { before: Commit },
 }
 
 /// The effect the top should commit after checking authority.

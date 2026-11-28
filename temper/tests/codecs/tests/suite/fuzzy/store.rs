@@ -617,6 +617,7 @@ fn verification_row(
         base: b"main".as_slice().into(),
         goal: Some(rng.next_u64()),
         milestone: None,
+        opened_source: None,
         source: None,
         base_repair: false,
         producing_charter: 1,

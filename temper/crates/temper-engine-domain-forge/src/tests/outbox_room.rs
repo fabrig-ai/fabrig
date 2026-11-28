@@ -669,6 +669,7 @@ const WAITING_EFFECT: u64 = 3;
 // One retained status and one more write reach the outbox's bound.
 const TWO_PLACES: u32 = 2;
 
+#[expect(clippy::large_stack_arrays, reason = "the fixed test table holds change-sized events by value")]
 fn two_places() -> (Domain, Env<Limits>) {
     let mut clock = env();
     clock.limits.entries = TWO_PLACES;

@@ -1156,6 +1156,7 @@ fn producing(
                 Some(
                     Delegate::Produce
                     | Delegate::Close
+                    | Delegate::Head { .. }
                     | Delegate::Repair(_)
                     | Delegate::Resolve { .. }
                     | Delegate::Gate { .. },
@@ -2220,9 +2221,14 @@ fn waiting_producer(
             Some(Delegate::Resolve { .. } | Delegate::Merge { .. }) => {
                 resolving_due(change, facts.base_tip, facts, standing, now, limits)
             }
-            Some(Delegate::Produce | Delegate::Close | Delegate::Repair(_) | Delegate::Gate { .. }) | None => {
-                conflict_due(change, base, head, facts, standing, now, limits)
-            }
+            Some(
+                Delegate::Produce
+                | Delegate::Close
+                | Delegate::Head { .. }
+                | Delegate::Repair(_)
+                | Delegate::Gate { .. },
+            )
+            | None => conflict_due(change, base, head, facts, standing, now, limits),
         },
     }
 }
@@ -2238,13 +2244,14 @@ fn resolving(
 ) -> Stepped {
     if requested && standing.delegate == Status::Passed {
         match facts.delegate {
-            Some(Delegate::Merge { from, .. }) if facts.branch == from => {
+            Some(Delegate::Merge { from, .. }) if facts.source_head.or(facts.branch) == from => {
                 change.since = now;
                 return Stepped { took: None, change, decision: Decision::Delegate(Delegate::Resolve { base }) };
             }
             Some(
                 Delegate::Produce
                 | Delegate::Close
+                | Delegate::Head { .. }
                 | Delegate::Repair(_)
                 | Delegate::Resolve { .. }
                 | Delegate::Gate { .. }
@@ -2269,7 +2276,9 @@ fn delegated(
         change.state = match delegate {
             Delegate::Repair(why) => State::Repairing { requested: true, why },
             Delegate::Resolve { base } | Delegate::Merge { base, .. } => State::Resolving { requested: true, base },
-            Delegate::Produce | Delegate::Close | Delegate::Gate { .. } => unreachable!("delegated phase has one kind"),
+            Delegate::Produce | Delegate::Close | Delegate::Head { .. } | Delegate::Gate { .. } => {
+                unreachable!("delegated phase has one kind")
+            }
         };
         return Stepped { took: None, change, decision: Decision::Delegate(delegate) };
     }
@@ -2288,6 +2297,16 @@ fn delegated(
         Status::Failed => hold(change, Cause::Failed, now),
         Status::Unknown | Status::Pending => waiting_on_agent(change, facts, standing, now, limits),
     }
+}
+
+/// Take a verified prepared head. Opening its first pull precedes any gate.
+#[must_use]
+pub fn prepared_head(change: Change, head: [u8; 32], now: Wall, opened: bool) -> Change {
+    let mut next = take_pushed_head(change, head, now).change;
+    if !opened {
+        next.state = State::Opening { requested: false };
+    }
+    next
 }
 
 fn take_pushed_head(mut change: Change, head: [u8; 32], now: Wall) -> Stepped {
@@ -2481,6 +2500,7 @@ fn missing(standing: &Heard, delegate: Delegate) -> Option<AuthorityHold> {
         Delegate::Gate { .. }
         | Delegate::Produce
         | Delegate::Close
+        | Delegate::Head { .. }
         | Delegate::Repair(_)
         | Delegate::Resolve { .. }
         | Delegate::Merge { .. } => {}
@@ -2494,6 +2514,7 @@ fn missing(standing: &Heard, delegate: Delegate) -> Option<AuthorityHold> {
         Delegate::Gate { .. } => spend.review,
         Delegate::Produce
         | Delegate::Close
+        | Delegate::Head { .. }
         | Delegate::Repair(_)
         | Delegate::Resolve { .. }
         | Delegate::Merge { .. } => spend.coding,

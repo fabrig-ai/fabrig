@@ -165,6 +165,8 @@ pub const PREPARE_KIND: u32 = 1;
 pub const MERGE_KIND: u32 = 3;
 /// The close job (temper/docs/design/domain/worker/jobs.md).
 pub const CLOSE_KIND: u32 = 4;
+/// The job that prepares a goal landing (temper/docs/design/domain/worker/jobs.md, 2).
+pub const HEAD_KIND: u32 = 5;
 /// Connector configuration (temper/docs/design/protocol/configuration/engine.md, Config).
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -974,6 +976,10 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         }
         Stored::Change(row) => skein_lib::len_u64(row.signed.len())
             .checked_add(match &row.source {
+                Some(source) => bytes(source),
+                None => 0,
+            })?
+            .checked_add(match &row.opened_source {
                 Some(source) => bytes(&source.branch),
                 None => 0,
             })?
@@ -1100,6 +1106,10 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         Stored::ChangeCold(row) => u64::try_from(size_of::<ChangeCold>())
             .ok()?
             .checked_add(match &row.source {
+                Some(source) => bytes(source),
+                None => 0,
+            })?
+            .checked_add(match &row.opened_source {
                 Some(source) => bytes(&source.branch),
                 None => 0,
             })?

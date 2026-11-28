@@ -324,7 +324,10 @@ fn amend_delegate(
                 super::delegate_amendment_words(task, change.revisions.spec, reason, env.limits.tasks.message_bytes),
             )
         }
-        change::Delegate::Gate { .. } | change::Delegate::Merge { .. } | change::Delegate::Close => return,
+        change::Delegate::Gate { .. }
+        | change::Delegate::Merge { .. }
+        | change::Delegate::Close
+        | change::Delegate::Head { .. } => return,
     };
     let mut spec = record.spec.clone();
     spec.words = words;

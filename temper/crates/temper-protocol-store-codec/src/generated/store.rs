@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xbc, 0xdd, 0x7e, 0x4d, 0xd5, 0xf1, 0xdd, 0xca, 0xf4, 0x68, 0x7a, 0xca, 0xaf, 0x9d, 0x70, 0x9b, 0xaf, 0x6a, 0x76,
-    0x93, 0x38, 0x53, 0x93, 0xe4, 0x78, 0x55, 0x5c, 0x56, 0xf1, 0xb4, 0x78, 0xf3,
+    0x80, 0x57, 0x75, 0x11, 0xd5, 0xcf, 0xda, 0x2f, 0xca, 0xb4, 0xec, 0xb8, 0xb7, 0xe7, 0x5d, 0xf1, 0xd7, 0xc6, 0x4a,
+    0x9f, 0x5d, 0xda, 0x5b, 0x80, 0xf3, 0x6f, 0x77, 0xd6, 0x88, 0x99, 0xde, 0x67,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -335,6 +335,7 @@ pub struct Limits {
     pub history_proved_proofs: u32,
     pub history_hold_reason: u32,
     pub change_source_branch: u32,
+    pub change_cold_prepared_source_some: u32,
     pub change_cold_goal_title_some: u32,
     pub change_cold_draft_some: u32,
     pub change_cold_branch: u32,
@@ -732,6 +733,7 @@ pub const CEILINGS: Limits = Limits {
     history_proved_proofs: 64,
     history_hold_reason: 256,
     change_source_branch: 4_096,
+    change_cold_prepared_source_some: 4_096,
     change_cold_goal_title_some: 256,
     change_cold_draft_some: 256,
     change_cold_branch: 4_096,
@@ -1129,6 +1131,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "history_proved_proofs",
     "history_hold_reason",
     "change_source_branch",
+    "change_cold_prepared_source_some",
     "change_cold_goal_title_some",
     "change_cold_draft_some",
     "change_cold_branch",
@@ -1530,6 +1533,7 @@ impl Limits {
             self.history_proved_proofs,
             self.history_hold_reason,
             self.change_source_branch,
+            self.change_cold_prepared_source_some,
             self.change_cold_goal_title_some,
             self.change_cold_draft_some,
             self.change_cold_branch,
@@ -1932,6 +1936,7 @@ impl Limits {
             history_proved_proofs: self.history_proved_proofs.min(most),
             history_hold_reason: self.history_hold_reason.min(most),
             change_source_branch: self.change_source_branch.min(most),
+            change_cold_prepared_source_some: self.change_cold_prepared_source_some.min(most),
             change_cold_goal_title_some: self.change_cold_goal_title_some.min(most),
             change_cold_draft_some: self.change_cold_draft_some.min(most),
             change_cold_branch: self.change_cold_branch.min(most),
@@ -2331,6 +2336,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::HISTORY_PROVED_PROOFS,
     paths::HISTORY_HOLD_REASON,
     paths::CHANGE_SOURCE_BRANCH,
+    paths::CHANGE_COLD_PREPARED_SOURCE,
     paths::CHANGE_COLD_GOAL_TITLE,
     paths::CHANGE_COLD_DRAFT,
     paths::CHANGE_COLD_BRANCH,
@@ -4260,6 +4266,7 @@ pub mod paths {
     pub const CHANGE_SOURCE_BRANCH: Path = Path::new("ChangeSource.branch");
     pub const CHANGE_SOURCE_AT: Path = Path::new("ChangeSource.at");
     pub const CHANGE_SOURCE_TAIL: Path = Path::new("ChangeSource (tail)");
+    pub const CHANGE_COLD_PREPARED_SOURCE: Path = Path::new("ChangeCold.prepared_source");
     pub const CHANGE_COLD_PERSON: Path = Path::new("ChangeCold.person");
     pub const CHANGE_COLD_GOAL_TITLE: Path = Path::new("ChangeCold.goal_title");
     pub const CHANGE_COLD_DRAFT: Path = Path::new("ChangeCold.draft");
@@ -4314,6 +4321,8 @@ pub mod paths {
     pub const CI_RECHECK_TAKEN: Path = Path::new("CiRecheck.taken");
     pub const CI_RECHECK_SEMANTIC: Path = Path::new("CiRecheck.semantic");
     pub const CI_RECHECK_TAIL: Path = Path::new("CiRecheck (tail)");
+    pub const CHANGE_HOT_SOURCE_HEAD: Path = Path::new("ChangeHot.source_head");
+    pub const CHANGE_HOT_PREPARED_BASE: Path = Path::new("ChangeHot.prepared_base");
     pub const CHANGE_HOT_BEHIND_WAIT: Path = Path::new("ChangeHot.behind_wait");
     pub const CHANGE_HOT_RUNNER_CI: Path = Path::new("ChangeHot.runner_ci");
     pub const CHANGE_HOT_SETTLING: Path = Path::new("ChangeHot.settling");
@@ -14211,6 +14220,7 @@ pub enum Delegate {
     Gate(DelegateGate),
     Merge(MergeDelegate),
     Close,
+    Head(Commit),
 }
 
 // Record: Delegate.
@@ -14222,7 +14232,8 @@ impl Delegate {
         skein_codec::bounds::Node::Named("DelegateGate"),
         skein_codec::bounds::Node::Named("MergeDelegate"),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5] },
+        skein_codec::bounds::Node::Named("Commit"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -14258,6 +14269,7 @@ impl Record for Delegate {
             Self::Gate(value) => { field::put(out, &[3], paths::DELEGATE_TAG)?; value.write(limits, out) },
             Self::Merge(value) => { field::put(out, &[4], paths::DELEGATE_TAG)?; value.write(limits, out) },
             Self::Close => field::put(out, &[5], paths::DELEGATE_TAG),
+            Self::Head(value) => { field::put(out, &[6], paths::DELEGATE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -14270,7 +14282,8 @@ impl Record for Delegate {
             3 => Ok(Self::Gate(DelegateGate::read(limits, reader)?)),
             4 => Ok(Self::Merge(MergeDelegate::read(limits, reader)?)),
             5 => Ok(Self::Close),
-            6..=u8::MAX => Err(Problem { path: paths::DELEGATE_TAG, reason: skein_codec::Reason::Tag }),
+            6 => Ok(Self::Head(Commit::read(limits, reader)?)),
+            7..=u8::MAX => Err(Problem { path: paths::DELEGATE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -37443,6 +37456,7 @@ impl Record for ChangeSource {
 // Type: ChangeCold.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChangeCold {
+    pub prepared_source: Option<Box<[u8]>>,
     pub person: Option<u64>,
     pub goal_title: Option<Box<[u8]>>,
     pub draft: Option<Box<[u8]>>,
@@ -37470,18 +37484,20 @@ pub struct ChangeCold {
 // Record: ChangeCold.
 impl ChangeCold {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_prepared_source_some) },
         skein_codec::bounds::Node::Option { item: 0 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_goal_title_some) },
+        skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_draft_some) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_goal_title_some) },
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_draft_some) },
         skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Named("ChangeSource"),
-        skein_codec::bounds::Node::Option { item: 8 },
         skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Named("ChangeSource"),
         skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 12 },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("Repository"),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_branch) },
@@ -37492,23 +37508,23 @@ impl ChangeCold {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("LlmChoice"),
-        skein_codec::bounds::Node::Option { item: 21 },
-        skein_codec::bounds::Node::Named("LlmChoice"),
         skein_codec::bounds::Node::Option { item: 23 },
+        skein_codec::bounds::Node::Named("LlmChoice"),
+        skein_codec::bounds::Node::Option { item: 25 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_report) },
         skein_codec::bounds::Node::Scalar(32),
-        skein_codec::bounds::Node::Option { item: 26 },
-        skein_codec::bounds::Node::Named("ChangeFollows"),
         skein_codec::bounds::Node::Option { item: 28 },
-        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Named("ChangeFollows"),
         skein_codec::bounds::Node::Option { item: 30 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_close_some) },
+        skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 32 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 25, 27, 29, 31, 33] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_close_some) },
+        skein_codec::bounds::Node::Option { item: 34 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 26, 27, 29, 31, 33, 35] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 234;
+    pub const ENCODED_AT_ZERO: u64 = 239;
 }
 
 impl Record for ChangeCold {
@@ -37533,6 +37549,7 @@ impl Record for ChangeCold {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Bytes { limit: limits.change_cold_prepared_source_some.min(CEILINGS.change_cold_prepared_source_some) } }, &self.prepared_source, limits, out, paths::CHANGE_COLD_PREPARED_SOURCE)?;
         field::write(field::Optional { item: field::U64 }, &self.person, limits, out, paths::CHANGE_COLD_PERSON)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.change_cold_goal_title_some.min(CEILINGS.change_cold_goal_title_some) } }, &self.goal_title, limits, out, paths::CHANGE_COLD_GOAL_TITLE)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.change_cold_draft_some.min(CEILINGS.change_cold_draft_some) } }, &self.draft, limits, out, paths::CHANGE_COLD_DRAFT)?;
@@ -37560,6 +37577,7 @@ impl Record for ChangeCold {
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
+            prepared_source: field::read(field::Optional { item: field::Bytes { limit: limits.change_cold_prepared_source_some.min(CEILINGS.change_cold_prepared_source_some) } }, limits, reader, paths::CHANGE_COLD_PREPARED_SOURCE)?,
             person: field::read(field::Optional { item: field::U64 }, limits, reader, paths::CHANGE_COLD_PERSON)?,
             goal_title: field::read(field::Optional { item: field::Bytes { limit: limits.change_cold_goal_title_some.min(CEILINGS.change_cold_goal_title_some) } }, limits, reader, paths::CHANGE_COLD_GOAL_TITLE)?,
             draft: field::read(field::Optional { item: field::Bytes { limit: limits.change_cold_draft_some.min(CEILINGS.change_cold_draft_some) } }, limits, reader, paths::CHANGE_COLD_DRAFT)?,
@@ -38232,6 +38250,8 @@ impl Record for CiRecheck {
 // Type: ChangeHot.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChangeHot {
+    pub source_head: Option<[u8; 32]>,
+    pub prepared_base: Option<[u8; 32]>,
     pub behind_wait: Option<BehindWait>,
     pub runner_ci: Option<RunnerCi>,
     pub settling: bool,
@@ -38281,85 +38301,89 @@ pub struct ChangeHot {
 // Record: ChangeHot.
 impl ChangeHot {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("BehindWait"),
+        skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 0 },
-        skein_codec::bounds::Node::Named("RunnerCi"),
+        skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Named("BehindWait"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Named("RunnerCi"),
+        skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("CloseAt"),
-        skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 7 },
-        skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 9 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 11 },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 13 },
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("ResultText"),
-        skein_codec::bounds::Node::Option { item: 13 },
-        skein_codec::bounds::Node::Named("Regate"),
-        skein_codec::bounds::Node::Option { item: 15 },
-        skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 17 },
-        skein_codec::bounds::Node::Named("TaskRelease"),
+        skein_codec::bounds::Node::Named("Regate"),
         skein_codec::bounds::Node::Option { item: 19 },
-        skein_codec::bounds::Node::Named("HistoryJobRecord"),
+        skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 21 },
-        skein_codec::bounds::Node::Named("SignOff"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_hot_signed), item: 23, size: size_of::<SignOff>() },
-        skein_codec::bounds::Node::Named("ChangeEnding"),
+        skein_codec::bounds::Node::Named("TaskRelease"),
+        skein_codec::bounds::Node::Option { item: 23 },
+        skein_codec::bounds::Node::Named("HistoryJobRecord"),
         skein_codec::bounds::Node::Option { item: 25 },
+        skein_codec::bounds::Node::Named("SignOff"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_hot_signed), item: 27, size: size_of::<SignOff>() },
+        skein_codec::bounds::Node::Named("ChangeEnding"),
+        skein_codec::bounds::Node::Option { item: 29 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_hot_repair_tasks), item: 27, size: size_of::<u64>() },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_hot_repair_tasks), item: 31, size: size_of::<u64>() },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_hot_resolution_tasks), item: 29, size: size_of::<u64>() },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_hot_resolution_tasks), item: 33, size: size_of::<u64>() },
         skein_codec::bounds::Node::Named("ChangeResult"),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("Change"),
         skein_codec::bounds::Node::Named("ChangeCi"),
-        skein_codec::bounds::Node::Option { item: 35 },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 37 },
-        skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 39 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 41 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 43 },
         skein_codec::bounds::Node::Named("EffectResult"),
         skein_codec::bounds::Node::Named("DelegateRef"),
-        skein_codec::bounds::Node::Option { item: 42 },
+        skein_codec::bounds::Node::Option { item: 46 },
         skein_codec::bounds::Node::Named("ChangeStatus"),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("GateReport"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_hot_verdicts), item: 47, size: size_of::<GateReport>() },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_hot_verdicts), item: 51, size: size_of::<GateReport>() },
         skein_codec::bounds::Node::Named("GateRemark"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_hot_gate_remarks), item: 49, size: size_of::<GateRemark>() },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_hot_gate_remarks), item: 53, size: size_of::<GateRemark>() },
         skein_codec::bounds::Node::Named("ChangeHold"),
-        skein_codec::bounds::Node::Option { item: 51 },
+        skein_codec::bounds::Node::Option { item: 55 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 53 },
+        skein_codec::bounds::Node::Option { item: 57 },
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("EffectAccount"),
-        skein_codec::bounds::Node::Option { item: 56 },
+        skein_codec::bounds::Node::Option { item: 60 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_hot_producer_failure_some) },
-        skein_codec::bounds::Node::Option { item: 58 },
+        skein_codec::bounds::Node::Option { item: 62 },
         skein_codec::bounds::Node::Named("Questions"),
         skein_codec::bounds::Node::Named("FollowCheckProgress"),
-        skein_codec::bounds::Node::Option { item: 61 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_hot_merge_result_some) },
-        skein_codec::bounds::Node::Option { item: 63 },
-        skein_codec::bounds::Node::Named("ChangeHistory"),
         skein_codec::bounds::Node::Option { item: 65 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_hot_merge_result_some) },
+        skein_codec::bounds::Node::Option { item: 67 },
+        skein_codec::bounds::Node::Named("ChangeHistory"),
+        skein_codec::bounds::Node::Option { item: 69 },
         skein_codec::bounds::Node::Named("LandingHanded"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_hot_asks), item: 67, size: size_of::<LandingHanded>() },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_hot_asks), item: 71, size: size_of::<LandingHanded>() },
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("CiRecheck"),
-        skein_codec::bounds::Node::Option { item: 70 },
+        skein_codec::bounds::Node::Option { item: 74 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_hot_temper_dir_fault_some) },
-        skein_codec::bounds::Node::Option { item: 72 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 4, 6, 8, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 31, 32, 33, 34, 36, 38, 40, 41, 43, 44, 45, 46, 48, 50, 52, 54, 55, 57, 59, 60, 62, 64, 66, 68, 69, 71, 73] },
+        skein_codec::bounds::Node::Option { item: 76 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 15, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 35, 36, 37, 38, 40, 42, 44, 45, 47, 48, 49, 50, 52, 54, 56, 58, 59, 61, 63, 64, 66, 68, 70, 72, 73, 75, 77] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1763;
+    pub const ENCODED_AT_ZERO: u64 = 1829;
 }
 
 impl Record for ChangeHot {
@@ -38384,6 +38408,8 @@ impl Record for ChangeHot {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.source_head, limits, out, paths::CHANGE_HOT_SOURCE_HEAD)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.prepared_base, limits, out, paths::CHANGE_HOT_PREPARED_BASE)?;
         field::write(field::Optional { item: field::Nested }, &self.behind_wait, limits, out, paths::CHANGE_HOT_BEHIND_WAIT)?;
         field::write(field::Optional { item: field::Nested }, &self.runner_ci, limits, out, paths::CHANGE_HOT_RUNNER_CI)?;
         field::write(field::Boolean, &self.settling, limits, out, paths::CHANGE_HOT_SETTLING)?;
@@ -38433,6 +38459,8 @@ impl Record for ChangeHot {
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
+            source_head: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::CHANGE_HOT_SOURCE_HEAD)?,
+            prepared_base: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::CHANGE_HOT_PREPARED_BASE)?,
             behind_wait: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_BEHIND_WAIT)?,
             runner_ci: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_RUNNER_CI)?,
             settling: field::read(field::Boolean, limits, reader, paths::CHANGE_HOT_SETTLING)?,
@@ -43776,7 +43804,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1764;
+    pub const ENCODED_AT_ZERO: u64 = 1830;
 }
 
 impl Record for Value {
@@ -43933,7 +43961,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1766;
+    pub const ENCODED_AT_ZERO: u64 = 1832;
 }
 
 impl Record for Row {
@@ -44919,6 +44947,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.history_proved_proofs,
     CEILINGS.history_hold_reason,
     CEILINGS.change_source_branch,
+    CEILINGS.change_cold_prepared_source_some,
     CEILINGS.change_cold_goal_title_some,
     CEILINGS.change_cold_draft_some,
     CEILINGS.change_cold_branch,

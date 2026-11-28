@@ -33,7 +33,7 @@ fn unstarted(state: c::State, since: Wall) -> ChangeRow {
 
 fn taking(clock: &Env<Limits>) -> Domain {
     let mut row = unstarted(c::State::Taking { requested: false }, clock.wall);
-    row.source = Some(ChangeSource { branch: SOURCE.into(), at: None });
+    row.opened_source = Some(ChangeSource { branch: SOURCE.into(), at: None });
     start(clock, row)
 }
 

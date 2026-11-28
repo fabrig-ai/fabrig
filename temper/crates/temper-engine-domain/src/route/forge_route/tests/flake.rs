@@ -134,6 +134,7 @@ fn only_landing_repairs_with_named_failed_tests_offer_the_flake_choice() {
                 )
                 | change::Delegate::Produce
                 | change::Delegate::Close
+                | change::Delegate::Head { .. }
                 | change::Delegate::Gate { .. }
                 | change::Delegate::Resolve { .. }
                 | change::Delegate::Merge { .. } => false,

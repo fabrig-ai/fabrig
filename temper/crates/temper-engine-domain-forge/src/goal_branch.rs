@@ -83,9 +83,11 @@ pub(super) fn landed(d: &Domain, name: &Name) -> bool {
     for (_, row) in &d.changes {
         if row.repository.forge == name.forge
             && row.repository.repository == name.repository
-            && crate::items::branch_matches(name, &row.branch)
             && super::landed_commit(&row.change.state).is_some()
-            && row.result.head == Some(tip)
+            && match &row.source {
+                Some(source) => crate::items::branch_matches(name, source) && row.source_head == Some(tip),
+                None => crate::items::branch_matches(name, &row.branch) && row.result.head == Some(tip),
+            }
         {
             return true;
         }

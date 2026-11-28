@@ -108,7 +108,7 @@ pub(in super::super) fn account(
         }
         let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
         append(&mut words, b"taking ");
-        append(&mut words, &row.source.as_ref()?.branch);
+        append(&mut words, &row.opened_source.as_ref()?.branch);
         append(&mut words, b": waiting for forge");
         return Some(words.into_boxed());
     }

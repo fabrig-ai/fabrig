@@ -3599,3 +3599,134 @@ fn a_removed_forge_reads_nothing_after() {
     world.run_for(60);
     assert_eq!(world.calls(), calls, "the ended forge stays unread across restart");
 }
+
+/// One replay of the pinned requests, their writes, and recovery cuts.
+#[expect(clippy::too_many_lines, reason = "the story follows three heads through the same live pull")]
+pub(super) fn prepared_head_story(seed: u64) {
+    const SOURCE: &[u8] = b"temper/7/g7";
+    const BRANCH: &[u8] = b"temper/7/c51";
+    const CHANGE: u64 = 51;
+    let mut world = World::new(seed);
+    world.adopt();
+    world.push_new_attempt(&branch_name(SOURCE), (7, 1), SOURCE);
+    world.push_attempt(&branch_name(SOURCE), (7, 1), SOURCE, b".goal/plan", b"goal plan");
+    let mut row = change_row();
+    row.goal = Some(7);
+    row.source = Some(SOURCE.into());
+    row.branch = BRANCH.into();
+    row.change.state = change::State::Producing { requested: false };
+    row.change.last_head = None;
+    row.change.gates = Box::new([]);
+    row.pull = None;
+    row.pending = None;
+    row.effect = change::EffectResult::None;
+    world.event(top::Event::Change { row });
+    world.event(top::Event::Hold { entry: 0, task: CHANGE, resource: branch_name(BRANCH), from: None });
+    let initial = world.branch(SOURCE);
+    assert_eq!(
+        change_step(&mut world, 1, change::Status::Unknown, Box::new([])),
+        change::Decision::Effect(change::Effect::CreateBranch { head: translate::commit(initial) })
+    );
+    assert_eq!(world.branch(BRANCH), initial);
+    let mut head = initial;
+    let mut entry = 2;
+    for round in 0..3_u64 {
+        if seed & 4 != 0 && round == 1 {
+            world.push_file(b"main", b".goal/plan", b"base plan");
+        }
+        let source = world.branch(SOURCE);
+        let base = world.branch(b"main");
+        let kind = change::Delegate::Head { before: translate::commit(head) };
+        assert_eq!(
+            change_step(&mut world, entry, change::Status::Unknown, Box::new([])),
+            change::Decision::Delegate(kind)
+        );
+        let row = world.change(CHANGE);
+        assert_eq!(
+            (row.source_head, row.prepared_base),
+            (Some(translate::commit(source)), Some(translate::commit(base)))
+        );
+        if round == 0 {
+            assert_eq!(row.pull, None);
+        }
+        let job = 150 + round;
+        world.event(top::Event::Delegated { task: CHANGE, child: job, kind, close_at: None });
+        if seed.rotate_left(1) & (1 << round) != 0 {
+            world.restart();
+        }
+        if seed & (1 << round) != 0 {
+            world.push_attempt(&branch_name(SOURCE), (7, 1), SOURCE, b".goal/plan", b"next plan");
+        }
+        let prior = head;
+        head = world.push_prepared_head(BRANCH, job, source, base);
+        assert_eq!(world.parents(head), (Some(prior), (prior != source).then_some(source)));
+        assert_eq!(world.commit_file(head, b".goal/plan"), world.commit_file(base, b".goal/plan"));
+        assert_eq!(world.commit_file(head, b"src/y"), world.commit_file(source, b"src/y"));
+        world.event(top::Event::DelegateResult {
+            task: CHANGE,
+            child: job,
+            ended_at: None,
+            status: change::Status::Passed,
+            no_change: false,
+            flake: false,
+            no_test: false,
+            failed: false,
+            lost: false,
+            cancelled: false,
+            words: Box::new([]),
+        });
+        if seed.rotate_right(2) & (1 << round) != 0 {
+            world.restart();
+        }
+        entry += 1;
+        assert!(matches!(
+            change_step(&mut world, entry, change::Status::Passed, Box::new([])),
+            change::Decision::Wait { .. }
+        ));
+        assert_eq!(world.change(CHANGE).change.last_head, Some(translate::commit(head)));
+        entry += 1;
+        if world.branch(SOURCE) != source {
+            assert!(matches!(
+                change_step(&mut world, entry, change::Status::Passed, Box::new([])),
+                change::Decision::Wait { .. }
+            ));
+            assert_eq!(world.branch(BRANCH), head);
+            entry += 1;
+        }
+        if round == 0 {
+            if seed & 8 != 0 {
+                world.restart();
+            }
+            assert_eq!(
+                change_step(&mut world, entry, change::Status::Passed, Box::new([])),
+                change::Decision::Effect(change::Effect::Open)
+            );
+            entry += 1;
+            assert!(world.change(CHANGE).pull.is_some());
+            if seed & 16 != 0 {
+                world.restart();
+            }
+        }
+        change_step_task(&mut world, CHANGE, entry, change::Status::Passed, Box::new([]), false, true);
+        assert_eq!(world.change(CHANGE).result.head, Some(translate::commit(head)));
+        entry += 1;
+        if round == 1 && seed & 2 != 0 {
+            let child_branch = b"temper/child";
+            world.produce_on(child_branch, SOURCE);
+            world.push_file(child_branch, b"src/y", b"child content");
+            let child = world.branch(child_branch);
+            let goal = world.branch(SOURCE);
+            world.push_prepared_head(SOURCE, 78, child, goal);
+        } else if round < 2 {
+            world.push_attempt(
+                &branch_name(SOURCE),
+                (7, 1),
+                SOURCE,
+                b"src/y",
+                &[u8::try_from(round + 1).expect("scripted round byte")],
+            );
+        }
+    }
+    assert_eq!(world.branch(BRANCH), head);
+    assert_eq!(world.writes(), 2, "only the initial branch and pull, never an update of the prepared branch");
+}

@@ -529,6 +529,8 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
         asks.push(map::landing_handed_to_record(ask)).expect(FITS);
     }
     w::ChangeHot {
+        source_head: value.source_head,
+        prepared_base: value.prepared_base,
         behind_wait: match value.behind_wait.as_ref() {
             Some(wait) => Some(map::behind_wait_to_record(wait)),
             None => None,
@@ -653,6 +655,8 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
         asks.push(map::landing_handed_to_domain(ask)).expect(FITS);
     }
     Ok(top::ChangeHot {
+        source_head: value.source_head,
+        prepared_base: value.prepared_base,
         behind_wait: match value.behind_wait {
             Some(wait) => Some(map::behind_wait_to_domain(wait)),
             None => None,

@@ -915,7 +915,7 @@ fn an_opened_changes_source_survives_taking_and_landing() {
     ] {
         for at in [None, Some(fixtures::BASE)] {
             let mut row = fixtures::opening_row();
-            row.source = Some(ChangeSource { branch: b"docs/x".as_slice().into(), at });
+            row.opened_source = Some(ChangeSource { branch: b"docs/x".as_slice().into(), at });
             row.kept = kept;
             row.change.state = state.clone();
             let got = panel(&with_row(row));

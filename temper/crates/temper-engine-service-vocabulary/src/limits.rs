@@ -643,12 +643,39 @@ pub fn close_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     }
 }
 
+/// The prepared landing job's declaration (temper/docs/design/domain/worker/jobs.md, 2).
+#[must_use]
+pub fn head_bound() -> JobBound {
+    JobBound {
+        kind: JobKind(temper_engine_domain_forge::HEAD_KIND),
+        spec: 4096,
+        result: 512,
+        deadline: Duration::from_secs(600),
+    }
+}
+
+/// Declare the head job only where the tasks child holds its bounds.
+#[must_use]
+pub fn head_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
+    let bound = head_bound();
+    if bound.spec <= jig.core.tasks.spec_bytes && bound.result <= jig.core.tasks.result_bytes {
+        Box::new([bound])
+    } else {
+        Box::new([])
+    }
+}
+
 /// The engine's declared kinds, ascending (temper/docs/design/domain/worker/jobs.md).
 #[must_use]
 pub fn jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
-    let mut jobs = List::with_capacity(3);
-    for bound in prepare_jobs(jig).iter().chain(merge_jobs(jig).iter()).chain(close_jobs(jig).iter()) {
-        jobs.push(*bound).expect("three built job kinds");
+    let mut jobs = List::with_capacity(4);
+    for bound in prepare_jobs(jig)
+        .iter()
+        .chain(merge_jobs(jig).iter())
+        .chain(close_jobs(jig).iter())
+        .chain(head_jobs(jig).iter())
+    {
+        jobs.push(*bound).expect("four built job kinds");
     }
     jobs.into_boxed()
 }
@@ -658,11 +685,25 @@ mod making_tests {
     #[test]
     fn the_stock_engine_declares_both_hook_kinds_at_the_ceiling_limit() {
         let jobs = jobs(&jig_protocol_config::stock());
-        let [_, merge, close] = jobs.as_ref() else { panic!("stock declares prepare, merge and close") };
+        let [_, merge, close, _] = jobs.as_ref() else { panic!("stock declares prepare, merge, close and head") };
         let deadline = Duration::from_secs(86_400);
         assert_eq!((merge.kind, merge.deadline), (JobKind(MERGE_KIND), deadline));
         assert_eq!((close.kind, close.deadline), (JobKind(temper_engine_domain_forge::CLOSE_KIND), deadline));
     }
+    #[test]
+    fn prepared_head_kind_requires_its_whole_bounds() {
+        let mut settings = jig_protocol_config::stock();
+        settings.core.tasks.spec_bytes = 4_096;
+        settings.core.tasks.result_bytes = 512;
+        let expected = JobBound { kind: JobKind(5), spec: 4_096, result: 512, deadline: Duration::from_secs(600) };
+        assert_eq!(jobs(&settings).last(), Some(&expected));
+        settings.core.tasks.spec_bytes = 4_095;
+        assert!(head_jobs(&settings).is_empty());
+        settings.core.tasks.spec_bytes = 4_096;
+        settings.core.tasks.result_bytes = 511;
+        assert!(head_jobs(&settings).is_empty());
+    }
+
     #[test]
     fn stock_tier_failures_fit_the_finding_signature() {
         let tiers = stock().forge.tiers;

@@ -8,6 +8,7 @@ mod fence;
 mod flake;
 mod gather_retry;
 mod no_test;
+mod prepared;
 mod released_resolution;
 pub(super) mod waits;
 

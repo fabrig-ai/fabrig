@@ -1648,6 +1648,48 @@ impl World {
         self.take_top();
     }
 
+    #[must_use]
+    pub fn commit_file(&self, commit: u64, path: &[u8]) -> Option<&[u8]> {
+        for (name, contents) in &self.forge.object(commit).expect("known commit").tree {
+            if name.as_ref() == path {
+                return Some(contents);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn parents(&self, commit: u64) -> (Option<u64>, Option<u64>) {
+        let object = self.forge.object(commit).expect("known commit");
+        (object.parent, object.merge_parent)
+    }
+
+    /// Deliver a scripted job's prepared tree on the pinned branch.
+    pub fn push_prepared_head(&mut self, branch: &[u8], job: u64, source: u64, base: u64) -> u64 {
+        let before = self.branch(branch);
+        let mut files = Vec::new();
+        for (commit, plan) in [(source, false), (base, true)] {
+            for (path, content) in &self.forge.object(commit).expect("pinned tree").tree {
+                if (path.as_ref() == b".goal" || path.starts_with(b".goal/")) == plan {
+                    files.push(raw::File { path: path.clone(), content: content.clone() });
+                }
+            }
+        }
+        let merge = (before != source).then_some(source);
+        let head = forge::commit_tree(
+            &mut self.forge,
+            &self.forge_env.limits,
+            before,
+            merge,
+            files.into_boxed_slice(),
+            b"prepared",
+        )
+        .expect("scripted head fits");
+        self.admit_attempt(&crate::changes::branch_name(branch), (job, 1), Some(before), head);
+        self.send_attempt_push(raw::Git::Push { branch: branch.into(), commit: head, expected: Some(before) });
+        head
+    }
+
     /// Unlike an outside move, this delivery belongs to a scripted attempt.
     pub fn push_attempt(
         &mut self,

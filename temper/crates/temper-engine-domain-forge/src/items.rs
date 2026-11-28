@@ -182,26 +182,39 @@ impl Domain {
                     };
                     (start, Some(row.branch.clone()), Some(row.task), None, false)
                 }
+                change::Delegate::Head { before } => {
+                    (Start::Commit(before), Some(row.branch.clone()), Some(row.task), None, false)
+                }
                 change::Delegate::Repair(_) => (
-                    Start::Branch(row.branch.clone()),
-                    Some(row.branch.clone()),
+                    match row.source {
+                        Some(_) => Start::Commit(row.source_head?),
+                        None => Start::Branch(row.branch.clone()),
+                    },
+                    Some(row.writing_branch().into()),
                     Some(self.change_branch_holder(row)),
                     None,
                     false,
                 ),
                 change::Delegate::Resolve { base } => (
                     Start::Merge {
-                        branch: if row.change.last_head.is_some() { row.branch.clone() } else { row.base.clone() },
+                        branch: if row.change.last_head.is_some() {
+                            row.writing_branch().into()
+                        } else {
+                            row.base.clone()
+                        },
                         base,
                     },
-                    Some(row.branch.clone()),
+                    Some(row.writing_branch().into()),
                     Some(self.change_branch_holder(row)),
                     None,
                     false,
                 ),
                 change::Delegate::Merge { base, from } => (
-                    Start::Merge { branch: if from.is_some() { row.branch.clone() } else { row.base.clone() }, base },
-                    Some(row.branch.clone()),
+                    Start::Merge {
+                        branch: if from.is_some() { row.writing_branch().into() } else { row.base.clone() },
+                        base,
+                    },
+                    Some(row.writing_branch().into()),
                     Some(self.change_branch_holder(row)),
                     None,
                     false,
@@ -217,7 +230,9 @@ impl Domain {
             },
             None => self.task_workspace_item(&seed, repository)?,
         };
-        if let Some(saved) = seed.saved_branch {
+        if let Some(saved) = seed.saved_branch
+            && !head_job(inherited)
+        {
             start = Start::Saved(saved);
         }
         if let Some((row, change::Delegate::Produce)) = inherited {
@@ -262,6 +277,7 @@ impl Domain {
                 | change::Delegate::Repair(_)
                 | change::Delegate::Resolve { .. }
                 | change::Delegate::Merge { .. }
+                | change::Delegate::Head { .. }
                 | change::Delegate::Gate { .. },
             )) => None,
             None if delivers && push.is_some() => selected_landing,
@@ -374,10 +390,26 @@ impl Domain {
 
     /// Repairs and resolutions write under the branch's hold (temper/docs/design/domain/forge/change/README.md, 1).
     fn change_branch_holder(&self, row: &crate::ChangeRow) -> u64 {
-        match crate::domain::change_branch_hold(self, row) {
+        match crate::domain::branch_hold(self, row.repository, row.writing_branch()) {
             Some((holder, _)) => holder,
             None => row.task,
         }
+    }
+}
+
+fn head_job(inherited: Option<(&crate::ChangeRow, change::Delegate)>) -> bool {
+    match inherited {
+        Some((_, change::Delegate::Head { .. })) => true,
+        Some((
+            _,
+            change::Delegate::Produce
+            | change::Delegate::Close
+            | change::Delegate::Repair(_)
+            | change::Delegate::Resolve { .. }
+            | change::Delegate::Merge { .. }
+            | change::Delegate::Gate { .. },
+        ))
+        | None => false,
     }
 }
 

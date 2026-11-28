@@ -1879,11 +1879,16 @@ fn landed_waiting_for_restart_reads() -> (forge::Domain, skein_lib::Env<forge::L
                 resources: Box::new([forge::Name { forge: 1, repository: 2, what: forge::What::Pull(1) }]),
             },
         },
-        forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
-        forge::Event::CatchUp,
     ] {
         forge::step(&mut domain, &env, event, &mut out);
     }
+    forge::step(
+        &mut domain,
+        &env,
+        forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
+        &mut out,
+    );
+    forge::step(&mut domain, &env, forge::Event::CatchUp, &mut out);
     domain.offered_change(task);
     forge::step(
         &mut domain,

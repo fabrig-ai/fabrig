@@ -359,12 +359,13 @@ fn worker_work(
 }
 
 fn job_kind(kind: JobKind) -> String {
-    use temper_engine_domain_forge::{CLOSE_KIND, MERGE_KIND, PREPARE_KIND};
+    use temper_engine_domain_forge::{CLOSE_KIND, HEAD_KIND, MERGE_KIND, PREPARE_KIND};
     let verb = match kind.0 {
         PREPARE_KIND => "prepare",
         2 => "key",
         MERGE_KIND => "merge",
         CLOSE_KIND => "close",
+        HEAD_KIND => "head",
         _ => return kind.0.to_string(),
     };
     format!("{} ({verb})", kind.0)

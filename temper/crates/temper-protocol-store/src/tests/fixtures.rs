@@ -887,6 +887,7 @@ pub fn change_hot(row: top::ChangeRow) -> top::Stored {
 pub fn change_cold(row: top::ChangeRow) -> top::Stored {
     top::Stored::ChangeCold(Box::new(row.split().0))
 }
+#[expect(clippy::too_many_lines, reason = "the fixture names every field in the stored change")]
 pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::ChangeRow {
     use temper_engine_domain_forge_change::{
         Cause, Change, Delegate, EffectResult, Freshness, Gate, GateKind, GateReport, Status,
@@ -895,7 +896,10 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         settling: false,
         behind_wait: None,
         room: None,
+        opened_source: None,
         source: None,
+        source_head: None,
+        prepared_base: None,
         kept: None,
         regate: None,
         ci_recheck: None,

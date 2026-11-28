@@ -2103,6 +2103,9 @@ pub fn delegate_to_record(value: &temper_engine_domain_forge_change::Delegate) -
             }
         }),
         temper_engine_domain_forge_change::Delegate::Close => crate::v25::Delegate::Close,
+        temper_engine_domain_forge_change::Delegate::Head { before: field_000000 } => crate::v25::Delegate::Head(crate::v25::Commit {
+            commit: *field_000000
+        }),
     }
 }
 
@@ -2144,6 +2147,12 @@ pub fn delegate_to_domain(record: crate::v25::Delegate) -> temper_engine_domain_
             }
         },
         crate::v25::Delegate::Close => temper_engine_domain_forge_change::Delegate::Close,
+        crate::v25::Delegate::Head(held) => {
+            let crate::v25::Commit { commit: field_000000 } = held;
+            temper_engine_domain_forge_change::Delegate::Head {
+                before: field_000000
+            }
+        },
     }
 }
 
@@ -9503,97 +9512,105 @@ pub fn change_source_to_domain(record: crate::v25::ChangeSource) -> temper_engin
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn change_cold_to_record(value: &temper_engine_domain_forge_vocabulary::ChangeCold) -> Result<crate::v25::ChangeCold, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::ChangeCold { person: field_000000, goal_title: field_000001, draft: field_000002, milestone: field_000003, source: field_000004, goal: field_000005, task: field_000006, repository: field_000007, branch: field_000008, base: field_000009, title: field_000010, body: field_000011, base_repair: field_000012, producing_charter: field_000013, review_charter: field_000014, producing_llm: field_000015, review_llm: field_000016, report: field_000017, repairs: field_000018, follows: field_000019, catch_up: field_000020, close: field_000021 } = value;
+    let temper_engine_domain_forge_vocabulary::ChangeCold { source: field_000000, person: field_000001, goal_title: field_000002, draft: field_000003, milestone: field_000004, opened_source: field_000005, goal: field_000006, task: field_000007, repository: field_000008, branch: field_000009, base: field_000010, title: field_000011, body: field_000012, base_repair: field_000013, producing_charter: field_000014, review_charter: field_000015, producing_llm: field_000016, review_llm: field_000017, report: field_000018, repairs: field_000019, follows: field_000020, catch_up: field_000021, close: field_000022 } = value;
     Ok(crate::v25::ChangeCold {
-        person: match field_000000 {
-            Some(item) => {
-                let converted = *item;
-                Some(converted)
-            }
-            None => None,
-        },
-        goal_title: match field_000001 {
+        prepared_source: match field_000000 {
             Some(item) => {
                 let converted = item.clone();
                 Some(converted)
             }
             None => None,
         },
-        draft: match field_000002 {
-            Some(item) => {
-                let converted = item.clone();
-                Some(converted)
-            }
-            None => None,
-        },
-        milestone: match field_000003 {
+        person: match field_000001 {
             Some(item) => {
                 let converted = *item;
                 Some(converted)
             }
             None => None,
         },
-        source: match field_000004 {
+        goal_title: match field_000002 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        draft: match field_000003 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        milestone: match field_000004 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        source: match field_000005 {
             Some(item) => {
                 let converted = change_source_to_record(item);
                 Some(converted)
             }
             None => None,
         },
-        goal: match field_000005 {
+        goal: match field_000006 {
             Some(item) => {
                 let converted = *item;
                 Some(converted)
             }
             None => None,
         },
-        task: *field_000006,
-        repository: repository_to_record(field_000007),
-        branch: field_000008.clone(),
-        base: field_000009.clone(),
-        title: field_000010.clone(),
-        body: field_000011.clone(),
-        base_repair: *field_000012,
-        producing_charter: *field_000013,
-        review_charter: *field_000014,
-        producing_llm: match field_000015 {
+        task: *field_000007,
+        repository: repository_to_record(field_000008),
+        branch: field_000009.clone(),
+        base: field_000010.clone(),
+        title: field_000011.clone(),
+        body: field_000012.clone(),
+        base_repair: *field_000013,
+        producing_charter: *field_000014,
+        review_charter: *field_000015,
+        producing_llm: match field_000016 {
             Some(item) => {
                 let converted = crate::records::by_hand::llm_choice_to_record(item);
                 Some(converted)
             }
             None => None,
         },
-        review_llm: match field_000016 {
+        review_llm: match field_000017 {
             Some(item) => {
                 let converted = crate::records::by_hand::llm_choice_to_record(item);
                 Some(converted)
             }
             None => None,
         },
-        report: field_000017.clone(),
-        repairs: match field_000018 {
+        report: field_000018.clone(),
+        repairs: match field_000019 {
             Some(item) => {
                 let converted = *item;
                 Some(converted)
             }
             None => None,
         },
-        follows: match field_000019 {
+        follows: match field_000020 {
             Some(item) => {
                 let converted = change_follows_to_record(item)?;
                 Some(converted)
             }
             None => None,
         },
-        catch_up: match field_000020 {
+        catch_up: match field_000021 {
             Some(item) => {
                 let converted = *item;
                 Some(converted)
             }
             None => None,
         },
-        close: match field_000021 {
+        close: match field_000022 {
             Some(item) => {
                 let converted = item.clone();
                 Some(converted)
@@ -9603,98 +9620,106 @@ pub fn change_cold_to_record(value: &temper_engine_domain_forge_vocabulary::Chan
     })
 }
 
+#[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 #[must_use]
 pub fn change_cold_to_domain(record: crate::v25::ChangeCold) -> temper_engine_domain_forge_vocabulary::ChangeCold {
-    let crate::v25::ChangeCold { person: field_000000, goal_title: field_000001, draft: field_000002, milestone: field_000003, source: field_000004, goal: field_000005, task: field_000006, repository: field_000007, branch: field_000008, base: field_000009, title: field_000010, body: field_000011, base_repair: field_000012, producing_charter: field_000013, review_charter: field_000014, producing_llm: field_000015, review_llm: field_000016, report: field_000017, repairs: field_000018, follows: field_000019, catch_up: field_000020, close: field_000021 } = record;
+    let crate::v25::ChangeCold { prepared_source: field_000000, person: field_000001, goal_title: field_000002, draft: field_000003, milestone: field_000004, source: field_000005, goal: field_000006, task: field_000007, repository: field_000008, branch: field_000009, base: field_000010, title: field_000011, body: field_000012, base_repair: field_000013, producing_charter: field_000014, review_charter: field_000015, producing_llm: field_000016, review_llm: field_000017, report: field_000018, repairs: field_000019, follows: field_000020, catch_up: field_000021, close: field_000022 } = record;
     temper_engine_domain_forge_vocabulary::ChangeCold {
-        person: match field_000000 {
+        source: match field_000000 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
         },
-        goal_title: match field_000001 {
+        person: match field_000001 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
         },
-        draft: match field_000002 {
+        goal_title: match field_000002 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
         },
-        milestone: match field_000003 {
+        draft: match field_000003 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
         },
-        source: match field_000004 {
+        milestone: match field_000004 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        opened_source: match field_000005 {
             Some(item) => {
                 let converted = change_source_to_domain(item);
                 Some(converted)
             }
             None => None,
         },
-        goal: match field_000005 {
+        goal: match field_000006 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
         },
-        task: field_000006,
-        repository: repository_to_domain(field_000007),
-        branch: field_000008,
-        base: field_000009,
-        title: field_000010,
-        body: field_000011,
-        base_repair: field_000012,
-        producing_charter: field_000013,
-        review_charter: field_000014,
-        producing_llm: match field_000015 {
+        task: field_000007,
+        repository: repository_to_domain(field_000008),
+        branch: field_000009,
+        base: field_000010,
+        title: field_000011,
+        body: field_000012,
+        base_repair: field_000013,
+        producing_charter: field_000014,
+        review_charter: field_000015,
+        producing_llm: match field_000016 {
             Some(item) => {
                 let converted = crate::records::by_hand::llm_choice_to_domain(item);
                 Some(converted)
             }
             None => None,
         },
-        review_llm: match field_000016 {
+        review_llm: match field_000017 {
             Some(item) => {
                 let converted = crate::records::by_hand::llm_choice_to_domain(item);
                 Some(converted)
             }
             None => None,
         },
-        report: field_000017,
-        repairs: match field_000018 {
+        report: field_000018,
+        repairs: match field_000019 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
         },
-        follows: match field_000019 {
+        follows: match field_000020 {
             Some(item) => {
                 let converted = change_follows_to_domain(item);
                 Some(converted)
             }
             None => None,
         },
-        catch_up: match field_000020 {
+        catch_up: match field_000021 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
         },
-        close: match field_000021 {
+        close: match field_000022 {
             Some(item) => {
                 let converted = item;
                 Some(converted)

@@ -119,7 +119,7 @@ impl Domain {
             branch: row.branch.clone(),
             landing: row.base.clone(),
             head,
-            source: match &row.source {
+            source: match &row.opened_source {
                 Some(source) => Some(PanelSource { branch: source.branch.clone(), at: source.at, kept: row.kept }),
                 None => None,
             },

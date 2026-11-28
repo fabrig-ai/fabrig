@@ -79,6 +79,7 @@ fn pending(task: u64) -> PendingStep {
         merge_job: false,
         pending: Box::new([]),
         branch: Some(HEAD),
+        source_tip: None,
         branch_fresh: true,
         drift: None,
         behind: None,

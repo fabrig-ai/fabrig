@@ -2400,6 +2400,38 @@ impl World {
     pub fn with_close_job(mut self, command: Option<&[u8]>, authority: bool) -> Self {
         assert_eq!(self.env.now, Time::ZERO, "close configuration precedes startup");
         configure_close_job(&mut self.restart_config, &mut self.env.limits, command, authority);
+        self.with_job_config()
+    }
+
+    /// Configure the head job and the goal's authority to delegate it.
+    #[must_use]
+    pub fn with_head_job(mut self) -> Self {
+        assert_eq!(self.env.now, Time::ZERO, "head configuration precedes startup");
+        let bound = temper_engine_service_vocabulary::limits::head_bound();
+        self.env.limits.tasks.spec_bytes = self.env.limits.tasks.spec_bytes.max(bound.spec);
+        let result = self.env.limits.tasks.result_bytes.max(bound.result);
+        let growth = result - self.env.limits.tasks.result_bytes;
+        self.env.limits.tasks.result_bytes = result;
+        self.env.limits.tasks.inbox_bytes += growth * self.env.limits.tasks.inbox_messages;
+        let mut jobs = self.restart_config.core.jobs.to_vec();
+        jobs.push(bound);
+        self.restart_config.core.jobs = jobs.into_boxed_slice();
+        let kinds = &mut self.restart_config.core.defaults.rules.ceiling.delegation.kinds;
+        let mut extended = kinds.to_vec();
+        extended.push(authority::Executor::Job(bound.kind.0));
+        let count = u32::try_from(extended.len()).expect("fixture executors");
+        self.env.limits.tasks.executor_kinds = self.env.limits.tasks.executor_kinds.max(count);
+        self.env.limits.authority.executors = self.env.limits.authority.executors.max(count);
+        *kinds = extended.into_boxed_slice();
+        for project in &mut self.restart_config.core.seed_projects {
+            project.policy.policy.ceiling.delegation.kinds.clone_from(kinds);
+            project.policy.policy.roles[0].authority.delegation.kinds.clone_from(kinds);
+        }
+        self.env.limits.documents = paths::document_limits(self.env.limits.documents, &self.env.limits);
+        self.with_job_config()
+    }
+
+    fn with_job_config(mut self) -> Self {
         fit_close_carriers(&mut self.env.limits);
         self.creating =
             jig_test_profile::fixtures::Creating::new(&self.restart_config.core, self.env.limits.tasks.tree_tasks);

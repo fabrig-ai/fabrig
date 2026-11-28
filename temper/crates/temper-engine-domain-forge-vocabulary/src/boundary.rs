@@ -1109,7 +1109,10 @@ pub struct ChangeRow {
     pub settling: bool,
     pub behind_wait: Option<BehindWait>,
     pub room: Option<u64>,
-    pub source: Option<ChangeSource>,
+    pub opened_source: Option<ChangeSource>,
+    pub source: Option<Box<[u8]>>,
+    pub source_head: Option<skein_forge::api::Commit>,
+    pub prepared_base: Option<skein_forge::api::Commit>,
     pub kept: Option<skein_forge::api::Commit>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
@@ -1157,7 +1160,8 @@ pub struct ChangeRow {
     pub delegate_flake: bool,
     /// A no-test terminal awaiting the branch read after its end.
     pub delegate_no_test: bool,
-    /// The branch head when this delegate was asked.
+    /// The branch head when asked; for a head job, the source represented by
+    /// the still-accepted head while it is replaced.
     pub delegate_head: Option<skein_forge::api::Commit>,
     /// A successful CI or landing repair's account, awaiting classification at a fresh head.
     pub delegate_words: Option<crate::ResultText>,
@@ -1230,7 +1234,8 @@ pub struct CiRecheck {
 /// A change's cold store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
-    pub source: Option<ChangeSource>,
+    pub opened_source: Option<ChangeSource>,
+    pub source: Option<Box<[u8]>>,
     pub task: u64,
     pub repository: skein_forge::api::Repository,
     pub branch: Box<[u8]>,
@@ -1256,6 +1261,8 @@ pub struct ChangeCold {
 /// A change's hot store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeHot {
+    pub source_head: Option<skein_forge::api::Commit>,
+    pub prepared_base: Option<skein_forge::api::Commit>,
     pub settling: bool,
     pub behind_wait: Option<BehindWait>,
     pub room: Option<u64>,
@@ -1309,6 +1316,12 @@ pub struct ChangeHot {
     pub history: Option<crate::history::ChangeHistory>,
 }
 impl ChangeRow {
+    /// Repairs, resolutions and merge jobs write to the goal's branch for a prepared landing.
+    #[must_use]
+    pub fn writing_branch(&self) -> &[u8] {
+        self.source.as_deref().unwrap_or(&self.branch)
+    }
+
     /// Place every field in its store part.
     #[must_use]
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly into its cold or hot store part")]
@@ -1317,7 +1330,10 @@ impl ChangeRow {
             settling,
             behind_wait,
             room,
+            opened_source,
             source,
+            source_head,
+            prepared_base,
             kept,
             regate,
             ci_recheck,
@@ -1383,6 +1399,7 @@ impl ChangeRow {
         } = self;
         (
             ChangeCold {
+                opened_source,
                 source,
                 task,
                 repository,
@@ -1407,6 +1424,8 @@ impl ChangeRow {
                 report,
             },
             ChangeHot {
+                source_head,
+                prepared_base,
                 settling,
                 behind_wait,
                 room,
@@ -1460,6 +1479,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly from its cold or hot store part")]
     pub fn join(cold: ChangeCold, hot: ChangeHot) -> Self {
         let ChangeCold {
+            opened_source,
             source,
             task: cold_task,
             repository,
@@ -1484,6 +1504,8 @@ impl ChangeRow {
             report,
         } = cold;
         let ChangeHot {
+            source_head,
+            prepared_base,
             settling,
             behind_wait,
             room,
@@ -1535,7 +1557,10 @@ impl ChangeRow {
             settling,
             behind_wait,
             room,
+            opened_source,
             source,
+            source_head,
+            prepared_base,
             kept,
             regate,
             ci_recheck,

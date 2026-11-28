@@ -853,6 +853,13 @@ pub(crate) fn check_batch(
 ) -> Result<(), Box<[u8]>> {
     let mut seen = List::uncapped();
     for member in batch {
+        if member.executor
+            == (tasks::Executor::Procedure { connector: domain.config.forge_connector, code: super::CHANGE_CODE })
+            && super::prepared_parameter_conflict(&member.spec.parameters)
+        {
+            // The change refuses these parameters at its start.
+            continue;
+        }
         for parameter in &member.spec.parameters {
             if let tasks::Parameter::Bytes { name: 18, value } = parameter {
                 let Some(follows) = super::change_follows(value, env.limits.forge.follow_merge) else {

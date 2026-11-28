@@ -426,7 +426,7 @@ pub fn initial_change_title(parameters: &[tasks::Parameter]) -> Box<[u8]> {
     let mut title = None;
     for parameter in parameters {
         match parameter {
-            tasks::Parameter::Bytes { name: 3 | 19, .. } => handed = true,
+            tasks::Parameter::Bytes { name: 3 | 19 | 21, .. } => handed = true,
             tasks::Parameter::Bytes { name: 10, value } => title = Some(value.as_ref()),
             tasks::Parameter::Bytes { .. } | tasks::Parameter::Number { .. } | tasks::Parameter::Resource { .. } => {}
         }
@@ -505,6 +505,7 @@ pub fn repair_verdict(kind: forge_change::Delegate, code: u32) -> bool {
         forge_change::Delegate::Repair(forge_change::Repair::TemperDir { .. })
         | forge_change::Delegate::Produce
         | forge_change::Delegate::Close
+        | forge_change::Delegate::Head { .. }
         | forge_change::Delegate::Gate { .. }
         | forge_change::Delegate::Resolve { .. }
         | forge_change::Delegate::Merge { .. } => false,
