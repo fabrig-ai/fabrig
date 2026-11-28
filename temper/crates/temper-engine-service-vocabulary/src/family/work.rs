@@ -1,9 +1,10 @@
 //! The wire's starts, moves and ways (temper/docs/design/domain/ways/contracts.md, 5).
 use alloc::boxed::Box;
-use jig_domain_tasks::{Deadline, TemplateBudget};
-use skein_lib::List;
+use jig_domain_tasks::TemplateBudget;
+use skein_lib::{List, Wall};
 use temper_client_protocol_wire::v1::{self as w, Record};
 use temper_engine_domain as root;
+use temper_engine_domain::ways::WorkDeadline;
 use temper_engine_domain_forge as forge;
 
 pub(super) fn start(value: w::StartWork) -> root::StartWork {
@@ -13,8 +14,10 @@ pub(super) fn start(value: w::StartWork) -> root::StartWork {
         None => None,
     };
     let deadline = match value.deadline {
-        Some(w::WorkDeadline::Named) => Some(Deadline::Named),
-        Some(w::WorkDeadline::Span(value)) => Some(Deadline::Span(value.span)),
+        Some(w::WorkDeadline::Named) => Some(WorkDeadline::Named),
+        Some(w::WorkDeadline::Span(value)) => Some(WorkDeadline::Span(value.span)),
+        Some(w::WorkDeadline::At(value)) => Some(WorkDeadline::At(Wall::from_nanos(value.at))),
+        Some(w::WorkDeadline::None) => Some(WorkDeadline::None),
         None => None,
     };
     let approvals = match value.approvals {
@@ -42,6 +45,7 @@ pub(super) fn start(value: w::StartWork) -> root::StartWork {
             None => None,
         },
         milestone: value.milestone,
+        after: value.after.into_boxed(),
         values: root::ways::WorkValues {
             budget,
             deadline,

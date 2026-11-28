@@ -7,7 +7,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_domain_people as people;
 use skein_forge::api;
-use skein_lib::{Duration, Env, List, Map, Queue, Token, Wall};
+use skein_lib::{Decimal, Duration, Env, List, Map, Queue, Token, Wall, bytes};
 
 /// The description retained for a way's creation before jig supplies the task number.
 #[derive(Hash, Debug)]
@@ -290,7 +290,19 @@ pub(crate) fn answered(
             };
             finish(d, env, request, pending, answer, out);
         } else if let people::Outcome::Refused(why) = outcome {
-            finish(d, env, request, pending, ApplicationOutcome::CoreRefused(why), out);
+            let answer = if let (Opening::Work(_), people::Refusal::Dependency { dependency, how }) = (&opening, &why) {
+                // Jig's dependency refusal words (jig/docs/design/client/domain/contract/answers.md, 1).
+                let (prefix, ending): (&[u8], &[u8]) = match how {
+                    people::DependencyStatus::Done => (b"T", b" is done"),
+                    people::DependencyStatus::Failed => (b"dependency T", b" failed"),
+                    people::DependencyStatus::Cancelled => (b"dependency T", b" was cancelled"),
+                };
+                let words = bytes::concat(&[prefix, Decimal::of(*dependency).as_bytes(), ending]);
+                ApplicationOutcome::Work(crate::WorkOutcome::Refused { words })
+            } else {
+                ApplicationOutcome::CoreRefused(why)
+            };
+            finish(d, env, request, pending, answer, out);
         } else if let people::Outcome::Again(why) = outcome {
             again(request, why, out);
         } else {

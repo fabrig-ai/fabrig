@@ -4,14 +4,12 @@ use skein_codec::{
     layout::{Mode, Plan, Workspace},
     schema,
 };
-use skein_lib::{Buffer, List, Reader};
+use skein_lib::{Buffer, Duration, List, Reader};
 use w::Record;
 
-#[test]
-fn work_wire_round_trips_without_moving_existing_tags() {
-    let limits = &w::CEILINGS;
-    for request in [
-        w::Request::StartWork(w::StartWork {
+fn start(deadline: w::WorkDeadline, after: List<u64>) -> w::Requesting {
+    w::Requesting {
+        request: w::Request::StartWork(w::StartWork {
             project: 3,
             command: w::Command::Goal,
             way: None,
@@ -19,19 +17,64 @@ fn work_wire_round_trips_without_moving_existing_tags() {
             repository: None,
             milestone: Some(18),
             budget: Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: Some(40) })),
-            deadline: Some(w::WorkDeadline::Named),
+            deadline: Some(deadline),
             priority: Some(2),
             llm: Some(w::WorkLlm { model: Some(b"sample-model".as_slice().into()), effort: None, speed: None }),
             ci: Some(false),
             up_to_date: Some(true),
             approvals: Some(List::from_boxed(Box::new([]))),
+            after,
         }),
-        w::Request::MoveWork(w::MoveWork { task: 21 }),
+    }
+}
+
+#[test]
+fn work_start_round_trips_after_with_all_four_deadlines() {
+    let limits = &w::CEILINGS;
+    for deadline in [
+        w::WorkDeadline::Named,
+        w::WorkDeadline::Span(w::WorkDeadlineSpan { span: Duration::from_secs(60) }),
+        w::WorkDeadline::At(w::WorkDeadlineAt { at: 1_793_797_200_000_000_000 }),
+        w::WorkDeadline::None,
     ] {
-        let record = w::Requesting { request };
+        let record = start(deadline, List::from_boxed(Box::new([7, 9])));
         let encoded = record.encode(limits).unwrap();
         assert_eq!(crate::decode_requesting(&encoded, limits), Some(record));
     }
+}
+
+#[test]
+fn work_start_without_after_reads_an_empty_list() {
+    let limits = &w::CEILINGS;
+    let current = schema::parse(CLIENT_SCHEMA.as_bytes()).expect("current wire");
+    let (before_after, after) = CLIENT_SCHEMA.split_once(" after: list 32 u64").expect("after is the last field");
+    let (_, rest) = after.split_once(" }").expect("end of StartWork");
+    let previous = skein_lib::bytes::concat(&[before_after.as_bytes(), b" }", rest.as_bytes()]);
+    let old = schema::parse(&previous).expect("start without after");
+    let name = b"Requesting";
+    let current_root = current.root(name, None).unwrap();
+    let old_root = old.root(name, None).unwrap();
+    let write = Plan::between(Mode::Read, &current, current_root, &[], &old, old_root, &[]).unwrap();
+    let read = Plan::between(Mode::Read, &old, old_root, &[], &current, current_root, &[]).unwrap();
+    let record = start(w::WorkDeadline::Named, List::from_boxed(Box::new([])));
+    let encoded = record.encode(limits).unwrap();
+    let mut work = Workspace::new();
+    let mut previous = Buffer::with_capacity(128);
+    assert!(work.fit(&write));
+    write.convert(&encoded, &mut previous, &mut work).unwrap();
+    assert_eq!(previous.as_slice().len() + size_of::<u32>(), encoded.len(), "the old writer omits the list count");
+    let mut received = Buffer::with_capacity(128);
+    assert!(work.fit(&read));
+    read.convert(previous.as_slice(), &mut received, &mut work).unwrap();
+    assert_eq!(crate::decode_requesting(received.as_slice(), limits), Some(record));
+}
+
+#[test]
+fn work_wire_round_trips_without_moving_existing_tags() {
+    let limits = &w::CEILINGS;
+    let record = w::Requesting { request: w::Request::MoveWork(w::MoveWork { task: 21 }) };
+    let encoded = record.encode(limits).unwrap();
+    assert_eq!(crate::decode_requesting(&encoded, limits), Some(record));
     let reading = w::Reading { read: w::Read::Ways(w::WaysRead { project: 3 }) };
     assert_eq!(crate::decode_reading(&reading.encode(limits).unwrap(), limits), Some(reading));
     for state in [

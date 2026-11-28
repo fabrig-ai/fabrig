@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x26, 0x7e, 0x88, 0x87, 0xc7, 0xfe, 0x70, 0x14, 0x9f, 0x9d, 0x21, 0xe9, 0xdf, 0xd8, 0xf8, 0x92, 0x7b, 0xa1, 0xad,
-    0xf3, 0xd9, 0x29, 0xdc, 0x2b, 0x6a, 0xc3, 0xa2, 0x62, 0xd8, 0x1d, 0xb6, 0xfc,
+    0x05, 0x36, 0xdb, 0x35, 0xf7, 0xbb, 0xcf, 0x41, 0x6b, 0x66, 0xe1, 0x88, 0xa8, 0xbb, 0x58, 0x55, 0x53, 0x70, 0xcf,
+    0xfd, 0x60, 0x72, 0x98, 0x6c, 0xc2, 0xf6, 0xf1, 0xae, 0x98, 0x0f, 0xbe, 0xf8,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -116,6 +116,7 @@ pub struct Limits {
     pub start_work_way_some: u32,
     pub start_work_words: u32,
     pub start_work_approvals_some: u32,
+    pub start_work_after: u32,
     pub started_way: u32,
     pub started_source: u32,
     pub started_ignored: u32,
@@ -461,6 +462,7 @@ pub const CEILINGS: Limits = Limits {
     start_work_way_some: 32,
     start_work_words: 16_384,
     start_work_approvals_some: 4,
+    start_work_after: 32,
     started_way: 32,
     started_source: 256,
     started_ignored: 3,
@@ -806,6 +808,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "start_work_way_some",
     "start_work_words",
     "start_work_approvals_some",
+    "start_work_after",
     "started_way",
     "started_source",
     "started_ignored",
@@ -1155,6 +1158,7 @@ impl Limits {
             self.start_work_way_some,
             self.start_work_words,
             self.start_work_approvals_some,
+            self.start_work_after,
             self.started_way,
             self.started_source,
             self.started_ignored,
@@ -1505,6 +1509,7 @@ impl Limits {
             start_work_way_some: self.start_work_way_some.min(most),
             start_work_words: self.start_work_words.min(most),
             start_work_approvals_some: self.start_work_approvals_some.min(most),
+            start_work_after: self.start_work_after.min(most),
             started_way: self.started_way.min(most),
             started_source: self.started_source.min(most),
             started_ignored: self.started_ignored.min(most),
@@ -1852,6 +1857,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::START_WORK_WAY,
     paths::START_WORK_WORDS,
     paths::START_WORK_APPROVALS,
+    paths::START_WORK_AFTER,
     paths::STARTED_WAY,
     paths::STARTED_SOURCE,
     paths::STARTED_IGNORED,
@@ -2549,6 +2555,8 @@ pub mod paths {
     pub const WORK_BUDGET_TAG: Path = Path::new("WorkBudget (tag)");
     pub const WORK_DEADLINE_SPAN_SPAN: Path = Path::new("WorkDeadlineSpan.span");
     pub const WORK_DEADLINE_SPAN_TAIL: Path = Path::new("WorkDeadlineSpan (tail)");
+    pub const WORK_DEADLINE_AT_AT: Path = Path::new("WorkDeadlineAt.at");
+    pub const WORK_DEADLINE_AT_TAIL: Path = Path::new("WorkDeadlineAt (tail)");
     pub const WORK_DEADLINE_TAG: Path = Path::new("WorkDeadline (tag)");
     pub const WORK_LLM_MODEL: Path = Path::new("WorkLlm.model");
     pub const WORK_LLM_EFFORT: Path = Path::new("WorkLlm.effort");
@@ -2572,6 +2580,7 @@ pub mod paths {
     pub const START_WORK_CI: Path = Path::new("StartWork.ci");
     pub const START_WORK_UP_TO_DATE: Path = Path::new("StartWork.up_to_date");
     pub const START_WORK_APPROVALS: Path = Path::new("StartWork.approvals");
+    pub const START_WORK_AFTER: Path = Path::new("StartWork.after");
     pub const START_WORK_TAIL: Path = Path::new("StartWork (tail)");
     pub const MOVE_WORK_TASK: Path = Path::new("MoveWork.task");
     pub const MOVE_WORK_TAIL: Path = Path::new("MoveWork (tail)");
@@ -12603,11 +12612,63 @@ impl Record for WorkDeadlineSpan {
     }
 }
 
+// Type: WorkDeadlineAt.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkDeadlineAt {
+    pub at: u64,
+}
+
+// Record: WorkDeadlineAt.
+impl WorkDeadlineAt {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for WorkDeadlineAt {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_DEADLINE_AT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkDeadlineAt")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkDeadlineAt")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.at, limits, out, paths::WORK_DEADLINE_AT_AT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            at: field::read(field::U64, limits, reader, paths::WORK_DEADLINE_AT_AT)?,
+        })
+    }
+}
+
 // Type: WorkDeadline.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum WorkDeadline {
     Named,
     Span(WorkDeadlineSpan),
+    At(WorkDeadlineAt),
+    None,
 }
 
 // Record: WorkDeadline.
@@ -12615,7 +12676,9 @@ impl WorkDeadline {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("WorkDeadlineSpan"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+        skein_codec::bounds::Node::Named("WorkDeadlineAt"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -12647,6 +12710,8 @@ impl Record for WorkDeadline {
         match self {
             Self::Named => field::put(out, &[0], paths::WORK_DEADLINE_TAG),
             Self::Span(value) => { field::put(out, &[1], paths::WORK_DEADLINE_TAG)?; value.write(limits, out) },
+            Self::At(value) => { field::put(out, &[2], paths::WORK_DEADLINE_TAG)?; value.write(limits, out) },
+            Self::None => field::put(out, &[3], paths::WORK_DEADLINE_TAG),
         }
     }
 
@@ -12655,7 +12720,9 @@ impl Record for WorkDeadline {
         match tag {
             0 => Ok(Self::Named),
             1 => Ok(Self::Span(WorkDeadlineSpan::read(limits, reader)?)),
-            2..=u8::MAX => Err(Problem { path: paths::WORK_DEADLINE_TAG, reason: skein_codec::Reason::Tag }),
+            2 => Ok(Self::At(WorkDeadlineAt::read(limits, reader)?)),
+            3 => Ok(Self::None),
+            4..=u8::MAX => Err(Problem { path: paths::WORK_DEADLINE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -12852,6 +12919,7 @@ pub struct StartWork {
     pub ci: Option<bool>,
     pub up_to_date: Option<bool>,
     pub approvals: Option<List<WorkApproval>>,
+    pub after: List<u64>,
 }
 
 // Record: StartWork.
@@ -12881,11 +12949,13 @@ impl StartWork {
         skein_codec::bounds::Node::Named("WorkApproval"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, start_work_approvals_some), item: 21, size: size_of::<WorkApproval>() },
         skein_codec::bounds::Node::Option { item: 22 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 23] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, start_work_after), item: 24, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 23, 25] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 83;
+    pub const ENCODED_AT_ZERO: u64 = 87;
 }
 
 impl Record for StartWork {
@@ -12923,6 +12993,7 @@ impl Record for StartWork {
         field::write(field::Optional { item: field::Boolean }, &self.ci, limits, out, paths::START_WORK_CI)?;
         field::write(field::Optional { item: field::Boolean }, &self.up_to_date, limits, out, paths::START_WORK_UP_TO_DATE)?;
         field::write(field::Optional { item: field::Sequence { limit: limits.start_work_approvals_some.min(CEILINGS.start_work_approvals_some), minimum: 9, item: field::Nested } }, &self.approvals, limits, out, paths::START_WORK_APPROVALS)?;
+        field::write(field::Sequence { limit: limits.start_work_after.min(CEILINGS.start_work_after), minimum: 8, item: field::U64 }, &self.after, limits, out, paths::START_WORK_AFTER)?;
         Ok(())
     }
 
@@ -12941,6 +13012,7 @@ impl Record for StartWork {
             ci: field::read(field::Optional { item: field::Boolean }, limits, reader, paths::START_WORK_CI)?,
             up_to_date: field::read(field::Optional { item: field::Boolean }, limits, reader, paths::START_WORK_UP_TO_DATE)?,
             approvals: field::read(field::Optional { item: field::Sequence { limit: limits.start_work_approvals_some.min(CEILINGS.start_work_approvals_some), minimum: 9, item: field::Nested } }, limits, reader, paths::START_WORK_APPROVALS)?,
+            after: field::read(field::Sequence { limit: limits.start_work_after.min(CEILINGS.start_work_after), minimum: 8, item: field::U64 }, limits, reader, paths::START_WORK_AFTER)?,
         })
     }
 }
@@ -36874,6 +36946,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "WorkBudgetAllowed", nodes: WorkBudgetAllowed::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkBudgetAmount", nodes: WorkBudgetAmount::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkDeadline", nodes: WorkDeadline::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkDeadlineAt", nodes: WorkDeadlineAt::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkDeadlineSpan", nodes: WorkDeadlineSpan::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkFreshness", nodes: WorkFreshness::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkLlm", nodes: WorkLlm::SHAPE },
@@ -36981,6 +37054,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.start_work_way_some,
     CEILINGS.start_work_words,
     CEILINGS.start_work_approvals_some,
+    CEILINGS.start_work_after,
     CEILINGS.started_way,
     CEILINGS.started_source,
     CEILINGS.started_ignored,

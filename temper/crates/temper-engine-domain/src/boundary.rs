@@ -461,6 +461,7 @@ pub struct StartWork {
     pub words: Box<[u8]>,
     pub repository: Option<forge::DraftRepository>,
     pub milestone: Option<u64>,
+    pub after: Box<[u64]>,
     pub values: temper_engine_domain_ways::WorkValues,
     pub llm: Option<WorkLlm>,
 }

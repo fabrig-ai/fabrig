@@ -3,7 +3,8 @@ use super::*;
 use engine::{Application, ApplicationAnswer, StartWork, WorkCommand as Command, WorkWaysState};
 use forge_top::{ApplicationOutcome, WorkOutcome};
 use jig_domain_core as core;
-use temper_engine_domain::ways::{WORK_LANDING, WorkValues};
+use skein_lib::Wall;
+use temper_engine_domain::ways::{WORK_LANDING, WorkDeadline, WorkValues};
 
 const PROJECT: u32 = 1;
 const WAY_FILE: &[u8] = b".temper/ways.toml";
@@ -18,15 +19,22 @@ const GATHER: &[u8] = b"headline = 'Bring the pieces together'\nstart = 'milesto
 const BOUND: u64 = 256;
 
 fn unadopted() -> World {
+    unadopted_with(&goal_branch::stock_defaults())
+}
+
+fn unadopted_with(defaults: &core::settings::Defaults) -> World {
     let limits = temper_engine_domain_world::forge_routes::box_limits();
-    let mut world = World::configured_stock_limits(&goal_branch::stock_defaults(), &stock::box_model(), &limits);
+    let mut world = World::configured_stock_limits(defaults, &stock::box_model(), &limits);
     world.fake_env.limits.limits.files = 16;
     world.fake_env.limits.limits.content_bytes = 2048;
     world
 }
 
 fn world() -> World {
-    let mut world = unadopted();
+    adopted(unadopted())
+}
+
+fn adopted(mut world: World) -> World {
     world.adopt();
     wait_home(&mut world);
     world.work_answers = Some(Vec::new());
@@ -89,6 +97,7 @@ fn call(command: Command, way: Option<&[u8]>) -> StartWork {
         words: b"Fix a typo in the docs".as_slice().into(),
         repository: None,
         milestone: None,
+        after: Box::new([]),
         llm: None,
         values: WorkValues { budget: Some(tasks::TemplateBudget::Amount(100)), ..WorkValues::EMPTY },
     }
@@ -218,6 +227,135 @@ fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
     refused(application(&mut world, 159, 159, Application::MoveWork { task: goal }), "only the work's requester");
     // This story judges the admission, while the move story below judges key replay.
     world.oracle_settle();
+}
+
+fn dependency_world() -> World {
+    let mut world = world();
+    install(&mut world);
+    world
+}
+
+fn prerequisite(world: &mut World, key: u8) -> u64 {
+    const OWNER: u64 = 1; // The first person in the world, signed in by adoption.
+    // A person can report or fail a prerequisite without provisioning an agent run.
+    let people::Ask::Create { project, mut batch } = adoption_chat(world) else { panic!("creation fixture") };
+    let member = &mut batch[0];
+    member.executor = people::TaskExecutor::Person(people::PersonAddress::Person(OWNER));
+    member.flags = people::Flags::PLAIN;
+    member.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    let outcome = milestones::ask(world, key, people::Ask::Create { project, batch });
+    let people::Outcome::Created { first, .. } = outcome else { panic!("prerequisite refused: {outcome:?}") };
+    first
+}
+
+fn end_dependency(world: &mut World, key: u8, task: u64, result: people::PersonResult) {
+    let revision = live_task(world, task).revisions.person;
+    let outcome = milestones::ask(world, key, people::Ask::AnswerPerson { project: PROJECT, task, revision, result });
+    assert_eq!(outcome, people::Outcome::PersonAnswered { task });
+}
+
+#[test]
+fn work_starts_keep_after_order_once_and_wait_only_on_live_tasks() {
+    let mut world = dependency_world();
+    let live = prerequisite(&mut world, 151);
+    let done = prerequisite(&mut world, 152);
+    end_dependency(&mut world, 153, done, people::PersonResult::Report { words: b"Done".as_slice().into() });
+    let mut request = call(Command::Goal, None);
+    request.after = Box::new([done, live, done]);
+    let (task, _, _) = started(start(&mut world, 154, request), b"deliver");
+    let row = live_task(&world, task);
+    assert_eq!(row.dependencies.as_ref(), &[done, live]);
+    assert_eq!(row.waiting_on.as_ref(), &[live]);
+    assert_eq!(row.phase, tasks::Phase::Waiting);
+}
+
+#[test]
+fn work_starts_return_jigs_words_for_ended_dependencies() {
+    let mut world = dependency_world();
+    let failed = prerequisite(&mut world, 151);
+    end_dependency(&mut world, 152, failed, people::PersonResult::Failure { reason: b"No report".as_slice().into() });
+    let cancelled = prerequisite(&mut world, 153);
+    cancel_task(&mut world, cancelled);
+    for (key, dependency, ending) in [(154, failed, "failed"), (155, cancelled, "was cancelled")] {
+        let mut request = call(Command::Goal, None);
+        request.after = Box::new([dependency]);
+        let words = format!("dependency T{dependency} {ending}").into_bytes().into_boxed_slice();
+        assert_eq!(start(&mut world, key, request), ApplicationAnswer::Work(WorkOutcome::Refused { words }));
+    }
+}
+
+// These walls are in the simulated world's time, not the clock of the runner.
+const CEILING: Wall = Wall::from_nanos(Duration::from_secs(120).as_nanos());
+const EARLIER: Wall = Wall::from_nanos(Duration::from_secs(30).as_nanos());
+
+#[test]
+fn work_starts_take_the_requested_absolute_or_no_deadline() {
+    let mut world = world();
+    let goal_with_span = [GOAL, b"deadline = 60\n"].concat();
+    publish(
+        &mut world,
+        &[
+            (WAY_FILE, b"offer = ['deliver']\n"),
+            (CHARTER, CHARTER_WORDS),
+            (b".temper/ways/deliver.toml", &goal_with_span),
+        ],
+        false,
+    );
+    let span = Duration::from_secs(30);
+    for (key, deadline, wall, from_creation) in [
+        (151, WorkDeadline::At(CEILING), Some(CEILING), None),
+        (152, WorkDeadline::None, None, None),
+        (153, WorkDeadline::Span(span), None, Some(span)),
+        (154, WorkDeadline::Named, None, None),
+    ] {
+        let mut request = call(Command::Goal, None);
+        request.values.deadline = Some(deadline);
+        let (task, _, _) = started(start(&mut world, key, request), b"deliver");
+        let row = live_task(&world, task);
+        let expected =
+            wall.or_else(|| from_creation.map(|span| Wall::from_nanos(row.created_at.as_nanos() + span.as_nanos())));
+        assert_eq!(row.authority.budget.deadline, expected, "{deadline:?}");
+    }
+}
+
+#[test]
+fn work_starts_remain_subject_to_jigs_deadline_ceiling() {
+    let mut defaults = goal_branch::stock_defaults();
+    let policy = &mut defaults.policies.get_mut(&1).expect("stock policy").policy;
+    for role in &mut policy.roles {
+        role.authority.budget.deadline = Some(CEILING);
+    }
+    let mut world = adopted(unadopted_with(&defaults));
+    install(&mut world);
+    let mut request = call(Command::Goal, None);
+    request.values.deadline = Some(WorkDeadline::At(CEILING));
+    started(start(&mut world, 151, request.clone()), b"deliver");
+    request.values.deadline = Some(WorkDeadline::At(Wall::from_nanos(CEILING.as_nanos() + 1)));
+    assert!(matches!(
+        start(&mut world, 152, request),
+        ApplicationAnswer::Adopt(ApplicationOutcome::CoreRefused(people::Refusal::Authority {
+            lacking: people::Lack::Deadline,
+            ..
+        }))
+    ));
+}
+
+#[test]
+fn a_milestones_later_goal_does_not_take_start_overrides() {
+    let mut world = dependency_world();
+    let live = prerequisite(&mut world, 151);
+    let mut milestone = call(Command::Milestone, Some(b"gather"));
+    milestone.values.budget = Some(tasks::TemplateBudget::Amount(400));
+    milestone.values.deadline = Some(WorkDeadline::At(CEILING));
+    let (parent, _, _) = started(start(&mut world, 152, milestone), b"gather");
+    let mut child = call(Command::Goal, None);
+    child.milestone = Some(parent);
+    child.values.deadline = Some(WorkDeadline::At(EARLIER));
+    child.after = Box::new([live]);
+    let (task, _, _) = started(start(&mut world, 153, child), b"gather");
+    let row = live_task(&world, task);
+    assert!(row.dependencies.is_empty());
+    assert_eq!(row.authority.budget.deadline, Some(CEILING), "jig inherits the parent ceiling, not the override");
 }
 
 #[test]

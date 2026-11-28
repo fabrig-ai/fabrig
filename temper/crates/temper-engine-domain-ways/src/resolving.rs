@@ -4,8 +4,8 @@ mod template;
 
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::templates::Template;
-use jig_domain_tasks::{Deadline, LlmChoice, Parameter, PersonAddress, Recipes, TemplateBudget};
-use skein_lib::{List, usize_of};
+use jig_domain_tasks::{LlmChoice, Parameter, PersonAddress, Recipes, TemplateBudget};
+use skein_lib::{Duration, List, Wall, usize_of};
 use temper_protocol_reaches::{Classes, Subject};
 use temper_protocol_temper_dir::{
     Approval, Executor, Landing, Name, Questions, Way, WaysToml, stock_defaults, write_change, write_classes,
@@ -37,10 +37,19 @@ pub struct Resolving<'a> {
     pub forge: u16,
 }
 
+/// A start's deadline override. Absolute walls belong to task authority, not to a recipe's defaults.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum WorkDeadline {
+    Named,
+    Span(Duration),
+    At(Wall),
+    None,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WorkValues {
     pub budget: Option<TemplateBudget>,
-    pub deadline: Option<Deadline>,
+    pub deadline: Option<WorkDeadline>,
     pub priority: Option<u32>,
     /// The start checks and applies this choice against the bound charter, not the way.
     pub llm: Option<LlmChoice>,

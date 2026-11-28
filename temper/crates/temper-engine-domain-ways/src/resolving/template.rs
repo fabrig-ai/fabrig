@@ -1,9 +1,9 @@
 //! Map the way's executors and flags to jig's work templates (temper/docs/design/domain/ways/README.md, 4–5).
-use super::{Resolving, Unresolved};
+use super::{Resolving, Unresolved, WorkDeadline};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{GATHERING, RECURRING, settings::templates::Template};
 use jig_domain_tasks::{
-    Closer, Contract, Deadline, EndedBy, Flags, RecipeCharter, RecipeExecutor, RecipeTemplate, ResultsWake, Symbol,
+    Closer, Contract, EndedBy, Flags, RecipeCharter, RecipeExecutor, RecipeTemplate, ResultsWake, Symbol,
     TemplateBudget, TemplateDeadline, Verdict, WakePolicy, WakeRule,
 };
 use skein_lib::{Duration, List};
@@ -80,8 +80,8 @@ pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeTempl
         }
         if let Some(deadline) = input.values.deadline {
             template.deadline = match deadline {
-                Deadline::Named => TemplateDeadline::Given,
-                Deadline::Span(span) => TemplateDeadline::Span(span),
+                WorkDeadline::Named | WorkDeadline::At(_) | WorkDeadline::None => TemplateDeadline::Given,
+                WorkDeadline::Span(span) => TemplateDeadline::Span(span),
             };
         }
         if let Some(priority) = input.values.priority

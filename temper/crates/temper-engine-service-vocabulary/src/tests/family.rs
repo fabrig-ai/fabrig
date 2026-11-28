@@ -12,6 +12,54 @@ use temper_engine_domain_forge_change as change;
 const REPLY: ReplyTo = ReplyTo::new(Token::new(19));
 const REQUEST_KEY: [u8; 16] = [5; 16];
 const WATCHER: Token = Token::new(7);
+fn forge_request(record: &w::Requesting) -> root::Event {
+    family::to_root(
+        &jig_protocol_config::Directories::working(),
+        exchange(wire::FORGE, wire::CLIENT_VERSION, wire::requesting(record)),
+        &fixtures::forge_table(&[]),
+        None,
+        &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
+        None,
+        &w::CEILINGS,
+    )
+    .unwrap()
+}
+
+#[test]
+fn start_work_wire_preserves_after_and_explicit_deadline_overrides() {
+    let at = skein_lib::Wall::from_nanos(1_793_797_200_000_000_000);
+    for (deadline, expected) in [
+        (w::WorkDeadline::At(w::WorkDeadlineAt { at: at.as_nanos() }), ways::WorkDeadline::At(at)),
+        (w::WorkDeadline::None, ways::WorkDeadline::None),
+    ] {
+        let event = forge_request(&w::Requesting {
+            request: w::Request::StartWork(w::StartWork {
+                project: 7,
+                command: w::Command::Goal,
+                way: None,
+                words: b"Fix the docs".as_slice().into(),
+                repository: None,
+                milestone: None,
+                budget: None,
+                deadline: Some(deadline),
+                priority: None,
+                llm: None,
+                ci: None,
+                up_to_date: None,
+                approvals: None,
+                after: List::from_boxed(Box::new([9, 7, 9])),
+            }),
+        });
+        let root::Event::Party(root::PartyInput::Application { request: root::Application::StartWork(start), .. }) =
+            event
+        else {
+            panic!("work start");
+        };
+        assert_eq!(start.after.as_ref(), &[9, 7, 9]);
+        assert_eq!(start.values.deadline, Some(expected));
+    }
+}
+
 #[test]
 fn opening_wire_preserves_the_request_and_its_typed_outcomes() {
     for (budget, expected_budget) in [
@@ -28,17 +76,7 @@ fn opening_wire_preserves_the_request_and_its_typed_outcomes() {
             body: Some(b"Keep examples.".as_slice().into()),
             budget,
         };
-        let record = w::Requesting { request: w::Request::OpenChange(input) };
-        let event = family::to_root(
-            &jig_protocol_config::Directories::working(),
-            exchange(wire::FORGE, wire::CLIENT_VERSION, wire::requesting(&record)),
-            &fixtures::forge_table(&[]),
-            None,
-            &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
-            None,
-            &w::CEILINGS,
-        )
-        .unwrap();
+        let event = forge_request(&w::Requesting { request: w::Request::OpenChange(input) });
         let root::Event::Party(root::PartyInput::Application { request, reply_to, sign_in, key, digest, .. }) = event
         else {
             panic!("opening")

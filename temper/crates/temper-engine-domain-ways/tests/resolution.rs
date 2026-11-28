@@ -13,12 +13,12 @@ mod landing;
 
 use jig_domain_core_vocabulary::{GATHERING, RECURRING, settings::templates::Template};
 use jig_domain_tasks::{
-    Closer, Contract, Deadline, EndedBy, Flags, Parameter, PersonAddress, RecipeCharter, RecipeExecutor, ResultsWake,
-    Symbol, TemplateBudget, TemplateDeadline, WakePolicy, WakeRule, recipes::Edge,
+    Closer, Contract, EndedBy, Flags, Parameter, PersonAddress, RecipeCharter, RecipeExecutor, ResultsWake, Symbol,
+    TemplateBudget, TemplateDeadline, WakePolicy, WakeRule, recipes::Edge,
 };
 use skein_lib::Duration;
 use temper_engine_domain_ways::{
-    RECIPE_CHANGE, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkValues, resolve,
+    RECIPE_CHANGE, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues, resolve,
 };
 use temper_protocol_reaches::{Class, Classes, Kind, Subject, Way as ReachWay};
 use temper_protocol_temper_dir::{
@@ -341,7 +341,7 @@ wakes = []
     let charters = project_charters();
     let explicit = WorkValues {
         budget: Some(TemplateBudget::AsAllowed { cap: Some(500) }),
-        deadline: Some(Deadline::Span(Duration::from_secs(600))),
+        deadline: Some(WorkDeadline::Span(Duration::from_secs(600))),
         priority: Some(0),
         ..WorkValues::EMPTY
     };

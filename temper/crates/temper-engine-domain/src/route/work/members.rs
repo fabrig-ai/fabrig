@@ -3,7 +3,7 @@ use super::{Command, Domain, Refusal, Requester, Start, core, forge, people, tas
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
 use tasks::{Recipe, RecipeCharter, RecipeExecutor, Recipes, TemplateBudget, TemplateDeadline};
-use temper_engine_domain_ways::{RECIPE_CHANGE, Unresolved};
+use temper_engine_domain_ways::{RECIPE_CHANGE, Unresolved, WorkDeadline};
 
 pub(crate) struct Member {
     pub delegate: core::Delegate,
@@ -105,13 +105,11 @@ pub(super) fn fill(
         Requester::Person(_) => parent,
         Requester::Task(task) => Some(task),
     };
-    let (authority, budget) = authority(domain, requester, from, recipe, call)?;
+    let (mut authority, budget) = authority(domain, requester, from, recipe, call)?;
     let (llm, ignored) = super::models::choice(domain, executor, call.llm.as_ref(), call.values.llm.as_ref());
-    let deadline = match recipe.template.deadline {
-        TemplateDeadline::Span(span) => tasks::Deadline::Span(span),
-        TemplateDeadline::None => tasks::Deadline::Named,
-        TemplateDeadline::Given => call.values.deadline.unwrap_or(tasks::Deadline::Named),
-    };
+    let first = parent.is_none();
+    let deadline = deadline(&mut authority, recipe.template.deadline, call.values.deadline, first);
+    let dependencies = if first { dependencies(&call.after) } else { Box::new([]) };
     let parameters = parameters(domain, recipe, call)?;
     let template = &recipe.template;
     Ok(Member {
@@ -127,7 +125,7 @@ pub(super) fn fill(
             deadline,
             llm: llm.or(template.llm.clone()),
             symbolic_grants: Box::new([]),
-            dependencies: Box::new([]),
+            dependencies,
             wake: template.wake,
             tracked: template.tracked,
             label: template.label,
@@ -137,6 +135,45 @@ pub(super) fn fill(
         symbols: template.resources.clone(),
         ignored,
     })
+}
+
+fn deadline(
+    authority: &mut tasks::Authority,
+    template: TemplateDeadline,
+    asked: Option<WorkDeadline>,
+    first: bool,
+) -> tasks::Deadline {
+    // Only the first task takes the start's wall override. Jig still judges it against the offer.
+    match asked {
+        Some(WorkDeadline::At(at)) if first => {
+            authority.budget.deadline = Some(at);
+            return tasks::Deadline::Named;
+        }
+        Some(WorkDeadline::None) if first => {
+            authority.budget.deadline = None;
+            return tasks::Deadline::Named;
+        }
+        Some(WorkDeadline::Named | WorkDeadline::Span(_) | WorkDeadline::At(_) | WorkDeadline::None) | None => {}
+    }
+    match template {
+        TemplateDeadline::Span(span) => tasks::Deadline::Span(span),
+        TemplateDeadline::None => tasks::Deadline::Named,
+        TemplateDeadline::Given => match asked {
+            Some(WorkDeadline::Span(span)) => tasks::Deadline::Span(span),
+            Some(WorkDeadline::Named | WorkDeadline::At(_) | WorkDeadline::None) | None => tasks::Deadline::Named,
+        },
+    }
+}
+
+fn dependencies(after: &[u64]) -> Box<[core::Dependency]> {
+    let mut dependencies = List::with_capacity(u32::try_from(after.len()).expect("bounded start dependencies"));
+    for &task in after {
+        let dependency = core::Dependency::Existing(task);
+        if !dependencies.as_slice().contains(&dependency) {
+            dependencies.push(dependency).expect("at most one dependency per supplied task");
+        }
+    }
+    dependencies.into_boxed()
 }
 
 fn executor(
@@ -321,6 +358,15 @@ pub(super) fn party(value: core::Delegate, symbols: Box<[people::Symbol]>) -> Re
         };
         parameters.push(parameter).expect("one party parameter per task parameter");
     }
+    let mut dependencies =
+        List::with_capacity(u32::try_from(value.dependencies.len()).expect("bounded member dependencies"));
+    for dependency in value.dependencies {
+        let dependency = match dependency {
+            core::Dependency::Batch(index) => people::Dependency::Batch(index),
+            core::Dependency::Existing(task) => people::Dependency::Existing(task),
+        };
+        dependencies.push(dependency).expect("one party dependency per delegate dependency");
+    }
     Ok(people::Member {
         charter: value.charter,
         recipe: value.recipe,
@@ -348,7 +394,7 @@ pub(super) fn party(value: core::Delegate, symbols: Box<[people::Symbol]>) -> Re
             Some(wake) => Some(party_wake(wake)),
             None => None,
         },
-        dependencies: Box::new([]),
+        dependencies: dependencies.into_boxed(),
         named: Box::new([]),
         symbols,
         tracked: value.tracked,

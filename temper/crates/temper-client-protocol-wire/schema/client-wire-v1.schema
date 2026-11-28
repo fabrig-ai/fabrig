@@ -177,11 +177,12 @@ record WorkBudgetAmount { amount: u64 = 0 }
 record WorkBudgetAllowed { cap: option u64 = none }
 enum WorkBudget { amount: WorkBudgetAmount, as_allowed: WorkBudgetAllowed }
 record WorkDeadlineSpan { span: duration = 0 }
-enum WorkDeadline { named, span: WorkDeadlineSpan }
+record WorkDeadlineAt { at: u64 = 0 }
+enum WorkDeadline { named, span: WorkDeadlineSpan, at: WorkDeadlineAt, none }
 record WorkLlm { model: option text 4096 = none effort: option text 32 = none speed: option text 32 = none }
 enum WorkFreshness { exact, clean }
 record WorkApproval { role: u32 = 0 people: u32 = 0 freshness: WorkFreshness = clean }
-record StartWork { project: u32 = 0 command: Command = goal way: option text 32 = none words: text 16384 = "" repository: option DraftRepository = none milestone: option u64 = none budget: option WorkBudget = none deadline: option WorkDeadline = none priority: option u32 = none llm: option WorkLlm = none ci: option bool = none up_to_date: option bool = none approvals: option list 4 WorkApproval = none }
+record StartWork { project: u32 = 0 command: Command = goal way: option text 32 = none words: text 16384 = "" repository: option DraftRepository = none milestone: option u64 = none budget: option WorkBudget = none deadline: option WorkDeadline = none priority: option u32 = none llm: option WorkLlm = none ci: option bool = none up_to_date: option bool = none approvals: option list 4 WorkApproval = none after: list 32 u64 = [] }
 record MoveWork { task: u64 = 0 }
 record Started { task: u64 = 0 way: text 32 = "" source: text 256 = "" ignored: list 3 text 4608 = [] }
 record WorkRefused { words: text 4608 = "" }
