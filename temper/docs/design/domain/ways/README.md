@@ -119,8 +119,10 @@ as well, every time.
 - **Its inputs:** the way's file and `ways.toml` from the project's
   repository revision's `files`, read by `../../protocol/way-file.md`, 7,
   or the stock way's file and the stock's defaults; the project's kinds
-  6 and 8; the work's own values (3); and the charters of the project's
-  set at that revision (5).
+  6 and 8; the work's own values (3); the charters of the project's
+  set at that revision (5); the work's person requester, the person who
+  starts it or a standing role's person; and the deployment's forge
+  connector.
 - **Its output,** the work's recipes as jig keeps them
   (`jig/docs/design/domain/tasks/recipes.md`, 2):
   - the way's name; its source, ``acme/shop at 1a2b3c4d5e6f`` as a set's

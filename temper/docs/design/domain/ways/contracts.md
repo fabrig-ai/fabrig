@@ -136,7 +136,13 @@ From `README.md`, 3 and 4.
   Name, source: Box<[u8]>, revision: u64, questions: Questions, classes:
   &Classes, values: &WorkValues, charters: &[Name], composed: &[(Name,
   Name)], deployment: &[(Name, u32)], shapes: &[Template], text_bytes:
-  u32 }`: `ways` `None` for the stock's defaults; `questions` and
+  u32, requester: PersonAddress, forge: u16 }`: `ways` `None` for the
+  stock's defaults; `requester` jig's address of the work's person
+  requester, which a recipe of `executor = "person"` takes: the person
+  who starts it, or for a standing role's start that role's person
+  (`../agent/standing.md`, 3); `forge` the deployment's forge
+  connector, whose change procedure a change recipe names
+  (`domain.config.forge_connector` at the root); `questions` and
   `classes` the project's kinds 6 and 8 as the forge holds them;
   `charters` the names the project's set holds, `composed` its composed
   keys, both empty for a stock way; `deployment` the deployment's
