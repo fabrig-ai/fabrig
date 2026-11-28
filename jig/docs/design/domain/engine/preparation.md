@@ -61,7 +61,11 @@ This document holds what crosses the engine's edge, and why.
 - **Why never in the decision that makes it due:** in that step the engine
   can't know whether its root holds new work back, and starting there would
   pass a full byte budget. Today's echo of `Now::Activate` ran an activation
-  in that decision; it now runs one decision later, at the timer.
+  in that decision; it now runs one decision later, at the timer. What a
+  root does for the release or the due reason itself, and not for the
+  run, stays in that decision: temper's forge saves a released change's
+  release record in the commit that releases its task
+  (`temper/docs/design/domain/root.md`, 4.1).
 
 ## 3. Its workspace, planned with its brief
 

@@ -351,7 +351,11 @@ counted at the root, which sees them all.
   already admitted is never refused for bytes: the fleet's limits and
   the wire's turn size bound it.
 - **What does not wait:** a person's reads and calls that start no run,
-  the fleet's progress, the store's answers, completions. The budget
+  the fleet's progress, the store's answers, completions. A person's
+  release of a held change is one: the forge's release record (the
+  change's `released`, its reads fenced and restarted) is saved in the
+  same commit as the task's release, as the forge's change stepping
+  reads it, and only the release's activation waits for the timer. The budget
   limits pacing in bytes as the watermark does in entries (section 9),
   and the held bytes drain without a new preparation: assignments are
   delivered, preparations fail or finish, turns are committed. With no
