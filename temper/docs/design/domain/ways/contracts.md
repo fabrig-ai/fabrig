@@ -65,7 +65,8 @@ reader the judgement uses too.
   Box<[WayRule]> }`, the producer `None` for a branch's landing;
   `ResolvedLanding { ci: bool, up_to_date: bool, approvals:
   Box<[Approval]> }`; `WayGate { from: GateFrom, name: Name, charter:
-  GateCharter }`; `GateFrom { Way, Defaults }`; `GateCharter { name:
+  GateCharter, path_only: bool }`, `path_only` a default's gate only a
+  rule adds (`../../protocol/way-file.md`, 7.1); `GateFrom { Way, Defaults }`; `GateCharter { name:
   Name, scope: CharterScope }`; `CharterScope { Project, Deployment,
   Composed }`; `WayRule { patterns: Box<[Box<[u8]>]>, ci: bool,
   up_to_date: bool, approvals: Box<[Approval]>, gates: Box<[Name]> }`.

@@ -251,12 +251,18 @@ back by the same reader to the same values:
   - `[producer]`, a change's alone, `{ charter, scope }` as a gate's
     below, its producer recipe's charter;
   - `landing`, as 4.3, `ci`, `up_to_date` and `approvals` each written;
-  - `[[gates]]`, each `{ from, name, charter, scope }`: `from` `"way"`
-    or `"defaults"`, so a way's gate and a default's of one name are two;
-    `name` its recipe's; `charter` the charter's name, and `scope`
-    `"project"`, a charter of the work's set, `"deployment"`, the
-    deployment's charter, or `"composed"`, the set's charter composed for
-    the way and this recipe (`../domain/ways/README.md`, 5);
+  - `[[gates]]`, each `{ from, name, charter, scope, path_only }`:
+    `from` `"way"` or `"defaults"`, so a way's gate and a default's of
+    one name are two; `name` its recipe's; `charter` the charter's name,
+    and `scope` `"project"`, a charter of the work's set, `"deployment"`,
+    the deployment's charter, or `"composed"`, the set's charter composed
+    for the way and this recipe (`../domain/ways/README.md`, 5);
+    `path_only = true`, written only where true and read as false where
+    left out, for a default's gate that only a rule below adds: it runs
+    only where a rule naming it covers the change. A default's gate the
+    landing's `gates` name and a rule names too is one gate, not
+    `path_only`. `path_only` on a gate from `"way"`, or on one no rule
+    names, is a fault;
   - `[[rules]]`, each a default rule with its sets' patterns written in:
     `{ patterns, ci, up_to_date, approvals, gates }`, its `gates` the
     names of `[[gates]]` entries from `"defaults"`.
