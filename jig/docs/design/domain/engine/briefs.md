@@ -383,9 +383,9 @@ child, each still named along its old path, and `DOCUMENT_PRIORITY` with them.
   check of the run's workspace in the same decision (`preparation.md`, 3),
   and the engine keeps its placed
   sections, each connector's still held by it, until the run is
-  prepared: they go to the root with it (`Now::RunPrepared`), and the
-  root takes each from its connector as it puts the assignment together
-  (../root.md, section 7). A section its connector no longer holds then goes in
+  claimed: they go to the root with the claimed run (`Held::Claimed`,
+  `preparation.md`, 5), and the root takes each from its connector as it
+  puts the assignment together (../root.md, section 7). A section its connector no longer holds then goes in
   as missing, its why `Failed`.
 - **Abandoned** when the preparation ends before its run is prepared:
   stale, failed, its claim refused or its task ended. The engine asks
@@ -608,7 +608,7 @@ does not fail:
 
 - **What a run may modify,** the last of the preparation context the
   draft gives (`temper/docs/design/draft/jig-domain-api.md`, 6.6):
-  `preparation.md`, 4.
+  `preparation.md`, 6.
 - **A plan's own deadline.** A connector that never answers `Plan`
   keeps its task preparing until the task moves or ends.
 - **Section kinds declared** (`temper/docs/design/draft/jig-domain-api.md`, 6.2), each

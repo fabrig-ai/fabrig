@@ -35,7 +35,9 @@ is due again once its dependencies are done.
    saved window can prepare its brief then. Either way it is given the calls
    committed after its task's last committed turn: a resumed run as a
    note after the transcript, a fresh one as a section of its brief.
-3. **Commits the claim:** the task claimed, with its new attempt number,
+3. **Commits the claim,** once its workspaces' connectors have taken what
+   they hold and its facts are checked again (`preparation.md`, 4): the task
+   claimed, with its new attempt number,
    the revision its preparation began under (`settings.md`, 3), the host kind it is placed on, the accounts and sources its check
    chose, the task's kept account among them (../accounts-uses.md, 1.3), the
    endpoint its main model runs on, which names its backend (2,
@@ -46,7 +48,7 @@ is due again once its dependencies are done.
 4. **Places it** through the fleet, once the claim is durable, on a host
    its charter allows, where its sources are usable and the host rule
    allows it (`fleet.md`), with an assignment the root puts together
-   (../root.md, section 7):
+   from the claimed run (`preparation.md`, 5; ../root.md, section 7):
    - its run and attempt, the core's names for them, and its
      conversation's first attempt, from which the engine's protocol layer
      derives the run's identity, for the LLM provider's prompt cache,

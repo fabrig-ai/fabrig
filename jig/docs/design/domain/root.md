@@ -403,16 +403,19 @@ It inspects nothing it holds. What jig asks of it:
 
 What leaves the engine is often made of parts that different children
 own (model.md, section 5). The root puts each together in the step it is
-decided:
+decided, in one function, `assemble`, through which every output that
+names a connector's parts goes on its way into the journal:
 
-- **An assignment:** the core's part, the prepared run (the run, its
-  attempt, its charter, its brief's sections in order with the core's
-  text, its transcript's current window, its calls, the start's
-  messages), names the connectors' sections and workspace items by
-  connector and token; the root asks each connector to hand over what it
-  keeps under those tokens, a section no longer held going in as missing
-  (engine/briefs.md, 1.4), and wraps the whole in the application's
-  assignment, which the journal holds until the claim commits.
+- **An assignment:** the core's part, the claimed run (`Held::Claimed`:
+  the run, its attempt, its charter, its brief's sections in order with
+  the core's text, its transcript's current window, its settled calls,
+  the start's messages, or a job's spec and bounds), names the
+  connectors' sections and workspaces by connector and token; `assemble`
+  asks each connector to hand over what it keeps under those tokens, a
+  section no longer held going in as missing (engine/briefs.md, 1.4), and
+  wraps the whole in the application's assignment, which the root's hub
+  link keeps and starts on the fleet, its start held until the claim
+  commits (engine/preparation.md, 5).
 - **A call's answer:** the core's part (status, the effect's key, why it
   was refused) and, for an effect made, the connector's part (what it
   made), kept under the call's key; the root asks again when the call is
@@ -536,7 +539,7 @@ commented as such. Its crate has one module per part of this document:
 ├── admission.rs    its events' classes, try_step and the watermark (section 3)
 ├── link.rs         the hub's link and its host, by the journal (section 5)
 ├── translate.rs    the small total functions (section 6)
-├── assemble.rs     outputs put together from their owners' parts (section 7)
+├── assemble.rs     `assemble`: outputs put together from their owners' parts (section 7)
 ├── client_documents.rs  a party's documents, by the connector that makes them (section 5)
 ├── restart.rs      the script's steps, as the core asks (section 8)
 ├── steps.rs        a procedure's step outcomes, to the connector it names (section 5)
@@ -574,8 +577,7 @@ application's.
   more. The test root keeps both, with its immediate requests and its
   busy deliveries, and from them follow its order of release and
   backlog, where restart's loads wait (section 8), and when
-  `Now::RunPrepared`, `Now::RelayBusy`, `Now::DropCall` and the fleet's
-  held events run. Whether the one shape gains a place for them is the
+  `Now::RelayBusy`, `Now::DropCall` and the fleet's held events run. Whether the one shape gains a place for them is the
   user's, and aligning the two roots follows it
   (`jig/docs/development/debt/D004-ops-root-jig-wiring.md`). Default: the
   test root keeps its own order.

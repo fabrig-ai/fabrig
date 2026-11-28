@@ -397,8 +397,8 @@ The engine's own enums gain the port (2.2): `In::Connector(Connector, Up)`, the 
   today: its route judges it, keeping or dropping it.
 - **Asked only about what it declared.** Lifecycle is asked of every connector. An ask the core
   makes of every connector goes only to those that declare the capability: resources' (a
-  resource kind), effects' (an effect kind), projections' (`projects_goals`) and a brief's plan
-  (`sections`). Every other ask
+  resource kind), effects' (an effect kind), projections' (`projects_goals`) and a run's plan
+  (`plans`, `preparation.md`, 3). Every other ask
   goes to the connector its subject names: a settings kind's, a part kind's, a requirement's
   judge, a resource's or an effect's owner, a procedure's executor, a topic subscription's
   connector, an application request's. So a connector that declares no kind of a capability and
@@ -424,8 +424,8 @@ The engine's own enums gain the port (2.2): `In::Connector(Connector, Up)`, the 
   (`temper/docs/design/draft/jig-domain-api.md`, 4.4).
 - **What still crosses as `In::Core` and `Out::Core`,** for the milestones that reshape it
   (section 3): the application's own asks, its admission table, providers and models' catalogue;
-  a run's preparation past its brief, a workspace, a claim and a job claimed, with their
-  answers; the start's restore of a connector's records; and a connector's
+  a run claimed, `Held::Claimed`, which the root puts together and its hub link keeps and
+  starts (`preparation.md`, 5); the start's restore of a connector's records; and a connector's
   operations on jig's work (subscribing, cancelling, holding or releasing a task, a repair or a
   person's task seeded by the core, an application request's core part), which each root
   translates until the operations come.
@@ -461,9 +461,9 @@ The engine's own enums gain the port (2.2): `In::Connector(Connector, Up)`, the 
 - **What still crosses outside the connectors' port** (2.5), each with its milestone of
   `temper/docs/design/draft/jig-domain-api.execution.md`: the application's admission table,
   providers and models' catalogue, with the application's port
-  (`temper/docs/design/draft/jig-domain-api.md`, 5.5); a run's preparation past its brief, a
-  workspace, a claim and a job claimed, with a run's workspace and claim
-  (`temper/docs/design/draft/jig-domain-api.md`, 6.6); a connector's
+  (`temper/docs/design/draft/jig-domain-api.md`, 5.5); a run claimed, which the root's hub link
+  keeps and starts, with the engine's own slots as a worker and the hosts' port
+  (`temper/docs/design/draft/jig-domain-api.md`, 5.2 and 9); a connector's
   restore and the start's defaults, with the start through the ports
   (`temper/docs/design/draft/jig-domain-api.md`, 5.1); a connector's operations on jig's work,
   the application's own acts and an application request's core part, with the operations

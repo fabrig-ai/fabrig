@@ -13,12 +13,16 @@ This document holds what crosses the engine's edge, and why.
 - **Run preparation is the engine's.** A task due is activated by the
   engine's own timer (section 2); its transcript window is loaded through the
   store's port (`vocabulary.md`, 2.4); its brief is planned, placed, gathered
-  and cut with the connectors that serve it (`briefs.md`, 1.4); then its run
-  is claimed and handed to the fleet (`executors.md`, 1, steps 3 and 4).
-- **The root takes no step of it:** it answers no readiness for an
-  activation. It fires the engine's timers under its own admission, as it
-  fires any (`vocabulary.md`, 2.1), and routes the asks and answers of the
-  connectors' port by number (`vocabulary.md`, 2.5).
+  and cut with the connectors that serve it (`briefs.md`, 1.4), its
+  workspace planned beside it (section 3); its claim is checked again and
+  made (section 4); and the claimed run is held for the root to put
+  together and hand to the fleet (section 5; `executors.md`, 1, steps 3
+  and 4).
+- **The root takes no step of it:** it answers no readiness, no workspace
+  and no claim. It fires the engine's timers under its own admission, as it
+  fires any (`vocabulary.md`, 2.1), routes the asks and answers of the
+  connectors' port by number (`vocabulary.md`, 2.5), and puts the claimed
+  run together once the engine holds it (section 5).
 - **Why inside:** the three roots answered a run's preparation three ways,
   each step a round trip the engine had to trust and fence. What a root
   added was facts the engine keeps itself, its start opened and not
@@ -122,7 +126,7 @@ no section.
   (`executors.md`, 1, steps 1 to 3, and 5).
 - **Named, never copied.** The engine holds a workspace by its `PartRef`,
   its connector, its token and its size, and names it so with the run it
-  prepares (`Now::RunPrepared`, `Ask::JobClaimed`): the root takes it from
+  prepares (section 5): the root takes it from
   its connector as it puts the assignment together (`../root.md`, section
   7). A connector holds each workspace it planned until it is taken or
   dropped.
@@ -144,7 +148,100 @@ no section.
   needs only its token and size and what it costs, its writes, holds and
   credentials, which it judges together.
 
-## 4. Later
+## 4. The claim, checked again as it is made
+
+The engine makes a run's claim itself, in the decision its workspace passes
+its checks (section 3), with no answer of the root's between them.
+
+```rust
+// jig-domain-contract's parts, beside section 3's
+pub enum Ask {
+    /* … */
+    Claim { task: u64, attempt: u64, part: Token },     // ◆ take what this workspace holds, answered by Up::Claim
+    Claimed { task: u64, attempt: u64, part: Token },   // · the run is claimed with it
+}
+pub enum Up {
+    /* … */
+    Claim { task: u64, attempt: u64, part: Token, taken: bool },
+}
+```
+
+- **Its workspaces' connectors are asked first.** The engine asks `Claim` of
+  each connector whose plan gave the run a workspace, in connector order,
+  and each answers within the decision: `taken`, once it has taken what the
+  workspace holds in its own system (temper's forge names the repositories
+  and takes its own holds), or not, where what it planned on has changed
+  since its plan (a hold another task took, a head it can't record, a table
+  full). One answering not taken refuses the claim.
+- **Then the engine's own facts, again:** the task's preparation still
+  current, its facts read afresh, and the run's admission with every
+  planned write, its spend, accounts and placement those its proof holds
+  (`executors.md`, 1), as today's check of a prepared claim; then the tasks
+  child's claim, with the plans' holds as its writer slots, within the
+  restart's room (`claim_fits`).
+- **A claim not made** leaves nothing behind but what the connectors took,
+  which a refused claim kept today too: every section and workspace planned
+  is dropped. A claim refused by a connector pauses the preparation, no try
+  spent (`claim: refused`, as `Event::ClaimRefused` did); a task whose facts
+  moved waits and is due again, with no retry timer; the tasks child's
+  refusals and writer waits take their routes as today. None reaches the
+  root.
+- **A claim made** is told to each connector asked, `Claimed`, in the same
+  decision, so it records its run as the writer of what it took (temper's
+  forge `Claim`, which followed `Ask::ClaimDone` and `Ask::JobClaimed`
+  today); then the engine holds the claimed run for its root (section 5).
+- **What goes:** `Now::RunPrepared`, `Event::ClaimPrepared`,
+  `Event::ClaimRefused`, `Now::RunPreparationFailed` (whatever a root kept
+  for a preparation its connector keeps, and drops when asked), and the
+  connector side of `Ask::ClaimDone` and `Ask::JobClaimed`. `ops`'s check of
+  an assembled charter before the claim goes with them: a claim is no
+  longer the root's to refuse, and an assignment whose charter does not
+  encode ends its attempt failed as invalid where its host is given it, as
+  `jig-test-service`'s workers end one; charters' sizes are checked at
+  configuration later (`temper/docs/design/draft/jig-domain-api.md`, 8).
+- **Why a judgement first:** a connector takes what a workspace holds as
+  the run is claimed, and may find it gone; the claim must not commit
+  without it. Today the root took it at `Now::RunPrepared` and refused with
+  `Event::ClaimRefused`, which was routed behind the root's own
+  `Event::ClaimPrepared` and so did not stop the claim; asked within the
+  decision and before the claim, the refusal does.
+- **Why a workspace refused pauses the run rather than being cut:** a run
+  goes with all of its workspace or not at all, so a workspace whose
+  connector can't take it holds the claim back, as a refused claim did, and
+  the next activation plans afresh.
+
+## 5. The claimed run, held for the root
+
+- **One output,** `Held::Claimed`, in the claim's decision: the task, its
+  attempt, its workspaces by `PartRef` in connector order, and its run. An
+  agent's run is what `Now::RunPrepared` carried, its brief's placed
+  sections among it, with `Ask::ClaimDone`'s fleet kinds and version and
+  the run's settled calls in place of their keys, so that no root reads
+  them from the core (`Core::settled_calls`); a job's is what
+  `Ask::JobClaimed` carried, its workspace named and not copied. It is held
+  as any held output, released once the claim's commit is durable
+  (`decisions.md`, 1.2).
+- **Put together by the root, in one function:** each root has one
+  `assemble`, through which an output that names a connector's parts goes
+  on its way into the journal: it takes each section and workspace from
+  the connector that keeps it, a section no longer held going in as
+  missing (`briefs.md`, 1.4), and returns the root's own output
+  (`../root.md`, section 7). For `Held::Claimed` that output is the
+  application's assignment, which the root's hub link keeps and starts on
+  the fleet, its start held behind the claim's commit, as `Ask::ClaimDone`
+  and `Ask::JobClaimed` were handled.
+- **Why one output for both executors:** an agent's run and a job's are
+  both a claimed attempt whose parts the root puts together and whose start
+  waits for the claim's commit; one output keeps one route and one
+  function in every root, and the fleet's kinds tell them apart.
+- **Why held, and why still the hub link's:** a run's start may leave only
+  once its claim is durable (`executors.md`, 1, step 4). The hub link keeps
+  an assignment until a host takes it, in the engine's root, until the
+  engine's own slots become a worker of their own
+  (`temper/docs/design/draft/jig-domain-api.md`, 9); `Now::DropAssignment`,
+  which forgets an assignment the fleet never started, stays with it.
+
+## 6. Later
 
 - **What a run may modify,** as a value of the preparation context
   (`temper/docs/design/draft/jig-domain-api.md`, 6.6): temper's forge asks

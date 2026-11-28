@@ -3,13 +3,14 @@
 2026-11-28. Where jig's code lags or departs from [root.md](root.md).
 
 - **Not yet:** 3, *A task that comes due waits for the engine's timer*: the core asks its root `Now::Activate`, the roots answer `Event::Activate` with their readiness and take due tasks with `take_due`. [in flight: change 22611]
-- **Not yet:** 3, *A task that comes due waits for the engine's timer*: the roots answer a run's workspace (`Now::WorkspaceRequest`), `ops`'s with a fixed empty one.
+- **Not yet:** 3, *A task that comes due waits for the engine's timer*: the roots answer a run's workspace (`Now::WorkspaceRequest`), `ops`'s with a fixed empty one. [in flight: change 22617]
+- **Not yet:** 7: each root puts a run's assignment together at `Now::RunPrepared` and starts it at `Ask::ClaimDone` or `Ask::JobClaimed`, with an arm per output; no root has one `assemble`.
 
 - **Departs:** 3, 5, 8, 11: the test root is not in `ops`'s shape: its
   `Domain` keeps `now`, `store_answers`, `busy` and `public_reads` beside
   the journal between steps, its `release` steps released callbacks
   before draining `now`, its restart puts loads in `now`, and its
-  `Now::RunPrepared`, `Now::RelayBusy`, `Now::DropCall` and held fleet
+  `Now::RelayBusy`, `Now::DropCall` and held fleet
   events run otherwise than `ops`'s. Aligning them moves when an event
   runs, and what it keeps is the user's to decide, and they deferred it on
   2026-11-06 (section 14; the code's side is
