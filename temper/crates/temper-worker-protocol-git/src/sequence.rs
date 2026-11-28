@@ -227,10 +227,12 @@ pub fn after(
             1 => return Next::Run(Command::MergeHistory { theirs: *theirs }),
             _ => {}
         },
-        Command::DiffPaths { .. } if code == 0 => {
-            let git::Op::DiffPaths { markdown, .. } = op else { unreachable!("path comparison") };
-            if let Some(files) = output::design_paths(stdout, checkout, *markdown) {
-                return Next::End(git::Done::Paths { files });
+        Command::DiffPaths { .. } | Command::GoalTree { .. } if code == 0 => {
+            let mut stream = crate::tree_paths::Stream::for_command(ran, op, checkout.path_bytes)
+                .expect("a tree comparison invocation");
+            stream.feed(stdout);
+            if let Some(next) = stream.finish() {
+                return next;
             }
         }
         Command::MergeHistory { .. } | Command::UpdateIndex { .. } if code == 0 => return Next::Run(Command::Unmerged),
@@ -347,6 +349,7 @@ pub fn after(
         | Command::Clean
         | Command::MergeHistory { .. }
         | Command::DiffPaths { .. }
+        | Command::GoalTree { .. }
         | Command::Unmerged
         | Command::UpdateIndex { .. }
         | Command::Add
@@ -516,6 +519,7 @@ fn remote(command: &Command) -> bool {
         | Command::Add
         | Command::DiffIndex { .. }
         | Command::DiffPaths { .. }
+        | Command::GoalTree { .. }
         | Command::WriteTree
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
@@ -653,6 +657,7 @@ pub(crate) fn after_view(
         | Command::Add
         | Command::DiffIndex { .. }
         | Command::DiffPaths { .. }
+        | Command::GoalTree { .. }
         | Command::WriteTree
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }

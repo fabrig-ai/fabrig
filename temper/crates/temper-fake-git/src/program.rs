@@ -126,6 +126,7 @@ impl<T: Transport> Git<T> {
                 | Command::Create { .. }
                 | Command::Unmerged
                 | Command::DiffPaths { .. }
+                | Command::GoalTree { .. }
                 | Command::DiffIndex { .. }
                 | Command::WriteTree
                 | Command::CommitTree { .. }
@@ -219,6 +220,7 @@ impl<T: Transport> Git<T> {
             Command::WriteTree => name == b"temper-index",
             Command::Create { .. }
             | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
             | Command::BringsList { .. }

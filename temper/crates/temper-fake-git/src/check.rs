@@ -119,6 +119,7 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
             | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
             | Command::BringsList { .. }
@@ -262,6 +263,7 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         | Command::CommitTree { .. }
         | Command::Origin { .. }
         | Command::DiffPaths { .. }
+        | Command::GoalTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
         | Command::BringsList { .. }
@@ -434,8 +436,11 @@ fn parse(args: &[&[u8]]) -> Option<Command> {
         ] => Command::MergeHistory { theirs: invocation::object(range.strip_prefix(b"HEAD...")?)? },
         [b"diff-files", b"--name-only", b"-z", b"--diff-filter=U"] => Command::Unmerged,
         [b"add", b"--all", b"--", b".", b":(exclude,glob)**/.*.log"] => Command::Add,
-        [b"diff-tree", b"--no-commit-id", b"--name-only", b"--no-renames", b"-r", b"-z", before, after, b"--"] => {
+        [b"diff-tree", b"--no-commit-id", b"--name-status", b"--no-renames", b"-r", b"-z", before, after, b"--"] => {
             Command::DiffPaths { before: invocation::object(before)?, after: invocation::object(after)? }
+        }
+        [b"ls-tree", b"-r", b"-t", b"-l", b"-z", commit, b"--", b".goal/"] => {
+            Command::GoalTree { commit: invocation::object(commit)? }
         }
         [b"diff-index", b"--cached", b"--quiet", parent, b"--"] => {
             Command::DiffIndex { parent: invocation::object(parent)? }

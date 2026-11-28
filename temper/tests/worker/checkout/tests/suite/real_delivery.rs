@@ -396,6 +396,35 @@ impl World {
             .collect()
     }
 
+    fn refuse_goal_plan_link(&mut self, directory: &str) {
+        let goal = self.root.join(directory).join(".goal");
+        fs::create_dir(&goal).expect("plan directory");
+        let link = goal.join("link.md");
+        std::os::unix::fs::symlink("../README.md", &link).expect("Markdown-named symlink");
+        let first = self.operations.len();
+        let answer = self.finish(checkout::Event::Push {
+            hold: self.hold.expect("held"),
+            message: checkout::Message { title: b"A link in the plan".as_slice().into(), body: Box::default() },
+        });
+        let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings }, .. } = answer else {
+            panic!("design push terminal: {answer:?}");
+        };
+        assert_eq!(
+            landings.as_ref(),
+            &[checkout::Landing::DesignCode {
+                path: b".goal/link.md".as_slice().into(),
+                goal_plan: Some(checkout::goal_plan::Why::Link),
+            }]
+        );
+        assert!(!self.operations[first..].contains(&git::Kind::Push), "refused before any push");
+        assert!(
+            self.worker(directory, &["ls-tree", "-r", "HEAD", "--", ".goal/"]).starts_with("120000 blob "),
+            "the refused commit really holds a symlink"
+        );
+        fs::remove_file(link).expect("repair the plan");
+        fs::remove_dir(goal).expect("empty plan directory");
+    }
+
     fn advance_goal(&self, workspace: Token, remote: &[u8]) -> git::Commit {
         let at = git::Place { workspace, repository: b"peer".as_slice().into(), git: None };
         assert_eq!(
@@ -641,6 +670,7 @@ fn a_design_delivery_reaches_its_landing_branch_through_real_git() {
             world.redirected_delivery(workspace, &remote);
         }
         if design {
+            world.refuse_goal_plan_link(&directory);
             let moved = world.advance_goal(workspace, &remote);
             fs::write(world.root.join(&directory).join("later.md"), b"# More design\n").expect("later edit");
             let answer = world.finish(checkout::Event::Push {

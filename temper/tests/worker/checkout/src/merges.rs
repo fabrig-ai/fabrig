@@ -6,10 +6,13 @@ pub mod counts;
 use crate::{forge::Forge, translate};
 use skein_lib::{Duration, Env, Queue, Time, Token, Wall};
 use temper_fake_checkout::{Checkout, git::Remote};
-use temper_worker_domain_checkout::git::{Commit, Done, Fault, Op};
 use temper_worker_domain_checkout::{
     CandidateMember, CandidateSpec, Conflicts, Domain, Event, Failure, Landing, Limits, Message, Outcome, Prepared,
     Repository, Request, Spec, Start, step,
+};
+use temper_worker_domain_checkout::{
+    git::{Commit, Done, Fault, Op},
+    goal_plan::Why,
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -56,6 +59,10 @@ impl World {
     }
 
     fn with_extra_conflicts(seed: u64, case: Case, facts: u32, extra_conflicts: u32) -> Self {
+        Self::with_forge(Forge::new(seed), seed, case, facts, extra_conflicts, 128)
+    }
+
+    fn with_forge(mut forge: Forge, seed: u64, case: Case, facts: u32, extra_conflicts: u32, path_bytes: u32) -> Self {
         let limits = Limits {
             workspaces: 1,
             preparations: 1,
@@ -63,14 +70,13 @@ impl World {
             name_bytes: 64,
             message_bytes: 128,
             conflicts: 4,
-            path_bytes: 128,
+            path_bytes,
             remote_timeout: Duration::from_secs(10),
             reds_read_ms: 5_000,
             rerun_processes: 4,
             local_timeout: Duration::from_secs(5),
             facts,
         };
-        let mut forge = Forge::new(seed);
         let paths = 0..limits.conflicts + extra_conflicts;
         let initial = if matches!(case, Case::PastTheBound) {
             paths.clone().map(|n| (format!("code{n}").into_bytes(), b"original\n".to_vec())).collect()
@@ -1123,7 +1129,10 @@ pub fn goal_later_run(case: Case) {
 }
 
 fn design_world() -> World {
-    let mut world = World::new(73, Case::Clean, 64);
+    let seed = 73;
+    let forge =
+        Forge::with_limits(seed, skein_fake_forge_domain::Limits { content_bytes: 65_537, ..crate::forge::LIMITS });
+    let mut world = World::with_forge(forge, seed, Case::Clean, 64, 1, 255);
     world.forge.create_branch(b"forge/temper", b"g", world.ours).expect("g created");
     world
 }
@@ -1153,19 +1162,23 @@ fn design_spec(tip: u64) -> Spec {
 
 fn design_start() -> (World, Vec<u8>, u64) {
     let mut world = design_world();
-    let spec = design_spec(world.ours);
-    let (_, at) = prepare_single(&mut world, spec);
+    let tip = world.ours;
+    let at = prepare_design(&mut world, tip);
+    (world, at, tip)
+}
+
+fn prepare_design(world: &mut World, tip: u64) -> Vec<u8> {
+    let (_, at) = prepare_single(world, design_spec(tip));
     assert_eq!(world.branch_fetches, [b"g".to_vec()], "g is fetched once during prepare");
     assert_eq!(
         world.disk.content(&[at.as_slice(), b"/.git/refs/temper/landing"].concat()),
-        Some(world.ours.to_le_bytes().as_slice())
+        Some(tip.to_le_bytes().as_slice())
     );
     let mut tree = world.disk.tree(&at);
     tree.retain(|path, _| !path.starts_with(b".git/"));
-    assert_eq!(tree, world.forge.tree(world.ours), "the run starts on g's tree");
+    assert_eq!(tree, world.forge.tree(tip), "the run starts on g's tree");
     world.forge.moves();
-    let tip = world.ours;
-    (world, at, tip)
+    at
 }
 
 pub fn design_fast_forward() {
@@ -1260,11 +1273,144 @@ pub fn design_markdown_only() {
         }
         let landings = world.push(false, false);
         let path = if deletion { b"code".as_slice() } else { b"src/lib.rs".as_slice() };
-        assert_eq!(&*landings, &[Landing::DesignCode { path: path.into() }], "first non-Markdown path, in git order");
+        assert_eq!(
+            &*landings,
+            &[Landing::DesignCode { path: path.into(), goal_plan: None }],
+            "first non-Markdown path, in git order"
+        );
         assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(tip), "code additions and deletions are refused");
         assert_eq!(world.push_attempts, 0);
         release_heads(&mut world);
     }
+}
+
+pub fn design_takes_goal_plans() {
+    let (mut world, at, _) = design_start();
+    let place = |name: &[u8]| [at.as_slice(), b"/", name].concat();
+    let plan = b"plan\n";
+    world.disk.write(&place(b".goal/plan.md"), plan);
+    let [Landing::Landed { commit }] = &*world.push(false, false) else { panic!("small plan lands as before") };
+    assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(translate::fake(*commit)));
+    assert_eq!(world.forge.tree(translate::fake(*commit))[b".goal/plan.md".as_slice()], plan);
+
+    let max_blob = vec![b'x'; 65_536];
+    let longest = goal_name(128);
+    world.disk.write(&place(&longest), &max_blob);
+    for number in 1..=30 {
+        let size = match number {
+            1 | 2 => max_blob.len(),
+            3 => max_blob.len() - plan.len(),
+            _ => 0,
+        };
+        world.disk.write(&place(format!(".goal/{number:02}.md").as_bytes()), &max_blob[..size]);
+    }
+    let [Landing::Landed { commit }] = &*world.push(false, false) else { panic!("all exact bounds are inclusive") };
+    let head = translate::fake(*commit);
+    assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(head));
+    let tree = world.forge.tree(head);
+    let sizes: Vec<_> =
+        tree.iter().filter(|(name, _)| name.starts_with(b".goal/")).map(|(_, bytes)| bytes.len()).collect();
+    assert_eq!(sizes.len(), 32);
+    assert_eq!(sizes.iter().sum::<usize>(), 262_144);
+    assert_eq!(tree[&longest].len(), 65_536);
+    release_heads(&mut world);
+}
+
+fn goal_name(length: usize) -> Vec<u8> {
+    [b".goal/".as_slice(), &vec![b'n'; length - b".md".len()], b".md"].concat()
+}
+
+pub fn design_refuses_a_goal_link() {
+    let (mut world, at, tip) = design_start();
+    let link = b".goal/link.md";
+    // The fake's byte-only trees hold a link's target as its blob. Supply the
+    // mode on the local commit, just as a previously committed link would read.
+    world.disk.write(&[at.as_slice(), b"/", link].concat(), b"../ours");
+    let head = temper_fake_checkout::git::commit(&mut world.forge, &mut world.disk, &at, tip, b"Add a link")
+        .expect("local parent")
+        .expect("local commit");
+    temper_fake_git::tree::mark_link(&mut world.disk, &at, head, link);
+    plan_refused(&mut world, tip, link, Why::Link);
+    release_heads(&mut world);
+}
+
+pub fn design_refuses_out_of_bounds_goal_entries() {
+    for (path, size, count, why) in [
+        (b".goal/notes/a.md".to_vec(), 1, 0, Why::Directory),
+        (goal_name(129), 1, 0, Why::Name),
+        (b".goal/big.md".to_vec(), 65_537, 0, Why::FileBytes),
+        (b".goal/33.md".to_vec(), 1, 33, Why::Files),
+        (b".goal/05.md".to_vec(), 60_000, 5, Why::TotalBytes),
+    ] {
+        let (mut world, at, tip) = design_start();
+        let content = vec![b'x'; size];
+        if count == 0 {
+            world.disk.write(&[at.as_slice(), b"/", &path].concat(), &content);
+        } else {
+            for number in (1..=count).rev() {
+                let local = [at.as_slice(), format!("/.goal/{number:02}.md").as_bytes()].concat();
+                world.disk.write(&local, &content);
+            }
+        }
+        plan_refused(&mut world, tip, &path, why);
+        release_heads(&mut world);
+    }
+}
+
+fn plan_refused(world: &mut World, tip: u64, path: &[u8], why: Why) {
+    assert_eq!(world.push(false, false).as_ref(), &[Landing::DesignCode { path: path.into(), goal_plan: Some(why) }]);
+    assert_eq!(world.push_attempts, 0, "no push was attempted");
+    assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(tip), "g did not move");
+}
+
+pub fn design_takes_untouched_and_delete_only_goal_plans() {
+    let mut world = design_world();
+    let big = vec![b'x'; 65_537];
+    world.forge.advance(b"forge/temper", b"g", b".goal/big.md", &big);
+    let tip = world.forge.advance(b"forge/temper", b"g", b".goal/remove.md", b"obsolete");
+    let at = prepare_design(&mut world, tip);
+    world.disk.write(&[at.as_slice(), b"/docs/a.md"].concat(), b"unrelated design");
+    let [Landing::Landed { commit }] = &*world.push(false, false) else { panic!("unrelated design lands") };
+    assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(translate::fake(*commit)));
+
+    world.disk.remove(&[at.as_slice(), b"/.goal/remove.md"].concat());
+    let [Landing::Landed { commit }] = &*world.push(false, false) else { panic!("deletion alone lands") };
+    let head = translate::fake(*commit);
+    assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(head));
+    assert_eq!(world.forge.tree(head)[b".goal/big.md".as_slice()], big);
+    assert!(!world.forge.tree(head).contains_key(b".goal/remove.md".as_slice()));
+    release_heads(&mut world);
+}
+
+pub fn ordinary_delivery_does_not_bound_goal_plans() {
+    let mut world = design_world();
+    let mut spec = design_spec(world.ours);
+    spec.repositories[0].landing = Some(b"main".as_slice().into());
+    let (_, at) = prepare_single(&mut world, spec);
+    let big = vec![b'x'; 65_537];
+    world.disk.write(&[at.as_slice(), b"/.goal/notes/a.md"].concat(), &big);
+    let [Landing::Landed { commit }] = &*world.push(false, false) else { panic!("ordinary delivery lands") };
+    let head = translate::fake(*commit);
+    assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(head));
+    assert_eq!(world.forge.tree(head)[b".goal/notes/a.md".as_slice()], big);
+    release_heads(&mut world);
+}
+
+pub fn design_checks_the_merged_goal_plan() {
+    let (mut world, at, _) = design_start();
+    let big = vec![b'x'; 65_537];
+    let moved = world.forge.advance(b"forge/temper", b"g", b".goal/big.md", &big);
+    world.disk.write(&[at.as_slice(), b"/.goal/plan.md"].concat(), b"plan\n");
+    plan_refused(&mut world, moved, b".goal/big.md", Why::FileBytes);
+    assert!(matches!(&world.commits[..], [(_, tip, 17, _)] if *tip == translate::commit(moved)), "g merged first");
+    world.disk.remove(&[at.as_slice(), b"/.goal/big.md"].concat());
+    let landed = world.push(false, false);
+    let [Landing::Landed { commit }] = &*landed else { panic!("correct and deliver again: {landed:?}") };
+    let head = translate::fake(*commit);
+    assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(head));
+    assert_eq!(world.forge.tree(head)[b".goal/plan.md".as_slice()], b"plan\n");
+    assert!(!world.forge.tree(head).contains_key(b".goal/big.md".as_slice()));
+    release_heads(&mut world);
 }
 
 pub fn design_moving_again(races: usize) {

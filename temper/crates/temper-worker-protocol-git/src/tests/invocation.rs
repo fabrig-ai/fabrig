@@ -315,6 +315,7 @@ fn each_command_s_arguments_are_git_md_s_vector() {
             | Command::Add
             | Command::DiffIndex { .. }
             | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
             | Command::WriteTree
             | Command::CommitTree { .. }
             | Command::MergeBases { .. }
@@ -382,6 +383,7 @@ fn no_command_spawns_anywhere_but_the_worker_root() {
         Command::SnapshotReachable { head: commit, merging: None, second: commit },
         Command::SnapshotReset { commit },
         Command::DiffPaths { before: commit, after: commit },
+        Command::GoalTree { commit },
         Command::MergeBases { head: commit, upstream: commit },
         Command::BringsList { bases: Box::new([commit]), base: commit },
     ] {
@@ -551,7 +553,7 @@ fn changed_paths_compare_both_trees_without_rename_detection() {
     let expected: &[&[u8]] = &[
         b"diff-tree",
         b"--no-commit-id",
-        b"--name-only",
+        b"--name-status",
         b"--no-renames",
         b"-r",
         b"-z",

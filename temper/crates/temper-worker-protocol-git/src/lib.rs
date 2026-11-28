@@ -21,6 +21,7 @@ mod store_lock;
 pub mod testing;
 #[cfg(test)]
 mod tests;
+mod tree_paths;
 
 pub use boundary::{Event, Identity, Outputs, Request, Settings, Unusable, Version};
 pub use component::Component;

@@ -37,6 +37,7 @@ mod cache;
 mod domain;
 mod facts;
 pub mod git;
+pub mod goal_plan;
 mod hold;
 mod limits;
 #[cfg(test)]

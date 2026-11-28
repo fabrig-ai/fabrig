@@ -58,7 +58,7 @@ struct Child {
     exited: Option<kernel::Exit>,
     closing: bool,
     stdout: Capped,
-    design_paths: Option<Box<output::DesignPaths>>,
+    tree_paths: Option<Box<crate::tree_paths::Stream>>,
     stderr: ByteRing,
     dropped: u64,
     message: Box<[u8]>,
@@ -249,6 +249,7 @@ impl Operation {
             | Command::UpdateIndex { .. }
             | Command::Add
             | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
             | Command::DiffIndex { .. }
             | Command::WriteTree
             | Command::CommitTree { .. }
@@ -289,6 +290,7 @@ impl Operation {
             | Command::Unmerged
             | Command::Add
             | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
             | Command::DiffIndex { .. }
             | Command::WriteTree
             | Command::MergeBases { .. }
@@ -328,6 +330,7 @@ impl Operation {
             | Command::Unmerged
             | Command::Add
             | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
             | Command::DiffIndex { .. }
             | Command::WriteTree
             | Command::CommitTree { .. }
@@ -426,11 +429,11 @@ impl Operation {
             return sequence::failed(fault, &tail, child.stderr.dropped());
         }
         let stdout = child.stdout.as_bytes();
-        if let Some(paths) = &child.design_paths
+        if let Some(paths) = &child.tree_paths
             && child.exited == Some(kernel::Exit::Code(0))
         {
             return match paths.finish() {
-                Some(files) => Next::End(git::Done::Paths { files }),
+                Some(next) => next,
                 None => sequence::failed(git::Fault::Broken, &tail, child.stderr.dropped()),
             };
         }
@@ -494,6 +497,7 @@ impl Operation {
             | Command::UpdateIndex { .. }
             | Command::Add
             | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
             | Command::DiffIndex { .. }
             | Command::WriteTree
             | Command::CommitTree { .. }
@@ -531,7 +535,7 @@ impl Operation {
     }
     fn delimiter(&self) -> u8 {
         match self.command {
-            Command::Unmerged | Command::DiffPaths { .. } => 0,
+            Command::Unmerged | Command::DiffPaths { .. } | Command::GoalTree { .. } => 0,
             Command::Reds(_)
             | Command::SnapshotHead
             | Command::SnapshotMerge { .. }
@@ -577,7 +581,7 @@ impl Operation {
     ) -> Option<Next> {
         let phase = core::mem::replace(&mut self.phase, Phase::Settled);
         match phase {
-            Phase::Spawning { failed, capture } => self.spawning(event, failed, settings, capture, out),
+            Phase::Spawning { failed, capture } => self.spawning(event, failed, settings, checkout, capture, out),
             Phase::Active(child) => self.active(event, child, settings, checkout, out),
             Phase::Waiting => {
                 self.phase = Phase::Waiting;
@@ -591,6 +595,7 @@ impl Operation {
         event: io::Event,
         mut failed: bool,
         settings: &Settings,
+        checkout: &checkout::Limits,
         capture: Capture,
         out: &mut Outputs,
     ) -> Option<Next> {
@@ -612,13 +617,9 @@ impl Operation {
                     exited: None,
                     closing: false,
                     stdout: Capped::new(capture.stdout),
-                    design_paths: if let Command::DiffPaths { .. } = self.command {
-                        let Some(git::Op::DiffPaths { markdown, .. }) = &self.op else {
-                            unreachable!("path comparison")
-                        };
-                        Some(Box::new(output::DesignPaths::new(*markdown)))
-                    } else {
-                        None
+                    tree_paths: match &self.op {
+                        Some(op) => crate::tree_paths::Stream::for_command(&self.command, op, checkout.path_bytes),
+                        None => None,
                     },
                     stderr: ByteRing::new(capture.stderr),
                     dropped: 0,
@@ -689,8 +690,8 @@ impl Operation {
                     match up {
                         stream::Up::Bytes(bytes) if i != 0 => {
                             if i == 1 {
-                                if let Some(paths) = &mut child.design_paths {
-                                    paths.feed(&bytes, checkout.path_bytes);
+                                if let Some(paths) = &mut child.tree_paths {
+                                    paths.feed(&bytes);
                                 } else {
                                     let kept = if child.dropped == 0 {
                                         bytes.len().min(skein_lib::usize_of(child.stdout.room()))

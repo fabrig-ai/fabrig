@@ -1270,7 +1270,7 @@ fn pushed_fact(client: Token, to: Target, outcome: &Outcome) -> Fact {
 fn ending(done: &Done) -> Ending {
     match done {
         Done::ParentUnreachable { .. } => Ending::Failed { fault: Fault::Refused },
-        Done::Paths { files } => Ending::Paths { files: count(files.len()) },
+        Done::Paths { files, .. } => Ending::Paths { files: count(files.len()) },
         Done::Looked { holds } => Ending::Looked { holds: *holds },
         Done::IsAncestor { contains } => Ending::IsAncestor { contains: *contains },
         Done::Brings { brings } => Ending::Brings { brings: *brings },
@@ -1312,10 +1312,7 @@ fn paths_fit(files: &[Box<[u8]>], limits: &Limits) -> bool {
         return false;
     }
     for (position, file) in files.iter().enumerate() {
-        let Ok(length) = u32::try_from(file.len()) else {
-            return false;
-        };
-        if length == 0 || length > limits.path_bytes {
+        if !path_fits(file, limits) {
             return false;
         }
         for earlier in files.iter().take(position) {
@@ -1327,14 +1324,20 @@ fn paths_fit(files: &[Box<[u8]>], limits: &Limits) -> bool {
     true
 }
 
+fn path_fits(path: &[u8], limits: &Limits) -> bool {
+    let Ok(length) = u32::try_from(path.len()) else { return false };
+    length != 0 && length <= limits.path_bytes
+}
+
 fn bounded_done(done: Done, limits: &Limits) -> Done {
     match done {
-        Done::Paths { files } => {
-            if files.is_empty() || paths_fit(&files, limits) {
-                Done::Paths { files }
-            } else {
-                Done::Failed { fault: Fault::Broken }
-            }
+        Done::Paths { files, goal_plan } => {
+            let fits = match files.as_ref() {
+                [] => goal_plan.is_none(),
+                [path] => path_fits(path, limits),
+                _ => false,
+            };
+            if fits { Done::Paths { files, goal_plan } } else { Done::Failed { fault: Fault::Broken } }
         }
         Done::Conflicted { files, cut } => {
             if paths_fit(&files, limits) {

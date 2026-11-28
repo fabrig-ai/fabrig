@@ -7,7 +7,10 @@ use skein_lib::Token;
 use std::collections::BTreeMap;
 use temper_fake_checkout::Checkout;
 use temper_fake_checkout::git::{self, Pushed, Remote, What};
-use temper_worker_domain_checkout::git::{Commit, Done, Fault, Missing, Op, Place};
+use temper_worker_domain_checkout::{
+    git::{Commit, Done, Fault, Missing, Op, Place},
+    goal_plan::{Compare, Compared, Entry, Scan},
+};
 
 mod machine;
 pub use machine::{cut, perform_with_capacity, used, writes};
@@ -325,18 +328,34 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
         }
         Op::DiffPaths { at, before, after, markdown } => {
             assert_cloned(disk, &at);
-            let before = forge.tree(fake(before));
-            let after = forge.tree(fake(after));
-            let paths: std::collections::BTreeSet<_> = before.keys().chain(after.keys()).collect();
-            Done::Paths {
-                files: paths
-                    .into_iter()
-                    .filter(|path| before.get(*path) != after.get(*path))
-                    .filter(|path| markdown || !path.ends_with(b".md"))
-                    .take(1)
-                    .map(|path| path.clone().into_boxed_slice())
-                    .collect(),
+            let (before, after) = (fake(before), fake(after));
+            let old = forge.tree(before);
+            let new = forge.tree(after);
+            let directory = path(&at);
+            let old_links = temper_fake_git::tree::links(disk, &directory, before);
+            let new_links = temper_fake_git::tree::links(disk, &directory, after);
+            let mut compare = Compare::new(markdown);
+            for (change, path) in temper_fake_git::tree::changed(&old, &old_links, &new, &new_links) {
+                compare.path(path, change == temper_fake_git::tree::Change::Deleted);
             }
+            match compare.result() {
+                Compared::First { path } => return Done::paths(Box::new([path.clone()])),
+                Compared::Neither => return Done::paths(Box::new([])),
+                Compared::CheckPlan => {}
+            }
+            let mut plan = Scan::empty();
+            for (name, bytes) in new.range(b".goal/".to_vec()..) {
+                if !name.starts_with(b".goal/") {
+                    break;
+                }
+                let entry = if new_links.contains(name) {
+                    Entry::Link
+                } else {
+                    Entry::Regular { bytes: skein_lib::len_u64(bytes.len()) }
+                };
+                plan.entry(name, entry);
+            }
+            plan.done()
         }
         Op::Brings { at, head, base, upstream } => {
             assert_cloned(disk, &at);

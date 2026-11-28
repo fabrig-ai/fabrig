@@ -68,7 +68,7 @@ fn merge_git(op: root::checkout::git::Op) -> root::checkout::git::Done {
             assert_eq!(branch.as_ref(), b"temper/task-7");
             Done::Succeeded
         }
-        Op::DiffPaths { .. } => Done::Paths { files: Box::new([]) },
+        Op::DiffPaths { .. } => Done::paths(Box::new([])),
         Op::Brings { .. } => Done::Brings { brings: false },
         Op::Message { .. } => panic!("this fixture has no commit messages"),
         Op::IsAncestor { .. } => Done::IsAncestor { contains: true },

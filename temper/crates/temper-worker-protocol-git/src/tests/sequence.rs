@@ -182,8 +182,11 @@ fn changed_paths_keep_the_first_code_path_without_a_conflict_count_limit() {
         git::Op::DiffPaths { at: fixtures::at(), before: fixtures::PARENT, after: fixtures::COMMIT, markdown: false };
     let command = Command::DiffPaths { before: fixtures::PARENT, after: fixtures::COMMIT };
     assert_eq!(sequence::first(&op), Next::Run(command.clone()));
-    let valid: &[(&[u8], &[&[u8]])] =
-        &[(b"", &[]), (b"docs/a.md\0src/lib.rs\0", &[b"src/lib.rs"]), (b"one\0two\0three\0four\0five\0", &[b"one"])];
+    let valid: &[(&[u8], &[&[u8]])] = &[
+        (b"", &[]),
+        (b"A\0docs/a.md\0D\0src/lib.rs\0", &[b"src/lib.rs"]),
+        (b"M\0one\0A\0two\0D\0three\0A\0four\0M\0five\0", &[b"one"]),
+    ];
     for (stdout, paths) in valid {
         let mut files = skein_lib::List::with_capacity(u32::try_from(paths.len()).expect("tiny list"));
         for path in *paths {
@@ -192,10 +195,10 @@ fn changed_paths_keep_the_first_code_path_without_a_conflict_count_limit() {
         let files = files.into_boxed();
         assert_eq!(
             sequence::after(&op, &command, 0, stdout, b"", 0, &fixtures::checkout()),
-            Next::End(git::Done::Paths { files })
+            Next::End(git::Done::paths(files))
         );
     }
-    for stdout in [b"docs/a.md".as_slice(), b"\0"] {
+    for stdout in [b"A\0docs/a.md".as_slice(), b"A\0\0", b"A\0", b"R100\0old.md\0new.md\0"] {
         assert_eq!(
             sequence::after(&op, &command, 0, stdout, b"", 0, &fixtures::checkout()),
             Next::End(git::Done::FailedWithOutput {
@@ -203,6 +206,88 @@ fn changed_paths_keep_the_first_code_path_without_a_conflict_count_limit() {
                 diagnostic: git::PushDiagnostic::empty(),
             }),
             "an incomplete or empty path cannot hide a code path"
+        );
+    }
+}
+
+#[test]
+fn only_additions_and_modifications_beneath_dot_goal_list_the_committed_plan() {
+    let op =
+        git::Op::DiffPaths { at: fixtures::at(), before: fixtures::PARENT, after: fixtures::COMMIT, markdown: false };
+    let command = Command::DiffPaths { before: fixtures::PARENT, after: fixtures::COMMIT };
+    let list = Next::Run(Command::GoalTree { commit: fixtures::COMMIT });
+    let skip = Next::End(git::Done::paths(Box::new([])));
+    for (stdout, expected) in [
+        (b"A\0.goal/plan.md\0".as_slice(), &list),
+        (b"M\0.goal/plan.md\0", &list),
+        (b"T\0.goal/plan.md\0", &list),
+        (b"D\0.goal/plan.md\0A\0docs/plan.md\0", &skip),
+        (b"A\0.goalish/plan.md\0M\0docs/.goal/plan.md\0", &skip),
+    ] {
+        assert_eq!(&sequence::after(&op, &command, 0, stdout, b"", 0, &fixtures::checkout()), expected);
+    }
+}
+
+#[test]
+fn goal_tree_decodes_modes_sizes_and_nul_paths() {
+    use temper_worker_domain_checkout::goal_plan::Why;
+    let op =
+        git::Op::DiffPaths { at: fixtures::at(), before: fixtures::PARENT, after: fixtures::COMMIT, markdown: false };
+    let command = Command::GoalTree { commit: fixtures::COMMIT };
+    let root = b"040000 tree aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa       -\t.goal\0";
+    let regular = b"100755 blob bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb   65536\t.goal/file\twith\nspace.md\0";
+    for (record, path, why) in [
+        (
+            b"120000 blob cccccccccccccccccccccccccccccccccccccccc       7\t.goal/link.md\0".as_slice(),
+            b".goal/link.md".as_slice(),
+            Why::Link,
+        ),
+        (
+            b"160000 commit cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc       -\t.goal/sub.md\0",
+            b".goal/sub.md",
+            Why::Submodule,
+        ),
+        (
+            b"040000 tree cccccccccccccccccccccccccccccccccccccccc       -\t.goal/notes\0",
+            b".goal/notes",
+            Why::Directory,
+        ),
+        (
+            b"100644 blob cccccccccccccccccccccccccccccccccccccccc   65537\t.goal/too-big.md\0",
+            b".goal/too-big.md",
+            Why::FileBytes,
+        ),
+    ] {
+        let stdout = crate::invocation::joined(&[root, regular, record]);
+        assert_eq!(
+            sequence::after(&op, &command, 0, &stdout, b"", 0, &fixtures::checkout()),
+            Next::End(git::Done::Paths { files: Box::new([path.into()]), goal_plan: Some(why) })
+        );
+    }
+    let stdout = crate::invocation::joined(&[root, regular]);
+    assert_eq!(
+        sequence::after(&op, &command, 0, &stdout, b"", 0, &fixtures::checkout()),
+        Next::End(git::Done::paths(Box::new([])))
+    );
+}
+
+#[test]
+fn goal_tree_fails_closed_on_bad_sizes_or_incomplete_records() {
+    let op =
+        git::Op::DiffPaths { at: fixtures::at(), before: fixtures::PARENT, after: fixtures::COMMIT, markdown: false };
+    let command = Command::GoalTree { commit: fixtures::COMMIT };
+    for stdout in [
+        b"100644 blob aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa     BAD\t.goal/file.md\0".as_slice(),
+        b"100644 blob aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa       0\t.goal/file.md",
+        b"\0",
+    ] {
+        let tail = b"git's bounded diagnostic\n";
+        assert_eq!(
+            sequence::after(&op, &command, 0, stdout, tail, 0, &fixtures::checkout()),
+            Next::End(git::Done::FailedWithOutput {
+                fault: git::Fault::Broken,
+                diagnostic: git::PushDiagnostic::new(tail, 0)
+            })
         );
     }
 }

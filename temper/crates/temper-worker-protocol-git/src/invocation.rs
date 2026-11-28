@@ -117,6 +117,9 @@ pub enum Command {
         before: git::Commit,
         after: git::Commit,
     },
+    GoalTree {
+        commit: git::Commit,
+    },
     WriteTree,
     CommitTree {
         tree: git::Commit,
@@ -224,6 +227,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
         | Command::UpdateIndex { .. }
         | Command::Add
         | Command::DiffPaths { .. }
+        | Command::GoalTree { .. }
         | Command::DiffIndex { .. }
         | Command::WriteTree
         | Command::MergeBases { .. }
@@ -321,6 +325,7 @@ pub(crate) const fn word(command: &Command) -> &'static [u8] {
         Command::Clean => b"clean",
         Command::Merge { .. } => b"merge",
         Command::DiffPaths { .. } => b"diff-tree",
+        Command::GoalTree { .. } => b"ls-tree",
         Command::Unmerged => b"diff-files",
         Command::UpdateIndex { .. } => b"update-index",
         Command::Add => b"add",
@@ -416,6 +421,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
         | Command::Add
         | Command::DiffIndex { .. }
         | Command::DiffPaths { .. }
+        | Command::GoalTree { .. }
         | Command::WriteTree
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
@@ -542,7 +548,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
             &[
                 b"diff-tree",
                 b"--no-commit-id",
-                b"--name-only",
+                b"--name-status",
                 b"--no-renames",
                 b"-r",
                 b"-z",
@@ -551,6 +557,9 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
                 b"--",
             ],
         ),
+        Command::GoalTree { commit } => {
+            words(&mut out, &[b"ls-tree", b"-r", b"-t", b"-l", b"-z", &hex(*commit), b"--", b".goal/"]);
+        }
         Command::Unmerged => words(&mut out, &[b"diff-files", b"--name-only", b"-z", b"--diff-filter=U"]),
         Command::UpdateIndex { .. } => words(&mut out, &[b"update-index", b"--add", b"--remove", b"-z", b"--stdin"]),
         Command::Add => words(&mut out, &[b"add", b"--all", b"--", b".", HIDDEN_LOG_EXCLUSION]),

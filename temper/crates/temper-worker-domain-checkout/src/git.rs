@@ -110,7 +110,9 @@ pub enum Op {
     Brings { at: Place, head: Commit, base: Commit, upstream: Commit },
     /// Stream paths differing between two commits, including deletions, without
     /// rename detection. Ends Paths with the first name in git's order, or none;
-    /// `markdown: false` excludes Markdown names for design delivery. Each path is bounded; the file count is not.
+    /// `markdown: false` excludes Markdown names for design delivery and checks
+    /// the resulting plan if the diff adds or modifies an entry under `.goal/`.
+    /// Each path is bounded; the file count is not.
     DiffPaths { at: Place, before: Commit, after: Commit, markdown: bool },
     /// Merge fetched `theirs` into the checked-out commit, without committing;
     /// leave conflict markers and merge state on disk. Ends Merged/Conflicted.
@@ -226,8 +228,8 @@ pub enum Done {
     ParentUnreachable { head: Commit, merging: Option<Commit>, parent: Commit },
     /// A bounded results file, removed after reading; one extra byte marks oversize.
     Results { bytes: Option<Box<[u8]>> },
-    /// Complete changed-path list, bounded by the checkout's conflict/path limits.
-    Paths { files: Box<[Box<[u8]>]> },
+    /// The first relevant path, if any. A plan refusal names that entry and its reason.
+    Paths { files: Box<[Box<[u8]>]>, goal_plan: Option<crate::goal_plan::Why> },
     /// The directory holds the requested remote.
     Looked { holds: bool },
     /// The standalone local ancestry query.
@@ -260,6 +262,13 @@ pub enum Done {
     Failed { fault: Fault },
     /// Failed, with the bounded tail of git output supplied by io.
     FailedWithOutput { fault: Fault, diagnostic: PushDiagnostic },
+}
+
+impl Done {
+    #[must_use]
+    pub const fn paths(files: Box<[Box<[u8]>]>) -> Self {
+        Self::Paths { files, goal_plan: None }
+    }
 }
 
 /// Why an operation failed.

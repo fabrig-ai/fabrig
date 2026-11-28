@@ -91,6 +91,7 @@ fn spawn(command: &Command) -> k::Spawn {
         | Command::UpdateIndex { .. }
         | Command::Add
         | Command::DiffPaths { .. }
+        | Command::GoalTree { .. }
         | Command::DiffIndex { .. }
         | Command::WriteTree
         | Command::CommitTree { .. } => Some(temper_worker_domain_checkout::git::Kind::Commit),

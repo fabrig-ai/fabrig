@@ -69,6 +69,7 @@ impl Access {
             | Command::Add
             | Command::DiffIndex { .. }
             | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
             | Command::WriteTree
             | Command::CommitTree { .. }
             | Command::MergeBases { .. }

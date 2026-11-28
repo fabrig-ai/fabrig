@@ -230,18 +230,20 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
             if !git::object_present(checkout, at, count(*before)) || !git::object_present(checkout, at, count(*after)) {
                 return Answer::local_failure();
             }
-            let before = transport.tree(count(*before));
-            let after = transport.tree(count(*after));
-            let paths: std::collections::BTreeSet<_> = before.keys().chain(after.keys()).collect();
+            let (before, after) = (count(*before), count(*after));
+            let old = transport.tree(before);
+            let new = transport.tree(after);
+            let old_links = crate::tree::links(checkout, at, before);
+            let new_links = crate::tree::links(checkout, at, after);
             let mut bytes = Vec::new();
-            for path in paths {
-                if before.get(path) != after.get(path) {
-                    bytes.extend(path);
-                    bytes.push(0);
-                }
+            for (change, path) in crate::tree::changed(&old, &old_links, &new, &new_links) {
+                bytes.extend([change.word(), 0]);
+                bytes.extend(path);
+                bytes.push(0);
             }
             Answer::success(bytes)
         }
+        Command::GoalTree { commit } => goal_tree(checkout, at, transport, count(*commit)),
         Command::DiffIndex { parent } => {
             if !git::object_present(checkout, at, count(*parent)) {
                 return Answer::local_failure();
@@ -466,6 +468,38 @@ fn glob(pattern: &[u8], name: &[u8]) -> bool {
         Some((first, rest)) => name.first() == Some(first) && glob(rest, &name[1..]),
     }
 }
+fn goal_tree(checkout: &Checkout, at: &[u8], transport: &impl Transport, commit: u64) -> Answer {
+    if !git::object_present(checkout, at, commit) {
+        return Answer::local_failure();
+    }
+    let tree = transport.tree(commit);
+    let links = crate::tree::links(checkout, at, commit);
+    let mut bytes = Vec::new();
+    let mut previous: &[u8] = b"";
+    for (path, contents) in tree.range(b".goal/".to_vec()..) {
+        if !path.starts_with(b".goal/") {
+            break;
+        }
+        for (end, _) in path.iter().enumerate().filter(|(_, byte)| **byte == b'/') {
+            let prefix = &path[..=end];
+            if !previous.starts_with(prefix) {
+                bytes.extend(b"040000 tree ");
+                bytes.extend(id(commit));
+                bytes.extend(b"       -\t");
+                bytes.extend(&path[..end]);
+                bytes.push(0);
+            }
+        }
+        bytes.extend(if links.contains(path) { b"120000 blob " } else { b"100644 blob " });
+        bytes.extend(id(commit));
+        bytes.extend(format!(" {:>7}\t", contents.len()).as_bytes());
+        bytes.extend(path);
+        bytes.push(0);
+        previous = path;
+    }
+    Answer::success(bytes)
+}
+
 fn tree_id(tree: &Tree) -> u64 {
     tree.iter()
         .flat_map(|(path, content)| path.iter().chain(content))

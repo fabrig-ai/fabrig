@@ -126,6 +126,7 @@ pub(crate) fn after(op: &git::Op, command: &Command, code: u8, stdout: &[u8]) ->
         | Command::UpdateIndex { .. }
         | Command::Add
         | Command::DiffPaths { .. }
+        | Command::GoalTree { .. }
         | Command::DiffIndex { .. }
         | Command::WriteTree
         | Command::CommitTree { .. }

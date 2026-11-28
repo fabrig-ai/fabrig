@@ -350,7 +350,7 @@ fn brings_paths_and_reds_end_without_reading_a_worker_view() {
         (
             git::Op::DiffPaths { at: at(), before: fixtures::PARENT, after: fixtures::COMMIT, markdown: false },
             0,
-            git::Done::Paths { files: Box::new([]) },
+            git::Done::paths(Box::new([])),
         ),
     ] {
         let mut s = Started::new();

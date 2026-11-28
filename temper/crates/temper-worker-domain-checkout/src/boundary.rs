@@ -336,8 +336,8 @@ pub enum Landing {
     DesignMerged { commit: Commit, tip: Commit },
     /// The goal tip left a merge in progress for the run to settle.
     DesignConflict { files: Box<[Box<[u8]>]> },
-    /// The first changed path that does not end in `.md`.
-    DesignCode { path: Box<[u8]> },
+    /// The first path refused by the Markdown-only or goal-plan rules.
+    DesignCode { path: Box<[u8]>, goal_plan: Option<crate::goal_plan::Why> },
     /// Three leased attempts found the goal branch moving.
     DesignMoving,
     /// Unchecked pushes to the goal branch are not deliveries.
