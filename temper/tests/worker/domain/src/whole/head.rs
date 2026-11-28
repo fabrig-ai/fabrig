@@ -62,6 +62,7 @@ fn assign(request: &str, expected: u64) -> Event {
             hook_timeout_max_seconds: 3600,
             rerun: None,
             repositories: Box::new([wire::Repository {
+                qualified: None,
                 admit: false,
                 tag: 0,
                 name: b"work".as_slice().into(),
