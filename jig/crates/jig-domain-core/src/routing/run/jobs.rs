@@ -60,23 +60,49 @@ pub(crate) fn admission_at(
     (now, wall): (Time, Wall),
     writes: Box<[authority::Write]>,
 ) -> Result<(), crate::RunAdmission> {
-    let mut current = List::with_capacity(core.authority.limits().writes);
+    check_admission(core, (context.task, context.project, &context.authority), (now, wall), writes)
+}
+
+/// The timer needs only the job's admission facts, not a copy of its run context.
+pub(crate) fn ready(core: &Core, task: u64, row: &tasks::TaskRecord, kind: u32, clock: (Time, Wall)) -> bool {
+    match check_admission(core, (task, row.project, &row.authority), clock, Box::new([])) {
+        Ok(()) => core.job_available(task, kind),
+        Err(crate::RunAdmission::Hold(_)) => true,
+        Err(crate::RunAdmission::Wait(_)) => false,
+        Err(crate::RunAdmission::Allow(_)) => unreachable!("job admission has no run allowance"),
+    }
+}
+
+fn check_admission(
+    core: &Core,
+    (task, project, authority): (u64, u32, &tasks::Authority),
+    (now, wall): (Time, Wall),
+    writes: Box<[authority::Write]>,
+) -> Result<(), crate::RunAdmission> {
+    let limits = core.authority.limits();
+    let Ok(count) = u32::try_from(writes.len()) else {
+        return Err(crate::RunAdmission::Hold(tasks::Hold::Effects));
+    };
+    if count > limits.writes {
+        return Err(crate::RunAdmission::Hold(tasks::Hold::Effects));
+    }
+    let mut current = List::with_capacity(count);
     for mut write in writes {
-        write.effect = crate::effects::resources::effect(core, context.project, write.effect);
-        if current.push(write).is_err() {
-            return Err(crate::RunAdmission::Hold(tasks::Hold::Effects));
-        }
+        write.effect = crate::effects::resources::effect(core, project, write.effect);
+        current.push(write).expect("checked write bound");
     }
     let mut findings = Queue::uncapped();
-    let mut task_authority = crate::translate::tasks_authority(&context.authority);
-    task_authority.budget.deadline = core.tasks.deadline(context.task, wall);
+    let Some(mut task_authority) = crate::translate::run_authority(authority, limits, count != 0) else {
+        return Err(crate::RunAdmission::Hold(tasks::Hold::Effects));
+    };
+    task_authority.budget.deadline = core.tasks.deadline(task, wall);
     let answer = authority::check_job(
         &core.authority,
         &authority::JobAsk {
-            project: context.project,
+            project,
             authority: task_authority,
             wall,
-            credentials: core.run_credentials_check(context.task, now),
+            credentials: core.run_credentials_check(task, now),
             writes: current.into_boxed(),
         },
         &mut findings,

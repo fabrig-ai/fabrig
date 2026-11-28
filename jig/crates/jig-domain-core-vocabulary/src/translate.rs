@@ -51,6 +51,10 @@ pub fn tasks_authority(value: &tasks::Authority) -> authority::Authority {
             })
             .expect("note scope capacity");
     }
+    authority_with_collections(value, grants.into_boxed(), task_kinds(value), note_resources.into_boxed())
+}
+
+fn task_kinds(value: &tasks::Authority) -> Box<[authority::Executor]> {
     let mut kinds = List::with_capacity(u32::try_from(value.delegation.kinds.len()).expect("validated task executors"));
     for kind in &value.delegation.kinds {
         kinds
@@ -62,7 +66,7 @@ pub fn tasks_authority(value: &tasks::Authority) -> authority::Authority {
             })
             .expect("executor capacity");
     }
-    authority_with_collections(value, grants.into_boxed(), kinds.into_boxed(), note_resources.into_boxed())
+    kinds.into_boxed()
 }
 
 fn authority_with_collections(
@@ -114,6 +118,23 @@ pub fn task_holder_covers(
         },
         below,
     )
+}
+
+/// With no writes, bounds are the only check on grants and note scopes.
+/// Keep the executor kinds: a run's spend depends on whether it can delegate.
+#[must_use]
+pub fn run_authority(
+    value: &tasks::Authority,
+    limits: &authority::Limits,
+    has_writes: bool,
+) -> Option<authority::Authority> {
+    if has_writes {
+        Some(tasks_authority(value))
+    } else if task_authority_fits(value, limits) {
+        Some(authority_with_collections(value, Box::new([]), task_kinds(value), Box::new([])))
+    } else {
+        None
+    }
 }
 
 fn task_authority_fits(value: &tasks::Authority, limits: &authority::Limits) -> bool {

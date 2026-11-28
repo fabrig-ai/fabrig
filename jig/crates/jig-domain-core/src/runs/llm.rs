@@ -123,6 +123,14 @@ impl Core {
         let policy = &self.charter_at(charter, revision)?.policy;
         let mut choice = self.tasks.default_llm_at(charter, revision, row.authority.models)?;
         let payer = self.tasks.payer(row.number)?;
+        // Activation falls back to the sole model whatever its account state.
+        // A document still needs the account probe to tell if it has an offer.
+        if fallback && choice.subagents.is_empty() {
+            let name = &self.settings.models.get(usize::from(choice.main.model))?.name;
+            let _model = charter_model(policy, name)?;
+            default_effort(&self.settings, policy, &mut choice.main);
+            return Some(choice);
+        }
         let coverage = self.account_coverage(payer, Some(row.project));
         let mut kept_provider = None;
         if let Some(kept) = row.kept_account
@@ -151,7 +159,7 @@ impl Core {
             {
                 usable = Some(*candidate);
             }
-            if serving.is_none() {
+            if usable.is_none() && serving.is_none() {
                 let accounts = self.accounts.candidates(
                     super::coverage::payer(payer),
                     provider,

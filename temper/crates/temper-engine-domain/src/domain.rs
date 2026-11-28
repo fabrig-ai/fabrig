@@ -1305,21 +1305,17 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
             close(domain, env, decision, out);
             return;
         }
-        if !domain.settling.active()
-            && engine::due(&domain.engine, env.now, env.wall, timer_admit(domain, &env.limits))
-                == Some(jig_domain_core::Timer::Activate)
-        {
+        let timer = engine::due(&domain.engine, env.now, env.wall, timer_admit(domain, &env.limits));
+        if !domain.settling.active() && timer == Some(jig_domain_core::Timer::Activate) {
             fire_activation(domain, env, out);
             return;
         }
-        if !domain.engine.core().fleet.ready_to_resume(!domain.engine.core().settling())
-            && !domain.engine.core().finish_owed()
+        if !(domain.engine.core().fleet.ready_to_resume(!domain.engine.core().settling())
+            || domain.engine.core().finish_owed()
+            || timer.is_some() && domain.start_runtime())
         {
-            let due = match domain.next_deadline(env) {
-                Some(deadline) => deadline <= env.now,
-                None => false,
-            };
-            if !due {
+            let Some(deadline) = domain.deadline(env, false) else { return };
+            if deadline > env.now {
                 return;
             }
         }
@@ -1376,13 +1372,10 @@ pub(crate) fn fire_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Queu
     if !admits(domain, &env.limits) {
         return;
     }
-    let timer = engine::due(&domain.engine, env.now, env.wall, timer_admit(domain, &env.limits));
-    // Activation is admitted in Resume, after released outputs and the forge's
-    // ready work. The ordinary fire pass leaves it at the head of the engine.
+    // Activation is admitted in Resume, after released outputs and forge work.
+    let timer = engine::due_deferring_activation(&domain.engine, env.now, env.wall, timer_admit(domain, &env.limits));
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    if let Some(timer) = timer
-        && timer != jig_domain_core::Timer::Activate
-    {
+    if let Some(timer) = timer {
         let routed = crate::engine::fire(&mut domain.engine, env, timer);
         route_engine_requests(domain, env, &mut decision, routed);
     }

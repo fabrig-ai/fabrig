@@ -10,6 +10,7 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_lib::{Duration, Env, List, Queue, ReplyTo, Time, Token, Wall};
+use skein_world::inspect::Inspection;
 use std::collections::{BTreeMap, VecDeque};
 use temper_engine_domain as engine;
 use temper_engine_domain::{Delivery, Key, Record};
@@ -106,6 +107,7 @@ pub struct World {
     pub(crate) workload_worker: Option<(jig_domain_link::Bounds, Box<[jig_domain_link::JobBound]>, u32)>,
     restart_calls: Option<Vec<(fake::Event, fake::Config)>>,
     checks: crate::checks::Checks,
+    inspection: Inspection,
     /// Optional bounds sweep, sampled at every checked quiet point.
     pub(crate) bounds: Option<(Vec<skein_world::faults::Kind>, skein_world::faults::FaultLedger)>,
     iteration: u64,
@@ -1813,6 +1815,7 @@ impl World {
             workload_worker: None,
             restart_calls: None,
             checks,
+            inspection: Inspection::new("engine", temper_engine_inspect::KINDS),
             bounds: None,
             iteration: 0,
             ends,
@@ -3529,8 +3532,8 @@ impl World {
             && self.fake_out.is_empty()
             && self.store.idle()
             && !self.fake.is_due(self.env.now)
-            && self.root.next_deadline(&self.env).is_none_or(|due| due > self.env.now)
             && self.root.quiescent()
+            && self.root.next_deadline(&self.env).is_none_or(|due| due > self.env.now)
     }
 
     fn check_quiet(&mut self) {
@@ -3542,13 +3545,18 @@ impl World {
             return;
         }
         if !checked {
-            self.checks.quiet(&self.root, self.env.now, self.iteration).unwrap_or_else(|finding| panic!("{finding}"));
+            self.checks
+                .quiet_reusing(&self.root, self.env.now, self.iteration, &mut self.inspection, &[])
+                .unwrap_or_else(|finding| panic!("{finding}"));
             self.checked_quiet = Some(point);
         }
         if let Some((kinds, ledger)) = &mut self.bounds {
-            let mut inspection = skein_world::inspect::Inspection::new("engine", temper_engine_inspect::KINDS);
-            temper_engine_inspect::inspect(&self.root, &mut inspection);
-            ledger.saturation(kinds, &[&inspection], self.env.now).expect("monotonic quiet points");
+            // A previously checked point still takes a fresh saturation sample.
+            if checked {
+                self.inspection.reset();
+                temper_engine_inspect::inspect(&self.root, &mut self.inspection);
+            }
+            ledger.saturation(kinds, &[&self.inspection], self.env.now).expect("monotonic quiet points");
         }
     }
 

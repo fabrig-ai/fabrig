@@ -618,7 +618,8 @@ fn direct_resume_observes_wall_expiry_without_firing_or_reordering_the_people_ti
     let commits = domain.engine.core().counters.deployment().commits;
     env.wall = expiry;
     assert!(!domain.engine.core().finish_owed(), "expiry belongs to a due timer, not a clocked finishing query");
-    assert!(crate::timers_due(&domain, &env));
+    let timer = engine::due(&domain.engine, env.now, env.wall, crate::Admit::All);
+    assert!(crate::timers_due(&domain, &env, crate::Admit::All, timer));
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
     crate::release(&mut domain, &env, &mut out);

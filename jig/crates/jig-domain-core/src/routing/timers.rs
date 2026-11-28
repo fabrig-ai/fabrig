@@ -50,19 +50,35 @@ impl Core {
     }
 
     fn deadline(&self, now: Time, wall: Wall, new_work: bool) -> Option<Time> {
-        let mut next = self.activation_deadline(now, wall, new_work);
+        let mut next = None;
         for (timer, deadline) in self.deadlines(now, wall) {
             if self.timer_runs(timer, new_work) {
                 next = earliest(next, deadline);
             }
         }
-        next
+        // Activation can only contribute `now`; it cannot improve an earlier alarm.
+        if let Some(deadline) = next
+            && deadline <= now
+        {
+            return next;
+        }
+        earliest(next, self.activation_deadline(now, wall, new_work))
     }
 
     fn due_timer(&self, now: Time, wall: Wall, new_work: bool) -> Option<Timer> {
         if self.activation_deadline(now, wall, new_work).is_some() {
             return Some(Timer::Activate);
         }
+        self.ordinary_due(now, wall, new_work)
+    }
+
+    pub(crate) fn due_deferring_activation(&self, now: Time, wall: Wall, new_work: bool) -> Option<Timer> {
+        let timer = self.ordinary_due(now, wall, new_work)?;
+        // When no ordinary timer is due, there is nothing for activation to precede.
+        if self.activation_deadline(now, wall, new_work).is_some() { None } else { Some(timer) }
+    }
+
+    fn ordinary_due(&self, now: Time, wall: Wall, new_work: bool) -> Option<Timer> {
         for (timer, deadline) in self.deadlines(now, wall) {
             if self.timer_runs(timer, new_work)
                 && let Some(deadline) = deadline

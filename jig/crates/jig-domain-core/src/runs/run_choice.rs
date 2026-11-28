@@ -141,9 +141,9 @@ impl Core {
                     now,
                 );
                 if eligible {
-                    let mut selected = policy.clone();
-                    selected.alternatives = retained;
-                    return Ok(RunChoice { placement, accounts: bindings, policy: selected });
+                    let mut policy = policy;
+                    policy.alternatives = retained;
+                    return Ok(RunChoice { placement, accounts: bindings, policy });
                 }
                 tried.push(placement.channel).expect("one rejected channel per host");
             }

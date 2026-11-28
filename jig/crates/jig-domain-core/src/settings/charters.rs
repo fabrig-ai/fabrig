@@ -282,15 +282,7 @@ impl Core {
         }
         match row.executor {
             tasks::Executor::Agent { .. } => self.agent_ready(task, needs_load, now, wall),
-            tasks::Executor::Job { kind } => {
-                let context = self.tasks.run_context(task).expect("a due job has a context");
-                match crate::routing::run::jobs::admission_at(self, &context, (now, wall), Box::new([])) {
-                    Ok(()) => self.job_available(task, kind),
-                    Err(crate::RunAdmission::Hold(_)) => true,
-                    Err(crate::RunAdmission::Wait(_)) => false,
-                    Err(crate::RunAdmission::Allow(_)) => unreachable!("job admission has no run allowance"),
-                }
-            }
+            tasks::Executor::Job { kind } => crate::routing::run::jobs::ready(self, task, row, kind, (now, wall)),
             tasks::Executor::Procedure { .. } => true,
             tasks::Executor::Person(_) => false,
         }
@@ -355,7 +347,7 @@ impl Core {
 
     /// Whether a due task can start or proceed to a hold at the supplied clocks.
     pub(crate) fn due_ready(&self, now: Time, wall: Wall) -> bool {
-        if !self.activations_open() {
+        if self.due.is_empty() || !self.activations_open() {
             return false;
         }
         for (&task, &needs_load) in &self.due {

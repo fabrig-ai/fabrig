@@ -7,24 +7,26 @@ use skein_lib::{List, Writer};
 
 /// A preparing run keeps its parts only while no new reason or offered word arrives.
 pub(crate) fn preparation_current(core: &Core, context: &tasks::RunContext) -> bool {
-    let Some(task) = core.tasks.task(context.task) else { return false };
-    if task.phase != tasks::Phase::Active(tasks::Active::Preparing) {
-        return false;
+    current_context(core, context).is_some()
+}
+
+fn current_context(core: &Core, context: &tasks::RunContext) -> Option<Box<tasks::RunContext>> {
+    if core.tasks.task(context.task)?.phase != tasks::Phase::Active(tasks::Active::Preparing) {
+        return None;
     }
-    let Some(current) = core.tasks.run_context(context.task) else { return false };
+    let current = core.tasks.run_context(context.task)?;
     if !context.reasons.contains(current.reasons) {
-        return false;
+        return None;
     }
-    if current.last_message == context.last_message {
-        return true;
-    }
-    let offered = preparation_offered(core, context);
-    for word in &current.inbox {
-        if word.number > context.last_message && tasks::offered(word, offered) {
-            return false;
+    if current.last_message != context.last_message {
+        let offered = preparation_offered(core, context);
+        for word in &current.inbox {
+            if word.number > context.last_message && tasks::offered(word, offered) {
+                return None;
+            }
         }
     }
-    true
+    Some(current)
 }
 
 /// The offered kinds of the prepared snapshot, shared by freshness and sent-word routing.
@@ -46,17 +48,19 @@ pub(crate) fn preparation_offered(core: &Core, context: &tasks::RunContext) -> t
 /// Compare fresh preparation facts after excluding newer words that add no reason and
 /// are kept by the prepared parts. Other changes abandon the snapshot before admission.
 pub(crate) fn preparation_facts(core: &Core, context: &tasks::RunContext) -> Option<Box<tasks::RunContext>> {
-    if !preparation_current(core, context) {
-        return None;
-    }
-    let mut current = core.tasks.run_context(context.task)?;
-    let mut inbox = List::with_capacity(u32::try_from(current.inbox.len()).expect("bounded preparation inbox"));
-    for word in current.inbox {
-        if word.number <= context.last_message {
-            inbox.push(word).expect("current inbox counted");
+    let mut current = current_context(core, context)?;
+    // Run contexts carry their inbox in message order.
+    if let Some(last) = current.inbox.last()
+        && last.number > context.last_message
+    {
+        let mut inbox = List::with_capacity(u32::try_from(current.inbox.len()).expect("bounded preparation inbox"));
+        for word in current.inbox {
+            if word.number <= context.last_message {
+                inbox.push(word).expect("current inbox counted");
+            }
         }
+        current.inbox = inbox.into_boxed();
     }
-    current.inbox = inbox.into_boxed();
     if current.last_message > context.last_message {
         current.last_message = context.last_message;
     }

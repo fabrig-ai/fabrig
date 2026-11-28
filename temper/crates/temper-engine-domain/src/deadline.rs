@@ -8,6 +8,10 @@ impl Domain {
     /// monotonic time. Stopped roots have no policy timer left to fire.
     #[must_use]
     pub fn next_deadline(&self, env: &Env<Limits>) -> Option<Time> {
+        self.deadline(env, true)
+    }
+
+    pub(crate) fn deadline(&self, env: &Env<Limits>, with_engine: bool) -> Option<Time> {
         if self.journal.stopped() || self.start_stop().is_some() {
             return None;
         }
@@ -22,8 +26,11 @@ impl Domain {
         if !self.start_runtime() {
             return report;
         }
-        let mut next =
-            earliest(report, engine::next_deadline(&self.engine, env.now, env.wall, timer_admit(self, &env.limits)));
+        let mut next = report;
+        if with_engine {
+            next =
+                earliest(next, engine::next_deadline(&self.engine, env.now, env.wall, timer_admit(self, &env.limits)));
+        }
         if self.engine.core().stopping() {
             return next;
         }

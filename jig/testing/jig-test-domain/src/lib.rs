@@ -1156,23 +1156,25 @@ fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {
             decide(domain, env, Work::ConnectorResume { number });
             return;
         }
-        if engine::due(&domain.engine, env.now, env.wall, domain.timer_admission(&env.limits))
-            == Some(core::Timer::Activate)
-        {
+        let admit = domain.timer_admission(&env.limits);
+        let timer = engine::due(&domain.engine, env.now, env.wall, admit);
+        if timer == Some(core::Timer::Activate) {
             decide(domain, env, Work::Timer(core::Timer::Activate));
             return;
         }
         if domain.engine.core().fleet.ready_to_resume(!domain.engine.core().settling())
             || domain.engine.core().finish_owed()
-            || timers_due(domain, env)
+            || timers_due(domain, env, admit, timer)
         {
             decide(domain, env, Work::ResumeFleet);
         }
     }
 }
 
-fn timers_due(domain: &Domain, env: &Env<Limits>) -> bool {
-    if engine::due(&domain.engine, env.now, env.wall, Admit::All).is_some() {
+fn timers_due(domain: &Domain, env: &Env<Limits>, admit: Admit, timer: Option<core::Timer>) -> bool {
+    if timer.is_some()
+        || (admit == Admit::Finishing && engine::due(&domain.engine, env.now, env.wall, Admit::All).is_some())
+    {
         return true;
     }
     for (_, due) in domain.connector_deadlines() {
