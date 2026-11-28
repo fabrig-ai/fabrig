@@ -4,7 +4,7 @@
 
 - **Not yet:** 3, *A task that comes due waits for the engine's timer*: the core asks its root `Now::Activate`, the roots answer `Event::Activate` with their readiness and take due tasks with `take_due`. [in flight: change 22611]
 - **Not yet:** 3, *A task that comes due waits for the engine's timer*: the roots answer a run's workspace (`Now::WorkspaceRequest`), `ops`'s with a fixed empty one. [in flight: change 22617]
-- **Not yet:** 7: each root puts a run's assignment together at `Now::RunPrepared` and starts it at `Ask::ClaimDone` or `Ask::JobClaimed`, with an arm per output; no root has one `assemble`.
+- **Not yet:** 7: each root puts a run's assignment together at `Now::RunPrepared` and starts it at `Ask::ClaimDone` or `Ask::JobClaimed`, with an arm per output; no root has one `assemble`. [in flight: change 22623]
 
 - **Departs:** 3, 5, 8, 11: the test root is not in `ops`'s shape: its
   `Domain` keeps `now`, `store_answers`, `busy` and `public_reads` beside
