@@ -1,0 +1,192 @@
+# A work's recipes
+
+Provisional, 2026-11-28, from temper's
+`temper/docs/design/draft/ways-recipes.md`, section 2 (temper's
+`temper/docs/design/draft/ways.execution.md`, W4). A root task may be
+made with recipes: templates the tasks of its tree are made from, and
+the edges along which each may start another. That tree is a **work**.
+The application gives the recipes, the core keeps them on the work's
+root, records with each task of the work the recipe it was made from,
+and admits a creation in the work only along an edge. A template's
+values are `../../protocol/configuration-templates.md`, 1; a task's
+creation and its batch, `README.md`, 3 and 4; a gathering,
+`gatherings.md`; authority, `../authority.md`. What temper puts through
+it is temper's `temper/docs/design/domain/ways/README.md`.
+
+## 1. In one page
+
+- **The recipes** (2): a name, a source and a revision of the
+  application's, its parameters, and at most 8 recipes, each a name, a
+  template, its edges and its parameters.
+- **Made with the root** (3), by the application alone, and kept on the
+  root while any task of the work lives.
+- **Admitted along an edge** (4): a creation in a work names the recipe
+  its creator's edges reach, within `at_most`, and is made from it; or it
+  is a leaf, or a procedure's own child.
+- **Moved to newer recipes** (5) by the application, refused where a
+  live task's recipe is gone.
+- **The work's charters** (6): every task of the work binds from the
+  project's set the work started with, and a recipe may name a project's
+  charter by name or one composed in place.
+- **Stored** (7) with defaults; **read** (8) with a task.
+
+## 2. The recipes
+
+| Member | Its value |
+|---|---|
+| `name` | the application's name for them (`../engine/settings.md`, 1, *Names*) |
+| `source` | at most 256 bytes of the application's words saying where they were read, as a charter set's (`../engine/project-charters.md`, 2); jig never reads it |
+| `revision` | the application's number, from 0 |
+| `parameters` | the work's: numbers and texts, as a procedure's parameters (`README.md`, 3), kept for the application and never read by jig |
+| `recipes` | 1 to 8, each below |
+
+Each recipe:
+
+- `name`, a name, unique among them;
+- `template`, a template's values (`../../protocol/configuration-templates.md`,
+  1) but its number, name and label: its executor, contract, `shallower`,
+  budget, deadline, `tracked`, flags, LLM choice and resources, and a
+  wake policy, or none for its charter's. Its agent executor names its
+  charter as 6 says;
+- `delegates`, its edges: at most 8, each a recipe of the same work and
+  `at_most`, a whole number or none for the task bound alone;
+- `gathers`, for a gathering's recipe alone, one recipe of the work;
+- `parameters`, the recipe's, as the work's, kept for the application.
+
+- **Checked at the root's creation,** before authority: names valid and
+  unique; every edge and `gathers` naming a recipe of the work; `gathers`
+  on a gathering's recipe alone; each template shaped as a template is
+  (`../../protocol/configuration-templates.md`, 1); and the root made
+  from its own recipe (4). A fault refuses the creation, naming the
+  recipe and what fails.
+
+## 3. Made with the root
+
+- **The application's alone:** a creation carries recipes only where the
+  application makes it: a party's root through the application's part
+  (`../root.md`), or a delegate the application expands from its own
+  tool call. A client's request and jig's own `delegate` tool carry
+  none, so no party or agent writes the edges it is admitted by.
+- **The root names its recipe,** one of its recipes, and is made from it
+  (4). It is the work's root; a task is in at most one work.
+- **Kept on the root's record** from the decision that makes it, in one
+  step with its admission, and held while any task of the work lives:
+  dropped in the decision that ends the work's last task.
+- **Every task made in the work** records the work, by its root's
+  number, and the recipe it was made from, or none for a leaf and a
+  procedure's child (4).
+
+## 4. Admitted along an edge
+
+- **A creation beneath a task of a work** names a recipe of that work,
+  or none. Outside a work, a creation naming a recipe is refused.
+- **Naming one:** it is admitted only where its creator's recipe reaches
+  it: for a task's own creation, its parent's recipe names it in
+  `delegates`; for a party adding to a gathering, the gathering's
+  recipe's `gathers` is it. Within `at_most`: the parent's children made
+  from that recipe, live and ended, are fewer than `at_most`. And made
+  from it: its executor, contract, flags, resources and `shallower` are
+  the template's, its charter as the template names it (6); what the
+  template leaves to the creation (a budget given, a deadline given, its
+  LLM choice within the charter's, its words) is the creation's, checked
+  as any creation's.
+- **Naming none:** admitted only as a leaf, one that can start nothing
+  and holds nothing: no delegation, no resource, not tracked. temper's
+  advisor is one (temper's `temper/docs/design/domain/ways/README.md`,
+  6).
+- **A procedure's own children,** the tasks its steps make
+  (`README.md`, 5), are the procedure's: no edge is checked, and they
+  record the work and no recipe, so each is a leaf of the work's.
+- **Every path:** a party's create and delegate, a run's delegation, an
+  accepted proposal at its acceptance, and each member of a batch, which
+  is admitted whole or refused whole. A recurring occurrence makes no
+  work's task. The check is the tasks child's batch check
+  (`README.md`, 4), over what each task records.
+- **Its refusal** comes after the charter's offered check and before
+  authority, as a charter's binding does
+  (`../engine/project-charters.md`, 4), naming the work's name, the
+  creator's recipe and the recipe asked, and saying which fails: no
+  such edge, `at_most` reached, or not made from its recipe. Authority
+  and funds are then checked as for any creation: a template grants
+  nothing.
+
+## 5. Moved to newer recipes
+
+- **The application may replace a live work's recipes** with recipes of
+  a higher revision, and its charter set with the project's newest (6),
+  in one input naming the work's root.
+- **Refused** where a live task of the work records a recipe the new
+  recipes lack, naming it, or where the root's own recipe is gone; a
+  revision not above the work's is refused as stale. Neither changes
+  anything.
+- **What moves:** tasks made afterwards take the new recipes and set;
+  `at_most` counts the children made from a recipe of the same name
+  before and after. Tasks already made keep their records, words and
+  settings.
+
+## 6. The work's charters
+
+- **The work's set:** every task made in a work records the project's
+  set the work's root recorded (`../engine/project-charters.md`, 4), not
+  the project's newest, so the work reads one revision of its project's
+  charters until it moves (5). The set is held while any live agent task
+  records it, as today.
+- **A recipe's agent charter** is one of:
+  - a deployment's charter, by its number, bound by name as any
+    creation's (`../engine/project-charters.md`, 4);
+  - a project's charter, by its name in the work's set: its charter M
+    the one its `settings` names, as a binding by name makes it, though
+    no deployment's charter has that name;
+  - one composed in place: the work's set's charter composed for the
+    work's name and the recipe's (`../engine/project-charters.md`, 2),
+    run by its `settings`.
+- **Refused** where the work's set lacks the charter a recipe names, or
+  its `settings` names no charter the newest settings offer, as not
+  offered, before authority (`../engine/project-charters.md`, 4).
+
+## 7. Stored
+
+- **The root's record** keeps the recipes, default none; **every task's
+  record** its work, default 0, and its recipe, default none; **a
+  creation's member** names its recipe, default none, and a root's
+  carries the recipes, default none. Each is added with its default and
+  converted by the plan its fingerprints derive
+  (`../../protocol/store/layouts.md`, 2). A store an earlier build wrote
+  holds no work: its tasks record none and run as before.
+- **Bounded:** at most 8 recipes of a template's bound each, their
+  edges, and parameters within a procedure's parameters' bounds
+  (`README.md`, 6), priced in the core's writes bound as a template
+  is.
+
+## 8. Reads
+
+- **A task's read** names its work and its recipe; the root's names its
+  recipes' `name`, `source` and `revision`
+  (`../../client/domain/contract/reads.md`, 1). Whoever may read the task
+  may read them.
+
+## 9. Testing
+
+Focused, in the tasks child's and the core's tests; fuzzy where it
+says.
+
+- **Made:** a root with recipes kept, every task beneath it recording
+  the work and its recipe; recipes refused from a client's request; each
+  fault of 2 refused, naming the recipe.
+- **Admitted:** along `delegates` and `gathers`; past `at_most`, counting
+  ended children; along no edge; not made from its recipe; a leaf with
+  none; a procedure's child with none; each path of 4, a batch refused
+  whole.
+- **Moved:** a move taken; one refused for a live task's missing recipe,
+  and one stale.
+- **Charters:** a work's tasks binding from its starting set after the
+  project's newest moved; a project's charter by a name no deployment
+  charter has; a composed charter.
+- **Fuzzy:** creations, moves and ends in any order: every task of a
+  work recording a recipe of its work or none; no creation admitted
+  along no edge but a leaf's or a procedure's; the recipes held while
+  any task of the work lives.
+
+## 10. Open questions
+
+None.

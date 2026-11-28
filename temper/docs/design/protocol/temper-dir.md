@@ -6,10 +6,8 @@ repository's `.temper/` and the one judgement it makes of it: its
 entries, each file's form and format, names, links and home. The forge
 makes it of the files it reads at one commit, both for the project's
 repository revision and for the check before a change lands, as the
-forge's design says. What a way's tasks and a charter's
-settings say is read where their own designs say, and adds its checks
-to this judgement (`../draft/ways-recipes.md`;
-`../draft/ways-charters.md`).
+forge's design says. What a way's file and `ways.toml`'s defaults say
+is `way-file.md`, which adds its checks to this judgement.
 
 ## 1. In one page
 
@@ -71,21 +69,22 @@ TOML, at most 65,536 bytes, its keys at format 1:
 | `format` | an integer from 1 (7) | 1 |
 | `offer` | an array of names (4), at least one, none twice | a fault |
 | `default` | a table: each key a start command, `chat`, `change`, `goal` or `milestone`; each value a name `offer` holds | no defaults |
+| `defaults` | the project's defaults across its ways (`way-file.md`, 6) | the stock's |
+| `tasks` | the gate recipes `defaults` names (`way-file.md`, 6) | none |
 
 - **An unknown key is a fault,** at any depth, naming its line:
-  ``.temper/ways.toml:4: unknown key `defaults` ``. A key a later design
-  adds reads from the build that adds it (`../draft/ways.md`, 5.3), and
-  an older build refuses it, as `configuration/file-formats.md`, 4 has
-  it for every file.
+  ``.temper/ways.toml:4: unknown key `defualts` ``. A key a later design
+  adds reads from the build that adds it, and an older build refuses
+  it, as `configuration/file-formats.md`, 4 has it for every file.
 - **A value of another type** is a fault naming its key and what it
   must be: ``.temper/ways.toml:2: `offer`: an array of way names``.
 
 ### 3.2 A way's file
 
 `ways/NAME.toml`: TOML, at most 65,536 bytes. Its `format` is judged
-(7); its other keys are its reader's (`../draft/ways-recipes.md`), which
-judges them as it reads them. A way's file `offer` doesn't name is
-judged as one it names, and offers nothing.
+(7); its other keys are `way-file.md`'s, which judges them as it reads
+them. A way's file `offer` doesn't name is judged as one it names, and
+offers nothing.
 
 ### 3.3 A charter's file
 
@@ -206,8 +205,11 @@ this judgement's, at its line. Missing, it is silent.
 - **Frozen fixtures** (`configuration/file-formats.md`, 7):
   `temper/docs/examples/formats/temper-dir/1/` holds a `.temper/` at
   format 1, with `ways.toml`, two ways' files, two charters' files and
-  `hooks/config.toml`, none naming `format`. Its reader's test reads it
-  to a tree with no fault.
+  `hooks/config.toml`, none naming `format`, written before a way's
+  members were read: its reader's test reads it to the faults
+  `way-file.md` names for its ways, their words pinned, and to none
+  else. `temper/docs/examples/formats/ways/1/` holds a `.temper/` whose
+  ways and defaults read with no fault (`way-file.md`, 10).
 
 ## 8. The judgement
 
@@ -233,8 +235,9 @@ this judgement's, at its line. Missing, it is silent.
   deployment's tasks hold at most 32``.
 - **Its order** is the reader's: entries before files; paths in byte
   order; in a file, its format first (7), then its lines in order, then,
-  for a charter's file, its settings charter and its room; the charters'
-  count after the files; home last.
+  for a charter's file, its settings charter and its room, and for a
+  way's file, its recipes' agreement, the guardrails and its charters
+  (`way-file.md`, 9); the charters' count after the files; home last.
 - **Bounds:** at most 64 files read, each within its section's bytes,
   at most 524,288 bytes in all. A listing or a file the forge cut is a
   fault, ``FILE: past what temper reads, 65,536 bytes``; past the files'
@@ -299,7 +302,5 @@ Focused, with fuzzy where it says, in the judgement's crate.
 
 ## 11. Later
 
-- **A way's tasks** add their checks to the judgement as their design
-  is written (`../draft/ways.execution.md`, W4).
 - **A hook link's target,** where a forge's read gives it, judged before
   it lands.

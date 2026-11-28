@@ -1,0 +1,122 @@
+# Ways from the terminal
+
+Provisional, 2026-11-28, from `../../draft/ways.md`, section 4, and
+`../../draft/ways-temper-dir.md`, section 2
+(`../../draft/ways.execution.md`, W4). How `temper ctl` starts work in a
+way, lists a project's ways, copies a stock way into a repository, and
+moves running work to its way's newest revision. What a start does is
+`../../domain/ways/README.md`; a way's file is
+`../../protocol/way-file.md`.
+
+## 1. Starts
+
+- **`--way NAME`** on `chat start` on a repository, `goal start` and
+  `milestone new` (`areas-goals.md`, 1; `milestones.md`, 2), and on
+  `change start` (below). The start is sent as temper's own request, a
+  `StartWork` of the clients' wire (4), which the engine resolves at the
+  project's repository revision (`../../domain/ways/README.md`, 2 and
+  4). `--template` or `--charter` beside `--way` is refused before
+  anything is sent: the way's recipes name them.
+- **`change start TEXT --project PROJECT [--repository OWNER/NAME]
+  (--budget AMOUNT | --as-allowed) [--way NAME] [--after TASK ...]`:** a
+  piece of work whose first task is a change its producer writes from
+  TEXT, its first line the title, as `goal start`'s. `--repository` is
+  needed where the project has more than one writable repository.
+- **With neither `--way` nor `--template`,** `temper ctl` reads the
+  project's ways first (2): where the project runs its own, it sends the
+  start with no way and the engine takes the command's default; where it
+  runs the stock's, `chat start`, `goal start` and `milestone new` start
+  as today, and `change start` sends the start with no way, which takes
+  Hand it over; where the project's `.temper/` is unread, it waits,
+  saying ``waiting: PROJECT's .temper/ has not been read yet`` on stderr,
+  and reads again within its wait (`tools-waiting.md`, 1); past it, exit
+  1 with that line.
+- **The work's own values** are the start's flags, over the way's
+  (`../../domain/ways/README.md`, 3): `--budget` or `--as-allowed`,
+  `--deadline` or `--no-deadline`, `--priority`, `--model`, `--effort`
+  and `--speed`, each as `goal start` takes it; and for the work's
+  landings into the repository's landing branch, `--ci yes|no`,
+  `--up-to-date yes|no` and `--approval ROLE:PEOPLE`, repeatable, ROLE
+  `owner` or a role's number, or `--approval none` for no approval. A
+  flag left out leaves the value to the way.
+- **`goal start --milestone TASK`,** where the milestone is a way's work,
+  sends the start naming the milestone: the engine makes the goal from
+  the milestone's `gathers` recipe. `--way` beside it is refused: the
+  milestone's way decides. Into a milestone of no way it runs as today
+  (`milestones.md`, 3).
+- **Its answer** prints the work's root task as a start's does, then
+  `way: NAME (SOURCE)`, and a line per value ignored:
+  ``ignored: --model claude-opus-5-5: charter implementer's settings
+  offer no such model``. A refusal is exit 1 with its words, as the
+  domain names it: ``temper ctl: way `fast` isn't offered in acme; it
+  offers hand-it-over, milestone``.
+
+## 2. `way list`
+
+- **`way list --project PROJECT`** prints the project's ways as the
+  engine reads them: a first line, `own ways at REVISION (SOURCE)`,
+  `stock ways`, or `.temper/ not read yet`, and, where the last read was
+  refused, a line with its words; then a line per offered way, its name,
+  the command it fits and its headline, the default of its command
+  marked `default`. `--json` prints the read as the wire gives it.
+- **Read by** the `Ways` read of the clients' wire (4), by any party with
+  a role in the project.
+
+## 3. `way copy`
+
+- **`way copy NAME [--into DIR]`** writes the stock way NAME's file
+  (`../../protocol/way-file.md`, 8) into `.temper/ways/NAME.toml` under
+  DIR, the working directory where it names none, whole, and each
+  charter file its recipes name that `.temper/charters/` lacks, with the
+  stock's text as `charter copy` writes it (`tools-reads.md`, 1), so the
+  copy resolves; then it names NAME in `offer`: a new `ways.toml` with
+  `offer = ["NAME"]` where there is none, else NAME appended to the
+  array, every other byte kept. It prints each path written and its
+  bytes.
+- **Refused, writing nothing:** a way the stock lacks, naming the stock's;
+  a way's file already there, as `charter copy` refuses one; a
+  `ways.toml` whose `offer` it can't append to in place, saying the line
+  to write. It sends nothing but the reads of the charters' words.
+- **Why it adds to `offer`:** a copy is the project's to change, and a
+  way named in no `offer` runs nowhere; writing a first `ways.toml`
+  switches the project to its own ways once it lands
+  (`../../draft/ways-temper-dir.md`, 1), which the line printed says.
+
+## 4. `way update` and the wire
+
+- **`way update TASK`** moves the piece of work TASK, whose requester
+  the party is, to its way's newest revision
+  (`../../domain/ways/README.md`, 9), printing the revision it moved to,
+  or the refusal's words.
+- **The clients' wire** (`temper-client-wire`,
+  `../../protocol/wires.md`, 9) gains, each with its default: the
+  `StartWork` request, `{ project, command, way, words, repository,
+  milestone, values }`, answered with the root task, the way, its source
+  and the values ignored, or a refusal, unread among them; the `Ways`
+  read; and the `MoveWork` request. A client of the build before sends
+  none of them.
+- **`task show`** prints a task's way, `way: NAME (SOURCE), recipe:
+  RECIPE`, from jig's task read (`jig/docs/design/domain/tasks/recipes.md`,
+  8), and nothing for work of no way.
+
+## 5. Testing
+
+Focused, in the terminal's tests over the fake engine; one story in
+temper's world.
+
+- **Starts:** each command with `--way`; with no way in a project with
+  its own, with the stock's and unread; `--template` and `--charter`
+  beside `--way` refused before sending; `change start` with and without
+  `--repository`; the landing flags; the answer's `way:` and `ignored:`
+  lines.
+- **`way list`,** each state, and `--json`.
+- **`way copy`:** into an empty directory, beside an existing
+  `ways.toml`, over an existing way's file, and a charter file already
+  there kept.
+- **`way update`,** moved and refused.
+
+## 6. Later
+
+- **The pages' pass** (`../../draft/ways.md`, section 12): the terminal's
+  forms for picking a way, a role's names beyond `owner`, and
+  `way copy` from the gallery (W9).
