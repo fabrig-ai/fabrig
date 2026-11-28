@@ -201,6 +201,7 @@ fn ended_change(repository: Repository) -> forge::Stored {
         base_repair: false,
         queue_repair: None,
         queue_repairs: 0,
+        way_policy: None,
         producing_charter: 1,
         review_charter: 1,
         producing_llm: None,

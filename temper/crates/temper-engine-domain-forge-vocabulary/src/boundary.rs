@@ -1100,6 +1100,7 @@ pub struct ChangeRow {
     pub behind_wait: Option<BehindWait>,
     pub room: Option<u64>,
     pub source: Option<ChangeSource>,
+    pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
     pub kept: Option<skein_forge::api::Commit>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
@@ -1221,6 +1222,7 @@ pub struct CiRecheck {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
     pub source: Option<ChangeSource>,
+    pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
     pub task: u64,
     pub repository: skein_forge::api::Repository,
     pub branch: Box<[u8]>,
@@ -1308,6 +1310,7 @@ impl ChangeRow {
             behind_wait,
             room,
             source,
+            way_policy,
             kept,
             regate,
             ci_recheck,
@@ -1374,6 +1377,7 @@ impl ChangeRow {
         (
             ChangeCold {
                 source,
+                way_policy,
                 task,
                 repository,
                 branch,
@@ -1451,6 +1455,7 @@ impl ChangeRow {
     pub fn join(cold: ChangeCold, hot: ChangeHot) -> Self {
         let ChangeCold {
             source,
+            way_policy,
             task: cold_task,
             repository,
             branch,
@@ -1526,6 +1531,7 @@ impl ChangeRow {
             behind_wait,
             room,
             source,
+            way_policy,
             kept,
             regate,
             ci_recheck,

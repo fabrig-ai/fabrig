@@ -27,6 +27,8 @@ pub mod boundary;
 pub mod brief;
 pub mod brief_words;
 pub mod change_llm_text;
+pub mod change_way;
+pub use change_way::WAY_CHANGE;
 pub mod change_words;
 pub mod checks;
 pub mod closer;
@@ -980,6 +982,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             .checked_mul(u64::try_from(size_of::<SignOff>()).ok()?)?
             .checked_add(skein_lib::len_u64(row.repair_tasks.len()).checked_mul(8)?)?
             .checked_add(u64::try_from(size_of::<ChangeRow>()).ok()?)?
+            .checked_add(change_way::owned_bytes(row.way_policy.as_deref())?)?
             .checked_add(skein_lib::len_u64(row.resolution_tasks.len()).checked_mul(8)?)?
             .checked_add(match &row.ending {
                 Some(Ending::Failed { line }) => bytes(line),
@@ -1099,6 +1102,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             .checked_add(change_state_bytes(&row.change.state, 0)?),
         Stored::ChangeCold(row) => u64::try_from(size_of::<ChangeCold>())
             .ok()?
+            .checked_add(change_way::owned_bytes(row.way_policy.as_deref())?)?
             .checked_add(match &row.source {
                 Some(source) => bytes(&source.branch),
                 None => 0,

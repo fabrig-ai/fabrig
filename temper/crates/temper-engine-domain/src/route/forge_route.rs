@@ -78,6 +78,7 @@ pub(crate) use relay::{ChangeStep, own_agents_words, refused as relay_refused, r
 
 mod close;
 pub(crate) mod delegate_record;
+mod way_change;
 
 #[cfg(test)]
 mod tests;
@@ -1871,6 +1872,8 @@ pub(super) fn start_recovered_change(
     let mut producer = None;
     let mut llm = crate::ChangeLlm::default();
     let mut route = None;
+    let mut way_bytes = None;
+    let mut legacy_way_parameter = false;
     let mut requester_branch = false;
     let mut repairs = None;
     let mut follows = None;
@@ -1895,11 +1898,24 @@ pub(super) fn start_recovered_change(
             }
             tasks::Parameter::Number { name: 9, value: 1 } => base_repair = true,
             tasks::Parameter::Bytes { name: 11, value } => {
+                legacy_way_parameter = true;
                 let Some(choices) = change_llm::read(value) else { return false };
                 (producer, llm) = choices;
             }
-            tasks::Parameter::Number { name: 14, value: 2 } => route = Some(forge_change::Route::Up),
-            tasks::Parameter::Number { name: 11, value: 1 } => requester_branch = true,
+            tasks::Parameter::Number { name: 14, value: 2 } => {
+                legacy_way_parameter = true;
+                route = Some(forge_change::Route::Up);
+            }
+            tasks::Parameter::Number { name: 11, value: 1 } => {
+                legacy_way_parameter = true;
+                requester_branch = true;
+            }
+            tasks::Parameter::Bytes { name: forge::WAY_CHANGE, value } => {
+                if way_bytes.is_some() {
+                    return false;
+                }
+                way_bytes = Some(value.as_ref());
+            }
             tasks::Parameter::Bytes { name: 12, value } => {
                 if value.len() != 40 && value.len() != 64 {
                     return false;
@@ -1937,6 +1953,21 @@ pub(super) fn start_recovered_change(
             }
         }
     }
+    if way_bytes.is_some() && legacy_way_parameter {
+        return false;
+    }
+    let way_policy = if let Some(text) = way_bytes
+        && domain.forge.change(task).is_none()
+    {
+        let Some((way, questions)) = way_change::read(domain, task, text) else { return false };
+        route = Some(questions);
+        if let Some(forge::change_way::WayCharter::Deployment(number)) = &way.producer {
+            producer = Some(*number);
+        }
+        Some(way)
+    } else {
+        None
+    };
     if source.is_some()
         && (branch.is_some() || requester_branch || catch_up.is_some() || close.is_some() || follows.is_some())
     {
@@ -1989,7 +2020,14 @@ pub(super) fn start_recovered_change(
         return false;
     }
     let Some(base_parts) = branch_parts(&base, env.limits.forge.name_bytes) else { return false };
-    let Some(gates) = configured_gates(domain, env, adopted, &base, domain.forge.change_touched(task)) else {
+    let review_charter = domain.forge.charters().review;
+    let way = match way_policy.as_deref() {
+        Some(policy) => Some((policy, review_charter)),
+        None => None,
+    };
+    let Some(gates) =
+        domain.forge.configured_change_gates(&env.limits.forge, adopted, &base, domain.forge.change_touched(task), way)
+    else {
         return false;
     };
     if domain.forge.change(task).is_none() {
@@ -2100,7 +2138,8 @@ pub(super) fn start_recovered_change(
                 queue_repair: None,
                 queue_repairs: 0,
                 producing_charter: producer.unwrap_or(domain.forge.charters().change),
-                review_charter: domain.forge.charters().review,
+                review_charter,
+                way_policy,
                 producing_llm: llm.producer,
                 review_llm: llm.review,
                 questions: forge_change::Questions { route, ..forge_change::Questions::default() },
@@ -3395,6 +3434,10 @@ fn change_delegate(
             )
         }
     };
+    let (executor, charter_scope, charter) = match way_change::delegate(row, kind) {
+        Some((executor, scope, reference)) => (executor, scope, reference),
+        None => (executor, charter_scope, None),
+    };
     let change = domain.engine.core().tasks.task(task)?;
     let words = delegate_words(
         row,
@@ -3406,7 +3449,7 @@ fn change_delegate(
         env.limits.tasks.spec_bytes,
     )?;
     Some(super::Delegate {
-        charter: None,
+        charter,
         recipe: None,
         recipes: None,
         charter_scope,

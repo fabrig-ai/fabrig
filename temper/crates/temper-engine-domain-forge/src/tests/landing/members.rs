@@ -180,6 +180,7 @@ fn cancelling_a_landed_member_does_not_release_its_index_even_in_a_single_landin
 
 fn judge() -> change::Ask {
     change::Ask::Judge(change::Judgement {
+        rule_paths: None,
         landing: OLDER,
         round: ROUND,
         pull: 2,

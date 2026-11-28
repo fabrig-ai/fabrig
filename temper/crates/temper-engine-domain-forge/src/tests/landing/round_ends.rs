@@ -82,7 +82,13 @@ struct World {
     held_news: List<u16>,
     refused_pull: Option<u64>,
     comparisons: List<(api::Commit, api::Commit)>,
+    stack_guard: Option<StackGuard>,
     open: Open,
+}
+
+struct StackGuard {
+    path: Box<[u8]>,
+    evidence: Option<(u64, Box<[LandingEvidence]>)>,
 }
 
 #[derive(Clone, Copy)]
@@ -120,6 +126,7 @@ impl World {
             held_news: List::uncapped(),
             refused_pull: None,
             comparisons: List::uncapped(),
+            stack_guard: None,
             open: Open::Answer,
         };
         w.send(Event::Restore { record: Stored::Repository(adopted()) });
@@ -276,7 +283,18 @@ impl World {
                 Ok(Answer::Commits { commits: Box::new([]), more: true })
             }
             Read::Compare { before, after } => {
-                Ok(Answer::Compare { before, after, changed: 0, ahead: 1, behind: 0, files: Box::new([]) })
+                let files: Box<[Box<[u8]>]> = match &self.stack_guard {
+                    Some(guard) if after == RED => Box::new([guard.path.clone()]),
+                    Some(_) | None => Box::new([]),
+                };
+                Ok(Answer::Compare {
+                    before,
+                    after,
+                    changed: skein_lib::len_u64(files.len()),
+                    ahead: 1,
+                    behind: 0,
+                    files,
+                })
             }
             Read::Commits { before, after, .. } => Ok(Answer::Commits {
                 // The outside tip contains neither the source head nor the prepared prefix.
@@ -345,12 +363,8 @@ impl World {
         self.wait_report = None;
         for _ in 0_u32..128 {
             while let Some(request) = out.pop() {
-                if let Request::LandingDecision { decision, entry: writing, .. } = request {
-                    self.take_wait_report(out);
-                    if let Some(entry) = writing {
-                        self.effect(entry);
-                    }
-                    return decision;
+                if let Request::LandingDecision { decision, entry, evidence, .. } = request {
+                    return self.decided(decision, entry, evidence, out);
                 }
                 if let Request::LandingRead(note) = request {
                     self.read_log.push(note).unwrap();
@@ -366,12 +380,8 @@ impl World {
                         assert!(call.is_none());
                         call = Some((token, op));
                     }
-                    Request::LandingDecision { decision, entry: writing, .. } => {
-                        self.take_wait_report(out);
-                        if let Some(entry) = writing {
-                            self.effect(entry);
-                        }
-                        return decision;
+                    Request::LandingDecision { decision, entry, evidence, .. } => {
+                        return self.decided(decision, entry, evidence, out);
                     }
                     Request::LandingRead(note) => self.read_log.push(note).unwrap(),
                     Request::LandingNews { member, step: LandingNews::Held, .. } => {
@@ -411,6 +421,25 @@ impl World {
             self.d.reclaim();
         }
         panic!("landing decides");
+    }
+    fn decided(
+        &mut self,
+        decision: policy::Decision,
+        entry: Option<u64>,
+        evidence: Option<Box<[LandingEvidence]>>,
+        out: Queue<Request>,
+    ) -> policy::Decision {
+        self.take_wait_report(out);
+        if let Some(entry) = entry {
+            if let Some(guard) = &mut self.stack_guard
+                && let policy::Decision::Merge { .. } = decision
+            {
+                guard.evidence = Some((entry, evidence.expect("guarded merge evidence")));
+            } else {
+                self.effect(entry);
+            }
+        }
+        decision
     }
     fn take_wait_report(&mut self, mut out: Queue<Request>) {
         while let Some(request) = out.pop() {
@@ -1256,4 +1285,72 @@ fn a_restarted_cleanup_hold_has_the_same_account() {
     cold.send(Event::Restore { record: saved });
     cold.decide(policy::Decision::Wait { until: None, on: policy::Awaited::Release });
     assert_eq!(cold.d.landing_hold_words(TASK).as_deref(), Some(DELETE_REFUSED));
+}
+
+#[test]
+fn a_way_gates_its_prefix_and_signs_off_on_paths_in_the_stacked_candidate() {
+    use crate::change_way::{WayCharter, WayGate, WayPathRule, WayRequirements, way_gate_number};
+    use crate::tests::standing::way;
+    use policy::Decision as D;
+    use temper_engine_domain_forge_change as change;
+
+    let mut w = World::with_members(1, false, false, 2);
+    w.stack_guard = Some(StackGuard { path: b"docs/a.md".as_slice().into(), evidence: None });
+    let no_gates = Box::new([RepositoryGates { repository: REPO, gates: Box::new([]), tiers: Box::new([]) }]);
+    assert!(w.d.project_landing(
+        5,
+        change::Way::Turn,
+        no_gates,
+        policy::Project::DEFAULT,
+        w.d.after_landing(5).unwrap()
+    ));
+    for member in &mut w.d.landing.rows.get_mut(&TASK).unwrap().landing.members {
+        member.gates = Box::new([]);
+    }
+    let mut rule = way::policy();
+    rule.gates = Box::new([WayGate {
+        name: b"docs-review".as_slice().into(),
+        defaults: true,
+        path_only: true,
+        charter: WayCharter::Project(b"lens".as_slice().into()),
+    }]);
+    rule.rules = Box::new([WayPathRule {
+        patterns: Box::new([b"docs/**".as_slice().into()]),
+        gates: Box::new([b"docs-review".as_slice().into()]),
+        landing: WayRequirements { approvals: Box::new([way::owner()]), ..rule.landing.clone() },
+    }]);
+    w.d.changes.get_mut(&fixtures::CHANGE).unwrap().way_policy = Some(Box::new(rule));
+
+    w.decide(D::Prepare { member: 0, head: fixtures::HEAD, main: fixtures::BASE });
+    w.prefixes = [Some(GREEN), Some(RED), None, None];
+    let round = &mut w.d.landing.rows.get_mut(&TASK).unwrap().landing.round;
+    round.failure = br#"{"combined":[{"member":1,"by":"merge"},{"member":2,"by":"merge"}]}"#.as_slice().into();
+    w.decide(D::Open);
+    w.decide(D::None);
+    w.decide(D::Judge { member: 0 });
+    let row = w.d.changes.get_mut(&fixtures::CHANGE).unwrap();
+    let change::Ask::Judge(target) = &row.asks[0].ask else { panic!("prefix judgement") };
+    assert_eq!(target.prefix, GREEN, "the review still judges this member's prefix");
+    assert_eq!(target.rule_paths.unwrap().way, 1, "its gate is selected on the entire stack's diff");
+    row.verdicts = Box::new([change::GateReport {
+        head: GREEN,
+        number: way_gate_number(0),
+        status: change::Status::Passed,
+        revision: row.spec_revision,
+    }]);
+    row.asks = Box::new([]);
+
+    w.decide(D::Proved);
+    w.decide(D::Merge { member: 1, candidate: RED });
+    let (entry, evidence) = w.stack_guard.as_mut().unwrap().evidence.take().expect("merge has not been written yet");
+    assert_eq!(evidence.len(), 2);
+    assert_eq!(evidence[0].change, fixtures::CHANGE);
+    assert!(evidence[0].facts.touched.covers_way_rule(0));
+    assert_eq!(w.d.judge_landing(5, 5, 0, TASK, GREEN, &evidence[0].facts, &[]), Some(JudgeVerdict::Wait));
+    let approvals = [Reviewer { at: w.env.wall, person: 7, role: 0, head: GREEN, verdict: api::Verdict::Approve }];
+    assert_eq!(w.d.judge_landing(5, 5, 0, TASK, GREEN, &evidence[0].facts, &approvals), Some(JudgeVerdict::Met));
+    assert_eq!(w.d.judge_landing(5, 5, 0, TASK, RED, &evidence[1].facts, &[]), Some(JudgeVerdict::Met));
+    assert_eq!(w.d.landing_sign_offs(TASK, GREEN, &evidence[0].facts, &approvals).len(), 1);
+    w.effect(entry);
+    assert_eq!(w.main, RED);
 }

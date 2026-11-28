@@ -379,6 +379,8 @@ pub struct MemberFacts {
     pub record: Status,
     pub held: bool,
     pub judgement: Status,
+    /// The member's recorded rule can add gates at the turn's fresh comparison.
+    pub judge_at_turn: bool,
     pub refused: Option<u64>,
     pub outcome: Option<Outcome>,
     /// Positions of other members this member depends on.

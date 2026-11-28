@@ -6,8 +6,11 @@ use skein_lib::List;
 use temper_engine_domain_forge_change as change;
 
 use crate::{
-    ChangeEvidence, Criterion, Domain, GateCandidate, JudgeFreshness, JudgeVerdict, Limits, Repository, Requires,
-    Reviewer, TemperDirEvidence, Touched, domain::branch_resource_name, gates, judge, landing, settings,
+    ChangeEvidence, ChangeRow, Criterion, Domain, GateCandidate, JudgeFreshness, JudgeVerdict, Limits, Repository,
+    Requires, Reviewer, TemperDirEvidence, Touched,
+    change_way::{ChangeWay, WAY_RULE_SCOPE, WayRequirements, way_gate, way_gate_number},
+    domain::branch_resource_name,
+    gates, judge, landing, settings,
 };
 
 impl Domain {
@@ -19,6 +22,46 @@ impl Domain {
             return Requires { ci: true, up_to_date: true };
         };
         settings::requires(&held, repository, branch, touched)
+    }
+
+    pub(crate) fn change_requires(&self, row: &ChangeRow, repository: &Repository, touched: Touched) -> Requires {
+        let mut requires = self.held_requires(repository, &row.base, touched);
+        if let Some(way) = &row.way_policy {
+            for index in 0..=way.rules.len() {
+                if let Some(rule) = way.requirements_at(index, touched) {
+                    requires.ci |= rule.ci;
+                    requires.up_to_date |= rule.up_to_date;
+                }
+            }
+        }
+        requires
+    }
+
+    /// Whether landing rules need a base-to-head comparison on this change.
+    pub(crate) fn compares_paths(&self, row: &ChangeRow, repository: &Repository) -> bool {
+        if let Some(way) = &row.way_policy
+            && !way.rules.is_empty()
+        {
+            return true;
+        }
+        for held in self.landing_rules(repository.project) {
+            if !held.rule.sets.is_empty() && crate::covers_branch(&held.rule.pattern, repository, &row.base) {
+                return true;
+            }
+        }
+        false
+    }
+
+    pub(crate) fn touched_paths(&self, row: &ChangeRow, paths: &[Box<[u8]>], whole: bool) -> Touched {
+        if !whole {
+            return Touched::UNKNOWN;
+        }
+        let Some(repository) = self.repositories.get(&row.repository) else { return Touched::UNKNOWN };
+        let mut touched = gates::touched(&self.project_classes(repository.project), paths, whole);
+        if let Some(way) = &row.way_policy {
+            way.touch(paths, &mut touched);
+        }
+        touched
     }
 
     /// Select every covering rule's gates, with advisory rules holding nothing.
@@ -71,11 +114,49 @@ impl Domain {
         Some(selected)
     }
 
+    /// Select the floor's reviews and the gates of the recorded change rule.
+    #[must_use]
+    pub fn configured_change_gates(
+        &self,
+        limits: &Limits,
+        repository: &Repository,
+        branch: &[u8],
+        touched: Touched,
+        way: Option<(&ChangeWay, u32)>,
+    ) -> Option<Box<[change::Gate]>> {
+        let floor = self.held_gates(limits, repository, branch, touched)?;
+        let Some((way, reviewer)) = way else { return Some(floor) };
+        let mut all = List::with_capacity(limits.change_policy.gates);
+        for gate in floor {
+            all.push(gate).ok()?;
+        }
+        let held = self.landing_rules(repository.project);
+        let shared = shared_review(way, reviewer, &held, repository, branch, touched);
+        for (index, gate) in way.gates.iter().enumerate() {
+            if !way.covers_gate(gate, touched) {
+                continue;
+            }
+            if let Some((alias, number)) = shared
+                && index == alias
+            {
+                for prior in all.iter_mut() {
+                    if prior.number == number {
+                        prior.blocking = true;
+                        prior.freshness = change::Freshness::Exact;
+                    }
+                }
+            } else {
+                all.push(way_gate(way_gate_number(index))).ok()?;
+            }
+        }
+        Some(all.into_boxed())
+    }
+
     /// Keep the change's own gates beside the rules selected at this head.
     pub(crate) fn step_gates(
         &self,
         limits: &Limits,
-        row: &crate::ChangeRow,
+        row: &ChangeRow,
         repository: &Repository,
         touched: Touched,
     ) -> Result<Box<[change::Gate]>, crate::RefusalCause> {
@@ -86,6 +167,13 @@ impl Domain {
         };
         if branch_resource_name(repository, &row.base).is_none() {
             return Err(crate::RefusalCause::InvalidName);
+        }
+        if let Some(way) = &row.way_policy {
+            // Everything here is configured afresh. In particular, a path-only gate
+            // may leave the set, including one that had shared a floor review.
+            return self
+                .configured_change_gates(limits, repository, &row.base, touched, Some((way, row.review_charter)))
+                .ok_or(cause);
         }
         let selected = self.held_gates(limits, repository, &row.base, touched).ok_or(cause)?;
         let rules = self.landing_rules(repository.project);
@@ -180,7 +268,7 @@ impl Domain {
         requested
     }
 
-    fn landing_change(&self, task: u64, head: skein_forge::api::Commit) -> Option<&crate::ChangeRow> {
+    fn landing_change(&self, task: u64, head: skein_forge::api::Commit) -> Option<&ChangeRow> {
         let landing = self.landing.rows.get(&task);
         let mut change_task = task;
         if let Some(row) = landing {
@@ -216,7 +304,7 @@ impl Domain {
                 Criterion::Approval { role, freshness, .. } => {
                     approvals.push((role, freshness)).expect("admitted criteria");
                 }
-                Criterion::Ci | Criterion::UpToDate | Criterion::Gate { .. } => {}
+                Criterion::Ci | Criterion::UpToDate | Criterion::Gate { .. } | Criterion::WayGate { .. } => {}
             }
         }
         let mut clean = List::uncapped();
@@ -251,7 +339,7 @@ impl Domain {
 
     fn landing_criteria(
         &self,
-        row: &crate::ChangeRow,
+        row: &ChangeRow,
         head: skein_forge::api::Commit,
         evidence: &ChangeEvidence,
         up_to_date: bool,
@@ -289,6 +377,25 @@ impl Domain {
                         freshness: approval.freshness,
                     })
                     .ok()?;
+            }
+        }
+        if let Some(way) = &row.way_policy {
+            for index in 0..=way.rules.len() {
+                if let Some(rule) = way.requirements_at(index, touched) {
+                    way_landing_criteria(rule, up_to_date, &mut criteria);
+                }
+            }
+            if !up_to_date {
+                let shared = shared_review(way, row.review_charter, &rules, repository, &row.base, touched);
+                for (index, gate) in way.gates.iter().enumerate() {
+                    if way.covers_gate(gate, touched) {
+                        let number = match shared {
+                            Some((alias, number)) if index == alias => number,
+                            Some(_) | None => way_gate_number(index),
+                        };
+                        criteria.push(Criterion::WayGate { number }).expect("bounded way gates");
+                    }
+                }
             }
         }
         if !up_to_date && let Some(criterion) = self.temper_dir_sign_off(repository.project, evidence.temper_dir) {
@@ -373,7 +480,7 @@ impl Domain {
 }
 
 impl Domain {
-    pub(crate) fn panel_approvals(&self, row: &crate::ChangeRow) -> Box<[crate::PanelApproval]> {
+    pub(crate) fn panel_approvals(&self, row: &ChangeRow) -> Box<[crate::PanelApproval]> {
         let mut approvals = List::uncapped();
         let Some(repository) = self.repositories.get(&row.repository) else { return approvals.into_boxed() };
         let Some(_) = branch_resource_name(repository, &row.base) else { return approvals.into_boxed() };
@@ -389,10 +496,24 @@ impl Domain {
                 approvals.push(line).expect("admitted rules");
             }
         }
+        if let Some(way) = &row.way_policy {
+            let touched = self.touched_at(row);
+            for index in 0..=way.rules.len() {
+                if let Some(rule) = way.requirements_at(index, touched) {
+                    for approval in &rule.approvals {
+                        let mut line = self.panel_approval(row, *approval);
+                        line.scope = WAY_RULE_SCOPE;
+                        line.rule =
+                            u32::try_from(index).expect("bounded defaults' rules").checked_add(1).expect("rule number");
+                        approvals.push(line).expect("bounded way approvals");
+                    }
+                }
+            }
+        }
         approvals.into_boxed()
     }
 
-    fn panel_approval(&self, row: &crate::ChangeRow, rule: settings::RuleApproval) -> crate::PanelApproval {
+    fn panel_approval(&self, row: &ChangeRow, rule: settings::RuleApproval) -> crate::PanelApproval {
         let mut line = crate::PanelApproval {
             scope: 0,
             rule: 0,
@@ -422,7 +543,7 @@ impl Domain {
         line
     }
 
-    pub(crate) fn panel_unmapped(&self, row: &crate::ChangeRow) -> Box<[crate::UnmappedReview]> {
+    pub(crate) fn panel_unmapped(&self, row: &ChangeRow) -> Box<[crate::UnmappedReview]> {
         if let Some(facts) = self.review_facts.get(&row.task)
             && facts.head == row.change.last_head
             && !row.terminal()
@@ -430,5 +551,45 @@ impl Domain {
             return facts.unmapped.clone();
         }
         Box::new([])
+    }
+}
+
+// Pick the first covering floor agent gate. A check with the same number
+// is not judged by kind 3 and cannot stand in for the way's review.
+fn shared_review(
+    way: &ChangeWay,
+    reviewer: u32,
+    held: &[settings::Held],
+    repository: &Repository,
+    branch: &[u8],
+    touched: Touched,
+) -> Option<(usize, u64)> {
+    let index = way.shared_gate(reviewer)?;
+    for held in held {
+        if gates::covers(&held.rule, repository, branch, touched) {
+            for gate in &held.rule.gates {
+                if repository.ci || !repository.checks.contains(&gate.number) {
+                    return Some((index, u64::from(gate.number)));
+                }
+            }
+        }
+    }
+    None
+}
+
+fn way_landing_criteria(rule: &WayRequirements, up_to_date: bool, criteria: &mut List<Criterion>) {
+    if up_to_date {
+        if rule.up_to_date {
+            criteria.push(Criterion::UpToDate).expect("bounded way rule");
+        }
+        return;
+    }
+    if rule.ci {
+        criteria.push(Criterion::Ci).expect("bounded way rule");
+    }
+    for approval in &rule.approvals {
+        criteria
+            .push(Criterion::Approval { role: approval.role, people: approval.people, freshness: approval.freshness })
+            .expect("bounded way approvals");
     }
 }

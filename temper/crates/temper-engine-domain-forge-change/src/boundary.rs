@@ -340,6 +340,15 @@ pub struct Judgement {
     pub branch: Box<[u8]>,
     pub base: Box<[u8]>,
     pub prefix: Commit,
+    /// The round's whole base-to-candidate comparison, if known. The prefix
+    /// being judged can have fewer paths than the candidate being landed.
+    pub rule_paths: Option<JudgedPaths>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct JudgedPaths {
+    pub floor: u8,
+    pub way: u8,
 }
 
 /// How the change's project lands (domain/landing.md, 1; domain/forge/change/README.md, 2).

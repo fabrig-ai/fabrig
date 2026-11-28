@@ -1225,6 +1225,7 @@ fn a_change_drift_account_names_its_held_step_and_the_branch_not_cached_ci() {
     let observed = [0xcd; 32];
     let stale = [0xef; 32];
     let target = change::Judgement {
+        rule_paths: None,
         landing: 9,
         round: 1,
         pull: 10,
@@ -6051,3 +6052,5 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
         &[change::Amended { revision: 1, reason: b"Drop the file".as_slice().into() }]
     );
 }
+
+mod way_policy;

@@ -51,6 +51,7 @@ fn only_agent_verdicts_expire_at_an_amended_spec() {
 #[test]
 fn stale_reviews_use_the_existing_gate_paths_before_merge() {
     let target = Judgement {
+        rule_paths: None,
         landing: 50,
         round: 1,
         pull: 2,
@@ -98,5 +99,27 @@ fn stale_reviews_use_the_existing_gate_paths_before_merge() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn floor_and_way_review_numbers_have_separate_blocking_verdicts() {
+    // Way reports start outside the floor's u32 namespace.
+    const WAY: u64 = 1 << 32;
+    let floor = gate(GateKind::Agent, Freshness::Exact, true);
+    let way = Gate { number: WAY, ..floor };
+    let mut c = change(State::Gating { head: HEAD, asked: Box::new([]) });
+    c.gates = Box::new([floor, way]);
+    let mut f = facts();
+    for (floor, way, want) in [
+        (Status::Passed, Status::Failed, Decision::Delegate(Delegate::Repair(Repair::Gate(WAY)))),
+        (Status::Failed, Status::Passed, Decision::Delegate(Delegate::Repair(Repair::Gate(9)))),
+        (Status::Passed, Status::Passed, Decision::Ready),
+    ] {
+        f.gates = Box::new([
+            GateReport { number: 9, head: HEAD, status: floor, revision: 0 },
+            GateReport { number: WAY, head: HEAD, status: way, revision: 0 },
+        ]);
+        assert_eq!(decide(&c, &f, &heard()).decision, want);
     }
 }

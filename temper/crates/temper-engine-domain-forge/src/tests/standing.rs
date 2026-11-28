@@ -5,8 +5,9 @@ use crate::settings::{Asked, Edit, LandingRule, RuleApproval, RuleGate, SizedVal
 use fixtures::{CHANGE, HEAD, opening_row};
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_landing as policy;
+pub(crate) mod way;
 
-pub(super) fn rule() -> LandingRule {
+pub(crate) fn rule() -> LandingRule {
     let repository = adopted();
     LandingRule {
         sets: Box::new([]),
@@ -28,7 +29,7 @@ pub(super) fn rule() -> LandingRule {
     }
 }
 
-pub(super) fn keep(d: &mut Domain, scope: u32, number: u32, rule: LandingRule) {
+pub(crate) fn keep(d: &mut Domain, scope: u32, number: u32, rule: LandingRule) {
     d.keep_settings(
         &env(),
         2,
@@ -43,7 +44,7 @@ pub(super) fn keep(d: &mut Domain, scope: u32, number: u32, rule: LandingRule) {
     );
 }
 
-fn fixture() -> (Domain, ChangeEvidence) {
+pub(crate) fn fixture() -> (Domain, ChangeEvidence) {
     let mut d = domain();
     outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
     let row = opening_row();
@@ -680,7 +681,7 @@ fn approval_waits_name_only_the_rules_touched_sets() {
         let row = d.changes.get_mut(&CHANGE).unwrap();
         row.pull = Some(1);
         row.change.state = change::State::First { head: HEAD, ready_since: env().wall };
-        d.keep_touched(CHANGE, Some(HEAD), Touched { sets: 1, whole: true });
+        d.keep_touched(CHANGE, Some(HEAD), Touched { sets: 1, way_rules: 0, whole: true });
         d.keep_review_facts(
             env().wall,
             CHANGE,
@@ -896,9 +897,11 @@ fn a_busy_paths_read_finishes_the_gather_without_paths() {
 #[test]
 fn path_rules_select_merge_waits_gates_panels_and_approval_rows() {
     use JudgeVerdict::{Met, Wait};
-    for (touched, covered) in
-        [(Touched { sets: 2, whole: true }, false), (Touched { sets: 1, whole: true }, true), (Touched::UNKNOWN, true)]
-    {
+    for (touched, covered) in [
+        (Touched { sets: 2, way_rules: 0, whole: true }, false),
+        (Touched { sets: 1, way_rules: 0, whole: true }, true),
+        (Touched::UNKNOWN, true),
+    ] {
         let (mut d, mut evidence) = fixture();
         let mut required = rule();
         required.sets = Box::new([1]);

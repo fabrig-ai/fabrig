@@ -28,6 +28,22 @@ impl Domain {
         self.temper_dir_owner_short(row) || !self.short_approvals(row).is_empty()
     }
 
+    /// A way's turn member with an unread or short sign-off does not take a place.
+    /// A request for changes still goes to the merge judge, which can refuse it.
+    pub(crate) fn turn_approval_wait(&self, row: &crate::ChangeRow) -> bool {
+        if row.way_policy.is_none() {
+            return false;
+        }
+        let mut wait = false;
+        for approval in self.panel_approvals(row) {
+            if approval.refused {
+                return false;
+            }
+            wait |= approval.read != crate::ReviewRead::Complete || approval.remaining != Some(0);
+        }
+        wait
+    }
+
     /// Every live change in state `Queued`, `First` or `Landing`, with a pull request, whose review facts
     /// are at its last head, with an approval still short and none refused; oldest `since`
     /// first, then by task. Allocates; changes nothing.
@@ -40,6 +56,8 @@ impl Domain {
             }
             match row.change.state {
                 State::Queued { .. } | State::First { .. } | State::Landing { .. } => {}
+                State::Ready { .. }
+                    if row.change.way == temper_engine_domain_forge_change::Way::Turn && row.way_policy.is_some() => {}
                 State::Taking { .. }
                 | State::Producing { .. }
                 | State::Opening { .. }

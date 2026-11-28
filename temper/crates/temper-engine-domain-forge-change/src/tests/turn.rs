@@ -184,6 +184,7 @@ fn a_repair_ask_delegates_a_landing_repair_counted_against_repairs() {
 
 fn judgement() -> crate::Judgement {
     crate::Judgement {
+        rule_paths: None,
         landing: 8,
         round: 1,
         pull: 3,
@@ -254,6 +255,7 @@ fn ready_and_judging_changes_keep_the_blamed_repair_context() {
         ready_since: at(0),
         asked: Box::new([]),
         target: Judgement {
+            rule_paths: None,
             landing: 81,
             round: 1,
             pull: 9,
