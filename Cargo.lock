@@ -7203,6 +7203,7 @@ dependencies = [
  "temper-limits-fixtures",
  "temper-protocol-reaches",
  "temper-protocol-store",
+ "temper-protocol-temper-dir",
  "temper-protocol-worker-wire",
  "temper-service-core",
  "temper-worker-checkout-world",

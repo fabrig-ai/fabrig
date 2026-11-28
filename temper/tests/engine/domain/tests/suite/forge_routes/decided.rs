@@ -168,7 +168,7 @@ fn caller(case: &Case) -> (World, engine::Assignment) {
     (world, run)
 }
 
-fn classes(world: &mut World, classes: Classes) {
+pub(super) fn classes(world: &mut World, classes: Classes) {
     use forge_top::settings;
     use jig_domain_core::settings as s;
     classes.check().expect("valid classes");

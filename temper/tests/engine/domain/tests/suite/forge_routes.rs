@@ -51,6 +51,7 @@ fn cancel_task(world: &mut World, task: u64) {
 pub(super) mod approval_identity;
 mod rules_by_path;
 mod temper_dir;
+mod ways;
 #[path = "forge_routes/work.rs"]
 mod work;
 

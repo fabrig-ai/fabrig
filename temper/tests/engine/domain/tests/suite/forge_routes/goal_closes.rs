@@ -137,7 +137,13 @@ fn closer_world_with_merge(
     world
 }
 
-fn hello_goal_worker(world: &mut World, channel: Token, position: u32, run_spend: u64, jobs: Box<[JobBound]>) {
+pub(super) fn hello_goal_worker(
+    world: &mut World,
+    channel: Token,
+    position: u32,
+    run_spend: u64,
+    jobs: Box<[JobBound]>,
+) {
     let model = stock::box_model();
     let mut event = protocol::hello_at(channel, position, WORKER_SLOTS, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
@@ -166,6 +172,30 @@ fn start_goal(
     room: Option<u32>,
     landing: &[u8],
 ) -> (World, engine::Assignment, Box<[u8]>, people::Authority) {
+    let ask = stock_goal_ask(&mut world, template, WORDS);
+    let c::Ask::Create { project, tasks } = ask else { panic!("goal creation") };
+    let mut member = member(tasks.as_slice().first().expect("one goal"));
+    let full = member.authority.clone();
+    if let Some(spend) = spend {
+        member.budget = people::Budget::AsAllowed { cap: Some(spend) };
+    }
+    if let Some(tasks) = room {
+        member.authority.delegation.tasks = tasks;
+    }
+    if !branch {
+        member.symbols = Box::new([]);
+    }
+    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch: Box::new([member]) });
+    world.until(Until::Ready);
+    let branch = if template == 4 && branch {
+        format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice()
+    } else {
+        landing.into()
+    };
+    (world, goal, branch, full)
+}
+
+pub(super) fn stock_goal_ask(world: &mut World, template: u32, words: &[u8]) -> c::Ask {
     let model = stock::box_model();
     let jig_domain_core::reads::Answer::Document(document) = world.party_read(jig_domain_core::reads::Read::Frame)
     else {
@@ -212,7 +242,7 @@ fn start_goal(
         1,
         template,
         jig_client::shapes::GoalDraft {
-            words: c::Text::new(WORDS.into(), me.words_bytes).expect("goal words fit"),
+            words: c::Text::new(words.into(), me.words_bytes).expect("goal words fit"),
             executor: c::Executor::Agent { charter },
             budget: 95_920,
             deadline: None,
@@ -221,28 +251,8 @@ fn start_goal(
         },
         c::Text::new(Box::new([]), me.words_bytes).expect("empty reason fits"),
     );
-    let jig_client::shapes::Judged::Create(c::Ask::Create { project, tasks }) = judged else {
-        panic!("goal offered: {judged:?}")
-    };
-    let mut member = member(tasks.as_slice().first().expect("one goal"));
-    let full = member.authority.clone();
-    if let Some(spend) = spend {
-        member.budget = people::Budget::AsAllowed { cap: Some(spend) };
-    }
-    if let Some(tasks) = room {
-        member.authority.delegation.tasks = tasks;
-    }
-    if !branch {
-        member.symbols = Box::new([]);
-    }
-    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch: Box::new([member]) });
-    world.until(Until::Ready);
-    let branch = if template == 4 && branch {
-        format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice()
-    } else {
-        landing.into()
-    };
-    (world, goal, branch, full)
+    let jig_client::shapes::Judged::Create(ask) = judged else { panic!("goal offered: {judged:?}") };
+    ask
 }
 
 fn goal_world(template: u32) -> (World, engine::Assignment, Box<[u8]>) {
