@@ -43,8 +43,8 @@ fn a_drained_stop_interrupts_the_worker_s_claims_and_spends_no_try() {
 
 #[test]
 fn a_kill_before_a_commit_loses_nothing_a_person_saw() {
-    // Cut at engine submission 185 from spawn, before the first turn's commit.
-    const BEFORE_TURN_COMMIT: u32 = 185;
+    // Cut after chat admission is durable, before preparation saves the first attempt or any turn commits.
+    const BEFORE_TURN_COMMIT: u32 = 177;
     let outcome = crash(skein_world::Cut::Kill, BEFORE_TURN_COMMIT);
     assert_eq!(outcome.verdict, Verdict::Passed);
     assert_eq!(outcome.restarts, 1);
