@@ -3057,7 +3057,7 @@ pub(super) fn chat_change(
     build_change(domain, env, origin, change, repository, base, head, spend)
 }
 
-/// A goal's prepared landing delegate (temper/docs/design/domain/forge/contracts.md, 2).
+/// A goal's prepared landing delegate (temper/docs/design/domain/forge/goal-plan.md, 4).
 #[expect(clippy::too_many_arguments, reason = "the resolved source and landing accompany the admitted change context")]
 pub fn prepared_change(
     domain: &Domain,
