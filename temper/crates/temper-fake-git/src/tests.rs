@@ -97,7 +97,11 @@ fn spawn(command: &Command) -> k::Spawn {
         | Command::CommitTree { .. } => Some(temper_worker_domain_checkout::git::Kind::Commit),
         Command::CheckOut { .. } => Some(temper_worker_domain_checkout::git::Kind::CheckOut),
         Command::Merge { .. } | Command::MergeHistory { .. } => Some(temper_worker_domain_checkout::git::Kind::Merge),
-        Command::Version | Command::Clean | Command::UpdateCounts { .. } | Command::DeleteCounts => None,
+        Command::Version
+        | Command::Clean
+        | Command::UpdateCounts { .. }
+        | Command::DeleteCounts
+        | Command::Project(_) => None,
         Command::Origin { .. } => Some(temper_worker_domain_checkout::git::Kind::Look),
     };
     let identity = Identity {

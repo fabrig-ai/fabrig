@@ -1,6 +1,7 @@
 use super::fixtures;
 use crate::{
     invocation::Command,
+    projection::Step,
     sequence::{self, Next},
 };
 use alloc::boxed::Box;
@@ -58,6 +59,86 @@ fn a_point_succeeds_or_breaks_in_one_invocation() {
         crate::invocation::environment(fixtures::HOME, None, None),
         "a point never carries an identity or an authorization header",
     );
+}
+
+#[test]
+fn a_head_replaces_one_root_entry_and_commits_only_when_not_represented() {
+    use crate::invocation;
+    const PLAN: &[u8] = b"040000 tree 0123456789012345678901234567890123456789\t.goal\0";
+    const BASE_TREE: &[u8] = b"040000 tree abcdefabcdefabcdefabcdefabcdefabcdefabcd\t.goal\0";
+    const BASE_FILE: &[u8] = b"100755 blob 1234567890123456789012345678901234567890\t.goal\0";
+    const OTHER: &[u8] = b"120000 blob 1234567890123456789012345678901234567890\t.goal-link\t\n\0";
+    const TREE: &[u8] = b"abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd\n";
+    const DIFFERENT_TREE: &[u8] = b"abcdabcdabcdabcdabcdabcdabcdabcdabcdabce\n";
+    let tree = invocation::object(TREE.strip_suffix(b"\n").expect("tree record")).expect("tree id");
+    let base = fixtures::EXPECTED;
+    let source = fixtures::COMMIT;
+    let limits = fixtures::checkout();
+    for (base_entry, tip, tip_tree, contains, expected) in [
+        (
+            b"".as_slice(),
+            source,
+            DIFFERENT_TREE,
+            None,
+            Next::Run(Command::CommitTree { tree, parent: source, merging: None }),
+        ),
+        (
+            BASE_TREE,
+            fixtures::PARENT,
+            DIFFERENT_TREE,
+            None,
+            Next::Run(Command::CommitTree { tree, parent: fixtures::PARENT, merging: Some(source) }),
+        ),
+        (
+            BASE_FILE,
+            fixtures::PARENT,
+            TREE,
+            Some(1),
+            Next::Run(Command::CommitTree { tree, parent: fixtures::PARENT, merging: Some(source) }),
+        ),
+        (b"".as_slice(), fixtures::PARENT, TREE, Some(0), Next::End(git::Done::Unchanged)),
+        (b"".as_slice(), source, TREE, None, Next::Run(Command::CommitTree { tree, parent: source, merging: None })),
+    ] {
+        let op = git::Op::ProjectHead {
+            at: fixtures::at(),
+            tip,
+            source,
+            base,
+            title: b"project".as_slice().into(),
+            identity: 1,
+        };
+        let list_base = Command::Project(Step::Base { commit: base });
+        let list_source = Command::Project(Step::Source { commit: source, goal: base_entry.into() });
+        let entries = skein_lib::bytes::concat(&[OTHER, base_entry]);
+        let make = Command::Project(Step::Make { entries });
+        let tip_root = Command::Project(Step::Tip { commit: tip, tree });
+        assert_eq!(sequence::first(&op), Next::Run(list_base.clone()));
+        assert_eq!(sequence::after(&op, &list_base, 0, base_entry, b"", 0, &limits), Next::Run(list_source.clone()));
+        assert_eq!(
+            sequence::after(&op, &list_source, 0, &skein_lib::bytes::concat(&[PLAN, OTHER]), b"", 0, &limits),
+            Next::Run(make.clone())
+        );
+        assert_eq!(sequence::after(&op, &make, 0, TREE, b"", 0, &limits), Next::Run(tip_root.clone()));
+        let next = sequence::after(&op, &tip_root, 0, tip_tree, b"", 0, &limits);
+        let terminal = if let Some(code) = contains {
+            let ancestry = Command::Project(Step::Contains { tip, source, tree });
+            assert_eq!(next, Next::Run(ancestry.clone()), "equal trees do not establish ancestry");
+            sequence::after(&op, &ancestry, code, b"", b"", 0, &limits)
+        } else {
+            next
+        };
+        assert_eq!(terminal, expected);
+        assert!(!op.is_remote());
+        let env = invocation::environment(fixtures::HOME, Some(op.kind()), Some(&fixtures::identity()));
+        for identity in [
+            b"GIT_AUTHOR_NAME=Temper Bot".as_slice(),
+            b"GIT_COMMITTER_NAME=Temper Bot",
+            b"GIT_AUTHOR_EMAIL=bot@example.test",
+            b"GIT_COMMITTER_EMAIL=bot@example.test",
+        ] {
+            assert!(env.contains(&Box::from(identity)));
+        }
+    }
 }
 
 fn standard_rows() {

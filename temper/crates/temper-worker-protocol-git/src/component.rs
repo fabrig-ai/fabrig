@@ -283,6 +283,7 @@ impl Component {
             | git::Op::Fetch { .. }
             | git::Op::Counts { .. }
             | git::Op::Create { .. }
+            | git::Op::ProjectHead { .. }
             | git::Op::Commit { .. }
             | git::Op::Push { .. } => true,
             git::Op::Reds { .. }
@@ -622,6 +623,7 @@ impl Component {
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
                     | git::Op::Merge { .. }
+                    | git::Op::ProjectHead { .. }
                     | git::Op::Push { .. } => unreachable!("scan sequence"),
                 };
                 let directory = crate::invocation::git_dir(at);

@@ -76,6 +76,7 @@ pub fn workspace(op: &Op) -> Option<Token> {
         | Op::Brings { at, .. }
         | Op::IsAncestor { at, .. }
         | Op::Merge { at, .. }
+        | Op::ProjectHead { at, .. }
         | Op::Commit { at, .. }
         | Op::Push { at, .. } => Some(at.workspace),
     }
@@ -91,6 +92,7 @@ pub fn identity(op: &Op) -> Option<u32> {
         | Op::Fetch { identity, .. }
         | Op::Counts { identity, .. }
         | Op::Create { identity, .. }
+        | Op::ProjectHead { identity, .. }
         | Op::Commit { identity, .. }
         | Op::Push { identity, .. } => Some(*identity),
         Op::Reds { .. }
@@ -118,7 +120,8 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Create { remote, .. }
         | Op::Push { remote, .. } => Some(remote),
         Op::Commit { snapshot, .. } => snapshot.as_ref().map(|snapshot| snapshot.remote.as_ref()),
-        Op::Reds { .. }
+        Op::ProjectHead { .. }
+        | Op::Reds { .. }
         | Op::Reset { .. }
         | Op::Pack { .. }
         | Op::Point { .. }
@@ -326,6 +329,29 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                 }
             }
         }
+        Op::ProjectHead { at, tip, source, base, title, .. } => {
+            let at = path(&at);
+            let (tip, source, base) = (fake(tip), fake(source), fake(base));
+            for commit in [tip, source, base] {
+                assert!(git::object_present(disk, &at, commit), "projection input was fetched");
+            }
+            let mut tree = forge.tree(source);
+            tree.retain(|path, _| !goal_path(path));
+            for (path, content) in forge.tree(base) {
+                if goal_path(&path) {
+                    tree.insert(path, content);
+                }
+            }
+            if tip != source && tree == forge.tree(tip) && contains(forge, source, tip) {
+                Done::Unchanged
+            } else {
+                let merging = (tip != source).then_some(source);
+                let made = forge.store(tip, merging, true, tree, &title).expect("projection commits its tree");
+                let object = [git::directory(disk, &at).as_slice(), format!("/objects/{made}").as_bytes()].concat();
+                disk.write(&object, b"");
+                Done::Committed { commit: commit(made) }
+            }
+        }
         Op::DiffPaths { at, before, after, markdown } => {
             assert_cloned(disk, &at);
             let (before, after) = (fake(before), fake(after));
@@ -438,6 +464,10 @@ pub fn perform_within_capacity(
         }
         done => done,
     }
+}
+
+fn goal_path(path: &[u8]) -> bool {
+    path == b".goal" || path.starts_with(b".goal/")
 }
 
 fn failed(fault: git::Fault) -> Done {

@@ -417,6 +417,7 @@ fn note_git(domain: &Domain, hold: Token, op: &checkout::git::Op, out: &mut Queu
         | Op::Brings { .. }
         | Op::DiffPaths { .. }
         | Op::Merge { .. }
+        | Op::ProjectHead { .. }
         | Op::Commit { .. }
         | Op::Push { .. } => return,
     };

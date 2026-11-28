@@ -39,6 +39,7 @@ impl Access {
                 | git::Op::Brings { .. }
                 | git::Op::DiffPaths { .. }
                 | git::Op::Merge { .. }
+                | git::Op::ProjectHead { .. }
                 | git::Op::Commit { .. }
                 | git::Op::Push { .. } => unreachable!("store fetch belongs to Fetch or Counts"),
             },
@@ -71,6 +72,7 @@ impl Access {
             | Command::DiffPaths { .. }
             | Command::GoalTree { .. }
             | Command::WriteTree
+            | Command::Project(_)
             | Command::CommitTree { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }

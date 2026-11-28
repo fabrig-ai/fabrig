@@ -219,6 +219,16 @@ pub enum Start {
     /// The tip of a base branch with each head merged into it in order, each
     /// merge committed (domain/worker/checkouts.md).
     Merged { branch: Box<[u8]>, heads: Box<[Commit]> },
+    /// Prepare a projected head for this same writable branch, without a merge.
+    Head { branch: Box<[u8]>, request: Box<HeadSpec> },
+}
+
+/// A prepared landing's inputs (temper/docs/design/domain/worker/jobs.md, 2).
+#[derive(PartialEq, Eq, Debug)]
+pub struct HeadSpec {
+    pub source: Commit,
+    pub base: Commit,
+    pub title: Box<[u8]>,
 }
 
 /// A round's merge train inputs (temper/docs/design/domain/worker/jobs.md). Boxed only
@@ -384,6 +394,7 @@ impl Start {
             | Self::Commit { .. }
             | Self::Merge { .. }
             | Self::Prepare { .. }
+            | Self::Head { .. }
             | Self::Merged { .. } => false,
         }
     }

@@ -97,8 +97,12 @@ impl<T: Transport> Git<T> {
         let owned = start.owned.into_vec().into_iter().collect();
         let mut jobs = VecDeque::new();
         if let Some(checked) = &checked {
-            if matches!(checked.command, Command::CommitTree { .. }) {
-                jobs.push_back(Job::Input(*pipes.get(&0).expect("commit stdin")));
+            if matches!(
+                checked.command,
+                Command::CommitTree { .. }
+                    | Command::Project(temper_worker_protocol_git::invocation::Project::Make { .. })
+            ) {
+                jobs.push_back(Job::Input(*pipes.get(&0).expect("git stdin")));
             }
             match &checked.command {
                 Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
@@ -129,6 +133,7 @@ impl<T: Transport> Git<T> {
                 | Command::GoalTree { .. }
                 | Command::DiffIndex { .. }
                 | Command::WriteTree
+                | Command::Project(_)
                 | Command::CommitTree { .. }
                 | Command::MergeBases { .. }
                 | Command::ReadMessage { .. }
@@ -224,6 +229,7 @@ impl<T: Transport> Git<T> {
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
             | Command::BringsList { .. }
+            | Command::Project(_)
             | Command::Push { .. } => name == b"objects",
         }
     }

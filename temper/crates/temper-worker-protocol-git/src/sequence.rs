@@ -62,6 +62,7 @@ pub fn first(op: &git::Op) -> Next {
         git::Op::Message { commit, .. } => Command::ReadMessage { commit: *commit },
         git::Op::DiffPaths { before, after, .. } => Command::DiffPaths { before: *before, after: *after },
         git::Op::Merge { theirs, .. } => Command::Merge { theirs: *theirs },
+        git::Op::ProjectHead { base, .. } => Command::Project(crate::projection::Step::Base { commit: *base }),
         git::Op::Commit { snapshot: Some(_), .. } => Command::SnapshotHead,
         git::Op::Commit { merging, snapshot: None, .. } => {
             if merging.is_some() {
@@ -100,6 +101,7 @@ pub fn after(
         return next;
     }
     match ran {
+        Command::Project(step) => return crate::projection::after(op, step, code, stdout, tail, cut),
         Command::CountObjects { store } => {
             if code == 0
                 && let Some(packs) = output::packs(stdout)
@@ -155,6 +157,7 @@ pub fn after(
             | git::Op::IsAncestor { .. }
             | git::Op::Merge { .. }
             | git::Op::Commit { .. }
+            | git::Op::ProjectHead { .. }
             | git::Op::Push { .. } => unreachable!("origin is a look's invocation"),
         },
         Command::Format if code == 0 => {
@@ -267,6 +270,7 @@ pub fn after(
             | git::Op::Brings { .. }
             | git::Op::IsAncestor { .. }
             | git::Op::Merge { .. }
+            | git::Op::ProjectHead { .. }
             | git::Op::Push { .. } => {}
         },
         Command::DiffIndex { parent } => match code {
@@ -330,7 +334,8 @@ pub fn after(
             | git::Op::Create { .. }
             | git::Op::CheckOut { .. }
             | git::Op::Merge { .. }
-            | git::Op::Commit { .. } => {}
+            | git::Op::Commit { .. }
+            | git::Op::ProjectHead { .. } => {}
         },
         Command::SnapshotHead
         | Command::SnapshotMerge { .. }
@@ -430,6 +435,7 @@ fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
+        | git::Op::ProjectHead { .. }
         | git::Op::Push { .. } => None,
     }
 }
@@ -457,6 +463,7 @@ fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::Merge { .. }
+        | git::Op::ProjectHead { .. }
         | git::Op::Push { .. } => None,
     }
 }
@@ -483,6 +490,7 @@ fn checked_out(op: &git::Op) -> Next {
         | git::Op::IsAncestor { .. }
         | git::Op::Merge { .. }
         | git::Op::Commit { .. }
+        | git::Op::ProjectHead { .. }
         | git::Op::Push { .. } => Next::Run(Command::Clean),
     }
 }
@@ -521,6 +529,7 @@ fn remote(command: &Command) -> bool {
         | Command::DiffPaths { .. }
         | Command::GoalTree { .. }
         | Command::WriteTree
+        | Command::Project(_)
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
@@ -574,6 +583,7 @@ pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
         | git::Op::Create { .. }
         | git::Op::Push { .. }
         | git::Op::IsAncestor { .. }
+        | git::Op::ProjectHead { .. }
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::DiffPaths { .. }
@@ -659,6 +669,7 @@ pub(crate) fn after_view(
         | Command::DiffPaths { .. }
         | Command::GoalTree { .. }
         | Command::WriteTree
+        | Command::Project(_)
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }

@@ -1777,7 +1777,7 @@ mod merge_tests {
 
     /// temper/docs/design/domain/worker/jobs.md.
     #[test]
-    fn the_production_worker_declares_the_close_kind() {
+    fn the_production_worker_declares_close_and_head_kinds() {
         let mut worker = crate::tests::fixtures::worker();
         let mut out = skein_lib::Queue::uncapped();
         temper_worker_domain::step(&mut worker.root, &worker.env, temper_worker_domain::Event::Ready, &mut out);
@@ -1791,12 +1791,17 @@ mod merge_tests {
             deadline: skein_lib::Duration::from_secs(86_400),
         };
         assert!(hello.jobs.contains(&close));
-        assert_eq!(hello.jobs.len(), 3, "the refusal ask is not a new kind");
+        let head =
+            JobBound { kind: JobKind(5), spec: 4_096, result: 512, deadline: skein_lib::Duration::from_secs(600) };
+        assert_eq!(hello.jobs.last(), Some(&head));
+        assert_eq!(hello.jobs.len(), 4, "the refusal ask is not a new kind");
         let kinds = crate::worker_settings::job_kinds();
-        let kind = kinds.last().expect("close declared");
-        assert_eq!(kind.bound, close);
-        assert_eq!(kind.verb.as_ref(), b"close");
-        assert!(kind.delivers);
+        let [_, _, close_kind, head_kind] = kinds.as_ref() else { panic!("four declared kinds") };
+        for (kind, bound, verb) in [(close_kind, close, b"close".as_slice()), (head_kind, head, b"head".as_slice())] {
+            assert_eq!(kind.bound, bound);
+            assert_eq!(kind.verb.as_ref(), verb);
+            assert!(kind.delivers);
+        }
     }
     #[test]
     fn prepare_is_declared_on_the_worker() {

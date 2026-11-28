@@ -70,7 +70,7 @@ fn merge_git(op: root::checkout::git::Op) -> root::checkout::git::Done {
         }
         Op::DiffPaths { .. } => Done::paths(Box::new([])),
         Op::Brings { .. } => Done::Brings { brings: false },
-        Op::Message { .. } => panic!("this fixture has no commit messages"),
+        Op::Message { .. } | Op::ProjectHead { .. } => panic!("unscripted operation in merge fixture"),
         Op::IsAncestor { .. } => Done::IsAncestor { contains: true },
         Op::Reds { .. }
         | Op::Reset { .. }

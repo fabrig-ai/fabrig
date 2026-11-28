@@ -182,6 +182,11 @@ impl World {
                         assert_eq!(at.repository, self.repository);
                         self.message_reads.push(*commit);
                     }
+                    git::Op::ProjectHead { at, title, identity, .. } => {
+                        assert_eq!(at.repository, self.repository);
+                        assert_eq!(*identity, 7, "the repository identity authors the projection");
+                        assert_eq!(title, &self.title);
+                    }
                     git::Op::Keep { .. } | git::Op::Store { .. }
                     | git::Op::Clone { .. }
                     | git::Op::Reds { .. }
@@ -372,6 +377,11 @@ impl World {
         }
         self.event(Event::Job { owner, event: tooling::Event::Read { owner, bytes: Some(RESULT.into()) } })?;
         Ok(())
+    }
+
+    pub(super) fn refused_push(&mut self) -> Result<(), String> {
+        let (owner, _) = self.held_push.take().expect("job delivery began");
+        self.event(Event::Done { owner, done: git::Done::Failed { fault: git::Fault::Refused } })
     }
 
     pub(super) fn pushed(&mut self, stale: bool) -> Result<(), String> {

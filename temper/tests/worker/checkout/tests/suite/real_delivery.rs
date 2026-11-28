@@ -15,6 +15,7 @@ const LIMITS: checkout::Limits =
     checkout::Limits { conflicts: 4, path_bytes: 128, ..temper_worker_checkout_world::LIMITS };
 use temper_worker_domain_checkout::{self as checkout, git};
 use temper_worker_protocol_git::{Identity, invocation};
+mod head;
 mod io;
 
 fn store_token(remote: &[u8]) -> Token {

@@ -38,6 +38,7 @@ fn prepare_done(op: &Op) -> Done {
         | Op::Brings { .. }
         | Op::DiffPaths { .. }
         | Op::Merge { .. }
+        | Op::ProjectHead { .. }
         | Op::Commit { .. }
         | Op::Push { .. } => panic!("read-only prepare does not ask this operation"),
     }

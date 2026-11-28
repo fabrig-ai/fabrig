@@ -2329,6 +2329,7 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::Brings { .. }
         | Op::IsAncestor { .. }
         | Op::Merge { .. }
+        | Op::ProjectHead { .. }
         | Op::Commit { snapshot: None, .. } => return op,
     };
     *remote = remote

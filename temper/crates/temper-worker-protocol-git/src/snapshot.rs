@@ -27,6 +27,7 @@ pub(crate) fn enabled(op: &git::Op) -> bool {
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::Merge { .. }
+        | git::Op::ProjectHead { .. }
         | git::Op::Push { .. } => false,
     }
 }
@@ -129,6 +130,7 @@ pub(crate) fn after(op: &git::Op, command: &Command, code: u8, stdout: &[u8]) ->
         | Command::GoalTree { .. }
         | Command::DiffIndex { .. }
         | Command::WriteTree
+        | Command::Project(_)
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
@@ -160,6 +162,7 @@ fn parameters(op: &git::Op) -> (&git::Commit, &Option<git::Commit>, &git::Snapsh
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::Merge { .. }
+        | git::Op::ProjectHead { .. }
         | git::Op::Push { .. } => unreachable!("snapshot sequence belongs to a delivery"),
     }
 }

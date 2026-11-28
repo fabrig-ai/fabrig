@@ -333,6 +333,17 @@ pub fn close_bound() -> jig_domain_link::JobBound {
         deadline: limits::hook_job_deadline_limit(),
     }
 }
+/// The worker's head kind (temper/docs/design/domain/worker/jobs.md, 2).
+#[must_use]
+pub fn head_bound() -> jig_domain_link::JobBound {
+    jig_domain_link::JobBound {
+        kind: temper_worker_domain::tooling::HEAD_KIND,
+        spec: 4_096,
+        result: 512,
+        deadline: skein_lib::Duration::from_secs(600),
+    }
+}
+
 /// The worker's declared kinds, ascending (protocol/services.md, 5).
 #[must_use]
 pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
@@ -348,5 +359,6 @@ pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
             delivers: true,
         },
         temper_worker_domain::tooling::Kind { bound: close_bound(), verb: b"close".as_slice().into(), delivers: true },
+        temper_worker_domain::tooling::Kind { bound: head_bound(), verb: b"head".as_slice().into(), delivers: true },
     ])
 }

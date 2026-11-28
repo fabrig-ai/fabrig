@@ -30,6 +30,7 @@ pub(super) fn new(repositories: &[Repository]) -> Option<Box<Stack>> {
         })),
         Start::Base { .. }
         | Start::Branch { .. }
+        | Start::Head { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
         | Start::Merge { .. }

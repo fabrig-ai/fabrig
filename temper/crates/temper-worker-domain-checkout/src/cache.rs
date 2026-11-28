@@ -562,6 +562,7 @@ impl Cache {
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::DiffPaths { .. }
+            | Op::ProjectHead { .. }
             | Op::Commit { snapshot: None, .. }
             | Op::Push { .. } => {}
         }

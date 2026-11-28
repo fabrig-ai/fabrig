@@ -1,5 +1,6 @@
 //! Temper's own request and bounded result (temper/docs/design/protocol/tooling.md, 4;
 //! temper/docs/design/domain/worker/jobs.md).
+use super::commit;
 use crate::{checkout, wire};
 use alloc::boxed::Box;
 use skein_json::{
@@ -172,19 +173,6 @@ fn skip(d: &Document, at: u32) -> Option<u32> {
         }
     }
 }
-fn commit(bytes: &[u8]) -> Option<checkout::git::Commit> {
-    if bytes.len() != 40 && bytes.len() != 64 {
-        return None;
-    }
-    let mut raw = [0; 32];
-    for (pair, byte) in bytes.as_chunks::<2>().0.iter().zip(raw.iter_mut()) {
-        let high = char::from(*pair.first()?).to_digit(16)?;
-        let low = char::from(*pair.get(1)?).to_digit(16)?;
-        *byte = u8::try_from(high.checked_mul(16)?.checked_add(low)?).ok()?;
-    }
-    Some(checkout::git::Commit::new(raw))
-}
-
 pub(super) fn check(request: &Request, items: &wire::Workspace, limits: &crate::Limits) -> bool {
     let bound = u64::from(limits.checkout.message_bytes);
     if limits.checkout.conflicts == 0 || limits.checkout.path_bytes == 0 {

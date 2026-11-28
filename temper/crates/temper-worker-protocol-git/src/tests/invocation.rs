@@ -322,6 +322,7 @@ fn each_command_s_arguments_are_git_md_s_vector() {
             | Command::ReadMessage { .. }
             | Command::BringsList { .. }
             | Command::IsAncestor { .. }
+            | Command::Project(_)
             | Command::Push { .. } => &[b"--git-dir=gitdirs/0/fabrig", b"--work-tree=workspaces/0/fabrig"],
         };
         for word in directories.iter().chain(tail.iter()) {

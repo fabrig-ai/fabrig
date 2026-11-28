@@ -1,5 +1,6 @@
 //! Sized builders for protocol/git.md, section 3, and protocol/git-operations.md, section 1, and protocol/git.md, section 5.
 use crate::Identity;
+pub use crate::projection::Step as Project;
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Token, Writer, base64};
 use temper_worker_domain_checkout::git;
@@ -27,6 +28,7 @@ pub const SETTINGS: [&[u8]; 13] = [
 /// One invocation in an operation's fixed sequence.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Command {
+    Project(Project),
     Reds(crate::reds::CheckCommand),
     /// A place in Pack (protocol/git-operations.md, 1.14); None is the repository.
     CountObjects {
@@ -169,6 +171,7 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
         | git::Op::Brings { at, .. }
         | git::Op::IsAncestor { at, .. }
         | git::Op::Merge { at, .. }
+        | git::Op::ProjectHead { at, .. }
         | git::Op::Commit { at, .. }
         | git::Op::Push { at, .. } => at.git.as_deref(),
     }
@@ -203,6 +206,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
             | git::Op::CheckOut { .. }
             | git::Op::Merge { .. }
             | git::Op::Message { .. }
+            | git::Op::ProjectHead { .. }
             | git::Op::Commit { .. } => unreachable!("ancestry is part of a push"),
         },
         Command::Reds(_)
@@ -233,6 +237,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
         | Command::BringsList { .. }
+        | Command::Project(_)
         | Command::CommitTree { .. } => None,
     };
     let prefix = b"fatal: no git on this machine";
@@ -294,7 +299,7 @@ fn fetch(out: &mut List<Box<[u8]>>, remote: &[u8], filter: &[u8], source: &[u8],
 fn push(out: &mut List<Box<[u8]>>, bytes: &[u8]) {
     out.push(Box::from(bytes)).expect("fixed vector fits its capacity");
 }
-fn words(out: &mut List<Box<[u8]>>, bytes: &[&[u8]]) {
+pub(crate) fn words(out: &mut List<Box<[u8]>>, bytes: &[&[u8]]) {
     for byte in bytes {
         push(out, byte);
     }
@@ -332,6 +337,7 @@ pub(crate) const fn word(command: &Command) -> &'static [u8] {
         Command::DiffIndex { .. } => b"diff-index",
         Command::WriteTree => b"write-tree",
         Command::CommitTree { .. } => b"commit-tree",
+        Command::Project(step) => step.word(),
         Command::MergeBases { .. } | Command::IsAncestor { .. } => b"merge-base",
         Command::BringsList { .. } => b"rev-list",
         Command::ReadMessage { .. } => b"cat-file",
@@ -381,6 +387,7 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
         | git::Op::Brings { at, .. }
         | git::Op::IsAncestor { at, .. }
         | git::Op::Merge { at, .. }
+        | git::Op::ProjectHead { at, .. }
         | git::Op::Commit { at, .. }
         | git::Op::Push { at, .. } => at,
     };
@@ -423,6 +430,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
         | Command::DiffPaths { .. }
         | Command::GoalTree { .. }
         | Command::WriteTree
+        | Command::Project(_)
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
@@ -567,6 +575,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
             words(&mut out, &[b"diff-index", b"--cached", b"--quiet", &hex(*parent), b"--"]);
         }
         Command::WriteTree => push(&mut out, b"write-tree"),
+        Command::Project(step) => step.arguments(&mut out),
         Command::CommitTree { tree, parent, merging } => {
             words(&mut out, &[b"commit-tree", &hex(*tree), b"-p", &hex(*parent)]);
             if let Some(merging) = merging {

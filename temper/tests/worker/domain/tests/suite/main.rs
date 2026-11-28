@@ -5,6 +5,7 @@ static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Co
 
 mod close;
 mod faults;
+mod head;
 mod inspection;
 mod jobs;
 mod merge;

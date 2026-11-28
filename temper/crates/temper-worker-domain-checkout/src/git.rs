@@ -148,6 +148,10 @@ pub enum Op {
         identity: u32,
         account: Option<u64>,
     },
+    /// Set the source tree's root `.goal` entry to the base's. Commit on tip and source
+    /// (one parent if identical), or end `Unchanged` if a distinct tip already represents source.
+    /// Local; does not touch the index, work tree or refs.
+    ProjectHead { at: Place, tip: Commit, source: Commit, base: Commit, title: Box<[u8]>, identity: u32 },
 }
 
 /// Whether a workspace was saved by a drain or was held when its worker stopped.
@@ -362,7 +366,7 @@ impl Op {
             Op::Message { .. } => Kind::Message,
             Op::Brings { .. } => Kind::Brings,
             Op::DiffPaths { .. } => Kind::DiffPaths,
-            Op::Commit { .. } => Kind::Commit,
+            Op::Commit { .. } | Op::ProjectHead { .. } => Kind::Commit,
             Op::Push { .. } => Kind::Push,
         }
     }
@@ -388,6 +392,7 @@ impl Op {
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
+            | Op::ProjectHead { .. }
             | Op::DiffPaths { .. }
             | Op::Keep { .. }
             | Op::Make { .. } => false,

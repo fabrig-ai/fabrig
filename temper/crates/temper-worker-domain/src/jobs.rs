@@ -1,6 +1,7 @@
 //! The job capability beside smith and the checkout: routing and translation
-//! and temper's own one-member prepare (temper/docs/design/domain/worker/jobs.md).
+//! and temper's own prepare and head jobs (temper/docs/design/domain/worker/jobs.md).
 
+mod head;
 mod prepare;
 
 use alloc::boxed::Box;
@@ -15,10 +16,16 @@ use crate::{Domain, Limits, Request, route, tooling, wire};
 #[derive(Debug)]
 pub(crate) struct Spec {
     title: Box<[u8]>,
-    own: Option<Box<prepare::Request>>,
+    own: Option<Own>,
     result: Option<(Box<[u8]>, u8)>,
     ceiling: u32,
     value: Option<Result<wire::JobSpec, wire::Undecodable>>,
+}
+
+#[derive(Debug)]
+enum Own {
+    Prepare(Box<prepare::Request>),
+    Head(Box<head::Request>),
 }
 
 /// Bounded by hosted slots and the entering assignment; consumed by the service, never a fact.
@@ -76,13 +83,33 @@ pub(crate) fn assign(
             if !prepare::check(&request, &items, &env.limits) {
                 return refuse(domain, run, attempt, b"prepare items", env, out);
             }
-            Some(Box::new(request))
+            Some(Own::Prepare(Box::new(request)))
         }
         Ok(_) if job.kind == JobKind(1) => return refuse(domain, run, attempt, b"prepare command", env, out),
+        Ok(spec) if job.kind == tooling::HEAD_KIND => {
+            if !spec.command.is_empty() || spec.fallback.is_some() {
+                return refuse(domain, run, attempt, b"head command", env, out);
+            }
+            let Some(request) = head::decode(&spec.request) else {
+                return refuse(domain, run, attempt, b"head request", env, out);
+            };
+            if !head::check(&items, &request, &env.limits) {
+                return refuse(domain, run, attempt, b"head items", env, out);
+            }
+            Some(Own::Head(Box::new(request)))
+        }
+        Err(wire::Undecodable) if job.kind == tooling::HEAD_KIND => {
+            return refuse(domain, run, attempt, b"job spec", env, out);
+        }
         Ok(_) | Err(wire::Undecodable) => None,
     };
-    if own.is_none() && crate::assignment::has_prefixes(&items) {
-        return refuse(domain, run, attempt, b"prefixes require temper prepare", env, out);
+    if crate::assignment::has_prefixes(&items) {
+        match &own {
+            Some(Own::Prepare(_)) => {}
+            Some(Own::Head(_)) | None => {
+                return refuse(domain, run, attempt, b"prefixes require temper prepare", env, out);
+            }
+        }
     }
     let ceiling = items.hook_timeout_max_seconds;
     if domain.job_specs.len() == domain.job_specs.capacity() || workspace::stage_job(domain, &mut job, items).is_none()
@@ -95,9 +122,13 @@ pub(crate) fn assign(
         Err(wire::Undecodable) => b"",
     };
     let title = commit_title(job.kind, request);
+    let result = match &own {
+        Some(Own::Head(_)) => Some((Box::from(b"".as_slice()), 0)),
+        Some(Own::Prepare(_)) | None => None,
+    };
     let prior = domain
         .job_specs
-        .insert((run, attempt), Spec { title, own, result: None, ceiling, value: Some(spec) })
+        .insert((run, attempt), Spec { title, own, result, ceiling, value: Some(spec) })
         .expect("one staged spec per hosted slot and the entering assignment");
     assert!(prior.is_none(), "wire retries were dropped");
     route::host_step(domain, env, host::Event::Down(host::LinkDown::AssignJob { job }));
@@ -136,7 +167,7 @@ pub(crate) fn run(
     let ceiling = spec.ceiling;
     let result = spec.result.take();
     if own && result.is_none() {
-        return start_refused(domain, env, owner, b"prepare result");
+        return start_refused(domain, env, owner, b"built-in job result");
     }
     let spec = spec.value.take().expect("a job starts once");
     let spec = match spec {
@@ -564,18 +595,41 @@ fn job_reason(answer: &host::JobEnding) -> Box<[u8]> {
     Box::from(why)
 }
 
-/// The own request supplies the checkout's one-member combine, after item admission.
+/// A built-in job supplies its checkout start after item admission.
 pub(crate) fn checkout_spec(domain: &Domain, owner: Token, spec: &mut crate::checkout::Spec) {
     let Some(hosting) = domain.host.hosting(owner) else { return };
     let Some(job) = domain.job_specs.get(&(hosting.run, hosting.attempt)) else { return };
-    if let Some(request) = &job.own {
-        spec.repositories.first_mut().expect("own prepare has one repository").start = prepare::start(request);
-    }
+    let Some(own) = &job.own else { return };
+    let repository = spec.repositories.first_mut().expect("a built-in job has one repository");
+    repository.start = match own {
+        Own::Prepare(request) => prepare::start(request),
+        Own::Head(request) => crate::checkout::Start::Head {
+            branch: repository.push.clone().expect("a head job is writable"),
+            request: Box::new(crate::checkout::HeadSpec {
+                source: request.source,
+                base: request.base,
+                title: request.title.clone(),
+            }),
+        },
+    };
 }
 
 pub(crate) fn candidate(domain: &mut Domain, owner: Token, outcome: &crate::checkout::Candidate) {
     let hosting = domain.host.hosting(owner).expect("a job prepared a candidate");
     let job = domain.job_specs.get_mut(&(hosting.run, hosting.attempt)).expect("own request lives through preparation");
-    assert!(job.own.is_some(), "a candidate belongs to temper's prepare");
+    let Some(Own::Prepare(_)) = &job.own else { unreachable!("a candidate belongs to temper's prepare") };
     job.result = Some(prepare::result(outcome, 4_096).expect("an empty conflict result fits the prepare bound"));
+}
+
+fn commit(bytes: &[u8]) -> Option<crate::checkout::git::Commit> {
+    if bytes.len() != 40 && bytes.len() != 64 {
+        return None;
+    }
+    let mut raw = [0; 32];
+    for (pair, byte) in bytes.as_chunks::<2>().0.iter().zip(raw.iter_mut()) {
+        let high = char::from(*pair.first()?).to_digit(16)?;
+        let low = char::from(*pair.get(1)?).to_digit(16)?;
+        *byte = u8::try_from(high.checked_mul(16)?.checked_add(low)?).ok()?;
+    }
+    Some(crate::checkout::git::Commit::new(raw))
 }
