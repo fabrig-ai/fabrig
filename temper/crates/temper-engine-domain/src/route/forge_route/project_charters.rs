@@ -4,9 +4,10 @@ use jig_domain_contract::{Up, lifecycle};
 use jig_domain_core::{CharterPart, ComposedCharter, Event, ProjectCharter, ProjectCharters};
 use jig_domain_tasks::{REASON_NAMES, Reasons};
 use skein_lib::{Env, List, bytes};
+use temper_engine_domain_ways::work::offers::source;
 use temper_protocol_temper_dir::{self as method, AgentCharter, Executor};
 
-use super::{Decision, Domain, Limits, commit_text, forge, repository_name};
+use super::{Decision, Domain, Limits, forge};
 use crate::{Delivery, Fact, ProjectChartersDiagnostic, ProjectChartersFault};
 
 const WAYS_TOML: &[u8] = b".temper/ways.toml";
@@ -126,12 +127,6 @@ fn read(
     };
     let source = source(home, commit);
     Ok(Some(ProjectCharters { project: row.project, revision: row.number, source, charters, composed }))
-}
-
-pub(in crate::route) fn source(home: &forge::Repository, commit: &skein_forge::api::Commit) -> Box<[u8]> {
-    let digits = commit_text(commit);
-    let prefix = digits.get(..12).expect("a commit has at least twelve hex digits");
-    bytes::concat(&[&repository_name(home), b" at ", prefix])
 }
 
 fn read_composed(

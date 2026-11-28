@@ -330,7 +330,8 @@ const SCAN_WRITES: u32 = 4;
 pub type Journal = SkeinJournal<Write, crate::Output>;
 
 impl Decision {
-    pub(crate) fn stop_reason(&self, counters: &Counters, persist_header: bool) -> Option<crate::JournalStop> {
+    #[must_use]
+    pub fn stop_reason(&self, counters: &Counters, persist_header: bool) -> Option<crate::JournalStop> {
         let writing = (persist_header && counters.dirty()) || !self.writes.is_empty();
         if self.overrun {
             Some(crate::JournalStop::PastEdge { writes: self.limits.writes })
@@ -341,12 +342,14 @@ impl Decision {
         }
     }
 
-    pub(crate) fn overrun(&self) -> bool {
+    #[must_use]
+    pub fn overrun(&self) -> bool {
         self.overrun
     }
 
     /// End facts still belong to this decision after jig retires its live task.
-    pub(crate) fn ended_task(&self, number: u64) -> Option<&jig_domain_tasks::TaskRecord> {
+    #[must_use]
+    pub fn ended_task(&self, number: u64) -> Option<&jig_domain_tasks::TaskRecord> {
         for write in &self.writes {
             if let Write::Save(Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Ended(row)))) =
                 write
@@ -358,11 +361,13 @@ impl Decision {
         None
     }
 
-    pub(crate) fn write_free(&self) -> bool {
+    #[must_use]
+    pub fn write_free(&self) -> bool {
         !self.overrun && self.writes.is_empty()
     }
 
-    pub(crate) fn empty(&self) -> bool {
+    #[must_use]
+    pub fn empty(&self) -> bool {
         !self.overrun && self.writes.is_empty() && self.deliveries.is_empty()
     }
 
@@ -484,7 +489,7 @@ impl Decision {
 
     /// Carry the owner's wrapped write, returning the replaced turn body bytes.
     #[expect(clippy::result_large_err, reason = "a refused write returns ownership")]
-    pub(crate) fn carry_write(&mut self, limits: &Limits, write: Write) -> Result<u64, Write> {
+    fn carry_write(&mut self, limits: &Limits, write: Write) -> Result<u64, Write> {
         assert!(*limits == self.limits, "decision uses configured limits");
         let key = write.key();
         match &self.positions {
@@ -646,10 +651,21 @@ impl Decision {
     }
 
     /// Carry the owner's assembled output without inspecting its value.
-    pub(crate) fn carry_delivery(&mut self, limits: &Limits, delivery: Delivery) {
+    fn carry_delivery(&mut self, limits: &Limits, delivery: Delivery) {
         assert!(*limits == self.limits, "decision uses configured limits");
         self.deliveries.push(delivery);
     }
+}
+
+/// Stage a write that was already admitted by an owner in the engine root.
+#[expect(clippy::result_large_err, reason = "journal refusal returns the owner's admitted row")]
+pub fn carry_write(decision: &mut Decision, limits: &Limits, write: Write) -> Result<u64, Write> {
+    decision.carry_write(limits, write)
+}
+
+/// Stage a delivery that was already admitted by an owner in the engine root.
+pub fn carry_delivery(decision: &mut Decision, limits: &Limits, delivery: Delivery) {
+    decision.carry_delivery(limits, delivery);
 }
 
 /// Accept an opened decision after synchronous routing. A dirty header or nonempty
@@ -697,7 +713,7 @@ pub fn accept_routed(
     }
     for _ in 0..decision.deliveries.len() {
         let delivery = decision.deliveries.pop().expect("admitted delivery count");
-        batch.push_held(crate::boundary::delivery_output(delivery));
+        batch.push_held(crate::delivery_output(delivery));
     }
     journal.accept(batch);
     Ok(())
@@ -727,8 +743,8 @@ pub fn resume(journal: &mut Journal, out: &mut Queue<Output>) {
     if let Some(request) = released.pop() {
         match request {
             crate::Output::Worker(crate::WorkerRequest::Deliver(delivery))
-            | crate::Output::Party(crate::PartyRequest::Deliver(delivery))
-            | crate::Output::ToChild(crate::Released(delivery)) => out.push(Output::Deliver(delivery)),
+            | crate::Output::Party(crate::PartyRequest::Deliver(delivery)) => out.push(Output::Deliver(delivery)),
+            crate::Output::ToChild(released) => out.push(Output::Deliver(crate::take_released(released))),
             crate::Output::Bound { request, answer } => {
                 out.push(Output::Deliver(Delivery::Bound { request, answer }));
             }
@@ -842,7 +858,7 @@ fn fleet_delivery_within(event: &jig_domain_fleet::Event) -> bool {
 }
 
 fn assignment_within(assignment: &crate::Assignment, limits: &Limits) -> bool {
-    let charter_within = match crate::limits::run_charter_bytes(&assignment.run) {
+    let charter_within = match temper_engine_domain_limits::run_charter_bytes(&assignment.run) {
         Some(bytes) => bytes <= u64::from(limits.run_bytes),
         None => false,
     };
@@ -961,7 +977,8 @@ fn host_within(host: &crate::HostDelivery, limits: &Limits) -> bool {
     }
 }
 
-pub(crate) fn length_within(bytes: Option<usize>, limit: u32) -> bool {
+#[must_use]
+pub fn length_within(bytes: Option<usize>, limit: u32) -> bool {
     match bytes {
         Some(bytes) => bytes <= skein_lib::usize_of(limit),
         None => false,

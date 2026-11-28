@@ -4,7 +4,8 @@ use super::{ChangePlan, ChangeRefused, Domain, Env, Limits, forge, tasks, way_ch
 use crate::route::{Decision, Delegate, work};
 use crate::{ChangeCall, ChangeLlm, ChangeQuestions, StartWork, WorkCommand};
 use alloc::boxed::Box;
-use skein_lib::{List, bytes};
+use skein_lib::List;
+use temper_engine_domain_ways::work::models::filter_change_choice;
 use temper_protocol_temper_dir as dir;
 
 const LANDING: &[u8] = b"landing: the recipe decides where this change lands; omit landing or name that branch";
@@ -112,16 +113,7 @@ fn read(member: &Delegate) -> Result<dir::WayChange, ChangeRefused> {
     Ok(recipe)
 }
 
-pub(super) fn change_text(parameters: &[tasks::Parameter], name: u32) -> Option<&[u8]> {
-    for parameter in parameters {
-        if let tasks::Parameter::Bytes { name: number, value } = parameter
-            && *number == name
-        {
-            return Some(value);
-        }
-    }
-    None
-}
+pub(super) use temper_engine_domain_ways::work::change::change_text;
 
 pub(super) fn destination(
     domain: &Domain,
@@ -178,18 +170,13 @@ fn prepare(domain: &Domain, env: &Env<Limits>, member: &mut Delegate, setup: Set
     authority.notes = tasks::Scopes(0);
     authority.note_resources = Box::new([]);
     let mut parameters = List::with_capacity(env.limits.tasks.parameters);
-    for mut parameter in core::mem::replace(&mut member.spec.parameters, Box::new([])) {
-        if let tasks::Parameter::Bytes { name, value } = &mut parameter {
-            if *name == 2 {
-                value.clone_from(&base);
-            } else if *name == forge::WAY_CHANGE
-                && let Some(text) = &text
-            {
-                value.clone_from(text);
-            }
-        }
-        parameters.push(parameter).or(Err(BAD_CHANGE))?;
-    }
+    temper_engine_domain_ways::work::change::rebase_parameters(
+        core::mem::replace(&mut member.spec.parameters, Box::new([])),
+        &mut parameters,
+        &base,
+        text.as_ref(),
+    )
+    .or(Err(BAD_CHANGE))?;
     if llm != ChangeLlm::default() {
         parameters
             .push(tasks::Parameter::Bytes { name: 11, value: super::change_llm::spell(None, &llm) })
@@ -232,9 +219,25 @@ fn tool_values(
     let mut llm = change.llm.clone();
     if llm.producer.is_some() {
         let producer = producer(domain, task, recipe.producer.as_ref())?;
-        filter_llm(domain, context.authority.models, producer, b"producer", &mut llm.producer, ignored);
+        filter_change_choice(
+            domain.tasks(),
+            domain.models(),
+            context.authority.models,
+            producer,
+            b"producer",
+            &mut llm.producer,
+            ignored,
+        );
     }
-    filter_llm(domain, context.authority.models, domain.forge.charters().review, b"review", &mut llm.review, ignored);
+    filter_change_choice(
+        domain.tasks(),
+        domain.models(),
+        context.authority.models,
+        domain.forge.charters().review,
+        b"review",
+        &mut llm.review,
+        ignored,
+    );
     Ok(llm)
 }
 
@@ -251,39 +254,4 @@ fn producer(domain: &Domain, task: u64, producer: Option<&dir::GateCharter>) -> 
             .ok_or(ChangeRefused::Refusal(tasks::Refusal::Executor));
     }
     Ok(charter)
-}
-
-fn filter_llm(
-    domain: &Domain,
-    models: tasks::Models,
-    charter: u32,
-    role: &[u8],
-    choice: &mut Option<tasks::LlmChoice>,
-    ignored: &mut List<Box<[u8]>>,
-) {
-    let Some(named) = choice.as_ref() else { return };
-    let Err(tasks::Refusal::Llm { model, why }) = domain.tasks().check_llm(charter, models, named) else { return };
-    let number = skein_lib::Decimal::of(u64::from(model));
-    let name = match domain.models().get(usize::from(model)) {
-        Some(configured) if !configured.is_hole() => configured.name.as_ref(),
-        Some(_) | None => number.as_bytes(),
-    };
-    let what = match why {
-        tasks::LlmFault::Effort => b"effort for model".as_slice(),
-        tasks::LlmFault::Speed => b"speed for model",
-        tasks::LlmFault::Unconfigured | tasks::LlmFault::Charter | tasks::LlmFault::Authority => b"model",
-        tasks::LlmFault::Procedure | tasks::LlmFault::Repeated => b"choice for model",
-    };
-    ignored
-        .push(bytes::concat(&[
-            b"Ignored ",
-            role,
-            b" llm: ",
-            what,
-            b" ",
-            name,
-            b" is not offered by its charter or authority.",
-        ]))
-        .expect("one notice per change role");
-    *choice = None;
 }

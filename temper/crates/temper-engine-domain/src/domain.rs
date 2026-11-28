@@ -995,13 +995,13 @@ pub(crate) fn internal(number: u64) -> ReplyTo {
 }
 
 pub(crate) fn emit(decision: &mut Decision, limits: &Limits, delivery: Delivery) {
-    decision.carry_delivery(&limits.journal, delivery);
+    crate::decision::carry_delivery(decision, &limits.journal, delivery);
 }
 
 /// Return replaced turn bytes to their root owner. A refused write means an
 /// overrun stops the root, which never activates again; its total is then moot.
 pub(crate) fn save(decision: &mut Decision, limits: &Limits, write: Write) -> u64 {
-    decision.carry_write(&limits.journal, write).unwrap_or_default()
+    crate::decision::carry_write(decision, &limits.journal, write).unwrap_or_default()
 }
 
 /// Route one admitted input and all synchronous child callbacks in one decision; store terminals
@@ -1437,7 +1437,7 @@ pub(crate) fn forge_release_ending(ending: tasks::Ending) -> forge::ReleaseEndin
 pub(crate) fn step_released(domain: &mut Domain, env: &Env<Limits>, released: Released, out: &mut Queue<Request>) {
     // Retire the notification while stopping. The entry stays durable for
     // the next start's outbox settlement; returning it would retry forever.
-    if let Delivery::ForgeCommitted { .. } = released.0
+    if let Delivery::ForgeCommitted { .. } = temper_engine_domain_boundary::released_delivery(&released)
         && (domain.engine.core().stopping() || domain.settling.active())
     {
         return;
@@ -1456,7 +1456,7 @@ fn released_into(
     released: Released,
     out: &mut Queue<Request>,
 ) {
-    match released.0 {
+    match temper_engine_domain_boundary::take_released(released) {
         Delivery::PublicWait { read } => {
             domain.work.push(Work::Core(jig_domain_core::Event::PublicDurable { read }));
         }

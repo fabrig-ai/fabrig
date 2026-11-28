@@ -6900,6 +6900,7 @@ dependencies = [
  "temper-client-domain",
  "temper-client-protocol-wire",
  "temper-client-view",
+ "temper-engine-domain-boundary",
  "temper-engine-domain-calendar",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
@@ -6920,6 +6921,34 @@ dependencies = [
  "temper-protocol-reaches",
  "temper-protocol-temper-dir",
  "temper-protocol-worker-wire",
+]
+
+[[package]]
+name = "temper-engine-domain-boundary"
+version = "0.0.0"
+dependencies = [
+ "jig-domain-accounts",
+ "jig-domain-authority",
+ "jig-domain-brief",
+ "jig-domain-core",
+ "jig-domain-fleet",
+ "jig-domain-host",
+ "jig-domain-hub-link",
+ "jig-domain-link",
+ "jig-domain-people",
+ "jig-domain-tasks",
+ "jig-domain-views",
+ "skein-forge",
+ "skein-lib",
+ "skein-push",
+ "temper-engine-domain-forge",
+ "temper-engine-domain-limits",
+ "temper-engine-domain-see",
+ "temper-engine-domain-store",
+ "temper-engine-domain-translate",
+ "temper-engine-domain-trials",
+ "temper-engine-domain-ways",
+ "temper-engine-step-kit",
 ]
 
 [[package]]
@@ -7119,6 +7148,7 @@ dependencies = [
 name = "temper-engine-domain-ways"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-core",
  "jig-domain-core-vocabulary",
  "jig-domain-people",
  "jig-domain-tasks",
@@ -7673,12 +7703,18 @@ dependencies = [
 name = "temper-engine-step-kit"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-authority",
+ "jig-domain-brief",
  "jig-domain-core",
+ "jig-domain-fleet",
+ "jig-domain-host",
+ "jig-domain-link",
  "jig-domain-tasks",
  "jig-protocol-config-fixtures",
  "jig-test-profile",
  "skein-forge",
  "skein-lib",
+ "temper-engine-domain-boundary",
  "temper-engine-domain-forge",
  "temper-engine-domain-limits",
  "temper-engine-domain-store",

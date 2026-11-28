@@ -436,7 +436,9 @@ forge, temper adds:
 temper's crates follow jig's rule (jig's `crate-names.md`, section 1), with
 temper's side before the layer:
 
-- `temper-engine-domain` (the root), its forge children
+- `temper-engine-domain` (the root), its typed ports and journal in
+  `temper-engine-domain-boundary`, its way recipes and paths in
+  `temper-engine-domain-ways`, and its forge children
   `temper-engine-domain-forge`, `-forge-vocabulary`, `-forge-change`,
   `-forge-landing`, `-forge-issues` and `-forge-tiers`, which own skein's forge client,
   `skein-forge-client`, and its calendar, `temper-engine-domain-calendar`;

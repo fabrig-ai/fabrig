@@ -1,12 +1,7 @@
 //! A run uses its work's recipes, or a standing role starts its command's default way
 //! (temper/docs/design/domain/ways/README.md, 6 and 10).
-use super::{
-    Command, Decision, Domain, Env, Limits, Prepared, Refusal, Requester, Start, WorkValues, core, offers, people,
-    tasks,
-};
+use super::{Decision, Domain, Env, Limits, Prepared, Refusal, Requester, Start, core, offers, people, tasks};
 use crate::route::forge_route::ChangeRefused;
-use alloc::boxed::Box;
-use skein_lib::bytes;
 
 pub(in crate::route) const OUTSIDE: &[u8] = b"recipe: this task has no work with a way";
 pub(in crate::route) const ROLE_GRANT: &[u8] =
@@ -25,19 +20,7 @@ pub(in crate::route) fn role(domain: &Domain, task: u64, project: u32) -> bool {
         && offers::file(revision, offers::WAYS_TOML).is_some()
 }
 
-pub(in crate::route) fn creation(project: u32, command: Command, words: Box<[u8]>) -> Start {
-    Start {
-        project,
-        command,
-        way: None,
-        words,
-        repository: None,
-        milestone: None,
-        after: Box::new([]),
-        values: WorkValues::EMPTY,
-        llm: None,
-    }
-}
+pub(in crate::route) use temper_engine_domain_ways::work::creation;
 
 pub(in crate::route) fn start(
     domain: &mut Domain,
@@ -64,15 +47,7 @@ pub(in crate::route) fn start(
 }
 
 pub(in crate::route) fn refused(why: Refusal) -> ChangeRefused {
-    ChangeRefused::Words(match why {
-        Refusal::NotOffered(words) | Refusal::NotFitting(words) | Refusal::Approval(words) | Refusal::Words(words) => {
-            words
-        }
-        Refusal::Unread => b"the project's way has not been read yet".as_slice().into(),
-        Refusal::Unresolved(why) => super::unresolved(why),
-        Refusal::Damaged { fault, .. } => bytes::concat(&[b"the way does not resolve: ", &offers::fault_words(&fault)]),
-        Refusal::Core(_) => b"this task cannot start work in the project".as_slice().into(),
-    })
+    ChangeRefused::Words(temper_engine_domain_ways::work::tool_refusal_words(why))
 }
 
 pub(in crate::route) fn charter_number(domain: &Domain, task: u64, reference: &tasks::CharterRef) -> Option<u32> {

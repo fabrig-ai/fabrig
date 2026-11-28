@@ -11,6 +11,7 @@ mod resolving;
 mod tests;
 mod ways;
 mod words;
+pub mod work;
 
 pub use path::cards::role_card;
 pub use path::*;

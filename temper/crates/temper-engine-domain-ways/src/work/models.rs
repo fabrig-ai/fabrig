@@ -1,20 +1,24 @@
 //! A requested model, effort or speed outside the recipe's settings is ignored (domain/ways/README.md, 3).
-use super::{Domain, core, people, tasks};
-use crate::WorkLlm;
+use super::WorkLlm;
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary as core;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
 use skein_lib::{List, Name, bytes};
 
 type Ignored = Box<[Box<[u8]>]>;
 
-pub(super) fn choice(
-    domain: &Domain,
+#[must_use]
+pub fn choice(
+    charter: Option<&core::Charter>,
+    models: &[core::Model],
     executor: tasks::Executor,
     named: Option<&WorkLlm>,
     resolved: Option<&tasks::LlmChoice>,
 ) -> (Option<tasks::LlmChoice>, Ignored) {
     let Some(named) = named else { return (resolved.cloned(), Box::new([])) };
     let mut ignored = List::with_capacity(3);
-    let tasks::Executor::Agent { charter } = executor else {
+    let tasks::Executor::Agent { .. } = executor else {
         for (flag, value) in flags(named) {
             if let Some(value) = value {
                 ignored
@@ -24,8 +28,7 @@ pub(super) fn choice(
         }
         return (None, ignored.into_boxed());
     };
-    let engine = domain.engine.core();
-    let Some(charter) = engine.charter(charter) else { return (None, Box::new([])) };
+    let Some(charter) = charter else { return (None, Box::new([])) };
     let mut selected = &charter.policy.model;
     let mut used = false;
     if let Some(name) = &named.model {
@@ -36,7 +39,7 @@ pub(super) fn choice(
             ignore(&mut ignored, charter, b"--model", name, b"model");
         }
     }
-    let Some(index) = model_index(&engine.settings.models, &selected.name) else { return (None, ignored.into_boxed()) };
+    let Some(index) = model_index(models, &selected.name) else { return (None, ignored.into_boxed()) };
     let mut effort = effort_index(selected, selected.effort.as_deref());
     if let Some(name) = &named.effort {
         if let Some(index) = effort_index(selected, Some(name)) {
@@ -122,7 +125,8 @@ fn speed_offered(model: &core::Model, name: &[u8]) -> bool {
     false
 }
 
-pub(super) fn party(value: tasks::LlmChoice) -> people::LlmChoice {
+#[must_use]
+pub fn party(value: tasks::LlmChoice) -> people::LlmChoice {
     people::LlmChoice {
         account: value.account,
         main: model(value.main),
@@ -144,4 +148,40 @@ fn subagents(values: Box<[tasks::ModelEffort]>) -> Box<[people::ModelEffort]> {
 
 fn model(value: tasks::ModelEffort) -> people::ModelEffort {
     people::ModelEffort { model: value.model, effort: value.effort, speed: value.speed }
+}
+
+pub fn filter_change_choice(
+    tasks: &tasks::Domain,
+    catalogue: &[core::Model],
+    models: tasks::Models,
+    charter: u32,
+    role: &[u8],
+    choice: &mut Option<tasks::LlmChoice>,
+    ignored: &mut List<Box<[u8]>>,
+) {
+    let Some(named) = choice.as_ref() else { return };
+    let Err(tasks::Refusal::Llm { model, why }) = tasks.check_llm(charter, models, named) else { return };
+    let number = skein_lib::Decimal::of(u64::from(model));
+    let name = match catalogue.get(usize::from(model)) {
+        Some(configured) if !configured.is_hole() => configured.name.as_ref(),
+        Some(_) | None => number.as_bytes(),
+    };
+    let what = match why {
+        tasks::LlmFault::Effort => b"effort for model".as_slice(),
+        tasks::LlmFault::Speed => b"speed for model",
+        tasks::LlmFault::Unconfigured | tasks::LlmFault::Charter | tasks::LlmFault::Authority => b"model",
+        tasks::LlmFault::Procedure | tasks::LlmFault::Repeated => b"choice for model",
+    };
+    ignored
+        .push(bytes::concat(&[
+            b"Ignored ",
+            role,
+            b" llm: ",
+            what,
+            b" ",
+            name,
+            b" is not offered by its charter or authority.",
+        ]))
+        .expect("one notice per change role");
+    *choice = None;
 }

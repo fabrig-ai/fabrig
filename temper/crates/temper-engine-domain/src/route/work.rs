@@ -1,37 +1,20 @@
 //! Start and move work at the project's repository revision (temper/docs/design/domain/ways/README.md, 2, 4 and 9).
 mod members;
-mod models;
 mod offers;
 pub(super) mod tool;
 
 use super::{Decision, Domain, Env, Limits, Work, core, forge, forge_route, people, tasks};
 use crate::StartWork as Start;
 use alloc::boxed::Box;
-use skein_lib::{Decimal, Duration, List, Queue, Token, bytes};
-use temper_engine_domain_ways::{Resolved, Resolving, Unresolved, WORK_LANDING, WorkValues, resolve};
+use skein_lib::{Duration, List, Queue, Token, bytes};
+use temper_engine_domain_ways::{Resolved, Resolving, WorkValues, resolve};
 use temper_protocol_temper_dir::{self as method, Command, Way};
+
+pub(crate) use temper_engine_domain_ways::work::{Refusal, Requester};
+use temper_engine_domain_ways::work::{bounded_text, landing_values, move_words, party, unresolved, words};
 
 pub(crate) use members::{Making, Member, make};
 pub(super) use offers::ways;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Requester {
-    Person(u64),
-    // The standing role's tool hands the prepared delegate to jig under its call key.
-    Task(u64),
-}
-
-#[derive(Debug)]
-pub(crate) enum Refusal {
-    Unread,
-    NotOffered(Box<[u8]>),
-    NotFitting(Box<[u8]>),
-    Unresolved(Unresolved),
-    Damaged { revision: u64, fault: method::Fault },
-    Approval(Box<[u8]>),
-    Words(Box<[u8]>),
-    Core(people::Refusal),
-}
 
 pub(crate) enum Prepared {
     Party { ask: Box<people::Ask>, description: forge::WorkDescription },
@@ -93,7 +76,7 @@ pub(crate) fn start(
         }
         let Member { delegate, symbols, ignored } = make(domain, parent, None, Making { call: &call, requester })?;
         let description = description(domain.engine.core().work(parent).expect("member of a work"), ignored);
-        let batch = Box::new([members::party(delegate, symbols)?]);
+        let batch = Box::new([party(delegate, symbols)?]);
         return Ok(Prepared::Party {
             ask: Box::new(people::Ask::Delegate { project, task: parent, batch }),
             description,
@@ -101,7 +84,8 @@ pub(crate) fn start(
     }
     let catalog = offers::catalog(domain, project)?;
     let way = offers::select(domain, project, &catalog, call.way.as_deref(), call.command)?;
-    let resolved = resolution(domain, env, decision, project, person, &catalog, &way, &call.values)?;
+    let origin = catalog.origin();
+    let resolved = resolution(domain, env, decision, project, person, origin, &way, &call.values)?;
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
     let member = members::fill(domain, requester, None, &resolved.recipes, recipe, &call)?;
     let description = description(&resolved.recipes, member.ignored);
@@ -109,10 +93,7 @@ pub(crate) fn start(
     delegate.recipes = Some(Box::new(resolved.recipes));
     match requester {
         Requester::Person(_) => Ok(Prepared::Party {
-            ask: Box::new(people::Ask::Create {
-                project,
-                batch: Box::new([members::party(delegate, member.symbols)?]),
-            }),
+            ask: Box::new(people::Ask::Create { project, batch: Box::new([party(delegate, member.symbols)?]) }),
             description,
         }),
         Requester::Task(_) => Ok(Prepared::Task { delegate: Box::new(delegate), description }),
@@ -147,11 +128,11 @@ fn resolution(
     decision: &mut Decision,
     project: u32,
     person: u64,
-    catalog: &offers::Catalog,
+    catalog: temper_engine_domain_ways::work::offers::Origin,
     way: &Way,
     values: &WorkValues,
 ) -> Result<Resolved, Refusal> {
-    let (revision, source, ways) = catalog.parts();
+    let temper_engine_domain_ways::work::offers::Origin { revision, source, ways } = catalog;
     forge_route::project_charters::ensure(domain, env, decision, project, revision);
     let engine = domain.engine.core();
     let mut charters = List::uncapped();
@@ -192,10 +173,10 @@ fn resolution(
     };
     let input = Resolving {
         way,
-        ways,
+        ways: ways.as_deref(),
         stock: ways.is_none(),
         name: way.name.clone(),
-        source: source.into(),
+        source,
         revision,
         questions,
         classes: &classes,
@@ -268,32 +249,21 @@ fn moving(
         return Err(words(b"name the work's root task to move it"));
     }
     let Some(held) = engine.work(task) else { return Err(words(b"the task has no way")) };
-    let Some(command) = offers::command(domain.config.forge_connector, row.executor, row.flags) else {
+    let Some(command) = temper_engine_domain_ways::work::offers::command(
+        domain.config.forge_connector,
+        forge_route::CHANGE_CODE,
+        row.executor,
+        row.flags,
+    ) else {
         return Err(words(b"the work has no start command"));
     };
     let project = row.project;
     let catalog = offers::catalog(domain, project)?;
     let way = offers::select(domain, project, &catalog, Some(&held.name), command)?;
     let values = landing_values(&held.parameters)?;
-    let resolved = resolution(domain, env, decision, project, person, &catalog, &way, &values)?;
+    let origin = catalog.origin();
+    let resolved = resolution(domain, env, decision, project, person, origin, &way, &values)?;
     Ok(Box::new(resolved.recipes))
-}
-
-fn landing_values(parameters: &[tasks::Parameter]) -> Result<WorkValues, Refusal> {
-    for parameter in parameters {
-        if let tasks::Parameter::Bytes { name: WORK_LANDING, value } = parameter {
-            let Ok(landing) = method::read_landing(value) else {
-                return Err(words(b"the work's retained landing values no longer read"));
-            };
-            return Ok(WorkValues {
-                ci: landing.ci,
-                up_to_date: landing.up_to_date,
-                approvals: landing.approvals,
-                ..WorkValues::EMPTY
-            });
-        }
-    }
-    Err(words(b"the work has no retained landing values"))
 }
 
 pub(super) fn moved(
@@ -312,24 +282,6 @@ pub(super) fn moved(
     let mut out = Queue::uncapped();
     domain.forge.work_moved(&crate::translate::environment_forge(env), request, answer, &mut out);
     forge_route::outputs(domain, env, decision, &mut out);
-}
-
-fn move_words(why: &tasks::MoveRefusal) -> Box<[u8]> {
-    match why {
-        tasks::MoveRefusal::Stale => b"the work is already at this revision or a newer one".as_slice().into(),
-        tasks::MoveRefusal::Unknown => b"the work no longer runs".as_slice().into(),
-        tasks::MoveRefusal::Missing(name) => {
-            bytes::concat(&[b"the new way lacks the work's live recipe `", name, b"`"])
-        }
-        tasks::MoveRefusal::Invalid(fault) => match &fault.recipe {
-            Some(name) => bytes::concat(&[b"the new way has an invalid recipe `", name, b"`"]),
-            None => b"the new way's recipes are not valid".as_slice().into(),
-        },
-    }
-}
-
-fn words(value: &[u8]) -> Refusal {
-    Refusal::Words(value.into())
 }
 
 #[expect(clippy::disallowed_methods, reason = "the way parser gives UTF-8 diagnostics")]
@@ -380,27 +332,4 @@ fn refuse(
 
 fn bounded_refusal(words: Box<[u8]>) -> Box<[u8]> {
     bounded_text(words, skein_lib::usize_of(temper_client_protocol_wire::v1::CEILINGS.work_refused_words))
-}
-
-fn bounded_text(words: Box<[u8]>, limit: usize) -> Box<[u8]> {
-    if !bytes::is_utf8(&words) {
-        return bytes::utf8_replaced(words.get(..words.len().min(limit)).expect("prefix within words"));
-    }
-    if words.len() > limit {
-        return bytes::utf8_prefix(&words, limit).into();
-    }
-    words
-}
-
-fn unresolved(why: Unresolved) -> Box<[u8]> {
-    match why {
-        Unresolved::NoCharter(name) => {
-            bytes::concat(&[b"the way does not resolve: charter `", &name, b"` isn't offered"])
-        }
-        Unresolved::TooLarge => b"the way does not resolve: its record is too large".as_slice().into(),
-        Unresolved::Approval(approval) => bytes::concat(&[
-            b"the way does not resolve: invalid approval for role ",
-            Decimal::of(u64::from(approval.role)).as_bytes(),
-        ]),
-    }
 }

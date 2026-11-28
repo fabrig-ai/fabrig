@@ -8,6 +8,8 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+jig-domain-core.workspace = true
+jig-domain-people.workspace = true
 jig-domain-core-vocabulary.workspace = true
 jig-domain-tasks.workspace = true
 temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
@@ -15,9 +17,6 @@ temper-protocol-reaches.workspace = true
 skein-lib.workspace = true
 temper-engine-domain-forge-vocabulary.workspace = true
 temper-engine-domain-forge-change.workspace = true
-
-[dev-dependencies]
-jig-domain-people.workspace = true
 
 [lints]
 workspace = true
