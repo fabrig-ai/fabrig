@@ -169,7 +169,11 @@ fn dropped_and_released_assignments_release_their_turns_and_sections_once() {
                 assert_eq!(domain.held_bytes(), 0);
             }
             1 => {
-                decision.carry_delivery(&env.limits.journal, Delivery::Assigned { channel: Token::new(7), assignment });
+                crate::decision::carry_delivery(
+                    &mut decision,
+                    &env.limits.journal,
+                    Delivery::Assigned { channel: Token::new(7), assignment },
+                );
                 assert_eq!(domain.held_bytes(), bytes, "a move into the decision changes nothing");
                 crate::decision::accept_routed(
                     &mut domain.journal,
@@ -245,6 +249,10 @@ fn turn_root() -> (Domain, Env<Limits>) {
             reply_to: ReplyTo::new(Token::new(3)),
             creator: tasks::Party::Deployment { project: 1 },
             batch: Box::new([tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
+                charter: None,
                 charter_scope: tasks::CharterScope::Project,
                 number: 1,
                 project: 1,

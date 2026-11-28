@@ -20,6 +20,9 @@ pub fn task_record() -> jig_domain_tasks::TaskRecord {
     use skein_lib::{Duration, Wall};
     let new = task_creation(17);
     task::TaskRecord {
+        work: 0,
+        recipe: None,
+        recipe_counts: Box::new([]),
         concluded: None,
         session: None,
         talk: None,

@@ -20,3 +20,4 @@ real-model or browser outcome.
   refused, because `temper-engine-smith/src/answers.rs` renders
   `model outside the charter` without that detail although the typed
   refusal retains it. No reason is recorded.
+

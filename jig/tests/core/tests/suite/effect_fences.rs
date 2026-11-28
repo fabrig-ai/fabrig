@@ -337,6 +337,7 @@ fn a_conflicting_late_terminal_cannot_replace_an_already_committed_answer() {
                 task: Some(key.task),
                 why: tasks::Refusal::State,
                 blocked_by: None,
+                recipe: None,
                 capacity: None,
             },
             payload: Some(core::PayloadRefusal::Answer { task: key.task, attempt: key.attempt }),

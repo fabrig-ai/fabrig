@@ -4,7 +4,7 @@ use crate::jig::{
     argv::{self, Usage},
     call::{Call, Parsed},
     rows,
-    table::Tool,
+    table::{Keyed, Kind, Occurs, Tool, flag, positional},
 };
 /// A tool's first word: a noun of temper's, or one of the client's own names.
 #[derive(Debug)]
@@ -25,11 +25,14 @@ pub const GROUPS: &[Group] = &[
     Group { name: b"task", line: b"Tasks: read one and its parts, and act on it" },
     Group { name: b"chat", line: b"Chats: start one, read its conversation, close it" },
     Group { name: b"milestone", line: b"Milestones: make one, say whole, list and show its goals" },
-    Group { name: b"goal", line: b"Goals: start one from a project template, or read one and its reds after landing" },
+    Group {
+        name: b"goal",
+        line: b"Goals: start one in a way or from a template, or read one and its reds after landing",
+    },
     Group { name: b"role", line: b"Standing roles: start, list, read their Now or report, and talk" },
     Group { name: b"proposal", line: b"Proposals: read, decide or withdraw one" },
     Group { name: b"hold", line: b"Placed holds: lift one you may lift" },
-    Group { name: b"change", line: b"Changes: open one or read its way to landing" },
+    Group { name: b"change", line: b"Changes: start or open one, or read its way to landing" },
     Group { name: b"finding", line: b"Findings: file, read, hand on and triage them" },
     Group { name: b"need", line: b"Needs: ask a person with choices and why" },
     Group { name: b"tier", line: b"Tiers: hold or release a repository's after-landing tier" },
@@ -48,6 +51,7 @@ pub const GROUPS: &[Group] = &[
     Group { name: b"model", line: b"Models: read those your party may use" },
     Group { name: b"settings", line: b"The settings: read them, change them, or propose a change to their owners" },
     Group { name: b"charter", line: b"Charters: copy a deployment charter's words into a project file" },
+    Group { name: b"way", line: b"Ways: list a project's ways, copy a stock way, or move work to the newest revision" },
     Group { name: b"revision", line: b"Settings revisions: read one or the history, move running work to the newest" },
     Group { name: b"party", line: b"Parties: make a service and reissue its credential" },
     Group { name: b"project", line: b"Projects: make or delete one, read periods and pools, set spend and visibility" },
@@ -183,7 +187,29 @@ pub const TOOLS: &[&Tool] = &[
     &rows::UPGRADE_SETTINGS,
     &crate::charter::CHARTER_COPY,
     &rows::TASK_RUNS,
+    &WAY_COPY,
+    &crate::way::args::START,
+    &crate::way::args::LIST,
+    &crate::way::args::UPDATE,
 ];
+
+/// Local copy command (temper/docs/design/client/ctl/ways.md, 3).
+pub const WAY_COPY_AT: u8 = 126;
+const WAY_COPY: Tool = Tool {
+    name: b"way copy",
+    line: b"Copy a stock way and its missing charters into a project",
+    prints: b"Each path written and its length in bytes",
+    result: b"way_files",
+    forms: &[&[
+        positional(b"name", b"NAME", Kind::Literal, Occurs::Required, b"The stock way's name"),
+        flag(b"into", b"DIR", Kind::Literal, Occurs::Optional, b"The destination directory; the working directory when absent"),
+    ]],
+    keyed: Keyed::Never,
+    area: 1,
+    notes: b"Adds the way's name to offer in .temper/ways.toml. The first ways.toml switches the project to its own ways once it lands.
+Never writes over a way or a charter already there. Takes its destination from command-line arguments, not --call.
+",
+};
 pub fn parse(words: &[&[u8]]) -> Result<Parsed, Usage> {
     let parsed = argv::parse(TOOLS, words, &crate::limits::tools())?;
     if let Parsed::Call { call, .. } = &parsed {
@@ -258,13 +284,25 @@ pub fn refusal(why: Usage, words: &[&[u8]], out: &mut skein_lib::Writer) -> Resu
             out.put(second.name)
         }
         Usage::AmendmentRevision => out.put(b"task amend needs --rev REV"),
-        Usage::Tool
-        | Usage::Unknown { .. }
-        | Usage::Extra { .. }
-        | Usage::Stdin
-        | Usage::Key
-        | Usage::Condition
-        | Usage::Json => out.put(USAGE),
+        Usage::Unknown { at } => out.put(unsupported_start_flag(words, at).unwrap_or(USAGE)),
+        Usage::Tool | Usage::Extra { .. } | Usage::Stdin | Usage::Key | Usage::Condition | Usage::Json => {
+            out.put(USAGE)
+        }
+    }
+}
+// These starts do not otherwise offer a template or charter override.
+fn unsupported_start_flag(words: &[&[u8]], at: u16) -> Option<&'static [u8]> {
+    let (first, rest) = words.split_first()?;
+    let command = if *first == b"--json" { rest } else { words };
+    let flag = *command.get(2..)?.get(usize::from(at))?;
+    match (command.get(..2)?, flag) {
+        ([b"chat" | b"change", b"start"] | [b"milestone", b"new"], b"--charter") => {
+            Some(b"this start takes no --charter; --way takes its charter from the recipe")
+        }
+        ([b"milestone", b"new"] | [b"change", b"start"], b"--template") => {
+            Some(b"this start takes no --template; --way supplies its recipes")
+        }
+        _ => None,
     }
 }
 #[derive(Clone, Copy)]
@@ -290,6 +328,12 @@ fn argument_refusal(
     }
     let args = row.forms.get(usize::from(form)).ok_or(skein_lib::Overflow)?;
     let spec = args.get(usize::from(argument)).ok_or(skein_lib::Overflow)?;
+    if row.name == crate::way::args::START.name
+        && spec.name == b"budget"
+        && let ArgumentRule::Missing = rule
+    {
+        return out.put(b"change start needs --budget AMOUNT or --as-allowed; temper ctl help change start");
+    }
     // The prefix and final newline leave 227 of the error's 240 bytes.
     let mut measured = skein_lib::Writer::new(227);
     let compact = argument_words(rule, row, spec, false, &mut measured).is_err();
@@ -350,6 +394,7 @@ pub const USAGE: &[u8] = b"usage: temper ctl DIR GROUP VERB [ARGUMENT...]; tempe
 pub fn check_application(call: &Call) -> Result<(), Usage> {
     let tool = TOOLS.get(usize::from(call.tool)).ok_or(Usage::Tool)?;
     crate::finding::check(call)?;
+    crate::way::args::check(call)?;
     if tool.name == crate::landing::history::HISTORY.name {
         crate::landing::history::check(call)?;
     }

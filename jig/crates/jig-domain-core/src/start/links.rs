@@ -173,6 +173,18 @@ impl Core {
     }
 
     fn link_agent_charters(&self, source: &Key, row: &tasks::TaskRecord) -> Result<(), Failure> {
+        if let Some(revision) = self.tasks.work_charters(row.number)
+            && revision != 0
+        {
+            require_link(
+                self.project_charter_set(row.project, revision).is_some(),
+                source,
+                Linked::Record(Key::Core(CoreKey::Settings(crate::settings::Key::ProjectCharters {
+                    project: row.project,
+                    revision,
+                }))),
+            )?;
+        }
         match row.executor {
             tasks::Executor::Agent { charter } => {
                 if row.charters != 0 {

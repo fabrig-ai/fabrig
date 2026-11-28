@@ -267,6 +267,11 @@ pub struct SettingsRevision {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "independent durable lifecycle facts are explicit")]
 pub struct TaskRecord {
+    /// Work root number, unchanged by a move of the task or an ancestor.
+    pub work: u64,
+    pub recipe: Option<crate::RecipeName>,
+    /// Lifetime creations by recipe, keyed by name so a move cannot reset a count.
+    pub recipe_counts: Box<[crate::RecipeCount]>,
     /// The first concluding party and decision (domain/tasks/gatherings.md, 3).
     pub concluded: Option<crate::Concluded>,
     pub talk: Option<crate::Talk>,
@@ -288,7 +293,7 @@ pub struct TaskRecord {
     pub settings: SettingsRevision,
     pub charters: u64,
     /// The name of the charter in that set, if this task was bound.
-    pub scope: Option<Box<[u8]>>,
+    pub scope: Option<crate::CharterRef>,
     /// Opaque application label, immutable after creation.
     pub label: u32,
     /// Immutable engine flags.
@@ -508,6 +513,7 @@ pub enum Stored {
     History(crate::History),
     /// Current bounded live task state, emitted on mutation and admitted once at startup.
     Live(/** Owned boxed live task row; fit and link checks precede activation. */ Box<TaskRecord>),
+    Work(Box<crate::WorkRecord>),
     /// The live task's cold part, put only when its fields change (protocol/store/parts.md, 2).
     LiveCold {
         number: u64,
@@ -559,6 +565,7 @@ impl Stored {
             Stored::Hold(row) => Key::Hold { task: row.task, position: row.position },
             Stored::Live(record) => Key::Live(record.number),
             Stored::LiveCold { number, .. } => Key::LiveCold(*number),
+            Stored::Work(row) => Key::Work(row.root),
             Stored::Ended(record) => Key::Ended(record.number),
             Stored::Stub(stub) => Key::Stub(stub.task),
             Stored::Ledger(record) => Key::Ledger(record.funder),

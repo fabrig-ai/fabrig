@@ -309,6 +309,7 @@ pub enum Answered {
     Follow(Option<Box<[u8]>>),
     Make(MakeAnswer),
     Adopt(ApplicationOutcome),
+    Work(WorkOutcome),
     SetUp(SetUpAnswer),
     RemoveForge(RemoveAnswer),
     StartPlayground(StartAnswer),
@@ -761,6 +762,16 @@ pub enum ApplicationOutcome {
     MakeRefused(crate::MakeRefusal),
     Opened { task: u64 },
     OpenRefused(OpenRefusal),
+    Work(WorkOutcome),
+}
+
+/// A way request's retained answer. Replaying the key does not reread the way.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum WorkOutcome {
+    Started { task: u64, way: Box<[u8]>, source: Box<[u8]>, ignored: Box<[Box<[u8]>]> },
+    Refused { words: Box<[u8]> },
+    Unread,
+    Moved { revision: u64 },
 }
 
 /// Opening a person's own change (temper/docs/design/domain/forge/change/opened.md, 2 and 3).
@@ -1100,6 +1111,7 @@ pub struct ChangeRow {
     pub behind_wait: Option<BehindWait>,
     pub room: Option<u64>,
     pub source: Option<ChangeSource>,
+    pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
     pub kept: Option<skein_forge::api::Commit>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
@@ -1221,6 +1233,7 @@ pub struct CiRecheck {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
     pub source: Option<ChangeSource>,
+    pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
     pub task: u64,
     pub repository: skein_forge::api::Repository,
     pub branch: Box<[u8]>,
@@ -1308,6 +1321,7 @@ impl ChangeRow {
             behind_wait,
             room,
             source,
+            way_policy,
             kept,
             regate,
             ci_recheck,
@@ -1374,6 +1388,7 @@ impl ChangeRow {
         (
             ChangeCold {
                 source,
+                way_policy,
                 task,
                 repository,
                 branch,
@@ -1451,6 +1466,7 @@ impl ChangeRow {
     pub fn join(cold: ChangeCold, hot: ChangeHot) -> Self {
         let ChangeCold {
             source,
+            way_policy,
             task: cold_task,
             repository,
             branch,
@@ -1526,6 +1542,7 @@ impl ChangeRow {
             behind_wait,
             room,
             source,
+            way_policy,
             kept,
             regate,
             ci_recheck,
@@ -2400,6 +2417,7 @@ pub enum Event {
         project: u32,
         task: u64,
         always: bool,
+        work_classes: Option<temper_protocol_reaches::Classes>,
         call: crate::DecidedCall,
     },
     MakingStarted {

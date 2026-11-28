@@ -152,6 +152,7 @@ pub enum Tool {
     /// Expand a goal in the run's words into one ordinary named delegation.
     Goal {
         words: Box<[u8]>,
+        recipe: Option<Box<[u8]>>,
         advisor: bool,
         agree: bool,
     },
@@ -284,6 +285,7 @@ pub enum FindingCall {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCall {
     pub words: Box<[u8]>,
+    pub recipe: Option<Box<[u8]>>,
     pub repository: Option<Box<[u8]>>,
     pub name: Option<Box<[u8]>>,
     pub landing: Option<ChangeLanding>,
@@ -294,6 +296,8 @@ pub struct ChangeCall {
     pub repairs: Option<skein_forge::api::Commit>,
     pub producer: Option<u32>,
     pub llm: ChangeLlm,
+    /// A standing role may not name this member, even with an empty object.
+    pub llm_present: bool,
 }
 
 /// A change's LLM choices by role (domain/agent/tools-change.md, 1; domain/forge/change/README.md, 1).
@@ -315,6 +319,7 @@ impl ChangeCall {
     pub fn words(words: Box<[u8]>, repository: Option<Box<[u8]>>) -> Self {
         Self {
             words,
+            recipe: None,
             repository,
             name: None,
             landing: None,
@@ -323,6 +328,7 @@ impl ChangeCall {
             after: Box::new([]),
             producer: None,
             llm: ChangeLlm::default(),
+            llm_present: false,
             questions: None,
             repairs: None,
         }

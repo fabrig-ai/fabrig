@@ -1,0 +1,205 @@
+//! The rule a change keeps from its work (temper/docs/design/domain/ways/README.md, 7).
+use alloc::boxed::Box;
+use jig_domain_tasks::{CharterRef, CharterScope, Executor};
+use temper_engine_domain_forge_change as change;
+
+use crate::{Touched, settings::RuleApproval};
+
+/// Bytes parameter carrying the resolved change text.
+pub const WAY_CHANGE: u32 = 21;
+
+/// A change's gates occupy a range disjoint from the floor's u32 numbers
+/// and from the follow check. An index names the gate within the recorded
+/// text, so a way gate and a defaults gate of one name are distinct.
+pub const WAY_GATE_FIRST: u64 = 1 << 32;
+
+/// The panel's synthetic scope for the rule of this change alone.
+pub const WAY_RULE_SCOPE: u32 = u32::MAX;
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChangeWay {
+    pub producer: Option<WayCharter>,
+    pub landing: WayRequirements,
+    pub gates: Box<[WayGate]>,
+    pub rules: Box<[WayPathRule]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WayRequirements {
+    pub ci: bool,
+    pub up_to_date: bool,
+    pub approvals: Box<[RuleApproval]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WayGate {
+    pub name: Box<[u8]>,
+    pub defaults: bool,
+    pub charter: WayCharter,
+    pub path_only: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WayPathRule {
+    pub patterns: Box<[Box<[u8]>]>,
+    pub landing: WayRequirements,
+    pub gates: Box<[Box<[u8]>]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum WayCharter {
+    Deployment(u32),
+    Project(Box<[u8]>),
+    Composed { way: Box<[u8]>, recipe: Box<[u8]> },
+}
+
+impl WayCharter {
+    /// Explicit project references are bound by jig to the task's charter set.
+    #[must_use]
+    pub fn delegate(&self, fallback: u32) -> (Executor, CharterScope, Option<CharterRef>) {
+        let (number, scope, reference) = match self {
+            Self::Deployment(number) => (*number, CharterScope::Deployment, None),
+            Self::Project(name) => (fallback, CharterScope::Project, Some(CharterRef::Project(name.clone()))),
+            Self::Composed { way, recipe } => (
+                fallback,
+                CharterScope::Project,
+                Some(CharterRef::Composed { way: way.clone(), recipe: recipe.clone() }),
+            ),
+        };
+        (Executor::Agent { charter: number }, scope, reference)
+    }
+}
+
+impl ChangeWay {
+    #[must_use]
+    pub fn gate(&self, number: u64) -> Option<&WayGate> {
+        let index = usize::try_from(number.checked_sub(WAY_GATE_FIRST)?).ok()?;
+        self.gates.get(index)
+    }
+
+    /// Add the defaults' coverage to a comparison's floor set coverage.
+    pub fn touch(&self, paths: &[Box<[u8]>], touched: &mut Touched) {
+        if !touched.whole {
+            return;
+        }
+        for (index, rule) in self.rules.iter().enumerate() {
+            if rule.touches(paths) {
+                touched.way_rules |= way_rule_bit(index);
+            }
+        }
+    }
+
+    /// The base rule is first; a defaults rule adds only at a covered comparison.
+    #[must_use]
+    pub fn requirements_at(&self, index: usize, touched: Touched) -> Option<&WayRequirements> {
+        let Some(path) = index.checked_sub(1) else { return Some(&self.landing) };
+        if !touched.covers_way_rule(path) {
+            return None;
+        }
+        Some(&self.rules.get(path)?.landing)
+    }
+
+    /// The first gate naming the floor's deployment judge may share its report.
+    /// The choice is stable across path selection; no two way gates share one ID.
+    #[must_use]
+    pub fn shared_gate(&self, reviewer: u32) -> Option<usize> {
+        for (index, gate) in self.gates.iter().enumerate() {
+            if gate.charter == WayCharter::Deployment(reviewer) {
+                return Some(index);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn covers_gate(&self, gate: &WayGate, touched: Touched) -> bool {
+        if !gate.path_only {
+            return true;
+        }
+        if gate.defaults {
+            for (index, rule) in self.rules.iter().enumerate() {
+                if touched.covers_way_rule(index) && rule.gates.contains(&gate.name) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+/// Bytes owned below the optional cold-row policy, including its box.
+pub(crate) fn owned_bytes(way: Option<&ChangeWay>) -> Option<u64> {
+    let Some(way) = way else { return Some(0) };
+    let mut size = u64::try_from(size_of_val(way))
+        .ok()?
+        .checked_add(u64::try_from(size_of_val(way.landing.approvals.as_ref())).ok()?)?
+        .checked_add(u64::try_from(size_of_val(way.gates.as_ref())).ok()?)?
+        .checked_add(u64::try_from(size_of_val(way.rules.as_ref())).ok()?)?;
+    if let Some(producer) = &way.producer {
+        size = size.checked_add(charter_bytes(producer)?)?;
+    }
+    for gate in &way.gates {
+        size = size.checked_add(skein_lib::len_u64(gate.name.len()))?.checked_add(charter_bytes(&gate.charter)?)?;
+    }
+    for rule in &way.rules {
+        size = size.checked_add(u64::try_from(size_of_val(rule.landing.approvals.as_ref())).ok()?)?;
+        for names in [&rule.patterns, &rule.gates] {
+            size = size.checked_add(u64::try_from(size_of_val(names.as_ref())).ok()?)?;
+            for name in names {
+                size = size.checked_add(skein_lib::len_u64(name.len()))?;
+            }
+        }
+    }
+    Some(size)
+}
+
+fn charter_bytes(charter: &WayCharter) -> Option<u64> {
+    match charter {
+        WayCharter::Deployment(_) => Some(0),
+        WayCharter::Project(name) => Some(skein_lib::len_u64(name.len())),
+        WayCharter::Composed { way, recipe } => {
+            skein_lib::len_u64(way.len()).checked_add(skein_lib::len_u64(recipe.len()))
+        }
+    }
+}
+
+impl WayPathRule {
+    fn touches(&self, paths: &[Box<[u8]>]) -> bool {
+        for pattern in &self.patterns {
+            for path in paths {
+                if temper_protocol_reaches::matches(pattern, path) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+impl Touched {
+    #[must_use]
+    pub fn covers_way_rule(self, index: usize) -> bool {
+        !self.whole || self.way_rules & way_rule_bit(index) != 0
+    }
+}
+
+fn way_rule_bit(index: usize) -> u8 {
+    let shift = u32::try_from(index).expect("the change text bounds defaults' rules");
+    1_u8.checked_shl(shift).expect("the change text holds at most eight defaults' rules")
+}
+
+#[must_use]
+pub fn way_gate_number(index: usize) -> u64 {
+    WAY_GATE_FIRST.checked_add(skein_lib::len_u64(index)).expect("bounded way gates")
+}
+
+#[must_use]
+pub fn way_gate(number: u64) -> change::Gate {
+    change::Gate {
+        number,
+        kind: change::GateKind::Agent,
+        blocking: true,
+        freshness: change::Freshness::Exact,
+        eager: false,
+    }
+}

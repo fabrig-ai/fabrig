@@ -300,7 +300,10 @@ pub(super) fn project_setting(
         tasks::Executor::Agent { charter: number },
         tasks::CharterScope::Project,
     ) {
-        Ok(Some(binding)) => (binding.charter, binding.scope),
+        Ok(Some(tasks::CharterBinding { charter, scope: tasks::CharterRef::Project(name) })) => (charter, name),
+        Ok(Some(tasks::CharterBinding { scope: tasks::CharterRef::Composed { .. }, .. })) => {
+            unreachable!("a settings read does not name a recipe")
+        }
         Ok(None) | Err(BindingFault::NotOffered) => return setting_value(core, setting, newest),
         Err(BindingFault::Project { name, .. }) => (number, name),
     };

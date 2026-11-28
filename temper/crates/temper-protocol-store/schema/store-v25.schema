@@ -192,7 +192,8 @@ record MergeChange { merge: fixed 32 }
 record LandedChange { merge: fixed 32 since: u64 }
 record NoChange { words: bytes 65536 }
 record Preparing { from: fixed 32 main: fixed 32 ready_since: u64 }
-record Judgement { landing: u64 round: u16 pull: u64 branch: bytes 4096 base: bytes 4096 prefix: fixed 32 }
+record JudgedPaths { floor: u8 way: u8 }
+record Judgement { rule_paths: option JudgedPaths = none landing: u64 round: u16 pull: u64 branch: bytes 4096 base: bytes 4096 prefix: fixed 32 }
 record Judging { head: fixed 32 ready_since: u64 target: Judgement asked: list 1024 u64 }
 enum ChangeLive { producing: Producing, opening: Producing, recreating: ChangeHead, reopening: Reopening, checking: ChangeHead, gating: Gating, queued: ReadyHead, first: ReadyHead, updating: Updating, resolving: Resolving, repairing: Repairing, landing: ChangeHead, landed: LandedChange, ended, cancelling_gates: ChangeHead, ready: ReadyHead, preparing: Preparing, no_change: NoChange, red: LandedChange, cleared: MergeChange, uncleared: MergeChange, waiting_producer: WaitingProducer, judging: Judging, taking: Producing }
 record ChangeJudged { head: fixed 32 spec: u64 }
@@ -278,7 +279,12 @@ record UnderPrefix { owner: bytes 1024 name: bytes 1024 prefix: bytes 1024 }
 record NamePast { bound: u32 }
 enum OpenRefusal { several: SeveralRepositories, no_repository, not_a_repository, under_prefix: UnderPrefix, name_past: NamePast }
 record OpenRefused { reason: OpenRefusal }
-enum ApplicationOutcome { adopted: ApplicationAdopted, core_refused: CoreRefused, forge_refused: ForgeRefused, make_kept, make_refused: MakeRefused, follow: FollowOutcome, opened: Opened, open_refused: OpenRefused }
+record WorkStarted { task: u64 = 0 way: text 32 = "" source: text 256 = "" ignored: list 3 text 4608 = [] }
+record WorkRefused { words: text 4608 = "" }
+record WorkMoved { revision: u64 = 0 }
+enum WorkOutcome { started: WorkStarted, refused: WorkRefused, unread, moved: WorkMoved }
+record WorkAnswer { outcome: WorkOutcome = unread }
+enum ApplicationOutcome { adopted: ApplicationAdopted, core_refused: CoreRefused, forge_refused: ForgeRefused, make_kept, make_refused: MakeRefused, follow: FollowOutcome, opened: Opened, open_refused: OpenRefused, work: WorkAnswer }
 record Application { token: u64 until: u64 outcome: ApplicationOutcome }
 # Family 16: each forge's writer, before restored effects (protocol/store.md, 2).
 record ForgeWriter { forge: u16 author: u64 }
@@ -593,7 +599,15 @@ record TaskRelease { revision: u64 at: u64 measured: bool = false }
 record FindingsTopic { project: u32 }
 enum Topic { landings: LandingsTopic, ci: CiTopic, pull: NumberTopic, participation: NumberTopic, findings: FindingsTopic }
 record ChangeSource { branch: bytes 4096 at: option fixed 32 }
-record ChangeCold { person: option u64 = none goal_title: option bytes 256 = none draft: option bytes 256 = none milestone: option u64 = none source: option ChangeSource = none goal: option u64 task: u64 repository: Repository branch: bytes 4096 base: bytes 4096 title: bytes 1048576 body: bytes 1048576 base_repair: bool producing_charter: u32 review_charter: u32 producing_llm: option LlmChoice review_llm: option LlmChoice report: bytes 1048576 repairs: option fixed 32 follows: option ChangeFollows catch_up: option fixed 32 close: option bytes 16384 }
+record WayDeployment { number: u32 }
+record WayProject { name: bytes 64 }
+record WayComposed { way: bytes 64 recipe: bytes 64 }
+enum WayCharter { deployment: WayDeployment, project: WayProject, composed: WayComposed }
+record WayRequirements { ci: bool up_to_date: bool approvals: list 4 RuleApproval }
+record WayGate { name: bytes 64 defaults: bool charter: WayCharter path_only: bool }
+record WayPathRule { patterns: list 36 bytes 80 landing: WayRequirements gates: list 17 bytes 64 }
+record ChangeWay { producer: option WayCharter landing: WayRequirements gates: list 17 WayGate rules: list 8 WayPathRule }
+record ChangeCold { way_policy: option ChangeWay = none person: option u64 = none goal_title: option bytes 256 = none draft: option bytes 256 = none milestone: option u64 = none source: option ChangeSource = none goal: option u64 task: u64 repository: Repository branch: bytes 4096 base: bytes 4096 title: bytes 1048576 body: bytes 1048576 base_repair: bool producing_charter: u32 review_charter: u32 producing_llm: option LlmChoice review_llm: option LlmChoice report: bytes 1048576 repairs: option fixed 32 follows: option ChangeFollows catch_up: option fixed 32 close: option bytes 16384 }
 record Regate { receipt: ReceiptKey run: u64 taken: option u64 = none }
 record CloseRefused { counts: option fixed 32 }
 enum CloseOutdated { window ancestry }

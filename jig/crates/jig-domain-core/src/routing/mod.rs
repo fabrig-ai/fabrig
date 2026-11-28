@@ -615,6 +615,13 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             digest,
             *change,
         ),
+        Event::MoveRecipes { root, recipes } => {
+            let mut child = Queue::uncapped();
+            let result = core.tasks.move_recipes(&env.with(env.limits.tasks), root, recipes, &mut child);
+            let mut out = tag_task_outputs(core, env, child);
+            out.push(Request::Now(Box::new(crate::Now::RecipesMoved { root, result })));
+            out
+        }
         Event::ProjectCharters(set) => core.take_project_charters(&env.limits, set),
         Event::SettingsCommit { room } => core.commit_restored_settings(env, room.saturating_sub(1)),
         Event::Settling => {

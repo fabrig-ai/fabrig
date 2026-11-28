@@ -4,6 +4,16 @@ use super::light_rules::{change_row, pushed_path_change_in, pushed_path_change_w
 use super::*;
 use temper_engine_domain_forge_change::{Repair, State};
 
+// Exercise sign-off on a method that passes the judgement (temper/docs/design/protocol/way-file.md, 2 and 9).
+const METHOD: &[(&[u8], &[u8])] = &[
+    (b".temper/ways.toml", b"offer = ['pair']\n"),
+    (
+        b".temper/ways/pair.toml",
+        b"headline = 'Plan a change'\nstart = 'plan'\n[tasks.plan]\nexecutor = { agent = 'planner' }\n",
+    ),
+    (b".temper/charters/planner.md", b"+++\nsettings = 'implementer'\n+++\nPlan the change.\n"),
+];
+
 fn world() -> World {
     let mut world = World::configured_limits(true, true, true, 1000, Gate::default(), None, StoryLimits::default())
         .with_landing_deployment(Box::new([engine::LandingRule {
@@ -21,6 +31,8 @@ fn world() -> World {
             approvals: Box::new([]),
         }]))
         .with_settings_owner_configured(&forge_top::user_key(1, 7), |config| {
+            let implementer = config.core.defaults.charters.iter_mut().find(|charter| charter.number == 2);
+            implementer.expect("world's producer charter").name = Some(b"implementer".as_slice().into());
             temper_engine_domain_world::oracle::config::landing(config, 1).temper_dir_sign_off = true;
             for stock in &mut config.kinds_stock {
                 if stock.kind == 4 && stock.scope == 1 {
@@ -93,12 +105,7 @@ fn assert_probe_and_updated_method(
 #[test]
 fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() {
     for old_review in [None, Some(raw::Verdict::RequestChanges), Some(raw::Verdict::Approve)] {
-        let (mut world, task, original, base) = pushed_path_change_in(
-            world(),
-            false,
-            b"main",
-            &[(b".temper/ways.toml", b"offer = [\"pair\"]\n"), (b".temper/ways/pair.toml", b"format = 1\n")],
-        );
+        let (mut world, task, original, base) = pushed_path_change_in(world(), false, b"main", METHOD);
         if let Some(verdict) = old_review {
             for _ in 0..200 {
                 if change_row(&world, task).pull.is_some() {

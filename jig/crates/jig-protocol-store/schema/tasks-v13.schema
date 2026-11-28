@@ -98,12 +98,37 @@ record Flags { conversation: bool listed: bool retention: Retention ended_by: En
 record DeadlineSpan { value: duration }
 enum Deadline { named, span: DeadlineSpan }
 enum CharterScope { project, deployment }
+# Work recipes (domain/tasks/recipes.md, 2 and 7).
+record CharterProject { value: bytes 32 }
+record CharterComposed { way: bytes 32 recipe: bytes 32 }
+enum CharterRef { project: CharterProject, composed: CharterComposed }
+record RecipeDeployment { value: u32 }
+record RecipeProject { value: bytes 32 }
+enum RecipeCharter { deployment: RecipeDeployment, project: RecipeProject, composed }
+record RecipeAgent { value: RecipeCharter }
+enum RecipeExecutor { agent: RecipeAgent, procedure: Procedure, person: PersonExecutor }
+record RecipeAmount { value: u64 }
+record RecipeAllowance { cap: option u64 }
+enum RecipeBudget { amount: RecipeAmount, as_allowed: RecipeAllowance, given }
+enum RecipeDeadline { none, span: DeadlineSpan, given }
+record RecipeSymbol { connector: u16 symbol: u16 }
+record RecipeTemplate { executor: RecipeExecutor contract: Contract shallower: u32 budget: RecipeBudget deadline: RecipeDeadline tracked: option u32 flags: Flags label: u32 grace: option duration llm: option LlmChoice resources: list 32 RecipeSymbol wake: option WakePolicy }
+record RecipeEdge { recipe: bytes 32 at_most: option u32 }
+record Recipe { name: bytes 32 template: RecipeTemplate delegates: list 8 RecipeEdge gathers: option bytes 32 parameters: list 64 Parameter }
+record Recipes { name: bytes 32 source: bytes 256 revision: u64 parameters: list 64 Parameter recipes: list 8 Recipe }
+record RecipeCount { recipe: bytes 32 made: u32 }
+record WorkRecord { root: u64 project: u32 charters: u64 start: bytes 32 recipes: Recipes }
+record WorkStamp { work: u64 recipe: option bytes 32 counts: list 8192 RecipeCount }
 record Member { deadline: Deadline
     label: u32 flags: Flags
     number: u64 project: u32 executor: Executor llm: option LlmChoice spec: Spec contract: Contract
     authority: Authority numbers: Numbers funder: Funder
     dependencies: list 64 Number holdings: list 64 Holding wake: WakePolicy tracked: option u32
     charter_scope: CharterScope = project
+    recipe: option bytes 32 = none
+    recipes: option Recipes = none
+    symbols: list 32 RecipeSymbol = []
+    charter: option CharterRef = none
 }
 record RecurringTemplate { key: u32 batch: bytes 67108864 pieces Member overlap: RecurringOverlap }
 record Creation { member: Member recurring: option RecurringTemplate }
@@ -303,6 +328,7 @@ record TaskHistory {
     retry_notice: option RetryNotice
     ended_at: option u64
     revision: u64
+    composed_scope: option CharterComposed = none
 }
 record TaskRun {
     milestone: u64
@@ -384,7 +410,7 @@ record Talk { party: u64 opened: u64 last: u64 }
 record Session { first: u64 reasons: u32 last: u64 }
 record BeforeTalk { activation_open: bool session: option Session closer: option u64 history: TaskHistory run: TaskRun definition: TaskDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 words_woken: u64 = 0 held_since: option u64 = none }
 record Concluded { by: u64 at: u64 }
-record TaskRecord { record: BeforeTalk talk: option Talk concluded: option Concluded = none }
+record TaskRecord { record: BeforeTalk talk: option Talk concluded: option Concluded = none work: option WorkStamp = none }
 record HotHistory {
     last_activity: u64
     ended_below: Endings
@@ -406,6 +432,7 @@ record HotHistory {
     retry_notice: option RetryNotice
     ended_at: option u64
     revision: u64
+    composed_scope: option CharterComposed = none
 }
 record HotDefinition {
     label: u32 flags: Flags
@@ -425,7 +452,7 @@ record HotDefinition {
     waiting_on: list 64 Number
     added: list 64 Added
 }
-record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none }
+record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none }
 record LiveCold { spec: Spec contract: Contract authority: Authority instructions: option bytes 524288 }
 record EndedByParty { party: u64 label: u32 ended_at: u64 task: u64 }
 record EndedByProject { project: u32 label: u32 ended_at: u64 task: u64 }
@@ -453,7 +480,7 @@ record TaskSummary {
 enum RetentionStage { turns, record, summary, forgotten, proposal }
 record RetentionRow { stage: RetentionStage since: u64 number: u64 }
 
-enum Value { ledger: FundingRecord, closed_ledger: FundingRecord, writer: WriterSlot, pool: PoolSlots, history: boxed History, person_proposal: PersonProposal, decided_proposal: PersonProposal, activity: ActivityLine, ended: BeforeTalk, stub: Stub, update: Update, result: ResultRow, ended_delegate: Edge, delegate: Edge, ended_by_party: EndedByParty, ended_by_project: EndedByProject, placed_hold: PlacedHold, ended_talk: TaskRecord, attempt: AttemptRow, hold: HoldRow, live_hot: LiveHot, live_cold: LiveCold, summary: boxed TaskSummary, retention: RetentionRow }
+enum Value { ledger: FundingRecord, closed_ledger: FundingRecord, writer: WriterSlot, pool: PoolSlots, history: boxed History, person_proposal: PersonProposal, decided_proposal: PersonProposal, activity: ActivityLine, ended: BeforeTalk, stub: Stub, update: Update, result: ResultRow, ended_delegate: Edge, delegate: Edge, ended_by_party: EndedByParty, ended_by_project: EndedByProject, placed_hold: PlacedHold, ended_talk: TaskRecord, attempt: AttemptRow, hold: HoldRow, live_hot: LiveHot, live_cold: LiveCold, summary: boxed TaskSummary, retention: RetentionRow, work: boxed WorkRecord }
 record ModelName { value: text 4096 }
 versioned record Row { value: Value models: list 64 ModelName }
 record CapacityActionBatch { first: option u64 members: u32 }
@@ -501,7 +528,7 @@ record TalkOpen { party: u64 }
 record RefusalConcluded { at: u64 }
 record RefusalQuestionAnswered { question: u64 by: QuestionAnswerer }
 enum Refusal { goals, grace, unproposable, person_revision: RefusalPersonRevision, resource_unavailable, not_ready, unknown, busy, duplicate, empty, batch, live, project, tree, depth, delegates, reference, subscription, dependencies, circle: RefusalCircle, executor, spec, contract, authority_shape, inputs, state, attempt, live_delegates, restore, read, turn, funding, hold_kind, hold_taken, holds, llm: RefusalLlm, account: RefusalAccount, dependency_ended: RefusalDependencyEnded, kept, placed: RefusalPlaced, hold_owner: RefusalHoldOwner, hold_revision: RefusalHoldRevision, kept_question: AnswerMessage, person_answers: AnswerMessage, not_standing, talk_open: TalkOpen, no_talk, concluded: RefusalConcluded, unreported, question_answered: RefusalQuestionAnswered }
-versioned record TaskProblem { task: option u64 why: Refusal blocked_by: option list 8192 Number capacity: option Capacity }
+versioned record TaskProblem { task: option u64 why: Refusal blocked_by: option list 8192 Number capacity: option Capacity recipe: option bytes 256 = none }
 record ResultFollowupsDelegates { value: bytes 67108864 pieces Creation }
 record ResultFollowupsProposal { value: Proposal }
 enum ResultFollowups { delegates: ResultFollowupsDelegates, proposal: boxed ResultFollowupsProposal }

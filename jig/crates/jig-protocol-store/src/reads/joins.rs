@@ -13,6 +13,7 @@ pub(super) fn as_task(value: &core::Record) -> Option<&tasks::TaskRecord> {
             tasks::Stored::PlacedHold(_)
             | tasks::Stored::Summary(_)
             | tasks::Stored::Retention(_)
+            | tasks::Stored::Work(_)
             | tasks::Stored::LiveCold { .. }
             | tasks::Stored::Stub(_)
             | tasks::Stored::Ledger(_)

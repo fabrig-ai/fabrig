@@ -97,6 +97,19 @@ pub(super) fn encode_ended_task(
 }
 
 fn encode_task_from_label(value: &jig_client::contract::Task, out: &mut Encoder, budget: &mut super::Cut) {
+    if let (Some(way), Some(recipe)) = (&value.recipes, &value.recipe) {
+        out.key(b"way");
+        out.object_start();
+        out.key(b"name");
+        out.string(&way.name);
+        out.key(b"source");
+        out.string(&way.source);
+        out.key(b"revision");
+        out.unsigned(way.revision);
+        out.object_end();
+        out.key(b"recipe");
+        out.string(recipe);
+    }
     out.key(b"label");
     out.unsigned(u64::from(value.label));
     out.key(b"flags");

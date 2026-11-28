@@ -18,6 +18,7 @@ mod landing_views;
 mod milestones;
 mod refusals;
 mod ways;
+mod work;
 pub(crate) use findings::{finding_blame_act_to_domain, finding_blame_to_record};
 pub(crate) use history::{history_cursor_to_domain, history_cursor_to_record, priority_to_record};
 pub(crate) use landing_views::{prefix_gate_to_record, train_to_record};
@@ -95,6 +96,28 @@ pub fn to_root(
                 }
             };
             let request = match request {
+                w::Request::StartWork(value) => {
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::StartWork(Box::new(work::start(value))),
+                    }));
+                }
+                w::Request::MoveWork(value) => {
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::MoveWork { task: value.task },
+                    }));
+                }
                 w::Request::Checkpoint => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
                         scope,
@@ -238,6 +261,8 @@ pub fn to_root(
                         | w::Request::Reachable(_)
                         | w::Request::FollowAct(_)
                         | w::Request::OpenChange(_)
+                        | w::Request::StartWork(_)
+                        | w::Request::MoveWork(_)
                         | w::Request::TierAct(_)
                         | w::Request::Adopt(_)
                         | w::Request::SetUp(_)
@@ -539,6 +564,13 @@ pub fn to_root(
                     w::Read::History(read) => {
                         if scope == jig_domain_people::ApplicationScope::Project(read.project) {
                             forge_settings_query(w::Read::History(read))
+                        } else {
+                            None
+                        }
+                    }
+                    w::Read::Ways(read) => {
+                        if scope == jig_domain_people::ApplicationScope::Project(read.project) {
+                            forge_settings_query(w::Read::Ways(read))
                         } else {
                             None
                         }
@@ -885,6 +917,10 @@ pub fn answer(
 ) -> Option<Box<[u8]>> {
     let outcome = match outcome {
         Some(root::ApplicationAnswer::Checkpoint(value)) => checkpoints::answer(value, limits)?,
+        Some(
+            root::ApplicationAnswer::Work(value)
+            | root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::Work(value)),
+        ) => work::answer(value, limits)?,
         Some(root::ApplicationAnswer::Reachable(forge::ReachableAnswer::Page(page))) => {
             if page.rows.len() > skein_lib::usize_of(limits.page_rows) {
                 return None;
@@ -1586,6 +1622,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             record.encode(limits).ok()
         }
         root::ForgeReadAnswer::History(value) => history::answer(value, limits),
+        root::ForgeReadAnswer::Ways(value) => work::ways(*value, limits),
         root::ForgeReadAnswer::Milestone(value) => milestones::answer(value, limits),
         root::ForgeReadAnswer::Finding(value) => findings::read_answer(value, limits),
         root::ForgeReadAnswer::View(view) => ways::view_answer(&view, limits),
@@ -1623,6 +1660,7 @@ fn forge_settings_query(read: w::Read) -> Option<root::ForgeRead> {
     match read {
         w::Read::Limits(value) => Some(root::ForgeRead::Limits { after: value.after }),
         w::Read::LimitHolds(value) => Some(root::ForgeRead::LimitHolds { after: value.after }),
+        w::Read::Ways(value) => Some(root::ForgeRead::Ways { project: value.project }),
         w::Read::History(value) => Some(root::ForgeRead::History(history::query(value)?)),
         w::Read::Finding(value) => Some(root::ForgeRead::Finding { project: value.project, number: value.number }),
         w::Read::Milestone(value) => Some(root::ForgeRead::Milestone { project: value.project, task: value.task }),

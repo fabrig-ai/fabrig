@@ -3876,6 +3876,7 @@ fn a_closers_selection_progress_round_trips_with_its_owned_bytes() {
 fn prefix_judgement_and_candidate_failure_snapshots_survive_the_store() {
     use temper_engine_domain_forge_change::{Judgement, Repair, State};
     let target = Judgement {
+        rule_paths: None,
         landing: 81,
         round: 3,
         pull: 17,
@@ -4279,6 +4280,7 @@ fn a_pending_merge_job_end_and_its_readback_marker_round_trip() {
 
 #[test]
 fn change_parts_round_trip_agree_with_keys_and_join_the_generated_rows() {
+    use forge::change_way::{ChangeWay, WayCharter, WayGate, WayPathRule, WayRequirements};
     use skein_lib::Rng;
     let bounds = crate::bounds(&fixtures::LIMITS, 8192).unwrap();
     let mut random = Rng::new(0x12_2f_30);
@@ -4293,6 +4295,35 @@ fn change_parts_round_trip_agree_with_keys_and_join_the_generated_rows() {
         row.priority =
             i32::from_be_bytes(u32::try_from(random.next_u64() & u64::from(u32::MAX)).unwrap().to_be_bytes());
         row.body = Box::new([42; 6144]);
+        if row.task & 2 != 0 {
+            let landing = WayRequirements {
+                ci: true,
+                up_to_date: false,
+                approvals: Box::new([forge::settings::RuleApproval {
+                    role: 0,
+                    people: 1,
+                    freshness: forge::JudgeFreshness::Exact,
+                }]),
+            };
+            row.way_policy = Some(Box::new(ChangeWay {
+                producer: Some(WayCharter::Project(b"implementer".as_slice().into())),
+                landing: landing.clone(),
+                gates: Box::new([WayGate {
+                    name: b"review".as_slice().into(),
+                    defaults: true,
+                    path_only: true,
+                    charter: WayCharter::Composed {
+                        way: b"test".as_slice().into(),
+                        recipe: b"review".as_slice().into(),
+                    },
+                }]),
+                rules: Box::new([WayPathRule {
+                    patterns: Box::new([b"docs/**".as_slice().into()]),
+                    landing,
+                    gates: Box::new([b"review".as_slice().into()]),
+                }]),
+            }));
+        }
         if row.task & 1 != 0 {
             use jig_domain_tasks::{LlmChoice, ModelEffort};
             use temper_engine_domain_forge_change::{Early, Open, Stands, StartedFrom};

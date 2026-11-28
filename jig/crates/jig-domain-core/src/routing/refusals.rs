@@ -27,7 +27,10 @@ pub(crate) fn person_message_refusal(core: &Core, problem: tasks::Problem) -> pe
 
 #[expect(clippy::too_many_lines, reason = "total task refusal translation preserves each party answer")]
 fn task_answer(core: &Core, problem: tasks::Problem) -> people::Outcome {
-    let tasks::Problem { task, why, blocked_by, capacity } = problem;
+    let tasks::Problem { task, why, blocked_by, capacity, recipe } = problem;
+    if let Some(words) = recipe {
+        return people::Outcome::Refused(people::Refusal::Recipe { words });
+    }
     if let Some(capacity) = capacity
         && let Some(which) = placed_limit(capacity.cause)
     {

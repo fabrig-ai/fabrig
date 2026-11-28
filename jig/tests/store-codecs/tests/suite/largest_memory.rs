@@ -105,7 +105,13 @@ fn largest_roots_stay_within_decoded_bounds() {
     );
     // QuestionAnswerer now reaches Number64 as an ordinary record, so it
     // is not a schema root. Keep checking its standalone decoder's bound.
-    people_number64();
+    let limits = jig_protocol_store::people_v17::CEILINGS;
+    embedded::<jig_protocol_store::people_v17::Number64>(
+        jig_protocol_store::STORE_FAMILIES[5].current,
+        "Number64",
+        &limits,
+        limits.values().as_slice(),
+    );
     family!(
         CAP,
         jig_protocol_store::STORE_FAMILIES.get(8).expect("store family").current,
@@ -128,7 +134,6 @@ fn largest_roots_stay_within_decoded_bounds() {
         jig_protocol_store::STORE_FAMILIES.get(4).expect("store family").current,
         jig_protocol_store::tasks_v13,
         roots [
-            Parameter,
             PartSegment,
             FieldRule,
             Grant,
@@ -143,28 +148,36 @@ fn largest_roots_stay_within_decoded_bounds() {
             ChangeRecord,
         ]
     );
+    // Recipes now reach Parameter directly, but it is also decoded from pieces.
+    let limits = jig_protocol_store::tasks_v13::CEILINGS;
+    embedded::<jig_protocol_store::tasks_v13::Parameter>(
+        jig_protocol_store::STORE_FAMILIES[4].current,
+        "Parameter",
+        &limits,
+        limits.values().as_slice(),
+    );
 }
 
-fn people_number64() {
-    use jig_protocol_store::people_v17 as codec;
-    let schema = &skein_codegen::values(jig_protocol_store::STORE_FAMILIES[5].current).schema;
-    let limits = codec::CEILINGS;
-    let variants = skein_codegen::largest_variants(schema, "Number64", limits.values().as_slice())
-        .expect("largest embedded Number64");
-    let [bytes] = variants.as_slice() else { panic!("one Number64 encoding") };
-    let length = u64::try_from(bytes.len()).expect("length fits");
-    assert_eq!(codec::Number64::encoded_bound(&limits), Some(length));
-    assert!(length <= CAP);
-    let bound = codec::Number64::decoded_bound(&limits).expect("decoded bound");
-    let mut reader = skein_lib::Reader::new(bytes);
-    let meter = skein_heap::Meter::new();
-    meter.start();
-    let value = codec::Number64::decode(&limits, &mut reader);
-    let measured = meter.end();
-    let value = value.expect("embedded Number64 decodes");
-    assert!(reader.is_empty());
-    assert!(measured.peak() <= bound);
-    assert_eq!(u64::from(value.measure(&limits).expect("measured")), length);
-    assert_eq!(value.encode(&limits).expect("round trip").as_ref(), bytes.as_slice());
-    assert_eq!(meter.held(), 0);
+fn embedded<R: Record>(text: &'static str, root: &str, limits: &R::Limits, figures: &[u32]) {
+    let schema = &skein_codegen::values(text).schema;
+    let variants = skein_codegen::largest_variants(schema, root, figures).expect("largest embedded values");
+    let longest = variants.iter().map(|bytes| u64::try_from(bytes.len()).expect("length fits")).max();
+    assert_eq!(R::encoded_bound(limits), longest, "{root}");
+    assert!(longest.expect("a value") <= CAP, "{root}");
+    let bound = R::decoded_bound(limits).expect("decoded bound");
+    for bytes in variants {
+        let mut reader = skein_lib::Reader::new(&bytes);
+        let meter = skein_heap::Meter::new();
+        meter.start();
+        let value = R::decode(limits, &mut reader);
+        let measured = meter.end();
+        let value = value.unwrap_or_else(|why| panic!("embedded {root} decodes: {why:?}"));
+        assert!(reader.is_empty(), "{root}");
+        assert!(measured.peak() <= bound, "{root}");
+        let length = usize::try_from(value.measure(limits).expect("measured")).expect("u32 fits usize");
+        assert_eq!(length, bytes.len(), "{root}");
+        assert_eq!(value.encode(limits).expect("round trip").as_ref(), bytes.as_slice(), "{root}");
+        drop(value);
+        assert_eq!(meter.held(), 0, "{root}");
+    }
 }

@@ -141,13 +141,25 @@ pub(crate) fn start_closer_step(
         }
         c::Decision::Check => {
             row.closer = stepped.closer;
+            let base = match landing(domain, env, goal, &repository) {
+                Ok(landing) => landing.base,
+                Err(why) => {
+                    let words = match why {
+                        super::ChangeRefused::Words(words) => words,
+                        super::ChangeRefused::Refusal(_) => short_words(Short::Terms),
+                    };
+                    let decision = super::holds::decision(domain, env, task, words);
+                    submit(domain, env, row, decision, Some(forge::CloserPark::DelegateOrHeld));
+                    return;
+                }
+            };
             domain.work.push(Work::Forge(forge::Event::Closer { row }));
             domain.work.push(Work::Forge(forge::Event::CheckCloser {
                 task,
                 step: procedure_step,
                 repository: repository.provider,
                 branch: branch.expect("only a held goal branch asks containment"),
-                base: repository.landing.clone(),
+                base,
             }));
             return;
         }
@@ -776,20 +788,12 @@ fn delegate(
             (c::Step::Close, super::chat_change(domain, env, &origin, &change, repository, branch.into(), None, spend))
         }
         c::Step::Land => {
+            let landing = landing(domain, env, row.goal, repository).or(Err(Short::Terms))?;
             let change = questions_up(landing_words(goal_words));
-            (
-                c::Step::Land,
-                super::chat_change(
-                    domain,
-                    env,
-                    &origin,
-                    &change,
-                    repository,
-                    repository.landing.clone(),
-                    Some(branch.into()),
-                    spend,
-                ),
-            )
+            let branch = super::HandedBranch { name: branch.into(), change_text: landing.text };
+            let draft =
+                super::chat_change(domain, env, &origin, &change, repository, landing.base, Some(branch), spend);
+            (c::Step::Land, draft)
         }
         c::Step::CatchUp => {
             let close = catch_up::last_close(domain, row).expect("a catch-up follows an outdated close");
@@ -809,8 +813,9 @@ fn delegate(
     for kind in &delegate.authority.delegation.kinds {
         kinds.push(*kind).expect("uncapped executor list");
     }
-    if context.authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::CLOSE_KIND)) {
-        kinds.push(tasks::AuthorityExecutor::Job(forge::CLOSE_KIND)).expect("uncapped executor list");
+    let close = tasks::AuthorityExecutor::Job(forge::CLOSE_KIND);
+    if context.authority.delegation.kinds.contains(&close) && !kinds.as_slice().contains(&close) {
+        kinds.push(close).expect("uncapped executor list");
     }
     delegate.authority.delegation.kinds = kinds.into_boxed();
     if step == c::Step::Close {
@@ -826,6 +831,39 @@ fn delegate(
         delegate.spec.parameters = expanded.into_boxed();
     }
     Ok(delegate)
+}
+
+struct BranchLanding<'a> {
+    base: Box<[u8]>,
+    text: Option<&'a [u8]>,
+}
+
+/// The goal owns the branch and its recipe. The closer itself is off the way's edges.
+fn landing<'a>(
+    domain: &'a Domain,
+    env: &Env<Limits>,
+    goal: u64,
+    repository: &forge::Repository,
+) -> Result<BranchLanding<'a>, super::ChangeRefused> {
+    let row = domain.tasks().task(goal).ok_or(super::ChangeRefused::Refusal(tasks::Refusal::Unknown))?;
+    if let Some(work) = domain.tasks().work(goal)
+        && let Some(name) = row.recipe.as_deref()
+        && let Some(recipe) = work.named(name)
+        && let Some(text) =
+            super::work_change::change_text(&recipe.parameters, temper_engine_domain_ways::RECIPE_CHANGE)
+    {
+        let Ok(landing) = temper_protocol_temper_dir::read_change(text) else {
+            return Err(super::ChangeRefused::Refusal(tasks::Refusal::Spec));
+        };
+        let parent = match row.requester {
+            tasks::Party::Task(parent) => Some(parent),
+            tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
+        };
+        let base = super::work_change::destination(domain, env, parent, repository, landing.into)?;
+        Ok(BranchLanding { base, text: Some(text) })
+    } else {
+        Ok(BranchLanding { base: repository.landing.clone(), text: None })
+    }
 }
 
 fn questions_up(words: Box<[u8]>) -> crate::ChangeCall {

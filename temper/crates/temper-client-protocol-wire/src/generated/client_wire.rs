@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x46, 0x02, 0x41, 0xcd, 0xa1, 0xe4, 0x34, 0xe3, 0xad, 0x8f, 0x41, 0xd7, 0xc8, 0x0f, 0xe3, 0x78, 0x26, 0x60, 0x1b,
-    0x1a, 0x9a, 0x34, 0xf5, 0xf4, 0x5d, 0xf5, 0x3e, 0x14, 0xfa, 0x81, 0xbc, 0xf9,
+    0x63, 0x2f, 0xda, 0x79, 0x29, 0xac, 0x6b, 0xbe, 0xd6, 0x2d, 0x96, 0x1f, 0xd7, 0x24, 0xbc, 0xa9, 0x40, 0x04, 0x31,
+    0x5b, 0x25, 0xe8, 0x40, 0x42, 0xd7, 0xec, 0x99, 0xd6, 0x7c, 0x57, 0x76, 0xfa,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -110,6 +110,18 @@ pub struct Limits {
     pub under_prefix_owner: u32,
     pub under_prefix_name: u32,
     pub under_prefix_prefix: u32,
+    pub work_llm_model_some: u32,
+    pub work_llm_effort_some: u32,
+    pub work_llm_speed_some: u32,
+    pub start_work_way_some: u32,
+    pub start_work_words: u32,
+    pub start_work_approvals_some: u32,
+    pub start_work_after: u32,
+    pub started_way: u32,
+    pub started_source: u32,
+    pub started_ignored: u32,
+    pub started_ignored_item: u32,
+    pub work_refused_words: u32,
     pub group_failed_why: u32,
     pub set_up_failed_why: u32,
     pub connected_login: u32,
@@ -188,6 +200,12 @@ pub struct Limits {
     pub limits_answer_next_some: u32,
     pub limit_hold_limit: u32,
     pub limit_holds_answer_rows: u32,
+    pub own_ways_source: u32,
+    pub offered_way_name: u32,
+    pub offered_way_headline: u32,
+    pub offered_way_line_some: u32,
+    pub ways_refused_some: u32,
+    pub ways_offered: u32,
     pub playground_answer_owner: u32,
     pub playground_answer_name: u32,
     pub playground_answer_cues: u32,
@@ -440,6 +458,18 @@ pub const CEILINGS: Limits = Limits {
     under_prefix_owner: 1_024,
     under_prefix_name: 1_024,
     under_prefix_prefix: 1_024,
+    work_llm_model_some: 4_096,
+    work_llm_effort_some: 32,
+    work_llm_speed_some: 32,
+    start_work_way_some: 32,
+    start_work_words: 16_384,
+    start_work_approvals_some: 4,
+    start_work_after: 32,
+    started_way: 32,
+    started_source: 256,
+    started_ignored: 3,
+    started_ignored_item: 4_608,
+    work_refused_words: 4_608,
     group_failed_why: 256,
     set_up_failed_why: 256,
     connected_login: 1_024,
@@ -518,6 +548,12 @@ pub const CEILINGS: Limits = Limits {
     limits_answer_next_some: 64,
     limit_hold_limit: 64,
     limit_holds_answer_rows: 32,
+    own_ways_source: 256,
+    offered_way_name: 32,
+    offered_way_headline: 120,
+    offered_way_line_some: 480,
+    ways_refused_some: 1_024,
+    ways_offered: 64,
     playground_answer_owner: 1_024,
     playground_answer_name: 1_024,
     playground_answer_cues: 8,
@@ -770,6 +806,18 @@ pub const LIMIT_NAMES: &[&str] = &[
     "under_prefix_owner",
     "under_prefix_name",
     "under_prefix_prefix",
+    "work_llm_model_some",
+    "work_llm_effort_some",
+    "work_llm_speed_some",
+    "start_work_way_some",
+    "start_work_words",
+    "start_work_approvals_some",
+    "start_work_after",
+    "started_way",
+    "started_source",
+    "started_ignored",
+    "started_ignored_item",
+    "work_refused_words",
     "group_failed_why",
     "set_up_failed_why",
     "connected_login",
@@ -848,6 +896,12 @@ pub const LIMIT_NAMES: &[&str] = &[
     "limits_answer_next_some",
     "limit_hold_limit",
     "limit_holds_answer_rows",
+    "own_ways_source",
+    "offered_way_name",
+    "offered_way_headline",
+    "offered_way_line_some",
+    "ways_refused_some",
+    "ways_offered",
     "playground_answer_owner",
     "playground_answer_name",
     "playground_answer_cues",
@@ -1104,6 +1158,18 @@ impl Limits {
             self.under_prefix_owner,
             self.under_prefix_name,
             self.under_prefix_prefix,
+            self.work_llm_model_some,
+            self.work_llm_effort_some,
+            self.work_llm_speed_some,
+            self.start_work_way_some,
+            self.start_work_words,
+            self.start_work_approvals_some,
+            self.start_work_after,
+            self.started_way,
+            self.started_source,
+            self.started_ignored,
+            self.started_ignored_item,
+            self.work_refused_words,
             self.group_failed_why,
             self.set_up_failed_why,
             self.connected_login,
@@ -1182,6 +1248,12 @@ impl Limits {
             self.limits_answer_next_some,
             self.limit_hold_limit,
             self.limit_holds_answer_rows,
+            self.own_ways_source,
+            self.offered_way_name,
+            self.offered_way_headline,
+            self.offered_way_line_some,
+            self.ways_refused_some,
+            self.ways_offered,
             self.playground_answer_owner,
             self.playground_answer_name,
             self.playground_answer_cues,
@@ -1439,6 +1511,18 @@ impl Limits {
             under_prefix_owner: self.under_prefix_owner.min(most),
             under_prefix_name: self.under_prefix_name.min(most),
             under_prefix_prefix: self.under_prefix_prefix.min(most),
+            work_llm_model_some: self.work_llm_model_some.min(most),
+            work_llm_effort_some: self.work_llm_effort_some.min(most),
+            work_llm_speed_some: self.work_llm_speed_some.min(most),
+            start_work_way_some: self.start_work_way_some.min(most),
+            start_work_words: self.start_work_words.min(most),
+            start_work_approvals_some: self.start_work_approvals_some.min(most),
+            start_work_after: self.start_work_after.min(most),
+            started_way: self.started_way.min(most),
+            started_source: self.started_source.min(most),
+            started_ignored: self.started_ignored.min(most),
+            started_ignored_item: self.started_ignored_item.min(most),
+            work_refused_words: self.work_refused_words.min(most),
             group_failed_why: self.group_failed_why.min(most),
             set_up_failed_why: self.set_up_failed_why.min(most),
             connected_login: self.connected_login.min(most),
@@ -1517,6 +1601,12 @@ impl Limits {
             limits_answer_next_some: self.limits_answer_next_some.min(most),
             limit_hold_limit: self.limit_hold_limit.min(most),
             limit_holds_answer_rows: self.limit_holds_answer_rows.min(most),
+            own_ways_source: self.own_ways_source.min(most),
+            offered_way_name: self.offered_way_name.min(most),
+            offered_way_headline: self.offered_way_headline.min(most),
+            offered_way_line_some: self.offered_way_line_some.min(most),
+            ways_refused_some: self.ways_refused_some.min(most),
+            ways_offered: self.ways_offered.min(most),
             playground_answer_owner: self.playground_answer_owner.min(most),
             playground_answer_name: self.playground_answer_name.min(most),
             playground_answer_cues: self.playground_answer_cues.min(most),
@@ -1771,6 +1861,18 @@ const LIMIT_PATHS: &[Path] = &[
     paths::UNDER_PREFIX_OWNER,
     paths::UNDER_PREFIX_NAME,
     paths::UNDER_PREFIX_PREFIX,
+    paths::WORK_LLM_MODEL,
+    paths::WORK_LLM_EFFORT,
+    paths::WORK_LLM_SPEED,
+    paths::START_WORK_WAY,
+    paths::START_WORK_WORDS,
+    paths::START_WORK_APPROVALS,
+    paths::START_WORK_AFTER,
+    paths::STARTED_WAY,
+    paths::STARTED_SOURCE,
+    paths::STARTED_IGNORED,
+    paths::STARTED_IGNORED,
+    paths::WORK_REFUSED_WORDS,
     paths::GROUP_FAILED_WHY,
     paths::SET_UP_FAILED_WHY,
     paths::CONNECTED_LOGIN,
@@ -1849,6 +1951,12 @@ const LIMIT_PATHS: &[Path] = &[
     paths::LIMITS_ANSWER_NEXT,
     paths::LIMIT_HOLD_LIMIT,
     paths::LIMIT_HOLDS_ANSWER_ROWS,
+    paths::OWN_WAYS_SOURCE,
+    paths::OFFERED_WAY_NAME,
+    paths::OFFERED_WAY_HEADLINE,
+    paths::OFFERED_WAY_LINE,
+    paths::WAYS_REFUSED,
+    paths::WAYS_OFFERED,
     paths::PLAYGROUND_ANSWER_OWNER,
     paths::PLAYGROUND_ANSWER_NAME,
     paths::PLAYGROUND_ANSWER_CUES,
@@ -2451,6 +2559,52 @@ pub mod paths {
     pub const OPEN_REFUSAL_TAG: Path = Path::new("OpenRefusal (tag)");
     pub const OPEN_REFUSED_REASON: Path = Path::new("OpenRefused.reason");
     pub const OPEN_REFUSED_TAIL: Path = Path::new("OpenRefused (tail)");
+    pub const COMMAND_TAG: Path = Path::new("Command (tag)");
+    pub const WORK_BUDGET_AMOUNT_AMOUNT: Path = Path::new("WorkBudgetAmount.amount");
+    pub const WORK_BUDGET_AMOUNT_TAIL: Path = Path::new("WorkBudgetAmount (tail)");
+    pub const WORK_BUDGET_ALLOWED_CAP: Path = Path::new("WorkBudgetAllowed.cap");
+    pub const WORK_BUDGET_ALLOWED_TAIL: Path = Path::new("WorkBudgetAllowed (tail)");
+    pub const WORK_BUDGET_TAG: Path = Path::new("WorkBudget (tag)");
+    pub const WORK_DEADLINE_SPAN_SPAN: Path = Path::new("WorkDeadlineSpan.span");
+    pub const WORK_DEADLINE_SPAN_TAIL: Path = Path::new("WorkDeadlineSpan (tail)");
+    pub const WORK_DEADLINE_AT_AT: Path = Path::new("WorkDeadlineAt.at");
+    pub const WORK_DEADLINE_AT_TAIL: Path = Path::new("WorkDeadlineAt (tail)");
+    pub const WORK_DEADLINE_TAG: Path = Path::new("WorkDeadline (tag)");
+    pub const WORK_LLM_MODEL: Path = Path::new("WorkLlm.model");
+    pub const WORK_LLM_EFFORT: Path = Path::new("WorkLlm.effort");
+    pub const WORK_LLM_SPEED: Path = Path::new("WorkLlm.speed");
+    pub const WORK_LLM_TAIL: Path = Path::new("WorkLlm (tail)");
+    pub const WORK_FRESHNESS_TAG: Path = Path::new("WorkFreshness (tag)");
+    pub const WORK_APPROVAL_ROLE: Path = Path::new("WorkApproval.role");
+    pub const WORK_APPROVAL_PEOPLE: Path = Path::new("WorkApproval.people");
+    pub const WORK_APPROVAL_FRESHNESS: Path = Path::new("WorkApproval.freshness");
+    pub const WORK_APPROVAL_TAIL: Path = Path::new("WorkApproval (tail)");
+    pub const START_WORK_PROJECT: Path = Path::new("StartWork.project");
+    pub const START_WORK_COMMAND: Path = Path::new("StartWork.command");
+    pub const START_WORK_WAY: Path = Path::new("StartWork.way");
+    pub const START_WORK_WORDS: Path = Path::new("StartWork.words");
+    pub const START_WORK_REPOSITORY: Path = Path::new("StartWork.repository");
+    pub const START_WORK_MILESTONE: Path = Path::new("StartWork.milestone");
+    pub const START_WORK_BUDGET: Path = Path::new("StartWork.budget");
+    pub const START_WORK_DEADLINE: Path = Path::new("StartWork.deadline");
+    pub const START_WORK_PRIORITY: Path = Path::new("StartWork.priority");
+    pub const START_WORK_LLM: Path = Path::new("StartWork.llm");
+    pub const START_WORK_CI: Path = Path::new("StartWork.ci");
+    pub const START_WORK_UP_TO_DATE: Path = Path::new("StartWork.up_to_date");
+    pub const START_WORK_APPROVALS: Path = Path::new("StartWork.approvals");
+    pub const START_WORK_AFTER: Path = Path::new("StartWork.after");
+    pub const START_WORK_TAIL: Path = Path::new("StartWork (tail)");
+    pub const MOVE_WORK_TASK: Path = Path::new("MoveWork.task");
+    pub const MOVE_WORK_TAIL: Path = Path::new("MoveWork (tail)");
+    pub const STARTED_TASK: Path = Path::new("Started.task");
+    pub const STARTED_WAY: Path = Path::new("Started.way");
+    pub const STARTED_SOURCE: Path = Path::new("Started.source");
+    pub const STARTED_IGNORED: Path = Path::new("Started.ignored");
+    pub const STARTED_TAIL: Path = Path::new("Started (tail)");
+    pub const WORK_REFUSED_WORDS: Path = Path::new("WorkRefused.words");
+    pub const WORK_REFUSED_TAIL: Path = Path::new("WorkRefused (tail)");
+    pub const WORK_MOVED_REVISION: Path = Path::new("WorkMoved.revision");
+    pub const WORK_MOVED_TAIL: Path = Path::new("WorkMoved (tail)");
     pub const REQUEST_TAG: Path = Path::new("Request (tag)");
     pub const REQUESTING_REQUEST: Path = Path::new("Requesting.request");
     pub const REQUESTING_VERSION: Path = Path::new("Requesting (version)");
@@ -2941,6 +3095,23 @@ pub mod paths {
     pub const LIMIT_HOLDS_ANSWER_NEXT: Path = Path::new("LimitHoldsAnswer.next");
     pub const LIMIT_HOLDS_ANSWER_VERSION: Path = Path::new("LimitHoldsAnswer (version)");
     pub const LIMIT_HOLDS_ANSWER_TAIL: Path = Path::new("LimitHoldsAnswer (tail)");
+    pub const WAYS_READ_PROJECT: Path = Path::new("WaysRead.project");
+    pub const WAYS_READ_TAIL: Path = Path::new("WaysRead (tail)");
+    pub const OWN_WAYS_REVISION: Path = Path::new("OwnWays.revision");
+    pub const OWN_WAYS_SOURCE: Path = Path::new("OwnWays.source");
+    pub const OWN_WAYS_TAIL: Path = Path::new("OwnWays (tail)");
+    pub const WAYS_STATE_TAG: Path = Path::new("WaysState (tag)");
+    pub const OFFERED_WAY_NAME: Path = Path::new("OfferedWay.name");
+    pub const OFFERED_WAY_COMMAND: Path = Path::new("OfferedWay.command");
+    pub const OFFERED_WAY_HEADLINE: Path = Path::new("OfferedWay.headline");
+    pub const OFFERED_WAY_LINE: Path = Path::new("OfferedWay.line");
+    pub const OFFERED_WAY_DEFAULT: Path = Path::new("OfferedWay.default");
+    pub const OFFERED_WAY_TAIL: Path = Path::new("OfferedWay (tail)");
+    pub const WAYS_STATE: Path = Path::new("Ways.state");
+    pub const WAYS_REFUSED: Path = Path::new("Ways.refused");
+    pub const WAYS_OFFERED: Path = Path::new("Ways.offered");
+    pub const WAYS_VERSION: Path = Path::new("Ways (version)");
+    pub const WAYS_TAIL: Path = Path::new("Ways (tail)");
     pub const READ_TAG: Path = Path::new("Read (tag)");
     pub const READING_READ: Path = Path::new("Reading.read");
     pub const READING_VERSION: Path = Path::new("Reading (version)");
@@ -12183,6 +12354,897 @@ impl Record for OpenRefused {
     }
 }
 
+// Type: Command.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Command {
+    Chat,
+    Change,
+    Goal,
+    Milestone,
+}
+
+// Record: Command.
+impl Command {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for Command {
+    type Limits = Limits;
+    const TAIL: Path = paths::COMMAND_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Command")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Command")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Chat => field::put(out, &[0], paths::COMMAND_TAG),
+            Self::Change => field::put(out, &[1], paths::COMMAND_TAG),
+            Self::Goal => field::put(out, &[2], paths::COMMAND_TAG),
+            Self::Milestone => field::put(out, &[3], paths::COMMAND_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::COMMAND_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Chat),
+            1 => Ok(Self::Change),
+            2 => Ok(Self::Goal),
+            3 => Ok(Self::Milestone),
+            4..=u8::MAX => Err(Problem { path: paths::COMMAND_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: WorkBudgetAmount.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkBudgetAmount {
+    pub amount: u64,
+}
+
+// Record: WorkBudgetAmount.
+impl WorkBudgetAmount {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for WorkBudgetAmount {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_BUDGET_AMOUNT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkBudgetAmount")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkBudgetAmount")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.amount, limits, out, paths::WORK_BUDGET_AMOUNT_AMOUNT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            amount: field::read(field::U64, limits, reader, paths::WORK_BUDGET_AMOUNT_AMOUNT)?,
+        })
+    }
+}
+
+// Type: WorkBudgetAllowed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkBudgetAllowed {
+    pub cap: Option<u64>,
+}
+
+// Record: WorkBudgetAllowed.
+impl WorkBudgetAllowed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for WorkBudgetAllowed {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_BUDGET_ALLOWED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkBudgetAllowed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkBudgetAllowed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::U64 }, &self.cap, limits, out, paths::WORK_BUDGET_ALLOWED_CAP)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            cap: field::read(field::Optional { item: field::U64 }, limits, reader, paths::WORK_BUDGET_ALLOWED_CAP)?,
+        })
+    }
+}
+
+// Type: WorkBudget.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum WorkBudget {
+    Amount(WorkBudgetAmount),
+    AsAllowed(WorkBudgetAllowed),
+}
+
+// Record: WorkBudget.
+impl WorkBudget {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("WorkBudgetAmount"),
+        skein_codec::bounds::Node::Named("WorkBudgetAllowed"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 10;
+}
+
+impl Record for WorkBudget {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_BUDGET_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkBudget")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkBudget")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Amount(value) => { field::put(out, &[0], paths::WORK_BUDGET_TAG)?; value.write(limits, out) },
+            Self::AsAllowed(value) => { field::put(out, &[1], paths::WORK_BUDGET_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::WORK_BUDGET_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Amount(WorkBudgetAmount::read(limits, reader)?)),
+            1 => Ok(Self::AsAllowed(WorkBudgetAllowed::read(limits, reader)?)),
+            2..=u8::MAX => Err(Problem { path: paths::WORK_BUDGET_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: WorkDeadlineSpan.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkDeadlineSpan {
+    pub span: skein_lib::Duration,
+}
+
+// Record: WorkDeadlineSpan.
+impl WorkDeadlineSpan {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for WorkDeadlineSpan {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_DEADLINE_SPAN_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkDeadlineSpan")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkDeadlineSpan")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Span, &self.span, limits, out, paths::WORK_DEADLINE_SPAN_SPAN)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            span: field::read(field::Span, limits, reader, paths::WORK_DEADLINE_SPAN_SPAN)?,
+        })
+    }
+}
+
+// Type: WorkDeadlineAt.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkDeadlineAt {
+    pub at: u64,
+}
+
+// Record: WorkDeadlineAt.
+impl WorkDeadlineAt {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for WorkDeadlineAt {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_DEADLINE_AT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkDeadlineAt")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkDeadlineAt")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.at, limits, out, paths::WORK_DEADLINE_AT_AT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            at: field::read(field::U64, limits, reader, paths::WORK_DEADLINE_AT_AT)?,
+        })
+    }
+}
+
+// Type: WorkDeadline.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum WorkDeadline {
+    Named,
+    Span(WorkDeadlineSpan),
+    At(WorkDeadlineAt),
+    None,
+}
+
+// Record: WorkDeadline.
+impl WorkDeadline {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("WorkDeadlineSpan"),
+        skein_codec::bounds::Node::Named("WorkDeadlineAt"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for WorkDeadline {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_DEADLINE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkDeadline")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkDeadline")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Named => field::put(out, &[0], paths::WORK_DEADLINE_TAG),
+            Self::Span(value) => { field::put(out, &[1], paths::WORK_DEADLINE_TAG)?; value.write(limits, out) },
+            Self::At(value) => { field::put(out, &[2], paths::WORK_DEADLINE_TAG)?; value.write(limits, out) },
+            Self::None => field::put(out, &[3], paths::WORK_DEADLINE_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::WORK_DEADLINE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Named),
+            1 => Ok(Self::Span(WorkDeadlineSpan::read(limits, reader)?)),
+            2 => Ok(Self::At(WorkDeadlineAt::read(limits, reader)?)),
+            3 => Ok(Self::None),
+            4..=u8::MAX => Err(Problem { path: paths::WORK_DEADLINE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: WorkLlm.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkLlm {
+    pub model: Option<Box<[u8]>>,
+    pub effort: Option<Box<[u8]>>,
+    pub speed: Option<Box<[u8]>>,
+}
+
+// Record: WorkLlm.
+impl WorkLlm {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, work_llm_model_some) },
+        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, work_llm_effort_some) },
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, work_llm_speed_some) },
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 15;
+}
+
+impl Record for WorkLlm {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_LLM_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkLlm")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkLlm")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Text { limit: limits.work_llm_model_some.min(CEILINGS.work_llm_model_some) } }, &self.model, limits, out, paths::WORK_LLM_MODEL)?;
+        field::write(field::Optional { item: field::Text { limit: limits.work_llm_effort_some.min(CEILINGS.work_llm_effort_some) } }, &self.effort, limits, out, paths::WORK_LLM_EFFORT)?;
+        field::write(field::Optional { item: field::Text { limit: limits.work_llm_speed_some.min(CEILINGS.work_llm_speed_some) } }, &self.speed, limits, out, paths::WORK_LLM_SPEED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            model: field::read(field::Optional { item: field::Text { limit: limits.work_llm_model_some.min(CEILINGS.work_llm_model_some) } }, limits, reader, paths::WORK_LLM_MODEL)?,
+            effort: field::read(field::Optional { item: field::Text { limit: limits.work_llm_effort_some.min(CEILINGS.work_llm_effort_some) } }, limits, reader, paths::WORK_LLM_EFFORT)?,
+            speed: field::read(field::Optional { item: field::Text { limit: limits.work_llm_speed_some.min(CEILINGS.work_llm_speed_some) } }, limits, reader, paths::WORK_LLM_SPEED)?,
+        })
+    }
+}
+
+// Type: WorkFreshness.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum WorkFreshness {
+    Exact,
+    Clean,
+}
+
+// Record: WorkFreshness.
+impl WorkFreshness {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for WorkFreshness {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_FRESHNESS_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkFreshness")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkFreshness")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Exact => field::put(out, &[0], paths::WORK_FRESHNESS_TAG),
+            Self::Clean => field::put(out, &[1], paths::WORK_FRESHNESS_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::WORK_FRESHNESS_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Exact),
+            1 => Ok(Self::Clean),
+            2..=u8::MAX => Err(Problem { path: paths::WORK_FRESHNESS_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: WorkApproval.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkApproval {
+    pub role: u32,
+    pub people: u32,
+    pub freshness: WorkFreshness,
+}
+
+// Record: WorkApproval.
+impl WorkApproval {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Named("WorkFreshness"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for WorkApproval {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_APPROVAL_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkApproval")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkApproval")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.role, limits, out, paths::WORK_APPROVAL_ROLE)?;
+        field::write(field::U32, &self.people, limits, out, paths::WORK_APPROVAL_PEOPLE)?;
+        field::write(field::Nested, &self.freshness, limits, out, paths::WORK_APPROVAL_FRESHNESS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            role: field::read(field::U32, limits, reader, paths::WORK_APPROVAL_ROLE)?,
+            people: field::read(field::U32, limits, reader, paths::WORK_APPROVAL_PEOPLE)?,
+            freshness: field::read(field::Nested, limits, reader, paths::WORK_APPROVAL_FRESHNESS)?,
+        })
+    }
+}
+
+// Type: StartWork.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct StartWork {
+    pub project: u32,
+    pub command: Command,
+    pub way: Option<Box<[u8]>>,
+    pub words: Box<[u8]>,
+    pub repository: Option<DraftRepository>,
+    pub milestone: Option<u64>,
+    pub budget: Option<WorkBudget>,
+    pub deadline: Option<WorkDeadline>,
+    pub priority: Option<u32>,
+    pub llm: Option<WorkLlm>,
+    pub ci: Option<bool>,
+    pub up_to_date: Option<bool>,
+    pub approvals: Option<List<WorkApproval>>,
+    pub after: List<u64>,
+}
+
+// Record: StartWork.
+impl StartWork {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Named("Command"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, start_work_way_some) },
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, start_work_words) },
+        skein_codec::bounds::Node::Named("DraftRepository"),
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Named("WorkBudget"),
+        skein_codec::bounds::Node::Option { item: 9 },
+        skein_codec::bounds::Node::Named("WorkDeadline"),
+        skein_codec::bounds::Node::Option { item: 11 },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 13 },
+        skein_codec::bounds::Node::Named("WorkLlm"),
+        skein_codec::bounds::Node::Option { item: 15 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Option { item: 17 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Option { item: 19 },
+        skein_codec::bounds::Node::Named("WorkApproval"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, start_work_approvals_some), item: 21, size: size_of::<WorkApproval>() },
+        skein_codec::bounds::Node::Option { item: 22 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, start_work_after), item: 24, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 23, 25] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 87;
+}
+
+impl Record for StartWork {
+    type Limits = Limits;
+    const TAIL: Path = paths::START_WORK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StartWork")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StartWork")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::START_WORK_PROJECT)?;
+        field::write(field::Nested, &self.command, limits, out, paths::START_WORK_COMMAND)?;
+        field::write(field::Optional { item: field::Text { limit: limits.start_work_way_some.min(CEILINGS.start_work_way_some) } }, &self.way, limits, out, paths::START_WORK_WAY)?;
+        field::write(field::Text { limit: limits.start_work_words.min(CEILINGS.start_work_words) }, &self.words, limits, out, paths::START_WORK_WORDS)?;
+        field::write(field::Optional { item: field::Nested }, &self.repository, limits, out, paths::START_WORK_REPOSITORY)?;
+        field::write(field::Optional { item: field::U64 }, &self.milestone, limits, out, paths::START_WORK_MILESTONE)?;
+        field::write(field::Optional { item: field::Nested }, &self.budget, limits, out, paths::START_WORK_BUDGET)?;
+        field::write(field::Optional { item: field::Nested }, &self.deadline, limits, out, paths::START_WORK_DEADLINE)?;
+        field::write(field::Optional { item: field::U32 }, &self.priority, limits, out, paths::START_WORK_PRIORITY)?;
+        field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::START_WORK_LLM)?;
+        field::write(field::Optional { item: field::Boolean }, &self.ci, limits, out, paths::START_WORK_CI)?;
+        field::write(field::Optional { item: field::Boolean }, &self.up_to_date, limits, out, paths::START_WORK_UP_TO_DATE)?;
+        field::write(field::Optional { item: field::Sequence { limit: limits.start_work_approvals_some.min(CEILINGS.start_work_approvals_some), minimum: 9, item: field::Nested } }, &self.approvals, limits, out, paths::START_WORK_APPROVALS)?;
+        field::write(field::Sequence { limit: limits.start_work_after.min(CEILINGS.start_work_after), minimum: 8, item: field::U64 }, &self.after, limits, out, paths::START_WORK_AFTER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::START_WORK_PROJECT)?,
+            command: field::read(field::Nested, limits, reader, paths::START_WORK_COMMAND)?,
+            way: field::read(field::Optional { item: field::Text { limit: limits.start_work_way_some.min(CEILINGS.start_work_way_some) } }, limits, reader, paths::START_WORK_WAY)?,
+            words: field::read(field::Text { limit: limits.start_work_words.min(CEILINGS.start_work_words) }, limits, reader, paths::START_WORK_WORDS)?,
+            repository: field::read(field::Optional { item: field::Nested }, limits, reader, paths::START_WORK_REPOSITORY)?,
+            milestone: field::read(field::Optional { item: field::U64 }, limits, reader, paths::START_WORK_MILESTONE)?,
+            budget: field::read(field::Optional { item: field::Nested }, limits, reader, paths::START_WORK_BUDGET)?,
+            deadline: field::read(field::Optional { item: field::Nested }, limits, reader, paths::START_WORK_DEADLINE)?,
+            priority: field::read(field::Optional { item: field::U32 }, limits, reader, paths::START_WORK_PRIORITY)?,
+            llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::START_WORK_LLM)?,
+            ci: field::read(field::Optional { item: field::Boolean }, limits, reader, paths::START_WORK_CI)?,
+            up_to_date: field::read(field::Optional { item: field::Boolean }, limits, reader, paths::START_WORK_UP_TO_DATE)?,
+            approvals: field::read(field::Optional { item: field::Sequence { limit: limits.start_work_approvals_some.min(CEILINGS.start_work_approvals_some), minimum: 9, item: field::Nested } }, limits, reader, paths::START_WORK_APPROVALS)?,
+            after: field::read(field::Sequence { limit: limits.start_work_after.min(CEILINGS.start_work_after), minimum: 8, item: field::U64 }, limits, reader, paths::START_WORK_AFTER)?,
+        })
+    }
+}
+
+// Type: MoveWork.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct MoveWork {
+    pub task: u64,
+}
+
+// Record: MoveWork.
+impl MoveWork {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for MoveWork {
+    type Limits = Limits;
+    const TAIL: Path = paths::MOVE_WORK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "MoveWork")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "MoveWork")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::MOVE_WORK_TASK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::MOVE_WORK_TASK)?,
+        })
+    }
+}
+
+// Type: Started.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Started {
+    pub task: u64,
+    pub way: Box<[u8]>,
+    pub source: Box<[u8]>,
+    pub ignored: List<Box<[u8]>>,
+}
+
+// Record: Started.
+impl Started {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, started_way) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, started_source) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, started_ignored_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, started_ignored), item: 3, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 20;
+}
+
+impl Record for Started {
+    type Limits = Limits;
+    const TAIL: Path = paths::STARTED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Started")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Started")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::STARTED_TASK)?;
+        field::write(field::Text { limit: limits.started_way.min(CEILINGS.started_way) }, &self.way, limits, out, paths::STARTED_WAY)?;
+        field::write(field::Text { limit: limits.started_source.min(CEILINGS.started_source) }, &self.source, limits, out, paths::STARTED_SOURCE)?;
+        field::write(field::Sequence { limit: limits.started_ignored.min(CEILINGS.started_ignored), minimum: 4, item: field::Text { limit: limits.started_ignored_item.min(CEILINGS.started_ignored_item) } }, &self.ignored, limits, out, paths::STARTED_IGNORED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::STARTED_TASK)?,
+            way: field::read(field::Text { limit: limits.started_way.min(CEILINGS.started_way) }, limits, reader, paths::STARTED_WAY)?,
+            source: field::read(field::Text { limit: limits.started_source.min(CEILINGS.started_source) }, limits, reader, paths::STARTED_SOURCE)?,
+            ignored: field::read(field::Sequence { limit: limits.started_ignored.min(CEILINGS.started_ignored), minimum: 4, item: field::Text { limit: limits.started_ignored_item.min(CEILINGS.started_ignored_item) } }, limits, reader, paths::STARTED_IGNORED)?,
+        })
+    }
+}
+
+// Type: WorkRefused.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkRefused {
+    pub words: Box<[u8]>,
+}
+
+// Record: WorkRefused.
+impl WorkRefused {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, work_refused_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for WorkRefused {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_REFUSED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkRefused")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkRefused")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.work_refused_words.min(CEILINGS.work_refused_words) }, &self.words, limits, out, paths::WORK_REFUSED_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            words: field::read(field::Text { limit: limits.work_refused_words.min(CEILINGS.work_refused_words) }, limits, reader, paths::WORK_REFUSED_WORDS)?,
+        })
+    }
+}
+
+// Type: WorkMoved.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkMoved {
+    pub revision: u64,
+}
+
+// Record: WorkMoved.
+impl WorkMoved {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for WorkMoved {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_MOVED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkMoved")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkMoved")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.revision, limits, out, paths::WORK_MOVED_REVISION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            revision: field::read(field::U64, limits, reader, paths::WORK_MOVED_REVISION)?,
+        })
+    }
+}
+
 // Type: Request.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Request {
@@ -12213,6 +13275,8 @@ pub enum Request {
     TierAct(TierActRequest),
     OpenChange(OpenChange),
     Checkpoint,
+    StartWork(StartWork),
+    MoveWork(MoveWork),
 }
 
 // Record: Request.
@@ -12245,7 +13309,9 @@ impl Request {
         skein_codec::bounds::Node::Named("TierActRequest"),
         skein_codec::bounds::Node::Named("OpenChange"),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26] },
+        skein_codec::bounds::Node::Named("StartWork"),
+        skein_codec::bounds::Node::Named("MoveWork"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -12302,6 +13368,8 @@ impl Record for Request {
             Self::TierAct(value) => { field::put(out, &[24], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::OpenChange(value) => { field::put(out, &[25], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::Checkpoint => field::put(out, &[26], paths::REQUEST_TAG),
+            Self::StartWork(value) => { field::put(out, &[27], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::MoveWork(value) => { field::put(out, &[28], paths::REQUEST_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -12335,7 +13403,9 @@ impl Record for Request {
             24 => Ok(Self::TierAct(TierActRequest::read(limits, reader)?)),
             25 => Ok(Self::OpenChange(OpenChange::read(limits, reader)?)),
             26 => Ok(Self::Checkpoint),
-            27..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
+            27 => Ok(Self::StartWork(StartWork::read(limits, reader)?)),
+            28 => Ok(Self::MoveWork(MoveWork::read(limits, reader)?)),
+            29..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -22591,6 +23661,301 @@ impl Record for LimitHoldsAnswer {
     }
 }
 
+// Type: WaysRead.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WaysRead {
+    pub project: u32,
+}
+
+// Record: WaysRead.
+impl WaysRead {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for WaysRead {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAYS_READ_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysRead")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysRead")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::WAYS_READ_PROJECT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::WAYS_READ_PROJECT)?,
+        })
+    }
+}
+
+// Type: OwnWays.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OwnWays {
+    pub revision: u64,
+    pub source: Box<[u8]>,
+}
+
+// Record: OwnWays.
+impl OwnWays {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, own_ways_source) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for OwnWays {
+    type Limits = Limits;
+    const TAIL: Path = paths::OWN_WAYS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OwnWays")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OwnWays")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.revision, limits, out, paths::OWN_WAYS_REVISION)?;
+        field::write(field::Text { limit: limits.own_ways_source.min(CEILINGS.own_ways_source) }, &self.source, limits, out, paths::OWN_WAYS_SOURCE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            revision: field::read(field::U64, limits, reader, paths::OWN_WAYS_REVISION)?,
+            source: field::read(field::Text { limit: limits.own_ways_source.min(CEILINGS.own_ways_source) }, limits, reader, paths::OWN_WAYS_SOURCE)?,
+        })
+    }
+}
+
+// Type: WaysState.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum WaysState {
+    Unread,
+    Stock,
+    Own(OwnWays),
+}
+
+// Record: WaysState.
+impl WaysState {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("OwnWays"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 13;
+}
+
+impl Record for WaysState {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAYS_STATE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysState")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysState")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Unread => field::put(out, &[0], paths::WAYS_STATE_TAG),
+            Self::Stock => field::put(out, &[1], paths::WAYS_STATE_TAG),
+            Self::Own(value) => { field::put(out, &[2], paths::WAYS_STATE_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::WAYS_STATE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Unread),
+            1 => Ok(Self::Stock),
+            2 => Ok(Self::Own(OwnWays::read(limits, reader)?)),
+            3..=u8::MAX => Err(Problem { path: paths::WAYS_STATE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: OfferedWay.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OfferedWay {
+    pub name: Box<[u8]>,
+    pub command: Option<Command>,
+    pub headline: Box<[u8]>,
+    pub line: Option<Box<[u8]>>,
+    pub default: bool,
+}
+
+// Record: OfferedWay.
+impl OfferedWay {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_way_name) },
+        skein_codec::bounds::Node::Named("Command"),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_way_headline) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_way_line_some) },
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for OfferedWay {
+    type Limits = Limits;
+    const TAIL: Path = paths::OFFERED_WAY_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferedWay")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferedWay")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.offered_way_name.min(CEILINGS.offered_way_name) }, &self.name, limits, out, paths::OFFERED_WAY_NAME)?;
+        field::write(field::Optional { item: field::Nested }, &self.command, limits, out, paths::OFFERED_WAY_COMMAND)?;
+        field::write(field::Text { limit: limits.offered_way_headline.min(CEILINGS.offered_way_headline) }, &self.headline, limits, out, paths::OFFERED_WAY_HEADLINE)?;
+        field::write(field::Optional { item: field::Text { limit: limits.offered_way_line_some.min(CEILINGS.offered_way_line_some) } }, &self.line, limits, out, paths::OFFERED_WAY_LINE)?;
+        field::write(field::Boolean, &self.default, limits, out, paths::OFFERED_WAY_DEFAULT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Text { limit: limits.offered_way_name.min(CEILINGS.offered_way_name) }, limits, reader, paths::OFFERED_WAY_NAME)?,
+            command: field::read(field::Optional { item: field::Nested }, limits, reader, paths::OFFERED_WAY_COMMAND)?,
+            headline: field::read(field::Text { limit: limits.offered_way_headline.min(CEILINGS.offered_way_headline) }, limits, reader, paths::OFFERED_WAY_HEADLINE)?,
+            line: field::read(field::Optional { item: field::Text { limit: limits.offered_way_line_some.min(CEILINGS.offered_way_line_some) } }, limits, reader, paths::OFFERED_WAY_LINE)?,
+            default: field::read(field::Boolean, limits, reader, paths::OFFERED_WAY_DEFAULT)?,
+        })
+    }
+}
+
+// Type: Ways.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Ways {
+    pub state: WaysState,
+    pub refused: Option<Box<[u8]>>,
+    pub offered: List<OfferedWay>,
+}
+
+// Record: Ways.
+impl Ways {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("WaysState"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, ways_refused_some) },
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Named("OfferedWay"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, ways_offered), item: 3, size: size_of::<OfferedWay>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 24;
+}
+
+impl Record for Ways {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAYS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Ways")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Ways")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::put(out, &VERSION.to_be_bytes(), paths::WAYS_VERSION)?;
+        field::write(field::Nested, &self.state, limits, out, paths::WAYS_STATE)?;
+        field::write(field::Optional { item: field::Text { limit: limits.ways_refused_some.min(CEILINGS.ways_refused_some) } }, &self.refused, limits, out, paths::WAYS_REFUSED)?;
+        field::write(field::Sequence { limit: limits.ways_offered.min(CEILINGS.ways_offered), minimum: 11, item: field::Nested }, &self.offered, limits, out, paths::WAYS_OFFERED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        field::version(reader, VERSION, paths::WAYS_VERSION)?;
+        Ok(Self {
+            state: field::read(field::Nested, limits, reader, paths::WAYS_STATE)?,
+            refused: field::read(field::Optional { item: field::Text { limit: limits.ways_refused_some.min(CEILINGS.ways_refused_some) } }, limits, reader, paths::WAYS_REFUSED)?,
+            offered: field::read(field::Sequence { limit: limits.ways_offered.min(CEILINGS.ways_offered), minimum: 11, item: field::Nested }, limits, reader, paths::WAYS_OFFERED)?,
+        })
+    }
+}
+
 // Type: Read.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Read {
@@ -22606,6 +23971,7 @@ pub enum Read {
     Milestone(MilestoneRead),
     Limits(LimitsRead),
     LimitHolds(LimitHoldsRead),
+    Ways(WaysRead),
 }
 
 // Record: Read.
@@ -22623,7 +23989,8 @@ impl Read {
         skein_codec::bounds::Node::Named("MilestoneRead"),
         skein_codec::bounds::Node::Named("LimitsRead"),
         skein_codec::bounds::Node::Named("LimitHoldsRead"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+        skein_codec::bounds::Node::Named("WaysRead"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -22665,6 +24032,7 @@ impl Record for Read {
             Self::Milestone(value) => { field::put(out, &[9], paths::READ_TAG)?; value.write(limits, out) },
             Self::Limits(value) => { field::put(out, &[10], paths::READ_TAG)?; value.write(limits, out) },
             Self::LimitHolds(value) => { field::put(out, &[11], paths::READ_TAG)?; value.write(limits, out) },
+            Self::Ways(value) => { field::put(out, &[12], paths::READ_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -22683,7 +24051,8 @@ impl Record for Read {
             9 => Ok(Self::Milestone(MilestoneRead::read(limits, reader)?)),
             10 => Ok(Self::Limits(LimitsRead::read(limits, reader)?)),
             11 => Ok(Self::LimitHolds(LimitHoldsRead::read(limits, reader)?)),
-            12..=u8::MAX => Err(Problem { path: paths::READ_TAG, reason: skein_codec::Reason::Tag }),
+            12 => Ok(Self::Ways(WaysRead::read(limits, reader)?)),
+            13..=u8::MAX => Err(Problem { path: paths::READ_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -30364,6 +31733,10 @@ pub enum Outcome {
     OpenRefused(OpenRefused),
     Checkpointed(Checkpointed),
     CheckpointRefused(CheckpointRefused),
+    Started(Started),
+    WorkRefused(WorkRefused),
+    Unread,
+    WorkMoved(WorkMoved),
 }
 
 // Record: Outcome.
@@ -30411,7 +31784,11 @@ impl Outcome {
         skein_codec::bounds::Node::Named("OpenRefused"),
         skein_codec::bounds::Node::Named("Checkpointed"),
         skein_codec::bounds::Node::Named("CheckpointRefused"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41] },
+        skein_codec::bounds::Node::Named("Started"),
+        skein_codec::bounds::Node::Named("WorkRefused"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("WorkMoved"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -30483,6 +31860,10 @@ impl Record for Outcome {
             Self::OpenRefused(value) => { field::put(out, &[39], paths::OUTCOME_TAG)?; value.write(limits, out) },
             Self::Checkpointed(value) => { field::put(out, &[40], paths::OUTCOME_TAG)?; value.write(limits, out) },
             Self::CheckpointRefused(value) => { field::put(out, &[41], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::Started(value) => { field::put(out, &[42], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::WorkRefused(value) => { field::put(out, &[43], paths::OUTCOME_TAG)?; value.write(limits, out) },
+            Self::Unread => field::put(out, &[44], paths::OUTCOME_TAG),
+            Self::WorkMoved(value) => { field::put(out, &[45], paths::OUTCOME_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -30531,7 +31912,11 @@ impl Record for Outcome {
             39 => Ok(Self::OpenRefused(OpenRefused::read(limits, reader)?)),
             40 => Ok(Self::Checkpointed(Checkpointed::read(limits, reader)?)),
             41 => Ok(Self::CheckpointRefused(CheckpointRefused::read(limits, reader)?)),
-            42..=u8::MAX => Err(Problem { path: paths::OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
+            42 => Ok(Self::Started(Started::read(limits, reader)?)),
+            43 => Ok(Self::WorkRefused(WorkRefused::read(limits, reader)?)),
+            44 => Ok(Self::Unread),
+            45 => Ok(Self::WorkMoved(WorkMoved::read(limits, reader)?)),
+            46..=u8::MAX => Err(Problem { path: paths::OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -35130,6 +36515,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ClassSubject", nodes: ClassSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "Cleared", nodes: Cleared::SHAPE },
     skein_codec::bounds::Declaration { name: "Combined", nodes: Combined::SHAPE },
+    skein_codec::bounds::Declaration { name: "Command", nodes: Command::SHAPE },
     skein_codec::bounds::Declaration { name: "Connect", nodes: Connect::SHAPE },
     skein_codec::bounds::Declaration { name: "ConnectRefused", nodes: ConnectRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "ConnectStopped", nodes: ConnectStopped::SHAPE },
@@ -35394,6 +36780,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "MilestoneResult", nodes: MilestoneResult::SHAPE },
     skein_codec::bounds::Declaration { name: "MilestoneTotals", nodes: MilestoneTotals::SHAPE },
     skein_codec::bounds::Declaration { name: "Mode", nodes: Mode::SHAPE },
+    skein_codec::bounds::Declaration { name: "MoveWork", nodes: MoveWork::SHAPE },
     skein_codec::bounds::Declaration { name: "MovedHead", nodes: MovedHead::SHAPE },
     skein_codec::bounds::Declaration { name: "NamePast", nodes: NamePast::SHAPE },
     skein_codec::bounds::Declaration { name: "NamedLater", nodes: NamedLater::SHAPE },
@@ -35402,6 +36789,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "NewForge", nodes: NewForge::SHAPE },
     skein_codec::bounds::Declaration { name: "NotDrawn", nodes: NotDrawn::SHAPE },
     skein_codec::bounds::Declaration { name: "Offer", nodes: Offer::SHAPE },
+    skein_codec::bounds::Declaration { name: "OfferedWay", nodes: OfferedWay::SHAPE },
     skein_codec::bounds::Declaration { name: "OpenAmount", nodes: OpenAmount::SHAPE },
     skein_codec::bounds::Declaration { name: "OpenBudget", nodes: OpenBudget::SHAPE },
     skein_codec::bounds::Declaration { name: "OpenChange", nodes: OpenChange::SHAPE },
@@ -35418,6 +36806,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Overturn", nodes: Overturn::SHAPE },
     skein_codec::bounds::Declaration { name: "OverturnRefusal", nodes: OverturnRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "OverturnRefused", nodes: OverturnRefused::SHAPE },
+    skein_codec::bounds::Declaration { name: "OwnWays", nodes: OwnWays::SHAPE },
     skein_codec::bounds::Declaration { name: "OwnedForge", nodes: OwnedForge::SHAPE },
     skein_codec::bounds::Declaration { name: "Page", nodes: Page::SHAPE },
     skein_codec::bounds::Declaration { name: "PanelSource", nodes: PanelSource::SHAPE },
@@ -35528,6 +36917,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "StartFailure", nodes: StartFailure::SHAPE },
     skein_codec::bounds::Declaration { name: "StartRefusal", nodes: StartRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "StartRefused", nodes: StartRefused::SHAPE },
+    skein_codec::bounds::Declaration { name: "StartWork", nodes: StartWork::SHAPE },
+    skein_codec::bounds::Declaration { name: "Started", nodes: Started::SHAPE },
     skein_codec::bounds::Declaration { name: "StartedDraft", nodes: StartedDraft::SHAPE },
     skein_codec::bounds::Declaration { name: "StartsWith", nodes: StartsWith::SHAPE },
     skein_codec::bounds::Declaration { name: "StatusBrief", nodes: StatusBrief::SHAPE },
@@ -35573,9 +36964,23 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Way", nodes: Way::SHAPE },
     skein_codec::bounds::Declaration { name: "WayRole", nodes: WayRole::SHAPE },
     skein_codec::bounds::Declaration { name: "WayView", nodes: WayView::SHAPE },
+    skein_codec::bounds::Declaration { name: "Ways", nodes: Ways::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysPanel", nodes: WaysPanel::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaysRead", nodes: WaysRead::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaysState", nodes: WaysState::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysSubject", nodes: WaysSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "Welcome", nodes: Welcome::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkApproval", nodes: WorkApproval::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkBudget", nodes: WorkBudget::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkBudgetAllowed", nodes: WorkBudgetAllowed::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkBudgetAmount", nodes: WorkBudgetAmount::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkDeadline", nodes: WorkDeadline::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkDeadlineAt", nodes: WorkDeadlineAt::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkDeadlineSpan", nodes: WorkDeadlineSpan::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkFreshness", nodes: WorkFreshness::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkLlm", nodes: WorkLlm::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkMoved", nodes: WorkMoved::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkRefused", nodes: WorkRefused::SHAPE },
 ];
 
 static CEILING_VALUES: &[u32] = &[
@@ -35672,6 +37077,18 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.under_prefix_owner,
     CEILINGS.under_prefix_name,
     CEILINGS.under_prefix_prefix,
+    CEILINGS.work_llm_model_some,
+    CEILINGS.work_llm_effort_some,
+    CEILINGS.work_llm_speed_some,
+    CEILINGS.start_work_way_some,
+    CEILINGS.start_work_words,
+    CEILINGS.start_work_approvals_some,
+    CEILINGS.start_work_after,
+    CEILINGS.started_way,
+    CEILINGS.started_source,
+    CEILINGS.started_ignored,
+    CEILINGS.started_ignored_item,
+    CEILINGS.work_refused_words,
     CEILINGS.group_failed_why,
     CEILINGS.set_up_failed_why,
     CEILINGS.connected_login,
@@ -35750,6 +37167,12 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.limits_answer_next_some,
     CEILINGS.limit_hold_limit,
     CEILINGS.limit_holds_answer_rows,
+    CEILINGS.own_ways_source,
+    CEILINGS.offered_way_name,
+    CEILINGS.offered_way_headline,
+    CEILINGS.offered_way_line_some,
+    CEILINGS.ways_refused_some,
+    CEILINGS.ways_offered,
     CEILINGS.playground_answer_owner,
     CEILINGS.playground_answer_name,
     CEILINGS.playground_answer_cues,

@@ -105,6 +105,7 @@ impl Story {
                     root::Request::Printed { number, printed } => self.printed.push((number, printed)),
                     root::Request::Ready
                     | root::Request::Kept { .. }
+                    | root::Request::WaitingForWays { .. }
                     | root::Request::Progress { .. }
                     | root::Request::Fact { .. } => {}
                     root::Request::Client { .. } | root::Request::Record { .. } => panic!("unlinked message"),

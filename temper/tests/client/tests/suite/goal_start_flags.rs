@@ -32,6 +32,9 @@ fn gathering(front: &mut Joint) -> u64 {
     authority.delegation.depth = 1;
     authority.delegation.tasks = 2;
     let gathering = people::Member {
+        charter: None,
+        recipe: None,
+        recipes: None,
         executor: people::TaskExecutor::Procedure {
             connector: jig_client::shapes::RECURRING,
             code: jig_client::shapes::GATHERING,

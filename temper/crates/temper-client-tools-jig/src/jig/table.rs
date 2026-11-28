@@ -266,6 +266,7 @@ pub const PLACEHOLDERS: &[&[u8]] = &[
     b"IDS",
     b"APP",
     b"ROLE",
+    b"ROLE:PEOPLE|none",
     b"FILE",
     b"PATH",
     b"DIR",

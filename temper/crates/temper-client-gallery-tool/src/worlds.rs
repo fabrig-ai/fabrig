@@ -1099,7 +1099,8 @@ fn world_in_layout(
                         | v1::Read::History(_)
                         | v1::Read::Milestone(_)
                         | v1::Read::RevisionSetting(_)
-                        | v1::Read::ProposalItems(_) => {}
+                        | v1::Read::ProposalItems(_)
+                        | v1::Read::Ways(_) => {}
                     }
                 }
                 jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } }
@@ -4309,6 +4310,9 @@ fn base_task(number: u64, title: &str) -> c::Task {
         deadline: None,
     };
     c::Task {
+        work: 0,
+        recipe: None,
+        recipes: None,
         tasks_left: 0,
         concluded: None,
         talk: None,

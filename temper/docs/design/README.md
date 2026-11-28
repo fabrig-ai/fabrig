@@ -269,6 +269,7 @@ forge, temper adds:
   - `protocol/git.md`: git invocation mechanics, processes and testing.
   - `protocol/git-operations.md`: the checkout's git operations.
   - `protocol/temper-dir.md`: what temper reads of a repository's `.temper/` and the judgement it makes of it.
+  - `protocol/way-file.md`: a way's file, `ways.toml`'s defaults, the stock ways' files and the texts a work's record keeps.
   - `protocol/configuration/settings-kinds.md`: the settings kinds and their values.
   - `protocol/configuration/settings-output.md`: output-derived bounds for larger models.
   - `protocol/configuration/worker.md`: the worker and agent configuration.
@@ -435,7 +436,9 @@ forge, temper adds:
 temper's crates follow jig's rule (jig's `crate-names.md`, section 1), with
 temper's side before the layer:
 
-- `temper-engine-domain` (the root), its forge children
+- `temper-engine-domain` (the root), its typed ports and journal in
+  `temper-engine-domain-boundary`, its way recipes and paths in
+  `temper-engine-domain-ways`, and its forge children
   `temper-engine-domain-forge`, `-forge-vocabulary`, `-forge-change`,
   `-forge-landing`, `-forge-issues` and `-forge-tiers`, which own skein's forge client,
   `skein-forge-client`, and its calendar, `temper-engine-domain-calendar`;

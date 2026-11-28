@@ -9,6 +9,7 @@ pub(super) const NAME: &[u8] = b"implementer";
 
 pub(super) fn set(revision: u64) -> ProjectCharters {
     ProjectCharters {
+        composed: Box::new([]),
         project: PROJECT,
         revision,
         source: Box::from(b"application source".as_slice()),
@@ -18,6 +19,16 @@ pub(super) fn set(revision: u64) -> ProjectCharters {
             instructions: Box::from(b"Be careful.".as_slice()),
             parts: Box::new([part(tasks::Reasons::FIRST, b"First words")]),
         }]),
+    }
+}
+
+fn composed(settings: &[u8], words: &[u8]) -> ComposedCharter {
+    ComposedCharter {
+        way: b"sample".as_slice().into(),
+        recipe: b"child".as_slice().into(),
+        settings: settings.into(),
+        instructions: words.into(),
+        parts: Box::new([part(tasks::Reasons::FIRST, b"First words")]),
     }
 }
 
@@ -96,6 +107,42 @@ fn project_charter_sets_are_taken_or_refused_whole() {
         assert!(out.is_empty(), "a refusal writes nothing");
         assert_eq!(core.project_charters(PROJECT), 1);
         assert_eq!(core.project_charter_set(PROJECT, 1), Some(&set(1)));
+    }
+}
+
+#[test]
+fn composed_charters_share_the_sets_count_and_words_bounds() {
+    use ProjectChartersFault as Fault;
+    let (mut core, mut limits) = core();
+    limits.tasks.charters = 2;
+    limits.tasks.charter_parts = 1;
+    let key = b"sample/child".as_slice();
+    let mut valid = set(1);
+    valid.composed = Box::new([composed(b"not-yet-offered", b"Composed words.")]);
+    assert!(saved(&send(&mut core, &limits, valid.clone()), &valid));
+
+    let mut count = valid.clone();
+    count.revision = 2;
+    count.composed = Box::new([count.composed[0].clone(), count.composed[0].clone()]);
+    count.composed[0].recipe = b"other".as_slice().into();
+    let mut parts = valid.clone();
+    parts.revision = 2;
+    parts.composed[0].parts = Box::new([part(tasks::Reasons::FIRST, b"1"), part(tasks::Reasons::FIRST, b"2")]);
+    let mut bytes = valid.clone();
+    bytes.revision = 2;
+    bytes.composed[0].instructions = skein_lib::bytes::zeroed(skein_lib::usize_of(limits.run_bytes));
+    for (input, fault) in [
+        (count, Fault::Count { charter: key.into(), bound: 2 }),
+        (parts, Fault::Parts { charter: key.into(), bound: 1 }),
+        (bytes, Fault::Bytes { charter: key.into(), bound: limits.run_bytes }),
+    ] {
+        let mut out = send(&mut core, &limits, input);
+        let Some(Request::Now(now)) = out.pop() else { panic!("expected composed charter refusal: {out:?}") };
+        let Now::ProjectChartersRefused { project, revision, fault: found } = *now else { panic!("{now:?}") };
+        assert_eq!((project, revision, found), (PROJECT, 2, fault));
+        assert!(out.is_empty(), "a refusal writes nothing");
+        assert_eq!(core.project_charters(PROJECT), 1);
+        assert_eq!(core.project_charter_set(PROJECT, 1), Some(&valid));
     }
 }
 

@@ -98,7 +98,7 @@ fn generic(text: &str, root: &str, bytes: &[u8]) {
 }
 /// Write a binary-encoded value at dev's layout by dropping only what dev's
 /// texts do not hold.
-fn at_dev(family: &crate::KeptFamily, ty: &crate::ValueType, value: &[u8]) -> Box<[u8]> {
+fn at_dev(family: &crate::KeptFamily, root: &str, variant: Option<&str>, value: &[u8]) -> Box<[u8]> {
     let parse = |text: &str| schema::parse(text.as_bytes()).unwrap();
     let dev = |name: &str| TEXTS.iter().find(|(held, _)| *held == name).unwrap().1;
     let binary = parse(family.current);
@@ -106,14 +106,14 @@ fn at_dev(family: &crate::KeptFamily, ty: &crate::ValueType, value: &[u8]) -> Bo
     let held = crate::STORE_FAMILIES.iter().filter(|held| family.current.contains(&format!("holds {} ", held.name)));
     let binary_held: Vec<_> = held.clone().map(|held| parse(held.current)).collect();
     let old_held: Vec<_> = held.map(|held| parse(dev(held.name))).collect();
-    let variant = ty.variant.map(str::as_bytes);
+    let variant = variant.map(str::as_bytes);
     let plan = Plan::between(
         Mode::Read,
         &binary,
-        binary.root(ty.root.as_bytes(), variant).unwrap(),
+        binary.root(root.as_bytes(), variant).unwrap(),
         &binary_held.iter().collect::<Vec<_>>(),
         &old,
-        old.root(ty.root.as_bytes(), variant).unwrap(),
+        old.root(root.as_bytes(), variant).unwrap(),
         &old_held.iter().collect::<Vec<_>>(),
     )
     .expect("the binary's value drops to dev's layout");
@@ -140,7 +140,7 @@ fn encoded(store: &Store, row: &Record) -> logs::record::Row {
         .iter()
         .find(|ty| ty.keys.iter().any(|range| key.as_ref() >= range.from && key.as_ref() < range.to))
         .unwrap();
-    let value = at_dev(family, ty, &codec::encode(row, &store.codec_limits, &store.names).unwrap());
+    let value = at_dev(family, ty.root, ty.variant, &codec::encode(row, &store.codec_limits, &store.names).unwrap());
     // These values use only dev's variants, and the binary's added fields at
     // their defaults. Check the bytes against the kept schema.
     generic(text, ty.root, &value);
@@ -343,12 +343,15 @@ fn dev_layouts_with_refusals_and_sharded_history_open_and_restore_twice() {
         .map(|(family, number)| skein_kv::Op::Erase { key: keys::order(family, number, fixtures::KEY_LIMIT).unwrap() });
     raw_dev(&mut disk, &mut old, orders.collect());
     let calls = [refused(TASKS[0], tasks::Refusal::ResourceUnavailable), refused(TASKS[1], tasks::Refusal::Busy)];
+    let tasks = crate::STORE_FAMILIES.iter().find(|family| family.name == "jig-store-tasks").unwrap();
+    let dev_tasks = TEXTS.iter().find(|(name, _)| *name == tasks.name).unwrap().1;
     let mut activities = Vec::new();
     for (task, call) in TASKS.into_iter().zip(&calls) {
         let Record::Core(core::CoreRecord::Call(call_row)) = call else { panic!("refused call") };
         let core::CallPart::DelegationRefused(problem) = &call_row.part else { panic!("refusal") };
         let bytes = codec::tasks::carried::problem(problem, &old.codec_limits.tasks).unwrap();
-        generic(TEXTS.iter().find(|(name, _)| *name == "jig-store-tasks").unwrap().1, "TaskProblem", &bytes);
+        let bytes = at_dev(tasks, "TaskProblem", None, &bytes);
+        generic(dev_tasks, "TaskProblem", &bytes);
         let mut rows: Vec<_> = records(task).iter().map(|row| encoded(&old, row)).collect();
         rows.sort_by(|left, right| left.0.cmp(&right.0));
         let mut ops = append_operations(&mut old, task, rows.into_boxed_slice(), true).into_vec();
@@ -658,4 +661,79 @@ fn old_stop_compound_and_leave_answers_open_with_the_default_reason() {
     let mut current = store(&disk, CURRENT);
     opened(&disk.open(&mut current), true);
     assert_eq!(restore(&mut disk, &mut current, Restore::Jig(Box::new([RestoreRange::People]))), rows);
+}
+
+#[test]
+fn earlier_task_parts_default_to_no_work_and_current_parts_keep_the_work() {
+    let family = crate::STORE_FAMILIES.iter().find(|family| family.name == "jig-store-tasks").unwrap();
+    let previous = TEXTS.iter().find(|(name, _)| *name == family.name).unwrap().1;
+    let current = schema::parse(family.current.as_bytes()).unwrap();
+    let old = schema::parse(previous.as_bytes()).unwrap();
+    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
+    let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
+    let mut row = fixtures::task_record();
+    row.proposal = None;
+    row.recurring = None;
+    let Record::Tasks(cold) = fixtures::cold_task(&row) else { panic!("cold task fixture") };
+    let hot = tasks::Stored::Live(Box::new(row.clone()));
+    let mut parts = Vec::new();
+    for (variant, part) in [(b"live_hot".as_slice(), hot), (b"live_cold".as_slice(), cold)] {
+        let from = current.root(b"Row", Some(variant)).unwrap();
+        let before = old.root(b"Row", Some(variant)).unwrap();
+        let downgrade = Plan::between(Mode::Keep, &current, from, &[], &old, before, &[]).unwrap();
+        let upgrade = Plan::derive(&old, before, &[], &current, from, &[]).unwrap();
+        let now = codec::tasks::encode(&part, &limits, &names).unwrap();
+        let old_bytes = convert_question_layout(&downgrade, &now);
+        parts.push(convert_question_layout(&upgrade, &old_bytes));
+    }
+    let restored = codec::tasks::decode_live(&parts[0], &parts[1], &limits, &names).unwrap();
+    let tasks::Stored::Live(restored) = restored else { panic!("live task") };
+    assert_eq!((restored.work, &restored.recipe), (0, &None));
+
+    let name: Box<[u8]> = b"start".as_slice().into();
+    row.work = row.number;
+    row.recipe = Some(name.clone());
+    row.recipe_counts = Box::new([tasks::RecipeCount { recipe: name.clone(), made: 1 }]);
+    let recipes = Box::new(tasks::Recipes {
+        name: b"sample".as_slice().into(),
+        source: Box::new([255, 0]),
+        revision: 7,
+        parameters: Box::new([]),
+        recipes: Box::new([tasks::Recipe {
+            name,
+            delegates: Box::new([]),
+            gathers: None,
+            parameters: Box::new([]),
+            template: tasks::RecipeTemplate {
+                executor: tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(1)),
+                contract: tasks::Contract::Report { words: 1 },
+                shallower: 1,
+                budget: tasks::TemplateBudget::Given,
+                deadline: tasks::TemplateDeadline::Given,
+                tracked: None,
+                flags: tasks::Flags::PLAIN,
+                label: 2,
+                grace: None,
+                llm: None,
+                resources: Box::new([tasks::Symbol { connector: 1, symbol: 2 }]),
+                wake: Some(tasks::WakePolicy::DEFAULT),
+            },
+        }]),
+    });
+    let work = tasks::Stored::Work(Box::new(tasks::WorkRecord {
+        root: row.work,
+        project: row.project,
+        charters: 8,
+        start: row.recipe.clone().unwrap(),
+        recipes,
+    }));
+    let bytes = codec::tasks::encode(&work, &limits, &names).unwrap();
+    assert_eq!(codec::tasks::decode(&bytes, &limits, &names).unwrap(), work);
+    let Record::Tasks(cold) = fixtures::cold_task(&row) else { panic!("cold task fixture") };
+    let cold = codec::tasks::encode(&cold, &limits, &names).unwrap();
+    let hot = codec::tasks::encode(&tasks::Stored::Live(Box::new(row.clone())), &limits, &names).unwrap();
+    let restored = codec::tasks::decode_live(&hot, &cold, &limits, &names).unwrap();
+    let tasks::Stored::Live(restored) = restored else { panic!("live task") };
+    assert_eq!((restored.work, restored.recipe), (row.work, row.recipe));
+    assert_eq!(restored.recipe_counts, row.recipe_counts);
 }

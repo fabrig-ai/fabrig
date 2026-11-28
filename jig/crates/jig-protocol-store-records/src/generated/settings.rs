@@ -3029,3 +3029,43 @@ pub fn project_charter_to_domain(record: crate::settings_v3::ProjectCharter) -> 
     })
 }
 
+pub fn composed_charter_to_record(value: &jig_domain_core_vocabulary::settings::ComposedCharter) -> Result<crate::settings_v3::ComposedCharter, crate::settings_v3::Problem> {
+    let jig_domain_core_vocabulary::settings::ComposedCharter { way: field_000000, recipe: field_000001, settings: field_000002, instructions: field_000003, parts: field_000004 } = value;
+    Ok(crate::settings_v3::ComposedCharter {
+        way: field_000000.clone(),
+        recipe: field_000001.clone(),
+        settings: field_000002.clone(),
+        instructions: field_000003.clone(),
+        parts: {
+            let source = field_000004;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::settings_v3::paths::COMPOSED_CHARTER_PARTS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = charter_part_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+pub fn composed_charter_to_domain(record: crate::settings_v3::ComposedCharter) -> Result<jig_domain_core_vocabulary::settings::ComposedCharter, crate::settings_v3::Problem> {
+    let crate::settings_v3::ComposedCharter { way: field_000000, recipe: field_000001, settings: field_000002, instructions: field_000003, parts: field_000004 } = record;
+    Ok(jig_domain_core_vocabulary::settings::ComposedCharter {
+        way: field_000000,
+        recipe: field_000001,
+        settings: field_000002,
+        instructions: field_000003,
+        parts: {
+            let source = field_000004;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = charter_part_to_domain(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    })
+}
+

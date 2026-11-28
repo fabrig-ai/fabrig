@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+temper-engine-domain-boundary.workspace = true
 temper-charter-set.workspace = true
 temper-engine-domain-limits.workspace = true
 temper-engine-domain-store.workspace = true
@@ -15,6 +16,7 @@ temper-engine-domain-translate.workspace = true
 temper-engine-domain-room.workspace = true
 temper-engine-domain-forge-closer.workspace = true
 temper-protocol-reaches.workspace = true
+temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
 temper-engine-domain-see.workspace = true
 temper-engine-domain-ways.workspace = true
 temper-client-protocol-wire.workspace = true

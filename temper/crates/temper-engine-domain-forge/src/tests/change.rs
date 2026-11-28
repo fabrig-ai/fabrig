@@ -3917,6 +3917,7 @@ fn failed_delegates_retain_their_task_ending_and_recovery_without_a_live_slot() 
         ready_since: Wall::EPOCH,
         asked: Box::new([1]),
         target: c::Judgement {
+            rule_paths: None,
             landing: 60,
             round: 1,
             pull: 2,

@@ -84,6 +84,12 @@ pub(in crate::codec) const EMPTY: wire::Limits = wire::Limits {
     project_charter_settings: 0,
     project_charter_instructions: 0,
     project_charter_parts: 0,
+    composed_charter_way: 0,
+    composed_charter_recipe: 0,
+    composed_charter_settings: 0,
+    composed_charter_instructions: 0,
+    composed_charter_parts: 0,
+    project_charters_composed: 0,
     project_charters_source: 0,
     project_charters_charters: 0,
     last_exact_bytes: 0,
@@ -644,6 +650,9 @@ pub fn limits(domain: &core::Limits) -> Option<wire::Limits> {
     limits.project_charter_instructions = domain.run_bytes;
     limits.project_charter_parts = domain.tasks.charter_parts;
     limits.project_charters_charters = domain.tasks.charters;
+    limits.composed_charter_instructions = domain.run_bytes;
+    limits.composed_charter_parts = domain.tasks.charter_parts;
+    limits.project_charters_composed = domain.tasks.charters;
     limits.llm_later_subagents = tasks::MODELS;
     limits.document_name = domain.authority.segments;
     limits.document_path = core::DOCUMENT_PATH_BYTES;
@@ -803,7 +812,13 @@ fn encode_project_charters(set: &settings::ProjectCharters, limits: &wire::Limit
             return Err(bound());
         }
     }
-    wire::ProjectCharters { source: set.source.clone(), charters }.encode(limits)
+    let mut composed = List::with_capacity(limits.project_charters_composed);
+    for charter in &set.composed {
+        if composed.push(maps::composed_charter_to_record(charter)?).is_err() {
+            return Err(bound());
+        }
+    }
+    wire::ProjectCharters { source: set.source.clone(), charters, composed }.encode(limits)
 }
 
 fn decode_project_charters(
@@ -815,7 +830,17 @@ fn decode_project_charters(
     for charter in set.charters.into_boxed() {
         charters.push(maps::project_charter_to_domain(charter)?).expect("decoded charter count");
     }
-    Ok(settings::ProjectCharters { project, revision, source: set.source, charters: charters.into_boxed() })
+    let mut composed = List::with_capacity(set.composed.len());
+    for charter in set.composed.into_boxed() {
+        composed.push(maps::composed_charter_to_domain(charter)?).expect("decoded composed charter count");
+    }
+    Ok(settings::ProjectCharters {
+        project,
+        revision,
+        source: set.source,
+        charters: charters.into_boxed(),
+        composed: composed.into_boxed(),
+    })
 }
 
 // Like the people family's live policy rows, settings remember the catalogue's

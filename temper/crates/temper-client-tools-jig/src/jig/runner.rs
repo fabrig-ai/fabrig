@@ -79,6 +79,7 @@ pub enum Out {
     Ready,
     Record { number: u32, record: skein_lib::Secret },
     Kept { line: Box<[u8]> },
+    WaitingForWays { call_number: u32, until: skein_lib::Time, line: Box<[u8]> },
     Progress { line: Box<[u8]> },
     Printed { number: u32, printed: Printed },
     DraftAmendment { called: Box<Called>, task: Box<jig_client::contract::Task> },

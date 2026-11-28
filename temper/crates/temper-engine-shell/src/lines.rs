@@ -707,6 +707,12 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
                 ),
             }
         }
+        temper_engine_service::Note::WorkClassesUnreadable(note) => format!(
+            "{binary} serve: using project classes for work={} way={:?}: {}\n",
+            note.work,
+            String::from_utf8_lossy(&note.way),
+            note.why
+        ),
         temper_engine_service::Note::ForgeTable { words } => {
             let mut line = format!("{binary} serve: {}", String::from_utf8_lossy(&words));
             line = line.replace(['\r', '\n'], " ");

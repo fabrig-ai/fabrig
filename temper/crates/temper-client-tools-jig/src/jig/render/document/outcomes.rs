@@ -107,6 +107,12 @@ pub(super) fn encode_refusal(value: &jig_client::contract::Refusal, out: &mut En
             out.object_end();
             out.object_end();
         }
+        jig_client::contract::Refusal::Recipe { words } => {
+            out.object_start();
+            out.key(b"recipe");
+            out.string(words);
+            out.object_end();
+        }
         jig_client::contract::Refusal::Judged { at, setting, why } => {
             out.object_start();
             out.key(b"judged");

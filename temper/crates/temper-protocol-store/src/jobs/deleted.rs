@@ -277,6 +277,7 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
                 }
                 ApplicationOutcome::Opened { .. }
                 | ApplicationOutcome::OpenRefused(_)
+                | ApplicationOutcome::Work(_)
                 | ApplicationOutcome::CoreRefused(_)
                 | ApplicationOutcome::ForgeRefused(_)
                 | ApplicationOutcome::MakeKept

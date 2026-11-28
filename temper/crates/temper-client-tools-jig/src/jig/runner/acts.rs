@@ -250,8 +250,8 @@ fn project_fund(call: &Call, me: &c::Me) -> Prepared {
         None => Err(Failed::Fixed(b"unknown project")),
     }
 }
-// Use me's names before preparing an ask (or reading a goal's milestone).
-fn creation_names(call: &mut Call, me: &c::Me) -> Result<(), Failed> {
+/// Use `me` to resolve an explicit template before preparing an ask or reading a goal's milestone.
+pub fn resolve_creation_template(call: &mut Call, me: &c::Me) -> Result<(), Failed> {
     if (call.tool == rows::CHAT_CREATE_AT || call.tool == rows::GOAL_START_AT)
         && let Some(Value::Text(name)) = value(call, 1)
     {
@@ -261,6 +261,10 @@ fn creation_names(call: &mut Call, me: &c::Me) -> Result<(), Failed> {
         };
         names::resolved(call, 1, number);
     }
+    Ok(())
+}
+fn creation_names(call: &mut Call, me: &c::Me) -> Result<(), Failed> {
+    resolve_creation_template(call, me)?;
     if (call.tool == rows::GOAL_START_AT || call.tool == rows::ROLE_START_AT)
         && let Some(Value::Text(name)) = value(call, 3)
     {
@@ -410,6 +414,33 @@ pub fn words(call: &Call, index: usize, limits: &Limits) -> Result<c::Text, Fail
 fn empty(limits: &Limits) -> c::Text {
     c::Text::new(Box::default(), limits.words).expect("empty words fit")
 }
+/// Fill a legacy goal using the milestone document already read by the application.
+pub fn goal_in_milestone(
+    runner: &mut Runner,
+    client: &Client,
+    env: &Env<Limits>,
+    mut called: Called,
+    page: &Readout,
+    out: &mut Queue<Out>,
+) {
+    let Some(me) = me(runner, client) else {
+        let printed = render::failure(b"signed out", called.json, 1);
+        finish(called, printed, out);
+        return;
+    };
+    let ask = match creation_names(&mut called.call, me) {
+        Err(why) => Err(why),
+        Ok(()) => match page {
+            Readout::Jig(c::ReadResult::Value(document)) => {
+                goal::beneath(&called.call, document, me, &env.limits, env.wall)
+            }
+            Readout::Limit | Readout::NotServed { .. } | Readout::Jig(_) | Readout::Family { .. } => {
+                Err(Failed::Fixed(b"milestone task unavailable"))
+            }
+        },
+    };
+    prepared(runner, client, env, called, ask, out);
+}
 pub(super) fn page(
     runner: &mut Runner,
     client: &Client,
@@ -421,16 +452,7 @@ pub(super) fn page(
     let prefix = u32::try_from(handle.number >> 32u32).expect("high half");
     let Some(mut reading) = runner.acts.remove(&prefix) else { return };
     if reading.called.call.tool == rows::GOAL_START_AT {
-        let Some(me) = me(runner, client) else { return };
-        let ask = match &page {
-            Readout::Jig(c::ReadResult::Value(document)) => {
-                goal::beneath(&reading.called.call, document, me, &env.limits, env.wall)
-            }
-            Readout::Limit | Readout::NotServed { .. } | Readout::Jig(_) | Readout::Family { .. } => {
-                Err(Failed::Fixed(b"milestone task unavailable"))
-            }
-        };
-        prepared(runner, client, env, reading.called, ask, out);
+        goal_in_milestone(runner, client, env, reading.called, &page, out);
         return;
     }
     if let Some(document) = reading.document.take() {
@@ -829,21 +851,23 @@ pub fn prepared(
     let (request, to) = match request {
         Ok(request) => request,
         Err(why) => {
-            let printed = match why {
-                Failed::Refused(why) => render::failure(why, called.json, 2),
-                Failed::RefusedDetail(why) => render::failure(&why, called.json, 2),
-                Failed::Fixed(why) => render::failure(why, called.json, 1),
-                Failed::Detail(why) => render::failure(&why, called.json, 1),
-                Failed::MissingName(why) => {
-                    let words = why.words(runner.parts.expect("host vocabulary"));
-                    render::failure(&words, called.json, 1)
-                }
-            };
+            let printed = print_failure(why, called.json, runner.parts.expect("host vocabulary"));
             finish(called, printed, out);
             return;
         }
     };
     send(runner, client, called, request, to, out);
+}
+/// Render an act preparation refusal using the application's vocabulary.
+#[must_use]
+pub fn print_failure(why: Failed, json: bool, parts: &dyn render::Parts) -> crate::jig::Printed {
+    match why {
+        Failed::Refused(why) => render::failure(why, json, 2),
+        Failed::RefusedDetail(why) => render::failure(&why, json, 2),
+        Failed::Fixed(why) => render::failure(why, json, 1),
+        Failed::Detail(why) => render::failure(&why, json, 1),
+        Failed::MissingName(why) => render::failure(&why.words(parts), json, 1),
+    }
 }
 struct Context {
     request: Request,

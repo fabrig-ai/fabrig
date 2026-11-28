@@ -236,6 +236,9 @@ pub fn commit_writes(request: jig_protocol_store::Request) -> Box<[jig_protocol_
 pub fn ended_chat() -> Box<jig_domain_tasks::TaskRecord> {
     use jig_domain_tasks as tasks;
     Box::new(tasks::TaskRecord {
+        work: 0,
+        recipe: None,
+        recipe_counts: Box::new([]),
         concluded: None,
         session: None,
         talk: None,

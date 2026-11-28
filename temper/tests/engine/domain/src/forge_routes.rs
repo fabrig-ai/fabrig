@@ -180,6 +180,8 @@ pub struct World {
     /// Attempt times for persistent scripted read faults, when a story observes retry spacing.
     pub scripted_forge_attempts: Option<Vec<(Time, skein_forge::api::Read)>>,
     pub adopted: Vec<forge_top::ApplicationOutcome>,
+    pub work_answers: Option<Vec<(Token, engine::ApplicationAnswer)>>,
+    pub ways_reads: Vec<engine::WorkWays>,
     /// Durable limit-setting words at the service face.
     pub limit_settings: Vec<engine::Request>,
     pub follow_answers: Vec<Option<Box<[u8]>>>,
@@ -197,6 +199,8 @@ pub struct World {
     pub answers: Vec<temper_engine_domain::CallAnswer>,
     /// Error text received by the scripted worker, paired with its call name.
     pub call_errors: Vec<CallError>,
+    /// Notices appended to the fake renderer's ordinary successful answer.
+    pub call_notices: Vec<Box<[u8]>>,
     pub reads: Vec<(ReplyTo, jig_domain_core::reads::Answer)>,
     pub panels: Vec<(Token, forge_top::Panel)>,
     pub approvals: Vec<(Token, engine::Approvals)>,
@@ -1881,6 +1885,8 @@ impl World {
             scripted_forge_reads: Vec::new(),
             scripted_forge_attempts: None,
             adopted: Vec::new(),
+            work_answers: None,
+            ways_reads: Vec::new(),
             limit_settings: Vec::new(),
             follow_answers: Vec::new(),
             finding_triages: Vec::new(),
@@ -1895,6 +1901,7 @@ impl World {
             delivered_messages: BTreeMap::new(),
             answers: Vec::new(),
             call_errors: Vec::new(),
+            call_notices: Vec::new(),
             reads: Vec::new(),
             panels: Vec::new(),
             approvals: Vec::new(),
@@ -2721,6 +2728,7 @@ impl World {
         self.unsettled.clear();
         self.answers.clear();
         self.call_errors.clear();
+        self.call_notices.clear();
         self.adopted.clear();
         self.period = None;
         self.events.push_back(engine::Event::Restart { pending: self.store.pending_generation });
@@ -3156,6 +3164,9 @@ impl World {
                     Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Milestone(totals), .. } => {
                         self.milestone_reads.push(totals);
                     }
+                    Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Ways(ways), .. } => {
+                        self.ways_reads.push(*ways);
+                    }
                     Delivery::Link { down: host::LinkDown::Asked { number, answer, .. }, .. } => {
                         assert!(self.push_answers.insert(number, answer).is_none(), "one answer per ask");
                     }
@@ -3175,17 +3186,28 @@ impl World {
                     } => self.call_errors.push(CallError { call, text }),
                     // The run has its answer once the hub relays it down; the
                     // world renders an answer as its first call's name, and a
-                    // replayed call carries that same text.
+                    // replayed call carries that same text. Names are binary;
+                    // only a newline after the whole name introduces notices.
                     Delivery::Link {
                         down: host::LinkDown::Relayed { answer: host::Relayed::Answer { text, .. }, .. },
                         ..
                     } => {
-                        let (_, answer) = self
+                        let (answer, notice) = self
                             .protocol
                             .answers
                             .iter()
-                            .find(|(name, _)| *name == text)
+                            .rev()
+                            .filter_map(|(name, answer)| {
+                                let suffix = text.strip_prefix(name.as_ref())?;
+                                let notice = if suffix.is_empty() { None } else { Some(suffix.strip_prefix(b"\n")?) };
+                                Some((name.len(), answer, notice))
+                            })
+                            .max_by_key(|(length, ..)| *length)
+                            .map(|(_, answer, notice)| (answer, notice))
                             .expect("the world rendered every relayed answer");
+                        if let Some(notice) = notice {
+                            self.call_notices.push(notice.into());
+                        }
                         self.answers.push(answer.clone());
                     }
                     Delivery::Link { down: host::LinkDown::Acknowledge { run, attempt }, .. } => {
@@ -3195,6 +3217,16 @@ impl World {
                     }
                     Delivery::Link { down: host::LinkDown::Relayed { answer: host::Relayed::Busy, .. }, .. } => {
                         self.busy_calls += 1;
+                    }
+                    Delivery::Application { to, outcome: Some(answer) }
+                        if let Some(answers) = &mut self.work_answers
+                            && matches!(
+                                answer,
+                                engine::ApplicationAnswer::Work(_)
+                                    | engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::CoreRefused(_))
+                            ) =>
+                    {
+                        answers.push((to.into_token(), answer));
                     }
                     Delivery::Application { outcome, .. } => match outcome {
                         Some(engine::ApplicationAnswer::Adopt(outcome)) => self.adopted.push(outcome),
@@ -4199,6 +4231,9 @@ pub fn change_world_with_result_words(
             position: 1,
             tool: engine::Tool::Delegate {
                 batch: Box::new([engine::Delegate {
+                    recipe: None,
+                    recipes: None,
+                    charter: None,
                     charter_scope: tasks::CharterScope::Project,
                     executor: tasks::Executor::Procedure { connector: 0, code: 2 },
                     spec: tasks::Spec {

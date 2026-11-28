@@ -59,10 +59,12 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
   (jig's `jig/docs/design/domain/engine/project-charters.md`, 4): a
   change's producer, a goal's agent, a chat, a standing role. Its
   charter is then the one `settings` names, for every figure and grant.
-- **A charter with no file** runs the deployment's charter, as today.
-  Every task of W3's is work of no way; a way's own agents never take
-  the stock's text (`../../draft/ways-charters.md`, 1), which the
-  check of a way's charters keeps (`../../draft/ways.execution.md`, W4).
+- **A charter with no file** runs the deployment's charter, as today,
+  for work of no way. A way's own agents never take the stock's text
+  (`../../draft/ways-charters.md`, 1): the check before landing holds
+  every charter a way names to its file (`../../protocol/way-file.md`,
+  9), and a way's tasks bind from the work's set (`../ways/README.md`,
+  5).
 - **No project, no charters:** a trial runs in no project
   (`../trial.md`), and is never bound.
 
@@ -76,6 +78,9 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
     `../../protocol/temper-dir.md`, 3.3: its name, its `settings` or its
     own name, its instructions and its parts, each part's reasons as
     jig names them;
+  - with, for each recipe of each offered way whose `agent` is composed
+    in place, one composed charter keyed by the way's name and the
+    recipe's (`../ways/README.md`, 5);
   - else, where the core holds a set for the project, an empty one, so
     its new tasks run as before; else nothing.
   - Its `source` is the home's name and the first 12 hex digits of the
@@ -106,9 +111,9 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
   under the project's rules alone, the owners' sign-off off by default
   (`../forge/temper-dir.md`, 5), so a charter a change can edit must
   never shape the review that judges that change.
-- **Every gate's review, for now:** until a way's own gates run their
-  way's charters (`../../draft/ways.execution.md`, W4), a plan's gate's
-  review takes the deployment's reviewer too.
+- **A way's own gate** runs its recipe's charter, from the work's set
+  (`../ways/README.md`, 7); every other gate's review takes the
+  deployment's reviewer.
 
 ## 6. What a run records
 
@@ -179,9 +184,6 @@ story crossing the root in temper's world.
 
 ## 9. Later
 
-- **A piece of work's set** for every task it starts, and charters
-  composed in place from several files
-  (`../../draft/ways.execution.md`, W4).
 - **The preview on a page,** with the pages' pass
   (`../../draft/ways.md`, section 12).
 - **Ask temper's review** of a project's charters after an upgrade

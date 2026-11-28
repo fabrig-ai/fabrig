@@ -127,6 +127,7 @@ fn withdrawing_another_partys_proposal_is_unknown() {
             task: None,
             why: jig_domain_tasks::Refusal::Unknown,
             blocked_by: None,
+            recipe: None,
             capacity: None
         })
     );

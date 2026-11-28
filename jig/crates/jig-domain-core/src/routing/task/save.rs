@@ -147,6 +147,7 @@ fn prepare_record(
         | tasks::Stored::Ledger(_)
         | tasks::Stored::PlacedHold(_)
         | tasks::Stored::Retention(_)
+        | tasks::Stored::Work(_)
         | tasks::Stored::LiveCold { .. }
         | tasks::Stored::Stub(_)
         | tasks::Stored::PersonProposal(_) => record,
@@ -188,6 +189,7 @@ fn task_saved(
                 | tasks::Stored::PlacedHold(_)
                 | tasks::Stored::Summary(_)
                 | tasks::Stored::Retention(_)
+                | tasks::Stored::Work(_)
                 | tasks::Stored::LiveCold { .. }
                 | tasks::Stored::Stub(_)
                 | tasks::Stored::Ledger(_)
@@ -270,6 +272,7 @@ fn touch_record(core: &mut Core, env: &Env<Limits>, record: &tasks::Stored) {
         | tasks::Stored::PlacedHold(_)
         | tasks::Stored::Summary(_)
         | tasks::Stored::Retention(_)
+        | tasks::Stored::Work(_)
         | tasks::Stored::LiveCold { .. }
         | tasks::Stored::Stub(_) => {}
     }
@@ -311,6 +314,7 @@ fn waiting(
         | tasks::Stored::PlacedHold(_)
         | tasks::Stored::Summary(_)
         | tasks::Stored::Retention(_)
+        | tasks::Stored::Work(_)
         | tasks::Stored::LiveCold { .. }
         | tasks::Stored::Stub(_) => None,
     }
@@ -376,6 +380,7 @@ fn history(core: &mut Core, env: &Env<Limits>, record: &tasks::Stored, out: &mut
         | tasks::Stored::PlacedHold(_)
         | tasks::Stored::Summary(_)
         | tasks::Stored::Retention(_)
+        | tasks::Stored::Work(_)
         | tasks::Stored::LiveCold { .. }
         | tasks::Stored::Stub(_) => {}
     }

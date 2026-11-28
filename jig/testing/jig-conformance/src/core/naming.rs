@@ -38,7 +38,8 @@ pub fn naming(key: &core::Key, record: &core::Record) -> Option<r::Naming> {
             },
         },
         core::Key::Tasks(key) => match key {
-            tasks::Key::LiveCold(task)
+            tasks::Key::Work(task)
+            | tasks::Key::LiveCold(task)
             | tasks::Key::Live(task)
             | tasks::Key::Ended(task)
             | tasks::Key::Stub(task)
@@ -153,6 +154,7 @@ fn record_names(record: &core::Record, name: &mut r::Naming) {
             },
             tasks::Stored::Summary(_)
             | tasks::Stored::Retention(_)
+            | tasks::Stored::Work(_)
             | tasks::Stored::LiveCold { .. }
             | tasks::Stored::Update(_)
             | tasks::Stored::EndedByParty(_)

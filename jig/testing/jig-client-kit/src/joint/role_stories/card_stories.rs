@@ -2,6 +2,7 @@
 use super::*;
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "keeps the delegation, inbox offer, and answer in one ordered story")]
 fn a_real_engine_question_offers_exactly_its_admitted_answer_act() {
     let mut world = configured_with_slots(8520, vec![Box::new([Script::Wait]), Box::new([Script::Wait])], 2, |_, _| {});
     let member = world.client_with(3, crate::stories::conversation(), receiving_limits(), client);
@@ -42,6 +43,9 @@ fn a_real_engine_question_offers_exactly_its_admitted_answer_act() {
                 position: 0,
             },
             batch: Box::new([jig_domain_core::Delegate {
+                recipe: None,
+                recipes: None,
+                charter: None,
                 charter_scope: jig_domain_tasks::CharterScope::Project,
                 deadline: jig_domain_tasks::Deadline::Named,
                 label: 0,

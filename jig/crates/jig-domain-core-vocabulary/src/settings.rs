@@ -12,7 +12,7 @@ pub mod overlays;
 mod overrides;
 pub use overrides::{OVERRIDE_NAME_BYTES, OVERRIDE_REASON_BYTES, OVERRIDES, Override, OverrideFault, check_overrides};
 pub mod project_charters;
-pub use project_charters::{ProjectCharter, ProjectCharters, ProjectChartersFault};
+pub use project_charters::{ComposedCharter, ProjectCharter, ProjectCharters, ProjectChartersFault};
 pub mod providers;
 pub mod revisions;
 pub mod templates;
@@ -745,8 +745,8 @@ impl Record {
     }
 }
 
-/// One whole set of settings at the bounds the check enforces. The template
-/// carrier shares the conservative construction bound.
+/// One whole set of settings at the bounds the check enforces. Templates
+/// have no task creation payload or work metadata.
 #[must_use]
 pub fn set_bound(limits: &crate::Limits) -> Option<u64> {
     let segment = u64::from(limits.authority.segment_bytes).checked_add(u64::try_from(size_of::<Box<[u8]>>()).ok()?)?;
@@ -760,12 +760,7 @@ pub fn set_bound(limits: &crate::Limits) -> Option<u64> {
             .checked_add(u64::try_from(size_of::<Charter>()).ok()?)?
             .checked_add(u64::from(limits.tasks.charter_documents).checked_mul(document)?)?,
     )?;
-    let templates = u64::from(limits.templates).checked_mul(
-        u64::try_from(size_of::<Template>())
-            .ok()?
-            .checked_add(u64::from(limits.documents.text_bytes))?
-            .checked_add(crate::limits::task_carrier(limits)?)?,
-    )?;
+    let templates = templates::list_bound(limits)?;
     // A change or proposal may carry one live project's policy beside all policy settings.
     let policies = u64::from(limits.authority.projects.checked_add(1)?)
         .checked_mul(limits.policy_bytes.checked_add(u64::try_from(size_of::<ConfiguredPolicy>()).ok()?)?)?;

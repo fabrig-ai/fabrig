@@ -50,6 +50,7 @@ fn all_capabilities_can_be_used_from_the_contract_alone() {
                 task: Some(TASK),
                 why: ops::Refusal::NotStanding,
                 blocked_by: None,
+                recipe: None,
                 capacity: None,
             }),
         }),

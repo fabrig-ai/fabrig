@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 3;
 pub const LAYOUT: [u8; 32] = [
-    0x3d, 0xaf, 0xd2, 0x18, 0xf6, 0x0b, 0xd3, 0xbf, 0xbf, 0x4e, 0x44, 0xb2, 0xf7, 0x04, 0x48, 0x7b, 0x4a, 0xd3, 0x3e,
-    0x67, 0x58, 0xa4, 0xd4, 0xab, 0xf3, 0xd6, 0x92, 0x0c, 0xa2, 0x98, 0x49, 0xa1,
+    0x2f, 0xe0, 0x08, 0x4e, 0xaa, 0xbc, 0x7f, 0x27, 0x91, 0x5f, 0xe3, 0xdc, 0x3d, 0xb1, 0x0c, 0xb9, 0xb4, 0xbe, 0x81,
+    0xd4, 0x99, 0xaf, 0xb5, 0x7f, 0xab, 0x85, 0x89, 0x5c, 0xc8, 0xc4, 0x44, 0x08,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -114,8 +114,14 @@ pub struct Limits {
     pub project_charter_settings: u32,
     pub project_charter_instructions: u32,
     pub project_charter_parts: u32,
+    pub composed_charter_way: u32,
+    pub composed_charter_recipe: u32,
+    pub composed_charter_settings: u32,
+    pub composed_charter_instructions: u32,
+    pub composed_charter_parts: u32,
     pub project_charters_source: u32,
     pub project_charters_charters: u32,
+    pub project_charters_composed: u32,
     pub proposal_models: u32,
     pub proposal_items: u32,
     pub proposal_applications: u32,
@@ -219,8 +225,14 @@ pub const CEILINGS: Limits = Limits {
     project_charter_settings: 32,
     project_charter_instructions: 65_536,
     project_charter_parts: 8,
+    composed_charter_way: 32,
+    composed_charter_recipe: 32,
+    composed_charter_settings: 32,
+    composed_charter_instructions: 65_536,
+    composed_charter_parts: 8,
     project_charters_source: 256,
     project_charters_charters: 512,
+    project_charters_composed: 512,
     proposal_models: 64,
     proposal_items: 128,
     proposal_applications: 128,
@@ -324,8 +336,14 @@ pub const LIMIT_NAMES: &[&str] = &[
     "project_charter_settings",
     "project_charter_instructions",
     "project_charter_parts",
+    "composed_charter_way",
+    "composed_charter_recipe",
+    "composed_charter_settings",
+    "composed_charter_instructions",
+    "composed_charter_parts",
     "project_charters_source",
     "project_charters_charters",
+    "project_charters_composed",
     "proposal_models",
     "proposal_items",
     "proposal_applications",
@@ -433,8 +451,14 @@ impl Limits {
             self.project_charter_settings,
             self.project_charter_instructions,
             self.project_charter_parts,
+            self.composed_charter_way,
+            self.composed_charter_recipe,
+            self.composed_charter_settings,
+            self.composed_charter_instructions,
+            self.composed_charter_parts,
             self.project_charters_source,
             self.project_charters_charters,
+            self.project_charters_composed,
             self.proposal_models,
             self.proposal_items,
             self.proposal_applications,
@@ -543,8 +567,14 @@ impl Limits {
             project_charter_settings: self.project_charter_settings.min(most),
             project_charter_instructions: self.project_charter_instructions.min(most),
             project_charter_parts: self.project_charter_parts.min(most),
+            composed_charter_way: self.composed_charter_way.min(most),
+            composed_charter_recipe: self.composed_charter_recipe.min(most),
+            composed_charter_settings: self.composed_charter_settings.min(most),
+            composed_charter_instructions: self.composed_charter_instructions.min(most),
+            composed_charter_parts: self.composed_charter_parts.min(most),
             project_charters_source: self.project_charters_source.min(most),
             project_charters_charters: self.project_charters_charters.min(most),
+            project_charters_composed: self.project_charters_composed.min(most),
             proposal_models: self.proposal_models.min(most),
             proposal_items: self.proposal_items.min(most),
             proposal_applications: self.proposal_applications.min(most),
@@ -650,8 +680,14 @@ const LIMIT_PATHS: &[Path] = &[
     paths::PROJECT_CHARTER_SETTINGS,
     paths::PROJECT_CHARTER_INSTRUCTIONS,
     paths::PROJECT_CHARTER_PARTS,
+    paths::COMPOSED_CHARTER_WAY,
+    paths::COMPOSED_CHARTER_RECIPE,
+    paths::COMPOSED_CHARTER_SETTINGS,
+    paths::COMPOSED_CHARTER_INSTRUCTIONS,
+    paths::COMPOSED_CHARTER_PARTS,
     paths::PROJECT_CHARTERS_SOURCE,
     paths::PROJECT_CHARTERS_CHARTERS,
+    paths::PROJECT_CHARTERS_COMPOSED,
     paths::PROPOSAL_MODELS,
     paths::PROPOSAL_ITEMS,
     paths::PROPOSAL_APPLICATIONS,
@@ -1134,8 +1170,15 @@ pub mod paths {
     pub const PROJECT_CHARTER_INSTRUCTIONS: Path = Path::new("ProjectCharter.instructions");
     pub const PROJECT_CHARTER_PARTS: Path = Path::new("ProjectCharter.parts");
     pub const PROJECT_CHARTER_TAIL: Path = Path::new("ProjectCharter (tail)");
+    pub const COMPOSED_CHARTER_WAY: Path = Path::new("ComposedCharter.way");
+    pub const COMPOSED_CHARTER_RECIPE: Path = Path::new("ComposedCharter.recipe");
+    pub const COMPOSED_CHARTER_SETTINGS: Path = Path::new("ComposedCharter.settings");
+    pub const COMPOSED_CHARTER_INSTRUCTIONS: Path = Path::new("ComposedCharter.instructions");
+    pub const COMPOSED_CHARTER_PARTS: Path = Path::new("ComposedCharter.parts");
+    pub const COMPOSED_CHARTER_TAIL: Path = Path::new("ComposedCharter (tail)");
     pub const PROJECT_CHARTERS_SOURCE: Path = Path::new("ProjectCharters.source");
     pub const PROJECT_CHARTERS_CHARTERS: Path = Path::new("ProjectCharters.charters");
+    pub const PROJECT_CHARTERS_COMPOSED: Path = Path::new("ProjectCharters.composed");
     pub const PROJECT_CHARTERS_VERSION: Path = Path::new("ProjectCharters (version)");
     pub const PROJECT_CHARTERS_TAIL: Path = Path::new("ProjectCharters (tail)");
     pub const PROPOSAL_KEY: Path = Path::new("Proposal.key");
@@ -8729,11 +8772,79 @@ impl Record for ProjectCharter {
     }
 }
 
+// Type: ComposedCharter.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ComposedCharter {
+    pub way: Box<[u8]>,
+    pub recipe: Box<[u8]>,
+    pub settings: Box<[u8]>,
+    pub instructions: Box<[u8]>,
+    pub parts: List<CharterPart>,
+}
+
+// Record: ComposedCharter.
+impl ComposedCharter {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, composed_charter_way) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, composed_charter_recipe) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, composed_charter_settings) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, composed_charter_instructions) },
+        skein_codec::bounds::Node::Named("CharterPart"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, composed_charter_parts), item: 4, size: size_of::<CharterPart>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 20;
+}
+
+impl Record for ComposedCharter {
+    type Limits = Limits;
+    const TAIL: Path = paths::COMPOSED_CHARTER_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ComposedCharter")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ComposedCharter")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.composed_charter_way.min(CEILINGS.composed_charter_way) }, &self.way, limits, out, paths::COMPOSED_CHARTER_WAY)?;
+        field::write(field::Bytes { limit: limits.composed_charter_recipe.min(CEILINGS.composed_charter_recipe) }, &self.recipe, limits, out, paths::COMPOSED_CHARTER_RECIPE)?;
+        field::write(field::Bytes { limit: limits.composed_charter_settings.min(CEILINGS.composed_charter_settings) }, &self.settings, limits, out, paths::COMPOSED_CHARTER_SETTINGS)?;
+        field::write(field::Bytes { limit: limits.composed_charter_instructions.min(CEILINGS.composed_charter_instructions) }, &self.instructions, limits, out, paths::COMPOSED_CHARTER_INSTRUCTIONS)?;
+        field::write(field::Sequence { limit: limits.composed_charter_parts.min(CEILINGS.composed_charter_parts), minimum: 8, item: field::Nested }, &self.parts, limits, out, paths::COMPOSED_CHARTER_PARTS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            way: field::read(field::Bytes { limit: limits.composed_charter_way.min(CEILINGS.composed_charter_way) }, limits, reader, paths::COMPOSED_CHARTER_WAY)?,
+            recipe: field::read(field::Bytes { limit: limits.composed_charter_recipe.min(CEILINGS.composed_charter_recipe) }, limits, reader, paths::COMPOSED_CHARTER_RECIPE)?,
+            settings: field::read(field::Bytes { limit: limits.composed_charter_settings.min(CEILINGS.composed_charter_settings) }, limits, reader, paths::COMPOSED_CHARTER_SETTINGS)?,
+            instructions: field::read(field::Bytes { limit: limits.composed_charter_instructions.min(CEILINGS.composed_charter_instructions) }, limits, reader, paths::COMPOSED_CHARTER_INSTRUCTIONS)?,
+            parts: field::read(field::Sequence { limit: limits.composed_charter_parts.min(CEILINGS.composed_charter_parts), minimum: 8, item: field::Nested }, limits, reader, paths::COMPOSED_CHARTER_PARTS)?,
+        })
+    }
+}
+
 // Type: ProjectCharters.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ProjectCharters {
     pub source: Box<[u8]>,
     pub charters: List<ProjectCharter>,
+    pub composed: List<ComposedCharter>,
 }
 
 // Record: ProjectCharters.
@@ -8742,11 +8853,13 @@ impl ProjectCharters {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, project_charters_source) },
         skein_codec::bounds::Node::Named("ProjectCharter"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, project_charters_charters), item: 1, size: size_of::<ProjectCharter>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2] },
+        skein_codec::bounds::Node::Named("ComposedCharter"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, project_charters_composed), item: 3, size: size_of::<ComposedCharter>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
+    pub const ENCODED_AT_ZERO: u64 = 14;
 }
 
 impl Record for ProjectCharters {
@@ -8774,6 +8887,7 @@ impl Record for ProjectCharters {
         field::put(out, &VERSION.to_be_bytes(), paths::PROJECT_CHARTERS_VERSION)?;
         field::write(field::Bytes { limit: limits.project_charters_source.min(CEILINGS.project_charters_source) }, &self.source, limits, out, paths::PROJECT_CHARTERS_SOURCE)?;
         field::write(field::Sequence { limit: limits.project_charters_charters.min(CEILINGS.project_charters_charters), minimum: 16, item: field::Nested }, &self.charters, limits, out, paths::PROJECT_CHARTERS_CHARTERS)?;
+        field::write(field::Sequence { limit: limits.project_charters_composed.min(CEILINGS.project_charters_composed), minimum: 20, item: field::Nested }, &self.composed, limits, out, paths::PROJECT_CHARTERS_COMPOSED)?;
         Ok(())
     }
 
@@ -8782,6 +8896,7 @@ impl Record for ProjectCharters {
         Ok(Self {
             source: field::read(field::Bytes { limit: limits.project_charters_source.min(CEILINGS.project_charters_source) }, limits, reader, paths::PROJECT_CHARTERS_SOURCE)?,
             charters: field::read(field::Sequence { limit: limits.project_charters_charters.min(CEILINGS.project_charters_charters), minimum: 16, item: field::Nested }, limits, reader, paths::PROJECT_CHARTERS_CHARTERS)?,
+            composed: field::read(field::Sequence { limit: limits.project_charters_composed.min(CEILINGS.project_charters_composed), minimum: 20, item: field::Nested }, limits, reader, paths::PROJECT_CHARTERS_COMPOSED)?,
         })
     }
 }
@@ -8875,6 +8990,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CharterPart", nodes: CharterPart::SHAPE },
     skein_codec::bounds::Declaration { name: "CharterVersion", nodes: CharterVersion::SHAPE },
     skein_codec::bounds::Declaration { name: "Closer", nodes: Closer::SHAPE },
+    skein_codec::bounds::Declaration { name: "ComposedCharter", nodes: ComposedCharter::SHAPE },
     skein_codec::bounds::Declaration { name: "ConfiguredPolicy", nodes: ConfiguredPolicy::SHAPE },
     skein_codec::bounds::Declaration { name: "Contract", nodes: Contract::SHAPE },
     skein_codec::bounds::Declaration { name: "Decider", nodes: Decider::SHAPE },
@@ -9085,8 +9201,14 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.project_charter_settings,
     CEILINGS.project_charter_instructions,
     CEILINGS.project_charter_parts,
+    CEILINGS.composed_charter_way,
+    CEILINGS.composed_charter_recipe,
+    CEILINGS.composed_charter_settings,
+    CEILINGS.composed_charter_instructions,
+    CEILINGS.composed_charter_parts,
     CEILINGS.project_charters_source,
     CEILINGS.project_charters_charters,
+    CEILINGS.project_charters_composed,
     CEILINGS.proposal_models,
     CEILINGS.proposal_items,
     CEILINGS.proposal_applications,

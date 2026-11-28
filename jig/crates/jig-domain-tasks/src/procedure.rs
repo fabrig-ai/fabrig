@@ -101,7 +101,7 @@ fn fence(domain: &Domain, number: u64, step: u64, read: Option<u64>) -> Result<(
 }
 
 fn problem(task: u64, why: Refusal) -> crate::Problem {
-    crate::Problem { task: Some(task), why, blocked_by: None, capacity: None }
+    crate::Problem { task: Some(task), why, blocked_by: None, recipe: None, capacity: None }
 }
 
 struct Checked {
@@ -141,7 +141,15 @@ fn check(
         }
     }
     if !decision.batch.is_empty() {
-        crate::batch::check(domain, &env.limits, Party::Task(number), &decision.batch, reads_project, bindings)?;
+        crate::batch::check(
+            domain,
+            &env.limits,
+            Party::Task(number),
+            &decision.batch,
+            reads_project,
+            bindings,
+            crate::RecipeOrigin::Procedure,
+        )?;
     }
     let started_from = started_from(task, &env.limits, &decision.started_from)?;
     // The fence, batch, result, and notice claims have all been checked. Only

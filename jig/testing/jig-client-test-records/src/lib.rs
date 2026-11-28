@@ -131,6 +131,9 @@ pub fn frame_record() -> w::Me {
 #[must_use]
 pub fn task_record() -> w::Task {
     w::Task {
+        work: 0,
+        recipe: None,
+        recipes: None,
         concluded: None,
         talk: None,
         session: None,

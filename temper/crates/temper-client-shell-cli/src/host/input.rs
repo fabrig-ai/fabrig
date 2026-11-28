@@ -33,6 +33,9 @@ impl OneShot {
                 self.preparing = false;
                 self.finish(0, false);
             }
+            Parsed::Call { call, .. } if call.tool == temper_client_tools::table::WAY_COPY_AT => {
+                self.prepare_way_copy();
+            }
             Parsed::Call { .. }
                 if self.class == Class::Link && self.link_file.as_ref().is_none_or(|link| !link.checked) =>
             {
@@ -90,6 +93,10 @@ impl OneShot {
         if self.file_input() {
             self.directory.progress(self.env.now);
         }
+        if self.way.is_some() {
+            self.prepare_way_progress();
+            return;
+        }
         if let Some(link) = &mut self.link_file
             && !link.checked
         {
@@ -138,8 +145,12 @@ impl OneShot {
                     Ok(call)
                 }) {
                 Ok(call) => {
-                    if call.tool == temper_client_tools::table::CHARTER_COPY_AT {
-                        self.fail(b"charter copy takes its destination from command-line arguments, not --call");
+                    if matches!(
+                        call.tool,
+                        temper_client_tools::table::CHARTER_COPY_AT | temper_client_tools::table::WAY_COPY_AT
+                    ) {
+                        let tool = TOOLS[usize::from(call.tool)].name;
+                        self.fail(&[tool, b" takes its destination from command-line arguments, not --call"].concat());
                         return;
                     }
                     let specs = TOOLS[usize::from(call.tool)].forms[usize::from(call.form)];
@@ -251,6 +262,9 @@ impl OneShot {
         self.preparing && self.file_input() && self.directory.pending(now)
     }
     fn file_input(&self) -> bool {
+        if self.way.is_some() {
+            return true;
+        }
         match &self.call {
             Some(Parsed::File { file: Source::Path(_), .. }) => true,
             Some(Parsed::Call { call, .. }) if super::settings_input::settings(call) => self.settings_file_input(call),

@@ -1,0 +1,9 @@
+way copy NAME [--into DIR]
+  NAME (name): text, at most 1048576 bytes; required. The stock way's name
+  --into DIR: text, at most 1048576 bytes; optional. The destination directory; the working directory when absent
+Copy a stock way and its missing charters into a project
+Prints: Each path written and its length in bytes
+--json: the record way_files.
+Key: none.
+Adds the way's name to offer in .temper/ways.toml. The first ways.toml switches the project to its own ways once it lands.
+Never writes over a way or a charter already there. Takes its destination from command-line arguments, not --call.

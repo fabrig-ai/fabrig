@@ -233,7 +233,7 @@ fn a_box_refuses_an_unfulfillable_person_approval_rule() {
     clippy::fn_params_excessive_bools,
     reason = "the table varies the link, box and forge identities independently"
 )]
-fn approval_identity_world(
+pub(super) fn approval_identity_world(
     mut world: World,
     link: bool,
     under_box: bool,

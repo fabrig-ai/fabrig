@@ -65,7 +65,7 @@ mod runs;
 mod saved_close;
 mod seen_closed;
 mod settings;
-mod standing;
+pub(crate) mod standing;
 mod stopping;
 pub(crate) mod temper_revision;
 pub(crate) mod tiers;

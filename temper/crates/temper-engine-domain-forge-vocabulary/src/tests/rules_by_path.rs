@@ -20,7 +20,10 @@ fn touched_counts_matches_missing_sets_and_incomplete_reads() {
         (b"README.md".as_slice(), true, 0b11_1100),
         (b"README.md".as_slice(), false, 0b11_1111),
     ] {
-        assert_eq!(touched(&classes, &[path.into()], whole), Touched { sets, whole });
+        assert_eq!(
+            touched(&classes, &[path.into()], whole),
+            Touched { sets, way_rules: if whole { 0 } else { u8::MAX }, whole }
+        );
     }
 }
 
@@ -28,9 +31,9 @@ fn touched_counts_matches_missing_sets_and_incomplete_reads() {
 fn covers_requires_the_branch_and_any_named_touched_set() {
     let repository = adopted();
     for (sets, branch, touched, expected) in [
-        ([].as_slice(), b"main".as_slice(), Touched { sets: 0, whole: true }, true),
-        ([1].as_slice(), b"main".as_slice(), Touched { sets: 1, whole: true }, true),
-        ([1].as_slice(), b"main".as_slice(), Touched { sets: 2, whole: true }, false),
+        ([].as_slice(), b"main".as_slice(), Touched { sets: 0, way_rules: 0, whole: true }, true),
+        ([1].as_slice(), b"main".as_slice(), Touched { sets: 1, way_rules: 0, whole: true }, true),
+        ([1].as_slice(), b"main".as_slice(), Touched { sets: 2, way_rules: 0, whole: true }, false),
         ([1].as_slice(), b"main".as_slice(), Touched::UNKNOWN, true),
         ([1].as_slice(), b"other".as_slice(), Touched::UNKNOWN, false),
     ] {

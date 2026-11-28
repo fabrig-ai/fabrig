@@ -6,7 +6,10 @@ A goal from a template that names it is ended by temper's goal closer
 (jig's `domain/tasks/lifecycle-endings.md`, 3): when nothing is left for its agent to
 judge, jig makes the closer as the goal's own delegate, and the closer
 does with no model what a goal's run did once its plan's changes had
-ended: it settles the goal's branch, lands it, and reports. The goal's
+ended: it settles the goal's branch, lands it, and reports. A goal of a
+way's work lands its branch by its recipe's change text: into the base
+or its parent's branch, under its work's own rule (`../ways/README.md`,
+7). The goal's
 agent wakes for judgement alone (`../../draft/archive/goal-runs-itself.md`,
 section 6). A goal's run that calls `finish` rather than `wait` parks
 all the same, its result kept on the goal's record, so its closer

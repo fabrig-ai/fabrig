@@ -149,6 +149,7 @@ fn drain(agent: &mut Agent, requests: &mut Queue<root::Request>, out: &mut Queue
             root::Request::Fact { fact } => out.push(Request::Fact { fact }),
             root::Request::Ready => agent.ready = true,
             root::Request::Kept { line } => agent.kept_lines.push(line),
+            root::Request::WaitingForWays { .. } => {}
             root::Request::Progress { line } => agent.progress.push(line),
             root::Request::Printed { number, printed } => {
                 for task in released_tasks(&printed) {

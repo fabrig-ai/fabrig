@@ -80,6 +80,7 @@ fn refused(why: &core::StepRefusal, task: u64, expected: tasks::Refusal) {
             task: Some(task),
             why: expected,
             blocked_by: None,
+            recipe: None,
             capacity: None,
         })
     );
@@ -163,6 +164,7 @@ fn an_agents_delegate_naming_a_job_is_refused() {
             task: None,
             why: tasks::Refusal::Executor,
             blocked_by: None,
+            recipe: None,
             capacity: None,
         })
     );

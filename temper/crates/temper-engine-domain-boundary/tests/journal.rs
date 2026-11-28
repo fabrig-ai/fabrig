@@ -4,12 +4,13 @@
 use jig_domain_link::Bounds;
 use skein_lib::{List, Queue, Token, Wall};
 use step_journal_fixture::*;
-use temper_engine_domain::{
+use temper_engine_domain_boundary::{
     Decision, Delivery, Deployment, Family, Journal as SkeinJournal, JournalLimits as Limits, Key, Record, Write,
 };
+use temper_engine_step_kit::assignment::held_assignment;
 use temper_engine_step_kit::journal::{DEPLOYMENT, LIMITS, turn};
 
-temper_engine_step_kit::journal_fixture!(temper_engine_domain);
+temper_engine_step_kit::journal_fixture!(temper_engine_domain_boundary);
 
 #[test]
 fn a_first_start_commits_its_deployment_before_releasing_a_delivery() {
@@ -159,7 +160,7 @@ fn deep_child_rows_and_arbitrary_internal_payloads_are_refused_before_retention(
             name: b"de".as_slice().into(),
         },
     }));
-    assert_eq!(temper_engine_domain::record_bytes(&row), Some(13));
+    assert_eq!(temper_engine_domain_store::record_bytes(&row), Some(13));
     assert!(decision.write(&limits, Write::Save(row)).is_err());
     let roster_answer = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
         models: Box::new([]),
@@ -172,7 +173,7 @@ fn deep_child_rows_and_arbitrary_internal_payloads_are_refused_before_retention(
         at: Wall::EPOCH,
     }));
     assert_eq!(
-        temper_engine_domain::record_bytes(&roster_answer),
+        temper_engine_domain_store::record_bytes(&roster_answer),
         Some(u64::try_from(size_of::<people::Holding>()).expect("holding slot"))
     );
     assert!(
@@ -222,7 +223,7 @@ fn a_retained_model_context_counts_its_owned_names() {
         at: Wall::EPOCH,
     }));
     let expected = u64::try_from(size_of::<Box<[u8]>>() + b"small".len()).expect("one name fits");
-    assert_eq!(temper_engine_domain::record_bytes(&row), Some(expected));
+    assert_eq!(temper_engine_domain_store::record_bytes(&row), Some(expected));
 }
 
 #[test]
@@ -240,7 +241,10 @@ fn a_program_declaration_counts_both_retained_names_and_models() {
         at: Wall::EPOCH,
     }));
     let expected = size_of::<Box<[u8]>>() + b"small".len() + 2 * name.len();
-    assert_eq!(temper_engine_domain::record_bytes(&row), Some(u64::try_from(expected).expect("bounded owned bytes")));
+    assert_eq!(
+        temper_engine_domain_store::record_bytes(&row),
+        Some(u64::try_from(expected).expect("bounded owned bytes"))
+    );
 }
 #[test]
 fn an_issued_program_counts_its_retained_name() {
@@ -251,7 +255,7 @@ fn an_issued_program_counts_its_retained_name() {
         name: name.as_slice().into(),
         signed_out: true,
     }));
-    assert_eq!(temper_engine_domain::record_bytes(&row), Some(skein_lib::len_u64(name.len())));
+    assert_eq!(temper_engine_domain_store::record_bytes(&row), Some(skein_lib::len_u64(name.len())));
 }
 
 #[test]
@@ -272,5 +276,41 @@ fn a_program_sign_out_counts_its_retained_worker_failures() {
         at: Wall::EPOCH,
     }));
     let expected = size_of::<people::AccountHostFailure>() + name.len();
-    assert_eq!(temper_engine_domain::record_bytes(&row), Some(u64::try_from(expected).expect("bounded owned bytes")));
+    assert_eq!(
+        temper_engine_domain_store::record_bytes(&row),
+        Some(u64::try_from(expected).expect("bounded owned bytes"))
+    );
+}
+
+#[test]
+fn held_assignment_checks_owned_bytes_and_section_backing_before_acceptance() {
+    let limits =
+        Limits { commits: 1, held: 1, writes: 1, deliveries: 1, transcript_bytes: 4, result_bytes: 4, run_bytes: 512 };
+    let mut journal = SkeinJournal::uncapped(1, 0);
+    let mut decision = Decision::decide(&mut journal, &limits);
+    let mut assignment = held_assignment();
+    assert!(
+        decision
+            .deliver(&limits, Delivery::Assigned { channel: Token::new(1), assignment: assignment.clone() })
+            .is_err()
+    );
+    assignment.sections = Box::new([]);
+    let bytes = temper_engine_domain_limits::run_charter_bytes(&assignment.run).expect("fixture charter bytes");
+    let exact = Limits { run_bytes: u32::try_from(bytes).expect("tiny charter"), ..limits };
+    for waiting in [skein_lib::Duration::from_secs(1), skein_lib::Duration::ZERO] {
+        assignment.run.policy.waiting = waiting;
+        let mut journal = SkeinJournal::uncapped(1, 0);
+        let mut decision = Decision::decide(&mut journal, &exact);
+        decision
+            .deliver(&exact, Delivery::Assigned { channel: Token::new(1), assignment: assignment.clone() })
+            .expect("the exact run byte envelope accepts its binding arrays, including zero waiting");
+    }
+    assignment.run.sources = Box::new([Some(1), Some(2)]);
+    assignment.run.accounts = Box::new([
+        jig_domain_authority::AccountBinding { provider: 1, account: 1, source: 1 },
+        jig_domain_authority::AccountBinding { provider: 2, account: 2, source: 2 },
+    ]);
+    let mut journal = SkeinJournal::uncapped(1, 0);
+    let mut decision = Decision::decide(&mut journal, &exact);
+    assert!(decision.deliver(&exact, Delivery::Assigned { channel: Token::new(1), assignment }).is_err());
 }

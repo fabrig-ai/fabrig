@@ -37,6 +37,7 @@ pub(crate) mod settings_parts;
 mod tools;
 pub(crate) mod trials;
 pub(crate) mod ways;
+pub(crate) mod work;
 use crate::assemble::take_payload;
 use crate::boundary::{
     Call, EscalationChoice, Event, ForgeWorkspace, MessageForm, Payload, PreparedWorkspace, ProposalChoice,

@@ -77,6 +77,8 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 w::Request::DismissMaking(_)
                 | w::Request::MakeRepository(_)
                 | w::Request::OpenChange(_)
+                | w::Request::StartWork(_)
+                | w::Request::MoveWork(_)
                 | w::Request::TierAct(_)
                 | w::Request::FollowAct(_)
                 | w::Request::Adopt(_)
@@ -301,6 +303,10 @@ fn answer_words(answer: w::Outcome, end: bool) -> Option<AnswerWords> {
         | w::Outcome::Dismissed
         | w::Outcome::Checkpointed(_)
         | w::Outcome::CheckpointRefused(_)
+        | w::Outcome::Started(_)
+        | w::Outcome::WorkRefused(_)
+        | w::Outcome::Unread
+        | w::Outcome::WorkMoved(_)
         | w::Outcome::EndRefused(_)
         | w::Outcome::MakeKept
         | w::Outcome::MakeRefused(_)

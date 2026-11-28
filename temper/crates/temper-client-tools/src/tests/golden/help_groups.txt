@@ -195,11 +195,11 @@ waits  Read a project's live waits, overdue first
 task  Tasks: read one and its parts, and act on it
 chat  Chats: start one, read its conversation, close it
 milestone  Milestones: make one, say whole, list and show its goals
-goal  Goals: start one from a project template, or read one and its reds after landing
+goal  Goals: start one in a way or from a template, or read one and its reds after landing
 role  Standing roles: start, list, read their Now or report, and talk
 proposal  Proposals: read, decide or withdraw one
 hold  Placed holds: lift one you may lift
-change  Changes: open one or read its way to landing
+change  Changes: start or open one, or read its way to landing
 finding  Findings: file, read, hand on and triage them
 need  Needs: ask a person with choices and why
 tier  Tiers: hold or release a repository's after-landing tier
@@ -212,6 +212,7 @@ account  LLM accounts: read them, connect one, manage its keys and sources, move
 model  Models: read those your party may use
 settings  The settings: read them, change them, or propose a change to their owners
 charter  Charters: copy a deployment charter's words into a project file
+way  Ways: list a project's ways, copy a stock way, or move work to the newest revision
 revision  Settings revisions: read one or the history, move running work to the newest
 party  Parties: make a service and reissue its credential
 project  Projects: make or delete one, read periods and pools, set spend and visibility

@@ -132,6 +132,52 @@ fn a_model_at_the_older_settings_layout_has_no_speeds() {
     assert_eq!(codec::settings::decode(&expected.key(), converted.as_slice(), limits, &[]), Ok(expected));
 }
 
+#[test]
+#[expect(clippy::disallowed_methods, reason = "derive the former settings layout from the current schema text")]
+fn a_project_set_stored_before_composed_charters_reads_with_none() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+
+    let current_text = settings_schema();
+    let set_record = current_text.lines().find(|line| line.starts_with("versioned record ProjectCharters ")).unwrap();
+    let previous_text = current_text.replace(
+        set_record,
+        "versioned record ProjectCharters { source: bytes 256 charters: list 512 ProjectCharter }",
+    );
+    let current = schema::parse(current_text.as_bytes()).unwrap();
+    let previous = schema::parse(previous_text.as_bytes()).unwrap();
+    let current_root = current.root(b"ProjectCharters", None).unwrap();
+    let previous_root = previous.root(b"ProjectCharters", None).unwrap();
+    let limits = &codec::limits(&fixtures::CORE_LIMITS).unwrap().settings;
+    let expected = s::Record::ProjectCharters(core::ProjectCharters {
+        project: 1,
+        revision: 7,
+        source: b"previous source".as_slice().into(),
+        charters: Box::new([core::ProjectCharter {
+            name: b"builder".as_slice().into(),
+            settings: b"implementer".as_slice().into(),
+            instructions: b"Build.".as_slice().into(),
+            parts: Box::new([]),
+        }]),
+        composed: Box::new([]),
+    });
+    let bytes = codec::settings::encode(&expected, limits, &[]).unwrap();
+    let write_previous = Plan::between(Mode::Read, &current, current_root, &[], &previous, previous_root, &[]).unwrap();
+    let read_previous = Plan::between(Mode::Keep, &previous, previous_root, &[], &current, current_root, &[]).unwrap();
+    let mut workspace = Workspace::new();
+    assert!(workspace.fit(&write_previous));
+    let mut old = Buffer::with_capacity(1024);
+    write_previous.convert(&bytes, &mut old, &mut workspace).unwrap();
+    assert_ne!(old.as_slice(), bytes.as_ref());
+    assert!(workspace.fit(&read_previous));
+    let mut decoded = Buffer::with_capacity(1024);
+    read_previous.convert(old.as_slice(), &mut decoded, &mut workspace).unwrap();
+    assert_eq!(codec::settings::decode(&expected.key(), decoded.as_slice(), limits, &[]), Ok(expected));
+}
+
 fn store(disk: &fixtures::disk::Disk) -> crate::Store {
     let mut store = disk.store_with_limits(&fixtures::registered_store_limits());
     store.owner_sets(crate::OwnerSets { sets: &[crate::SKEIN_SET, crate::SMITH_SET, crate::JIG_STORE_SET] });

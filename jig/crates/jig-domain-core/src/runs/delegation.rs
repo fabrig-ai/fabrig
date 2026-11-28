@@ -32,7 +32,16 @@ impl Core {
         let project = self.tasks.task(task).ok_or(tasks::Refusal::Unknown)?.project;
         let mut executors = List::with_capacity(size);
         for (at, member) in batch.iter().enumerate() {
-            let Ok(bound) = self.bind_charter(limits, project, member.executor, member.charter_scope) else {
+            let Ok(bound) = self.bind_recipe_member(
+                limits,
+                project,
+                member.executor,
+                member.charter_scope,
+                member.charter.as_ref(),
+                Some(task),
+                member.recipe.as_deref(),
+                member.recipes.as_deref(),
+            ) else {
                 return Err(tasks::Refusal::Executor);
             };
             let executor = binding::executor(member.executor, bound.as_ref());
@@ -157,8 +166,85 @@ impl Core {
             Ok(executors) => executors,
             Err(why) => return Err(Box::new(delegate_refused(None, why))),
         };
+        self.delegate_check_recipes(&limits.tasks, key.task, batch, &executors)?;
         self.delegate_preflight_bound(&limits.tasks, key, batch, &executors, decision)?;
         Ok(executors)
+    }
+
+    /// Reuse the tasks check before any unprivileged creation reaches authority.
+    pub(crate) fn delegate_check_recipes(
+        &self,
+        limits: &tasks::Limits,
+        task: u64,
+        batch: &[Delegate],
+        checked: &[tasks::Executor],
+    ) -> Result<(), Box<CallPart>> {
+        if !asks_for_recipe(batch) && self.tasks.work(task).is_none() {
+            return Ok(());
+        }
+        let mut shapes = List::with_capacity(limits.batch);
+        for (member, effective) in batch.iter().zip(checked) {
+            let number = u64::from(shapes.len()).saturating_add(1);
+            shapes
+                .push(tasks::New {
+                    recipe: member.recipe.clone(),
+                    recipes: member.recipes.clone(),
+                    symbols: self.tasks.recipe_symbols(task, member),
+                    number,
+                    project: 0,
+                    executor: member.executor,
+                    charter: member.charter.clone(),
+                    charter_scope: member.charter_scope,
+                    spec: tasks::Spec {
+                        asks: false,
+                        job: None,
+                        words: Box::new([]),
+                        parameters: Box::new([]),
+                        inputs: Box::new([]),
+                    },
+                    contract: member.contract.clone(),
+                    authority: member.authority.clone(),
+                    deadline: member.deadline,
+                    numbers: tasks::Numbers {
+                        budget: member.authority.budget.spend,
+                        spent: 0,
+                        spent_below: 0,
+                        reserved: 0,
+                    },
+                    funder: tasks::Funder::Task(task),
+                    dependencies: Box::new([]),
+                    holdings: Box::new([]),
+                    wake: member.wake.unwrap_or(crate::admission::amendments::default_wake(self, effective)),
+                    recurring: None,
+                    tracked: member.tracked,
+                    label: member.label,
+                    flags: member.flags,
+                    llm: member.llm.clone(),
+                })
+                .expect("checked batch count");
+        }
+        match self.tasks.check_recipes(
+            limits,
+            tasks::Party::Task(task),
+            tasks::RecipeOrigin::Delegate,
+            shapes.as_slice(),
+            None,
+        ) {
+            Ok(()) => {
+                for member in shapes.as_slice() {
+                    for symbol in &member.symbols {
+                        if !self.connector_recipients.resources.contains(&symbol.connector) {
+                            return Err(Box::new(delegate_refused(None, tasks::Refusal::HoldKind)));
+                        }
+                    }
+                }
+                Ok(())
+            }
+            Err(mut problem) => {
+                problem.task = None;
+                Err(Box::new(CallPart::DelegationRefused(problem)))
+            }
+        }
     }
 
     pub(crate) fn delegate_preflight_bound(
@@ -299,7 +385,7 @@ pub(crate) fn missing_closer(flags: tasks::Flags, authority: &tasks::Authority) 
 }
 
 fn delegate_refused(task: Option<u64>, why: tasks::Refusal) -> CallPart {
-    CallPart::DelegationRefused(tasks::Problem { task, why, blocked_by: None, capacity: None })
+    CallPart::DelegationRefused(tasks::Problem { task, why, blocked_by: None, recipe: None, capacity: None })
 }
 
 /// Translate open grant patterns for a delegate whose number is not yet fixed.
@@ -372,4 +458,13 @@ pub(crate) fn job_member(jobs: &[jig_domain_link::JobBound], member: &mut Delega
     }
     member.contract = tasks::Contract::Job { bytes: bound.result };
     Ok(())
+}
+
+fn asks_for_recipe(batch: &[Delegate]) -> bool {
+    for member in batch {
+        if member.recipe.is_some() || member.recipes.is_some() {
+            return true;
+        }
+    }
+    false
 }

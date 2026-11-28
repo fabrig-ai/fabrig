@@ -4,9 +4,9 @@ use crate::decision::{
 };
 use crate::{Deployment, Family, Key, Record, Write};
 use alloc::boxed::Box;
-use jig_domain_link::{Form, Grant, Scheme};
 use skein_lib::{List, Queue, Token, Wall};
-use step_journal_fixture::{Journal, accept, ack, acknowledged, commit, decision, fresh, resume as resume_journal};
+use step_journal_fixture::{Journal, accept, decision, fresh};
+use temper_engine_step_kit::assignment::held_assignment;
 use temper_engine_step_kit::journal::{DEPLOYMENT, LIMITS, bytes, turn};
 
 temper_engine_step_kit::journal_fixture!(crate);
@@ -156,7 +156,7 @@ fn new_work_waits_at_the_watermark_and_admitted_work_is_always_taken() {
     assert_eq!((*sign_in, *key), (99, [7; 16]));
     assert!(models.is_empty());
     assert_eq!(ask, &jig_domain_people::Ask::SetRoles { project: 1, holdings: Box::new([]) });
-    let released = Event::Released(crate::Released(Delivery::Fleet(jig_domain_fleet::Event::TurnKept {
+    let released = Event::Released(released(Delivery::Fleet(jig_domain_fleet::Event::TurnKept {
         run: Token::new(1),
         attempt: Token::new(1),
         turn: 1,
@@ -199,132 +199,6 @@ fn counter_and_commit_overflow_cannot_reuse_names() {
     crate::try_step(&mut domain, &env, crate::Event::Resume).unwrap();
     crate::release(&mut domain, &env, &mut out);
     assert!(out.is_empty(), "the counter stop is emitted once");
-}
-
-#[test]
-fn held_assignment_checks_owned_bytes_and_section_backing_before_acceptance() {
-    let limits = crate::JournalLimits {
-        commits: 1,
-        held: 1,
-        writes: 1,
-        deliveries: 1,
-        transcript_bytes: 4,
-        result_bytes: 4,
-        run_bytes: 512,
-    };
-    let mut journal = SkeinJournal::uncapped(1, 0);
-    let mut decision = Decision::decide(&mut journal, &limits);
-    let mut assignment = held_assignment();
-    assert!(
-        decision
-            .deliver(&limits, Delivery::Assigned { channel: Token::new(1), assignment: assignment.clone() })
-            .is_err()
-    );
-    assignment.sections = Box::new([]);
-    let bytes = crate::limits::run_charter_bytes(&assignment.run).expect("fixture charter bytes");
-    let exact = crate::JournalLimits { run_bytes: u32::try_from(bytes).expect("tiny charter"), ..limits };
-    for waiting in [skein_lib::Duration::from_secs(1), skein_lib::Duration::ZERO] {
-        assignment.run.policy.waiting = waiting;
-        let mut journal = SkeinJournal::uncapped(1, 0);
-        let mut decision = Decision::decide(&mut journal, &exact);
-        decision
-            .deliver(&exact, Delivery::Assigned { channel: Token::new(1), assignment: assignment.clone() })
-            .expect("the exact run byte envelope accepts its binding arrays, including zero waiting");
-    }
-    assignment.run.sources = Box::new([Some(1), Some(2)]);
-    assignment.run.accounts = Box::new([
-        jig_domain_authority::AccountBinding { provider: 1, account: 1, source: 1 },
-        jig_domain_authority::AccountBinding { provider: 2, account: 2, source: 2 },
-    ]);
-    let mut journal = SkeinJournal::uncapped(1, 0);
-    let mut decision = Decision::decide(&mut journal, &exact);
-    assert!(decision.deliver(&exact, Delivery::Assigned { channel: Token::new(1), assignment }).is_err());
-}
-
-fn held_assignment() -> crate::Assignment {
-    use jig_domain_brief as brief;
-    crate::Assignment {
-        check_timeout: None,
-        task: 1,
-        attempt: 1,
-        conversation: 1,
-        live: jig_domain_host::LiveAsk::NONE,
-        charter: 1,
-        run: Box::new(crate::RunCharter {
-            revision: 1,
-            ended_by: jig_domain_tasks::EndedBy::Result,
-            sources: Box::new([Some(1)]),
-            accounts: Box::new([jig_domain_authority::AccountBinding { provider: 1, account: 1, source: 1 }]),
-            placement: jig_domain_fleet::PlacementConstraint {
-                channel: Token::new(1),
-                kind: jig_domain_fleet::HostKind::Worker,
-            },
-            policy: crate::RunPolicy {
-                instructions: Box::new([]),
-                waiting: skein_lib::Duration::from_secs(1),
-                resume: true,
-                turns: 2,
-                time: skein_lib::Duration::from_secs(2),
-                reserve_turns: 1,
-                reserve_time: skein_lib::Duration::from_secs(1),
-                model: crate::Model {
-                    provider: 1,
-                    program: None,
-                    dialect: 1,
-                    endpoint: 1,
-                    name: b"m".as_slice().into(),
-                    cache_life_ms: 0,
-                    window: 1,
-                    output: 1,
-                    input_price: 1,
-                    cached_price: 1,
-                    cache_write_price: None,
-                    output_price: 1,
-                    price_unit: 1,
-                    efforts: Box::new([]),
-                    effort: None,
-                    speeds: Box::default(),
-                    speed: None,
-                },
-                alternatives: Box::new([]),
-                inspect: false,
-                modify: false,
-                shell: false,
-                agents: false,
-                call_timeout: skein_lib::Duration::from_secs(1),
-                tools: crate::RunPolicy::EVERY_FAMILY,
-            },
-            contract: jig_domain_tasks::Contract::Report { words: 1 },
-            authority: jig_domain_tasks::Authority {
-                tools: jig_domain_tasks::Tools(0),
-                models: jig_domain_tasks::Models::NONE,
-                grants: Box::new([]),
-                delegation: jig_domain_tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 },
-                budget: jig_domain_tasks::Budget { spend: 1, deadline: None },
-                notes: jig_domain_tasks::Scopes(0),
-                note_resources: Box::new([]),
-            },
-            budget: 1,
-        }),
-        sections: Box::new([crate::BriefSection {
-            kind: crate::BriefKind::Core(brief::Core::Task),
-            body: crate::BriefBody::Text(b"12345".as_slice().into()),
-        }]),
-        messages: Box::new([]),
-        saved: Box::new([]),
-        workspace: crate::ForgeWorkspace::default(),
-        workstream: 1,
-        transcript: Box::new([]),
-        answered: Box::new([]),
-        settled: Box::new([]),
-        parts: Box::new([]),
-        grants: Box::new([Grant {
-            form: Form::Credential(Scheme::Bearer),
-            account: 1,
-            generation: 1,
-            valid: skein_lib::Duration::from_secs(1),
-        }]),
-    }
 }
 
 #[test]
@@ -465,115 +339,10 @@ mod see;
 
 mod worker_pause;
 
-#[test]
-fn rejected_payloads_are_returned_without_replacing_admitted_ownership() {
-    let mut j = Journal::new(DEPLOYMENT, &LIMITS);
-    let mut d = Decision::decide(&mut j.inner, &LIMITS);
-    d.write(&LIMITS, turn(1, 3)).unwrap();
-    let refused = d.write(&LIMITS, turn(1, 65)).unwrap_err();
-    assert_eq!(refused, turn(1, 65));
-    let refused = d.deliver(&LIMITS, Delivery::Result { person: 1, task: 1, words: bytes(33) }).unwrap_err();
-    let Delivery::Result { words, .. } = refused else {
-        panic!("result");
+/// Make a child event for tests that are exercising the root after its release barrier.
+fn released(delivery: Delivery) -> crate::Released {
+    let crate::Request::ToChild(released) = crate::boundary::delivery_output(delivery) else {
+        panic!("child continuation");
     };
-    assert_eq!(words.len(), 33);
-    assert!(
-        d.write(&LIMITS, Write::Erase(Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Deployment))))
-            .is_err()
-    );
-    let mut out = Queue::with_capacity(1);
-    accept(&mut j, &LIMITS, d, &mut out).unwrap();
-    let (_, writes) = commit(&mut out);
-    assert_eq!(writes.len(), 2);
-    assert_eq!(writes[1], turn(1, 3));
-    step_journal_fixture::committed(&mut j, 1);
-    resume_journal(&mut j, &mut out);
-    assert!(out.is_empty());
-}
-
-#[test]
-fn a_decision_past_the_store_write_edge_stops_the_root_journal() {
-    for writes in [LIMITS.writes] {
-        let mut journal = Journal::new(DEPLOYMENT, &LIMITS);
-        let mut out = Queue::with_capacity(1);
-        let mut decision = Decision::decide(&mut journal.inner, &LIMITS);
-        for number in 1..writes {
-            decision.write(&LIMITS, turn(number, 1)).expect("reserved write room");
-        }
-        decision.deliver(&LIMITS, ack(1)).unwrap();
-        let refused = turn(writes, 1);
-        let Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Turn(row)))) = &refused
-        else {
-            panic!("turn");
-        };
-        let address = row.transcript.as_ptr();
-        let refused = decision.carry_write(&LIMITS, refused).unwrap_err();
-        let Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Turn(row)))) = refused
-        else {
-            panic!("original refused turn");
-        };
-        assert_eq!(row.transcript.as_ptr(), address, "refusal moves the original payload back");
-        assert_eq!(row.turn, writes);
-        accept(&mut journal, &LIMITS, decision, &mut out).expect("overrun is accepted to stop");
-        assert!(journal.stopped());
-        resume_journal(&mut journal, &mut out);
-        assert!(out.is_empty(), "no partial commit or held delivery escapes an overrun");
-        assert!(journal.inner.stopped());
-    }
-}
-
-#[test]
-fn decisions_keep_the_header_and_release_exactly_the_admitted_deliveries() {
-    for (write_count, deliveries, persist_header) in [
-        (0, 0, false),
-        (0, 2, false),
-        (1, 0, true),
-        (1, 2, true),
-        (1, 2, false),
-        (3, 0, true),
-        (3, 2, true),
-        (3, 2, false),
-    ] {
-        let mut journal = Journal::bootstrap(DEPLOYMENT.id, &LIMITS);
-        let mut decision = Decision::decide(&mut journal.inner, &LIMITS);
-        for number in 1..write_count {
-            decision.carry_write(&LIMITS, turn(number, 1)).unwrap();
-        }
-        for number in 1..=deliveries {
-            decision.carry_delivery(&LIMITS, ack(number));
-        }
-        let header = Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(
-            DEPLOYMENT,
-        ))));
-        assert_eq!(decision.write(&LIMITS, header.clone()), Err(header), "caller cannot own the header slot");
-        accept_routed(&mut journal.inner, &mut journal.counters, &LIMITS, decision, persist_header).unwrap();
-        let mut out = Queue::with_capacity(1);
-        if write_count <= 1 && !persist_header {
-            assert!(crate::decision::commit(&mut journal.inner, &LIMITS).is_none());
-            assert!(journal.counters.dirty(), "read-only store terminals never persist the dirty header");
-        } else {
-            out.push(crate::decision::commit(&mut journal.inner, &LIMITS).unwrap());
-            let (number, writes) = commit(&mut out);
-            assert_eq!((number, writes.len()), (1, usize::try_from(write_count).unwrap()));
-            assert_eq!(
-                writes[0],
-                Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(
-                    Deployment { commits: 1, ..DEPLOYMENT }
-                ))))
-            );
-            for number in 1..write_count {
-                assert_eq!(writes[usize::try_from(number).unwrap()], turn(number, 1));
-            }
-            resume_journal(&mut journal, &mut out);
-            assert!(out.is_empty(), "held effects wait for the header's commit");
-            step_journal_fixture::committed(&mut journal, number);
-        }
-        for number in 1..=deliveries {
-            resume_journal(&mut journal, &mut out);
-            assert_eq!(acknowledged(&mut out), number, "each admitted delivery releases once, in order");
-        }
-        resume_journal(&mut journal, &mut out);
-        assert!(out.is_empty());
-        assert!(!journal.stopped());
-    }
+    released
 }

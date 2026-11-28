@@ -32,7 +32,7 @@ pub(crate) fn delegate_refused(
         &mut out,
         to,
         key,
-        CallPart::DelegationRefused(tasks::Problem { task, why, blocked_by: None, capacity: None }),
+        CallPart::DelegationRefused(tasks::Problem { task, why, blocked_by: None, recipe: None, capacity: None }),
     );
     out
 }
@@ -167,6 +167,11 @@ fn delegate_validated(
     if let Err(why) = core.delegate_executors(&env.limits, key.task, &batch, Some(&checked)) {
         return delegate_refused(core, to, key, None, why);
     }
+    if let Err(part) = core.delegate_check_recipes(&env.limits.tasks, key.task, &batch, &checked) {
+        let mut out = Queue::uncapped();
+        call_decision(core, &mut out, to, key, *part);
+        return out;
+    }
     core.take_models(key.task, &mut batch);
     core.take_deadline(key.task, &mut batch);
     if let Err(why) = core.task_as_allowed(key.task, &mut batch) {
@@ -191,6 +196,7 @@ fn delegate_validated(
     for (index, (member, effective)) in batch.into_iter().zip(checked.iter()).enumerate() {
         let index = u32::try_from(index).expect("batch length fits u32");
         let mut dependencies = List::with_capacity(env.limits.tasks.dependencies);
+        let symbols = core.tasks.recipe_symbols(key.task, &member);
         for dependency in member.dependencies {
             let number = match dependency {
                 Dependency::Batch(at) => match numbers.get(at) {
@@ -225,6 +231,10 @@ fn delegate_validated(
         };
         created
             .push(tasks::New {
+                symbols,
+                recipe: member.recipe,
+                recipes: member.recipes,
+                charter: member.charter,
                 charter_scope: member.charter_scope,
                 deadline: member.deadline,
                 label: member.label,
@@ -267,9 +277,13 @@ fn delegate_validated(
     if remaining == 0 {
         return finish_delegate_holdings(core, env, work, request, route);
     }
-    let BatchKind::Delegation { checked, .. } = &route.kind else { unreachable!("delegation route") };
-    let asked = holdings_need(root, &route.members, checked, env.limits.tasks.batch);
     let request = core.fly(crate::routing::flight::Flight::CreatingDelegates { request, route });
+    let Some(crate::routing::flight::Flight::CreatingDelegates { route, .. }) =
+        core.flights.get(skein_lib::Id::from_token(request))
+    else {
+        unreachable!("new delegate flight")
+    };
+    let BatchKind::Delegation { checked, .. } = &route.kind else { unreachable!("delegation route") };
     let mut out = Queue::uncapped();
     for &connector in core.connector_recipients.resources.as_ref() {
         out.push(connector_ask(
@@ -277,7 +291,7 @@ fn delegate_validated(
             contract::Ask::Resources(contract::resources::Ask::DelegateHoldings {
                 request,
                 from: key.task,
-                members: asked.as_slice().into(),
+                members: holdings_need(root, &route.members, checked, env.limits.tasks.batch, connector).into_boxed(),
             }),
         ));
     }
@@ -381,6 +395,7 @@ fn finish_delegate_holdings(
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "one proposal assigns identities and begins its connector checks")]
 pub(crate) fn propose_batch(
     core: &mut Core,
     env: &Env<Limits>,
@@ -415,6 +430,7 @@ pub(crate) fn propose_batch(
     let mut created = List::with_capacity(env.limits.tasks.batch);
     for (index, member) in batch.into_iter().enumerate() {
         let mut dependencies = List::with_capacity(env.limits.tasks.dependencies);
+        let symbols = core.tasks.recipe_symbols(key.task, &member);
         for dependency in member.dependencies {
             let number = match dependency {
                 Dependency::Batch(at) => match numbers.get(at) {
@@ -430,6 +446,10 @@ pub(crate) fn propose_batch(
         let number = *numbers.get(u32::try_from(index).expect("batch index")).expect("one ID per member");
         created
             .push(tasks::New {
+                symbols,
+                recipe: member.recipe,
+                recipes: member.recipes,
+                charter: member.charter,
                 charter_scope: member.charter_scope,
                 deadline: member.deadline,
                 label: member.label,
@@ -472,8 +492,12 @@ pub(crate) fn propose_batch(
     if remaining == 0 {
         return finish_delegate_holdings(core, env, work, request, route);
     }
-    let asked = holdings_need(root, &route.members, &[], env.limits.tasks.batch);
     let request = core.fly(crate::routing::flight::Flight::CreatingDelegates { request, route });
+    let Some(crate::routing::flight::Flight::CreatingDelegates { route, .. }) =
+        core.flights.get(skein_lib::Id::from_token(request))
+    else {
+        unreachable!("new proposal flight")
+    };
     let mut out = Queue::uncapped();
     for &connector in core.connector_recipients.resources.as_ref() {
         out.push(connector_ask(
@@ -481,7 +505,7 @@ pub(crate) fn propose_batch(
             contract::Ask::Resources(contract::resources::Ask::DelegateHoldings {
                 request,
                 from: key.task,
-                members: asked.as_slice().into(),
+                members: holdings_need(root, &route.members, &[], env.limits.tasks.batch, connector).into_boxed(),
             }),
         ));
     }
@@ -619,6 +643,10 @@ pub(crate) fn procedure_step(
                 };
                 created
                     .push(tasks::New {
+                        recipe: member.recipe,
+                        recipes: member.recipes,
+                        symbols: Box::new([]),
+                        charter: member.charter,
                         charter_scope: member.charter_scope,
                         deadline: member.deadline,
                         label: member.label,
@@ -646,7 +674,7 @@ pub(crate) fn procedure_step(
                     .expect("bounded procedure batch");
             }
             let members = created.into_boxed();
-            let bindings = match core.bind_batch(&env.limits, &members, Some(&checked)) {
+            let bindings = match core.bind_batch(&env.limits, Some(task), &members, Some(&checked)) {
                 Ok(bindings) => bindings,
                 Err(problem) => {
                     return crate::routing::effect::procedure::refused(core, task, step, StepRefusal::Refused(problem));
@@ -785,7 +813,7 @@ fn finish_procedure_holdings(
     members: Box<[tasks::New]>,
     checked: &[tasks::Executor],
 ) -> Queue<Request> {
-    let bindings = match core.bind_batch(&env.limits, &members, Some(checked)) {
+    let bindings = match core.bind_batch(&env.limits, Some(task), &members, Some(checked)) {
         Ok(bindings) => bindings,
         Err(problem) => {
             return crate::routing::effect::procedure::refused(core, task, step, StepRefusal::Refused(problem));
@@ -840,6 +868,10 @@ pub(crate) fn start_recurring(
         reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
         creator: tasks::Party::Deployment { project },
         batch: Box::new([tasks::New {
+            recipe: None,
+            recipes: None,
+            symbols: Box::new([]),
+            charter: None,
             charter_scope: tasks::CharterScope::Project,
             deadline: jig_domain_tasks::Deadline::Named,
             label: 0,
@@ -918,9 +950,21 @@ pub(crate) fn route_start_recurring(
     Queue::uncapped()
 }
 
-fn holdings_need(root: u64, members: &[tasks::New], checked: &[tasks::Executor], capacity: u32) -> List<HoldingsNeed> {
+fn holdings_need(
+    root: u64,
+    members: &[tasks::New],
+    checked: &[tasks::Executor],
+    capacity: u32,
+    connector: u16,
+) -> List<HoldingsNeed> {
     let mut asked = List::with_capacity(capacity);
     for (at, member) in members.iter().enumerate() {
+        let mut symbols = List::with_capacity(u32::try_from(member.symbols.len()).expect("bounded symbol count"));
+        for symbol in &member.symbols {
+            if symbol.connector == connector {
+                symbols.push(symbol.symbol).expect("subset of member symbols");
+            }
+        }
         asked
             .push(HoldingsNeed {
                 project: member.project,
@@ -929,7 +973,7 @@ fn holdings_need(root: u64, members: &[tasks::New], checked: &[tasks::Executor],
                 executor: checked.get(at).copied().unwrap_or(member.executor),
                 spec: member.spec.clone(),
                 tracked: member.tracked.is_some(),
-                symbols: Box::new([]),
+                symbols: symbols.into_boxed(),
             })
             .expect("one holdings request per member");
     }

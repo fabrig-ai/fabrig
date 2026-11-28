@@ -1140,6 +1140,23 @@ fn turn_readback(member: &Member, fresh: &crate::MemberFacts, pull: crate::Round
             })
 }
 
+fn turn_judgement(landing: &mut Landing, facts: &Facts, top: u16) -> Option<Decision> {
+    let mut waiting = None;
+    for (index, (member, fresh)) in landing.members.iter_mut().zip(&facts.members).enumerate() {
+        let member_number = position(index);
+        if active(member) && member_number <= top && fresh.judge_at_turn && fresh.judgement != Status::Passed {
+            if !member.judging {
+                member.judging = true;
+                return Some(Decision::Judge { member: member_number });
+            }
+            if waiting.is_none() {
+                waiting = Some(Decision::Wait { until: None, on: Awaited::Judgement { member: member_number } });
+            }
+        }
+    }
+    waiting
+}
+
 fn turn(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) -> Stepped {
     let top = top(&landing);
     if let Some(top) = top {
@@ -1164,6 +1181,12 @@ fn turn(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) -> Step
                 landing.round.ending = Some(crate::RoundEnd::Stale);
                 landing.round.changed = Some(0);
                 return done(landing, Decision::None);
+            }
+            if let Status::Unknown | Status::Failed = fresh.merge
+                && !facts.merge_refused
+                && let Some(decision) = turn_judgement(&mut landing, facts, top)
+            {
+                return done(landing, decision);
             }
             return match fresh.merge {
                 Status::Unknown
