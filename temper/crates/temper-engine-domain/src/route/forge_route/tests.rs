@@ -1419,26 +1419,7 @@ fn plan_brief(
         let size = u32::try_from(text.len()).unwrap();
         claims.push(parts::Claim { size, limit: *limit, priority: *priority, required: *required }).unwrap();
     }
-    let plan = parts::Preparation {
-        task,
-        project: 1,
-        requester,
-        root,
-        attempt: 1,
-        executor: jig_domain_contract::ops::Executor::Agent { charter: 1 },
-        spec: jig_domain_contract::ops::Spec {
-            job: None,
-            words: Box::new([]),
-            parameters: Box::new([]),
-            inputs: Box::new([]),
-            asks: false,
-        },
-        saved: Box::new([]),
-        documents: Box::new([]),
-        slots: env.limits.brief.sections.checked_sub(claims.len()).unwrap(),
-        core: claims.into_boxed(),
-        budget: env.limits.brief.brief_bytes,
-    };
+    let plan = crate::tests::brief_plan(env, task, requester, root, claims.into_boxed());
     ask_brief(domain, env, parts::Ask::Plan(Box::new(plan)));
 }
 

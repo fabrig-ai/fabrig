@@ -98,30 +98,9 @@ fn ask(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask) {
 }
 
 fn ask_plan(domain: &mut Domain, env: &Env<Limits>, requester: tasks::Party, documents: Box<[parts::Document]>) {
-    ask(
-        domain,
-        env,
-        parts::Ask::Plan(Box::new(parts::Preparation {
-            task: 8,
-            project: 1,
-            requester,
-            root: 7,
-            attempt: 1,
-            executor: tasks::Executor::Agent { charter: 1 },
-            spec: tasks::Spec {
-                job: None,
-                words: Box::new([]),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-                asks: false,
-            },
-            saved: Box::new([]),
-            documents,
-            core: Box::new([]),
-            slots: env.limits.brief.sections,
-            budget: env.limits.brief.brief_bytes,
-        })),
-    );
+    let mut plan = super::brief_plan(env, 8, requester, 7, Box::new([]));
+    plan.documents = documents;
+    ask(domain, env, parts::Ask::Plan(Box::new(plan)));
 }
 
 fn take_plan(domain: &mut Domain, task: u64) -> Box<[parts::Section]> {
@@ -134,11 +113,17 @@ fn take_plan(domain: &mut Domain, task: u64) -> Box<[parts::Section]> {
     panic!("forge brief plan")
 }
 
-#[test]
-fn two_documents_are_planned_on_the_forge_with_their_own_limits() {
-    let (mut domain, env) = root(8, Box::new([document(None), document(Some(b"Safety"))]));
+fn plan_document_run(sections: u32, documents: Box<[parts::Document]>) -> (Domain, Env<Limits>, parts::Preparation) {
+    let (mut domain, env) = root(sections, documents);
     let task = make_agent(&mut domain, &env, tasks::Party::Deployment { project: 1 });
     let plan = plan_from_engine(&mut domain, &env, task);
+    (domain, env, plan)
+}
+
+#[test]
+fn two_documents_are_planned_on_the_forge_with_their_own_limits() {
+    let (mut domain, env, plan) = plan_document_run(8, Box::new([document(None), document(Some(b"Safety"))]));
+    let task = plan.task;
     ask(&mut domain, &env, parts::Ask::Plan(Box::new(plan)));
     let mut tokens = List::with_capacity(2);
     for heading in [None, Some(Box::from(b"Safety".as_slice()))] {
@@ -178,10 +163,9 @@ fn two_documents_are_planned_on_the_forge_with_their_own_limits() {
 
 #[test]
 fn a_missing_document_section_is_titled_with_its_document() {
-    let (mut domain, env) = root(8, Box::new([document(None), document(Some(b"Safety"))]));
+    let (mut domain, env, plan) = plan_document_run(8, Box::new([document(None), document(Some(b"Safety"))]));
     // Titles still belong to this preparation after the connector is told to drop its sections.
-    let task = make_agent(&mut domain, &env, tasks::Party::Deployment { project: 1 });
-    let plan = plan_from_engine(&mut domain, &env, task);
+    let task = plan.task;
     ask(&mut domain, &env, parts::Ask::Plan(Box::new(plan)));
     let Some(Work::Forge(forge::Event::PlanDocument { section: first, .. })) = domain.work.pop() else {
         panic!("first document planned")
@@ -246,9 +230,8 @@ fn a_name_that_is_no_forge_branch_is_missing_without_asking_the_forge() {
 
 #[test]
 fn abandonment_drops_every_document_row_and_its_titles() {
-    let (mut domain, env) = root(8, Box::new([document(None), document(None)]));
-    let task = make_agent(&mut domain, &env, tasks::Party::Deployment { project: 1 });
-    let plan = plan_from_engine(&mut domain, &env, task);
+    let (mut domain, env, plan) = plan_document_run(8, Box::new([document(None), document(None)]));
+    let task = plan.task;
     let (section_plans, answer) = forge_plan(&mut domain, &env, plan);
     let gathered = step(&mut domain, &env, answer);
     assert_eq!(gathered.len(), 2);
@@ -322,13 +305,7 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
     row.delegate = Some((child_number, change::Delegate::Close));
     row.delegate_status = change::Status::Failed;
     row.producer_failure = Some(FAILURE.into());
-    domain.forge.restore_begin(env.wall);
-    forge::step(
-        &mut domain.forge,
-        &crate::translate::environment_forge(&env),
-        forge::Event::Restore { record: forge::Stored::Change(Box::new(row)) },
-        &mut Queue::uncapped(),
-    );
+    restore_forge_change(&mut domain, &env, row);
     let context = domain.engine.core().tasks.run_context(change_task).expect("released procedure");
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     assert!(!crate::route::forge_route::delegate_record::start(&mut domain, &env, &mut decision, &context));
@@ -352,6 +329,10 @@ fn restore_change(domain: &mut Domain, env: &Env<Limits>, mut row: forge::Change
     row.repository.forge = 1;
     row.change.last_head = Some([1; 32]);
     row.delegate = Some((task, change::Delegate::Repair(change::Repair::Ci)));
+    restore_forge_change(domain, env, row);
+}
+
+fn restore_forge_change(domain: &mut Domain, env: &Env<Limits>, row: forge::ChangeRow) {
     domain.forge.restore_begin(env.wall);
     forge::step(
         &mut domain.forge,
@@ -553,28 +534,15 @@ fn a_repair_replaces_optional_core_sections_and_keeps_both_documents() {
 
 #[test]
 fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
-    use crate::route::forge_route::RunWorkspace;
-    let (mut domain, mut env) = root(6, Box::new([]));
-    let task = make_agent(&mut domain, &env, tasks::Party::Deployment { project: 1 });
-    let plan = plan_from_engine(&mut domain, &env, task);
-    let attempt = plan.attempt;
-    let part = Token::new(7);
-    let connector = Connector(domain.config.forge_connector);
-    domain
-        .run_workspaces
-        .insert(
-            (task, part),
-            RunWorkspace {
-                size: 0,
-                workstream: task,
-                workspace: crate::ForgeWorkspace::default(),
-                writes: Box::new([]),
-                own_holds: Box::new([]),
-                designs: Box::new([]),
-                names: Box::new([forge::Name { forge: 1, repository: 1, what: forge::What::Repository }]),
-            },
-        )
-        .unwrap();
+    let (mut domain, mut env, plan) = plan_document_run(6, Box::new([]));
+    let parts::Preparation { task, attempt, .. } = plan;
+    let parts::PartRef { connector, part, size } = super::keep_run_workspace(
+        &mut domain,
+        task,
+        Token::new(7),
+        Box::new([forge::Name { forge: 1, repository: 1, what: forge::What::Repository }]),
+    );
+    let connector = Connector(connector);
     // The workspace was planned, but the forge cannot take another task's name.
     env.limits.forge.tasks = 0;
     let ask = step(
@@ -587,7 +555,7 @@ fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
                 sections: Box::new([]),
                 workspace: parts::Workspace::Items(parts::Items {
                     token: part,
-                    size: 0,
+                    size,
                     writes: Box::new([]),
                     holds: Box::new([]),
                     credentials: Box::new([]),
@@ -668,9 +636,8 @@ enum DocumentHandoff {
 }
 
 fn gathered_document(handoff: DocumentHandoff) -> (crate::Assignment, u32) {
-    let (mut domain, env) = root(8, Box::new([document(Some(b"Safety"))]));
-    let task = make_agent(&mut domain, &env, tasks::Party::Deployment { project: 1 });
-    let plan = plan_from_engine(&mut domain, &env, task);
+    let (mut domain, env, plan) = plan_document_run(8, Box::new([document(Some(b"Safety"))]));
+    let task = plan.task;
     let (sections, answer) = forge_plan(&mut domain, &env, plan);
     let [section] = sections.as_ref() else { panic!("one document") };
     assert_eq!(section.kind, DOCUMENT_KINDS);
@@ -722,14 +689,19 @@ fn gathered_document(handoff: DocumentHandoff) -> (crate::Assignment, u32) {
     (assignment, size)
 }
 
-#[test]
-fn a_gathered_document_keeps_its_kind_and_frees_the_binding_when_prepared() {
-    let (assignment, size) = gathered_document(DocumentHandoff::Held);
+fn titled_document(assignment: &crate::Assignment) -> &crate::BriefSection {
     let section = assignment.sections.last().expect("document follows core text");
     assert_eq!(
         section.kind,
         BriefKind::Forge(ForgeBriefKind::Document(b"org/rules docs/rules.md, \"Safety\"".as_slice().into()))
     );
+    section
+}
+
+#[test]
+fn a_gathered_document_keeps_its_kind_and_frees_the_binding_when_prepared() {
+    let (assignment, size) = gathered_document(DocumentHandoff::Held);
+    let section = titled_document(&assignment);
     assert_eq!(
         section.body,
         BriefBody::Text(b"Repository org/rules on forge.example is not adopted.".as_slice().into())
@@ -741,11 +713,7 @@ fn a_gathered_document_keeps_its_kind_and_frees_the_binding_when_prepared() {
 fn an_unavailable_gathered_document_goes_into_the_prepared_run_as_missing() {
     for handoff in [DocumentHandoff::Lost, DocumentHandoff::DifferentSize] {
         let (assignment, _) = gathered_document(handoff);
-        let section = assignment.sections.last().expect("missing document follows core text");
-        assert_eq!(
-            section.kind,
-            BriefKind::Forge(ForgeBriefKind::Document(b"org/rules docs/rules.md, \"Safety\"".as_slice().into()))
-        );
+        let section = titled_document(&assignment);
         assert_eq!(section.body, BriefBody::Missing(brief::GatherMissing::Failed));
         assert_eq!(crate::budget::section_bytes(::core::slice::from_ref(section)), 33, "only its title is charged");
     }

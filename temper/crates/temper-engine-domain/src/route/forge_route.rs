@@ -1083,10 +1083,7 @@ pub(crate) fn run_workspace(
     context: &tasks::RunContext,
     root: u64,
 ) -> Option<RunWorkspace> {
-    if context.executor == (tasks::Executor::Agent { charter: super::trials::TRIAL_CHARTER }) {
-        return Some(status_route::workspace(domain, context));
-    }
-    if context.executor == (tasks::Executor::Agent { charter: STATUS_CHARTER }) {
+    if let tasks::Executor::Agent { charter: super::trials::TRIAL_CHARTER | STATUS_CHARTER } = context.executor {
         return Some(status_route::workspace(domain, context));
     }
     if context.executor == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
@@ -1217,31 +1214,21 @@ pub(crate) fn run_workspace(
                 repository: repository.provider.repository,
                 what: branch_what(branch, env.limits.forge.name_bytes)?,
             };
-            let held = match holder {
-                Some(owner) => {
-                    if domain.engine.core().tasks.holder(&hub_name(
-                        domain.config.forge_connector,
-                        &name,
-                        &env.limits.tasks,
-                    )?) != Some(owner)
-                    {
-                        return None;
-                    }
+            let held = if holder.is_none()
+                && !item.delivers
+                && unheld_run_branch(domain, &env.limits, root, context.task, repository)?
+            {
+                push = None;
+                None
+            } else {
+                let owner = holder.unwrap_or(context.task);
+                let resource = hub_name(domain.config.forge_connector, &name, &env.limits.tasks)?;
+                if domain.engine.core().tasks.holder(&resource) != Some(owner) {
+                    return None;
+                }
+                if holder.is_some() {
                     Some(authority::Writer::Ancestor)
-                }
-                None if !item.delivers && unheld_run_branch(domain, &env.limits, root, context.task, repository)? => {
-                    push = None;
-                    None
-                }
-                None => {
-                    if domain.engine.core().tasks.holder(&hub_name(
-                        domain.config.forge_connector,
-                        &name,
-                        &env.limits.tasks,
-                    )?) != Some(context.task)
-                    {
-                        return None;
-                    }
+                } else {
                     if let Some(existing) = domain.forge.hold(&name) {
                         if existing.task != context.task {
                             return None;
@@ -1253,21 +1240,8 @@ pub(crate) fn run_workspace(
                 }
             };
             if let Some(held) = held {
-                writes
-                    .push(authority::Write {
-                        effect: authority::Effect {
-                            connector: domain.config.forge_connector,
-                            kind: 2,
-                            name: resource_name(repository, &name.what, env.limits.authority.segments)?,
-                            state: [0; 32],
-                            price: None,
-                            access: effect_access(repository, &name.what, 2),
-                            additional: Box::new([]),
-                            guards: Box::new([]),
-                        },
-                        held,
-                    })
-                    .ok()?;
+                let effect = workspace_effect(domain, &env.limits, repository, &name.what)?;
+                writes.push(authority::Write { effect, held }).ok()?;
                 if item.landing.as_ref() == push.as_ref() {
                     designs.push(name).ok()?;
                 } else {
@@ -1289,6 +1263,24 @@ pub(crate) fn run_workspace(
         names: names.into_boxed(),
         designs: designs.into_boxed(),
         own_holds: own_holds.into_boxed(),
+    })
+}
+
+fn workspace_effect(
+    domain: &Domain,
+    limits: &Limits,
+    repository: &forge::Repository,
+    what: &forge::What,
+) -> Option<authority::Effect> {
+    Some(authority::Effect {
+        connector: domain.config.forge_connector,
+        kind: 2,
+        name: resource_name(repository, what, limits.authority.segments)?,
+        state: [0; 32],
+        price: None,
+        access: effect_access(repository, what, 2),
+        additional: Box::new([]),
+        guards: Box::new([]),
     })
 }
 

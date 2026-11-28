@@ -4,6 +4,8 @@ use crate::decision::{
 };
 use crate::{Deployment, Family, Key, Record, TurnRecord, Write};
 use alloc::boxed::Box;
+use jig_domain_contract::parts;
+use jig_domain_core as core;
 use jig_domain_link::{Bounds, Form, Grant, Scheme};
 use skein_lib::{List, Queue, Token, Wall};
 
@@ -859,67 +861,116 @@ fn a_program_sign_out_counts_its_retained_worker_failures() {
     assert_eq!(crate::record_bytes(&row), Some(u64::try_from(expected).expect("bounded owned bytes")));
 }
 
+pub(crate) fn brief_plan(
+    env: &skein_lib::Env<crate::Limits>,
+    task: u64,
+    requester: jig_domain_contract::ops::Party,
+    root: u64,
+    core: Box<[parts::Claim]>,
+) -> parts::Preparation {
+    parts::Preparation {
+        task,
+        project: 1,
+        requester,
+        root,
+        attempt: 1,
+        executor: jig_domain_contract::ops::Executor::Agent { charter: 1 },
+        spec: jig_domain_contract::ops::Spec {
+            job: None,
+            words: Box::new([]),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+            asks: false,
+        },
+        saved: Box::new([]),
+        documents: Box::new([]),
+        slots: env.limits.brief.sections.checked_sub(u32::try_from(core.len()).unwrap()).unwrap(),
+        core,
+        budget: env.limits.brief.brief_bytes,
+    }
+}
+
+fn keep_run_workspace(
+    domain: &mut crate::Domain,
+    task: u64,
+    part: Token,
+    names: Box<[temper_engine_domain_forge::Name]>,
+) -> parts::PartRef {
+    let workspace = crate::route::forge_route::RunWorkspace {
+        size: 0,
+        workstream: task,
+        workspace: crate::ForgeWorkspace::default(),
+        names,
+        writes: Box::new([]),
+        designs: Box::new([]),
+        own_holds: Box::new([]),
+    };
+    domain.run_workspaces.insert((task, part), workspace).unwrap();
+    parts::PartRef { connector: domain.config.forge_connector, part, size: 0 }
+}
+
+fn agent_assignment(attempt: u64) -> core::Assignment {
+    let fixture = held_assignment();
+    core::Assignment {
+        task: fixture.task,
+        attempt,
+        conversation: fixture.conversation,
+        live: core::LiveAsk::NONE,
+        charter: fixture.charter,
+        run: fixture.run,
+        messages: Box::new([]),
+        transcript: Box::new([]),
+        answered: Box::new([]),
+        grants: Box::new([]),
+        parts: Box::new([]),
+        brief: Box::new([]),
+    }
+}
+
+fn agent_claim(
+    assignment: core::Assignment,
+    workspace: Box<[parts::PartRef]>,
+    unrendered: Box<[(core::CallKey, core::CallPart)]>,
+) -> core::Claimed {
+    core::Claimed {
+        task: assignment.task,
+        attempt: assignment.attempt,
+        workspace,
+        run: core::ClaimedRun::Agent {
+            version: jig_domain_fleet::Version { charter: assignment.charter, revision: assignment.run.revision },
+            assignment: Box::new(assignment),
+            saved: Box::new([]),
+            unrendered,
+            kinds: jig_domain_fleet::Kinds::Workers,
+        },
+    }
+}
+
+fn claim_requests(claim: core::Claimed) -> Queue<core::Request> {
+    let mut requests = Queue::with_capacity(1);
+    requests.push(core::Request::Held(Box::new(core::Held::Claimed(Box::new(claim)))));
+    requests
+}
+
 #[test]
 fn a_conversations_prepared_text_ask_reaches_its_assignment() {
-    use crate::route::forge_route::RunWorkspace;
-    use jig_domain_contract::parts::PartRef;
-    use jig_domain_core as core;
-
     let (mut domain, env) = resume_fixture::root();
-    let fixture = held_assignment();
-    let workspace_token = Token::new(5);
-    domain
-        .run_workspaces
-        .insert(
-            (fixture.task, workspace_token),
-            RunWorkspace {
-                size: 0,
-                workspace: crate::ForgeWorkspace::default(),
-                workstream: fixture.task,
-                writes: Box::new([]),
-                names: Box::new([]),
-                designs: Box::new([]),
-                own_holds: Box::new([]),
-            },
-        )
-        .unwrap();
-    let mut requests = Queue::with_capacity(1);
-    let connector = domain.config.forge_connector;
-    requests.push(core::Request::Held(Box::new(core::Held::Claimed(Box::new(core::Claimed {
-        workspace: Box::new([PartRef { connector, part: workspace_token, size: 0 }]),
-        task: fixture.task,
-        attempt: fixture.attempt,
-        run: core::ClaimedRun::Agent {
-            unrendered: Box::new([]),
-            assignment: Box::new(core::Assignment {
-                task: fixture.task,
-                attempt: fixture.attempt,
-                conversation: fixture.conversation,
-                live: core::LiveAsk { text: true, reasoning: false, input: false },
-                charter: fixture.charter,
-                run: fixture.run,
-                messages: Box::new([]),
-                transcript: Box::new([]),
-                answered: Box::new([]),
-                grants: Box::new([]),
-                parts: Box::new([jig_domain_link::KeptPart {
-                    attempt: 1,
-                    turn: 2,
-                    thread: 0,
-                    call: 0,
-                    kind: jig_domain_link::PartKind::Answer,
-                    body: b"parts".as_slice().into(),
-                }]),
-                brief: Box::new([]),
-            }),
-            saved: Box::new([]),
-            kinds: jig_domain_fleet::Kinds::Workers,
-            version: jig_domain_fleet::Version { charter: fixture.charter, revision: 1 },
-        },
-    })))));
+    let mut assignment = agent_assignment(1);
+    let task = assignment.task;
+    let workspace = keep_run_workspace(&mut domain, task, Token::new(5), Box::new([]));
+    assignment.live.text = true;
+    assignment.parts = Box::new([jig_domain_link::KeptPart {
+        attempt: 1,
+        turn: 2,
+        thread: 0,
+        call: 0,
+        kind: jig_domain_link::PartKind::Answer,
+        body: b"parts".as_slice().into(),
+    }]);
+    let claim = agent_claim(assignment, Box::new([workspace]), Box::new([]));
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
-    let assignment = domain.hub_link.assignment(fixture.task).expect("prepared assignment");
+    crate::route::route_core_requests(&mut domain, &env, &mut decision, claim_requests(claim));
+    let assignment = domain.hub_link.assignment(task).expect("prepared assignment");
     assert!(assignment.live.text);
     assert!(!assignment.live.reasoning);
     assert!(!assignment.live.input);
@@ -929,12 +980,9 @@ fn a_conversations_prepared_text_ask_reaches_its_assignment() {
 
 #[test]
 fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
-    use jig_domain_core as core;
-
     let (mut domain, _) = resume_fixture::root();
-    let fixture = held_assignment();
-    let task = fixture.task;
-    let attempt = 2;
+    let mut assignment = agent_assignment(2);
+    let task = assignment.task;
     let rendered = crate::CallKey { task, attempt: 1, completion: 2, position: 1 };
     let unrendered = crate::CallKey { position: 0, ..rendered };
     let call = core::SettledCall {
@@ -947,31 +995,8 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
     core.call_parts.insert(rendered, core::CallPart::Unavailable).unwrap();
     core.call_parts.insert(unrendered, pending.clone()).unwrap();
     core.call_settled.insert(rendered, call.clone()).unwrap();
-    let claim = core::Claimed {
-        task,
-        attempt,
-        workspace: Box::new([]),
-        run: core::ClaimedRun::Agent {
-            assignment: Box::new(core::Assignment {
-                task,
-                attempt,
-                conversation: fixture.conversation,
-                live: core::LiveAsk { text: false, reasoning: false, input: false },
-                charter: fixture.charter,
-                run: fixture.run,
-                messages: Box::new([]),
-                transcript: Box::new([]),
-                answered: core.settled_calls(task, attempt),
-                grants: Box::new([]),
-                parts: Box::new([]),
-                brief: Box::new([]),
-            }),
-            saved: Box::new([]),
-            unrendered: Box::new([(unrendered, pending)]),
-            kinds: jig_domain_fleet::Kinds::Workers,
-            version: jig_domain_fleet::Version { charter: fixture.charter, revision: 1 },
-        },
-    };
+    assignment.answered = core.settled_calls(task, assignment.attempt);
+    let claim = agent_claim(assignment, Box::new([]), Box::new([(unrendered, pending)]));
     let jig_domain_hub_link::Event::Start { assignment, .. } = crate::assemble::assemble(&mut domain, claim) else {
         panic!("the replacement agent starts");
     };

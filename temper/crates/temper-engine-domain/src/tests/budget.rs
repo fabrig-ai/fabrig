@@ -1,5 +1,5 @@
 //! Ownership identities beside the byte pacing world stories.
-use super::{held_assignment, resume_fixture, turn};
+use super::{agent_assignment, agent_claim, claim_requests, held_assignment, keep_run_workspace, resume_fixture, turn};
 use crate::{Decision, Delivery, Domain, Event, Limits, Payload, Request, Write};
 use alloc::boxed::Box;
 use jig_domain_core as core;
@@ -91,60 +91,18 @@ fn dropped_and_refused_turn_payloads_release_their_bodies() {
 
 #[test]
 fn prepared_sections_are_counted_until_the_assignment_is_dropped() {
-    use crate::route::forge_route::RunWorkspace;
-    use jig_domain_contract::parts::PartRef;
     let (mut domain, env) = resume_fixture::root();
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    let fixture = held_assignment();
-    let task = fixture.task;
-    let workspace_token = Token::new(5);
-    domain
-        .run_workspaces
-        .insert(
-            (task, workspace_token),
-            RunWorkspace {
-                size: 0,
-                workspace: fixture.workspace,
-                workstream: fixture.workstream,
-                writes: Box::new([]),
-                names: Box::new([]),
-                designs: Box::new([]),
-                own_holds: Box::new([]),
-            },
-        )
-        .unwrap();
+    let mut assignment = agent_assignment(1);
+    let task = assignment.task;
+    let workspace = keep_run_workspace(&mut domain, task, Token::new(5), Box::new([]));
     assert_eq!(domain.held_bytes(), 0);
-    let connector = domain.config.forge_connector;
-    let mut requests = Queue::with_capacity(1);
-    requests.push(core::Request::Held(Box::new(core::Held::Claimed(Box::new(core::Claimed {
-        workspace: Box::new([PartRef { connector, part: workspace_token, size: 0 }]),
-        task: fixture.task,
-        attempt: fixture.attempt,
-        run: core::ClaimedRun::Agent {
-            unrendered: Box::new([]),
-            assignment: Box::new(core::Assignment {
-                task: fixture.task,
-                attempt: fixture.attempt,
-                conversation: fixture.conversation,
-                live: core::LiveAsk { text: false, reasoning: false, input: false },
-                charter: fixture.charter,
-                run: fixture.run,
-                messages: Box::new([]),
-                transcript: Box::new([]),
-                answered: Box::new([]),
-                grants: Box::new([]),
-                parts: Box::new([]),
-                brief: Box::new([jig_domain_brief::GatherPlaced::Core {
-                    kind: jig_domain_brief::Core::Task,
-                    text: b"completed section".as_slice().into(),
-                }]),
-            }),
-            saved: Box::new([]),
-            kinds: jig_domain_fleet::Kinds::Workers,
-            version: jig_domain_fleet::Version { charter: fixture.charter, revision: 1 },
-        },
-    })))));
-    crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
+    assignment.brief = Box::new([jig_domain_brief::GatherPlaced::Core {
+        kind: jig_domain_brief::Core::Task,
+        text: b"completed section".as_slice().into(),
+    }]);
+    let claim = agent_claim(assignment, Box::new([workspace]), Box::new([]));
+    crate::route::route_core_requests(&mut domain, &env, &mut decision, claim_requests(claim));
     assert_eq!(domain.held_bytes(), 17);
     now(&mut domain, &env, &mut decision, core::Now::DropAssignment { task });
     assert_eq!(domain.held_bytes(), 0);

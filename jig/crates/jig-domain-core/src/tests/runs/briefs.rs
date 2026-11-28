@@ -346,10 +346,16 @@ fn a_connector_refusal_pauses_without_a_try_and_drops_the_workspace_and_sections
 }
 
 #[test]
-#[should_panic(expected = "connector judgements must be answered within their decision")]
-fn an_unanswered_workspace_claim_is_a_decision_fault() {
-    let (mut engine, env, _) = awaiting_claim();
-    drop(finish_decision(engine.core_mut(), &env));
+fn a_workspace_claim_is_outstanding_until_the_connector_answers() {
+    use crate::judgements::Subject;
+
+    let (mut engine, env, attempt) = awaiting_claim();
+    assert_eq!(
+        engine.core().judgements.outstanding(),
+        Some((SERVING, Subject::Claim { task: TASK, attempt, part: FIRST_WORKSPACE }))
+    );
+    drop(judged(&mut engine, &env, SERVING, attempt, FIRST_WORKSPACE, true));
+    assert_eq!(engine.core().judgements.outstanding(), None);
 }
 
 #[test]
