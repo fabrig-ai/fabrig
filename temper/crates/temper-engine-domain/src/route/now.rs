@@ -66,10 +66,6 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 Request::Party(crate::PartyRequest::RunText { watcher, turn, from, to, text, cut, call, writing });
             let _sent = super::now(domain, request);
         }
-        core::Now::Activate { context } => {
-            let ready = domain.ready() && crate::domain::within_budget(domain, &env.limits);
-            domain.work.push(Work::Activate { context, ready });
-        }
         core::Now::BriefFailed { task, failure } => {
             let counts = match failure.fate {
                 brief::GatherFate::Capacity => "capacity",

@@ -524,6 +524,7 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
             stopping::empty()
         }
         Work::Event(event) => step_one(core, env, event, work),
+        Work::Activate(context) => route_activate(core, env, work, context),
         Work::Connector(connector, up) => connectors::step(core, env, work, connector, up),
         Work::Store(event) => crate::loads::loaded(core, env, work, event),
         Work::Resources(batch) => {
@@ -743,7 +744,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Event::RefusedPayload { request, problem, payload } => {
             route_refused_payload(core, work, request, problem, payload)
         }
-        Event::Activate { context, ready } => route_activate(core, env, work, context, ready),
         Event::NamedAnswer { to, key, part } => route_named_answer(core, to, key, part),
         Event::NamedAction { to, key, action } => named_action(core, env, work, to, key, action),
         Event::Delegate { to, key, batch } => delegate(core, env, work, to, key, batch),
@@ -782,6 +782,10 @@ pub fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Request> 
     }
     let oldest = core.current.oldest;
     let mut out = match timer {
+        Timer::Activate => {
+            let Some(context) = core.take_due(env.now, env.wall) else { return stopping::empty() };
+            return decide(core, env, Work::Activate(context));
+        }
         Timer::People => {
             let mut out = Queue::uncapped();
             step::fire_people(core, env, &mut out);

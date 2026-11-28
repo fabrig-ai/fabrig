@@ -197,8 +197,7 @@ fn job_with_planners(holds: Box<[tasks::Name]>, limits: &Limits, planners: &[u16
 #[test]
 fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connectors() {
     let (mut core, limits) = due_job();
-    let context = core.tasks.run_context(1).expect("due job");
-    let out = watch_outputs(&mut core, &limits, Event::Activate { context, ready: true });
+    let out = fire_activation(&mut core, &limits, 1);
     let mut attempt = None;
     for request in out {
         match request {
@@ -294,17 +293,15 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
 /// (jig/docs/design/domain/engine/executors.md, 5).
 #[test]
 fn a_due_job_is_remembered_until_decisions_open_and_preparation_is_ready() {
-    for opened in [false, true] {
-        let (mut core, limits) = due_job();
-        core.opened = opened;
-        let context = core.tasks.run_context(1).expect("due job");
-        let out = watch_outputs(&mut core, &limits, Event::Activate { context, ready: !opened });
-        assert!(out.is_empty());
-        assert_eq!(core.due.len(), 1);
-        assert!(core.due_ready());
-        assert!(core.contexts.is_empty());
-        assert!(core.transcripts.is_empty());
-    }
+    let (mut core, limits) = due_job();
+    core.opened = false;
+    assert!(fire_activation(&mut core, &limits, 1).is_empty());
+    assert_eq!(core.due.len(), 1);
+    assert!(!core.due_ready(core.run_now, core.run_wall));
+    assert!(core.contexts.is_empty());
+    assert!(core.transcripts.is_empty());
+    core.opened = true;
+    assert!(core.due_ready(core.run_now, core.run_wall));
 }
 
 /// A job waits for its application's credentials, independently of LLM accounts
@@ -312,24 +309,20 @@ fn a_due_job_is_remembered_until_decisions_open_and_preparation_is_ready() {
 #[test]
 fn a_jobs_credential_wait_keeps_it_due_and_its_claim_grants_only_the_application() {
     let (mut core, limits) = due_job();
-    let context = core.tasks.run_context(1).expect("due job");
-    drop(watch_outputs(&mut core, &limits, Event::Activate { context, ready: true }));
+    drop(fire_activation(&mut core, &limits, 1));
     let attempt = *core.preparation_attempts.get(&1).unwrap();
     drop(job_plan(&mut core, &limits, Box::new([]), job_items(0, Box::new([7]))));
     assert_eq!(core.tasks.task(1).expect("waiting job").phase, tasks::Phase::Active(tasks::Active::Due));
     assert!(!core.proofs.contains_key(&1));
-    // The root delivers the new activation from PreparationWaiting.
-    let context = core.tasks.run_context(1).expect("waiting job context");
-    drop(watch_outputs(&mut core, &limits, Event::Activate { context, ready: true }));
     assert_eq!(core.due.len(), 1);
-    assert!(!core.due_ready());
+    assert!(!core.due_ready(core.run_now, core.run_wall));
     drop(watch_outputs(
         &mut core,
         &limits,
         Event::Account(accounts::Event::Credential { number: 7, generation: 1, valid: Duration::from_secs(60) }),
     ));
-    let context = core.take_due().expect("credential releases due job");
-    drop(watch_outputs(&mut core, &limits, Event::Activate { context, ready: true }));
+    assert!(core.due_ready(core.run_now, core.run_wall));
+    drop(fire_activation(&mut core, &limits, 1));
     let next = *core.preparation_attempts.get(&1).unwrap();
     assert!(next > attempt);
     let out = job_plan(&mut core, &limits, Box::new([]), job_items(0, Box::new([7])));
@@ -383,8 +376,7 @@ fn a_job_claims_the_names_its_connector_planned() {
     let held = tasks::Name { connector: 1, path: Box::new([Box::from(b"slot".as_slice())]) };
     let checked = tasks::Name { connector: 1, path: Box::new([Box::from(b"authority".as_slice())]) };
     let (mut core, limits) = due_job_with_holds(Box::new([held.clone()]));
-    let context = core.tasks.run_context(1).expect("due job");
-    drop(watch_outputs(&mut core, &limits, Event::Activate { context, ready: true }));
+    drop(fire_activation(&mut core, &limits, 1));
     let attempt = *core.preparation_attempts.get(&1).unwrap();
     let out = job_plan(
         &mut core,
@@ -432,8 +424,7 @@ fn a_full_store_work_lane_does_not_delay_a_job() {
             }
             assert!(!core.loads.room(&limits));
         }
-        let context = core.tasks.run_context(1).expect("due job");
-        let out = watch_outputs(&mut core, &limits, Event::Activate { context, ready: true });
+        let out = fire_activation(&mut core, &limits, 1);
         assert_eq!(core.tasks.task(1).expect("job").phase, tasks::Phase::Active(tasks::Active::Preparing));
         assert!(core.due.is_empty());
         assert!(core.transcripts.is_empty());
@@ -478,8 +469,7 @@ fn job_hello(core: &mut Core, limits: &Limits, channel: Token, worker: u32, jobs
 }
 
 fn activate_job(core: &mut Core, limits: &Limits) {
-    let context = core.tasks.run_context(1).expect("due job");
-    drop(watch_outputs(core, limits, Event::Activate { context, ready: true }));
+    drop(fire_activation(core, limits, 1));
 }
 
 const JOB_WORKSPACE: Token = Token::new(37);
@@ -600,10 +590,10 @@ fn a_job_waits_for_its_declared_kind_and_deadline_then_places_on_the_covering_wo
             TaskRunWait::Refused(TaskWaitRefused::Job { worker: Some(1), kind: 7, why: JobWhy::Short(why), figures }),
         );
         assert!(!core.proofs.contains_key(&1));
-        assert!(core.take_due().is_none());
+        assert!(core.take_due(core.run_now, core.run_wall).is_none());
         job_hello(&mut core, &limits, COVERING, 1, Box::new([bound()]));
-        let context = core.take_due().expect("covering hello makes the job ready");
-        drop(watch_outputs(&mut core, &limits, Event::Activate { context, ready: true }));
+        assert!(core.due_ready(core.run_now, core.run_wall));
+        drop(fire_activation(&mut core, &limits, 1));
         let attempt = *core.preparation_attempts.get(&1).unwrap();
         drop(prepared_job(&mut core, &limits));
         assert_eq!(core.tasks.task(1).unwrap().phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
@@ -647,7 +637,7 @@ fn a_job_waits_for_the_only_covering_hosts_room_and_resume() {
     fleet::resume(&mut core.fleet, &env, true, &mut out);
     assert_eq!(out.pop(), Some(fleet::Request::AssignJob { channel: COVERING, run: busy, attempt: busy }));
     assert_due(&core, TaskRunWait::Host);
-    assert!(!core.due_ready());
+    assert!(!core.due_ready(core.run_now, core.run_wall));
     fleet::step(
         &mut core.fleet,
         &env,
@@ -661,14 +651,14 @@ fn a_job_waits_for_the_only_covering_hosts_room_and_resume() {
         &mut out,
     );
     drop(job_fleet(&mut core, &limits, fleet::Event::Acknowledge { run: busy, attempt: busy }));
-    assert!(core.due_ready(), "free slot releases the due job");
+    assert!(core.due_ready(core.run_now, core.run_wall), "free slot releases the due job");
     for state in [PauseState::Paused, PauseState::Draining, PauseState::Taking] {
         drop(job_fleet(&mut core, &limits, fleet::Event::Paused { channel: COVERING, state }));
         if state == PauseState::Taking {
-            assert!(core.due_ready(), "taking work releases the due job");
+            assert!(core.due_ready(core.run_now, core.run_wall), "taking work releases the due job");
         } else {
             assert_due(&core, TaskRunWait::Host);
-            assert!(!core.due_ready());
+            assert!(!core.due_ready(core.run_now, core.run_wall));
         }
     }
 }
@@ -715,7 +705,7 @@ fn a_job_whose_host_is_lost_goes_due_without_spending_a_try() {
         }
         assert_due(&core, TaskRunWait::Host);
         activate_job(&mut core, &limits);
-        assert!(core.take_due().is_none());
+        assert!(core.take_due(core.run_now, core.run_wall).is_none());
     }
 }
 
@@ -769,11 +759,10 @@ fn an_untranslated_job_is_due_after_the_pause_and_waits_for_a_new_channel() {
             figures: None,
         }),
     );
-    let context = core.tasks.run_context(1).unwrap();
-    drop(step(&mut core, &env, Event::Activate { context, ready: true }));
-    assert!(!core.due_ready());
+    assert!(fire(&mut core, &env, Timer::Activate).is_empty());
+    assert!(!core.due_ready(core.run_now, core.run_wall));
     drop(job_fleet(&mut core, &limits, fleet::Event::Lost { channel: COVERING }));
     core.reclaim();
     job_hello(&mut core, &limits, SHORT, 1, Box::new([bound()]));
-    assert!(core.take_due().is_some(), "replacement channel has no exclusion");
+    assert!(core.take_due(core.run_now, core.run_wall).is_some(), "replacement channel has no exclusion");
 }

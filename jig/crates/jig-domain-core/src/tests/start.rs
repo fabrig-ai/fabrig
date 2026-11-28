@@ -396,7 +396,7 @@ fn queries_drains_and_configuration_leave_start_open() {
     assert_eq!(core.effect_deadline(), None);
     assert_eq!(core.start_phase(), None);
     assert_eq!(core.start_failure(), None);
-    let _due = core.take_due();
+    let _due = core.due(Time::ZERO, Wall::EPOCH);
     core.drain_facts(&limits);
     core.reclaim();
     step_phase(core.start_begin(false, Wall::EPOCH), Phase::LoadCore);

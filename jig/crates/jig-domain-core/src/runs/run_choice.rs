@@ -4,7 +4,7 @@ use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
 use jig_domain_fleet as fleet;
-use skein_lib::{List, Wall};
+use skein_lib::{List, Time, Wall};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RunWait {
@@ -32,12 +32,17 @@ impl Core {
     /// Default readiness also joins at most models × accounts × hosts, without reserving slots.
     #[must_use = "retain the checked choice or its waiting reason"]
     pub fn run_choice(&self, task: u64) -> Result<RunChoice, RunWait> {
-        self.run_choice_for_policy(task, None)
+        self.run_choice_for_policy(task, None, (self.run_now, self.run_wall))
     }
 
     /// Reuse a policy already chosen from this immutable core during admission.
     #[expect(clippy::too_many_lines, reason = "one joint check preserves account, source and host order and its wait")]
-    pub(crate) fn run_choice_for_policy(&self, task: u64, policy: Option<RunPolicy>) -> Result<RunChoice, RunWait> {
+    pub(crate) fn run_choice_for_policy(
+        &self,
+        task: u64,
+        policy: Option<RunPolicy>,
+        (now, wall): (Time, Wall),
+    ) -> Result<RunChoice, RunWait> {
         let row = self.tasks.task(task).ok_or(RunWait::Host)?;
         let version = self.charter_version(task).ok_or(RunWait::Host)?;
         let payer = self.tasks.payer(task).ok_or(RunWait::Host)?;
@@ -74,7 +79,7 @@ impl Core {
             coverage.as_slice(),
         );
         let suspension = match self.tasks.suspension(task) {
-            Some(suspension) if self.run_wall < suspension.until => Some(suspension),
+            Some(suspension) if wall < suspension.until => Some(suspension),
             Some(_) | None => None,
         };
         let worker = match suspension {
@@ -105,7 +110,7 @@ impl Core {
                     None,
                     coverage.as_slice(),
                     facts.as_slice(),
-                    self.run_now,
+                    now,
                 );
                 let source = match selection {
                     accounts::Selection::Chosen { source, .. } => source,
@@ -132,8 +137,8 @@ impl Core {
                     placement,
                     &policy,
                     authority::AccountBinding { provider, account: *account, source },
-                    facts.as_slice(),
-                    coverage.as_slice(),
+                    (facts.as_slice(), coverage.as_slice()),
+                    now,
                 );
                 if eligible {
                     let mut selected = policy.clone();
@@ -168,8 +173,8 @@ impl Core {
         placement: fleet::PlacementConstraint,
         policy: &RunPolicy,
         main: authority::AccountBinding,
-        facts: &[accounts::HostSource],
-        coverage: &[accounts::Coverage],
+        (facts, coverage): (&[accounts::HostSource], &[accounts::Coverage]),
+        now: Time,
     ) -> (Box<[authority::AccountBinding]>, Box<[crate::Model]>, bool) {
         let payer = self.tasks.payer(task).expect("live selected task");
         let provider = main.provider;
@@ -188,16 +193,9 @@ impl Core {
             if binding.is_none() {
                 let mut ways = self.settings.model_ways(model);
                 ways.program = false;
-                if let accounts::Selection::Chosen { account, source } = self.accounts.select(
-                    super::coverage::payer(payer),
-                    other,
-                    ways,
-                    None,
-                    None,
-                    coverage,
-                    facts,
-                    self.run_now,
-                ) {
+                if let accounts::Selection::Chosen { account, source } =
+                    self.accounts.select(super::coverage::payer(payer), other, ways, None, None, coverage, facts, now)
+                {
                     binding = Some(authority::AccountBinding { provider: other, account, source });
                 }
             }
@@ -286,8 +284,14 @@ impl Core {
         let Some(main_binding) = main_binding else {
             return false;
         };
-        let (bindings, _, eligible) =
-            self.compatible_models(task, placement, &policy, main_binding, facts.as_slice(), coverage.as_slice());
+        let (bindings, _, eligible) = self.compatible_models(
+            task,
+            placement,
+            &policy,
+            main_binding,
+            (facts.as_slice(), coverage.as_slice()),
+            self.run_now,
+        );
         if !eligible || bindings.as_ref() != proof.accounts.as_ref() {
             return false;
         }

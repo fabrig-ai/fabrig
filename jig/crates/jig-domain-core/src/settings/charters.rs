@@ -5,7 +5,7 @@ pub use jig_domain_core_vocabulary::settings::charters::*;
 use alloc::boxed::Box;
 use jig_domain_fleet as fleet;
 use jig_domain_tasks as tasks;
-use skein_lib::{List, Queue};
+use skein_lib::{List, Queue, Time, Wall};
 
 use super::{CatalogueModel, Current, Edit, Item, Setting};
 use crate::{Core, Limits, Settings};
@@ -298,22 +298,18 @@ impl Core {
         charter.expect("agent task has configured charter")
     }
 
-    /// Whether a context's task is still due; one that left Due activates
-    /// afresh if it is due again.
-    fn still_due(&self, context: &tasks::RunContext) -> bool {
-        let Some(current) = self.tasks.task(context.task) else { return false };
-        current.phase == tasks::Phase::Active(tasks::Active::Due)
-    }
-
-    fn context_ready(&self, context: &tasks::RunContext) -> bool {
-        if !self.still_due(context) {
+    /// Check the current task at the supplied clocks, without reserving room.
+    fn context_ready(&self, task: u64, needs_load: bool, now: Time, wall: Wall) -> bool {
+        let Some(row) = self.tasks.task(task) else { return false };
+        if row.phase != tasks::Phase::Active(tasks::Active::Due) || self.unsettled_effect(task) {
             return false;
         }
-        match self.tasks.task(context.task).expect("a due task is live").executor {
-            tasks::Executor::Agent { .. } => self.agent_ready(context.task),
+        match row.executor {
+            tasks::Executor::Agent { .. } => self.agent_ready(task, needs_load, now, wall),
             tasks::Executor::Job { kind } => {
-                match crate::routing::run::jobs::admission(self, context, self.run_wall, Box::new([])) {
-                    Ok(()) => self.job_available(context.task, kind),
+                let context = self.tasks.run_context(task).expect("a due job has a context");
+                match crate::routing::run::jobs::admission_at(self, &context, (now, wall), Box::new([])) {
+                    Ok(()) => self.job_available(task, kind),
                     Err(crate::RunAdmission::Hold(_)) => true,
                     Err(crate::RunAdmission::Wait(_)) => false,
                     Err(crate::RunAdmission::Allow(_)) => unreachable!("job admission has no run allowance"),
@@ -324,39 +320,46 @@ impl Core {
         }
     }
 
-    /// Take an eligible goal-serving task first, lower priority number first,
-    /// then earlier Due time and lower task number. Drop tasks no longer due.
-    pub fn take_due(&mut self) -> Option<Box<tasks::RunContext>> {
-        if self.settling {
+    /// Take an eligible procedure first, then prefer a goal-serving task,
+    /// lower priority number, earlier Due time and lower task number.
+    pub(crate) fn take_due(&mut self, now: Time, wall: Wall) -> Option<Box<tasks::RunContext>> {
+        if !self.activations_open() {
             return None;
         }
-        let mut taken: Option<Box<tasks::RunContext>> = None;
-        for _ in 0..self.due.len() {
-            let context = self.due.pop().expect("due count");
-            if !self.still_due(&context) {
+        let mut taken = None;
+        for (&task, &needs_load) in &self.due {
+            if self.tasks.task(task).is_none() {
                 continue;
             }
-            let earlier = match &taken {
-                Some(prior) => self.due_before(context.task, prior.task),
+            let earlier = match taken {
+                Some(prior) => self.due_before(task, prior),
                 None => true,
             };
-            if earlier && self.context_ready(&context) {
-                if let Some(prior) = taken.replace(context) {
-                    self.due.push(prior);
-                }
-            } else {
-                self.due.push(context);
+            if earlier && self.context_ready(task, needs_load, now, wall) {
+                taken = Some(task);
             }
         }
-        match taken {
-            Some(context) => self.tasks.run_context(context.task),
-            None => None,
-        }
+        let task = taken?;
+        let _entry = self.due.remove(&task);
+        self.tasks.run_context(task)
+    }
+
+    fn activations_open(&self) -> bool {
+        self.ready() && self.start_opened() && !self.stopping && !self.settling
     }
 
     fn due_before(&self, left: u64, right: u64) -> bool {
         let l = self.tasks.task(left).expect("due candidate is live");
         let r = self.tasks.task(right).expect("due candidate is live");
+        // A procedure's relay belongs to the wake it feeds (domain/engine/preparation.md, 2).
+        if let tasks::Executor::Procedure { .. } = l.executor {
+            if let tasks::Executor::Agent { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) = r.executor
+            {
+                return true;
+            }
+        } else if let tasks::Executor::Procedure { .. } = r.executor {
+            return false;
+        }
         let lp = match self.goal_of(l) {
             Some(goal) => self.tasks.task(goal).expect("live goal").tracked,
             None => None,
@@ -374,14 +377,13 @@ impl Core {
         l.phase_since < r.phase_since || (l.phase_since == r.phase_since && left < right)
     }
 
-    /// Whether a due task can start or proceed to a hold.
-    #[must_use]
-    pub fn due_ready(&self) -> bool {
-        if self.settling {
+    /// Whether a due task can start or proceed to a hold at the supplied clocks.
+    pub(crate) fn due_ready(&self, now: Time, wall: Wall) -> bool {
+        if !self.activations_open() {
             return false;
         }
-        for context in &self.due {
-            if self.context_ready(context) {
+        for (&task, &needs_load) in &self.due {
+            if self.context_ready(task, needs_load, now, wall) {
                 return true;
             }
         }

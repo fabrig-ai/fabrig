@@ -391,7 +391,6 @@ impl Application for OpsApplication {
                 | core::Now::NotesRefused { .. }
                 | core::Now::NoteBusy { .. }
                 | core::Now::DropAssignment { .. }
-                | core::Now::Activate { .. }
                 | core::Now::RunPreparationFailed { .. }
                 | core::Now::BriefFailed { .. }
                 | core::Now::RunPrepared { .. }

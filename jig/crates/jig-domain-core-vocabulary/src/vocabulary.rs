@@ -567,10 +567,6 @@ pub enum Now {
     DropAssignment {
         task: u64,
     },
-    /// Ask the root for its current readiness before a due activation route.
-    Activate {
-        context: Box<tasks::RunContext>,
-    },
     /// Core admission and claim preparation failed; discard root-owned assembly parts.
     RunPreparationFailed {
         task: u64,
@@ -875,8 +871,6 @@ pub enum Event {
     },
     /// Root-translated host payload for a refused task request.
     RefusedPayload { request: Token, problem: tasks::Problem, payload: Option<PayloadRefusal> },
-    /// An activation with the root's readiness.
-    Activate { context: Box<tasks::RunContext>, ready: bool },
     /// One root-translated named-call answer that needs a durable core decision.
     NamedAnswer { to: ReplyTo, key: CallKey, part: CallPart },
     /// One generic named-call action translated from the root's host vocabulary.
@@ -1076,6 +1070,8 @@ pub enum EscalationChoice {
 /// One due child timer, classed before root admission (programming-model.md, 7.1).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Timer {
+    /// Begin preparation for the next eligible due task.
+    Activate,
     /// Sign-in and retained keyed-answer expiration.
     People,
     /// Bounds of a task's own waits.
@@ -1150,7 +1146,6 @@ impl Event {
             | Self::AnswerPayload { .. }
             | Self::AcceptedTurn { .. }
             | Self::RefusedPayload { .. }
-            | Self::Activate { .. }
             | Self::NamedAnswer { .. }
             | Self::Delegate { .. }
             | Self::ProcedureStep { .. } => false,
@@ -1405,7 +1400,7 @@ impl Timer {
     #[must_use]
     pub const fn new_work(self) -> bool {
         match self {
-            Self::Tasks | Self::WaitBounds => true,
+            Self::Activate | Self::Tasks | Self::WaitBounds => true,
             Self::People | Self::Fleet | Self::Brief | Self::Account | Self::Retention | Self::Resources => false,
         }
     }
@@ -1421,7 +1416,13 @@ impl Timer {
 
 pub fn waits(timer: Timer) -> bool {
     match timer {
-        Timer::People | Timer::WaitBounds | Timer::Tasks | Timer::Fleet | Timer::Brief | Timer::Retention => true,
+        Timer::Activate
+        | Timer::People
+        | Timer::WaitBounds
+        | Timer::Tasks
+        | Timer::Fleet
+        | Timer::Brief
+        | Timer::Retention => true,
         Timer::Account | Timer::Resources => false,
     }
 }

@@ -33,6 +33,31 @@ pub enum Cut {
     /// Lose completion after the first accepted decision's atomic archive applies,
     /// before its keyed reply escapes.
     Decision,
+
+    /// Lose completion of the released task's durable claim, before assignment.
+    ClaimAfterRelease,
+}
+
+impl Cut {
+    fn includes(self, writes: &[Write]) -> bool {
+        match self {
+            Self::None => false,
+            Self::Held => writes.iter().any(|write| {
+                matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Core(
+                    jig_domain_core::CoreRecord::Terminal(terminal)
+                ))) if terminal.end == tasks::End::Failed(tasks::Class::Run))
+            }),
+            Self::Decision => writes.iter().any(|write| {
+                matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Core(
+                    jig_domain_core::CoreRecord::EscalationDecision(_)
+                ))))
+            }),
+            Self::ClaimAfterRelease => writes.iter().any(|write| {
+                matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))))
+                    if row.due_reason == tasks::Why::Released && matches!(row.phase, tasks::Phase::Active(tasks::Active::Claimed { .. })))
+            }),
+        }
+    }
 }
 
 /// Finite deterministic scenario configuration, with tiny pages and optional
@@ -635,15 +660,7 @@ impl World {
                 self.commit_wait -= 1;
             } else {
                 let writes = &self.store.pending.front().expect("pending commit").1;
-                let held = writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Terminal(terminal)))) if terminal.end == tasks::End::Failed(tasks::Class::Run)));
-                let decided = writes.iter().any(|write| {
-                    matches!(
-                        write,
-                        Write::Save(Record::Core(jig_domain_core::Record::Core(
-                            jig_domain_core::CoreRecord::EscalationDecision(_)
-                        )))
-                    )
-                });
+                let cut = self.settings.cut.includes(writes);
                 let keys: BTreeSet<_> = writes.iter().map(Write::key).collect();
                 let previous = self.store.header();
                 let number = self.store.apply();
@@ -651,9 +668,7 @@ impl World {
                     .expect("escalation writer store oracle");
                 self.trace.push(format!("applied {number}"));
                 self.commit_wait = self.settings.commit_delay;
-                if self.restarts == 0
-                    && ((self.settings.cut == Cut::Held && held) || (self.settings.cut == Cut::Decision && decided))
-                {
+                if self.restarts == 0 && cut {
                     self.restart();
                 } else {
                     self.queue(engine::Event::Store(engine::StoreInput::Committed { number, fill: 0 }), 0);
@@ -692,18 +707,9 @@ impl World {
                     if self.store.pending.is_empty() {
                         self.commit_wait = self.settings.commit_delay;
                     }
-                    let held_cut = self.settings.cut == Cut::Held && writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Terminal(terminal)))) if terminal.end == tasks::End::Failed(tasks::Class::Run)));
-                    let decision_cut = self.settings.cut == Cut::Decision
-                        && writes.iter().any(|write| {
-                            matches!(
-                                write,
-                                Write::Save(Record::Core(jig_domain_core::Record::Core(
-                                    jig_domain_core::CoreRecord::EscalationDecision(_)
-                                )))
-                            )
-                        });
+                    let cut = self.settings.cut.includes(&writes);
                     self.store.pending.push_back((number, writes));
-                    if self.restarts == 0 && (held_cut || decision_cut) {
+                    if self.restarts == 0 && cut {
                         self.frozen_cut = Some(self.settings.cut);
                         return;
                     }

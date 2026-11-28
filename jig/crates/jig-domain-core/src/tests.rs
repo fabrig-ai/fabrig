@@ -2709,6 +2709,12 @@ fn watch_connector_outputs(core: &mut Core, limits: &Limits, connector: u16, up:
     watch_decision(connector_step(core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }, connector, up))
 }
 
+// Some step fixtures place tasks directly in the child, bypassing its activation request.
+fn fire_activation(core: &mut Core, limits: &Limits, task: u64) -> Box<[Request]> {
+    crate::routing::children::remember_due(core, task, false);
+    watch_decision(fire(core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }, Timer::Activate))
+}
+
 fn watch_outputs(core: &mut Core, limits: &Limits, event: Event) -> Box<[Request]> {
     watch_decision(step(core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }, event))
 }

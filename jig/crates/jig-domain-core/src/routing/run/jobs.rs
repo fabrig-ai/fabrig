@@ -4,7 +4,7 @@
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, List, Queue, ReplyTo, Token};
+use skein_lib::{Env, List, Queue, ReplyTo, Time, Token, Wall};
 
 use crate::{Core, Event, Limits, Request, routing::Work};
 
@@ -48,7 +48,16 @@ pub(crate) fn activate(
 pub(crate) fn admission(
     core: &Core,
     context: &tasks::RunContext,
-    wall: skein_lib::Wall,
+    wall: Wall,
+    writes: Box<[authority::Write]>,
+) -> Result<(), crate::RunAdmission> {
+    admission_at(core, context, (core.run_now, wall), writes)
+}
+
+pub(crate) fn admission_at(
+    core: &Core,
+    context: &tasks::RunContext,
+    (now, wall): (Time, Wall),
     writes: Box<[authority::Write]>,
 ) -> Result<(), crate::RunAdmission> {
     let mut current = List::with_capacity(core.authority.limits().writes);
@@ -67,7 +76,7 @@ pub(crate) fn admission(
             project: context.project,
             authority: task_authority,
             wall,
-            credentials: core.run_credentials_check(context.task, core.run_now),
+            credentials: core.run_credentials_check(context.task, now),
             writes: current.into_boxed(),
         },
         &mut findings,

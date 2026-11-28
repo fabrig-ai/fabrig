@@ -2,6 +2,7 @@
 
 pub use jig_domain_core_vocabulary::vocabulary::*;
 
+use alloc::boxed::Box;
 use jig_domain_brief as brief;
 use jig_domain_notes as notes;
 use skein_lib::List;
@@ -21,6 +22,7 @@ pub(crate) enum Work {
     Event(Event),
     Store(crate::engine::store::In),
     Connector(u16, jig_domain_contract::Up),
+    Activate(Box<jig_domain_tasks::RunContext>),
     /// Resume a report-ready batch without resetting its first park's deadline.
     Resources(crate::effects::resources::Batch),
     /// A required preparation read or connector section could not be assembled.

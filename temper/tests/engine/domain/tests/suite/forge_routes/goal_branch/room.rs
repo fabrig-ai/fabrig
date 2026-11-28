@@ -27,7 +27,12 @@ pub(crate) fn passed_making() -> (World, u64, Box<[u8]>) {
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
     world.hold_write_answers = Some(HoldWrite::All);
     let first = created(&mut world, 90, 100);
-    world.advance_ticks(20);
+    for _ in 0..STEPS {
+        if !world.held_write_answers.is_empty() {
+            break;
+        }
+        world.tick();
+    }
     assert!(!world.held_write_answers.is_empty(), "another write occupies the only outbox place");
     let goal = created(&mut world, GOAL_REQUEST, GOAL_BUDGET);
     let branch = format!("temper/{goal}/g{goal}").into_bytes().into_boxed_slice();

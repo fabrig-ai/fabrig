@@ -120,7 +120,7 @@ impl Core {
             (task.task, task.project, &task.authority, task.numbers),
             choice.as_ref().ok(),
             reserve,
-            wall,
+            (self.run_now, wall),
             writes,
             &mut findings,
         );
@@ -147,7 +147,7 @@ impl Core {
         (number, project, task_authority, task_numbers): (u64, u32, &tasks::Authority, tasks::Numbers),
         choice: Option<&RunChoice>,
         reserve: u64,
-        wall: Wall,
+        (now, wall): (Time, Wall),
         writes: Box<[authority::Write]>,
         findings: &mut Queue<authority::Finding>,
     ) -> authority::RunAnswer {
@@ -186,7 +186,7 @@ impl Core {
                     None => 0,
                 },
                 accounts: accounts.into_boxed(),
-                credentials: self.run_credentials_check(number, self.run_now),
+                credentials: self.run_credentials_check(number, now),
                 writes,
             },
             findings,
@@ -195,16 +195,13 @@ impl Core {
 
     /// Whether a due agent's admission for no writes is anything but a wait
     /// (domain/engine/executors.md, 1), asking the cheaper checks first.
-    pub(crate) fn agent_ready(&self, task: u64) -> bool {
-        if self.unsettled_effect(task) {
-            return false;
-        }
+    pub(crate) fn agent_ready(&self, task: u64, needs_load: bool, now: Time, wall: Wall) -> bool {
         let Some(row) = self.tasks.task(task) else { return false };
         let current = (task, row.project, &row.authority, row.numbers);
         let policy = self.chosen_policy(task);
         let reserve = reserve_floor(&policy).unwrap_or(u64::MAX);
         let mut findings = Queue::uncapped();
-        match self.run_check(current, None, reserve, self.run_wall, Box::new([]), &mut findings) {
+        match self.run_check(current, None, reserve, (now, wall), Box::new([]), &mut findings) {
             authority::RunAnswer::Allow { .. } => unreachable!("no accounts cannot allow a run"),
             authority::RunAnswer::Wait | authority::RunAnswer::Propose | authority::RunAnswer::Refuse => {}
         }
@@ -216,12 +213,14 @@ impl Core {
         }
         // A choice binds at most one account per provider and fits authority's
         // checked account limit, so it cannot add an oversized hold here.
-        if !self.credentials_ready(task, self.run_now) {
+        if !self.credentials_ready(task, now) {
             return false;
         }
-        let Ok(choice) = self.run_choice_for_policy(task, Some(policy)) else { return false };
-        match self.run_check(current, Some(&choice), reserve, self.run_wall, Box::new([]), &mut findings) {
-            authority::RunAnswer::Allow { .. } => self.window_room(task, &self.wait_limits),
+        let Ok(choice) = self.run_choice_for_policy(task, Some(policy), (now, wall)) else { return false };
+        match self.run_check(current, Some(&choice), reserve, (now, wall), Box::new([]), &mut findings) {
+            authority::RunAnswer::Allow { .. } => {
+                (!needs_load || self.loads.room(&self.wait_limits)) && self.window_room(task, &self.wait_limits)
+            }
             authority::RunAnswer::Wait | authority::RunAnswer::Propose | authority::RunAnswer::Refuse => {
                 match denied(&mut findings, crate::RunWait::Credential) {
                     RunAdmission::Hold(_) | RunAdmission::Allow(_) => true,

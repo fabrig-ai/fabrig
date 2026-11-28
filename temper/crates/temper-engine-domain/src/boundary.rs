@@ -920,7 +920,6 @@ pub(crate) enum Work {
     ProjectGoal(Box<jig_domain_core::ProjectionFeed>),
     GoalSubscribe(forge::Subscriber),
     AgreedGoal(Box<GoalWords>),
-    Activate { context: Box<tasks::RunContext>, ready: bool },
     CloserReportReady { task: u64 },
     ChangeFromLoaded { task: u64, row: Option<Box<jig_domain_tasks::TaskRecord>> },
 }

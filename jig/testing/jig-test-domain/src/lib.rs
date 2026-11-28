@@ -647,13 +647,26 @@ impl Domain {
         self.engine.core_mut().reclaim();
     }
 
+    /// Engine timers use the same admission as new inputs.
+    #[must_use]
+    pub fn timer_admission(&self, limits: &Limits) -> Admit {
+        if admission::admits(self, limits) { Admit::All } else { Admit::Finishing }
+    }
+
     /// Whether no work can advance without another input. An assignment may
     /// still wait for a host whose next hello supplies its capacity.
     #[must_use]
     pub fn quiescent(&self) -> bool {
         self.journal.idle()
             && self.now.is_empty()
-            && (!self.ready() || (!self.engine.core().due_ready() && !self.engine.core().finish_owed()))
+            && (!self.ready()
+                || (engine::due(
+                    &self.engine,
+                    self.engine.core().inspection_now(),
+                    self.engine.core().inspection_wall(),
+                    Admit::All,
+                ) != Some(core::Timer::Activate)
+                    && !self.engine.core().finish_owed()))
     }
 }
 
@@ -1139,8 +1152,10 @@ fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {
             decide(domain, env, Work::ConnectorResume { number });
             return;
         }
-        if let Some(context) = domain.engine.core_mut().take_due() {
-            decide(domain, env, Work::Core(core::Event::Activate { context, ready: true }));
+        if engine::due(&domain.engine, env.now, env.wall, domain.timer_admission(&env.limits))
+            == Some(core::Timer::Activate)
+        {
+            decide(domain, env, Work::Timer(core::Timer::Activate));
             return;
         }
         if domain.engine.core().fleet.ready_to_resume(!domain.engine.core().settling())

@@ -223,6 +223,7 @@ pub struct World {
     pub held_ancestry_answers: Vec<engine::Event>,
     /// Timeouts before dispatch: the caller cannot know the write was never made.
     pub lose_writes: u32,
+    pub lose_issue_write: Option<Box<[u8]>>,
     /// Lose only merges in transit while other trains and projections continue.
     pub lose_merges: u32,
     /// Pause a merge before it reaches the forge, to race a goal's delivery.
@@ -242,6 +243,7 @@ pub struct World {
     pub busy_calls: u32,
     /// Time per normal tick; short-stall stories can drive reads with less shell latency.
     pub tick_interval: Duration,
+    forge_resume_on_tick: bool,
     /// Opt-in worker answer acknowledgements for settlement stories.
     pub acknowledgements: Option<Vec<(u64, u64)>>,
 }
@@ -1895,6 +1897,7 @@ impl World {
             hold_ancestry_answers: false,
             held_ancestry_answers: Vec::new(),
             lose_writes: 0,
+            lose_issue_write: None,
             lose_merges: 0,
             held_merge_calls: None,
             forgejo_merge_divergence: false,
@@ -1907,6 +1910,7 @@ impl World {
             unsettled: Vec::new(),
             busy_calls: 0,
             tick_interval: Duration::from_millis(100),
+            forge_resume_on_tick: false,
             acknowledgements: None,
             merges: 0,
             writes: Vec::new(),
@@ -2492,6 +2496,12 @@ impl World {
         people::Ask::Create { project, batch }
     }
 
+    /// Keep forge owner continuations in the tick, rather than letting an
+    /// immediate activation pass run them between scripted inputs.
+    pub fn pace_forge_resume_on_tick(&mut self) {
+        self.forge_resume_on_tick = true;
+    }
+
     pub fn send(&mut self, event: engine::Event) {
         if crate::waits_for_start(&self.root, &event) {
             self.events.push_back(event);
@@ -2511,6 +2521,22 @@ impl World {
         }
         self.immediate.push_back(event);
         self.flush();
+        // Inputs and an immediately due activation use the same supplied clocks,
+        // but the activation takes its own decision after input hand-offs.
+        for _ in 0..self.env.limits.tasks.tasks {
+            if (self.forge_resume_on_tick && self.root.forge_work_ready())
+                || self.events.iter().any(|event| matches!(event, engine::Event::Released(_)))
+                || self.root.core().due(self.env.now, self.env.wall) != Some(jig_domain_core::Timer::Activate)
+            {
+                break;
+            }
+            let before = self.root.backlog();
+            self.immediate.push_back(engine::Event::Resume);
+            self.flush();
+            if self.root.backlog() == before {
+                break;
+            }
+        }
     }
 
     fn offer_forge_call(&mut self, event: fake::Event, delay: Option<Duration>) {
@@ -2947,9 +2973,16 @@ impl World {
                                 ..
                             })
                         );
-                    if lose_merge || (self.lose_writes > 0 && matches!(op, skein_forge::api::Op::Write(_))) {
+                    let lose_issue = matches!(&op, skein_forge::api::Op::Write(skein_forge::api::Write::CreateIssue { title, .. })
+                        if self.lose_issue_write.as_deref() == Some(title.as_ref()));
+                    if lose_merge
+                        || lose_issue
+                        || (self.lose_writes > 0 && matches!(op, skein_forge::api::Op::Write(_)))
+                    {
                         if lose_merge {
                             self.lose_merges -= 1;
+                        } else if lose_issue {
+                            self.lose_issue_write = None;
                         } else {
                             self.lose_writes -= 1;
                         }
@@ -4100,7 +4133,7 @@ pub fn change_world_with_result_words(
     }
     let mut bounds = protocol::bounds();
     bounds.message_bytes = bounds.message_bytes.max(world.env.limits.tasks.message_bytes);
-    world.send(protocol::hello_with(Token::new(7), 0, 2, bounds, Box::new([])));
+    world.send(protocol::hello_with(Token::new(7), 0, world.env.limits.fleet.slots, bounds, Box::new([])));
     let ask = if tracked {
         walking::goal_from(
             world.chat(1, b"make the fix"),
@@ -4485,7 +4518,13 @@ impl World {
             self.tick();
             // A hosted attempt may keep a future fleet deadline armed. No
             // timer is fired merely to close a story; all immediate terminals drain.
+            let retry = self.store.has_due_change()
+                && self
+                    .root
+                    .next_deadline(&self.env)
+                    .is_some_and(|due| due <= self.env.now.saturating_add(Duration::from_secs(1)));
             if self.root.ready()
+                && !retry
                 && !self.root.forge_work_ready()
                 && self.root.held_bytes() == 0
                 && self.events.is_empty()

@@ -1006,11 +1006,10 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
     domain.scratch = out;
 }
 
-/// Whether a due task may start its preparation: the held transcript and
-/// turn bytes are under the budget (domain/root.md, 4.1). Only an
-/// activation asks; nothing else waits on bytes.
-pub(crate) fn within_budget(domain: &Domain, limits: &Limits) -> bool {
-    domain.held_bytes() < limits.transcript_memory
+/// New engine work waits at both the queue watermark and the transcript budget
+/// (domain/root.md, 4.1). Neither fence holds back finishing timers.
+pub(crate) fn timer_admit(domain: &Domain, limits: &Limits) -> Admit {
+    if admits(domain, limits) && domain.held_bytes() < limits.transcript_memory { Admit::All } else { Admit::Finishing }
 }
 
 pub(crate) fn admits(domain: &Domain, limits: &Limits) -> bool {
@@ -1307,12 +1306,10 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
             return;
         }
         if !domain.settling.active()
-            && within_budget(domain, &env.limits)
-            && let Some(context) = domain.engine.core_mut().take_due()
+            && engine::due(&domain.engine, env.now, env.wall, timer_admit(domain, &env.limits))
+                == Some(jig_domain_core::Timer::Activate)
         {
-            domain.work.push(Work::Activate { context, ready: true });
-            let decision = route(domain, env);
-            close(domain, env, decision, out);
+            fire_activation(domain, env, out);
             return;
         }
         if !domain.engine.core().fleet.ready_to_resume(!domain.engine.core().settling())
@@ -1339,6 +1336,17 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
             }
         }
     }
+}
+
+// An activation takes one decision of its own, including its synchronous
+// hand-offs to the connector (jig's domain/engine/preparation.md, 2).
+fn fire_activation(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    domain.settled = None;
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let routed = crate::engine::fire(&mut domain.engine, env, jig_domain_core::Timer::Activate);
+    route_engine_requests(domain, env, &mut decision, routed);
+    route_into(domain, env, &mut decision);
+    close(domain, env, decision, out);
 }
 
 /// Fire participating child timers through the same barrier; store durability and inputs run before
@@ -1368,9 +1376,13 @@ pub(crate) fn fire_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Queu
     if !admits(domain, &env.limits) {
         return;
     }
-    domain.settled = None;
+    let timer = engine::due(&domain.engine, env.now, env.wall, timer_admit(domain, &env.limits));
+    // Activation is admitted in Resume, after released outputs and the forge's
+    // ready work. The ordinary fire pass leaves it at the head of the engine.
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    if let Some(timer) = engine::due(&domain.engine, env.now, env.wall, Admit::All) {
+    if let Some(timer) = timer
+        && timer != jig_domain_core::Timer::Activate
+    {
         let routed = crate::engine::fire(&mut domain.engine, env, timer);
         route_engine_requests(domain, env, &mut decision, routed);
     }

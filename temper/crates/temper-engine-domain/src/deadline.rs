@@ -1,6 +1,6 @@
 //! Child timers available to the root's fire pass, on the injected clock.
-use crate::{Domain, Limits};
-use jig_domain_core::engine::{self, Admit};
+use crate::{Domain, Limits, domain::timer_admit};
+use jig_domain_core::engine;
 use skein_lib::{Duration, Env, Time, Wall};
 
 impl Domain {
@@ -22,7 +22,8 @@ impl Domain {
         if !self.start_runtime() {
             return report;
         }
-        let mut next = earliest(report, engine::next_deadline(&self.engine, env.now, env.wall, Admit::All));
+        let mut next =
+            earliest(report, engine::next_deadline(&self.engine, env.now, env.wall, timer_admit(self, &env.limits)));
         if self.engine.core().stopping() {
             return next;
         }

@@ -29,6 +29,14 @@ pub(crate) fn save(
         } else {
             core.wait_alarms.changed(task.number);
         }
+        // A routed batch can carry earlier snapshots of the same task.
+        let due = match core.tasks.task(task.number) {
+            Some(current) => current.phase == tasks::Phase::Active(tasks::Active::Due),
+            None => false,
+        };
+        if !due {
+            let _due = core.due.remove(&task.number);
+        }
         core.prune_questions(task.number);
     }
     if let Some(archive) = crate::admission::proposals::decision_record(&record, env.wall) {

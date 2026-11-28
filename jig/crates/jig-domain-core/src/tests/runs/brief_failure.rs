@@ -99,8 +99,7 @@ fn an_exhausted_run_number_counts_as_permanent_and_tells_the_root() {
     runs::run_choice::account(&mut core, &limits, accounts::Event::Want);
     runs::run_choice::granted(&mut core, &limits, 1);
     core.counters.deployment.runs = u64::MAX;
-    let context = core.tasks.run_context(1).unwrap();
-    let out = watch_outputs(&mut core, &limits, Event::Activate { context, ready: true });
+    let out = fire_activation(&mut core, &limits, 1);
     let failure = brief::GatherFailure {
         fate: brief::GatherFate::Permanent,
         section: b"run",

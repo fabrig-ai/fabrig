@@ -588,9 +588,6 @@ fn core_now(
             crate::link::route(domain, env, decision, jig_domain_hub_link::now(value), false, work);
         }
         core::Now::Undelivered { message, .. } => drop(domain.hub_link.take_payload(message.words)),
-        core::Now::Activate { context } => {
-            work.push(Work::Core(core::Event::Activate { context, ready: domain.ready() }));
-        }
         core::Now::RunPrepared {
             live,
             task,

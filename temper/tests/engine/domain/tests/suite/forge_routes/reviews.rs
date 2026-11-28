@@ -97,12 +97,16 @@ fn review_production(
 }
 
 fn review_read_budget(pending: u32, reserve: u32) -> (World, engine::Assignment, [u8; 32]) {
+    review_in(review_read_world(pending, reserve))
+}
+
+fn review_read_world(pending: u32, reserve: u32) -> World {
     let world = World::configured_policy(true, true, false, 1000, Gate { agent: true, ..Gate::default() }, None);
     let mut client = world.env.limits.forge.client;
     client.pending = pending;
     client.calls = pending.min(client.calls);
     client.reserve = reserve;
-    review_in(world.with_forge_client(client))
+    world.with_forge_client(client)
 }
 
 #[test]
@@ -771,7 +775,9 @@ fn spend_foreground_share(world: &mut World) {
 
 #[test]
 fn reviewer_reads_back_off_for_the_background_reserve() {
-    let (mut world, reviewer, head) = review_read_budget(16, 1);
+    let mut world = review_read_world(16, 1);
+    world.pace_forge_resume_on_tick();
+    let (mut world, reviewer, head) = review_in(world);
     spend_foreground_share(&mut world);
     let before = world.answers.len();
     let busy = world.busy_calls;
@@ -1712,6 +1718,8 @@ fn releasing_the_same_rejection_twice_keeps_its_account() {
     .concat();
     let assigned = world.assigned.len();
     for release in 1..=2 {
+        world.signed_in = None;
+        world.sign_in();
         let revision = live_task(&world, task).revisions.hold;
         release_held(&mut world, task, true);
         world.advance_ticks(MAX_TICKS);

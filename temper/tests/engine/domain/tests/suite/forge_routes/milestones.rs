@@ -428,6 +428,8 @@ fn only_a_goals_default_branch_landings_replace_its_milestones_landing_across_re
     let other = land(&mut world, &goal, 103, Some("side"));
     assert_eq!(row(&world, other).milestone, Some(milestone));
     assert_eq!(stored(&world, milestone).last_landing, Some(later));
+    world.signed_in = None;
+    world.sign_in();
     ask(&mut world, 182, people::Ask::Conclude { project: 1, task: milestone });
     finish_goal(&mut world, &goal);
     no_issue(&world, milestone);

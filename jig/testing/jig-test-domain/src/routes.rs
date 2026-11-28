@@ -219,7 +219,6 @@ fn route_core_ask(
     unreachable!("connector asks cross the engine port: {ask:?}");
 }
 
-#[expect(clippy::too_many_lines, reason = "one exhaustive root continuation boundary")]
 fn route_now(domain: &mut Domain, env: &Env<Limits>, now: core::Now, work: &mut Queue<Work>) {
     match now {
         core::Now::PartBusy { key } => work.push(Work::Core(core::Event::Fleet(jig_domain_fleet::Event::PartBusy {
@@ -255,10 +254,6 @@ fn route_now(domain: &mut Domain, env: &Env<Limits>, now: core::Now, work: &mut 
         }
         core::Now::Undelivered { message, .. } => {
             drop(domain.hub_link.take_payload(message.words));
-        }
-
-        core::Now::Activate { context } => {
-            work.push(Work::Core(core::Event::Activate { context, ready: domain.ready() }));
         }
         core::Now::RunPrepared {
             live,

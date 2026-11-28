@@ -167,9 +167,9 @@ fn a_procedure_start_names_only_a_direct_person_conversation() {
         let mut procedure = crate::tests::new_row(core, TASK, funder, None);
         procedure.executor = tasks::Executor::Procedure { connector: DECLARER.0, code: CODE };
         fixtures::make_batch(core, &env.limits, creator, Box::new([procedure]));
-        let context = core.tasks.run_context(TASK).expect("procedure ready to activate");
+        crate::routing::children::remember_due(core, TASK, false);
         let mut out = Queue::uncapped();
-        engine::step(&mut engine, &env, In::Core(Event::Activate { context, ready: true }), &mut out);
+        engine::fire(&mut engine, &env, Timer::Activate, &mut out);
         let mut start = None;
         while let Some(output) = out.pop() {
             if let Out::Ask(DECLARER, contract::Ask::Procedures(ask @ procedures::Ask::Start { .. })) = output {

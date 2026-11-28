@@ -418,14 +418,17 @@ fn a_child_refusal_drops_sections_not_admitted_to_gathering() {
 fn a_notes_index_from_an_abandoned_preparation_cannot_plan_the_replacement_brief() {
     let (mut engine, env) = agent(&[SERVING], 6);
     engine.core_mut().opened = true;
-    let context = engine.core().tasks.run_context(TASK).unwrap();
-    let mut out = step(&mut engine, &env, In::Core(Event::Activate { context, ready: true }));
+    crate::routing::children::remember_due(engine.core_mut(), TASK, false);
+    let mut batch = Queue::uncapped();
+    engine::fire(&mut engine, &env, Timer::Activate, &mut batch);
+    let mut out = batch.into_boxed();
     assert!(notes_load(&out).is_some(), "the first preparation has a cold index in flight: {out:?}");
 
     step(&mut engine, &env, In::Core(Event::Tasks(tasks::Event::PreparationWaiting { task: TASK })));
     assert_eq!(engine.core().tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
-    let context = engine.core().tasks.run_context(TASK).unwrap();
-    let replacement = step(&mut engine, &env, In::Core(Event::Activate { context, ready: true }));
+    let mut replacement = Queue::uncapped();
+    engine::fire(&mut engine, &env, Timer::Activate, &mut replacement);
+    let replacement = replacement.into_boxed();
     assert!(notes_load(&replacement).is_none(), "the replacement waits for notes to become idle");
     assert!(parts_asks(&replacement).is_empty());
     assert_eq!(engine.core().tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));

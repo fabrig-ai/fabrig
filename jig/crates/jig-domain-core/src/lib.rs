@@ -269,8 +269,8 @@ pub struct Core {
     pub(crate) unreported_restored: Map<u64, u64>,
     /// Claims awaiting completion of their route: attempt and prepared offered kinds.
     pub claiming: Map<u64, (u64, tasks::Reasons, Option<tasks::SessionEnd>, Option<tasks::Fresh>)>,
-    /// Child work due to activation.
-    pub(crate) due: Queue<Box<tasks::RunContext>>,
+    /// Due task numbers. A deferred cold notes read waits for load room.
+    pub(crate) due: Map<u64, bool>,
     /// Host adoption events held through startup.
     pub(crate) adopted: Queue<fleet::Event>,
     /// The task hub.
@@ -520,7 +520,7 @@ impl Core {
             restoring_proofs: Map::with_capacity(limits.tasks.tasks),
             unreported_restored: Map::with_capacity(limits.tasks.tasks),
             claiming: Map::with_capacity(limits.tasks.tasks),
-            due: Queue::uncapped(),
+            due: Map::with_capacity(limits.tasks.tasks),
             adopted: Queue::uncapped(),
             tasks: {
                 let mut tasks = tasks::Domain::new(

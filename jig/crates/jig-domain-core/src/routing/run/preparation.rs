@@ -5,7 +5,7 @@ use crate::vocabulary::connector_ask;
 use crate::{
     Core, Event, Limits, Now, Request, RunCharter, RunProof,
     engine::store,
-    routing::{NoteRoute, Work, children::remember_due},
+    routing::{NoteRoute, Work},
 };
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
@@ -646,60 +646,47 @@ pub(crate) fn route_activate(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     context: Box<tasks::RunContext>,
-    ready: bool,
 ) -> Queue<Request> {
     let number = context.task;
     let mut out = Queue::uncapped();
-    let Some(context) = core.tasks.run_context(number) else {
-        return out;
-    };
-    if core.tasks.task(number).expect("current activation").phase != tasks::Phase::Active(tasks::Active::Due) {
-        return out;
-    }
-    if core.settling || !ready || !core.start_opened() || core.start_stopped() || core.unsettled_effect(number) {
-        remember_due(core, context);
-    } else if core.tasks.recurring_template(number).is_none()
-        && context.executor != (tasks::Executor::Procedure { connector: crate::RECURRING, code: crate::GATHERING })
-    {
-        match context.executor {
-            tasks::Executor::Person(_) => {}
-            tasks::Executor::Job { kind } => match super::jobs::admission(core, &context, env.wall, Box::new([])) {
-                Ok(()) if core.job_available(number, kind) => return super::jobs::activate(core, env, work, context),
-                Ok(()) | Err(crate::RunAdmission::Wait(_)) => remember_due(core, context),
+    match context.executor {
+        tasks::Executor::Person(_) => unreachable!("people do not activate runs"),
+        tasks::Executor::Job { kind } => {
+            match super::jobs::admission_at(core, &context, (env.now, env.wall), Box::new([])) {
+                Ok(()) => {
+                    assert!(core.job_available(number, kind), "a due job has room");
+                    return super::jobs::activate(core, env, work, context);
+                }
+                Err(crate::RunAdmission::Wait(_)) => unreachable!("a due job has passed admission"),
                 Err(crate::RunAdmission::Hold(why)) => {
                     work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task: number, why })));
                 }
                 Err(crate::RunAdmission::Allow(_)) => unreachable!("job admission has no run allowance"),
-            },
-            tasks::Executor::Procedure { connector, .. } => {
-                if let Some(step) = context.previous_attempt.checked_add(1) {
-                    let chat = core.tasks.served_chat(number);
-                    out.push(connector_ask(
-                        connector,
-                        contract::Ask::Procedures(contract::procedures::Ask::Start { context, step, chat }),
-                    ));
-                } else {
-                    work.push(Work::Event(Event::Tasks(tasks::Event::Hold {
-                        task: number,
-                        why: tasks::Hold::Effects,
-                    })));
-                }
             }
-            tasks::Executor::Agent { .. } => match core.run_admission(&context, env.wall, Box::new([])) {
-                crate::RunAdmission::Allow(allowance) => {
-                    if core.window_room(number, &env.limits) {
-                        let moved =
-                            window_moved(core, number, &allowance.choice.accounts, &allowance.choice.policy.model);
-                        return prepare_agent(core, work, context, core.window_from(number), moved);
-                    }
-                    remember_due(core, context);
-                }
-                crate::RunAdmission::Wait(_) => remember_due(core, context),
-                crate::RunAdmission::Hold(why) => {
-                    work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task: number, why })));
-                }
-            },
         }
+        tasks::Executor::Procedure { connector, .. } => {
+            if let Some(step) = context.previous_attempt.checked_add(1) {
+                core.tasks.offer_procedure(&context);
+                let chat = core.tasks.served_chat(number);
+                out.push(connector_ask(
+                    connector,
+                    contract::Ask::Procedures(contract::procedures::Ask::Start { context, step, chat }),
+                ));
+            } else {
+                work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task: number, why: tasks::Hold::Effects })));
+            }
+        }
+        tasks::Executor::Agent { .. } => match core.run_admission(&context, env.wall, Box::new([])) {
+            crate::RunAdmission::Allow(allowance) => {
+                assert!(core.window_room(number, &env.limits), "a due agent has load room");
+                let moved = window_moved(core, number, &allowance.choice.accounts, &allowance.choice.policy.model);
+                return prepare_agent(core, work, context, core.window_from(number), moved);
+            }
+            crate::RunAdmission::Wait(_) => unreachable!("a due agent has passed admission"),
+            crate::RunAdmission::Hold(why) => {
+                work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task: number, why })));
+            }
+        },
     }
     out
 }

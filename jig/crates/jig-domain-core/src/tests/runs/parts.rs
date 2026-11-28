@@ -361,7 +361,7 @@ fn arrivals_adding_reasons_invalidate_preparation_and_other_words_follow_parts()
             if arrival == Arrival::BeforeComplete {
                 answer_plan(&mut core, &limits);
             }
-            let out = arrive(&mut core, &limits, from, kind);
+            drop(arrive(&mut core, &limits, from, kind));
             assert_eq!(core.contexts.contains_key(&1), kept, "{arrival:?}: {name}: context current");
             if !kept {
                 let row = core.tasks.task(1).unwrap();
@@ -369,16 +369,7 @@ fn arrivals_adding_reasons_invalidate_preparation_and_other_words_follow_parts()
                 assert_eq!(row.refusals, 0);
                 assert_eq!(row.tries, tasks::Tries::NONE);
                 assert!(row.retry_notice.is_none());
-                let mut reactivated = false;
-                for request in &out {
-                    if let Request::Now(now) = request
-                        && let Now::Activate { context } = now.as_ref()
-                        && context.task == 1
-                    {
-                        reactivated = true;
-                    }
-                }
-                assert!(reactivated, "{arrival:?}: {name}: requests a new activation");
+                assert!(core.due.contains_key(&1), "{arrival:?}: {name}: remembers the next activation");
                 assert!(!core.claiming.contains_key(&1));
                 continue;
             }

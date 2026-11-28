@@ -478,7 +478,6 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::AnswerPayload { .. }
         | core::Event::AcceptedTurn { .. }
         | core::Event::RefusedPayload { .. }
-        | core::Event::Activate { .. }
         | core::Event::NamedAnswer { .. }
         | core::Event::SubscribeTopic { .. }
         | core::Event::NamedAction { .. }

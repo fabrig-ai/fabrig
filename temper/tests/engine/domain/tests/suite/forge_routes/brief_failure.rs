@@ -267,12 +267,14 @@ fn a_repair_with_the_forge_away_pauses_without_spending_a_try() {
 }
 
 fn repair_pauses(error: Error, reason_words: &[u8]) {
+    // Include the retry's separate activation decision and its forge answers.
+    const RETRY_STEPS: u32 = 300;
     let (mut world, _chat, producer, branch) = world();
     world.fail_brief_reads = Some((true, false, error));
     start(&mut world, &producer, &branch);
     let allowance = world.env.limits.tasks.retries.permanent.retries;
     let mut observed = Vec::new();
-    for _ in 0..STEPS {
+    for _ in 0..RETRY_STEPS {
         world.tick();
         observed.extend(facts(&mut world));
         if repair(&world).is_some_and(

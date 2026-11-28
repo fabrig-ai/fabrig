@@ -828,7 +828,6 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             | Work::Forge(_)
             | Work::ProjectGoal(_)
             | Work::AgreedGoal(_)
-            | Work::Activate { .. }
             | Work::CloserReportReady { .. }
             | Work::ChangeFromLoaded { .. }
             | Work::ForgeSettings(_)
@@ -1590,6 +1589,12 @@ pub(crate) fn revision_saved(
     landing_route::cohort_saved(domain, env, task, &mut out);
     landing_route::lifecycle_saved(domain, task);
     outputs(domain, env, decision, &mut out);
+    if task.phase == tasks::Phase::Active(tasks::Active::Due)
+        && task.executor == (tasks::Executor::Procedure { connector: domain.config.forge_connector, code: CHANGE_CODE })
+        && delegate_record::release_reason(task.due_reason)
+    {
+        let _released = delegate_record::release(domain, env, decision, task.number);
+    }
 }
 
 pub(super) fn task_hold(connector: u16, row: &tasks::TaskRecord) -> Option<forge::TaskHold> {

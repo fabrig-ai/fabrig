@@ -423,13 +423,21 @@ fn step(domain: &mut Domain, env: &Env<Limits>, input: In) -> Queue<Out> {
 }
 
 fn plan_from_engine(domain: &mut Domain, env: &Env<Limits>, task: u64) -> parts::Preparation {
-    let context = domain.engine.core().tasks.run_context(task).unwrap();
     assert!(
         domain.engine.core().run_choice(task).is_ok(),
         "fixture run choice: {:?}",
         domain.engine.core().run_choice(task).err()
     );
-    let mut out = step(domain, env, In::Core(core::Event::Activate { context, ready: true }));
+    // The task fixture inserts directly in the child. Let its preparation
+    // wait through the engine so the engine receives the activation request.
+    tasks::step(
+        &mut domain.engine.core_mut().tasks,
+        &env.with(env.limits.tasks),
+        tasks::Event::Prepare { task, reply_to: skein_lib::ReplyTo::new(Token::new(task)) },
+        &mut Queue::uncapped(),
+    );
+    drop(step(domain, env, In::Core(core::Event::Tasks(tasks::Event::PreparationWaiting { task }))));
+    let mut out = crate::engine::fire(&mut domain.engine, env, core::Timer::Activate);
     for _ in 0..=env.limits.notes.scopes {
         let mut next = None;
         while let Some(output) = out.pop() {

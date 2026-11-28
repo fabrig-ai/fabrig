@@ -211,7 +211,14 @@ impl Domain {
     pub fn quiescent(&self) -> bool {
         self.journal.idle()
             && (!self.ready()
-                || (!self.host.is_ready() && !self.engine.core().due_ready() && !self.engine.core().finish_owed()))
+                || (!self.host.is_ready()
+                    && engine::due(
+                        &self.engine,
+                        self.engine.core().inspection_now(),
+                        self.engine.core().inspection_wall(),
+                        Admit::All,
+                    ) != Some(core::Timer::Activate)
+                    && !self.engine.core().finish_owed()))
     }
 
     /// The protocol timer adapter wakes the root at this hub retry deadline.
@@ -388,8 +395,9 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) 
         return;
     }
     if domain.journal.idle() && domain.ready() {
-        if let Some(context) = domain.engine.core_mut().take_due() {
-            decide(domain, env, Work::Core(core::Event::Activate { context, ready: true }));
+        let admit = if crate::admission::admits(domain, &env.limits) { Admit::All } else { Admit::Finishing };
+        if engine::due(&domain.engine, env.now, env.wall, admit) == Some(core::Timer::Activate) {
+            decide(domain, env, Work::Event(Event::Timer(core::Timer::Activate)));
         } else if domain.host.is_ready()
             || domain.engine.core().fleet.is_ready()
             || domain.engine.core().finish_owed()

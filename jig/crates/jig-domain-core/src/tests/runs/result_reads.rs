@@ -104,9 +104,9 @@ fn warm_shared_notes(core: &mut Core, limits: &Limits) {
 }
 
 fn activate(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Queue<Out> {
-    let context = engine.core().tasks.run_context(task).unwrap();
+    crate::routing::children::remember_due(engine.core_mut(), task, false);
     let mut outputs = Queue::uncapped();
-    engine::step(engine, env, In::Core(Event::Activate { context, ready: true }), &mut outputs);
+    engine::fire(engine, env, Timer::Activate, &mut outputs);
     let mut out = Queue::uncapped();
     while let Some(output) = outputs.pop() {
         if let Out::Core(Request::Write(_)) = output {

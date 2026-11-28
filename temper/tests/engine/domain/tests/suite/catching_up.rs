@@ -298,20 +298,25 @@ fn issue(world: &mut World, goal: &engine::Assignment, name: u32, title: &[u8]) 
 
 #[test]
 fn failing_find_keeps_its_lane_but_not_other_repositories_from_writing() {
+    const UNCERTAIN: &[u8] = b"uncertain";
     let (mut world, _, _) = fixture();
     let (other, producer, branch) = second_change(&mut world);
-    world.lose_writes = 1;
+    world.lose_issue_write = Some(UNCERTAIN.into());
     world.fail_issue_finds = true;
     let goal = world.assigned[0].clone();
-    issue(&mut world, &goal, 117, b"uncertain");
+    issue(&mut world, &goal, 117, UNCERTAIN);
     for _ in 0..STEPS {
         world.tick();
-        if world.store.rows.values().any(|row| matches!(row,
+        if world.store.rows.values().any(|row| {
+            matches!(row,
             Record::Forge { row } if matches!(row.as_ref(), forge::Stored::Entry { entry, held: false }
-                if matches!(&entry.effect.write, api::Write::CreateIssue { title, .. } if title.as_ref() == b"uncertain")
-                    && entry.attempt.is_some() && entry.failures > 0))) { break; }
+                if matches!(&entry.effect.write, api::Write::CreateIssue { title, .. } if title.as_ref() == UNCERTAIN)
+                    && entry.attempt.is_some() && entry.failures > 0))
+        }) {
+            break;
+        }
     }
-    assert_eq!(world.lose_writes, 0, "uncertain write was sent and lost");
+    assert_eq!(world.lose_issue_write, None, "uncertain write was sent and lost");
     world.drain_cut();
     world.restart_same();
     open(&mut world);

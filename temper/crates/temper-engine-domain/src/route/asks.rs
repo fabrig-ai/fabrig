@@ -23,6 +23,9 @@ pub(super) fn connector_ask(
 ) {
     match ask {
         Ask::Parts(parts::Ask::Plan(context)) if connector == domain.config.forge_connector => {
+            if domain.forge.design_workspace_waiting(context.task) {
+                super::forge_event(domain, env, decision, forge::Event::GoalReleased { task: context.task });
+            }
             super::now::plan_brief(domain, env, context);
         }
         Ask::Parts(parts::Ask::Abandon { task }) if connector == domain.config.forge_connector => {

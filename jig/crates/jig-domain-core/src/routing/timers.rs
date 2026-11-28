@@ -9,7 +9,7 @@ impl Core {
         self.deadline(now, wall, true)
     }
 
-    /// First due timer in people, wait bounds, tasks, reports, fleet, brief, account and retention order.
+    /// First due timer in activation, people, wait bounds, tasks, reports, fleet, brief, account and retention order.
     #[must_use]
     pub fn due(&self, now: Time, wall: Wall) -> Option<Timer> {
         self.due_timer(now, wall, true)
@@ -50,7 +50,7 @@ impl Core {
     }
 
     fn deadline(&self, now: Time, wall: Wall, new_work: bool) -> Option<Time> {
-        let mut next = None;
+        let mut next = self.activation_deadline(now, wall, new_work);
         for (timer, deadline) in self.deadlines(now, wall) {
             if self.timer_runs(timer, new_work) {
                 next = earliest(next, deadline);
@@ -60,6 +60,9 @@ impl Core {
     }
 
     fn due_timer(&self, now: Time, wall: Wall, new_work: bool) -> Option<Timer> {
+        if self.activation_deadline(now, wall, new_work).is_some() {
+            return Some(Timer::Activate);
+        }
         for (timer, deadline) in self.deadlines(now, wall) {
             if self.timer_runs(timer, new_work)
                 && let Some(deadline) = deadline
@@ -69,6 +72,10 @@ impl Core {
             }
         }
         None
+    }
+
+    fn activation_deadline(&self, now: Time, wall: Wall, new_work: bool) -> Option<Time> {
+        if self.timer_runs(Timer::Activate, new_work) && self.due_ready(now, wall) { Some(now) } else { None }
     }
 
     fn timer_runs(&self, timer: Timer, new_work: bool) -> bool {

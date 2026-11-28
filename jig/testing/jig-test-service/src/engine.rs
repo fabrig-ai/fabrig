@@ -183,7 +183,7 @@ impl Engine {
         next
     }
     fn timer_admission(&self) -> Admit {
-        if self.held.is_empty() { Admit::All } else { Admit::Finishing }
+        if self.held.is_empty() { self.domain.timer_admission(&self.env.limits) } else { Admit::Finishing }
     }
 
     #[must_use]
