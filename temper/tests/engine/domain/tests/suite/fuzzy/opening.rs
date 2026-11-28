@@ -272,7 +272,8 @@ fn run_replayed(seed: u64) {
         (Step::Goal, 4),
         (Step::Landing, 1),
         (Step::Hold, 6),
-        (Step::Start, 6),
+        // Cut the start's branch read while the fake forge still owes its answer.
+        (Step::Start, 3),
         (Step::Port, 0),
         (Step::Port, 4),
         (Step::Landing, 2),
