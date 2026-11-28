@@ -10,6 +10,7 @@ use skein_lib::Rng;
 
 #[test]
 fn fuzzy_temper_revision_follows_the_latest_taken_observation() {
+    let changed = [GOOD, b"# changed\n"].concat();
     for seed in 0..24_u64 {
         let mut rng = Rng::new(seed);
         let mut w = World::new(seed, vec![file(WAYS, GOOD)]);
@@ -27,7 +28,7 @@ fn fuzzy_temper_revision_follows_the_latest_taken_observation() {
                 } else if rng.chance(500) {
                     GOOD
                 } else {
-                    b"format = 1\n# change\n"
+                    &changed
                 };
                 let head = w.advance(WAYS, bytes);
                 expected.insert(head, bytes);

@@ -1,233 +1,264 @@
-//! Format and links for the two TOML files (temper/docs/design/protocol/temper-dir.md, 3.1–3.2, 5 and 7).
-use crate::judge::{BAD_FORMAT, Report, name_words, newer};
-use crate::reading::{Kept, Reading};
-use crate::{FAULTS, FILE_BYTES, WAYS};
+//! The way and offer readers (temper/docs/design/protocol/way-file.md, 2, 7 and 9).
+use crate::judge::{Report, name_words};
+use crate::reading::{Format, Held, Kept, Reading};
+use crate::way_checks::{agree, charters, depth, find, missing};
+use crate::way_defaults::defaults;
+use crate::way_reaches::reaches;
+use crate::way_recipe::tasks;
+use crate::way_toml::{File, line, unknown};
+use crate::{Command, Defaults, DeploymentCharters, Executor, Fault, Name, Recipe, WAYS, WAYS_TOML, Way, WaysToml};
 use alloc::boxed::Box;
 use jig_domain_people::settings::is_name;
-use skein_lib::{Decimal, List, Set, bytes};
-use skein_toml::{Array, Document, Limit, Limits, Table, Value, ValueKind, Why};
+use skein_lib::{List, Set, bytes};
+use skein_toml::{Table, Value};
 
-const LIMITS: Limits = Limits { input_bytes: FILE_BYTES, depth: FILE_BYTES, entries: FILE_BYTES };
-const OFFER_TYPE: &[u8] = b"`offer`: an array of way names";
-
-pub(crate) fn check(tree: &Reading, path: &[u8], body: &[u8], offers: bool, report: &mut Report) {
-    let doc = match skein_toml::parse(body, &LIMITS) {
-        Ok(doc) => doc,
-        Err(refusal) => {
-            report.add(path, line(refusal.line), bytes::copy_of(toml_words(refusal.why)));
-            return;
-        }
+/// Read the repository's offers and defaults without a tree's link checks.
+/// # Errors
+/// The file does not read at the supported format, or has faults in its values.
+pub fn read_ways_toml(body: &[u8]) -> Result<WaysToml, Box<[Fault]>> {
+    let mut file = match File::open(body, true) {
+        Ok(file) => file,
+        Err(faults) => return Err(faults.boxed(WAYS_TOML)),
     };
-    if let Some(entry) = doc.get(doc.root(), b"format")
-        && let Err(why) = check_format(&doc, entry.value)
-    {
-        report.add(path, line(entry.line), why);
-        return;
-    }
-    if offers {
-        let mut faults = FileFaults { first: List::with_capacity(FAULTS), more: 0 };
-        let offered = check_offer(tree, &doc, &mut faults);
-        check_keys(&doc, &offered, &mut faults);
-        for fault in faults.first.into_boxed() {
-            report.add(path, fault.line, fault.why);
-        }
-        report.more = report.more.saturating_add(faults.more);
-    }
+    let parsed = offers(&mut file, None);
+    if file.faults.count() == 0 { Ok(parsed) } else { Err(file.faults.boxed(WAYS_TOML)) }
 }
 
-fn check_format(doc: &Document, value: Value) -> Result<(), Box<[u8]>> {
-    match value.kind {
-        ValueKind::Integer(n) if n > 0 && doc.integer_radix(doc.root(), b"format") == Some(10) => {
-            if n == 1 {
-                return Ok(());
-            }
-            let number = u64::try_from(n).expect("format is positive");
-            Err(newer(Decimal::of(number).as_bytes()))
-        }
-        ValueKind::Integer(_)
-        | ValueKind::String(_)
-        | ValueKind::Float(_)
-        | ValueKind::Boolean(_)
-        | ValueKind::DateTime { .. }
-        | ValueKind::Array(_)
-        | ValueKind::Table(_)
-        | ValueKind::ArrayOfTables(_) => Err(bytes::copy_of(BAD_FORMAT)),
-    }
-}
-
-fn check_offer<'a>(tree: &Reading, doc: &'a Document, faults: &mut FileFaults) -> Set<&'a [u8]> {
-    let Some(entry) = doc.get(doc.root(), b"offer") else {
-        faults.add(0, bytes::copy_of(b"missing key `offer`"));
-        return Set::with_capacity(0);
-    };
-    let array = match entry.value.kind {
-        ValueKind::Array(array) => array,
-        ValueKind::Integer(_)
-        | ValueKind::String(_)
-        | ValueKind::Float(_)
-        | ValueKind::Boolean(_)
-        | ValueKind::DateTime { .. }
-        | ValueKind::Table(_)
-        | ValueKind::ArrayOfTables(_) => {
-            faults.add(line(entry.line), bytes::copy_of(OFFER_TYPE));
-            return Set::with_capacity(0);
-        }
-    };
-    let count = doc.array_len(array).expect("the array belongs to this document");
-    if count == 0 {
-        faults.add(line(entry.line), bytes::copy_of(b"`offer`: at least one way name"));
-    }
-    let mut offered = Set::with_capacity(count);
-    for index in 0..count {
-        check_offer_element(tree, doc, array, index, &mut offered, faults);
-    }
-    offered
-}
-
-fn check_offer_element<'a>(
-    tree: &Reading,
-    doc: &'a Document,
-    array: Array,
-    index: u32,
-    offered: &mut Set<&'a [u8]>,
-    faults: &mut FileFaults,
-) {
-    let value = doc.element(array, index).expect("the index is in this array");
-    let at = line(value.line);
-    let Some(name) = string(doc, value) else {
-        faults.add(at, bytes::copy_of(OFFER_TYPE));
-        return;
+/// Read a way by stem, without checking its charter links against a tree.
+/// # Errors
+/// The name or file does not read, or the recipes do not agree.
+pub fn read_way(name: &[u8], body: &[u8]) -> Result<Way, Box<[Fault]>> {
+    let mut file = match File::open(body, true) {
+        Ok(file) => file,
+        Err(faults) => return Err(faults.boxed(&way_path(name))),
     };
     if !is_name(name) {
-        faults.add(at, name_words(name));
-        return;
+        file.faults.add(0, name_words(name));
     }
-    if !offered.insert(name).expect("the set has a place per offer element") {
-        faults.add(at, bytes::concat(&[b"`offer` names `", name, b"` twice"]));
-        return;
-    }
-    let path = bytes::concat(&[WAYS, b"/", name, b".toml"]);
-    if way_missing(tree, &path) {
-        faults.add(at, bytes::concat(&[b"`offer` names `", name, b"`, and `", &path, b"` is missing"]));
+    let parsed = way(&mut file, name);
+    if file.faults.count() == 0 { Ok(parsed) } else { Err(file.faults.boxed(&way_path(name))) }
+}
+
+pub(crate) fn check_ways(tree: &Reading, body: &[u8], deployment: &DeploymentCharters, report: &mut Report) {
+    match File::open(body, true) {
+        Ok(mut file) => {
+            let parsed = offers(&mut file, Some(tree));
+            file.faults.next_phase();
+            check_commands(&mut file, tree, &parsed.default);
+            file.faults.next_phase();
+            charters(&mut file, &parsed.tasks, Some(tree), deployment);
+            file.faults.report(WAYS_TOML, report);
+        }
+        Err(faults) => faults.report(WAYS_TOML, report),
     }
 }
 
-fn way_missing(tree: &Reading, path: &[u8]) -> bool {
-    // A present but ill-shaped entry already has its own fault. A cut
-    // listing doesn't prove that an entry it omitted is missing.
-    if tree.entries.contains_key(path) {
-        return false;
-    }
-    match tree.entries.get(WAYS) {
-        Some(Kept::Directory { listed, cut }) => *listed && !*cut,
-        Some(Kept::Fault(_) | Kept::File { .. }) => true,
-        None => !tree.root_cut,
+pub(crate) fn check_way(
+    tree: &Reading,
+    path: &[u8],
+    body: &[u8],
+    deployment: &DeploymentCharters,
+    report: &mut Report,
+) {
+    let name = path
+        .strip_prefix(b".temper/ways/")
+        .expect("a way path in the tree")
+        .strip_suffix(b".toml")
+        .expect("a way file's extension");
+    judge_way(name, path, body, Some(tree), deployment, report);
+}
+
+/// In stock mode (no tree), the deployment's charters are the named charters.
+pub(crate) fn judge_way(
+    name: &[u8],
+    path: &[u8],
+    body: &[u8],
+    tree: Option<&Reading>,
+    deployment: &DeploymentCharters,
+    report: &mut Report,
+) {
+    match File::open(body, true) {
+        Ok(mut file) => {
+            let parsed = way(&mut file, name);
+            file.faults.next_phase();
+            charters(&mut file, &parsed.tasks, tree, deployment);
+            file.faults.report(path, report);
+        }
+        Err(faults) => faults.report(path, report),
     }
 }
 
-fn check_keys(doc: &Document, offered: &Set<&[u8]>, faults: &mut FileFaults) {
-    let root = doc.root();
-    let count = doc.table_len(root).expect("the root is a table");
-    for index in 0..count {
-        let entry = doc.entry(root, index).expect("the index is in the root table");
-        let key = doc.text(entry.key).expect("the key belongs to this document");
-        let at = line(entry.line);
-        match key {
-            b"format" | b"offer" => {}
-            b"default" => match entry.value.kind {
-                ValueKind::Table(table) => check_defaults(doc, table, offered, faults),
-                ValueKind::Integer(_)
-                | ValueKind::String(_)
-                | ValueKind::Float(_)
-                | ValueKind::Boolean(_)
-                | ValueKind::DateTime { .. }
-                | ValueKind::Array(_)
-                | ValueKind::ArrayOfTables(_) => {
-                    faults.add(at, bytes::copy_of(b"`default`: a table of start commands"));
+fn way(file: &mut File, name: &[u8]) -> Way {
+    let root = file.doc.root();
+    file.keys(root, &[b"format", b"headline", b"line", b"start", b"tasks", b"reaches"]);
+    let headline = if let Some(raw) = file.required(root, b"headline", 0) {
+        file.text(raw, b"headline", 120, b"1 to 120 bytes of text with no control character").unwrap_or_default()
+    } else {
+        Box::default()
+    };
+    let description = if let Some(raw) = file.value(root, b"line") {
+        file.text(raw, b"line", 480, b"1 to 480 bytes of text with no control character")
+    } else {
+        None
+    };
+    let start = if let Some(raw) = file.required(root, b"start", 0) {
+        file.name(raw, b"start", b"a starting recipe name").unwrap_or_default()
+    } else {
+        Box::default()
+    };
+    let before = file.faults.count();
+    let recipes = if let Some(raw) = file.required(root, b"tasks", 0) {
+        tasks(file, raw, false).unwrap_or_default()
+    } else {
+        Box::default()
+    };
+    let complete = before == file.faults.count();
+    if complete && !start.is_empty() && find(&recipes, &start).is_none() {
+        let why = bytes::concat(&[b"`start` names `", &start, b"`, which is no recipe of this way"]);
+        file.faults.add(file.at(root, b"start"), why);
+    }
+    let reaches = if let Some(raw) = file.value(root, b"reaches") { reaches(file, raw) } else { None };
+    let parsed = Way { name: bytes::copy_of(name), headline, line: description, start, tasks: recipes, reaches };
+    // Agreement uses complete recipes: a malformed member must not masquerade as an omission.
+    if complete && let Some(table) = file.table_at(root, b"tasks") {
+        file.faults.next_phase();
+        agree(file, &parsed, table);
+        file.faults.next_phase();
+        depth(file, &parsed);
+    }
+    parsed
+}
+
+fn offers(file: &mut File, tree: Option<&Reading>) -> WaysToml {
+    let root = file.doc.root();
+    file.keys(root, &[b"format", b"offer", b"default", b"defaults", b"tasks"]);
+    let offered = if let Some(raw) = file.required(root, b"offer", 0) {
+        read_offer(file, raw, tree).unwrap_or_default()
+    } else {
+        Box::default()
+    };
+    let default = if let Some(raw) = file.value(root, b"default") {
+        read_commands(file, raw, &offered).unwrap_or_default()
+    } else {
+        Box::default()
+    };
+    let before = file.faults.count();
+    let recipes = if let Some(raw) = file.value(root, b"tasks") {
+        tasks(file, raw, true).unwrap_or_default()
+    } else {
+        Box::default()
+    };
+    let tasks_valid = before == file.faults.count();
+    let defaults = if let Some(raw) = file.value(root, b"defaults") {
+        match defaults(file, raw, &recipes, tasks_valid) {
+            Some(defaults) => defaults,
+            None => Defaults::empty(),
+        }
+    } else {
+        Defaults::empty()
+    };
+    WaysToml { offer: offered, default, defaults, tasks: recipes }
+}
+
+fn read_offer(file: &mut File, raw: Value, tree: Option<&Reading>) -> Option<Box<[Name]>> {
+    if let Some(array) = file.array_at(file.doc.root(), b"offer", false)
+        && file.elements(array).is_empty()
+    {
+        file.bad(raw, b"offer", b"at least one way name");
+        return None;
+    }
+    let offered = file.names(raw, b"offer", b"an array of way names", 1, crate::FILE_BYTES)?;
+    if let Some(tree) = tree {
+        let array = file.array_at(file.doc.root(), b"offer", false).expect("the offer read an array");
+        let mut names = offered.iter();
+        let mut next = names.next();
+        for index in file.elements(array) {
+            let raw = file.element(array, index);
+            if let Some(name) = next
+                && file.string(raw) == Some(name)
+            {
+                let path = way_path(name);
+                if missing(tree, WAYS, &path) {
+                    file.faults.add(
+                        line(raw.line),
+                        bytes::concat(&[b"`offer` names `", name, b"`, and `", &path, b"` is missing"]),
+                    );
                 }
-            },
-            _ => faults.add(at, bytes::concat(&[b"unknown key `", key, b"`"])),
-        }
-    }
-}
-
-fn check_defaults(doc: &Document, table: Table, offered: &Set<&[u8]>, faults: &mut FileFaults) {
-    let count = doc.table_len(table).expect("the table belongs to this document");
-    for index in 0..count {
-        let entry = doc.entry(table, index).expect("the index is in this table");
-        let key = doc.text(entry.key).expect("the key belongs to this document");
-        let at = line(entry.line);
-        match key {
-            b"chat" | b"change" | b"goal" | b"milestone" => {
-                let Some(name) = string(doc, entry.value) else {
-                    faults.add(at, bytes::concat(&[b"`default.", key, b"`: a way name"]));
-                    continue;
-                };
-                if !is_name(name) {
-                    faults.add(at, name_words(name));
-                } else if !offered.contains(name) {
-                    faults
-                        .add(at, bytes::concat(&[b"`default.", key, b"` names `", name, b"`, which `offer` doesn't"]));
-                }
-            }
-            _ => faults.add(at, bytes::concat(&[b"unknown key `default.", key, b"`"])),
-        }
-    }
-}
-
-fn string(doc: &Document, value: Value) -> Option<&[u8]> {
-    match value.kind {
-        ValueKind::String(text) => doc.text(text),
-        ValueKind::Integer(_)
-        | ValueKind::Float(_)
-        | ValueKind::Boolean(_)
-        | ValueKind::DateTime { .. }
-        | ValueKind::Table(_)
-        | ValueKind::Array(_)
-        | ValueKind::ArrayOfTables(_) => None,
-    }
-}
-
-fn line(line: u64) -> u32 {
-    u32::try_from(line).expect("a TOML file has at most 65536 bytes")
-}
-
-fn toml_words(why: Why) -> &'static [u8] {
-    match why {
-        Why::InvalidUtf8 => b"not UTF-8",
-        Why::Grammar => b"does not parse as TOML",
-        Why::KeyRedefined => b"a TOML key is defined twice",
-        Why::TableRedefined => b"a TOML table is defined twice",
-        Why::Range => b"a TOML value is outside its range",
-        Why::Limit(Limit::InputBytes) => b"past what temper reads, 65,536 bytes",
-        Why::Limit(Limit::Depth) => b"past what temper reads: TOML nesting depth",
-        Why::Limit(Limit::Entries) => b"past what temper reads: TOML entries",
-    }
-}
-
-struct LineFault {
-    line: u32,
-    why: Box<[u8]>,
-}
-
-// Offer and default checks use the same set of names, regardless of where
-// their keys appear. Keep only the earliest faults of their two walks.
-struct FileFaults {
-    first: List<LineFault>,
-    more: u32,
-}
-
-impl FileFaults {
-    fn add(&mut self, line: u32, why: Box<[u8]>) {
-        let mut fault = LineFault { line, why };
-        for index in 0..self.first.len() {
-            let current = self.first.get_mut(index).expect("the index is in the list");
-            if fault.line < current.line {
-                core::mem::swap(current, &mut fault);
+                next = names.next();
             }
         }
-        if self.first.push(fault).is_err() {
-            self.more = self.more.saturating_add(1);
+    }
+    Some(offered)
+}
+
+fn read_commands(file: &mut File, raw: Value, offered: &[Name]) -> Option<Box<[(Command, Name)]>> {
+    let table = file.table(raw, b"default", b"a table of start commands")?;
+    let mut result = List::with_capacity(4);
+    let mut names = Set::with_capacity(u32::try_from(offered.len()).expect("the input bounds the offer"));
+    for name in offered {
+        names.insert(name.as_ref()).expect("a slot per offered name");
+    }
+    for index in file.entries(table) {
+        let entry = file.entry(table, index);
+        let key = file.key(entry);
+        let command = match key {
+            b"chat" => Command::Chat,
+            b"change" => Command::Change,
+            b"goal" => Command::Goal,
+            b"milestone" => Command::Milestone,
+            _ => {
+                let why = unknown(&bytes::concat(&[b"default.", key]));
+                file.faults.add(line(entry.line), why);
+                continue;
+            }
+        };
+        let dotted = bytes::concat(&[b"default.", key]);
+        if let Some(name) = file.name(entry.value, &dotted, b"a way name") {
+            if names.contains(name.as_ref()) {
+                result.push((command, name)).expect("TOML allows each of the four commands once");
+            } else {
+                file.faults.add(
+                    line(entry.line),
+                    bytes::concat(&[b"`", &dotted, b"` names `", &name, b"`, which `offer` doesn't"]),
+                );
+            }
         }
     }
+    Some(result.into_boxed())
+}
+
+fn check_commands(file: &mut File, tree: &Reading, defaults: &[(Command, Name)]) {
+    let Some(table) = file.table_at(file.doc.root(), b"default") else { return };
+    for (command, name) in defaults {
+        let path = way_path(name);
+        if let Some(Kept::File { kind: Format::Way, held: Held::Bytes(body) }) = tree.entries.get(path.as_ref())
+            && let Ok(mut way_file) = File::open(body, true)
+        {
+            let parsed = way(&mut way_file, name);
+            if let Some(start) = find(&parsed.tasks, &parsed.start) {
+                check_command(file, table, *command, name, start);
+            }
+        }
+    }
+}
+
+fn check_command(file: &mut File, table: Table, command: Command, name: &[u8], start: &Recipe) {
+    let (fits, what): (bool, &[u8]) = match start.executor {
+        Executor::Change => (command == Command::Change, b"a change"),
+        Executor::Gathering => (command == Command::Milestone, b"a gathering"),
+        Executor::Person => (false, b"a person"),
+        Executor::Agent { .. } if start.conversation == Some(true) => {
+            (command == Command::Chat, b"an agent in a conversation")
+        }
+        Executor::Agent { .. } => (command == Command::Goal, b"an agent in no conversation"),
+    };
+    if !fits {
+        let key = command.name();
+        let why = bytes::concat(&[b"`default.", key, b"` names `", name, b"`, which starts with ", what]);
+        file.faults.add(file.at(table, key), why);
+    }
+}
+
+pub(crate) fn way_path(name: &[u8]) -> Box<[u8]> {
+    bytes::concat(&[WAYS, b"/", name, b".toml"])
 }

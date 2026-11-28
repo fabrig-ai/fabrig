@@ -145,7 +145,7 @@ fn good_tree(d: &mut Domain) -> Box<[Request]> {
         Ok(Answer::File {
             head: HEAD,
             path: path.as_slice().into(),
-            bytes: b"format = 1\n".as_slice().into(),
+            bytes: temper_revision::GOOD.into(),
             truncated: false,
         }),
     )

@@ -6,7 +6,7 @@
     reason = "ordinary Rust world and assertions"
 )]
 use super::*;
-use crate::tests::temper_revision::World;
+use crate::tests::temper_revision::{GOOD, World};
 use skein_fake_forge_domain::{api as raw, commit_bytes, commit_count};
 use skein_forge::api::{self, Answer, Commit, Error, Op, Read, Write};
 use temper_engine_domain_forge_change as change;
@@ -18,7 +18,6 @@ const MAIN: &[u8] = b"main";
 const STACK: &[u8] = b"temper/1/l61";
 const LOWER: &[u8] = b"temper/1/l61-1";
 const METHOD: &[u8] = b".temper/ways/x.toml";
-const GOOD: &[u8] = b"format = 1\n";
 const BAD: &[u8] = b"format = 99\n";
 
 struct Turn {

@@ -29,8 +29,8 @@ impl Reading {
             match entry {
                 Kept::File { held: Held::Cut, .. } => report.add(path, 0, cut_words()),
                 Kept::File { kind, held: Held::Bytes(body) } => match kind {
-                    Format::Offers => ways::check(self, path, body, true, &mut report),
-                    Format::Way => ways::check(self, path, body, false, &mut report),
+                    Format::Offers => ways::check_ways(self, body, deployment, &mut report),
+                    Format::Way => ways::check_way(self, path, body, deployment, &mut report),
                     Format::Charter => charter::check(path, body, deployment, &mut report),
                     Format::Hooks => hooks_config(path, body, &mut report),
                 },
@@ -98,5 +98,44 @@ pub(crate) fn newer(written: &[u8]) -> Box<[u8]> {
 fn hooks_config(path: &[u8], body: &[u8], report: &mut Report) {
     if let Err(fault) = hooks::times(body) {
         report.add(path, fault.line(), fault.why(READER));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{CharterRoom, stock_ways};
+    use alloc::boxed::Box;
+
+    #[test]
+    fn stock_mode_links_agents_to_deployment_charters() {
+        let deployment = DeploymentCharters {
+            offered: Box::new([
+                CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(512), parts: 2 },
+                CharterRoom { name: b"reviewer".as_slice().into(), bytes: Some(512), parts: 2 },
+                CharterRoom { name: b"goal".as_slice().into(), bytes: Some(512), parts: 2 },
+            ]),
+            limit: 32,
+        };
+        for stock in stock_ways() {
+            let mut report = Report { faults: List::with_capacity(FAULTS), more: 0 };
+            ways::judge_way(stock.name, &ways::way_path(stock.name), stock.text, None, &deployment, &mut report);
+            assert_eq!(report.faults.as_slice(), [], "{:?}", stock.name);
+            assert_eq!(report.more, 0);
+        }
+    }
+
+    #[test]
+    fn branch_tracking_is_derived_without_filling_the_written_value() {
+        let way = crate::read_way(b"track", b"headline = 'Track'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'goal' }\nholds = ['branch']\n[tasks.ask]\nexecutor = 'person'\n[tasks.chat]\nexecutor = { agent = 'pair' }\nconversation = true\n[tasks.explicit]\nexecutor = 'person'\ntracked = true\n").expect("tracking choices read");
+        for (name, written, tracked) in [
+            (b"goal".as_slice(), None, true),
+            (b"ask", None, false),
+            (b"chat", None, false),
+            (b"explicit", Some(true), true),
+        ] {
+            let task = crate::way_checks::find(&way.tasks, name).expect("one of the four recipes");
+            assert_eq!((task.tracked, task.is_tracked()), (written, tracked));
+        }
     }
 }

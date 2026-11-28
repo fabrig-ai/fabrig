@@ -9,10 +9,28 @@ use skein_lib::{Decimal, Overflow, Writer};
 mod charter;
 mod judge;
 mod reading;
+mod way_checks;
+mod way_defaults;
+mod way_landing;
+mod way_reaches;
+mod way_recipe;
+mod way_record;
+mod way_stock;
+mod way_toml;
+mod way_types;
 mod ways;
 
 pub use charter::{CharterRoom, DeploymentCharters};
 pub use reading::{MethodFile, Reading, Unread};
+pub use way_reaches::{read_classes, write_classes};
+pub use way_record::{read_change, write_change};
+pub use way_stock::{stock_defaults, stock_ways};
+pub use way_types::{
+    AgentCharter, Approval, CharterScope, Command, ComposedPart, ContractKind, DefaultRule, DefaultSet, Defaults, Edge,
+    Executor, Freshness, GateCharter, GateFrom, Into, Landing, Name, Questions, Recipe, ResolvedLanding, StockWay,
+    Wake, Way, WayChange, WayGate, WayRule, WaysToml,
+};
+pub use ways::{read_way, read_ways_toml};
 
 const ROOT: &[u8] = b".temper";
 const WAYS_TOML: &[u8] = b".temper/ways.toml";

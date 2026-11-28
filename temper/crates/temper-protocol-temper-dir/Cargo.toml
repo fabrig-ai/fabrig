@@ -16,6 +16,7 @@ skein-lib.workspace = true
 skein-toml.workspace = true
 temper-charter-set.workspace = true
 temper-protocol-hooks.workspace = true
+temper-protocol-reaches.workspace = true
 
 [lints]
 workspace = true

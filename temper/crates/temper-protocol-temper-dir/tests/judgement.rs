@@ -18,6 +18,7 @@ use temper_protocol_temper_dir::{
     CharterRoom, DeploymentCharters, Fault, Home, Reading, Touch, Unread, Verdict, touched,
 };
 
+const GOOD_WAY: &[u8] = b"headline = 'A way'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n";
 const GOOD_OFFERS: &[u8] = b"offer = [\"pair\"]\n";
 const GOOD_HOOKS: &[u8] = b"[close]\ntimeout_seconds = 1800\n";
 const NEWER: &str = "format 2; this temper-engine reads format 1: upgrade it, or write the file at format 1";
@@ -158,39 +159,39 @@ fn faults_name_the_entry_or_file_and_line() {
             (OFFERS, 1, "`Bad` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter"),
         ),
         (
-            &[Listing(WAYS), File(PAIR, b""), File(OFFERS, b"offer = [\"pair\",\n\"pair\"]\n")],
+            &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\",\n\"pair\"]\n")],
             Home::Here,
             (OFFERS, 2, "`offer` names `pair` twice"),
         ),
         (
-            &[Listing(WAYS), File(PAIR, b""), File(OFFERS, b"offer = [\"pair\"]\n[default]\nchange = \"x\"\n")],
+            &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\"]\n[default]\nchange = \"x\"\n")],
             Home::Here,
             (OFFERS, 3, "`default.change` names `x`, which `offer` doesn't"),
         ),
         (
-            &[Listing(WAYS), File(PAIR, b""), File(OFFERS, b"offer = [\"pair\"]\ndefault = 3\n")],
+            &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\"]\ndefault = 3\n")],
             Home::Here,
             (OFFERS, 2, "`default`: a table of start commands"),
         ),
         (
-            &[Listing(WAYS), File(PAIR, b""), File(OFFERS, b"offer = [\"pair\"]\ndefault.change = 7\n")],
+            &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\"]\ndefault.change = 7\n")],
             Home::Here,
             (OFFERS, 2, "`default.change`: a way name"),
         ),
         (
-            &[Listing(WAYS), File(PAIR, b""), File(OFFERS, b"offer = [\"pair\"]\ndefault.change = \"Bad\"\n")],
+            &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\"]\ndefault.change = \"Bad\"\n")],
             Home::Here,
             (OFFERS, 2, "`Bad` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter"),
         ),
         (
-            &[Listing(WAYS), File(PAIR, b""), File(OFFERS, b"offer = [\"pair\"]\ndefault.repair = \"pair\"\n")],
+            &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\"]\ndefault.repair = \"pair\"\n")],
             Home::Here,
             (OFFERS, 2, "unknown key `default.repair`"),
         ),
         (
-            &[Listing(WAYS), File(PAIR, b""), File(OFFERS, b"offer = [\"pair\"]\ndefaults = true\n")],
+            &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\"]\ndefaults = true\n")],
             Home::Here,
-            (OFFERS, 2, "unknown key `defaults`"),
+            (OFFERS, 2, "`defaults`: a table of project defaults"),
         ),
         (
             &[Listing(CHARTERS)],
@@ -444,7 +445,7 @@ fn exact_file_count_holds_and_next_does_not_overread() {
     for (count, expected) in [(MAX_FILES, &[][..]), (MAX_FILES + 1, &[PAST][..])] {
         let mut tree = tree(&[At::Listing(WAYS)]);
         for index in (0..count).rev() {
-            tree.file(&format!("{WAYS}/way-{index:02}.toml"), b"");
+            tree.file(&format!("{WAYS}/way-{index:02}.toml"), GOOD_WAY);
         }
         let (reading, paths) = tree.read(FILE_BYTES);
         assert_eq!(paths.len(), MAX_FILES + 2, "64 files and two listings");
@@ -570,7 +571,7 @@ fn load_fixture(tree: &mut Tree, path: &str, dir: &Path) {
 }
 
 #[test]
-fn frozen_format_one_tree_reads_with_no_faults() {
+fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/examples/formats/temper-dir/1");
     let mut tree = Tree::default();
     load_fixture(&mut tree, ROOT, &root);
@@ -582,11 +583,28 @@ fn frozen_format_one_tree_reads_with_no_faults() {
         ]),
         limit: 32,
     };
-    assert_eq!(reading.judge(Home::Here, &deployment), Verdict { method: true, faults: Box::new([]), more: 0 });
+    let judged = reading.judge(Home::Here, &deployment);
+    assert!(judged.method);
+    assert_eq!(judged.more, 0);
+    assert_eq!(
+        judged.faults.iter().map(shown).collect::<Vec<_>>(),
+        [
+            ".temper/ways/hand-it-over.toml: missing key `headline`",
+            ".temper/ways/hand-it-over.toml:13: `reviewer` has no file: .temper/charters/reviewer.md",
+            ".temper/ways/pair.toml: missing key `headline`",
+            ".temper/ways/pair.toml:7: `holds`: this temper-engine reads no copy holding in a way",
+            ".temper/ways/pair.toml:8: `offers`: this temper-engine reads no `offers` in a way",
+            ".temper/ways/pair.toml:12: `producer`: this temper-engine reads no `handed` producer",
+        ]
+    );
 }
+
+#[path = "ways/mod.rs"]
+mod ways;
 
 mod fuzzy {
     use super::*;
+    use core::fmt::Write as _;
     use skein_lib::Rng;
 
     const SEEDS: u64 = 128;
@@ -706,9 +724,9 @@ mod fuzzy {
     fn good_tree_with_way(seed: u64, kind: EntryKind) -> (Tree, String) {
         let path = format!("{WAYS}/way-{:02x}.toml", Rng::new(seed).next_u64());
         let mut tree =
-            tree(&[At::Listing(CHARTERS), At::Listing(WAYS), At::File(PAIR, b""), At::File(OFFERS, GOOD_OFFERS)]);
+            tree(&[At::Listing(CHARTERS), At::Listing(WAYS), At::File(PAIR, GOOD_WAY), At::File(OFFERS, GOOD_OFFERS)]);
         if kind == EntryKind::File {
-            tree.file(&path, b"description = \"Not offered but still judged\"\n");
+            tree.file(&path, GOOD_WAY);
         } else {
             tree.entry(&path, kind);
         }
@@ -738,6 +756,63 @@ mod fuzzy {
             let verdict = reading.judge(Home::Here, &deployment());
             assert_eq!(verdict.faults.iter().map(shown).collect::<Vec<_>>(), [format!("{path}: {why}")], "seed {seed}");
             assert_eq!(verdict.more, 0);
+        }
+    }
+
+    #[test]
+    fn arbitrary_way_files_within_the_bound_judge_deterministically() {
+        for seed in 0..SEEDS {
+            let mut rng = Rng::new(seed);
+            let bound = u64::from(FILE_BYTES);
+            let len = if seed == 0 { bound } else { rng.below(bound) };
+            let body: Vec<_> = (0..len).map(|_| rng.next_u64().to_le_bytes()[0]).collect();
+            let (reading, _) = ways::project(&body).read(FILE_BYTES);
+            let deployment = deployment();
+            let judged = reading.judge(Home::Here, &deployment);
+            assert!(judged.faults.len() <= MAX_FAULTS, "seed {seed}");
+            assert_eq!(judged, reading.judge(Home::Here, &deployment), "seed {seed}");
+        }
+        // A valid TOML file with many unknown keys exercises the bounded semantic pass too.
+        let mut source = ways::BASE.to_owned();
+        for i in 0..24_u32 {
+            writeln!(&mut source, "unknown-{i} = 0").expect("writing into memory");
+        }
+        let (reading, _) = ways::project(source.as_bytes()).read(FILE_BYTES);
+        let judged = reading.judge(Home::Here, &deployment());
+        assert_eq!(judged.faults.len(), MAX_FAULTS);
+        assert_eq!(judged.more, 8);
+        assert_eq!(judged.faults[0].why.as_ref(), b"unknown key `unknown-0`");
+        assert_eq!(judged.faults[15].why.as_ref(), b"unknown key `unknown-15`");
+    }
+
+    #[test]
+    fn mutating_one_good_member_names_its_one_fault() {
+        for seed in 0..SEEDS {
+            let mut rng = Rng::new(seed);
+            let good = format!(
+                "{}budget = {}.5\ndeadline = 60\npriority = 0\nwakes = ['words']\nconversation = false\n",
+                ways::BASE,
+                rng.below(100_000)
+            );
+            let deployment = deployment();
+            let (reading, _) = ways::project(good.as_bytes()).read(FILE_BYTES);
+            assert!(reading.judge(Home::Here, &deployment).faults.is_empty(), "seed {seed}: the original way reads");
+            let (from, to, line, why) = pick(
+                &mut rng,
+                &[
+                    ("deadline = 60", "deadline = 59", 6, "`deadline`: whole seconds from 60 to 31,536,000"),
+                    ("priority = 0", "priority = -1", 7, "`priority`: a whole number from 0 to 4,294,967,295"),
+                    ("wakes = ['words']", "wakes = ['words', 'words']", 8, "`wakes` names `words` twice"),
+                    ("conversation = false", "conversation = 2", 9, "`conversation`: a boolean"),
+                    ("start = 'build'", "start = 'other'", 2, "`start` names `other`, which is no recipe of this way"),
+                ],
+            );
+            let changed = good.replace(from, to);
+            let (reading, _) = ways::project(changed.as_bytes()).read(FILE_BYTES);
+            let judged = reading.judge(Home::Here, &deployment);
+            assert_eq!(judged.faults.len(), 1, "seed {seed}: {judged:?}");
+            assert_eq!((judged.faults[0].line, judged.faults[0].why.as_ref()), (line, why.as_bytes()), "seed {seed}");
+            assert_eq!(judged.more, 0, "seed {seed}");
         }
     }
 }
