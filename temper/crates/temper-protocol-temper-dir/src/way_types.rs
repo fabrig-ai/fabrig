@@ -219,6 +219,7 @@ pub struct WayGate {
     pub from: GateFrom,
     pub name: Name,
     pub charter: GateCharter,
+    pub path_only: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

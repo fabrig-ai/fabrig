@@ -61,11 +61,13 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
                 from: GateFrom::Way,
                 name: b"review".as_slice().into(),
                 charter: GateCharter { name: b"reviewer".as_slice().into(), scope: CharterScope::Project },
+                path_only: false,
             },
             WayGate {
                 from: GateFrom::Defaults,
                 name: b"review".as_slice().into(),
                 charter: GateCharter { name: b"stock-reviewer".as_slice().into(), scope: CharterScope::Deployment },
+                path_only: false,
             },
         ]),
         rules: Box::new([WayRule {
@@ -98,6 +100,30 @@ fn record_rules_require_gates_from_defaults_even_when_way_names_match() {
     assert_eq!(faults.len(), 1);
     assert_eq!(faults[0].why.as_ref(), b"`gates` names `review`, which is no resolved default gate");
     assert_eq!(faults[0].line, 30);
+}
+
+#[test]
+fn path_only_gate_is_recorded_and_requires_a_default_rule() {
+    let mut change = read_change(EXAMPLE).unwrap();
+    assert!(!change.gates[1].path_only, "an omitted flag reads as false");
+    change.gates[1].path_only = true;
+    let text = write_change(&change);
+    let text = core::str::from_utf8(&text).unwrap();
+    assert!(text.contains("scope = \"deployment\"\npath_only = true\n"));
+    assert_eq!(read_change(text.as_bytes()), Ok(change));
+
+    for (old, new, expected) in [
+        (
+            "scope = \"project\"",
+            "scope = \"project\"\npath_only = false",
+            "`path_only` is only for a defaults gate: `review`",
+        ),
+        ("gates = [\"review\"]", "gates = []", "`path_only` gate `review` is not named by any rule"),
+    ] {
+        let faults = read_change(text.replace(old, new).as_bytes()).unwrap_err();
+        assert_eq!(faults.len(), 1);
+        assert_eq!(faults[0].why.as_ref(), expected.as_bytes());
+    }
 }
 
 #[test]
@@ -245,6 +271,7 @@ mod fuzzy {
                 from,
                 name: format!("gate-{i}").into_bytes().into(),
                 charter: GateCharter { name: format!("a-charter-{i}").into_bytes().into(), scope: pick(rng, &SCOPES) },
+                path_only: false,
             })
             .collect();
         let rules = (0..rng.below(9))

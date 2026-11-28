@@ -58,7 +58,10 @@ fn extract(file: &mut File) -> Option<WayChange> {
     if let Some(raw) = file.required(root, b"rules", 0) {
         rules = read_rules(file, raw, gates.as_deref());
     }
-    Some(WayChange { into: into?, questions: questions?, producer, landing: landing?, gates: gates?, rules: rules? })
+    let gates = gates?;
+    let rules = rules?;
+    check_path_only(file, root, &rules);
+    Some(WayChange { into: into?, questions: questions?, producer, landing: landing?, gates, rules })
 }
 
 fn resolved_landing(file: &mut File, table: Table, at: u32) -> Option<ResolvedLanding> {
@@ -111,7 +114,7 @@ fn read_gates(file: &mut File, raw: Value) -> Option<Box<[WayGate]>> {
 
 fn gate(file: &mut File, raw: Value) -> Option<WayGate> {
     let table = file.table(raw, b"gates", b"a resolved gate table")?;
-    file.keys(table, &[b"from", b"name", b"charter", b"scope"]);
+    file.keys(table, &[b"from", b"name", b"charter", b"scope", b"path_only"]);
     let at = line(raw.line);
     let from = if let Some(raw) = file.required(table, b"from", at) {
         match file.string(raw) {
@@ -131,7 +134,14 @@ fn gate(file: &mut File, raw: Value) -> Option<WayGate> {
         None
     };
     let charter = charter(file, table, at);
-    Some(WayGate { from: from?, name: name?, charter: charter? })
+    let path_only = file.boolean(table, b"path_only").unwrap_or(false);
+    let from = from?;
+    let name = name?;
+    if from == GateFrom::Way && file.value(table, b"path_only").is_some() {
+        let why = bytes::concat(&[b"`path_only` is only for a defaults gate: `", &name, b"`"]);
+        file.faults.add(file.at(table, b"path_only"), why);
+    }
+    Some(WayGate { from, name, charter: charter?, path_only })
 }
 
 fn read_rules(file: &mut File, raw: Value, gates: Option<&[WayGate]>) -> Option<Box<[WayRule]>> {
@@ -175,6 +185,29 @@ fn rule(file: &mut File, raw: Value, all: Option<&[WayGate]>) -> Option<WayRule>
         approvals: landing.approvals,
         gates: gates?,
     })
+}
+
+fn check_path_only(file: &mut File, root: Table, rules: &[WayRule]) {
+    let Some(gates) = file.array_at(root, b"gates", true) else { return };
+    'gates: for index in file.elements(gates) {
+        let raw = file.element(gates, index);
+        let Some(table) = crate::way_toml::as_table(raw) else { continue };
+        let Some(from) = file.value(table, b"from") else { continue };
+        if file.value(table, b"path_only").is_none() || file.string(from) != Some(b"defaults") {
+            continue;
+        }
+        let Some(raw) = file.value(table, b"name") else { continue };
+        let Some(name) = file.string(raw) else { continue };
+        for rule in rules {
+            for gate in &rule.gates {
+                if gate.as_ref() == name {
+                    continue 'gates;
+                }
+            }
+        }
+        let why = bytes::concat(&[b"`path_only` gate `", name, b"` is not named by any rule"]);
+        file.faults.add(file.at(table, b"path_only"), why);
+    }
 }
 
 fn has_default_gate(gates: &[WayGate], name: &[u8]) -> bool {
@@ -221,12 +254,32 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
         text.quoted(b"from", from);
         text.quoted(b"name", &gate.name);
         text.charter(&gate.charter);
+        if gate.path_only {
+            text.put(b"path_only = true\n");
+        }
     }
     for rule in &change.rules {
         text.put(b"\n[[rules]]\n");
         text.strings(b"patterns", &rule.patterns);
         text.landing(rule.ci, rule.up_to_date, &rule.approvals);
         text.strings(b"gates", &rule.gates);
+    }
+    text.finish()
+}
+
+/// Write the work's own landing overrides, preserving omitted members.
+#[must_use]
+pub fn write_landing(landing: &crate::Landing) -> Box<[u8]> {
+    let mut text = Text::new(512);
+    text.put(b"[landing]\n");
+    if let Some(ci) = landing.ci {
+        text.put(if ci { b"ci = true\n" } else { b"ci = false\n" });
+    }
+    if let Some(up_to_date) = landing.up_to_date {
+        text.put(if up_to_date { b"up_to_date = true\n" } else { b"up_to_date = false\n" });
+    }
+    if let Some(approvals) = &landing.approvals {
+        text.approvals(approvals);
     }
     text.finish()
 }
@@ -291,6 +344,10 @@ impl Text {
     fn landing(&mut self, ci: bool, up_to_date: bool, approvals: &[Approval]) {
         self.put(if ci { b"ci = true\n" } else { b"ci = false\n" });
         self.put(if up_to_date { b"up_to_date = true\n" } else { b"up_to_date = false\n" });
+        self.approvals(approvals);
+    }
+
+    fn approvals(&mut self, approvals: &[Approval]) {
         self.put(b"approvals = [");
         for (index, approval) in approvals.iter().enumerate() {
             if index != 0 {

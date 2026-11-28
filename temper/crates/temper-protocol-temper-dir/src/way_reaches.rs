@@ -4,12 +4,17 @@ use crate::{Fault, way_record};
 use alloc::boxed::Box;
 use skein_lib::List;
 use skein_toml::{Table, Value};
-use temper_protocol_reaches::{Class, Classes, ITEMS, Item, Kind, Subject, WORDS_BYTES};
+use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject, WORDS_BYTES};
 
-const NARROWS: u32 = 13;
+const WAY_NARROWS: u32 = 13;
+const RECORD_NARROWS: u32 = 20;
 const PATH: &[u8] = b"reaches";
 
 pub(crate) fn reaches(file: &mut File, value: Value) -> Option<Classes> {
+    classes(file, value, WAY_NARROWS, b"an array of at most 13 narrow items")
+}
+
+fn classes(file: &mut File, value: Value, narrows: u32, bound: &[u8]) -> Option<Classes> {
     let table = file.table(value, b"reaches", b"a classes table")?;
     for i in file.entries(table) {
         let entry = file.entry(table, i);
@@ -25,7 +30,7 @@ pub(crate) fn reaches(file: &mut File, value: Value) -> Option<Classes> {
         let why = unknown(key);
         file.faults.add(line(entry.line), why);
     }
-    let mut items = List::with_capacity(u32::try_from(ITEMS).expect("the kinds table's bound fits a list"));
+    let mut items = List::with_capacity(7_u32.saturating_add(narrows));
     for kind in Kind::ALL {
         if kind.fixed() {
             continue;
@@ -37,12 +42,12 @@ pub(crate) fn reaches(file: &mut File, value: Value) -> Option<Classes> {
         items.push(Item { subject: Subject::Kind(kind), words: Box::default(), class }).expect("seven movable kinds");
     }
     if let Some(raw) = file.value(table, b"narrow")
-        && let Some(array) = file.bounded(raw, b"narrow", b"an array of at most 13 narrow items", 0, NARROWS, true)
+        && let Some(array) = file.bounded(raw, b"narrow", bound, 0, narrows, true)
     {
         for i in file.elements(array) {
             let value = file.element(array, i);
             if let Some(item) = narrow(file, value) {
-                items.push(item).expect("the whole table fits kind 8's bound");
+                items.push(item).expect("one slot per bounded narrow item");
             }
         }
     }
@@ -93,7 +98,8 @@ fn class(file: &mut File, value: Value, key: &[u8]) -> Option<Class> {
 /// The input is a path-set-free way's classes, possibly sparse or out of kind order.
 #[must_use]
 pub fn write_classes(classes: &Classes) -> Box<[u8]> {
-    let mut text = way_record::Text::new(6144);
+    // A canonical work record can carry 20 narrow items and seven kind rows.
+    let mut text = way_record::Text::new(16_384);
     text.put(b"[reaches]\n");
     for kind in Kind::ALL {
         if !kind.fixed() {
@@ -135,12 +141,12 @@ pub fn read_classes(text: &[u8]) -> Result<Classes, Box<[Fault]>> {
     };
     let root = file.doc.root();
     file.keys(root, &[b"reaches"]);
-    let mut classes = None;
+    let mut read = None;
     if let Some(raw) = file.required(root, b"reaches", 0) {
-        classes = reaches(&mut file, raw);
+        read = classes(&mut file, raw, RECORD_NARROWS, b"an array of at most 20 narrow items");
     }
     if file.faults.count() == 0 {
-        return Ok(classes.expect("the required classes table was read"));
+        return Ok(read.expect("the required classes table was read"));
     }
     Err(file.faults.boxed(PATH))
 }

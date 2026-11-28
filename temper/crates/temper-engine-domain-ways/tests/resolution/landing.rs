@@ -1,0 +1,326 @@
+use super::*;
+
+pub(super) const DEFAULTS: &str = r#"offer = ["release"]
+[defaults]
+questions = "none"
+landing = { base = { ci = true, up_to_date = false, approvals = [{ role = 81, people = 1 }] }, held = { ci = true, up_to_date = true, approvals = [{ role = 82, people = 1 }] } }
+gates = { base = ["review"], held = [] }
+[[defaults.sets]]
+name = "docs"
+patterns = ["docs/**", "README.md"]
+[[defaults.sets]]
+name = "crate"
+patterns = ["temper/crates/temper-engine-domain-ways/src/**"]
+[[defaults.rules]]
+sets = ["crate", "docs"]
+ci = true
+gates = ["review", "paths"]
+approvals = [{ role = 90, people = 1 }]
+[tasks.review]
+executor = { agent = "project-reviewer" }
+contract = "verdict"
+[tasks.paths]
+executor = { agent = "project-reviewer" }
+contract = "verdict"
+"#;
+
+#[test]
+fn landing_members_fall_through_independently_at_base_and_held() {
+    struct Row {
+        into: Into,
+        layer: &'static str,
+        defaults: &'static str,
+        way: &'static str,
+        work: WorkValues,
+        expected: (bool, bool, Option<u32>),
+    }
+    const EMPTY: WorkValues = WorkValues::EMPTY;
+    let rows = [
+        Row { into: Into::Base, layer: "stock", defaults: "", way: "", work: EMPTY, expected: (true, true, None) },
+        Row {
+            into: Into::Base,
+            layer: "default CI",
+            defaults: "ci = false",
+            way: "",
+            work: EMPTY,
+            expected: (false, true, None),
+        },
+        Row {
+            into: Into::Base,
+            layer: "way CI",
+            defaults: "ci = false",
+            way: "ci = true",
+            work: EMPTY,
+            expected: (true, true, None),
+        },
+        Row {
+            into: Into::Base,
+            layer: "work CI",
+            defaults: "ci = false",
+            way: "ci = true",
+            work: WorkValues { ci: Some(false), ..EMPTY },
+            expected: (false, true, None),
+        },
+        Row {
+            into: Into::Base,
+            layer: "default freshness",
+            defaults: "up_to_date = false",
+            way: "",
+            work: EMPTY,
+            expected: (true, false, None),
+        },
+        Row {
+            into: Into::Base,
+            layer: "way freshness",
+            defaults: "up_to_date = false",
+            way: "up_to_date = true",
+            work: EMPTY,
+            expected: (true, true, None),
+        },
+        Row {
+            into: Into::Base,
+            layer: "work freshness",
+            defaults: "up_to_date = false",
+            way: "up_to_date = true",
+            work: WorkValues { up_to_date: Some(false), ..EMPTY },
+            expected: (true, false, None),
+        },
+        Row {
+            into: Into::Base,
+            layer: "default approvals",
+            defaults: "approvals = [{ role = 7, people = 1 }]",
+            way: "",
+            work: EMPTY,
+            expected: (true, true, Some(7)),
+        },
+        Row {
+            into: Into::Base,
+            layer: "way approvals retain default CI",
+            defaults: "ci = false, approvals = [{ role = 7, people = 1 }]",
+            way: "approvals = [{ role = 8, people = 1 }]",
+            work: EMPTY,
+            expected: (false, true, Some(8)),
+        },
+        Row {
+            into: Into::Base,
+            layer: "work approvals",
+            defaults: "approvals = [{ role = 7, people = 1 }]",
+            way: "approvals = [{ role = 8, people = 1 }]",
+            work: WorkValues { approvals: Some(Box::new([approval(9)])), ..EMPTY },
+            expected: (true, true, Some(9)),
+        },
+        Row {
+            into: Into::Base,
+            layer: "work clears approvals",
+            defaults: "approvals = [{ role = 7, people = 1 }]",
+            way: "approvals = [{ role = 8, people = 1 }]",
+            work: WorkValues { approvals: Some(Box::new([])), ..EMPTY },
+            expected: (true, true, None),
+        },
+        Row { into: Into::Parent, layer: "stock", defaults: "", way: "", work: EMPTY, expected: (false, false, None) },
+        Row {
+            into: Into::Parent,
+            layer: "default CI",
+            defaults: "ci = true",
+            way: "",
+            work: EMPTY,
+            expected: (true, false, None),
+        },
+        Row {
+            into: Into::Parent,
+            layer: "way CI",
+            defaults: "ci = true",
+            way: "ci = false",
+            work: EMPTY,
+            expected: (false, false, None),
+        },
+        Row {
+            into: Into::Parent,
+            layer: "default freshness",
+            defaults: "up_to_date = true",
+            way: "",
+            work: EMPTY,
+            expected: (false, true, None),
+        },
+        Row {
+            into: Into::Parent,
+            layer: "way freshness",
+            defaults: "up_to_date = true",
+            way: "up_to_date = false",
+            work: EMPTY,
+            expected: (false, false, None),
+        },
+        Row {
+            into: Into::Parent,
+            layer: "default approvals",
+            defaults: "approvals = [{ role = 7, people = 1 }]",
+            way: "",
+            work: EMPTY,
+            expected: (false, false, Some(7)),
+        },
+        Row {
+            into: Into::Parent,
+            layer: "way approvals retain default CI",
+            defaults: "ci = true, approvals = [{ role = 7, people = 1 }]",
+            way: "approvals = [{ role = 8, people = 1 }]",
+            work: EMPTY,
+            expected: (true, false, Some(8)),
+        },
+        Row {
+            into: Into::Parent,
+            layer: "work cannot override held",
+            defaults: "ci = true, up_to_date = true, approvals = [{ role = 7, people = 1 }]",
+            way: "",
+            work: WorkValues { ci: Some(false), up_to_date: Some(false), approvals: Some(Box::new([])), ..EMPTY },
+            expected: (true, true, Some(7)),
+        },
+    ];
+    let room = Room::new();
+    let charter_names = project_charters();
+    let composed_keys = composed();
+    for row in rows {
+        let (destination, section, recipe_name) = match row.into {
+            Into::Base => ("base", "[tasks.goal]", b"goal".as_slice()),
+            Into::Parent => ("held", "[tasks.change]", b"change".as_slice()),
+        };
+        // Inline tables keep approval rows intact while varying individual landing members.
+        let defaults =
+            format!("offer = [\"release\"]\n[defaults]\nlanding = {{ {destination} = {{ {} }} }}\n", row.defaults);
+        let defaults = read_ways_toml(defaults.as_bytes()).unwrap();
+        let source = PROJECT.replace(section, &format!("{section}\nlanding = {{ {} }}", row.way));
+        let way = read_way(b"release", source.as_bytes()).unwrap();
+        let input = Resolving {
+            ways: Some(&defaults),
+            stock: false,
+            charters: &charter_names,
+            composed: &composed_keys,
+            ..room.input(&way, &row.work)
+        };
+        let work = resolve(&input).unwrap();
+        let landing = change(&work, recipe_name).landing;
+        let expected = row.expected.2.map(approval).into_iter().collect::<Box<[_]>>();
+        assert_eq!(
+            (landing.ci, landing.up_to_date, landing.approvals.as_ref()),
+            (row.expected.0, row.expected.1, expected.as_ref()),
+            "{:?}: {}",
+            row.into,
+            row.layer
+        );
+    }
+}
+
+#[test]
+fn project_gates_questions_path_rules_and_approvals_keep_their_layers() {
+    let room = Room::new();
+    let defaults = read_ways_toml(DEFAULTS.as_bytes()).unwrap();
+    let held_defaults = read_ways_toml(DEFAULTS.replace("held = []", "held = [\"review\"]").as_bytes()).unwrap();
+    let charter_names = project_charters();
+    let composed_keys = composed();
+    let cases = [
+        ("stock fallback", "", "", None, Questions::None, Questions::None, Some(GateFrom::Defaults), None),
+        ("project defaults", "", "", Some(&defaults), Questions::Up, Questions::None, Some(GateFrom::Defaults), None),
+        (
+            "project held defaults",
+            "",
+            "",
+            Some(&held_defaults),
+            Questions::Up,
+            Questions::None,
+            Some(GateFrom::Defaults),
+            Some(GateFrom::Defaults),
+        ),
+        (
+            "way override",
+            "gates = [\"way-review\"]",
+            "questions = \"up\"",
+            Some(&defaults),
+            Questions::Up,
+            Questions::Up,
+            Some(GateFrom::Way),
+            None,
+        ),
+        (
+            "way clears unconditional gates",
+            "gates = []",
+            "gates = []",
+            Some(&held_defaults),
+            Questions::Up,
+            Questions::None,
+            None,
+            None,
+        ),
+        (
+            "way replaces held gates",
+            "",
+            "gates = [\"way-review\"]",
+            Some(&held_defaults),
+            Questions::Up,
+            Questions::None,
+            Some(GateFrom::Defaults),
+            Some(GateFrom::Way),
+        ),
+    ];
+    for (case, goal_override, held_override, ways, kind_six, expected_questions, base_from, held_from) in cases {
+        let own = ways.is_some();
+        let source = PROJECT
+            .replace("[tasks.goal]", &format!("[tasks.goal]\n{goal_override}"))
+            .replace("[tasks.change]", &format!("[tasks.change]\n{held_override}"));
+        let way = read_way(b"release", source.as_bytes()).unwrap();
+        let input = Resolving {
+            ways,
+            stock: false,
+            charters: &charter_names,
+            composed: &composed_keys,
+            questions: kind_six,
+            revision: 42,
+            source: name(b"acme/shop at 1a2b3c4d5e6f"),
+            ..room.input(&way, &WorkValues::EMPTY)
+        };
+        let work = resolve(&input).unwrap();
+        assert_eq!(work.recipes.revision, 42, "{case}");
+        assert_eq!(work.recipes.source.as_ref(), b"acme/shop at 1a2b3c4d5e6f");
+        assert_eq!(recipe(&work, b"build").template.executor, RecipeExecutor::Agent(RecipeCharter::Composed));
+        let held = change(&work, b"change");
+        assert_eq!(held.producer, Some(charter(b"build", CharterScope::Composed)));
+        assert_eq!(held.questions, expected_questions, "{case}");
+        let base = change(&work, b"goal");
+        for (change, from) in [(&base, base_from), (&held, held_from)] {
+            let landing_gate = change.gates.iter().find(|gate| !gate.path_only);
+            assert_eq!(landing_gate.map(|gate| gate.from), from, "{case}");
+            if let Some(gate) = landing_gate {
+                let (expected_name, expected_charter) = match gate.from {
+                    GateFrom::Way => (b"way-review".as_slice(), charter(b"project-reviewer", CharterScope::Project)),
+                    GateFrom::Defaults if own => {
+                        (b"review".as_slice(), charter(b"project-reviewer", CharterScope::Project))
+                    }
+                    GateFrom::Defaults => (b"review".as_slice(), charter(b"reviewer", CharterScope::Deployment)),
+                };
+                assert_eq!(gate.name.as_ref(), expected_name, "{case}");
+                assert_eq!(gate.charter, expected_charter, "{case}");
+            }
+            if own {
+                assert_eq!(change.rules.len(), 1, "{case}");
+                assert_eq!(
+                    change.rules[0].patterns.as_ref(),
+                    [name(b"temper/crates/temper-engine-domain-ways/src/**"), name(b"docs/**"), name(b"README.md")]
+                );
+                assert_eq!(change.rules[0].gates.as_ref(), [name(b"review"), name(b"paths")]);
+                assert_eq!(change.gates.iter().filter(|gate| gate.from == GateFrom::Defaults).count(), 2);
+                for gate in change.gates.iter().filter(|gate| gate.from == GateFrom::Defaults) {
+                    assert_eq!(
+                        gate.path_only,
+                        gate.name.as_ref() == b"paths" || from != Some(GateFrom::Defaults),
+                        "{case}"
+                    );
+                }
+            } else {
+                assert!(change.rules.is_empty());
+            }
+        }
+        if own {
+            assert_eq!(work.approvals.as_ref(), [approval(81), approval(90), approval(82), approval(90)]);
+        } else {
+            assert!(work.approvals.is_empty());
+        }
+    }
+}
