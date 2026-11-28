@@ -187,26 +187,24 @@ iterate, after the step:
   to defer watch finishing. Accepting a decision or hearing `Committed`
   does not itself discharge finishing. Work a child holds awaiting its
   next input is not actionable finishing. Before omitting a closure, the
-  root also checks its own work, connectors, fleet, due activations and
-  timers at the supplied clocks. A due timer, including one refused
+  root also checks its own work, connectors, fleet and the engine's
+  timers at the supplied clocks, a due activation among them. A due timer, including one refused
   admission, forbids omission. `quiescent` includes this same finishing
   derivation and its broader idle fences; false does not promise
   that finishing can advance (engine/restart.md, 5 and engine/views.md; people/README.md, 3).
-- **A task that comes due asks its root once.** In the decision that
-  makes a task due, the core asks its root with `Now::Activate`, so an
-  activation runs in that decision. The root answers with
-  `Event::Activate`: `ready`, whether it can carry an activation, read
-  in the step that runs the activation. The core goes on with an
-  admitted agent in that step, loading the transcript window it names
+- **A task that comes due waits for the engine's timer.** The engine
+  keeps it in its due set and activates the next one when the root fires
+  `Timer::Activate`, which is due while the engine could start one now;
+  the root fires it as any timer, under its `Admit`, so that a root
+  holding new work back starts none, and it answers no readiness
+  (engine/preparation.md, 2). A restart's due tasks wait the same way
+  (`jig/docs/design/rails.md`, 1.4). The engine goes on with an
+  admitted agent in that decision, loading the transcript window it names
   through the store's port when a load is free (engine/vocabulary.md,
   2.4; engine/decisions.md, 1.3), plans and gathers its brief with its
   connectors (engine/briefs.md, 1.4), and hands its root a step of a run's
   preparation only where a root does real work: the workspace
-  (`Now::WorkspaceRequest`). A task the root is not ready for, and an
-  admitted agent with a window to load while no load is free, wait in
-  the core's due set; the root takes the next with `take_due` when it
-  has room to carry it, as it takes a restart's
-  (`jig/docs/design/rails.md`, 1.4).
+  (`Now::WorkspaceRequest`).
 - **Released outputs addressed to a child** (the core's resumption after
   a claim commits, a connector's entry to make) are fed back to it as
   events by `iterate`, each as one more step of this shape.

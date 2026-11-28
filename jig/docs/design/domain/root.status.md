@@ -2,6 +2,7 @@
 
 2026-11-28. Where jig's code lags or departs from [root.md](root.md).
 
+- **Not yet:** 3, *A task that comes due waits for the engine's timer*: the core asks its root `Now::Activate`, the roots answer `Event::Activate` with their readiness and take due tasks with `take_due`.
 
 - **Departs:** 3, 5, 8, 11: the test root is not in `ops`'s shape: its
   `Domain` keeps `now`, `store_answers`, `busy` and `public_reads` beside

@@ -199,9 +199,11 @@ connectors' port (2.5).
 - **`due(engine, now, wall, admit)` and `next_deadline(engine, now, wall, admit)`** keep today's
   timers, clocks and admission: `now` is the engine's clock and `wall` the wall's, since a
   sign-in expires on the wall. `Admit::All` admits every timer, as the core's `due` and
-  `next_deadline` do; `Admit::Finishing`, while the root holds new work at its watermark
-  (`../root.md`, 3), admits only a timer that advances admitted work, as `finishing_due` and
-  `next_finishing_deadline` do (`jig-domain-core/src/routing/timers.rs`).
+  `next_deadline` do; `Admit::Finishing`, while the root holds new work back, at its watermark
+  (`../root.md`, 3) or, in temper's root, while its byte budget is full, admits only a timer
+  that advances admitted work, as `finishing_due` and `next_finishing_deadline` do
+  (`jig-domain-core/src/routing/timers.rs`). A task's activation is one of these timers,
+  `Timer::Activate`, which starts new work (`preparation.md`, 2).
 - **`idle(engine)`** is the core's own quiescence, the journal's left to the root that holds it:
   the core's `quiescent(journal_idle)` is `idle(engine) && journal_idle`. It includes the
   finishing the core owes (`../root.md`, 3).

@@ -2,6 +2,7 @@
 
 2026-11-28. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
+- **Not yet:** 2.1: no `Timer::Activate`; `Admit::Finishing` is not passed while temper's byte budget is full.
 
 - **Departs:**
   1.2: the optional-answer facts departure remains `jig/docs/design/client/domain/contract/answers.status.md`, 1.

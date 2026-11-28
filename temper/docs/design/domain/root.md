@@ -338,12 +338,14 @@ counted at the root, which sees them all.
   which no budget counts.
 - **What waits:** a run's preparation, the one entrance that brings the
   most. While the held bytes are at or past the budget, every activation
-  waits, the task staying due in jig: `Resume`'s second choice (it goes
-  on to the fleet's progress), an activation that comes ready of itself,
-  and one queued as the root's work. A restart's restored activations (a
-  task due or preparing when the engine stopped) are no longer drained
-  all at once when decisions open: `Resume` takes them within the
-  budget, as bytes drain. Since a
+  waits, the task staying due in jig: an activation is the engine's
+  timer (jig's `domain/engine/preparation.md`, 2), and the root passes
+  `Admit::Finishing` to the engine's `due` and `next_deadline` while its
+  budget is full, as at its watermark, so the engine's other timers that
+  start new work (a task's deadline, a wait's bound) wait with it. A
+  restart's restored activations (a task due or preparing when the
+  engine stopped) are no longer drained all at once when decisions open:
+  the timer takes them within the budget, as bytes drain. Since a
   preparation counts its whole allowance from its start, the held bytes
   pass the budget by at most one preparation. A worker's turn of a run
   already admitted is never refused for bytes: the fleet's limits and

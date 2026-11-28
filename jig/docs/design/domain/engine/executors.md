@@ -29,7 +29,8 @@ is due again once its dependencies are done.
    credentials they need (../connectors.md, section 10); and loads its
    transcript's saved window when it has one, for resuming or for the
    tail of a fresh brief after its window closed (2). An activation
-   that needs this load stays due while the root is busy; one with no
+   that needs this load stays due while no load is free, until the
+   engine's timer takes it (`preparation.md`, 2); one with no
    saved window can prepare its brief then. Either way it is given the calls
    committed after its task's last committed turn: a resumed run as a
    note after the transcript, a fresh one as a section of its brief.
