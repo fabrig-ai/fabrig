@@ -1,5 +1,5 @@
 //! Shared TOML navigation, bounds and diagnostics (temper/docs/design/protocol/way-file.md, 2 and 7).
-use crate::judge::{BAD_FORMAT, Report, name_words, newer};
+use crate::fault::Report;
 use crate::{FAULTS, FILE_BYTES, Fault, Name};
 use alloc::boxed::Box;
 use jig_domain_people::settings::is_name;
@@ -8,13 +8,18 @@ use skein_toml::{Array, Document, Entry, Limit, Limits, Table, Value, ValueKind,
 
 const LIMITS: Limits = Limits { input_bytes: FILE_BYTES, depth: FILE_BYTES, entries: FILE_BYTES };
 
-pub(crate) struct File {
+/// A bounded TOML file and its faults in parse order.
+#[derive(Debug)]
+pub struct File {
     pub(crate) doc: Document,
     pub(crate) faults: Faults,
 }
 
 impl File {
-    pub(crate) fn open(body: &[u8], check_format: bool) -> Result<Self, Faults> {
+    /// Read the document without losing parse faults.
+    /// # Errors
+    /// The TOML or its format number does not read.
+    pub fn open(body: &[u8], check_format: bool) -> Result<Self, Faults> {
         Self::open_bounded(body, check_format, &LIMITS)
     }
 
@@ -65,6 +70,21 @@ impl File {
         Ok(Self { doc, faults })
     }
 
+    #[must_use]
+    pub fn root(&self) -> Table {
+        self.doc.root()
+    }
+
+    /// The faults retained so far in this file, including link faults.
+    pub fn faults_mut(&mut self) -> &mut Faults {
+        &mut self.faults
+    }
+
+    /// Append this file's faults to the whole repository's report.
+    pub fn report(self, path: &[u8], report: &mut Report) {
+        self.faults.report(path, report);
+    }
+
     pub(crate) fn entry(&self, table: Table, index: u32) -> Entry {
         self.doc.entry(table, index).expect("the index is within this table")
     }
@@ -77,19 +97,23 @@ impl File {
         0..self.doc.table_len(table).expect("the table belongs to this document")
     }
 
-    pub(crate) fn elements(&self, array: Array) -> core::ops::Range<u32> {
+    #[must_use]
+    pub fn elements(&self, array: Array) -> core::ops::Range<u32> {
         0..self.doc.array_len(array).expect("the array belongs to this document")
     }
 
-    pub(crate) fn element(&self, array: Array, index: u32) -> Value {
+    #[must_use]
+    pub fn element(&self, array: Array, index: u32) -> Value {
         self.doc.element(array, index).expect("the index is within this array")
     }
 
-    pub(crate) fn value(&self, table: Table, key: &[u8]) -> Option<Value> {
+    #[must_use]
+    pub fn value(&self, table: Table, key: &[u8]) -> Option<Value> {
         Some(self.doc.get(table, key)?.value)
     }
 
-    pub(crate) fn at(&self, table: Table, key: &[u8]) -> u32 {
+    #[must_use]
+    pub fn at(&self, table: Table, key: &[u8]) -> u32 {
         if let Some(entry) = self.doc.get(table, key) { line(entry.line) } else { 0 }
     }
 
@@ -121,7 +145,8 @@ impl File {
         found
     }
 
-    pub(crate) fn table_at(&self, table: Table, key: &[u8]) -> Option<Table> {
+    #[must_use]
+    pub fn table_at(&self, table: Table, key: &[u8]) -> Option<Table> {
         as_table(self.value(table, key)?)
     }
 
@@ -133,7 +158,8 @@ impl File {
         found
     }
 
-    pub(crate) fn array_at(&self, table: Table, key: &[u8], tables: bool) -> Option<Array> {
+    #[must_use]
+    pub fn array_at(&self, table: Table, key: &[u8], tables: bool) -> Option<Array> {
         as_array(self.value(table, key)?, tables)
     }
 
@@ -166,7 +192,8 @@ impl File {
         Some(array)
     }
 
-    pub(crate) fn string(&self, value: Value) -> Option<&[u8]> {
+    #[must_use]
+    pub fn string(&self, value: Value) -> Option<&[u8]> {
         match value.kind {
             ValueKind::String(text) => self.doc.text(text),
             ValueKind::Integer(_)
@@ -254,7 +281,8 @@ impl File {
     }
 }
 
-pub(crate) fn as_table(value: Value) -> Option<Table> {
+#[must_use]
+pub fn as_table(value: Value) -> Option<Table> {
     match value.kind {
         ValueKind::Table(table) => Some(table),
         ValueKind::ArrayOfTables(_)
@@ -292,7 +320,8 @@ fn control_free(text: &[u8]) -> bool {
     true
 }
 
-pub(crate) fn line(line: u64) -> u32 {
+#[must_use]
+pub fn line(line: u64) -> u32 {
     u32::try_from(line).expect("a bounded TOML file's line fits a u32")
 }
 
@@ -321,13 +350,15 @@ fn toml_words(why: Why) -> &'static [u8] {
     }
 }
 
+#[derive(Debug)]
 struct LineFault {
     line: u32,
     why: Box<[u8]>,
 }
 
 // Keep the earliest lines of each phase, but never reorder across phases.
-pub(crate) struct Faults {
+#[derive(Debug)]
+pub struct Faults {
     first: List<LineFault>,
     more: u32,
     phase: u32,
@@ -342,11 +373,11 @@ impl Faults {
         self.first.len().saturating_add(self.more)
     }
 
-    pub(crate) fn next_phase(&mut self) {
+    pub fn next_phase(&mut self) {
         self.phase = self.first.len();
     }
 
-    pub(crate) fn add(&mut self, line: u32, why: Box<[u8]>) {
+    pub fn add(&mut self, line: u32, why: Box<[u8]>) {
         let mut fault = LineFault { line, why };
         for index in self.phase..self.first.len() {
             let current = self.first.get_mut(index).expect("the index is in the list");
@@ -369,10 +400,28 @@ impl Faults {
         faults.into_boxed()
     }
 
-    pub(crate) fn report(self, path: &[u8], report: &mut Report) {
+    pub fn report(self, path: &[u8], report: &mut Report) {
         for fault in self.first.into_boxed() {
             report.add(path, fault.line, fault.why);
         }
         report.more = report.more.saturating_add(self.more);
     }
+}
+
+/// Why a file or member name was refused.
+#[must_use]
+pub fn name_words(name: &[u8]) -> Box<[u8]> {
+    bytes::concat(&[b"`", name, b"` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter"])
+}
+
+const BAD_FORMAT: &[u8] = b"format: a whole number from 1";
+
+fn newer(written: &[u8]) -> Box<[u8]> {
+    bytes::concat(&[
+        b"format ",
+        written,
+        b"; this ",
+        b"temper-engine",
+        b" reads format 1: upgrade it, or write the file at format 1",
+    ])
 }

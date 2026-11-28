@@ -147,6 +147,8 @@ pub enum MoveRefusal {
 
 /// The byte bound for a charter, template or policy's name (jig/docs/design/domain/engine/settings.md, 1).
 pub const NAME_BYTES: u32 = 32;
+/// The byte bound for a work's recipe source (jig/docs/design/domain/tasks/recipes.md, 2).
+pub const SOURCE_BYTES: u32 = 256;
 
 /// A name starts with a lowercase ASCII letter, followed by letters, digits or hyphens.
 #[must_use]

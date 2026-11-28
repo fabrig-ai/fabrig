@@ -1168,6 +1168,14 @@ fn settings_document_bytes(limits: &Limits) -> u64 {
         + 2 * (256 * (40 + 64 + 120) + 88)
         // The two sets each keep eight New carriers, with eight aligned bytes for charter scope.
         + VALUE_SETS * 8 * 8
+        // New's optional charter reference fits two name boxes and its discriminant.
+        + VALUE_SETS * 8 * 40
+        // New's optional recipe name is a 16-byte box carrier.
+        + VALUE_SETS * 8 * 16
+        // New's optional recipe set is an eight-byte box carrier.
+        + VALUE_SETS * 8 * 8
+        // New's resource symbols use a 16-byte slice carrier.
+        + VALUE_SETS * 8 * 16
         + NAMED_SETTINGS_BYTES;
     // Each set's one charter reserves the fixture's run bytes and includes
     // the speed fields in its inline model.

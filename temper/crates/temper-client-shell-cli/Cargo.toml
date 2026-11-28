@@ -22,9 +22,10 @@ skein-json.workspace = true
 skein-shell.workspace = true
 skein-http.workspace = true
 skein-toml.workspace = true
-temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
+temper-protocol-ways.workspace = true
 
 [dev-dependencies]
+temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
 skein-forge.workspace = true
 temper-charter-set.workspace = true
 serde_json.workspace = true

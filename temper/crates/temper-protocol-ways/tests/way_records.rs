@@ -7,7 +7,7 @@
 )]
 
 use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
-use temper_protocol_temper_dir::{
+use temper_protocol_ways::{
     Approval, CharterScope, Freshness, GateCharter, GateFrom, Into, Questions, ResolvedLanding, WayChange, WayGate,
     WayRule, read_change, read_classes, write_change, write_classes,
 };

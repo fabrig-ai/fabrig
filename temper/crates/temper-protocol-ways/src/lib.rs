@@ -1,0 +1,47 @@
+//! A way's file, offers, stock and work records (temper/docs/design/protocol/way-file.md).
+#![cfg_attr(not(test), no_std)]
+#![forbid(unsafe_code)]
+extern crate alloc;
+
+mod fault;
+mod way_checks;
+mod way_defaults;
+mod way_landing;
+mod way_reaches;
+mod way_recipe;
+mod way_record;
+mod way_stock;
+mod way_toml;
+mod way_types;
+mod ways;
+
+pub use fault::Fault;
+pub use way_reaches::{read_classes, write_classes};
+pub use way_record::{read_change, read_landing, write_change, write_landing};
+pub use way_stock::{stock_defaults, stock_ways};
+pub use way_types::{
+    AgentCharter, Approval, CharterScope, Command, ComposedPart, ContractKind, DefaultRule, DefaultSet, Defaults, Edge,
+    Executor, Freshness, GateCharter, GateFrom, Into, Landing, Name, Questions, Recipe, ResolvedLanding, StockWay,
+    Wake, Way, WayChange, WayGate, WayRule, WaysToml,
+};
+pub use ways::{read_way, read_ways_toml};
+
+const FAULTS: u32 = 16;
+
+pub mod judgement {
+    //! The repository judgement uses these stages of the same reader to check links
+    //! in the tree between parse phases, before the faults are reported.
+    pub use crate::fault::Report;
+    pub use crate::way_checks::find;
+    pub use crate::way_toml::{File, as_table, line, name_words};
+    pub use crate::ways::{offer_names, offers, way, way_path};
+
+    /// The path of the repository's offers and defaults.
+    pub const WAYS_TOML: &[u8] = b".temper/ways.toml";
+    /// The directory of the repository's way files.
+    pub const WAYS: &[u8] = b".temper/ways";
+    /// One file's read bound, also held by the repository reading.
+    pub const FILE_BYTES: u32 = 65_536;
+}
+
+use judgement::{FILE_BYTES, WAYS, WAYS_TOML};

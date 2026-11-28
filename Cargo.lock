@@ -6323,6 +6323,7 @@ dependencies = [
  "temper-client-protocol-wire",
  "temper-client-tools",
  "temper-protocol-temper-dir",
+ "temper-protocol-ways",
  "temper-settings-form",
 ]
 
@@ -8321,6 +8322,18 @@ dependencies = [
  "skein-toml",
  "temper-charter-set",
  "temper-protocol-hooks",
+ "temper-protocol-reaches",
+ "temper-protocol-ways",
+]
+
+[[package]]
+name = "temper-protocol-ways"
+version = "0.0.0"
+dependencies = [
+ "jig-domain-people",
+ "jig-domain-tasks",
+ "skein-lib",
+ "skein-toml",
  "temper-protocol-reaches",
 ]
 

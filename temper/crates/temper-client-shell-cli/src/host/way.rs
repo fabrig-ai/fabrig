@@ -10,7 +10,7 @@ use temper_client_tools::{
     },
     table::CHARTER_COPY_AT,
 };
-use temper_protocol_temper_dir::{AgentCharter, Executor, Name, read_way, stock_ways};
+use temper_protocol_ways::{AgentCharter, Executor, Name, read_way, stock_ways};
 
 mod offer;
 

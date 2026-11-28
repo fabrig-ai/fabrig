@@ -5,7 +5,8 @@ use super::fixtures::{
 use jig_client_protocol_wire as w;
 use skein_forge::api::{Answer, Entry, EntryKind, Read};
 use skein_io::kernel::Exit;
-use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, Home, Reading, Verdict, read_ways_toml, stock_ways};
+use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, Home, Reading, Verdict};
+use temper_protocol_ways::{read_ways_toml, stock_ways};
 
 const HAND_IT_OVER: &[u8] = b"hand-it-over";
 const WAY: &[u8] = b".temper/ways/hand-it-over.toml";

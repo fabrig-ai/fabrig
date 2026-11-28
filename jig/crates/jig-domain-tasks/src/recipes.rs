@@ -7,11 +7,10 @@ use crate::{
 };
 use alloc::boxed::Box;
 pub use jig_domain_contract::recipes::Edge;
-use jig_domain_contract::recipes::{NAME_BYTES, is_name};
+use jig_domain_contract::recipes::{NAME_BYTES, SOURCE_BYTES, is_name};
 use skein_lib::{Env, List, Queue, bytes::concat, usize_of};
 
 const RECIPES: usize = 8;
-const SOURCE: usize = 256;
 const SYMBOLS: usize = 32;
 /// The stored lifetime count list's bound, also bounded by `tree_tasks`.
 pub const COUNTS: u32 = 8192;
@@ -129,7 +128,7 @@ pub(crate) fn valid_recipes(limits: &Limits, recipes: &Recipes) -> Result<(), Re
     if !is_name(&recipes.name) {
         return Err(invalid(None, Fault::Name));
     }
-    if recipes.source.len() > SOURCE {
+    if recipes.source.len() > usize_of(SOURCE_BYTES) {
         return Err(invalid(None, Fault::Source));
     }
     if recipes.recipes.is_empty() || recipes.recipes.len() > RECIPES {

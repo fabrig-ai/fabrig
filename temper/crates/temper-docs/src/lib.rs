@@ -424,7 +424,7 @@ pub static PAGES: [Page; 78] = [
         name: "ctl-goal",
         kind: Kind::Reference,
         title: "temper ctl goal",
-        summary: "Goals: start one from a project template, or read one and its reds after landing.",
+        summary: "Goals: start one in a way or from a template, or read one and its reds after landing.",
         text: include_str!("../../../docs/help/reference/ctl-goal.md"),
     },
     Page {
@@ -452,7 +452,7 @@ pub static PAGES: [Page; 78] = [
         name: "ctl-change",
         kind: Kind::Reference,
         title: "temper ctl change",
-        summary: "Changes: open one or read its way to landing.",
+        summary: "Changes: start or open one, or read its way to landing.",
         text: include_str!("../../../docs/help/reference/ctl-change.md"),
     },
     Page {

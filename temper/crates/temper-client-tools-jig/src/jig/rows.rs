@@ -382,7 +382,7 @@ pub const HELP: Tool = Tool {
     area: 1,
     notes: b"It takes no DIR. With --json, it prints the groups, a group's records\nor a tool's, as a JSON array, each record whole with every form.\n",
 };
-// Way starts share these flags with temper's change start (temper/docs/design/client/ctl/ways.md, 1).
+// Way starts share these flags (client/ctl/ways.md, 1).
 pub const WAY: super::table::Argument = flag(
     b"way",
     b"NAME",

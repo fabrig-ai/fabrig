@@ -2,7 +2,7 @@
 use crate::directory::copy::{Copy, Target};
 use skein_io::{digest, file, kernel::Error};
 use skein_toml::{Limits, ValueKind};
-use temper_protocol_temper_dir::read_ways_toml;
+use temper_protocol_ways::read_ways_toml;
 
 pub(super) const FILE_BYTES: u32 = 65_536; // temper/docs/design/protocol/temper-dir.md, 3.
 const LIMITS: Limits = Limits { input_bytes: FILE_BYTES, depth: FILE_BYTES, entries: FILE_BYTES };

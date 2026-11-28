@@ -1,7 +1,6 @@
 //! The recipe schema (temper/docs/design/protocol/way-file.md, 3–4).
-use crate::judge::name_words;
 use crate::way_landing::{into, landing, questions};
-use crate::way_toml::{File, line, member, repeated, unknown};
+use crate::way_toml::{File, line, member, name_words, repeated, unknown};
 use crate::{AgentCharter, ComposedPart, ContractKind, Edge, Executor, Landing, Recipe, Wake};
 use alloc::boxed::Box;
 use jig_domain_people::settings::is_name;

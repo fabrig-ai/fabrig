@@ -1,13 +1,12 @@
 //! Agreement of recipes, guardrails and charter links (temper/docs/design/protocol/way-file.md, 3.2–3.3 and 9).
-use crate::reading::{Kept, Reading};
-use crate::way_toml::{File, as_table, line, member};
-use crate::{AgentCharter, CHARTERS, ContractKind, DeploymentCharters, Executor, Into, Recipe, Way};
-use jig_domain_people::settings::is_name;
+use crate::way_toml::{File, member};
+use crate::{ContractKind, Executor, Into, Recipe, Way};
 use skein_lib::{Set, bytes};
 use skein_toml::Table;
 
 #[expect(clippy::manual_find, reason = "step code walks recipes without closures")]
-pub(crate) fn find<'a>(tasks: &'a [Recipe], name: &[u8]) -> Option<&'a Recipe> {
+#[must_use]
+pub fn find<'a>(tasks: &'a [Recipe], name: &[u8]) -> Option<&'a Recipe> {
     for task in tasks {
         if task.name.as_ref() == name {
             return Some(task);
@@ -167,106 +166,5 @@ pub(crate) fn depth(file: &mut File, way: &Way) {
             file.at(file.doc.root(), b"start"),
             bytes::copy_of(b"the task tree is deeper than 4 (a cycle is also too deep)"),
         );
-    }
-}
-
-/// Project mode has a tree; stock mode uses deployment names directly.
-pub(crate) fn charters(file: &mut File, recipes: &[Recipe], source: Option<&Reading>, deployment: &DeploymentCharters) {
-    let Some(tasks) = file.table_at(file.doc.root(), b"tasks") else { return };
-    for recipe in recipes {
-        match &recipe.executor {
-            Executor::Agent { charter, settings } => {
-                let task = file.table_at(tasks, &recipe.name).expect("a read recipe has a table");
-                let executor = file.table_at(task, b"executor").expect("an agent has an executor table");
-                match charter {
-                    AgentCharter::Named(name) => {
-                        let at = file.at(executor, b"agent");
-                        charter_link(file, at, name, source, deployment);
-                    }
-                    AgentCharter::Composed { .. } => {
-                        let charter = file.table_at(executor, b"agent").expect("a composed charter is a table");
-                        composed_links(file, charter, source, deployment);
-                    }
-                }
-                if let Some(name) = settings
-                    && !offered(deployment, name)
-                {
-                    let why = bytes::concat(&[
-                        b"`settings` names `",
-                        name,
-                        b"`, which this deployment's settings don't offer",
-                    ]);
-                    file.faults.add(file.at(executor, b"settings"), why);
-                }
-            }
-            Executor::Change | Executor::Gathering | Executor::Person => {}
-        }
-    }
-}
-
-fn composed_links(file: &mut File, charter: Table, source: Option<&Reading>, deployment: &DeploymentCharters) {
-    if let Some(array) = file.array_at(charter, b"instructions", false)
-        && file.elements(array).end <= 8
-    {
-        for index in file.elements(array) {
-            let raw = file.element(array, index);
-            if let Some(name) = file.string(raw)
-                && is_name(name)
-            {
-                let name = bytes::copy_of(name);
-                charter_link(file, line(raw.line), &name, source, deployment);
-            }
-        }
-    }
-    if let Some(array) = file.array_at(charter, b"parts", true)
-        && file.elements(array).end <= 16
-    {
-        for index in file.elements(array) {
-            if let Some(part) = as_table(file.element(array, index))
-                && let Some(raw) = file.value(part, b"file")
-                && let Some(name) = file.string(raw)
-                && is_name(name)
-            {
-                let name = bytes::copy_of(name);
-                charter_link(file, line(raw.line), &name, source, deployment);
-            }
-        }
-    }
-}
-
-fn charter_link(file: &mut File, at: u32, name: &[u8], source: Option<&Reading>, deployment: &DeploymentCharters) {
-    match source {
-        Some(tree) => {
-            let path = bytes::concat(&[CHARTERS, b"/", name, b".md"]);
-            if missing(tree, CHARTERS, &path) {
-                file.faults.add(at, bytes::concat(&[b"`", name, b"` has no file: ", &path]));
-            }
-        }
-        None => {
-            if !offered(deployment, name) {
-                file.faults.add(at, bytes::concat(&[b"`", name, b"` is no deployment charter"]));
-            }
-        }
-    }
-}
-
-fn offered(deployment: &DeploymentCharters, name: &[u8]) -> bool {
-    for charter in &deployment.offered {
-        if charter.name.as_ref() == name {
-            return true;
-        }
-    }
-    false
-}
-
-pub(crate) fn missing(tree: &Reading, directory: &[u8], path: &[u8]) -> bool {
-    // A present but ill-shaped entry has its own fault, and a cut listing proves no absence.
-    if tree.entries.contains_key(path) {
-        return false;
-    }
-    match tree.entries.get(directory) {
-        Some(Kept::Directory { listed, cut }) => *listed && !*cut,
-        Some(Kept::Fault(_) | Kept::File { .. }) => true,
-        None => !tree.root_cut,
     }
 }
