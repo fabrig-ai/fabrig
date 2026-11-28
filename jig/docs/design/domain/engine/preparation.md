@@ -40,9 +40,19 @@ This document holds what crosses the engine's edge, and why.
   an agent with a window to load, a worker with room for a job), and never
   else, so that a root firing it always takes a task off the due set. `fire`
   with it takes the next due task in the order the core's `take_due` keeps
-  (a goal's task before a task of no goal, a lower goal priority, an earlier
-  due time, a lower task number) and activates it in that decision, as
-  `Event::Activate` with `ready` did.
+  (a procedure's task before an agent's or a job's, then a goal's task before
+  a task of no goal, a lower goal priority, an earlier due time, a lower task
+  number) and activates it in that decision, as `Event::Activate` with
+  `ready` did.
+- **A procedure's step before a run.** A procedure's step takes no load, no
+  window and no worker, and what it sends belongs in the wakes it feeds: a
+  goal's closer relays its close change's failure list to the goal in the
+  step its close's hold makes due, and the goal, made due by the same hold's
+  escalation, must see that list in the wake that sees the escalation
+  (`temper/docs/design/domain/forge/change/repairs-releases.md`, the close
+  check's *Refused*). An activation decided at once ran every procedure's
+  step in the decision that made it due; the due order keeps that, taking
+  every due procedure's task, each one decision, before any run's.
 - **New work.** `Timer::Activate` starts new work (`Timer::new_work`): under
   `Admit::Finishing` it is not due, and it waits while the engine stops. A
   root admits it as it admits any new work, passing `Admit::Finishing` to
