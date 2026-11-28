@@ -1058,3 +1058,41 @@ fn prepared_landing_pins_default_on_old_change_parts() {
         assert_eq!(records::decode(restored.as_slice(), &bounds), Ok(expected));
     }
 }
+
+#[test]
+fn a_goal_base_release_defaults_to_false_for_an_old_hot_change() {
+    use super::fixtures;
+    use crate::records;
+    use skein_codec::layout::{Mode, Plan, Workspace};
+    use temper_engine_domain_forge_change as c;
+    use temper_engine_domain_forge_vocabulary as d;
+    let current = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current;
+    let before = current.replacen(" goal_base_released: bool = false", "", 1).replacen(", goal_base }", " }", 1);
+    let prior = skein_codec::schema::parse(before.as_bytes()).unwrap();
+    let now = skein_codec::schema::parse(current.as_bytes()).unwrap();
+    let old = prior.root(b"Row", Some(b"change_hot")).unwrap();
+    let new = now.root(b"Row", Some(b"change_hot")).unwrap();
+    let downgrade = Plan::between(Mode::Read, &now, new, &[], &prior, old, &[]).unwrap();
+    let upgrade = Plan::derive(&prior, old, &[], &now, new, &[]).unwrap();
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let (_, mut hot) = fixtures::change_row(c::State::Opening { requested: false }).split();
+    let expected = d::Stored::ChangeHot(Box::new(hot.clone()));
+    hot.goal_base_released = true;
+    let mut workspace = Workspace::new();
+    let mut prior_bytes = skein_lib::Buffer::with_capacity(4096);
+    let mut current_bytes = skein_lib::Buffer::with_capacity(4096);
+    assert!(workspace.fit(&downgrade));
+    downgrade
+        .convert(&records::encode(&d::Stored::ChangeHot(Box::new(hot.clone()))), &mut prior_bytes, &mut workspace)
+        .unwrap();
+    assert!(workspace.fit(&upgrade));
+    upgrade.convert(prior_bytes.as_slice(), &mut current_bytes, &mut workspace).unwrap();
+    assert_eq!(records::decode(current_bytes.as_slice(), &bounds), Ok(expected));
+
+    hot.change.state = c::State::Held {
+        was: Box::new(hot.change.state),
+        hold: c::Hold::new(c::Cause::GoalBase, skein_lib::Wall::EPOCH),
+    };
+    let goal_hold = d::Stored::ChangeHot(Box::new(hot));
+    assert_eq!(records::decode(&records::encode(&goal_hold), &bounds), Ok(goal_hold));
+}

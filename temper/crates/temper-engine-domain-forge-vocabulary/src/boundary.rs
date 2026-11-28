@@ -1113,6 +1113,7 @@ pub struct ChangeRow {
     pub source: Option<Box<[u8]>>,
     pub source_head: Option<skein_forge::api::Commit>,
     pub prepared_base: Option<skein_forge::api::Commit>,
+    pub goal_base_released: bool,
     pub kept: Option<skein_forge::api::Commit>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
@@ -1260,9 +1261,11 @@ pub struct ChangeCold {
 }
 /// A change's hot store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[expect(clippy::struct_excessive_bools, reason = "the hot part keeps independent release, cohort and delegate facts")]
 pub struct ChangeHot {
     pub source_head: Option<skein_forge::api::Commit>,
     pub prepared_base: Option<skein_forge::api::Commit>,
+    pub goal_base_released: bool,
     pub settling: bool,
     pub behind_wait: Option<BehindWait>,
     pub room: Option<u64>,
@@ -1334,6 +1337,7 @@ impl ChangeRow {
             source,
             source_head,
             prepared_base,
+            goal_base_released,
             kept,
             regate,
             ci_recheck,
@@ -1426,6 +1430,7 @@ impl ChangeRow {
             ChangeHot {
                 source_head,
                 prepared_base,
+                goal_base_released,
                 settling,
                 behind_wait,
                 room,
@@ -1506,6 +1511,7 @@ impl ChangeRow {
         let ChangeHot {
             source_head,
             prepared_base,
+            goal_base_released,
             settling,
             behind_wait,
             room,
@@ -1561,6 +1567,7 @@ impl ChangeRow {
             source,
             source_head,
             prepared_base,
+            goal_base_released,
             kept,
             regate,
             ci_recheck,
@@ -1974,12 +1981,21 @@ pub struct BehindWait {
     pub evidence: ReadBehind,
 }
 
-/// The `.temper/` check's evidence for a change at the observed head and base.
+/// The landing check's evidence at the observed head and base.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum TemperDirEvidence {
     Uncovered,
     Pending,
-    Passed { tree: skein_forge::api::Commit },
+    Passed {
+        tree: skein_forge::api::Commit,
+    },
+    /// A member or queue head passed the `.goal/` part and, if covered, the `.temper/` part.
+    GoalPassed {
+        head: skein_forge::api::Commit,
+        base: skein_forge::api::Commit,
+        tree: skein_forge::api::Commit,
+        temper: bool,
+    },
 }
 
 /// Coherent provider facts used by the root to check a change effect before

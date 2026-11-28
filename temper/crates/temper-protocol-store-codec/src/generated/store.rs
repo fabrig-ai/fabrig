@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x69, 0xec, 0x7e, 0x42, 0xdb, 0xf6, 0xbf, 0xce, 0xd7, 0x59, 0x94, 0x83, 0xd1, 0x08, 0xeb, 0x6a, 0xc7, 0xa9, 0xdd,
-    0x6e, 0x5d, 0xea, 0x71, 0x86, 0x5b, 0x6b, 0x25, 0x8c, 0x68, 0xf8, 0xe0, 0x89,
+    0x05, 0x3c, 0x7f, 0xf8, 0xff, 0x33, 0x25, 0x48, 0x72, 0x30, 0x1b, 0x08, 0x83, 0xa5, 0xa0, 0xed, 0x46, 0x68, 0xb9,
+    0x56, 0xb7, 0x65, 0x9e, 0x6a, 0xbe, 0xaa, 0xde, 0xbb, 0x23, 0x2e, 0x7b, 0xa4,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4385,6 +4385,7 @@ pub mod paths {
     pub const CHANGE_HOT_HANDED: Path = Path::new("ChangeHot.handed");
     pub const CHANGE_HOT_CI_RECHECK: Path = Path::new("ChangeHot.ci_recheck");
     pub const CHANGE_HOT_TEMPER_DIR_FAULT: Path = Path::new("ChangeHot.temper_dir_fault");
+    pub const CHANGE_HOT_GOAL_BASE_RELEASED: Path = Path::new("ChangeHot.goal_base_released");
     pub const CHANGE_HOT_TAIL: Path = Path::new("ChangeHot (tail)");
     pub const SUBSCRIBER_TASK: Path = Path::new("Subscriber.task");
     pub const SUBSCRIBER_NUMBER: Path = Path::new("Subscriber.number");
@@ -13609,6 +13610,7 @@ pub enum ChangeHold {
     Runner,
     RedStands,
     CloseRefused,
+    GoalBase,
 }
 
 // Record: ChangeHold.
@@ -13631,7 +13633,8 @@ impl ChangeHold {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -13678,6 +13681,7 @@ impl Record for ChangeHold {
             Self::Runner => field::put(out, &[14], paths::CHANGE_HOLD_TAG),
             Self::RedStands => field::put(out, &[15], paths::CHANGE_HOLD_TAG),
             Self::CloseRefused => field::put(out, &[16], paths::CHANGE_HOLD_TAG),
+            Self::GoalBase => field::put(out, &[17], paths::CHANGE_HOLD_TAG),
         }
     }
 
@@ -13701,7 +13705,8 @@ impl Record for ChangeHold {
             14 => Ok(Self::Runner),
             15 => Ok(Self::RedStands),
             16 => Ok(Self::CloseRefused),
-            17..=u8::MAX => Err(Problem { path: paths::CHANGE_HOLD_TAG, reason: skein_codec::Reason::Tag }),
+            17 => Ok(Self::GoalBase),
+            18..=u8::MAX => Err(Problem { path: paths::CHANGE_HOLD_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -38279,6 +38284,7 @@ impl Record for CiRecheck {
 
 // Type: ChangeHot.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[expect(clippy::struct_excessive_bools, reason = "the schema names each boolean independently")]
 pub struct ChangeHot {
     pub source_head: Option<[u8; 32]>,
     pub prepared_base: Option<[u8; 32]>,
@@ -38326,6 +38332,7 @@ pub struct ChangeHot {
     pub handed: u32,
     pub ci_recheck: Option<CiRecheck>,
     pub temper_dir_fault: Option<Box<[u8]>>,
+    pub goal_base_released: bool,
 }
 
 // Record: ChangeHot.
@@ -38409,11 +38416,12 @@ impl ChangeHot {
         skein_codec::bounds::Node::Option { item: 74 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_hot_temper_dir_fault_some) },
         skein_codec::bounds::Node::Option { item: 76 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 15, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 35, 36, 37, 38, 40, 42, 44, 45, 47, 48, 49, 50, 52, 54, 56, 58, 59, 61, 63, 64, 66, 68, 70, 72, 73, 75, 77] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 15, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 35, 36, 37, 38, 40, 42, 44, 45, 47, 48, 49, 50, 52, 54, 56, 58, 59, 61, 63, 64, 66, 68, 70, 72, 73, 75, 77, 78] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1829;
+    pub const ENCODED_AT_ZERO: u64 = 1830;
 }
 
 impl Record for ChangeHot {
@@ -38484,6 +38492,7 @@ impl Record for ChangeHot {
         field::write(field::U32, &self.handed, limits, out, paths::CHANGE_HOT_HANDED)?;
         field::write(field::Optional { item: field::Nested }, &self.ci_recheck, limits, out, paths::CHANGE_HOT_CI_RECHECK)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.change_hot_temper_dir_fault_some.min(CEILINGS.change_hot_temper_dir_fault_some) } }, &self.temper_dir_fault, limits, out, paths::CHANGE_HOT_TEMPER_DIR_FAULT)?;
+        field::write(field::Boolean, &self.goal_base_released, limits, out, paths::CHANGE_HOT_GOAL_BASE_RELEASED)?;
         Ok(())
     }
 
@@ -38535,6 +38544,7 @@ impl Record for ChangeHot {
             handed: field::read(field::U32, limits, reader, paths::CHANGE_HOT_HANDED)?,
             ci_recheck: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_CI_RECHECK)?,
             temper_dir_fault: field::read(field::Optional { item: field::Bytes { limit: limits.change_hot_temper_dir_fault_some.min(CEILINGS.change_hot_temper_dir_fault_some) } }, limits, reader, paths::CHANGE_HOT_TEMPER_DIR_FAULT)?,
+            goal_base_released: field::read(field::Boolean, limits, reader, paths::CHANGE_HOT_GOAL_BASE_RELEASED)?,
         })
     }
 }
@@ -44063,7 +44073,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1830;
+    pub const ENCODED_AT_ZERO: u64 = 1831;
 }
 
 impl Record for Value {
@@ -44222,7 +44232,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1832;
+    pub const ENCODED_AT_ZERO: u64 = 1833;
 }
 
 impl Record for Row {

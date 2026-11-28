@@ -113,7 +113,20 @@ pub(in super::super) fn account(
         return Some(words.into_boxed());
     }
     let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
-    if why == change::Cause::BranchMoved {
+    if why == change::Cause::GoalBase {
+        let read = evidence?;
+        let branch = Box::from(row.writing_branch());
+        let name = super::super::topic_name(
+            &forge::Topic::Landings { repository: row.repository, branch },
+            &env.limits.forge,
+        )?;
+        let goal = domain.forge.hold(&name)?.task;
+        append(&mut words, b"the base's tip at ");
+        short_commit(&mut words, &read.base_tip);
+        append(&mut words, b" holds .goal/, which goal ");
+        append(&mut words, skein_lib::Decimal::of(goal).as_bytes());
+        append(&mut words, b"'s branch did not start from: the goal's plan stays on its branch, and its landing keeps the base's .goal/. Release it to land so.");
+    } else if why == change::Cause::BranchMoved {
         let name = super::super::topic_name(
             &forge::Topic::Landings { repository: row.repository, branch: row.branch.clone() },
             &env.limits.forge,
@@ -239,6 +252,7 @@ pub(in super::super) fn fallback_reason(why: change::Cause) -> &'static [u8] {
             b"the close check refused the goal's branch; it checks again once the goal's branch or main moves"
         }
         change::Cause::Failed => b"its delegate or forge effect failed without an account",
+        change::Cause::GoalBase => b"the landing base gained .goal/; release it to land keeping the base's .goal/",
         change::Cause::RedStands => {
             b"its repair changed nothing and its red stands; release to ask a fresh repair, or cancel it"
         }

@@ -226,6 +226,8 @@ pub enum Cause {
     Authority(AuthorityHold),
     /// Another question would exceed the change's bound.
     Questions,
+    /// The landing base gained `.goal/` after the goal began.
+    GoalBase,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -248,7 +250,7 @@ impl Cause {
             | Self::Authority(_)
             | Self::Questions => Kind::Bound,
             Self::BranchMoved | Self::BranchMissing | Self::PullClosed | Self::Retargeted => Kind::Forge,
-            Self::RedStands | Self::Rejected | Self::CloseRefused => Kind::Judgement,
+            Self::RedStands | Self::Rejected | Self::CloseRefused | Self::GoalBase => Kind::Judgement,
             Self::Failed => Kind::Failure,
         }
     }
@@ -517,6 +519,8 @@ pub enum TemperDir {
     Fault { head: Commit },
     AwaitingOwner { until: Wall },
     OwnerRequested { head: Commit },
+    GoalRemake { at: Commit },
+    GoalBase,
 }
 
 /// Fresh forge and queue facts gathered by the top.

@@ -900,6 +900,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         source: None,
         source_head: None,
         prepared_base: None,
+        goal_base_released: false,
         kept: None,
         regate: None,
         ci_recheck: None,

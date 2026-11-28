@@ -5661,7 +5661,8 @@ fn step_read(
         }
         return;
     }
-    if (pending.stage == StepStage::TemperProbe || pending.stage == StepStage::TemperDir)
+    if (pending.stage == StepStage::TemperDir
+        || (pending.stage == StepStage::TemperProbe && !pending.temper_dir.probing_goal()))
         && result == Err(skein_forge::api::Error::Busy)
     {
         pending.retry_at = Some(env.now.saturating_add(Duration::from_secs(1)));
@@ -6979,6 +6980,10 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
         }
         let effect_prior = row.change.clone();
         let mut stepped = step_with_merge_bound(d, env, &row, &mut facts, &heard);
+        if temper_dir::needs_probe(d, &row, &pending, stepped.decision) {
+            temper_dir::probe(d, env, pending, out);
+            return;
+        }
         if let Some(source) = pending.source_tip
             && let change::Decision::Effect(change::Effect::Update { base, .. }) = stepped.decision
         {
@@ -6998,10 +7003,6 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
             && effect_prior.state == (change::State::Producing { requested: false })
         {
             row.producer_failure = Some(catch_up_job_failure(d, pending.merge_job));
-        }
-        if temper_dir::needs_probe(d, &row, &pending, stepped.decision) {
-            temper_dir::probe(d, env, pending, out);
-            return;
         }
         d.merge_withheld.remove(&row.task);
         if d.landing.held
@@ -7029,6 +7030,9 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
         }
         let released = held_cause(&effect_prior.state);
         if stepped.decision == change::Decision::EndHold {
+            if released == Some(change::Cause::GoalBase) {
+                row.goal_base_released = true;
+            }
             take_engine_revision(d, &mut row, env.wall);
             fence_release(d, env, &mut row, out);
         }
@@ -7249,6 +7253,7 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
                         true
                     } else {
                         decision == change::Decision::Hold(change::Cause::BranchMoved)
+                            || decision == change::Decision::Hold(change::Cause::GoalBase)
                     };
                 emit(
                     out,
@@ -8625,6 +8630,9 @@ fn release_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<
     let before = crate::panel::ready(&row);
     let owes_readback = release_owes_readback(d, env, &row) || produced_nothing(&row).is_some();
     fence_release(d, env, &mut row, out);
+    if held_cause(&row.change.state) == Some(change::Cause::GoalBase) {
+        row.goal_base_released = true;
+    }
     let trigger = change::ReleaseTrigger::Task { owes_readback, close: row.close.is_some() };
     let stepped = change::release(&row.change, trigger, None, None, env.wall).expect("task release is admitted");
     let prior = core::mem::replace(&mut row.change, stepped.change);

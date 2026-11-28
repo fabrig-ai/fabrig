@@ -9,7 +9,15 @@ use temper_protocol_worker_wire::v1::{self, Record as WorkerRecord};
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000;
 
-fn goal(turn: bool, update: bool) -> (World, engine::Assignment, Box<[u8]>) {
+pub(super) fn goal(turn: bool, update: bool) -> (World, engine::Assignment, Box<[u8]>) {
+    goal_after(turn, update, |_| {})
+}
+
+pub(super) fn goal_after(
+    turn: bool,
+    update: bool,
+    before_goal: impl FnOnce(&mut World),
+) -> (World, engine::Assignment, Box<[u8]>) {
     let rules = Box::new([engine::LandingRule {
         sets: Box::new([]),
         connector: 0,
@@ -46,6 +54,7 @@ fn goal(turn: bool, update: bool) -> (World, engine::Assignment, Box<[u8]>) {
         world = world.with_merge_job(b".temper/merge");
     }
     world.adopt();
+    before_goal(&mut world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
     let request = goal_request(&world, true);
     let run = assigned_chat(&mut world, 92, request);
@@ -54,7 +63,12 @@ fn goal(turn: bool, update: bool) -> (World, engine::Assignment, Box<[u8]>) {
     (world, run, branch)
 }
 
-fn made(world: &mut World, goal: &engine::Assignment, source: &[u8], extra: Option<tasks::Parameter>) -> u64 {
+pub(super) fn made(
+    world: &mut World,
+    goal: &engine::Assignment,
+    source: &[u8],
+    extra: Option<tasks::Parameter>,
+) -> u64 {
     let terms = world.root.core().tasks.delegation(goal.task).expect("goal can delegate");
     let origin = engine::ChangeOrigin::plain(terms.authority, terms.tasks_left);
     let change = engine::ChangeCall::words(b"Land the goal".as_slice().into(), None);
@@ -82,7 +96,7 @@ fn made(world: &mut World, goal: &engine::Assignment, source: &[u8], extra: Opti
     made[0].task
 }
 
-fn head_worker(world: &mut World, turn: bool, update: bool) {
+pub(super) fn head_worker(world: &mut World, turn: bool, update: bool) {
     let hosting = world
         .assigned
         .iter()
@@ -108,7 +122,7 @@ fn head_worker(world: &mut World, turn: bool, update: bool) {
     world.send(event);
 }
 
-fn next_job(world: &mut World) -> host::JobAssignment {
+pub(super) fn next_job(world: &mut World) -> host::JobAssignment {
     for _ in 0..STEPS {
         if !world.jobs.is_empty() {
             return world.jobs.remove(0);
@@ -118,7 +132,7 @@ fn next_job(world: &mut World) -> host::JobAssignment {
     panic!("job not assigned: {:?}", world.call_errors)
 }
 
-fn ended(world: &mut World, job: &host::JobAssignment) {
+pub(super) fn ended(world: &mut World, job: &host::JobAssignment) {
     let finish = world.protocol.answer_job(
         CHANNEL,
         job.run.raw(),
@@ -128,7 +142,7 @@ fn ended(world: &mut World, job: &host::JobAssignment) {
     world.send(finish);
 }
 
-fn initial_head(world: &mut World, job: &host::JobAssignment, own: &[u8], tip: u64) -> u64 {
+pub(super) fn initial_head(world: &mut World, job: &host::JobAssignment, own: &[u8], tip: u64) -> u64 {
     assert_eq!(job.kind.0, 5);
     let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, tip, None, Box::new([]), b"prepared")
         .expect("prepared tree");
@@ -146,7 +160,7 @@ fn wait_delegated(world: &mut World, task: u64) -> (u64, change::Delegate) {
     panic!("head not delegated: {:?}", change_row(world, task).change.state)
 }
 
-fn landed(world: &mut World, task: u64) -> forge_top::ChangeRow {
+pub(super) fn landed(world: &mut World, task: u64) -> forge_top::ChangeRow {
     for _ in 0..STEPS {
         let row = change_row(world, task);
         if matches!(row.change.state, change::State::Landed { .. } | change::State::Cleared { .. }) {
@@ -324,7 +338,7 @@ enum Cut {
     Open,
 }
 
-fn restart(world: &mut World) {
+pub(super) fn restart(world: &mut World) {
     world.crash_restart(17);
     for _ in 0..STEPS {
         if world.root.ready() && world.events.is_empty() {

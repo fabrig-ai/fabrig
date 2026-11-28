@@ -2056,6 +2056,7 @@ pub(super) fn start_recovered_change(
                 source: prepared_source,
                 source_head: None,
                 prepared_base: None,
+                goal_base_released: false,
                 task_release: None,
                 job: None,
                 signed: Box::new([]),
@@ -3789,9 +3790,10 @@ fn task_hold_kind(why: forge_change::Cause) -> tasks::Hold {
         | forge_change::Cause::Resolutions
         | forge_change::Cause::Updates
         | forge_change::Cause::Questions => tasks::Hold::Procedure,
-        forge_change::Cause::Failed | forge_change::Cause::Rejected | forge_change::Cause::CloseRefused => {
-            tasks::Hold::EffectFailed
-        }
+        forge_change::Cause::Failed
+        | forge_change::Cause::Rejected
+        | forge_change::Cause::CloseRefused
+        | forge_change::Cause::GoalBase => tasks::Hold::EffectFailed,
     }
 }
 

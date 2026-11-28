@@ -21,6 +21,13 @@ pub(crate) fn read(head: Commit) -> Read {
     Read::File { head, path: bytes::copy_of(PATH), max_bytes: LIST_BYTES }
 }
 
+pub(crate) fn read_bounded(head: Commit, bound: u32) -> Read {
+    let mut read = read(head);
+    let Read::File { max_bytes, .. } = &mut read else { unreachable!("a .goal probe is a file read") };
+    *max_bytes = (*max_bytes).min(bound);
+    read
+}
+
 /// A missing path is tied to the read by its caller, not by an `Answer`.
 pub(crate) fn result(head: Commit, result: &Result<Answer, Error>) -> Option<Probe> {
     match result {

@@ -813,10 +813,7 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, owner: Token, out: &mut Que
         MakingRead::DotGoal(head) => {
             let repository =
                 skein_forge::api::Repository { forge: pending.name.forge, repository: pending.name.repository };
-            let mut read = dot_goal::read(head);
-            let Read::File { max_bytes, .. } = &mut read else { unreachable!("a .goal probe is a file read") };
-            *max_bytes = (*max_bytes).min(env.limits.client.answer_bytes);
-            (repository, read)
+            (repository, dot_goal::read_bounded(head, env.limits.client.answer_bytes))
         }
     };
     d.makings.get_mut(&owner).expect("selected making read").state = LostReadState::Asked;

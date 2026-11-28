@@ -730,7 +730,11 @@ impl Domain {
             }
             let row = self.changes.get(task).ok_or(LandingRefusal::Repository)?;
             let repo = self.repositories.get(&row.repository).ok_or(LandingRefusal::Repository)?;
-            if repo.project != project || self.landing_of(row.task).is_some() || !row.asks.is_empty() {
+            if repo.project != project
+                || self.landing_of(row.task).is_some()
+                || !row.asks.is_empty()
+                || !crate::domain::temper_dir::member_checked(self, row)
+            {
                 return Err(LandingRefusal::Repository);
             }
             if let Some((repository, branch)) = &train {
@@ -942,6 +946,7 @@ pub(crate) fn waiting(d: &Domain, row: &crate::ChangeRow) -> bool {
     row.change.way == change::Way::Turn
         && d.landing_of(row.task).is_none()
         && row.asks.is_empty()
+        && crate::domain::temper_dir::member_checked(d, row)
         && if let change::State::Ready { .. } = row.change.state { true } else { false }
 }
 fn ordered_changes(d: &Domain, joined: &[u64], graph: &[crate::ChangeDependencies]) -> Box<[u64]> {
@@ -975,7 +980,7 @@ fn joinable(d: &Domain, project: u32, task: u64) -> bool {
     if repository.project != project {
         return false;
     }
-    if d.landing_of(task).is_some() || !row.asks.is_empty() {
+    if d.landing_of(task).is_some() || !row.asks.is_empty() || !crate::domain::temper_dir::member_checked(d, row) {
         return false;
     }
     match row.change.state {

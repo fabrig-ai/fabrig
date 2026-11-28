@@ -12,6 +12,7 @@ pub(crate) fn change_row(pull: Option<u64>) -> temper_engine_domain_forge::Chang
         source: None,
         source_head: None,
         prepared_base: None,
+        goal_base_released: false,
         kept: None,
         regate: None,
         ci_recheck: None,
