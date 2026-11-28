@@ -18,6 +18,7 @@ fn goal_world_with_gate(limits: &StoryLimits, gate: Gate) -> (World, engine::Ass
         world = world.with_forge_client(client);
     }
     world.adopt();
+    super::goal_landing::project_plan(&mut world);
     let mut hello = hello_prepare(limits.slots.unwrap_or(3));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: worker, .. }, .. }) =
         &mut hello
@@ -360,6 +361,7 @@ fn drill_15_an_owner_widens_its_own_project_roles_for_template_four_goal_trains(
         },
     );
     world.adopt();
+    super::goal_landing::project_plan(&mut world);
     let mut hello = hello_prepare(3);
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: worker, .. }, .. }) =
         &mut hello

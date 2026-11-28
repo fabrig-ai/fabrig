@@ -192,6 +192,7 @@ mod goal_questions;
 mod goal_delivery;
 #[path = "forge_routes/goal_landing.rs"]
 pub(super) mod goal_landing;
+mod goal_plan_close;
 #[path = "forge_routes/prepared_landing.rs"]
 mod prepared_landing;
 

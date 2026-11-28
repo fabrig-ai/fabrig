@@ -2672,7 +2672,7 @@ fn change_member(
         Ok(repository) => repository,
         Err(why) => return Err(ChangeRefused::Refusal(why)),
     };
-    let branch = change_branch(domain, env, task, &repository, change, earlier)?;
+    let head = change_branch(domain, env, task, &repository, change, earlier)?;
     if change.merge.is_some()
         && !context.authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::MERGE_KIND))
     {
@@ -2683,7 +2683,17 @@ fn change_member(
     let base = change_destination(domain, env, task, &repository, change)?;
     change_repairs(domain, env, change, &repository, &base)?;
     let origin = ChangeOrigin::plain(context.authority.clone(), context.tasks_left);
-    match chat_change(domain, env, &origin, change, &repository, base, branch, spend) {
+    let draft = match head {
+        ChangeHead::Prepared(source) => {
+            let goal = domain.engine.core().tasks.task(task).expect("the calling goal");
+            let mut change = change.clone();
+            change.words.clone_from(&goal.spec.words);
+            prepared_change(domain, env, &origin, &change, &repository, base, source, spend)
+        }
+        ChangeHead::Held(branch) => chat_change(domain, env, &origin, change, &repository, base, Some(branch), spend),
+        ChangeHead::Own => chat_change(domain, env, &origin, change, &repository, base, None, spend),
+    };
+    match draft {
         Ok(member) => Ok(member),
         Err(refusal) => match refusal {
             ChangeBuildRefused::Task(why) => Err(ChangeRefused::Refusal(why)),
@@ -2761,8 +2771,9 @@ fn change_goal_branch(
     task: u64,
     repository: &forge::Repository,
 ) -> Result<Option<Box<[u8]>>, ChangeRefused> {
-    let Some(mut current) = domain.engine.core().tasks.task(task) else { return Ok(None) };
-    let root = domain.engine.core().tasks.root(task).ok_or(ChangeRefused::Refusal(tasks::Refusal::Unknown))?;
+    let task_state = &domain.engine.core().tasks;
+    let Some(mut current) = task_state.task(task) else { return Ok(None) };
+    let root = task_state.root(task).ok_or(ChangeRefused::Refusal(tasks::Refusal::Unknown))?;
     // Each step visits one requester, including the calling task itself.
     for _ in 0..=current.depth {
         let branch = tree_branch(repository, root, b'g', current.number, None, env.limits.forge.name_bytes)
@@ -2779,7 +2790,7 @@ fn change_goal_branch(
             return Ok(Some(branch));
         }
         let tasks::Party::Task(parent) = current.requester else { break };
-        let Some(parent) = domain.engine.core().tasks.task(parent) else { break };
+        let Some(parent) = task_state.task(parent) else { break };
         current = parent;
     }
     Ok(None)
@@ -2848,9 +2859,9 @@ fn change_branch(
     repository: &forge::Repository,
     change: &crate::ChangeCall,
     earlier: &[super::Delegate],
-) -> Result<Option<Box<[u8]>>, ChangeRefused> {
+) -> Result<ChangeHead, ChangeRefused> {
     let choice = match change.branch {
-        None => return Ok(None),
+        None => return Ok(ChangeHead::Own),
         Some(crate::ChangeBranch::Mine) => b"mine".as_slice(),
     };
     if change.branch == Some(crate::ChangeBranch::Mine) && change.landing == Some(crate::ChangeLanding::Goal) {
@@ -2898,7 +2909,8 @@ fn change_branch(
             name: 1,
             connector: domain.config.forge_connector,
             resource: forge::tag(repository.provider.forge, repository.provider.repository),
-        }) && prior.spec.parameters.contains(&tasks::Parameter::Bytes { name: 3, value: branch.clone() })
+        }) && (prior.spec.parameters.contains(&tasks::Parameter::Bytes { name: 3, value: branch.clone() })
+            || prior.spec.parameters.contains(&tasks::Parameter::Bytes { name: 21, value: branch.clone() }))
         {
             let mut words = List::with_capacity(64); // Fixed refusal and either branch choice.
             append(&mut words, b"branch ");
@@ -2907,7 +2919,10 @@ fn change_branch(
             return Err(ChangeRefused::Words(words.into_boxed()));
         }
     }
-    Ok(Some(branch))
+    Ok(match domain.forge.dot_goal(&name) {
+        forge::DotGoal::Goal => ChangeHead::Prepared(branch),
+        forge::DotGoal::Project | forge::DotGoal::Unrecorded => ChangeHead::Held(branch),
+    })
 }
 
 fn landing_on_source(

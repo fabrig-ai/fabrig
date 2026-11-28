@@ -69,13 +69,25 @@ pub(super) fn made(
     source: &[u8],
     extra: Option<tasks::Parameter>,
 ) -> u64 {
+    let mut delegate = head_delegate(world, goal, source);
+    if let Some(extra) = extra {
+        let mut parameters = delegate.spec.parameters.into_vec();
+        parameters.push(extra);
+        delegate.spec.parameters = parameters.into_boxed_slice();
+    }
+    let answer = world.scripted_call(goal, 93, engine::Tool::Delegate { batch: Box::new([delegate]) });
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("prepared landing admitted: {answer:?}") };
+    made[0].task
+}
+
+pub(super) fn head_delegate(world: &World, goal: &engine::Assignment, source: &[u8]) -> engine::Delegate {
     let terms = world.root.core().tasks.delegation(goal.task).expect("goal can delegate");
     let origin = engine::ChangeOrigin::plain(terms.authority, terms.tasks_left);
     let change = engine::ChangeCall::words(b"Land the goal".as_slice().into(), None);
     let key = Key::Forge(forge_top::Key::Repository(forge_world::REPO));
     let Some(Record::Forge { row }) = world.store.rows.get(&key) else { panic!("adopted repository") };
     let forge_top::Stored::Repository(repository) = row.as_ref() else { panic!("repository row") };
-    let mut delegate = engine::prepared_change(
+    engine::prepared_change(
         &world.root,
         &world.env,
         &origin,
@@ -85,15 +97,7 @@ pub(super) fn made(
         source.into(),
         40,
     )
-    .expect("the goal's prepared delegate");
-    if let Some(extra) = extra {
-        let mut parameters = delegate.spec.parameters.into_vec();
-        parameters.push(extra);
-        delegate.spec.parameters = parameters.into_boxed_slice();
-    }
-    let answer = world.scripted_call(goal, 93, engine::Tool::Delegate { batch: Box::new([delegate]) });
-    let engine::CallAnswer::Delegated(made) = answer else { panic!("prepared landing admitted: {answer:?}") };
-    made[0].task
+    .expect("the goal's prepared delegate")
 }
 
 pub(super) fn head_worker(world: &mut World, turn: bool, update: bool) {

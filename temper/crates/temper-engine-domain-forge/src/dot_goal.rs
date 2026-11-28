@@ -11,7 +11,7 @@ const FILES: u32 = 32;
 #[cfg(test)]
 mod tests;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Probe {
     None,
     Holds { files: Box<[Box<[u8]>]>, others: u32 },

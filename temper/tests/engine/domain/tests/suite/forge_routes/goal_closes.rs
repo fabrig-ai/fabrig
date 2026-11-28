@@ -506,7 +506,7 @@ fn next_close(world: &mut World, closer: u64) -> (u64, host::JobAssignment) {
     (task, job)
 }
 
-fn finish_outdated(world: &mut World, task: u64, job: &host::JobAssignment) -> change::CloseAt {
+pub(super) fn finish_outdated(world: &mut World, task: u64, job: &host::JobAssignment) -> change::CloseAt {
     let at = row(world, task).close_at.expect("close read both tips");
     let head = forge_top::commit_text(&at.branch);
     let head = core::str::from_utf8(&head).expect("head in hex");
@@ -520,7 +520,13 @@ fn finish_outdated(world: &mut World, task: u64, job: &host::JobAssignment) -> c
     at
 }
 
-fn next_catch_up(world: &mut World, goal: u64, closer: u64, branch: &[u8], main: u64) -> (u64, host::JobAssignment) {
+pub(super) fn next_catch_up(
+    world: &mut World,
+    goal: u64,
+    closer: u64,
+    branch: &[u8],
+    main: u64,
+) -> (u64, host::JobAssignment) {
     for _ in 0..STEPS {
         if !world.jobs.is_empty() || ended(world, goal).is_some() {
             break;
@@ -1004,7 +1010,7 @@ fn answer_parked(world: &mut World, run: &engine::Assignment, spent: u64) {
     world.send(event);
 }
 
-fn awakened(world: &mut World, goal: u64) -> engine::Assignment {
+pub(super) fn awakened(world: &mut World, goal: u64) -> engine::Assignment {
     let run = next_goal_run(world, goal);
     assert!(live_task(world, goal).reasons.contains(tasks::Reasons::ESCALATION));
     run
@@ -1485,6 +1491,10 @@ fn finish_replacement_close(
     let head = world.fake.branch(b"org/repo", branch).expect("goal branch");
     status(world, head, raw::Check::Passed);
     wait_ended(world, closer);
+    acknowledge_goal_close(world, goal);
+}
+
+pub(super) fn acknowledge_goal_close(world: &mut World, goal: u64) {
     // A coordinator run still live at the report acknowledges its cancellation.
     for _ in 0..STEPS {
         if ended(world, goal).is_some() {

@@ -58,6 +58,7 @@ fn world_with_settings(limits: StoryLimits, bound: Option<Duration>) -> World {
         },
     ]));
     world.adopt();
+    super::goal_landing::project_plan(&mut world);
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
     world
 }

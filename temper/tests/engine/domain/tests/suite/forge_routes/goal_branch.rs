@@ -108,7 +108,12 @@ fn stock_goal_world() -> (World, people::Ask) {
 
 /// Start the stock draft-goal template with its held branch.
 pub(super) fn running_stock_goal() -> (World, engine::Assignment, Box<[u8]>) {
+    running_stock_goal_after(|_| {})
+}
+
+pub(super) fn running_stock_goal_after(before: fn(&mut World)) -> (World, engine::Assignment, Box<[u8]>) {
     let (mut world, request) = stock_goal_world();
+    before(&mut world);
     let outcome = ask(&mut world, GOAL_REQUEST, request);
     let people::Outcome::Created { first: goal, last, .. } = outcome else {
         panic!("stock goal must be admitted: {outcome:?}")

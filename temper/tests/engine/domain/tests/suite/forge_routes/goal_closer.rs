@@ -158,6 +158,11 @@ fn goal_world_with_updates(
         world.tick_interval = Duration::from_millis(10);
     }
     world.adopt();
+    // The far-diverged containment story uses the project-plan path,
+    // which still needs no comparison even when ancestry is paginated.
+    if commits.is_some() {
+        super::goal_landing::project_plan(&mut world);
+    }
     let mut event = protocol::hello_slots(CHANNEL, 4, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
     else {
@@ -187,7 +192,7 @@ fn goal_world_with_updates(
     (world, goal, branch)
 }
 
-fn make_closer(world: &mut World, goal: &engine::Assignment, call: u64) -> u64 {
+pub(super) fn make_closer(world: &mut World, goal: &engine::Assignment, call: u64) -> u64 {
     let mut delegate = temper_engine_domain_world::fixtures::report_delegate(
         b"Close your requester: nothing more will come.",
         Box::new([]),
@@ -233,7 +238,7 @@ pub(super) fn result_words(world: &World, task: u64) -> &[u8] {
     };
     words
 }
-fn add_change(
+pub(super) fn add_change(
     world: &mut World,
     goal: &engine::Assignment,
     branch: &[u8],
@@ -927,7 +932,7 @@ pub(super) fn assert_hold_words(world: &World, task: u64, expected: &str) {
     assert_eq!(core::str::from_utf8(words).expect("hold UTF-8"), expected);
 }
 
-fn next_landing(world: &mut World, closer: u64, count: usize) -> u64 {
+pub(super) fn next_landing(world: &mut World, closer: u64, count: usize) -> u64 {
     for _ in 0..STEPS {
         if closer_row(world, closer).expect("closer").landing_changes.len() == count {
             break;

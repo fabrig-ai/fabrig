@@ -1,7 +1,7 @@
 //! A closer's attempt bound over seeded endings (temper/docs/design/domain/forge/branches-closer.md, 1).
 use skein_lib::Rng;
 use temper_engine_domain_forge_closer::{
-    Child, CloseJob, Closer, Decision, Facts, ReportFields, ReportRead, Running, Step, step,
+    Child, CloseJob, Closer, Decision, Facts, LandingCheck, ReportFields, ReportRead, Running, Step, step,
 };
 
 #[test]
@@ -20,7 +20,7 @@ fn seeded_step_endings_hold_only_for_the_branch_or_the_bound() {
             catch_up: None,
             pending: false,
             landed: Box::new([]),
-            base_holds: Some(false),
+            landing: Some(LandingCheck::HeldBranch),
             child: Child::Pending,
             landing_child: Child::Pending,
             released: false,
@@ -55,11 +55,11 @@ fn seeded_step_endings_hold_only_for_the_branch_or_the_bound() {
             f.close_ended = if kind == Step::Close { count } else { 99 };
             f.land_ended = if kind == Step::Land { count } else { 99 };
             if kind == Step::Land {
-                f.base_holds = None;
+                f.landing = None;
                 let checked = step(&closer, &f);
                 assert_eq!(checked.decision, Decision::Check, "seed {seed}, ending failed {failed}");
                 closer = checked.closer;
-                f.base_holds = Some(false);
+                f.landing = Some(LandingCheck::HeldBranch);
             }
             let mut s = step(&closer, &f);
             let must_hold = branch || count >= u32::from(bound);

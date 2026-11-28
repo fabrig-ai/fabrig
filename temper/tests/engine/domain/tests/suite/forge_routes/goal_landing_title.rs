@@ -1,8 +1,9 @@
 //! A goal's landing uses its words' first line as the pull title
 //! (temper/docs/design/domain/forge/change/README.md, 1).
-use super::goal_branch::{change, goal_request};
+use super::goal_branch::goal_request;
 use super::*;
 
+const CHILD_CALL: u64 = 94;
 const LANDING_CALL: u64 = 95;
 const STEPS: u32 = 1000; // The forge world's bound for opening a landing.
 const TITLE_BYTES: usize = 256; // temper/docs/design/domain/forge/change/README.md, 1.
@@ -20,6 +21,7 @@ fn landing_world() -> (World, engine::Assignment, Box<[u8]>) {
         StoryLimits { spec_bytes: Some(SPEC_BYTES), ..StoryLimits::default() },
     );
     world.adopt();
+    super::goal_landing::project_plan(&mut world);
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
     let ask = goal_request(&world, true);
     let goal = assigned_chat(&mut world, GOAL_REQUEST, ask);
@@ -34,14 +36,7 @@ fn change_row(world: &World, task: u64) -> forge_top::ChangeRow {
 
 fn assert_landing_title(words: &str, first_line: Option<&[u8]>, title: &[u8]) {
     let (mut world, goal, branch) = landing_world();
-    let engine::CallAnswer::Delegated(made) = change(&mut world, &goal, engine::ChangeLanding::Goal) else {
-        panic!("goal's first change admitted")
-    };
-    world.until(Until::SecondAssignment);
-    let producer = world.assigned[1].clone();
-    let first_branch = change_row(&world, made[0].task).branch.clone();
-    change_tool::land_change(&mut world, &producer, &first_branch);
-    world.until(Until::Ready);
+    super::goal_landing::land_into_goal(&mut world, &goal, &branch, CHILD_CALL, b"feature.rs");
     world.fake_env.limits.limits.title_bytes = u32::try_from(TITLE_BYTES).expect("title bound");
     let input = serde_json::to_vec(&serde_json::json!({ "words": words, "branch": "mine" })).expect("change input");
     let input = smith_domain_run::HostInput::attested(input.into_boxed_slice()).expect("bounded change input");
@@ -79,8 +74,9 @@ fn assert_landing_title(words: &str, first_line: Option<&[u8]>, title: &[u8]) {
     if let Some(first_line) = first_line {
         parameters.push(tasks::Parameter::Bytes { name: 10, value: first_line.into() });
     }
-    assert_eq!(live_task(&world, landing).spec.parameters.as_ref(), parameters);
-    assert_eq!(live_task(&world, landing).spec.words.as_ref(), words.as_bytes());
+    let task = super::goal_landing::ended(&world, landing).unwrap_or_else(|| live_task(&world, landing));
+    assert_eq!(task.spec.parameters.as_ref(), parameters);
+    assert_eq!(task.spec.words.as_ref(), words.as_bytes());
     for _ in 0..STEPS {
         world.tick();
         if change_row(&world, landing).pull.is_some() {
