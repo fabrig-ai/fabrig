@@ -139,11 +139,8 @@ fn document(charter: &Charter, number: u32) -> w::SettingDocument {
 }
 
 impl Frame {
-    pub(super) fn read_charter_setting(&mut self, fd: Fd) {
-        let request = &self.sockets.get(&fd).expect("read socket").request;
-        let start = skein_lib::bytes::find(request, b"\r\n\r\n").expect("HTTP head");
-        let owned = w::Owned::decode(&w::CEILINGS, &mut Reader::new(&request[start + 4..])).expect("owned read");
-        let read = w::Read::decode(&w::CEILINGS, &mut Reader::new(owned.record.as_ref())).expect("setting read");
+    pub(super) fn read_charter_setting(&mut self, fd: Fd, record: &[u8]) {
+        let read = w::Read::decode(&w::CEILINGS, &mut Reader::new(record)).expect("setting read");
         let charter = self.charter.as_mut().expect("charter fixture");
         let answer = charter.reply(&read);
         charter.asked.push(read);
