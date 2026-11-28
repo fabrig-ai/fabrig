@@ -580,7 +580,7 @@ impl Frame {
                 Ok(Done::Count(u32::try_from(bytes.len()).expect("written size")))
             }
             Op::Rename { from, to, to_dir, no_replace, .. } => {
-                self.charter_rename(*to_dir, to, *no_replace)?;
+                self.charter_rename(from, *to_dir, to, *no_replace)?;
                 self.rename_file(from, to)
             }
             Op::Stat { fd } => Ok(self.stat(*fd)),

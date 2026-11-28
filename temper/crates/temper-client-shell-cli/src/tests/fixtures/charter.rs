@@ -7,7 +7,9 @@ pub const NUMBER: u32 = 2;
 pub const NAME: &[u8] = b"implementer";
 pub const LEAF: &[u8] = b"implementer.md";
 const REVISION: u32 = 13;
-const KEY: w::Setting = w::Setting::Charter(w::SettingNumber { number: NUMBER });
+fn key(number: u32) -> w::Setting {
+    w::Setting::Charter(w::SettingNumber { number })
+}
 const UNCHANGED: &[u8] = b"Keep my own words.\n";
 
 pub struct Part {
@@ -27,8 +29,10 @@ pub struct Overlay {
     pub parts: &'static [Part],
 }
 pub struct Case {
-    charter: Charter,
+    charters: Vec<Charter>,
     directories: BTreeSet<Vec<u8>>,
+    pub tree: BTreeMap<Vec<u8>, Vec<u8>>,
+    pub published: Vec<Vec<u8>>,
     opens: BTreeMap<Fd, Vec<u8>>,
     pub placed_in: Option<Vec<u8>>,
     pub destination_opened: bool,
@@ -45,8 +49,10 @@ pub enum Target {
 impl Case {
     pub fn new(charter: Charter) -> Self {
         Self {
-            charter,
+            charters: vec![charter],
             directories: BTreeSet::from([Vec::new()]),
+            tree: BTreeMap::new(),
+            published: Vec::new(),
             opens: BTreeMap::from([(FILE_PARENT, Vec::new())]),
             placed_in: None,
             destination_opened: false,
@@ -56,36 +62,57 @@ impl Case {
         }
     }
 
+    pub fn with_charter(mut self, charter: Charter) -> Self {
+        self.charters.push(charter);
+        self
+    }
+
+    pub fn seed_file(&mut self, path: &[u8], bytes: &[u8]) {
+        self.tree.insert(path.into(), bytes.into());
+        for (index, byte) in path.iter().enumerate() {
+            if *byte == b'/' {
+                self.directories.insert(path[..index].into());
+            }
+        }
+    }
+
+    pub fn directories(&self) -> &BTreeSet<Vec<u8>> {
+        &self.directories
+    }
+
     fn reply(&self, read: &w::Read) -> w::ReadAnswer {
         let value = if read == &w::Read::Settings {
             w::ReadValue::Settings(self.inventory())
         } else {
             let w::Read::Setting(read) = read else { panic!("charter copy sent a different read: {read:?}") };
             assert_eq!((read.revision, &read.proposal), (REVISION, &None));
-            if read.setting != KEY {
+            let found = self.charters.iter().enumerate().find(|(index, _)| read.setting == key(number(*index)));
+            let Some((index, charter)) = found else {
                 return w::ReadAnswer::None(w::ReadAnswerNone { value: w::ReadNone::Unknown });
-            }
-            w::ReadValue::Setting(self.document())
+            };
+            w::ReadValue::Setting(document(charter, number(index)))
         };
         w::ReadAnswer::Value(w::Owned { owner: w::Owner::Jig, version: w::VERSION, record: encode!(value) })
     }
 
     fn inventory(&self) -> w::SettingsDocument {
-        let mut settings = List::with_capacity(1);
-        settings
-            .push(w::SettingLine {
-                setting: KEY,
-                shown: None,
-                follows: if self.charter.overlay.is_some() {
-                    w::SettingFollows::Overlay
-                } else {
-                    w::SettingFollows::Change
-                },
-                last: Some(REVISION),
-                application: None,
-                name: self.charter.name.map(Box::from),
-            })
-            .expect("one charter in inventory");
+        let mut settings = List::uncapped();
+        for (index, charter) in self.charters.iter().enumerate() {
+            settings
+                .push(w::SettingLine {
+                    setting: key(number(index)),
+                    shown: None,
+                    follows: if charter.overlay.is_some() {
+                        w::SettingFollows::Overlay
+                    } else {
+                        w::SettingFollows::Change
+                    },
+                    last: Some(REVISION),
+                    application: None,
+                    name: charter.name.map(Box::from),
+                })
+                .expect("charter in inventory");
+        }
         w::SettingsDocument {
             newest: REVISION,
             settings,
@@ -93,18 +120,21 @@ impl Case {
             pending: List::with_capacity(0),
         }
     }
+}
 
-    fn document(&self) -> w::SettingDocument {
-        let charter = &self.charter;
-        w::SettingDocument {
-            project: None,
-            setting: KEY,
-            revision: REVISION,
-            value: Some(w::SettingValue::Charter(Box::new(charter_record(charter)))),
-            application: None,
-            proposed: None,
-            overlay: charter.overlay.as_ref().map(overlay_record),
-        }
+fn number(index: usize) -> u32 {
+    NUMBER + u32::try_from(index).expect("fixture charter number")
+}
+
+fn document(charter: &Charter, number: u32) -> w::SettingDocument {
+    w::SettingDocument {
+        project: None,
+        setting: key(number),
+        revision: REVISION,
+        value: Some(w::SettingValue::Charter(Box::new(charter_record(charter, number)))),
+        application: None,
+        proposed: None,
+        overlay: charter.overlay.as_ref().map(overlay_record),
     }
 }
 
@@ -124,7 +154,7 @@ impl Frame {
         let charter = self.charter.as_mut()?;
         let base = charter.opens.get(&root)?;
         charter.destination_opened = true;
-        if path == LEAF {
+        if path == LEAF && charter.target.is_some() {
             assert_eq!(how, OpenHow::ReadNoFollow);
             return Some(match charter.target {
                 Some(Target::File) => {
@@ -155,6 +185,13 @@ impl Frame {
             charter.opens.insert(fd, path);
             return Some(Ok(Done::Fd(fd)));
         }
+        if how == OpenHow::ReadNoFollow {
+            let Some(bytes) = charter.tree.get(&child(base, path)) else { return Some(Err(Error::NotFound)) };
+            let fd = Fd::new(self.next_socket);
+            self.next_socket += 1;
+            self.files.insert(fd, bytes.clone());
+            return Some(Ok(Done::Fd(fd)));
+        }
         None // The store's temporary file is handled by the main file fake.
     }
 
@@ -164,16 +201,22 @@ impl Frame {
         if charter.directories.insert(child(base, name)) { Ok(Done::Nothing) } else { Err(Error::Exists) }
     }
 
-    pub(super) fn charter_rename(&mut self, dir: Fd, name: &[u8], no_replace: bool) -> Result<(), Error> {
+    pub(super) fn charter_rename(&mut self, from: &[u8], dir: Fd, name: &[u8], no_replace: bool) -> Result<(), Error> {
         if let Some(charter) = &mut self.charter
             && let Some(path) = charter.opens.get(&dir)
         {
-            assert_eq!(name, LEAF);
-            assert!(no_replace, "publish the charter without replacing a name");
-            if charter.target.is_some() {
+            let full = child(path, name);
+            let exists = charter.tree.contains_key(&full);
+            if no_replace && (exists || name == LEAF && charter.target.is_some()) {
                 return Err(Error::Exists);
             }
+            if name != b"ways.toml" {
+                assert!(no_replace, "publish a way or charter without replacing a name");
+            }
             charter.placed_in = Some(path.clone());
+            let fd = self.names.get(from).expect("temporary name");
+            charter.tree.insert(full.clone(), self.files.get(fd).expect("temporary contents").clone());
+            charter.published.push(full);
         }
         Ok(())
     }
@@ -189,7 +232,7 @@ fn parts(values: &[Part]) -> List<w::CharterPart> {
     }
     parts
 }
-fn charter_record(charter: &Charter) -> w::Charter {
+fn charter_record(charter: &Charter, number: u32) -> w::Charter {
     let mut parts = parts(charter.parts);
     if let Some(overlay) = &charter.overlay {
         // The fixture supplies composed instructions and the base's parts.
@@ -204,7 +247,7 @@ fn charter_record(charter: &Charter) -> w::Charter {
     }
     w::Charter {
         rest: false,
-        number: NUMBER,
+        number,
         instructions: charter.instructions.into(),
         waiting: Duration::from_secs(1),
         resume: false,

@@ -5,6 +5,7 @@ mod deadline;
 pub(crate) mod fixtures;
 mod link;
 mod service;
+mod way_copy;
 use crate::{directory, limits};
 use skein_io::kernel::{Error, Exit, ServiceSignal};
 const SIGN_IN_FIRST: skein_lib::Duration = skein_lib::Duration::from_millis(100);

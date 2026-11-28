@@ -4,7 +4,7 @@ use crate::jig::{
     argv::{self, Usage},
     call::{Call, Parsed},
     rows,
-    table::Tool,
+    table::{Keyed, Kind, Occurs, Tool, flag, positional},
 };
 /// A tool's first word: a noun of temper's, or one of the client's own names.
 #[derive(Debug)]
@@ -48,6 +48,7 @@ pub const GROUPS: &[Group] = &[
     Group { name: b"model", line: b"Models: read those your party may use" },
     Group { name: b"settings", line: b"The settings: read them, change them, or propose a change to their owners" },
     Group { name: b"charter", line: b"Charters: copy a deployment charter's words into a project file" },
+    Group { name: b"way", line: b"Ways: copy a stock way into a project" },
     Group { name: b"revision", line: b"Settings revisions: read one or the history, move running work to the newest" },
     Group { name: b"party", line: b"Parties: make a service and reissue its credential" },
     Group { name: b"project", line: b"Projects: make or delete one, read periods and pools, set spend and visibility" },
@@ -183,7 +184,26 @@ pub const TOOLS: &[&Tool] = &[
     &rows::UPGRADE_SETTINGS,
     &crate::charter::CHARTER_COPY,
     &rows::TASK_RUNS,
+    &WAY_COPY,
 ];
+
+/// Local copy command (temper/docs/design/client/ctl/ways.md, 3).
+pub const WAY_COPY_AT: u8 = 126;
+const WAY_COPY: Tool = Tool {
+    name: b"way copy",
+    line: b"Copy a stock way and its missing charters into a project",
+    prints: b"Each path written and its length in bytes",
+    result: b"way_files",
+    forms: &[&[
+        positional(b"name", b"NAME", Kind::Literal, Occurs::Required, b"The stock way's name"),
+        flag(b"into", b"DIR", Kind::Literal, Occurs::Optional, b"The destination directory; the working directory when absent"),
+    ]],
+    keyed: Keyed::Never,
+    area: 1,
+    notes: b"Adds the way's name to offer in .temper/ways.toml. The first ways.toml switches the project to its own ways once it lands.
+Never writes over a way or a charter already there. Takes its destination from command-line arguments, not --call.
+",
+};
 pub fn parse(words: &[&[u8]]) -> Result<Parsed, Usage> {
     let parsed = argv::parse(TOOLS, words, &crate::limits::tools())?;
     if let Parsed::Call { call, .. } = &parsed {
