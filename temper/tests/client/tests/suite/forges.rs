@@ -249,6 +249,7 @@ impl World {
                     }
                     root::Request::Record { .. } => unreachable!("forge tests do not move accounts"),
                     root::Request::Ready => {}
+                    root::Request::WaitingForWays { .. } => {}
                     root::Request::Progress { line } => self.progress.push(line),
                     root::Request::Client { request } => panic!("unlinked transport: {request:?}"),
                     root::Request::Unlinked { request } => panic!("unlinked transport: {request:?}"),

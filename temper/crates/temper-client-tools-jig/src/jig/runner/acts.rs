@@ -410,6 +410,33 @@ pub fn words(call: &Call, index: usize, limits: &Limits) -> Result<c::Text, Fail
 fn empty(limits: &Limits) -> c::Text {
     c::Text::new(Box::default(), limits.words).expect("empty words fit")
 }
+/// Fill a legacy goal using the milestone document already read by the application.
+pub fn goal_in_milestone(
+    runner: &mut Runner,
+    client: &Client,
+    env: &Env<Limits>,
+    mut called: Called,
+    page: &Readout,
+    out: &mut Queue<Out>,
+) {
+    let Some(me) = me(runner, client) else {
+        let printed = render::failure(b"signed out", called.json, 1);
+        finish(called, printed, out);
+        return;
+    };
+    let ask = match creation_names(&mut called.call, me) {
+        Err(why) => Err(why),
+        Ok(()) => match page {
+            Readout::Jig(c::ReadResult::Value(document)) => {
+                goal::beneath(&called.call, document, me, &env.limits, env.wall)
+            }
+            Readout::Limit | Readout::NotServed { .. } | Readout::Jig(_) | Readout::Family { .. } => {
+                Err(Failed::Fixed(b"milestone task unavailable"))
+            }
+        },
+    };
+    prepared(runner, client, env, called, ask, out);
+}
 pub(super) fn page(
     runner: &mut Runner,
     client: &Client,
@@ -421,16 +448,7 @@ pub(super) fn page(
     let prefix = u32::try_from(handle.number >> 32u32).expect("high half");
     let Some(mut reading) = runner.acts.remove(&prefix) else { return };
     if reading.called.call.tool == rows::GOAL_START_AT {
-        let Some(me) = me(runner, client) else { return };
-        let ask = match &page {
-            Readout::Jig(c::ReadResult::Value(document)) => {
-                goal::beneath(&reading.called.call, document, me, &env.limits, env.wall)
-            }
-            Readout::Limit | Readout::NotServed { .. } | Readout::Jig(_) | Readout::Family { .. } => {
-                Err(Failed::Fixed(b"milestone task unavailable"))
-            }
-        };
-        prepared(runner, client, env, reading.called, ask, out);
+        goal_in_milestone(runner, client, env, reading.called, &page, out);
         return;
     }
     if let Some(document) = reading.document.take() {

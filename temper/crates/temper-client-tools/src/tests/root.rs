@@ -251,6 +251,7 @@ fn a_follow_on_named_request_waits_for_the_previous_erase() {
             | super::Request::Ready
             | super::Request::Record { .. }
             | super::Request::Kept { .. }
+            | super::Request::WaitingForWays { .. }
             | super::Request::Progress { .. }
             | super::Request::Printed { .. }
             | super::Request::Fact { .. } => {}

@@ -614,6 +614,8 @@ pub(crate) struct Harness {
     pub saved: BTreeMap<u32, skein_lib::RequestKey>,
     pub kept_lines: List<Box<[u8]>>,
     pub progress: List<Box<[u8]>>,
+    pub notices: List<Box<[u8]>>,
+    pub stock_ways: bool,
     pub facts: u32,
     pub next: u32,
     pub pending_reads: Queue<u32>,
@@ -651,6 +653,8 @@ pub(crate) fn started_with_limits(
         carried: BTreeMap::new(),
         records: BTreeMap::new(),
         progress: List::with_capacity(OUTPUTS),
+        notices: List::with_capacity(OUTPUTS),
+        stock_ways: true,
         kept_lines: List::with_capacity(OUTPUTS),
         facts: 0,
         next: 0,
@@ -708,7 +712,16 @@ impl Harness {
                         Some(call) => call,
                         None => self.pending_reads.pop().expect("submitted family read"),
                     };
-                    assert!(self.family_reads.insert(call, (read, what)).is_none(), "one family read per call");
+                    if self.stock_ways && crate::tests::way::catalog_read(&what).is_some() {
+                        // Stock projects retain the existing template path and its fixtures.
+                        let result =
+                            crate::tests::way::catalog_page(temper_client_protocol_wire::v1::WaysState::Stock, false);
+                        let previous = self.serving.replace(call);
+                        self.client(client::Event::Up { up: client::Up::ReadDone { read, result } });
+                        self.serving = previous;
+                    } else {
+                        assert!(self.family_reads.insert(call, (read, what)).is_none(), "one family read per call");
+                    }
                 }
                 root::Request::Unlinked {
                     request: client::UnlinkedRequest::Down { down: client::Down::Open { watch, subject } },
@@ -747,6 +760,7 @@ impl Harness {
                     let call = self.serving.unwrap_or(self.next);
                     self.saved.insert(call, record.key);
                 }
+                root::Request::WaitingForWays { line, .. } => self.notices.push(line).expect("bounded notices"),
                 root::Request::Progress { line } => self.progress.push(line).expect("bounded progress lines"),
                 root::Request::Kept { line } => {
                     self.kept_lines.push(line).expect("bounded recovery lines");
@@ -785,6 +799,8 @@ impl Harness {
             self.json_calls.insert(self.next);
         }
         let count = if (call.tool == crate::jig::rows::GOAL_START_AT && crate::jig::call::number(&call, 11).is_some())
+            || crate::way::args::selects_ways(&call)
+            || crate::table::TOOLS[usize::from(call.tool)].name == b"way list"
             || crate::table::TOOLS[usize::from(call.tool)].name == b"change show"
             || crate::table::TOOLS[usize::from(call.tool)].name == b"landing history"
             || call.tool == crate::jig::rows::WORKER_LIST_AT

@@ -541,6 +541,11 @@ impl OneShot {
             }
         }
     }
+    fn waiting_for_ways(&mut self, until: Time, line: Box<[u8]>) {
+        // The root ends this wait at `until`; an act after it gets its usual allowance.
+        self.until = Some(until.saturating_add(limits::DEADLINE));
+        self.output.push(true, line);
+    }
     fn root_requests(&mut self) {
         while let Some(request) = self.requests.pop() {
             match request {
@@ -628,6 +633,7 @@ impl OneShot {
                     }
                     self.print(printed);
                 }
+                root::Request::WaitingForWays { until, line } => self.waiting_for_ways(until, line),
                 root::Request::Kept { line } => self.output.push(true, line),
                 root::Request::Progress { line } => {
                     // The first-repository act has answered and now owns a bounded

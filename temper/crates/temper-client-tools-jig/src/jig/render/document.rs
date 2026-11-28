@@ -355,6 +355,14 @@ fn task_with_specification(
             clock::deadline(wall, out);
         }
     }
+    if let (Some(way), Some(recipe)) = (&task.recipes, &task.recipe) {
+        out.put(b"\nway: ");
+        out.put(&way.name);
+        out.put(b" (");
+        out.put(&way.source);
+        out.put(b"), recipe: ");
+        out.put(recipe);
+    }
     placed_hold::text(task, me, out);
     if let Some(instructions) = &task.instructions {
         instruction_words::text(instructions, out);
@@ -725,7 +733,7 @@ pub(super) fn part(part: &jig_client::contract::ApplicationPart, out: &mut Text)
 mod act_answers;
 use act_answers::encode_answer;
 pub(super) use act_answers::reissued_json;
-pub(super) fn answer_json(answer: &jig_client::contract::Answer, out: &mut Encoder) {
+pub fn answer_json(answer: &jig_client::contract::Answer, out: &mut Encoder) {
     let mut budget = Cut { room: usize::MAX, left: 0, turn: None, subject: false, digest: None };
     encode_answer(answer, out, &mut budget);
 }
