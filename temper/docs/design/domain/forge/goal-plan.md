@@ -244,9 +244,11 @@ admits a change to a turn asks both.
 - **`"branch": "mine"`:** a goal's own landing asked through `change`
   (`change/README.md`, 1) is a prepared landing where the goal's hold
   says `goal`, whatever its branch holds; its words are the goal's.
-- **What lands, leaving out `.goal/`:** where the base doesn't hold the
-  goal's tip, the closer reads the comparison of the base's tip and the
-  goal's tip (`Read::Compare`) before it makes the land step. Where it
+- **What lands, leaving out `.goal/`:** for a goal whose hold says
+  `goal`, where the base doesn't hold the goal's tip, the closer reads
+  the comparison of the base's tip and the goal's tip (`Read::Compare`)
+  before it makes the land step; a goal whose hold says `project` or
+  `unrecorded` reads none, its `.goal/` landing as content. Where it
   is whole and names paths under `.goal/` alone, nothing of the goal
   lands: the land step is skipped, its plan is kept from the goal's tip
   (7), and the report's landing part reads `The landing: none, the
