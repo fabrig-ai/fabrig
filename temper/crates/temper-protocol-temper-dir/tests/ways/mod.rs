@@ -51,9 +51,7 @@ fn bare(name: &[u8], executor: Executor) -> Recipe {
     }
 }
 
-#[test]
-fn recipes_preserve_written_members_and_omissions() {
-    let source = br"headline = 'All members'
+const ALL_MEMBERS: &[u8] = br"headline = 'All members'
 line = 'An example of each executor.'
 start = 'lead'
 [tasks.lead]
@@ -92,7 +90,10 @@ tracked = false
 executor = 'gathering'
 gathers = 'lead'
 ";
-    let way = read_way(b"fast", source).expect("every W4 member reads");
+
+#[test]
+fn recipes_preserve_written_members_and_omissions() {
+    let way = read_way(b"fast", ALL_MEMBERS).expect("every W4 member reads");
     assert_eq!(way.name.as_ref(), b"fast");
     assert_eq!(way.headline.as_ref(), b"All members");
     assert_eq!(way.line.as_deref(), Some(b"An example of each executor.".as_slice()));
