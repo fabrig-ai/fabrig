@@ -53,16 +53,24 @@ fn bind_creation(
     event: &tasks::Event,
     checked: Option<&[tasks::Executor]>,
 ) -> Result<Box<[Option<tasks::CharterBinding>]>, tasks::Problem> {
-    let (tasks::Event::Make { batch, .. }
-    | tasks::Event::MakeResultFollowups { batch, .. }
-    | tasks::Event::Activation {
+    let (creator, origin, batch) = if let tasks::Event::Make { creator, maker, batch, .. } = event {
+        let origin = if maker.is_some() { tasks::RecipeOrigin::Party } else { tasks::RecipeOrigin::Delegate };
+        (*creator, origin, batch)
+    } else if let tasks::Event::MakeResultFollowups { proposer, batch, .. } = event {
+        (tasks::Party::Task(*proposer), tasks::RecipeOrigin::Delegate, batch)
+    } else if let tasks::Event::Activation {
+        task,
         end: tasks::End::FinishedWithFollowups { followups: tasks::ResultFollowups::Delegates(batch), .. },
         ..
-    }) = event
-    else {
+    } = event
+    {
+        (tasks::Party::Task(*task), tasks::RecipeOrigin::Delegate, batch)
+    } else {
         return Ok(Box::new([]));
     };
-    core.bind_batch(limits, batch, checked)
+    let bindings = core.bind_batch(limits, crate::settings::binding::creator_task(creator), batch, checked)?;
+    core.tasks.check_recipes(&limits.tasks, creator, origin, batch, None)?;
+    Ok(bindings)
 }
 
 fn not_offered(
@@ -164,6 +172,9 @@ pub(crate) fn route_connector_repair(
         reply_to: ReplyTo::new(core.internal(Internal::Repair { number: seed.number })),
         creator: tasks::Party::Deployment { project: seed.project },
         batch: Box::new([tasks::New {
+            recipe: None,
+            recipes: None,
+            symbols: Box::new([]),
             charter_scope: tasks::CharterScope::Project,
             deadline: jig_domain_tasks::Deadline::Named,
             label: 0,
@@ -208,6 +219,9 @@ pub(crate) fn route_person_task(
         reply_to: ReplyTo::new(core.internal(Internal::Repair { number: seed.number })),
         creator: tasks::Party::Deployment { project: jig_domain_people::DEPLOYMENT },
         batch: Box::new([tasks::New {
+            recipe: None,
+            recipes: None,
+            symbols: Box::new([]),
             charter_scope: tasks::CharterScope::Project,
             deadline: tasks::Deadline::Named,
             label: 0,

@@ -131,6 +131,9 @@ pub struct UnreadWords {
 /// A task page's header, overview, funding, authority and current held decision.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Task {
+    pub work: u64,
+    pub recipe: Option<Box<[u8]>>,
+    pub recipes: Option<WorkRecipes>,
     pub concluded: Option<tasks::Concluded>,
     pub talk: Option<tasks::Talk>,
     pub session: Option<tasks::Session>,
@@ -589,4 +592,12 @@ pub fn count_phase(counts: &mut PhaseCounts, phase: &tasks::Phase) {
         },
     };
     *count = count.checked_add(1).expect("census bounded by task limits");
+}
+
+/// The work root's currently retained recipe source.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WorkRecipes {
+    pub name: Box<[u8]>,
+    pub source: Box<[u8]>,
+    pub revision: u64,
 }

@@ -330,6 +330,8 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     crate::placed::ended(domain, env, number, out);
     crate::settings::release(domain, &ended);
     crate::project_charters::release(domain, &ended, out);
+    crate::recipes::end(domain, &ended, out);
+    ended.recipe_counts = Box::new([]);
     ended.settings.run = None;
     for subscription in &subscriptions {
         crate::subscriptions::release_timer(domain, *subscription);

@@ -19,12 +19,60 @@ pub(crate) enum Bound {
 }
 
 impl Core {
+    /// The current recipes of the work that contains this live task.
+    #[must_use]
+    pub fn work(&self, task: u64) -> Option<&tasks::Recipes> {
+        self.tasks.work(task)
+    }
+
     pub(crate) fn bind_charter(
         &self,
         limits: &Limits,
         project: u32,
         executor: tasks::Executor,
         scope: tasks::CharterScope,
+    ) -> Result<Option<tasks::CharterBinding>, BindingFault> {
+        self.bind_from_set(limits, project, executor, scope, self.project_charters(project))
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "binding reads the offered executor and its work recipe")]
+    pub(crate) fn bind_recipe_member(
+        &self,
+        limits: &Limits,
+        project: u32,
+        executor: tasks::Executor,
+        scope: tasks::CharterScope,
+        creator: Option<u64>,
+        recipe: Option<&[u8]>,
+        recipes: Option<&tasks::Recipes>,
+    ) -> Result<Option<tasks::CharterBinding>, BindingFault> {
+        let (work, revision) = match creator {
+            Some(creator) => (self.tasks.work(creator), self.tasks.work_charters(creator)),
+            None => (None, None),
+        };
+        let scope = if let (Some(recipes), Some(recipe)) = (work.or(recipes), recipe)
+            && let Some(recipe) = recipes.named(recipe)
+        {
+            match &recipe.template.executor {
+                tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Project(_) | tasks::RecipeCharter::Composed) => {
+                    return Err(BindingFault::NotOffered);
+                }
+                tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(_)) => tasks::CharterScope::Project,
+                tasks::RecipeExecutor::Procedure { .. } | tasks::RecipeExecutor::Person(_) => scope,
+            }
+        } else {
+            scope
+        };
+        self.bind_from_set(limits, project, executor, scope, revision.unwrap_or(self.project_charters(project)))
+    }
+
+    fn bind_from_set(
+        &self,
+        limits: &Limits,
+        project: u32,
+        executor: tasks::Executor,
+        scope: tasks::CharterScope,
+        revision: u64,
     ) -> Result<Option<tasks::CharterBinding>, BindingFault> {
         let number = match executor {
             tasks::Executor::Agent { charter } => charter,
@@ -33,7 +81,6 @@ impl Core {
             }
         };
         let requested = self.charter(number).ok_or(BindingFault::NotOffered)?;
-        let revision = self.project_charters(project);
         if scope == tasks::CharterScope::Deployment || revision == 0 {
             return Ok(None);
         }
@@ -52,6 +99,7 @@ impl Core {
     pub(crate) fn bind_batch(
         &self,
         limits: &Limits,
+        creator: Option<u64>,
         batch: &[tasks::New],
         checked: Option<&[tasks::Executor]>,
     ) -> Result<Box<[Option<tasks::CharterBinding>]>, tasks::Problem> {
@@ -61,7 +109,15 @@ impl Core {
         }
         let mut bindings = None;
         for (at, member) in batch.iter().enumerate() {
-            let Ok(binding) = self.bind_charter(limits, member.project, member.executor, member.charter_scope) else {
+            let Ok(binding) = self.bind_recipe_member(
+                limits,
+                member.project,
+                member.executor,
+                member.charter_scope,
+                creator,
+                member.recipe.as_deref(),
+                member.recipes.as_deref(),
+            ) else {
                 return Err(tasks::Problem::new(Some(member.number), tasks::Refusal::Executor));
             };
             let effective = executor(member.executor, binding.as_ref());
@@ -150,4 +206,12 @@ fn composed_bytes(
         .checked_add(len_u64(added.len()))?
         .checked_add(jig_domain_core_vocabulary::parts_owned_bytes(&words.parts)?)?
         .checked_add(jig_domain_core_vocabulary::parts_owned_bytes(parts)?)
+}
+
+#[must_use]
+pub(crate) const fn creator_task(creator: tasks::Party) -> Option<u64> {
+    match creator {
+        tasks::Party::Task(task) => Some(task),
+        tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
+    }
 }

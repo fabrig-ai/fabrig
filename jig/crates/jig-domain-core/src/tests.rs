@@ -935,6 +935,9 @@ fn make_task_ended_by(core: &mut Core, limits: &Limits, number: u64, ended_by: t
     let mut given = core.creating_authority(1, 1, people::Role::Owner, u32::MAX);
     given.budget.spend = 100;
     let row = tasks::New {
+        recipe: None,
+        recipes: None,
+        symbols: Box::new([]),
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 0,
@@ -1262,6 +1265,9 @@ fn new_row(core: &Core, number: u64, funder: tasks::Funder, tracked: Option<u32>
     };
     authority.budget.spend = budget;
     tasks::New {
+        recipe: None,
+        recipes: None,
+        symbols: Box::new([]),
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 0,

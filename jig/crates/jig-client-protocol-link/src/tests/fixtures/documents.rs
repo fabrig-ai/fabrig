@@ -59,6 +59,9 @@ pub fn task_record() -> w::Task {
 }
 pub fn task() -> c::Task {
     c::Task {
+        work: 0,
+        recipe: None,
+        recipes: None,
         tasks_left: 5,
         concluded: None,
         talk: None,

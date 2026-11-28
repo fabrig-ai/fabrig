@@ -236,6 +236,9 @@ pub fn task_llm() -> jig_domain_tasks::LlmChoice {
 pub fn task_creation(number: u64) -> jig_domain_tasks::New {
     use jig_domain_tasks::{Executor, Funder, Holding, New, Numbers};
     New {
+        recipe: None,
+        recipes: None,
+        symbols: Box::new([]),
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 7,
@@ -537,6 +540,8 @@ pub fn people_amendment() -> people::Amendment {
 #[must_use]
 pub fn people_member() -> people::Member {
     people::Member {
+        recipe: None,
+        recipes: None,
         symbols: Box::new([]),
         llm: None,
         deadline: jig_domain_people::Deadline::Named,

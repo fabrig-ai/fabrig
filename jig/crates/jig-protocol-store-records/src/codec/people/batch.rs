@@ -6,6 +6,10 @@ use super::policy::{authority_to_domain, authority_to_record};
 use super::{Box, List, Reader, count, domain, problem, wire};
 use wire::Record;
 pub(crate) fn member_to_record(member: &domain::Member, limits: &wire::Limits) -> Result<wire::Member, wire::Problem> {
+    // Application parts are synchronous and never become stored party asks.
+    if member.recipe.is_some() || member.recipes.is_some() {
+        return Err(wire::Problem { path: wire::paths::MEMBER_SYMBOLS, reason: skein_codec::Reason::Malformed });
+    }
     let mut symbols = List::with_capacity(limits.member_symbols);
     for symbol in &member.symbols {
         let value = mapped::symbol_to_record(symbol);
@@ -63,6 +67,8 @@ pub(crate) fn member_to_domain(member: wire::Member, limits: &wire::Limits) -> R
     }
 
     Ok(domain::Member {
+        recipe: None,
+        recipes: None,
         symbols: decoded_symbols.into_boxed(),
         llm: match llm {
             Some(value) => Some(mapped::llm_choice_to_domain(value)?),

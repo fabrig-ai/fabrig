@@ -147,6 +147,9 @@ pub fn hold() -> d::HoldPhaseLine {
 }
 pub fn task_with_hold() -> d::Task {
     d::Task {
+        work: 0,
+        recipe: None,
+        recipes: None,
         tasks_left: 5,
         concluded: None,
         talk: None,

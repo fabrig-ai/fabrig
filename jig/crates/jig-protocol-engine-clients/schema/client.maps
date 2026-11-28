@@ -512,6 +512,7 @@ record TaskSettings = d::TaskSettings
 record Talk = t::Talk { opened via s::wall, last via s::wall }
 record Session by hand
 record UnreadWords by hand
+record WorkRecipes by hand
 record Task by hand
 record Tasks by hand
 enum EndedGroup by hand

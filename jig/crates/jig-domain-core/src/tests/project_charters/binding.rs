@@ -1,5 +1,6 @@
 //! Creation checks and preparation use the held project charter (jig/docs/design/domain/engine/project-charters.md, 4–6).
 use super::*;
+use crate::documents::task_from_row;
 use crate::routing::run::parts::{offered_kinds, project_words, run_instructions};
 use crate::settings::{self as s, Overlay};
 use jig_domain_contract as contract;
@@ -22,6 +23,10 @@ fn fixture(resources: &[u16]) -> (Core, Env<Limits>) {
 }
 
 pub(in crate::tests) fn fixture_with_roles(resources: &[u16], roles: &[u32]) -> (Core, Env<Limits>) {
+    fixture_with_room(resources, roles, 2)
+}
+
+fn fixture_with_room(resources: &[u16], roles: &[u32], room: u32) -> (Core, Env<Limits>) {
     let mut cfg = config(17);
     let mut careful_model = scripted_model();
     careful_model.name = b"careful-model".as_slice().into();
@@ -52,6 +57,13 @@ pub(in crate::tests) fn fixture_with_roles(resources: &[u16], roles: &[u32]) -> 
     cfg.seed_projects = Box::new([cfg.seed_projects[0].clone(), project]);
     let mut limits = limits();
     limits.tasks.charters = 3;
+    limits.tasks.tasks = room;
+    limits.tasks.project_tasks = room;
+    limits.tasks.delegates = room.checked_sub(1).expect("fixture has a root slot");
+    if room > 2 {
+        limits.tasks.inbox_messages = 16;
+        limits.tasks.inbox_bytes = 1_024;
+    }
     limits.run_bytes = 4096;
     limits.authority.projects = 2;
     limits.authority.executors = 4;
@@ -110,6 +122,8 @@ fn maker(core: &Core, executor: Executor) -> tasks::New {
 fn delegate(core: &Core) -> Delegate {
     let row = member(core, CHILD, tasks::Funder::Task(PARENT));
     Delegate {
+        recipe: None,
+        recipes: None,
         charter_scope: row.charter_scope,
         executor: row.executor,
         spec: row.spec,
@@ -597,4 +611,200 @@ fn a_creation_waiting_for_holdings_uses_the_newest_set_only_for_the_same_executo
             }
         }
     }
+}
+
+fn recipe(name: &[u8], charter: u32, contract: tasks::Contract) -> tasks::Recipe {
+    tasks::Recipe {
+        name: name.into(),
+        template: tasks::RecipeTemplate {
+            executor: tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(charter)),
+            contract,
+            shallower: 1,
+            budget: tasks::TemplateBudget::Given,
+            deadline: tasks::TemplateDeadline::Given,
+            tracked: None,
+            flags: tasks::Flags::PLAIN,
+            label: 0,
+            grace: None,
+            llm: None,
+            resources: Box::new([]),
+            wake: None,
+        },
+        delegates: Box::new([]),
+        gathers: None,
+        parameters: Box::new([]),
+    }
+}
+
+fn work_recipes(start: tasks::Recipe, child: tasks::Recipe) -> tasks::Recipes {
+    let mut start = start;
+    start.delegates = Box::new([tasks::recipes::Edge { recipe: child.name.clone(), at_most: Some(2) }]);
+    tasks::Recipes {
+        name: b"sample".as_slice().into(),
+        source: b"opaque application source".as_slice().into(),
+        revision: 1,
+        parameters: Box::new([]),
+        recipes: Box::new([start, child]),
+    }
+}
+
+#[test]
+fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
+    let (mut core, mut env) = fixture(&[]);
+    env.limits.documents.executors = 4;
+    let mut out = step(
+        &mut core,
+        &env,
+        Event::Application {
+            reply_to: ReplyTo::new(Token::new(92)),
+            sign_in: 10,
+            key: [99; 16],
+            scope: people::ApplicationScope::Project(PROJECT),
+            connector: 1,
+            digest: [5; 32],
+            owner: Token::new(93),
+            carried: None,
+        },
+    );
+    let mut request = None;
+    while let Some(row) = out.pop() {
+        if let Request::Ask {
+            ask: Ask::Connector(contract::Ask::Requests(contract::requests::Ask::Decide { request: made, .. })),
+            ..
+        } = row
+        {
+            request = Some(made);
+        }
+    }
+    let request = request.expect("admitted application request");
+    let report = tasks::Contract::Report { words: 16 };
+    let recipes = work_recipes(recipe(b"start", 1, report.clone()), recipe(b"child", 2, report));
+    let mut member = fixtures::member(b"work", 20);
+    member.recipe = Some(b"start".as_slice().into());
+    member.recipes = Some(Box::new(recipes.clone()));
+    let out = step(
+        &mut core,
+        &env,
+        Event::ApplicationPart {
+            request,
+            ask: Box::new(people::Ask::Create { project: PROJECT, batch: Box::new([member]) }),
+        },
+    );
+    let Some(row) = core.tasks.task(CHILD) else { panic!("application did not create the work: {out:?}") };
+    assert_eq!((row.work, row.recipe.as_deref()), (CHILD, Some(b"start".as_slice())));
+    assert_eq!(core.work(CHILD), Some(&recipes));
+    let doc = task_from_row(&core, &env.limits, 1, row, env.wall).expect("party reads its work");
+    let metadata = doc.recipes.expect("work metadata");
+    assert_eq!((doc.work, doc.recipe), (CHILD, Some(b"start".as_slice().into())));
+    assert_eq!((metadata.name, metadata.source, metadata.revision), (recipes.name, recipes.source, recipes.revision));
+}
+
+#[test]
+fn a_works_children_bind_its_held_set_until_the_work_moves() {
+    let (mut core, mut env) = fixture_with_room(&[], &[0, 1, PROJECT], 4);
+    env.limits.tasks.tree_tasks = 8;
+    take(&mut core, &env, REVISION, b"careful", PROJECT_WORDS);
+    let mut root = maker(&core, Executor::Agent { charter: 1 });
+    let child_contract = delegate(&core).contract;
+    let mut recipes = work_recipes(recipe(b"start", 1, root.contract.clone()), recipe(b"child", 2, child_contract));
+    root.recipe = Some(b"start".as_slice().into());
+    root.recipes = Some(Box::new(recipes.clone()));
+    parent(&mut core, &env, root);
+    take(&mut core, &env, NEXT_SET, NAME, b"next words");
+    core.proofs.insert(PARENT, RunProof::claimed(PARENT, 1, 1, None, fleet::HostKind::Worker)).unwrap();
+    let mut delegate = delegate(&core);
+    delegate.recipe = Some(b"child".as_slice().into());
+    let out = step(
+        &mut core,
+        &env,
+        Event::Delegate { to: ReplyTo::new(Token::new(73)), key: KEY, batch: Box::new([delegate]) },
+    );
+    let Some(row) = core.tasks.task(CHILD) else { panic!("child refused: {out:?}") };
+    assert_eq!((row.work, row.charters, row.executor), (PARENT, REVISION, CAREFUL));
+    let ordinary = member(&core, 3, PERIOD);
+    let out = make(&mut core, &env, ordinary);
+    let Some(row) = core.tasks.task(3) else { panic!("non-work task refused: {out:?}") };
+    assert_eq!((row.work, row.charters, row.executor), (0, NEXT_SET, REQUESTED));
+
+    recipes.revision = 2;
+    let mut out = step(&mut core, &env, Event::MoveRecipes { root: PARENT, recipes: Box::new(recipes) });
+    let mut moved = false;
+    while let Some(request) = out.pop() {
+        if let Request::Now(now) = request
+            && let Now::RecipesMoved { root, result } = *now
+        {
+            assert_eq!((root, result), (PARENT, Ok(2)));
+            moved = true;
+        }
+    }
+    assert!(moved);
+    assert_eq!(core.tasks.task(PARENT).unwrap().charters, REVISION);
+    assert_eq!(core.tasks.work_charters(PARENT), Some(NEXT_SET));
+    let mut next = member(&core, 4, tasks::Funder::Task(PARENT));
+    next.recipe = Some(b"child".as_slice().into());
+    let out = step(
+        &mut core,
+        &env,
+        Event::Tasks(tasks::Event::Make {
+            creator: tasks::Party::Task(PARENT),
+            maker: None,
+            places: Box::new([]),
+            reads_project: false,
+            reply_to: ReplyTo::new(Token::new(521)),
+            batch: Box::new([next]),
+        }),
+    );
+    let Some(row) = core.tasks.task(4) else { panic!("new recipe child refused: {out:?}") };
+    assert_eq!((row.work, row.charters, row.executor), (PARENT, NEXT_SET, REQUESTED));
+}
+
+#[test]
+fn a_run_delegate_asks_the_connector_for_its_recipe_symbols() {
+    let (mut core, env) = fixture(&[1]);
+    let mut root = maker(&core, Executor::Agent { charter: 1 });
+    let mut member = delegate(&core);
+    let mut child = recipe(b"child", 2, member.contract.clone());
+    child.template.resources = Box::new([tasks::Symbol { connector: 1, symbol: 9 }]);
+    root.recipe = Some(b"start".as_slice().into());
+    root.recipes = Some(Box::new(work_recipes(recipe(b"start", 1, root.contract.clone()), child)));
+    parent(&mut core, &env, root);
+    core.proofs.insert(PARENT, RunProof::claimed(PARENT, 1, 1, None, fleet::HostKind::Worker)).unwrap();
+    member.recipe = Some(b"child".as_slice().into());
+    let mut out = step(
+        &mut core,
+        &env,
+        Event::Delegate { to: ReplyTo::new(Token::new(73)), key: KEY, batch: Box::new([member]) },
+    );
+    let mut observed = false;
+    while let Some(output) = out.pop() {
+        if let Request::Ask {
+            connector: 1,
+            ask: Ask::Connector(contract::Ask::Resources(contract::resources::Ask::DelegateHoldings { members, .. })),
+        } = output
+        {
+            assert_eq!(&*members[0].symbols, &[9]);
+            observed = true;
+        }
+    }
+    assert!(observed, "the delegation asks its connector");
+}
+
+#[test]
+fn proposal_admission_checks_the_work_edge_after_a_move() {
+    let (mut core, env) = fixture(&[]);
+    let mut root = maker(&core, Executor::Agent { charter: 1 });
+    let mut child = member(&core, CHILD, tasks::Funder::Task(PARENT));
+    let mut set = work_recipes(recipe(b"start", 1, root.contract.clone()), recipe(b"child", 2, child.contract.clone()));
+    root.recipe = Some(b"start".as_slice().into());
+    root.recipes = Some(Box::new(set.clone()));
+    parent(&mut core, &env, root);
+    child.recipe = Some(b"child".as_slice().into());
+    let proposed = tasks::ProposalAction::Batch(Box::new([child]));
+    assert_eq!(core.check_proposal_recipes(&env.limits, PARENT, &proposed), Ok(()));
+    set.revision = 2;
+    set.recipes[0].delegates = Box::new([]);
+    drop(step(&mut core, &env, Event::MoveRecipes { root: PARENT, recipes: Box::new(set) }));
+    let problem = core.check_proposal_recipes(&env.limits, PARENT, &proposed).unwrap_err();
+    assert_eq!(&*problem.words(), b"Work sample, creator recipe start, requested recipe child: no such edge");
+    assert!(core.tasks.task(CHILD).is_none());
 }

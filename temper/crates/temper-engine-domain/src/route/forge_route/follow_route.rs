@@ -514,6 +514,8 @@ fn person(
     append(&mut words, b"): ");
     append(&mut words, &question.words);
     Some(super::super::Delegate {
+        recipe: None,
+        recipes: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         executor: tasks::Executor::Person(tasks::PersonAddress::Person(owner)),
         spec: tasks::Spec {

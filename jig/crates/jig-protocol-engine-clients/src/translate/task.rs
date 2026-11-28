@@ -259,6 +259,16 @@ pub fn document(value: &d::Task, models: &[crate::Model], limits: &w::Limits) ->
         owner::subscriptions(&value.subscriptions, limits.subscriptions_entries.min(w::CEILINGS.subscriptions_entries));
     let cut = value.cut || subscriptions.entries.len() < value.subscriptions.len();
     Ok(w::Task {
+        work: value.work,
+        recipe: value.recipe.clone(),
+        recipes: match &value.recipes {
+            Some(recipes) => Some(w::WorkRecipes {
+                name: recipes.name.clone(),
+                source: recipes.source.clone(),
+                revision: recipes.revision,
+            }),
+            None => None,
+        },
         concluded: match value.concluded {
             Some(value) => Some(mapped::concluded_to_record(&value)),
             None => None,

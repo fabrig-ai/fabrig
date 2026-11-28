@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 17;
 pub const LAYOUT: [u8; 32] = [
-    0xd3, 0xf4, 0x8c, 0x26, 0x0e, 0x75, 0x46, 0xdc, 0x3a, 0x08, 0x96, 0x36, 0xb4, 0x62, 0x34, 0xc3, 0x5c, 0x6c, 0x6d,
-    0x53, 0xc3, 0x9b, 0x76, 0xe2, 0x1d, 0x48, 0xb7, 0x38, 0xde, 0x1d, 0xc2, 0xa7,
+    0x54, 0xaa, 0x1f, 0x98, 0x37, 0x2d, 0x9c, 0x50, 0x30, 0xe3, 0xa8, 0x77, 0x16, 0x60, 0x0c, 0x5c, 0x1a, 0x12, 0xb0,
+    0x2e, 0x26, 0xc7, 0xbd, 0x5f, 0x43, 0x77, 0x9d, 0xa4, 0x6e, 0x06, 0xf3, 0x3f,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -103,6 +103,7 @@ pub struct Limits {
     pub refusal_circle_tasks: u32,
     pub refusal_live_tasks_tasks: u32,
     pub refusal_kept_pending: u32,
+    pub refusal_recipe_words: u32,
     pub refusal_judged_why: u32,
     pub outcome_account_sign_in_started_address: u32,
     pub account_host_failure_name: u32,
@@ -201,6 +202,7 @@ pub const CEILINGS: Limits = Limits {
     refusal_circle_tasks: 32,
     refusal_live_tasks_tasks: 32,
     refusal_kept_pending: 64,
+    refusal_recipe_words: 256,
     refusal_judged_why: 8_192,
     outcome_account_sign_in_started_address: 2_048,
     account_host_failure_name: 4_096,
@@ -299,6 +301,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "refusal_circle_tasks",
     "refusal_live_tasks_tasks",
     "refusal_kept_pending",
+    "refusal_recipe_words",
     "refusal_judged_why",
     "outcome_account_sign_in_started_address",
     "account_host_failure_name",
@@ -400,6 +403,7 @@ impl Limits {
             self.refusal_circle_tasks,
             self.refusal_live_tasks_tasks,
             self.refusal_kept_pending,
+            self.refusal_recipe_words,
             self.refusal_judged_why,
             self.outcome_account_sign_in_started_address,
             self.account_host_failure_name,
@@ -502,6 +506,7 @@ impl Limits {
             refusal_circle_tasks: self.refusal_circle_tasks.min(most),
             refusal_live_tasks_tasks: self.refusal_live_tasks_tasks.min(most),
             refusal_kept_pending: self.refusal_kept_pending.min(most),
+            refusal_recipe_words: self.refusal_recipe_words.min(most),
             refusal_judged_why: self.refusal_judged_why.min(most),
             outcome_account_sign_in_started_address: self.outcome_account_sign_in_started_address.min(most),
             account_host_failure_name: self.account_host_failure_name.min(most),
@@ -602,6 +607,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::REFUSAL_CIRCLE_TASKS,
     paths::REFUSAL_LIVE_TASKS_TASKS,
     paths::REFUSAL_KEPT_PENDING,
+    paths::REFUSAL_RECIPE_WORDS,
     paths::REFUSAL_JUDGED_WHY,
     paths::OUTCOME_ACCOUNT_SIGN_IN_STARTED_ADDRESS,
     paths::ACCOUNT_HOST_FAILURE_NAME,
@@ -1381,6 +1387,8 @@ pub mod paths {
     pub const ACCOUNT_MOVE_WHY_TAG: Path = Path::new("AccountMoveWhy (tag)");
     pub const REFUSAL_ACCOUNT_MOVE_WHY: Path = Path::new("RefusalAccountMove.why");
     pub const REFUSAL_ACCOUNT_MOVE_TAIL: Path = Path::new("RefusalAccountMove (tail)");
+    pub const REFUSAL_RECIPE_WORDS: Path = Path::new("RefusalRecipe.words");
+    pub const REFUSAL_RECIPE_TAIL: Path = Path::new("RefusalRecipe (tail)");
     pub const REFUSAL_JUDGED_AT: Path = Path::new("RefusalJudged.at");
     pub const REFUSAL_JUDGED_SETTING: Path = Path::new("RefusalJudged.setting");
     pub const REFUSAL_JUDGED_WHY: Path = Path::new("RefusalJudged.why");
@@ -18410,6 +18418,56 @@ impl Record for RefusalAccountMove {
     }
 }
 
+// Type: RefusalRecipe.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RefusalRecipe {
+    pub words: Box<[u8]>,
+}
+
+// Record: RefusalRecipe.
+impl RefusalRecipe {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, refusal_recipe_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for RefusalRecipe {
+    type Limits = Limits;
+    const TAIL: Path = paths::REFUSAL_RECIPE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusalRecipe")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusalRecipe")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.refusal_recipe_words.min(CEILINGS.refusal_recipe_words) }, &self.words, limits, out, paths::REFUSAL_RECIPE_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            words: field::read(field::Bytes { limit: limits.refusal_recipe_words.min(CEILINGS.refusal_recipe_words) }, limits, reader, paths::REFUSAL_RECIPE_WORDS)?,
+        })
+    }
+}
+
 // Type: RefusalJudged.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct RefusalJudged {
@@ -18716,6 +18774,7 @@ pub enum Refusal {
     Concluded(RefusalConcluded),
     Unlinked(RefusalUnlinked),
     QuestionAnswered(RefusalQuestionAnswered),
+    Recipe(RefusalRecipe),
 }
 
 // Record: Refusal.
@@ -18755,7 +18814,8 @@ impl Refusal {
         skein_codec::bounds::Node::Named("RefusalConcluded"),
         skein_codec::bounds::Node::Named("RefusalUnlinked"),
         skein_codec::bounds::Node::Named("RefusalQuestionAnswered"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33] },
+        skein_codec::bounds::Node::Named("RefusalRecipe"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -18819,6 +18879,7 @@ impl Record for Refusal {
             Self::Concluded(value) => { field::put(out, &[31], paths::REFUSAL_TAG)?; value.write(limits, out) },
             Self::Unlinked(value) => { field::put(out, &[32], paths::REFUSAL_TAG)?; value.write(limits, out) },
             Self::QuestionAnswered(value) => { field::put(out, &[33], paths::REFUSAL_TAG)?; value.write(limits, out) },
+            Self::Recipe(value) => { field::put(out, &[34], paths::REFUSAL_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -18859,7 +18920,8 @@ impl Record for Refusal {
             31 => Ok(Self::Concluded(RefusalConcluded::read(limits, reader)?)),
             32 => Ok(Self::Unlinked(RefusalUnlinked::read(limits, reader)?)),
             33 => Ok(Self::QuestionAnswered(RefusalQuestionAnswered::read(limits, reader)?)),
-            34..=u8::MAX => Err(Problem { path: paths::REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            34 => Ok(Self::Recipe(RefusalRecipe::read(limits, reader)?)),
+            35..=u8::MAX => Err(Problem { path: paths::REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -22954,6 +23016,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RefusalMoved", nodes: RefusalMoved::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalNotWellFormed", nodes: RefusalNotWellFormed::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalQuestionAnswered", nodes: RefusalQuestionAnswered::SHAPE },
+    skein_codec::bounds::Declaration { name: "RefusalRecipe", nodes: RefusalRecipe::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalRole", nodes: RefusalRole::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalSignInRedirect", nodes: RefusalSignInRedirect::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalStale", nodes: RefusalStale::SHAPE },
@@ -23106,6 +23169,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.refusal_circle_tasks,
     CEILINGS.refusal_live_tasks_tasks,
     CEILINGS.refusal_kept_pending,
+    CEILINGS.refusal_recipe_words,
     CEILINGS.refusal_judged_why,
     CEILINGS.outcome_account_sign_in_started_address,
     CEILINGS.account_host_failure_name,

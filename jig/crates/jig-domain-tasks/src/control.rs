@@ -1325,8 +1325,13 @@ pub(crate) fn check_cancel(
     cancel: Cancel,
 ) -> Result<CancelPlan, Box<crate::Problem>> {
     let Cancel { task: number, reason, grace, message } = cancel;
-    let mut problem =
-        Box::new(crate::Problem { task: Some(number), why: Refusal::Read, blocked_by: None, capacity: None });
+    let mut problem = Box::new(crate::Problem {
+        task: Some(number),
+        why: Refusal::Read,
+        blocked_by: None,
+        recipe: None,
+        capacity: None,
+    });
     if grace.is_some() != message.is_some() {
         return Err(problem);
     }

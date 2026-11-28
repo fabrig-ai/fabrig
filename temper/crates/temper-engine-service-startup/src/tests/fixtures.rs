@@ -145,6 +145,8 @@ pub fn parse_engine(bytes: &[u8]) -> jig_protocol_config::Engine {
 pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
     use jig_domain_people as people;
     people::Member {
+        recipe: None,
+        recipes: None,
         symbols: Box::new([]),
         executor: people::TaskExecutor::Agent { charter: 1 },
         words: words.into(),

@@ -424,6 +424,7 @@ fn withdrawing_an_unknown_proposal_is_refused_unknown() {
             task: Some(REQUESTER),
             why: jig_domain_tasks::Refusal::Unknown,
             blocked_by: None,
+            recipe: None,
             capacity: None,
         })
     );

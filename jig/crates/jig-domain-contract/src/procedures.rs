@@ -25,6 +25,8 @@ pub enum Dependency {
 /// One proposed direct child before the core supplies its number and funder.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Delegate {
+    pub recipe: Option<crate::recipes::Name>,
+    pub recipes: Option<Box<crate::recipes::Recipes>>,
     pub executor: Executor,
     pub charter_scope: crate::ops::CharterScope,
     pub spec: Spec,

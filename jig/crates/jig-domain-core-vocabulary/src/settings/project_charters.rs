@@ -95,10 +95,10 @@ fn named(name: &[u8]) -> Box<[u8]> {
     Box::from(name.get(..usize_of(NAME_BYTES)).unwrap_or(name))
 }
 
-/// One row per live agent's set plus the newest set of each project.
+/// One row per live agent and per live work's set, plus each project's newest.
 #[must_use]
 pub fn capacity(limits: &Limits) -> Option<u32> {
-    limits.tasks.tasks.checked_add(limits.authority.projects)
+    limits.tasks.tasks.checked_mul(2)?.checked_add(limits.authority.projects)
 }
 
 /// The retained sets at their entrance bounds (excluding the child indexes).

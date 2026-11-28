@@ -243,6 +243,9 @@ pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
     use jig_domain_tasks as tasks;
     use skein_lib::Wall;
     tasks::TaskRecord {
+        work: 0,
+        recipe: None,
+        recipe_counts: Box::new([]),
         concluded: None,
         session: None,
         talk: None,
@@ -1352,6 +1355,8 @@ pub use forge::{ForgeFace, hook};
 pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
     use jig_domain_people as people;
     people::Member {
+        recipe: None,
+        recipes: None,
         symbols: Box::new([]),
         executor: people::TaskExecutor::Agent { charter: 1 },
         words: words.into(),

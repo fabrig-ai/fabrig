@@ -263,6 +263,8 @@ pub(crate) fn creating(core: &Core, limits: &Limits, party: u64, project: u32) -
 pub(crate) fn member(words: &[u8], spend: u64) -> jig_domain_people::Member {
     use jig_domain_people as people;
     people::Member {
+        recipe: None,
+        recipes: None,
         symbols: Box::new([]),
         llm: None,
         deadline: jig_domain_people::Deadline::Named,

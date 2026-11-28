@@ -4321,6 +4321,9 @@ fn base_task(number: u64, title: &str) -> c::Task {
         deadline: None,
     };
     c::Task {
+        work: 0,
+        recipe: None,
+        recipes: None,
         tasks_left: 0,
         concluded: None,
         talk: None,

@@ -42,6 +42,8 @@ pub fn member(world: &mut crate::World) -> u64 {
 pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
     use jig_domain_people as people;
     people::Member {
+        recipe: None,
+        recipes: None,
         symbols: Box::new([]),
         llm: None,
         deadline: jig_domain_people::Deadline::Named,

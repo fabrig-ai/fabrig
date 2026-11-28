@@ -659,3 +659,78 @@ fn old_stop_compound_and_leave_answers_open_with_the_default_reason() {
     opened(&disk.open(&mut current), true);
     assert_eq!(restore(&mut disk, &mut current, Restore::Jig(Box::new([RestoreRange::People]))), rows);
 }
+
+#[test]
+fn earlier_task_parts_default_to_no_work_and_current_parts_keep_the_work() {
+    let family = crate::STORE_FAMILIES.iter().find(|family| family.name == "jig-store-tasks").unwrap();
+    let previous = TEXTS.iter().find(|(name, _)| *name == family.name).unwrap().1;
+    let current = schema::parse(family.current.as_bytes()).unwrap();
+    let old = schema::parse(previous.as_bytes()).unwrap();
+    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
+    let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
+    let mut row = fixtures::task_record();
+    row.proposal = None;
+    row.recurring = None;
+    let Record::Tasks(cold) = fixtures::cold_task(&row) else { panic!("cold task fixture") };
+    let hot = tasks::Stored::Live(Box::new(row.clone()));
+    let mut parts = Vec::new();
+    for (variant, part) in [(b"live_hot".as_slice(), hot), (b"live_cold".as_slice(), cold)] {
+        let from = current.root(b"Row", Some(variant)).unwrap();
+        let before = old.root(b"Row", Some(variant)).unwrap();
+        let downgrade = Plan::between(Mode::Keep, &current, from, &[], &old, before, &[]).unwrap();
+        let upgrade = Plan::derive(&old, before, &[], &current, from, &[]).unwrap();
+        let now = codec::tasks::encode(&part, &limits, &names).unwrap();
+        let old_bytes = convert_question_layout(&downgrade, &now);
+        parts.push(convert_question_layout(&upgrade, &old_bytes));
+    }
+    let restored = codec::tasks::decode_live(&parts[0], &parts[1], &limits, &names).unwrap();
+    let tasks::Stored::Live(restored) = restored else { panic!("live task") };
+    assert_eq!((restored.work, &restored.recipe), (0, &None));
+
+    let name: Box<[u8]> = b"start".as_slice().into();
+    row.work = row.number;
+    row.recipe = Some(name.clone());
+    row.recipe_counts = Box::new([tasks::RecipeCount { recipe: name.clone(), made: 1 }]);
+    let recipes = Box::new(tasks::Recipes {
+        name: b"sample".as_slice().into(),
+        source: Box::new([255, 0]),
+        revision: 7,
+        parameters: Box::new([]),
+        recipes: Box::new([tasks::Recipe {
+            name,
+            delegates: Box::new([]),
+            gathers: None,
+            parameters: Box::new([]),
+            template: tasks::RecipeTemplate {
+                executor: tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(1)),
+                contract: tasks::Contract::Report { words: 1 },
+                shallower: 1,
+                budget: tasks::TemplateBudget::Given,
+                deadline: tasks::TemplateDeadline::Given,
+                tracked: None,
+                flags: tasks::Flags::PLAIN,
+                label: 2,
+                grace: None,
+                llm: None,
+                resources: Box::new([tasks::Symbol { connector: 1, symbol: 2 }]),
+                wake: Some(tasks::WakePolicy::DEFAULT),
+            },
+        }]),
+    });
+    let work = tasks::Stored::Work(Box::new(tasks::WorkRecord {
+        root: row.work,
+        project: row.project,
+        charters: 8,
+        start: row.recipe.clone().unwrap(),
+        recipes,
+    }));
+    let bytes = codec::tasks::encode(&work, &limits, &names).unwrap();
+    assert_eq!(codec::tasks::decode(&bytes, &limits, &names).unwrap(), work);
+    let Record::Tasks(cold) = fixtures::cold_task(&row) else { panic!("cold task fixture") };
+    let cold = codec::tasks::encode(&cold, &limits, &names).unwrap();
+    let hot = codec::tasks::encode(&tasks::Stored::Live(Box::new(row.clone())), &limits, &names).unwrap();
+    let restored = codec::tasks::decode_live(&hot, &cold, &limits, &names).unwrap();
+    let tasks::Stored::Live(restored) = restored else { panic!("live task") };
+    assert_eq!((restored.work, restored.recipe), (row.work, row.recipe));
+    assert_eq!(restored.recipe_counts, row.recipe_counts);
+}

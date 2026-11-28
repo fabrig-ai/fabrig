@@ -245,6 +245,9 @@ fn turn_root() -> (Domain, Env<Limits>) {
             reply_to: ReplyTo::new(Token::new(3)),
             creator: tasks::Party::Deployment { project: 1 },
             batch: Box::new([tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
                 charter_scope: tasks::CharterScope::Project,
                 number: 1,
                 project: 1,

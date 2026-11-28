@@ -249,6 +249,7 @@ impl Referee {
                                 | tasks::Stored::Ended(_)
                                 | tasks::Stored::Summary(_)
                                 | tasks::Stored::Retention(_)
+                                | tasks::Stored::Work(_)
                                 | tasks::Stored::LiveCold { .. }
                                 | tasks::Stored::Stub(_)
                                 | tasks::Stored::Ledger(_)

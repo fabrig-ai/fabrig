@@ -1016,6 +1016,9 @@ pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<O
             key: 1,
             overlap: tasks::RecurringOverlap::Skip,
             batch: Box::new([tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
                 charter_scope: tasks::CharterScope::Project,
                 deadline: jig_domain_tasks::Deadline::Named,
                 label: 0,

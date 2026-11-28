@@ -157,6 +157,8 @@ impl Walking {
                         };
                         self.delegated = true;
                         let delegate = core::Delegate {
+                            recipe: None,
+                            recipes: None,
                             charter_scope: jig_domain_tasks::CharterScope::Project,
                             deadline: jig_domain_tasks::Deadline::Named,
                             label: 0,

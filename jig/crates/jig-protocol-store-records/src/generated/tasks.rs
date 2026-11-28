@@ -1102,6 +1102,442 @@ pub fn charter_scope_to_domain(record: crate::tasks_v13::CharterScope) -> jig_do
 }
 
 #[must_use]
+pub fn recipe_charter_to_record(value: &jig_domain_tasks::RecipeCharter) -> crate::tasks_v13::RecipeCharter {
+    match value {
+        jig_domain_tasks::RecipeCharter::Deployment(held) => crate::tasks_v13::RecipeCharter::Deployment(crate::tasks_v13::RecipeDeployment { value: *held }),
+        jig_domain_tasks::RecipeCharter::Project(held) => crate::tasks_v13::RecipeCharter::Project(crate::tasks_v13::RecipeProject { value: held.clone() }),
+        jig_domain_tasks::RecipeCharter::Composed => crate::tasks_v13::RecipeCharter::Composed,
+    }
+}
+
+#[must_use]
+pub fn recipe_charter_to_domain(record: crate::tasks_v13::RecipeCharter) -> jig_domain_tasks::RecipeCharter {
+    match record {
+        crate::tasks_v13::RecipeCharter::Deployment(held) => jig_domain_tasks::RecipeCharter::Deployment({
+            let crate::tasks_v13::RecipeDeployment { value: held } = held;
+            held
+        }),
+        crate::tasks_v13::RecipeCharter::Project(held) => jig_domain_tasks::RecipeCharter::Project({
+            let crate::tasks_v13::RecipeProject { value: held } = held;
+            held
+        }),
+        crate::tasks_v13::RecipeCharter::Composed => jig_domain_tasks::RecipeCharter::Composed,
+    }
+}
+
+#[must_use]
+pub fn recipe_executor_to_record(value: &jig_domain_tasks::RecipeExecutor) -> crate::tasks_v13::RecipeExecutor {
+    match value {
+        jig_domain_tasks::RecipeExecutor::Agent(held) => crate::tasks_v13::RecipeExecutor::Agent(crate::tasks_v13::RecipeAgent { value: recipe_charter_to_record(held) }),
+        jig_domain_tasks::RecipeExecutor::Procedure { connector: field_000000, code: field_000001 } => crate::tasks_v13::RecipeExecutor::Procedure(crate::tasks_v13::Procedure {
+            connector: *field_000000,
+            code: *field_000001
+        }),
+        jig_domain_tasks::RecipeExecutor::Person(held) => crate::tasks_v13::RecipeExecutor::Person(crate::tasks_v13::PersonExecutor { address: person_address_to_record(held) }),
+    }
+}
+
+#[must_use]
+pub fn recipe_executor_to_domain(record: crate::tasks_v13::RecipeExecutor) -> jig_domain_tasks::RecipeExecutor {
+    match record {
+        crate::tasks_v13::RecipeExecutor::Agent(held) => jig_domain_tasks::RecipeExecutor::Agent({
+            let crate::tasks_v13::RecipeAgent { value: held } = held;
+            recipe_charter_to_domain(held)
+        }),
+        crate::tasks_v13::RecipeExecutor::Procedure(held) => {
+            let crate::tasks_v13::Procedure { connector: field_000000, code: field_000001 } = held;
+            jig_domain_tasks::RecipeExecutor::Procedure {
+                connector: field_000000,
+                code: field_000001
+            }
+        },
+        crate::tasks_v13::RecipeExecutor::Person(held) => jig_domain_tasks::RecipeExecutor::Person({
+            let crate::tasks_v13::PersonExecutor { address: held } = held;
+            person_address_to_domain(held)
+        }),
+    }
+}
+
+#[must_use]
+pub fn recipe_budget_to_record(value: &jig_domain_tasks::TemplateBudget) -> crate::tasks_v13::RecipeBudget {
+    match value {
+        jig_domain_tasks::TemplateBudget::Amount(held) => crate::tasks_v13::RecipeBudget::Amount(crate::tasks_v13::RecipeAmount { value: *held }),
+        jig_domain_tasks::TemplateBudget::AsAllowed { cap: field_000000 } => crate::tasks_v13::RecipeBudget::AsAllowed(crate::tasks_v13::RecipeAllowance {
+            cap: match field_000000 {
+                Some(item) => {
+                    let converted = *item;
+                    Some(converted)
+                }
+                None => None,
+            }
+        }),
+        jig_domain_tasks::TemplateBudget::Given => crate::tasks_v13::RecipeBudget::Given,
+    }
+}
+
+#[must_use]
+pub fn recipe_budget_to_domain(record: crate::tasks_v13::RecipeBudget) -> jig_domain_tasks::TemplateBudget {
+    match record {
+        crate::tasks_v13::RecipeBudget::Amount(held) => jig_domain_tasks::TemplateBudget::Amount({
+            let crate::tasks_v13::RecipeAmount { value: held } = held;
+            held
+        }),
+        crate::tasks_v13::RecipeBudget::AsAllowed(held) => {
+            let crate::tasks_v13::RecipeAllowance { cap: field_000000 } = held;
+            jig_domain_tasks::TemplateBudget::AsAllowed {
+                cap: match field_000000 {
+                    Some(item) => {
+                        let converted = item;
+                        Some(converted)
+                    }
+                    None => None,
+                }
+            }
+        },
+        crate::tasks_v13::RecipeBudget::Given => jig_domain_tasks::TemplateBudget::Given,
+    }
+}
+
+#[must_use]
+pub fn recipe_deadline_to_record(value: &jig_domain_tasks::TemplateDeadline) -> crate::tasks_v13::RecipeDeadline {
+    match value {
+        jig_domain_tasks::TemplateDeadline::None => crate::tasks_v13::RecipeDeadline::None,
+        jig_domain_tasks::TemplateDeadline::Span(held) => crate::tasks_v13::RecipeDeadline::Span(crate::tasks_v13::DeadlineSpan { value: *held }),
+        jig_domain_tasks::TemplateDeadline::Given => crate::tasks_v13::RecipeDeadline::Given,
+    }
+}
+
+#[must_use]
+pub fn recipe_deadline_to_domain(record: crate::tasks_v13::RecipeDeadline) -> jig_domain_tasks::TemplateDeadline {
+    match record {
+        crate::tasks_v13::RecipeDeadline::None => jig_domain_tasks::TemplateDeadline::None,
+        crate::tasks_v13::RecipeDeadline::Span(held) => jig_domain_tasks::TemplateDeadline::Span({
+            let crate::tasks_v13::DeadlineSpan { value: held } = held;
+            held
+        }),
+        crate::tasks_v13::RecipeDeadline::Given => jig_domain_tasks::TemplateDeadline::Given,
+    }
+}
+
+#[must_use]
+pub fn recipe_symbol_to_record(value: &jig_domain_tasks::Symbol) -> crate::tasks_v13::RecipeSymbol {
+    let jig_domain_tasks::Symbol { connector: field_000000, symbol: field_000001 } = value;
+    crate::tasks_v13::RecipeSymbol {
+        connector: *field_000000,
+        symbol: *field_000001
+    }
+}
+
+#[must_use]
+pub fn recipe_symbol_to_domain(record: crate::tasks_v13::RecipeSymbol) -> jig_domain_tasks::Symbol {
+    let crate::tasks_v13::RecipeSymbol { connector: field_000000, symbol: field_000001 } = record;
+    jig_domain_tasks::Symbol {
+        connector: field_000000,
+        symbol: field_000001
+    }
+}
+
+pub fn recipe_template_to_record(value: &jig_domain_tasks::RecipeTemplate, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::RecipeTemplate, crate::tasks_v13::Problem> {
+    let jig_domain_tasks::RecipeTemplate { executor: field_000000, contract: field_000001, shallower: field_000002, budget: field_000003, deadline: field_000004, tracked: field_000005, flags: field_000006, label: field_000007, grace: field_000008, llm: field_000009, resources: field_000010, wake: field_000011 } = value;
+    Ok(crate::tasks_v13::RecipeTemplate {
+        executor: recipe_executor_to_record(field_000000),
+        contract: crate::codec::tasks::contract_to_record(field_000001, context)?,
+        shallower: *field_000002,
+        budget: recipe_budget_to_record(field_000003),
+        deadline: recipe_deadline_to_record(field_000004),
+        tracked: match field_000005 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        flags: flags_to_record(field_000006),
+        label: *field_000007,
+        grace: match field_000008 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        llm: match field_000009 {
+            Some(item) => {
+                let converted = llm_choice_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        },
+        resources: {
+            let source = field_000010;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::RECIPE_TEMPLATE_RESOURCES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = recipe_symbol_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        wake: match field_000011 {
+            Some(item) => {
+                let converted = wake_policy_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+pub fn recipe_template_to_domain(record: crate::tasks_v13::RecipeTemplate, context: &crate::codec::tasks::Context) -> Result<jig_domain_tasks::RecipeTemplate, crate::tasks_v13::Problem> {
+    let crate::tasks_v13::RecipeTemplate { executor: field_000000, contract: field_000001, shallower: field_000002, budget: field_000003, deadline: field_000004, tracked: field_000005, flags: field_000006, label: field_000007, grace: field_000008, llm: field_000009, resources: field_000010, wake: field_000011 } = record;
+    Ok(jig_domain_tasks::RecipeTemplate {
+        executor: recipe_executor_to_domain(field_000000),
+        contract: crate::codec::tasks::contract_to_domain(field_000001, context)?,
+        shallower: field_000002,
+        budget: recipe_budget_to_domain(field_000003),
+        deadline: recipe_deadline_to_domain(field_000004),
+        tracked: match field_000005 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        flags: flags_to_domain(field_000006),
+        label: field_000007,
+        grace: match field_000008 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        llm: match field_000009 {
+            Some(item) => {
+                let converted = llm_choice_to_domain(item)?;
+                Some(converted)
+            }
+            None => None,
+        },
+        resources: {
+            let source = field_000010;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = recipe_symbol_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        wake: match field_000011 {
+            Some(item) => {
+                let converted = wake_policy_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+#[must_use]
+pub fn recipe_edge_to_record(value: &jig_domain_tasks::recipes::Edge) -> crate::tasks_v13::RecipeEdge {
+    let jig_domain_tasks::recipes::Edge { recipe: field_000000, at_most: field_000001 } = value;
+    crate::tasks_v13::RecipeEdge {
+        recipe: field_000000.clone(),
+        at_most: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn recipe_edge_to_domain(record: crate::tasks_v13::RecipeEdge) -> jig_domain_tasks::recipes::Edge {
+    let crate::tasks_v13::RecipeEdge { recipe: field_000000, at_most: field_000001 } = record;
+    jig_domain_tasks::recipes::Edge {
+        recipe: field_000000,
+        at_most: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+pub fn recipe_to_record(value: &jig_domain_tasks::Recipe, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Recipe, crate::tasks_v13::Problem> {
+    let jig_domain_tasks::Recipe { name: field_000000, template: field_000001, delegates: field_000002, gathers: field_000003, parameters: field_000004 } = value;
+    Ok(crate::tasks_v13::Recipe {
+        name: field_000000.clone(),
+        template: recipe_template_to_record(field_000001, context)?,
+        delegates: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::RECIPE_DELEGATES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = recipe_edge_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        gathers: match field_000003 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        parameters: {
+            let source = field_000004;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::RECIPE_PARAMETERS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = parameter_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+pub fn recipe_to_domain(record: crate::tasks_v13::Recipe, context: &crate::codec::tasks::Context) -> Result<jig_domain_tasks::Recipe, crate::tasks_v13::Problem> {
+    let crate::tasks_v13::Recipe { name: field_000000, template: field_000001, delegates: field_000002, gathers: field_000003, parameters: field_000004 } = record;
+    Ok(jig_domain_tasks::Recipe {
+        name: field_000000,
+        template: recipe_template_to_domain(field_000001, context)?,
+        delegates: {
+            let source = field_000002;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = recipe_edge_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        gathers: match field_000003 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        parameters: {
+            let source = field_000004;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = parameter_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    })
+}
+
+pub fn recipes_to_record(value: &jig_domain_tasks::Recipes, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Recipes, crate::tasks_v13::Problem> {
+    let jig_domain_tasks::Recipes { name: field_000000, source: field_000001, revision: field_000002, parameters: field_000003, recipes: field_000004 } = value;
+    Ok(crate::tasks_v13::Recipes {
+        name: field_000000.clone(),
+        source: field_000001.clone(),
+        revision: *field_000002,
+        parameters: {
+            let source = field_000003;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::RECIPES_PARAMETERS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = parameter_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        recipes: {
+            let source = field_000004;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::RECIPES_RECIPES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = recipe_to_record(item, context)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+pub fn recipes_to_domain(record: crate::tasks_v13::Recipes, context: &crate::codec::tasks::Context) -> Result<jig_domain_tasks::Recipes, crate::tasks_v13::Problem> {
+    let crate::tasks_v13::Recipes { name: field_000000, source: field_000001, revision: field_000002, parameters: field_000003, recipes: field_000004 } = record;
+    Ok(jig_domain_tasks::Recipes {
+        name: field_000000,
+        source: field_000001,
+        revision: field_000002,
+        parameters: {
+            let source = field_000003;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = parameter_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        recipes: {
+            let source = field_000004;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = recipe_to_domain(item, context)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    })
+}
+
+#[must_use]
+pub fn recipe_count_to_record(value: &jig_domain_tasks::RecipeCount) -> crate::tasks_v13::RecipeCount {
+    let jig_domain_tasks::RecipeCount { recipe: field_000000, made: field_000001 } = value;
+    crate::tasks_v13::RecipeCount {
+        recipe: field_000000.clone(),
+        made: *field_000001
+    }
+}
+
+#[must_use]
+pub fn recipe_count_to_domain(record: crate::tasks_v13::RecipeCount) -> jig_domain_tasks::RecipeCount {
+    let crate::tasks_v13::RecipeCount { recipe: field_000000, made: field_000001 } = record;
+    jig_domain_tasks::RecipeCount {
+        recipe: field_000000,
+        made: field_000001
+    }
+}
+
+pub fn work_record_to_record(value: &jig_domain_tasks::WorkRecord, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::WorkRecord, crate::tasks_v13::Problem> {
+    let jig_domain_tasks::WorkRecord { root: field_000000, project: field_000001, charters: field_000002, start: field_000003, recipes: field_000004 } = value;
+    Ok(crate::tasks_v13::WorkRecord {
+        root: *field_000000,
+        project: *field_000001,
+        charters: *field_000002,
+        start: field_000003.clone(),
+        recipes: recipes_to_record(field_000004, context)?
+    })
+}
+
+pub fn work_record_to_domain(record: crate::tasks_v13::WorkRecord, context: &crate::codec::tasks::Context) -> Result<jig_domain_tasks::WorkRecord, crate::tasks_v13::Problem> {
+    let crate::tasks_v13::WorkRecord { root: field_000000, project: field_000001, charters: field_000002, start: field_000003, recipes: field_000004 } = record;
+    Ok(jig_domain_tasks::WorkRecord {
+        root: field_000000,
+        project: field_000001,
+        charters: field_000002,
+        start: field_000003,
+        recipes: Box::new(recipes_to_domain(field_000004, context)?)
+    })
+}
+
+#[must_use]
 pub fn result_field_to_record(value: &jig_domain_tasks::ResultField) -> crate::tasks_v13::ResultField {
     let jig_domain_tasks::ResultField { name: field_000000, value: field_000001 } = value;
     crate::tasks_v13::ResultField {
@@ -5168,7 +5604,7 @@ pub fn refusal_to_domain(record: crate::tasks_v13::Refusal) -> jig_domain_tasks:
 }
 
 pub fn task_problem_to_record(value: &jig_domain_tasks::Problem) -> Result<crate::tasks_v13::TaskProblem, crate::tasks_v13::Problem> {
-    let jig_domain_tasks::Problem { task: field_000000, why: field_000001, blocked_by: field_000002, capacity: field_000003 } = value;
+    let jig_domain_tasks::Problem { task: field_000000, why: field_000001, blocked_by: field_000002, capacity: field_000003, recipe: field_000004 } = value;
     Ok(crate::tasks_v13::TaskProblem {
         task: match field_000000 {
             Some(item) => {
@@ -5200,13 +5636,20 @@ pub fn task_problem_to_record(value: &jig_domain_tasks::Problem) -> Result<crate
                 Some(converted)
             }
             None => None,
+        },
+        recipe: match field_000004 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 #[must_use]
 pub fn task_problem_to_domain(record: crate::tasks_v13::TaskProblem) -> jig_domain_tasks::Problem {
-    let crate::tasks_v13::TaskProblem { task: field_000000, why: field_000001, blocked_by: field_000002, capacity: field_000003 } = record;
+    let crate::tasks_v13::TaskProblem { task: field_000000, why: field_000001, blocked_by: field_000002, capacity: field_000003, recipe: field_000004 } = record;
     jig_domain_tasks::Problem {
         task: match field_000000 {
             Some(item) => {
@@ -5238,6 +5681,13 @@ pub fn task_problem_to_domain(record: crate::tasks_v13::TaskProblem) -> jig_doma
         capacity: match field_000003 {
             Some(item) => {
                 let converted = capacity_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        recipe: match field_000004 {
+            Some(item) => {
+                let converted = item;
                 Some(converted)
             }
             None => None,

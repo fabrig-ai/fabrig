@@ -484,6 +484,9 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
 
     let Inbox { words: inbox, unrecorded, credits: questions } = read_inbox(interests.inbox, limits)?;
     Ok(domain::TaskRecord {
+        work: 0,
+        recipe: None,
+        recipe_counts: Box::new([]),
         concluded: None,
         talk: None,
         activation_open,
@@ -657,11 +660,17 @@ pub fn task_record(
         Some(talk) => Some(mapped::talk_to_record(&talk)),
         None => None,
     };
-    Ok(wire::TaskRecord { record: before_talk(source, limits, moved)?, talk, concluded: concluded(source.concluded) })
+    Ok(wire::TaskRecord {
+        record: before_talk(source, limits, moved)?,
+        talk,
+        concluded: concluded(source.concluded),
+        work: work_stamp(source, limits)?,
+    })
 }
 
 pub fn read_task_record(source: wire::TaskRecord, limits: &wire::Limits) -> Result<domain::TaskRecord, wire::Problem> {
     let mut record = read_before_talk(source.record, limits)?;
+    restore_work(&mut record, source.work);
     record.concluded = read_concluded(source.concluded);
     record.talk = match source.talk {
         Some(talk) => Some(mapped::talk_to_domain(talk)),
@@ -695,6 +704,9 @@ pub fn live_hot(
 ) -> Result<wire::LiveHot, wire::Problem> {
     let context = &Context::new(limits, None);
     let domain::TaskRecord {
+        work: _,
+        recipe: _,
+        recipe_counts: _,
         concluded: concluding,
         talk,
         session,
@@ -895,6 +907,7 @@ pub fn live_hot(
         room_wait: self::room_wait(*room_wait),
     };
     Ok(wire::LiveHot {
+        work: work_stamp(source, limits)?,
         concluded: concluded(*concluding),
         talk: match *talk {
             Some(talk) => Some(mapped::talk_to_record(&talk)),
@@ -971,6 +984,7 @@ pub fn read_live(
     limits: &wire::Limits,
 ) -> Result<domain::TaskRecord, wire::Problem> {
     let wire::LiveHot {
+        work,
         concluded,
         activation_open,
         session,
@@ -1088,7 +1102,7 @@ pub fn read_live(
         words_woken,
         held_since,
     };
-    let mut row = read_task_record(wire::TaskRecord { record, talk, concluded }, limits)?;
+    let mut row = read_task_record(wire::TaskRecord { record, talk, concluded, work }, limits)?;
     row.parked_result = match parked_result {
         Some(result) => Some(super::task_result_to_domain(result, &Context::new(limits, None))?),
         None => None,
@@ -1106,5 +1120,50 @@ fn read_concluded(source: Option<wire::Concluded>) -> Option<domain::Concluded> 
     match source {
         Some(value) => Some(mapped::concluded_to_domain(value)),
         None => None,
+    }
+}
+
+fn work_stamp(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<Option<wire::WorkStamp>, wire::Problem> {
+    if source.work == 0 {
+        return Ok(None);
+    }
+    let mut counts = List::with_capacity(limits.work_stamp_counts);
+    for count in &source.recipe_counts {
+        if counts.push(mapped::recipe_count_to_record(count)).is_err() {
+            return Err(wire::Problem { path: wire::paths::WORK_STAMP_COUNTS, reason: skein_codec::Reason::Bound });
+        }
+    }
+    Ok(Some(wire::WorkStamp { work: source.work, recipe: source.recipe.clone(), counts }))
+}
+
+fn restore_work(row: &mut domain::TaskRecord, stamp: Option<wire::WorkStamp>) {
+    if let Some(stamp) = stamp {
+        row.work = stamp.work;
+        row.recipe = stamp.recipe;
+        let mut counts = List::with_capacity(stamp.counts.len());
+        for count in stamp.counts.into_boxed() {
+            counts.push(mapped::recipe_count_to_domain(count)).expect("one count per stored count");
+        }
+        row.recipe_counts = counts.into_boxed();
+    }
+}
+
+pub(super) fn encode_recipes(
+    source: Option<&domain::Recipes>,
+    limits: &wire::Limits,
+) -> Result<Option<wire::Recipes>, wire::Problem> {
+    match source {
+        Some(source) => Ok(Some(mapped::recipes_to_record(source, &Context::new(limits, None))?)),
+        None => Ok(None),
+    }
+}
+
+pub(super) fn decode_recipes(
+    source: Option<wire::Recipes>,
+    limits: &wire::Limits,
+) -> Result<Option<Box<domain::Recipes>>, wire::Problem> {
+    match source {
+        Some(source) => Ok(Some(Box::new(mapped::recipes_to_domain(source, &Context::new(limits, None))?))),
+        None => Ok(None),
     }
 }

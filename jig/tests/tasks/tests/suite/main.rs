@@ -42,5 +42,6 @@ mod fuzzy {
     mod amendments;
     mod attempt_sources;
     mod lifecycle;
+    mod recipes;
     mod standing;
 }

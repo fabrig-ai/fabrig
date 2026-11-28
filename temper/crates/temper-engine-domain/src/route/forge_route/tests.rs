@@ -435,6 +435,9 @@ fn make_goal_task(
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(number)),
             creator,
             batch: Box::new([tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
                 charter_scope: jig_domain_tasks::CharterScope::Project,
                 number,
                 project: GOAL_PROJECT,
@@ -4379,6 +4382,7 @@ fn a_changes_refused_model_holds_the_role_that_needed_its_delegate() {
                     task: None,
                     why: tasks::Refusal::Llm { model: 0, why: fault },
                     blocked_by: None,
+                    recipe: None,
                     capacity: None,
                 }),
             }),
@@ -5279,6 +5283,9 @@ fn train_root(joined: bool) -> (super::Domain, skein_lib::Env<super::Limits>) {
     for number in [8, 7] {
         batch
             .push(tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
                 charter_scope: jig_domain_tasks::CharterScope::Project,
                 number,
                 project: 1,

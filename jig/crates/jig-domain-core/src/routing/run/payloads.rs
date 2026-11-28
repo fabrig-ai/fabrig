@@ -285,6 +285,7 @@ pub(crate) fn route_turn_payload(
                 task: Some(run.raw()),
                 why: tasks::Refusal::Read,
                 blocked_by: None,
+                recipe: None,
                 capacity: None,
             },
         }))));

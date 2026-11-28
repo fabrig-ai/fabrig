@@ -42,6 +42,9 @@ fn make(world: &mut World, template: &tasks::TaskRecord) -> u64 {
         reply_to: ReplyTo::new(Token::new(number)),
         creator: template.requester,
         batch: Box::new([tasks::New {
+            recipe: None,
+            recipes: None,
+            symbols: Box::new([]),
             charter_scope: tasks::CharterScope::Project,
             deadline: tasks::Deadline::Named,
             label: 0,

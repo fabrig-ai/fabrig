@@ -292,6 +292,8 @@ fn member(
         symbols.push(mapped::symbol_to_domain(symbol)).expect("same capacity");
     }
     Ok(p::Member {
+        recipe: None,
+        recipes: None,
         symbols: symbols.into_boxed(),
         deadline: mapped::new_deadline_to_domain(v.deadline),
         executor: match v.executor {

@@ -3091,6 +3091,8 @@ pub(super) fn chat_change(
         return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
     }
     Ok(super::Delegate {
+        recipe: None,
+        recipes: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
         executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: CHANGE_CODE },
@@ -3213,6 +3215,8 @@ fn change_delegate(
         let head = from.or(catch_up_head)?;
         let fallback = domain.forge.merge_job(repository.project);
         return Some(super::Delegate {
+            recipe: None,
+            recipes: None,
             charter_scope: jig_domain_tasks::CharterScope::Project,
             executor: tasks::Executor::Job { kind: forge::MERGE_KIND },
             spec: tasks::Spec {
@@ -3246,6 +3250,8 @@ fn change_delegate(
         let repository = domain.forge.repository(row.repository)?;
         let fallback = domain.forge.close_job(repository.project);
         return Some(super::Delegate {
+            recipe: None,
+            recipes: None,
             charter_scope: jig_domain_tasks::CharterScope::Project,
             executor: tasks::Executor::Job { kind: forge::CLOSE_KIND },
             spec: tasks::Spec {
@@ -3397,6 +3403,8 @@ fn change_delegate(
         env.limits.tasks.spec_bytes,
     )?;
     Some(super::Delegate {
+        recipe: None,
+        recipes: None,
         charter_scope,
         deadline: tasks::Deadline::Named,
         tracked: None,

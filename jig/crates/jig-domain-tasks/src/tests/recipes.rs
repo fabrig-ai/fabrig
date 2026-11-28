@@ -1,0 +1,341 @@
+//! The work root owns its edges, their lifetime counts and the future set (domain/tasks/recipes.md, 9).
+#![expect(
+    clippy::disallowed_macros,
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::wildcard_enum_match_arm,
+    reason = "tests script batches and inspect only their recipe refusals"
+)]
+use super::revisions::{Harness, task, to};
+use crate::recipes::Edge;
+use crate::{
+    Cancel, Event, Executor, Funder, MoveRefusal, New, Party, Recipe, RecipeCharter, RecipeExecutor, RecipeOrigin,
+    RecipeTemplate, Recipes, Request, TemplateBudget, TemplateDeadline,
+};
+use skein_lib::Queue;
+
+fn recipe(name: &[u8], executor: RecipeExecutor) -> Recipe {
+    Recipe {
+        name: name.into(),
+        template: RecipeTemplate {
+            executor,
+            contract: crate::Contract::Report { words: 32 },
+            shallower: 1,
+            budget: TemplateBudget::Given,
+            deadline: TemplateDeadline::Given,
+            tracked: None,
+            flags: crate::Flags::PLAIN,
+            label: 0,
+            grace: None,
+            llm: None,
+            resources: Box::new([]),
+            wake: None,
+        },
+        delegates: Box::new([]),
+        gathers: None,
+        parameters: Box::new([]),
+    }
+}
+
+fn recipes(revision: u64, max: u32) -> Recipes {
+    let agent = RecipeExecutor::Agent(RecipeCharter::Deployment(1));
+    let mut root = recipe(b"start", agent.clone());
+    root.delegates = Box::new([Edge { recipe: b"child".as_slice().into(), at_most: Some(max) }]);
+    Recipes {
+        name: b"sample".as_slice().into(),
+        source: b"application source".as_slice().into(),
+        revision,
+        parameters: Box::new([]),
+        recipes: Box::new([root, recipe(b"child", agent)]),
+    }
+}
+
+fn root(set: Recipes) -> New {
+    let mut root = task(1, &[]);
+    root.recipe = Some(b"start".as_slice().into());
+    root.recipes = Some(Box::new(set));
+    root
+}
+
+fn child(number: u64, name: Option<&[u8]>) -> New {
+    let mut child = task(number, &[]);
+    child.recipe = name.map(Box::from);
+    child.funder = Funder::Task(1);
+    child.numbers.budget = 5;
+    child.authority.budget.spend = 5;
+    child.authority.delegation.depth = 3;
+    child
+}
+
+fn create(h: &mut Harness, creator: Party, maker: Option<u64>, batch: Box<[New]>) -> Vec<Request> {
+    h.send(Event::Make { reads_project: false, maker, places: Box::new([]), reply_to: to(), creator, batch })
+}
+
+fn end(h: &mut Harness, task: u64) {
+    h.send(Event::Cancel {
+        reply_to: to(),
+        by: Party::Person(9),
+        operation: Cancel { task, reason: Box::new([]), grace: None, message: None },
+    });
+    h.send(Event::EffectsSettled { task });
+    h.send(Event::Settled { task });
+    assert!(h.domain.task(task).is_none());
+}
+
+fn failure(requests: &[Request]) -> &[u8] {
+    requests
+        .iter()
+        .find_map(|request| match request {
+            Request::Refused { problem, .. } => problem.recipe.as_deref(),
+            _ => None,
+        })
+        .expect("recipe refusal")
+}
+
+fn move_to(h: &mut Harness, root: u64, set: Recipes) -> Result<u64, MoveRefusal> {
+    let mut out = Queue::uncapped();
+    let result = h.domain.move_recipes(&h.env, root, Box::new(set), &mut out);
+    if result.is_err() {
+        assert!(out.is_empty());
+    }
+    while let Some(request) = out.pop() {
+        if let Request::Save { record } = request {
+            h.stored.insert(record.key(), record);
+        }
+    }
+    result
+}
+
+#[test]
+fn recipe_edges_keep_lifetime_counts_across_ends_restart_and_moves() {
+    let mut h = Harness::new();
+    let set = recipes(1, 1);
+    h.make(vec![root(set.clone())]);
+    let both = Box::new([child(2, Some(b"child")), child(3, Some(b"child"))]);
+    let out = create(&mut h, Party::Task(1), None, both);
+    assert_eq!(failure(&out), b"Work sample, creator recipe start, requested recipe child: at_most reached");
+    assert!(h.domain.task(2).is_none());
+    create(&mut h, Party::Task(1), None, Box::new([child(4, Some(b"child"))]));
+    let row = h.domain.task(4).unwrap();
+    assert_eq!((row.work, row.recipe.as_deref()), (1, Some(b"child".as_slice())));
+    assert_eq!(h.domain.work(4), Some(&set));
+    end(&mut h, 4);
+    h.restart();
+    assert_eq!(move_to(&mut h, 1, recipes(2, 1)), Ok(2));
+    let out = create(&mut h, Party::Task(1), None, Box::new([child(5, Some(b"child"))]));
+    assert_eq!(failure(&out), b"Work sample, creator recipe start, requested recipe child: at_most reached");
+    end(&mut h, 1);
+    assert!(h.domain.work(1).is_none());
+    assert!(!h.stored.contains_key(&crate::Key::Work(1)));
+}
+
+#[test]
+fn replacement_keeps_live_recipe_names_and_refuses_invalid_sets() {
+    let mut h = Harness::new();
+    let set = recipes(1, 3);
+    h.make(vec![root(set.clone())]);
+    create(&mut h, Party::Task(1), None, Box::new([child(2, Some(b"child"))]));
+    let mut replacement = recipes(2, 3);
+    replacement.recipes[0].delegates = Box::new([]);
+    replacement.recipes = Box::new([replacement.recipes[0].clone()]);
+    assert_eq!(move_to(&mut h, 1, replacement), Err(MoveRefusal::Missing(b"child".as_slice().into())));
+    assert_eq!(move_to(&mut h, 1, set.clone()), Err(MoveRefusal::Stale));
+    assert_eq!(move_to(&mut h, 2, recipes(2, 3)), Err(MoveRefusal::Unknown));
+    let mut invalid = recipes(2, 3);
+    invalid.recipes[0].delegates[0].recipe = b"missing".as_slice().into();
+    assert_eq!(
+        move_to(&mut h, 1, invalid),
+        Err(MoveRefusal::Invalid(crate::RecipeFault {
+            recipe: Some(b"start".as_slice().into()),
+            why: crate::InvalidRecipe::Delegates,
+        }))
+    );
+    let mut invalid = recipes(2, 3);
+    invalid.recipes = vec![invalid.recipes[0].clone(); 9].into_boxed_slice();
+    let Err(MoveRefusal::Invalid(fault)) = move_to(&mut h, 1, invalid) else { panic!("invalid recipe count") };
+    assert_eq!(fault.why, crate::InvalidRecipe::Count);
+    assert_eq!(h.domain.work(1), Some(&set));
+}
+
+#[test]
+fn work_batch_checks_shape_and_leaf_before_funding() {
+    let mut h = Harness::new();
+    h.make(vec![root(recipes(1, 9))]);
+    let named = child(2, Some(b"child"));
+    let mut off_edge = named.clone();
+    off_edge.recipe = Some(b"start".as_slice().into());
+    let mut executor = named.clone();
+    executor.executor = Executor::Procedure { connector: 1, code: 1 };
+    let mut contract = named.clone();
+    contract.contract = crate::Contract::Report { words: 16 };
+    let mut label = named.clone();
+    label.label = 112;
+    let mut flags = named.clone();
+    flags.flags.listed = true;
+    let mut resources = named.clone();
+    resources.symbols = Box::new([crate::Symbol { connector: 1, symbol: 2 }]);
+    let mut deeper = named;
+    deeper.authority.delegation.depth = 4;
+    let leaf = child(2, None);
+    let mut delegates = leaf.clone();
+    delegates.authority.delegation.kinds = Box::new([crate::AuthorityExecutor::Charter(1)]);
+    let mut holds = leaf.clone();
+    holds.holdings = Box::new([crate::Holding::Write {
+        resource: crate::Name { connector: 1, path: Box::new([b"name".as_slice().into()]) },
+        kind: 1,
+    }]);
+    for (member, expected) in [
+        (off_edge, "no such edge"),
+        (executor, "executor"),
+        (contract, "contract, flags or label"),
+        (label, "contract, flags or label"),
+        (flags, "contract, flags or label"),
+        (resources, "resources"),
+        (deeper, "shallower"),
+        (delegates, "must be a leaf"),
+        (holds, "must be a leaf"),
+    ] {
+        let problem =
+            h.domain.check_recipes(&h.env.limits, Party::Task(1), RecipeOrigin::Delegate, &[member], None).unwrap_err();
+        assert!(problem.words().ends_with(expected.as_bytes()), "{problem:?}");
+    }
+    create(&mut h, Party::Task(1), None, Box::new([leaf]));
+    assert_eq!(h.domain.task(2).unwrap().work, 1);
+    assert!(h.domain.task(2).unwrap().recipe.is_none());
+    let out = create(&mut h, Party::Person(9), None, Box::new([child(3, Some(b"child"))]));
+    assert!(failure(&out).ends_with(b"outside a work"));
+}
+
+#[test]
+fn gathering_edges_and_procedure_children_have_distinct_origins() {
+    let mut h = Harness::new();
+    let gathering = RecipeExecutor::Procedure { connector: u16::MAX, code: 2 };
+    let mut set = recipes(1, 3);
+    set.recipes[0].template.executor = gathering;
+    set.recipes[0].template.flags.ended_by = crate::EndedBy::Requester;
+    set.recipes[0].delegates = Box::new([]);
+    set.recipes[0].gathers = Some(b"child".as_slice().into());
+    let symbol = crate::Symbol { connector: 1, symbol: 1 };
+    set.recipes[1].template.resources = Box::new([symbol]);
+    let mut start = root(set);
+    start.executor = Executor::Procedure { connector: u16::MAX, code: 2 };
+    start.flags.ended_by = crate::EndedBy::Requester;
+    h.make(vec![start]);
+    let out = create(&mut h, Party::Task(1), None, Box::new([child(2, Some(b"child"))]));
+    assert!(failure(&out).ends_with(b"no such edge"));
+    let mut member = child(3, Some(b"child"));
+    let refused = create(&mut h, Party::Task(1), Some(9), Box::new([member.clone()]));
+    assert!(failure(&refused).ends_with(b"not made from recipe: resources"));
+    member.symbols = Box::new([symbol]);
+    create(&mut h, Party::Task(1), Some(9), Box::new([member]));
+    assert_eq!(h.domain.task(3).unwrap().recipe.as_deref(), Some(b"child".as_slice()));
+
+    let mut h = Harness::new();
+    let mut set = recipes(1, 3);
+    set.recipes[0].template.executor = RecipeExecutor::Procedure { connector: 1, code: 1 };
+    let mut start = root(set);
+    start.executor = Executor::Procedure { connector: 1, code: 1 };
+    h.make(vec![start]);
+    let (_, _, step) = h.domain.procedure_due(1).unwrap();
+    let read = h.domain.procedure_offered(1);
+    let mut own = child(4, None);
+    own.tracked = Some(1);
+    let decision =
+        crate::ProcedureDecision { batch: Box::new([own]), ..crate::ProcedureDecision::new(crate::ProcedureEnd::Wait) };
+    let out = h.send(Event::Procedure { reads_project: false, reply_to: to(), task: 1, step, read, decision });
+    let row = h.domain.task(4).unwrap_or_else(|| panic!("procedure child not made: {out:?}"));
+    assert_eq!((row.work, row.recipe.as_deref()), (1, None));
+}
+
+#[test]
+fn invalid_work_definitions_name_the_section_two_fault() {
+    use crate::InvalidRecipe;
+    for (fault, words) in [
+        (InvalidRecipe::Name, b"invalid name".as_slice()),
+        (InvalidRecipe::Source, b"source exceeds its bound"),
+        (InvalidRecipe::Count, b"recipe count is outside 1 to 8"),
+        (InvalidRecipe::Duplicate, b"repeated recipe name"),
+        (InvalidRecipe::Parameters, b"invalid parameters"),
+        (InvalidRecipe::Delegates, b"invalid delegation edges"),
+        (InvalidRecipe::Gathers, b"invalid gathering edge"),
+        (InvalidRecipe::Template, b"invalid template"),
+    ] {
+        let mut h = Harness::new();
+        let mut set = recipes(1, 3);
+        match fault {
+            InvalidRecipe::Name => set.recipes[0].name = b"Start".as_slice().into(),
+            InvalidRecipe::Source => set.source = Box::new([b' '; 257]),
+            InvalidRecipe::Count => set.recipes = Box::new([]),
+            InvalidRecipe::Duplicate => set.recipes[0].name = set.recipes[1].name.clone(),
+            InvalidRecipe::Parameters => {
+                set.recipes[0].parameters = Box::new([crate::Parameter::Bytes { name: 1, value: Box::new([255]) }]);
+            }
+            InvalidRecipe::Delegates => set.recipes[0].delegates[0].recipe = b"wrong".as_slice().into(),
+            InvalidRecipe::Gathers => set.recipes[0].gathers = Some(b"child".as_slice().into()),
+            InvalidRecipe::Template => set.recipes[0].template.flags.ended_by = crate::EndedBy::Requester,
+        }
+        if fault == InvalidRecipe::Duplicate {
+            // Keep the edge valid so duplicate, not missing target, is the refusal.
+            set.recipes[0].delegates = Box::new([]);
+        }
+        let out = create(&mut h, Party::Person(9), None, Box::new([root(set)]));
+        let reason = failure(&out);
+        assert!(reason.starts_with(b"Work sample, creator recipe (none), requested recipe "));
+        assert!(reason.ends_with(words), "{fault:?}: {reason:?}");
+        assert!(h.domain.task(1).is_none());
+    }
+}
+
+#[test]
+fn a_detached_member_keeps_its_work_after_the_root_ends_and_restarts() {
+    let mut h = Harness::new();
+    let (starting, next) = (7, 8);
+    h.domain.set_project_charters(1, starting);
+    let mut set = recipes(1, 2);
+    set.recipes[1].delegates = Box::new([Edge { recipe: b"child".as_slice().into(), at_most: Some(1) }]);
+    h.make(vec![root(set.clone())]);
+    let mut member = child(2, Some(b"child"));
+    member.authority.delegation.kinds = Box::new([crate::AuthorityExecutor::Charter(1)]);
+    create(&mut h, Party::Task(1), None, Box::new([member]));
+    let out = h.send(Event::Move {
+        operation: crate::Move { task: 2, reason: Box::new([]) },
+        reply_to: to(),
+        person: 9,
+        period: 0,
+        pool_budget: 100,
+        period_budget: 10_000,
+    });
+    let Some(row) = h.domain.task(2) else { panic!("moved task remains live: {out:?}") };
+    assert_eq!(
+        (row.requester, row.root, row.work, row.recipe.as_deref()),
+        (Party::Person(9), 2, 1, Some(b"child".as_slice()))
+    );
+    h.domain.set_project_charters(1, next);
+    end(&mut h, 1);
+    assert_eq!(h.domain.work(2), Some(&set));
+    assert!(h.stored.contains_key(&crate::Key::Work(1)));
+    h.restart();
+    assert_eq!(h.domain.work(2), Some(&set));
+    assert_eq!(h.domain.work_charters(2), Some(starting));
+    assert!(h.domain.holds_project_charters(1, starting));
+    h.domain.project_charters = skein_lib::Map::with_capacity(1);
+    h.domain.set_project_charters(1, next);
+    set.revision = 2;
+    assert_eq!(move_to(&mut h, 1, set.clone()), Ok(2));
+    let mut delegate = child(3, Some(b"child"));
+    delegate.funder = Funder::Task(2);
+    delegate.numbers.budget = 1;
+    delegate.authority.budget.spend = 1;
+    delegate.authority.delegation.depth = 2;
+    let out = create(&mut h, Party::Task(2), None, Box::new([delegate]));
+    let Some(row) = h.domain.task(3) else { panic!("work edge remains usable: {out:?}") };
+    assert_eq!((row.work, row.charters, row.recipe.as_deref()), (1, next, Some(b"child".as_slice())));
+    assert_eq!(h.domain.task(2).unwrap().charters, starting);
+    assert_eq!(h.domain.work(3), Some(&set));
+    end(&mut h, 3);
+    end(&mut h, 2);
+    assert!(!h.domain.holds_project_charters(1, starting));
+    assert!(!h.domain.holds_project_charters(1, next));
+    assert!(!h.stored.contains_key(&crate::Key::Work(1)));
+    assert!(h.domain.work(1).is_none());
+}

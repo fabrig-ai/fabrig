@@ -1709,8 +1709,13 @@ fn an_amendment_keeps_its_llm_preference() {
 }
 
 fn refusal_words(why: tasks::Refusal, blocked: Option<Box<[u64]>>, expected: &[u8]) {
-    let value =
-        engine::CallAnswer::ControlRefused(tasks::Problem { task: Some(99), capacity: None, why, blocked_by: blocked });
+    let value = engine::CallAnswer::ControlRefused(tasks::Problem {
+        task: Some(99),
+        capacity: None,
+        why,
+        blocked_by: blocked,
+        recipe: None,
+    });
     let rendered = answer(&value);
     assert_eq!(rendered.text(), expected);
     assert!(rendered.error());
@@ -1903,6 +1908,7 @@ fn a_refused_effect_names_its_pending_dependencies() {
         task: Some(99),
         capacity: None,
         why: tasks::Refusal::Kept,
+        recipe: None,
         blocked_by: Some(Box::new([4, 6])),
     });
     let rendered = answer(&value);

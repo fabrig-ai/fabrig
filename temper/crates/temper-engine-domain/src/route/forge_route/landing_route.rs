@@ -836,6 +836,8 @@ fn prepare_delegate(
     authority.delegation.tasks = 0;
     authority.delegation.depth = 0;
     Ok(super::super::Delegate {
+        recipe: None,
+        recipes: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         executor: tasks::Executor::Job { kind: forge::PREPARE_KIND },
         spec: tasks::Spec {

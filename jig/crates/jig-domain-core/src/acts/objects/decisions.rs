@@ -110,7 +110,14 @@ pub(crate) fn proposal(
                     {
                         core.party_hold_admit(party, hold)?;
                     }
-                    let action = match core.proposal_action_for_check(limits, &row.action, decision) {
+                    if let Err(problem) = core.check_proposal_recipes(limits, task, &row.action) {
+                        return Err(if problem.why == tasks::Refusal::Executor {
+                            people::Refusal::NotOffered
+                        } else {
+                            people::Refusal::Recipe { words: problem.words() }
+                        });
+                    }
+                    let action = match core.proposal_action_for_check(limits, task, &row.action, decision) {
                         Ok(action) => action,
                         Err(tasks::Refusal::Executor) => return Err(people::Refusal::NotOffered),
                         Err(_) => {

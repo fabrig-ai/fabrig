@@ -294,6 +294,7 @@ enum SignInRedirectWhy = p::SignInRedirectWhy
 record RefusalSignInRedirect
 enum AccountMoveWhy = p::AccountMoveWhy
 record RefusalAccountMove
+record RefusalRecipe
 record RefusalJudged
 record RefusalForgotten
 record RefusalConcluded { at via s::wall }

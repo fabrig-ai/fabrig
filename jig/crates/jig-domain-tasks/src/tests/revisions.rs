@@ -98,6 +98,9 @@ fn authority() -> Authority {
 #[must_use]
 pub(super) fn task(number: u64, dependencies: &[u64]) -> New {
     New {
+        recipe: None,
+        recipes: None,
+        symbols: Box::new([]),
         charter_scope: crate::CharterScope::Project,
         deadline: crate::Deadline::Named,
         label: 0,
@@ -230,7 +233,7 @@ impl Harness {
             .stored
             .values()
             .filter(|row| match row {
-                Stored::Live(_) | Stored::Ledger(_) | Stored::Stub(_) => true,
+                Stored::Live(_) | Stored::Ledger(_) | Stored::Stub(_) | Stored::Work(_) => true,
                 _ => false,
             })
             .cloned()

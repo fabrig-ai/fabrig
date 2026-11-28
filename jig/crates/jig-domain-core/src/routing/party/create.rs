@@ -143,6 +143,35 @@ pub(crate) fn checked(
             .expect("admitted batch");
         members.push(new).expect("admitted batch");
     }
+    if !proposing {
+        let creator = match creation.beneath {
+            Some(task) => tasks::Party::Task(task),
+            None => tasks::Party::Person(*person),
+        };
+        let role_depth = match core.authority.role(*project, role.number()) {
+            Some(role) => Some(role.authority.delegation.depth),
+            None => None,
+        };
+        if let Err(problem) = core.tasks.check_recipes(
+            &env.limits.tasks,
+            creator,
+            tasks::RecipeOrigin::Party,
+            members.as_slice(),
+            role_depth,
+        ) {
+            return Err(people::Refusal::Recipe { words: problem.words() });
+        }
+    }
+    for member in members.as_slice() {
+        if let Some(closer) = crate::runs::delegation::missing_closer(member.flags, &member.authority) {
+            return Err(people::Refusal::Authority {
+                proposable: None,
+                lacking: people::Lack::TaskKind {
+                    executor: Some(people::TaskExecutor::Procedure { connector: closer.connector, code: closer.code }),
+                },
+            });
+        }
+    }
     if creation.beneath.is_none() && !core.authority.escalations_held(*project, role.number()) {
         return Err(people::Refusal::NoEscalationHolder);
     }
@@ -212,11 +241,7 @@ pub(crate) fn checked(
     }
     Ok(Checked { members, given, executors })
 }
-#[expect(
-    clippy::too_many_lines,
-    clippy::too_many_arguments,
-    reason = "one member translates its complete creation shape and dependency reach"
-)]
+#[expect(clippy::too_many_arguments, reason = "one member translates its complete creation shape and dependency reach")]
 fn new_task(
     core: &Core,
     env: &Env<Limits>,
@@ -298,15 +323,10 @@ fn new_task(
             people::Retention::ForgottenOnceRead => tasks::Retention::ForgottenOnceRead,
         },
     };
-    if let Some(closer) = crate::runs::delegation::missing_closer(flags, &given) {
-        return Err(people::Refusal::Authority {
-            proposable: None,
-            lacking: people::Lack::TaskKind {
-                executor: Some(people::TaskExecutor::Procedure { connector: closer.connector, code: closer.code }),
-            },
-        });
-    }
     Ok(tasks::New {
+        recipe: member.recipe.clone(),
+        recipes: member.recipes.clone(),
+        symbols: member.symbols.clone(),
         charter_scope: tasks::CharterScope::Project,
         deadline: match member.deadline {
             people::Deadline::Named => tasks::Deadline::Named,
@@ -480,9 +500,15 @@ fn offered(
                 executor
             }
             tasks::Executor::Agent { .. } => {
-                let Ok(binding) =
-                    core.bind_charter(&env.limits, creation.project, executor, tasks::CharterScope::Project)
-                else {
+                let Ok(binding) = core.bind_recipe_member(
+                    &env.limits,
+                    creation.project,
+                    executor,
+                    tasks::CharterScope::Project,
+                    creation.beneath,
+                    member.recipe.as_deref(),
+                    member.recipes.as_deref(),
+                ) else {
                     return Err(people::Refusal::NotOffered);
                 };
                 crate::settings::binding::executor(executor, binding.as_ref())

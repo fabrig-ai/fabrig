@@ -118,6 +118,9 @@ pub fn domain(limits: &Limits, seed: u64) -> Domain {
 #[must_use]
 pub fn task(number: u64, dependencies: &[u64]) -> New {
     New {
+        recipe: None,
+        recipes: None,
+        symbols: Box::new([]),
         charter_scope: tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 0,
@@ -922,6 +925,17 @@ impl World {
         &self.pending
     }
 
+    pub fn move_recipes(&mut self, root: u64, recipes: tasks::Recipes) -> Result<u64, tasks::MoveRefusal> {
+        assert!(self.pending.is_empty(), "commit a staged decision before moving the work");
+        let result = self.domain.move_recipes(&self.env, root, Box::new(recipes), &mut self.out);
+        while let Some(request) = self.out.pop() {
+            self.pending.push(request);
+        }
+        self.durable();
+        self.deliver();
+        result
+    }
+
     pub fn send(&mut self, event: Event) {
         self.stage(event);
         self.durable();
@@ -1188,6 +1202,7 @@ impl World {
                 | Stored::Ended(_)
                 | Stored::Summary(_)
                 | Stored::Retention(_)
+                | Stored::Work(_)
                 | Stored::LiveCold { .. }
                 | Stored::Stub(_)
                 | Stored::Ledger(_)
@@ -1215,6 +1230,7 @@ impl World {
                 Stored::Ended(_)
                 | Stored::Summary(_)
                 | Stored::Retention(_)
+                | Stored::Work(_)
                 | Stored::LiveCold { .. }
                 | Stored::Stub(_)
                 | Stored::Ledger(_)
@@ -1297,6 +1313,7 @@ impl World {
             | Stored::DecidedProposal(_)
             | Stored::Summary(_)
             | Stored::Retention(_)
+            | Stored::Work(_)
             | Stored::LiveCold { .. }
             | Stored::Stub(_)
             | Stored::Ledger(_)
@@ -1344,6 +1361,7 @@ impl World {
                 | Key::Ended(_)
                 | Key::Summary(_)
                 | Key::Retention { .. }
+                | Key::Work(_)
                 | Key::LiveCold(_)
                 | Key::Stub(_)
                 | Key::Ledger(_)
@@ -1463,6 +1481,7 @@ impl World {
                 | Stored::DecidedProposal(_)
                 | Stored::Summary(_)
                 | Stored::Retention(_)
+                | Stored::Work(_)
                 | Stored::LiveCold { .. }
                 | Stored::Stub(_)
                 | Stored::Activity(_)
@@ -1804,6 +1823,7 @@ fn live_row(record: &Stored) -> Option<&jig_domain_tasks::TaskRecord> {
         Stored::Ended(_)
         | Stored::Summary(_)
         | Stored::Retention(_)
+        | Stored::Work(_)
         | Stored::LiveCold { .. }
         | Stored::Stub(_)
         | Stored::Ledger(_)

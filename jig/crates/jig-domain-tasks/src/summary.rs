@@ -70,6 +70,8 @@ pub struct SummaryEndings {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TaskSummary {
+    pub work: u64,
+    pub recipe: Option<crate::RecipeName>,
     pub number: u64,
     pub root: u64,
     pub depth: u32,
@@ -120,6 +122,8 @@ impl TaskSummary {
             None => None,
         };
         Self {
+            work: record.work,
+            recipe: record.recipe.clone(),
             number: record.number,
             root: record.root,
             depth: record.depth,

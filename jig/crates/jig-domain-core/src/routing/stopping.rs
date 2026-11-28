@@ -160,6 +160,14 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
             }
             Err(out)
         }
+        Event::MoveRecipes { root, .. } => {
+            let mut out = Queue::uncapped();
+            out.push(Request::Now(Box::new(Now::RecipesMoved {
+                root,
+                result: Err(jig_domain_tasks::MoveRefusal::Unknown),
+            })));
+            Err(out)
+        }
         Event::ProjectCharters(set) => Err(crate::settings::project_sets::refused(
             set.project,
             set.revision,

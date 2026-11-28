@@ -63,6 +63,8 @@ fn fixture_with_delegates() -> (World, root::Config, u64, [u64; 2]) {
     authority.budget.spend = 10;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     let delegate = core::Delegate {
+        recipe: None,
+        recipes: None,
         charter_scope: tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 0,

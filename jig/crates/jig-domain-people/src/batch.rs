@@ -32,17 +32,13 @@ pub(crate) fn invalid(limits: &crate::Limits, batch: &[Member]) -> crate::LimitK
     }
 }
 
-/// A connector's symbol: a resource it names after the task once the task has its
-/// number (domain/authority.md, section 4; protocol/configuration-templates.md, 3).
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub struct Symbol {
-    pub connector: u16,
-    pub symbol: u16,
-}
+pub use jig_domain_contract::recipes::Symbol;
 
 /// One member of a party's batch, mirroring the tasks child's New.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Member {
+    pub recipe: Option<jig_domain_contract::recipes::Name>,
+    pub recipes: Option<Box<jig_domain_contract::recipes::Recipes>>,
     pub executor: TaskExecutor,
     pub words: Box<[u8]>,
     pub parameters: Box<[Parameter]>,

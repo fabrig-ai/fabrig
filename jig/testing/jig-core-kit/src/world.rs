@@ -932,6 +932,8 @@ impl World {
             to: ReplyTo::new(Token::new(201)),
             key: self.call_key(1),
             batch: Box::new([core::Delegate {
+                recipe: None,
+                recipes: None,
                 charter_scope: tasks::CharterScope::Project,
                 deadline: jig_domain_tasks::Deadline::Named,
                 label: 0,

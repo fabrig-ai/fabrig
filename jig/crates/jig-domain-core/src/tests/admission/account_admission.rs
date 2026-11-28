@@ -86,6 +86,8 @@ fn a_delegate_preflight_uses_the_parents_financial_payer() {
     core.proofs.insert(1, RunProof::claimed(1, 1, 1, None, fleet::HostKind::Worker)).unwrap();
     let member = new_row(&core, 3, tasks::Funder::Task(1), None);
     let delegate = Delegate {
+        recipe: None,
+        recipes: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
         executor: member.executor,

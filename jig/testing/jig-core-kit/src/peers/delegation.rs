@@ -3,6 +3,8 @@ use super::{authority, core, tasks};
 
 pub(super) fn delegate(words: Box<[u8]>, executor: tasks::Executor, budget: u64) -> core::Delegate {
     core::Delegate {
+        recipe: None,
+        recipes: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 0,

@@ -82,6 +82,9 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             Some(total)
         }
         Stored::Live(task) | Stored::Ended(task) => task_bytes(task),
+        Stored::Work(row) => bytes(size_of::<crate::WorkRecord>())?
+            .checked_add(bytes(row.start.len())?)?
+            .checked_add(recipes_bytes(Some(&row.recipes))?),
         Stored::LiveCold { spec, contract, authority, instructions, .. } => {
             let mut total = bytes(size_of::<Spec>())?
                 .checked_add(spec_bytes(spec)?)?
@@ -150,7 +153,10 @@ pub fn batch_bytes(batch: &[crate::New]) -> Option<u64> {
             .checked_add(contract_bytes(&member.contract)?)?
             .checked_add(bytes(size_of_val(&*member.dependencies))?)?
             .checked_add(holdings_bytes(&member.holdings)?)?
-            .checked_add(llm_bytes(member.llm.as_ref())?)?;
+            .checked_add(llm_bytes(member.llm.as_ref())?)?
+            .checked_add(bytes(member.recipe.as_deref().unwrap_or_default().len())?)?
+            .checked_add(bytes(size_of_val(member.symbols.as_ref()))?)?
+            .checked_add(recipes_bytes(member.recipes.as_deref())?)?;
         if let Some(template) = &member.recurring {
             total = total
                 .checked_add(bytes(size_of::<crate::RecurringTemplate>())?)?
@@ -449,7 +455,13 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
         }
     }
     // The inline record includes Spec::asks and the durable asked_requester latch.
+    let mut counts = bytes(size_of_val(task.recipe_counts.as_ref()))?;
+    for count in &task.recipe_counts {
+        counts = counts.checked_add(bytes(count.recipe.len())?)?;
+    }
     bytes(size_of::<TaskRecord>())?
+        .checked_add(counts)?
+        .checked_add(bytes(task.recipe.as_deref().unwrap_or_default().len())?)?
         .checked_add(bytes(task.scope.as_deref().unwrap_or_default().len())?)?
         .checked_add(match &task.open_attempt {
             Some(open) => run_sources_bytes(open.sources.as_ref())?,
@@ -553,4 +565,41 @@ fn amendment_bytes(amendment: &crate::Amendment) -> Option<u64> {
     }
     total = total.checked_add(llm_bytes(amendment.llm.as_ref())?)?;
     Some(total)
+}
+
+fn recipe_parameters(parameters: &[Parameter]) -> Option<u64> {
+    let mut bytes_owned = bytes(size_of_val(parameters))?;
+    for parameter in parameters {
+        match parameter {
+            Parameter::Bytes { value, .. } => bytes_owned = bytes_owned.checked_add(bytes(value.len())?)?,
+            Parameter::Number { .. } | Parameter::Resource { .. } => {}
+        }
+    }
+    Some(bytes_owned)
+}
+
+fn recipes_bytes(recipes: Option<&crate::Recipes>) -> Option<u64> {
+    let Some(recipes) = recipes else { return Some(0) };
+    let mut owned = bytes(size_of::<crate::Recipes>())?
+        .checked_add(bytes(size_of_val(recipes.recipes.as_ref()))?)?
+        .checked_add(bytes(recipes.name.len())?)?
+        .checked_add(bytes(recipes.source.len())?)?
+        .checked_add(recipe_parameters(&recipes.parameters)?)?;
+    for recipe in &recipes.recipes {
+        owned = owned
+            .checked_add(bytes(recipe.name.len())?)?
+            .checked_add(bytes(size_of_val(recipe.delegates.as_ref()))?)?
+            .checked_add(bytes(recipe.gathers.as_deref().unwrap_or_default().len())?)?
+            .checked_add(recipe_parameters(&recipe.parameters)?)?
+            .checked_add(contract_bytes(&recipe.template.contract)?)?
+            .checked_add(llm_bytes(recipe.template.llm.as_ref())?)?
+            .checked_add(bytes(size_of_val(recipe.template.resources.as_ref()))?)?;
+        if let crate::RecipeExecutor::Agent(crate::RecipeCharter::Project(name)) = &recipe.template.executor {
+            owned = owned.checked_add(bytes(name.len())?)?;
+        }
+        for edge in &recipe.delegates {
+            owned = owned.checked_add(bytes(edge.recipe.len())?)?;
+        }
+    }
+    Some(owned)
 }

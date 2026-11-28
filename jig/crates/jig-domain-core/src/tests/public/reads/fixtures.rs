@@ -112,6 +112,9 @@ pub(super) fn make_in_decision(
         None => tasks::Party::Person(1),
     };
     let new = tasks::New {
+        recipe: None,
+        recipes: None,
+        symbols: Box::new([]),
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
         label: 0,

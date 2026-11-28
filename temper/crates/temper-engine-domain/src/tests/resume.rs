@@ -357,6 +357,9 @@ fn a_projection_feed_then_committed_resume_delivers_the_watch() {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 3)),
             creator: tasks::Party::Deployment { project: 1 },
             batch: Box::new([tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
                 charter_scope: tasks::CharterScope::Project,
                 number: goal,
                 project: 1,
@@ -494,6 +497,9 @@ fn stopping_continues_projection_deferred_finishing_without_new_commits() {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 3)),
             creator: tasks::Party::Deployment { project: 1 },
             batch: Box::new([tasks::New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
                 charter_scope: tasks::CharterScope::Project,
                 number: goal,
                 project: 1,

@@ -271,7 +271,7 @@ impl Core {
                 Err(tasks::Refusal::HoldOwner { hold: *hold })
             };
         }
-        let checked = self.proposal_action_for_check(limits, action, decision)?;
+        let checked = self.proposal_action_for_check(limits, proposer, action, decision)?;
         let needed = self.admit_checked_proposal(project, action, &checked)?;
         self.action_accounts(action, tasks::Funder::Task(holder))?;
         let Some(depth) = distance(self, limits, proposer, holder) else { return Err(tasks::Refusal::Reference) };
@@ -323,15 +323,36 @@ impl Core {
         kind(action)
     }
 
+    #[expect(clippy::result_large_err, reason = "keep the name and reason of the refused recipe")]
+    pub(crate) fn check_proposal_recipes(
+        &self,
+        limits: &Limits,
+        proposer: u64,
+        action: &tasks::ProposalAction,
+    ) -> Result<(), tasks::Problem> {
+        if let tasks::ProposalAction::Batch(batch) = action {
+            let _bindings = self.bind_batch(limits, Some(proposer), batch, None)?;
+            self.tasks.check_recipes(
+                &limits.tasks,
+                tasks::Party::Task(proposer),
+                tasks::RecipeOrigin::Delegate,
+                batch,
+                None,
+            )?;
+        }
+        Ok(())
+    }
+
     /// Translate a proposal action for authority admission.
     pub fn proposal_action_for_check(
         &self,
         limits: &Limits,
+        proposer: u64,
         action: &tasks::ProposalAction,
         decision: Wall,
     ) -> Result<authority::Action, tasks::Refusal> {
         let bindings = if let tasks::ProposalAction::Batch(batch) = action {
-            match self.bind_batch(limits, batch, None) {
+            match self.bind_batch(limits, Some(proposer), batch, None) {
                 Ok(bindings) => bindings,
                 Err(problem) => return Err(problem.why),
             }
@@ -396,6 +417,7 @@ impl Core {
 }
 
 /// Extract one immutable person-facing final decision from the child's durable row.
+#[expect(clippy::too_many_lines, reason = "classify each durable decision and nondecision record")]
 pub(crate) fn decision_record(row: &tasks::Stored, at: Wall) -> Option<ProposalDecisionRecord> {
     match row {
         tasks::Stored::PersonProposal(row) | tasks::Stored::DecidedProposal(row) => {
@@ -491,6 +513,7 @@ pub(crate) fn decision_record(row: &tasks::Stored, at: Wall) -> Option<ProposalD
         | tasks::Stored::Pool(_)
         | tasks::Stored::ClosedLedger(_)
         | tasks::Stored::PlacedHold(_)
+        | tasks::Stored::Work(_)
         | tasks::Stored::LiveCold { .. }
         | tasks::Stored::Stub(_)
         | tasks::Stored::Activity(_)
