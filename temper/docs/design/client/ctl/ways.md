@@ -91,7 +91,9 @@ moves running work to its way's newest revision. What a start does is
 - **The clients' wire** (`temper-client-wire`,
   `../../protocol/wires.md`, 9) gains, each with its default: the
   `StartWork` request, `{ project, command, way, words, repository,
-  milestone, values }`, answered with the root task, the way, its source
+  milestone, values, after }`, `--deadline TIME` and `--no-deadline`
+  sent as their own deadlines, `--after` as the work's first task's
+  dependencies, answered with the root task, the way, its source
   and the values ignored, or a refusal, unread among them; the `Ways`
   read; and the `MoveWork` request. A client of the build before sends
   none of them.

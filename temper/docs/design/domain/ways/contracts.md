@@ -174,13 +174,22 @@ From `README.md`, 2, and `../../client/ctl/ways.md`, 1 and 4.
   `Request::StartWork { project: u32, command: Command, way:
   option text 32, words: text, repository: option, milestone: option
   u64, budget, deadline, priority, llm, ci: option bool, up_to_date:
-  option bool, approvals: option list }`, answered `Started { task:
+  option bool, approvals: option list, after: list 32 u64 = [] }`,
+  `WorkDeadline { named, span: { span }, at: { at: u64 }, none }`,
+  `at` a wall time as the wire's other walls give one; answered `Started { task:
   u64, way: text, source: text, ignored: list of text }` or a refusal,
   `Unread` among them; `Read::Ways { project }` answered `Ways { state:
   Own { revision, source } | Stock | Unread, refused: option text,
   offered: list of { name, command, headline, line, default: bool } }`;
   `Request::MoveWork { task: u64 }`, answered with the revision moved to
   or a refusal. Each added with its defaults.
+- **The start's first task takes** the start's `after`, in order, once
+  each, as `TaskRef::Task` dependencies that jig judges at admission
+  (`../../client/ctl/milestones.md`, 3), and its deadline: `at` its
+  authority's deadline at that time, `none` no deadline, `span` and
+  `named` the recipe's as before; an `at` or `none` past what the offer
+  or the parent allows is jig's refusal, its words the answer's. No
+  other member takes them.
 - `route::work::start(domain, env, decision, requester: Requester,
   start: Start)`: the one root function that resolves a start and makes
   its creation, for a person's `StartWork` through the application's
