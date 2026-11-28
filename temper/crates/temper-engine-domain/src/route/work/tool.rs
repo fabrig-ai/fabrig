@@ -33,6 +33,7 @@ pub(in crate::route) fn creation(project: u32, command: Command, words: Box<[u8]
         words,
         repository: None,
         milestone: None,
+        after: Box::new([]),
         values: WorkValues::EMPTY,
         llm: None,
     }
