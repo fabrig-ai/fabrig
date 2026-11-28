@@ -48,8 +48,8 @@ This document holds what crosses the engine's edge, and why.
   engine's timers, as a root took a due task before its timers today.
 - **What goes:** `Now::Activate`, `Event::Activate` and its `ready`; the
   roots' calls of `Core::take_due` and `Core::due_ready`. Whether an
-  activation is due is `due`'s and `next_deadline`'s answer, and `idle` holds
-  while one is.
+  activation is due is `due`'s and `next_deadline`'s answer, as for any of
+  the engine's timers.
 - **Why a timer:** an engine acts without an input only at a timer
   (`temper/docs/design/draft/jig-domain-api.md`, 4.1), so a task left due for
   want of room starts once room frees, with no root polling for it; and a
@@ -59,7 +59,92 @@ This document holds what crosses the engine's edge, and why.
   pass a full byte budget. Today's echo of `Now::Activate` ran an activation
   in that decision; it now runs one decision later, at the timer.
 
-## 3. Later
+## 3. Its workspace, planned with its brief
+
+The connectors that plan are asked once per preparation, as `briefs.md`, 1.4
+says, and each answers its brief's sections and its workspace together: what
+the host is to prepare for the run from the resources its task names, with
+the writes, holds and credentials it needs, once the holds it waits on are
+taken (`../connectors.md`, section 10).
+
+```rust
+// jig-domain-contract's parts: 1.4's shapes of briefs.md, grown
+pub struct Preparation {
+    /* briefs.md, 1.4's fields, and: */
+    pub attempt: u64,                      // the run's attempt, which its claim takes
+    pub executor: ops::Executor,
+    pub spec: ops::Spec,
+    pub saved: Box<[resources::SavedResource]>,
+}
+pub enum Up {
+    Planned { task: u64, sections: Box<[Section]>, workspace: Workspace },
+    /* briefs.md, 1.4's other answers */
+}
+pub enum Workspace {
+    None,                                  // nothing for the host to prepare
+    Items(Items),                          // held under its token until taken or dropped
+    Unprepared,                            // the task names a workspace this connector can't prepare
+}
+pub struct Items {
+    pub token: Token,                      // unique among the parts its connector holds for the task
+    pub size: u32,                         // the most bytes it hands over for the assignment
+    pub writes: Box<[effects::Write]>,     // each resource the run writes, with its writer hold
+    pub holds: Box<[resources::Name]>,     // the writer slots the claim takes for them
+    pub credentials: Box<[u32]>,           // the application's credentials they need, by number
+}
+pub struct PartRef { pub connector: u16, pub part: Token, pub size: u32 }
+pub enum Ask { /* briefs.md, 1.4's, but: */ Drop { task: u64, part: Token } }  // a section or a workspace
+```
+
+`effects::Write` moves down from `jig-domain-authority`, still named
+`authority::Write` there; the declaration's `sections` becomes `plans`
+(`../connectors.md`, section 2), since a connector may plan a workspace and
+no section.
+
+- **The context grows** by what a workspace stands on: the run's attempt,
+  fresh from the run family as its preparation begins, which its claim
+  takes; its task's executor, spec and saved resources
+  (`../tasks/README.md`, section 3). A connector reads its own records beside
+  it, never the core's.
+- **A job plans too.** A job's preparation asks `Plan` at its activation,
+  with no documents, no core sections, no slots and no budget. It places no
+  brief: the sections its plans name are dropped.
+- **Kept and checked as a workspace's answer was.** The engine keeps each
+  plan's workspace with its brief until the run is prepared, and checks the
+  workspaces, joined in connector order, where it checked a workspace's
+  answer: an agent's once its brief completes, a job's once every plan is
+  in. A plan answered `Unprepared`; writes, holds or credentials past their
+  bounds together (`authority.writes`, `tasks.holdings`,
+  `accounts.credentials`); or a job's workspaces past `Limits::run_bytes`
+  together: each holds the task (`Hold::Effects`) and ends the preparation.
+  Otherwise the writes go to the run's admission, the credentials to its
+  grants and its readiness, and the holds to its claim's writer slots
+  (`executors.md`, 1, steps 1 to 3, and 5).
+- **Named, never copied.** The engine holds a workspace by its `PartRef`,
+  its connector, its token and its size, and names it so with the run it
+  prepares (`Now::RunPrepared`, `Ask::JobClaimed`): the root takes it from
+  its connector as it puts the assignment together (`../root.md`, section
+  7). A connector holds each workspace it planned until it is taken or
+  dropped.
+- **Dropped with the plan.** A workspace is dropped (`Drop`, naming its
+  token) wherever a section is: a plan out of bounds or from a connector the
+  engine awaits no plan from, a preparation ended before its run is
+  prepared (`briefs.md`, 1.4). A plan out of bounds that carries `Items`
+  holds the task (`Hold::Effects`) too, since its run can't go without it.
+- **What goes:** `Now::WorkspaceRequest`, `Event::WorkspacePrepared` and the
+  workspace's flight; `Event::ClaimPrepared`'s `writes`, which the plans'
+  holds carry; the bytes `Ask::JobClaimed` carried for a job's workspace,
+  which it names by `PartRef`.
+- **Why one plan:** a connector knows at once what a run's resources give
+  its brief and its host (temper's forge selects both from the same
+  repositories), and the holds a workspace waits on are its plan's waits
+  (`briefs.md`, 1.4, *A plan may end later*).
+- **Why one workspace per connector:** what a connector gives a host is its
+  own type, encoded its own way (`../hosts/README.md`, section 6); the engine
+  needs only its token and size and what it costs, its writes, holds and
+  credentials, which it judges together.
+
+## 4. Later
 
 - **What a run may modify,** as a value of the preparation context
   (`temper/docs/design/draft/jig-domain-api.md`, 6.6): temper's forge asks

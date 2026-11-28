@@ -201,10 +201,10 @@ iterate, after the step:
   (`jig/docs/design/rails.md`, 1.4). The engine goes on with an
   admitted agent in that decision, loading the transcript window it names
   through the store's port when a load is free (engine/vocabulary.md,
-  2.4; engine/decisions.md, 1.3), plans and gathers its brief with its
-  connectors (engine/briefs.md, 1.4), and hands its root a step of a run's
-  preparation only where a root does real work: the workspace
-  (`Now::WorkspaceRequest`).
+  2.4; engine/decisions.md, 1.3), and plans and gathers its brief and its
+  workspace with its connectors (engine/briefs.md, 1.4;
+  engine/preparation.md, 3); the root takes no step of a run's
+  preparation.
 - **Released outputs addressed to a child** (the core's resumption after
   a claim commits, a connector's entry to make) are fed back to it as
   events by `iterate`, each as one more step of this shape.
@@ -568,13 +568,6 @@ application's.
   wrapping, which have one shape, are best copied and filled by agents
   (section 12), or generated from a short description, which the subset's
   rules on macros would confine to a build step.
-- **The fixed answer `ops` keeps.** `ops`'s answer to
-  `Now::WorkspaceRequest` is fixed, and the value stays, since temper's
-  does real work there (engine/executors.md, 1; `root.md`, section 7).
-  Default: the step stays in the roots until a run's workspace is
-  planned with its brief (engine/briefs.md, 3). A brief's plan is the
-  engine's (engine/briefs.md, 1.4), its gather time a core limit
-  (`brief.gather`).
 - **What a root keeps beside the journal.** Section 11 leaves a root
   nothing between steps but its children and the journal, and `ops`,
   with no store answers to queue and no public reads, keeps nothing

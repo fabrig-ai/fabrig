@@ -2,7 +2,7 @@
 
 2026-11-28. Where temper's code lags or departs from [root.md](root.md).
 
-- **Not yet:** 4.1, *What waits*: the root gates activations by its readiness, `Event::Activate`'s `ready` and its `take_due`, not by `Admit::Finishing` to the engine's timers.
+- **Not yet:** 4.1, *What waits*: the root gates activations by its readiness, `Event::Activate`'s `ready` and its `take_due`, not by `Admit::Finishing` to the engine's timers. [in flight: change 22611]
 
 
 - **Departs:** 9: the store's fill mark is jig's standard profile's, not small's,

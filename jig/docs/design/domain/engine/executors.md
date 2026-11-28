@@ -25,8 +25,9 @@ is due again once its dependencies are done.
    it is offered (a message or an entry that would add to those reasons,
    arriving before the claim, prepares it again: ../tasks/messages.md, 6); gathers its brief (`briefs.md`, section 1), for why it runs; has each
    connector that owns a resource the task
-   names gather its workspace items, and name the application's
-   credentials they need (../connectors.md, section 10); and loads its
+   names plan its workspace items in the same plan, with the writes,
+   holds and application's credentials they need (`preparation.md`, 3;
+   ../connectors.md, section 10); and loads its
    transcript's saved window when it has one, for resuming or for the
    tail of a fresh brief after its window closed (2). An activation
    that needs this load stays due while no load is free, until the

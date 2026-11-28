@@ -2,6 +2,8 @@
 
 2026-11-28. Where the tree's code lags or departs from [briefs.md](briefs.md).
 
+- **Not yet:** 1.4: the declaration's `sections` is not `plans`; `Up::Planned` carries no workspace and `Ask::Drop` names a `section`, not a `part`.
+
 - **Design departs:** 1.4 departs from `temper/docs/design/draft/jig-domain-api.md`, 6.3 and 6.6,
   in three places, each with its reason in 1.4: a brief's plan is an operation that ends later,
   not a judgement; it is asked of every connector that serves sections, not only of those the

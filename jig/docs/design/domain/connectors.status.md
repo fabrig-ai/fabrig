@@ -2,6 +2,8 @@
 
 2026-11-28. Where jig's code lags or departs from [connectors.md](connectors.md).
 
+- **Not yet:** 2 and 10: a run's workspace items are answered to `Now::WorkspaceRequest` by the roots, not planned with its brief; the declaration says `sections`, not `plans`.
+
 
 Section 11's procedure beside its requester's own writing run is present
 in temper's forge connector. Its held-branch step tests and engine domain
