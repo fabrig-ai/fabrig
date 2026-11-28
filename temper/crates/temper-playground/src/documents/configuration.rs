@@ -230,7 +230,7 @@ pub fn story_a(document: Value) -> Configuration {
         ("notes.party_entries", 2_u64),
         ("notes.recalled", 2_u64),
         ("notes.scopes", 32_u64),
-        ("people.amendment_bytes", 1218_u64),
+        ("people.amendment_bytes", u64::from(super::STOCK_CUE_BYTES)),
         ("people.holdings", 2_u64),
         ("people.inbox_tasks", 8_u64),
         ("people.operations", 2_u64),

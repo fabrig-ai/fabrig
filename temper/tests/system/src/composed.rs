@@ -1440,11 +1440,10 @@ impl World {
                 "the worker finds hook executables in its checkout, not through the forge: {op:?}"
             );
         }
-        if self.is_close_hook_story() {
-            assert!(
-                !matches!(op, Op::Read(Read::Compare { .. })),
-                "the hooks-only repository needs no landing comparison (temper/docs/design/domain/forge/temper-dir.md, 4)"
-            );
+        if self.is_close_hook_story()
+            && let Op::Read(Read::Compare { before, after }) = op
+        {
+            self.close_hook_plan_comparison(*before, *after);
         }
         if self.hold_workload_close(call, repository, op) {
             return;

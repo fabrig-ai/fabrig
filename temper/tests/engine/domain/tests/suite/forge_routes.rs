@@ -3794,12 +3794,12 @@ fn goal_branch_survives_cut(cut: u8) {
     }));
     let mut making = None;
     for _ in 0..1000 {
-        // Handle the tip answer outside tick: tick also commits its first
-        // decision, which would skip the before-entry cut.
+        // Deliver the tip and the pinned .goal answer outside tick: tick also
+        // commits the making's first decision, skipping the before-entry cut.
         if let Some(index) = world.events.iter().position(|event| {
             matches!(event,
                 engine::Event::Forge(event) if matches!(event.as_ref(), forge_top::Event::Client(
-                    skein_forge_client::Event::Answered { result: Ok(skein_forge::api::Answer::Commit(_)), .. }
+                    skein_forge_client::Event::Answered { .. }
                 ))
             )
         }) {

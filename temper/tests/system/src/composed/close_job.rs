@@ -24,6 +24,7 @@ pub(super) struct Story {
     hello: Vec<JobBound>,
     pushes: u32,
     tip: Option<u64>,
+    compared_plan: bool,
     spawn: Option<Spawn>,
 }
 
@@ -120,6 +121,7 @@ impl World {
             hello: Vec::new(),
             pushes: 0,
             tip: None,
+            compared_plan: false,
             spawn: None,
         });
         world
@@ -147,6 +149,7 @@ impl World {
             hello: Vec::new(),
             pushes: 0,
             tip: None,
+            compared_plan: false,
             spawn: None,
         });
         world
@@ -212,6 +215,22 @@ impl World {
                 || (path == b".temper/hooks/config.toml" && self.forge.tree(tip).contains_key(path)))
     }
 
+    pub(super) fn close_hook_plan_comparison(
+        &mut self,
+        before: skein_forge::api::Commit,
+        after: skein_forge::api::Commit,
+    ) {
+        use temper_engine_forge_world::translate::commit;
+        // The closer compares the goal to main to detect a plan-only change
+        // (temper/docs/design/domain/forge/goal-plan.md, 6). The hooks-only
+        // landing needs no second comparison for the .temper check.
+        assert_eq!(Some(before), self.forge.branch(REMOTE, b"main").map(commit));
+        assert_eq!(Some(after), self.forge.branch(REMOTE, b"temper/1/g1").map(commit));
+        let story = self.close_job.as_mut().expect("close story");
+        assert!(!story.compared_plan, "no extra landing comparison for a hooks-only repository");
+        story.compared_plan = true;
+    }
+
     /// Record the job's delivery, then check that the hooks-only goal lands.
     pub fn run_close_job(&mut self) -> CloseJobReport {
         for _ in 0..STEPS {
@@ -262,6 +281,7 @@ impl World {
             self.tick();
             let head = self.forge.branch(REMOTE, b"main").expect("home landing tip");
             if head != before {
+                assert!(self.close_job.as_ref().expect("close story").compared_plan);
                 assert_eq!(
                     self.forge.tree(head).get(b"status.md".as_slice()).map(Vec::as_slice),
                     Some(b"settled\n".as_slice())

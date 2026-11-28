@@ -39,6 +39,10 @@ pub const PRODUCER_SPEND: u64 = 40;
 pub const IMPLICATIONS: [u16; 2] = [1, 2];
 /// The repository agent's turn allowance.
 pub const CHARTER_TURNS: u32 = 8;
+// Stock owner authority with job kind 5: 1,195 bytes, plus the longest
+// 31-byte story cue. Both the chat and repository stories make this request.
+const STOCK_CUE_BYTES: u32 = 1226;
+
 /// Engine overrides for the composition.
 pub const ENGINE_OVERRIDES: [(&str, u32); 22] = [
     ("tasks.tasks", 4),
@@ -198,8 +202,7 @@ pub fn world_document_with(edit: impl FnOnce(&mut Configuration)) -> Configurati
     }
     edit(&mut value);
     let figures = [
-        // Stock owner authority: 1,187 bytes, plus the longest 31-byte story cue.
-        ("people.amendment_bytes", 1218_u32),
+        ("people.amendment_bytes", STOCK_CUE_BYTES),
         ("tasks.hold_bytes", 256),
         ("tasks.funders", 4),
         ("tasks.dependencies", 2),

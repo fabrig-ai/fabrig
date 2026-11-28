@@ -75,11 +75,11 @@ fn each_floor_refuses_one_below_the_stocks_need() {
     let current = settings::Current::new(defaults, &engine.limits.core, &[]);
     let rows: &[(&[u8], u64, Setting, &str)] = &[
         // Each policy authority includes the standing roles' charter executors.
-        (b"core.policy_bytes", 6455, Setting::Policy(1), "the stock's policy 1 needs 6455 bytes"),
+        (b"core.policy_bytes", 6487, Setting::Policy(1), "the stock's policy 1 needs 6487 bytes"),
         (b"core.run_bytes", run.0, run.1, ""),
         (b"authority.grants", 15, Setting::Rules, "the stock's rules need 15 grants"),
         // The standing charters, procedures, jobs and roles are delegation targets.
-        (b"authority.executors", 21, Setting::Rules, "the stock's rules need 21 executors"),
+        (b"authority.executors", 22, Setting::Rules, "the stock's rules need 22 executors"),
         (b"authority.segments", 1, Setting::Rules, "the stock's rules need 1 segment"),
         (b"authority.segment_bytes", 5, Setting::Rules, "the stock's rules need 5 bytes"),
         (b"authority.roles", 4, Setting::Policy(1), "the stock's policy 1 needs 4 roles"),
@@ -167,7 +167,7 @@ fn a_stock_policy_past_its_limit_is_refused_while_naming_files() {
     // The ceiling and standing roles include the prepare job.
     assert_eq!(
         crate::startup::lines(&found).as_ref(),
-        b"engine.limits.overrides.core.policy_bytes: core.policy_bytes is 100; the stock's policy 1 needs 6455 bytes; raise it in engine.limits.overrides\n"
+        b"engine.limits.overrides.core.policy_bytes: core.policy_bytes is 100; the stock's policy 1 needs 6487 bytes; raise it in engine.limits.overrides\n"
     );
 }
 
@@ -407,8 +407,8 @@ fn a_standard_document_admits_stock_policy_one_without_seeding_a_project() {
     let policy = defaults.policies.get(&1).unwrap();
     let snapshot = jig_domain_core::policy_snapshot(&policy.policy, &policy.permissions, &policy.templates).unwrap();
     let bytes = jig_domain_people::policy_bytes(&snapshot).unwrap();
-    assert_eq!(bytes, 6455);
-    assert_eq!(policy.policy.ceiling.delegation.kinds.len(), 21);
+    assert_eq!(bytes, 6487);
+    assert_eq!(policy.policy.ceiling.delegation.kinds.len(), 22);
     assert!(bytes <= engine.limits.core.policy_bytes, "snapshot {bytes}, limit {}", engine.limits.core.policy_bytes);
     assert_eq!(
         jig_domain_authority::policy_refusal(&defaults.rules, &engine.limits.core.authority, &policy.policy),

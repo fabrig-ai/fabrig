@@ -3855,7 +3855,7 @@ fn change_hold_step(
     } else if let forge_change::Cause::Authority(cause) = why {
         Some(forge_change::authority_account(cause))
     } else {
-        holds::change_account(domain, env, task, why, evidence)
+        holds::change_account(&domain.forge, &env.limits.forge, task, why, evidence)
     };
     let message = if let forge_change::Cause::Authority(cause) = why {
         authority_hold_message(domain, env, task, cause)
@@ -3895,7 +3895,7 @@ fn change_hold_step(
     {
         (None, message.words.clone())
     } else {
-        (None, holds::change_fallback(domain, env, task, change_hold))
+        (None, holds::change_fallback(&domain.forge, &env.limits.forge, task, change_hold))
     };
     let end = StepEnd::HoldFrom { why, source: Box::new(holds::source(domain, entry, words)) };
     let mut decision = ProcedureStep::new(end);

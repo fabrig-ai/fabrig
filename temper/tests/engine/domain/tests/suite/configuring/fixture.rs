@@ -21,7 +21,7 @@ const CHARTERS: u32 = 17; // Stock lines run up to 16; the settings agent has it
 const TASKS: u32 = 4;
 const SLOTS: u32 = 3;
 const GRANTS: u32 = 16;
-const EXECUTORS: u32 = 21; // Twenty stock kinds plus the story's extra charter.
+const EXECUTORS: u32 = 22; // The story's extra charter replaces a standing charter.
 // Charter 11's resolved stock run policy needs 16,574 bytes.
 const RUN_BYTES: u32 = 32_768;
 const TRANSCRIPT_BYTES: u32 = 32_768;

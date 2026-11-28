@@ -1309,7 +1309,9 @@ fn a_change_drift_account_prefers_the_forges_pair_including_unknown() {
             b"its branch moved: expected abababababab, found unknown"
         };
         assert_eq!(
-            super::holds::change_account(&domain, &env, 7, change::Cause::BranchMoved, None).unwrap().as_ref(),
+            super::holds::change_account(&domain.forge, &env.limits.forge, 7, change::Cause::BranchMoved, None)
+                .unwrap()
+                .as_ref(),
             expected
         );
     }

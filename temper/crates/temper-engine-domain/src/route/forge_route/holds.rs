@@ -8,8 +8,7 @@ use super::{
 };
 use alloc::boxed::Box;
 
-mod change;
-pub(super) use change::{
+pub(super) use forge::hold_account::{
     account as change_account, fallback as change_fallback, fallback_reason as change_fallback_reason,
     questions_account, replay as replay_judgement,
 };
@@ -145,7 +144,7 @@ fn drift_words(domain: &Domain, resource: &forge::Name, recorded: Option<&forge:
         if let forge::DriftChange::Branch { .. } = drift.change
             && let Some(entry) = domain.forge.nearest_write(resource)
         {
-            change::last_write(&mut words, entry);
+            forge::hold_account::last_write(&mut words, entry);
         }
     }
     append(&mut words, b"; ");

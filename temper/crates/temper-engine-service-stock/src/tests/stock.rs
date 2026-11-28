@@ -125,9 +125,9 @@ fn configure_reference_authority_allows_coordinator_tools() {
             .collect();
     }
     widen_reference(&mut configured.roles[0].authority, &required);
-    assert_eq!(rules.ceiling.delegation.kinds.len(), 19);
-    assert_eq!(configured.ceiling.delegation.kinds.len(), 19);
-    assert_eq!(configured.roles[0].authority.delegation.kinds.len(), 17);
+    assert_eq!(rules.ceiling.delegation.kinds.len(), 20);
+    assert_eq!(configured.ceiling.delegation.kinds.len(), 20);
+    assert_eq!(configured.roles[0].authority.delegation.kinds.len(), 18);
     for (old, new) in [
         (&stock.rules.ceiling, &rules.ceiling),
         (&policy.ceiling, &configured.ceiling),
@@ -2510,12 +2510,12 @@ fn the_prepare_executor_needs_both_stock_executor_limits() {
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     for name in [b"authority.executors".as_slice(), b"tasks.executor_kinds".as_slice()] {
         let mut limits = engine.limits;
-        config::overrides::apply(&mut limits, name, 21).unwrap();
+        config::overrides::apply(&mut limits, name, 22).unwrap();
         assert_eq!(crate::stock::floors(&defaults, &limits), Ok(()));
-        config::overrides::apply(&mut limits, name, 20).unwrap();
+        config::overrides::apply(&mut limits, name, 21).unwrap();
         assert_eq!(
             crate::stock::floors(&defaults, &limits),
-            Err(crate::stock::Floor { limit: name, configured: 20, needed: 21, setting: Setting::Rules })
+            Err(crate::stock::Floor { limit: name, configured: 21, needed: 22, setting: Setting::Rules })
         );
     }
 }

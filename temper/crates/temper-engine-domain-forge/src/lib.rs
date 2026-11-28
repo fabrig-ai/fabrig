@@ -36,6 +36,7 @@ mod change_history;
 pub(crate) mod dot_goal;
 pub mod goal_plan;
 pub mod history;
+pub mod hold_account;
 mod landing_proofs;
 #[path = "milestones.rs"]
 mod milestone_rows;
