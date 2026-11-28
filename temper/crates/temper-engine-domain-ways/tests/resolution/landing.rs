@@ -24,18 +24,19 @@ executor = { agent = "project-reviewer" }
 contract = "verdict"
 "#;
 
-#[test]
-fn landing_members_fall_through_independently_at_base_and_held() {
-    struct Row {
-        into: Into,
-        layer: &'static str,
-        defaults: &'static str,
-        way: &'static str,
-        work: WorkValues,
-        expected: (bool, bool, Option<u32>),
-    }
-    const EMPTY: WorkValues = WorkValues::EMPTY;
-    let rows = [
+struct Row {
+    into: Into,
+    layer: &'static str,
+    defaults: &'static str,
+    way: &'static str,
+    work: WorkValues,
+    expected: (bool, bool, Option<u32>),
+}
+
+const EMPTY: WorkValues = WorkValues::EMPTY;
+
+fn base_landing_rows() -> [Row; 11] {
+    [
         Row { into: Into::Base, layer: "stock", defaults: "", way: "", work: EMPTY, expected: (true, true, None) },
         Row {
             into: Into::Base,
@@ -117,6 +118,11 @@ fn landing_members_fall_through_independently_at_base_and_held() {
             work: WorkValues { approvals: Some(Box::new([])), ..EMPTY },
             expected: (true, true, None),
         },
+    ]
+}
+
+fn held_landing_rows() -> [Row; 8] {
+    [
         Row { into: Into::Parent, layer: "stock", defaults: "", way: "", work: EMPTY, expected: (false, false, None) },
         Row {
             into: Into::Parent,
@@ -174,7 +180,12 @@ fn landing_members_fall_through_independently_at_base_and_held() {
             work: WorkValues { ci: Some(false), up_to_date: Some(false), approvals: Some(Box::new([])), ..EMPTY },
             expected: (true, true, Some(7)),
         },
-    ];
+    ]
+}
+
+#[test]
+fn landing_members_fall_through_independently_at_base_and_held() {
+    let rows = base_landing_rows().into_iter().chain(held_landing_rows());
     let room = Room::new();
     let charter_names = project_charters();
     let composed_keys = composed();
