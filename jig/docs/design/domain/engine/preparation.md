@@ -53,6 +53,14 @@ This document holds what crosses the engine's edge, and why.
   check's *Refused*). An activation decided at once ran every procedure's
   step in the decision that made it due; the due order keeps that, taking
   every due procedure's task, each one decision, before any run's.
+- **A procedure's step is offered at its hand-off.** The tasks child fences
+  a step's offered inbox, and drops a wake retained for changed facts, in
+  the decision that asks the step of its owner (the timer's fire), from the
+  context it hands over, never in the decision that makes the task due: a
+  step not yet asked reads the facts and the inbox as they stand when it is
+  asked, so a fact changed or a word arriving while it waits is its own, and
+  only one changed after the hand-off is coalesced into a further step
+  (`../tasks/lifecycle.md`, 3). A restart reoffers a due step so already.
 - **New work.** `Timer::Activate` starts new work (`Timer::new_work`): under
   `Admit::Finishing` it is not due, and it waits while the engine stops. A
   root admits it as it admits any new work, passing `Admit::Finishing` to
