@@ -107,15 +107,17 @@ requester's held branch*) lands g whole. Where g holds the goal's
 - **Its head** is prepared from the source's tip S and the base's tip B:
   a commit whose tree is S's with the root's `.goal` entry as B's root
   holds it, none where B holds none, its parents its branch's tip and
-  S, or S alone where the branch's tip is S. Its producer, job kind 5
+  S, or S alone where the branch's tip is S, a commit even where S's
+  tree is already that tree. Its producer, job kind 5
   (`../worker/jobs.md`), makes it and pushes it as a fast-forward onto
   the change's own branch, which the change makes at S as it starts.
   The change keeps on its row the source tip and the base tip its last
   preparation was asked for, `source_head` and `prepared_base`, saved
   in the decision that makes the job. Once the job has ended it reads
   its branch, and takes a tip whose parents are the head before and S,
-  or S alone, as the head prepared from them; a tip of any other form
-  is drift (`change/drift.md`, 1).
+  or S alone, as the head prepared from them, and the head before
+  itself, unmoved, where the job delivered nothing; a tip of any other
+  form, S itself among them, is drift (`change/drift.md`, 1).
 - **No pull request before its first head:** it opens its pull request
   once its branch holds a prepared head, so no CI, review or person
   sees the source's `.goal/`.
@@ -326,8 +328,9 @@ where it says.
   past 262,144 bytes are each refused, naming the path; a delivery that
   touches nothing under `.goal/` meets no bound.
 - **Job 5:** at S and B, the tree is S's without `.goal`, or with B's;
-  its parents the tip and S, or S; a fast-forward; nothing delivered
-  where the tip already holds that tree and S.
+  its parents the tip and S, or S; a fast-forward; a commit where the
+  tip is S, even with S's tree already that tree; nothing delivered
+  where another tip already holds that tree and S.
 - **A plan delivered and landed:** a goal delivers `.goal/plan.md`, a
   change lands into g, the closer closes and lands by a prepared head,
   under the queue and under the turn; the pull request names the file

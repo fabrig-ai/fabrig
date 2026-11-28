@@ -226,8 +226,10 @@ smith's agent processes, and declares in its hello the kinds it runs:
   base fetched by their commits beside it. It sets the tree, merging
   nothing: the source's tree, with the root's `.goal` entry replaced by
   the base's, or removed where the base's root holds none. Where the tip
-  already holds that tree and contains the source, it delivers nothing
-  and the job is done. Otherwise it commits that tree, the repository's
+  is not the source, already holds that tree and contains the source,
+  it delivers nothing and the job is done. Otherwise it commits that
+  tree, even where the tip is the source and its tree that tree, so the
+  first head is always a commit whose parent is the source, the repository's
   identity its author, its message `Prepare goal G's landing at S`, S
   the source's first 12 hexadecimal digits, its parents the tip and the
   source, or the source alone where the tip is the source, and pushes
