@@ -10,7 +10,7 @@ use jig_domain_contract::{Up, ops, parts};
 use jig_domain_core as core;
 use jig_domain_hub_link as hub;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, List, Token, Writer};
+use skein_lib::{Env, List, Map, Token, Writer};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 
@@ -25,11 +25,7 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> hub::Even
             for part in &assignment.parts {
                 domain.hold_bytes(skein_lib::len_u64(part.body.len()));
             }
-            let mut records = List::with_capacity(u32::try_from(unrendered.len()).expect("retained call bound"));
-            for (key, part) in unrendered {
-                let answer = forge_route::effect_answer(domain, key, &part);
-                records.push(crate::CallRecord { key, answer, settled: None }).expect("retained call bound");
-            }
+            let answered = call_records(domain, &assignment.answered, unrendered);
             let brief = ::core::mem::replace(&mut assignment.brief, Box::new([]));
             let application_parts = crate::boundary::AssignmentParts {
                 sections: take_sections(domain, task, brief),
@@ -37,7 +33,7 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> hub::Even
                     .expect("task saved names were admitted by the root"),
                 workspace,
                 workstream,
-                answered: records.into_boxed(),
+                answered,
             };
             domain.assignment_parts.insert(task, application_parts).expect("one temper assignment per task");
             hub::Event::Start { assignment, kinds, version, workstream }
@@ -56,6 +52,34 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> hub::Even
             }
         }
     }
+}
+
+fn call_records(
+    domain: &Domain,
+    settled: &[core::Settled],
+    unrendered: Box<[(core::CallKey, core::CallPart)]>,
+) -> Box<[crate::CallRecord]> {
+    // Opaque answers stay in settlement order on the core assignment. Temper's
+    // call records instead travel in key order, regardless of rendering.
+    let mut by_key = Map::with_capacity(domain.limits.call_records);
+    for core::Settled { key, call } in settled {
+        if let Some(answer) = crate::route::call_answer(domain, *key) {
+            let record = crate::CallRecord { key: *key, answer, settled: Some(call.clone()) };
+            assert!(by_key.insert(*key, record) == Ok(None), "one retained answer per call key");
+        }
+    }
+    for (key, part) in unrendered {
+        let answer = forge_route::effect_answer(domain, key, &part);
+        let record = crate::CallRecord { key, answer, settled: None };
+        assert!(by_key.insert(key, record) == Ok(None), "unrendered calls have no settled answer");
+    }
+    let mut records = List::with_capacity(by_key.len());
+    for _ in 0..by_key.len() {
+        let (&key, _) = by_key.first().expect("one key per call record");
+        let record = by_key.remove(&key).expect("the first key belongs to the map");
+        records.push(record).expect("one record per retained key");
+    }
+    records.into_boxed()
 }
 
 fn take_workspace(domain: &mut Domain, task: u64, workspace: &[parts::PartRef]) -> (crate::ForgeWorkspace, u64) {

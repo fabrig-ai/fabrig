@@ -928,6 +928,65 @@ fn a_conversations_prepared_text_ask_reaches_its_assignment() {
 }
 
 #[test]
+fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
+    use jig_domain_core as core;
+
+    let (mut domain, _) = resume_fixture::root();
+    let fixture = held_assignment();
+    let task = fixture.task;
+    let attempt = 2;
+    let rendered = crate::CallKey { task, attempt: 1, completion: 2, position: 1 };
+    let unrendered = crate::CallKey { position: 0, ..rendered };
+    let call = core::SettledCall {
+        serial: 1,
+        tool: b"unavailable".as_slice().into(),
+        answer: core::SettledAnswer::Host { error: true, body: b"kept host answer".as_slice().into() },
+    };
+    let pending = core::CallPart::Sent { message: 7 };
+    let core = domain.engine.core_mut();
+    core.call_parts.insert(rendered, core::CallPart::Unavailable).unwrap();
+    core.call_parts.insert(unrendered, pending.clone()).unwrap();
+    core.call_settled.insert(rendered, call.clone()).unwrap();
+    let claim = core::Claimed {
+        task,
+        attempt,
+        workspace: Box::new([]),
+        run: core::ClaimedRun::Agent {
+            assignment: Box::new(core::Assignment {
+                task,
+                attempt,
+                conversation: fixture.conversation,
+                live: core::LiveAsk { text: false, reasoning: false, input: false },
+                charter: fixture.charter,
+                run: fixture.run,
+                messages: Box::new([]),
+                transcript: Box::new([]),
+                answered: core.settled_calls(task, attempt),
+                grants: Box::new([]),
+                parts: Box::new([]),
+                brief: Box::new([]),
+            }),
+            saved: Box::new([]),
+            unrendered: Box::new([(unrendered, pending)]),
+            kinds: jig_domain_fleet::Kinds::Workers,
+            version: jig_domain_fleet::Version { charter: fixture.charter, revision: 1 },
+        },
+    };
+    let jig_domain_hub_link::Event::Start { assignment, .. } = crate::assemble::assemble(&mut domain, claim) else {
+        panic!("the replacement agent starts");
+    };
+    let assignment = crate::link::assignment(&mut domain, *assignment);
+    assert_eq!(
+        assignment.answered.as_ref(),
+        &[
+            crate::CallRecord { key: unrendered, answer: crate::CallAnswer::Sent { message: 7 }, settled: None },
+            crate::CallRecord { key: rendered, answer: crate::CallAnswer::Unavailable, settled: Some(call.clone()) },
+        ]
+    );
+    assert_eq!(assignment.settled.as_ref(), &[core::Settled { key: rendered, call }]);
+}
+
+#[test]
 fn a_refused_settlement_uses_cores_returned_reply_address() {
     let (mut domain, _) = resume_fixture::root();
     let payload = domain.hub_link.retain(crate::boundary::Payload::Busy);
