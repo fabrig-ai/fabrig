@@ -484,6 +484,14 @@ fn batch_holdings(
     }
     let mut collected = List::with_capacity(u32::try_from(members.len()).expect("bounded delegate batch"));
     for member in members {
+        if !member.tracked
+            && member.symbols.is_empty()
+            && let tasks::Executor::Agent { .. } = member.executor
+            && super::goal::leaf_holdings(domain, parent, &member.spec.words)
+        {
+            collected.push(Box::from([])).expect("one per member");
+            continue;
+        }
         match forge_route::task_holdings(
             domain,
             env,

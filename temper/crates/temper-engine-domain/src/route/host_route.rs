@@ -261,6 +261,7 @@ pub(crate) struct ChangeChoice {
     named: Option<Box<[u8]>>,
     project: u32,
     producers: Box<[Option<u32>]>,
+    ignored: Box<[Box<[u8]>]>,
 }
 
 pub(crate) fn decode(domain: &mut Domain, to: ReplyTo, task: u64, attempt: u64, call: fleet::Call) {
@@ -382,7 +383,17 @@ fn change_choice(domain: &Domain, task: u64, changes: &[crate::ChangeCall]) -> F
         },
         project: context.project,
         producers: producers.into_boxed(),
+        ignored: Box::new([]),
     }))
+}
+
+pub(super) fn change_ignored(domain: &mut Domain, right: Token, ignored: Box<[Box<[u8]>]>) {
+    if !ignored.is_empty()
+        && let Some(flight) = domain.call_renders.get_mut(&right)
+        && let FlightRender::Change(change) = &mut flight.render
+    {
+        change.ignored = ignored;
+    }
 }
 
 fn person_roles(domain: &Domain, task: u64, batch: &[crate::Delegate]) -> FlightRender {
@@ -600,6 +611,7 @@ pub(crate) fn rendered(domain: &mut Domain, to: ReplyTo, answer: SettledAnswer) 
             None => Some(0),
         }
     };
+    change_notices(domain, &flight.render, &mut call, answer_bytes);
     let excess = render_excess(domain, &call, answer_bytes);
     let fits = excess.is_none();
     if let Some((reason, measured, limit)) = excess {
@@ -637,6 +649,37 @@ pub(crate) fn rendered(domain: &mut Domain, to: ReplyTo, answer: SettledAnswer) 
     } else {
         let id = domain.hub_link.retain(Payload::SettledCall(call));
         domain.work.push(Work::Fleet(fleet::Event::Relayed { to, answer: id }));
+    }
+}
+
+/// Add notices only after jig admitted the delegation, and before keeping the answer.
+fn change_notices(domain: &Domain, render: &FlightRender, call: &mut SettledCall, answer_bytes: Option<u64>) {
+    let FlightRender::Change(change) = render else { return };
+    let SettledAnswer::Host { error: false, body } = &mut call.answer else { return };
+    if change.ignored.is_empty() {
+        return;
+    }
+    let journal = u64::from(domain.limits.journal.transcript_bytes).saturating_sub(answer_bytes.unwrap_or(u64::MAX));
+    let bound = journal.min(u64::from(domain.limits.call_answer_bytes));
+    let bound = usize::try_from(bound).expect("the answer bound fits usize").saturating_sub(call.tool.len());
+    let mut size = body.len();
+    let mut lines = 0_usize;
+    for words in &change.ignored {
+        let next = size.saturating_add(1).saturating_add(words.len());
+        if next > bound {
+            break;
+        }
+        size = next;
+        lines = lines.saturating_add(1_usize);
+    }
+    if lines != 0 {
+        let mut answer = Writer::new(size);
+        answer.put(body).expect("measured call answer");
+        for words in change.ignored.iter().take(lines) {
+            answer.put(b"\n").expect("measured notice separator");
+            answer.put(words).expect("measured notice");
+        }
+        *body = answer.finish();
     }
 }
 

@@ -1084,6 +1084,7 @@ pub(crate) struct GoalWords {
     pub(crate) to: Token,
     pub(crate) key: CallKey,
     pub(crate) words: Box<[u8]>,
+    pub(crate) recipe: Option<Box<[u8]>>,
     pub(crate) person: u64,
     pub(crate) position: u64,
     pub(crate) person_words: Box<[u8]>,

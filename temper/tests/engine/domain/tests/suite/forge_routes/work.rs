@@ -549,3 +549,6 @@ fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart()
     assert_eq!(world.root.core().work(task).unwrap().revision, new.number);
     world.close();
 }
+
+#[path = "work/use_tools.rs"]
+mod use_tools;

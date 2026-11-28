@@ -22,6 +22,7 @@ pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v11.txt"),
     include_str!("../contract/host-tools-v12.txt"),
     include_str!("../contract/host-tools-v13.txt"),
+    include_str!("../contract/host-tools-v14.txt"),
 ];
 const ADAPTERS: &[Adapter] = &[
     Adapter { version: 10, tool: b"note", map: identity },
@@ -240,6 +241,27 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 7, tool: b"propose_settings", map: identity },
     Adapter { version: 8, tool: b"settings", map: identity },
     Adapter { version: 8, tool: b"propose_settings", map: identity },
+    // These versions did not offer a recipe; their inputs are still valid without one.
+    Adapter { version: 1, tool: b"change", map: identity },
+    Adapter { version: 2, tool: b"change", map: identity },
+    Adapter { version: 3, tool: b"change", map: identity },
+    Adapter { version: 4, tool: b"change", map: identity },
+    Adapter { version: 6, tool: b"change", map: identity },
+    Adapter { version: 6, tool: b"goal", map: identity },
+    Adapter { version: 7, tool: b"change", map: identity },
+    Adapter { version: 7, tool: b"goal", map: identity },
+    Adapter { version: 8, tool: b"change", map: identity },
+    Adapter { version: 8, tool: b"goal", map: identity },
+    Adapter { version: 9, tool: b"change", map: identity },
+    Adapter { version: 9, tool: b"goal", map: identity },
+    Adapter { version: 10, tool: b"change", map: identity },
+    Adapter { version: 10, tool: b"goal", map: identity },
+    Adapter { version: 11, tool: b"change", map: identity },
+    Adapter { version: 11, tool: b"goal", map: identity },
+    Adapter { version: 12, tool: b"change", map: identity },
+    Adapter { version: 12, tool: b"goal", map: identity },
+    Adapter { version: 13, tool: b"change", map: identity },
+    Adapter { version: 13, tool: b"goal", map: identity },
 ];
 const CONTRACT: Contract =
     Contract { floor: crate::wire::FLOOR, current: crate::wire::VERSION, kept: KEPT, adapters: ADAPTERS };

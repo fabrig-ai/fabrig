@@ -91,11 +91,9 @@ fn a_way_change_records_its_criteria_and_routes_its_own_charters() {
 
 #[test]
 fn a_way_change_refuses_bad_text_and_conflicts_with_legacy_parameters() {
-    let conflicting: [Box<[Parameter]>; 5] = [
+    let conflicting: [Box<[Parameter]>; 3] = [
         Box::new([parameter(b"questions = false")]),
-        Box::new([parameter(CHANGE_TEXT), Parameter::Bytes { name: 11, value: b";;".as_slice().into() }]),
         Box::new([Parameter::Number { name: 11, value: 1 }, parameter(CHANGE_TEXT)]),
-        Box::new([Parameter::Number { name: 14, value: 2 }, parameter(CHANGE_TEXT)]),
         Box::new([Parameter::Number { name: WAY_CHANGE, value: 1 }]),
     ];
     for case in conflicting {
@@ -105,4 +103,42 @@ fn a_way_change_refuses_bad_text_and_conflicts_with_legacy_parameters() {
         assert!(domain.forge.change(context.task).is_none());
         assert!(domain.work.is_empty(), "a malformed specification changes nothing");
     }
+}
+
+#[test]
+fn a_way_change_keeps_the_producerless_llm_parameter() {
+    let (mut domain, env, mut context) = change_start_fixture();
+    context.requester = Party::Task(1);
+    context.spec.parameters = parameters(
+        &context.spec.parameters,
+        Box::new([parameter(CHANGE_TEXT), Parameter::Bytes { name: 11, value: b";0;2".as_slice().into() }]),
+    );
+    assert!(start_change(&mut domain, &env, &context), "LLM-only 11 is compatible with 21");
+    let row = domain.forge.change(context.task).unwrap();
+    assert_eq!(row.producing_llm.as_ref().unwrap().main.model, 0);
+    assert_eq!(row.review_llm.as_ref().unwrap().main.model, 2);
+    assert_eq!(row.way_policy.as_ref().unwrap().producer, Some(WayCharter::Project(b"implementer".as_slice().into())));
+    assert_eq!(row.questions.route, Route::Up);
+}
+
+#[test]
+fn a_way_change_refuses_a_producer_in_parameter_11() {
+    let (mut domain, env, mut context) = change_start_fixture();
+    context.spec.parameters = parameters(
+        &context.spec.parameters,
+        Box::new([parameter(CHANGE_TEXT), Parameter::Bytes { name: 11, value: b"1;0;2".as_slice().into() }]),
+    );
+    assert!(!start_change(&mut domain, &env, &context), "21 alone names the producer");
+    assert!(domain.forge.change(context.task).is_none());
+}
+
+#[test]
+fn a_way_change_refuses_a_questions_route_in_parameter_14() {
+    let (mut domain, env, mut context) = change_start_fixture();
+    context.spec.parameters = parameters(
+        &context.spec.parameters,
+        Box::new([parameter(CHANGE_TEXT), Parameter::Number { name: 14, value: 2 }]),
+    );
+    assert!(!start_change(&mut domain, &env, &context), "21 alone names the questions route");
+    assert!(domain.forge.change(context.task).is_none());
 }

@@ -1,8 +1,8 @@
 //! The decoded engine tools, translated into core or connector vocabulary
 //! (domain/routing.md, 2; jig's `domain/engine/executors-tools.md`, 1).
 use super::{
-    Decision, Domain, Env, EscalationChoice, Limits, MessageForm, ProposalChoice, ProposedAction, ReplyTo, Tool, Work,
-    call_answer, current_proof, delegate_call, forge_route, relay_call, tool_kind,
+    Decision, Delegate, Domain, Env, EscalationChoice, Limits, MessageForm, ProposalChoice, ProposedAction, ReplyTo,
+    Tool, Work, call_answer, current_proof, delegate_call, forge_route, relay_call, tool_kind,
 };
 use alloc::boxed::Box;
 use jig_domain_core as core;
@@ -183,61 +183,11 @@ pub(crate) fn relay_payload(
                 Tool::ReadNamed { .. } | Tool::ReadBranchFile { .. } => {
                     unreachable!("named reads resolved before deciding")
                 }
-                tool @ (Tool::Change { .. } | Tool::Goal { .. }) => {
-                    if let Tool::Goal { advisor, agree, .. } = &tool
-                        && let Some(words) = super::goal::refusal(domain, key.task, *advisor, *agree)
-                    {
-                        super::host_route::rendered(
-                            domain,
-                            reply_to,
-                            core::SettledAnswer::Host { error: true, body: words.into() },
-                        );
-                        return;
-                    }
-                    let expanded = match domain.engine.core().tasks.delegation(key.task) {
-                        Some(context) => {
-                            if let Tool::Change { changes } = tool {
-                                forge_route::change_batch(domain, env, key.task, &context, &changes)
-                            } else {
-                                let Tool::Goal { words, advisor, agree } = tool else { unreachable!("goal or change") };
-                                if agree {
-                                    super::goal::request_words(domain, env, decision, reply_to, key, words);
-                                    return;
-                                }
-                                match super::goal::goal(domain, env, key.task, &context, words, advisor, None) {
-                                    Ok(member) => Ok(Box::from([member])),
-                                    Err(why) => Err(forge_route::ChangeRefused::Refusal(why)),
-                                }
-                            }
-                        }
-                        None => Err(forge_route::ChangeRefused::Refusal(tasks::Refusal::Unknown)),
-                    };
-                    let tool = match expanded {
-                        Ok(batch) => Tool::Delegate { batch },
-                        Err(forge_route::ChangeRefused::Refusal(why)) => Tool::Rejected(why),
-                        Err(forge_route::ChangeRefused::Words(body)) => {
-                            super::host_route::rendered(
-                                domain,
-                                reply_to,
-                                core::SettledAnswer::Host { error: true, body },
-                            );
-                            return;
-                        }
-                    };
-                    let expanded = super::checked_call(
-                        crate::Call { completion: key.completion, position: key.position, tool },
-                        &env.limits,
-                    );
-                    let Tool::Delegate { batch } = expanded.tool else {
-                        let Tool::Rejected(why) = expanded.tool else { unreachable!("expanded delegation shape") };
-                        domain.work.push(Work::Core(core::Event::NamedAnswer {
-                            to: reply_to,
-                            key,
-                            part: core::CallPart::DelegationRefused(tasks::Problem::new(None, why)),
-                        }));
-                        return;
-                    };
-                    delegate_call(domain, env, reply_to, key, batch);
+                Tool::Change { changes } => {
+                    work_tool(domain, env, decision, reply_to, key, WorkTool::Change(changes));
+                }
+                Tool::Goal { words, recipe, advisor, agree } => {
+                    work_tool(domain, env, decision, reply_to, key, WorkTool::Goal { words, recipe, advisor, agree });
                 }
                 Tool::Unavailable => {
                     domain.work.push(Work::Core(core::Event::NamedAnswer {
@@ -477,6 +427,106 @@ pub(super) fn settings_value(
         return None;
     }
     domain.forge.setting(kind, scope, number).cloned()
+}
+
+enum WorkTool {
+    Change(Box<[crate::ChangeCall]>),
+    Goal { words: Box<[u8]>, recipe: Option<Box<[u8]>>, advisor: bool, agree: bool },
+}
+
+fn work_tool(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    to: ReplyTo,
+    key: crate::CallKey,
+    tool: WorkTool,
+) {
+    let right = to.into_token();
+    let to = ReplyTo::new(right);
+    let expanded = match domain.tasks().delegation(key.task) {
+        Some(context) => {
+            let role = super::work::tool::role(domain, key.task, context.project);
+            match tool {
+                WorkTool::Change(changes) => {
+                    let plan = if role {
+                        forge_route::work_change::standing(domain, env, decision, key.task, &context, &changes)
+                    } else {
+                        forge_route::change_batch(domain, env, key.task, &context, &changes)
+                    };
+                    match plan {
+                        Ok(plan) => {
+                            super::host_route::change_ignored(domain, right, plan.ignored);
+                            Ok(plan.batch)
+                        }
+                        Err(why) => Err(why),
+                    }
+                }
+                WorkTool::Goal { words, recipe, advisor, agree } => {
+                    let selected = goal_refusal(domain, key.task, role, recipe.as_deref(), advisor, agree);
+                    if let Err(why) = selected {
+                        Err(why)
+                    } else if role && !advisor {
+                        one_member(super::goal::standing(domain, env, decision, key.task, &context, words, agree))
+                    } else if agree {
+                        super::goal::request_words(domain, env, decision, to, key, words, recipe);
+                        return;
+                    } else {
+                        let goal = super::goal::Goal { words, recipe: recipe.as_deref(), advisor, person_words: None };
+                        one_member(super::goal::member(domain, env, key.task, &context, goal))
+                    }
+                }
+            }
+        }
+        None => Err(forge_route::ChangeRefused::Refusal(tasks::Refusal::Unknown)),
+    };
+    let tool = match expanded {
+        Ok(batch) => Tool::Delegate { batch },
+        Err(forge_route::ChangeRefused::Refusal(why)) => Tool::Rejected(why),
+        Err(forge_route::ChangeRefused::Words(body)) => {
+            super::host_route::rendered(domain, to, core::SettledAnswer::Host { error: true, body });
+            return;
+        }
+    };
+    let expanded =
+        super::checked_call(crate::Call { completion: key.completion, position: key.position, tool }, &env.limits);
+    let Tool::Delegate { batch } = expanded.tool else {
+        let Tool::Rejected(why) = expanded.tool else { unreachable!("expanded delegation shape") };
+        domain.work.push(Work::Core(core::Event::NamedAnswer {
+            to,
+            key,
+            part: core::CallPart::DelegationRefused(tasks::Problem::new(None, why)),
+        }));
+        return;
+    };
+    delegate_call(domain, env, to, key, batch);
+}
+
+fn one_member(
+    member: Result<Delegate, forge_route::ChangeRefused>,
+) -> Result<Box<[Delegate]>, forge_route::ChangeRefused> {
+    match member {
+        Ok(member) => Ok(Box::new([member])),
+        Err(why) => Err(why),
+    }
+}
+
+fn goal_refusal(
+    domain: &Domain,
+    task: u64,
+    role: bool,
+    recipe: Option<&[u8]>,
+    advisor: bool,
+    agree: bool,
+) -> Result<(), forge_route::ChangeRefused> {
+    if role && recipe.is_some() {
+        return Err(forge_route::ChangeRefused::Words(super::work::tool::ROLE_GRANT.into()));
+    }
+    super::goal::select(domain, task, recipe, advisor)?;
+    if let Some(words) = super::goal::refusal(domain, task, advisor, agree) {
+        return Err(forge_route::ChangeRefused::Words(words.into()));
+    }
+    Ok(())
 }
 
 fn propose_settings(domain: &mut Domain, to: ReplyTo, key: crate::CallKey, tool: Tool) {

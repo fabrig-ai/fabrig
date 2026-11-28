@@ -367,7 +367,12 @@ impl Driver {
             let task = if goal.train && !in_chain {
                 delegated(self.call(
                     chat,
-                    engine::Tool::Goal { words: goal.name.as_bytes().into(), advisor: false, agree: false },
+                    engine::Tool::Goal {
+                        recipe: None,
+                        words: goal.name.as_bytes().into(),
+                        advisor: false,
+                        agree: false,
+                    },
                 ))?
             } else {
                 let mut ask = self.world.chat(1, goal.name.as_bytes());

@@ -2,6 +2,7 @@
 mod members;
 mod models;
 mod offers;
+pub(super) mod tool;
 
 use super::{Decision, Domain, Env, Limits, Work, core, forge, forge_route, people, tasks};
 use crate::StartWork as Start;
@@ -17,7 +18,6 @@ pub(super) use offers::ways;
 pub(crate) enum Requester {
     Person(u64),
     // The standing role's tool hands the prepared delegate to jig under its call key.
-    #[expect(dead_code, reason = "the standing role tools are wired separately")]
     Task(u64),
 }
 
@@ -34,15 +34,8 @@ pub(crate) enum Refusal {
 }
 
 pub(crate) enum Prepared {
-    Party {
-        ask: Box<people::Ask>,
-        description: forge::WorkDescription,
-    },
-    #[expect(dead_code, reason = "the standing role tools use the prepared delegate in a separate change")]
-    Task {
-        delegate: Box<core::Delegate>,
-        description: forge::WorkDescription,
-    },
+    Party { ask: Box<people::Ask>, description: forge::WorkDescription },
+    Task { delegate: Box<core::Delegate>, description: forge::WorkDescription },
 }
 
 #[derive(Clone, Copy, Debug, Hash)]

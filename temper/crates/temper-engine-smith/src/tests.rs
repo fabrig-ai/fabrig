@@ -1972,6 +1972,7 @@ fn change_decodes_a_plan_member_each() {
             changes.as_ref(),
             &[engine::ChangeCall {
                 words: b"a".as_slice().into(),
+                recipe: None,
                 repository: None,
                 name: Some(b"x".as_slice().into()),
                 landing: Some(expected),
@@ -1980,6 +1981,7 @@ fn change_decodes_a_plan_member_each() {
                 after: Box::new([engine::ChangeAfter::Task(4), engine::ChangeAfter::Name(b"w".as_slice().into())]),
                 producer: None,
                 llm: engine::ChangeLlm::default(),
+                llm_present: false,
                 questions: None,
                 repairs: None,
             }]
@@ -2171,6 +2173,7 @@ fn change_decodes_several_changes_in_order() {
         changes.as_ref(),
         &[engine::ChangeCall {
             words: b"a".as_slice().into(),
+            recipe: None,
             repository: Some(b"work/hello".as_slice().into()),
             name: None,
             landing: Some(engine::ChangeLanding::Branch(b"main".as_slice().into())),
@@ -2179,6 +2182,7 @@ fn change_decodes_several_changes_in_order() {
             after: Box::new([engine::ChangeAfter::Task(1)]),
             producer: None,
             llm: engine::ChangeLlm::default(),
+            llm_present: false,
             questions: None,
             repairs: None,
         }]
@@ -2190,6 +2194,7 @@ fn change_decodes_a_producer_and_llm_by_role() {
     let input = r#"{"words":"a","producer":6,"llm":{"producer":{"main":{"model":"sol","effort":"high","speed":"ultrafast"},"sub_agents":[{"model":"haiku"}]},"review":{"main":{"model":"sol","effort":"medium"}}}}"#;
     let expected = engine::ChangeCall {
         producer: Some(6),
+        llm_present: true,
         llm: engine::ChangeLlm {
             producer: Some(tasks::LlmChoice {
                 later: None,
@@ -2226,6 +2231,7 @@ fn change_decodes_a_producer_and_llm_by_role() {
             expected,
             engine::ChangeCall {
                 producer: Some(1),
+                llm_present: true,
                 llm: engine::ChangeLlm {
                     producer: None,
                     review: Some(tasks::LlmChoice {
@@ -2237,8 +2243,13 @@ fn change_decodes_a_producer_and_llm_by_role() {
                 },
                 ..engine::ChangeCall::words(b"b".as_slice().into(), None)
             },
-            engine::ChangeCall { producer: Some(u32::MAX), ..engine::ChangeCall::words(b"c".as_slice().into(), None) },
             engine::ChangeCall {
+                producer: Some(u32::MAX),
+                llm_present: true,
+                ..engine::ChangeCall::words(b"c".as_slice().into(), None)
+            },
+            engine::ChangeCall {
+                llm_present: true,
                 llm: engine::ChangeLlm {
                     producer: Some(tasks::LlmChoice {
                         later: None,
@@ -2722,12 +2733,50 @@ fn goal_decodes_words_and_optional_advisor_and_agree() {
         (br#"{"words":"plan","advisor":true,"agree":true}"#, true, true),
     ] {
         let call = decided(b"goal", input).expect("goal declared and decoded");
-        assert_eq!(call.tool, engine::Tool::Goal { words: Box::from(b"plan".as_slice()), advisor, agree });
+        assert_eq!(
+            call.tool,
+            engine::Tool::Goal { recipe: None, words: Box::from(b"plan".as_slice()), advisor, agree }
+        );
     }
     assert_eq!(decided(b"goal", b"{}"), Err(Problem::Missing(b"words")));
     assert_eq!(decided(b"goal", br#"{"words":""}"#), Err(Problem::Range(b"words")));
     assert_eq!(decided(b"goal", br#"{"words":"plan","advisor":1}"#), Err(Problem::Type(b"advisor")));
     assert_eq!(decided(b"goal", br#"{"words":"plan","agree":1}"#), Err(Problem::Type(b"agree")));
+}
+
+#[test]
+fn goal_and_change_decode_recipe_names() {
+    let goal = decided(b"goal", br#"{"words":"plan","recipe":"survey-2"}"#).unwrap();
+    assert_eq!(
+        goal.tool,
+        engine::Tool::Goal {
+            words: b"plan".as_slice().into(),
+            recipe: Some(b"survey-2".as_slice().into()),
+            advisor: false,
+            agree: false
+        }
+    );
+    for input in
+        [br#"{"words":"edit","recipe":"fix-2"}"#.as_slice(), br#"{"changes":[{"words":"edit","recipe":"fix-2"}]}"#]
+    {
+        let tool = decided(b"change", input).unwrap().tool;
+        let engine::Tool::Change { changes } = tool else { panic!("{tool:?}") };
+        assert_eq!(changes[0].recipe.as_deref(), Some(b"fix-2".as_slice()));
+    }
+    for name in [b"goal".as_slice(), b"change"] {
+        for input in [
+            br#"{"words":"work","recipe":""}"#.as_slice(),
+            br#"{"words":"work","recipe":"Not a name"}"#,
+            br#"{"words":"work","recipe":"abcdefghijklmnopqrstuvwxyz-012345"}"#,
+        ] {
+            assert_eq!(decided(name, input), Err(Problem::Range(b"recipe")));
+        }
+        assert_eq!(decided(name, br#"{"words":"work","recipe":1}"#), Err(Problem::Type(b"recipe")));
+    }
+    assert_eq!(
+        decided(b"change", br#"{"recipe":"fix","changes":[{"words":"edit"}]}"#),
+        Err(Problem::Beside(b"recipe"))
+    );
 }
 
 #[path = "tests/document.rs"]

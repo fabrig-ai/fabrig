@@ -60,7 +60,7 @@ fn landing(ci: bool, up_to_date: bool, approvals: Box<[dir::Approval]>) -> WayRe
     WayRequirements { ci, up_to_date, approvals: rules.into_boxed() }
 }
 
-fn charter(domain: &Domain, task: u64, choice: dir::GateCharter) -> Option<WayCharter> {
+pub(super) fn charter(domain: &Domain, task: u64, choice: dir::GateCharter) -> Option<WayCharter> {
     let core = domain.engine.core();
     match choice.scope {
         dir::CharterScope::Project => Some(WayCharter::Project(choice.name)),

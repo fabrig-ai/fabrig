@@ -28,7 +28,9 @@ pub(crate) fn make(domain: &Domain, task: u64, recipe: Option<&[u8]>, values: Ma
     let Some(recipes) = engine.work(task) else {
         return Err(words(b"the task has no way; start from a template instead"));
     };
-    let Some(from) = row.recipe.as_deref() else { return Err(words(b"this task has no recipe that can start work")) };
+    let Some(from) = row.recipe.as_deref() else {
+        return Err(words(b"name one of the recipes this task can start: none"));
+    };
     let from = recipes.named(from).expect("a live task's recipe is kept");
     let recipe = if call.milestone == Some(task) {
         let Some(gathers) = &from.gathers else { return Err(words(b"the milestone's recipe gathers no goals")) };
@@ -53,8 +55,9 @@ fn delegated<'a>(
     for edge in &from.delegates {
         let recipe = recipes.named(&edge.recipe).expect("a held delegate edge names a recipe");
         let fit = match &recipe.template.executor {
-            RecipeExecutor::Agent(_) if recipe.template.flags.conversation => command == Command::Chat,
-            RecipeExecutor::Agent(_) => command == Command::Goal,
+            RecipeExecutor::Agent(_) => {
+                command == Command::Goal || (command == Command::Chat && recipe.template.flags.conversation)
+            }
             RecipeExecutor::Procedure { connector, code } => {
                 (*connector == domain.config.forge_connector
                     && *code == super::super::forge_route::CHANGE_CODE
@@ -204,7 +207,7 @@ fn executor(
     Ok(executor)
 }
 
-fn settings<'a>(
+pub(super) fn settings<'a>(
     engine: &'a core::Core,
     project: u32,
     revision: u64,

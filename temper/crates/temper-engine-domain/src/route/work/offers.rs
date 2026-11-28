@@ -260,7 +260,7 @@ impl Catalog {
 }
 
 #[expect(clippy::manual_find, reason = "step code scans files without a closure")]
-fn file<'a>(row: &'a forge::DotTemperRevision, path: &[u8]) -> Option<&'a forge::DotTemperFile> {
+pub(super) fn file<'a>(row: &'a forge::DotTemperRevision, path: &[u8]) -> Option<&'a forge::DotTemperFile> {
     for file in &row.files {
         if file.path.as_ref() == path {
             return Some(file);

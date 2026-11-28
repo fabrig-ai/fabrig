@@ -170,6 +170,8 @@ pub struct World {
     pub answers: Vec<temper_engine_domain::CallAnswer>,
     /// Error text received by the scripted worker, paired with its call name.
     pub call_errors: Vec<CallError>,
+    /// Notices appended to the fake renderer's ordinary successful answer.
+    pub call_notices: Vec<Box<[u8]>>,
     pub reads: Vec<(ReplyTo, jig_domain_core::reads::Answer)>,
     pub panels: Vec<(Token, forge_top::Panel)>,
     pub approvals: Vec<(Token, engine::Approvals)>,
@@ -1863,6 +1865,7 @@ impl World {
             delivered_messages: BTreeMap::new(),
             answers: Vec::new(),
             call_errors: Vec::new(),
+            call_notices: Vec::new(),
             reads: Vec::new(),
             panels: Vec::new(),
             approvals: Vec::new(),
@@ -2687,6 +2690,7 @@ impl World {
         self.unsettled.clear();
         self.answers.clear();
         self.call_errors.clear();
+        self.call_notices.clear();
         self.adopted.clear();
         self.period = None;
         self.events.push_back(engine::Event::Restart { pending: self.store.pending_generation });
@@ -3159,11 +3163,16 @@ impl World {
                         down: host::LinkDown::Relayed { answer: host::Relayed::Answer { text, .. }, .. },
                         ..
                     } => {
+                        let mut lines = text.splitn(2, |byte| *byte == b'\n');
+                        let first = lines.next().expect("the answer has its rendered name");
+                        if let Some(notice) = lines.next() {
+                            self.call_notices.push(notice.into());
+                        }
                         let (_, answer) = self
                             .protocol
                             .answers
                             .iter()
-                            .find(|(name, _)| *name == text)
+                            .find(|(name, _)| name.as_ref() == first)
                             .expect("the world rendered every relayed answer");
                         self.answers.push(answer.clone());
                     }
