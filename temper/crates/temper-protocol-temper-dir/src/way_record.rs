@@ -258,7 +258,7 @@ impl Text {
                 b'"' => self.put(b"\\\""),
                 b'\\' => self.put(b"\\\\"),
                 0..=31 | 127 => {
-                    self.put(&[b'\\', b'u', b'0', b'0', bytes::hex_digit(byte >> 4), bytes::hex_digit(byte & 15)])
+                    self.put(&[b'\\', b'u', b'0', b'0', bytes::hex_digit(byte >> 4), bytes::hex_digit(byte & 15)]);
                 }
                 _ => self.put(&[byte]),
             }
