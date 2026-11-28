@@ -80,6 +80,7 @@ enum DriftChange = d::DriftChange
 record Drift = d::Drift { at via s::wall }
 record DesignWriter by hand
 record HeadBeside = d::HeadBeside
+enum DotGoal = d::DotGoal
 record Hold = d::Hold { design_writers slice }
 record Names by hand
 enum LimitSet = d::LimitSet { design_writers tuple }

@@ -19,6 +19,7 @@ fn held_pull() -> (Domain, Name) {
                 task: fixtures::CHANGE,
                 writer: None,
                 beside: None,
+                dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 drift: Some(Drift { at: env().wall, change: DriftChange::PullClosed { number: 1 } }),
             }),

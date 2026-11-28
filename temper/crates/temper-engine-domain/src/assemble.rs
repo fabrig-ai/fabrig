@@ -248,20 +248,29 @@ fn plan_home_access(
     {
         return;
     }
-    let design = if let Some(mut run) = domain.engine.core().tasks.run_context(context.task) {
+    let (design, project_dot_goal) = if let Some(mut run) = domain.engine.core().tasks.run_context(context.task) {
         run.project = context.project;
         run.requester = context.requester;
         match forge_route::run_workspace(domain, env, &run, Some(context.root)) {
-            Some(workspace) => !workspace.designs.is_empty(),
-            None => false,
+            Some(workspace) => {
+                let mut project_dot_goal = false;
+                for branch in &workspace.designs {
+                    if branch.forge == home.provider.forge && branch.repository == home.provider.repository {
+                        project_dot_goal = domain.forge.dot_goal(branch) == forge::DotGoal::Project;
+                        break;
+                    }
+                }
+                (!workspace.designs.is_empty(), project_dot_goal)
+            }
+            None => (false, false),
         }
     } else {
-        false
+        (false, false)
     };
     if !design && forge_route::unheld_run_branch(domain, &env.limits, context.root, context.task, home) != Some(true) {
         return;
     }
-    let source = forge::BriefSource::Home { repository: home.provider, design };
+    let source = forge::BriefSource::Home { repository: home.provider, design, project_dot_goal };
     let limit = forge_brief_budget(&ForgeBriefKind::Home, &domain.limits.brief.budgets);
     plan_forge_section(domain, context.task, source, None, 5, limit, plan);
 }

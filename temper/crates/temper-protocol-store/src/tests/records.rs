@@ -81,6 +81,7 @@ fn a_holds_head_beside_and_waiting_write_round_trip() {
             name: name.clone(),
             task: 7,
             writer: None,
+            dot_goal: forge::DotGoal::Unrecorded,
             design_writers: Box::new([]),
             drift: None,
             beside: Some(forge::HeadBeside { head: [8; 32], waiting }),
@@ -167,6 +168,7 @@ fn a_holds_design_writers_round_trip_the_previous_reread_flag() {
         task: 1,
         writer: None,
         beside: None,
+        dot_goal: forge::DotGoal::Unrecorded,
         design_writers: Box::new([writer]),
         drift: None,
     });
@@ -197,6 +199,7 @@ fn a_branch_past_name_bytes_fails_to_decode() {
     }
     let row = forge::Stored::Hold(forge::Hold {
         beside: None,
+        dot_goal: forge::DotGoal::Unrecorded,
         design_writers: Box::new([]),
         name: forge::Name { forge: 1, repository: 2, what: forge::What::Branch(Box::new([segments.into_boxed()])) },
         task: 1,

@@ -968,12 +968,30 @@ fn a_previous_hold_keeps_its_waiting_head_and_rereading_writer() {
         task: GOAL,
         writer: None,
         beside: Some(d::HeadBeside { head: EXPECTED, waiting: Some(WAITING) }),
+        dot_goal: d::DotGoal::Unrecorded,
         design_writers: Box::new([d::DesignWriter { task: GOAL, attempt: ATTEMPT, rereading: true }]),
         drift: None,
     });
     let mut previous = Dev::with_layout(&previous_branches_layout(fixtures::layouts::BINARY));
     let stored = previous.row(&row, "hold");
     assert_eq!(previous.read(&stored, "hold"), row);
+}
+
+#[test]
+fn a_hold_written_without_dot_goal_defaults_to_unrecorded() {
+    use super::{dev_layouts::Dev, fixtures};
+    use temper_engine_domain_forge_vocabulary as d;
+
+    let (_, d::Stored::Hold(mut hold)) =
+        fixtures::names_holds_and_topics().into_iter().find(|(name, _)| *name == "run branch").expect("a fixture hold")
+    else {
+        panic!("a run branch hold")
+    };
+    let mut previous = Dev::new();
+    hold.dot_goal = d::DotGoal::Project;
+    let stored = previous.row(&d::Stored::Hold(hold.clone()), "hold");
+    hold.dot_goal = d::DotGoal::Unrecorded;
+    assert_eq!(previous.read(&stored, "hold"), d::Stored::Hold(hold));
 }
 
 #[test]

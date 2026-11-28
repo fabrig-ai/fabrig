@@ -7,8 +7,10 @@ use super::{
     BranchHead, Domain, Env, Limits, LostReadState, Name, Request, Role, Stored, Writer, child, emit, keep_entry,
     save_hold, to_client,
 };
+use crate::DotGoal;
+use crate::dot_goal::{self, Probe};
 use alloc::boxed::Box;
-use skein_forge::api::{Answer, Error, Read, Write};
+use skein_forge::api::{Answer, Commit, Error, Read, Write};
 use skein_forge_client::{Condition, Effect, Entry, Outcome};
 use skein_lib::{Duration, List, Queue, Time, Token, Wall};
 
@@ -17,13 +19,20 @@ pub(crate) struct Making {
     pub(crate) task: u64,
     pub(crate) name: Name,
     entry: Option<u64>,
-    default: bool,
+    read: MakingRead,
     pub(crate) state: LostReadState,
     retry_at: Option<Time>,
     since: Wall,
     last_answer: Option<Error>,
     backoff: Duration,
     pub(crate) outbox_wait: Option<RoomWait>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum MakingRead {
+    Branch,
+    Landing,
+    DotGoal(Commit),
 }
 
 /// Outbox room waits reserve no number; fresh numbers follow wait order
@@ -205,7 +214,7 @@ fn start_at(d: &mut Domain, env: &Env<Limits>, name: Name, entry: Option<u64>, s
         task,
         name,
         entry,
-        default: false,
+        read: MakingRead::Branch,
         state: LostReadState::Asked,
         retry_at: None,
         since,
@@ -238,28 +247,6 @@ pub(super) fn answered(
         return;
     }
     let task = pending.task;
-    if let Ok(Answer::Commit(commit)) = result
-        && pending.default
-    {
-        let repository =
-            skein_forge::api::Repository { forge: pending.name.forge, repository: pending.name.repository };
-        if !d.repositories.contains_key(&repository) {
-            drop_making(d, owner);
-            return;
-        }
-        make(d, env, owner, task, commit, out);
-        return;
-    }
-    if let Err(Error::Unavailable | Error::Timeout) = result {
-        let Some(pending) = d.makings.get_mut(&owner) else {
-            unreachable!("making {owner:?} for task {task} keeps its row while retrying the read");
-        };
-        pending.last_answer = result.err();
-        pending.state = LostReadState::WaitingForRetry;
-        pending.retry_at = Some(env.now.saturating_add(pending.backoff));
-        pending.backoff = pending.backoff.saturating_add(pending.backoff).min(env.limits.client.slow);
-        return;
-    }
     let read_state = match result {
         Err(Error::Busy) => Some(LostReadState::WaitingForRoom),
         Err(Error::NotConnected) => Some(LostReadState::WaitingForConnection),
@@ -276,10 +263,45 @@ pub(super) fn answered(
         }
         return;
     }
+    match pending.read {
+        MakingRead::Landing => {
+            if let Ok(Answer::Commit(commit)) = result {
+                let repository =
+                    skein_forge::api::Repository { forge: pending.name.forge, repository: pending.name.repository };
+                if !d.repositories.contains_key(&repository) {
+                    drop_making(d, owner);
+                    return;
+                }
+                start_read(d, env, owner, MakingRead::DotGoal(commit), out);
+                return;
+            }
+        }
+        MakingRead::DotGoal(commit) => {
+            match dot_goal::result(commit, &result) {
+                Some(Probe::None) => make(d, env, owner, task, commit, DotGoal::Goal, out),
+                Some(Probe::Holds { .. }) => make(d, env, owner, task, commit, DotGoal::Project, out),
+                None => retry(d, env, owner, result.err().unwrap_or(Error::InvalidAnswer)),
+            }
+            return;
+        }
+        MakingRead::Branch => {}
+    }
+    if let Err(error @ (Error::Unavailable | Error::Timeout)) = result {
+        retry(d, env, owner, error);
+        return;
+    }
     let mut pending = take_making(d, owner, task);
     pending.last_answer = result.as_ref().err().copied();
     pending.backoff = env.limits.client.backoff;
     read_result(d, env, owner, pending, result, out);
+}
+
+fn retry(d: &mut Domain, env: &Env<Limits>, owner: Token, error: Error) {
+    let pending = d.makings.get_mut(&owner).expect("making waiting to retry its read");
+    pending.last_answer = Some(error);
+    pending.state = LostReadState::WaitingForRetry;
+    pending.retry_at = Some(env.now.saturating_add(pending.backoff));
+    pending.backoff = pending.backoff.saturating_add(pending.backoff).min(env.limits.client.slow);
 }
 
 fn read_result(
@@ -338,7 +360,7 @@ fn read_result(
             wake(d, &pending.name, out);
             released(d, pending.task, out);
         }
-        Err(Error::Missing) if !pending.default => missing(d, env, owner, pending, out),
+        Err(Error::Missing) if pending.read == MakingRead::Branch => missing(d, env, owner, pending, out),
         Err(error) => {
             wake(d, &pending.name, out);
             failed(pending.task, pending.name, &crate::effect_words::error_words(error), out);
@@ -369,30 +391,16 @@ fn missing(d: &mut Domain, env: &Env<Limits>, owner: Token, pending: Making, out
     let task = pending.task;
     let inserted = d.makings.insert(owner, pending);
     assert!(inserted.is_ok(), "making {owner:?} of task {task} keeps its row for the default-branch read");
-    read_default(d, env, owner, task, out);
+    start_read(d, env, owner, MakingRead::Landing, out);
 }
 
-fn read_default(d: &mut Domain, env: &Env<Limits>, owner: Token, task: u64, out: &mut Queue<Request>) {
-    let Some(pending) = d.makings.get_mut(&owner) else {
-        unreachable!("making {owner:?} for task {task} keeps its row while starting its read");
-    };
-    let Some(resource) = to_client(&pending.name, &env.limits) else {
-        unreachable!("making {owner:?} of task {task} has a validated held branch");
-    };
-    let Some(repository) = d.repositories.get(&resource.repository) else {
-        unreachable!("making {owner:?} of task {task} has an adopted held repository");
-    };
-    let branch = repository.landing.clone();
-    pending.default = true;
+fn start_read(d: &mut Domain, env: &Env<Limits>, owner: Token, read: MakingRead, out: &mut Queue<Request>) {
+    let pending = d.makings.get_mut(&owner).expect("making starting its next read");
+    pending.read = read;
     pending.since = env.wall;
     pending.last_answer = None;
-    pending.state = LostReadState::Asked;
-    child(
-        d,
-        env,
-        skein_forge_client::Event::Read { owner, repository: resource.repository, read: Read::Branch { branch } },
-        out,
-    );
+    pending.backoff = env.limits.client.backoff;
+    ask(d, env, owner, out);
 }
 
 fn make(
@@ -400,14 +408,15 @@ fn make(
     env: &Env<Limits>,
     owner: Token,
     task: u64,
-    commit: skein_forge::api::Commit,
+    commit: Commit,
+    dot_goal: DotGoal,
     out: &mut Queue<Request>,
 ) {
     let Some(pending) = d.makings.get(&owner) else {
-        unreachable!("making {owner:?} for task {task} keeps its row at its default-branch answer");
+        unreachable!("making {owner:?} for task {task} keeps its row at its probe answer");
     };
     let Some(number) = pending.entry else {
-        unreachable!("making {owner:?} for task {task} has its entry number at its default-branch answer");
+        unreachable!("making {owner:?} for task {task} has its entry number at its probe answer");
     };
     let resource = to_client(&pending.name, &env.limits).expect("validated held branch");
     let branch = match resource.what {
@@ -467,6 +476,7 @@ fn make(
     let pending = take_making(d, owner, task);
     let hold = d.holds.get_mut(&pending.name).expect("making's hold");
     hold.writer = Some(Writer::Entry(number));
+    hold.dot_goal = dot_goal;
     save_hold(out, hold.clone());
     plan.admit(d, &entry, out);
     keep_entry(d, entry, Some(number), out);
@@ -493,7 +503,7 @@ fn wait_for_room(d: &mut Domain, env: &Env<Limits>, owner: Token, mut pending: M
         pending.outbox_wait = Some(RoomWait { order: crate::room::next_place(d), since: env.wall });
     }
     pending.entry = None;
-    pending.default = false;
+    pending.read = MakingRead::Branch;
     pending.state = LostReadState::WaitingForOutbox;
     let hold = d.holds.get_mut(&pending.name).expect("making's hold");
     match hold.writer {
@@ -551,7 +561,7 @@ pub(super) fn continue_making(d: &mut Domain, env: &Env<Limits>, task: u64, entr
             Some(_) => crate::room::asked(d, crate::room::Waiter::Making(*owner)),
             None => true,
         };
-        if pending.task == task && pending.entry.is_none() && !pending.default && requested {
+        if pending.task == task && pending.entry.is_none() && pending.read == MakingRead::Branch && requested {
             selected = Some(*owner);
             break;
         }
@@ -572,7 +582,7 @@ pub(super) fn continue_making(d: &mut Domain, env: &Env<Limits>, task: u64, entr
         unreachable!("goal branch making {owner:?} for task {task} keeps its room while starting its read");
     };
     pending.entry = Some(entry);
-    read_default(d, env, owner, task, out);
+    start_read(d, env, owner, MakingRead::Landing, out);
 }
 
 pub(super) fn retry_task(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
@@ -664,9 +674,12 @@ fn fail_read_wait(d: &mut Domain, env: &Env<Limits>, owner: Token, out: &mut Que
     let pending = expire_making(d, owner);
     d.read_line.wake();
     super::outage::forget_read(d, owner);
-    let what = match branch_read(d, &env.limits, &pending) {
-        Some((_, branch)) => skein_lib::bytes::concat(&[b"branch ", &branch]),
-        None => Box::from(b"the branch tip".as_slice()),
+    let what = match pending.read {
+        MakingRead::DotGoal(_) => Box::from(b".goal at the landing tip".as_slice()),
+        MakingRead::Branch | MakingRead::Landing => match branch_read(d, &env.limits, &pending) {
+            Some((_, branch)) => skein_lib::bytes::concat(&[b"branch ", &branch]),
+            None => Box::from(b"the branch tip".as_slice()),
+        },
     };
     let last = crate::waits::read_answer(pending.last_answer);
     let reason = crate::waits::stalled_words(b"making", env.limits.waits.step, &what, Some(&last));
@@ -776,24 +789,36 @@ pub(super) fn branch_read(
     pending: &Making,
 ) -> Option<(skein_forge::api::Repository, Box<[u8]>)> {
     let resource = to_client(&pending.name, limits)?;
-    let branch = if pending.default {
-        d.repositories.get(&resource.repository)?.landing.clone()
-    } else {
-        match resource.what {
+    let branch = match pending.read {
+        MakingRead::Landing | MakingRead::DotGoal(_) => d.repositories.get(&resource.repository)?.landing.clone(),
+        MakingRead::Branch => match resource.what {
             skein_forge_client::What::Branch(branch) => branch,
             skein_forge_client::What::Repository
             | skein_forge_client::What::Pull(_)
             | skein_forge_client::What::Issue(_) => unreachable!("goal branch"),
-        }
+        },
     };
     Some((resource.repository, branch))
 }
 
 pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, owner: Token, out: &mut Queue<Request>) {
     let Some(pending) = d.makings.get(&owner) else { return };
-    let Some((repository, branch)) = branch_read(d, &env.limits, pending) else { return };
+    let (repository, read) = match pending.read {
+        MakingRead::Branch | MakingRead::Landing => {
+            let Some((repository, branch)) = branch_read(d, &env.limits, pending) else { return };
+            (repository, Read::Branch { branch })
+        }
+        MakingRead::DotGoal(head) => {
+            let repository =
+                skein_forge::api::Repository { forge: pending.name.forge, repository: pending.name.repository };
+            let mut read = dot_goal::read(head);
+            let Read::File { max_bytes, .. } = &mut read else { unreachable!("a .goal probe is a file read") };
+            *max_bytes = (*max_bytes).min(env.limits.client.answer_bytes);
+            (repository, read)
+        }
+    };
     d.makings.get_mut(&owner).expect("selected making read").state = LostReadState::Asked;
-    child(d, env, skein_forge_client::Event::Read { owner, repository, read: Read::Branch { branch } }, out);
+    child(d, env, skein_forge_client::Event::Read { owner, repository, read }, out);
 }
 
 pub(super) fn connected(d: &mut Domain, now: Time, forge: u16, out: &mut Queue<Request>) {

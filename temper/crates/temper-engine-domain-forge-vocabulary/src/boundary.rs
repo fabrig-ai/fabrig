@@ -46,7 +46,7 @@ pub enum BriefSource {
     /// A pull request against its base at a pinned head.
     Pull { item: BriefItem, head: BriefCommit },
     /// Why a task reads its project's adopted home without pushing.
-    Home { repository: skein_forge::api::Repository, design: bool },
+    Home { repository: skein_forge::api::Repository, design: bool, project_dot_goal: bool },
 }
 
 /// The connector's bounded section, or a failed gather.
@@ -842,6 +842,15 @@ pub const fn reason(error: skein_forge::api::Error) -> AdoptionRefusal {
         | skein_forge::api::Error::InvalidAnswer => AdoptionRefusal::InvalidAnswer,
     }
 }
+/// Whose `.goal/` the branch holds (temper/docs/design/domain/forge/goal-plan.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum DotGoal {
+    #[default]
+    Unrecorded,
+    Goal,
+    Project,
+}
+
 /// Exclusive write hold and its current writer.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Hold {
@@ -852,6 +861,7 @@ pub struct Hold {
     pub design_writers: Box<[DesignWriter]>,
     /// A design head recorded beside another write, and that write waiting on ancestry.
     pub beside: Option<HeadBeside>,
+    pub dot_goal: DotGoal,
     /// Last outside change requiring a person to release this hold.
     pub drift: Option<Drift>,
 }

@@ -348,6 +348,29 @@ fn a_modifying_goals_first_run_waits_for_making_and_writes_design() {
 }
 
 #[test]
+fn a_design_brief_says_when_dot_goal_belongs_to_the_project() {
+    let (mut world, request) = stock_goal_world();
+    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b".goal/project.md", b"Project content", 1)
+        .expect("main gains the project's .goal directory");
+    ask(&mut world, GOAL_REQUEST, request);
+    let goal = reviews::next_assignment(&mut world, FIRST_RUN);
+    let home = goal
+        .sections
+        .iter()
+        .find(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Home))
+        .expect("design delivery lines");
+    assert_eq!(
+        home.body,
+        engine::BriefBody::Text(
+            b"deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.\nThis goal holds no .goal/: its base held one as the goal began, so .goal/ is the project's, ordinary content."
+                .as_slice()
+                .into()
+        )
+    );
+    early_start::stop(&mut world, &goal);
+}
+
+#[test]
 fn releasing_a_goals_failed_making_reads_and_makes_its_branch_again() {
     for (failed_write, present) in [(false, false), (false, true), (true, false), (true, true)] {
         let mut world = adopted_world();

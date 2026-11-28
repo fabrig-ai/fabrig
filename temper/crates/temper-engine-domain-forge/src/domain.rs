@@ -1744,6 +1744,15 @@ impl Domain {
         self.holds.get(name)
     }
 
+    /// Whether `.goal/` belongs to this branch's goal or to the project.
+    #[must_use]
+    pub fn dot_goal(&self, branch: &Name) -> crate::DotGoal {
+        match self.holds.get(branch) {
+            Some(hold) => hold.dot_goal,
+            None => crate::DotGoal::Unrecorded,
+        }
+    }
+
     /// The last durable head observed for a named branch.
     #[must_use]
     pub fn branch_head(&self, name: &Name) -> Option<skein_forge::api::Commit> {
@@ -3428,8 +3437,15 @@ fn saved_work(d: &mut Domain, env: &Env<Limits>, task: u64, branches: &[Name], o
         if !valid_name(d, &env.limits, name) || d.holds.contains_key(name) || d.holds.len() == env.limits.holds {
             continue;
         }
-        let row =
-            Hold { beside: None, design_writers: Box::new([]), name: name.clone(), task, writer: None, drift: None };
+        let row = Hold {
+            beside: None,
+            dot_goal: crate::DotGoal::Unrecorded,
+            design_writers: Box::new([]),
+            name: name.clone(),
+            task,
+            writer: None,
+            drift: None,
+        };
         d.holds.insert(name.clone(), row.clone()).expect("saved-work hold capacity checked");
         emit(out, Request::Save { record: Stored::Hold(row), release: None, read_afresh: None });
     }
@@ -3694,7 +3710,15 @@ fn hold(
             row.drift = drift;
             row.clone()
         }
-        None => Hold { name: resource.clone(), task, writer, design_writers, beside: None, drift },
+        None => Hold {
+            name: resource.clone(),
+            task,
+            writer,
+            design_writers,
+            beside: None,
+            drift,
+            dot_goal: crate::DotGoal::Unrecorded,
+        },
     };
     d.holds.insert(resource.clone(), row.clone()).expect("preflighted hold capacity");
     save_hold(out, row);

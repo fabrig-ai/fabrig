@@ -33,6 +33,7 @@ mod adoption;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod approvals;
 mod change_history;
+pub(crate) mod dot_goal;
 pub mod history;
 mod landing_proofs;
 #[path = "milestones.rs"]

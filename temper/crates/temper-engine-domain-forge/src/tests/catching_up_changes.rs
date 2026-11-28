@@ -501,6 +501,7 @@ fn restored_goal(d: &mut Domain) {
             task: 7,
             writer: None,
             beside: None,
+            dot_goal: DotGoal::Unrecorded,
             design_writers: Box::new([]),
             drift: None,
         }),

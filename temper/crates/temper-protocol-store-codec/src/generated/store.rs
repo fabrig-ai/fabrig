@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xe3, 0x2d, 0xcb, 0x18, 0x7a, 0x8e, 0x7d, 0xb8, 0xbb, 0x23, 0xb7, 0x98, 0x8d, 0x24, 0xba, 0x8e, 0x00, 0x5b, 0x5a,
-    0xfc, 0xd3, 0x8f, 0xf5, 0x91, 0x5c, 0x4e, 0x4c, 0xc4, 0x28, 0xf8, 0x76, 0xd5,
+    0xbc, 0xdd, 0x7e, 0x4d, 0xd5, 0xf1, 0xdd, 0xca, 0xf4, 0x68, 0x7a, 0xca, 0xaf, 0x9d, 0x70, 0x9b, 0xaf, 0x6a, 0x76,
+    0x93, 0x38, 0x53, 0x93, 0xe4, 0x78, 0x55, 0x5c, 0x56, 0xf1, 0xb4, 0x78, 0xf3,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2518,12 +2518,14 @@ pub mod paths {
     pub const HEAD_BESIDE_HEAD: Path = Path::new("HeadBeside.head");
     pub const HEAD_BESIDE_WAITING: Path = Path::new("HeadBeside.waiting");
     pub const HEAD_BESIDE_TAIL: Path = Path::new("HeadBeside (tail)");
+    pub const DOT_GOAL_TAG: Path = Path::new("DotGoal (tag)");
     pub const HOLD_BESIDE: Path = Path::new("Hold.beside");
     pub const HOLD_NAME: Path = Path::new("Hold.name");
     pub const HOLD_TASK: Path = Path::new("Hold.task");
     pub const HOLD_WRITER: Path = Path::new("Hold.writer");
     pub const HOLD_DESIGN_WRITERS: Path = Path::new("Hold.design_writers");
     pub const HOLD_DRIFT: Path = Path::new("Hold.drift");
+    pub const HOLD_DOT_GOAL: Path = Path::new("Hold.dot_goal");
     pub const HOLD_TAIL: Path = Path::new("Hold (tail)");
     pub const NAMES_TASK: Path = Path::new("Names.task");
     pub const NAMES_RESOURCES: Path = Path::new("Names.resources");
@@ -6363,6 +6365,67 @@ impl Record for HeadBeside {
     }
 }
 
+// Type: DotGoal.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum DotGoal {
+    Unrecorded,
+    Goal,
+    Project,
+}
+
+// Record: DotGoal.
+impl DotGoal {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for DotGoal {
+    type Limits = Limits;
+    const TAIL: Path = paths::DOT_GOAL_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DotGoal")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DotGoal")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Unrecorded => field::put(out, &[0], paths::DOT_GOAL_TAG),
+            Self::Goal => field::put(out, &[1], paths::DOT_GOAL_TAG),
+            Self::Project => field::put(out, &[2], paths::DOT_GOAL_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::DOT_GOAL_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Unrecorded),
+            1 => Ok(Self::Goal),
+            2 => Ok(Self::Project),
+            3..=u8::MAX => Err(Problem { path: paths::DOT_GOAL_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: Hold.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Hold {
@@ -6372,6 +6435,7 @@ pub struct Hold {
     pub writer: Option<Writer>,
     pub design_writers: List<DesignWriter>,
     pub drift: Option<Drift>,
+    pub dot_goal: DotGoal,
 }
 
 // Record: Hold.
@@ -6387,11 +6451,12 @@ impl Hold {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, hold_design_writers), item: 6, size: size_of::<DesignWriter>() },
         skein_codec::bounds::Node::Named("Drift"),
         skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 5, 7, 9] },
+        skein_codec::bounds::Node::Named("DotGoal"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 5, 7, 9, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 186;
+    pub const ENCODED_AT_ZERO: u64 = 187;
 }
 
 impl Record for Hold {
@@ -6422,6 +6487,7 @@ impl Record for Hold {
         field::write(field::Optional { item: field::Nested }, &self.writer, limits, out, paths::HOLD_WRITER)?;
         field::write(field::Sequence { limit: limits.hold_design_writers.min(CEILINGS.hold_design_writers), minimum: 17, item: field::Nested }, &self.design_writers, limits, out, paths::HOLD_DESIGN_WRITERS)?;
         field::write(field::Optional { item: field::Nested }, &self.drift, limits, out, paths::HOLD_DRIFT)?;
+        field::write(field::Nested, &self.dot_goal, limits, out, paths::HOLD_DOT_GOAL)?;
         Ok(())
     }
 
@@ -6433,6 +6499,7 @@ impl Record for Hold {
             writer: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOLD_WRITER)?,
             design_writers: field::read(field::Sequence { limit: limits.hold_design_writers.min(CEILINGS.hold_design_writers), minimum: 17, item: field::Nested }, limits, reader, paths::HOLD_DESIGN_WRITERS)?,
             drift: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOLD_DRIFT)?,
+            dot_goal: field::read(field::Nested, limits, reader, paths::HOLD_DOT_GOAL)?,
         })
     }
 }
@@ -44031,6 +44098,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "DispatchInput", nodes: DispatchInput::SHAPE },
     skein_codec::bounds::Declaration { name: "DispatchWrite", nodes: DispatchWrite::SHAPE },
     skein_codec::bounds::Declaration { name: "DispatchedKey", nodes: DispatchedKey::SHAPE },
+    skein_codec::bounds::Declaration { name: "DotGoal", nodes: DotGoal::SHAPE },
     skein_codec::bounds::Declaration { name: "DotTemperFile", nodes: DotTemperFile::SHAPE },
     skein_codec::bounds::Declaration { name: "DotTemperRefusal", nodes: DotTemperRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "DotTemperRevision", nodes: DotTemperRevision::SHAPE },

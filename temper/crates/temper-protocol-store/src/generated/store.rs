@@ -354,8 +354,26 @@ pub fn head_beside_to_domain(record: crate::v25::HeadBeside) -> temper_engine_do
     }
 }
 
+#[must_use]
+pub fn dot_goal_to_record(value: &temper_engine_domain_forge_vocabulary::DotGoal) -> crate::v25::DotGoal {
+    match value {
+        temper_engine_domain_forge_vocabulary::DotGoal::Unrecorded => crate::v25::DotGoal::Unrecorded,
+        temper_engine_domain_forge_vocabulary::DotGoal::Goal => crate::v25::DotGoal::Goal,
+        temper_engine_domain_forge_vocabulary::DotGoal::Project => crate::v25::DotGoal::Project,
+    }
+}
+
+#[must_use]
+pub fn dot_goal_to_domain(record: crate::v25::DotGoal) -> temper_engine_domain_forge_vocabulary::DotGoal {
+    match record {
+        crate::v25::DotGoal::Unrecorded => temper_engine_domain_forge_vocabulary::DotGoal::Unrecorded,
+        crate::v25::DotGoal::Goal => temper_engine_domain_forge_vocabulary::DotGoal::Goal,
+        crate::v25::DotGoal::Project => temper_engine_domain_forge_vocabulary::DotGoal::Project,
+    }
+}
+
 pub fn hold_to_record(value: &temper_engine_domain_forge_vocabulary::Hold) -> Result<crate::v25::Hold, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::Hold { beside: field_000000, name: field_000001, task: field_000002, writer: field_000003, design_writers: field_000004, drift: field_000005 } = value;
+    let temper_engine_domain_forge_vocabulary::Hold { beside: field_000000, name: field_000001, task: field_000002, writer: field_000003, design_writers: field_000004, drift: field_000005, dot_goal: field_000006 } = value;
     Ok(crate::v25::Hold {
         beside: match field_000000 {
             Some(item) => {
@@ -389,12 +407,13 @@ pub fn hold_to_record(value: &temper_engine_domain_forge_vocabulary::Hold) -> Re
                 Some(converted)
             }
             None => None,
-        }
+        },
+        dot_goal: dot_goal_to_record(field_000006)
     })
 }
 
 pub fn hold_to_domain(record: crate::v25::Hold, context: &crate::records::Context) -> Result<temper_engine_domain_forge_vocabulary::Hold, crate::v25::Problem> {
-    let crate::v25::Hold { beside: field_000000, name: field_000001, task: field_000002, writer: field_000003, design_writers: field_000004, drift: field_000005 } = record;
+    let crate::v25::Hold { beside: field_000000, name: field_000001, task: field_000002, writer: field_000003, design_writers: field_000004, drift: field_000005, dot_goal: field_000006 } = record;
     Ok(temper_engine_domain_forge_vocabulary::Hold {
         beside: match field_000000 {
             Some(item) => {
@@ -428,7 +447,8 @@ pub fn hold_to_domain(record: crate::v25::Hold, context: &crate::records::Contex
                 Some(converted)
             }
             None => None,
-        }
+        },
+        dot_goal: dot_goal_to_domain(field_000006)
     })
 }
 

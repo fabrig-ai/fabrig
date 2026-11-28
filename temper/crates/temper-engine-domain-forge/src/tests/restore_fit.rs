@@ -118,6 +118,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
         }
         RecordKind::Hold => Stored::Hold(Hold {
             beside: None,
+            dot_goal: DotGoal::Unrecorded,
             design_writers: Box::new([]),
             name: name(number),
             task: n,
