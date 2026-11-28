@@ -77,6 +77,16 @@ Each recipe:
 - **Every task made in the work** records the work, by its root's
   number, and the recipe it was made from, or none for a leaf and a
   procedure's child (4).
+- **A task moved** to a party or under another task (`changes.md`, 6)
+  stays in its work: it keeps its work and its recipe, and so does each
+  task beneath it, whoever its requester now is. The work lives while
+  any of its tasks lives, its root ended or not: its recipes and set
+  stay on the root's record, read by the work's number, and survive a
+  restart as any record does. Admission (4) reads the creator's records,
+  never where it sits in a tree: a moved task starts along its recipe's
+  edges, and a task of no work moved under a work's task starts as a
+  task of no work. A chat closed with its goals moved to its party
+  (temper's `temper/docs/design/client/ctl/tools-acts.md`) is one.
 
 ## 4. Admitted along an edge
 
@@ -189,6 +199,9 @@ says.
 - **Moved:** a move taken; one refused for a live task's missing recipe,
   one stale, and one invalid (an edge to a recipe it lacks; more than 8
   recipes).
+- **A member moved:** one moved to a party, its work's root then ended:
+  it keeps its work and recipe, starts along its recipe's edges, and the
+  recipes and set are dropped when it ends, a restart between.
 - **Charters:** a work's tasks binding from its starting set after the
   project's newest moved; a project's charter by a name no deployment
   charter has; a composed charter.
