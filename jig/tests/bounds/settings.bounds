@@ -13,6 +13,7 @@ CharterNumber: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 CharterPart: ceilings encoded=65544 decoded=65536; at_most(3) encoded=11 decoded=3
 CharterVersion: ceilings encoded=2019324 decoded=2096000; at_most(3) encoded=2835 decoded=5559
 Closer: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
+ComposedCharter: ceilings encoded=590004 decoded=590112; at_most(3) encoded=65 decoded=93
 ConfiguredPolicy: ceilings encoded=24150765 decoded=24248736; at_most(3) encoded=1638 decoded=4611
 Contract: ceilings encoded=8388741 decoded=8388864; at_most(3) encoded=62 decoded=105
 Decider: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
@@ -65,7 +66,7 @@ PermissionRole: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Policy: ceilings encoded=23625280 decoded=23722624; at_most(3) encoded=1490 decoded=4416
 PolicyNumber: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 ProjectCharter: ceilings encoded=589968 decoded=590080; at_most(3) encoded=58 decoded=90
-ProjectCharters: ceilings encoded=302063882 decoded=302162176; at_most(3) encoded=187 decoded=513
+ProjectCharters: ceilings encoded=604145934 decoded=604348672; at_most(3) encoded=386 decoded=1080
 ProjectPolicySetting: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Proposal: ceilings encoded=3091601563 decoded=3104206336; at_most(3) encoded=5133 decoded=15417
 ProposalId: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0

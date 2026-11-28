@@ -146,13 +146,19 @@ pub fn list_bound(limits: &crate::Limits) -> Option<u64> {
         .checked_add(u64::from(limits.tasks.result_bytes))?;
     let choices = skein_lib::List::<jig_domain_tasks::Verdict>::price(limits.tasks.contract_choices)?
         .checked_add(u64::from(limits.tasks.contract_choices).checked_mul(fields)?)?;
+    let approval = u64::from(limits.tasks.result_bytes)
+        .checked_add(skein_lib::List::<Box<[u8]>>::price(limits.tasks.hold_segments)?)?
+        .checked_add(u64::from(limits.tasks.hold_bytes))?;
     let models = u64::from(jig_domain_tasks::MODELS)
-        .checked_mul(u64::try_from(size_of::<jig_domain_tasks::ModelEffort>()).ok()?)?;
+        .checked_mul(u64::try_from(size_of::<jig_domain_tasks::ModelEffort>()).ok()?)?
+        .checked_mul(2)?; // first and later
+    let resources = skein_lib::List::<jig_domain_people::Symbol>::price(limits.tasks.holdings)?;
     skein_lib::List::<Template>::price(limits.templates)?.checked_add(
         u64::from(limits.templates).checked_mul(
             u64::from(limits.documents.text_bytes)
-                .checked_add(choices)?
+                .checked_add(choices.max(approval))?
                 .checked_add(models)?
+                .checked_add(resources)?
                 .checked_add(u64::from(jig_domain_people::settings::NAME_BYTES))?,
         )?,
     )

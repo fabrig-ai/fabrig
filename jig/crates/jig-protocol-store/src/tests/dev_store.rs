@@ -98,7 +98,7 @@ fn generic(text: &str, root: &str, bytes: &[u8]) {
 }
 /// Write a binary-encoded value at dev's layout by dropping only what dev's
 /// texts do not hold.
-fn at_dev(family: &crate::KeptFamily, ty: &crate::ValueType, value: &[u8]) -> Box<[u8]> {
+fn at_dev(family: &crate::KeptFamily, root: &str, variant: Option<&str>, value: &[u8]) -> Box<[u8]> {
     let parse = |text: &str| schema::parse(text.as_bytes()).unwrap();
     let dev = |name: &str| TEXTS.iter().find(|(held, _)| *held == name).unwrap().1;
     let binary = parse(family.current);
@@ -106,14 +106,14 @@ fn at_dev(family: &crate::KeptFamily, ty: &crate::ValueType, value: &[u8]) -> Bo
     let held = crate::STORE_FAMILIES.iter().filter(|held| family.current.contains(&format!("holds {} ", held.name)));
     let binary_held: Vec<_> = held.clone().map(|held| parse(held.current)).collect();
     let old_held: Vec<_> = held.map(|held| parse(dev(held.name))).collect();
-    let variant = ty.variant.map(str::as_bytes);
+    let variant = variant.map(str::as_bytes);
     let plan = Plan::between(
         Mode::Read,
         &binary,
-        binary.root(ty.root.as_bytes(), variant).unwrap(),
+        binary.root(root.as_bytes(), variant).unwrap(),
         &binary_held.iter().collect::<Vec<_>>(),
         &old,
-        old.root(ty.root.as_bytes(), variant).unwrap(),
+        old.root(root.as_bytes(), variant).unwrap(),
         &old_held.iter().collect::<Vec<_>>(),
     )
     .expect("the binary's value drops to dev's layout");
@@ -140,7 +140,7 @@ fn encoded(store: &Store, row: &Record) -> logs::record::Row {
         .iter()
         .find(|ty| ty.keys.iter().any(|range| key.as_ref() >= range.from && key.as_ref() < range.to))
         .unwrap();
-    let value = at_dev(family, ty, &codec::encode(row, &store.codec_limits, &store.names).unwrap());
+    let value = at_dev(family, ty.root, ty.variant, &codec::encode(row, &store.codec_limits, &store.names).unwrap());
     // These values use only dev's variants, and the binary's added fields at
     // their defaults. Check the bytes against the kept schema.
     generic(text, ty.root, &value);
@@ -343,12 +343,15 @@ fn dev_layouts_with_refusals_and_sharded_history_open_and_restore_twice() {
         .map(|(family, number)| skein_kv::Op::Erase { key: keys::order(family, number, fixtures::KEY_LIMIT).unwrap() });
     raw_dev(&mut disk, &mut old, orders.collect());
     let calls = [refused(TASKS[0], tasks::Refusal::ResourceUnavailable), refused(TASKS[1], tasks::Refusal::Busy)];
+    let tasks = crate::STORE_FAMILIES.iter().find(|family| family.name == "jig-store-tasks").unwrap();
+    let dev_tasks = TEXTS.iter().find(|(name, _)| *name == tasks.name).unwrap().1;
     let mut activities = Vec::new();
     for (task, call) in TASKS.into_iter().zip(&calls) {
         let Record::Core(core::CoreRecord::Call(call_row)) = call else { panic!("refused call") };
         let core::CallPart::DelegationRefused(problem) = &call_row.part else { panic!("refusal") };
         let bytes = codec::tasks::carried::problem(problem, &old.codec_limits.tasks).unwrap();
-        generic(TEXTS.iter().find(|(name, _)| *name == "jig-store-tasks").unwrap().1, "TaskProblem", &bytes);
+        let bytes = at_dev(tasks, "TaskProblem", None, &bytes);
+        generic(dev_tasks, "TaskProblem", &bytes);
         let mut rows: Vec<_> = records(task).iter().map(|row| encoded(&old, row)).collect();
         rows.sort_by(|left, right| left.0.cmp(&right.0));
         let mut ops = append_operations(&mut old, task, rows.into_boxed_slice(), true).into_vec();

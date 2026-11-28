@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0xe0, 0x28, 0xa9, 0xc2, 0x39, 0xfb, 0x3b, 0xf1, 0x7e, 0x76, 0xd2, 0xbe, 0x68, 0x36, 0x3b, 0xd4, 0x08, 0x49, 0xd5,
-    0xa2, 0x27, 0xcc, 0x83, 0x09, 0xeb, 0xe3, 0xa3, 0xac, 0x8d, 0x79, 0x85, 0x6c,
+    0x18, 0x54, 0xa5, 0x53, 0xb8, 0x8b, 0x24, 0x01, 0x2b, 0x09, 0x90, 0x46, 0xaf, 0x3d, 0xfd, 0x85, 0x51, 0x0a, 0xb1,
+    0x87, 0x48, 0xa2, 0xf7, 0x19, 0x97, 0xfb, 0x83, 0x64, 0x83, 0x12, 0xc7, 0x4c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -144,7 +144,6 @@ pub struct Limits {
     pub summary_result_words: u32,
     pub task_summary_title: u32,
     pub task_summary_reason: u32,
-    pub task_summary_recipe_some: u32,
     pub model_name_value: u32,
     pub row_models: u32,
     pub task_problem_blocked_by_some: u32,
@@ -282,7 +281,6 @@ pub const CEILINGS: Limits = Limits {
     summary_result_words: 256,
     task_summary_title: 256,
     task_summary_reason: 256,
-    task_summary_recipe_some: 32,
     model_name_value: 4_096,
     row_models: 64,
     task_problem_blocked_by_some: 8_192,
@@ -420,7 +418,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "summary_result_words",
     "task_summary_title",
     "task_summary_reason",
-    "task_summary_recipe_some",
     "model_name_value",
     "row_models",
     "task_problem_blocked_by_some",
@@ -562,7 +559,6 @@ impl Limits {
             self.summary_result_words,
             self.task_summary_title,
             self.task_summary_reason,
-            self.task_summary_recipe_some,
             self.model_name_value,
             self.row_models,
             self.task_problem_blocked_by_some,
@@ -705,7 +701,6 @@ impl Limits {
             summary_result_words: self.summary_result_words.min(most),
             task_summary_title: self.task_summary_title.min(most),
             task_summary_reason: self.task_summary_reason.min(most),
-            task_summary_recipe_some: self.task_summary_recipe_some.min(most),
             model_name_value: self.model_name_value.min(most),
             row_models: self.row_models.min(most),
             task_problem_blocked_by_some: self.task_problem_blocked_by_some.min(most),
@@ -845,7 +840,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::SUMMARY_RESULT_WORDS,
     paths::TASK_SUMMARY_TITLE,
     paths::TASK_SUMMARY_REASON,
-    paths::TASK_SUMMARY_RECIPE,
     paths::MODEL_NAME_VALUE,
     paths::ROW_MODELS,
     paths::TASK_PROBLEM_BLOCKED_BY,
@@ -1959,8 +1953,6 @@ pub mod paths {
     pub const TASK_SUMMARY_ACTIVITY: Path = Path::new("TaskSummary.activity");
     pub const TASK_SUMMARY_RESULT_POSITION: Path = Path::new("TaskSummary.result_position");
     pub const TASK_SUMMARY_LAST_REPLY: Path = Path::new("TaskSummary.last_reply");
-    pub const TASK_SUMMARY_WORK: Path = Path::new("TaskSummary.work");
-    pub const TASK_SUMMARY_RECIPE: Path = Path::new("TaskSummary.recipe");
     pub const TASK_SUMMARY_TAIL: Path = Path::new("TaskSummary (tail)");
     pub const RETENTION_STAGE_TAG: Path = Path::new("RetentionStage (tag)");
     pub const RETENTION_ROW_STAGE: Path = Path::new("RetentionRow.stage");
@@ -20913,8 +20905,6 @@ pub struct TaskSummary {
     pub activity: u64,
     pub result_position: u64,
     pub last_reply: u64,
-    pub work: u64,
-    pub recipe: Option<Box<[u8]>>,
 }
 
 // Record: TaskSummary.
@@ -20949,14 +20939,11 @@ impl TaskSummary {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, task_summary_recipe_some) },
-        skein_codec::bounds::Node::Option { item: 30 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 31] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 254;
+    pub const ENCODED_AT_ZERO: u64 = 241;
 }
 
 impl Record for TaskSummary {
@@ -21007,8 +20994,6 @@ impl Record for TaskSummary {
         field::write(field::U64, &self.activity, limits, out, paths::TASK_SUMMARY_ACTIVITY)?;
         field::write(field::U64, &self.result_position, limits, out, paths::TASK_SUMMARY_RESULT_POSITION)?;
         field::write(field::U64, &self.last_reply, limits, out, paths::TASK_SUMMARY_LAST_REPLY)?;
-        field::write(field::U64, &self.work, limits, out, paths::TASK_SUMMARY_WORK)?;
-        field::write(field::Optional { item: field::Bytes { limit: limits.task_summary_recipe_some.min(CEILINGS.task_summary_recipe_some) } }, &self.recipe, limits, out, paths::TASK_SUMMARY_RECIPE)?;
         Ok(())
     }
 
@@ -21040,8 +21025,6 @@ impl Record for TaskSummary {
             activity: field::read(field::U64, limits, reader, paths::TASK_SUMMARY_ACTIVITY)?,
             result_position: field::read(field::U64, limits, reader, paths::TASK_SUMMARY_RESULT_POSITION)?,
             last_reply: field::read(field::U64, limits, reader, paths::TASK_SUMMARY_LAST_REPLY)?,
-            work: field::read(field::U64, limits, reader, paths::TASK_SUMMARY_WORK)?,
-            recipe: field::read(field::Optional { item: field::Bytes { limit: limits.task_summary_recipe_some.min(CEILINGS.task_summary_recipe_some) } }, limits, reader, paths::TASK_SUMMARY_RECIPE)?,
         })
     }
 }
@@ -25386,7 +25369,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.summary_result_words,
     CEILINGS.task_summary_title,
     CEILINGS.task_summary_reason,
-    CEILINGS.task_summary_recipe_some,
     CEILINGS.model_name_value,
     CEILINGS.row_models,
     CEILINGS.task_problem_blocked_by_some,

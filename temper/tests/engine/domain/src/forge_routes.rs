@@ -3158,22 +3158,28 @@ impl World {
                     } => self.call_errors.push(CallError { call, text }),
                     // The run has its answer once the hub relays it down; the
                     // world renders an answer as its first call's name, and a
-                    // replayed call carries that same text.
+                    // replayed call carries that same text. Names are binary;
+                    // only a newline after the whole name introduces notices.
                     Delivery::Link {
                         down: host::LinkDown::Relayed { answer: host::Relayed::Answer { text, .. }, .. },
                         ..
                     } => {
-                        let mut lines = text.splitn(2, |byte| *byte == b'\n');
-                        let first = lines.next().expect("the answer has its rendered name");
-                        if let Some(notice) = lines.next() {
-                            self.call_notices.push(notice.into());
-                        }
-                        let (_, answer) = self
+                        let (answer, notice) = self
                             .protocol
                             .answers
                             .iter()
-                            .find(|(name, _)| name.as_ref() == first)
+                            .rev()
+                            .filter_map(|(name, answer)| {
+                                let suffix = text.strip_prefix(name.as_ref())?;
+                                let notice = if suffix.is_empty() { None } else { Some(suffix.strip_prefix(b"\n")?) };
+                                Some((name.len(), answer, notice))
+                            })
+                            .max_by_key(|(length, ..)| *length)
+                            .map(|(_, answer, notice)| (answer, notice))
                             .expect("the world rendered every relayed answer");
+                        if let Some(notice) = notice {
+                            self.call_notices.push(notice.into());
+                        }
                         self.answers.push(answer.clone());
                     }
                     Delivery::Link { down: host::LinkDown::Acknowledge { run, attempt }, .. } => {

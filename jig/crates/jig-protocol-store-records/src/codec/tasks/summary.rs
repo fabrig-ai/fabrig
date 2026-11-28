@@ -23,8 +23,6 @@ pub(super) fn encode(row: &d::TaskSummary) -> w::TaskSummary {
         None => None,
     };
     w::TaskSummary {
-        work: row.work,
-        recipe: row.recipe.clone(),
         number: row.number,
         root: row.root,
         depth: row.depth,
@@ -55,8 +53,6 @@ pub(super) fn encode(row: &d::TaskSummary) -> w::TaskSummary {
 }
 pub(super) fn decode(row: w::TaskSummary) -> Result<d::TaskSummary, w::Problem> {
     let w::TaskSummary {
-        work,
-        recipe,
         number,
         root,
         depth,
@@ -92,8 +88,6 @@ pub(super) fn decode(row: w::TaskSummary) -> Result<d::TaskSummary, w::Problem> 
         None => None,
     };
     Ok(d::TaskSummary {
-        work,
-        recipe,
         number,
         root,
         depth,
