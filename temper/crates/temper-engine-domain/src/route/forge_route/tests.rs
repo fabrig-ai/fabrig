@@ -436,6 +436,7 @@ fn make_goal_task(
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(number)),
             creator,
             batch: Box::new([tasks::New {
+                charter_scope: jig_domain_tasks::CharterScope::Project,
                 number,
                 project: GOAL_PROJECT,
                 label: 0,
@@ -1698,9 +1699,7 @@ fn a_landing_repair_charter_fit_cuts_pull_contents_and_keeps_its_whole_ci() {
     assert!(charter.owned_bytes().unwrap() <= bound);
     assert_eq!(charter.brief.sections.len(), 8, "no section is omitted");
     assert_eq!(charter.instructions, instructions);
-    assert!(
-        skein_lib::bytes::find(&charter.instructions, b"Failed test: test skein-lib::suite fuzzy::a (fuzzy)").is_some()
-    );
+    assert!(skein_lib::bytes::find(&charter.instructions, b"Failed test: test skein-lib::suite fuzzy::a\n").is_some());
     for section in &charter.brief.sections {
         match section.title.as_ref() {
             b"CI" => assert!(section.text == ci, "the failed step and log end survive charter fitting whole"),
@@ -3603,6 +3602,12 @@ fn change_delegates_take_their_roles_saved_llm_choice() {
             panic!("delegate {kind:?}")
         };
         assert_eq!(delegate.llm, expected, "{kind:?}");
+        let scope = if let Delegate::Gate { number: AGENT_GATE, .. } = kind {
+            tasks::CharterScope::Deployment
+        } else {
+            tasks::CharterScope::Project
+        };
+        assert_eq!(delegate.charter_scope, scope, "{kind:?}");
     }
 }
 fn choice(model: u8, effort: Option<u8>) -> super::tasks::LlmChoice {
@@ -5285,6 +5290,7 @@ fn train_root(joined: bool) -> (super::Domain, skein_lib::Env<super::Limits>) {
     for number in [8, 7] {
         batch
             .push(tasks::New {
+                charter_scope: jig_domain_tasks::CharterScope::Project,
                 number,
                 project: 1,
                 label: 0,
@@ -5969,10 +5975,14 @@ fn a_live_prepare_counts_whatever_round_asked_it() {
 }
 
 fn report_tests() -> super::forge::ReceiptReport {
-    super::forge::ReceiptReport::Tests(Box::new([
-        super::forge::ReceiptTest { key: b"test skein-lib::suite fuzzy::a".as_slice().into(), fuzzy: true },
-        super::forge::ReceiptTest { key: b"test skein-lib::suite b".as_slice().into(), fuzzy: false },
-    ]))
+    super::forge::ReceiptReport::Tests(super::forge::ReceiptTests {
+        tests: Box::new([
+            super::forge::ReceiptTest { key: b"test skein-lib::suite fuzzy::a".as_slice().into(), matched: true },
+            super::forge::ReceiptTest { key: b"test skein-lib::suite b".as_slice().into(), matched: false },
+        ]),
+        matched: None,
+        rest: None,
+    })
 }
 
 /// questions.md, 1, What every delegate is told: the step's retained amendment is visible before admission.

@@ -1906,12 +1906,19 @@ pub enum ReceiptReport {
     Unset,
     Unread,
     Many { bound: u32 },
-    Tests(Box<[ReceiptTest]>),
+    Tests(ReceiptTests),
+}
+/// A failed report's tests and the labels in use when it was read.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ReceiptTests {
+    pub tests: Box<[ReceiptTest]>,
+    pub matched: Option<Box<[u8]>>,
+    pub rest: Option<Box<[u8]>>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ReceiptTest {
     pub key: Box<[u8]>,
-    pub fuzzy: bool,
+    pub matched: bool,
 }
 
 /// A failed gate job, retained for `read_job` (domain/landing-proof.md, 1.2).
@@ -3470,6 +3477,11 @@ pub enum Request {
         record: Stored,
         release: Option<u64>,
         read_afresh: Option<Name>,
+    },
+    /// Save the whole repository revision. Only a moved number changes what readers take.
+    SaveTemperRevision {
+        row: DotTemperRevision,
+        moved: bool,
     },
     /// Erase one record atomically with the current decision.
     Erase {

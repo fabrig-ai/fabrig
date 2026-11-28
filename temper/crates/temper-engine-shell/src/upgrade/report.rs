@@ -359,10 +359,10 @@ fn worker_work(
 }
 
 fn job_kind(kind: JobKind) -> String {
-    use temper_engine_domain_forge::{CLOSE_KIND, HEAD_KIND, MERGE_KIND, PREPARE_KIND};
+    use temper_engine_domain_forge::{CLOSE_KIND, HEAD_KIND, KEY_KIND, MERGE_KIND, PREPARE_KIND};
     let verb = match kind.0 {
         PREPARE_KIND => "prepare",
-        2 => "key",
+        KEY_KIND => "key",
         MERGE_KIND => "merge",
         CLOSE_KIND => "close",
         HEAD_KIND => "head",
@@ -411,7 +411,9 @@ fn sent_in(site: Site, kinds: &str) -> String {
         Site::Carried(Carried::JobSpec) => format!("jobs of kinds {kinds}"),
         Site::Carried(Carried::Grant) => format!("assignments, jobs of kinds {kinds}, list reads and renewals"),
         Site::Carried(Carried::Answer) => "answers to asks".into(),
-        Site::Carried(Carried::Left | Carried::Saved | Carried::Preparation | Carried::JobResult | Carried::Ask) => {
+        Site::Carried(
+            Carried::Left | Carried::Saved | Carried::Preparation | Carried::Guides | Carried::JobResult | Carried::Ask,
+        ) => {
             unreachable!("gaps list only what the engine sends")
         }
     }
