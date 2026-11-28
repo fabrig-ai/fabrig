@@ -37,7 +37,7 @@ fn declarations() -> [Declaration; 2] {
                 waits_for_dependencies: false,
             }]),
             projects_goals: true,
-            sections: false,
+            plans: false,
         },
     ]
 }
@@ -357,7 +357,7 @@ fn uncased_asks_keep_their_core_request_mark() {
             deadline: skein_lib::Duration::ZERO,
             result: 0,
             grants: Box::new([]),
-            workspace: None,
+            workspace: Box::new([]),
         },
     ] {
         requests.push(Request::Ask { connector: EMPTY.0, ask });
@@ -379,6 +379,16 @@ fn uncased_asks_keep_their_core_request_mark() {
             task: TASK,
             project: PROJECT,
             requester: tasks::Party::Person(PERSON),
+            attempt: 1,
+            executor: tasks::Executor::Agent { charter: 1 },
+            spec: tasks::Spec {
+                job: None,
+                words: Box::new([]),
+                parameters: Box::new([]),
+                inputs: Box::new([]),
+                asks: false,
+            },
+            saved: Box::new([]),
             root: TASK,
             documents: Box::new([]),
             core: Box::new([]),
@@ -387,7 +397,7 @@ fn uncased_asks_keep_their_core_request_mark() {
         })),
         parts::Ask::Gather { task: TASK, section: OWNER, budget: 3, deadline: Time::from_nanos(10) },
         parts::Ask::Cut { task: TASK, section: OWNER, size: 2 },
-        parts::Ask::Drop { task: TASK, section: OWNER },
+        parts::Ask::Drop { task: TASK, part: OWNER },
         parts::Ask::Abandon { task: TASK },
     ] {
         let ask = contract::Ask::Parts(ask);

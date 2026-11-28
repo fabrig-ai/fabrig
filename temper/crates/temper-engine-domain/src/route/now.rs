@@ -5,7 +5,7 @@ use super::{
     forge_route, relay_call,
 };
 use crate::assemble::{finish_brief_plan, take_payload, take_sections};
-use crate::boundary::{Payload, WorkspacePreparation};
+use crate::boundary::Payload;
 use alloc::boxed::Box;
 use jig_domain_brief as brief;
 use jig_domain_contract::parts;
@@ -70,7 +70,6 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             let ready = domain.ready() && crate::domain::within_budget(domain, &env.limits);
             domain.work.push(Work::Activate { context, ready });
         }
-        core::Now::WorkspaceRequest { task, attempt, context } => workspace(domain, env, task, attempt, context),
         core::Now::BriefFailed { task, failure } => {
             let counts = match failure.fate {
                 brief::GatherFate::Capacity => "capacity",
@@ -82,7 +81,6 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         }
         core::Now::RunPreparationFailed { task } => {
             drop(domain.brief_document_titles.remove(&task));
-            drop(domain.run_workspaces.remove(&task));
             drop(domain.job_workspaces.remove(&task));
         }
         core::Now::RunPrepared {
@@ -99,6 +97,7 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             answered,
             grants,
             brief,
+            workspace,
         } => {
             let prepared = Prepared {
                 task,
@@ -114,11 +113,11 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 answered,
                 grants,
                 brief,
+                workspace,
             };
             run_prepared(domain, env, prepared);
         }
         core::Now::DropAssignment { task } => {
-            drop(domain.run_workspaces.remove(&task));
             drop(domain.job_workspaces.remove(&task));
             if let Some(assignment) = crate::link::take_assignment(domain, task) {
                 domain.release_bytes(
@@ -210,85 +209,6 @@ fn link_now(domain: &mut Domain, value: core::LinkNow) {
     }
 }
 
-fn workspace(domain: &mut Domain, env: &Env<Limits>, task: u64, attempt: u64, context: Box<tasks::RunContext>) {
-    if waiting_for_goal_workspace(domain, task, false) {
-        domain
-            .run_workspaces
-            .insert(task, WorkspacePreparation::Workspace { attempt, context })
-            .expect("one workspace request per live task");
-        return;
-    }
-    let mut credentials = List::with_capacity(env.limits.forge.resources_per_task);
-    let workspace = forge_route::run_workspace(domain, env, &context, None);
-    if workspace.is_none() && workspace_facts_waiting(domain, &context) {
-        domain
-            .run_workspaces
-            .insert(task, WorkspacePreparation::Workspace { attempt, context })
-            .expect("one workspace request per live task");
-        return;
-    }
-    let writes = match workspace {
-        Some(workspace) => {
-            match forge_route::claim_names(domain, &env.limits, task, &workspace.names, &workspace.designs) {
-                Some(claim_names) => {
-                    // Each repository's git identity is an application credential
-                    // the run is granted (domain/root-translation.md, 2.1; jig's domain/engine/README.md, 6.1).
-                    for repository in &workspace.workspace.repositories {
-                        if !credentials.as_slice().contains(&repository.identity) {
-                            credentials.push(repository.identity).expect("one identity per repository");
-                        }
-                    }
-                    let writes = workspace.writes.clone();
-                    let inserted = match domain
-                        .run_workspaces
-                        .insert(task, WorkspacePreparation::Ready(PreparedWorkspace { workspace, claim_names }))
-                    {
-                        Ok(None) => true,
-                        Ok(Some(_)) | Err(_) => false,
-                    };
-                    assert!(inserted, "one workspace flight per task");
-                    Some(writes)
-                }
-                None => None,
-            }
-        }
-        None => None,
-    };
-    let credentials = match writes {
-        Some(_) => credentials.into_boxed(),
-        None => Box::new([]),
-    };
-    let job = match context.executor {
-        tasks::Executor::Job { .. } => true,
-        tasks::Executor::Agent { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => false,
-    };
-    let job_workspace = if job
-        && match domain.run_workspaces.get(&task) {
-            Some(prepared) => !prepared.prepared().workspace.workspace.repositories.is_empty(),
-            None => false,
-        } {
-        Some(Box::from(task.to_le_bytes().as_slice()))
-    } else {
-        None
-    };
-    let holds = if job {
-        match domain.run_workspaces.get(&task) {
-            Some(prepared) => workspace_holds(domain, env, &prepared.prepared().workspace),
-            None => Box::new([]),
-        }
-    } else {
-        Box::new([])
-    };
-    domain.work.push(Work::Core(core::Event::WorkspacePrepared {
-        task,
-        attempt,
-        holds,
-        writes,
-        credentials,
-        workspace: job_workspace,
-    }));
-}
-
 fn workspace_facts_waiting(domain: &Domain, context: &tasks::RunContext) -> bool {
     if domain.forge.workspace_reads_waiting() {
         return true;
@@ -299,61 +219,111 @@ fn workspace_facts_waiting(domain: &Domain, context: &tasks::RunContext) -> bool
     }
 }
 
-fn waiting_for_goal_workspace(domain: &Domain, task: u64, design_only: bool) -> bool {
-    let Some(context) = domain.engine.core().tasks.run_context(task) else { return false };
+fn waiting_for_goal_workspace(domain: &Domain, context: &parts::Preparation) -> bool {
     let charter = match context.executor {
         tasks::Executor::Agent { charter } => charter,
         tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => return false,
     };
     let Some(charter) = domain.engine.core().charter(charter) else { return false };
-    (charter.policy.modify || !design_only)
-        && !crate::no_workspace(&charter.policy)
-        && domain.forge.goal_workspace_waiting(task, charter.policy.modify)
+    !crate::no_workspace(&charter.policy) && domain.forge.goal_workspace_waiting(context.task, charter.policy.modify)
 }
 
 pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<parts::Preparation>) {
-    if waiting_for_goal_workspace(domain, context.task, true) {
-        domain
-            .run_workspaces
-            .insert(context.task, WorkspacePreparation::Brief(context))
-            .expect("one brief plan per live task");
-    } else {
-        finish_brief_plan(domain, env, &context);
+    if waiting_for_goal_workspace(domain, &context) {
+        keep_plan_wait(domain, context);
+        return;
     }
+    let workspace = if let Some(mut run) = domain.engine.core().tasks.run_context(context.task) {
+        run.project = context.project;
+        run.requester = context.requester;
+        run.saved.clone_from(&context.saved);
+        run.spec.clone_from(&context.spec);
+        run.executor = context.executor;
+        let workspace = forge_route::run_workspace(domain, env, &run, context.root);
+        if workspace.is_none() && workspace_facts_waiting(domain, &run) {
+            keep_plan_wait(domain, context);
+            return;
+        }
+        workspace
+    } else {
+        None
+    };
+    let design = match &workspace {
+        Some(workspace) => !workspace.designs.is_empty(),
+        None => false,
+    };
+    let workspace = match workspace {
+        Some(workspace) => match keep_workspace(domain, env, context.task, workspace) {
+            Some(items) => parts::Workspace::Items(items),
+            None => parts::Workspace::Unprepared,
+        },
+        None => parts::Workspace::Unprepared,
+    };
+    finish_brief_plan(domain, env, &context, workspace, design);
+}
+
+fn keep_workspace(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    mut workspace: forge_route::RunWorkspace,
+) -> Option<parts::Items> {
+    let claim_names = forge_route::claim_names(domain, &env.limits, task, &workspace.names, &workspace.designs)?;
+    let mut holds = List::with_capacity(env.limits.tasks.holdings);
+    for name in &workspace.names {
+        holds.push(forge_route::hub_name(domain.config.forge_connector, name, &env.limits.tasks)?).ok()?;
+    }
+    let mut credentials = List::with_capacity(env.limits.forge.resources_per_task);
+    for repository in &workspace.workspace.repositories {
+        if !credentials.as_slice().contains(&repository.identity) {
+            credentials.push(repository.identity).expect("one identity per repository");
+        }
+    }
+    let token = domain.hub_link.fresh();
+    let items = parts::Items {
+        token,
+        size: workspace.size,
+        writes: ::core::mem::replace(&mut workspace.writes, Box::new([])),
+        holds: holds.into_boxed(),
+        credentials: credentials.into_boxed(),
+    };
+    let inserted = domain.run_workspaces.insert((task, token), PreparedWorkspace { workspace, claim_names });
+    assert!(inserted.expect("one part per live task").is_none(), "one workspace per token");
+    Some(items)
+}
+
+fn keep_plan_wait(domain: &mut Domain, context: Box<parts::Preparation>) {
+    assert!(
+        domain.waiting_workspaces.insert(context.task, context).expect("one plan per live task").is_none(),
+        "one outstanding plan per task"
+    );
 }
 
 pub(super) fn abandon_brief(domain: &mut Domain, task: u64) {
-    if let Some(WorkspacePreparation::Brief(_)) = domain.run_workspaces.get(&task) {
-        drop(domain.run_workspaces.remove(&task));
-    }
+    drop(domain.waiting_workspaces.remove(&task));
 }
 
 /// Retry only after the forge changes: a taking, its confirmation or a drift release.
 pub(super) fn resume_workspaces(domain: &mut Domain, env: &Env<Limits>) {
     let mut ready = List::with_capacity(env.limits.tasks.tasks);
-    for (task, preparation) in &domain.run_workspaces {
-        let design_only = match preparation {
-            WorkspacePreparation::Ready(_) => continue,
-            WorkspacePreparation::Brief(_) => true,
-            WorkspacePreparation::Workspace { .. } => false,
-        };
-        if !waiting_for_goal_workspace(domain, *task, design_only) {
-            ready.push(*task).expect("waiting workspaces bounded by live tasks");
+    for (&task, preparation) in &domain.waiting_workspaces {
+        if !waiting_for_goal_workspace(domain, preparation) {
+            ready.push(task).expect("waiting workspaces bounded by live tasks");
         }
     }
     for task in &ready {
-        let pending = domain.run_workspaces.remove(task).expect("collected preparation wait");
-        if domain.engine.core().tasks.run_context(*task).is_none() {
-            continue;
-        }
-        match pending {
-            WorkspacePreparation::Ready(_) => unreachable!("only waiting preparations were collected"),
-            WorkspacePreparation::Brief(context) => {
-                finish_brief_plan(domain, env, &context);
-            }
-            WorkspacePreparation::Workspace { attempt, context } => workspace(domain, env, *task, attempt, context),
+        let context = domain.waiting_workspaces.remove(task).expect("collected preparation wait");
+        plan_brief(domain, env, context);
+    }
+}
+
+pub(super) fn take_workspace(domain: &mut Domain, task: u64, workspace: &[parts::PartRef]) -> PreparedWorkspace {
+    for item in workspace {
+        if item.connector == domain.config.forge_connector {
+            return domain.run_workspaces.remove(&(task, item.part)).expect("forge retains the prepared workspace");
         }
     }
+    unreachable!("temper's forge always names its prepared workspace")
 }
 
 struct Prepared {
@@ -370,6 +340,7 @@ struct Prepared {
     answered: Box<[core::CallKey]>,
     grants: Box<[Grant]>,
     brief: Box<[brief::GatherPlaced]>,
+    workspace: Box<[parts::PartRef]>,
 }
 
 fn run_prepared(domain: &mut Domain, env: &Env<Limits>, prepared: Prepared) {
@@ -387,6 +358,7 @@ fn run_prepared(domain: &mut Domain, env: &Env<Limits>, prepared: Prepared) {
         answered,
         grants,
         brief,
+        workspace: workspace_parts,
     } = prepared;
     for body in &transcript {
         domain.hold_bytes(skein_lib::len_u64(body.len()));
@@ -395,8 +367,7 @@ fn run_prepared(domain: &mut Domain, env: &Env<Limits>, prepared: Prepared) {
     for part in &parts {
         domain.hold_bytes(skein_lib::len_u64(part.body.len()));
     }
-    let PreparedWorkspace { workspace, claim_names } =
-        domain.run_workspaces.remove(&task).expect("prepared connector workspace").into_prepared();
+    let PreparedWorkspace { workspace, claim_names } = take_workspace(domain, task, &workspace_parts);
     let mut records = List::with_capacity(domain.limits.call_records);
     for key in answered {
         let answer = super::call_answer(domain, key).expect("live call part has its connector answer");
@@ -429,8 +400,8 @@ fn run_prepared(domain: &mut Domain, env: &Env<Limits>, prepared: Prepared) {
     };
     let budget = assignment.run.budget;
     domain.hub_link.keep_assignment(assignment);
-    let writes = claim_workspace(domain, env, task, &workspace, claim_names);
-    domain.work.push(Work::Core(core::Event::ClaimPrepared { task, attempt, budget, writes }));
+    drop(claim_workspace(domain, env, task, &workspace, claim_names));
+    domain.work.push(Work::Core(core::Event::ClaimPrepared { task, attempt, budget }));
 }
 
 pub(super) fn claim_workspace(

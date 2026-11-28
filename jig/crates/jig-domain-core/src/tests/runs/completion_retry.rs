@@ -42,7 +42,6 @@ fn current_stream(out: &[Request]) -> &Request {
                 | Now::NoteBusy { .. }
                 | Now::DropAssignment { .. }
                 | Now::Activate { .. }
-                | Now::WorkspaceRequest { .. }
                 | Now::RunPreparationFailed { .. }
                 | Now::BriefFailed { .. }
                 | Now::RunPrepared { .. }

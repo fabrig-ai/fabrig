@@ -243,12 +243,12 @@ fn prepare_brief_assignment(
             text: b"previous".as_slice().into(),
         },
     ]);
-    domain.workspace_writes.insert(fixture.task, Box::default()).expect("workspace");
     crate::routes::route_core(
         domain,
         env,
         decision,
         core_request(core::Request::Now(Box::new(core::Now::RunPrepared {
+            workspace: Box::new([]),
             live: fixture.live,
             task: fixture.task,
             attempt: fixture.attempt,

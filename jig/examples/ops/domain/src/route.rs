@@ -449,6 +449,7 @@ fn core_ask(
     }
     if let core::Ask::JobClaimed { task, attempt, kind, spec, deadline, result, grants, workspace } = ask {
         if infrastructure {
+            assert!(workspace.is_empty(), "ops declares no workspace planner");
             crate::link::route(
                 domain,
                 env,
@@ -463,7 +464,7 @@ fn core_ask(
                         deadline,
                         result,
                         grants,
-                        workspace,
+                        workspace: None,
                     },
                 },
                 true,
@@ -559,7 +560,6 @@ fn observability_out(
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "one exhaustive dispatcher routes the core's immediate outputs")]
 fn core_now(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -591,16 +591,6 @@ fn core_now(
         core::Now::Activate { context } => {
             work.push(Work::Core(core::Event::Activate { context, ready: domain.ready() }));
         }
-        core::Now::WorkspaceRequest { task, attempt, .. } => {
-            work.push(Work::Core(core::Event::WorkspacePrepared {
-                task,
-                attempt,
-                holds: Box::new([]),
-                workspace: None,
-                credentials: Box::new([]),
-                writes: Some(Box::new([])),
-            }));
-        }
         core::Now::RunPrepared {
             live,
             task,
@@ -631,7 +621,7 @@ fn core_now(
             };
             if crate::assemble::assignment(domain, env, &assignment).is_some() {
                 domain.hub_link.keep_assignment(assignment);
-                work.push(Work::Core(core::Event::ClaimPrepared { task, attempt, budget, writes: Box::new([]) }));
+                work.push(Work::Core(core::Event::ClaimPrepared { task, attempt, budget }));
             } else {
                 work.push(Work::Core(core::Event::ClaimRefused { task }));
             }

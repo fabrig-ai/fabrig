@@ -23,6 +23,7 @@ pub(super) fn prepare(core: &mut Core, limits: &Limits, task: u64) {
     send_task(core, limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(task)), task });
     assert_eq!(core.tasks.task(task).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
     core.contexts.insert(task, core.tasks.run_context(task).unwrap()).unwrap();
+    preparation::begin(core, task).expect("fixture attempt");
     core.begin_transcript(task, 0, None);
 }
 
@@ -30,8 +31,8 @@ pub(super) fn prepare(core: &mut Core, limits: &Limits, task: u64) {
 pub(super) fn plan_fixture(core: &mut Core, limits: &Limits, task: u64) -> Box<[Request]> {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits };
     let mut work = Queue::uncapped();
-    let out = preparation::plan_brief(core, &env, &mut work, task, List::with_capacity(0), 0);
-    assert!(work.is_empty());
+    let mut out = preparation::plan_brief(core, &env, &mut work, task, List::with_capacity(0), 0);
+    crate::routing::drain_siblings(core, &env, &mut work, &mut out, limits.routes.checked_sub(1).unwrap(), false);
     watch_decision(out)
 }
 
@@ -116,25 +117,142 @@ fn now(out: &[Out]) -> List<&Now> {
     outputs
 }
 
-fn workspace(out: &[Out], task: u64) -> u64 {
+fn prepared(out: &[Out], task: u64) -> u64 {
     for request in &now(out) {
-        if let Now::WorkspaceRequest { task: number, attempt, .. } = request {
+        if let Now::RunPrepared { task: number, attempt, .. } = request {
             assert_eq!(*number, task);
             return *attempt;
         }
     }
-    panic!("workspace requested in this decision: {out:?}");
+    panic!("run prepared in this decision: {out:?}");
 }
 
-fn workspace_answer(task: u64, attempt: u64, success: bool) -> In {
-    In::Core(Event::WorkspacePrepared {
-        task,
-        attempt,
-        holds: Box::new([]),
-        writes: if success { Some(Box::new([])) } else { None },
-        credentials: Box::new([]),
-        workspace: None,
-    })
+const FIRST_WORKSPACE: Token = Token::new(7);
+const SECOND_WORKSPACE: Token = Token::new(9);
+
+fn items(part: Token, size: u32, holds: Box<[tasks::Name]>, credentials: Box<[u32]>) -> parts::Workspace {
+    parts::Workspace::Items(parts::Items { token: part, size, writes: Box::new([]), holds, credentials })
+}
+
+#[test]
+fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
+    let (mut engine, env) = agent(&[1, 2], 6);
+    let out = finish_index(&mut engine, &env, TASK);
+    let [(1, parts::Ask::Plan(first)), (2, parts::Ask::Plan(second))] = parts_asks(&out).as_slice() else {
+        panic!("both planners receive the preparation: {out:?}");
+    };
+    assert_eq!(first, second);
+    let context = engine.core().tasks.run_context(TASK).unwrap();
+    assert_eq!(first.attempt, *engine.core().preparation_attempts.get(&TASK).unwrap());
+    assert!(first.attempt > context.previous_attempt);
+    assert_eq!(first.executor, context.executor);
+    assert_eq!(first.spec, context.spec);
+    assert_eq!(first.saved, context.saved);
+    let attempt = first.attempt;
+    let one = tasks::Name { connector: 1, path: Box::new([b"first".as_slice().into()]) };
+    let two = tasks::Name { connector: 2, path: Box::new([b"second".as_slice().into()]) };
+    let second = answer(
+        &mut engine,
+        &env,
+        2,
+        parts::Up::Planned {
+            task: TASK,
+            sections: Box::new([]),
+            workspace: items(SECOND_WORKSPACE, 19, Box::new([two.clone()]), Box::new([])),
+        },
+    );
+    assert!(second.is_empty(), "a single answer does not finish planning");
+    let first = answer(
+        &mut engine,
+        &env,
+        1,
+        parts::Up::Planned {
+            task: TASK,
+            sections: pair(),
+            workspace: items(FIRST_WORKSPACE, 11, Box::new([one.clone()]), Box::new([])),
+        },
+    );
+    assert!(now(&first).is_empty(), "the joined workspace stays with the gathering brief");
+    sized(&mut engine, &env, TASK, HOME, 8);
+    let out = sized(&mut engine, &env, TASK, PULL, 9);
+    let [Now::RunPrepared { attempt: named, workspace, run, .. }] = now(&out).as_slice() else {
+        panic!("the workspace is ready after the brief: {out:?}");
+    };
+    assert_eq!(*named, attempt);
+    assert_eq!(
+        workspace.as_ref(),
+        [
+            parts::PartRef { connector: 1, part: FIRST_WORKSPACE, size: 11 },
+            parts::PartRef { connector: 2, part: SECOND_WORKSPACE, size: 19 },
+        ]
+    );
+    let mut work = Queue::uncapped();
+    let out = preparation::route_claim_prepared(engine.core_mut(), &env, &mut work, TASK, *named, run.budget);
+    assert!(out.is_empty(), "parts were handed over, not dropped");
+    let Some(Work::Event(Event::Tasks(tasks::Event::Claim { attempt: claimed, writes, .. }))) = work.pop() else {
+        panic!("the assembled run claims the planned workspace");
+    };
+    assert_eq!(claimed, attempt);
+    assert_eq!(writes.as_ref(), [one, two]);
+}
+
+#[test]
+fn excessive_joined_credentials_hold_the_task_and_drop_each_workspace() {
+    let (mut engine, mut env) = agent(&[1, 2], 6);
+    env.limits.accounts.credentials = 1;
+    finish_index(&mut engine, &env, TASK);
+    let waiting = answer(
+        &mut engine,
+        &env,
+        2,
+        parts::Up::Planned {
+            task: TASK,
+            sections: Box::new([]),
+            workspace: items(SECOND_WORKSPACE, 1, Box::new([]), Box::new([8])),
+        },
+    );
+    assert!(waiting.is_empty(), "each plan fits alone");
+    let out = answer(
+        &mut engine,
+        &env,
+        1,
+        parts::Up::Planned {
+            task: TASK,
+            sections: Box::new([]),
+            workspace: items(FIRST_WORKSPACE, 1, Box::new([]), Box::new([7])),
+        },
+    );
+    assert_eq!(
+        parts_asks(&out).as_slice(),
+        [
+            (1, &parts::Ask::Drop { task: TASK, part: FIRST_WORKSPACE }),
+            (2, &parts::Ask::Drop { task: TASK, part: SECOND_WORKSPACE }),
+        ]
+    );
+    assert_effects_hold(&engine);
+}
+
+#[test]
+fn a_plan_with_duplicate_part_tokens_holds_for_effects_and_drops_both_occurrences() {
+    let (mut engine, env) = agent(&[SERVING], 6);
+    finish_index(&mut engine, &env, TASK);
+    let out = answer(
+        &mut engine,
+        &env,
+        SERVING,
+        parts::Up::Planned { task: TASK, sections: pair(), workspace: items(HOME, 1, Box::new([]), Box::new([])) },
+    );
+    assert_eq!(drops(&out, TASK).as_slice(), [HOME, PULL, HOME]);
+    assert_effects_hold(&engine);
+}
+
+fn assert_effects_hold(engine: &Engine) {
+    let tasks::Phase::Held { why: tasks::Hold::Effects, .. } = engine.core().tasks.task(TASK).unwrap().phase else {
+        panic!("an unprepared workspace holds the task for its effects");
+    };
+    assert!(engine.core().brief_sections.is_empty());
+    assert!(engine.core().brief_workspaces.is_empty());
+    assert!(!engine.core().claiming.contains_key(&TASK));
 }
 
 fn sized(engine: &mut Engine, env: &Env<Limits>, task: u64, section: Token, size: u32) -> Box<[Out]> {
@@ -142,13 +260,13 @@ fn sized(engine: &mut Engine, env: &Env<Limits>, task: u64, section: Token, size
 }
 
 fn planned(engine: &mut Engine, env: &Env<Limits>, task: u64, sections: Box<[parts::Section]>) -> Box<[Out]> {
-    answer(engine, env, SERVING, parts::Up::Planned { task, sections })
+    answer(engine, env, SERVING, parts::Up::Planned { task, sections, workspace: parts::Workspace::None })
 }
 
 fn drops(out: &[Out], task: u64) -> List<Token> {
     let mut dropped = List::with_capacity(u32::try_from(out.len()).unwrap());
     for &(connector, ask) in &parts_asks(out) {
-        if let parts::Ask::Drop { task: gone, section } = ask {
+        if let parts::Ask::Drop { task: gone, part: section } = ask {
             assert_eq!((connector, *gone), (SERVING, task));
             dropped.push(*section).unwrap();
         }
@@ -160,7 +278,7 @@ fn complete_pair(engine: &mut Engine, env: &Env<Limits>, task: u64) -> u64 {
     finish_index(engine, env, task);
     planned(engine, env, task, pair());
     sized(engine, env, task, HOME, 8);
-    workspace(&sized(engine, env, task, PULL, 9), task)
+    prepared(&sized(engine, env, task, PULL, 9), task)
 }
 
 #[test]
@@ -200,19 +318,19 @@ fn only_a_section_declarer_plans_after_the_notes_index() {
     );
     assert_eq!((plan.slots, plan.budget), (4, env.limits.brief.brief_bytes));
     assert!(plan.documents.is_empty());
-    assert!(engine.core().workspace_flight(TASK).is_none());
+    assert!(engine.core().brief_workspaces.is_empty());
 }
 
 #[test]
-fn with_no_section_declarer_the_notes_answer_continues_to_the_workspace() {
+fn with_no_planner_the_notes_answer_prepares_the_run() {
     let (mut engine, env) = agent(&[], 6);
     let out = finish_index(&mut engine, &env, TASK);
     assert!(parts_asks(&out).is_empty());
-    workspace(&out, TASK);
+    prepared(&out, TASK);
 }
 
 #[test]
-fn the_last_size_releases_the_workspace_and_prepared_run_carries_the_placed_order() {
+fn the_last_size_prepares_the_run_with_the_placed_order() {
     let (mut engine, env) = agent(&[SERVING], 6);
     finish_index(&mut engine, &env, TASK);
     let out = planned(&mut engine, &env, TASK, pair());
@@ -226,8 +344,7 @@ fn the_last_size_releases_the_workspace_and_prepared_run_carries_the_placed_orde
     );
     // Answers can land out of placed order.
     assert!(sized(&mut engine, &env, TASK, PULL, 9).is_empty());
-    let attempt = workspace(&sized(&mut engine, &env, TASK, HOME, 8), TASK);
-    let out = step(&mut engine, &env, workspace_answer(TASK, attempt, true));
+    let out = sized(&mut engine, &env, TASK, HOME, 8);
     let [Now::RunPrepared { brief, .. }] = now(&out).as_slice() else { panic!("prepared run: {out:?}") };
     let [task, notes, home, pull] = brief.as_ref() else { panic!("four placed sections: {brief:?}") };
     let brief::GatherPlaced::Core { kind: brief::Core::Task, .. } = task else { panic!("task section first") };
@@ -244,8 +361,8 @@ fn a_cut_is_an_operation_and_its_size_finishes_the_brief() {
     let out = sized(&mut engine, &env, TASK, HOME, 8);
     assert_eq!(parts_asks(&out).as_slice(), [(SERVING, &parts::Ask::Cut { task: TASK, section: HOME, size: 4 })]);
     assert!(now(&out).is_empty());
-    workspace(&sized(&mut engine, &env, TASK, HOME, 3), TASK);
-    let Some(Sections::Complete(order)) = engine.core().brief_sections.get(&TASK) else { panic!("completed brief") };
+    let out = sized(&mut engine, &env, TASK, HOME, 3);
+    let [Now::RunPrepared { brief: order, .. }] = now(&out).as_slice() else { panic!("prepared run: {out:?}") };
     assert_eq!(
         order.last(),
         Some(&brief::GatherPlaced::Connector { connector: SERVING, kind: 11, token: HOME, size: 3 })
@@ -276,7 +393,7 @@ fn a_waiting_plan_does_not_use_the_only_gathering_slot() {
     complete_pair(&mut engine, &env, 4);
     planned(&mut engine, &env, TASK, pair());
     sized(&mut engine, &env, TASK, HOME, 8);
-    workspace(&sized(&mut engine, &env, TASK, PULL, 9), TASK);
+    prepared(&sized(&mut engine, &env, TASK, PULL, 9), TASK);
 }
 
 #[test]
@@ -294,7 +411,7 @@ fn a_child_refusal_drops_sections_not_admitted_to_gathering() {
     assert_eq!(failure.fate, parts::Fate::Capacity);
     assert_eq!(failure.reason().as_ref(), b"brief: no brief slot is free");
     sized(&mut engine, &env, TASK, HOME, 8);
-    workspace(&sized(&mut engine, &env, TASK, PULL, 9), TASK);
+    prepared(&sized(&mut engine, &env, TASK, PULL, 9), TASK);
 }
 
 #[test]
@@ -324,13 +441,12 @@ fn a_notes_index_from_an_abandoned_preparation_cannot_plan_the_replacement_brief
     assert_eq!(plan.task, TASK);
     planned(&mut engine, &env, TASK, pair());
     sized(&mut engine, &env, TASK, HOME, 8);
-    let attempt = workspace(&sized(&mut engine, &env, TASK, PULL, 9), TASK);
-    let out = step(&mut engine, &env, workspace_answer(TASK, attempt, true));
+    let out = sized(&mut engine, &env, TASK, PULL, 9);
     let [Now::RunPrepared { task: TASK, .. }] = now(&out).as_slice() else { panic!("replacement run: {out:?}") };
 }
 
 #[test]
-fn stale_preparation_abandons_a_plan_or_drops_each_placed_section() {
+fn stale_preparation_abandons_a_plan_or_drops_each_held_part() {
     for advances in 0_u32..4 {
         let mut serving = List::with_capacity(2);
         serving.push(SERVING).unwrap();
@@ -340,14 +456,25 @@ fn stale_preparation_abandons_a_plan_or_drops_each_placed_section() {
         let (mut engine, env) = agent(serving.as_slice(), 6);
         finish_index(&mut engine, &env, TASK);
         if advances > 0 {
-            let out = planned(&mut engine, &env, TASK, pair());
+            let out = answer(
+                &mut engine,
+                &env,
+                SERVING,
+                parts::Up::Planned {
+                    task: TASK,
+                    sections: pair(),
+                    workspace: items(FIRST_WORKSPACE, 5, Box::new([]), Box::new([])),
+                },
+            );
             if advances == 1 {
                 assert!(parts_asks(&out).is_empty(), "one declarer has not answered");
             }
         }
         if advances == 3 {
+            engine.core_mut().settling = true;
             sized(&mut engine, &env, TASK, HOME, 8);
-            workspace(&sized(&mut engine, &env, TASK, PULL, 9), TASK);
+            sized(&mut engine, &env, TASK, PULL, 9);
+            engine.core_mut().settling = false;
         }
         let out = step(
             &mut engine,
@@ -358,7 +485,8 @@ fn stale_preparation_abandons_a_plan_or_drops_each_placed_section() {
         if advances == 0 {
             assert_eq!(asks.as_slice(), [(SERVING, &parts::Ask::Abandon { task: TASK })]);
         } else {
-            assert_eq!(drops(&out, TASK).as_slice(), [HOME, PULL]);
+            let expected = if advances == 1 { [HOME, PULL, FIRST_WORKSPACE] } else { [FIRST_WORKSPACE, HOME, PULL] };
+            assert_eq!(drops(&out, TASK).as_slice(), expected);
             if advances == 1 {
                 assert_eq!(asks.as_slice().last(), Some(&(2, &parts::Ask::Abandon { task: TASK })));
             }
@@ -368,43 +496,56 @@ fn stale_preparation_abandons_a_plan_or_drops_each_placed_section() {
 }
 
 #[test]
-fn workspace_and_early_claim_refusals_drop_the_completed_brief() {
-    for claim in [false, true] {
-        let (mut engine, env) = agent(&[SERVING], 6);
-        let attempt = complete_pair(&mut engine, &env, TASK);
-        let refusal =
-            if claim { In::Core(Event::ClaimRefused { task: TASK }) } else { workspace_answer(TASK, attempt, false) };
-        let out = step(&mut engine, &env, refusal);
-        assert_eq!(drops(&out, TASK).as_slice(), [HOME, PULL]);
-        for request in &now(&out) {
-            if let Now::RunPrepared { .. } = request {
-                panic!("a refused preparation cannot produce a run");
-            }
-        }
-        assert!(engine.core().brief_sections.is_empty());
-    }
+fn an_unprepared_workspace_holds_the_task_after_its_brief_and_drops_the_sections() {
+    let (mut engine, env) = agent(&[SERVING], 6);
+    finish_index(&mut engine, &env, TASK);
+    let out = answer(
+        &mut engine,
+        &env,
+        SERVING,
+        parts::Up::Planned { task: TASK, sections: pair(), workspace: parts::Workspace::Unprepared },
+    );
+    assert!(now(&out).is_empty(), "the workspace is checked after the brief");
+    sized(&mut engine, &env, TASK, HOME, 8);
+    let out = sized(&mut engine, &env, TASK, PULL, 9);
+    assert_eq!(drops(&out, TASK).as_slice(), [HOME, PULL]);
+    assert_effects_hold(&engine);
 }
 
 #[test]
 fn unawaited_plans_are_dropped_and_unawaited_sizes_are_ignored() {
     let (mut engine, env) = agent(&[SERVING], 6);
-    let out = planned(&mut engine, &env, TASK, pair());
-    assert_eq!(drops(&out, TASK).as_slice(), [HOME, PULL]);
+    let out = answer(
+        &mut engine,
+        &env,
+        SERVING,
+        parts::Up::Planned {
+            task: TASK,
+            sections: pair(),
+            workspace: items(FIRST_WORKSPACE, 5, Box::new([]), Box::new([])),
+        },
+    );
+    assert_eq!(drops(&out, TASK).as_slice(), [HOME, PULL, FIRST_WORKSPACE]);
     assert!(sized(&mut engine, &env, TASK, HOME, 8).is_empty());
     finish_index(&mut engine, &env, TASK);
-    let out = answer(&mut engine, &env, 2, parts::Up::Planned { task: TASK, sections: pair() });
+    let out = answer(
+        &mut engine,
+        &env,
+        2,
+        parts::Up::Planned { task: TASK, sections: pair(), workspace: parts::Workspace::None },
+    );
     assert_eq!(
         parts_asks(&out).as_slice(),
-        [(2, &parts::Ask::Drop { task: TASK, section: HOME }), (2, &parts::Ask::Drop { task: TASK, section: PULL }),]
+        [(2, &parts::Ask::Drop { task: TASK, part: HOME }), (2, &parts::Ask::Drop { task: TASK, part: PULL }),]
     );
     planned(&mut engine, &env, TASK, pair());
     assert!(sized(&mut engine, &env, TASK, Token::new(99), 8).is_empty());
     assert!(sized(&mut engine, &env, TASK, HOME, 8).is_empty());
-    workspace(&sized(&mut engine, &env, TASK, PULL, 9), TASK);
+    prepared(&sized(&mut engine, &env, TASK, PULL, 9), TASK);
 }
 
 #[test]
-fn stopping_and_settling_let_the_brief_complete_but_do_not_request_the_workspace() {
+fn stopping_and_settling_let_the_brief_complete_but_do_not_prepare_the_run() {
     for event in [Event::Stopping, Event::Settling] {
         let (mut engine, env) = agent(&[SERVING], 6);
         finish_index(&mut engine, &env, TASK);
@@ -413,7 +554,7 @@ fn stopping_and_settling_let_the_brief_complete_but_do_not_request_the_workspace
         step(&mut engine, &env, In::Core(event));
         let out = sized(&mut engine, &env, TASK, PULL, 9);
         assert!(now(&out).is_empty(), "no next preparation step: {out:?}");
-        assert!(engine.core().workspace_flight(TASK).is_none());
+        assert!(!engine.core().claiming.contains_key(&TASK));
         assert!(engine.core().brief.is_idle());
         let Some(Sections::Complete(_)) = engine.core().brief_sections.get(&TASK) else {
             panic!("brief stayed complete")

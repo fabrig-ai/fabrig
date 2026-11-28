@@ -169,7 +169,6 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         Event::Fleet(event) => Ok(Event::Fleet(event)),
         Event::Stopping
         | Event::Activate { .. }
-        | Event::WorkspacePrepared { .. }
         | Event::ClaimPrepared { .. }
         | Event::ClaimRefused { .. }
         | Event::ProcedureStep { .. }
@@ -308,7 +307,9 @@ impl Core {
             && self.replaced.is_empty()
             && self.contexts.is_empty()
             && self.workspace_credentials.is_empty()
-            && self.job_workspaces.is_empty()
+            && self.preparation_attempts.is_empty()
+            && self.brief_workspaces.is_empty()
+            && self.brief_sections.is_empty()
             && self.transcripts.is_empty()
             && self.restoring_proofs.is_empty()
             && self.unreported_restored.is_empty()

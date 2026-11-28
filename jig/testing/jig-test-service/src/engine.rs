@@ -19,6 +19,7 @@ pub struct Engine {
     pub(crate) env: Env<root::Limits>,
     pub(crate) store: crate::store::Store,
     pub(crate) parties: Queue<core::Event>,
+    workspace_plans: Queue<root::Event>,
     pub(crate) outputs: Queue<PartyOutput>,
     pub(crate) events: Queue<root::Event>,
     pub(crate) requests: Queue<root::Request>,
@@ -65,6 +66,7 @@ impl Engine {
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
             store,
             parties: Queue::uncapped(),
+            workspace_plans: Queue::uncapped(),
             outputs: Queue::uncapped(),
             events,
             requests: Queue::uncapped(),
@@ -105,7 +107,7 @@ impl Engine {
     /// Deliver held workspace completions through the root's ordinary entrance.
     pub fn release_workspaces(&mut self) {
         while let Some(event) = self.domain.take_workspace() {
-            self.parties.push(event);
+            self.workspace_plans.push(event);
         }
     }
 
@@ -210,7 +212,7 @@ impl Engine {
             || !self.store.routed.is_empty()
             || self.begin
             || (!self.first_periods.is_empty() && self.domain.ready() && !self.blocked)
-            || (self.domain.ready() && !self.parties.is_empty())
+            || (self.domain.ready() && (!self.parties.is_empty() || !self.workspace_plans.is_empty()))
             || (self.domain.ready()
                 && self.drain.is_none()
                 && match &self.clients {
@@ -390,6 +392,10 @@ pub fn iterate(engine: &mut Engine, now: Time, wall: Wall) {
         if let Err(event) = root::try_step(&mut engine.domain, &engine.env, root::Event::Core(event)) {
             engine.outputs.push(PartyOutput::Busy(Box::new(event)));
         }
+    } else if engine.domain.ready()
+        && let Some(event) = engine.workspace_plans.pop()
+    {
+        engine.step(event);
     } else if engine.domain.ready() && (!engine.blocked || !engine.held.is_empty()) {
         fire(engine);
     }

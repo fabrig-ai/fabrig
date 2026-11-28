@@ -21,7 +21,7 @@ use jig_domain_core::engine::{self, Admit, Engine, In, store as engine_store};
 use jig_domain_fleet as fleet;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
-use skein_lib::{Decision, Env, Journal, List, Map, Queue, ReplyTo, Token, Wall};
+use skein_lib::{Decision, Env, Journal, List, Queue, ReplyTo, Token, Wall};
 
 /// A store address owned by the core or one numbered connector.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -367,7 +367,6 @@ impl Config {
 #[derive(Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "catalogue release and restart progress are independent")]
 pub struct Domain {
-    scripted_workspaces: Option<Queue<core::Event>>,
     brief_failures: Queue<(u64, jig_domain_brief::GatherFailure)>,
     hub_link: jig_domain_hub_link::Link,
     engine: Engine,
@@ -378,7 +377,6 @@ pub struct Domain {
     catalogue_pending: bool,
     store_answers: Queue<Box<Event>>,
     busy: Queue<Box<Event>>,
-    workspace_writes: Map<u64, Box<[tasks::Name]>>,
     settings_connectors: Box<[u16]>,
     public_reads: u32,
     decision_wrote: bool,
@@ -440,7 +438,7 @@ impl Domain {
 
     /// Hold workspace completions for deterministic preparation interleavings.
     pub fn script_workspaces(&mut self) {
-        self.scripted_workspaces = Some(Queue::uncapped());
+        self.first.script_plans();
     }
 
     /// Fail each brief assembly until the world clears the script.
@@ -454,8 +452,9 @@ impl Domain {
     }
 
     /// Take one held completion; the world delivers it through the root's entrance.
-    pub fn take_workspace(&mut self) -> Option<core::Event> {
-        self.scripted_workspaces.as_mut()?.pop()
+    pub fn take_workspace(&mut self) -> Option<Event> {
+        let event = self.first.take_plan()?;
+        Some(Event::Connector { number: 1, event })
     }
 
     /// The composed engine, for the world's timer queries.
@@ -602,7 +601,6 @@ impl Domain {
         let mut second = connector::Domain::new(config.second, &limits.connector);
         second.address(Connector(2));
         Domain {
-            scripted_workspaces: None,
             brief_failures: Queue::uncapped(),
             hub_link: jig_domain_hub_link::Link::new(
                 jig_domain_hub_link::Limits {
@@ -621,7 +619,6 @@ impl Domain {
             catalogue_pending: false,
             store_answers: Queue::uncapped(),
             busy: Queue::uncapped(),
-            workspace_writes: Map::with_capacity(limits.core.tasks.tasks),
             public_reads: 0,
             decision_wrote: false,
             stopped_reported: false,

@@ -9,6 +9,7 @@ fn preparing() -> (Core, Limits) {
     let (mut core, limits) = make_tree();
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
     core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
+    crate::routing::run::preparation::begin(&mut core, 1).expect("fixture attempt");
     core.begin_transcript(1, 0, None);
     (core, limits)
 }
@@ -37,12 +38,20 @@ fn a_required_child_section_keeps_its_failure_and_releases_preparation() {
         plan_fixture(&mut core, &limits, 1);
         let home = Token::new(19);
         let pull = Token::new(20);
+        let workspace = Token::new(21);
         watch_connector_outputs(
             &mut core,
             &limits,
             SERVING,
             contract::Up::Parts(parts::Up::Planned {
                 task: 1,
+                workspace: parts::Workspace::Items(parts::Items {
+                    token: workspace,
+                    size: 1,
+                    writes: Box::new([]),
+                    holds: Box::new([]),
+                    credentials: Box::new([]),
+                }),
                 sections: Box::new([section(b"home", home, 1, 128), section(b"pull", pull, 2, 128)]),
             }),
         );
@@ -54,17 +63,17 @@ fn a_required_child_section_keeps_its_failure_and_releases_preparation() {
             SERVING,
             contract::Up::Parts(parts::Up::Failed { task: 1, section: home, failure: failure.clone() }),
         );
-        let mut dropped = List::with_capacity(2);
+        let mut dropped = List::with_capacity(3);
         for request in &out {
             if let Request::Ask {
                 connector: SERVING,
-                ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Drop { task: 1, section })),
+                ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Drop { task: 1, part: section })),
             } = request
             {
                 dropped.push(*section).unwrap();
             }
         }
-        assert_eq!(dropped.as_slice(), [home, pull]);
+        assert_eq!(dropped.as_slice(), [home, pull, workspace]);
         logged(&out, failure.clone());
         let (tries, allowance) = if class == tasks::Class::Transient {
             (core.tasks.task(1).unwrap().tries.transient, limits.tasks.retries.transient.retries)
@@ -84,9 +93,14 @@ fn a_required_child_section_keeps_its_failure_and_releases_preparation() {
 
 #[test]
 fn an_exhausted_run_number_counts_as_permanent_and_tells_the_root() {
-    let (mut core, limits) = preparing();
+    let (mut core, limits) = make_tree();
+    core.opened = true;
+    runs::run_choice::host(&mut core, &limits, Token::new(7), &[b"scripted"]);
+    runs::run_choice::account(&mut core, &limits, accounts::Event::Want);
+    runs::run_choice::granted(&mut core, &limits, 1);
     core.counters.deployment.runs = u64::MAX;
-    let out = plan_fixture(&mut core, &limits, 1);
+    let context = core.tasks.run_context(1).unwrap();
+    let out = watch_outputs(&mut core, &limits, Event::Activate { context, ready: true });
     let failure = brief::GatherFailure {
         fate: brief::GatherFate::Permanent,
         section: b"run",
@@ -103,7 +117,7 @@ fn an_exhausted_run_number_counts_as_permanent_and_tells_the_root() {
         })
     );
     assert_eq!(core.tasks.task(1).unwrap().attempt, 0);
-    assert!(core.workspace_flight(1).is_none());
+    assert!(!core.preparation_attempts.contains_key(&1));
     assert!(core.contexts.is_empty());
 }
 
@@ -200,20 +214,7 @@ fn a_full_proof_table_pauses_before_claiming_an_agent() {
         let task = u64::from(task);
         core.proofs.insert(task, RunProof::claimed(task, 1, 1, None, fleet::HostKind::Worker)).unwrap();
     }
-    plan_fixture(&mut core, &limits, 1);
-    let attempt = core.workspace_flight(1).unwrap().1;
-    let out = watch_outputs(
-        &mut core,
-        &limits,
-        Event::WorkspacePrepared {
-            task: 1,
-            attempt,
-            holds: Box::new([]),
-            writes: Some(Box::new([])),
-            credentials: Box::new([]),
-            workspace: None,
-        },
-    );
+    let out = plan_fixture(&mut core, &limits, 1);
     let failure = brief::GatherFailure {
         fate: brief::GatherFate::Capacity,
         section: b"run",

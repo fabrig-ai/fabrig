@@ -184,24 +184,12 @@ fn connect(core: &mut Core, limits: &Limits, channel: Token, endpoints: &[u32], 
 fn prepare(core: &mut Core, limits: &Limits) -> (Box<RunCharter>, Box<[Grant]>) {
     send_task(core, limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: TASK });
     core.contexts.insert(TASK, core.tasks.run_context(TASK).unwrap()).unwrap();
+    crate::routing::run::preparation::begin(core, TASK).expect("fixture attempt");
     core.begin_transcript(TASK, 0, None);
-    super::briefs::plan_fixture(core, limits, TASK);
-    let attempt = core.workspace_flight(TASK).unwrap().1;
-    let out = watch_outputs(
-        core,
-        limits,
-        Event::WorkspacePrepared {
-            task: TASK,
-            attempt,
-            holds: Box::new([]),
-            writes: Some(Box::new([])),
-            credentials: Box::new([]),
-            workspace: None,
-        },
-    );
+    let out = super::briefs::plan_fixture(core, limits, TASK);
     for request in out {
         if let Request::Now(now) = request
-            && let Now::RunPrepared { run, grants, .. } = *now
+            && let Now::RunPrepared { run, grants, attempt, .. } = *now
         {
             assert!(core.claim_bindings_usable(TASK, attempt));
             return (run, grants);

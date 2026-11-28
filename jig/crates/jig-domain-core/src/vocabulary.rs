@@ -32,6 +32,10 @@ pub(crate) enum Work {
     StartBrief {
         task: u64,
     },
+    /// A completed brief or job plan can proceed to admission.
+    WorkspaceReady {
+        task: u64,
+    },
     /// Forget a fully read ended task and its read marker in one decision.
     Forget {
         owner: crate::reads::forget::Owner,

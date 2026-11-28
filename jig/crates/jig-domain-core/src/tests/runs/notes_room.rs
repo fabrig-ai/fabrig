@@ -67,7 +67,7 @@ fn planned(out: &[Request]) -> List<u64> {
     let mut tasks = List::with_capacity(TASKS);
     for request in out {
         if let Request::Now(now) = request
-            && let Now::WorkspaceRequest { task, .. } = now.as_ref()
+            && let Now::RunPrepared { task, .. } = now.as_ref()
         {
             tasks.push(*task).expect("two fixture tasks");
         }
@@ -651,7 +651,13 @@ fn a_full_store_work_lane_does_not_delay_an_agent_without_a_window() {
         assert_eq!(core.tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
         assert!(core.due.is_empty());
         assert!(core.contexts.contains_key(&FIRST));
-        assert_eq!(core.transcripts.get(&FIRST).unwrap().window, None);
+        for request in &out {
+            if let Request::Now(now) = request
+                && let Now::RunPrepared { task: FIRST, transcript, .. } = now.as_ref()
+            {
+                assert!(transcript.is_empty(), "a run without a saved window carries no transcript");
+            }
+        }
         assert!(load(&out).is_none(), "warm notes need no room either");
         assert_eq!(planned(&out).as_slice(), [FIRST]);
     }

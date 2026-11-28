@@ -91,18 +91,21 @@ fn dropped_and_refused_turn_payloads_release_their_bodies() {
 
 #[test]
 fn prepared_sections_are_counted_until_the_assignment_is_dropped() {
-    use crate::boundary::{PreparedWorkspace, WorkspacePreparation};
+    use crate::boundary::PreparedWorkspace;
     use crate::route::forge_route::RunWorkspace;
+    use jig_domain_contract::parts::PartRef;
     let (mut domain, env) = resume_fixture::root();
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     let fixture = held_assignment();
     let task = fixture.task;
+    let workspace_token = Token::new(5);
     domain
         .run_workspaces
         .insert(
-            task,
-            WorkspacePreparation::Ready(PreparedWorkspace {
+            (task, workspace_token),
+            PreparedWorkspace {
                 workspace: RunWorkspace {
+                    size: 0,
                     workspace: fixture.workspace,
                     workstream: fixture.workstream,
                     writes: Box::new([]),
@@ -111,15 +114,17 @@ fn prepared_sections_are_counted_until_the_assignment_is_dropped() {
                     own_holds: Box::new([]),
                 },
                 claim_names: Box::new([]),
-            }),
+            },
         )
         .unwrap();
     assert_eq!(domain.held_bytes(), 0);
+    let connector = domain.config.forge_connector;
     now(
         &mut domain,
         &env,
         &mut decision,
         core::Now::RunPrepared {
+            workspace: Box::new([PartRef { connector, part: workspace_token, size: 0 }]),
             task,
             attempt: fixture.attempt,
             conversation: fixture.conversation,

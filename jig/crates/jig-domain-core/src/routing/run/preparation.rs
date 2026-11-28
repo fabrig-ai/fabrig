@@ -15,91 +15,39 @@ use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
 
-pub(crate) fn request_workspace(
-    core: &mut Core,
-    context: Box<tasks::RunContext>,
-) -> Result<Request, brief::GatherFailure> {
-    let task = context.task;
-    let Some(attempt) = crate::fresh(&mut core.counters, crate::Family::Run) else {
-        return Err(brief::GatherFailure {
-            fate: brief::GatherFate::Permanent,
-            section: b"run",
-            words: Box::from(b"no attempt number is left".as_slice()),
-        });
-    };
-    assert!(core.workspace_flight(task).is_none(), "one workspace flight per task");
-    core.fly(crate::routing::flight::Flight::Workspace { task, attempt });
-    Ok(Request::Now(Box::new(Now::WorkspaceRequest { task, attempt, context })))
-}
-
-pub(crate) struct Prepared {
-    pub writes: Option<Box<[authority::Write]>>,
-    pub holds: Box<[tasks::Name]>,
-    pub credentials: Box<[u32]>,
-    pub workspace: Option<Box<[u8]>>,
+pub(crate) fn begin(core: &mut Core, task: u64) -> Option<u64> {
+    let attempt = crate::fresh(&mut core.counters, crate::Family::Run)?;
+    assert!(
+        core.preparation_attempts.insert(task, attempt).expect("one entry per live task").is_none(),
+        "one attempt per preparation"
+    );
+    Some(attempt)
 }
 
 #[expect(
     clippy::too_many_lines,
     reason = "one fenced preparation builds the exact allowance, grants and claim together"
 )]
-pub(crate) fn workspace_prepared(
-    core: &mut Core,
-    env: &Env<Limits>,
-    work: &mut Queue<Work>,
-    task: u64,
-    attempt: u64,
-    prepared: Prepared,
-) -> Queue<Request> {
-    let Prepared { writes, holds, credentials, workspace } = prepared;
+pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, task: u64) -> Queue<Request> {
     let mut out = Queue::uncapped();
-    let Some((token, issued)) = core.workspace_flight(task) else { return out };
-    if issued != attempt {
-        return out;
-    }
-    drop(core.land_kind(token, crate::routing::flight::Kind::Workspace));
     let Some(context) = core.contexts.get(&task).cloned() else {
         super::briefs::release(core, task, &mut out);
         out.push(Request::Now(Box::new(Now::RunPreparationFailed { task })));
         return out;
     };
     drop(core.dependency_results.remove(&task));
-    let Some(writes) = writes else {
-        super::briefs::release(core, task, &mut out);
-        work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects })));
-        out.push(Request::Now(Box::new(Now::RunPreparationFailed { task })));
-        return out;
-    };
-    if credentials.len() > skein_lib::length::usize_of(env.limits.accounts.credentials) {
-        super::briefs::release(core, task, &mut out);
-        work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects })));
-        out.push(Request::Now(Box::new(Now::RunPreparationFailed { task })));
-        return out;
+    let Some(workspace) = core.brief_workspaces.get_mut(&task) else { return out };
+    if workspace.unprepared {
+        return hold(core, work, task, tasks::Hold::Effects);
     }
-    drop(core.workspace_credentials.insert(task, credentials).expect("live task credential room"));
+    let writes = core::mem::replace(&mut workspace.writes, Box::new([]));
+    let attempt = *core.preparation_attempts.get(&task).expect("workspace owns a preparation attempt");
+    drop(core.workspace_credentials.remove(&task));
     let Some(current) = super::parts::preparation_facts(core, &context) else {
-        drop(core.workspace_credentials.remove(&task));
-        return wait_for_readiness(core, work, context);
+        return wait_for_preparation(core, work, task);
     };
     match context.executor {
-        tasks::Executor::Job { .. } => {
-            if let Some(items) = &workspace
-                && items.len() > skein_lib::length::usize_of(env.limits.run_bytes)
-            {
-                work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects })));
-                out.push(Request::Now(Box::new(Now::RunPreparationFailed { task })));
-                return out;
-            }
-            return super::jobs::prepared(
-                core,
-                env,
-                work,
-                context,
-                attempt,
-                writes,
-                super::jobs::JobItems { holds, workspace },
-            );
-        }
+        tasks::Executor::Job { .. } => return super::jobs::prepared(core, env, work, current, attempt, writes),
         tasks::Executor::Agent { .. } => {}
         tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => unreachable!("workspace executor"),
     }
@@ -108,10 +56,7 @@ pub(crate) fn workspace_prepared(
         crate::RunAdmission::Allow(allowance) => allowance,
         crate::RunAdmission::Wait(_) => return wait_for_readiness(core, work, current),
         crate::RunAdmission::Hold(why) => {
-            super::briefs::release(core, task, &mut out);
-            work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task, why })));
-            out.push(Request::Now(Box::new(Now::RunPreparationFailed { task })));
-            return out;
+            return hold(core, work, task, why);
         }
     };
     let mut grants = List::with_capacity(env.limits.fleet.grants);
@@ -229,7 +174,7 @@ pub(crate) fn workspace_prepared(
     } else {
         None
     };
-    proof.credentials = core.workspace_credentials.remove(&task).expect("prepared credentials");
+    proof.credentials = take_credentials(core, task);
     let parts = if resume && transcript.last.is_some() {
         core.resumed_parts(task, attempt, transcript.bytes)
     } else {
@@ -301,6 +246,10 @@ pub(crate) fn workspace_prepared(
         answered,
         grants: grants.into_boxed(),
         brief: super::briefs::take_complete(core, task),
+        workspace: core::mem::replace(
+            &mut core.brief_workspaces.get_mut(&task).expect("prepared workspace").parts,
+            Box::new([]),
+        ),
     })));
     out
 }
@@ -364,18 +313,33 @@ pub(crate) fn start_proof(
     proof
 }
 
-pub(crate) fn wait_for_readiness(
+pub(super) fn take_credentials(core: &mut Core, task: u64) -> Box<[u32]> {
+    core::mem::replace(&mut core.brief_workspaces.get_mut(&task).expect("prepared workspace").credentials, Box::new([]))
+}
+
+pub(super) fn hold(core: &mut Core, work: &mut Queue<Work>, task: u64, why: tasks::Hold) -> Queue<Request> {
+    let mut out = Queue::uncapped();
+    clear_failed_preparation(core, task, &mut out);
+    work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task, why })));
+    out.push(Request::Now(Box::new(Now::RunPreparationFailed { task })));
+    out
+}
+
+pub(super) fn wait_for_readiness(
     core: &mut Core,
     work: &mut Queue<Work>,
     context: Box<tasks::RunContext>,
 ) -> Queue<Request> {
     let task = context.task;
-    drop(core.job_workspaces.remove(&task));
-    super::results::clear(core, task);
-    drop(core.contexts.remove(&task));
-    work.push(Work::Event(Event::Tasks(tasks::Event::PreparationWaiting { task })));
+    let credentials = take_credentials(core, task);
+    drop(core.workspace_credentials.insert(task, credentials).expect("live task credential room"));
+    wait_for_preparation(core, work, task)
+}
+
+fn wait_for_preparation(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queue<Request> {
     let mut out = Queue::uncapped();
-    super::briefs::release(core, task, &mut out);
+    clear_failed_preparation(core, task, &mut out);
+    work.push(Work::Event(Event::Tasks(tasks::Event::PreparationWaiting { task })));
     out.push(Request::Now(Box::new(Now::RunPreparationFailed { task })));
     out
 }
@@ -573,7 +537,7 @@ pub(crate) fn plan_brief(
             })
             .expect("attempt brief room");
     }
-    super::briefs::plan(core, env, task, wanted)
+    super::briefs::plan(core, env, work, task, wanted)
 }
 
 /// A saved window resumes only on its main model's endpoint (jig/docs/design/domain/engine/executors-transcripts.md, 1).
@@ -649,18 +613,26 @@ fn prepare_agent(
 ) -> Queue<Request> {
     let mut out = Queue::uncapped();
     let number = context.task;
-    if let Some((token, _)) = core.workspace_flight(number) {
-        drop(core.land_kind(token, crate::routing::flight::Kind::Workspace));
+    work.push(Work::Event(Event::Tasks(tasks::Event::Prepare {
+        reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Acknowledge)),
+        task: number,
+    })));
+    if begin(core, number).is_none() {
+        work.push(Work::PreparationFailed {
+            task: number,
+            failure: brief::GatherFailure {
+                fate: brief::GatherFate::Permanent,
+                section: b"run",
+                words: Box::from(b"no attempt number is left".as_slice()),
+            },
+        });
+        return out;
     }
     let previous_attempt = context.previous_attempt;
     super::results::clear(core, number);
     assert!(core.contexts.insert(number, context).is_ok(), "bounded activation context");
     core.begin_transcript(number, previous_attempt, from);
     core.transcripts.get_mut(&number).expect("begun transcript").moved = moved;
-    work.push(Work::Event(Event::Tasks(tasks::Event::Prepare {
-        reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Acknowledge)),
-        task: number,
-    })));
     if let Some(from) = from {
         out.push(core.loads.window(number, from));
     } else {
@@ -692,7 +664,7 @@ pub(crate) fn route_activate(
         match context.executor {
             tasks::Executor::Person(_) => {}
             tasks::Executor::Job { kind } => match super::jobs::admission(core, &context, env.wall, Box::new([])) {
-                Ok(()) if core.job_available(number, kind) => return super::jobs::activate(core, work, context),
+                Ok(()) if core.job_available(number, kind) => return super::jobs::activate(core, env, work, context),
                 Ok(()) | Err(crate::RunAdmission::Wait(_)) => remember_due(core, context),
                 Err(crate::RunAdmission::Hold(why)) => {
                     work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task: number, why })));
@@ -748,7 +720,6 @@ pub(crate) fn route_preparation_failed(
 
 pub(crate) fn clear_failed_preparation(core: &mut Core, task: u64, out: &mut Queue<Request>) {
     super::briefs::release(core, task, out);
-    drop(core.job_workspaces.remove(&task));
     super::results::clear(core, task);
     drop(core.contexts.remove(&task));
     drop(core.dependency_results.remove(&task));
@@ -799,15 +770,9 @@ pub(crate) fn claim_fits(core: &Core, task: u64, attempt: u64) -> bool {
 }
 
 pub(crate) fn route_claim_refused(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queue<Request> {
-    if let Some((token, _)) = core.workspace_flight(task)
-        && let Some(super::briefs::Sections::Complete(_)) = core.brief_sections.get(&task)
-    {
-        drop(core.land_kind(token, crate::routing::flight::Kind::Workspace));
-        return route_preparation_failed(core, work, task, claim_failure());
-    }
     let mut out = Queue::uncapped();
     if core.claiming.remove(&task).is_some() {
-        drop(core.job_workspaces.remove(&task));
+        clear_failed_preparation(core, task, &mut out);
         core.restore_replaced_proof(task);
         out.push(Request::Now(Box::new(Now::DropAssignment { task })));
         let event = preparation_failure(task, claim_failure(), &mut out);
@@ -831,7 +796,6 @@ pub(crate) fn route_claim_prepared(
     task: u64,
     attempt: u64,
     budget: u64,
-    writes: Box<[tasks::Name]>,
 ) -> Queue<Request> {
     if let Some(&(prepared, offered, session_end, fresh)) = core.claiming.get(&task)
         && prepared == attempt
@@ -857,6 +821,7 @@ pub(crate) fn route_claim_prepared(
                 core.restore_replaced_proof(task);
                 work.push(Work::Event(Event::Tasks(tasks::Event::PreparationWaiting { task })));
                 let mut out = Queue::uncapped();
+                super::briefs::release(core, task, &mut out);
                 out.push(Request::Now(Box::new(Now::DropAssignment { task })));
                 return out;
             }
@@ -871,6 +836,12 @@ pub(crate) fn route_claim_prepared(
             None => false,
         };
         let resumed = earlier_transcript && turned;
+        let writes = match core.brief_workspaces.get_mut(&task) {
+            Some(workspace) => core::mem::replace(&mut workspace.holds, Box::new([])),
+            None => Box::new([]),
+        };
+        let mut out = Queue::uncapped();
+        super::briefs::release(core, task, &mut out);
         work.push(Work::Event(Event::Tasks(tasks::Event::Claim {
             session_end,
             offered,
@@ -890,6 +861,7 @@ pub(crate) fn route_claim_prepared(
             budget,
             writes,
         })));
+        return out;
     }
     Queue::uncapped()
 }

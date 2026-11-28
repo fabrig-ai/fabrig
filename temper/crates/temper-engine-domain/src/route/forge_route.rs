@@ -562,6 +562,7 @@ pub(crate) fn holdings_scope<'a>(domain: &'a Domain, env: &'a Env<Limits>) -> Ho
 
 #[derive(Hash, Debug)]
 pub(crate) struct RunWorkspace {
+    pub size: u32,
     pub workspace: ForgeWorkspace,
     /// The task holding the workspace: this one, or the change whose branch it inherits.
     pub workstream: u64,
@@ -1081,7 +1082,7 @@ pub(crate) fn run_workspace(
     domain: &Domain,
     env: &Env<Limits>,
     context: &tasks::RunContext,
-    root: Option<u64>,
+    root: u64,
 ) -> Option<RunWorkspace> {
     if context.executor == (tasks::Executor::Agent { charter: super::trials::TRIAL_CHARTER }) {
         return Some(status_route::workspace(domain, context));
@@ -1094,10 +1095,6 @@ pub(crate) fn run_workspace(
     {
         return landing_route::prepare_workspace(domain, env, parent, context.project);
     }
-    let root = match root {
-        Some(root) => root,
-        None => domain.engine.core().tasks.root(context.task)?,
-    };
     let modify = match context.executor {
         tasks::Executor::Agent { charter } => match domain.engine.core().charter(charter) {
             Some(charter) => {
@@ -1282,6 +1279,7 @@ pub(crate) fn run_workspace(
         repositories.push(workspace_repository(item, push, save)?).ok()?;
     }
     Some(RunWorkspace {
+        size: u32::try_from(workspace_bytes).ok()?,
         workspace: ForgeWorkspace {
             rerun: rerun_bound(domain, context.project),
             hook_timeout_max_seconds: hook_timeout_max_seconds(domain, context.project),
@@ -5296,7 +5294,7 @@ pub(crate) fn outputs(
         }
     }
     limit_holds::room_freed(domain, &env.limits.forge);
-    if !domain.run_workspaces.is_empty() {
+    if !domain.waiting_workspaces.is_empty() {
         super::now::resume_workspaces(domain, env);
     }
 }

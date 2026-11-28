@@ -1396,9 +1396,9 @@ fn abandoning_a_waiting_brief_forgets_its_plan() {
     use jig_domain_contract::parts;
     let (mut domain, env, task, name) = goal_brief_wait();
     assert!(domain.work.is_empty());
-    assert!(domain.run_workspaces.contains_key(&task));
+    assert!(domain.waiting_workspaces.contains_key(&task));
     ask_brief(&mut domain, &env, parts::Ask::Abandon { task });
-    assert!(!domain.run_workspaces.contains_key(&task), "abandon forgets the waiting plan");
+    assert!(!domain.waiting_workspaces.contains_key(&task), "abandon forgets the waiting plan");
     workspace_became_ready(&mut domain, &env, task, name);
     assert!(domain.work.is_empty(), "an abandoned plan never answers");
 }
@@ -1424,6 +1424,16 @@ fn plan_brief(
         project: 1,
         requester,
         root,
+        attempt: 1,
+        executor: jig_domain_contract::ops::Executor::Agent { charter: 1 },
+        spec: jig_domain_contract::ops::Spec {
+            job: None,
+            words: Box::new([]),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+            asks: false,
+        },
+        saved: Box::new([]),
         documents: Box::new([]),
         slots: env.limits.brief.sections.checked_sub(claims.len()).unwrap(),
         core: claims.into_boxed(),
@@ -1447,7 +1457,7 @@ fn placed_repair_brief(
     use jig_domain_contract::{Up, ops, parts};
     plan_brief(domain, env, 8, ops::Party::Task(7), 7, core);
     while let Some(work) = domain.work.pop() {
-        if let super::Work::Connector(connector, Up::Parts(parts::Up::Planned { task: 8, sections })) = work {
+        if let super::Work::Connector(connector, Up::Parts(parts::Up::Planned { task: 8, sections, .. })) = work {
             let jig_domain_brief::Placing::Placed { sections, dropped } = jig_domain_brief::place(
                 core,
                 &[],
@@ -1498,7 +1508,7 @@ fn repair_section_order_puts_every_repairs_reason_before_its_pull() {
         let mut partners = List::with_capacity(2);
         let mut request_source = None;
         while let Some(work) = domain.work.pop() {
-            if let Work::Connector(_, Up::Parts(parts::Up::Planned { task: 8, sections })) = work {
+            if let Work::Connector(_, Up::Parts(parts::Up::Planned { task: 8, sections, .. })) = work {
                 gathered = Some(sections);
             } else if let Work::Forge(super::forge::Event::PlanBrief { section, source, partner }) = work {
                 if let super::forge::BriefSource::Request { .. } = source {

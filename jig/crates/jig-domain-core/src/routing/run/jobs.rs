@@ -6,7 +6,7 @@ use jig_domain_authority as authority;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
 
-use crate::{Core, Event, Limits, Now, Request, routing::Work};
+use crate::{Core, Event, Limits, Request, routing::Work};
 
 impl Core {
     pub(crate) fn job_declaration(&self, kind: u32) -> Option<jig_domain_link::JobBound> {
@@ -24,22 +24,23 @@ impl Core {
     }
 }
 
-pub(crate) fn activate(core: &mut Core, work: &mut Queue<Work>, context: Box<tasks::RunContext>) -> Queue<Request> {
+pub(crate) fn activate(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    context: Box<tasks::RunContext>,
+) -> Queue<Request> {
     let task = context.task;
-    let Some(attempt) = crate::fresh(&mut core.counters, crate::Family::Run) else {
+    let Some(_) = super::preparation::begin(core, task) else {
         work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects })));
         return Queue::uncapped();
     };
-    assert!(core.contexts.insert(task, context.clone()).is_ok(), "bounded activation context");
+    assert!(core.contexts.insert(task, context).is_ok(), "bounded activation context");
     work.push(Work::Event(Event::Tasks(tasks::Event::Prepare {
         reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Acknowledge)),
         task,
     })));
-    assert!(core.workspace_flight(task).is_none(), "one workspace flight per task");
-    core.fly(crate::routing::flight::Flight::Workspace { task, attempt });
-    let mut out = Queue::uncapped();
-    out.push(Request::Now(Box::new(Now::WorkspaceRequest { task, attempt, context })));
-    out
+    super::briefs::plan(core, env, work, task, List::with_capacity(0))
 }
 
 /// Jobs wait for readiness findings, but deadlines hold even when their check
@@ -86,11 +87,6 @@ pub(crate) fn admission(
     Err(crate::runs::state::denied(&mut findings, crate::RunWait::Credential))
 }
 
-pub(crate) struct JobItems {
-    pub holds: Box<[tasks::Name]>,
-    pub workspace: Option<Box<[u8]>>,
-}
-
 pub(crate) fn prepared(
     core: &mut Core,
     env: &Env<Limits>,
@@ -98,19 +94,12 @@ pub(crate) fn prepared(
     context: Box<tasks::RunContext>,
     attempt: u64,
     writes: Box<[authority::Write]>,
-    items: JobItems,
 ) -> Queue<Request> {
     let task = context.task;
-    let mut names = List::with_capacity(env.limits.tasks.holdings);
-    for name in items.holds {
-        if !names.as_slice().contains(&name) && names.push(name).is_err() {
-            return hold(work, task, tasks::Hold::Effects);
-        }
-    }
     match admission(core, &context, env.wall, writes) {
         Ok(()) => {}
         Err(crate::RunAdmission::Wait(_)) => return super::preparation::wait_for_readiness(core, work, context),
-        Err(crate::RunAdmission::Hold(why)) => return hold(work, task, why),
+        Err(crate::RunAdmission::Hold(why)) => return super::preparation::hold(core, work, task, why),
         Err(crate::RunAdmission::Allow(_)) => unreachable!("job admission has no run allowance"),
     }
     // Verify the current generation is grantable before the claim changes tasks.
@@ -135,11 +124,8 @@ pub(crate) fn prepared(
             },
         );
     }
-    if let Some(items) = items.workspace {
-        assert!(core.job_workspaces.insert(task, items).is_ok(), "one job workspace per live task");
-    }
     let mut proof = super::preparation::start_proof(core, task, attempt, attempt, &[]);
-    proof.credentials = core.workspace_credentials.remove(&task).expect("prepared job credentials");
+    proof.credentials = super::preparation::take_credentials(core, task);
     if let Some(previous) = core.proofs.insert(task, proof).expect("claim proof room checked") {
         assert!(core.replaced.insert(task, previous) == Ok(None), "one pending replacement per task");
     }
@@ -148,6 +134,8 @@ pub(crate) fn prepared(
         core.claiming.insert(task, (attempt, tasks::Reasons::ALL, None, None)) == Ok(None),
         "one pending claim per task"
     );
+    let workspace = core.brief_workspaces.get_mut(&task).expect("prepared job workspace");
+    let writes = core::mem::replace(&mut workspace.holds, Box::new([]));
     work.push(Work::Event(Event::Tasks(tasks::Event::Claim {
         session_end: None,
         offered: jig_domain_tasks::Reasons::ALL,
@@ -159,21 +147,15 @@ pub(crate) fn prepared(
         account: None,
         resumed: false,
         fresh: None,
-        writes: names.into_boxed(),
+        writes,
     })));
     Queue::uncapped()
 }
 
-fn hold(work: &mut Queue<Work>, task: u64, why: tasks::Hold) -> Queue<Request> {
-    work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task, why })));
-    let mut out = Queue::uncapped();
-    out.push(Request::Now(Box::new(Now::RunPreparationFailed { task })));
-    out
-}
-
 /// The connector handoff carries the start of a claimed job.
 pub(crate) fn claimed(core: &mut Core, task: u64, attempt: u64, out: &mut Queue<Request>) {
-    let workspace = core.job_workspaces.remove(&task);
+    let _attempt = core.preparation_attempts.remove(&task);
+    let workspace = core.brief_workspaces.remove(&task).expect("claimed job workspace").parts;
     let row = core.tasks.task(task).expect("claimed job task");
     let kind = match row.executor {
         tasks::Executor::Job { kind } => jig_domain_link::JobKind(kind),

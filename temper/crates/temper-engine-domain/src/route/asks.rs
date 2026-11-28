@@ -36,8 +36,10 @@ pub(super) fn connector_ask(
         Ask::Parts(parts::Ask::Cut { task, section, size }) if connector == domain.config.forge_connector => {
             crate::assemble::cut(domain, task, section, size);
         }
-        Ask::Parts(parts::Ask::Drop { task, section }) if connector == domain.config.forge_connector => {
-            crate::assemble::drop_section(domain, task, section);
+        Ask::Parts(parts::Ask::Drop { task, part }) if connector == domain.config.forge_connector => {
+            if domain.run_workspaces.remove(&(task, part)).is_none() {
+                crate::assemble::drop_section(domain, task, part);
+            }
         }
         Ask::Parts(parts::Ask::Lines(ask)) => {
             super::parts::ask(domain, env, decision, connector, ask);
@@ -567,17 +569,20 @@ pub(super) fn application(
         if connector == domain.config.forge_connector {
             forge_route::job_history::claimed(domain, task, attempt, kind.0);
             let crate::boundary::PreparedWorkspace { workspace: prepared, claim_names } =
-                domain.run_workspaces.remove(&task).expect("prepared job workspace").into_prepared();
+                super::now::take_workspace(domain, task, &workspace);
             drop(super::now::claim_workspace(domain, env, task, &prepared, claim_names));
             let (writes, designs, holders) = forge_route::claimed_writes(domain, env, task, &prepared.workspace)
                 .expect("the admitted job retains its bounded held forge writes");
             if !writes.is_empty() || !designs.is_empty() {
                 domain.work.push(Work::Forge(forge::Event::Claim { task, attempt, writes, designs, holders }));
             }
-            if workspace.is_some() {
+            let workspace = if prepared.workspace.repositories.is_empty() {
+                None
+            } else {
                 let kept = crate::boundary::JobWorkspace { attempt, workspace: prepared.workspace, offered: false };
                 assert!(domain.job_workspaces.insert(task, kept).is_ok(), "one job assignment per task");
-            }
+                Some(Box::from(task.to_le_bytes().as_slice()))
+            };
             let mut out = Queue::uncapped();
             jig_domain_hub_link::step(
                 &mut domain.hub_link,

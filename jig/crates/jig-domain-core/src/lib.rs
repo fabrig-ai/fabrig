@@ -255,7 +255,8 @@ pub struct Core {
     /// Plans awaited and completed briefs, one per live preparation.
     pub(crate) brief_sections: Map<u64, routing::run::briefs::Sections>,
     pub(crate) workspace_credentials: Map<u64, Box<[u32]>>,
-    pub(crate) job_workspaces: Map<u64, Box<[u8]>>,
+    pub(crate) preparation_attempts: Map<u64, u64>,
+    pub(crate) brief_workspaces: Map<u64, routing::run::briefs::Workspace>,
     /// Recent transcript windows for runs being prepared.
     pub transcripts: Map<u64, Transcript>,
     /// Current durable claim evidence.
@@ -511,7 +512,8 @@ impl Core {
             contexts: Map::with_capacity(limits.tasks.tasks),
             brief_sections: Map::with_capacity(limits.tasks.tasks),
             workspace_credentials: Map::with_capacity(limits.tasks.tasks),
-            job_workspaces: Map::with_capacity(limits.tasks.tasks),
+            preparation_attempts: Map::with_capacity(limits.tasks.tasks),
+            brief_workspaces: Map::with_capacity(limits.tasks.tasks),
             transcripts: Map::with_capacity(limits.tasks.tasks),
             proofs: Map::with_capacity(limits.tasks.tasks),
             replaced: Map::with_capacity(limits.tasks.tasks),

@@ -1,10 +1,14 @@
 //! Connector plans and completed briefs belong to the preparation, not a gathering slot
 //! (jig/docs/design/domain/engine/briefs.md, 1.4).
 
-use crate::{Core, Limits, Now, Request, routing::children::append_tasks, vocabulary::connector_ask};
+use crate::{
+    Core, Limits, Now, Request,
+    routing::{Work, children::append_tasks},
+    vocabulary::connector_ask,
+};
 use alloc::boxed::Box;
 use jig_domain_brief as brief;
-use jig_domain_contract::{Ask, parts};
+use jig_domain_contract::{Ask, effects, ops, parts, resources};
 use skein_lib::{Env, List, Map, Queue, Token};
 
 #[derive(Hash, Debug)]
@@ -17,25 +21,54 @@ pub(crate) enum Sections {
 pub(crate) struct Planning {
     core: Box<[brief::Planned]>,
     documents: Box<[u16]>,
-    answers: Map<u16, Option<Box<[parts::Section]>>>,
+    answers: Map<u16, Option<Plan>>,
     waiting: u32,
+    job: bool,
 }
 
-pub(super) fn plan(core: &mut Core, env: &Env<Limits>, task: u64, wanted: List<brief::Planned>) -> Queue<Request> {
-    let connectors = &core.connector_recipients.sections;
-    if connectors.is_empty() {
-        return gather(core, env, task, wanted.into_boxed());
-    }
+#[derive(Hash, Debug)]
+pub(crate) struct Plan {
+    pub sections: Box<[parts::Section]>,
+    pub workspace: parts::Workspace,
+}
+
+/// Parts kept at their connectors and the joined facts that admit their claim.
+#[derive(Hash, Debug)]
+pub(crate) struct Workspace {
+    pub parts: Box<[parts::PartRef]>,
+    pub writes: Box<[effects::Write]>,
+    pub holds: Box<[resources::Name]>,
+    pub credentials: Box<[u32]>,
+    pub unprepared: bool,
+}
+
+pub(super) fn plan(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    task: u64,
+    wanted: List<brief::Planned>,
+) -> Queue<Request> {
     let row = core.tasks.task(task).expect("preparing task");
+    let run = core.contexts.get(&task).expect("planning owns its preparation context");
+    let attempt = *core.preparation_attempts.get(&task).expect("preparation owns its attempt");
+    let job = match run.executor {
+        ops::Executor::Job { .. } => true,
+        ops::Executor::Agent { .. } => false,
+        ops::Executor::Procedure { .. } | ops::Executor::Person(_) => unreachable!("planning executor"),
+    };
+    let connectors = &core.connector_recipients.plans;
     let mut documents = List::with_capacity(env.limits.tasks.charter_documents.min(wanted.room()));
     let mut room = wanted.room();
-    for document in &core.charter_of(task).documents {
-        if room == 0 {
-            break;
-        }
-        if connectors.contains(&document.connector) {
-            documents.push(document.clone()).expect("bounded charter documents");
-            room = room.checked_sub(1).expect("a remaining slot");
+    if !job {
+        for document in &core.charter_of(task).documents {
+            if room == 0 {
+                break;
+            }
+            if connectors.contains(&document.connector) {
+                documents.push(document.clone()).expect("bounded charter documents");
+                room = room.checked_sub(1).expect("a remaining slot");
+            }
         }
     }
     let mut claims = List::with_capacity(wanted.len());
@@ -57,10 +90,14 @@ pub(super) fn plan(core: &mut Core, env: &Env<Limits>, task: u64, wanted: List<b
         project: row.project,
         requester: row.requester,
         root: row.root,
+        attempt,
+        executor: run.executor,
+        spec: run.spec.clone(),
+        saved: run.saved.clone(),
         documents: documents.into_boxed(),
         core: claims.into_boxed(),
         slots: room,
-        budget: env.limits.brief.brief_bytes,
+        budget: if job { 0 } else { env.limits.brief.brief_bytes },
     };
     let mut names = List::with_capacity(env.limits.tasks.charter_documents);
     for document in &context.documents {
@@ -73,7 +110,10 @@ pub(super) fn plan(core: &mut Core, env: &Env<Limits>, task: u64, wanted: List<b
         out.push(ask(connector, parts::Ask::Plan(Box::new(context.clone()))));
     }
     let waiting = answers.len();
-    let planning = Planning { core: wanted.into_boxed(), documents: names.into_boxed(), answers, waiting };
+    let planning = Planning { core: wanted.into_boxed(), documents: names.into_boxed(), answers, waiting, job };
+    if waiting == 0 {
+        return joined(core, env, work, task, planning, out);
+    }
     assert!(
         core.brief_sections.insert(task, Sections::Planning(planning)).expect("one entry per live task").is_none(),
         "one brief per preparation"
@@ -84,39 +124,124 @@ pub(super) fn plan(core: &mut Core, env: &Env<Limits>, task: u64, wanted: List<b
 pub(crate) fn planned(
     core: &mut Core,
     env: &Env<Limits>,
+    work: &mut Queue<Work>,
     connector: u16,
     task: u64,
-    mut sections: Box<[parts::Section]>,
+    mut offered: Plan,
 ) -> Queue<Request> {
     let mut out = Queue::uncapped();
     if let Some(Sections::Planning(plan)) = core.brief_sections.get_mut(&task)
         && let Some(answer @ None) = plan.answers.get_mut(&connector)
     {
-        if sections.len() > skein_lib::length::usize_of(env.limits.brief.sections) {
-            drop_plan(task, connector, &sections, &mut out);
-            sections = Box::new([]);
+        let workspace_unique = match &offered.workspace {
+            parts::Workspace::Items(items) => {
+                let mut unique = true;
+                for section in &offered.sections {
+                    if section.token == items.token {
+                        unique = false;
+                    }
+                }
+                unique
+            }
+            parts::Workspace::None | parts::Workspace::Unprepared => true,
+        };
+        if !workspace_unique
+            || !brief::valid_plan(connector, &offered.sections, &plan.documents, env.limits.brief.sections)
+        {
+            drop_plan(task, connector, &offered, &mut out);
+            offered.sections = Box::new([]);
+            if let parts::Workspace::Items(_) = offered.workspace {
+                offered.workspace = parts::Workspace::Unprepared;
+            }
         }
-        *answer = Some(sections);
+        *answer = Some(offered);
         plan.waiting = plan.waiting.checked_sub(1).expect("an outstanding plan");
         if plan.waiting != 0 {
             return out;
         }
     } else {
-        drop_plan(task, connector, &sections, &mut out);
+        drop_plan(task, connector, &offered, &mut out);
         return out;
     }
-    let Some(Sections::Planning(mut plan)) = core.brief_sections.remove(&task) else {
+    let Some(Sections::Planning(plan)) = core.brief_sections.remove(&task) else {
         unreachable!("the last answer names a plan")
     };
+    joined(core, env, work, task, plan, out)
+}
+
+fn joined(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    task: u64,
+    mut plan: Planning,
+    mut out: Queue<Request>,
+) -> Queue<Request> {
     let mut plans = List::with_capacity(plan.answers.len());
-    for &connector in &core.connector_recipients.sections {
-        let sections = plan.answers.remove(&connector).expect("asked each connector").expect("every plan answered");
-        plans.push(brief::ConnectorPlan { connector, sections }).expect("one answer per connector");
+    let mut parts = List::with_capacity(plan.answers.len());
+    let mut writes = List::with_capacity(core.authority.limits().writes);
+    let mut holds = List::with_capacity(env.limits.tasks.holdings);
+    let mut credentials = List::with_capacity(env.limits.accounts.credentials);
+    let mut bytes = 0_u64;
+    let mut hold_count = 0_u64;
+    let mut credential_count = 0_u64;
+    let mut unprepared = false;
+    for &connector in &core.connector_recipients.plans {
+        let Plan { sections, workspace } =
+            plan.answers.remove(&connector).expect("asked each connector").expect("every plan answered");
+        match workspace {
+            parts::Workspace::None => {}
+            parts::Workspace::Unprepared => unprepared = true,
+            parts::Workspace::Items(items) => {
+                parts
+                    .push(parts::PartRef { connector, part: items.token, size: items.size })
+                    .expect("one part per plan");
+                bytes = bytes.saturating_add(u64::from(items.size));
+                for write in items.writes {
+                    unprepared |= writes.push(write).is_err();
+                }
+                hold_count = hold_count.saturating_add(skein_lib::len_u64(items.holds.len()));
+                credential_count = credential_count.saturating_add(skein_lib::len_u64(items.credentials.len()));
+                for hold in items.holds {
+                    if !holds.as_slice().contains(&hold) {
+                        unprepared |= holds.push(hold).is_err();
+                    }
+                }
+                for credential in items.credentials {
+                    if !credentials.as_slice().contains(&credential) {
+                        unprepared |= credentials.push(credential).is_err();
+                    }
+                }
+            }
+        }
+        if plan.job {
+            drop_sections(task, connector, &sections, &mut out);
+        } else {
+            plans.push(brief::ConnectorPlan { connector, sections }).expect("one answer per connector");
+        }
+    }
+    unprepared |= hold_count > u64::from(env.limits.tasks.holdings)
+        || credential_count > u64::from(env.limits.accounts.credentials)
+        || plan.job && bytes > u64::from(env.limits.run_bytes);
+    let workspace = Workspace {
+        parts: parts.into_boxed(),
+        writes: writes.into_boxed(),
+        holds: holds.into_boxed(),
+        credentials: credentials.into_boxed(),
+        unprepared,
+    };
+    assert!(
+        core.brief_workspaces.insert(task, workspace).expect("one entry per live task").is_none(),
+        "one joined workspace"
+    );
+    if plan.job {
+        work.push(Work::WorkspaceReady { task });
+        return out;
     }
     match brief::place(&plan.core, &plan.documents, plans.as_slice(), env.limits.brief.sections) {
         brief::Placing::Placed { sections, dropped } => {
             drop_actions(task, &dropped, &mut out);
-            let mut gathered = gather(core, env, task, sections);
+            let mut gathered = gather(core, env, work, task, sections);
             for _ in 0..gathered.len() {
                 out.push(gathered.pop().expect("gather output count"));
             }
@@ -129,10 +254,17 @@ pub(crate) fn planned(
     out
 }
 
-fn gather(core: &mut Core, env: &Env<Limits>, task: u64, sections: Box<[brief::Planned]>) -> Queue<Request> {
+fn gather(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    task: u64,
+    sections: Box<[brief::Planned]>,
+) -> Queue<Request> {
     step(
         core,
         env,
+        work,
         brief::GatherEvent::Plan {
             brief: Token::new(task),
             budget: env.limits.brief.brief_bytes,
@@ -142,13 +274,23 @@ fn gather(core: &mut Core, env: &Env<Limits>, task: u64, sections: Box<[brief::P
     )
 }
 
-pub(crate) fn step(core: &mut Core, env: &Env<Limits>, event: brief::GatherEvent) -> Queue<Request> {
+pub(crate) fn step(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    event: brief::GatherEvent,
+) -> Queue<Request> {
     let mut child = Queue::uncapped();
     crate::routing::step::step_brief(core, env, event, &mut child);
-    tag(core, env, child)
+    tag(core, env, work, child)
 }
 
-pub(crate) fn tag(core: &mut Core, env: &Env<Limits>, mut child: Queue<brief::GatherRequest>) -> Queue<Request> {
+pub(crate) fn tag(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    mut child: Queue<brief::GatherRequest>,
+) -> Queue<Request> {
     let mut out = Queue::uncapped();
     for _ in 0..child.len() {
         match child.pop().expect("brief output count") {
@@ -159,13 +301,13 @@ pub(crate) fn tag(core: &mut Core, env: &Env<Limits>, mut child: Queue<brief::Ga
                 out.push(ask(connector, parts::Ask::Cut { task: brief.raw(), section, size }));
             }
             brief::GatherRequest::Drop { connector, brief, section } => {
-                out.push(ask(connector, parts::Ask::Drop { task: brief.raw(), section }));
+                out.push(ask(connector, parts::Ask::Drop { task: brief.raw(), part: section }));
             }
             brief::GatherRequest::Failed { brief, failure, .. } | brief::GatherRequest::Refused { brief, failure } => {
                 fail(core, env, brief.raw(), failure, &mut out);
             }
             brief::GatherRequest::Complete { brief, order } => {
-                completed(core, env, brief.raw(), order, &mut out);
+                completed(core, work, brief.raw(), order, &mut out);
             }
         }
     }
@@ -174,7 +316,7 @@ pub(crate) fn tag(core: &mut Core, env: &Env<Limits>, mut child: Queue<brief::Ga
 
 fn completed(
     core: &mut Core,
-    env: &Env<Limits>,
+    work: &mut Queue<Work>,
     task: u64,
     order: Box<[brief::GatherPlaced]>,
     out: &mut Queue<Request>,
@@ -191,12 +333,7 @@ fn completed(
         core.brief_sections.insert(task, Sections::Complete(order)).expect("one entry per live task").is_none(),
         "a gathering brief completes only once"
     );
-    if !core.stopping && !core.settling {
-        match super::preparation::request_workspace(core, context.clone()) {
-            Ok(request) => out.push(request),
-            Err(failure) => fail(core, env, task, failure, out),
-        }
-    }
+    work.push(Work::WorkspaceReady { task });
 }
 
 fn fail(core: &mut Core, env: &Env<Limits>, task: u64, failure: parts::Failure, out: &mut Queue<Request>) {
@@ -215,18 +352,26 @@ pub(super) fn take_complete(core: &mut Core, task: u64) -> Box<[brief::GatherPla
 
 pub(crate) fn abandon(core: &mut Core, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
     release(core, task, out);
-    let mut abandoned = step(core, env, brief::GatherEvent::Abandon { brief: Token::new(task) });
+    let mut work = Queue::uncapped();
+    let mut abandoned = step(core, env, &mut work, brief::GatherEvent::Abandon { brief: Token::new(task) });
+    assert!(work.is_empty(), "an abandoned brief cannot prepare a run");
     for _ in 0..abandoned.len() {
         out.push(abandoned.pop().expect("abandoned brief output count"));
     }
 }
 
-pub(super) fn release(core: &mut Core, task: u64, out: &mut Queue<Request>) {
+pub(crate) fn release(core: &mut Core, task: u64, out: &mut Queue<Request>) {
+    let _attempt = core.preparation_attempts.remove(&task);
+    if let Some(workspace) = core.brief_workspaces.remove(&task) {
+        for part in workspace.parts {
+            out.push(ask(part.connector, parts::Ask::Drop { task, part: part.part }));
+        }
+    }
     match core.brief_sections.remove(&task) {
         Some(Sections::Planning(plan)) => {
             for (&connector, answer) in &plan.answers {
                 match answer {
-                    Some(sections) => drop_plan(task, connector, sections, out),
+                    Some(plan) => drop_plan(task, connector, plan, out),
                     None => out.push(ask(connector, parts::Ask::Abandon { task })),
                 }
             }
@@ -240,16 +385,23 @@ fn drop_actions(task: u64, dropped: &[brief::ConnectorAction], out: &mut Queue<R
     for action in dropped {
         match *action {
             brief::ConnectorAction::Drop { connector, token } => {
-                out.push(ask(connector, parts::Ask::Drop { task, section: token }));
+                out.push(ask(connector, parts::Ask::Drop { task, part: token }));
             }
             brief::ConnectorAction::CutTo { .. } => unreachable!("placement only drops sections"),
         }
     }
 }
 
-fn drop_plan(task: u64, connector: u16, sections: &[parts::Section], out: &mut Queue<Request>) {
+fn drop_plan(task: u64, connector: u16, plan: &Plan, out: &mut Queue<Request>) {
+    drop_sections(task, connector, &plan.sections, out);
+    if let parts::Workspace::Items(items) = &plan.workspace {
+        out.push(ask(connector, parts::Ask::Drop { task, part: items.token }));
+    }
+}
+
+fn drop_sections(task: u64, connector: u16, sections: &[parts::Section], out: &mut Queue<Request>) {
     for section in sections {
-        out.push(ask(connector, parts::Ask::Drop { task, section: section.token }));
+        out.push(ask(connector, parts::Ask::Drop { task, part: section.token }));
     }
 }
 
@@ -257,7 +409,7 @@ fn drop_complete(task: u64, order: &[brief::GatherPlaced], out: &mut Queue<Reque
     for placed in order {
         match placed {
             brief::GatherPlaced::Connector { connector, token, .. } => {
-                out.push(ask(*connector, parts::Ask::Drop { task, section: *token }));
+                out.push(ask(*connector, parts::Ask::Drop { task, part: *token }));
             }
             brief::GatherPlaced::Core { .. }
             | brief::GatherPlaced::CoreMissing { .. }

@@ -86,7 +86,7 @@ pub enum Ask {
         deadline: skein_lib::Duration,
         result: u32,
         grants: Box<[jig_domain_link::Grant]>,
-        workspace: Option<Box<[u8]>>,
+        workspace: Box<[jig_domain_contract::parts::PartRef]>,
     },
 }
 
@@ -571,12 +571,6 @@ pub enum Now {
     Activate {
         context: Box<tasks::RunContext>,
     },
-    /// The root assembles a numbered connector workspace for this core-selected attempt.
-    WorkspaceRequest {
-        task: u64,
-        attempt: u64,
-        context: Box<tasks::RunContext>,
-    },
     /// Core admission and claim preparation failed; discard root-owned assembly parts.
     RunPreparationFailed {
         task: u64,
@@ -601,6 +595,7 @@ pub enum Now {
         answered: Box<[CallKey]>,
         grants: Box<[jig_domain_link::Grant]>,
         brief: Box<[brief::GatherPlaced]>,
+        workspace: Box<[jig_domain_contract::parts::PartRef]>,
     },
     /// The first child admitted from a connector procedure's batch, if any.
     /// A restored task row was refused; the root must fail startup.
@@ -812,20 +807,8 @@ pub enum Event {
     Tasks(tasks::Event),
     /// An application asks for one admitted recurring core procedure.
     StartRecurring { project: u32, authority: tasks::Authority, template: tasks::RecurringTemplate },
-    /// The root translated the selected connector's workspace writes.
-    WorkspacePrepared {
-        task: u64,
-        attempt: u64,
-        writes: Option<Box<[authority::Write]>>,
-        /// A job's held names, translated by its connectors from workspace writes
-        /// (jig/docs/design/domain/engine/executors.md, 1, step 3); empty for an agent.
-        holds: Box<[tasks::Name]>,
-        credentials: Box<[u32]>,
-        /// A job's application-encoded workspace items, within `Limits::run_bytes`.
-        workspace: Option<Box<[u8]>>,
-    },
-    /// The root returned translated workspace names after assembling the run assignment.
-    ClaimPrepared { task: u64, attempt: u64, budget: u64, writes: Box<[tasks::Name]> },
+    /// The root has assembled the run assignment.
+    ClaimPrepared { task: u64, attempt: u64, budget: u64 },
     /// A connector refused the held names of a pending task claim.
     ClaimRefused { task: u64 },
     /// The root translated the holdings for a core-authorized connector repair.
@@ -1158,7 +1141,6 @@ impl Event {
             | Self::RunCall { .. }
             | Self::RunInput { .. }
             | Self::RunText { .. }
-            | Self::WorkspacePrepared { .. }
             | Self::ClaimPrepared { .. }
             | Self::ClaimRefused { .. }
             | Self::ConnectorRepair { .. }

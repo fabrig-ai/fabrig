@@ -35,7 +35,7 @@ use crate::{
             payloads::{route_answer_payload, route_turn_payload},
             preparation::{
                 plan_brief, route_activate, route_claim_prepared, route_claim_refused, route_preparation_failed,
-                start_brief, workspace_prepared,
+                start_brief, workspace_ready,
             },
         },
         task::{route_connector_repair, route_person_task, route_tasks, tag_task_outputs},
@@ -384,26 +384,7 @@ fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Request> {
     let remaining = env.limits.routes.checked_sub(1).expect("sibling_routes_drained");
     let mut work = Queue::uncapped();
     let mut out = step_work(core, env, first, &mut work);
-    out.raise(u32::MAX);
-    for _ in 0..remaining {
-        // A resumed preparation may be stale or need no notes operation.
-        // Drain its continuations before waking the next waiter while notes is idle.
-        if work.is_empty() && !core.stopping && !core.settling {
-            effect::note::resume_brief(core, &mut work);
-        }
-        let Some(next) = work.pop() else { break };
-        let mut batch = step_work(core, env, next, &mut work);
-        if out.is_empty() {
-            batch.raise(out.capacity());
-            out = batch;
-        } else {
-            for _ in 0..batch.len() {
-                let request = batch.pop().expect("core route output count");
-                out.push(request);
-            }
-        }
-    }
-    assert!(work.is_empty(), "sibling_routes_drained");
+    drain_siblings(core, env, &mut work, &mut out, remaining, true);
     crate::loads::resume_waiting(core, &env.limits, &mut out);
     crate::runs::waits::alarm::refresh(core, env);
     core.finish_extent(oldest, &mut out);
@@ -413,6 +394,36 @@ fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Request> {
     }
     core.judgements.issued(&out);
     out
+}
+
+pub(crate) fn drain_siblings(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    out: &mut Queue<Request>,
+    remaining: u32,
+    resume_notes: bool,
+) {
+    out.raise(u32::MAX);
+    for _ in 0..remaining {
+        // A resumed preparation may be stale or need no notes operation.
+        // Drain its continuations before waking the next waiter while notes is idle.
+        if resume_notes && work.is_empty() && !core.stopping && !core.settling {
+            effect::note::resume_brief(core, work);
+        }
+        let Some(next) = work.pop() else { break };
+        let mut batch = step_work(core, env, next, work);
+        if out.is_empty() {
+            batch.raise(out.capacity());
+            *out = batch;
+        } else {
+            for _ in 0..batch.len() {
+                let request = batch.pop().expect("core route output count");
+                out.push(request);
+            }
+        }
+    }
+    assert!(work.is_empty(), "sibling_routes_drained");
 }
 
 /// Want every configured account once, after the restart has restored the core's own ranges.
@@ -504,7 +515,10 @@ pub fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
 
 fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Work>) -> Queue<Request> {
     match next {
-        Work::StartBrief { .. } | Work::BriefNotes { .. } | Work::PreparationFailed { .. }
+        Work::StartBrief { .. }
+        | Work::BriefNotes { .. }
+        | Work::PreparationFailed { .. }
+        | Work::WorkspaceReady { .. }
             if core.stopping || core.settling =>
         {
             stopping::empty()
@@ -517,6 +531,7 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
             crate::admission::deletion::advance(core, env, &mut out);
             out
         }
+        Work::WorkspaceReady { task } => workspace_ready(core, env, work, task),
         Work::StartBrief { task } => start_brief(core, env, work, task),
         Work::BriefNotes { task, lines, more } => plan_brief(core, env, work, task, lines, more),
         Work::PreparationFailed { task, failure } => route_preparation_failed(core, work, task, failure),
@@ -569,8 +584,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             core.settling = true;
             stopping::empty()
         }
-        Event::WorkspacePrepared { .. }
-        | Event::ClaimPrepared { .. }
+        Event::ClaimPrepared { .. }
         | Event::ClaimRefused { .. }
         | Event::StartRecurring { .. }
         | Event::Period { .. }
@@ -664,17 +678,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Event::StartRecurring { project, authority, template } => {
             route_start_recurring(core, work, project, authority, template)
         }
-        Event::WorkspacePrepared { task, attempt, writes, holds, credentials, workspace } => workspace_prepared(
-            core,
-            env,
-            work,
-            task,
-            attempt,
-            run::preparation::Prepared { writes, holds, credentials, workspace },
-        ),
-        Event::ClaimPrepared { task, attempt, budget, writes } => {
-            route_claim_prepared(core, env, work, task, attempt, budget, writes)
-        }
+        Event::ClaimPrepared { task, attempt, budget } => route_claim_prepared(core, env, work, task, attempt, budget),
         Event::ClaimRefused { task } => route_claim_refused(core, work, task),
         Event::PersonTask { seed, executor, llm, spec, contract } => {
             route_person_task(core, work, seed, executor, llm, spec, contract)
@@ -812,7 +816,11 @@ pub fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Request> 
         Timer::Brief => {
             let mut out = Queue::uncapped();
             step::fire_brief(core, env, &mut out);
-            run::briefs::tag(core, env, out)
+            let mut work = Queue::uncapped();
+            let mut requests = run::briefs::tag(core, env, &mut work, out);
+            let remaining = env.limits.routes.checked_sub(1).expect("sibling_routes_drained");
+            drain_siblings(core, env, &mut work, &mut requests, remaining, false);
+            requests
         }
         Timer::Retention => {
             let mut out = Queue::uncapped();

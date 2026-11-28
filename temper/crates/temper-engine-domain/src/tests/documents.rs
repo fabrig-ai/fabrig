@@ -106,6 +106,16 @@ fn ask_plan(domain: &mut Domain, env: &Env<Limits>, requester: tasks::Party, doc
             project: 1,
             requester,
             root: 7,
+            attempt: 1,
+            executor: tasks::Executor::Agent { charter: 1 },
+            spec: tasks::Spec {
+                job: None,
+                words: Box::new([]),
+                parameters: Box::new([]),
+                inputs: Box::new([]),
+                asks: false,
+            },
+            saved: Box::new([]),
             documents,
             core: Box::new([]),
             slots: env.limits.brief.sections,
@@ -116,7 +126,7 @@ fn ask_plan(domain: &mut Domain, env: &Env<Limits>, requester: tasks::Party, doc
 
 fn take_plan(domain: &mut Domain, task: u64) -> Box<[parts::Section]> {
     while let Some(work) = domain.work.pop() {
-        if let Work::Connector(_, Up::Parts(parts::Up::Planned { task: owner, sections })) = work {
+        if let Work::Connector(_, Up::Parts(parts::Up::Planned { task: owner, sections, .. })) = work {
             assert_eq!(owner, task);
             return sections;
         }
@@ -181,7 +191,7 @@ fn a_missing_document_section_is_titled_with_its_document() {
     };
     let Some(Work::Connector(..)) = domain.work.pop() else { panic!("documents offered to the engine") };
     for section in [first, second] {
-        ask(&mut domain, &env, parts::Ask::Drop { task, section });
+        ask(&mut domain, &env, parts::Ask::Drop { task, part: section });
     }
     let completed = crate::assemble::take_sections(
         &mut domain,
@@ -210,7 +220,7 @@ fn a_name_that_is_no_forge_branch_is_missing_without_asking_the_forge() {
     let mut document = document(Some(b"unused heading"));
     document.name.segments = Box::new([Box::from(b"other".as_slice())]);
     ask_plan(&mut domain, &env, tasks::Party::Person(1), Box::new([document]));
-    let Some(Work::Connector(_, Up::Parts(parts::Up::Planned { task: 8, sections }))) = domain.work.pop() else {
+    let Some(Work::Connector(_, Up::Parts(parts::Up::Planned { task: 8, sections, .. }))) = domain.work.pop() else {
         panic!("no forge request for an invalid document")
     };
     assert!(domain.work.is_empty());
@@ -456,8 +466,9 @@ fn forge_plan(domain: &mut Domain, env: &Env<Limits>, plan: parts::Preparation) 
             let mut out = Queue::uncapped();
             forge::step(&mut domain.forge, &crate::translate::environment_forge(env), event, &mut out);
             assert!(out.is_empty(), "registering sections emits nothing");
-        } else if let Work::Connector(connector, Up::Parts(parts::Up::Planned { task, sections })) = work {
-            let answer = In::Connector(connector, Up::Parts(parts::Up::Planned { task, sections: sections.clone() }));
+        } else if let Work::Connector(connector, Up::Parts(parts::Up::Planned { task, sections, workspace })) = work {
+            let answer =
+                In::Connector(connector, Up::Parts(parts::Up::Planned { task, sections: sections.clone(), workspace }));
             return (sections, answer);
         } else {
             panic!("unexpected forge plan work: {work:?}");
@@ -504,21 +515,7 @@ fn a_repair_replaces_optional_core_sections_and_keeps_both_documents() {
             In::Connector(Connector(*connector), Up::Parts(parts::Up::Sized { task, section: *token, size: 1 })),
         );
     }
-    let Some(Out::Core(core::Request::Now(workspace))) = ready.pop() else { panic!("brief ready for its workspace") };
-    let core::Now::WorkspaceRequest { attempt, .. } = *workspace else { panic!("workspace request") };
-    let mut prepared = step(
-        &mut domain,
-        &env,
-        In::Core(core::Event::WorkspacePrepared {
-            task,
-            attempt,
-            holds: Box::new([]),
-            writes: Some(Box::new([])),
-            credentials: Box::new([]),
-            workspace: None,
-        }),
-    );
-    while let Some(output) = prepared.pop() {
+    while let Some(output) = ready.pop() {
         if let Out::Core(core::Request::Now(now)) = output
             && let core::Now::RunPrepared { brief, .. } = *now
         {
@@ -623,11 +620,6 @@ fn gathered_document(handoff: DocumentHandoff) -> (crate::Assignment, u32) {
     assert!(domain.brief_document_titles.contains_key(&task));
     assert_eq!(domain.held_bytes(), 0, "gathered text is not yet charged to the assignment");
     route(&mut domain, &env, completed);
-    let Some(Work::Core(prepared @ core::Event::WorkspacePrepared { .. })) = domain.work.pop() else {
-        panic!("workspace prepared after the brief")
-    };
-    let prepared = step(&mut domain, &env, In::Core(prepared));
-    route(&mut domain, &env, prepared);
     let assignment = crate::link::take_assignment(&mut domain, task).expect("prepared assignment");
     assert_eq!(domain.held_bytes(), crate::budget::section_bytes(&assignment.sections));
     assert!(domain.brief_document_titles.is_empty());

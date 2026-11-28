@@ -957,6 +957,10 @@ pub(super) fn prepare_workspace(
     }
     // Start from the request's immutable commit. Its members supply the writable prefixes.
     let item = domain.forge.prepare_item(provider, branches.as_slice().first()?.clone(), request.from, task)?;
+    let mut size = item.bytes;
+    for branch in &branches {
+        size = size.checked_add(skein_lib::len_u64(branch.len()))?;
+    }
     let mut checkout = super::workspace_repository(item, None, Box::new([]))?;
     checkout.prefixes = branches.into_boxed();
     checkout.save = None;
@@ -988,6 +992,7 @@ pub(super) fn prepare_workspace(
         names.push(name).ok()?;
     }
     Some(super::RunWorkspace {
+        size: u32::try_from(size).ok()?,
         workspace,
         workstream: task,
         writes: writes.into_boxed(),

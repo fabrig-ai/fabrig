@@ -289,7 +289,7 @@ impl Link {
 #[derive(Debug)]
 pub enum Event {
     Asked { channel: Token, run: Token, attempt: Token, number: u64, answer: host::AskAnswer },
-    Prepared { assignment: Assignment, writes: Box<[tasks::Name]> },
+    Prepared { assignment: Assignment },
     StartJob { job: JobStart },
     Start { task: u64, attempt: u64, kinds: fleet::Kinds, version: fleet::Version },
     Hello { channel: Token, worker: u32, hello: jig_domain_link::Hello },
@@ -333,12 +333,12 @@ pub enum Request {
 #[expect(clippy::too_many_lines, reason = "one exhaustive dispatcher routes the link boundary")]
 pub fn step(link: &mut Link, now: Time, event: Event, out: &mut Queue<Request>) {
     match event {
-        Event::Prepared { assignment, writes } => {
+        Event::Prepared { assignment } => {
             let task = assignment.task;
             let attempt = assignment.attempt;
             let budget = assignment.run.budget;
             link.keep_assignment(assignment);
-            out.push(Request::Core(core::Event::ClaimPrepared { task, attempt, budget, writes }));
+            out.push(Request::Core(core::Event::ClaimPrepared { task, attempt, budget }));
         }
         Event::StartJob { job } => {
             let (task, attempt) = (job.task, job.attempt);

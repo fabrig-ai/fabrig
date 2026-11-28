@@ -1214,7 +1214,7 @@ fn tree_core_with_declarations(
     assert_eq!(declaration.connector, jig_domain_contract::Connector(2));
     declaration.resources = resources;
     for declaration in &mut connectors {
-        declaration.sections = sections.contains(&declaration.connector.0);
+        declaration.plans = sections.contains(&declaration.connector.0);
     }
     let mut core = seeded_core_with_declarations(config, &connectors, &limits).expect("fixture core configuration");
     core.counters.deployment.projects = 1;

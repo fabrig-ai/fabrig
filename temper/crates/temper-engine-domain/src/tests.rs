@@ -861,18 +861,21 @@ fn a_program_sign_out_counts_its_retained_worker_failures() {
 
 #[test]
 fn a_conversations_prepared_text_ask_reaches_its_assignment() {
-    use crate::boundary::{PreparedWorkspace, WorkspacePreparation};
+    use crate::boundary::PreparedWorkspace;
     use crate::route::forge_route::RunWorkspace;
+    use jig_domain_contract::parts::PartRef;
     use jig_domain_core as core;
 
     let (mut domain, env) = resume_fixture::root();
     let fixture = held_assignment();
+    let workspace_token = Token::new(5);
     domain
         .run_workspaces
         .insert(
-            fixture.task,
-            WorkspacePreparation::Ready(PreparedWorkspace {
+            (fixture.task, workspace_token),
+            PreparedWorkspace {
                 workspace: RunWorkspace {
+                    size: 0,
                     workspace: crate::ForgeWorkspace::default(),
                     workstream: fixture.task,
                     writes: Box::new([]),
@@ -881,11 +884,12 @@ fn a_conversations_prepared_text_ask_reaches_its_assignment() {
                     own_holds: Box::new([]),
                 },
                 claim_names: Box::new([]),
-            }),
+            },
         )
         .unwrap();
     let mut requests = Queue::with_capacity(1);
     requests.push(core::Request::Now(Box::new(core::Now::RunPrepared {
+        workspace: Box::new([PartRef { connector: domain.config.forge_connector, part: workspace_token, size: 0 }]),
         parts: Box::new([jig_domain_link::KeptPart {
             attempt: 1,
             turn: 2,

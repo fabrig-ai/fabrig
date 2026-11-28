@@ -127,7 +127,6 @@ pub(crate) fn complete(
         | Flight::EffectStaging
         | Flight::Effect { .. }
         | Flight::Note(_)
-        | Flight::Workspace { .. }
         | Flight::ProcedureCreation { .. }
         | Flight::SettingsOffering { .. }
         | Flight::Retired => {}

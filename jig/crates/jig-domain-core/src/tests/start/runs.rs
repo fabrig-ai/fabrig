@@ -189,11 +189,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
             .insert(DUE, RunProof::claimed(DUE, ATTEMPT, ATTEMPT, None, fleet::HostKind::Worker))
             .expect("pending proof");
         core.claiming.insert(DUE, (ATTEMPT, tasks::Reasons::ALL, None, None)).expect("pending claim");
-        let mut writes = crate::step(
-            &mut core,
-            &env,
-            Event::ClaimPrepared { task: DUE, attempt: ATTEMPT, budget: 1, writes: Box::new([]) },
-        );
+        let mut writes = crate::step(&mut core, &env, Event::ClaimPrepared { task: DUE, attempt: ATTEMPT, budget: 1 });
         assert_eq!(core.tasks.task(DUE).expect("prepared task").tries, tasks::Tries::NONE);
 
         // Apply the writer's records to a cold image, not its in-memory task state.

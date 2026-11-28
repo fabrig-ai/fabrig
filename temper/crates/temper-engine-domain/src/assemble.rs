@@ -238,6 +238,7 @@ fn plan_home_access(
     env: &Env<Limits>,
     context: &parts::Preparation,
     parent: Option<u64>,
+    design: bool,
     plan: &mut List<parts::Section>,
 ) {
     let Some(home) = domain.forge.home(context.project) else { return };
@@ -248,16 +249,6 @@ fn plan_home_access(
     {
         return;
     }
-    let design = if let Some(mut run) = domain.engine.core().tasks.run_context(context.task) {
-        run.project = context.project;
-        run.requester = context.requester;
-        match forge_route::run_workspace(domain, env, &run, Some(context.root)) {
-            Some(workspace) => !workspace.designs.is_empty(),
-            None => false,
-        }
-    } else {
-        false
-    };
     if !design && forge_route::unheld_run_branch(domain, &env.limits, context.root, context.task, home) != Some(true) {
         return;
     }
@@ -301,19 +292,27 @@ fn plan_forge_section(
     token
 }
 
-pub(crate) fn finish_brief_plan(domain: &mut Domain, env: &Env<Limits>, context: &parts::Preparation) {
+pub(crate) fn finish_brief_plan(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    context: &parts::Preparation,
+    workspace: parts::Workspace,
+    design: bool,
+) {
     let parent = match context.requester {
         ops::Party::Task(parent) => Some(parent),
         ops::Party::Person(_) | ops::Party::Deployment { .. } => None,
     };
     let mut plan =
         List::with_capacity(u32::try_from(context.documents.len()).expect("bounded documents").saturating_add(3));
-    plan_home_access(domain, env, context, parent, &mut plan);
-    bind_documents(domain, context, &mut plan);
-    if let Some(parent) = parent {
-        plan_delegate(domain, context, parent, &mut plan);
+    if let ops::Executor::Agent { .. } = context.executor {
+        plan_home_access(domain, env, context, parent, design, &mut plan);
+        bind_documents(domain, context, &mut plan);
+        if let Some(parent) = parent {
+            plan_delegate(domain, context, parent, &mut plan);
+        }
     }
-    forge_up(domain, Up::Parts(parts::Up::Planned { task: context.task, sections: plan.into_boxed() }));
+    forge_up(domain, Up::Parts(parts::Up::Planned { task: context.task, sections: plan.into_boxed(), workspace }));
 }
 
 fn plan_delegate(domain: &mut Domain, context: &parts::Preparation, parent: u64, plan: &mut List<parts::Section>) {

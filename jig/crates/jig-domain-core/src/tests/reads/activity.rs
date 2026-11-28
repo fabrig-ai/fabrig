@@ -89,11 +89,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
         activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
     core.proofs.insert(1, RunProof::claimed(1, 7, 7, None, jig_domain_fleet::HostKind::Worker)).unwrap();
     core.claiming.insert(1, (7, tasks::Reasons::ALL, None, None)).unwrap();
-    records.extend(activity_decision(
-        &mut core,
-        &env,
-        Event::ClaimPrepared { task: 1, attempt: 7, budget: 10, writes: Box::new([]) },
-    ));
+    records.extend(activity_decision(&mut core, &env, Event::ClaimPrepared { task: 1, attempt: 7, budget: 10 }));
     records.extend(activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Started { task: 1, attempt: 7 })));
     records.extend(activity_decision(
         &mut core,
@@ -254,11 +250,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
     activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
     core.proofs.insert(1, RunProof::claimed(1, 8, 7, Some(3), jig_domain_fleet::HostKind::Worker)).unwrap();
     core.claiming.insert(1, (8, tasks::Reasons::ALL, None, None)).unwrap();
-    let resumed = activity_decision(
-        &mut core,
-        &env,
-        Event::ClaimPrepared { task: 1, attempt: 8, budget: 10, writes: Box::new([]) },
-    );
+    let resumed = activity_decision(&mut core, &env, Event::ClaimPrepared { task: 1, attempt: 8, budget: 10 });
     assert!(resumed.iter().any(|row| match row {
         Record::Tasks(tasks::Stored::Activity(row)) =>
             row.line
@@ -292,7 +284,7 @@ fn cumulative_read_core() -> (Core, Env<Limits>) {
     activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
     core.proofs.insert(1, RunProof::claimed(1, 7, 7, None, jig_domain_fleet::HostKind::Worker)).unwrap();
     core.claiming.insert(1, (7, tasks::Reasons::ALL, None, None)).unwrap();
-    activity_decision(&mut core, &env, Event::ClaimPrepared { task: 1, attempt: 7, budget: 10, writes: Box::new([]) });
+    activity_decision(&mut core, &env, Event::ClaimPrepared { task: 1, attempt: 7, budget: 10 });
     activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Started { task: 1, attempt: 7 }));
     for number in [1, 2] {
         send_task(

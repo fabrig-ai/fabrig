@@ -69,6 +69,7 @@ pub(crate) fn refused(
         return;
     }
     if core.claiming.remove(&token.raw()).is_some() {
+        crate::routing::run::briefs::release(core, token.raw(), out);
         core.restore_replaced_proof(token.raw());
         out.push(Request::Now(Box::new(Now::DropAssignment { task: token.raw() })));
         let mut follow = Queue::uncapped();
@@ -170,7 +171,6 @@ fn refuse_flight(
         | Flight::EffectStaging
         | Flight::Effect { .. }
         | Flight::Note(_)
-        | Flight::Workspace { .. }
         | Flight::ProcedureCreation { .. }
         | Flight::SettingsOffering { .. }
         | Flight::Retired

@@ -144,7 +144,6 @@ impl ClientPeer {
             | core::Now::NoteBusy { .. }
             | core::Now::DropAssignment { .. }
             | core::Now::Activate { .. }
-            | core::Now::WorkspaceRequest { .. }
             | core::Now::RunPreparationFailed { .. }
             | core::Now::BriefFailed { .. }
             | core::Now::RunPrepared { .. }
