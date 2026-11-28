@@ -1,6 +1,6 @@
 # branches: status
 
-2026-11-27. Where the tree's code lags or departs from [branches.md](branches.md).
+2026-11-28. Where the tree's code lags or departs from [branches.md](branches.md).
 
 
 `change/repairs.md` has no known implementation gap in a resolution's files:
@@ -101,3 +101,6 @@ a change's merge job from the engine through its worker to the fake forge
   again. The design has its runs push Markdown straight to g as its design
   writers, recorded as g's own, and drops the `"run"` change.
 
+- **Not yet:** 1, *Held by its goal*: the making reads nothing of `.goal` and its hold keeps nothing of it; 3, *Its brief says so*: no second line [in flight: change 22942].
+- **Not yet:** 3, *Its brief says so*: a delivery under `.goal/` meets no bound of that directory's [in flight: change 22948].
+- **Not yet:** *Deleted as their tasks close*: no landed prepared landing matches a goal's branch by its source head [in flight: change 22946].

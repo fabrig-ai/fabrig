@@ -1,6 +1,6 @@
 # checkouts-push: status
 
-2026-11-26. Where the tree's code lags or departs from [checkouts-push.md](checkouts-push.md).
+2026-11-28. Where the tree's code lags or departs from [checkouts-push.md](checkouts-push.md).
 
 
 - **Not yet:** 4: *It asks*: the worker
@@ -17,3 +17,4 @@
   advice, including the help page and stock charters, have scripted coverage
   alone; whether real producers and their answerers now read the tree rightly
   awaits that replay, as the request's `walk = false` leaves it.
+- **Not yet:** 2: a design delivery under `.goal/` meets no bound of that directory's [in flight: change 22948].

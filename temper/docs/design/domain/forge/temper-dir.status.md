@@ -11,3 +11,4 @@
   either holds method; where neither does it makes no comparison and the
   change lands as before, so a project without `ways.toml` makes no comparison
   it didn't (the goal's requester, 2026-11-28).
+- **Not yet:** 4, *Two parts*: the check has its `.temper/` part alone, with no `.goal/` part [in flight: change 22950].
