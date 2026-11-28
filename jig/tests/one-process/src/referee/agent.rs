@@ -1,22 +1,56 @@
 //! The worker's actual agent pipe bytes, decoded independently of its root.
 //! Agent ACKs attest hub retention, not engine durability (domain/hosts/hub.md, 4).
+use jig_channel_kit::world::store::Store;
 use jig_conformance::referee::Observed;
+use jig_domain_core::{CoreKey, CoreRecord, Key, Record};
+use jig_test_domain as root;
 use skein_io::kernel::{Complete, Done, Op};
 use skein_lib::Reader;
+use smith_channel::Record as _;
+use std::{cell::Cell, collections::BTreeMap, rc::Rc};
+
+const CHAT: u64 = 1;
+
+/// The single chat's first durable claim names its conversation (jig/docs/design/protocol/channel/README.md, 6).
+#[derive(Clone, Copy)]
+pub(crate) struct Claim {
+    first: u64,
+    identity: [u8; 16],
+}
+
+impl Claim {
+    fn new(store: &Store, first: u64) -> Self {
+        let key = root::Key::Core(Key::Core(CoreKey::Deployment));
+        let Some(root::Record::Core(Record::Core(CoreRecord::Deployment(deployment)))) = store.rows.get(&key) else {
+            panic!("a durable claim needs the deployment record");
+        };
+        let mut names = [0; 32];
+        names[..16].copy_from_slice(&deployment.id);
+        names[16..24].copy_from_slice(&CHAT.to_be_bytes());
+        names[24..].copy_from_slice(&first.to_be_bytes());
+        let identity = skein_lib::sha256::digest(&names)[..16].try_into().expect("identity length");
+        Self { first, identity }
+    }
+
+    pub(super) fn restored(store: &Store) -> Option<Self> {
+        let key = root::Key::Core(Key::Core(CoreKey::RunProof(CHAT)));
+        let root::Record::Core(Record::Core(CoreRecord::RunProof(proof))) = store.rows.get(&key)? else { return None };
+        Some(Self::new(store, proof.conversation))
+    }
+}
 
 pub(super) enum Frame {
     Start { attempt: u64, identity: Option<[u8; 16]>, resumed: bool, budget: u64 },
     Turn { attempt: u64, turn: smith_channel::Turn },
     Parked { attempt: u64 },
 }
-use smith_channel::Record;
-use std::collections::BTreeMap;
 
 #[derive(Default)]
 pub(crate) struct Wire {
     pipes: BTreeMap<i32, (bool, Vec<u8>)>,
     attempt: u64,
     pub events: Vec<Observed>,
+    pub(super) chat_claim: Rc<Cell<Option<Claim>>>,
     pub(super) park_frames: Option<Vec<Frame>>,
     pub answers: Vec<smith_channel::RunResult>,
     pub mode: Option<smith_charter::Mode>,
@@ -24,6 +58,21 @@ pub(crate) struct Wire {
 impl Wire {
     pub(crate) fn for_park() -> Self {
         Self { park_frames: Some(Vec::new()), ..Self::default() }
+    }
+
+    pub(crate) fn committed<'a>(&self, store: &Store, mut writes: impl Iterator<Item = &'a root::Write>) {
+        if self.park_frames.is_some() || self.chat_claim.get().is_some() {
+            return;
+        }
+        // A reservation has no proof; only a committed claim can name the chat.
+        if let Some(first) = writes.find_map(|write| match write {
+            root::Write::Save(root::Record::Core(Record::Core(CoreRecord::RunProof(proof)))) if proof.task == CHAT => {
+                Some(proof.attempt)
+            }
+            _ => None,
+        }) {
+            self.chat_claim.set(Some(Claim::new(store, first)));
+        }
     }
 
     pub fn complete(&mut self, complete: &Complete) {
@@ -80,11 +129,12 @@ impl Wire {
                 });
                 return;
             }
-            assert_eq!(start.identity, Some(crate::fixtures::RUN_ID), "logical chat identity");
+            let claim = self.chat_claim.get().expect("agent Start follows the chat's first durable claim");
+            assert_eq!(start.identity, Some(claim.identity), "logical chat identity");
             self.events.push(Observed::Assigned {
-                task: 1,
+                task: CHAT,
                 attempt: self.attempt,
-                conversation: 1,
+                conversation: claim.first,
                 resumed: !start.transcript.is_empty(),
                 budget: charter.budget.spend,
                 // These byte-level scenarios use fixed first-start settings.
@@ -103,7 +153,7 @@ impl Wire {
             if let Some(frames) = &mut self.park_frames {
                 frames.push(Frame::Turn { attempt: self.attempt, turn });
             } else {
-                self.events.push(Observed::Completion { task: 1, attempt: self.attempt, cumulative: turn.spent });
+                self.events.push(Observed::Completion { task: CHAT, attempt: self.attempt, cumulative: turn.spent });
             }
         }
     }

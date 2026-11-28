@@ -5,10 +5,10 @@ use skein_world::{domain::Verdict, sweep::cases, this_test};
 #[test]
 fn drawn_kills_and_drains_keep_the_conformance_rules() {
     // Engine submissions from spawn: the key request is kept after 135.
-    // Draw a cut in the 20-submission run/commit window starting at 178,
-    // before the first transcript shard opens.
+    // Start the cut window after the attempt reservation is durable, just before opening
+    // the directory for the first run transcript write.
     const KEY_KEPT: u32 = 135;
-    const RUN_COMMIT_BASE: u32 = KEY_KEPT + 43;
+    const RUN_COMMIT_BASE: u32 = KEY_KEPT + 46;
     const RUN_COMMIT_WIDTH: u64 = 20;
     cases(this_test!("drawn_kills_and_drains_keep_the_conformance_rules"), 1..=7, |seed| {
         let mut draw = skein_lib::Rng::new(seed);
