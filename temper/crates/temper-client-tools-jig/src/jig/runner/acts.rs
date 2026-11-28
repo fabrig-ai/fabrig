@@ -250,8 +250,8 @@ fn project_fund(call: &Call, me: &c::Me) -> Prepared {
         None => Err(Failed::Fixed(b"unknown project")),
     }
 }
-// Use me's names before preparing an ask (or reading a goal's milestone).
-fn creation_names(call: &mut Call, me: &c::Me) -> Result<(), Failed> {
+/// Use `me` to resolve an explicit template before preparing an ask or reading a goal's milestone.
+pub fn resolve_creation_template(call: &mut Call, me: &c::Me) -> Result<(), Failed> {
     if (call.tool == rows::CHAT_CREATE_AT || call.tool == rows::GOAL_START_AT)
         && let Some(Value::Text(name)) = value(call, 1)
     {
@@ -261,6 +261,10 @@ fn creation_names(call: &mut Call, me: &c::Me) -> Result<(), Failed> {
         };
         names::resolved(call, 1, number);
     }
+    Ok(())
+}
+fn creation_names(call: &mut Call, me: &c::Me) -> Result<(), Failed> {
+    resolve_creation_template(call, me)?;
     if (call.tool == rows::GOAL_START_AT || call.tool == rows::ROLE_START_AT)
         && let Some(Value::Text(name)) = value(call, 3)
     {
@@ -847,21 +851,23 @@ pub fn prepared(
     let (request, to) = match request {
         Ok(request) => request,
         Err(why) => {
-            let printed = match why {
-                Failed::Refused(why) => render::failure(why, called.json, 2),
-                Failed::RefusedDetail(why) => render::failure(&why, called.json, 2),
-                Failed::Fixed(why) => render::failure(why, called.json, 1),
-                Failed::Detail(why) => render::failure(&why, called.json, 1),
-                Failed::MissingName(why) => {
-                    let words = why.words(runner.parts.expect("host vocabulary"));
-                    render::failure(&words, called.json, 1)
-                }
-            };
+            let printed = print_failure(why, called.json, runner.parts.expect("host vocabulary"));
             finish(called, printed, out);
             return;
         }
     };
     send(runner, client, called, request, to, out);
+}
+/// Render an act preparation refusal using the application's vocabulary.
+#[must_use]
+pub fn print_failure(why: Failed, json: bool, parts: &dyn render::Parts) -> crate::jig::Printed {
+    match why {
+        Failed::Refused(why) => render::failure(why, json, 2),
+        Failed::RefusedDetail(why) => render::failure(&why, json, 2),
+        Failed::Fixed(why) => render::failure(why, json, 1),
+        Failed::Detail(why) => render::failure(&why, json, 1),
+        Failed::MissingName(why) => render::failure(&why.words(parts), json, 1),
+    }
 }
 struct Context {
     request: Request,

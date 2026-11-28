@@ -16,9 +16,16 @@ const WAITING: &[u8] = b"waiting: shop's .temper/ has not been read yet\n";
 const GOAL: &[&str] = &["goal", "start", "Design the store", "--project", "shop", "--key", "store"];
 const CHANGE: &[&str] = &["change", "start", "Store shape\nChanges to its layout", "--project", "shop"];
 const MOVE: &[&str] = &["way", "update", "812"];
+pub(super) const KEYED: &[&[&str]] = &[
+    &["change", "start", "Store shape", "--project", "shop", "--way", NAME, "--as-allowed", "--key", "start-work"],
+    &["way", "update", "812", "--key", "move-work"],
+];
 
 fn root() -> f::Harness {
-    let mut root = f::choice_root(f::chat_me(400));
+    root_at(f::SEED)
+}
+fn root_at(seed: u64) -> f::Harness {
+    let mut root = f::chat_root(400, seed);
     root.stock_ways = false;
     root
 }
@@ -394,6 +401,35 @@ fn way_update_sends_move_and_prints_revision_or_refusal() {
         let answer = root.answer(call).expect("move answer");
         assert_eq!(answer.status, status);
         assert_eq!(if status == 0 { answer.stdout } else { answer.stderr }.as_ref(), text);
+    }
+}
+
+#[test]
+fn way_acts_replay_their_request_and_outcome() {
+    for (argv, key, outcome) in [
+        (KEYED[0], "start-work", started(&[])),
+        (KEYED[1], "move-work", w::Outcome::WorkMoved(w::WorkMoved { revision: REVISION })),
+    ] {
+        for json in [false, true] {
+            let mut first_root = root();
+            let first = first_root.submit_call(f::call(argv), json);
+            assert_eq!(first_root.sent_name(first), Some(f::named(key)));
+            let original = first_root.adoption_bytes(first).clone();
+            first_root.adoption_answer(first, outcome.clone());
+            let expected = first_root.answer(first).expect("first outcome");
+            assert_eq!(expected.status, 0);
+            for replay_root in [&mut first_root, &mut root_at(f::OTHER_SEED)] {
+                let replay = replay_root.submit_call(f::call(argv), json);
+                assert_eq!(replay_root.adoption_bytes(replay), &original);
+                assert_eq!(replay_root.sent_name(replay), Some(f::named(key)));
+                replay_root.adoption_answer(replay, outcome.clone());
+                let answer = replay_root.answer(replay).expect("replayed outcome");
+                assert_eq!(
+                    (answer.status, &answer.stdout, &answer.stderr),
+                    (expected.status, &expected.stdout, &expected.stderr)
+                );
+            }
+        }
     }
 }
 

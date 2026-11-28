@@ -142,7 +142,7 @@ pub(crate) fn ready(state: &mut Ways, client: &Client, env: &Env<Limits>, out: &
     let Some(me) = crate::forge::me(client) else { return };
     for _ in 0..state.waiting.len() {
         let Some((&key, _)) = state.waiting.first() else { break };
-        let called = state.waiting.remove(&key).expect("waiting call");
+        let mut called = state.waiting.remove(&key).expect("waiting call");
         let Some(project) = jig::runner::reads::project(&called.call, me) else {
             fail(called, b"unknown project", out);
             continue;
@@ -154,7 +154,15 @@ pub(crate) fn ready(state: &mut Ways, client: &Client, env: &Env<Limits>, out: &
                 continue;
             }
             match args::milestone(&called.call) {
-                Some(task) => Subject::Milestone(task),
+                Some(task) => {
+                    use jig::runner::acts::{print_failure, resolve_creation_template};
+                    if let Err(why) = resolve_creation_template(&mut called.call, me) {
+                        let printed = print_failure(why, called.json, &crate::root::Parts);
+                        finish(called, printed, out);
+                        continue;
+                    }
+                    Subject::Milestone(task)
+                }
                 None => Subject::Catalog { command, unread: None },
             }
         } else {

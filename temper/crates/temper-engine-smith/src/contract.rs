@@ -262,6 +262,15 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 12, tool: b"goal", map: identity },
     Adapter { version: 13, tool: b"change", map: identity },
     Adapter { version: 13, tool: b"goal", map: identity },
+    // v14 explains which classes `under` names; the old input maps unchanged.
+    Adapter { version: 6, tool: b"decided", map: identity },
+    Adapter { version: 7, tool: b"decided", map: identity },
+    Adapter { version: 8, tool: b"decided", map: identity },
+    Adapter { version: 9, tool: b"decided", map: identity },
+    Adapter { version: 10, tool: b"decided", map: identity },
+    Adapter { version: 11, tool: b"decided", map: identity },
+    Adapter { version: 12, tool: b"decided", map: identity },
+    Adapter { version: 13, tool: b"decided", map: identity },
 ];
 const CONTRACT: Contract =
     Contract { floor: crate::wire::FLOOR, current: crate::wire::VERSION, kept: KEPT, adapters: ADAPTERS };

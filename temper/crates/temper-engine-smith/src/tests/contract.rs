@@ -146,12 +146,15 @@ fn v10_note_contract_defaults_records_and_cannot_call_mark_read() {
 #[test]
 fn v12_keeps_release_unchanged_without_admitting_measure() {
     let input = br#"{"target":41,"revision":2}"#;
-    assert_eq!(wire::VERSION, 13);
+    assert_eq!(wire::VERSION, 14);
     assert_eq!(decode(&CONTRACT, 12, b"measure", input).unwrap_err(), Problem::UnknownTool);
-    let Decoded::Call(call) = decode(&CONTRACT, 12, b"release", input).unwrap() else {
-        panic!("v12 release reaches the current decoder")
-    };
-    assert_eq!(call.tool, engine::Tool::Release { target: 41, revision: 2, again: None });
+    for version in 12..=wire::VERSION {
+        assert!(CONTRACT.unchanged(version, b"release"));
+        let Decoded::Call(call) = decode(&CONTRACT, version, b"release", input).unwrap() else {
+            panic!("v{version} release reaches the current decoder")
+        };
+        assert_eq!(call.tool, engine::Tool::Release { target: 41, revision: 2, again: None });
+    }
     let mut earlier = CONTRACT.text(12).lines();
     let mut added = false;
     for line in CONTRACT.text(13).lines() {
@@ -252,7 +255,7 @@ fn kept_decided_calls_preserve_the_current_input() {
     let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"decided", input).unwrap() else {
         panic!("current call decodes")
     };
-    for version in [1, 2] {
+    for version in wire::FLOOR..wire::VERSION {
         let Decoded::Call(kept) = decode(&CONTRACT, version, b"decided", input).unwrap() else {
             panic!("kept call decodes")
         };

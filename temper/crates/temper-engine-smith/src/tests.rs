@@ -290,7 +290,10 @@ fn declarations_name_no_asking_tool_the_caller_lacks() {
     );
     let schema = crate::json::parse(&decided.schema).expect("schema");
     let under = schema.required(b"properties").unwrap().required(b"under").unwrap().required(b"description").unwrap();
-    assert_eq!(under.text(b"description").unwrap().as_ref(), b"Covering item in the project's classes.");
+    assert_eq!(
+        under.text(b"description").unwrap().as_ref(),
+        b"Project item for paths, work item for kind (project if no way); a matching path item wins."
+    );
     let read = read.expect("task read declared");
     assert_eq!(
         read.description.as_ref(),
@@ -3379,7 +3382,7 @@ fn declarations_say_when_to_call_goal_and_what_prefix_to_give() {
     let mut count = 0_usize;
     for tool in crate::calls::SPECS {
         match tool.name {
-            b"goal" => assert_eq!(tool.description, b"Have one goal tracked, only for work your person wants agreed first (set agree) or a survey that changes nothing. For a change to a repository, call change."),
+            b"goal" => assert_eq!(tool.description, b"Track one goal from a way, or only for work to agree first (set agree) or a read-only survey. For a repository change, call change."),
             b"delegate" => assert!(tool.description.ends_with(b"Repository changes: call change.")),
             b"read_forge" => {
                 let schema = crate::json::parse(tool.whole()).expect("whole JSON schema");
