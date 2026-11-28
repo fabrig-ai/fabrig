@@ -91,10 +91,15 @@ Each recipe:
   `shallower` are the template's, its charter as the template names it (6); what the
   template leaves to the creation (a budget given, a deadline given, its
   LLM choice within the charter's, its words) is the creation's, checked
-  as any creation's.
+  as any creation's. Its resources are the template's symbols
+  (`../../protocol/configuration-templates.md`, 3): a party's member,
+  which carries symbols, names exactly them; a run's delegation, which
+  carries none, takes the template's; and the connector resolves them
+  into holdings as for any creation, the holdings its own rules add
+  included.
 - **Naming none:** admitted only as a leaf, one that can start nothing
-  and holds nothing: no delegation, no resource, not tracked. temper's
-  advisor is one (temper's `temper/docs/design/domain/ways/README.md`,
+  and holds nothing: no delegation, no symbol and no holding resolved,
+  not tracked. temper's advisor is one (temper's `temper/docs/design/domain/ways/README.md`,
   6).
 - **A procedure's own children,** the tasks its steps make
   (`README.md`, 5), are the procedure's: no edge is checked, and they
