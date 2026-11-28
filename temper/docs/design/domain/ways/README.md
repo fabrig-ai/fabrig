@@ -252,6 +252,12 @@ as well, every time.
   place of the project's (`../forge/attention.md`, 5 and 6): the
   path sets' classes, the fixed waits and Always ask still apply, the
   strictest winning.
+- **`decided`'s `under`** keeps each table's numbering: it names a path
+  set's item by its number in the project's classes, as `settings
+  project-classes` shows it, and a kind's item by its number in the
+  work's. Where one number names an item with words of a set in the
+  project's and one of the kind in the work's, the set's is used and the
+  kind falls to its own item: one `under` narrows one subject.
 - **Work of no way** is judged by the project's classes, as today.
 
 ## 9. Running work keeps its way
