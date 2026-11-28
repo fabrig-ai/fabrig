@@ -4860,3 +4860,64 @@ fn temper_revision_row_is_keyed_by_project_and_bounded() {
     let over = records::encode(&forge::Stored::DotTemperRevision(revision));
     assert_eq!(records::decode(&over, &bounds), Err(crate::Undecodable::Malformed));
 }
+
+#[test]
+#[expect(
+    clippy::disallowed_types,
+    clippy::disallowed_macros,
+    clippy::disallowed_methods,
+    reason = "ordinary Rust row fixture at the byte bounds"
+)]
+fn goal_plan_row_is_keyed_by_goal_and_bounded() {
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let mut plan = forge::GoalPlan {
+        goal: u64::MAX,
+        repository: fixtures::REPO,
+        commit: [1; 32],
+        state: forge::GoalPlanState::Reading,
+    };
+    let row = forge::Stored::GoalPlan(plan.clone());
+    let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
+    assert_eq!(key[0], 54);
+    assert_eq!(crate::keys::decode(&key, &fixtures::LIMITS), Some(forge::Key::GoalPlan { goal: u64::MAX }));
+    assert_eq!(records::row(&key, &records::encode(&row), &bounds), Ok(row));
+
+    let files = (0..32)
+        .map(|index| {
+            let mut name = vec![b'a'; 128];
+            name[0] = b'A' + index;
+            forge::GoalPlanFile { name: name.into(), bytes: vec![b'x'; if index < 4 { 65_536 } else { 0 }].into() }
+        })
+        .collect();
+    plan.state = forge::GoalPlanState::Kept { files, left: u64::MAX };
+    let row = forge::Stored::GoalPlan(plan);
+    assert_eq!(records::row(&key, &records::encode(&row), &bounds), Ok(row));
+
+    // The framing is valid so the decoder has to enforce each inner bound.
+    for (cases, why) in [
+        (vec![(1, 0); 33], "file count"),
+        (vec![(129, 1)], "name bytes"),
+        (vec![(1, 65_537)], "one file's bytes"),
+        ([vec![(1, 65_536); 4], vec![(1, 1)]].concat(), "all file bytes"),
+    ] {
+        use crate::v25 as w;
+        let mut files = Vec::new();
+        for (name, body) in cases {
+            files.extend_from_slice(&(name + body + 8_u32).to_be_bytes());
+            files.extend_from_slice(&name.to_be_bytes());
+            files.resize(files.len() + usize::try_from(name).unwrap(), b'a');
+            files.extend_from_slice(&body.to_be_bytes());
+            files.resize(files.len() + usize::try_from(body).unwrap(), b'x');
+        }
+        let row = w::Row {
+            value: w::Value::GoalPlan(w::GoalPlan {
+                goal: u64::MAX,
+                repository: w::Repository { forge: fixtures::REPO.forge, repository: fixtures::REPO.repository },
+                commit: [1; 32],
+                state: w::GoalPlanState::Kept(w::KeptGoalPlan { files: files.into(), left: 0 }),
+            }),
+        };
+        let bytes = row.encode(&w::CEILINGS).unwrap();
+        assert_eq!(records::decode(&bytes, &bounds).err(), Some(crate::Undecodable::Malformed), "{why}");
+    }
+}

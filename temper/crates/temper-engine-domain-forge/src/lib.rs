@@ -34,6 +34,7 @@ mod adoption;
 mod approvals;
 mod change_history;
 pub(crate) mod dot_goal;
+pub mod goal_plan;
 pub mod history;
 mod landing_proofs;
 #[path = "milestones.rs"]

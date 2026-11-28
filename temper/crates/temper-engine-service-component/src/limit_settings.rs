@@ -490,7 +490,7 @@ fn forge_fit(failure: &forge::RestoreFit) -> Option<&'static [u8]> {
             R::Entry => Some(b"forge.entries"),
             R::Binding => Some(b"forge.bindings"),
             R::Hold => Some(b"forge.holds"),
-            R::Closer => Some(b"forge.tasks"),
+            R::Closer | R::GoalPlan => Some(b"forge.tasks"),
             R::Repository => Some(b"forge.repositories"),
             R::Forge
             | R::Call
@@ -668,6 +668,7 @@ fn opening_value(
         | forge::Stored::Dismissed { .. }
         | forge::Stored::ProjectFacts(_)
         | forge::Stored::DotTemperRevision(_)
+        | forge::Stored::GoalPlan(_)
         | forge::Stored::Looked(_)
         | forge::Stored::Away(_)
         | forge::Stored::Decided(_)

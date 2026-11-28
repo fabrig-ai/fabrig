@@ -11492,3 +11492,21 @@ pub fn dot_temper_revision_to_domain(record: crate::v25::DotTemperRevision) -> t
     }
 }
 
+#[must_use]
+pub fn goal_plan_file_to_record(value: &temper_engine_domain_forge_vocabulary::GoalPlanFile) -> crate::v25::GoalPlanFile {
+    let temper_engine_domain_forge_vocabulary::GoalPlanFile { name: field_000000, bytes: field_000001 } = value;
+    crate::v25::GoalPlanFile {
+        name: field_000000.clone(),
+        bytes: field_000001.clone()
+    }
+}
+
+#[must_use]
+pub fn goal_plan_file_to_domain(record: crate::v25::GoalPlanFile) -> temper_engine_domain_forge_vocabulary::GoalPlanFile {
+    let crate::v25::GoalPlanFile { name: field_000000, bytes: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::GoalPlanFile {
+        name: field_000000,
+        bytes: field_000001
+    }
+}
+

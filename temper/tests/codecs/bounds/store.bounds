@@ -219,6 +219,9 @@ GateRemark: ceilings encoded=1048620 decoded=1048576; at_most(3) encoded=47 deco
 GateReport: ceilings encoded=49 decoded=0; at_most(3) encoded=49 decoded=0
 Gating: ceilings encoded=8228 decoded=8192; at_most(3) encoded=60 decoded=24
 GoalFrom: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
+GoalPlan: ceilings encoded=266683 decoded=266624; at_most(3) encoded=62 decoded=3
+GoalPlanFile: ceilings encoded=65672 decoded=65664; at_most(3) encoded=14 decoded=6
+GoalPlanState: ceilings encoded=266637 decoded=266624; at_most(3) encoded=16 decoded=3
 GoalView: ceilings encoded=134440998 decoded=134479872; at_most(3) encoded=143 decoded=219
 HeadBeside: ceilings encoded=65 decoded=0; at_most(3) encoded=65 decoded=0
 Held: ceilings encoded=262174 decoded=262144; at_most(3) encoded=33 decoded=3
@@ -289,6 +292,7 @@ JobAttempt: ceilings encoded=52 decoded=0; at_most(3) encoded=52 decoded=0
 Judgement: ceilings encoded=8250 decoded=8192; at_most(3) encoded=64 decoded=6
 Judging: ceilings encoded=16486 decoded=16384; at_most(3) encoded=132 decoded=30
 KeepAsking: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
+KeptGoalPlan: ceilings encoded=266636 decoded=266624; at_most(3) encoded=15 decoded=3
 Kind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Kinds: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Landed: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0

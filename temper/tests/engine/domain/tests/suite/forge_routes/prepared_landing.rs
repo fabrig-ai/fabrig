@@ -55,26 +55,28 @@ fn goal(turn: bool, update: bool) -> (World, engine::Assignment, Box<[u8]>) {
 }
 
 fn made(world: &mut World, goal: &engine::Assignment, source: &[u8], extra: Option<tasks::Parameter>) -> u64 {
-    // The builder is pinned in the root's unit test. Here the scripted goal
-    // sends its parameter shape without selecting a closer's land step.
-    let mut delegate = temper_engine_domain_world::fixtures::report_delegate(b"Land the goal", Box::new([]));
-    delegate.executor = tasks::Executor::Procedure { connector: 0, code: 2 };
-    delegate.contract = tasks::Contract::Change { connector: 0, kind: 1, words: 256, choices: Box::new([]) };
-    delegate.authority = live_task(world, goal.task).authority.clone();
-    delegate.authority.delegation.depth = delegate.authority.delegation.depth.saturating_sub(1);
-    delegate.authority.delegation.tasks = 6;
-    delegate.authority.budget.spend = 40;
-    let mut parameters = vec![
-        tasks::Parameter::Resource {
-            name: 1,
-            connector: 0,
-            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-        },
-        tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
-        tasks::Parameter::Bytes { name: 21, value: source.into() },
-    ];
-    parameters.extend(extra);
-    delegate.spec.parameters = parameters.into_boxed_slice();
+    let terms = world.root.core().tasks.delegation(goal.task).expect("goal can delegate");
+    let origin = engine::ChangeOrigin::plain(terms.authority, terms.tasks_left);
+    let change = engine::ChangeCall::words(b"Land the goal".as_slice().into(), None);
+    let key = Key::Forge(forge_top::Key::Repository(forge_world::REPO));
+    let Some(Record::Forge { row }) = world.store.rows.get(&key) else { panic!("adopted repository") };
+    let forge_top::Stored::Repository(repository) = row.as_ref() else { panic!("repository row") };
+    let mut delegate = engine::prepared_change(
+        &world.root,
+        &world.env,
+        &origin,
+        &change,
+        repository,
+        repository.landing.clone(),
+        source.into(),
+        40,
+    )
+    .expect("the goal's prepared delegate");
+    if let Some(extra) = extra {
+        let mut parameters = delegate.spec.parameters.into_vec();
+        parameters.push(extra);
+        delegate.spec.parameters = parameters.into_boxed_slice();
+    }
     let answer = world.scripted_call(goal, 93, engine::Tool::Delegate { batch: Box::new([delegate]) });
     let engine::CallAnswer::Delegated(made) = answer else { panic!("prepared landing admitted: {answer:?}") };
     made[0].task
@@ -396,6 +398,53 @@ fn a_prepared_landing_recovers_without_a_duplicate_job_or_pull() {
         }
         assert!(world.jobs.is_empty(), "no replacement head job after {cut:?}");
         assert_eq!(world.merges, 1, "{cut:?}");
+        world.close();
+    }
+}
+
+#[test]
+fn a_landed_prepared_goal_keeps_both_plan_files_from_its_source() {
+    for turn in [false, true] {
+        let (mut world, goal, source) = goal(turn, false);
+        let previous = branch_tip(&mut world, &source);
+        let with_plan = world.worker_commit(previous, b".goal/plan.md", b"the goal's plan");
+        let tip = world.worker_commit(with_plan, b".goal/notes.md", b"the goal's notes");
+        world.run_push(&goal, &source, tip, 1);
+        let task = made(&mut world, &goal, &source, None);
+        head_worker(&mut world, turn, false);
+        let job = next_job(&mut world);
+        let own = change_row(&world, task).branch;
+        initial_head(&mut world, &job, &own, tip);
+        ended(&mut world, &job);
+        landed(&mut world, task);
+        let key = Key::Forge(forge_top::Key::GoalPlan { goal: goal.task });
+        for _ in 0..STEPS {
+            if let Some(Record::Forge { row }) = world.store.rows.get(&key)
+                && let forge_top::Stored::GoalPlan(plan) = row.as_ref()
+                && let forge_top::GoalPlanState::Kept { files, left } = &plan.state
+            {
+                assert_eq!(
+                    (plan.goal, plan.repository, plan.commit, *left),
+                    (goal.task, forge_world::REPO, translate::commit(tip), 0)
+                );
+                let [notes, plan] = files.as_ref() else { panic!("two plan files, turn={turn}: {files:?}") };
+                assert_eq!(
+                    (notes.name.as_ref(), notes.bytes.as_ref()),
+                    (b"notes.md".as_slice(), b"the goal's notes".as_slice())
+                );
+                assert_eq!(
+                    (plan.name.as_ref(), plan.bytes.as_ref()),
+                    (b"plan.md".as_slice(), b"the goal's plan".as_slice())
+                );
+                break;
+            }
+            world.tick();
+        }
+        assert!(
+            matches!(world.store.rows.get(&key), Some(Record::Forge { row })
+            if matches!(row.as_ref(), forge_top::Stored::GoalPlan(forge_top::GoalPlan { state: forge_top::GoalPlanState::Kept { .. }, .. }))),
+            "prepared landing did not keep a plan, turn={turn}"
+        );
         world.close();
     }
 }

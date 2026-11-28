@@ -6503,8 +6503,11 @@ pub(crate) fn hand_landed(
     out: &mut Queue<Request>,
 ) {
     let change = row.landing.members.get(usize::from(member)).expect("member").change;
-    let signed = match d.changes.get(&change) {
-        Some(row) => row.signed.clone(),
+    let signed = match d.changes.get(&change).cloned() {
+        Some(row) => {
+            crate::goal_plan::landed(d, &row);
+            row.signed
+        }
         None => Box::new([]),
     };
     crate::landing_log::landed(d, wall, prefix, change, signed, out);
@@ -6555,6 +6558,7 @@ pub(crate) fn end_row(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Qu
             if crate::domain::landed_commit(&prior.state).is_none()
                 && crate::domain::landed_commit(&changed.change.state).is_some()
             {
+                crate::goal_plan::landed(d, &changed);
                 crate::domain::reds::landed(d, &env.limits, &changed, out);
             }
             crate::change_history::advanced(d, env.wall, &mut changed, &prior, out);

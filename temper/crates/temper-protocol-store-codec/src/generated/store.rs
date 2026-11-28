@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x80, 0x57, 0x75, 0x11, 0xd5, 0xcf, 0xda, 0x2f, 0xca, 0xb4, 0xec, 0xb8, 0xb7, 0xe7, 0x5d, 0xf1, 0xd7, 0xc6, 0x4a,
-    0x9f, 0x5d, 0xda, 0x5b, 0x80, 0xf3, 0x6f, 0x77, 0xd6, 0x88, 0x99, 0xde, 0x67,
+    0x69, 0xec, 0x7e, 0x42, 0xdb, 0xf6, 0xbf, 0xce, 0xd7, 0x59, 0x94, 0x83, 0xd1, 0x08, 0xeb, 0x6a, 0xc7, 0xa9, 0xdd,
+    0x6e, 0x5d, 0xea, 0x71, 0x86, 0x5b, 0x6b, 0x25, 0x8c, 0x68, 0xf8, 0xe0, 0x89,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -412,6 +412,9 @@ pub struct Limits {
     pub dot_temper_file_bytes: u32,
     pub dot_temper_refusal_words: u32,
     pub dot_temper_revision_files: u32,
+    pub goal_plan_file_name: u32,
+    pub goal_plan_file_bytes: u32,
+    pub kept_goal_plan_files: u32,
 }
 
 pub const CEILINGS: Limits = Limits {
@@ -810,6 +813,9 @@ pub const CEILINGS: Limits = Limits {
     dot_temper_file_bytes: 65_536,
     dot_temper_refusal_words: 1_024,
     dot_temper_revision_files: 64,
+    goal_plan_file_name: 128,
+    goal_plan_file_bytes: 65_536,
+    kept_goal_plan_files: 266_624,
 };
 
 pub const LIMIT_NAMES: &[&str] = &[
@@ -1208,6 +1214,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "dot_temper_file_bytes",
     "dot_temper_refusal_words",
     "dot_temper_revision_files",
+    "goal_plan_file_name",
+    "goal_plan_file_bytes",
+    "kept_goal_plan_files",
 ];
 
 impl Limits {
@@ -1610,6 +1619,9 @@ impl Limits {
             self.dot_temper_file_bytes,
             self.dot_temper_refusal_words,
             self.dot_temper_revision_files,
+            self.goal_plan_file_name,
+            self.goal_plan_file_bytes,
+            self.kept_goal_plan_files,
         ].into())
     }
 
@@ -2013,6 +2025,9 @@ impl Limits {
             dot_temper_file_bytes: self.dot_temper_file_bytes.min(most),
             dot_temper_refusal_words: self.dot_temper_refusal_words.min(most),
             dot_temper_revision_files: self.dot_temper_revision_files.min(most),
+            goal_plan_file_name: self.goal_plan_file_name.min(most),
+            goal_plan_file_bytes: self.goal_plan_file_bytes.min(most),
+            kept_goal_plan_files: self.kept_goal_plan_files.min(most),
         }
     }
 }
@@ -2413,6 +2428,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::DOT_TEMPER_FILE_BYTES,
     paths::DOT_TEMPER_REFUSAL_WORDS,
     paths::DOT_TEMPER_REVISION_FILES,
+    paths::GOAL_PLAN_FILE_NAME,
+    paths::GOAL_PLAN_FILE_BYTES,
+    paths::KEPT_GOAL_PLAN_FILES,
 ];
 
 pub fn check_limits(limits: &Limits) -> Result<(), Problem> {
@@ -4657,6 +4675,18 @@ pub mod paths {
     pub const DOT_TEMPER_REVISION_OBSERVED: Path = Path::new("DotTemperRevision.observed");
     pub const DOT_TEMPER_REVISION_REFUSED: Path = Path::new("DotTemperRevision.refused");
     pub const DOT_TEMPER_REVISION_TAIL: Path = Path::new("DotTemperRevision (tail)");
+    pub const GOAL_PLAN_FILE_NAME: Path = Path::new("GoalPlanFile.name");
+    pub const GOAL_PLAN_FILE_BYTES: Path = Path::new("GoalPlanFile.bytes");
+    pub const GOAL_PLAN_FILE_TAIL: Path = Path::new("GoalPlanFile (tail)");
+    pub const KEPT_GOAL_PLAN_FILES: Path = Path::new("KeptGoalPlan.files");
+    pub const KEPT_GOAL_PLAN_LEFT: Path = Path::new("KeptGoalPlan.left");
+    pub const KEPT_GOAL_PLAN_TAIL: Path = Path::new("KeptGoalPlan (tail)");
+    pub const GOAL_PLAN_STATE_TAG: Path = Path::new("GoalPlanState (tag)");
+    pub const GOAL_PLAN_GOAL: Path = Path::new("GoalPlan.goal");
+    pub const GOAL_PLAN_REPOSITORY: Path = Path::new("GoalPlan.repository");
+    pub const GOAL_PLAN_COMMIT: Path = Path::new("GoalPlan.commit");
+    pub const GOAL_PLAN_STATE: Path = Path::new("GoalPlan.state");
+    pub const GOAL_PLAN_TAIL: Path = Path::new("GoalPlan (tail)");
     pub const VALUE_TAG: Path = Path::new("Value (tag)");
     pub const ROW_VALUE: Path = Path::new("Row.value");
     pub const ROW_VERSION: Path = Path::new("Row (version)");
@@ -43680,6 +43710,233 @@ impl Record for DotTemperRevision {
     }
 }
 
+// Type: GoalPlanFile.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct GoalPlanFile {
+    pub name: Box<[u8]>,
+    pub bytes: Box<[u8]>,
+}
+
+// Record: GoalPlanFile.
+impl GoalPlanFile {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, goal_plan_file_name) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, goal_plan_file_bytes) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for GoalPlanFile {
+    type Limits = Limits;
+    const TAIL: Path = paths::GOAL_PLAN_FILE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GoalPlanFile")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GoalPlanFile")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.goal_plan_file_name.min(CEILINGS.goal_plan_file_name) }, &self.name, limits, out, paths::GOAL_PLAN_FILE_NAME)?;
+        field::write(field::Bytes { limit: limits.goal_plan_file_bytes.min(CEILINGS.goal_plan_file_bytes) }, &self.bytes, limits, out, paths::GOAL_PLAN_FILE_BYTES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Bytes { limit: limits.goal_plan_file_name.min(CEILINGS.goal_plan_file_name) }, limits, reader, paths::GOAL_PLAN_FILE_NAME)?,
+            bytes: field::read(field::Bytes { limit: limits.goal_plan_file_bytes.min(CEILINGS.goal_plan_file_bytes) }, limits, reader, paths::GOAL_PLAN_FILE_BYTES)?,
+        })
+    }
+}
+
+// Type: KeptGoalPlan.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct KeptGoalPlan {
+    pub files: Box<[u8]>,
+    pub left: u64,
+}
+
+// Record: KeptGoalPlan.
+impl KeptGoalPlan {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, kept_goal_plan_files) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for KeptGoalPlan {
+    type Limits = Limits;
+    const TAIL: Path = paths::KEPT_GOAL_PLAN_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "KeptGoalPlan")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "KeptGoalPlan")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.kept_goal_plan_files.min(CEILINGS.kept_goal_plan_files) }, &self.files, limits, out, paths::KEPT_GOAL_PLAN_FILES)?;
+        field::write(field::U64, &self.left, limits, out, paths::KEPT_GOAL_PLAN_LEFT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            files: field::read(field::Bytes { limit: limits.kept_goal_plan_files.min(CEILINGS.kept_goal_plan_files) }, limits, reader, paths::KEPT_GOAL_PLAN_FILES)?,
+            left: field::read(field::U64, limits, reader, paths::KEPT_GOAL_PLAN_LEFT)?,
+        })
+    }
+}
+
+// Type: GoalPlanState.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum GoalPlanState {
+    Reading,
+    Kept(KeptGoalPlan),
+}
+
+// Record: GoalPlanState.
+impl GoalPlanState {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("KeptGoalPlan"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 13;
+}
+
+impl Record for GoalPlanState {
+    type Limits = Limits;
+    const TAIL: Path = paths::GOAL_PLAN_STATE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GoalPlanState")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GoalPlanState")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Reading => field::put(out, &[0], paths::GOAL_PLAN_STATE_TAG),
+            Self::Kept(value) => { field::put(out, &[1], paths::GOAL_PLAN_STATE_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::GOAL_PLAN_STATE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Reading),
+            1 => Ok(Self::Kept(KeptGoalPlan::read(limits, reader)?)),
+            2..=u8::MAX => Err(Problem { path: paths::GOAL_PLAN_STATE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: GoalPlan.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct GoalPlan {
+    pub goal: u64,
+    pub repository: Repository,
+    pub commit: [u8; 32],
+    pub state: GoalPlanState,
+}
+
+// Record: GoalPlan.
+impl GoalPlan {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("Repository"),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Named("GoalPlanState"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 59;
+}
+
+impl Record for GoalPlan {
+    type Limits = Limits;
+    const TAIL: Path = paths::GOAL_PLAN_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GoalPlan")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GoalPlan")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.goal, limits, out, paths::GOAL_PLAN_GOAL)?;
+        field::write(field::Nested, &self.repository, limits, out, paths::GOAL_PLAN_REPOSITORY)?;
+        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::GOAL_PLAN_COMMIT)?;
+        field::write(field::Nested, &self.state, limits, out, paths::GOAL_PLAN_STATE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            goal: field::read(field::U64, limits, reader, paths::GOAL_PLAN_GOAL)?,
+            repository: field::read(field::Nested, limits, reader, paths::GOAL_PLAN_REPOSITORY)?,
+            commit: field::read(field::Fixed::<32>, limits, reader, paths::GOAL_PLAN_COMMIT)?,
+            state: field::read(field::Nested, limits, reader, paths::GOAL_PLAN_STATE)?,
+        })
+    }
+}
+
 // Type: Value.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Value {
@@ -43736,6 +43993,7 @@ pub enum Value {
     LimitHold(LimitHold),
     Writes(Writes),
     DotTemperRevision(DotTemperRevision),
+    GoalPlan(GoalPlan),
 }
 
 // Record: Value.
@@ -43800,7 +44058,8 @@ impl Value {
         skein_codec::bounds::Node::Named("LimitHold"),
         skein_codec::bounds::Node::Named("Writes"),
         skein_codec::bounds::Node::Named("DotTemperRevision"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58] },
+        skein_codec::bounds::Node::Named("GoalPlan"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 59] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -43883,6 +44142,7 @@ impl Record for Value {
             Self::LimitHold(value) => { field::put(out, &[50], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::Writes(value) => { field::put(out, &[51], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::DotTemperRevision(value) => { field::put(out, &[52], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::GoalPlan(value) => { field::put(out, &[53], paths::VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -43942,7 +44202,8 @@ impl Record for Value {
             50 => Ok(Self::LimitHold(LimitHold::read(limits, reader)?)),
             51 => Ok(Self::Writes(Writes::read(limits, reader)?)),
             52 => Ok(Self::DotTemperRevision(DotTemperRevision::read(limits, reader)?)),
-            53..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            53 => Ok(Self::GoalPlan(GoalPlan::read(limits, reader)?)),
+            54..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -44222,6 +44483,9 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "GateReport", nodes: GateReport::SHAPE },
     skein_codec::bounds::Declaration { name: "Gating", nodes: Gating::SHAPE },
     skein_codec::bounds::Declaration { name: "GoalFrom", nodes: GoalFrom::SHAPE },
+    skein_codec::bounds::Declaration { name: "GoalPlan", nodes: GoalPlan::SHAPE },
+    skein_codec::bounds::Declaration { name: "GoalPlanFile", nodes: GoalPlanFile::SHAPE },
+    skein_codec::bounds::Declaration { name: "GoalPlanState", nodes: GoalPlanState::SHAPE },
     skein_codec::bounds::Declaration { name: "GoalView", nodes: GoalView::SHAPE },
     skein_codec::bounds::Declaration { name: "HeadBeside", nodes: HeadBeside::SHAPE },
     skein_codec::bounds::Declaration { name: "Held", nodes: Held::SHAPE },
@@ -44292,6 +44556,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Judgement", nodes: Judgement::SHAPE },
     skein_codec::bounds::Declaration { name: "Judging", nodes: Judging::SHAPE },
     skein_codec::bounds::Declaration { name: "KeepAsking", nodes: KeepAsking::SHAPE },
+    skein_codec::bounds::Declaration { name: "KeptGoalPlan", nodes: KeptGoalPlan::SHAPE },
     skein_codec::bounds::Declaration { name: "Kind", nodes: Kind::SHAPE },
     skein_codec::bounds::Declaration { name: "Kinds", nodes: Kinds::SHAPE },
     skein_codec::bounds::Declaration { name: "Landed", nodes: Landed::SHAPE },
@@ -45024,6 +45289,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.dot_temper_file_bytes,
     CEILINGS.dot_temper_refusal_words,
     CEILINGS.dot_temper_revision_files,
+    CEILINGS.goal_plan_file_name,
+    CEILINGS.goal_plan_file_bytes,
+    CEILINGS.kept_goal_plan_files,
 ];
 
 #[must_use]

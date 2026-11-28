@@ -380,6 +380,7 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::Milestone(row) => Key::Milestone(row.task),
         Stored::ProjectFacts(row) => Key::ProjectFacts { project: row.project },
         Stored::DotTemperRevision(row) => Key::DotTemperRevision { project: row.project },
+        Stored::GoalPlan(row) => Key::GoalPlan { goal: row.goal },
         Stored::PersonBrief(row) => Key::PersonBrief { party: row.party, project: row.project },
         Stored::Device(row) => Key::Device { party: row.party, number: row.number },
         Stored::LandedDraft(row) => Key::LandedDraft { repository: row.repository, path: row.path.clone() },
@@ -890,6 +891,17 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             }
             Some(held)
         }
+        Stored::GoalPlan(row) => match &row.state {
+            GoalPlanState::Reading => Some(0),
+            GoalPlanState::Kept { files, .. } => {
+                let mut held =
+                    skein_lib::len_u64(files.len()).checked_mul(u64::try_from(size_of::<GoalPlanFile>()).ok()?)?;
+                for file in files {
+                    held = held.checked_add(bytes(&file.name))?.checked_add(bytes(&file.bytes))?;
+                }
+                Some(held)
+            }
+        },
         Stored::DotTemperRevision(row) => {
             let mut held = match &row.refused {
                 Some(refused) => bytes(&refused.words),

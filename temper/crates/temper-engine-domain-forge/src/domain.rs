@@ -414,6 +414,7 @@ pub struct Domain {
     pub(crate) identities: Map<u16, u32>,
     pub(crate) workflows: crate::workflows::State,
     pub(crate) temper_revisions: crate::temper_revision::State,
+    pub(crate) goal_plans: crate::goal_plan::State,
     pub(crate) capabilities: Map<Token, crate::capabilities::Pending>,
     pub(crate) stopping: bool,
     pub(crate) landing: crate::landing::State,
@@ -1251,6 +1252,7 @@ impl Domain {
             capabilities: Map::with_capacity(l.repositories),
             workflows: crate::workflows::State::new(l),
             temper_revisions: crate::temper_revision::State::new(l),
+            goal_plans: crate::goal_plan::State::new(l.tasks),
             writers,
             identities: credentials,
             stopping: false,
@@ -1337,6 +1339,7 @@ impl Domain {
         self.waiting_release_outcomes.raise(limits.tasks);
         self.change_due.raise(limits.changes.checked_add(limits.tasks).expect("checked task capacity"));
         self.closing.raise(limits.tasks);
+        self.goal_plans.raise(limits.tasks);
         self.holds.raise(limits.holds);
         self.lost.raise(limits.holds);
         self.makings.raise(limits.holds);
@@ -1413,6 +1416,7 @@ impl Domain {
                 ci_news::deadline(self),
                 crate::follows::deadline(self),
                 crate::temper_revision::deadline(self),
+                crate::goal_plan::deadline(self),
                 outage::deadline(self),
                 crate::unmade::deadline(self),
                 crate::landing::read_deadline(self),
@@ -1512,6 +1516,7 @@ impl Domain {
             || self.client.is_ready()
             || read_line::askable(self)
             || crate::temper_revision::ready(self)
+            || crate::goal_plan::ready(self)
     }
 
     fn next_handoff(&self) -> Option<u64> {
@@ -2049,6 +2054,7 @@ pub fn step(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Req
     }
     catching_up::advance(d, env, out);
     catching_up::mark(d, out);
+    crate::goal_plan::save_requested(d, out);
 }
 
 #[expect(clippy::too_many_lines, reason = "one exhaustive connector input dispatcher")]
@@ -2498,6 +2504,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             }
         }
         Event::Unnamed { task } => {
+            if crate::goal_plan::erase(d, task, out) {
+                release::first_write(d);
+            }
             d.closing.branch_waits.remove(&task);
             if d.kept.remove(&task).is_some() {
                 emit(out, Request::Erase { key: Key::Names(task) });
@@ -2837,6 +2846,7 @@ pub fn resume(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     read_afresh_complete(d, env, out);
     catching_up::advance(d, env, out);
     catching_up::mark(d, out);
+    crate::goal_plan::save_requested(d, out);
 }
 
 fn drive(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
@@ -2890,6 +2900,9 @@ fn drive(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     if out.len() == before && out.room() > 0 {
         crate::temper_revision::resume(d, env, out);
     }
+    if out.len() == before && out.room() > 0 {
+        crate::goal_plan::resume(d, env, out);
+    }
 }
 
 /// Expire one client timer.
@@ -2900,6 +2913,7 @@ pub fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     }
     catching_up::advance(d, env, out);
     catching_up::mark(d, out);
+    crate::goal_plan::save_requested(d, out);
 }
 
 fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
@@ -2925,6 +2939,7 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     brief::expire(d, env.now, out);
     crate::follows::fire(d, env.now);
     crate::temper_revision::fire(d, env);
+    crate::goal_plan::fire(d, env.now);
     read_line::prune_makings(d);
     crate::closer::fire(d, env, out);
     release_reads::fire(d, env, out);
@@ -3274,6 +3289,8 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                     ci_read(d, env, owner, result, out);
                 } else if d.temper_revisions.reading(owner) {
                     crate::temper_revision::answered(d, env, owner, result, out);
+                } else if crate::goal_plan::reading(d, owner) {
+                    crate::goal_plan::answered(d, env, result, out);
                 } else if d.workflows.reading(owner) {
                     crate::workflows::answered(d, env, owner, result, out);
                 } else if crate::is_root_read(owner) {
@@ -3387,9 +3404,13 @@ fn outcome_facts(
                         && landed_commit(&row.change.state).is_none()
                     {
                         let owned = row.change.owns_turn;
+                        if row.source.is_some() {
+                            row.source_head = prepared_head::source_at_accepted_head(row);
+                        }
                         row.change.owns_turn = false;
                         row.change.state = change::State::Landed { merge: commit, since: env.wall };
                         let mut saved = row.clone();
+                        crate::goal_plan::landed(d, &saved);
                         let mut event = crate::change_history::step(d, &saved, crate::history::What::Landed);
                         event.head = Some(commit);
                         crate::change_history::write(d, env.wall, &mut saved, event, out);
@@ -7174,6 +7195,11 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
                     && let Some(commit) = landed_commit(&row.change.state)
                 {
                     reds::landed(d, &env.limits, &row, out);
+                    // A turn already asked for the record when it handed the landed prefix.
+                    match facts.ask {
+                        Some(change::Handed { ask: change::Ask::Landed { .. }, .. }) => {}
+                        Some(_) | None => crate::goal_plan::landed(d, &row),
+                    }
                     crate::landing_log::landed(d, env.wall, commit, row.task, Box::new([]), out);
                 }
                 if !prior.owns_turn && in_queue(&prior.state) && !in_queue(&row.change.state) {
@@ -11238,6 +11264,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
         Stored::PersonBrief(row) => {
             d.person_briefs.insert((row.party, row.project), row).expect("restored person brief room checked");
         }
+        Stored::GoalPlan(row) => d.goal_plans.restore(row),
         Stored::DotTemperRevision(row) => {
             d.temper_revisions.rows.insert(row.project, row).expect("restored revision room checked");
         }
@@ -12268,6 +12295,13 @@ impl Domain {
                 for (_, row) in &self.red_passes {
                     if need == (Need::Task { task: row.change, retired: None }) {
                         return Key::RedPass { change: row.change, key: row.key.clone() };
+                    }
+                }
+            }
+            RecordKind::GoalPlan => {
+                for (_, row) in &self.goal_plans.rows {
+                    if need.repository(row.repository) || need.task(row.goal, None) {
+                        return Key::GoalPlan { goal: row.goal };
                     }
                 }
             }

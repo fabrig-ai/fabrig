@@ -2062,6 +2062,32 @@ pub struct DotTemperRefusal {
     pub words: Box<[u8]>,
 }
 
+/// The snapshot of a goal's plan (temper/docs/design/domain/forge/goal-plan.md, 7).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct GoalPlan {
+    pub goal: u64,
+    pub repository: skein_forge::api::Repository,
+    pub commit: skein_forge::api::Commit,
+    pub state: GoalPlanState,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum GoalPlanState {
+    Reading,
+    Kept { files: Box<[GoalPlanFile]>, left: u64 },
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct GoalPlanFile {
+    pub name: Box<[u8]>,
+    pub bytes: Box<[u8]>,
+}
+
+pub const GOAL_PLAN_FILES: u32 = 32;
+pub const GOAL_PLAN_NAME_BYTES: u32 = 128;
+pub const GOAL_PLAN_FILE_BYTES: u32 = 65_536;
+pub const GOAL_PLAN_TOTAL_BYTES: u32 = 262_144;
+
 /// The connector's durable records, wrapped by the root store.
 #[expect(clippy::large_enum_variant, reason = "the durable change row keeps role choices and merge-job state inline")]
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -2160,6 +2186,7 @@ pub enum Stored {
     },
     ProjectFacts(crate::ProjectFacts),
     DotTemperRevision(DotTemperRevision),
+    GoalPlan(GoalPlan),
     PersonBrief(crate::PersonBrief),
     Looked(crate::Looked),
     Away(crate::Away),
@@ -2274,6 +2301,7 @@ pub enum Key {
     Writes(Name),
     // Store family 53 follows Writes in the startup walk.
     DotTemperRevision { project: u32 },
+    GoalPlan { goal: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },

@@ -203,6 +203,10 @@ impl Reconciliation {
                 | crate::ApplicationOutcome::OpenRefused(_)
                 | crate::ApplicationOutcome::MakeRefused(_) => Ok(()),
             },
+            Stored::GoalPlan(row) => {
+                self.repository(RecordKind::GoalPlan, row.repository)?;
+                self.task(RecordKind::GoalPlan, row.goal, None)
+            }
             Stored::Red(row) => self.task(RecordKind::Red, row.goal, None),
             Stored::RedPass(row) => self.task(RecordKind::RedPass, row.change, None),
             Stored::Writer(row) => self.need(RecordKind::Writer, Need::Forge(row.forge)),

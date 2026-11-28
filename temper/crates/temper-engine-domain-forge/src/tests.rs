@@ -35,6 +35,7 @@ pub(crate) mod fixtures;
 mod flight;
 pub(crate) mod follow_check;
 mod goal_branch;
+mod goal_plan;
 mod goal_start;
 mod held_branch;
 mod history;

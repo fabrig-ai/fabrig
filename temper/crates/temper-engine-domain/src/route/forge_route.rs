@@ -2681,7 +2681,7 @@ fn change_member(
     }
     let base = change_destination(domain, env, task, &repository, change)?;
     change_repairs(domain, env, change, &repository, &base)?;
-    let origin = ChangeOrigin { authority: context.authority.clone(), tasks_left: context.tasks_left, source: None };
+    let origin = ChangeOrigin::plain(context.authority.clone(), context.tasks_left);
     match chat_change(domain, env, &origin, change, &repository, base, branch, spend) {
         Ok(member) => Ok(member),
         Err(refusal) => match refusal {
@@ -2928,18 +2928,29 @@ fn landing_on_source(
 
 /// One builder's authority before the change takes its slot and level
 /// (temper/docs/design/domain/forge/change/opened.md, 3).
-pub(super) struct ChangeOrigin {
+#[derive(Debug)]
+pub struct ChangeOrigin {
     pub(super) authority: tasks::Authority,
     pub(super) tasks_left: u32,
     pub(super) source: Option<OpenedSource>,
 }
+impl ChangeOrigin {
+    /// Terms of an ordinary delegation, with no draft source attached.
+    #[must_use]
+    pub const fn plain(authority: tasks::Authority, tasks_left: u32) -> Self {
+        Self { authority, tasks_left, source: None }
+    }
+}
+
+#[derive(Debug)]
 pub(super) struct OpenedSource {
     pub(super) title: Box<[u8]>,
     pub(super) parameter: Box<[u8]>,
 }
 
+/// Why a change delegation could not be built.
 #[derive(Debug)]
-pub(super) enum ChangeBuildRefused {
+pub enum ChangeBuildRefused {
     Task(tasks::Refusal),
     Speed { model: u8, speed: skein_lib::Name<32> },
 }
@@ -3031,12 +3042,8 @@ pub(super) fn chat_change(
 }
 
 /// A goal's prepared landing delegate (temper/docs/design/domain/forge/contracts.md, 2).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the closer's prepared-landing selection joins this builder separately")
-)]
 #[expect(clippy::too_many_arguments, reason = "the resolved source and landing accompany the admitted change context")]
-pub(super) fn prepared_change(
+pub fn prepared_change(
     domain: &Domain,
     env: &Env<Limits>,
     origin: &ChangeOrigin,
