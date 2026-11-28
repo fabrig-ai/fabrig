@@ -51,12 +51,27 @@ fn wait_home(world: &mut World) {
     panic!("home wasn't read: {:?}", world.root.project_temper_revision(PROJECT));
 }
 
-fn publish(world: &mut World, files: &[(&[u8], &[u8])], refused: bool) -> forge_top::DotTemperRevision {
+fn put_files(world: &mut World, files: &[(&[u8], &[u8])]) -> u64 {
     let mut tip = world.fake.branch(b"org/repo", b"main").expect("home main");
     for (path, bytes) in files {
         tip = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", path, bytes, 7)
             .expect("publish a method file");
     }
+    tip
+}
+
+fn method_world(mut world: World, files: &[(&[u8], &[u8])]) -> World {
+    // These stories start with an existing method. Read it through real
+    // adoption, without booting once against an empty home just for setup.
+    let tip = put_files(&mut world, files);
+    let world = adopted(world);
+    let revision = world.root.project_temper_revision(PROJECT).expect("adopted method");
+    assert_eq!(revision.commit, Some(translate::commit(tip)));
+    world
+}
+
+fn publish(world: &mut World, files: &[(&[u8], &[u8])], refused: bool) -> forge_top::DotTemperRevision {
+    let tip = put_files(world, files);
     let commit = translate::commit(tip);
     // A restart reads the home even when no branch watch has seen its previous tip.
     world.crash_restart(tip);
@@ -73,20 +88,18 @@ fn publish(world: &mut World, files: &[(&[u8], &[u8])], refused: bool) -> forge_
     panic!("revision wasn't read at {tip}: {:?}", world.root.project_temper_revision(PROJECT));
 }
 
-fn install(world: &mut World) -> forge_top::DotTemperRevision {
-    publish(
-        world,
-        &[
-            (WAY_FILE, OFFER),
-            (CHARTER, CHARTER_WORDS),
-            (b".temper/ways/talk.toml", TALK),
-            (b".temper/ways/give.toml", GIVE),
-            (b".temper/ways/grind.toml", GOAL),
-            (b".temper/ways/deliver.toml", GOAL),
-            (b".temper/ways/gather.toml", GATHER),
-        ],
-        false,
-    )
+const METHOD: &[(&[u8], &[u8])] = &[
+    (WAY_FILE, OFFER),
+    (CHARTER, CHARTER_WORDS),
+    (b".temper/ways/talk.toml", TALK),
+    (b".temper/ways/give.toml", GIVE),
+    (b".temper/ways/grind.toml", GOAL),
+    (b".temper/ways/deliver.toml", GOAL),
+    (b".temper/ways/gather.toml", GATHER),
+];
+
+fn installed() -> World {
+    method_world(unadopted(), METHOD)
 }
 
 fn call(command: Command, way: Option<&[u8]>) -> StartWork {
@@ -163,11 +176,11 @@ fn ways(world: &mut World) -> engine::WorkWays {
 
 #[test]
 fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
-    let mut world = world();
-    let revision = install(&mut world);
+    let mut world = installed();
+    let revision = world.root.project_temper_revision(PROJECT).expect("adopted method").number;
     let own = ways(&mut world);
     let WorkWaysState::Own { revision: listed, source } = own.state else { panic!("{own:?}") };
-    assert_eq!(listed, revision.number);
+    assert_eq!(listed, revision);
     assert!(source.starts_with(b"org/repo at "));
     let mut gather = 0;
     for (key, command, name, recipe, marked) in [
@@ -229,12 +242,6 @@ fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
     world.oracle_settle();
 }
 
-fn dependency_world() -> World {
-    let mut world = world();
-    install(&mut world);
-    world
-}
-
 fn prerequisite(world: &mut World, key: u8) -> u64 {
     const OWNER: u64 = 1; // The first person in the world, signed in by adoption.
     // A person can report or fail a prerequisite without provisioning an agent run.
@@ -256,7 +263,7 @@ fn end_dependency(world: &mut World, key: u8, task: u64, result: people::PersonR
 
 #[test]
 fn work_starts_keep_after_order_once_and_wait_only_on_live_tasks() {
-    let mut world = dependency_world();
+    let mut world = installed();
     let live = prerequisite(&mut world, 151);
     let done = prerequisite(&mut world, 152);
     end_dependency(&mut world, 153, done, people::PersonResult::Report { words: b"Done".as_slice().into() });
@@ -271,7 +278,7 @@ fn work_starts_keep_after_order_once_and_wait_only_on_live_tasks() {
 
 #[test]
 fn work_starts_return_jigs_words_for_ended_dependencies() {
-    let mut world = dependency_world();
+    let mut world = installed();
     let failed = prerequisite(&mut world, 151);
     end_dependency(&mut world, 152, failed, people::PersonResult::Failure { reason: b"No report".as_slice().into() });
     let cancelled = prerequisite(&mut world, 153);
@@ -290,16 +297,14 @@ const EARLIER: Wall = Wall::from_nanos(Duration::from_secs(30).as_nanos());
 
 #[test]
 fn work_starts_take_the_requested_absolute_or_no_deadline() {
-    let mut world = world();
     let goal_with_span = [GOAL, b"deadline = 60\n"].concat();
-    publish(
-        &mut world,
+    let mut world = method_world(
+        unadopted(),
         &[
             (WAY_FILE, b"offer = ['deliver']\n"),
             (CHARTER, CHARTER_WORDS),
             (b".temper/ways/deliver.toml", &goal_with_span),
         ],
-        false,
     );
     let span = Duration::from_secs(30);
     for (key, deadline, wall, from_creation) in [
@@ -325,8 +330,7 @@ fn work_starts_remain_subject_to_jigs_deadline_ceiling() {
     for role in &mut policy.roles {
         role.authority.budget.deadline = Some(CEILING);
     }
-    let mut world = adopted(unadopted_with(&defaults));
-    install(&mut world);
+    let mut world = method_world(unadopted_with(&defaults), METHOD);
     let mut request = call(Command::Goal, None);
     request.values.deadline = Some(WorkDeadline::At(CEILING));
     started(start(&mut world, 151, request.clone()), b"deliver");
@@ -342,7 +346,7 @@ fn work_starts_remain_subject_to_jigs_deadline_ceiling() {
 
 #[test]
 fn a_milestones_later_goal_does_not_take_start_overrides() {
-    let mut world = dependency_world();
+    let mut world = installed();
     let live = prerequisite(&mut world, 151);
     let mut milestone = call(Command::Milestone, Some(b"gather"));
     milestone.values.budget = Some(tasks::TemplateBudget::Amount(400));
@@ -397,8 +401,8 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
 
 #[test]
 fn work_refusals_order_offer_fit_resolution_signers_and_admission() {
-    let mut world = world();
-    let revision = install(&mut world);
+    let mut world = installed();
+    let revision = world.root.project_temper_revision(PROJECT).expect("adopted method").number;
     let mut request = call(Command::Change, Some(b"missing"));
     request.values.budget = Some(tasks::TemplateBudget::Amount(u64::MAX));
     request.values.approvals =
@@ -414,9 +418,9 @@ fn work_refusals_order_offer_fit_resolution_signers_and_admission() {
     assert!(matches!(start(&mut world, 155, request), ApplicationAnswer::Adopt(ApplicationOutcome::CoreRefused(_))));
 
     let refused_revision = publish(&mut world, &[(WAY_FILE, b"format = 99\noffer = ['talk']\n")], true);
-    assert_eq!(refused_revision.number, revision.number);
+    assert_eq!(refused_revision.number, revision);
     let listed = ways(&mut world);
-    assert!(matches!(listed.state, WorkWaysState::Own { revision: listed, .. } if listed == revision.number));
+    assert!(matches!(listed.state, WorkWaysState::Own { revision: listed, .. } if listed == revision));
     assert_eq!(listed.refused, refused_revision.refused.map(|refusal| refusal.words));
     started(start(&mut world, 156, call(Command::Chat, Some(b"talk"))), b"talk");
     let mut world = approval_identity::approval_identity_world(world, false, true, false, true);
@@ -466,8 +470,8 @@ fn work_with_a_home_waits_for_its_first_good_read_and_not_an_old_home() {
 
 #[test]
 fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart() {
-    let mut world = world();
-    let first = install(&mut world);
+    let mut world = installed();
+    let first = world.root.project_temper_revision(PROJECT).expect("adopted method").clone();
     let mut request = call(Command::Change, Some(b"give"));
     request.values.ci = Some(false);
     request.values.up_to_date = Some(true);
