@@ -244,7 +244,11 @@ The texts a work's recipes keep for temper (`../domain/ways/README.md`,
 back by the same reader to the same values:
 
 - **A classes table:** a `[reaches]` table (5) written whole, each of
-  the seven kinds at its class, then each narrow item in order.
+  the seven kinds at its class, then each narrow item in order. Its
+  narrow items run to kind 8's bound of items, 20, not a way's 13: a
+  work whose classes are kind 8's takes its narrow items whole, and the
+  seven kinds' rows sit beside them. The table is the work's alone,
+  never sent or stored as a project's classes.
 - **A change text,** what a change of the work, or a branch's landing,
   takes from its recipe: TOML holding
   - `into`, as 4.1, and `questions`;
