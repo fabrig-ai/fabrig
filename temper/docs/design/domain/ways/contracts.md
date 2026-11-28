@@ -102,7 +102,10 @@ From `jig/docs/design/domain/tasks/recipes.md`.
   `recipe: Option<Name>`; the root's record keeps its `Recipes`.
 - **The move:** a core input `Event::MoveRecipes { root: u64, recipes:
   Box<Recipes> }` from the application, answered with the taken
-  revision or `MoveRefusal { Stale, Unknown, Missing(Name) }`.
+  revision or `MoveRefusal { Stale, Unknown, Missing(Name),
+  Invalid(fault) }`, `Invalid` carrying the same named fault the root's
+  creation refuses with (`jig/docs/design/domain/tasks/recipes.md`, 2
+  and 5).
 - **Reads:** `Domain::work(task) -> Option<&Recipes>`, the recipes of the
   work a task belongs to, for the application's root; the task read's
   `work` and `recipe`.

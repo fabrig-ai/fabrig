@@ -119,8 +119,10 @@ Each recipe:
   in one input naming the work's root.
 - **Refused** where a live task of the work records a recipe the new
   recipes lack, naming it, or where the root's own recipe is gone; a
-  revision not above the work's is refused as stale. Neither changes
-  anything.
+  revision not above the work's is refused as stale; new recipes that
+  fail 2's checks, the root's own recipe aside, are refused as invalid,
+  naming the recipe and what fails, as at the root's creation. None
+  changes anything.
 - **What moves:** tasks made afterwards take the new recipes and set;
   `at_most` counts the children made from a recipe of the same name
   before and after. Tasks already made keep their records, words and
@@ -180,7 +182,8 @@ says.
   none; a procedure's child with none; each path of 4, a batch refused
   whole.
 - **Moved:** a move taken; one refused for a live task's missing recipe,
-  and one stale.
+  one stale, and one invalid (an edge to a recipe it lacks; more than 8
+  recipes).
 - **Charters:** a work's tasks binding from its starting set after the
   project's newest moved; a project's charter by a name no deployment
   charter has; a composed charter.
