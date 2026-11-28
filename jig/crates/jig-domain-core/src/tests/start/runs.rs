@@ -220,7 +220,13 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
             tasks::Reasons::ALL,
             None,
             None,
-            crate::ClaimedRun::Agent { assignment, saved: context.saved, version, kinds: fleet::Kinds::Workers },
+            crate::ClaimedRun::Agent {
+                assignment,
+                saved: context.saved,
+                unrendered: Box::new([]),
+                version,
+                kinds: fleet::Kinds::Workers,
+            },
         );
         core.brief_workspaces
             .insert(

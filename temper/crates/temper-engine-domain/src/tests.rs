@@ -890,6 +890,7 @@ fn a_conversations_prepared_text_ask_reaches_its_assignment() {
         task: fixture.task,
         attempt: fixture.attempt,
         run: core::ClaimedRun::Agent {
+            unrendered: Box::new([]),
             assignment: Box::new(core::Assignment {
                 task: fixture.task,
                 attempt: fixture.attempt,

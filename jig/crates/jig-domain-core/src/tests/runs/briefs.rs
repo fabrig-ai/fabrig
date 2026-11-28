@@ -486,6 +486,24 @@ fn with_no_planner_the_notes_answer_prepares_the_run() {
 }
 
 #[test]
+fn a_replacement_claim_keeps_a_call_decision_without_a_rendered_answer() {
+    let (mut engine, env) = agent(&[], 6);
+    let core = engine.core_mut();
+    let previous = fresh(&mut core.counters, Family::Run).unwrap();
+    let key = CallKey { task: TASK, attempt: previous, completion: 2, position: 1 };
+    let part = CallPart::Effect { connector: SERVING, entry: 1, deadline: Wall::EPOCH, outcome: None };
+    core.call_parts.insert(key, part.clone()).unwrap();
+
+    let out = finish_index(&mut engine, &env, TASK);
+    let runs = claimed(&out);
+    let [run] = runs.as_slice() else { panic!("one held claim: {out:?}") };
+    assert!(run.attempt > previous);
+    let ClaimedRun::Agent { assignment, unrendered, .. } = &run.run else { panic!("agent") };
+    assert!(assignment.answered.is_empty(), "no host-rendered answer is durable yet");
+    assert_eq!(unrendered.as_ref(), [(key, part)], "the original call can be answered without making it again");
+}
+
+#[test]
 fn the_last_size_prepares_the_run_with_the_placed_order() {
     let (mut engine, env) = agent(&[SERVING], 6);
     finish_index(&mut engine, &env, TASK);

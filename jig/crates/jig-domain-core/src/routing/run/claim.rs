@@ -214,9 +214,10 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Request>) {
     out.push(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone())))));
     let _attempt = core.preparation_attempts.remove(&task);
     let workspace = core.brief_workspaces.remove(&task).expect("claimed workspace").parts;
-    if let ClaimedRun::Agent { assignment, .. } = &mut run {
+    if let ClaimedRun::Agent { assignment, unrendered, .. } = &mut run {
         assignment.brief = super::briefs::take_complete(core, task);
         assignment.answered = core.settled_calls(task, attempt);
+        *unrendered = core.unrendered_calls(task, attempt);
     }
     for part in &workspace {
         out.push(connector_ask(

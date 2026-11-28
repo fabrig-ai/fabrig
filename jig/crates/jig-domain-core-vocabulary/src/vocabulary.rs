@@ -109,6 +109,8 @@ pub enum ClaimedRun {
     Agent {
         assignment: Box<Assignment>,
         saved: Box<[tasks::SavedResource]>,
+        /// Prior call decisions whose host answers have not been rendered and kept.
+        unrendered: Box<[(CallKey, CallPart)]>,
         kinds: fleet::Kinds,
         version: fleet::Version,
     },

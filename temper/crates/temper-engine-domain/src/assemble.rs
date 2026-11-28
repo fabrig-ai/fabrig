@@ -18,20 +18,17 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> hub::Even
     let core::Claimed { task, attempt, workspace, run } = claimed;
     let (workspace, workstream) = take_workspace(domain, task, &workspace);
     match run {
-        core::ClaimedRun::Agent { mut assignment, saved, kinds, version } => {
+        core::ClaimedRun::Agent { mut assignment, saved, unrendered, kinds, version } => {
             for body in &assignment.transcript {
                 domain.hold_bytes(skein_lib::len_u64(body.len()));
             }
             for part in &assignment.parts {
                 domain.hold_bytes(skein_lib::len_u64(part.body.len()));
             }
-            let mut records = List::with_capacity(domain.limits.call_records);
-            for row in &assignment.answered {
-                if let Some(answer) = crate::route::call_answer(domain, row.key) {
-                    records
-                        .push(crate::CallRecord { key: row.key, answer, settled: Some(row.call.clone()) })
-                        .expect("retained call bound");
-                }
+            let mut records = List::with_capacity(u32::try_from(unrendered.len()).expect("retained call bound"));
+            for (key, part) in unrendered {
+                let answer = forge_route::effect_answer(domain, key, &part);
+                records.push(crate::CallRecord { key, answer, settled: None }).expect("retained call bound");
             }
             let brief = ::core::mem::replace(&mut assignment.brief, Box::new([]));
             let application_parts = crate::boundary::AssignmentParts {

@@ -121,6 +121,7 @@ fn prepared_sections_are_counted_until_the_assignment_is_dropped() {
         task: fixture.task,
         attempt: fixture.attempt,
         run: core::ClaimedRun::Agent {
+            unrendered: Box::new([]),
             assignment: Box::new(core::Assignment {
                 task: fixture.task,
                 attempt: fixture.attempt,

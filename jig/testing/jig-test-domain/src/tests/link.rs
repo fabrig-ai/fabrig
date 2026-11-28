@@ -254,6 +254,7 @@ fn prepare_brief_assignment(
             attempt: fixture.attempt,
             workspace: Box::new([]),
             run: core::ClaimedRun::Agent {
+                unrendered: Box::new([]),
                 assignment: Box::new(fixture),
                 saved: Box::new([]),
                 kinds: fleet::Kinds::Workers,
