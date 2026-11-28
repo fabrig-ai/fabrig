@@ -1359,7 +1359,7 @@ impl Domain {
         self.release_reads.raise(limits.tasks);
         self.waiting_release_outcomes.raise(limits.tasks);
         self.change_due.raise(limits.changes.checked_add(limits.tasks).expect("checked task capacity"));
-        self.closing.raise(limits.tasks);
+        self.closing.raise(limits.tasks, limits.repositories);
         self.goal_plans.raise(limits.tasks);
         self.holds.raise(limits.holds);
         self.lost.raise(limits.holds);

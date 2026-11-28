@@ -142,11 +142,8 @@ pub(crate) fn guards(row: &ChangeRow, repository: &Repository) -> bool {
 
 fn goal_owner(d: &Domain, row: &ChangeRow) -> Option<u64> {
     let name = crate::tiers::name(row.repository, row.writing_branch());
-    if d.dot_goal(&name) != DotGoal::Goal {
-        return None;
-    }
     let hold = d.hold(&name)?;
-    (hold.task != row.task).then_some(hold.task)
+    (hold.dot_goal == DotGoal::Goal && hold.task != row.task).then_some(hold.task)
 }
 
 pub(crate) fn covers_goal(d: &Domain, row: &ChangeRow, repository: &Repository) -> bool {
@@ -186,13 +183,11 @@ pub(super) fn needs_probe(d: &Domain, row: &ChangeRow, step: &PendingStep, decis
     if step.temper_dir.started || step.woken {
         return false;
     }
-    let goal = goal_owner(d, row).is_some();
     let landing = if let change::Decision::Effect(change::Effect::Merge { .. }) = decision {
         !d.landing.held
     } else if let change::Decision::Ready = decision {
         row.change.way == change::Way::Turn
     } else if let change::Decision::Wait { .. } = decision
-        && goal
         && row.change.way == change::Way::Turn
         && let change::State::Ready { .. } = row.change.state
     {
@@ -203,7 +198,7 @@ pub(super) fn needs_probe(d: &Domain, row: &ChangeRow, step: &PendingStep, decis
     ) = decision
         && let change::State::First { .. } = row.change.state
     {
-        goal
+        goal_owner(d, row).is_some()
     } else {
         false
     };
@@ -215,7 +210,7 @@ pub(super) fn needs_probe(d: &Domain, row: &ChangeRow, step: &PendingStep, decis
     let Some(pair) = Pair::at(step) else { return false };
     // A complete probe can establish the step's default, Uncovered, for
     // a non-goal pair without method. A goal still needs a joint pass.
-    if !goal && no_method(d, row.task, pair.head, pair.base) {
+    if no_method(d, row.task, pair.head, pair.base) && goal_owner(d, row).is_none() {
         return false;
     }
     if let Some(repository) = d.repository(row.repository) { can_check(d, row, repository, step) } else { false }
@@ -302,7 +297,7 @@ pub(super) fn probe_answered(
             } else if probed.pair.head == probed.pair.base {
                 probed.goal = Some(GoalPair { head: holds, base: holds });
             } else {
-                probe_goal(d, env, owner, pending, probed, Some(holds), out);
+                goal_part(d, env, owner, pending, probed, Some(holds), out);
                 return;
             }
             keep_probe(d, env, owner, pending, probed, out);
@@ -323,21 +318,39 @@ fn probed_temper(
         probed.goal = None;
     } else if probed.goal.is_none() {
         d.temper_dir_probes.insert(pending.task, probed).expect("one probe per live change");
-        probe_goal(d, env, owner, pending, probed, None, out);
+        goal_part(d, env, owner, pending, probed, None, out);
         return;
     }
     keep_probe(d, env, owner, pending, probed, out);
 }
 
-fn probe_goal(
+fn goal_part(
     d: &mut Domain,
     env: &Env<Limits>,
     owner: Token,
     mut pending: PendingStep,
-    probed: Probed,
+    mut probed: Probed,
     head: Option<bool>,
     out: &mut Queue<Request>,
 ) {
+    let Some(row) = d.changes.get(&pending.task) else { return };
+    let repository = row.repository;
+    let head = match head {
+        Some(head) => Some(head),
+        None => crate::closer::goal_root(d, repository, probed.pair.head),
+    };
+    if let Some(head) = head {
+        let base = if probed.pair.head == probed.pair.base {
+            Some(head)
+        } else {
+            crate::closer::goal_root(d, repository, probed.pair.base)
+        };
+        if let Some(base) = base {
+            probed.goal = Some(GoalPair { head, base });
+            keep_probe(d, env, owner, pending, probed, out);
+            return;
+        }
+    }
     let commit = if head.is_some() { probed.pair.base } else { probed.pair.head };
     pending.temper_dir.probe = Some(Box::new(Probe::Goal { probed, head }));
     ask(

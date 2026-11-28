@@ -121,6 +121,9 @@ pub fn keep(d: &mut Domain, goal: u64, repository: Repository, commit: Commit) {
 }
 
 pub(crate) fn save_requested(d: &mut Domain, out: &mut Queue<Request>) {
+    if d.goal_plans.unsaved.is_empty() {
+        return;
+    }
     for _ in 0..d.goal_plans.unsaved.len() {
         let goal = *d.goal_plans.unsaved.iter().next().expect("counted new plans");
         d.goal_plans.unsaved.remove(&goal);
@@ -172,7 +175,11 @@ pub(crate) fn erase_repository(d: &mut Domain, repository: Repository, out: &mut
 }
 
 fn next(d: &Domain) -> Option<u64> {
-    if d.goal_plans.flight.is_some() || !d.fresh_reads_in() || !d.room_for_revision_read() {
+    if d.goal_plans.pending.is_empty()
+        || d.goal_plans.flight.is_some()
+        || !d.fresh_reads_in()
+        || !d.room_for_revision_read()
+    {
         return None;
     }
     for (goal, pending) in &d.goal_plans.pending {
@@ -268,6 +275,9 @@ fn take(pending: &mut Pending, commit: Commit, result: Result<Answer, Error>) ->
 }
 
 pub(crate) fn fire(d: &mut Domain, now: Time) {
+    if d.goal_plans.pending.is_empty() {
+        return;
+    }
     let mut due = List::with_capacity(d.goal_plans.pending.len());
     for (goal, pending) in &d.goal_plans.pending {
         if let Some(at) = pending.wait
@@ -282,6 +292,9 @@ pub(crate) fn fire(d: &mut Domain, now: Time) {
 }
 
 pub(crate) fn deadline(d: &Domain) -> Option<Time> {
+    if d.goal_plans.pending.is_empty() {
+        return None;
+    }
     let mut next: Option<Time> = None;
     for (_, pending) in &d.goal_plans.pending {
         if let Some(at) = pending.wait {

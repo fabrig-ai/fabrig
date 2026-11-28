@@ -364,6 +364,28 @@ fn only_a_whole_plan_diff_skips_the_landing() {
 }
 
 #[test]
+fn a_closes_goal_observations_apply_only_to_the_pinned_commits() {
+    const UNSEEN: skein_forge::api::Commit = [0xff; 32];
+    let mut d = with_plan_hold(DotGoal::Goal);
+    not_contained(&mut d, STEP);
+    reply_to(&mut d, Read::Compare { before: fixtures::BASE, after: fixtures::HEAD }, Ok(comparison(&[b"code.rs"], 1)));
+    reply_to(&mut d, goal_listing(fixtures::HEAD), Err(Error::Missing));
+    reply_to(
+        &mut d,
+        goal_listing(fixtures::BASE),
+        Ok(Answer::File {
+            head: fixtures::BASE,
+            path: b".goal".as_slice().into(),
+            bytes: Box::new([]),
+            truncated: false,
+        }),
+    );
+    for (commit, present) in [(fixtures::HEAD, Some(false)), (fixtures::BASE, Some(true)), (UNSEEN, None)] {
+        assert_eq!(crate::closer::goal_root(&d, REPO, commit), present, "root of {commit:?}");
+    }
+}
+
+#[test]
 fn goal_reads_retry_at_the_same_backoff_as_containment() {
     const RETRY_SECONDS: [u64; 7] = [1, 2, 4, 8, 16, 30, 30];
     let compare = Read::Compare { before: fixtures::BASE, after: fixtures::HEAD };

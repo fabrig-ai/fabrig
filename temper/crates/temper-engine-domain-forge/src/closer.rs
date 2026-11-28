@@ -16,6 +16,7 @@ pub(crate) struct State {
     checked: Map<u64, (u64, Result<LandingCheck, Error>)>,
     backoffs: Map<u64, Duration>,
     pub(crate) progress: Map<u64, Progress>,
+    roots: Option<Box<Map<Repository, Roots>>>,
 }
 #[derive(Hash, Debug)]
 pub(crate) struct Progress {
@@ -65,7 +66,7 @@ enum Stage {
     Compare { tips: Tips, before: Commit },
     PriorContains { tips: Tips, source: Commit },
     ListHead(Tips),
-    ListBase { base: Commit, head: dot_goal::Probe },
+    ListBase { tips: Tips, head: dot_goal::Probe },
 }
 
 #[derive(Clone, Copy, Hash, Debug)]
@@ -74,13 +75,20 @@ struct Tips {
     base: Commit,
 }
 
+#[derive(Hash, Debug)]
+struct Roots {
+    tips: Tips,
+    head: bool,
+    base: bool,
+}
+
 #[derive(Clone, Copy, Hash, Debug)]
 struct Coverage {
     source: Commit,
     merge: Commit,
 }
 impl State {
-    pub(crate) fn raise(&mut self, tasks: u32) {
+    pub(crate) fn raise(&mut self, tasks: u32, repositories: u32) {
         self.rows.raise(tasks);
         self.reads.raise(tasks);
         self.selection_reads.raise(tasks);
@@ -88,6 +96,9 @@ impl State {
         self.checked.raise(tasks);
         self.backoffs.raise(tasks);
         self.progress.raise(tasks);
+        if let Some(roots) = &mut self.roots {
+            roots.raise(repositories);
+        }
     }
     pub(crate) fn new(tasks: u32) -> Self {
         Self {
@@ -98,6 +109,7 @@ impl State {
             checked: Map::with_capacity(tasks),
             backoffs: Map::with_capacity(tasks),
             progress: Map::with_capacity(tasks),
+            roots: None,
         }
     }
 }
@@ -387,15 +399,17 @@ pub(crate) fn answered(
                 unknown(d, env, reading, refused, out);
                 return;
             };
-            reading.stage = Stage::ListBase { base: tips.base, head };
+            reading.stage = Stage::ListBase { tips, head };
             reading.read = listing_words(tips.base);
             dot_goal::read_bounded(tips.base, env.limits.client.answer_bytes)
         }
-        Stage::ListBase { base, head } => {
-            let Some(base) = dot_goal::result(base, &result) else {
+        Stage::ListBase { tips, head } => {
+            let Some(base) = dot_goal::result(tips.base, &result) else {
                 unknown(d, env, reading, refused, out);
                 return;
             };
+            let roots = Roots { tips, head: head != dot_goal::Probe::None, base: base != dot_goal::Probe::None };
+            remember_roots(d, reading.repository, roots);
             let checked = match head {
                 dot_goal::Probe::Holds { files, others } => LandingCheck::Prepared { files, others },
                 dot_goal::Probe::None => match base {
@@ -408,6 +422,31 @@ pub(crate) fn answered(
         }
     };
     ask(d, env, owner, reading, next, out);
+}
+
+fn remember_roots(d: &mut Domain, repository: Repository, roots: Roots) {
+    if d.closing.roots.is_none() {
+        d.closing.roots = Some(Box::new(Map::with_capacity(d.repositories.capacity())));
+    }
+    d.closing
+        .roots
+        .as_mut()
+        .expect("the first pair initializes the table")
+        .insert(repository, roots)
+        .expect("one pinned pair per adopted repository");
+}
+
+/// Reuse a decisive close probe only at the exact repository and commit that answered it.
+/// Closing still reads both tips afresh, and a restart keeps neither observation.
+pub(crate) fn goal_root(d: &Domain, repository: Repository, commit: Commit) -> Option<bool> {
+    let roots = d.closing.roots.as_ref()?.get(&repository)?;
+    if roots.tips.head == commit {
+        Some(roots.head)
+    } else if roots.tips.base == commit {
+        Some(roots.base)
+    } else {
+        None
+    }
 }
 
 fn only_plan(files: &[Box<[u8]>]) -> bool {
@@ -570,6 +609,9 @@ pub(crate) fn selection_answered(
 }
 
 pub(crate) fn release_repository(d: &mut Domain, repository: Repository) {
+    if let Some(roots) = &mut d.closing.roots {
+        roots.remove(&repository);
+    }
     let mut tasks = List::with_capacity(d.closing.branch_waits.len());
     for (task, name) in &d.closing.branch_waits {
         if name.forge == repository.forge && name.repository == repository.repository {
