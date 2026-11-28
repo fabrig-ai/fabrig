@@ -103,6 +103,8 @@ Documents:
 - `queues.md`: landing queues.
 - `branches.md`: task branches and held resources.
 - `branches-closer.md`: the goal closer's close, land and report steps.
+- `goal-plan.md`: a goal's own plan in `.goal/`: whose it is, its delivery, the prepared landing head that leaves it out, its check and its record.
+- `contracts.md`: the shapes a running goal's changes share, until its last change deletes it.
 - `issues.md`: goals' issues on the forge.
 - `attention.md`: what reaches a person.
 - `follows.md`: following another project's branch.
