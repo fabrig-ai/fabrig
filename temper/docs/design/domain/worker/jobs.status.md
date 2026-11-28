@@ -53,5 +53,3 @@ deployment's lines, which no record shows.
   close kinds (`temper-worker-service/src/worker_settings.rs`,
   `job_kinds`), its prepare temper's own alone, and with neither the
   `Rewrite` delivery (`../../protocol/git-operations.md`, 1.10).
-- **Not yet:** 2, *The head kind*: the worker runs and declares no kind 5 [in flight: change 22944].
-- **Not yet:** 2, *The head kind*: the engine declares and makes no kind 5 [in flight: change 22946].

@@ -17,4 +17,3 @@
   advice, including the help page and stock charters, have scripted coverage
   alone; whether real producers and their answerers now read the tree rightly
   awaits that replay, as the request's `walk = false` leaves it.
-- **Not yet:** 2: a design delivery under `.goal/` meets no bound of that directory's [in flight: change 22948].
