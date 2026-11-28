@@ -9,4 +9,3 @@
   Whether the reported run's `change` was refused before its `goal` is
   unknown without its transcript.
 
-- **Not yet:** 1: `goal` takes no `recipe`. [in flight: change 23066]

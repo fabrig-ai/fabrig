@@ -122,4 +122,3 @@ table holds the reference's two tiers described
     `domain.core.tasks.delegation`: a chat's goal has the chat as its requester, so
     the root takes jig's `served_chat`, then the chat's person.
 
-- **Not yet:** 6: a way's work is judged by its project's classes. [in flight: change 23063]

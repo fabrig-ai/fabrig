@@ -21,4 +21,3 @@ real-model or browser outcome.
   `model outside the charter` without that detail although the typed
   refusal retains it. No reason is recorded.
 
-- **Not yet:** 1: `change` takes no `recipe`, and a way's work's changes are made as any. [in flight: change 23066]

@@ -85,4 +85,3 @@
 
 - **Not yet:** 2: the pull request's size kept with the approval evidence at its head [in flight: change 534].
 
-- **Not yet:** 2: a change of a way's work carries no rule of its own, and a way's gates have no identity of their own. [in flight: change 23062]
