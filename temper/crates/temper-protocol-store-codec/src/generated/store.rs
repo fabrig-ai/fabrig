@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x9e, 0x34, 0x5d, 0x59, 0x25, 0x72, 0xbc, 0xcd, 0xb7, 0xbc, 0x20, 0xe2, 0x25, 0x31, 0xe4, 0xc8, 0x8c, 0xda, 0x60,
-    0x99, 0x06, 0x71, 0x21, 0x28, 0xc1, 0x3e, 0x8b, 0xab, 0x3a, 0x83, 0x95, 0xe2,
+    0x9d, 0x76, 0x6e, 0xec, 0x52, 0xba, 0xfe, 0xcf, 0x09, 0x73, 0x4e, 0x77, 0xf2, 0x07, 0x12, 0x4a, 0x7e, 0x8a, 0x40,
+    0xa6, 0x53, 0x5e, 0xc1, 0xcd, 0x42, 0x62, 0x66, 0x2a, 0x54, 0xd5, 0xaf, 0x9e,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -219,6 +219,8 @@ pub struct Limits {
     pub receipt_job_name: u32,
     pub receipt_test_key: u32,
     pub receipt_tests_tests: u32,
+    pub receipt_tests_matched_some: u32,
+    pub receipt_tests_rest_some: u32,
     pub receipt_jobs: u32,
     pub receipt_logs: u32,
     pub tier_goal_branch: u32,
@@ -254,6 +256,8 @@ pub struct Limits {
     pub project_landing_close_job_some: u32,
     pub settings_gate_report_artifact: u32,
     pub settings_gate_report_fuzzy_some: u32,
+    pub settings_gate_report_matched_some: u32,
+    pub settings_gate_report_rest_some: u32,
     pub settings_gate_name: u32,
     pub settings_gate_workflow: u32,
     pub settings_gate_ignored: u32,
@@ -632,6 +636,8 @@ pub const CEILINGS: Limits = Limits {
     receipt_job_name: 256,
     receipt_test_key: 4_096,
     receipt_tests_tests: 1_024,
+    receipt_tests_matched_some: 64,
+    receipt_tests_rest_some: 64,
     receipt_jobs: 16,
     receipt_logs: 8_192,
     tier_goal_branch: 4_096,
@@ -667,6 +673,8 @@ pub const CEILINGS: Limits = Limits {
     project_landing_close_job_some: 4_096,
     settings_gate_report_artifact: 32,
     settings_gate_report_fuzzy_some: 64,
+    settings_gate_report_matched_some: 64,
+    settings_gate_report_rest_some: 64,
     settings_gate_name: 32,
     settings_gate_workflow: 255,
     settings_gate_ignored: 1_114_240,
@@ -1045,6 +1053,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "receipt_job_name",
     "receipt_test_key",
     "receipt_tests_tests",
+    "receipt_tests_matched_some",
+    "receipt_tests_rest_some",
     "receipt_jobs",
     "receipt_logs",
     "tier_goal_branch",
@@ -1080,6 +1090,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "project_landing_close_job_some",
     "settings_gate_report_artifact",
     "settings_gate_report_fuzzy_some",
+    "settings_gate_report_matched_some",
+    "settings_gate_report_rest_some",
     "settings_gate_name",
     "settings_gate_workflow",
     "settings_gate_ignored",
@@ -1462,6 +1474,8 @@ impl Limits {
             self.receipt_job_name,
             self.receipt_test_key,
             self.receipt_tests_tests,
+            self.receipt_tests_matched_some,
+            self.receipt_tests_rest_some,
             self.receipt_jobs,
             self.receipt_logs,
             self.tier_goal_branch,
@@ -1497,6 +1511,8 @@ impl Limits {
             self.project_landing_close_job_some,
             self.settings_gate_report_artifact,
             self.settings_gate_report_fuzzy_some,
+            self.settings_gate_report_matched_some,
+            self.settings_gate_report_rest_some,
             self.settings_gate_name,
             self.settings_gate_workflow,
             self.settings_gate_ignored,
@@ -1880,6 +1896,8 @@ impl Limits {
             receipt_job_name: self.receipt_job_name.min(most),
             receipt_test_key: self.receipt_test_key.min(most),
             receipt_tests_tests: self.receipt_tests_tests.min(most),
+            receipt_tests_matched_some: self.receipt_tests_matched_some.min(most),
+            receipt_tests_rest_some: self.receipt_tests_rest_some.min(most),
             receipt_jobs: self.receipt_jobs.min(most),
             receipt_logs: self.receipt_logs.min(most),
             tier_goal_branch: self.tier_goal_branch.min(most),
@@ -1915,6 +1933,8 @@ impl Limits {
             project_landing_close_job_some: self.project_landing_close_job_some.min(most),
             settings_gate_report_artifact: self.settings_gate_report_artifact.min(most),
             settings_gate_report_fuzzy_some: self.settings_gate_report_fuzzy_some.min(most),
+            settings_gate_report_matched_some: self.settings_gate_report_matched_some.min(most),
+            settings_gate_report_rest_some: self.settings_gate_report_rest_some.min(most),
             settings_gate_name: self.settings_gate_name.min(most),
             settings_gate_workflow: self.settings_gate_workflow.min(most),
             settings_gate_ignored: self.settings_gate_ignored.min(most),
@@ -2295,6 +2315,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::RECEIPT_JOB_NAME,
     paths::RECEIPT_TEST_KEY,
     paths::RECEIPT_TESTS_TESTS,
+    paths::RECEIPT_TESTS_MATCHED,
+    paths::RECEIPT_TESTS_REST,
     paths::RECEIPT_JOBS,
     paths::RECEIPT_LOGS,
     paths::TIER_GOAL_BRANCH,
@@ -2330,6 +2352,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::PROJECT_LANDING_CLOSE_JOB,
     paths::SETTINGS_GATE_REPORT_ARTIFACT,
     paths::SETTINGS_GATE_REPORT_FUZZY,
+    paths::SETTINGS_GATE_REPORT_MATCHED,
+    paths::SETTINGS_GATE_REPORT_REST,
     paths::SETTINGS_GATE_NAME,
     paths::SETTINGS_GATE_WORKFLOW,
     paths::SETTINGS_GATE_IGNORED,
@@ -3696,9 +3720,11 @@ pub mod paths {
     pub const RECEIPT_JOB_NAME: Path = Path::new("ReceiptJob.name");
     pub const RECEIPT_JOB_TAIL: Path = Path::new("ReceiptJob (tail)");
     pub const RECEIPT_TEST_KEY: Path = Path::new("ReceiptTest.key");
-    pub const RECEIPT_TEST_FUZZY: Path = Path::new("ReceiptTest.fuzzy");
+    pub const RECEIPT_TEST_MATCHED: Path = Path::new("ReceiptTest.matched");
     pub const RECEIPT_TEST_TAIL: Path = Path::new("ReceiptTest (tail)");
     pub const RECEIPT_TESTS_TESTS: Path = Path::new("ReceiptTests.tests");
+    pub const RECEIPT_TESTS_MATCHED: Path = Path::new("ReceiptTests.matched");
+    pub const RECEIPT_TESTS_REST: Path = Path::new("ReceiptTests.rest");
     pub const RECEIPT_TESTS_TAIL: Path = Path::new("ReceiptTests (tail)");
     pub const RECEIPT_MANY_BOUND: Path = Path::new("ReceiptMany.bound");
     pub const RECEIPT_MANY_TAIL: Path = Path::new("ReceiptMany (tail)");
@@ -3885,6 +3911,8 @@ pub mod paths {
     pub const SETTINGS_GATE_REPORT_ARTIFACT: Path = Path::new("SettingsGateReport.artifact");
     pub const SETTINGS_GATE_REPORT_FORMAT: Path = Path::new("SettingsGateReport.format");
     pub const SETTINGS_GATE_REPORT_FUZZY: Path = Path::new("SettingsGateReport.fuzzy");
+    pub const SETTINGS_GATE_REPORT_MATCHED: Path = Path::new("SettingsGateReport.matched");
+    pub const SETTINGS_GATE_REPORT_REST: Path = Path::new("SettingsGateReport.rest");
     pub const SETTINGS_GATE_REPORT_TAIL: Path = Path::new("SettingsGateReport (tail)");
     pub const SETTINGS_GATE_NAME: Path = Path::new("SettingsGate.name");
     pub const SETTINGS_GATE_WORKFLOW: Path = Path::new("SettingsGate.workflow");
@@ -26153,7 +26181,7 @@ impl Record for ReceiptJob {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ReceiptTest {
     pub key: Box<[u8]>,
-    pub fuzzy: bool,
+    pub matched: bool,
 }
 
 // Record: ReceiptTest.
@@ -26191,14 +26219,14 @@ impl Record for ReceiptTest {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Bytes { limit: limits.receipt_test_key.min(CEILINGS.receipt_test_key) }, &self.key, limits, out, paths::RECEIPT_TEST_KEY)?;
-        field::write(field::Boolean, &self.fuzzy, limits, out, paths::RECEIPT_TEST_FUZZY)?;
+        field::write(field::Boolean, &self.matched, limits, out, paths::RECEIPT_TEST_MATCHED)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             key: field::read(field::Bytes { limit: limits.receipt_test_key.min(CEILINGS.receipt_test_key) }, limits, reader, paths::RECEIPT_TEST_KEY)?,
-            fuzzy: field::read(field::Boolean, limits, reader, paths::RECEIPT_TEST_FUZZY)?,
+            matched: field::read(field::Boolean, limits, reader, paths::RECEIPT_TEST_MATCHED)?,
         })
     }
 }
@@ -26207,6 +26235,8 @@ impl Record for ReceiptTest {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ReceiptTests {
     pub tests: List<ReceiptTest>,
+    pub matched: Option<Box<[u8]>>,
+    pub rest: Option<Box<[u8]>>,
 }
 
 // Record: ReceiptTests.
@@ -26214,11 +26244,15 @@ impl ReceiptTests {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("ReceiptTest"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, receipt_tests_tests), item: 0, size: size_of::<ReceiptTest>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, receipt_tests_matched_some) },
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, receipt_tests_rest_some) },
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 4;
+    pub const ENCODED_AT_ZERO: u64 = 14;
 }
 
 impl Record for ReceiptTests {
@@ -26244,12 +26278,16 @@ impl Record for ReceiptTests {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Sequence { limit: limits.receipt_tests_tests.min(CEILINGS.receipt_tests_tests), minimum: 5, item: field::Nested }, &self.tests, limits, out, paths::RECEIPT_TESTS_TESTS)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.receipt_tests_matched_some.min(CEILINGS.receipt_tests_matched_some) } }, &self.matched, limits, out, paths::RECEIPT_TESTS_MATCHED)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.receipt_tests_rest_some.min(CEILINGS.receipt_tests_rest_some) } }, &self.rest, limits, out, paths::RECEIPT_TESTS_REST)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             tests: field::read(field::Sequence { limit: limits.receipt_tests_tests.min(CEILINGS.receipt_tests_tests), minimum: 5, item: field::Nested }, limits, reader, paths::RECEIPT_TESTS_TESTS)?,
+            matched: field::read(field::Optional { item: field::Bytes { limit: limits.receipt_tests_matched_some.min(CEILINGS.receipt_tests_matched_some) } }, limits, reader, paths::RECEIPT_TESTS_MATCHED)?,
+            rest: field::read(field::Optional { item: field::Bytes { limit: limits.receipt_tests_rest_some.min(CEILINGS.receipt_tests_rest_some) } }, limits, reader, paths::RECEIPT_TESTS_REST)?,
         })
     }
 }
@@ -26324,7 +26362,7 @@ impl ReceiptReport {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 5;
+    pub const ENCODED_AT_ZERO: u64 = 15;
 }
 
 impl Record for ReceiptReport {
@@ -27087,7 +27125,7 @@ impl ReceiptRow {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 160;
+    pub const ENCODED_AT_ZERO: u64 = 170;
 }
 
 impl Record for ReceiptRow {
@@ -29370,6 +29408,8 @@ pub struct SettingsGateReport {
     pub artifact: Box<[u8]>,
     pub format: SettingsReportFormat,
     pub fuzzy: Option<Box<[u8]>>,
+    pub matched: Option<Box<[u8]>>,
+    pub rest: Option<Box<[u8]>>,
 }
 
 // Record: SettingsGateReport.
@@ -29379,11 +29419,15 @@ impl SettingsGateReport {
         skein_codec::bounds::Node::Named("SettingsReportFormat"),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_report_fuzzy_some) },
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_report_matched_some) },
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_gate_report_rest_some) },
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
+    pub const ENCODED_AT_ZERO: u64 = 20;
 }
 
 impl Record for SettingsGateReport {
@@ -29411,6 +29455,8 @@ impl Record for SettingsGateReport {
         field::write(field::Bytes { limit: limits.settings_gate_report_artifact.min(CEILINGS.settings_gate_report_artifact) }, &self.artifact, limits, out, paths::SETTINGS_GATE_REPORT_ARTIFACT)?;
         field::write(field::Nested, &self.format, limits, out, paths::SETTINGS_GATE_REPORT_FORMAT)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_fuzzy_some.min(CEILINGS.settings_gate_report_fuzzy_some) } }, &self.fuzzy, limits, out, paths::SETTINGS_GATE_REPORT_FUZZY)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_matched_some.min(CEILINGS.settings_gate_report_matched_some) } }, &self.matched, limits, out, paths::SETTINGS_GATE_REPORT_MATCHED)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_rest_some.min(CEILINGS.settings_gate_report_rest_some) } }, &self.rest, limits, out, paths::SETTINGS_GATE_REPORT_REST)?;
         Ok(())
     }
 
@@ -29419,6 +29465,8 @@ impl Record for SettingsGateReport {
             artifact: field::read(field::Bytes { limit: limits.settings_gate_report_artifact.min(CEILINGS.settings_gate_report_artifact) }, limits, reader, paths::SETTINGS_GATE_REPORT_ARTIFACT)?,
             format: field::read(field::Nested, limits, reader, paths::SETTINGS_GATE_REPORT_FORMAT)?,
             fuzzy: field::read(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_fuzzy_some.min(CEILINGS.settings_gate_report_fuzzy_some) } }, limits, reader, paths::SETTINGS_GATE_REPORT_FUZZY)?,
+            matched: field::read(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_matched_some.min(CEILINGS.settings_gate_report_matched_some) } }, limits, reader, paths::SETTINGS_GATE_REPORT_MATCHED)?,
+            rest: field::read(field::Optional { item: field::Bytes { limit: limits.settings_gate_report_rest_some.min(CEILINGS.settings_gate_report_rest_some) } }, limits, reader, paths::SETTINGS_GATE_REPORT_REST)?,
         })
     }
 }
@@ -29449,7 +29497,7 @@ impl SettingsGate {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 25;
+    pub const ENCODED_AT_ZERO: u64 = 35;
 }
 
 impl Record for SettingsGate {
@@ -45695,6 +45743,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.receipt_job_name,
     CEILINGS.receipt_test_key,
     CEILINGS.receipt_tests_tests,
+    CEILINGS.receipt_tests_matched_some,
+    CEILINGS.receipt_tests_rest_some,
     CEILINGS.receipt_jobs,
     CEILINGS.receipt_logs,
     CEILINGS.tier_goal_branch,
@@ -45730,6 +45780,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.project_landing_close_job_some,
     CEILINGS.settings_gate_report_artifact,
     CEILINGS.settings_gate_report_fuzzy_some,
+    CEILINGS.settings_gate_report_matched_some,
+    CEILINGS.settings_gate_report_rest_some,
     CEILINGS.settings_gate_name,
     CEILINGS.settings_gate_workflow,
     CEILINGS.settings_gate_ignored,

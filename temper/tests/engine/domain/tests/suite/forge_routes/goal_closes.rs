@@ -255,7 +255,7 @@ pub(super) fn stock_goal_ask(world: &mut World, template: u32, words: &[u8]) -> 
     ask
 }
 
-fn goal_world(template: u32) -> (World, engine::Assignment, Box<[u8]>) {
+pub(crate) fn goal_world(template: u32) -> (World, engine::Assignment, Box<[u8]>) {
     goal_world_in(template, true)
 }
 

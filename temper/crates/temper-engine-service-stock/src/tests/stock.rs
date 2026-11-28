@@ -312,7 +312,7 @@ fn the_coordinators_charter_makes_no_landing_or_close_out() {
     assert!(set.common.unwrap().contains("No agent merges or lands."));
     let goal = set.goal.unwrap();
     assert!(goal.contains("A goal never finishes itself: its closer lands g and ends it."));
-    assert!(goal.contains("[in flight: change N]"));
+    assert!(set.design.unwrap().contains("[in flight: change N]"));
     assert!(goal.contains("never to main's"));
     assert!(goal.contains("Then `subscribe` to it"));
     assert!(set.designer.unwrap().contains("Your changes' questions and failures reach you as you work"));
@@ -574,6 +574,7 @@ fn the_stocks_ways_are_two_and_four_never_eight() {
     project.templates = skein_lib::List::uncapped();
     for template in &defaults.templates {
         let mut client = view::goals::template(template.number, &template.shown, template.tracked.is_some());
+        client.name.clone_from(&template.name);
         client.flags.ended_by = match template.flags.ended_by {
             EndedBy::Requester => c::EndedBy::Requester,
             EndedBy::Result => c::EndedBy::Result,
@@ -2197,7 +2198,7 @@ fn the_stock_reports_follow_the_deployment_result_bound_and_keep_its_floor() {
     let mut expected = stock.templates.iter().find(|template| template.number == 2).unwrap().clone();
     expected.number = 4;
     expected.name = Some(b"draft-goal".as_slice().into());
-    expected.shown = b"goal for a draft".as_slice().into();
+    expected.shown = b"goal landed whole".as_slice().into();
     expected.executor = jig_domain_people::TemplateExecutor::Charter(5);
     expected.resources = Box::new([jig_domain_people::Symbol { connector: 1, symbol: 1 }]);
     expected.flags.ended_by = jig_domain_tasks::EndedBy::Closer(jig_domain_tasks::Closer { connector: 1, code: 6 });
@@ -2244,6 +2245,7 @@ fn stock_words_hold_no_placeholder_a_run_cannot_fill() {
         include_str!("../stock/chat.txt"),
         include_str!("../../../../docs/charters/stock/common.md"),
         include_str!("../../../../docs/charters/stock/goal.md"),
+        include_str!("../../../../docs/charters/stock/design.md"),
         include_str!("../../../../docs/charters/stock/designer.md"),
         include_str!("../../../../docs/charters/stock/coordinator.md"),
         include_str!("../../../../docs/charters/stock/implementer.md"),
@@ -2576,7 +2578,7 @@ fn stock_setting_names_and_template_display_words_are_distinct() {
     let templates = [
         (1, b"chat".as_slice(), b"chat".as_slice()),
         (2, b"goal", b"goal"),
-        (4, b"draft-goal", b"goal for a draft"),
+        (4, b"draft-goal", b"goal landed whole"),
         (5, b"ask-temper", b"ask"),
         (6, b"design-session", b"design session"),
         (7, b"standing-role", b"standing role"),
