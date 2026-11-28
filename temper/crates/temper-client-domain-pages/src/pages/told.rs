@@ -440,6 +440,10 @@ fn answer(outcome: &Outcome, limits: Limits) -> Option<Answer> {
         | w::Outcome::OverturnRefused(_)
         | w::Outcome::Checkpointed(_)
         | w::Outcome::CheckpointRefused(_)
+        | w::Outcome::Started(_)
+        | w::Outcome::WorkRefused(_)
+        | w::Outcome::Unread
+        | w::Outcome::WorkMoved(_)
         | w::Outcome::EndRefused(_)
         | w::Outcome::MakeKept
         | w::Outcome::MakeRefused(_)

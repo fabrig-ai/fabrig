@@ -297,7 +297,12 @@ record UnderPrefix
 record NamePast
 enum OpenRefusal = d::OpenRefusal { several tuple }
 record OpenRefused stands for reason
-enum ApplicationOutcome = d::ApplicationOutcome { adopted tuple, core_refused tuple, forge_refused tuple, make_refused tuple, follow tuple, open_refused tuple }
+record WorkStarted { ignored slice }
+record WorkRefused
+record WorkMoved
+enum WorkOutcome = d::WorkOutcome
+record WorkAnswer stands for outcome
+enum ApplicationOutcome = d::ApplicationOutcome { adopted tuple, core_refused tuple, forge_refused tuple, make_refused tuple, follow tuple, open_refused tuple, work tuple }
 record Application by hand
 record ForgeWriter = skein_forge_client::Writer
 record Binding by hand

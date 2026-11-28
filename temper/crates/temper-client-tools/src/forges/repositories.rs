@@ -257,6 +257,10 @@ fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits
         | w::Outcome::Dismissed
         | w::Outcome::Checkpointed(_)
         | w::Outcome::CheckpointRefused(_)
+        | w::Outcome::Started(_)
+        | w::Outcome::WorkRefused(_)
+        | w::Outcome::Unread
+        | w::Outcome::WorkMoved(_)
         | w::Outcome::EndRefused(_)
         | w::Outcome::StartFailed(_) => return render::failure(b"repositories decoding failed", structured, 1),
     };

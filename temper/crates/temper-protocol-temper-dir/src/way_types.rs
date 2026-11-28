@@ -13,7 +13,7 @@ pub struct WaysToml {
     pub tasks: Box<[Recipe]>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Command {
     Chat,
     Change,
@@ -22,7 +22,8 @@ pub enum Command {
 }
 
 impl Command {
-    pub(crate) fn name(self) -> &'static [u8] {
+    #[must_use]
+    pub const fn name(self) -> &'static [u8] {
         match self {
             Self::Chat => b"chat",
             Self::Change => b"change",
@@ -66,14 +67,14 @@ pub struct Landing {
     pub approvals: Option<Box<[Approval]>>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Approval {
     pub role: u32,
     pub people: u32,
     pub freshness: Freshness,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Freshness {
     Exact,
     Clean,

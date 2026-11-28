@@ -23,7 +23,7 @@ mod ways;
 pub use charter::{CharterRoom, DeploymentCharters};
 pub use reading::{MethodFile, Reading, Unread};
 pub use way_reaches::{read_classes, write_classes};
-pub use way_record::{read_change, write_change, write_landing};
+pub use way_record::{read_change, read_landing, write_change, write_landing};
 pub use way_stock::{stock_defaults, stock_ways};
 pub use way_types::{
     AgentCharter, Approval, CharterScope, Command, ComposedPart, ContractKind, DefaultRule, DefaultSet, Defaults, Edge,

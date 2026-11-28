@@ -19,6 +19,22 @@ pub(super) fn moved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
     }
 }
 
+/// A way's creation can use only the set at the revision it resolves.
+pub(in crate::route) fn ensure(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    project: u32,
+    revision: u64,
+) {
+    if revision == 0 || domain.engine.core().project_charters(project) == revision {
+        return;
+    }
+    let row = domain.forge.temper_revision(project).expect("the work resolved an own revision");
+    let set = read(domain, row, true);
+    give(domain, env, decision, set);
+}
+
 pub(super) fn begin_restore(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
     if let Some(project) = next(domain, 0) {
         resume(env, decision, Some(project));
@@ -108,10 +124,14 @@ fn read(
     } else {
         (Box::<[ProjectCharter]>::default(), Box::<[ComposedCharter]>::default())
     };
+    let source = source(home, commit);
+    Ok(Some(ProjectCharters { project: row.project, revision: row.number, source, charters, composed }))
+}
+
+pub(in crate::route) fn source(home: &forge::Repository, commit: &skein_forge::api::Commit) -> Box<[u8]> {
     let digits = commit_text(commit);
     let prefix = digits.get(..12).expect("a commit has at least twelve hex digits");
-    let source = bytes::concat(&[&repository_name(home), b" at ", prefix]);
-    Ok(Some(ProjectCharters { project: row.project, revision: row.number, source, charters, composed }))
+    bytes::concat(&[&repository_name(home), b" at ", prefix])
 }
 
 fn read_composed(

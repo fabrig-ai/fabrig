@@ -109,6 +109,7 @@ pub struct Domain {
     /// Last saved unavailable phase, without retaining ended tasks (domain/landing-liveness.md, 4).
     pub(crate) landing_unavailable: Map<u64, forge_route::LandingUnavailable>,
     pub(crate) application: Option<(Token, crate::Application)>,
+    pub(crate) moving_work: Option<(u64, Token)>,
     pub(crate) kinds: Box<[crate::KindValue]>,
     pub(crate) settings_parts: Map<u64, crate::route::settings_parts::Held>,
     pub(crate) settings_restarted: skein_lib::Set<(u64, u64)>,
@@ -683,6 +684,7 @@ impl Domain {
             push_claims: Map::with_capacity(limits.tasks.tasks),
             forge,
             application: None,
+            moving_work: None,
             kinds: Box::default(),
             settings_parts: Map::with_capacity(limits.tasks.tasks),
             settings_restarted: skein_lib::Set::with_capacity(limits.tasks.tasks),

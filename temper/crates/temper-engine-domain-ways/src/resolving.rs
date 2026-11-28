@@ -37,7 +37,7 @@ pub struct Resolving<'a> {
     pub forge: u16,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WorkValues {
     pub budget: Option<TemplateBudget>,
     pub deadline: Option<Deadline>,

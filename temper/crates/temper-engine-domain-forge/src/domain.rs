@@ -731,6 +731,7 @@ impl Domain {
             return Some(crate::Answered::SetUp(*answer));
         }
         match self.application_outcome(token) {
+            Some(crate::ApplicationOutcome::Work(answer)) => Some(crate::Answered::Work(answer.clone())),
             Some(crate::ApplicationOutcome::Follow(words)) => Some(crate::Answered::Follow(words.clone())),
             Some(crate::ApplicationOutcome::MakeKept) => Some(crate::Answered::Make(crate::MakeAnswer::Kept)),
             Some(crate::ApplicationOutcome::MakeRefused(why)) => {
@@ -12040,6 +12041,7 @@ impl Domain {
                         | crate::ApplicationOutcome::Follow(_)
                         | crate::ApplicationOutcome::Opened { .. }
                         | crate::ApplicationOutcome::OpenRefused(_)
+                        | crate::ApplicationOutcome::Work(_)
                         | crate::ApplicationOutcome::MakeRefused(_) => false,
                     } {
                         return Key::Application(key.raw());

@@ -434,6 +434,8 @@ pub struct TrialRow {
 pub enum Application {
     Checkpoint,
     OpenChange(forge::OpenChange),
+    StartWork(Box<StartWork>),
+    MoveWork { task: u64 },
     Tier(forge::TierActRequest),
     Follow { project: u32, follow: u32, act: forge::follows::FollowAct },
     Forge(forge::Ask),
@@ -448,10 +450,57 @@ pub enum Application {
     HandFinding(forge::HandFinding),
     TriageFinding(forge::TriageFinding),
 }
+pub use temper_protocol_temper_dir::{Approval as WorkApproval, Command as WorkCommand, Freshness as WorkFreshness};
+
+/// A start's own values (temper/docs/design/domain/ways/contracts.md, 4 and 5).
+#[derive(Clone, Hash, Debug, PartialEq, Eq)]
+pub struct StartWork {
+    pub project: u32,
+    pub command: WorkCommand,
+    pub way: Option<Box<[u8]>>,
+    pub words: Box<[u8]>,
+    pub repository: Option<forge::DraftRepository>,
+    pub milestone: Option<u64>,
+    pub values: temper_engine_domain_ways::WorkValues,
+    pub llm: Option<WorkLlm>,
+}
+
+/// Names as given by the starter, including values that are not offered.
+#[derive(Clone, Hash, Debug, PartialEq, Eq)]
+pub struct WorkLlm {
+    pub model: Option<Box<[u8]>>,
+    pub effort: Option<Box<[u8]>>,
+    pub speed: Option<Box<[u8]>>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WorkWays {
+    pub state: WorkWaysState,
+    pub refused: Option<Box<[u8]>>,
+    pub offered: Box<[OfferedWorkWay]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum WorkWaysState {
+    Own { revision: u64, source: Box<[u8]> },
+    Stock,
+    Unread,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OfferedWorkWay {
+    pub name: Box<[u8]>,
+    pub command: Option<WorkCommand>,
+    pub headline: Box<[u8]>,
+    pub line: Option<Box<[u8]>>,
+    pub default: bool,
+}
+
 /// The family's terminal answer (client/forge/records.md).
 #[derive(Clone, Hash, Debug, PartialEq, Eq)]
 pub enum ApplicationAnswer {
     Checkpoint(Result<Checkpointed, CheckpointWhy>),
+    Work(forge::WorkOutcome),
     Tier(Result<(), forge::TierRefusal>),
     Follow(Option<Box<[u8]>>),
     Make(forge::MakeAnswer),
@@ -500,6 +549,9 @@ pub enum ForgeRead {
         project: u32,
         task: u64,
     },
+    Ways {
+        project: u32,
+    },
     History(forge::history::Query),
     Finding {
         project: u32,
@@ -540,6 +592,7 @@ pub enum ForgeReadAnswer {
         next: Option<u64>,
     },
     Milestone(Option<forge::MilestoneTotals>),
+    Ways(Box<WorkWays>),
     History(forge::history::Reply),
     /// Keep finding detail out of every journal delivery slot's inline size.
     Finding(Option<Box<forge::FindingAnswer>>),

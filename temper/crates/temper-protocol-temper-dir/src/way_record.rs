@@ -267,6 +267,27 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
     text.finish()
 }
 
+/// Read the work's retained landing overrides, keeping omitted members distinct from empty ones.
+/// # Errors
+/// A malformed landing text does not describe a work's values.
+pub fn read_landing(text: &[u8]) -> Result<crate::Landing, Box<[Fault]>> {
+    const WORK: &[u8] = b"landing";
+    let mut file = match File::open_bounded(text, false, &LIMITS) {
+        Ok(file) => file,
+        Err(faults) => return Err(faults.boxed(WORK)),
+    };
+    let root = file.doc.root();
+    file.keys(root, &[WORK]);
+    let parsed = match file.required(root, WORK, 0) {
+        Some(raw) => crate::way_landing::landing(&mut file, raw, WORK),
+        None => None,
+    };
+    if file.faults.count() != 0 {
+        return Err(file.faults.boxed(WORK));
+    }
+    Ok(parsed.expect("a landing table with no fault"))
+}
+
 /// Write the work's own landing overrides, preserving omitted members.
 #[must_use]
 pub fn write_landing(landing: &crate::Landing) -> Box<[u8]> {

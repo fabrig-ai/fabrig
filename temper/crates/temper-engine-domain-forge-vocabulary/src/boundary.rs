@@ -309,6 +309,7 @@ pub enum Answered {
     Follow(Option<Box<[u8]>>),
     Make(MakeAnswer),
     Adopt(ApplicationOutcome),
+    Work(WorkOutcome),
     SetUp(SetUpAnswer),
     RemoveForge(RemoveAnswer),
     StartPlayground(StartAnswer),
@@ -761,6 +762,16 @@ pub enum ApplicationOutcome {
     MakeRefused(crate::MakeRefusal),
     Opened { task: u64 },
     OpenRefused(OpenRefusal),
+    Work(WorkOutcome),
+}
+
+/// A way request's retained answer. Replaying the key does not reread the way.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum WorkOutcome {
+    Started { task: u64, way: Box<[u8]>, source: Box<[u8]>, ignored: Box<[Box<[u8]>]> },
+    Refused { words: Box<[u8]> },
+    Unread,
+    Moved { revision: u64 },
 }
 
 /// Opening a person's own change (temper/docs/design/domain/forge/change/opened.md, 2 and 3).

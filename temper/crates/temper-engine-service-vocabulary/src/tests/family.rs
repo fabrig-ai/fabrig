@@ -1523,6 +1523,8 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                     };
                     let actual = match request {
                         root::Application::Checkpoint
+                        | root::Application::StartWork(_)
+                        | root::Application::MoveWork { .. }
                         | root::Application::OpenChange(_)
                         | root::Application::Tier(_)
                         | root::Application::Follow { .. }

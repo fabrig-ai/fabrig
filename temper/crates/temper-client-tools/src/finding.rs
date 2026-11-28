@@ -595,6 +595,10 @@ fn answered(
         | w::Outcome::Reset
         | w::Outcome::Checkpointed(_)
         | w::Outcome::CheckpointRefused(_)
+        | w::Outcome::Started(_)
+        | w::Outcome::WorkRefused(_)
+        | w::Outcome::Unread
+        | w::Outcome::WorkMoved(_)
         | w::Outcome::EndRefused(_)
         | w::Outcome::Dismissed
         | w::Outcome::MakeKept
@@ -674,6 +678,8 @@ fn restored(ask: &Ask, json: bool) -> Option<Pending> {
         | w::Request::AddDevice(_)
         | w::Request::RemoveDevice(_)
         | w::Request::Checkpoint
+        | w::Request::StartWork(_)
+        | w::Request::MoveWork(_)
         | w::Request::TryAccount(_) => return None,
     };
     Some(Pending { called: None, json, project, number, area, act })

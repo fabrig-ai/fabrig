@@ -3632,9 +3632,72 @@ pub fn open_refusal_to_domain(record: crate::v25::OpenRefusal) -> Result<temper_
     })
 }
 
+pub fn work_outcome_to_record(value: &temper_engine_domain_forge_vocabulary::WorkOutcome) -> Result<crate::v25::WorkOutcome, crate::v25::Problem> {
+    Ok(match value {
+        temper_engine_domain_forge_vocabulary::WorkOutcome::Started { task: field_000000, way: field_000001, source: field_000002, ignored: field_000003 } => crate::v25::WorkOutcome::Started(crate::v25::WorkStarted {
+            task: *field_000000,
+            way: field_000001.clone(),
+            source: field_000002.clone(),
+            ignored: {
+                let source = field_000003;
+                let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::WORK_STARTED_IGNORED.problem(skein_codec::Reason::Bound)) };
+                let mut translated = skein_lib::List::with_capacity(count);
+                for item in source.as_ref() {
+                    let converted = item.clone();
+                    assert!(translated.push(converted).is_ok(), "one output per source item");
+                }
+                translated
+            }
+        }),
+        temper_engine_domain_forge_vocabulary::WorkOutcome::Refused { words: field_000000 } => crate::v25::WorkOutcome::Refused(crate::v25::WorkRefused {
+            words: field_000000.clone()
+        }),
+        temper_engine_domain_forge_vocabulary::WorkOutcome::Unread => crate::v25::WorkOutcome::Unread,
+        temper_engine_domain_forge_vocabulary::WorkOutcome::Moved { revision: field_000000 } => crate::v25::WorkOutcome::Moved(crate::v25::WorkMoved {
+            revision: *field_000000
+        }),
+    })
+}
+
 #[must_use]
-pub fn application_outcome_to_record(value: &temper_engine_domain_forge_vocabulary::ApplicationOutcome) -> crate::v25::ApplicationOutcome {
-    match value {
+pub fn work_outcome_to_domain(record: crate::v25::WorkOutcome) -> temper_engine_domain_forge_vocabulary::WorkOutcome {
+    match record {
+        crate::v25::WorkOutcome::Started(held) => {
+            let crate::v25::WorkStarted { task: field_000000, way: field_000001, source: field_000002, ignored: field_000003 } = held;
+            temper_engine_domain_forge_vocabulary::WorkOutcome::Started {
+                task: field_000000,
+                way: field_000001,
+                source: field_000002,
+                ignored: {
+                    let source = field_000003;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = item;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                }
+            }
+        },
+        crate::v25::WorkOutcome::Refused(held) => {
+            let crate::v25::WorkRefused { words: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::WorkOutcome::Refused {
+                words: field_000000
+            }
+        },
+        crate::v25::WorkOutcome::Unread => temper_engine_domain_forge_vocabulary::WorkOutcome::Unread,
+        crate::v25::WorkOutcome::Moved(held) => {
+            let crate::v25::WorkMoved { revision: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::WorkOutcome::Moved {
+                revision: field_000000
+            }
+        },
+    }
+}
+
+pub fn application_outcome_to_record(value: &temper_engine_domain_forge_vocabulary::ApplicationOutcome) -> Result<crate::v25::ApplicationOutcome, crate::v25::Problem> {
+    Ok(match value {
         temper_engine_domain_forge_vocabulary::ApplicationOutcome::Adopted(held) => crate::v25::ApplicationOutcome::Adopted(application_adopted_to_record(held)),
         temper_engine_domain_forge_vocabulary::ApplicationOutcome::CoreRefused(held) => crate::v25::ApplicationOutcome::CoreRefused(crate::records::by_hand::core_refused_to_record(held)),
         temper_engine_domain_forge_vocabulary::ApplicationOutcome::ForgeRefused(held) => crate::v25::ApplicationOutcome::ForgeRefused(crate::v25::ForgeRefused { reason: forge_reason_to_record(held) }),
@@ -3651,7 +3714,8 @@ pub fn application_outcome_to_record(value: &temper_engine_domain_forge_vocabula
             task: *field_000000
         }),
         temper_engine_domain_forge_vocabulary::ApplicationOutcome::OpenRefused(held) => crate::v25::ApplicationOutcome::OpenRefused(crate::v25::OpenRefused { reason: open_refusal_to_record(held) }),
-    }
+        temper_engine_domain_forge_vocabulary::ApplicationOutcome::Work(held) => crate::v25::ApplicationOutcome::Work(crate::v25::WorkAnswer { outcome: work_outcome_to_record(held)? }),
+    })
 }
 
 pub fn application_outcome_to_domain(record: crate::v25::ApplicationOutcome, context: &crate::records::Context) -> Result<temper_engine_domain_forge_vocabulary::ApplicationOutcome, crate::v25::Problem> {
@@ -3686,6 +3750,10 @@ pub fn application_outcome_to_domain(record: crate::v25::ApplicationOutcome, con
         crate::v25::ApplicationOutcome::OpenRefused(held) => temper_engine_domain_forge_vocabulary::ApplicationOutcome::OpenRefused({
             let crate::v25::OpenRefused { reason: held } = held;
             open_refusal_to_domain(held)?
+        }),
+        crate::v25::ApplicationOutcome::Work(held) => temper_engine_domain_forge_vocabulary::ApplicationOutcome::Work({
+            let crate::v25::WorkAnswer { outcome: held } = held;
+            work_outcome_to_domain(held)
         }),
     })
 }

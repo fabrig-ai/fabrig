@@ -1,0 +1,413 @@
+//! A work's start and move take the home tree, the core's admission and the keyed answer together.
+use super::*;
+use engine::{Application, ApplicationAnswer, StartWork, WorkCommand as Command, WorkWaysState};
+use forge_top::{ApplicationOutcome, WorkOutcome};
+use jig_domain_core as core;
+use temper_engine_domain::ways::{WORK_LANDING, WorkValues};
+
+const PROJECT: u32 = 1;
+const WAY_FILE: &[u8] = b".temper/ways.toml";
+const CHARTER: &[u8] = b".temper/charters/careful.md";
+const CHARTER_WORDS: &[u8] = b"+++\nsettings = 'implementer'\n+++\nRead the brief, then name the risk.\n";
+const OFFER: &[u8] = b"offer = ['talk', 'give', 'grind', 'deliver', 'gather']\n[default]\ngoal = 'deliver'\n";
+const TALK: &[u8] = b"headline = 'Talk it through'\nline = 'Ask about the code.'\nstart = 'talk'\n[tasks.talk]\nexecutor = { agent = 'careful' }\nconversation = true\n";
+const GIVE: &[u8] = b"headline = 'Give it'\nstart = 'change'\n[tasks.change]\nexecutor = 'change'\ninto = 'base'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'careful' }\ncontract = 'change'\n";
+const GOAL: &[u8] =
+    b"headline = 'Get it done'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+const GATHER: &[u8] = b"headline = 'Bring the pieces together'\nstart = 'milestone'\n[tasks.milestone]\nexecutor = 'gathering'\ngathers = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+const BOUND: u64 = 256;
+
+fn unadopted() -> World {
+    let limits = temper_engine_domain_world::forge_routes::box_limits();
+    let mut world = World::configured_stock_limits(&goal_branch::stock_defaults(), &stock::box_model(), &limits);
+    world.fake_env.limits.limits.files = 16;
+    world.fake_env.limits.limits.content_bytes = 2048;
+    world
+}
+
+fn world() -> World {
+    let mut world = unadopted();
+    world.adopt();
+    wait_home(&mut world);
+    world.work_answers = Some(Vec::new());
+    world
+}
+
+fn wait_home(world: &mut World) {
+    for _ in 0..BOUND {
+        if world.root.project_temper_revision(PROJECT).is_some_and(|row| row.number > 0) {
+            return;
+        }
+        world.tick();
+    }
+    panic!("home wasn't read: {:?}", world.root.project_temper_revision(PROJECT));
+}
+
+fn publish(world: &mut World, files: &[(&[u8], &[u8])], refused: bool) -> forge_top::DotTemperRevision {
+    let mut tip = world.fake.branch(b"org/repo", b"main").expect("home main");
+    for (path, bytes) in files {
+        tip = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", path, bytes, 7)
+            .expect("publish a method file");
+    }
+    let commit = translate::commit(tip);
+    // A restart reads the home even when no branch watch has seen its previous tip.
+    world.crash_restart(tip);
+    world.sign_in();
+    for _ in 0..BOUND {
+        if let Some(row) = world.root.project_temper_revision(PROJECT) {
+            let observed = if refused { row.refused.as_ref().and_then(|last| last.commit) } else { row.commit };
+            if observed == Some(commit) {
+                return row.clone();
+            }
+        }
+        world.tick();
+    }
+    panic!("revision wasn't read at {tip}: {:?}", world.root.project_temper_revision(PROJECT));
+}
+
+fn install(world: &mut World) -> forge_top::DotTemperRevision {
+    publish(
+        world,
+        &[
+            (WAY_FILE, OFFER),
+            (CHARTER, CHARTER_WORDS),
+            (b".temper/ways/talk.toml", TALK),
+            (b".temper/ways/give.toml", GIVE),
+            (b".temper/ways/grind.toml", GOAL),
+            (b".temper/ways/deliver.toml", GOAL),
+            (b".temper/ways/gather.toml", GATHER),
+        ],
+        false,
+    )
+}
+
+fn call(command: Command, way: Option<&[u8]>) -> StartWork {
+    StartWork {
+        project: PROJECT,
+        command,
+        way: way.map(Box::from),
+        words: b"Fix a typo in the docs".as_slice().into(),
+        repository: None,
+        milestone: None,
+        llm: None,
+        values: WorkValues { budget: Some(tasks::TemplateBudget::Amount(100)), ..WorkValues::EMPTY },
+    }
+}
+
+fn application(world: &mut World, key: u8, reply: u64, request: Application) -> ApplicationAnswer {
+    world.send(engine::Event::Party(engine::PartyInput::Application {
+        scope: people::ApplicationScope::Project(PROJECT),
+        reply_to: ReplyTo::new(Token::new(reply)),
+        sign_in: world.signed_in.expect("signed-in owner"),
+        key: [key; 16],
+        digest: [key; 32],
+        carried: None,
+        request,
+    }));
+    for _ in 0..BOUND {
+        if let Some((_, answer)) =
+            world.work_answers.as_ref().expect("recording work answers").iter().rev().find(|(to, _)| to.raw() == reply)
+        {
+            return answer.clone();
+        }
+        world.tick();
+    }
+    panic!("work application {key} didn't answer: {:?}", world.web_replies);
+}
+
+fn start(world: &mut World, key: u8, call: StartWork) -> ApplicationAnswer {
+    application(world, key, u64::from(key), Application::StartWork(Box::new(call)))
+}
+
+type Started = (u64, Box<[u8]>, Box<[Box<[u8]>]>);
+
+fn started(answer: ApplicationAnswer, expected_way: &[u8]) -> Started {
+    let ApplicationAnswer::Work(WorkOutcome::Started { task, way, source, ignored }) = answer else {
+        panic!("start refused: {answer:?}");
+    };
+    assert_eq!(way.as_ref(), expected_way);
+    (task, source, ignored)
+}
+
+fn refused(answer: ApplicationAnswer, text: &str) {
+    let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("expected {text}: {answer:?}") };
+    let words = std::str::from_utf8(&words).expect("refusal is text");
+    assert!(words.contains(text), "{words:?} should name {text:?}");
+}
+
+fn ways(world: &mut World) -> engine::WorkWays {
+    let before = world.ways_reads.len();
+    world.send(engine::Event::Party(engine::PartyInput::ForgeRead {
+        reply: ReplyTo::new(Token::new(249)),
+        sign_in: world.signed_in.expect("owner signed in"),
+        scope: people::ApplicationScope::Project(PROJECT),
+        query: engine::ForgeRead::Ways { project: PROJECT },
+    }));
+    for _ in 0..BOUND {
+        if let Some(ways) = world.ways_reads.get(before) {
+            return ways.clone();
+        }
+        world.tick();
+    }
+    panic!("ways didn't answer: {:?}", world.reads);
+}
+
+#[test]
+fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
+    let mut world = world();
+    let revision = install(&mut world);
+    let own = ways(&mut world);
+    let WorkWaysState::Own { revision: listed, source } = own.state else { panic!("{own:?}") };
+    assert_eq!(listed, revision.number);
+    assert!(source.starts_with(b"org/repo at "));
+    let mut gather = 0;
+    for (key, command, name, recipe, marked) in [
+        (151, Command::Chat, b"talk".as_slice(), b"talk".as_slice(), true),
+        (152, Command::Change, b"give", b"change", true),
+        (153, Command::Goal, b"grind", b"goal", false),
+        (154, Command::Milestone, b"gather", b"milestone", true),
+    ] {
+        let mut request = call(command, Some(name));
+        if command == Command::Milestone {
+            request.values.budget = Some(tasks::TemplateBudget::Amount(400));
+        }
+        if command == Command::Goal {
+            request.llm =
+                Some(engine::WorkLlm { model: Some(b"not-offered".as_slice().into()), effort: None, speed: None });
+        }
+        let (task, at, ignored) = started(start(&mut world, key, request), name);
+        let row = live_task(&world, task);
+        assert!(matches!(row.requester, tasks::Party::Person(_)));
+        assert_eq!((row.work, row.recipe.as_deref()), (task, Some(recipe)));
+        assert_eq!(at, source);
+        let work = world.root.core().work(task).unwrap();
+        assert_eq!((work.revision, work.name.as_ref()), (listed, name));
+        let offer = own.offered.iter().find(|way| way.name.as_ref() == name).unwrap();
+        assert_eq!((offer.command, offer.default), (Some(command), marked));
+        if command == Command::Goal {
+            assert_eq!(row.scope, Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
+            assert_eq!(
+                ignored.as_ref(),
+                [Box::from(b"--model not-offered: charter implementer's settings offer no such model".as_slice())]
+            );
+            let tasks::Executor::Agent { charter } = row.executor else { panic!("goal doesn't name an agent") };
+            assert_eq!(row.llm, None, "the unsupported choice is not on the task");
+            assert_eq!(
+                world.root.core().charter_of(task).policy.model.name,
+                world.root.core().charter(charter).unwrap().policy.model.name,
+                "the task takes its settings charter's default"
+            );
+        } else {
+            assert!(ignored.is_empty());
+        }
+        if command == Command::Milestone {
+            gather = task;
+        }
+    }
+    assert_eq!(own.offered[0].headline.as_ref(), b"Talk it through");
+    assert_eq!(own.offered[0].line.as_deref(), Some(b"Ask about the code.".as_slice()));
+    started(start(&mut world, 155, call(Command::Goal, None)), b"deliver");
+    started(start(&mut world, 156, call(Command::Chat, None)), b"talk");
+    let mut new_goal = call(Command::Goal, None);
+    new_goal.milestone = Some(gather);
+    let (goal, _, _) = started(start(&mut world, 157, new_goal), b"gather");
+    let row = live_task(&world, goal);
+    assert_eq!((row.work, row.recipe.as_deref()), (gather, Some(b"goal".as_slice())));
+    assert!(live_task(&world, gather).delegates.contains(&goal));
+    assert_eq!(row.requester, tasks::Party::Task(gather));
+    refused(application(&mut world, 159, 159, Application::MoveWork { task: goal }), "only the work's requester");
+    // This story judges the admission, while the move story below judges key replay.
+    world.oracle_settle();
+}
+
+#[test]
+fn stock_work_uses_stock_ways_without_changing_jig_create() {
+    let mut world = world();
+    let available = ways(&mut world);
+    assert_eq!(available.state, WorkWaysState::Stock);
+    assert_eq!(
+        available.offered.iter().map(|way| way.name.as_ref()).collect::<Vec<_>>(),
+        [b"hand-it-over".as_slice(), b"milestone"]
+    );
+    let (change, source, _) = started(start(&mut world, 151, call(Command::Change, None)), b"hand-it-over");
+    assert!(source.starts_with(b"stock at temper-engine "));
+    let (gather, _, _) = started(start(&mut world, 152, call(Command::Milestone, Some(b"milestone"))), b"milestone");
+    assert_eq!(world.root.core().work(change).unwrap().revision, 0);
+    assert_eq!(world.root.core().work(gather).unwrap().revision, 0);
+
+    let ask = adoption_chat(&world);
+    world.send(engine::Event::Party(engine::PartyInput::Ask {
+        models: Box::new([]),
+        reply_to: ReplyTo::new(Token::new(158)),
+        sign_in: world.signed_in.unwrap(),
+        key: [158; 16],
+        ask,
+    }));
+    let plain = (0..BOUND)
+        .find_map(|_| {
+            world.tick();
+            world.web_replies.iter().find_map(|reply| match reply {
+                people::Reply::Outcome(people::Outcome::Created { first, .. }) => Some(*first),
+                _ => None,
+            })
+        })
+        .expect("plain jig creation");
+    assert_eq!(world.root.core().work(plain), None);
+    assert_eq!(live_task(&world, plain).recipe, None);
+    world.close();
+}
+
+#[test]
+fn work_refusals_order_offer_fit_resolution_signers_and_admission() {
+    let mut world = world();
+    let revision = install(&mut world);
+    let mut request = call(Command::Change, Some(b"missing"));
+    request.values.budget = Some(tasks::TemplateBudget::Amount(u64::MAX));
+    request.values.approvals =
+        Some(Box::new([engine::WorkApproval { role: 0, people: 0, freshness: engine::WorkFreshness::Clean }]));
+    refused(start(&mut world, 151, request.clone()), "it offers talk, give, grind, deliver, gather");
+    request.way = Some(b"talk".as_slice().into());
+    refused(start(&mut world, 152, request.clone()), "starts with an agent in a conversation");
+    request.way = Some(b"give".as_slice().into());
+    refused(start(&mut world, 153, request.clone()), "does not resolve: invalid approval for role 0");
+    request.values.approvals.as_mut().unwrap()[0].people = 16;
+    refused(start(&mut world, 154, request.clone()), "requires 16 distinct known forge people");
+    request.values.approvals = Some(Box::new([]));
+    assert!(matches!(start(&mut world, 155, request), ApplicationAnswer::Adopt(ApplicationOutcome::CoreRefused(_))));
+
+    let refused_revision = publish(&mut world, &[(WAY_FILE, b"format = 99\noffer = ['talk']\n")], true);
+    assert_eq!(refused_revision.number, revision.number);
+    let listed = ways(&mut world);
+    assert!(matches!(listed.state, WorkWaysState::Own { revision: listed, .. } if listed == revision.number));
+    assert_eq!(listed.refused, refused_revision.refused.map(|refusal| refusal.words));
+    started(start(&mut world, 156, call(Command::Chat, Some(b"talk"))), b"talk");
+    let mut world = approval_identity::approval_identity_world(world, false, true, false, true);
+    let mut request = call(Command::Change, Some(b"give"));
+    request.values.approvals =
+        Some(Box::new([engine::WorkApproval { role: 0, people: 1, freshness: engine::WorkFreshness::Clean }]));
+    refused(start(&mut world, 157, request), "the playground's forge has no accounts, so no one can approve there");
+    world.close();
+}
+
+#[test]
+fn work_with_a_home_waits_for_its_first_good_read_and_not_an_old_home() {
+    let mut world = unadopted();
+    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", WAY_FILE, b"format = 99\n", 7).unwrap();
+    world.adopt();
+    let invalid = (0..BOUND)
+        .find_map(|_| {
+            world.tick();
+            world.root.project_temper_revision(PROJECT).filter(|row| row.refused.is_some()).cloned()
+        })
+        .expect("first method refusal");
+    world.work_answers = Some(Vec::new());
+    assert_eq!(invalid.number, 0);
+    let call = call(Command::Change, Some(b"missing"));
+    assert_eq!(start(&mut world, 151, call.clone()), ApplicationAnswer::Work(WorkOutcome::Unread));
+    let read = ways(&mut world);
+    assert_eq!(read.state, WorkWaysState::Unread);
+    assert_eq!(read.refused, invalid.refused.as_ref().map(|refused| refused.words.clone()));
+
+    let old_home = forge_top::DotTemperRevision {
+        home: skein_forge::api::Repository { forge: invalid.home.forge, repository: invalid.home.repository + 1 },
+        number: 1,
+        commit: Some(translate::commit(1)),
+        method: false,
+        files: Box::new([]),
+        ..invalid
+    };
+    world.store.seed(
+        Box::new([Record::Forge { row: Box::new(forge_top::Stored::DotTemperRevision(old_home)) }]),
+        Box::new([]),
+    );
+    world.crash_restart(93);
+    world.sign_in();
+    assert_eq!(start(&mut world, 152, call), ApplicationAnswer::Work(WorkOutcome::Unread));
+    assert_eq!(ways(&mut world).state, WorkWaysState::Unread);
+}
+
+#[test]
+fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart() {
+    let mut world = world();
+    let first = install(&mut world);
+    let mut request = call(Command::Change, Some(b"give"));
+    request.values.ci = Some(false);
+    request.values.up_to_date = Some(true);
+    request.values.approvals = Some(Box::new([]));
+    let original = start(&mut world, 151, request.clone());
+    let (task, _, _) = started(original.clone(), b"give");
+    let held = world.root.core().work(task).unwrap().clone();
+    assert_eq!(held.revision, first.number);
+    let new = publish(
+        &mut world,
+        &[(
+            b".temper/ways/give.toml",
+            &GIVE
+                .strip_prefix(b"headline = 'Give it'")
+                .map_or_else(|| panic!("way heading"), |rest| [b"headline = 'Give it now'".as_slice(), rest].concat()),
+        )],
+        false,
+    );
+    assert_eq!(world.root.core().work(task), Some(&held));
+    let moved = ApplicationAnswer::Work(WorkOutcome::Moved { revision: new.number });
+    let move_work = Application::MoveWork { task };
+    assert_eq!(application(&mut world, 152, 152, move_work.clone()), moved);
+    let updated = world.root.core().work(task).unwrap();
+    assert_eq!(updated.revision, new.number);
+    assert_ne!(updated.source, held.source);
+    let values = |parameters: &[tasks::Parameter]| {
+        parameters
+            .iter()
+            .find(|value| matches!(value, tasks::Parameter::Bytes { name: WORK_LANDING, .. }))
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(values(&updated.parameters), values(&held.parameters));
+    assert_eq!(
+        values(&held.parameters),
+        tasks::Parameter::Bytes {
+            name: WORK_LANDING,
+            value: b"[landing]\nci = false\nup_to_date = true\napprovals = []\n".as_slice().into()
+        }
+    );
+
+    world.crash_restart(91);
+    world.sign_in();
+    let new_start = Application::StartWork(Box::new(request));
+    assert_eq!(application(&mut world, 151, 153, new_start), original);
+    assert_eq!(application(&mut world, 152, 154, move_work.clone()), moved);
+    let roots = world
+        .store
+        .rows
+        .values()
+        .filter(|row| matches!(row, Record::Core(core::Record::Tasks(tasks::Stored::Work(_)))))
+        .count();
+    assert_eq!(roots, 1, "replay must not create again");
+    refused(application(&mut world, 155, 155, move_work.clone()), "already at this revision");
+
+    publish(&mut world, &[(WAY_FILE, b"offer = ['talk']\n")], false);
+    refused(application(&mut world, 156, 156, move_work.clone()), "way `give` isn't offered");
+    publish(&mut world, &[(WAY_FILE, b"offer = ['give']\n"), (b".temper/ways/give.toml", TALK)], false);
+    refused(application(&mut world, 157, 157, move_work.clone()), "starts with an agent in a conversation");
+    let renamed = std::str::from_utf8(GIVE)
+        .unwrap()
+        .replace("start = 'change'", "start = 'new-change'")
+        .replace("[tasks.change]", "[tasks.new-change]");
+    publish(&mut world, &[(b".temper/ways/give.toml", renamed.as_bytes())], false);
+    refused(application(&mut world, 158, 158, move_work.clone()), "lacks the work's live recipe `change`");
+    // A tree that fails now leaves the latest kept revision in place. Model a kept file whose
+    // links a former build took but the resolver cannot bind in this build.
+    let missing = std::str::from_utf8(GIVE).unwrap().replace("agent = 'careful'", "agent = 'missing'");
+    let mut kept = publish(&mut world, &[(b".temper/ways/give.toml", missing.as_bytes())], true);
+    kept.number += 1;
+    let file = kept.files.iter_mut().find(|file| file.path.as_ref() == b".temper/ways/give.toml").unwrap();
+    file.bytes = missing.into_bytes().into_boxed_slice();
+    world
+        .store
+        .seed(Box::new([Record::Forge { row: Box::new(forge_top::Stored::DotTemperRevision(kept)) }]), Box::new([]));
+    world.crash_restart(94);
+    world.sign_in();
+    refused(application(&mut world, 159, 159, move_work), "does not resolve: charter `missing` isn't offered");
+    assert_eq!(world.root.core().work(task).unwrap().revision, new.number);
+    world.close();
+}

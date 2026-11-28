@@ -96,6 +96,8 @@ impl Harness {
             | w::Request::TriageFinding(_)
             | w::Request::SetDraft(_)
             | w::Request::OpenChange(_)
+            | w::Request::StartWork(_)
+            | w::Request::MoveWork(_)
             | w::Request::TierAct(_)
             | w::Request::FollowAct(_)
             | w::Request::Checkpoint

@@ -808,6 +808,19 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                     Some(held)
                 }
             },
+            ApplicationOutcome::Work(work) => match work {
+                WorkOutcome::Started { way, source, ignored, .. } => {
+                    let mut held = bytes(way).checked_add(bytes(source))?.checked_add(
+                        skein_lib::len_u64(ignored.len()).checked_mul(u64::try_from(size_of::<Box<[u8]>>()).ok()?)?,
+                    )?;
+                    for words in ignored {
+                        held = held.checked_add(bytes(words))?;
+                    }
+                    Some(held)
+                }
+                WorkOutcome::Refused { words } => Some(bytes(words)),
+                WorkOutcome::Unread | WorkOutcome::Moved { .. } => Some(0),
+            },
             ApplicationOutcome::Opened { .. }
             | ApplicationOutcome::CoreRefused(_)
             | ApplicationOutcome::ForgeRefused(_)

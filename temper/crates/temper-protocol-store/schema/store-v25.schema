@@ -279,7 +279,12 @@ record UnderPrefix { owner: bytes 1024 name: bytes 1024 prefix: bytes 1024 }
 record NamePast { bound: u32 }
 enum OpenRefusal { several: SeveralRepositories, no_repository, not_a_repository, under_prefix: UnderPrefix, name_past: NamePast }
 record OpenRefused { reason: OpenRefusal }
-enum ApplicationOutcome { adopted: ApplicationAdopted, core_refused: CoreRefused, forge_refused: ForgeRefused, make_kept, make_refused: MakeRefused, follow: FollowOutcome, opened: Opened, open_refused: OpenRefused }
+record WorkStarted { task: u64 = 0 way: text 32 = "" source: text 256 = "" ignored: list 3 text 4608 = [] }
+record WorkRefused { words: text 4608 = "" }
+record WorkMoved { revision: u64 = 0 }
+enum WorkOutcome { started: WorkStarted, refused: WorkRefused, unread, moved: WorkMoved }
+record WorkAnswer { outcome: WorkOutcome = unread }
+enum ApplicationOutcome { adopted: ApplicationAdopted, core_refused: CoreRefused, forge_refused: ForgeRefused, make_kept, make_refused: MakeRefused, follow: FollowOutcome, opened: Opened, open_refused: OpenRefused, work: WorkAnswer }
 record Application { token: u64 until: u64 outcome: ApplicationOutcome }
 # Family 16: each forge's writer, before restored effects (protocol/store.md, 2).
 record ForgeWriter { forge: u16 author: u64 }

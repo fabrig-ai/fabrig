@@ -151,6 +151,8 @@ pub struct World {
     /// Attempt times for persistent scripted read faults, when a story observes retry spacing.
     pub scripted_forge_attempts: Option<Vec<(Time, skein_forge::api::Read)>>,
     pub adopted: Vec<forge_top::ApplicationOutcome>,
+    pub work_answers: Option<Vec<(Token, engine::ApplicationAnswer)>>,
+    pub ways_reads: Vec<engine::WorkWays>,
     /// Durable limit-setting words at the service face.
     pub limit_settings: Vec<engine::Request>,
     pub follow_answers: Vec<Option<Box<[u8]>>>,
@@ -1845,6 +1847,8 @@ impl World {
             scripted_forge_reads: Vec::new(),
             scripted_forge_attempts: None,
             adopted: Vec::new(),
+            work_answers: None,
+            ways_reads: Vec::new(),
             limit_settings: Vec::new(),
             follow_answers: Vec::new(),
             finding_triages: Vec::new(),
@@ -3128,6 +3132,9 @@ impl World {
                     Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Milestone(totals), .. } => {
                         self.milestone_reads.push(totals);
                     }
+                    Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Ways(ways), .. } => {
+                        self.ways_reads.push(*ways);
+                    }
                     Delivery::Link { down: host::LinkDown::Asked { number, answer, .. }, .. } => {
                         assert!(self.push_answers.insert(number, answer).is_none(), "one answer per ask");
                     }
@@ -3167,6 +3174,16 @@ impl World {
                     }
                     Delivery::Link { down: host::LinkDown::Relayed { answer: host::Relayed::Busy, .. }, .. } => {
                         self.busy_calls += 1;
+                    }
+                    Delivery::Application { to, outcome: Some(answer) }
+                        if let Some(answers) = &mut self.work_answers
+                            && matches!(
+                                answer,
+                                engine::ApplicationAnswer::Work(_)
+                                    | engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::CoreRefused(_))
+                            ) =>
+                    {
+                        answers.push((to.into_token(), answer));
                     }
                     Delivery::Application { outcome, .. } => match outcome {
                         Some(engine::ApplicationAnswer::Adopt(outcome)) => self.adopted.push(outcome),

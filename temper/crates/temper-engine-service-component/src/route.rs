@@ -253,6 +253,7 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
                         },
                         other @ (root::ForgeReadAnswer::LimitHolds { .. }
                         | root::ForgeReadAnswer::Milestone(_)
+                        | root::ForgeReadAnswer::Ways(_)
                         | root::ForgeReadAnswer::History(_)
                         | root::ForgeReadAnswer::Finding(_)
                         | root::ForgeReadAnswer::View(_)

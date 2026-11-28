@@ -43,10 +43,12 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
             None => people::ApplicationScope::Deployment,
         },
         Application::OpenChange(call) => people::ApplicationScope::Project(call.project),
+        Application::StartWork(call) => people::ApplicationScope::Project(call.project),
         Application::Forge(forge::Ask::SetDraft(call)) => people::ApplicationScope::Project(call.project),
         Application::Forge(forge::Ask::Adopt(_)) => scope,
         // Checkpoint and tier controls check ownership after authenticating the party.
         Application::Checkpoint
+        | Application::MoveWork { .. }
         | Application::Tier(_)
         | Application::Try { .. }
         | Application::AddDevice(_)
@@ -84,6 +86,8 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         }
         Application::Checkpoint
         | Application::OpenChange(_)
+        | Application::StartWork(_)
+        | Application::MoveWork { .. }
         | Application::Tier(_)
         | Application::Follow { .. }
         | Application::Forge(_)
@@ -150,6 +154,26 @@ pub(super) fn admitted(
         }
         Application::OpenChange(call) => {
             super::opened::admitted(domain, env, decision, request, token, retention, person, call);
+        }
+        Application::StartWork(call) => {
+            super::work::admitted(
+                domain,
+                env,
+                decision,
+                super::work::Admission { request, token, retention },
+                person,
+                *call,
+            );
+        }
+        Application::MoveWork { task } => {
+            super::work::move_admitted(
+                domain,
+                env,
+                decision,
+                super::work::Admission { request, token, retention },
+                person,
+                task,
+            );
         }
         Application::Tier(call) => {
             if let Some(carried) = carried {
@@ -341,6 +365,7 @@ pub(super) fn answer(domain: &Domain, token: Token) -> Option<ApplicationAnswer>
         Some(forge::Answered::Follow(words)) => Some(ApplicationAnswer::Follow(words)),
         Some(forge::Answered::Make(answer)) => Some(ApplicationAnswer::Make(answer)),
         Some(forge::Answered::Adopt(answer)) => Some(ApplicationAnswer::Adopt(answer)),
+        Some(forge::Answered::Work(answer)) => Some(ApplicationAnswer::Work(answer)),
         Some(forge::Answered::SetUp(answer)) => Some(ApplicationAnswer::SetUp(answer)),
         Some(forge::Answered::RemoveForge(answer)) => Some(ApplicationAnswer::RemoveForge(answer)),
         Some(forge::Answered::StartPlayground(answer)) => Some(ApplicationAnswer::StartPlayground(answer)),

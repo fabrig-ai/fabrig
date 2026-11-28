@@ -482,6 +482,10 @@ fn answer(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits) -> 
             | w::Outcome::Reset
             | w::Outcome::Checkpointed(_)
             | w::Outcome::CheckpointRefused(_)
+            | w::Outcome::Started(_)
+            | w::Outcome::WorkRefused(_)
+            | w::Outcome::Unread
+            | w::Outcome::WorkMoved(_)
             | w::Outcome::EndRefused(_),
         ) => return render::failure(b"repository answer decoding failed", json, 1),
         None => {

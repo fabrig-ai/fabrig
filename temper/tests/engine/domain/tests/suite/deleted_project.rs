@@ -492,7 +492,8 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
             | forge::ApplicationOutcome::MakeKept
             | forge::ApplicationOutcome::Opened { .. }
             | forge::ApplicationOutcome::OpenRefused(_)
-            | forge::ApplicationOutcome::MakeRefused(_) => false,
+            | forge::ApplicationOutcome::MakeRefused(_)
+            | forge::ApplicationOutcome::Work(_) => false,
         },
         forge::Stored::Landing(row) => row.landing.members.iter().any(|member| {
             member.repository.forge == repository.forge && member.repository.repository == repository.repository
