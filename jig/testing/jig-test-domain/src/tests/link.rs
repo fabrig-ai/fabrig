@@ -472,6 +472,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),
+                charter: None,
                 charter_scope: tasks::CharterScope::Project,
                 number: goal,
                 project: 1,

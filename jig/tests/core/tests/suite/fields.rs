@@ -154,6 +154,7 @@ fn propose_member_batch(world: &mut World) -> u64 {
     let delegate = core::Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 0,

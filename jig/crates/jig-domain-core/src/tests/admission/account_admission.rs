@@ -88,6 +88,7 @@ fn a_delegate_preflight_uses_the_parents_financial_payer() {
     let delegate = Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
         executor: member.executor,

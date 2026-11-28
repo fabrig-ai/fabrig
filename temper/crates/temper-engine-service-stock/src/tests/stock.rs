@@ -1528,6 +1528,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
     let delegate = Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Job { kind: prepare.kind.0 },
         spec: tasks::Spec {

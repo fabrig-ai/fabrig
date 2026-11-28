@@ -136,6 +136,9 @@ record Flags = d::Flags
 record DeadlineSpan stands for value
 enum Deadline = d::Deadline { span tuple }
 enum CharterScope = d::CharterScope
+record CharterProject stands for value
+record CharterComposed
+enum CharterRef = d::CharterRef { project tuple }
 record RecipeDeployment stands for value
 record RecipeProject stands for value
 enum RecipeCharter = d::RecipeCharter { deployment tuple, project tuple }

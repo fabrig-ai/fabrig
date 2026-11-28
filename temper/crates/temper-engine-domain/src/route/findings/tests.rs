@@ -22,6 +22,7 @@ fn add(domain: &mut Domain, env: &Env<Limits>, number: u64, charter: u32, label:
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),
+                charter: None,
                 charter_scope: jig_domain_tasks::CharterScope::Project,
                 number,
                 project: 1,

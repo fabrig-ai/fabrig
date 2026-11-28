@@ -38,6 +38,7 @@ pub(super) fn party_amend(world: &mut World) -> Result<(), Violation> {
             batch: Box::new([engine::Delegate {
                 recipe: None,
                 recipes: None,
+                charter: None,
                 charter_scope: tasks::CharterScope::Project,
                 executor: tasks::Executor::Agent { charter: 1 },
                 spec: spec(b"race target"),

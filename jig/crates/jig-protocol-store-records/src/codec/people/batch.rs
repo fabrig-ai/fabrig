@@ -18,6 +18,10 @@ pub(crate) fn member_to_record(member: &domain::Member, limits: &wire::Limits) -
         }
     }
     Ok(wire::Member {
+        charter: match &member.charter {
+            Some(reference) => Some(mapped::charter_ref_to_record(reference)),
+            None => None,
+        },
         llm: match &member.llm {
             Some(value) => Some(mapped::llm_choice_to_record(value)?),
             None => None,
@@ -44,6 +48,7 @@ pub(crate) fn member_to_record(member: &domain::Member, limits: &wire::Limits) -
 }
 pub(crate) fn member_to_domain(member: wire::Member, limits: &wire::Limits) -> Result<domain::Member, wire::Problem> {
     let wire::Member {
+        charter,
         executor,
         words,
         parameters,
@@ -67,6 +72,10 @@ pub(crate) fn member_to_domain(member: wire::Member, limits: &wire::Limits) -> R
     }
 
     Ok(domain::Member {
+        charter: match charter {
+            Some(reference) => Some(mapped::charter_ref_to_domain(reference)),
+            None => None,
+        },
         recipe: None,
         recipes: None,
         symbols: decoded_symbols.into_boxed(),

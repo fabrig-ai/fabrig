@@ -85,6 +85,7 @@ fn member(role: bool, authority: w::Authority, expected: p::Authority) -> (w::Ne
 }
 fn expected_member(role: bool, expected: p::Authority) -> p::Member {
     p::Member {
+        charter: None,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),

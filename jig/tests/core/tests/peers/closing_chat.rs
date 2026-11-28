@@ -65,6 +65,7 @@ fn fixture_with_delegates() -> (World, root::Config, u64, [u64; 2]) {
     let delegate = core::Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 0,

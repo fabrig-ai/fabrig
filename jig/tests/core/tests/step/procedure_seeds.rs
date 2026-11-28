@@ -183,6 +183,7 @@ fn a_zero_budget_procedure_cannot_delegate_a_run_that_spends() {
     let member = core::Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Agent { charter: CHARTER },
         spec: spec(),

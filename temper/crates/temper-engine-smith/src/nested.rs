@@ -53,6 +53,7 @@ pub(crate) fn delegate(value: &Value) -> Result<engine::Delegate, Problem> {
     Ok(engine::Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         deadline,
         executor,

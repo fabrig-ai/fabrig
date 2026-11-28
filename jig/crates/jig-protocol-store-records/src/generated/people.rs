@@ -1289,6 +1289,34 @@ pub fn symbol_to_domain(record: crate::people_v17::Symbol) -> jig_domain_people:
     }
 }
 
+#[must_use]
+pub fn charter_ref_to_record(value: &jig_domain_tasks::CharterRef) -> crate::people_v17::CharterRef {
+    match value {
+        jig_domain_tasks::CharterRef::Project(held) => crate::people_v17::CharterRef::Project(crate::people_v17::CharterProject { value: held.clone() }),
+        jig_domain_tasks::CharterRef::Composed { way: field_000000, recipe: field_000001 } => crate::people_v17::CharterRef::Composed(crate::people_v17::CharterComposed {
+            way: field_000000.clone(),
+            recipe: field_000001.clone()
+        }),
+    }
+}
+
+#[must_use]
+pub fn charter_ref_to_domain(record: crate::people_v17::CharterRef) -> jig_domain_tasks::CharterRef {
+    match record {
+        crate::people_v17::CharterRef::Project(held) => jig_domain_tasks::CharterRef::Project({
+            let crate::people_v17::CharterProject { value: held } = held;
+            held
+        }),
+        crate::people_v17::CharterRef::Composed(held) => {
+            let crate::people_v17::CharterComposed { way: field_000000, recipe: field_000001 } = held;
+            jig_domain_tasks::CharterRef::Composed {
+                way: field_000000,
+                recipe: field_000001
+            }
+        },
+    }
+}
+
 pub fn operation_to_record(value: &jig_domain_people::Operation, context: &crate::people_v17::Limits) -> Result<crate::people_v17::Operation, crate::people_v17::Problem> {
     Ok(match value {
         jig_domain_people::Operation::Cancel { task: field_000000, reason: field_000001, grace: field_000002 } => crate::people_v17::Operation::Cancel(crate::people_v17::OperationCancel {

@@ -3093,6 +3093,7 @@ pub(super) fn chat_change(
     Ok(super::Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
         executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: CHANGE_CODE },
@@ -3217,6 +3218,7 @@ fn change_delegate(
         return Some(super::Delegate {
             recipe: None,
             recipes: None,
+            charter: None,
             charter_scope: jig_domain_tasks::CharterScope::Project,
             executor: tasks::Executor::Job { kind: forge::MERGE_KIND },
             spec: tasks::Spec {
@@ -3252,6 +3254,7 @@ fn change_delegate(
         return Some(super::Delegate {
             recipe: None,
             recipes: None,
+            charter: None,
             charter_scope: jig_domain_tasks::CharterScope::Project,
             executor: tasks::Executor::Job { kind: forge::CLOSE_KIND },
             spec: tasks::Spec {
@@ -3403,6 +3406,7 @@ fn change_delegate(
         env.limits.tasks.spec_bytes,
     )?;
     Some(super::Delegate {
+        charter: None,
         recipe: None,
         recipes: None,
         charter_scope,

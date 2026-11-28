@@ -146,6 +146,7 @@ pub fn propose_goal(ask: jig_domain_people::Ask) -> jig_domain_people::Ask {
 pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
     use jig_domain_people as people;
     people::Member {
+        charter: None,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
@@ -389,6 +390,7 @@ pub fn forgettable_conversation() -> people::Ask {
 #[must_use]
 pub fn conversation_member(forgettable: bool) -> people::Member {
     people::Member {
+        charter: None,
         recipe: None,
         recipes: None,
         symbols: Box::new([]),

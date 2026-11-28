@@ -6917,6 +6917,7 @@ dependencies = [
  "temper-limits-fixtures",
  "temper-protocol-brief",
  "temper-protocol-reaches",
+ "temper-protocol-temper-dir",
  "temper-protocol-worker-wire",
 ]
 

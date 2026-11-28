@@ -46,6 +46,7 @@ fn two_tasks_with_fresh_reads(read: bool) -> (crate::Domain, Env<crate::Limits>)
                     recipe: None,
                     recipes: None,
                     symbols: Box::new([]),
+                    charter: None,
                     charter_scope: jig_domain_tasks::CharterScope::Project,
                     number,
                     project: 1,

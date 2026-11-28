@@ -934,6 +934,7 @@ impl World {
             batch: Box::new([core::Delegate {
                 recipe: None,
                 recipes: None,
+                charter: None,
                 charter_scope: tasks::CharterScope::Project,
                 deadline: jig_domain_tasks::Deadline::Named,
                 label: 0,

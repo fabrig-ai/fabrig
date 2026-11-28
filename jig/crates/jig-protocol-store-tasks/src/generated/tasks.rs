@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0xc9, 0x0d, 0xce, 0x22, 0x5a, 0xcd, 0x84, 0x55, 0x94, 0xcb, 0x74, 0x8c, 0xf3, 0xef, 0x44, 0xaf, 0xbe, 0xb8, 0x5f,
-    0xb6, 0x35, 0x35, 0x15, 0x84, 0x3a, 0xfa, 0x06, 0xb6, 0xd4, 0xc0, 0xac, 0x6b,
+    0xe0, 0x28, 0xa9, 0xc2, 0x39, 0xfb, 0x3b, 0xf1, 0x7e, 0x76, 0xd2, 0xbe, 0x68, 0x36, 0x3b, 0xd4, 0x08, 0x49, 0xd5,
+    0xa2, 0x27, 0xcc, 0x83, 0x09, 0xeb, 0xe3, 0xa3, 0xac, 0x8d, 0x79, 0x85, 0x6c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -40,6 +40,9 @@ pub struct Limits {
     pub authority_note_resources: u32,
     pub segment_bytes: u32,
     pub name_path: u32,
+    pub charter_project_value: u32,
+    pub charter_composed_way: u32,
+    pub charter_composed_recipe: u32,
     pub recipe_project_value: u32,
     pub recipe_template_resources: u32,
     pub recipe_edge_recipe: u32,
@@ -175,6 +178,9 @@ pub const CEILINGS: Limits = Limits {
     authority_note_resources: 65_536,
     segment_bytes: 4_096,
     name_path: 65_536,
+    charter_project_value: 32,
+    charter_composed_way: 32,
+    charter_composed_recipe: 32,
     recipe_project_value: 32,
     recipe_template_resources: 32,
     recipe_edge_recipe: 32,
@@ -310,6 +316,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "authority_note_resources",
     "segment_bytes",
     "name_path",
+    "charter_project_value",
+    "charter_composed_way",
+    "charter_composed_recipe",
     "recipe_project_value",
     "recipe_template_resources",
     "recipe_edge_recipe",
@@ -449,6 +458,9 @@ impl Limits {
             self.authority_note_resources,
             self.segment_bytes,
             self.name_path,
+            self.charter_project_value,
+            self.charter_composed_way,
+            self.charter_composed_recipe,
             self.recipe_project_value,
             self.recipe_template_resources,
             self.recipe_edge_recipe,
@@ -589,6 +601,9 @@ impl Limits {
             authority_note_resources: self.authority_note_resources.min(most),
             segment_bytes: self.segment_bytes.min(most),
             name_path: self.name_path.min(most),
+            charter_project_value: self.charter_project_value.min(most),
+            charter_composed_way: self.charter_composed_way.min(most),
+            charter_composed_recipe: self.charter_composed_recipe.min(most),
             recipe_project_value: self.recipe_project_value.min(most),
             recipe_template_resources: self.recipe_template_resources.min(most),
             recipe_edge_recipe: self.recipe_edge_recipe.min(most),
@@ -726,6 +741,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::AUTHORITY_NOTE_RESOURCES,
     paths::SEGMENT_BYTES,
     paths::NAME_PATH,
+    paths::CHARTER_PROJECT_VALUE,
+    paths::CHARTER_COMPOSED_WAY,
+    paths::CHARTER_COMPOSED_RECIPE,
     paths::RECIPE_PROJECT_VALUE,
     paths::RECIPE_TEMPLATE_RESOURCES,
     paths::RECIPE_EDGE_RECIPE,
@@ -1074,6 +1092,12 @@ pub mod paths {
     pub const DEADLINE_SPAN_TAIL: Path = Path::new("DeadlineSpan (tail)");
     pub const DEADLINE_TAG: Path = Path::new("Deadline (tag)");
     pub const CHARTER_SCOPE_TAG: Path = Path::new("CharterScope (tag)");
+    pub const CHARTER_PROJECT_VALUE: Path = Path::new("CharterProject.value");
+    pub const CHARTER_PROJECT_TAIL: Path = Path::new("CharterProject (tail)");
+    pub const CHARTER_COMPOSED_WAY: Path = Path::new("CharterComposed.way");
+    pub const CHARTER_COMPOSED_RECIPE: Path = Path::new("CharterComposed.recipe");
+    pub const CHARTER_COMPOSED_TAIL: Path = Path::new("CharterComposed (tail)");
+    pub const CHARTER_REF_TAG: Path = Path::new("CharterRef (tag)");
     pub const RECIPE_DEPLOYMENT_VALUE: Path = Path::new("RecipeDeployment.value");
     pub const RECIPE_DEPLOYMENT_TAIL: Path = Path::new("RecipeDeployment (tail)");
     pub const RECIPE_PROJECT_VALUE: Path = Path::new("RecipeProject.value");
@@ -1152,6 +1176,7 @@ pub mod paths {
     pub const MEMBER_RECIPE: Path = Path::new("Member.recipe");
     pub const MEMBER_RECIPES: Path = Path::new("Member.recipes");
     pub const MEMBER_SYMBOLS: Path = Path::new("Member.symbols");
+    pub const MEMBER_CHARTER: Path = Path::new("Member.charter");
     pub const MEMBER_TAIL: Path = Path::new("Member (tail)");
     pub const RECURRING_TEMPLATE_KEY: Path = Path::new("RecurringTemplate.key");
     pub const RECURRING_TEMPLATE_BATCH: Path = Path::new("RecurringTemplate.batch");
@@ -1692,6 +1717,7 @@ pub mod paths {
     pub const TASK_HISTORY_RETRY_NOTICE: Path = Path::new("TaskHistory.retry_notice");
     pub const TASK_HISTORY_ENDED_AT: Path = Path::new("TaskHistory.ended_at");
     pub const TASK_HISTORY_REVISION: Path = Path::new("TaskHistory.revision");
+    pub const TASK_HISTORY_COMPOSED_SCOPE: Path = Path::new("TaskHistory.composed_scope");
     pub const TASK_HISTORY_TAIL: Path = Path::new("TaskHistory (tail)");
     pub const TASK_RUN_MILESTONE: Path = Path::new("TaskRun.milestone");
     pub const TASK_RUN_ACTIVITY: Path = Path::new("TaskRun.activity");
@@ -1822,6 +1848,7 @@ pub mod paths {
     pub const HOT_HISTORY_RETRY_NOTICE: Path = Path::new("HotHistory.retry_notice");
     pub const HOT_HISTORY_ENDED_AT: Path = Path::new("HotHistory.ended_at");
     pub const HOT_HISTORY_REVISION: Path = Path::new("HotHistory.revision");
+    pub const HOT_HISTORY_COMPOSED_SCOPE: Path = Path::new("HotHistory.composed_scope");
     pub const HOT_HISTORY_TAIL: Path = Path::new("HotHistory (tail)");
     pub const HOT_DEFINITION_LABEL: Path = Path::new("HotDefinition.label");
     pub const HOT_DEFINITION_FLAGS: Path = Path::new("HotDefinition.flags");
@@ -6845,6 +6872,167 @@ impl Record for CharterScope {
     }
 }
 
+// Type: CharterProject.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CharterProject {
+    pub value: Box<[u8]>,
+}
+
+// Record: CharterProject.
+impl CharterProject {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, charter_project_value) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for CharterProject {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHARTER_PROJECT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterProject")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterProject")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.charter_project_value.min(CEILINGS.charter_project_value) }, &self.value, limits, out, paths::CHARTER_PROJECT_VALUE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            value: field::read(field::Bytes { limit: limits.charter_project_value.min(CEILINGS.charter_project_value) }, limits, reader, paths::CHARTER_PROJECT_VALUE)?,
+        })
+    }
+}
+
+// Type: CharterComposed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CharterComposed {
+    pub way: Box<[u8]>,
+    pub recipe: Box<[u8]>,
+}
+
+// Record: CharterComposed.
+impl CharterComposed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, charter_composed_way) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, charter_composed_recipe) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for CharterComposed {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHARTER_COMPOSED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterComposed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterComposed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.charter_composed_way.min(CEILINGS.charter_composed_way) }, &self.way, limits, out, paths::CHARTER_COMPOSED_WAY)?;
+        field::write(field::Bytes { limit: limits.charter_composed_recipe.min(CEILINGS.charter_composed_recipe) }, &self.recipe, limits, out, paths::CHARTER_COMPOSED_RECIPE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            way: field::read(field::Bytes { limit: limits.charter_composed_way.min(CEILINGS.charter_composed_way) }, limits, reader, paths::CHARTER_COMPOSED_WAY)?,
+            recipe: field::read(field::Bytes { limit: limits.charter_composed_recipe.min(CEILINGS.charter_composed_recipe) }, limits, reader, paths::CHARTER_COMPOSED_RECIPE)?,
+        })
+    }
+}
+
+// Type: CharterRef.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum CharterRef {
+    Project(CharterProject),
+    Composed(CharterComposed),
+}
+
+// Record: CharterRef.
+impl CharterRef {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("CharterProject"),
+        skein_codec::bounds::Node::Named("CharterComposed"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for CharterRef {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHARTER_REF_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterRef")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterRef")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Project(value) => { field::put(out, &[0], paths::CHARTER_REF_TAG)?; value.write(limits, out) },
+            Self::Composed(value) => { field::put(out, &[1], paths::CHARTER_REF_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::CHARTER_REF_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Project(CharterProject::read(limits, reader)?)),
+            1 => Ok(Self::Composed(CharterComposed::read(limits, reader)?)),
+            2..=u8::MAX => Err(Problem { path: paths::CHARTER_REF_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: RecipeDeployment.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct RecipeDeployment {
@@ -7888,6 +8076,7 @@ pub struct Member {
     pub recipe: Option<Box<[u8]>>,
     pub recipes: Option<Recipes>,
     pub symbols: List<RecipeSymbol>,
+    pub charter: Option<CharterRef>,
 }
 
 // Record: Member.
@@ -7920,11 +8109,13 @@ impl Member {
         skein_codec::bounds::Node::Option { item: 23 },
         skein_codec::bounds::Node::Named("RecipeSymbol"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, member_symbols), item: 25, size: size_of::<RecipeSymbol>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 14, 16, 17, 19, 20, 22, 24, 26] },
+        skein_codec::bounds::Node::Named("CharterRef"),
+        skein_codec::bounds::Node::Option { item: 27 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 14, 16, 17, 19, 20, 22, 24, 26, 28] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 318;
+    pub const ENCODED_AT_ZERO: u64 = 328;
 }
 
 impl Record for Member {
@@ -7969,6 +8160,7 @@ impl Record for Member {
         field::write(field::Optional { item: field::Bytes { limit: limits.member_recipe_some.min(CEILINGS.member_recipe_some) } }, &self.recipe, limits, out, paths::MEMBER_RECIPE)?;
         field::write(field::Optional { item: field::Nested }, &self.recipes, limits, out, paths::MEMBER_RECIPES)?;
         field::write(field::Sequence { limit: limits.member_symbols.min(CEILINGS.member_symbols), minimum: 4, item: field::Nested }, &self.symbols, limits, out, paths::MEMBER_SYMBOLS)?;
+        field::write(field::Optional { item: field::Nested }, &self.charter, limits, out, paths::MEMBER_CHARTER)?;
         Ok(())
     }
 
@@ -7994,6 +8186,7 @@ impl Record for Member {
             recipe: field::read(field::Optional { item: field::Bytes { limit: limits.member_recipe_some.min(CEILINGS.member_recipe_some) } }, limits, reader, paths::MEMBER_RECIPE)?,
             recipes: field::read(field::Optional { item: field::Nested }, limits, reader, paths::MEMBER_RECIPES)?,
             symbols: field::read(field::Sequence { limit: limits.member_symbols.min(CEILINGS.member_symbols), minimum: 4, item: field::Nested }, limits, reader, paths::MEMBER_SYMBOLS)?,
+            charter: field::read(field::Optional { item: field::Nested }, limits, reader, paths::MEMBER_CHARTER)?,
         })
     }
 }
@@ -8073,7 +8266,7 @@ impl Creation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 328;
+    pub const ENCODED_AT_ZERO: u64 = 338;
 }
 
 impl Record for Creation {
@@ -18200,6 +18393,7 @@ pub struct TaskHistory {
     pub retry_notice: Option<RetryNotice>,
     pub ended_at: Option<u64>,
     pub revision: u64,
+    pub composed_scope: Option<CharterComposed>,
 }
 
 // Record: TaskHistory.
@@ -18236,11 +18430,13 @@ impl TaskHistory {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 28 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 9, 11, 13, 15, 16, 17, 19, 20, 21, 22, 23, 25, 27, 29, 30] },
+        skein_codec::bounds::Node::Named("CharterComposed"),
+        skein_codec::bounds::Node::Option { item: 31 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 9, 11, 13, 15, 16, 17, 19, 20, 21, 22, 23, 25, 27, 29, 30, 32] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 208;
+    pub const ENCODED_AT_ZERO: u64 = 217;
 }
 
 impl Record for TaskHistory {
@@ -18286,6 +18482,7 @@ impl Record for TaskHistory {
         field::write(field::Optional { item: field::Nested }, &self.retry_notice, limits, out, paths::TASK_HISTORY_RETRY_NOTICE)?;
         field::write(field::Optional { item: field::U64 }, &self.ended_at, limits, out, paths::TASK_HISTORY_ENDED_AT)?;
         field::write(field::U64, &self.revision, limits, out, paths::TASK_HISTORY_REVISION)?;
+        field::write(field::Optional { item: field::Nested }, &self.composed_scope, limits, out, paths::TASK_HISTORY_COMPOSED_SCOPE)?;
         Ok(())
     }
 
@@ -18312,6 +18509,7 @@ impl Record for TaskHistory {
             retry_notice: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_HISTORY_RETRY_NOTICE)?,
             ended_at: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TASK_HISTORY_ENDED_AT)?,
             revision: field::read(field::U64, limits, reader, paths::TASK_HISTORY_REVISION)?,
+            composed_scope: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_HISTORY_COMPOSED_SCOPE)?,
         })
     }
 }
@@ -19224,7 +19422,7 @@ impl BeforeTalk {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1399;
+    pub const ENCODED_AT_ZERO: u64 = 1408;
 }
 
 impl Record for BeforeTalk {
@@ -19359,7 +19557,7 @@ impl TaskRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1459;
+    pub const ENCODED_AT_ZERO: u64 = 1468;
 }
 
 impl Record for TaskRecord {
@@ -19424,6 +19622,7 @@ pub struct HotHistory {
     pub retry_notice: Option<RetryNotice>,
     pub ended_at: Option<u64>,
     pub revision: u64,
+    pub composed_scope: Option<CharterComposed>,
 }
 
 // Record: HotHistory.
@@ -19458,11 +19657,13 @@ impl HotHistory {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 26 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 9, 11, 13, 14, 15, 17, 18, 19, 20, 21, 23, 25, 27, 28] },
+        skein_codec::bounds::Node::Named("CharterComposed"),
+        skein_codec::bounds::Node::Option { item: 29 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 9, 11, 13, 14, 15, 17, 18, 19, 20, 21, 23, 25, 27, 28, 30] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 203;
+    pub const ENCODED_AT_ZERO: u64 = 212;
 }
 
 impl Record for HotHistory {
@@ -19507,6 +19708,7 @@ impl Record for HotHistory {
         field::write(field::Optional { item: field::Nested }, &self.retry_notice, limits, out, paths::HOT_HISTORY_RETRY_NOTICE)?;
         field::write(field::Optional { item: field::U64 }, &self.ended_at, limits, out, paths::HOT_HISTORY_ENDED_AT)?;
         field::write(field::U64, &self.revision, limits, out, paths::HOT_HISTORY_REVISION)?;
+        field::write(field::Optional { item: field::Nested }, &self.composed_scope, limits, out, paths::HOT_HISTORY_COMPOSED_SCOPE)?;
         Ok(())
     }
 
@@ -19532,6 +19734,7 @@ impl Record for HotHistory {
             retry_notice: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOT_HISTORY_RETRY_NOTICE)?,
             ended_at: field::read(field::Optional { item: field::U64 }, limits, reader, paths::HOT_HISTORY_ENDED_AT)?,
             revision: field::read(field::U64, limits, reader, paths::HOT_HISTORY_REVISION)?,
+            composed_scope: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOT_HISTORY_COMPOSED_SCOPE)?,
         })
     }
 }
@@ -19712,7 +19915,7 @@ impl LiveHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1378;
+    pub const ENCODED_AT_ZERO: u64 = 1387;
 }
 
 impl Record for LiveHot {
@@ -21035,7 +21238,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1460;
+    pub const ENCODED_AT_ZERO: u64 = 1469;
 }
 
 impl Record for Value {
@@ -21189,7 +21392,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1466;
+    pub const ENCODED_AT_ZERO: u64 = 1475;
 }
 
 impl Record for Row {
@@ -24748,6 +24951,9 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ChangeRecord", nodes: ChangeRecord::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeResult", nodes: ChangeResult::SHAPE },
     skein_codec::bounds::Declaration { name: "Charter", nodes: Charter::SHAPE },
+    skein_codec::bounds::Declaration { name: "CharterComposed", nodes: CharterComposed::SHAPE },
+    skein_codec::bounds::Declaration { name: "CharterProject", nodes: CharterProject::SHAPE },
+    skein_codec::bounds::Declaration { name: "CharterRef", nodes: CharterRef::SHAPE },
     skein_codec::bounds::Declaration { name: "CharterScope", nodes: CharterScope::SHAPE },
     skein_codec::bounds::Declaration { name: "Choices", nodes: Choices::SHAPE },
     skein_codec::bounds::Declaration { name: "Circle", nodes: Circle::SHAPE },
@@ -25076,6 +25282,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.authority_note_resources,
     CEILINGS.segment_bytes,
     CEILINGS.name_path,
+    CEILINGS.charter_project_value,
+    CEILINGS.charter_composed_way,
+    CEILINGS.charter_composed_recipe,
     CEILINGS.recipe_project_value,
     CEILINGS.recipe_template_resources,
     CEILINGS.recipe_edge_recipe,

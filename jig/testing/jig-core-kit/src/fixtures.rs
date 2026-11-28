@@ -147,6 +147,7 @@ pub fn member(world: &crate::world::World, executor: tasks::Executor, words: &[u
     core::Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 0,

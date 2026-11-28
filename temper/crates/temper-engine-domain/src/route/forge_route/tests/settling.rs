@@ -31,6 +31,7 @@ fn kept_changes(changes: &[u64]) -> (Domain, Env<Limits>) {
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),
+                charter: None,
                 charter_scope: jig_domain_tasks::CharterScope::Project,
                 number,
                 project: 1,

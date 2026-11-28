@@ -1102,6 +1102,34 @@ pub fn charter_scope_to_domain(record: crate::tasks_v13::CharterScope) -> jig_do
 }
 
 #[must_use]
+pub fn charter_ref_to_record(value: &jig_domain_tasks::CharterRef) -> crate::tasks_v13::CharterRef {
+    match value {
+        jig_domain_tasks::CharterRef::Project(held) => crate::tasks_v13::CharterRef::Project(crate::tasks_v13::CharterProject { value: held.clone() }),
+        jig_domain_tasks::CharterRef::Composed { way: field_000000, recipe: field_000001 } => crate::tasks_v13::CharterRef::Composed(crate::tasks_v13::CharterComposed {
+            way: field_000000.clone(),
+            recipe: field_000001.clone()
+        }),
+    }
+}
+
+#[must_use]
+pub fn charter_ref_to_domain(record: crate::tasks_v13::CharterRef) -> jig_domain_tasks::CharterRef {
+    match record {
+        crate::tasks_v13::CharterRef::Project(held) => jig_domain_tasks::CharterRef::Project({
+            let crate::tasks_v13::CharterProject { value: held } = held;
+            held
+        }),
+        crate::tasks_v13::CharterRef::Composed(held) => {
+            let crate::tasks_v13::CharterComposed { way: field_000000, recipe: field_000001 } = held;
+            jig_domain_tasks::CharterRef::Composed {
+                way: field_000000,
+                recipe: field_000001
+            }
+        },
+    }
+}
+
+#[must_use]
 pub fn recipe_charter_to_record(value: &jig_domain_tasks::RecipeCharter) -> crate::tasks_v13::RecipeCharter {
     match value {
         jig_domain_tasks::RecipeCharter::Deployment(held) => crate::tasks_v13::RecipeCharter::Deployment(crate::tasks_v13::RecipeDeployment { value: *held }),

@@ -248,6 +248,7 @@ fn turn_root() -> (Domain, Env<Limits>) {
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),
+                charter: None,
                 charter_scope: tasks::CharterScope::Project,
                 number: 1,
                 project: 1,

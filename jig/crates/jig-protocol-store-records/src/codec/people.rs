@@ -43,6 +43,9 @@ pub fn derived_limits(domain: &core::Limits) -> Option<wire::Limits> {
     let mut limits = wire::Limits {
         refusal_recipe_words: wire::CEILINGS.refusal_recipe_words,
         model_effort_speed_some: wire::CEILINGS.model_effort_speed_some,
+        charter_project_value: wire::CEILINGS.charter_project_value,
+        charter_composed_way: wire::CEILINGS.charter_composed_way,
+        charter_composed_recipe: wire::CEILINGS.charter_composed_recipe,
         member_symbols: wire::CEILINGS.member_symbols,
         act_close_reason: people.words,
         refusal_judged_why: people.words,

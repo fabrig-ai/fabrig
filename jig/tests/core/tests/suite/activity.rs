@@ -77,6 +77,7 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
         batch: Box::new([core::Delegate {
             recipe: None,
             recipes: None,
+            charter: None,
             charter_scope: tasks::CharterScope::Project,
             deadline: jig_domain_tasks::Deadline::Named,
             label: 0,

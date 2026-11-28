@@ -1541,6 +1541,7 @@ fn make_follow_owner_task(
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),
+                charter: None,
                 charter_scope: tasks::CharterScope::Project,
                 number: 52,
                 project,

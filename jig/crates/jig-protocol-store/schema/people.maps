@@ -1,5 +1,6 @@
 records crate::people_v17
 use p = jig_domain_people
+use t = jig_domain_tasks
 use s = skein_codec::convert
 use h = crate::codec::people
 by hand h
@@ -162,6 +163,9 @@ record DeadlineSpan stands for value
 enum Deadline = p::Deadline { span tuple }
 record Symbol = p::Symbol
 # parameters, inputs, dependencies and named grants are budgeted pieces.
+record CharterProject stands for value
+record CharterComposed
+enum CharterRef = t::CharterRef { project tuple }
 record Member by hand
 record OperationCancel { grace via s::duration }
 record OperationMove

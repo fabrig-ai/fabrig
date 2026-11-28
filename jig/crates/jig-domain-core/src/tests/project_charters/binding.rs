@@ -4,7 +4,7 @@ use crate::documents::task_from_row;
 use crate::routing::run::parts::{offered_kinds, project_words, run_instructions};
 use crate::settings::{self as s, Overlay};
 use jig_domain_contract as contract;
-use tasks::{CharterScope, Executor, Reasons};
+use tasks::{CharterRef, CharterScope, Executor, Reasons};
 
 pub(in crate::tests) const PROJECT: u32 = 3;
 const PARENT: u64 = 1;
@@ -124,6 +124,7 @@ fn delegate(core: &Core) -> Delegate {
     Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: row.charter_scope,
         executor: row.executor,
         spec: row.spec,
@@ -267,7 +268,7 @@ fn expect_bound(core: &Core, executor: Executor, revision: u64) -> &tasks::TaskR
     let row = core.tasks.task(CHILD).expect("child made");
     assert_eq!(row.executor, executor);
     assert_eq!(row.charters, revision);
-    assert_eq!(row.scope.as_deref(), Some(NAME));
+    assert_eq!(row.scope, Some(CharterRef::Project(NAME.into())));
     row
 }
 
@@ -279,6 +280,53 @@ fn every_creation_path_binds_the_task_to_the_newest_project_set() {
         let made = create(&mut core, &env, path);
         assert!(core.tasks.task(CHILD).is_some(), "{path:?}: {made:?}");
         expect_bound(&core, REQUESTED, REVISION);
+    }
+}
+
+const PROJECT_ONLY: &[u8] = b"project-only";
+const UNAVAILABLE: u32 = 99;
+
+fn named_scope() -> CharterRef {
+    CharterRef::Project(PROJECT_ONLY.into())
+}
+
+fn composed_scope() -> CharterRef {
+    CharterRef::Composed { way: b"sample".as_slice().into(), recipe: b"child".as_slice().into() }
+}
+
+fn named_sets(core: &mut Core, env: &Env<Limits>, revision: u64, settings: &[u8], words: &[u8]) {
+    let mut input = set(revision);
+    input.project = PROJECT;
+    input.charters[0].name = PROJECT_ONLY.into();
+    input.charters[0].settings = settings.into();
+    input.charters[0].instructions = words.into();
+    input.composed = Box::new([composed(settings, words)]);
+    assert!(saved(&step(core, env, Event::ProjectCharters(input.clone())), &input));
+}
+
+#[test]
+fn explicit_references_bind_before_the_executor_number_or_authority() {
+    for reference in [named_scope(), composed_scope()] {
+        for (settings, offered) in [(None, false), (Some(b"missing".as_slice()), false), (Some(b"careful"), true)] {
+            let (mut core, env) = fixture(&[]);
+            assert!(core.charter_named(PROJECT_ONLY).is_none() && core.charter(UNAVAILABLE).is_none());
+            if let Some(settings) = settings {
+                named_sets(&mut core, &env, REVISION, settings, PROJECT_WORDS);
+            } else {
+                take(&mut core, &env, REVISION, NAME, PROJECT_WORDS);
+            }
+            let mut member = fixtures::member(b"child", if offered { 10 } else { u64::MAX });
+            member.executor = people::TaskExecutor::Agent { charter: UNAVAILABLE };
+            member.charter = Some(reference.clone());
+            let out = party(&mut core, &env, 72, people::Ask::Create { project: PROJECT, batch: Box::new([member]) });
+            if offered {
+                let Some(row) = core.tasks.task(CHILD) else { panic!("{reference:?}: {out:?}") };
+                assert_eq!((row.executor, row.charters, row.scope.as_ref()), (CAREFUL, REVISION, Some(&reference)));
+                assert_eq!(&*words(&core, Reasons::FIRST), b"Be careful.\n\nFirst words");
+            } else {
+                expect_refused(&core, &out, Path::Party);
+            }
+        }
     }
 }
 
@@ -756,6 +804,40 @@ fn a_works_children_bind_its_held_set_until_the_work_moves() {
     );
     let Some(row) = core.tasks.task(4) else { panic!("new recipe child refused: {out:?}") };
     assert_eq!((row.work, row.charters, row.executor), (PARENT, NEXT_SET, REQUESTED));
+}
+
+#[test]
+fn project_and_composed_recipes_bind_from_the_works_held_set() {
+    for (charter, scope) in [
+        (tasks::RecipeCharter::Project(PROJECT_ONLY.into()), named_scope()),
+        (tasks::RecipeCharter::Composed, composed_scope()),
+    ] {
+        let (mut core, env) = fixture(&[]);
+        named_sets(&mut core, &env, REVISION, b"careful", PROJECT_WORDS);
+        let mut root = maker(&core, Executor::Agent { charter: 1 });
+        let mut child = delegate(&core);
+        let mut child_recipe = recipe(b"child", 2, child.contract.clone());
+        child_recipe.template.executor = tasks::RecipeExecutor::Agent(charter);
+        root.recipe = Some(b"start".as_slice().into());
+        root.recipes = Some(Box::new(work_recipes(recipe(b"start", 1, root.contract.clone()), child_recipe)));
+        parent(&mut core, &env, root);
+
+        named_sets(&mut core, &env, NEXT_SET, b"missing", b"next words");
+        core.proofs.insert(PARENT, RunProof::claimed(PARENT, 1, 1, None, fleet::HostKind::Worker)).unwrap();
+        child.recipe = Some(b"child".as_slice().into());
+        child.executor = Executor::Agent { charter: UNAVAILABLE };
+        let out = step(
+            &mut core,
+            &env,
+            Event::Delegate { to: ReplyTo::new(Token::new(73)), key: KEY, batch: Box::new([child]) },
+        );
+        let Some(row) = core.tasks.task(CHILD) else { panic!("child from {scope:?} refused: {out:?}") };
+        assert_eq!(
+            (row.work, row.charters, row.executor, row.scope.as_ref()),
+            (PARENT, REVISION, CAREFUL, Some(&scope))
+        );
+        assert_eq!(&*words(&core, Reasons::FIRST), b"Be careful.\n\nFirst words");
+    }
 }
 
 #[test]

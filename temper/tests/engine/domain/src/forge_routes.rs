@@ -4169,6 +4169,7 @@ pub fn change_world_with_result_words(
                 batch: Box::new([engine::Delegate {
                     recipe: None,
                     recipes: None,
+                    charter: None,
                     charter_scope: tasks::CharterScope::Project,
                     executor: tasks::Executor::Procedure { connector: 0, code: 2 },
                     spec: tasks::Spec {

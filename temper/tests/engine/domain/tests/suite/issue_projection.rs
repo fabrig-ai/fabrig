@@ -155,6 +155,7 @@ fn delegate(world: &mut World, run: &engine::Assignment, words: &[u8], tracked: 
     let member = engine::Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
         tracked: if tracked { Some(1) } else { None },

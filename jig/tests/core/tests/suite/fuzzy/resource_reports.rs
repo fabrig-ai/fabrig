@@ -24,6 +24,7 @@ fn member(authority: &tasks::Authority, resource: u64) -> core::Delegate {
     core::Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
         label: 0,

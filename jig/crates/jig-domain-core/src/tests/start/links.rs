@@ -396,6 +396,7 @@ fn member() -> tasks::New {
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
+        charter: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
         label: row.label,

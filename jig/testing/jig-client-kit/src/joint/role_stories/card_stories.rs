@@ -44,6 +44,7 @@ fn a_real_engine_question_offers_exactly_its_admitted_answer_act() {
             batch: Box::new([jig_domain_core::Delegate {
                 recipe: None,
                 recipes: None,
+                charter: None,
                 charter_scope: jig_domain_tasks::CharterScope::Project,
                 deadline: jig_domain_tasks::Deadline::Named,
                 label: 0,

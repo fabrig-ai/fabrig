@@ -405,6 +405,7 @@ fn raw_new(world: &mut World) -> tasks::New {
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         number,
         project: PROJECT,

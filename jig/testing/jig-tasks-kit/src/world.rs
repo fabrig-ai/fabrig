@@ -121,6 +121,7 @@ pub fn task(number: u64, dependencies: &[u64]) -> New {
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 0,

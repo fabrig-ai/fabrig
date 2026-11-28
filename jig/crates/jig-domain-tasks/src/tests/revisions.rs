@@ -101,6 +101,7 @@ pub(super) fn task(number: u64, dependencies: &[u64]) -> New {
         recipe: None,
         recipes: None,
         symbols: Box::new([]),
+        charter: None,
         charter_scope: crate::CharterScope::Project,
         deadline: crate::Deadline::Named,
         label: 0,
@@ -1950,28 +1951,35 @@ fn a_proposal_s_lines_name_it_and_say_its_making() {
 
 #[test]
 fn a_bound_creation_checks_and_records_the_effective_executor_without_changing_its_request() {
-    let mut test = Harness::with_charter_capacity(1);
-    test.domain.set_project_charters(1, 7);
-    let mut asked = task(10, &[]);
-    asked.executor = Executor::Agent { charter: 2 };
-    let mut out = Queue::uncapped();
-    crate::step_with_charters(
-        &mut test.domain,
-        &test.env,
-        Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: to(),
-            creator: Party::Person(9),
-            batch: Box::new([asked.clone()]),
-        },
-        &[Some(crate::CharterBinding { charter: 1, scope: b"implementer".as_slice().into() })],
-        &mut out,
-    );
-    let row = test.domain.task(10).expect("only the effective charter is offered");
-    assert_eq!(row.executor, Executor::Agent { charter: 1 });
-    assert_eq!(row.scope.as_deref(), Some(b"implementer".as_slice()));
-    assert_eq!(row.charters, 7);
-    assert_eq!(asked.executor, Executor::Agent { charter: 2 });
+    for reference in [
+        crate::CharterRef::Project(b"implementer".as_slice().into()),
+        crate::CharterRef::Composed { way: b"sample".as_slice().into(), recipe: b"child".as_slice().into() },
+    ] {
+        let mut test = Harness::with_charter_capacity(1);
+        test.domain.set_project_charters(1, 7);
+        let mut asked = task(10, &[]);
+        asked.charter = Some(reference.clone());
+        asked.executor = Executor::Agent { charter: 2 };
+        let mut out = Queue::uncapped();
+        crate::step_with_charters(
+            &mut test.domain,
+            &test.env,
+            Event::Make {
+                reads_project: false,
+                maker: None,
+                places: Box::new([]),
+                reply_to: to(),
+                creator: Party::Person(9),
+                batch: Box::new([asked.clone()]),
+            },
+            &[Some(crate::CharterBinding { charter: 1, scope: reference.clone() })],
+            &mut out,
+        );
+        let row = test.domain.task(10).expect("only the effective charter is offered");
+        assert_eq!(row.executor, Executor::Agent { charter: 1 });
+        assert_eq!(row.scope.as_ref(), Some(&reference));
+        assert_eq!(row.charters, 7);
+        assert_eq!(asked.executor, Executor::Agent { charter: 2 });
+        assert_eq!(asked.charter.as_ref(), Some(&reference));
+    }
 }

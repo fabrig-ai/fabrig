@@ -1,13 +1,12 @@
 //! The core resolves project charter names; the child admits and records the result
 //! (jig/docs/design/domain/engine/project-charters.md, 4).
-use crate::Executor;
-use alloc::boxed::Box;
+use crate::{CharterRef, Executor};
 
 /// A resolved binding alongside a batch member, not part of the creation it requested.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CharterBinding {
     pub charter: u32,
-    pub scope: Box<[u8]>,
+    pub scope: CharterRef,
 }
 
 /// Read the executor that will be recorded without changing the creation's identity.

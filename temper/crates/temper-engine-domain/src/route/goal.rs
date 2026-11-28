@@ -104,6 +104,7 @@ pub(crate) fn goal(
     Ok(Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Agent { charter },
         spec: tasks::Spec { job: None, asks: agree, words, parameters: Box::new([]), inputs: Box::new([]) },

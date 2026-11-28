@@ -3,7 +3,8 @@
 use super::{Overlay, overlays::instruction_join};
 use crate::{Charter, Core, Limits, ProjectCharter};
 use alloc::boxed::Box;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::settings::project_charters::composed_name;
+use jig_domain_tasks::{self as tasks, CharterRef};
 use skein_lib::{List, len_u64, usize_of};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -32,7 +33,7 @@ impl Core {
         executor: tasks::Executor,
         scope: tasks::CharterScope,
     ) -> Result<Option<tasks::CharterBinding>, BindingFault> {
-        self.bind_from_set(limits, project, executor, scope, self.project_charters(project))
+        self.bind_from_set(limits, project, executor, scope, None, self.project_charters(project))
     }
 
     #[expect(clippy::too_many_arguments, reason = "binding reads the offered executor and its work recipe")]
@@ -42,6 +43,7 @@ impl Core {
         project: u32,
         executor: tasks::Executor,
         scope: tasks::CharterScope,
+        reference: Option<&CharterRef>,
         creator: Option<u64>,
         recipe: Option<&[u8]>,
         recipes: Option<&tasks::Recipes>,
@@ -50,20 +52,23 @@ impl Core {
             Some(creator) => (self.tasks.work(creator), self.tasks.work_charters(creator)),
             None => (None, None),
         };
-        let scope = if let (Some(recipes), Some(recipe)) = (work.or(recipes), recipe)
+        let revision = revision.unwrap_or(self.project_charters(project));
+        if let (Some(recipes), Some(recipe)) = (work.or(recipes), recipe)
             && let Some(recipe) = recipes.named(recipe)
         {
-            match &recipe.template.executor {
-                tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Project(_) | tasks::RecipeCharter::Composed) => {
-                    return Err(BindingFault::NotOffered);
-                }
-                tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(_)) => tasks::CharterScope::Project,
-                tasks::RecipeExecutor::Procedure { .. } | tasks::RecipeExecutor::Person(_) => scope,
+            if let Some(recipe_ref) = recipe.charter_ref(&recipes.name) {
+                return self.bind_from_set(limits, project, executor, scope, Some(&recipe_ref), revision);
             }
-        } else {
-            scope
-        };
-        self.bind_from_set(limits, project, executor, scope, revision.unwrap_or(self.project_charters(project)))
+            match recipe.template.executor {
+                tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(_)) => {
+                    return self.bind_from_set(limits, project, executor, tasks::CharterScope::Project, None, revision);
+                }
+                tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Project(_) | tasks::RecipeCharter::Composed)
+                | tasks::RecipeExecutor::Procedure { .. }
+                | tasks::RecipeExecutor::Person(_) => {}
+            }
+        }
+        self.bind_from_set(limits, project, executor, scope, reference, revision)
     }
 
     fn bind_from_set(
@@ -72,27 +77,74 @@ impl Core {
         project: u32,
         executor: tasks::Executor,
         scope: tasks::CharterScope,
+        reference: Option<&CharterRef>,
         revision: u64,
     ) -> Result<Option<tasks::CharterBinding>, BindingFault> {
         let number = match executor {
             tasks::Executor::Agent { charter } => charter,
             tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => {
-                return Ok(None);
+                return if reference.is_none() { Ok(None) } else { Err(BindingFault::NotOffered) };
             }
         };
+        if let Some(reference) = reference {
+            let (settings, instructions, parts) = match reference {
+                CharterRef::Project(name) => {
+                    let words = self.project_charter_words(project, revision, name).ok_or(BindingFault::NotOffered)?;
+                    (words.settings.as_ref(), words.instructions.as_ref(), words.parts.as_ref())
+                }
+                CharterRef::Composed { way, recipe } => {
+                    let set = self.project_charter_set(project, revision).ok_or(BindingFault::NotOffered)?;
+                    let words = set.composed_named(way, recipe).ok_or(BindingFault::NotOffered)?;
+                    (words.settings.as_ref(), words.instructions.as_ref(), words.parts.as_ref())
+                }
+            };
+            let charter = match self.words_executor(limits, settings, instructions, parts) {
+                Ok(charter) => charter,
+                Err(bound) => {
+                    return Err(BindingFault::Project {
+                        name: reference_name(reference),
+                        settings: Box::from(settings),
+                        revision,
+                        bound,
+                    });
+                }
+            };
+            return Ok(Some(tasks::CharterBinding { charter, scope: reference.clone() }));
+        }
         let requested = self.charter(number).ok_or(BindingFault::NotOffered)?;
         if scope == tasks::CharterScope::Deployment || revision == 0 {
             return Ok(None);
         }
         let Some(name) = requested.name.as_deref() else { return Ok(None) };
         let Some(words) = self.project_charter_words(project, revision, name) else { return Ok(None) };
-        let Some(charter) = self.charter_named(&words.settings) else { return Err(fault(words, revision, None)) };
+        let charter = match self.words_executor(limits, &words.settings, &words.instructions, &words.parts) {
+            Ok(charter) => charter,
+            Err(bound) => {
+                return Err(BindingFault::Project {
+                    name: words.name.clone(),
+                    settings: words.settings.clone(),
+                    revision,
+                    bound,
+                });
+            }
+        };
+        Ok(Some(tasks::CharterBinding { charter, scope: CharterRef::Project(words.name.clone()) }))
+    }
+
+    fn words_executor(
+        &self,
+        limits: &Limits,
+        settings: &[u8],
+        instructions: &[u8],
+        parts: &[crate::CharterPart],
+    ) -> Result<u32, Option<Bound>> {
+        let charter = self.charter_named(settings).ok_or(None)?;
         let effective = self.charter(charter).expect("named charter offered");
         let overlay = self.overlay_at(charter, self.current.newest());
-        if let Some(bound) = composed_bound(limits, words, effective, overlay) {
-            return Err(fault(words, revision, Some(bound)));
+        if let Some(bound) = composed_bound(limits, instructions, parts, effective, overlay) {
+            return Err(Some(bound));
         }
-        Ok(Some(tasks::CharterBinding { charter, scope: words.name.clone() }))
+        Ok(charter)
     }
 
     #[expect(clippy::result_large_err, reason = "task admission retains the member's problem")]
@@ -114,6 +166,7 @@ impl Core {
                 member.project,
                 member.executor,
                 member.charter_scope,
+                member.charter.as_ref(),
                 creator,
                 member.recipe.as_deref(),
                 member.recipes.as_deref(),
@@ -170,42 +223,47 @@ pub(crate) fn executors(batch: &[tasks::New], bindings: &[Option<tasks::CharterB
     checked.into_boxed()
 }
 
-fn fault(words: &ProjectCharter, revision: u64, bound: Option<Bound>) -> BindingFault {
-    BindingFault::Project { name: words.name.clone(), settings: words.settings.clone(), revision, bound }
+fn reference_name(reference: &CharterRef) -> Box<[u8]> {
+    match reference {
+        CharterRef::Project(name) => name.clone(),
+        CharterRef::Composed { way, recipe } => composed_name(way, recipe),
+    }
 }
 
 fn composed_bound(
     limits: &Limits,
-    words: &ProjectCharter,
+    instructions: &[u8],
+    parts: &[crate::CharterPart],
     charter: &Charter,
     overlay: Option<&Overlay>,
 ) -> Option<Bound> {
-    let (added, parts) = match overlay {
+    let (added, more) = match overlay {
         Some(overlay) => (overlay.instructions.as_ref(), overlay.parts.as_ref()),
         None => (&[][..], &[][..]),
     };
-    if words.parts.len().saturating_add(parts.len()) > usize_of(limits.tasks.charter_parts) {
+    if parts.len().saturating_add(more.len()) > usize_of(limits.tasks.charter_parts) {
         return Some(Bound::Parts(limits.tasks.charter_parts));
     }
-    match composed_bytes(words, charter, added, parts) {
+    match composed_bytes(instructions, parts, charter, added, more) {
         Some(bytes) if bytes <= u64::from(limits.run_bytes) => None,
         Some(_) | None => Some(Bound::RunBytes(limits.run_bytes)),
     }
 }
 
 fn composed_bytes(
-    words: &ProjectCharter,
+    instructions: &[u8],
+    parts: &[crate::CharterPart],
     charter: &Charter,
     added: &[u8],
-    parts: &[crate::CharterPart],
+    more: &[crate::CharterPart],
 ) -> Option<u64> {
     jig_domain_core_vocabulary::policy_owned_bytes(&charter.policy)?
         .checked_sub(len_u64(charter.policy.instructions.len()))?
-        .checked_add(len_u64(words.instructions.len()))?
-        .checked_add(len_u64(instruction_join(&words.instructions, added).len()))?
+        .checked_add(len_u64(instructions.len()))?
+        .checked_add(len_u64(instruction_join(instructions, added).len()))?
         .checked_add(len_u64(added.len()))?
-        .checked_add(jig_domain_core_vocabulary::parts_owned_bytes(&words.parts)?)?
-        .checked_add(jig_domain_core_vocabulary::parts_owned_bytes(parts)?)
+        .checked_add(jig_domain_core_vocabulary::parts_owned_bytes(parts)?)?
+        .checked_add(jig_domain_core_vocabulary::parts_owned_bytes(more)?)
 }
 
 #[must_use]

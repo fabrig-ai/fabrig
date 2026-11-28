@@ -17,6 +17,7 @@ fn member() -> Delegate {
     Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         executor: tasks::Executor::Job { kind: 7 },
         spec: tasks::Spec {

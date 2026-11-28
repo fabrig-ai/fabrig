@@ -314,7 +314,32 @@ fn before_talk(
     })
 }
 
+fn write_scope(scope: Option<&domain::CharterRef>) -> (Option<Box<[u8]>>, Option<wire::CharterComposed>) {
+    match scope {
+        Some(domain::CharterRef::Project(name)) => (Some(name.clone()), None),
+        Some(domain::CharterRef::Composed { way, recipe }) => {
+            (None, Some(wire::CharterComposed { way: way.clone(), recipe: recipe.clone() }))
+        }
+        None => (None, None),
+    }
+}
+
+fn read_scope(
+    scope: Option<Box<[u8]>>,
+    composed: Option<wire::CharterComposed>,
+) -> Result<Option<domain::CharterRef>, wire::Problem> {
+    match (scope, composed) {
+        (Some(name), None) => Ok(Some(domain::CharterRef::Project(name))),
+        (None, Some(wire::CharterComposed { way, recipe })) => Ok(Some(domain::CharterRef::Composed { way, recipe })),
+        (None, None) => Ok(None),
+        (Some(_), Some(_)) => {
+            Err(wire::Problem { path: wire::paths::TASK_HISTORY_SCOPE, reason: skein_codec::Reason::Malformed })
+        }
+    }
+}
+
 fn task_history(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<wire::TaskHistory, wire::Problem> {
+    let (scope, composed_scope) = write_scope(source.scope.as_ref());
     Ok(wire::TaskHistory {
         last_activity: source.last_activity.as_nanos(),
         ended_below: mapped::endings_to_record(&source.ended_below),
@@ -328,7 +353,8 @@ fn task_history(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<wi
         grace: optional_grace(source.grace.as_ref()),
         settings: mapped::settings_revision_to_record(&source.settings),
         charters: source.charters,
-        scope: source.scope.clone(),
+        scope,
+        composed_scope,
         revisions: mapped::revisions_to_record(&source.revisions),
         created_at: source.created_at.as_nanos(),
         changed: source.changed.as_nanos(),
@@ -515,7 +541,7 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
         grace: read_optional_grace(history.grace),
         settings: mapped::settings_revision_to_domain(history.settings),
         charters: history.charters,
-        scope: history.scope,
+        scope: read_scope(history.scope, history.composed_scope)?,
         revisions: mapped::revisions_to_domain(history.revisions),
         created_at: Wall::from_nanos(history.created_at),
         changed: Wall::from_nanos(history.changed),
@@ -806,6 +832,7 @@ pub fn live_hot(
         asked_requester,
         words_woken,
     } = source;
+    let (scope, composed_scope) = write_scope(scope.as_ref());
     let history = wire::HotHistory {
         last_activity: last_activity.as_nanos(),
         ended_below: mapped::endings_to_record(ended_below),
@@ -818,7 +845,8 @@ pub fn live_hot(
         grace: optional_grace(grace.as_ref()),
         settings: mapped::settings_revision_to_record(settings),
         charters: *charters,
-        scope: scope.clone(),
+        scope,
+        composed_scope,
         revisions: mapped::revisions_to_record(revisions),
         created_at: created_at.as_nanos(),
         changed: changed.as_nanos(),
@@ -1015,6 +1043,7 @@ pub fn read_live(
         settings,
         charters,
         scope,
+        composed_scope,
         revisions,
         created_at,
         changed,
@@ -1038,6 +1067,7 @@ pub fn read_live(
         settings,
         charters,
         scope,
+        composed_scope,
         revisions,
         created_at,
         changed,

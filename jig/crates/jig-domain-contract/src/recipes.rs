@@ -24,6 +24,22 @@ pub struct Recipe {
     pub parameters: Parameters,
 }
 
+impl Recipe {
+    /// The reference supplied by an agent recipe, if not by deployment number.
+    #[must_use]
+    pub fn charter_ref(&self, way: &[u8]) -> Option<CharterRef> {
+        match &self.template.executor {
+            RecipeExecutor::Agent(RecipeCharter::Project(name)) => Some(CharterRef::Project(name.clone())),
+            RecipeExecutor::Agent(RecipeCharter::Composed) => {
+                Some(CharterRef::Composed { way: Box::from(way), recipe: self.name.clone() })
+            }
+            RecipeExecutor::Agent(RecipeCharter::Deployment(_))
+            | RecipeExecutor::Procedure { .. }
+            | RecipeExecutor::Person(_) => None,
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Edge {
     pub recipe: Name,
@@ -58,6 +74,26 @@ pub enum RecipeCharter {
     Deployment(u32),
     Project(Name),
     Composed,
+}
+
+/// An explicit reference into a project's charter set.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum CharterRef {
+    Project(Name),
+    Composed { way: Name, recipe: Name },
+}
+
+impl CharterRef {
+    /// Bytes owned by the names, excluding the inline reference.
+    #[must_use]
+    pub fn owned_bytes(&self) -> Option<u64> {
+        match self {
+            Self::Project(name) => Some(skein_lib::len_u64(name.len())),
+            Self::Composed { way, recipe } => {
+                skein_lib::len_u64(way.len()).checked_add(skein_lib::len_u64(recipe.len()))
+            }
+        }
+    }
 }
 
 /// How a creation takes its budget from a template.

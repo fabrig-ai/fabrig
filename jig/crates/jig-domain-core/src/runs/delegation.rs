@@ -37,6 +37,7 @@ impl Core {
                 project,
                 member.executor,
                 member.charter_scope,
+                member.charter.as_ref(),
                 Some(task),
                 member.recipe.as_deref(),
                 member.recipes.as_deref(),
@@ -192,6 +193,7 @@ impl Core {
                     number,
                     project: 0,
                     executor: member.executor,
+                    charter: member.charter.clone(),
                     charter_scope: member.charter_scope,
                     spec: tasks::Spec {
                         asks: false,

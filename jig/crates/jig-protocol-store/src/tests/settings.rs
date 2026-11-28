@@ -196,6 +196,13 @@ fn project_charter_sets_round_trip_through_the_settings_range() {
     let raw = keys::encode(&key, fixtures::KEY_LIMIT).unwrap();
     assert_eq!(raw.as_ref(), &[1, 0, 8, 6, 0, 0, 0, 0, 0, 0, 0, 3, 255, 255, 255, 255, 255, 255, 255, 255]);
     let record = Record::Core(CoreRecord::Settings(s::Record::ProjectCharters(core::ProjectCharters {
+        composed: Box::new([core::ComposedCharter {
+            way: b"milestone".as_slice().into(),
+            recipe: b"lead".as_slice().into(),
+            settings: b"implementer".as_slice().into(),
+            instructions: b"one\n\ntwo".as_slice().into(),
+            parts: charter().parts,
+        }]),
         project: 3,
         revision: u64::MAX,
         source: Box::from(b"source".as_slice()),

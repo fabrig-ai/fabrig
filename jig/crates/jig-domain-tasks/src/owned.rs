@@ -154,6 +154,7 @@ pub fn batch_bytes(batch: &[crate::New]) -> Option<u64> {
             .checked_add(bytes(size_of_val(&*member.dependencies))?)?
             .checked_add(holdings_bytes(&member.holdings)?)?
             .checked_add(llm_bytes(member.llm.as_ref())?)?
+            .checked_add(charter_ref_bytes(member.charter.as_ref())?)?
             .checked_add(bytes(member.recipe.as_deref().unwrap_or_default().len())?)?
             .checked_add(bytes(size_of_val(member.symbols.as_ref()))?)?
             .checked_add(recipes_bytes(member.recipes.as_deref())?)?;
@@ -176,6 +177,13 @@ fn llm_bytes(llm: Option<&crate::LlmChoice>) -> Option<u64> {
                 None => Some(first),
             }
         }
+        None => Some(0),
+    }
+}
+
+fn charter_ref_bytes(reference: Option<&crate::CharterRef>) -> Option<u64> {
+    match reference {
+        Some(reference) => reference.owned_bytes(),
         None => Some(0),
     }
 }
@@ -462,7 +470,7 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
     bytes(size_of::<TaskRecord>())?
         .checked_add(counts)?
         .checked_add(bytes(task.recipe.as_deref().unwrap_or_default().len())?)?
-        .checked_add(bytes(task.scope.as_deref().unwrap_or_default().len())?)?
+        .checked_add(charter_ref_bytes(task.scope.as_ref())?)?
         .checked_add(match &task.open_attempt {
             Some(open) => run_sources_bytes(open.sources.as_ref())?,
             None => 0,

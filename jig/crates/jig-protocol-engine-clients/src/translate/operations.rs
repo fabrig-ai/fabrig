@@ -292,6 +292,7 @@ fn member(
         symbols.push(mapped::symbol_to_domain(symbol)).expect("same capacity");
     }
     Ok(p::Member {
+        charter: None,
         recipe: None,
         recipes: None,
         symbols: symbols.into_boxed(),

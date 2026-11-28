@@ -22,6 +22,7 @@ fn procedure() -> (crate::Domain, Env<crate::Limits>, u64) {
                 recipe: None,
                 recipes: None,
                 symbols: Box::new([]),
+                charter: None,
                 charter_scope: tasks::CharterScope::Project,
                 number: goal,
                 project: 1,

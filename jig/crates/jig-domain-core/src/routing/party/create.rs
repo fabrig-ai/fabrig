@@ -327,6 +327,7 @@ fn new_task(
         recipe: member.recipe.clone(),
         recipes: member.recipes.clone(),
         symbols: member.symbols.clone(),
+        charter: member.charter.clone(),
         charter_scope: tasks::CharterScope::Project,
         deadline: match member.deadline {
             people::Deadline::Named => tasks::Deadline::Named,
@@ -493,7 +494,7 @@ fn offered(
     for member in &creation.batch {
         let executor = executor(member.executor);
         let effective = match executor {
-            tasks::Executor::Agent { charter } if proposing => {
+            tasks::Executor::Agent { charter } if proposing && member.charter.is_none() => {
                 if core.charter(charter).is_none() {
                     return Err(people::Refusal::NotOffered);
                 }
@@ -505,6 +506,7 @@ fn offered(
                     creation.project,
                     executor,
                     tasks::CharterScope::Project,
+                    member.charter.as_ref(),
                     creation.beneath,
                     member.recipe.as_deref(),
                     member.recipes.as_deref(),

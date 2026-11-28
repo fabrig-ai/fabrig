@@ -293,7 +293,7 @@ pub struct TaskRecord {
     pub settings: SettingsRevision,
     pub charters: u64,
     /// The name of the charter in that set, if this task was bound.
-    pub scope: Option<Box<[u8]>>,
+    pub scope: Option<crate::CharterRef>,
     /// Opaque application label, immutable after creation.
     pub label: u32,
     /// Immutable engine flags.

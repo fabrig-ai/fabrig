@@ -78,6 +78,7 @@ fn delegate(core: &Core) -> Delegate {
     Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         executor: member.executor,
         spec: member.spec,

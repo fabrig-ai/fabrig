@@ -110,6 +110,7 @@ fn delegate_agent(world: &mut World, words: &[u8], spend: u64, tasks_left: u32, 
         batch: Box::new([core::Delegate {
             recipe: None,
             recipes: None,
+            charter: None,
             charter_scope: tasks::CharterScope::Project,
             deadline: jig_domain_tasks::Deadline::Named,
             label: 0,

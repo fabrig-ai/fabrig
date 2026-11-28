@@ -973,6 +973,7 @@ mod tests {
             recipe: None,
             recipes: None,
             symbols: Box::new([]),
+            charter: None,
             charter_scope: tasks::CharterScope::Project,
             number,
             project: source.project,

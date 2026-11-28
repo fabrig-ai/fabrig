@@ -14,7 +14,13 @@ pub const IMPLEMENTER: &[u8] = b".temper/charters/implementer.md";
 pub const CAREFUL: &[u8] = b".temper/charters/careful.md";
 pub const OFFERS: &[u8] = b"offer = [\"build\"]\n";
 pub const WAY: &[u8] = b".temper/ways/build.toml";
-pub const BUILD: &[u8] = b"format = 1\n";
+pub const BUILD: &[u8] = br"format = 1
+headline = 'Build'
+start = 'build'
+[tasks.build]
+executor = { agent = 'implementer' }
+contract = 'report'
+";
 pub const WORDS: &[u8] = b"Be careful.";
 pub const PART: &[u8] = b"Name the risk before proceeding.";
 pub const CAREFUL_WORDS: &[u8] = b"+++\nsettings = \"implementer\"\n+++\nRead the brief.\n\n## part, on: first, question\nName the risk before proceeding.\n";
@@ -125,8 +131,12 @@ macro_rules! project_charter_fixture {
             use $start::{StartStore, config, limits};
 
             pub fn old_store(limits: &Limits, home: bool) -> StartStore {
+                old_store_with_settings(limits, home, None)
+            }
+
+            fn old_store_with_settings(limits: &Limits, home: bool, extra: Option<&[u8]>) -> StartStore {
                 let mut store = StartStore::new();
-                start(limits, &mut store, false);
+                start_with_settings(limits, &mut store, false, extra);
                 let mut repository = owned_repository(HOME.forge);
                 repository.project = PROJECT;
                 repository.owner = b"acme".as_slice().into();
@@ -137,8 +147,24 @@ macro_rules! project_charter_fixture {
             }
 
             pub fn start(limits: &Limits, store: &mut StartStore, pending: bool) -> (Domain, Env<Limits>) {
+                start_with_settings(limits, store, pending, None)
+            }
+
+            fn start_with_settings(
+                limits: &Limits,
+                store: &mut StartStore,
+                pending: bool,
+                extra: Option<&[u8]>,
+            ) -> (Domain, Env<Limits>) {
                 let mut config = config(7);
                 config.core.defaults.charters[0].name = Some(b"implementer".as_slice().into());
+                if let Some(name) = extra {
+                    let first = config.core.defaults.charters[0].clone();
+                    let mut second = first.clone();
+                    second.number = 2;
+                    second.name = Some(name.into());
+                    config.core.defaults.charters = Box::new([first, second]);
+                }
                 let mut root = Domain::new(config, limits).unwrap();
                 let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits };
                 engine::step(&mut root, &env, Event::Restart { pending });
@@ -155,17 +181,25 @@ macro_rules! project_charter_fixture {
             }
 
             impl World {
-                #[expect(clippy::disallowed_methods, reason = "build the fake forge tree from its listed files")]
                 pub fn new(files: &[(&[u8], &[u8])]) -> Self {
+                    Self::with_charters(files, 2, None)
+                }
+
+                #[expect(clippy::disallowed_methods, reason = "build the fake forge tree from its listed files")]
+                pub fn with_charters(files: &[(&[u8], &[u8])], charters: u32, extra: Option<&[u8]>) -> Self {
                     let mut limits = limits();
-                    limits.tasks.charters = 2;
-                    let mut store = old_store(&limits, true);
-                    let (root, env) = start(&limits, &mut store, true);
+                    limits.tasks.charters = charters;
+                    let mut store = old_store_with_settings(&limits, true, extra);
+                    let (root, env) = start_with_settings(&limits, &mut store, true, extra);
                     assert_eq!(root.project_home(PROJECT).map(|repo| repo.provider), Some(HOME));
                     let mut config = fake::Config::test();
                     config.latency_min = Duration::ZERO;
                     config.latency_max = Duration::ZERO;
-                    config.limits.files = 5; // The offered way, two charters, and the hook-only change.
+                    config.limits.files = 5; // Three charters and two way files, or two charters and a hook.
+                    for (_, text) in files {
+                        let bytes = u32::try_from(text.len()).expect("fixture file length");
+                        config.limits.content_bytes = config.limits.content_bytes.max(bytes);
+                    }
                     let fake_env = env.with(config);
                     let mut forge = fake::Domain::new(&fake_env.limits, 7);
                     fake::repository(

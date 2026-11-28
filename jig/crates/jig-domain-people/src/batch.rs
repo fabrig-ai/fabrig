@@ -37,6 +37,7 @@ pub use jig_domain_contract::recipes::Symbol;
 /// One member of a party's batch, mirroring the tasks child's New.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Member {
+    pub charter: Option<jig_domain_contract::recipes::CharterRef>,
     pub recipe: Option<jig_domain_contract::recipes::Name>,
     pub recipes: Option<Box<jig_domain_contract::recipes::Recipes>>,
     pub executor: TaskExecutor,
@@ -115,6 +116,9 @@ pub enum Retention {
 #[must_use]
 pub fn member_bytes(member: &Member) -> Option<u64> {
     let mut total = crate::authority_bytes(&member.authority)?.checked_add(len_u64(member.words.len()))?;
+    if let Some(reference) = &member.charter {
+        total = total.checked_add(reference.owned_bytes()?)?;
+    }
     total = total
         .checked_add(len_u64(member.parameters.len()).checked_mul(u64::try_from(size_of::<Parameter>()).ok()?)?)?;
     total = total

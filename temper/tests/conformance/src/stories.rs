@@ -372,6 +372,7 @@ fn goal_issue(world: &mut World) -> Result<(), Violation> {
     let milestone = engine::Delegate {
         recipe: None,
         recipes: None,
+        charter: None,
         charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Agent { charter: 1 },
         spec: tasks::Spec {

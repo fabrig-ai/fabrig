@@ -211,6 +211,7 @@ fn task_rows(world: &mut World) {
         batch: Box::new([core::Delegate {
             recipe: None,
             recipes: None,
+            charter: None,
             charter_scope: tasks::CharterScope::Project,
             deadline: tasks::Deadline::Named,
             label: 0,

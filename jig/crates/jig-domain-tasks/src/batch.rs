@@ -287,6 +287,7 @@ fn matches_result_action(parent: &crate::TaskRecord, number: u64, batch: &[New])
             || old.recipes != new.recipes
             || old.symbols != new.symbols
             || old.executor != new.executor
+            || old.charter != new.charter
             || old.charter_scope != new.charter_scope
             || old.spec != new.spec
             || old.contract != new.contract

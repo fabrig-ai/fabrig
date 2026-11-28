@@ -345,7 +345,8 @@ fn check(
         return Err(denied(Some(recipes), from, Some(asked), b"lifetime recipe count is full"));
     }
     if let Some(why) = differs(
-        &recipe.template,
+        recipe,
+        &recipes.name,
         new,
         depth,
         match parent {
@@ -446,12 +447,20 @@ fn report(contract: &Contract) -> bool {
 }
 
 fn differs(
-    template: &RecipeTemplate,
+    recipe: &Recipe,
+    way: &[u8],
     new: &New,
     depth: Option<u32>,
     inherited: Option<skein_lib::Wall>,
 ) -> Option<&'static [u8]> {
-    if new.executor != shape(&template.executor) {
+    let template = &recipe.template;
+    let executor_matches = match &template.executor {
+        RecipeExecutor::Agent(RecipeCharter::Project(_) | RecipeCharter::Composed) => agent(new.executor),
+        RecipeExecutor::Agent(RecipeCharter::Deployment(_))
+        | RecipeExecutor::Procedure { .. }
+        | RecipeExecutor::Person(_) => new.executor == shape(&template.executor),
+    };
+    if !executor_matches || new.charter.is_some() && new.charter != recipe.charter_ref(way) {
         return Some(b"not made from recipe: executor");
     }
     if new.contract != template.contract || new.flags != template.flags || new.label != template.label {

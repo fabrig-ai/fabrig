@@ -772,6 +772,7 @@ pub enum CharterScope {
 /// capacity and finite reservations before mutation. (domain/tasks/README.md, sections 3–4).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct New {
+    pub charter: Option<crate::recipes::CharterRef>,
     pub recipe: Option<crate::recipes::Name>,
     pub recipes: Option<Box<crate::recipes::Recipes>>,
     /// Template resource requests, before the connector resolves their holdings.

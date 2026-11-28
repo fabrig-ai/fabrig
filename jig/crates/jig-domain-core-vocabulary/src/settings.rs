@@ -12,7 +12,7 @@ pub mod overlays;
 mod overrides;
 pub use overrides::{OVERRIDE_NAME_BYTES, OVERRIDE_REASON_BYTES, OVERRIDES, Override, OverrideFault, check_overrides};
 pub mod project_charters;
-pub use project_charters::{ProjectCharter, ProjectCharters, ProjectChartersFault};
+pub use project_charters::{ComposedCharter, ProjectCharter, ProjectCharters, ProjectChartersFault};
 pub mod providers;
 pub mod revisions;
 pub mod templates;

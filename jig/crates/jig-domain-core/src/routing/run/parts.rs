@@ -1,7 +1,7 @@
 //! Instructions and offered kinds chosen by run reasons (jig/docs/design/domain/tasks/messages.md, 6;
 //! jig/docs/design/domain/engine/executors.md, 1).
 use crate::{
-    Charter, Core, ProjectCharter,
+    Charter, CharterPart, Core,
     settings::{Overlay, overlays::instruction_join},
 };
 use alloc::boxed::Box;
@@ -71,19 +71,29 @@ pub(crate) fn preparation_facts(core: &Core, context: &tasks::RunContext) -> Opt
 }
 
 /// The held project's words and this attempt's overlay, only for run preparation.
-pub(crate) fn project_words(core: &Core, task: u64) -> Option<(&ProjectCharter, Option<&Overlay>)> {
+pub(crate) fn project_words(core: &Core, task: u64) -> Option<(&[u8], &[CharterPart], Option<&Overlay>)> {
     let row = core.tasks.task(task)?;
-    let scope = row.scope.as_deref()?;
+    let scope = row.scope.as_ref()?;
     let tasks::Executor::Agent { charter } = row.executor else { unreachable!("bound agent task") };
-    let words = core.project_charter_words(row.project, row.charters, scope).expect("held charter binding");
+    let (instructions, parts) = match scope {
+        tasks::CharterRef::Project(name) => {
+            let words = core.project_charter_words(row.project, row.charters, name).expect("held charter binding");
+            (words.instructions.as_ref(), words.parts.as_ref())
+        }
+        tasks::CharterRef::Composed { way, recipe } => {
+            let set = core.project_charter_set(row.project, row.charters).expect("held charter set");
+            let words = set.composed_named(way, recipe).expect("held composed charter binding");
+            (words.instructions.as_ref(), words.parts.as_ref())
+        }
+    };
     let overlay = core.overlay_at(charter, row.settings.run.unwrap_or(row.settings.task));
-    Some((words, overlay))
+    Some((instructions, parts, overlay))
 }
 
 /// The task's own instructions, or its charter's followed by the parts its reasons meet.
 pub(crate) fn run_instructions(
     charter: &Charter,
-    project: Option<(&ProjectCharter, Option<&Overlay>)>,
+    project: Option<(&[u8], &[CharterPart], Option<&Overlay>)>,
     own: Option<&[u8]>,
     reasons: tasks::Reasons,
     standing: bool,
@@ -92,13 +102,8 @@ pub(crate) fn run_instructions(
         return own.into();
     }
     let (base, added, parts, more) = match project {
-        Some((project, Some(overlay))) => (
-            project.instructions.as_ref(),
-            overlay.instructions.as_ref(),
-            project.parts.as_ref(),
-            overlay.parts.as_ref(),
-        ),
-        Some((project, None)) => (project.instructions.as_ref(), &[][..], project.parts.as_ref(), &[][..]),
+        Some((base, parts, Some(overlay))) => (base, overlay.instructions.as_ref(), parts, overlay.parts.as_ref()),
+        Some((base, parts, None)) => (base, &[][..], parts, &[][..]),
         None => (charter.policy.instructions.as_ref(), &[][..], charter.parts.as_ref(), &[][..]),
     };
     let (parts, more) = if charter.policy.resume && !standing { (&[][..], &[][..]) } else { (parts, more) };
@@ -130,14 +135,14 @@ pub(crate) fn run_instructions(
 /// Kinds beside the always-offered: every kind, or the selected parts' `on` without `first`.
 pub(crate) fn offered_kinds(
     charter: &Charter,
-    project: Option<(&ProjectCharter, Option<&Overlay>)>,
+    project: Option<(&[u8], &[CharterPart], Option<&Overlay>)>,
     own: bool,
     reasons: tasks::Reasons,
     standing: bool,
 ) -> tasks::Reasons {
     let (parts, more) = match project {
-        Some((project, Some(overlay))) => (project.parts.as_ref(), overlay.parts.as_ref()),
-        Some((project, None)) => (project.parts.as_ref(), &[][..]),
+        Some((_, parts, Some(overlay))) => (parts, overlay.parts.as_ref()),
+        Some((_, parts, None)) => (parts, &[][..]),
         None => (charter.parts.as_ref(), &[][..]),
     };
     if own || parts.is_empty() && more.is_empty() || charter.policy.resume && !standing {

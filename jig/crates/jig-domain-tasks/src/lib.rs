@@ -233,6 +233,6 @@ pub struct Kept {
 pub use jig_domain_contract::resources::{ResourceKind, Rule as HoldKind, Taken};
 
 pub use jig_domain_contract::recipes::{
-    InvalidRecipe, MoveRefusal, Name as RecipeName, Parameters, Recipe, RecipeCharter, RecipeCount, RecipeExecutor,
-    RecipeFault, RecipeTemplate, Recipes, Symbol, TemplateBudget, TemplateDeadline,
+    CharterRef, InvalidRecipe, MoveRefusal, Name as RecipeName, Parameters, Recipe, RecipeCharter, RecipeCount,
+    RecipeExecutor, RecipeFault, RecipeTemplate, Recipes, Symbol, TemplateBudget, TemplateDeadline,
 };

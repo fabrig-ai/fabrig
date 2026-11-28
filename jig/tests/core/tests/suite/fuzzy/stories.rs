@@ -64,6 +64,7 @@ fn random_pool_sizes_shrink_and_grow_while_finishes_wait_for_their_commits() {
                 batch: Box::new([core::Delegate {
                     recipe: None,
                     recipes: None,
+                    charter: None,
                     charter_scope: tasks::CharterScope::Project,
                     deadline: jig_domain_tasks::Deadline::Named,
                     label: 0,
@@ -139,6 +140,7 @@ fn random_period_budgets_reset_before_a_standing_template_creates_its_next_batch
                         recipe: None,
                         recipes: None,
                         symbols: Box::new([]),
+                        charter: None,
                         charter_scope: tasks::CharterScope::Project,
                         deadline: jig_domain_tasks::Deadline::Named,
                         label: 0,

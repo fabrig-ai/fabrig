@@ -99,6 +99,9 @@ record DeadlineSpan { value: duration }
 enum Deadline { named, span: DeadlineSpan }
 enum CharterScope { project, deployment }
 # Work recipes (domain/tasks/recipes.md, 2 and 7).
+record CharterProject { value: bytes 32 }
+record CharterComposed { way: bytes 32 recipe: bytes 32 }
+enum CharterRef { project: CharterProject, composed: CharterComposed }
 record RecipeDeployment { value: u32 }
 record RecipeProject { value: bytes 32 }
 enum RecipeCharter { deployment: RecipeDeployment, project: RecipeProject, composed }
@@ -125,6 +128,7 @@ record Member { deadline: Deadline
     recipe: option bytes 32 = none
     recipes: option Recipes = none
     symbols: list 32 RecipeSymbol = []
+    charter: option CharterRef = none
 }
 record RecurringTemplate { key: u32 batch: bytes 67108864 pieces Member overlap: RecurringOverlap }
 record Creation { member: Member recurring: option RecurringTemplate }
@@ -324,6 +328,7 @@ record TaskHistory {
     retry_notice: option RetryNotice
     ended_at: option u64
     revision: u64
+    composed_scope: option CharterComposed = none
 }
 record TaskRun {
     milestone: u64
@@ -427,6 +432,7 @@ record HotHistory {
     retry_notice: option RetryNotice
     ended_at: option u64
     revision: u64
+    composed_scope: option CharterComposed = none
 }
 record HotDefinition {
     label: u32 flags: Flags

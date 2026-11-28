@@ -546,6 +546,7 @@ fn loading_slot_reports_keep_the_durable_pool_capacity() {
             recipe: None,
             recipes: None,
             symbols: Box::new([]),
+            charter: None,
             charter_scope: tasks::CharterScope::Project,
             deadline: tasks::Deadline::Named,
             label: holder.label,

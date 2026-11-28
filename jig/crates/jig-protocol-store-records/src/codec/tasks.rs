@@ -19,6 +19,9 @@ use skein_lib::Reader;
 /// Fixed item sizes without any collection or byte payload (protocol/store/records.md, 1).
 #[cfg(test)]
 pub(crate) const EMPTY: wire::Limits = wire::Limits {
+    charter_project_value: 0,
+    charter_composed_way: 0,
+    charter_composed_recipe: 0,
     recipe_project_value: 0,
     recipe_template_resources: 0,
     recipe_edge_recipe: 0,
@@ -182,6 +185,9 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         true,
     )?;
     let limits = wire::Limits {
+        charter_project_value: wire::CEILINGS.charter_project_value,
+        charter_composed_way: wire::CEILINGS.charter_composed_way,
+        charter_composed_recipe: wire::CEILINGS.charter_composed_recipe,
         recipe_project_value: wire::CEILINGS.recipe_project_value,
         recipe_template_resources: wire::CEILINGS.recipe_template_resources,
         recipe_edge_recipe: wire::CEILINGS.recipe_edge_recipe,

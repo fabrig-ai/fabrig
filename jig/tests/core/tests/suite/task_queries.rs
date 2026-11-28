@@ -30,6 +30,7 @@ fn delegate_question(world: &mut jig_core_world::world::World, parent: u64) {
         batch: Box::new([core::Delegate {
             recipe: None,
             recipes: None,
+            charter: None,
             charter_scope: tasks::CharterScope::Project,
             deadline: jig_domain_tasks::Deadline::Named,
             label: 0,

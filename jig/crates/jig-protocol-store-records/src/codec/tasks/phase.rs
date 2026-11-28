@@ -90,6 +90,7 @@ pub(super) fn member(
         project,
         executor,
         charter_scope,
+        charter,
         recipe,
         recipes,
         symbols,
@@ -120,6 +121,10 @@ pub(super) fn member(
         }
     }
     Ok(wire::Member {
+        charter: match &charter {
+            Some(reference) => Some(mapped::charter_ref_to_record(reference)),
+            None => None,
+        },
         recipe: recipe.clone(),
         recipes: super::record::encode_recipes(recipes.as_deref(), limits)?,
         symbols: encoded_symbols,
@@ -151,6 +156,7 @@ pub(super) fn read_member(source: wire::Member, limits: &wire::Limits) -> Result
         project,
         executor,
         charter_scope,
+        charter,
         recipe,
         recipes,
         symbols,
@@ -175,6 +181,10 @@ pub(super) fn read_member(source: wire::Member, limits: &wire::Limits) -> Result
         decoded_symbols.push(mapped::recipe_symbol_to_domain(symbol)).expect("one symbol per stored symbol");
     }
     Ok(domain::New {
+        charter: match charter {
+            Some(reference) => Some(mapped::charter_ref_to_domain(reference)),
+            None => None,
+        },
         recipe,
         recipes: super::record::decode_recipes(recipes, limits)?,
         symbols: decoded_symbols.into_boxed(),

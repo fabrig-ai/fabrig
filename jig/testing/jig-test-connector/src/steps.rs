@@ -87,6 +87,7 @@ pub(crate) fn translate(
                     .push(core::Delegate {
                         recipe: None,
                         recipes: None,
+                        charter: None,
                         charter_scope: tasks::CharterScope::Project,
                         deadline: tasks::Deadline::Named,
                         label: 0,
@@ -211,6 +212,7 @@ fn job(context: &StepContext, kind: u32, spec: Box<[u8]>, deadline: skein_lib::D
         batch: Box::new([core::Delegate {
             recipe: None,
             recipes: None,
+            charter: None,
             charter_scope: tasks::CharterScope::Project,
             deadline: tasks::Deadline::Named,
             label: 0,
