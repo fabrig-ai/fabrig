@@ -29,3 +29,14 @@ On 2026-11-29 the drafts held five, on different axes: [whole-story.md](whole-st
 ## 5. Following
 
 The first pass offered three levels: hearing, suggesting and answering. The user took all three for the stock, and sessions as they are: each wake resumes, with standing roles' fresh start from a Now off (the user, 2026-11-29). A wake after the cache expired costs about twenty of a warm one ([standing-roles.md](standing-roles.md), section 3), which the later pass on following weighs.
+
+## 6. Where a work's documents live
+
+The user, 2026-11-29: "too many .<something>", and "I'm starting to feel a bit unconfortable about using the git repo for all this", asking for a middle ground "between 'have it on temper side' and 'have it in regular git, showing up in the history and possibly in the user face'", such as git refs. Ranked:
+
+1. **A ref of the work's own, under `refs/temper/`:** the pick. In git and on the forge, durable and versioned, read and written as files, but on no branch, in no history and in no pull request.
+2. **Directories in the tree, `.goal/` and `.chat/`:** simple for agents, but they reach the branch's history and its pull request, and are taken out before landing.
+3. **Under `.temper/`:** one namespace, but `.temper/` is the project's method, read whole and guarded (`ways-temper-dir.md`, sections 1 and 6), and what temper doesn't read leaves it.
+4. **temper's store,** as a design session's document is today: off git, so agents need tools of their own to read and write it, and the forge holds none of it.
+
+Git notes were weighed and left: they annotate commits, while documents belong to a piece of work.

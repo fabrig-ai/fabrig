@@ -8,7 +8,8 @@ Draft, 2026-11-29, from a session with the user that day. How a person starts wo
 - **A chat is an agent in a conversation holding a copy of the repository** (3.1): `pair.md`'s pair, as its sections 3.1 to 3.3 and 3.8 draw it, for anything about the code: reading it, changing it, planning a change. A design session is a chat.
 - **Ways are its exits, not its entrances** (section 4). Talking comes first; the way is picked once the work's shape is known, often on the agent's suggestion.
 - **Every exit is an offer,** as Land this is today (4.1): the agent prepares it, the person accepts it, and code starts the way, with no agent turn. The chat's agent has no tool that starts or lands work.
-- **An offer carries a checked commit of the copy, a title and words** (4.2). Each way says what it takes: the diff, the branch, the words, or a file.
+- **An offer carries a checked commit of the copy, the chat's documents, a title and words** (4.2). Each way says what it takes: the diff, the branch, the words, or the documents. Every offer runs the project's delivery check, whatever it carries.
+- **A piece of work's own documents live in a git ref of its own** (3.3): a chat's draft, a goal's plan. Never on a branch, in the history or in a pull request; where the project's guide names a place for drafts, a draft is the project's file there instead.
 - **Land this stays the person's change** (section 5). A hand-over or a milestone is the chat's delegate, so its results and questions reach the chat first.
 - **The chat follows what it started** (section 6): it hears its work, decides what its work's way lets agents decide, and passes the rest to its person with its suggested answer. It lives until its person closes it, as a chat does today, and each wake resumes its conversation.
 - **In `.temper/`** (section 7): `ways.toml` gains the chat's recipe, `[chat]`, and `offer` lists its exits. Pair's way becomes the stock way `land`. "Pair" names no way.
@@ -40,11 +41,17 @@ Draft, 2026-11-29, from a session with the user that day. How a person starts wo
 - **`temper ctl chat start --project P --budget B "WORDS"`,** with no `--way`: the chat's recipe is `ways.toml`'s, or the stock's (section 7).
 - **A design session** is a chat whose person asked for a draft. `/draft` goes.
 
-### 3.3 Its draft
+### 3.3 Its documents
 
-- **A file in its copy,** written by the agent and shown in the pane, as the copy's other files and its diff are (section 8).
-- **Where the project's guide says drafts live,** where it says so, as fabrig's `DESIGN.md` does: there it is a file of the repository like any other, and lands only where an exit lands it.
-- **Else under `.chat/`** in the copy, which code leaves out of a `land` offer's diff, as a goal's `.goal/` is left out of its landing ([any-project.md](any-project.md), 5.1). A milestone takes it from there (4.2).
+- **A piece of work's documents** are what it writes for itself or hands on, and the project doesn't keep: a chat's draft and notes, a goal's plan and the shapes its changes share. They are no file of the repository, so they never land, never show in its history, and never reach a pull request.
+- **Kept in git, in a ref of the work's own** under temper's namespace, `refs/temper/`, on the project's home repository, beside the chat's copy and offer refs (`pair.md`, 3.1). A ref outside `refs/heads/` and `refs/tags/` isn't fetched by a plain clone, and the forges don't list it among branches. A project on a public repository publishes them as it publishes a chat's saves.
+- **Read and written as files:** the agent's workspace holds them at a path its brief names, outside what git tracks there, and the host saves them to the ref at each turn's end, as it saves the copy (`pair.md`, 3.1). The pane shows them beside the copy's files and diff (section 8).
+- **Handed on by an offer:** a way that takes `documents` (4.2) gets them at the offer's saved commit, as its own documents' start.
+- **Kept with the work's record,** after it ends, as a goal's plan is ([any-project.md](any-project.md), 5).
+- **One concept for every kind of work:** a goal's plan, today `.goal/` on its branch ([any-project.md](any-project.md), section 5), is its documents, so that no directory of temper's is ever written into a repository's tree.
+- **Where the project's guide names a place for drafts,** as fabrig's `DESIGN.md` does, a draft is a file of the repository there instead, written in the copy, landed by an exit as the guide says, and cited by the work it leads to.
+
+So a new project on the stock ways never sees a file of temper's: a chat's draft is its document, a milestone started from it reads it as its plan, and the repository's tree holds only what lands.
 
 ### 3.4 Ask temper beside it
 
@@ -55,9 +62,9 @@ Draft, 2026-11-29, from a session with the user that day. How a person starts wo
 
 ### 4.1 Every exit is an offer
 
-- **`deliver { way, title, body, file }`,** `pair.md`'s delivery (3.4) with the way it's for. `way` is one of the chat's exits (section 7), `land` where it is left out; `file`, a path in the copy, where the way takes one.
-- **Checked as the way needs:** for a way that takes the diff or the branch, the `deliver` hook checks the copy within the agent's turn, as `pair.md`, 3.4 says. For one taking only words or a file, no hook runs.
-- **Kept by the host** with a number, its way, its commit, the base it was checked against, the hook's outcome and its words, as `pair.md`, 3.4 keeps an offer. A newer offer for the same way replaces it.
+- **`deliver { way, title, body }`,** `pair.md`'s delivery (3.4) with the way it's for. `way` is one of the chat's exits (section 7), `land` where it is left out.
+- **Always checked:** every delivery runs the project's `deliver` hook within the agent's turn, as `pair.md`, 3.4 says, on the copy with the chat's documents beside it. What it checks is the project's tooling's: a code change's tests, a doc change's links, a draft's form ([hooks.md](hooks.md)).
+- **Kept by the host** with a number, its way, its commit, its documents' commit, the hook's outcome and its words, as `pair.md`, 3.4 keeps an offer. A newer offer for the same way replaces it.
 - **Drawn by code,** never by the agent: "Land this?", "Hand this over?", "Start this milestone?", the prompt's line saying what the work waits for and what it costs, from the way's resolved values (`ways.md`, 5.4), and the amount the person accepts.
 
 ### 4.2 What a way takes
@@ -67,19 +74,19 @@ A way's file gains `takes`, a list of what its starting task reads from an offer
 | `takes` | What the work gets |
 |---|---|
 | `diff` | the offered commit lands, as a change from the copy's offer ref; Land this's (`pair.md`, 3.5) |
-| `branch` | its branch starts at the offered commit, rebased onto the base |
+| `branch` | its branch starts at the offered commit, and catches up with the base as any branch does (`ways-recipes.md`, 3, `catch_up`) |
 | `words` | the offer's title and body, as its request |
-| `file` | the offer's `file` at the offered commit, as its design |
+| `documents` | the chat's documents at the offer's commit of them, as its own documents' start (3.3) |
 
-- **The stock:** `land` takes `diff`; Hand it over takes `words`; Milestone takes `words` and `file`.
+- **The stock:** `land` takes `diff`; Hand it over takes `words` and `documents`; Milestone takes `words` and `documents`.
 - **A way with no `takes`** isn't offered by a chat: scripts, roles and `temper ctl` start it directly.
-- **Checked when it lands,** as a way's file is (`ways-temper-dir.md`, 6): `diff` only on a change with `producer = "handed"`, `branch` only on a task holding a branch, `file` only on an agent or a gathering.
+- **Checked when it lands,** as a way's file is (`ways-temper-dir.md`, 6): `diff` only on a change with `producer = "handed"`, `branch` only on a task holding a branch, `documents` only on an agent or a gathering.
 
 ### 4.3 Accepting
 
 - **The person accepts an offer by its number,** in the chat or on Needs you once they've left it, as `pair.md`, 3.5 accepts one: `temper ctl task accept TASK OFFER --budget B --key K`, Land this's `task land` renamed.
 - **Code then, with no agent turn:** for `land`, `pair.md`, 3.5's steps; for another way, it starts the way's `start` task as the chat's delegate (section 5), its words, branch and file as `takes` says, admitted as any start is (`ways.md`, section 4).
-- **Stale offers:** a `land` offer keeps `pair.md`'s rules: a superseded one is refused, naming the newer, and one made against a base that has since moved is retired at a landing (3.7). An offer taking only words or a file is accepted as it stands, since nothing lands its commit; one taking `branch` is rebased at its start, and a conflict comes back to the chat as feedback.
+- **An offer stands while its commit does:** main moving on retires nothing. The change or the work it starts meets the project's gates, CI and landing rules as any change does, and catches up with the base as they say. Only the chat's own history retires one: a newer offer for the same way replaces it, and after the chat's own change lands, its copy is replayed onto the new base, so the offers made on the old copy go (`pair.md`, 3.7).
 
 ### 4.4 Suggesting an exit
 
@@ -209,7 +216,8 @@ The whole story's acts stay ([whole-story.md](whole-story.md), section 2): a per
 | | 4, 5 | the pair recipe becomes `[chat]` and `land`; the gallery's Pair entry becomes `land`, and each entry says what it takes |
 | [ways-temper-dir.md](ways-temper-dir.md) | 1, 2 | `[chat]` in `ways.toml`; `offer` is the chat's exits |
 | [milestones.md](milestones.md) | 3, 6, 7 | a chat as a milestone's maker |
-| [any-project.md](any-project.md) | 6.1 | the chat's draft is a file, taken by Milestone's `file` |
+| [any-project.md](any-project.md) | 5 | a goal's plan is its documents, in a ref of its own, in `.goal/`'s place (3.3) |
+| | 6.1 | the chat's draft is its document, taken by Milestone's `documents` |
 | | 6.2 | Plan and schedule is a way a chat offers |
 | [tui-design-session.md](tui-design-session.md) | its items | `/draft` and `/goal` go into the chat and its exits |
 | [ask-temper.md](ask-temper.md) | 2, 8 | the chat's boundary, and handing over (3.4) |
