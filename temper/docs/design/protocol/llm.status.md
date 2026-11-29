@@ -1,6 +1,10 @@
 # llm: status
 
-2026-11-11. Where temper's code lags or departs from [llm.md](llm.md).
+2026-11-29. Where temper's code lags or departs from [llm.md](llm.md).
+
+- **Not yet:** 1 and 4: a host call is fenced, then handed out to be decoded (`HostRequest::Decode`, `WorkerInput::DecodedHostCall`). [in flight: change 23897]
+- **Not yet:** 4: a rendered answer comes back to the engine as `Event::SettledCall`. [in flight: change 23908]
+- **Not yet:** 5: a run's result is read after its answer is fenced (`WorkerRequest::ReadResult`, `WorkerInput::ResultRead`), and a failed review is read by the root after the fence. [in flight: change 23907]
 
 - **Not yet:** 3: Anthropic's keys beside Claude Code's program, a run's source choosing its endpoint (jig's `domain/accounts-sources.md`, 1) [in flight: change 928].
 - **Not yet:** 3: init's Anthropic provider offering keys on its direct endpoint (setup/init.md, 6) [in flight: change 929].

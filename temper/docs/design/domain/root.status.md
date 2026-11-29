@@ -2,6 +2,10 @@
 
 2026-11-29. Where temper's code lags or departs from [root.md](root.md).
 
+- **Not yet:** 2, 3 and 4: a host call is handed out to be decoded and given back (`HostRequest::Decode`, `WorkerInput::DecodedHostCall`). [in flight: change 23897]
+- **Not yet:** 2, 3 and 4: an ended run's outcome is handed out to be read after the fence (`WorkerRequest::ReadResult`). [in flight: change 23907]
+- **Not yet:** 4.1: the engine's hosts' module keeps payload bodies under tokens. [in flight: change 23898]
+
 
 
 

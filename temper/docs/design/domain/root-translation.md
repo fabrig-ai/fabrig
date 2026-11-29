@@ -245,6 +245,13 @@ its bounded retry path.
 
 ### 2.4 What a run left
 
+An answer's parts are decoded as the answer arrives (jig's
+`domain/engine/decoding.md`, 5): what they say the run saved goes with the
+answer to the engine, and the rest the root keeps under a token for the
+forge's connector until the engine says the fleet handed the answer on,
+when it keeps what the run left as below, or dropped it, when it forgets
+them.
+
 - **Pushed heads,** from the answer's parts, kept until the core says the
   attempt has ended; then given to the forge against the branches the
   attempt was granted, which it reads afresh before their writer slot
