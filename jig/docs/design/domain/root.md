@@ -71,7 +71,10 @@ are connectors.md. What is still open is listed in section 14.
   it owns the link's values (hosts/hub.md, 1), the checked `SourceName`, `Worker`
   and the immutable configured-membership minter among them, which the fleet,
   the hub and accounts share. It knows no fleet, hub or accounts state, and
-  whoever reads its values names it: none of the three re-exports them.
+  whoever reads its values names it: none of the three re-exports them,
+  but the hub its link vocabulary (`LinkUp`, `LinkDown` and the values
+  they carry), along its own paths, which its readers and the channel's
+  generated translations name (hosts/hub.md, 1).
   `jig-domain-contract` is the other: the values the core and its
   connectors exchange, below both and above `jig-domain-link` alone
   (connectors.md, 2). The core knows each connector
