@@ -24,7 +24,7 @@ pub(crate) fn start(
         Some(Carrying::Application { carried, .. }) => *carried,
         Some(Carrying::Settings(_) | Carrying::Proposed(_) | Carrying::Model(_)) | None => None,
     };
-    let not_offered = people::Outcome::Refused(people::Refusal::NotOffered);
+    let not_offered = people::Outcome::refused(people::Refusal::NotOffered);
     let (connector, reply) = match &act.by {
         Actor::Deployment { connector, reply, .. } => (connector, reply),
         Actor::Party { key, .. } => {
@@ -63,7 +63,7 @@ pub(crate) fn start(
             act.by,
             source,
             carried,
-            people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Operations }),
+            people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Operations }),
         );
     }
     let digest = match act.ops.as_slice() {
@@ -223,7 +223,7 @@ fn account(
     match super::key_routes::admitted(core, request, holder, None, change) {
         Ok(change) => work.push(Work::Event(Event::Account(accounts::Event::Change { request, holder, change }))),
         Err(why) => {
-            let outcome = people::Outcome::Refused(why);
+            let outcome = people::Outcome::refused(why);
             let (request, unused) =
                 super::key_routes::finished(core, request, &outcome).expect("admitted account continuation");
             if let Some(number) = unused {
@@ -234,7 +234,7 @@ fn account(
     }
 }
 fn refused(work: &mut Queue<Work>, request: Token, why: people::Refusal) {
-    work.push(Work::Event(Event::People(people::Event::Decided { request, outcome: people::Outcome::Refused(why) })));
+    work.push(Work::Event(Event::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) })));
 }
 fn close(
     core: &mut Core,

@@ -87,7 +87,10 @@ fn a_deployment_only_owner_is_refused_a_project_policy_item() {
     let items = items(&world, PROJECT);
     assert!(matches!(
         change(&mut world, deployment_owner, 1, 1, items),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { .. }))
+        people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Role { .. })
+        }))
     ));
     assert_eq!(settings_rows(&world), settings);
     assert_eq!(project_rows(&world), stored);
@@ -147,7 +150,10 @@ fn a_proposal_naming_a_project_policy_waits_for_an_owner_of_both() {
     for reviewer in [project_owner, deployment_owner] {
         assert!(matches!(
             accept(&mut world, reviewer, 1, member, proposal),
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { .. }))
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Role { .. })
+            }))
         ));
         assert_eq!(proposal_document(&mut world, owner, member, proposal), document);
         assert!(world.store.rows.contains_key(&proposal_set_key(member, proposal)));
@@ -173,9 +179,9 @@ fn a_proposal_no_party_owns_both_of_is_refused_at_its_entrance() {
     let items = items(&world, PROJECT);
     assert!(matches!(
         propose(&mut world, signed, 1, 1, items),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Authority {
-            proposable: Some(people::Accepter::Nobody),
-            ..
+        people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Authority { proposable: Some(people::Accepter::Nobody), .. })
         }))
     ));
     assert_eq!(settings_rows(&world), settings);

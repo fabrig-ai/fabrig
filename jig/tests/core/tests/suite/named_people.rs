@@ -125,7 +125,10 @@ fn amend(world: &mut World, person: u64) -> Option<Refusal> {
     );
     match world.people_answers.last() {
         Some(people::Reply::Outcome(people::Outcome::Amended { .. })) => None,
-        Some(people::Reply::Outcome(people::Outcome::Refused(why))) => Some(Refusal::Person(why.clone())),
+        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(why),
+        }))) => Some(Refusal::Person(why.clone())),
         other => Some(Refusal::Unexpected(format!("{other:?}"))),
     }
 }
@@ -147,10 +150,14 @@ fn agent(world: &mut World, person: u64) -> Option<Refusal> {
 
 fn person_reply(world: &World) -> Option<Refusal> {
     match world.people_answers.last() {
-        Some(people::Reply::Outcome(people::Outcome::Refused(why))) => Some(Refusal::Person(why.clone())),
-        Some(people::Reply::Outcome(people::Outcome::CompoundRefused { at, why })) => {
-            Some(Refusal::Compound { at: *at, why: why.clone() })
-        }
+        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(why),
+        }))) => Some(Refusal::Person(why.clone())),
+        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: Some(at),
+            why: people::Why::Refusal(why),
+        }))) => Some(Refusal::Compound { at: *at, why: why.clone() }),
         Some(people::Reply::Outcome(
             people::Outcome::Created { .. }
             | people::Outcome::Proposed { .. }

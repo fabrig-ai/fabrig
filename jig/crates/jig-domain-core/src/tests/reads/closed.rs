@@ -93,7 +93,7 @@ fn an_application_ask_on_a_closed_project_is_refused_as_on_one_never_made() {
         panic!("unknown reply");
     };
     assert_eq!(closed_reply, unknown_reply);
-    assert_eq!(*closed_reply, people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: None })));
+    assert_eq!(*closed_reply, people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None })));
     for project in [1, 99] {
         let out = watch_outputs(
             &mut core,

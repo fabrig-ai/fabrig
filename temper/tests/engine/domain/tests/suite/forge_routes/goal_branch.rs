@@ -479,7 +479,7 @@ fn an_untracked_task_naming_its_own_goal_branch_is_refused() {
     let request = goal_request(&world, false);
     assert_eq!(
         ask(&mut world, GOAL_REQUEST, request),
-        people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::HoldKind })
+        people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::HoldKind })
     );
     world.until(Until::Ready);
     assert_eq!(world.external(1, raw::Op::Git(raw::Git::Clone)), before, "no branch is made");

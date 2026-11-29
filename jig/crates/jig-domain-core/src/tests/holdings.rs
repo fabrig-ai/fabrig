@@ -77,7 +77,7 @@ fn person_refusal(mut out: Queue<Request>, which: people::LimitKind) {
             Request::ProjectMade { .. } | Request::Write(_) | Request::Now(_) => {}
         }
     }
-    assert_eq!(reply, Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit { which }))));
+    assert_eq!(reply, Some(people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit { which }))));
 }
 
 #[test]
@@ -277,7 +277,7 @@ fn a_project_deleted_while_its_connectors_answer_refuses_the_batch() {
                 Request::ProjectMade { .. } | Request::Write(_) | Request::Now(_) | Request::Ask { .. } => {}
             }
         }
-        assert_eq!(reply, Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown))));
+        assert_eq!(reply, Some(people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))));
         assert!(core.tasks.task(OWNER).is_none());
         assert!(
             core.tasks.funding(tasks::Funder::Pool { project, person: OWNER, period: core.period(project) }).is_none()

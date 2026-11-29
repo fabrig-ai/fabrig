@@ -640,16 +640,16 @@ pub fn adoption_failure(error: skein_forge::api::Error) -> people::Outcome {
         | skein_forge::api::Error::Timeout
         | skein_forge::api::Error::RateLimited { .. } => people::Outcome::Again(people::Again::Busy),
         skein_forge::api::Error::TooLarge(_) | skein_forge::api::Error::Full => {
-            people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Resource })
+            people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Resource })
         }
         skein_forge::api::Error::NotInstalled
         | skein_forge::api::Error::Forbidden
         | skein_forge::api::Error::Protected
-        | skein_forge::api::Error::Refused => people::Outcome::Refused(people::Refusal::Authority {
+        | skein_forge::api::Error::Refused => people::Outcome::refused(people::Refusal::Authority {
             lacking: people::Lack::ResourceAccess,
             proposable: None,
         }),
-        skein_forge::api::Error::Missing => people::Outcome::Refused(people::Refusal::Authority {
+        skein_forge::api::Error::Missing => people::Outcome::refused(people::Refusal::Authority {
             lacking: people::Lack::ResourceUnavailable,
             proposable: None,
         }),
@@ -661,7 +661,7 @@ pub fn adoption_failure(error: skein_forge::api::Error) -> people::Outcome {
         | skein_forge::api::Error::Stale
         | skein_forge::api::Error::BaseMoved { .. }
         | skein_forge::api::Error::Conflict
-        | skein_forge::api::Error::InvalidAnswer => people::Outcome::Refused(people::Refusal::Unknown),
+        | skein_forge::api::Error::InvalidAnswer => people::Outcome::refused(people::Refusal::Unknown),
     }
 }
 

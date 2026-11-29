@@ -155,7 +155,7 @@ fn acted_rows_restore_without_a_person_or_grant_and_expire() {
     step(&mut domain, &env, Event::Act { act: Box::new(act(ReplyTo::new(to))), models: Box::new([]) }, &mut out);
     assert_eq!(
         out.pop(),
-        Some(Request::Acted { to: ReplyTo::new(to), outcome: Outcome::Refused(Refusal::NotOffered) })
+        Some(Request::Acted { to: ReplyTo::new(to), outcome: Outcome::refused(Refusal::NotOffered) })
     );
 }
 #[test]

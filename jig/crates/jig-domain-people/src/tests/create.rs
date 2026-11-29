@@ -37,7 +37,7 @@ fn an_observers_create_is_refused_by_role() {
         ),
     );
     let request = route(&rows);
-    let outcome = Outcome::Refused(Refusal::Role { held: Some(Role::Observer) });
+    let outcome = Outcome::refused(Refusal::Role { held: Some(Role::Observer) });
     assert_eq!(reply(&test.send(Event::Decided { request, outcome: outcome.clone() })), Reply::Outcome(outcome));
 }
 #[test]

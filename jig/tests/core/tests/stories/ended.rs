@@ -92,7 +92,7 @@ fn a_second_party_proposal_request_reads_the_original_committed_decision_after_r
         );
         assert_eq!(
             world.people_answers.last(),
-            Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown)))
+            Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown)))
         );
     }
     world.close();

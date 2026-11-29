@@ -295,7 +295,7 @@ fn person_and_task_escalations_choose_their_own_terminal() {
             outcome: tasks::EscalationOutcome::NoFurther,
         },
     );
-    assert_eq!(outcome(&out), people::Outcome::Refused(people::Refusal::NoFurther));
+    assert_eq!(outcome(&out), people::Outcome::refused(people::Refusal::NoFurther));
     pending_call(&mut core);
     let token =
         core.fly_call(Token::new(99), RoutedCall::Escalation { key: key(), task: 4, revision: 2, passed_up: true });

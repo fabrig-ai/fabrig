@@ -307,7 +307,7 @@ pub(crate) fn judged(
     }
     let outcome = match result {
         Ok(revision) => people::Outcome::SettingsChanged { revision },
-        Err(why) => people::Outcome::Refused(why),
+        Err(why) => people::Outcome::refused(why),
     };
     routed.work.push(Work::Event(Event::People(people::Event::Decided { request: decision.request, outcome })));
     routed.finish(work)
@@ -604,7 +604,7 @@ fn finish_proposal(
         Err(why) => {
             routed.work.push(Work::Event(Event::People(people::Event::Decided {
                 request,
-                outcome: people::Outcome::Refused(why),
+                outcome: people::Outcome::refused(why),
             })));
             return;
         }

@@ -26,7 +26,7 @@ fn moving(seed: u64) -> (World, u32, u32, u32) {
 fn refused(world: &World, why: people::AccountMoveWhy) {
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::AccountMove { why })))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::AccountMove { why })))
     );
 }
 fn move_in(world: &mut World, key: u8) {
@@ -264,7 +264,7 @@ fn another_holder_cannot_move_out_or_finish_the_holders_move() {
     ] {
         assert_eq!(
             ask(&mut world, key, change(value.0)),
-            Some(&people::Reply::Outcome(people::Outcome::Refused(value.1)))
+            Some(&people::Reply::Outcome(people::Outcome::refused(value.1)))
         );
         assert_eq!(world.domain.accounts().source(source).expect("still moving").state, accounts::State::Moving);
     }

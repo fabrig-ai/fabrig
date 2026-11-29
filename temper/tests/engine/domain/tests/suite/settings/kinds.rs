@@ -35,7 +35,7 @@ fn a_rule_out_of_bounds_is_refused_naming_what_fails() {
     driver.send(kinds::change(driver.session(), 1, 20, items));
     driver.settle();
     assert!(driver.delivered.iter().any(|delivery| matches!(delivery,
-        Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { setting, why, at: 1 })), .. }
+        Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Judged { setting, why, at: 1 }) })), .. }
         if *setting == people::Setting::Application { kind: 1, scope: 0, number: 2 }
             && why.as_ref() == settings::Refusal::Gates.words().as_ref()
     )), "forge refusal: {:?}", driver.delivered);
@@ -429,13 +429,16 @@ fn the_forges_charter_change_reaches_the_next_change() {
     assert!(
         world.web_replies.iter().any(|reply| matches!(
             reply,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
-                at: 0,
-                why: people::Malformed::Settings {
-                    setting: people::Setting::Application { kind: 3, scope: 0, number: 1 },
-                    fault: people::SettingFault::Reference,
-                    detail: None
-                },
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::NotWellFormed {
+                    at: 0,
+                    why: people::Malformed::Settings {
+                        setting: people::Setting::Application { kind: 3, scope: 0, number: 1 },
+                        fault: people::SettingFault::Reference,
+                        detail: None
+                    },
+                })
             }))
         )),
         "the core refuses the unoffered charter, naming kind 3: {:?}",
@@ -773,7 +776,7 @@ fn a_projects_ways_are_changed_by_its_owner_and_read_by_its_member() {
     ));
     driver.settle();
     assert!(driver.delivered.iter().any(|delivery| matches!(delivery,
-        Delivery::WebReply { to, reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: Some(people::Role::Member) })) }
+        Delivery::WebReply { to, reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Role { held: Some(people::Role::Member) }) })) }
             if *to == ReplyTo::new(Token::new(64))
     )), "{:?}", driver.delivered);
     assert_eq!(kinds::revision(&driver.store.rows), against);

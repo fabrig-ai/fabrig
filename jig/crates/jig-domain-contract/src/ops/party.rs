@@ -22,7 +22,7 @@ pub use requests::{
 };
 pub use templates::{TemplateExecutor, TemplateOverride};
 
-use super::Role;
+use super::{Refused, Role, Why};
 use alloc::boxed::Box;
 use skein_lib::{Token, Wall};
 
@@ -88,7 +88,6 @@ pub enum OutcomeFamily {
     SignedOut,
     Compound,
     Refused,
-    CompoundRefused,
     ServiceMade(u64),
     RolesSet(u32),
     ProjectMade(u32),
@@ -140,11 +139,6 @@ pub enum Outcome {
         project: u32,
         operations: u32,
         first_message: u64,
-    },
-    /// No operation was made; the first failure has this zero-based place.
-    CompoundRefused {
-        at: u32,
-        why: Refusal,
     },
     /// The batch was made in order.
     Created {
@@ -321,7 +315,8 @@ pub enum Outcome {
         failed_hosts: Box<[AccountHostFailure]>,
     },
     /// Final refusal, retained under the request key.
-    Refused(/** Final refusal facts, retained for requests that keep an answer. */ Refusal),
+    /// No operation was made. The refusal is retained for requests that keep an answer.
+    Refused(Refused),
     /// A service’s sign-ins ended; no answer is kept.
     ServiceReissued {
         party: u64,
@@ -369,6 +364,18 @@ impl Proposer {
 }
 
 impl Outcome {
+    /// A party's or deployment's refusal without a position.
+    #[must_use]
+    pub const fn refused(why: Refusal) -> Self {
+        Self::refused_at(None, why)
+    }
+
+    /// A party's or deployment's refusal, with the failed operation's place if known.
+    #[must_use]
+    pub const fn refused_at(at: Option<u32>, why: Refusal) -> Self {
+        Self::Refused(Refused { at, why: Why::Refusal(why) })
+    }
+
     /// The answer's disposition and the identities needed when linking retained facts.
     #[must_use]
     pub const fn family(&self) -> OutcomeFamily {
@@ -377,7 +384,6 @@ impl Outcome {
             Self::SignedOut => OutcomeFamily::SignedOut,
             Self::Compound { .. } => OutcomeFamily::Compound,
             Self::Refused(_) => OutcomeFamily::Refused,
-            Self::CompoundRefused { .. } => OutcomeFamily::CompoundRefused,
             Self::ServiceMade { person } => OutcomeFamily::ServiceMade(*person),
             Self::ServiceReissued { .. } => OutcomeFamily::ServiceReissued,
             Self::RolesSet { project } => OutcomeFamily::RolesSet(*project),
@@ -429,9 +435,9 @@ impl Outcome {
 
     /// Refusal facts, including the failed operation of a compound.
     #[must_use]
-    pub const fn refusal(&self) -> Option<&Refusal> {
+    pub const fn refusal(&self) -> Option<&Refused> {
         match self {
-            Self::Refused(why) | Self::CompoundRefused { why, .. } => Some(why),
+            Self::Refused(refused) => Some(refused),
             Self::Again(_)
             | Self::SignedOut
             | Self::Compound { .. }
@@ -484,6 +490,15 @@ impl Outcome {
         }
     }
 
+    /// The party projection of this refusal, if it has one.
+    #[must_use]
+    pub const fn party_refusal(&self) -> Option<&Refusal> {
+        match self.refusal() {
+            Some(refused) => refused.party(),
+            None => None,
+        }
+    }
+
     /// Classify an act's answer without interpreting it in an application's root.
     #[must_use]
     pub const fn act_status(&self) -> ActStatus {
@@ -491,13 +506,12 @@ impl Outcome {
             OutcomeFamily::Compound => ActStatus::Closed,
             OutcomeFamily::Again(_) => ActStatus::Again,
             OutcomeFamily::Refused => match self.refusal() {
-                Some(Refusal::NotOffered) => ActStatus::NotOffered,
-                Some(Refusal::Role { held: None }) => ActStatus::NoOwner,
-                Some(Refusal::Ended { .. }) => ActStatus::Ended,
+                Some(Refused { at: None, why: Why::Refusal(Refusal::NotOffered) }) => ActStatus::NotOffered,
+                Some(Refused { at: None, why: Why::Refusal(Refusal::Role { held: None }) }) => ActStatus::NoOwner,
+                Some(Refused { at: None, why: Why::Refusal(Refusal::Ended { .. }) }) => ActStatus::Ended,
                 Some(_) | None => ActStatus::Refused,
             },
             OutcomeFamily::SignedOut
-            | OutcomeFamily::CompoundRefused
             | OutcomeFamily::ServiceMade(_)
             | OutcomeFamily::ServiceReissued
             | OutcomeFamily::RolesSet(_)

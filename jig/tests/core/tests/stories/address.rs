@@ -68,12 +68,12 @@ fn a_person_task_is_readdressed_after_durability_and_the_previous_taker_cannot_a
     ask(&mut w, 188, answer.clone());
     assert_eq!(
         w.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown)))
     );
     ask_as(&mut w, second_sign_in, 189, answer);
     assert_eq!(
         w.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Moved {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Moved {
             now: people::Moved::Person { revision: 1 },
         })))
     );
@@ -162,7 +162,7 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
     );
     assert_eq!(
         w.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Moved {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Moved {
             now: people::Moved::Person { revision: 1 },
         })))
     );
@@ -185,7 +185,7 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
     );
     assert_eq!(
         w.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Moved {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Moved {
             now: people::Moved::Hold { revision: now, reason: people::HoldReason::Budget },
         })))
     );

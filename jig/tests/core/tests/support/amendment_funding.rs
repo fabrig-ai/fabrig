@@ -243,8 +243,9 @@ fn compare(world: &mut World, task: u64, doc: &c::Task, draft: &c::Authority, ke
     let Some(people::Reply::Outcome(outcome)) = world.people_answers.last() else { panic!("direct answer") };
     let actual = match outcome {
         people::Outcome::Amended { .. } => 0,
-        people::Outcome::Refused(people::Refusal::Authority {
-            proposable: Some(people::Accepter::Role(_)), ..
+        people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Authority { proposable: Some(people::Accepter::Role(_)), .. }),
         }) => 1,
         people::Outcome::Refused(_) => 2,
         other => panic!("amendment outcome: {other:?}"),

@@ -170,12 +170,12 @@ pub(super) fn admit(domain: &mut Domain, env: &Env<Limits>, act: Act, out: &mut 
         return answer(to, Outcome::Again(Again::NotReady), out);
     }
     if compound || ops.len() != 1 {
-        return answer(to, Outcome::Refused(Refusal::Limit { which: LimitKind::Operations }), out);
+        return answer(to, Outcome::refused(Refusal::Limit { which: LimitKind::Operations }), out);
     }
     let op = ops.swap_remove(0).expect("one deployment operation");
     let (kind, owning_connector) = match valid(&env.limits, scope, &op) {
         Ok(valid) => valid,
-        Err(why) => return answer(to, Outcome::Refused(why), out),
+        Err(why) => return answer(to, Outcome::refused(why), out),
     };
     // Reply addresses are waiter state, not part of the act's durable identity.
     let act = Box::new(DeploymentIntent { scope, op });
@@ -187,7 +187,7 @@ pub(super) fn admit(domain: &mut Domain, env: &Env<Limits>, act: Act, out: &mut 
         out.push(Request::Erase { key: Key::Acted(key) });
     }
     if let Some(saved) = domain.acted.get(&key) {
-        let outcome = if saved.act == act { saved.outcome.clone() } else { Outcome::Refused(Refusal::KeyConflict) };
+        let outcome = if saved.act == act { saved.outcome.clone() } else { Outcome::refused(Refusal::KeyConflict) };
         return answer(to, outcome, out);
     }
     if let Some(id) = domain.act_flights.get(&key).copied() {
@@ -195,7 +195,7 @@ pub(super) fn admit(domain: &mut Domain, env: &Env<Limits>, act: Act, out: &mut 
             unreachable!("act index")
         };
         if flight.act != act {
-            return answer(to, Outcome::Refused(Refusal::KeyConflict), out);
+            return answer(to, Outcome::refused(Refusal::KeyConflict), out);
         }
         if flight.replies.len() >= env.limits.waiters {
             return busy(domain, to, out);
@@ -210,10 +210,10 @@ pub(super) fn admit(domain: &mut Domain, env: &Env<Limits>, act: Act, out: &mut 
         }
     }
     if !granted {
-        return answer(to, Outcome::Refused(Refusal::NotOffered), out);
+        return answer(to, Outcome::refused(Refusal::NotOffered), out);
     }
     if domain.owners.is_empty() {
-        return answer(to, Outcome::Refused(Refusal::Role { held: None }), out);
+        return answer(to, Outcome::refused(Refusal::Role { held: None }), out);
     }
     // Permanent subject refusals also need a reserved answer place.
     if domain.answers.len().saturating_add(domain.acted.len()).saturating_add(answer_reservations(domain))
@@ -224,7 +224,7 @@ pub(super) fn admit(domain: &mut Domain, env: &Env<Limits>, act: Act, out: &mut 
     if let Some(owning_connector) = owning_connector
         && owning_connector != key.connector
     {
-        let outcome = Outcome::Refused(Refusal::NotOffered);
+        let outcome = Outcome::refused(Refusal::NotOffered);
         save(domain, env, key, act, outcome.clone(), env.wall, out);
         return answer(to, outcome, out);
     }
@@ -267,7 +267,7 @@ pub(super) fn decided(
         Some(project) => !domain.has_project(project) && !domain.deletions.contains_key(&project),
         None => false,
     };
-    if permanent(&outcome) && !(gone && outcome == Outcome::Refused(Refusal::Unknown)) {
+    if permanent(&outcome) && !(gone && outcome == Outcome::refused(Refusal::Unknown)) {
         save(domain, env, key, act, outcome.clone(), env.wall, out);
     }
     for to in replies.into_boxed() {
@@ -301,7 +301,6 @@ fn permanent(outcome: &Outcome) -> bool {
         OutcomeFamily::Again(_) | OutcomeFamily::SignedOut => false,
         OutcomeFamily::Compound
         | OutcomeFamily::Refused
-        | OutcomeFamily::CompoundRefused
         | OutcomeFamily::ServiceMade(_)
         | OutcomeFamily::ServiceReissued
         | OutcomeFamily::RolesSet(_)
@@ -324,14 +323,13 @@ mod classifications {
     fn outcome_classes_keep_status_retention_reply_and_capacity() {
         for (outcome, family, status, refusal) in outcome_classes() {
             assert_eq!(outcome.family(), family, "{outcome:?}");
-            assert_eq!(outcome.refusal(), refusal.as_ref(), "{outcome:?}");
+            assert_eq!(outcome.party_refusal(), refusal.as_ref(), "{outcome:?}");
             assert_eq!(outcome.act_status(), status, "{outcome:?}");
             let (kept, reply) = match family {
                 OutcomeFamily::Again(why) => (false, Reply::Again(why)),
                 OutcomeFamily::SignedOut => (false, Reply::SignedOut),
                 OutcomeFamily::Compound
                 | OutcomeFamily::Refused
-                | OutcomeFamily::CompoundRefused
                 | OutcomeFamily::ServiceMade(_)
                 | OutcomeFamily::ServiceReissued
                 | OutcomeFamily::RolesSet(_)
@@ -352,7 +350,6 @@ mod classifications {
                 | OutcomeFamily::SignedOut
                 | OutcomeFamily::Compound
                 | OutcomeFamily::Refused
-                | OutcomeFamily::CompoundRefused
                 | OutcomeFamily::ServiceMade(_)
                 | OutcomeFamily::ServiceReissued
                 | OutcomeFamily::RolesSet(_)

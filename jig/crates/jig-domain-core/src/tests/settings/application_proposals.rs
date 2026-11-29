@@ -423,7 +423,7 @@ fn application_proposal_refused_acceptance_stays_pending_without_a_drop_or_keep(
                 people::Refusal::NotWellFormed { at: 0, why: people::Malformed::SettingsUnchanged }
             }
         };
-        assert_eq!(outcome(&output), people::Outcome::Refused(expected));
+        assert_eq!(outcome(&output), people::Outcome::refused(expected));
         assert_eq!(core.settings_proposals.get(&(Proposer::Party(1), proposal)), Some(&before));
         assert!(core.tasks.person_proposal(1, u64::from(proposal)).is_some());
         assert_eq!(core.current.newest(), 1);
@@ -475,7 +475,10 @@ fn empty_or_malformed_application_proposals_keep_nothing() {
         let output = propose(&mut core, &limits, items);
         assert!(
             match outcome(&output) {
-                people::Outcome::Refused(people::Refusal::NotWellFormed { .. }) => true,
+                people::Outcome::Refused(people::Refused {
+                    at: None,
+                    why: people::Why::Refusal(people::Refusal::NotWellFormed { .. }),
+                }) => true,
                 _ => false,
             },
             "{output:?}"
@@ -729,7 +732,7 @@ fn proposal_key_overflow_is_refused_before_retaining_the_set() {
     let output = propose(&mut core, &limits, Box::new([set(1, 1)]));
     assert_eq!(
         outcome(&output),
-        people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Arithmetic })
+        people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Arithmetic })
     );
     assert_eq!(core.current.keys, u64::MAX);
     assert!(core.settings_proposals.is_empty());

@@ -372,7 +372,7 @@ fn a_follow_without_the_targets_context_adoption_is_refused() {
     assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::Follow { project: 2, follow: 1 })));
     assert!(
         world.web_replies.iter().any(|reply| matches!(reply,
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. }))
+        people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Judged { why, .. }) }))
         if why.as_ref() == b"follow 1: its source 1/3 is not adopted by project 2 as context")),
         "{:?}",
         world.web_replies

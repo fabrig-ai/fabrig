@@ -398,7 +398,7 @@ impl World {
                 11,
                 1,
                 people::EscalationDecision::Pass,
-                people::Outcome::Refused(people::Refusal::NoFurther),
+                people::Outcome::refused(people::Refusal::NoFurther),
             ),
             ReadPurpose::Rejected => {}
         }

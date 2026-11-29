@@ -335,7 +335,7 @@ fn a_compound_release_is_refused_whole_by_the_owners_rule() {
     );
     assert_eq!(
         s.world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::CompoundRefused { at: 1, why: owner_refusal(number, 3) }))
+        Some(&people::Reply::Outcome(people::Outcome::refused_at(Some(1), owner_refusal(number, 3))))
     );
     assert_eq!(live_row(&s.world, s.goal), &before);
 }
@@ -489,7 +489,7 @@ fn a_maintainer_cannot_release_an_owners_hold_as_part_of_an_amendment() {
     );
     assert_eq!(
         s.world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::CompoundRefused { at: 0, why: owner_refusal(number, s.owner) }))
+        Some(&people::Reply::Outcome(people::Outcome::refused_at(Some(0), owner_refusal(number, s.owner))))
     );
     assert_eq!(live_row(&s.world, s.goal), &before);
 }

@@ -349,10 +349,10 @@ fn an_amended_choice_reaches_the_people_child_in_configuration_s_order() {
 #[test]
 fn a_model_the_core_refuses_is_named_by_configuration() {
     let l = fixtures::wire();
-    let reply = p::Reply::Outcome(p::Outcome::Refused(p::Refusal::Llm { model: 1, why: p::LlmWhy::Charter }));
+    let reply = p::Reply::Outcome(p::Outcome::refused(p::Refusal::Llm { model: 1, why: p::LlmWhy::Charter }));
     let w::Final::Refused(value) = fixtures::translated(&reply, &l) else { panic!("refusal") };
     assert_eq!((&value.refusal), &named(b"quick", w::LlmWhy::Charter));
-    let past = p::Reply::Outcome(p::Outcome::Refused(p::Refusal::Llm { model: 2, why: p::LlmWhy::Authority }));
+    let past = p::Reply::Outcome(p::Outcome::refused(p::Refusal::Llm { model: 2, why: p::LlmWhy::Authority }));
     assert_eq!(
         translate::answers::answer(&past, &fixtures::models(), &l),
         Err(w::Problem { path: w::paths::REFUSAL_LLM_MODEL, reason: skein_codec::Reason::Bound })
@@ -449,7 +449,7 @@ fn an_untooled_wait_keeps_its_account_source_and_worker() {
 fn an_account_refusal_preserves_its_number() {
     let l = fixtures::wire();
     for why in [p::AccountWhy::Unknown, p::AccountWhy::Provider, p::AccountWhy::Uses, p::AccountWhy::Limited] {
-        let reply = p::Reply::Outcome(p::Outcome::Refused(p::Refusal::Account { account: 42, why }));
+        let reply = p::Reply::Outcome(p::Outcome::refused(p::Refusal::Account { account: 42, why }));
         let w::Final::Refused(value) = fixtures::translated(&reply, &l) else { panic!("refusal") };
         let w::Refusal::Account(account) = &value.refusal else { panic!("typed account refusal") };
         assert_eq!(account.account, 42);

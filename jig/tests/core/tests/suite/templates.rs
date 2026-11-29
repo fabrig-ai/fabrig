@@ -89,7 +89,7 @@ fn a_policy_change_naming_a_dropped_template_is_refused() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown)))
     );
 }
 

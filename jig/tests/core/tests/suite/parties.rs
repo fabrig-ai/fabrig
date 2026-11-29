@@ -73,7 +73,7 @@ fn a_partys_batch_with_a_dependency_circle_is_refused_naming_its_tasks_in_order(
     create(&mut world, Box::new([first, second]));
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Circle {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Circle {
             tasks: Box::new([FIRST, LAST]),
             cut: false
         })))
@@ -99,7 +99,7 @@ fn a_partys_batch_is_refused_while_nobody_holds_its_escalations() {
     create(&mut world, Box::new([people_member(b"first", 20)]));
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NoEscalationHolder)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::NoEscalationHolder)))
     );
 }
 #[test]
@@ -108,7 +108,7 @@ fn a_partys_batch_beyond_their_pool_is_refused_naming_the_budget() {
     create(&mut world, Box::new([people_member(b"costly", 101)]));
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Authority {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Authority {
             lacking: people::Lack::Budget { needs: 101, left: 100 },
             proposable: Some(people::Accepter::Role(OWNER_ROLE))
         })))
@@ -122,7 +122,7 @@ fn a_partys_batch_naming_an_unknown_charter_is_not_offered() {
     create(&mut world, Box::new([task]));
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotOffered)))
     );
 }
 
@@ -1185,7 +1185,10 @@ fn a_partys_gathering_is_created_and_concluded_with_cancel_tree_reach() {
                 );
                 assert!(matches!(
                     world.people_answers.last(),
-                    Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Ended { .. })))
+                    Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                        at: None,
+                        why: people::Why::Refusal(people::Refusal::Ended { .. })
+                    })))
                 ));
             }
             _ => unreachable!(),

@@ -94,7 +94,7 @@ fn settings_admission_is_the_deployment_owners_and_replays_by_digest() {
             test.send(Event::Roles { project: DEPLOYMENT, holdings: Box::new([Holding { person: PARTY, role }]) });
         }
         let rows = test.request(SIGN_IN, 2 + u8::from(held.is_some()), ask.clone());
-        assert_eq!(reply(&rows), Reply::Outcome(Outcome::Refused(Refusal::Role { held })));
+        assert_eq!(reply(&rows), Reply::Outcome(Outcome::refused(Refusal::Role { held })));
         assert_eq!(
             rows.iter().filter_map(|row| if let Request::Route { .. } = row { Some(()) } else { None }).count(),
             0
@@ -151,7 +151,7 @@ fn a_member_cannot_move_running_work_and_the_key_keeps_the_refusal() {
         }
         let key = 2 + u8::from(held.is_some());
         let rows = test.request(SIGN_IN, key, ask.clone());
-        assert_eq!(reply(&rows), Reply::Outcome(Outcome::Refused(Refusal::Role { held })));
+        assert_eq!(reply(&rows), Reply::Outcome(Outcome::refused(Refusal::Role { held })));
         assert_eq!(
             rows.iter().filter_map(|row| if let Request::Route { .. } = row { Some(()) } else { None }).count(),
             0
@@ -160,7 +160,7 @@ fn a_member_cannot_move_running_work_and_the_key_keeps_the_refusal() {
     test.send(Event::Roles { project: DEPLOYMENT, holdings: Box::new([Holding { person: PARTY, role: Role::Owner }]) });
     assert_eq!(
         reply(&test.request(SIGN_IN, 3, ask)),
-        Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Member) }))
+        Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Member) }))
     );
 }
 #[test]
@@ -265,7 +265,7 @@ fn set_visibility_keeps_a_role_refusal_under_its_key() {
             jig_domain_contract::ops::Op::SetVisibility { public: true },
         );
         let rows = test.request(SIGN_IN, KEY, ask.clone());
-        let outcome = Outcome::Refused(Refusal::Role { held });
+        let outcome = Outcome::refused(Refusal::Role { held });
         assert_eq!(reply(&rows), Reply::Outcome(outcome.clone()));
         assert!(rows.iter().any(|row| if let Request::Save { record: Stored::Answer { outcome: saved, .. } } = row {
             saved == &outcome

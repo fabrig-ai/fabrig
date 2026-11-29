@@ -1037,7 +1037,11 @@ fn a_fresh_owned_box_can_propose_and_accept_owner_approval() {
     assert_approval_kept(&mut service);
     let proposal = pending_approval(&mut service, 98, 2, 2);
     let reply = accept_approval(&mut service, 99, proposal);
-    let people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) = reply else {
+    let people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+        at: None,
+        why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+    })) = reply
+    else {
         panic!("two people refused: {reply:?}");
     };
     assert!(contains(&why, b"requires 2 distinct known forge people; currently 1 eligible"));

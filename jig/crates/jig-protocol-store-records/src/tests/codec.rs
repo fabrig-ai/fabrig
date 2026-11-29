@@ -1137,7 +1137,7 @@ fn every_account_change_and_answer_round_trips() {
 
 #[test]
 fn the_providers_rule_refusal_round_trips() {
-    people_round_trip(fixtures::people_outcomes::answered(jig_domain_people::Outcome::Refused(
+    people_round_trip(fixtures::people_outcomes::answered(jig_domain_people::Outcome::refused(
         jig_domain_people::Refusal::Provider,
     )));
 }
@@ -1257,7 +1257,7 @@ fn nested_retained_requests_keep_their_original_names_after_reconfiguration() {
             key: p::RequestKey { person: 1, key: [2; 16] },
             intent: Box::new(ask),
             models: fixtures::model_names(&[b"first"]),
-            outcome: p::Outcome::Refused(p::Refusal::Unknown),
+            outcome: p::Outcome::refused(p::Refusal::Unknown),
             at: skein_lib::Wall::EPOCH,
         };
         let bytes = crate::codec::people::encode(&row, &limits, &then).unwrap();
@@ -1500,9 +1500,9 @@ fn a_people_choice_keeps_its_account_and_speeds() {
 fn account_refusals_keep_their_reasons_in_the_store() {
     use jig_domain_people as p;
     use jig_domain_tasks as t;
-    people_round_trip(fixtures::people_outcomes::answered(p::Outcome::Refused(p::Refusal::ProgramNameReserved)));
+    people_round_trip(fixtures::people_outcomes::answered(p::Outcome::refused(p::Refusal::ProgramNameReserved)));
     for why in [p::AccountWhy::Unknown, p::AccountWhy::Provider, p::AccountWhy::Uses, p::AccountWhy::Limited] {
-        people_round_trip(fixtures::people_outcomes::answered(p::Outcome::Refused(p::Refusal::Account {
+        people_round_trip(fixtures::people_outcomes::answered(p::Outcome::refused(p::Refusal::Account {
             account: 42,
             why,
         })));
@@ -1572,7 +1572,7 @@ fn a_retained_live_tasks_refusal_round_trips() {
             jig_domain_people::ApplicationScope::Project(1),
             Op::RemoveProject { grace: None },
         )),
-        outcome: p::Outcome::Refused(p::Refusal::LiveTasks { tasks: Box::new([12, 15]), more: 2 }),
+        outcome: p::Outcome::refused(p::Refusal::LiveTasks { tasks: Box::new([12, 15]), more: 2 }),
         at: skein_lib::Wall::EPOCH,
     });
 }
@@ -1586,7 +1586,7 @@ fn retained_people_answers_keep_dependency_refusal_facts() {
         p::Refusal::Dependency { dependency: 7, how: p::DependencyStatus::Failed },
         p::Refusal::Dependency { dependency: 9, how: p::DependencyStatus::Cancelled },
     ] {
-        people_round_trip(fixtures::people_outcomes::answered(p::Outcome::Refused(why)));
+        people_round_trip(fixtures::people_outcomes::answered(p::Outcome::refused(why)));
     }
 }
 
@@ -1664,7 +1664,7 @@ fn deployment_acts_keep_the_people_v17_bytes() {
         let row = Stored::Acted {
             key,
             act: Box::new(jig_domain_people::DeploymentIntent { scope, op }),
-            outcome: Outcome::Refused(Refusal::NotOffered),
+            outcome: Outcome::refused(Refusal::NotOffered),
             at: skein_lib::Wall::from_nanos(u64::MAX),
         };
         let len = recorded.len().checked_add(HEADER.len() + TAIL.len()).expect("short fixture");
@@ -1707,11 +1707,11 @@ fn project_asks_answers_and_name_refusals_round_trip() {
         });
     }
     for why in [Refusal::NameTaken, Refusal::Limit { which: LimitKind::Projects }] {
-        people_round_trip(fixtures::people_outcomes::answered(Outcome::Refused(why)));
+        people_round_trip(fixtures::people_outcomes::answered(Outcome::refused(why)));
     }
     for rule in [NameRule::Empty, NameRule::Long, NameRule::Control, NameRule::Space, NameRule::Digits] {
         let why = Refusal::NotWellFormed { at: 0, why: Malformed::Name(rule) };
-        people_round_trip(fixtures::people_outcomes::answered(Outcome::Refused(why)));
+        people_round_trip(fixtures::people_outcomes::answered(Outcome::refused(why)));
     }
 }
 
@@ -1767,7 +1767,7 @@ fn a_remove_project_act_round_trips() {
                 scope: ApplicationScope::Project(u32::MAX),
                 op: Op::RemoveProject { grace },
             }),
-            outcome: Outcome::Refused(Refusal::Unknown),
+            outcome: Outcome::refused(Refusal::Unknown),
             at: skein_lib::Wall::from_nanos(u64::MAX),
         });
     }
@@ -1920,7 +1920,7 @@ fn a_stored_member_keeps_its_symbols() {
                 key: p::RequestKey { person: 1, key: [2; 16] },
                 intent: Box::new(ask),
                 models: fixtures::model_names(&[b"first"]),
-                outcome: p::Outcome::Refused(p::Refusal::Unknown),
+                outcome: p::Outcome::refused(p::Refusal::Unknown),
                 at: skein_lib::Wall::EPOCH,
             };
             if count > BOUND {
@@ -2118,9 +2118,9 @@ fn lent_login_requests_answers_and_refusals_read_back() {
     }
     for outcome in [
         Outcome::AccountLoginAsked { number: 23 },
-        Outcome::Refused(Refusal::NoTerminal),
-        Outcome::Refused(Refusal::LoginUnderWay),
-        Outcome::Refused(Refusal::NotLending),
+        Outcome::refused(Refusal::NoTerminal),
+        Outcome::refused(Refusal::LoginUnderWay),
+        Outcome::refused(Refusal::NotLending),
     ] {
         people_round_trip(fixtures::people_outcomes::answered(outcome));
     }

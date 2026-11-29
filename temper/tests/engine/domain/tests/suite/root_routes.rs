@@ -454,7 +454,7 @@ fn a_member_starts_a_chat_and_an_observer_is_refused() {
     let refused = people::Refusal::Role { held: Some(people::Role::Observer) };
     assert!(driver.delivered.iter().any(|delivery| matches!(
         delivery,
-        Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::Refused(found)), .. } if *found == refused
+        Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(found) })), .. } if *found == refused
     )));
     driver.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
@@ -2393,7 +2393,7 @@ fn a_person_deletes_a_note_only_in_its_authorized_scope_and_after_commit() {
     let name = written_note_name(&driver, 3110);
     let moved = people::Refusal::Moved { now: people::Moved::Note { revision: 1 } };
     for (request, scope, expected) in [
-        (3111, people::NoteScope::Deployment, people::Outcome::Refused(moved)),
+        (3111, people::NoteScope::Deployment, people::Outcome::refused(moved)),
         (3112, people::NoteScope::Project, people::Outcome::NoteEdited { name }),
     ] {
         driver.send(engine::Event::Party(engine::PartyInput::Act {
@@ -4560,7 +4560,7 @@ fn a_policy_change_beyond_the_deployments_rules_is_refused() {
         },
         proposable: None,
     };
-    assert!(replied(&driver, &people::Outcome::Refused(refused)));
+    assert!(replied(&driver, &people::Outcome::refused(refused)));
     assert!(before.is_some());
     assert_eq!(driver.store.rows.get(&policy), before.as_ref());
 }
@@ -5308,7 +5308,7 @@ fn a_move_the_new_funder_cannot_cover_is_refused_whole() {
     assert!(
         replied(
             &driver,
-            &people::Outcome::Refused(people::Refusal::Authority {
+            &people::Outcome::refused(people::Refusal::Authority {
                 lacking,
                 proposable: Some(people::Accepter::Role(0))
             })

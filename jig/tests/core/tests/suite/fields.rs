@@ -162,7 +162,7 @@ fn a_party_refused_a_root_is_made_once_their_role_holds_it() {
     start_member_chat(&mut world, member, 11);
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NoEscalationHolder)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::NoEscalationHolder)))
     );
     member_decides(&mut world, owner, 12, authority::Proposals(16));
     start_member_chat(&mut world, member, 13);
@@ -249,7 +249,7 @@ fn accepting_a_chats_batch_as_ones_own_is_refused_while_nobody_holds_it() {
     world.decide_proposal(proposal, true, 24);
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NoEscalationHolder)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::NoEscalationHolder)))
     );
     assert_eq!(live_task_count(&world), tasks_before);
 }

@@ -146,7 +146,7 @@ fn an_owners_ask_removes_it_and_a_members_is_refused() {
             assert_eq!(outcome(&core, work), people::Outcome::ProjectRemoved { project: 1 });
             assert!(!core.open_project(1));
         } else {
-            assert_eq!(outcome(&core, work), people::Outcome::Refused(people::Refusal::Role { held: Some(role) }));
+            assert_eq!(outcome(&core, work), people::Outcome::refused(people::Refusal::Role { held: Some(role) }));
             assert!(core.open_project(1));
         }
     }
@@ -180,7 +180,7 @@ fn an_owner_cannot_remove_a_live_chat() {
     make_task(&mut core, &limits, 12);
     let before = core.tasks.task(12).unwrap().clone();
     let answer = owner_remove(&mut core, &limits);
-    assert_eq!(answer, people::Outcome::Refused(people::Refusal::LiveTasks { tasks: Box::new([12]), more: 0 }));
+    assert_eq!(answer, people::Outcome::refused(people::Refusal::LiveTasks { tasks: Box::new([12]), more: 0 }));
     assert!(core.open_project(1));
     let Document::Frame(frame) = make(&core, &limits, 1, &Subject::Frame { party: 1 }, &window(), Wall::EPOCH).unwrap()
     else {
@@ -218,7 +218,7 @@ fn an_owners_refusal_names_only_live_roots_lowest_first() {
     fixtures::restore(&mut core, &limits, rows.into_boxed());
     assert_eq!(
         owner_remove(&mut core, &limits),
-        people::Outcome::Refused(people::Refusal::LiveTasks { tasks: Box::new([12, 15]), more: 0 })
+        people::Outcome::refused(people::Refusal::LiveTasks { tasks: Box::new([12, 15]), more: 0 })
     );
     assert!(core.open_project(1));
     for number in [12, 15, 16, 17, 18] {
@@ -246,7 +246,7 @@ fn an_owners_refusal_bounds_the_named_live_roots() {
     for number in 1..=u64::from(people::NAMED_TASKS) {
         expected.push(number).unwrap();
     }
-    assert_eq!(answer, people::Outcome::Refused(people::Refusal::LiveTasks { tasks: expected.into_boxed(), more: 2 }));
+    assert_eq!(answer, people::Outcome::refused(people::Refusal::LiveTasks { tasks: expected.into_boxed(), more: 2 }));
     assert!(core.open_project(1));
 }
 
@@ -266,7 +266,7 @@ fn a_closing_chat_is_live_until_it_has_ended() {
     assert!(closing(&core, 12));
     assert_eq!(
         owner_remove(&mut core, &limits),
-        people::Outcome::Refused(people::Refusal::LiveTasks { tasks: Box::new([12]), more: 0 })
+        people::Outcome::refused(people::Refusal::LiveTasks { tasks: Box::new([12]), more: 0 })
     );
     send_task(&mut core, &limits, tasks::Event::EffectsSettled { task: 12 });
     send_task(&mut core, &limits, tasks::Event::Settled { task: 12 });
@@ -289,7 +289,7 @@ fn a_chat_finishing_under_a_grace_is_live() {
     assert!(core.tasks.task(CHAT).unwrap().grace.is_some());
     assert_eq!(
         owner_remove(&mut core, &limits),
-        people::Outcome::Refused(people::Refusal::LiveTasks { tasks: Box::new([1]), more: 0 })
+        people::Outcome::refused(people::Refusal::LiveTasks { tasks: Box::new([1]), more: 0 })
     );
     assert!(core.open_project(1));
 }
@@ -349,7 +349,7 @@ fn a_grace_past_the_bound_is_refused_and_nothing_is_deleted() {
         }
         assert_eq!(
             outcome(&core, work),
-            people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Grace })
+            people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Grace })
         );
         assert!(core.open_project(1));
         assert!(!core.deletions.contains(1));
@@ -569,7 +569,7 @@ fn removing_an_unknown_or_deleting_project_is_refused_unknown() {
             Token::new(90),
             project_act(project, Op::RemoveProject { grace: None }),
         );
-        assert_eq!(outcome(&core, work), people::Outcome::Refused(people::Refusal::Unknown));
+        assert_eq!(outcome(&core, work), people::Outcome::refused(people::Refusal::Unknown));
         assert!(out.is_empty());
     }
 }
@@ -653,7 +653,7 @@ fn close_and_adopt_on_a_closed_project_are_refused_unknown() {
             Token::new(90),
             act,
         );
-        assert_eq!(outcome(&core, work), people::Outcome::Refused(people::Refusal::Unknown));
+        assert_eq!(outcome(&core, work), people::Outcome::refused(people::Refusal::Unknown));
         assert!(out.is_empty());
     }
 }

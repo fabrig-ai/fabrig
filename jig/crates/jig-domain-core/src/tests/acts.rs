@@ -341,7 +341,7 @@ fn an_observers_core_role_refusals_match_their_offers() {
             Err(expected.clone())
         );
         let key = [u8::try_from(index).unwrap(); 16];
-        let outcome = people::Outcome::Refused(expected.clone());
+        let outcome = people::Outcome::refused(expected.clone());
         for replay in [false, true] {
             let out = step(
                 &mut core,
@@ -1182,7 +1182,7 @@ fn an_ended_proposal_decision_requires_the_exact_maker() {
             assert_eq!(
                 proposal_answer(&out),
                 if other_store {
-                    people::Outcome::Refused(people::Refusal::Unknown)
+                    people::Outcome::refused(people::Refusal::Unknown)
                 } else {
                     people::Outcome::ProposalDecided {
                         proposer,
@@ -1298,7 +1298,7 @@ fn measure_lifts_the_named_hold_and_replays_only_the_kept_answer() {
     );
     assert_eq!(
         ask_now(&mut core, &limits, 3, stale),
-        people::Outcome::Refused(people::Refusal::Moved {
+        people::Outcome::refused(people::Refusal::Moved {
             now: people::Moved::Hold { revision: 3, reason: people::HoldReason::Procedure },
         })
     );
@@ -1361,7 +1361,7 @@ fn measure_is_not_offered_on_placed_uncertain_or_nonprocedure_holds() {
             jig_domain_contract::requests::ApplicationScope::Project(1),
             ops::Op::Measure { task: 7, revision },
         );
-        assert_eq!(ask_now(&mut core, &limits, 5, ask), people::Outcome::Refused(people::Refusal::NotOffered));
+        assert_eq!(ask_now(&mut core, &limits, 5, ask), people::Outcome::refused(people::Refusal::NotOffered));
         assert_eq!(core.tasks.task(7).unwrap(), &before);
     }
 }
@@ -1390,7 +1390,7 @@ fn measure_accepts_the_waiting_escalation_holder_without_release_standing() {
         jig_domain_contract::requests::ApplicationScope::Project(1),
         ops::Op::Measure { task: 7, revision },
     );
-    assert_eq!(ask_now(&mut core, &limits, 2, ask.clone()), people::Outcome::Refused(people::Refusal::Unknown));
+    assert_eq!(ask_now(&mut core, &limits, 2, ask.clone()), people::Outcome::refused(people::Refusal::Unknown));
     send_task(
         &mut core,
         &limits,
@@ -1555,7 +1555,7 @@ fn person_task_and_escalation_gets_share_the_engine_load_room() {
     assert_eq!(range, engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(MISSING))));
     assert_point_reply(&mut out, people::Reply::Again(people::Again::Busy));
     engine::step(&mut engine, &env, In::Store(point_answer(load, None, false)), &mut out);
-    let missing = people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown));
+    let missing = people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown));
     assert_point_reply(&mut out, missing.clone());
     engine.core_mut().reclaim();
     engine::step(&mut engine, &env, In::Core(point_ask(3, escalation)), &mut out);

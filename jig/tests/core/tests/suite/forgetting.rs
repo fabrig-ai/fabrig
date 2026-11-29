@@ -301,7 +301,7 @@ fn the_same_seen_key_after_forgetting_rechecks_absence_without_writing_history()
         );
         assert_eq!(
             &world.people_answers[replies..],
-            &[people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown))]
+            &[people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))]
         );
         assert_eq!(world.commits.len(), commits, "reprocessing Unknown makes no commit");
         assert_eq!(world.store.rows, rows, "no position or history is recreated");
@@ -580,7 +580,7 @@ fn seen_forgetting_restores_only_the_committed_position_and_absence_at_both_cras
             ),
         );
         let expected = if cut_durable {
-            people::Outcome::Refused(people::Refusal::Unknown)
+            people::Outcome::refused(people::Refusal::Unknown)
         } else {
             people::Outcome::MarkedSeen { seen }
         };

@@ -309,7 +309,7 @@ pub(super) fn act(key: &Key, limits: &Limits, value: &DeploymentIntent) -> Resul
 
 pub(super) fn outcome(key: &Key, limits: &Limits, outcome: &Outcome) -> Result<(), RestoreCause> {
     match outcome {
-        Outcome::Refused(why) | Outcome::CompoundRefused { why, .. } => refusal(key, why),
+        Outcome::Refused(refused) => refusal(key, refused.party().expect("retained outcomes hold party refusal facts")),
         Outcome::AccountSignedOut { failed_hosts, .. } | Outcome::AccountRemoved { failed_hosts, .. } => {
             within(key, RestoreBound::ProgramHosts, failed_hosts.len(), limits.program_hosts)?;
             for row in failed_hosts {

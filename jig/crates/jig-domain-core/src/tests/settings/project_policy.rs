@@ -191,7 +191,7 @@ fn decision(number: u64) -> jig_domain_people::PartyIntent {
     )
 }
 fn malformed(setting: s::Setting, fault: s::Fault) -> people::Outcome {
-    people::Outcome::Refused(people::Refusal::NotWellFormed {
+    people::Outcome::refused(people::Refusal::NotWellFormed {
         at: 0,
         why: people::Malformed::Settings { setting, fault, detail: None },
     })
@@ -278,7 +278,7 @@ fn a_deployment_only_owner_is_refused_a_project_policy_item() {
     let (mut core, limits) = project_core(OTHER, &[OWNER]);
     let value = replacement(&core);
     let output = change(&mut core, &limits, Box::new([item(value)]));
-    assert_eq!(outcome(&output), people::Outcome::Refused(people::Refusal::Role { held: None }));
+    assert_eq!(outcome(&output), people::Outcome::refused(people::Refusal::Role { held: None }));
     assert_eq!(core.current.newest(), 1);
 }
 
@@ -295,7 +295,7 @@ fn a_project_policy_removed_reset_or_twice_is_refused_its_shape() {
     let output = change(&mut core, &limits, Box::new([item.clone(), item.clone()]));
     assert_eq!(
         outcome(&output),
-        people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 1,
             why: people::Malformed::Settings { setting: item.setting, fault: s::Fault::Shape, detail: None },
         })
@@ -319,7 +319,7 @@ fn the_same_project_policy_alone_is_empty() {
     let output = change(&mut core, &limits, Box::new([item(value)]));
     assert_eq!(
         outcome(&output),
-        people::Outcome::Refused(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::SettingsUnchanged })
+        people::Outcome::refused(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::SettingsUnchanged })
     );
     assert_eq!(core.current.newest(), 1);
 }
@@ -331,7 +331,7 @@ fn a_proposal_of_a_project_policy_no_party_owns_both_of_is_refused_at_entrance()
     let output = propose(&mut core, &limits, Box::new([item(value)]));
     assert_eq!(
         outcome(&output),
-        people::Outcome::Refused(people::Refusal::Authority {
+        people::Outcome::refused(people::Refusal::Authority {
             lacking: people::Lack::Approver,
             proposable: Some(people::Accepter::Nobody)
         })
@@ -345,7 +345,7 @@ fn a_proposal_of_a_project_policy_is_accepted_only_by_an_owner_of_both() {
     let value = replacement(&core);
     let number = proposal(&propose(&mut core, &limits, Box::new([item(value.clone())])));
     let refused = ask(&mut core, &limits, OTHER_SIGN_IN, 3, decision(number));
-    assert_eq!(outcome(&refused), people::Outcome::Refused(people::Refusal::Role { held: None }));
+    assert_eq!(outcome(&refused), people::Outcome::refused(people::Refusal::Role { held: None }));
     assert_eq!(core.settings_proposals.len(), 1);
     let accepted = ask(&mut core, &limits, SIGN_IN, 4, decision(number));
     let people::Outcome::ProposalDecided { proposer, proposal, .. } = outcome(&accepted) else {
@@ -472,7 +472,7 @@ fn a_review_shows_the_project_policy_now_and_as_it_would_be() {
 fn project_zero_and_unknown_projects_keep_their_distinct_refusals() {
     for (project, expected) in [
         (people::DEPLOYMENT, malformed(s::Setting::ProjectPolicy { project: people::DEPLOYMENT }, s::Fault::Shape)),
-        (PROJECT + 1, people::Outcome::Refused(people::Refusal::Unknown)),
+        (PROJECT + 1, people::Outcome::refused(people::Refusal::Unknown)),
     ] {
         let (mut core, limits) = fixture();
         let mut item = item(replacement(&core));
@@ -535,7 +535,7 @@ fn a_whole_policy_pool_raise_past_open_room_is_refused_atomically() {
     );
     assert_eq!(
         outcome(&output),
-        people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 1,
             why: people::Malformed::Settings {
                 setting: s::Setting::ProjectPolicy { project: PROJECT },

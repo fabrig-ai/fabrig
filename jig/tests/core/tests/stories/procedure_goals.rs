@@ -180,7 +180,7 @@ fn a_procedure_goal_proposal_restores_and_accepts_the_original_executor() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Authority {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Authority {
             lacking: people::Lack::Budget { needs: 300, left: 200 },
             proposable: Some(people::Accepter::Role(0))
         })))

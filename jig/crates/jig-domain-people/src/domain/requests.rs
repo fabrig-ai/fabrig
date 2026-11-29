@@ -100,7 +100,6 @@ pub(super) fn outcome_reply(outcome: Outcome) -> Reply {
         OutcomeFamily::SignedOut => Reply::SignedOut,
         OutcomeFamily::Compound
         | OutcomeFamily::Refused
-        | OutcomeFamily::CompoundRefused
         | OutcomeFamily::ServiceMade(_)
         | OutcomeFamily::ServiceReissued
         | OutcomeFamily::RolesSet(_)
@@ -214,7 +213,7 @@ fn admit_new(
             assert!(domain.flights.remove(&previous) == Some(id), "Written consumes its reserved place");
             domain.pending.retire(id);
         }
-        let outcome = Outcome::Refused(refusal);
+        let outcome = Outcome::refused(refusal);
         save_answer(domain, env, key, intent, models, outcome.clone(), out);
         return out.push(Request::Reply { to, reply: outcome_reply(outcome) });
     }
@@ -416,7 +415,6 @@ pub(super) fn answer_decided(
         OutcomeFamily::Again(_) | OutcomeFamily::SignedOut | OutcomeFamily::ServiceReissued => {}
         OutcomeFamily::Compound
         | OutcomeFamily::Refused
-        | OutcomeFamily::CompoundRefused
         | OutcomeFamily::ServiceMade(_)
         | OutcomeFamily::RolesSet(_)
         | OutcomeFamily::ProjectMade(_)

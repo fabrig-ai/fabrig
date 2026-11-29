@@ -236,12 +236,12 @@ fn draw_change(
         assert_eq!(settings_rows(world), before_rows);
         assert_eq!(
             answer,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Stale { newest: previous }))
+            people::Reply::Outcome(people::Outcome::refused(people::Refusal::Stale { newest: previous }))
         );
     } else if world.domain.settings().value(item.setting) == before.as_ref() {
         assert_eq!(
             answer,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+            people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
                 at: 0,
                 why: people::Malformed::SettingsUnchanged
             }))

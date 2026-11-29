@@ -47,7 +47,7 @@ fn settings_asks_running_choices_and_refusals_round_trip_in_people_13() {
             key: p::RequestKey { person: 9, key: [7; 16] },
             intent: Box::new(proposed.clone()),
             models: Box::new([]),
-            outcome: p::Outcome::Refused(why),
+            outcome: p::Outcome::refused(why),
             at: Wall::EPOCH,
         });
     }
@@ -142,7 +142,7 @@ fn application_settings_asks_and_judged_refusals_round_trip_at_their_bounds() {
                         Op::ChangeSettings { against: number, digest: [0xa5; 32], projects: Box::new([]) },
                     )),
                     models: Box::new([]),
-                    outcome: p::Outcome::Refused(p::Refusal::Judged { at: number, setting, why }),
+                    outcome: p::Outcome::refused(p::Refusal::Judged { at: number, setting, why }),
                     at: Wall::EPOCH,
                 });
             }
@@ -153,7 +153,7 @@ fn application_settings_asks_and_judged_refusals_round_trip_at_their_bounds() {
                     Op::ChangeSettings { against: number, digest: [0xa5; 32], projects: Box::new([]) },
                 )),
                 models: Box::new([]),
-                outcome: p::Outcome::Refused(p::Refusal::NotWellFormed {
+                outcome: p::Outcome::refused(p::Refusal::NotWellFormed {
                     at: number,
                     why: p::Malformed::Settings { setting, fault: p::SettingFault::Judged, detail: None },
                 }),
@@ -177,7 +177,7 @@ fn judged_refusal_words_use_the_people_words_bound() {
                 Op::ChangeSettings { against: 1, digest: [0; 32], projects: Box::new([]) },
             )),
             models: Box::new([]),
-            outcome: p::Outcome::Refused(p::Refusal::Judged {
+            outcome: p::Outcome::refused(p::Refusal::Judged {
                 at: 0,
                 setting: p::Setting::Application { kind: 1, scope: 0, number: 1 },
                 why: skein_lib::bytes::zeroed(count),
@@ -238,7 +238,7 @@ fn restore_asks_outcomes_and_forgotten_refusals_round_trip_at_their_bounds() {
                     },
                 },
             ] {
-                people_round_trip(restore_answer(ask.clone(), p::Outcome::Refused(refusal)));
+                people_round_trip(restore_answer(ask.clone(), p::Outcome::refused(refusal)));
             }
         }
     }

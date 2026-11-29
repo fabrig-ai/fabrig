@@ -418,9 +418,9 @@ fn delegate_has_task_act_reach_and_refuses_ended_and_person_creators() {
     delegate(&mut world, 102, G, Box::new([people_member(b"ended", 10)]));
     assert!(matches!(
         world.people_answers.last(),
-        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Ended {
-            how: people::Ending::Done,
-            ..
+        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Ended { how: people::Ending::Done, .. })
         })))
     ));
     let mut below = self::world(386);
@@ -444,9 +444,9 @@ fn delegate_has_task_act_reach_and_refuses_ended_and_person_creators() {
         delegate(&mut below, if root_ended { 113 } else { 112 }, A, Box::new([people_member(b"too late", 1)]));
         assert!(matches!(
             below.people_answers.last(),
-            Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Ended {
-                how: people::Ending::Done,
-                ..
+            Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Ended { how: people::Ending::Done, .. })
             })))
         ));
     }

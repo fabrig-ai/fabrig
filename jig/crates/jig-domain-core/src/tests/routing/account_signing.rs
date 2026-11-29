@@ -432,6 +432,6 @@ fn another_holders_reserved_program_name_reaches_the_party() {
     );
     assert_eq!(
         stepped(&mut core, &env, ask(7, declaration)),
-        (None, Some(people::Outcome::Refused(people::Refusal::NameTaken)))
+        (None, Some(people::Outcome::refused(people::Refusal::NameTaken)))
     );
 }

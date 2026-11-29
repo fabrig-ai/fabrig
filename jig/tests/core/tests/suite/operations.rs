@@ -97,7 +97,7 @@ fn a_grace_past_the_limit_is_refused_naming_it() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit {
             which: people::LimitKind::Grace
         })))
     );
@@ -177,10 +177,10 @@ fn a_compound_refused_at_its_second_operation_makes_nothing() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::CompoundRefused {
-            at: 1,
-            why: people::Refusal::Limit { which: people::LimitKind::Grace }
-        }))
+        Some(&people::Reply::Outcome(people::Outcome::refused_at(
+            Some(1),
+            people::Refusal::Limit { which: people::LimitKind::Grace }
+        )))
     );
     assert_eq!(live_row(&world, chat).revision, revision);
     assert_eq!(world.inbound, []);
@@ -214,7 +214,7 @@ fn a_compound_naming_another_projects_task_is_refused_at_its_place() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::CompoundRefused { at: 1, why: people::Refusal::Unknown }))
+        Some(&people::Reply::Outcome(people::Outcome::refused_at(Some(1), people::Refusal::Unknown)))
     );
     assert_eq!(live_row(&world, first).revisions.hold, 0);
 }
@@ -297,10 +297,10 @@ fn a_tasks_refusal_precedes_a_later_core_refusal_in_a_compound() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::CompoundRefused {
-            at: 0,
-            why: people::Refusal::Circle { tasks: Box::new([chat]), cut: false }
-        }))
+        Some(&people::Reply::Outcome(people::Outcome::refused_at(
+            Some(0),
+            people::Refusal::Circle { tasks: Box::new([chat]), cut: false }
+        )))
     );
     assert_eq!(live_row(&world, chat).revision, revision);
 }
@@ -521,10 +521,10 @@ fn a_party_acts_second_operation_can_refuse_without_committing_the_first() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::CompoundRefused {
-            at: 1,
-            why: people::Refusal::Limit { which: people::LimitKind::Grace },
-        }))
+        Some(&people::Reply::Outcome(people::Outcome::refused_at(
+            Some(1),
+            people::Refusal::Limit { which: people::LimitKind::Grace }
+        )))
     );
     assert_eq!(live_row(&world, task).revision, revision);
     assert_eq!(world.inbound, []);

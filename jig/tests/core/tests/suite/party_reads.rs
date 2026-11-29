@@ -214,7 +214,7 @@ fn keep_own_preferences(world: &mut World, person: u64) {
     edit(world, person, 42, FIRST, correction(REVISION));
     assert_eq!(
         outcome(world),
-        &people::Outcome::Refused(people::Refusal::Moved { now: people::Moved::Note { revision: REVISION + 1 } })
+        &people::Outcome::refused(people::Refusal::Moved { now: people::Moved::Note { revision: REVISION + 1 } })
     );
     assert_eq!(preference_rows(world), before);
     edit(world, person, 43, SECOND, people::NoteChange::Delete { recalled: REVISION });
@@ -242,7 +242,7 @@ fn a_person_alone_reads_and_keeps_their_preferences() {
                     [(44, correction(REVISION + 1)), (45, people::NoteChange::Delete { recalled: REVISION + 1 })]
                 {
                     edit(&mut world, sign_in, key, FIRST, change);
-                    assert_eq!(outcome(&world), &people::Outcome::Refused(people::Refusal::Unknown), "{label}'s edit");
+                    assert_eq!(outcome(&world), &people::Outcome::refused(people::Refusal::Unknown), "{label}'s edit");
                     assert_eq!(preference_rows(&world), before, "{label} changes no preferences");
                 }
             }

@@ -228,9 +228,10 @@ fn a_box_refuses_an_unfulfillable_person_approval_rule() {
                 .web_replies
                 .iter()
                 .find_map(|reply| match reply {
-                    people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) => {
-                        Some(String::from_utf8_lossy(why).into_owned())
-                    }
+                    people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                        at: None,
+                        why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+                    })) => Some(String::from_utf8_lossy(why).into_owned()),
                     _ => None,
                 })
                 .expect("acceptance refuses the unusable approval rule")
@@ -392,7 +393,10 @@ fn approval_rules_count_known_forge_people_with_the_required_role() {
                 .iter()
                 .rev()
                 .find_map(|reply| match reply {
-                    people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) => Some(why),
+                    people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                        at: None,
+                        why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+                    })) => Some(why),
                     _ => None,
                 })
                 .expect("approval eligibility refusal");
@@ -1315,9 +1319,10 @@ fn stock_adoption_seeds_safe_human_approval_roles() {
         .web_replies
         .iter()
         .find_map(|reply| match reply {
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) => {
-                Some(String::from_utf8_lossy(why))
-            }
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+            })) => Some(String::from_utf8_lossy(why)),
             _ => None,
         })
         .unwrap_or_else(|| panic!("no eligible human: {:?}", world.web_replies));

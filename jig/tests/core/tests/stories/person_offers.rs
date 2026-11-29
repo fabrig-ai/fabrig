@@ -212,7 +212,7 @@ fn the_original_and_offered_person_can_each_win_and_the_census_keeps_both_entrie
             late,
             196,
             task,
-            people::Outcome::Refused(people::Refusal::Ended {
+            people::Outcome::refused(people::Refusal::Ended {
                 how: people::Ending::Decided { by: winner.person, at: settled.at },
             }),
         );
@@ -235,18 +235,18 @@ fn a_claim_is_exclusive_at_either_holder_and_the_final_role_replaces_the_person_
     assert_eq!(needs(&mut world, requester), [task]);
     ask_as(&mut world, addressee.sign_in, 195, take.clone());
     assert_eq!(live_row(&world, task).taken_by, Some(addressee.person));
-    answer(&mut world, requester, 196, task, people::Outcome::Refused(people::Refusal::Taken { by: addressee.person }));
+    answer(&mut world, requester, 196, task, people::Outcome::refused(people::Refusal::Taken { by: addressee.person }));
     ask_as(&mut world, addressee.sign_in, 197, hand_back.clone());
     assert_eq!(live_row(&world, task).taken_by, None);
     world.advance(STALL);
     assert_eq!(needs(&mut world, requester), NO_TASKS);
     assert_eq!(needs(&mut world, addressee), [task]);
     assert_eq!(needs(&mut world, policy), [task]);
-    answer(&mut world, requester, 198, task, people::Outcome::Refused(people::Refusal::Unknown));
-    answer(&mut world, policy, 199, task, people::Outcome::Refused(people::Refusal::NotWaiting));
+    answer(&mut world, requester, 198, task, people::Outcome::refused(people::Refusal::Unknown));
+    answer(&mut world, policy, 199, task, people::Outcome::refused(people::Refusal::NotWaiting));
     ask_as(&mut world, policy.sign_in, 200, take.clone());
     assert_eq!(live_row(&world, task).taken_by, Some(policy.person));
-    answer(&mut world, addressee, 201, task, people::Outcome::Refused(people::Refusal::Taken { by: policy.person }));
+    answer(&mut world, addressee, 201, task, people::Outcome::refused(people::Refusal::Taken { by: policy.person }));
     ask_as(&mut world, policy.sign_in, 202, hand_back);
     assert_eq!(live_row(&world, task).taken_by, None);
     ask_as(&mut world, policy.sign_in, 203, take);
@@ -258,7 +258,7 @@ fn a_claim_is_exclusive_at_either_holder_and_the_final_role_replaces_the_person_
         addressee,
         205,
         task,
-        people::Outcome::Refused(people::Refusal::Ended {
+        people::Outcome::refused(people::Refusal::Ended {
             how: people::Ending::Decided { by: policy.person, at: settled.at },
         }),
     );

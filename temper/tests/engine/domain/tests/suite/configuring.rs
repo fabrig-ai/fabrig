@@ -810,8 +810,10 @@ fn direct_ways_are_checked_against_the_templates_the_decision_leaves() {
         if accepted {
             assert_eq!(world.head().number, against + 1, "{name}");
         } else {
-            let people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { at, setting, why })) =
-                world.reply(22)
+            let people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Judged { at, setting, why }),
+            })) = world.reply(22)
             else {
                 panic!("{name}: {:?}", world.reply(22))
             };
@@ -2256,7 +2258,7 @@ fn a_chats_fresh_proposal_replaces_its_own_that_waits() {
             },
         ),
     );
-    assert_eq!(world.reply(21), &people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown)));
+    assert_eq!(world.reply(21), &people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown)));
     assert_eq!(world.head(), &head, "a stale Accept changes no settings");
     assert_eq!(world.settings_rows(), rows);
     assert_eq!(world.review(&run, fresh), review);
@@ -2688,7 +2690,11 @@ fn an_asking_chat_is_refused_an_unsatisfiable_approval_at_the_call() {
             },
         ),
     );
-    let people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) = world.reply(21) else {
+    let people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+        at: None,
+        why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+    })) = world.reply(21)
+    else {
         panic!("project 2 is checked only at acceptance: {:?}", world.reply(21))
     };
     let why = std::str::from_utf8(why).unwrap();
@@ -2764,8 +2770,10 @@ fn project_area_owners_are_judged_from_the_core() {
             if accepted {
                 assert_eq!(world.head().number, before + 1, "{subject}: {label}");
             } else {
-                let people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) =
-                    world.reply(key)
+                let people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                    at: None,
+                    why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+                })) = world.reply(key)
                 else {
                     panic!("owner refused: {:?}", world.reply(key))
                 };
@@ -2806,7 +2814,10 @@ fn project_area_owners_are_judged_from_the_core() {
             }
         }));
         world.driver.settle();
-        let people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) = world.reply(key)
+        let people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+        })) = world.reply(key)
         else {
             panic!("malformed value refused: {:?}", world.reply(key))
         };
@@ -2889,7 +2900,10 @@ fn an_owner_can_change_and_reset_welcome_through_the_runs_named_tools() {
         world.driver.settle();
         assert!(matches!(
             world.reply(23),
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { .. }))
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Judged { .. })
+            }))
         ));
         assert_eq!(world.head().number, 3, "a nondecoding value cannot be accepted");
         for (key, edit) in [(24, s::Edit::Removed), (25, s::Edit::Reset)] {
@@ -3028,7 +3042,10 @@ fn a_dependency_on_itself_or_a_missing_project_refuses_the_whole_proposal() {
                 },
             ),
         );
-        let people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) = world.reply(21)
+        let people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+        })) = world.reply(21)
         else {
             panic!("refused dependency {expected}: {:?}", world.reply(21))
         };

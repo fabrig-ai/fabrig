@@ -226,7 +226,6 @@ pub(crate) fn tag_people_part(
                 | people::Reply::Refused(..)
                 | people::Reply::Outcome(
                     people::Outcome::Compound { .. }
-                    | people::Outcome::CompoundRefused { .. }
                     | people::Outcome::Again(..)
                     | people::Outcome::SignedOut
                     | people::Outcome::MarkedSeen { .. }
@@ -273,7 +272,7 @@ pub(crate) fn tag_people_part(
                     | people::Outcome::AccountChanged
                     | people::Outcome::AccountRemoved { .. }
                     | people::Outcome::AccountSignedOut { .. }
-                    | people::Outcome::Refused(..),
+                    | people::Outcome::Refused(_),
                 )) => Request::Held(Box::new(Held::PeopleReply { to, reply })),
             },
             people::Request::ReadingLost { project, parties } => {
@@ -296,7 +295,7 @@ pub(crate) fn tag_people_part(
                 if !crate::runs::model_names::resolve(&mut intent, &models, &core.settings.models) {
                     routed.work.push(Work::Event(Event::People(people::Event::Decided {
                         request,
-                        outcome: people::Outcome::Refused(people::Refusal::Unknown),
+                        outcome: people::Outcome::refused(people::Refusal::Unknown),
                     })));
                     continue;
                 }
@@ -314,7 +313,7 @@ pub(crate) fn tag_people_part(
                 if let Err(why) = admission {
                     routed.work.push(Work::Event(Event::People(people::Event::Decided {
                         request,
-                        outcome: people::Outcome::Refused(why),
+                        outcome: people::Outcome::refused(why),
                     })));
                     continue;
                 }
@@ -353,7 +352,7 @@ pub(crate) fn tag_people_part(
                         if let Err(why) = result {
                             routed.work.push(Work::Event(Event::People(people::Event::Decided {
                                 request,
-                                outcome: people::Outcome::Refused(why),
+                                outcome: people::Outcome::refused(why),
                             })));
                         }
                     }
@@ -462,7 +461,7 @@ pub(crate) fn tag_people_part(
                                 );
                                 people::Outcome::WorkerPauseAsked { worker }
                             }
-                            Some(_) | None => people::Outcome::Refused(people::Refusal::Unlinked { worker }),
+                            Some(_) | None => people::Outcome::refused(people::Refusal::Unlinked { worker }),
                         };
                         routed.work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
                     }
@@ -478,7 +477,7 @@ pub(crate) fn tag_people_part(
                                 moved: moved.moved,
                                 stayed: moved.stayed,
                             },
-                            Err(why) => people::Outcome::Refused(why),
+                            Err(why) => people::Outcome::refused(why),
                         };
                         routed.work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
                     }
@@ -576,7 +575,7 @@ pub(crate) fn tag_people_part(
                                 })));
                             }
                             Err(why) => {
-                                let outcome = people::Outcome::Refused(why);
+                                let outcome = people::Outcome::refused(why);
                                 let (request, unused) = super::key_routes::finished(core, request, &outcome)
                                     .expect("admitted account continuation");
                                 if let Some(number) = unused {
@@ -684,7 +683,7 @@ pub(crate) fn tag_people_part(
                                 } else {
                                     routed.work.push(Work::Event(Event::People(people::Event::Decided {
                                         request,
-                                        outcome: people::Outcome::Refused(people::Refusal::Role {
+                                        outcome: people::Outcome::refused(people::Refusal::Role {
                                             held: core.people.role(person, row.project),
                                         }),
                                     })));

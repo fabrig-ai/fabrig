@@ -338,10 +338,11 @@ record OutcomeProjectRemoved
 record OutcomeAccountReading
 record OutcomeAccountLoginAsked
 record OutcomeConcluded
-enum Outcome = p::Outcome { again tuple, refused tuple }
+# The two refusal tags are one outcome with an optional place in the domain.
+enum Outcome by hand
 record ActKey = p::ActKey
 enum Act by hand
-record StoredActed
+record StoredActed by hand
 # retained model names are checked.
 record StoredAnswer by hand
 enum DeletionStep = p::DeletionStep

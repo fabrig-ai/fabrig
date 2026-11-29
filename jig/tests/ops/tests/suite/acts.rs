@@ -236,7 +236,7 @@ fn without_the_grant_the_close_is_not_offered_and_kept() {
     let mut world = provisioning(false);
     world.advance(5_000_000_000);
     world.drain().expect("teardown asks for an ungranted close");
-    assert_eq!(world.peers.close_answers, [people::Outcome::Refused(people::Refusal::NotOffered)]);
+    assert_eq!(world.peers.close_answers, [people::Outcome::refused(people::Refusal::NotOffered)]);
     assert_eq!(pending_closes(&world), 1);
     assert!(!matches!(task(&world, 1).phase, tasks::Phase::Closing(_) | tasks::Phase::Ended(_)));
     assert!(!matches!(task(&world, 3).phase, tasks::Phase::Closing(_) | tasks::Phase::Ended(_)));

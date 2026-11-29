@@ -61,7 +61,7 @@ fn lift_and_lifted_cross_the_native_boundary_without_losing_the_count() {
 #[test]
 fn both_hold_owners_and_the_independent_moved_revision_cross_the_native_boundary() {
     for owner in [p::HoldOwner::Party { person: u64::MAX }, p::HoldOwner::Task { task: u64::MAX }] {
-        let w::Final::Refused(refused) = answer(p::Reply::Outcome(p::Outcome::Refused(p::Refusal::Authority {
+        let w::Final::Refused(refused) = answer(p::Reply::Outcome(p::Outcome::refused(p::Refusal::Authority {
             lacking: p::Lack::HoldOwner { hold: u64::MAX, owner },
             proposable: None,
         }))) else {
@@ -77,7 +77,7 @@ fn both_hold_owners_and_the_independent_moved_revision_cross_the_native_boundary
             _ => panic!("owner kind preserved"),
         }
     }
-    let w::Final::Refused(refused) = answer(p::Reply::Outcome(p::Outcome::Refused(p::Refusal::Moved {
+    let w::Final::Refused(refused) = answer(p::Reply::Outcome(p::Outcome::refused(p::Refusal::Moved {
         now: p::Moved::PlacedHold { revision: u64::MAX },
     }))) else {
         panic!("refused")

@@ -54,7 +54,7 @@ fn set_visibility_round_trips_as_a_kept_ask() {
                 jig_domain_contract::ops::Op::SetVisibility { public },
             )),
             models: Box::new([]),
-            outcome: people::Outcome::Refused(people::Refusal::NotOffered),
+            outcome: people::Outcome::refused(people::Refusal::NotOffered),
             at: skein_lib::Wall::EPOCH,
         });
         let mut store = fixtures::opened();

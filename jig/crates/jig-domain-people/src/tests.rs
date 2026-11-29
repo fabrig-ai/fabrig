@@ -74,11 +74,11 @@ fn application_parts_use_party_admission_and_preserve_the_original_key() {
                 jig_domain_contract::ops::Op::SetPool { person: 1, budget: 20 }
             )
         ),
-        Err(Outcome::Refused(Refusal::Unknown))
+        Err(Outcome::refused(Refusal::Unknown))
     );
     assert_eq!(
         application_part(&mut test.d, &test.env, request, ask.clone()),
-        Err(Outcome::Refused(Refusal::NotOffered))
+        Err(Outcome::refused(Refusal::NotOffered))
     );
     test.send(Event::Roles { project: 1, holdings: Box::new([Holding { person: 1, role: Role::Owner }]) });
     let part = PartyIntent::one(
@@ -191,7 +191,7 @@ fn application_parts_refuse_explicit_model_selectors_before_routing() {
         ] {
             assert_eq!(
                 application_part(&mut test.d, &test.env, request, ask),
-                Err(Outcome::Refused(Refusal::Authority { lacking: Lack::Models, proposable: None }))
+                Err(Outcome::refused(Refusal::Authority { lacking: Lack::Models, proposable: None }))
             );
         }
     }
@@ -213,8 +213,8 @@ fn a_full_answer_table_still_routes_seen() {
     let seen = Seen::Results { through: 1 };
     for outcome in [
         Outcome::MarkedSeen { seen },
-        Outcome::Refused(Refusal::Role { held: None }),
-        Outcome::Refused(Refusal::Unknown),
+        Outcome::refused(Refusal::Role { held: None }),
+        Outcome::refused(Refusal::Unknown),
     ] {
         let rows =
             test.request(10, 3, PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen }));
@@ -274,7 +274,7 @@ fn seen_and_ordinary_flights_use_independent_room_in_both_completion_orders() {
             assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::Refused(Refusal::KeyConflict));
             assert_eq!(reply(&test.request(10, 4, mark)), Reply::Again(Again::Busy));
             assert_eq!(test.d.capacity_refusals().get(0).unwrap().cause, CapacityCause::Pending { limit: 2 });
-            let decided = Event::Decided { request: ordinary_request, outcome: Outcome::Refused(Refusal::Unknown) };
+            let decided = Event::Decided { request: ordinary_request, outcome: Outcome::refused(Refusal::Unknown) };
             if !finish_seen_first {
                 assert!(test.send(decided).iter().any(is_answer));
             }
@@ -301,16 +301,16 @@ fn seen_and_ordinary_flights_use_independent_room_in_both_completion_orders() {
             };
             if finish_seen_first {
                 let completed = test
-                    .send(Event::Decided { request: ordinary_request, outcome: Outcome::Refused(Refusal::Unknown) });
+                    .send(Event::Decided { request: ordinary_request, outcome: Outcome::refused(Refusal::Unknown) });
                 assert!(completed.iter().any(is_answer));
             }
-            assert_eq!(reply(&test.request(10, 2, ask(1))), Reply::Outcome(Outcome::Refused(Refusal::Unknown)));
+            assert_eq!(reply(&test.request(10, 2, ask(1))), Reply::Outcome(Outcome::refused(Refusal::Unknown)));
             let request = route(&test.request(
                 10,
                 1,
                 PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen }),
             ));
-            test.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Unknown) });
+            test.send(Event::Decided { request, outcome: Outcome::refused(Refusal::Unknown) });
         }
     }
 }
@@ -327,9 +327,9 @@ fn a_completed_seen_key_accepts_a_different_ordinary_ask() {
     ));
     test.send(Event::Decided { request, outcome: Outcome::MarkedSeen { seen } });
     let request = route(&test.request(10, 1, ask(1)));
-    let completed = test.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Unknown) });
+    let completed = test.send(Event::Decided { request, outcome: Outcome::refused(Refusal::Unknown) });
     assert!(completed.iter().any(is_answer));
-    assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::Outcome(Outcome::Refused(Refusal::Unknown)));
+    assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::Outcome(Outcome::refused(Refusal::Unknown)));
     assert_eq!(
         reply(&test.request(10, 2, ask(1))),
         Reply::Again(Again::Full { held: 1, room_at: Wall::from_nanos(120_000_000_000) })
@@ -340,7 +340,7 @@ fn a_completed_seen_key_accepts_a_different_ordinary_ask() {
 fn kept_seen_answers_are_skipped_and_erased_at_start() {
     let limits = Limits { requests: 1, ..LIMITS };
     let seen = Seen::Conversation { task: 99, through: 3 };
-    for outcome in [Outcome::MarkedSeen { seen }, Outcome::Refused(Refusal::Role { held: None })] {
+    for outcome in [Outcome::MarkedSeen { seen }, Outcome::refused(Refusal::Role { held: None })] {
         let mut test = Test::new(limits);
         test.d = Domain::new(&limits, Box::new([]), 2, Box::new([]));
         test.d.start_restore(test.env.wall);
@@ -376,11 +376,11 @@ fn kept_seen_answers_are_skipped_and_erased_at_start() {
             1,
             PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen }),
         ));
-        let completed = test.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Unknown) });
-        assert_eq!(reply(&completed), Reply::Outcome(Outcome::Refused(Refusal::Unknown)));
+        let completed = test.send(Event::Decided { request, outcome: Outcome::refused(Refusal::Unknown) });
+        assert_eq!(reply(&completed), Reply::Outcome(Outcome::refused(Refusal::Unknown)));
         assert!(!completed.iter().any(is_answer));
         let request = route(&test.request(10, 1, ask(1)));
-        let completed = test.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Role { held: None }) });
+        let completed = test.send(Event::Decided { request, outcome: Outcome::refused(Refusal::Role { held: None }) });
         assert!(completed.iter().any(is_answer), "ordinary answers use the freed place");
     }
 }
@@ -847,12 +847,12 @@ fn all_roles_route_to_the_core_and_its_refusals_are_saved() {
         }));
         if role == Role::Observer {
             let refused =
-                test.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Role { held: Some(role) }) });
-            assert_eq!(reply(&refused), Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(role) })));
+                test.send(Event::Decided { request, outcome: Outcome::refused(Refusal::Role { held: Some(role) }) });
+            assert_eq!(reply(&refused), Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(role) })));
             assert!(refused.iter().any(is_answer));
             assert_eq!(
                 reply(&test.request(10, 1, ask(1))),
-                Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(role) }))
+                Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(role) }))
             );
         }
     }
@@ -860,8 +860,8 @@ fn all_roles_route_to_the_core_and_its_refusals_are_saved() {
     test.member();
     test.send(Event::Roles { project: 2, holdings: Box::new([]) });
     let request = route(&test.request(10, 1, ask(2)));
-    let out = test.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Role { held: None }) });
-    assert_eq!(reply(&out), Reply::Outcome(Outcome::Refused(Refusal::Role { held: None })));
+    let out = test.send(Event::Decided { request, outcome: Outcome::refused(Refusal::Role { held: None }) });
+    assert_eq!(reply(&out), Reply::Outcome(Outcome::refused(Refusal::Role { held: None })));
 }
 
 #[test]
@@ -919,21 +919,21 @@ fn a_note_edit_routes_its_membership_and_retains_the_core_refusal() {
     let mut member = Test::new(LIMITS);
     member.member();
     let request = route(&member.request(10, 14, ask.clone()));
-    let refused = member.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::NotOffered) });
+    let refused = member.send(Event::Decided { request, outcome: Outcome::refused(Refusal::NotOffered) });
     assert!(refused.iter().any(is_answer));
-    assert_eq!(reply(&member.request(10, 14, ask.clone())), Reply::Outcome(Outcome::Refused(Refusal::NotOffered)));
+    assert_eq!(reply(&member.request(10, 14, ask.clone())), Reply::Outcome(Outcome::refused(Refusal::NotOffered)));
 
     let mut observer = Test::new(LIMITS);
     observer.member();
     observer.send(Event::Roles { project: 1, holdings: Box::new([Holding { person: 1, role: Role::Observer }]) });
     let request = route(&observer.request(10, 14, ask.clone()));
     let refused = observer
-        .send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Role { held: Some(Role::Observer) }) });
-    assert_eq!(reply(&refused), Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Observer) })));
+        .send(Event::Decided { request, outcome: Outcome::refused(Refusal::Role { held: Some(Role::Observer) }) });
+    assert_eq!(reply(&refused), Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Observer) })));
     assert!(refused.iter().any(is_answer));
     assert_eq!(
         reply(&observer.request(10, 14, ask)),
-        Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Observer) }))
+        Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Observer) }))
     );
 }
 
@@ -1079,7 +1079,7 @@ fn every_admission_point_refuses_without_partial_state() {
     });
     assert_eq!(
         roles,
-        [Request::RolesRefused { project: 1, outcome: Outcome::Refused(Refusal::Limit { which: LimitKind::Roles }) }]
+        [Request::RolesRefused { project: 1, outcome: Outcome::refused(Refusal::Limit { which: LimitKind::Roles }) }]
     );
 }
 
@@ -1206,11 +1206,11 @@ fn role_success_restores_before_identities_and_replays_after_roster_changes() {
         reply(
             cold.send_bounded(Event::Decided {
                 request,
-                outcome: Outcome::Refused(Refusal::Role { held: Some(Role::Observer) }),
+                outcome: Outcome::refused(Refusal::Role { held: Some(Role::Observer) }),
             })
             .as_slice()
         ),
-        Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Observer) }))
+        Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Observer) }))
     );
 }
 
@@ -1291,7 +1291,7 @@ fn refused_role_requests_restore_invalid_rosters_and_unknown_targets_for_replay(
                     key: RequestKey { person: 1, key: [7; 16] },
                     intent: Box::new(ask.clone()),
                     models: Box::new([]),
-                    outcome: Outcome::Refused(refusal.clone()),
+                    outcome: Outcome::refused(refusal.clone()),
                     at: Wall::EPOCH,
                 },
             })
@@ -1305,12 +1305,12 @@ fn refused_role_requests_restore_invalid_rosters_and_unknown_targets_for_replay(
                     [Request::RolesApplied {
                         reply_to: ReplyTo::new(reply_token),
                         request,
-                        result: Err(Outcome::Refused(refusal.clone()))
+                        result: Err(Outcome::refused(refusal.clone()))
                     }]
                 );
             }
-            rows = live.send_bounded(Event::Decided { request, outcome: Outcome::Refused(refusal.clone()) });
-            assert_eq!(reply(rows.as_slice()), Reply::Outcome(Outcome::Refused(refusal.clone())));
+            rows = live.send_bounded(Event::Decided { request, outcome: Outcome::refused(refusal.clone()) });
+            assert_eq!(reply(rows.as_slice()), Reply::Outcome(Outcome::refused(refusal.clone())));
         }
         let mut cold = Test::new(LIMITS);
         cold.d = Domain::new(&LIMITS, Box::new([]), 2, Box::new([]));
@@ -1323,7 +1323,7 @@ fn refused_role_requests_restore_invalid_rosters_and_unknown_targets_for_replay(
         cold.signin_bounded(2, 20, identity(0, 1));
         let replayed = cold.request_bounded(20, 7, ask);
         assert_eq!(replayed.len(), 1);
-        assert_eq!(reply(replayed.as_slice()), Reply::Outcome(Outcome::Refused(refusal.clone())));
+        assert_eq!(reply(replayed.as_slice()), Reply::Outcome(Outcome::refused(refusal.clone())));
     }
 }
 
@@ -1356,10 +1356,10 @@ fn initial_owners_bootstrap_all_projects_atomically_and_never_regrant() {
         reply(
             &test.send(Event::Decided {
                 request,
-                outcome: Outcome::Refused(Refusal::Role { held: Some(Role::Observer) }),
+                outcome: Outcome::refused(Refusal::Role { held: Some(Role::Observer) }),
             })
         ),
-        Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Observer) }))
+        Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Observer) }))
     );
 }
 
@@ -1502,7 +1502,7 @@ fn pending_capacity_refuses_before_routing_and_the_key_can_retry() {
     assert_eq!(test.d.capacity_refusals().get(0).expect("pending pressure").cause, CapacityCause::Pending { limit: 1 });
     test.send(Event::Decided {
         request: first,
-        outcome: Outcome::Refused(Refusal::Authority { proposable: None, lacking: Lack::Shape }),
+        outcome: Outcome::refused(Refusal::Authority { proposable: None, lacking: Lack::Shape }),
     });
     route(&test.request(10, 2, ask(1)));
 }
@@ -1552,7 +1552,7 @@ fn identity_limits_clock_overflow_and_duplicate_holdings_leave_no_records() {
     });
     assert_eq!(
         rows,
-        [Request::RolesRefused { project: 1, outcome: Outcome::Refused(Refusal::Limit { which: LimitKind::Roles }) }]
+        [Request::RolesRefused { project: 1, outcome: Outcome::refused(Refusal::Limit { which: LimitKind::Roles }) }]
     );
     route(&test.request(10, 1, ask(1)));
 }
@@ -1707,7 +1707,7 @@ fn a_decisions_revision_is_part_of_its_keyed_payload_and_moved_facts_replay() {
         let mut test = Test::new(LIMITS);
         test.member();
         let request = route(&test.request(10, 14, ask.clone()));
-        let outcome = Outcome::Refused(Refusal::Moved { now });
+        let outcome = Outcome::refused(Refusal::Moved { now });
         let outputs = test.send(Event::Decided { request, outcome: outcome.clone() });
         assert_eq!(reply(&outputs), Reply::Outcome(outcome.clone()));
         assert_eq!(reply(&test.request(10, 14, ask.clone())), Reply::Outcome(outcome.clone()));
@@ -1755,7 +1755,7 @@ fn every_final_refusal_keeps_its_facts_under_the_key_when_roles_and_time_change(
         let mut test = Test::new(LIMITS);
         test.member();
         let request = route(&test.request(10, 1, ask(1)));
-        let outcome = Outcome::Refused(refusal.clone());
+        let outcome = Outcome::refused(refusal.clone());
         let decided = test.send(Event::Decided { request, outcome: outcome.clone() });
         assert_eq!(reply(&decided), Reply::Outcome(outcome.clone()));
         assert!(decided.iter().any(is_answer));
@@ -1849,7 +1849,7 @@ fn application_admission_shares_capacity_and_retention_and_requires_a_live_sign_
     no_role.send(Event::Roles { project: 1, holdings: Box::new([]) });
     assert_eq!(
         reply(&no_role.request(10, 1, application(1))),
-        Reply::Outcome(Outcome::Refused(Refusal::Role { held: None }))
+        Reply::Outcome(Outcome::refused(Refusal::Role { held: None }))
     );
 }
 
@@ -1987,7 +1987,7 @@ fn capacity_facts_keep_actual_times_replay_and_diagnostics_independent() {
     assert_eq!(test.d.pop_fact(), None);
     assert_eq!(test.d.capacity_refusals(), entrance);
     test.env.wall = Wall::from_nanos(9);
-    let refusal = Outcome::Refused(Refusal::Limit { which: LimitKind::LiveTasks });
+    let refusal = Outcome::refused(Refusal::Limit { which: LimitKind::LiveTasks });
     let completed = test.send(Event::Decided { request, outcome: refusal.clone() });
     assert_eq!(reply(&completed), Reply::Outcome(refusal.clone()));
     let permanent = test.d.capacity_refusals();
@@ -2026,8 +2026,8 @@ fn zero_room_history_counts_omissions_without_changing_busy_or_key_admission() {
     assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::Again(Again::Busy));
     assert_eq!(test.d.capacity_refusals_lost(), 2);
     assert!(!valid(&Limits { requests: u32::MAX, room_refusals: 1, ..LIMITS }));
-    assert_eq!(capacity::permanent(&Outcome::Refused(Refusal::Limit { which: LimitKind::Words })), None);
-    assert_eq!(capacity::permanent(&Outcome::Refused(Refusal::Role { held: Some(Role::Observer) })), None);
+    assert_eq!(capacity::permanent(&Outcome::refused(Refusal::Limit { which: LimitKind::Words })), None);
+    assert_eq!(capacity::permanent(&Outcome::refused(Refusal::Role { held: Some(Role::Observer) })), None);
     assert_eq!(
         capacity::permanent(&Outcome::Again(Again::Busy)),
         None,
@@ -2231,7 +2231,7 @@ fn original_named_selectors_survive_answer_restore_and_key_conflicts() {
         models: names.clone(),
     });
     let request = route(&routed);
-    let outcome = Outcome::Refused(Refusal::Unknown);
+    let outcome = Outcome::refused(Refusal::Unknown);
     let completed = test.send(Event::Decided { request, outcome: outcome.clone() });
     let record = saved_answer(&completed);
     let mut cold = Test::new(LIMITS);
@@ -2833,7 +2833,7 @@ fn full_answers() -> Test {
     for (key, at) in [(1, 11), (2, 17)] {
         test.env.wall = Wall::from_nanos(at);
         let request = route(&test.request(10, key, ask(1)));
-        test.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Unknown) });
+        test.send(Event::Decided { request, outcome: Outcome::refused(Refusal::Unknown) });
     }
     test
 }
@@ -2996,11 +2996,11 @@ fn deployment_act_status_preserves_retry_and_actionable_refusals() {
     for (outcome, status) in [
         (Outcome::Compound { project: 1, operations: 1, first_message: 0 }, ActStatus::Closed),
         (Outcome::Again(Again::Busy), ActStatus::Again),
-        (Outcome::Refused(Refusal::NotOffered), ActStatus::NotOffered),
-        (Outcome::Refused(Refusal::Role { held: None }), ActStatus::NoOwner),
-        (Outcome::Refused(Refusal::Ended { how: Ending::Done }), ActStatus::Ended),
+        (Outcome::refused(Refusal::NotOffered), ActStatus::NotOffered),
+        (Outcome::refused(Refusal::Role { held: None }), ActStatus::NoOwner),
+        (Outcome::refused(Refusal::Ended { how: Ending::Done }), ActStatus::Ended),
         (Outcome::SignedOut, ActStatus::Refused),
-        (Outcome::Refused(Refusal::NameTaken), ActStatus::Refused),
+        (Outcome::refused(Refusal::NameTaken), ActStatus::Refused),
     ] {
         assert_eq!(outcome.act_status(), status);
     }
@@ -3013,13 +3013,8 @@ pub(crate) fn outcome_classes() -> Vec<(Outcome, OutcomeFamily, ActStatus, Optio
     Vec::from([
         (Outcome::Restored { proposal: 9, to: 4, left_out: Box::new([]) }, F::Settled, Refused, None),
         (Outcome::Compound { project: 7, operations: 2, first_message: 9 }, F::Compound, Closed, None),
-        (Outcome::CompoundRefused { at: 2, why: limit.clone() }, F::CompoundRefused, Refused, Some(limit.clone())),
-        (
-            Outcome::CompoundRefused { at: 2, why: Refusal::NotOffered },
-            F::CompoundRefused,
-            Refused,
-            Some(Refusal::NotOffered),
-        ),
+        (Outcome::refused_at(Some(2), limit.clone()), F::Refused, Refused, Some(limit.clone())),
+        (Outcome::refused_at(Some(2), Refusal::NotOffered), F::Refused, Refused, Some(Refusal::NotOffered)),
         (Outcome::Applied { connector: 2, token: Token::new(9) }, F::Settled, Refused, None),
         (Outcome::Again(Again::Busy), F::Again(Again::Busy), Retry, None),
         (Outcome::Again(Again::NotReady), F::Again(Again::NotReady), Retry, None),
@@ -3034,17 +3029,17 @@ pub(crate) fn outcome_classes() -> Vec<(Outcome, OutcomeFamily, ActStatus, Optio
         (Outcome::ServiceReissued { party: 9 }, F::ServiceReissued, Refused, None),
         (Outcome::RolesSet { project: 7 }, F::RolesSet(7), Refused, None),
         (Outcome::ProjectMade { project: 7 }, F::ProjectMade(7), Refused, None),
-        (Outcome::Refused(limit.clone()), F::Refused, Refused, Some(limit)),
-        (Outcome::Refused(Refusal::NotOffered), F::Refused, NotOffered, Some(Refusal::NotOffered)),
-        (Outcome::Refused(Refusal::Role { held: None }), F::Refused, NoOwner, Some(Refusal::Role { held: None })),
+        (Outcome::refused(limit.clone()), F::Refused, Refused, Some(limit)),
+        (Outcome::refused(Refusal::NotOffered), F::Refused, NotOffered, Some(Refusal::NotOffered)),
+        (Outcome::refused(Refusal::Role { held: None }), F::Refused, NoOwner, Some(Refusal::Role { held: None })),
         (
-            Outcome::Refused(Refusal::Role { held: Some(Role::Owner) }),
+            Outcome::refused(Refusal::Role { held: Some(Role::Owner) }),
             F::Refused,
             Refused,
             Some(Refusal::Role { held: Some(Role::Owner) }),
         ),
         (
-            Outcome::Refused(Refusal::Ended { how: Ending::Done }),
+            Outcome::refused(Refusal::Ended { how: Ending::Done }),
             F::Refused,
             Ended,
             Some(Refusal::Ended { how: Ending::Done }),

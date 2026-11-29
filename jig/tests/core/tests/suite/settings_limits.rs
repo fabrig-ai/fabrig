@@ -53,7 +53,7 @@ fn removing_or_misshaping_limits_refuses_the_named_item() {
         let reply = change(&mut world, signed, key, 1, Box::new([template, item(edit)]));
         assert_eq!(
             reply,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+            people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
                 at: 1,
                 why: people::Malformed::Settings { setting: s::Setting::Limits, fault: s::Fault::Shape, detail: None }
             }))

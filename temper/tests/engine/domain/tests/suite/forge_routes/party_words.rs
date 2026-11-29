@@ -76,7 +76,7 @@ fn delivered(world: &World, producer: u64, reply: &people::Reply) {
 }
 
 pub(super) fn not_offered(world: &mut World, task: u64) {
-    assert_eq!(say(world, task), people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered)));
+    assert_eq!(say(world, task), people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotOffered)));
     assert_eq!(copies(world).as_slice(), &[]);
 }
 
@@ -191,10 +191,7 @@ fn words_in_a_compound_request_are_not_rerouted() {
     );
     assert_eq!(
         reply,
-        people::Reply::Outcome(people::Outcome::CompoundRefused {
-            at: FIRST_OPERATION,
-            why: people::Refusal::NotOffered
-        })
+        people::Reply::Outcome(people::Outcome::refused_at(Some(FIRST_OPERATION), people::Refusal::NotOffered))
     );
     assert_eq!(copies(&world).as_slice(), &[]);
 }

@@ -28,7 +28,7 @@ fn writer_refusal_replays_after_the_start_without_routing_or_writing() {
         if malformed {
             assert_eq!(
                 reply,
-                Reply::Outcome(Outcome::Refused(Refusal::Authority { proposable: None, lacking: Lack::Shape }))
+                Reply::Outcome(Outcome::refused(Refusal::Authority { proposable: None, lacking: Lack::Shape }))
             );
             assert_eq!(world.tasks(), 0);
         }
@@ -49,7 +49,7 @@ fn writer_refusal_replays_after_the_start_without_routing_or_writing() {
         if malformed {
             assert_eq!(
                 world.reply(fresh),
-                Some(Reply::Outcome(Outcome::Refused(Refusal::Authority { proposable: None, lacking: Lack::Shape })))
+                Some(Reply::Outcome(Outcome::refused(Refusal::Authority { proposable: None, lacking: Lack::Shape })))
             );
             assert_eq!(world.tasks(), 0, "fresh malformed admission still refuses");
         } else {

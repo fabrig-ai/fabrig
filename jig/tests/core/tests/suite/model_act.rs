@@ -81,9 +81,9 @@ fn add(provider: u32, name: &[u8]) -> ModelAct {
 }
 fn fault(reply: &people::Reply, wanted: s::Fault) {
     assert!(
-        matches!(reply, people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        matches!(reply, people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::NotWellFormed {
         why: people::Malformed::Settings { fault, .. }, ..
-    })) if *fault == wanted),
+    }) })) if *fault == wanted),
         "{reply:?}"
     );
 }
@@ -140,7 +140,7 @@ fn turning_a_model_off_keeps_the_rest_of_its_value() {
     assert!(!offer.get(0).unwrap().picker);
     assert_eq!(
         act(&mut world, signed, 23, ModelAct::Picker { number: 1, on: false }),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::SettingsUnchanged
         }))
@@ -204,7 +204,7 @@ fn a_committed_picker_change_refreshes_a_live_me_watch() {
         s::Item { setting: s::Setting::Model(1), edit: s::Edit::Set(s::Value::Model(Box::new(entry(&world, 1)))) };
     assert_eq!(
         change(&mut world, signed, 42, 2, Box::new([same])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::SettingsUnchanged,
         }))
@@ -379,8 +379,9 @@ fn a_party_who_isnt_a_deployment_owner_is_not_theirs() {
             matches!(
                 reply,
                 people::Reply::Refused(people::Refusal::Role { held: Some(people::Role::Member) })
-                    | people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role {
-                        held: Some(people::Role::Member)
+                    | people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                        at: None,
+                        why: people::Why::Refusal(people::Refusal::Role { held: Some(people::Role::Member) })
                     }))
             ),
             "{reply:?}"

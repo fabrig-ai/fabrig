@@ -102,7 +102,7 @@ fn unlinked_workers_and_nonowners_are_refused_before_a_pause_is_carried() {
                     jig_domain_contract::ops::Op::PauseWorker { worker, mode: PauseMode::Pause }
                 )
             ),
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unlinked { worker }))
+            people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unlinked { worker }))
         );
     }
     linked(&mut world);
@@ -120,7 +120,7 @@ fn unlinked_workers_and_nonowners_are_refused_before_a_pause_is_carried() {
                 jig_domain_contract::ops::Op::PauseWorker { worker: 1, mode: PauseMode::Drain }
             )
         ),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: Some(people::Role::Member) }))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: Some(people::Role::Member) }))
     );
     assert_eq!(world.worker_pauses.len(), 0);
 }

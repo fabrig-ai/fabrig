@@ -389,7 +389,7 @@ impl Core {
             self.land_task(request).expect("person proposal flight")
         else {
             return (
-                people::Event::Decided { request, outcome: people::Outcome::Refused(people::Refusal::Unknown) },
+                people::Event::Decided { request, outcome: people::Outcome::refused(people::Refusal::Unknown) },
                 Box::new([]),
             );
         };
@@ -409,7 +409,7 @@ impl Core {
     ) -> people::Event {
         self.start_input();
         let Flight::Goal { request, route } = self.land_task(request).expect("goal decision flight") else {
-            return people::Event::Decided { request, outcome: people::Outcome::Refused(people::Refusal::Unknown) };
+            return people::Event::Decided { request, outcome: people::Outcome::refused(people::Refusal::Unknown) };
         };
         let (named, proposal, by) = match route {
             GoalRoute::Withdrawing { proposer: named, proposal, moved } => {
@@ -417,7 +417,7 @@ impl Core {
                 return people::Event::Decided {
                     request,
                     outcome: match moved {
-                        Some(now) => people::Outcome::Refused(people::Refusal::Moved { now }),
+                        Some(now) => people::Outcome::refused(people::Refusal::Moved { now }),
                         None => people::Outcome::Withdrawn { proposal: number },
                     },
                 };
@@ -467,7 +467,7 @@ impl Core {
                     assert!(outcome == tasks::ProposalOutcome::Withdrawn, "stale proposal withdrawn");
                     return Some(people::Event::Decided {
                         request: named,
-                        outcome: people::Outcome::Refused(people::Refusal::Moved { now }),
+                        outcome: people::Outcome::refused(people::Refusal::Moved { now }),
                     });
                 }
                 if let Some(given) = given {

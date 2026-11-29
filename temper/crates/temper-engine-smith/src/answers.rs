@@ -3,6 +3,8 @@
 //! policy (domain/agent/tools.md; domain/routing.md, 2).
 
 use alloc::boxed::Box;
+use jig_domain_core::{CallRefusal, RefusalContext};
+use jig_domain_people::Why as RefusalWhy;
 use skein_forge::api;
 use skein_lib::{Decimal, List, Writer, bytes};
 use smith_domain_run::HostAnswer;
@@ -769,8 +771,26 @@ fn rendered(
             false
         }
         CallAnswer::TaskRead(read) => return task_read(read, HostAnswer::CAPACITY),
-        CallAnswer::SettingsRefused(why) => {
-            settings_refused(&mut text, why)?;
+        CallAnswer::SettingsRefused(_)
+        | CallAnswer::ForgeEffectDenied { .. }
+        | CallAnswer::ToolDenied { .. }
+        | CallAnswer::DelegationDenied { .. }
+        | CallAnswer::ControlDenied { .. }
+        | CallAnswer::EscalationRefused(_)
+        | CallAnswer::ProposalRefused(_)
+        | CallAnswer::EffectRefused(_)
+        | CallAnswer::ControlRefused(_)
+        | CallAnswer::MessageRefused(_)
+        | CallAnswer::SubscriptionRefused(_)
+        | CallAnswer::DelegationRefused(_)
+        | CallAnswer::HoldOwner { .. }
+        | CallAnswer::Again { .. }
+        | CallAnswer::Moved { .. }
+        | CallAnswer::NoteRefused(_)
+        | CallAnswer::Unavailable => {
+            // A core refusal never addresses a connector.
+            let refusal = answer.core_part(0).into_refusal().expect("refused core call answer");
+            core_refused(&mut text, &refusal, tool)?;
             true
         }
         CallAnswer::ForgeEffect { entry, outcome, .. } => {
@@ -819,19 +839,7 @@ fn rendered(
             forge_error(&mut text, *refusal)?;
             true
         }
-        CallAnswer::ForgeEffectDenied { answer, findings } | CallAnswer::ToolDenied { answer, findings } => {
-            authority_findings(&mut text, *answer, findings, tool, false)?;
-            true
-        }
-        CallAnswer::DelegationDenied { answer, findings } => {
-            authority_findings(&mut text, *answer, findings, tool, true)?;
-            true
-        }
         CallAnswer::ForgeRead(read) => forge_read(&mut text, read, tool, forge)?,
-        CallAnswer::HoldOwner { task, hold, revision, owner } => {
-            hold_owner(&mut text, *task, *hold, *revision, *owner)?;
-            true
-        }
         CallAnswer::EscalationDecided { task, revision, .. } => {
             text.add(b"Escalation for task ")?;
             text.number(*task)?;
@@ -844,13 +852,6 @@ fn rendered(
             subscription_refusal(&mut text, *task, topic, cause, *limit, *existing)?;
             true
         }
-        CallAnswer::MessageRefused(problem) => refused_problem(&mut text, problem, true)?,
-        CallAnswer::EscalationRefused(problem)
-        | CallAnswer::ProposalRefused(problem)
-        | CallAnswer::EffectRefused(problem)
-        | CallAnswer::ControlRefused(problem)
-        | CallAnswer::SubscriptionRefused(problem)
-        | CallAnswer::DelegationRefused(problem) => refused_problem(&mut text, problem, false)?,
         CallAnswer::Proposed { proposal, holder } => {
             proposed(&mut text, *proposal, *holder, task)?;
             false
@@ -860,16 +861,6 @@ fn rendered(
             text.number(*proposal)?;
             text.add(b" decided")?;
             false
-        }
-        CallAnswer::Again { task, required } => {
-            text.add(b"Refused: task ")?;
-            text.number(*task)?;
-            text.add(if *required {
-                b" holds an effect whose outcome is uncertain; say again: true or false"
-            } else {
-                b" holds no uncertain effect; leave again out"
-            })?;
-            true
         }
         CallAnswer::PassedUp { task } => {
             text.add(b"Beyond your authority: task ")?;
@@ -920,18 +911,9 @@ fn rendered(
             text.number(*revision)?;
             false
         }
-        CallAnswer::Moved { task, now } => {
-            moved(&mut text, *task, now)?;
-            true
-        }
         CallAnswer::Controlled => {
             text.add(b"Done")?;
             false
-        }
-        CallAnswer::ControlDenied { answer } => {
-            text.add(b"Control denied: ")?;
-            authority(&mut text, *answer)?;
-            true
         }
         CallAnswer::Sent { message } => {
             text.add(b"Message ")?;
@@ -1003,9 +985,35 @@ fn rendered(
         CallAnswer::Parts(parts) => crate::settings::parts(&mut text, parts)?,
         CallAnswer::Document(documented) => crate::document::render(&mut text, documented)?,
         CallAnswer::Remember(remembered) => crate::remember::render(&mut text, remembered)?,
-        CallAnswer::NoteRefused(why) => {
+    };
+    text.finish(error)
+}
+
+fn core_refused(text: &mut Text, call: &CallRefusal, tool: &[u8]) -> Result<(), Problem> {
+    match &call.refused.why {
+        RefusalWhy::Refusal(why) => settings_refused(text, why),
+        RefusalWhy::Denied { answer, .. } if call.context == RefusalContext::Control => {
+            text.add(b"Control denied: ")?;
+            authority(text, *answer)
+        }
+        RefusalWhy::Denied { answer, findings } => {
+            authority_findings(text, *answer, findings, tool, call.context == RefusalContext::Delegation)
+        }
+        RefusalWhy::Problem(problem) => refused_problem(text, problem, call.context == RefusalContext::Message),
+        RefusalWhy::HoldOwner { task, hold, revision, owner } => hold_owner(text, *task, *hold, *revision, *owner),
+        RefusalWhy::Moved { task, now } => moved(text, *task, now),
+        RefusalWhy::Again { task, required } => {
+            text.add(b"Refused: task ")?;
+            text.number(*task)?;
+            text.add(if *required {
+                b" holds an effect whose outcome is uncertain; say again: true or false"
+            } else {
+                b" holds no uncertain effect; leave again out"
+            })
+        }
+        RefusalWhy::Note(why) => {
             text.add(b"Note refused: ")?;
-            let ending: &[u8] = match why {
+            let ending: &[u8] = match &**why {
                 jig_domain_notes::Refusal::Busy => b"busy",
                 jig_domain_notes::Refusal::Oversized => b"oversized",
                 jig_domain_notes::Refusal::Full => b"full",
@@ -1030,15 +1038,10 @@ fn rendered(
                 }
                 jig_domain_notes::Refusal::RevisionExhausted => b"revision exhausted",
             };
-            text.add(ending)?;
-            true
+            text.add(ending)
         }
-        CallAnswer::Unavailable => {
-            text.add(b"This engine tool is unavailable.")?;
-            true
-        }
-    };
-    text.finish(error)
+        RefusalWhy::Unavailable => text.add(b"This engine tool is unavailable."),
+    }
 }
 
 /// The client's note line reads this acknowledgement (temper/docs/design/domain/agent/agents.md, 3).
@@ -2255,13 +2258,13 @@ fn refused_problem(
     text: &mut Text,
     problem: &jig_domain_tasks::Problem,
     recover_question: bool,
-) -> Result<bool, Problem> {
+) -> Result<(), Problem> {
     text.add(b"Refused: ")?;
     task_problem(text, problem)?;
     if recover_question && problem.why == jig_domain_tasks::Refusal::Reference {
         text.add(b". Use read_task on the target task to find its open question number and authorized answerer; send message with target, form=answer and question set to that number.")?;
     }
-    Ok(true)
+    Ok(())
 }
 
 fn forge_refused_size(text: &mut Text, excess: api::Excess) -> Result<(), Problem> {

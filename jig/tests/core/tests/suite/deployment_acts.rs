@@ -115,12 +115,11 @@ fn a_close_refuses_what_is_no_persons_live_conversation() {
         (KEY + 2, close(u64::MAX, PROJECT, None), people::Refusal::Unknown),
     ] {
         act(&mut world, key, act_value);
-        assert_eq!(answered(&world), &people::Outcome::Refused(why));
+        assert_eq!(answered(&world), &people::Outcome::refused(why));
     }
     let over = close(chat, PROJECT, Some(Duration::from_secs(601)));
     act(&mut world, KEY + 3, over.clone());
-    let refused =
-        people::Outcome::CompoundRefused { at: 2, why: people::Refusal::Limit { which: people::LimitKind::Grace } };
+    let refused = people::Outcome::refused_at(Some(2), people::Refusal::Limit { which: people::LimitKind::Grace });
     assert_eq!(answered(&world), &refused);
     assert_eq!(live_row(&world, chat), &before);
     let commits = world.commits.len();
@@ -129,7 +128,13 @@ fn a_close_refuses_what_is_no_persons_live_conversation() {
     assert_eq!(world.commits.len(), commits);
     act(&mut world, KEY + 4, close(chat, PROJECT, None));
     act(&mut world, KEY + 5, close(chat, PROJECT, None));
-    assert!(matches!(answered(&world), people::Outcome::Refused(people::Refusal::Ended { .. })));
+    assert!(matches!(
+        answered(&world),
+        people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Ended { .. })
+        })
+    ));
 }
 fn add_key(world: &mut World, key: u8, number: u64) {
     world.send(event(
@@ -307,7 +312,7 @@ fn an_act_is_refused_without_its_grant_or_an_owner_at_the_core() {
             ..Setup::default()
         });
         act(&mut world, KEY, close(1, PROJECT, None));
-        assert_eq!(answered(&world), &people::Outcome::Refused(why));
+        assert_eq!(answered(&world), &people::Outcome::refused(why));
         assert!(!world.store.rows.contains_key(&root::Key::Core(core::Key::People(people::Key::Acted(
             people::ActKey { connector: CONNECTOR, key: [KEY; 16] }
         )))));
@@ -328,7 +333,7 @@ fn acts_refuse_a_missing_extra_or_mismatched_carried_value() {
         ),
     ] {
         world.send(event(key, act_value, carried));
-        assert_eq!(answered(&world), &people::Outcome::Refused(people::Refusal::NotOffered));
+        assert_eq!(answered(&world), &people::Outcome::refused(people::Refusal::NotOffered));
     }
     assert_eq!(world.carried_unused, [(before + 1, 99), (before + 2, 100)]);
 }
@@ -389,7 +394,13 @@ fn a_deployment_adoption_of_an_unknown_project_is_refused() {
             core::Request::Held(held)
                 if matches!(
                     *held,
-                    core::Held::Acted { outcome: people::Outcome::Refused(people::Refusal::Unknown), .. }
+                    core::Held::Acted {
+                        outcome: people::Outcome::Refused(people::Refused {
+                            at: None,
+                            why: people::Why::Refusal(people::Refusal::Unknown)
+                        }),
+                        ..
+                    }
                 ) =>
             {
                 answered = true;
@@ -471,13 +482,13 @@ fn a_connector_granted_make_project_makes_a_project_for_a_deployment_owner() {
 fn make_project_is_not_offered_to_a_connector_without_its_grant() {
     let mut world = project_world(false);
     act(&mut world, KEY, make_project(1));
-    assert_eq!(answered(&world), &people::Outcome::Refused(people::Refusal::NotOffered));
+    assert_eq!(answered(&world), &people::Outcome::refused(people::Refusal::NotOffered));
 }
 #[test]
 fn a_make_project_act_refuses_a_maker_outside_its_subject() {
     let mut world = project_world(true);
     act(&mut world, KEY, make_project(u64::MAX));
-    assert_eq!(answered(&world), &people::Outcome::Refused(people::Refusal::Unknown));
+    assert_eq!(answered(&world), &people::Outcome::refused(people::Refusal::Unknown));
 }
 
 #[test]
@@ -493,7 +504,7 @@ fn remove_project_without_its_grant_is_not_offered_and_saves_nothing() {
     });
     let before = world.commits.len();
     act(&mut world, KEY, (ApplicationScope::Project(PROJECT), Op::RemoveProject { grace: None }));
-    assert_eq!(answered(&world), &people::Outcome::Refused(people::Refusal::NotOffered));
+    assert_eq!(answered(&world), &people::Outcome::refused(people::Refusal::NotOffered));
     assert_eq!(world.commits.len(), before);
     assert!(
         !world
@@ -553,7 +564,7 @@ fn refused_on(out: &[Out], port: jig::Connector) {
     assert!(
         matches!(out,
             [Out::Held(Peer::Connector(address, jig::Released::Answered {
-                key: PORT_KEY, outcome: people::Outcome::Refused(people::Refusal::NotOffered),
+                key: PORT_KEY, outcome: people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::NotOffered) }),
             }))] if *address == port
         ),
         "one keyed refusal and no writes: {out:?}"

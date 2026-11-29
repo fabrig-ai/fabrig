@@ -129,7 +129,7 @@ pub(crate) fn person_task_request(
         Err(why) => {
             routed.work.push(Work::Event(Event::People(people::Event::Decided {
                 request,
-                outcome: people::Outcome::Refused(why),
+                outcome: people::Outcome::refused(why),
             })));
         }
     }
@@ -155,7 +155,7 @@ pub(crate) fn stop_request(
             let Some(number) = crate::fresh(&mut core.counters, crate::Family::Message) else {
                 routed.work.push(Work::Event(Event::People(people::Event::Decided {
                     request,
-                    outcome: people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Arithmetic }),
+                    outcome: people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Arithmetic }),
                 })));
                 return;
             };
@@ -179,7 +179,7 @@ pub(crate) fn stop_request(
         Err(why) => {
             routed.work.push(Work::Event(Event::People(people::Event::Decided {
                 request,
-                outcome: people::Outcome::Refused(why),
+                outcome: people::Outcome::refused(why),
             })));
         }
     }
@@ -271,7 +271,7 @@ pub(crate) fn cancel_request(
         Err(why) => {
             routed.work.push(Work::Event(Event::People(people::Event::Decided {
                 request,
-                outcome: people::Outcome::Refused(why),
+                outcome: people::Outcome::refused(why),
             })));
         }
     }
@@ -312,7 +312,7 @@ pub(crate) fn release_request(
         Err(why) => {
             routed.work.push(Work::Event(Event::People(people::Event::Decided {
                 request,
-                outcome: people::Outcome::Refused(why),
+                outcome: people::Outcome::refused(why),
             })));
         }
     }
@@ -381,7 +381,7 @@ pub(crate) fn say_request(
         Err(why) => {
             routed.work.push(Work::Event(Event::People(people::Event::Decided {
                 request,
-                outcome: people::Outcome::Refused(why),
+                outcome: people::Outcome::refused(why),
             })));
         }
     }
@@ -406,7 +406,7 @@ pub(crate) fn answer_question_request(
         Err(why) => {
             routed.work.push(Work::Event(Event::People(people::Event::Decided {
                 request,
-                outcome: people::Outcome::Refused(why),
+                outcome: people::Outcome::refused(why),
             })));
         }
     }
@@ -442,7 +442,7 @@ pub(crate) fn move_request(
         Err(why) => {
             routed.work.push(Work::Event(Event::People(people::Event::Decided {
                 request,
-                outcome: people::Outcome::Refused(why),
+                outcome: people::Outcome::refused(why),
             })));
         }
     }
@@ -522,7 +522,7 @@ pub(crate) fn talk_request(
         Ok(event) => routed.work.push(Work::Event(Event::Tasks(event))),
         Err(why) => routed.work.push(Work::Event(Event::People(people::Event::Decided {
             request,
-            outcome: people::Outcome::Refused(why),
+            outcome: people::Outcome::refused(why),
         }))),
     }
 }

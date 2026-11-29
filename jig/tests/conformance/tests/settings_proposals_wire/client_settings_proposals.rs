@@ -357,7 +357,7 @@ fn engine_running_and_pending_settings_limit_refusals_keep_their_client_names() 
         let (mut peer, socket, event) = submitted(&wire);
         let jig_domain_core::Event::Act { act, carrying: None, .. } = event else { panic!("people ask") };
         let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("people ask") };
-        peer.answer_request(reply_to, p::Reply::Outcome(p::Outcome::Refused(source)));
+        peer.answer_request(reply_to, p::Reply::Outcome(p::Outcome::refused(source)));
         let answer = w::KeyedAnswer::decode(limits.wire(), &mut Reader::new(peer.answered(socket).expect("answer")))
             .expect("keyed answer");
         assert_eq!(translate::answers::answer(answer, &limits), Ok(c::Answer::Refused { refusal: expected, at: None }));

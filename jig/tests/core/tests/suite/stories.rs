@@ -1213,7 +1213,7 @@ fn a_release_naming_an_old_hold_is_refused_as_moved_saying_what_holds_it_now() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Moved {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Moved {
             now: people::Moved::Hold { revision: revision + 1, reason: people::HoldReason::Budget }
         })))
     );
@@ -1366,7 +1366,7 @@ fn an_amendment_and_a_release_are_one_decision() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Moved {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Moved {
             now: people::Moved::Spec { revision: revision + 1 }
         })))
     );
@@ -1390,7 +1390,7 @@ fn an_amendment_and_a_release_are_one_decision() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Moved {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Moved {
             now: people::Moved::Hold { revision: now, reason: people::HoldReason::Budget }
         })))
     );
@@ -1432,7 +1432,7 @@ fn a_party_deciding_a_cancelled_task_hears_who_cancelled_it_and_when() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Ended {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Ended {
             how: people::Ending::Cancelled { by: people::Party::Person(person), at },
         })))
     );
@@ -1483,7 +1483,7 @@ fn a_person_answering_a_person_task_whose_inputs_changed_is_refused_as_moved() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Moved {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Moved {
             now: people::Moved::Person { revision: now },
         })))
     );
@@ -1523,7 +1523,7 @@ fn a_person_answering_a_person_task_whose_inputs_changed_is_refused_as_moved() {
             jig_domain_contract::ops::Op::TakePerson { task: choice },
         ),
     );
-    let taken = people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Taken { by: first_person }));
+    let taken = people::Reply::Outcome(people::Outcome::refused(people::Refusal::Taken { by: first_person }));
     assert_eq!(world.people_answers.last(), Some(&taken));
     let answer = jig_domain_people::PartyIntent::one(
         jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -1560,7 +1560,7 @@ fn a_person_answering_a_person_task_whose_inputs_changed_is_refused_as_moved() {
     ask(&mut world, 69, answer.clone());
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Taken { by: second_person })))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Taken { by: second_person })))
     );
     ask_as(&mut world, second_sign_in, 70, answer.clone());
     assert_eq!(
@@ -1575,7 +1575,7 @@ fn a_person_answering_a_person_task_whose_inputs_changed_is_refused_as_moved() {
     };
     let winner = row.person_answer.expect("retained first answer");
     assert_eq!(winner.by, second_person);
-    let ended = people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Ended {
+    let ended = people::Reply::Outcome(people::Outcome::refused(people::Refusal::Ended {
         how: people::Ending::Decided { by: winner.by, at: winner.at },
     }));
     ask(&mut world, 71, answer.clone());
@@ -1584,7 +1584,7 @@ fn a_person_answering_a_person_task_whose_inputs_changed_is_refused_as_moved() {
     ask(&mut world, 69, answer.clone());
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Taken { by: second_person })))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Taken { by: second_person })))
     );
     ask(&mut world, 72, answer);
     assert_eq!(world.people_answers.last(), Some(&ended), "first answer survives cold restoration");
@@ -1970,7 +1970,7 @@ fn a_person_approving_a_different_state_or_wrong_revision_is_refused_as_moved() 
         );
         assert_eq!(
             world.people_answers.last(),
-            Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Moved {
+            Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Moved {
                 now: people::Moved::Person { revision }
             })))
         );

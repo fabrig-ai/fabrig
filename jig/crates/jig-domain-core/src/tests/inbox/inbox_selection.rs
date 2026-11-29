@@ -598,7 +598,7 @@ fn assert_refused_chat_mark(
     let outputs = watch_store_outputs(core, limits, ended_answer(request, Some(Box::new(row)), false));
     assert_mark_without_writes(
         &outputs,
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held })),
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held })),
     );
 }
 

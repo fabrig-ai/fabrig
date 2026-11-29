@@ -2,7 +2,11 @@
 use crate::{Problem, Rendered, Why};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
-use jig_domain_core_vocabulary::{self as core, CallPart};
+use jig_domain_contract::ops::Why as RefusalWhy;
+use jig_domain_core_vocabulary::{
+    self as core, CallPart,
+    stored::{CallRefusal, RefusalContext},
+};
 use skein_lib::{Decimal, List, Writer};
 
 fn text(parts: &[&[u8]], error: bool) -> Rendered {
@@ -34,7 +38,23 @@ pub fn problem(tool: &[u8], problem: &Problem) -> Rendered {
 #[must_use]
 pub fn render(part: &CallPart) -> Rendered {
     match part {
-        CallPart::SettingsRefused(why) => settings_refused(why),
+        CallPart::SettingsRefused(_)
+        | CallPart::EffectDenied { .. }
+        | CallPart::ToolDenied { .. }
+        | CallPart::DelegationDenied { .. }
+        | CallPart::ControlDenied { .. }
+        | CallPart::EffectRefused(_)
+        | CallPart::EscalationRefused(_)
+        | CallPart::ProposalRefused(_)
+        | CallPart::ControlRefused(_)
+        | CallPart::MessageRefused(_)
+        | CallPart::DelegationRefused(_)
+        | CallPart::SubscriptionRefused(_)
+        | CallPart::NoteRefused(_)
+        | CallPart::HoldOwner { .. }
+        | CallPart::Moved { .. }
+        | CallPart::Again { .. }
+        | CallPart::Unavailable => refused(&part.clone().into_refusal().expect("refused call part")),
         CallPart::Effect { entry, outcome, .. } => {
             let status: &[u8] = match outcome {
                 None => b"pending",
@@ -82,19 +102,7 @@ pub fn render(part: &CallPart) -> Rendered {
         CallPart::Controlled | CallPart::Introduced | CallPart::Unsubscribed | CallPart::EscalationDecided { .. } => {
             text(&[b"Done"], false)
         }
-        CallPart::EffectDenied { answer, findings }
-        | CallPart::ToolDenied { answer, findings }
-        | CallPart::DelegationDenied { answer, findings } => denied(*answer, findings),
-        CallPart::ControlDenied { answer } => denied(*answer, &[]),
-        CallPart::EffectRefused(problem)
-        | CallPart::EscalationRefused(problem)
-        | CallPart::ProposalRefused(problem)
-        | CallPart::ControlRefused(problem)
-        | CallPart::MessageRefused(problem)
-        | CallPart::DelegationRefused(problem) => task_problem(problem),
-        CallPart::SubscriptionRefused(problem) => subscription_refused(problem),
         CallPart::NoteRecalled { entries, more } => Rendered { error: false, text: notes(entries, *more) },
-        CallPart::NoteRefused(why) => note_refused(why),
         CallPart::Revised { task, revision } => text(
             &[
                 b"Done: task ",
@@ -104,9 +112,22 @@ pub fn render(part: &CallPart) -> Rendered {
             ],
             false,
         ),
-        CallPart::HoldOwner { task, hold, revision, owner } => hold_owner(*task, *hold, *revision, owner),
-        CallPart::Moved { task, now } => moved(*task, now),
-        CallPart::Again { task, required } => text(
+        CallPart::PassedUp { task } => text(
+            &[b"Beyond your authority: task ", Decimal::of(*task).as_bytes(), b"'s escalation was passed up"],
+            false,
+        ),
+    }
+}
+fn refused(call: &CallRefusal) -> Rendered {
+    match &call.refused.why {
+        RefusalWhy::Refusal(why) => settings_refused(why),
+        RefusalWhy::Denied { answer, findings } => denied(*answer, findings),
+        RefusalWhy::Problem(problem) if call.context == RefusalContext::Subscription => subscription_refused(problem),
+        RefusalWhy::Problem(problem) => task_problem(problem),
+        RefusalWhy::Note(why) => note_refused(why),
+        RefusalWhy::HoldOwner { task, hold, revision, owner } => hold_owner(*task, *hold, *revision, owner),
+        RefusalWhy::Moved { task, now } => moved(*task, now),
+        RefusalWhy::Again { task, required } => text(
             &[
                 b"Refused: task ",
                 Decimal::of(*task).as_bytes(),
@@ -118,11 +139,7 @@ pub fn render(part: &CallPart) -> Rendered {
             ],
             true,
         ),
-        CallPart::PassedUp { task } => text(
-            &[b"Beyond your authority: task ", Decimal::of(*task).as_bytes(), b"'s escalation was passed up"],
-            false,
-        ),
-        CallPart::Unavailable => text(&[b"Unavailable"], true),
+        RefusalWhy::Unavailable => text(&[b"Unavailable"], true),
     }
 }
 fn recording(prefix: &[u8], recorded: &[u64], unknown: &[u64]) -> Rendered {

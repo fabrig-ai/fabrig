@@ -1221,9 +1221,10 @@ pub fn program_answer_bytes(outcome: &jig_domain_people::Outcome) -> Option<u64>
         Outcome::Restored { left_out, .. } => {
             skein_lib::len_u64(left_out.len()).checked_mul(u64::try_from(size_of::<jig_domain_people::Setting>()).ok()?)
         }
-        Outcome::Refused(jig_domain_people::Refusal::Full { tasks, .. }) => {
-            skein_lib::len_u64(tasks.len()).checked_mul(u64::try_from(size_of::<u64>()).ok()?)
-        }
+        Outcome::Refused(jig_domain_people::Refused {
+            at: None,
+            why: jig_domain_people::Why::Refusal(jig_domain_people::Refusal::Full { tasks, .. }),
+        }) => skein_lib::len_u64(tasks.len()).checked_mul(u64::try_from(size_of::<u64>()).ok()?),
         Outcome::AccountProgramDeclared { name, .. } => Some(skein_lib::len_u64(name.len())),
         Outcome::AccountRemoved { failed_hosts, .. } | Outcome::AccountSignedOut { failed_hosts, .. } => {
             let mut bytes = skein_lib::len_u64(failed_hosts.len())
@@ -1236,7 +1237,6 @@ pub fn program_answer_bytes(outcome: &jig_domain_people::Outcome) -> Option<u64>
         Outcome::SettingsChanged { .. }
         | Outcome::MovedToNewest { .. }
         | Outcome::Compound { .. }
-        | Outcome::CompoundRefused { .. }
         | Outcome::ProjectMade { .. }
         | Outcome::ProjectRemoved { .. }
         | Outcome::VisibilitySet { .. }

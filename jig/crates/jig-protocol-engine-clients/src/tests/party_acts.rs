@@ -280,7 +280,7 @@ fn check(wire: w::Ask, expected: PartyIntent, carries: Carries, names: &[&[u8]])
     }
     let at = if expected.compound { Some(0) } else { None };
     let reply_value = if expected.compound {
-        p::Reply::Outcome(p::Outcome::CompoundRefused { at: 0, why: p::Refusal::Unknown })
+        p::Reply::Outcome(p::Outcome::refused_at(Some(0), p::Refusal::Unknown))
     } else {
         p::Reply::Refused(p::Refusal::Unknown)
     };

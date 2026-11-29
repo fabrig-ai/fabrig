@@ -122,7 +122,7 @@ fn made(world: &mut World, signed: u64) {
     let _reply = request(world, signed, KEY, make("Tally", POLICY));
 }
 fn refused(why: people::Refusal) -> people::Reply {
-    people::Reply::Outcome(people::Outcome::Refused(why))
+    people::Reply::Outcome(people::Outcome::refused(why))
 }
 fn read(world: &mut World, signed: u64, what: reads::Read) -> documents::Document {
     world.send(root::Event::Core(core::Event::Read {

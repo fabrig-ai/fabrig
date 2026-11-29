@@ -280,9 +280,9 @@ fn a_hold_moved_in_the_engine_is_refused_as_moved_and_shown_current() {
     );
     assert!(owner.store.rows.values().any(|row| matches!(row,
     jig_test_domain::Record::Core(jig_domain_core::Record::People(people::Stored::Answer { outcome, .. }))
-    if matches!(outcome, people::Outcome::Refused(people::Refusal::Moved {
+    if matches!(outcome, people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Moved {
         now: people::Moved::Hold { revision: 2, reason: people::HoldReason::Budget },
-    })))));
+    }) })))));
 }
 
 #[test]

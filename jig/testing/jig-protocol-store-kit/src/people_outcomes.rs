@@ -195,7 +195,7 @@ pub fn escalation_choice_values() -> Box<[domain::EscalationChoice]> {
 pub fn outcome_values() -> Box<[domain::Outcome]> {
     Box::new([
         domain::Outcome::Compound { project: 1, operations: 6, first_message: 17 },
-        domain::Outcome::CompoundRefused { at: 2, why: domain::Refusal::Unknown },
+        domain::Outcome::refused_at(Some(2), domain::Refusal::Unknown),
         domain::Outcome::Created { first: 2, last: 3, given: None },
         domain::Outcome::Created { first: 2, last: 3, given: Some(domain::Given { task: 3, amount: 70 }) },
         domain::Outcome::MarkedSeen { seen: domain::Seen::Conversation { task: 3, through: 7 } },
@@ -238,7 +238,7 @@ pub fn outcome_values() -> Box<[domain::Outcome]> {
             at: Wall::from_nanos(19),
             choice: domain::EscalationChoice::Rejected,
         },
-        domain::Outcome::Refused(domain::Refusal::Authority {
+        domain::Outcome::refused(domain::Refusal::Authority {
             lacking: domain::Lack::Budget { needs: 17, left: 11 },
             proposable: Some(domain::Accepter::Role(0)),
         }),

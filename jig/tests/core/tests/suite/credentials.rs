@@ -422,7 +422,7 @@ fn a_plans_uses_naming_another_person_are_refused_naming_the_providers_rule() {
             },
         ),
     );
-    assert_eq!(answer, Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Provider))));
+    assert_eq!(answer, Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Provider))));
 }
 
 fn llm_key(digest: u8) -> jig_domain_people::PartyIntent {
@@ -493,7 +493,7 @@ fn a_refused_key_ask_returns_its_carried_value_unused() {
         (
             1,
             accounts::KeyFailure::TooLong,
-            people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Words }),
+            people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Words }),
         ),
     ] {
         world.fail_llm_key_keep = Some(failure);
@@ -524,7 +524,7 @@ fn a_refused_key_ask_returns_its_carried_value_unused() {
     unused_before_answer(&world, before, (1_u64 << 63) + 2);
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotOffered)))
     );
 }
 #[test]
@@ -564,7 +564,7 @@ fn a_key_ask_people_does_not_admit_returns_it_unused() {
     unused_before_answer(&world, before, (1_u64 << 63) + 10);
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: None })))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None })))
     );
 }
 #[test]
@@ -572,7 +572,7 @@ fn an_llm_key_ask_with_the_wrong_envelope_is_not_offered() {
     let mut world = signing(171);
     assert_eq!(
         ask(&mut world, 40, llm_key(7)),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotOffered)))
     );
     assert_eq!(
         ask(
@@ -586,7 +586,7 @@ fn an_llm_key_ask_with_the_wrong_envelope_is_not_offered() {
                 }
             )
         ),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotOffered)))
     );
     for (key, ask, digest) in [
         (
@@ -672,7 +672,7 @@ fn a_carried_llm_key_of_another_holders_shape_is_not_offered() {
         unused_before_answer(&world, before, number);
         assert_eq!(
             world.people_answers.last(),
-            Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered)))
+            Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotOffered)))
         );
     }
 }
@@ -999,7 +999,7 @@ fn a_sign_in_is_finished_by_its_starters_pasted_address() {
             key,
         );
         let outcome = match expected {
-            Some(why) => people::Outcome::Refused(people::Refusal::SignInRedirect { why }),
+            Some(why) => people::Outcome::refused(people::Refusal::SignInRedirect { why }),
             None => people::Outcome::AccountFinishing { source },
         };
         assert_eq!(reply(&world), &people::Reply::Outcome(outcome));

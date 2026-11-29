@@ -643,7 +643,7 @@ fn application_edits_round_trip_from_client_bytes_into_changes_and_proposals() {
 fn a_judged_refusal_reaches_the_client_with_its_item_and_connector_words() {
     use jig_client_domain::contract as c;
     let limits = f::wire();
-    let reply = p::Reply::Outcome(p::Outcome::Refused(p::Refusal::Judged {
+    let reply = p::Reply::Outcome(p::Outcome::refused(p::Refusal::Judged {
         at: 2,
         setting: p::Setting::Application { kind: 7, scope: 4, number: 9 },
         why: Box::from("requires approval λ".as_bytes()),

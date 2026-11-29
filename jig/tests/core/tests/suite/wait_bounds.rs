@@ -823,7 +823,7 @@ fn a_role_holders_answer_settles_the_original_question() {
     ask(&mut tree.world, 96, answer);
     assert_eq!(
         tree.world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::QuestionAnswered {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::QuestionAnswered {
             question: tree.question,
             by: people::QuestionAnswerer::Person(QUESTION_PERSON),
         })))

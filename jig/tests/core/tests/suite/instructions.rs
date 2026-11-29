@@ -119,8 +119,9 @@ fn an_instruction_amendment_releases_only_the_displayed_hold_and_keeps_the_new_i
     );
     assert!(matches!(
         w.people_answers.last(),
-        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Moved {
-            now: people::Moved::Spec { revision: 1 }
+        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Moved { now: people::Moved::Spec { revision: 1 } })
         })))
     ));
     assert_eq!(story::row(&w, task).instructions.as_deref(), Some(b"".as_slice()));

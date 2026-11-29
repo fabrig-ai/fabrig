@@ -12,7 +12,7 @@ fn successful() -> people::Reply {
 }
 
 fn refused(refusal: people::Refusal) -> people::Reply {
-    people::Reply::Outcome(people::Outcome::Refused(refusal))
+    people::Reply::Outcome(people::Outcome::refused(refusal))
 }
 
 fn roster(world: &World, owner: usize) -> jig_domain_people::PartyIntent {

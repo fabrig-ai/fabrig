@@ -65,7 +65,13 @@ fn a_members_set_visibility_is_refused() {
         ),
     );
     assert!(
-        matches!(answer, people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { .. }))),
+        matches!(
+            answer,
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Role { .. })
+            }))
+        ),
         "{answer:?}"
     );
     assert_eq!(story::answer(&mut world, 500, story::read(2, None)), PublicAnswer::Unknown);

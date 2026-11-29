@@ -568,7 +568,7 @@ impl World {
 
     fn send_decision(&mut self, request: Token, key: RequestKey, task: u64) {
         let outcome = if self.settings.authority_refuses {
-            Outcome::Refused(Refusal::Authority { proposable: None, lacking: Lack::Shape })
+            Outcome::refused(Refusal::Authority { proposable: None, lacking: Lack::Shape })
         } else {
             Outcome::Created { first: task, last: task, given: None }
         };
@@ -704,7 +704,7 @@ impl World {
                         people::step(
                             &mut self.domain,
                             &self.env,
-                            Event::Decided { request, outcome: Outcome::Refused(Refusal::Role { held: role }) },
+                            Event::Decided { request, outcome: Outcome::refused(Refusal::Role { held: role }) },
                             &mut self.out,
                         );
                         continue;
@@ -717,7 +717,7 @@ impl World {
                         people::step(
                             &mut self.domain,
                             &self.env,
-                            Event::Decided { request, outcome: Outcome::Refused(Refusal::Limit { which }) },
+                            Event::Decided { request, outcome: Outcome::refused(Refusal::Limit { which }) },
                             &mut self.out,
                         );
                         continue;
@@ -730,7 +730,7 @@ impl World {
                         self.deferred.push((request, key));
                     } else if intent.compound {
                         let outcome = if self.settings.authority_refuses {
-                            Outcome::CompoundRefused { at: 1, why: Refusal::Unknown }
+                            Outcome::refused_at(Some(1), Refusal::Unknown)
                         } else {
                             Outcome::Compound { project, operations: intent.ops.len(), first_message: 1 }
                         };
@@ -741,7 +741,7 @@ impl World {
                             Op::Restore { .. } => people::step(
                                 &mut self.domain,
                                 &self.env,
-                                Event::Decided { request, outcome: Outcome::Refused(Refusal::Stale { newest: 1 }) },
+                                Event::Decided { request, outcome: Outcome::refused(Refusal::Stale { newest: 1 }) },
                                 &mut self.out,
                             ),
                             Op::Seen { seen } => {
@@ -755,7 +755,7 @@ impl World {
                                 let outcome = if allowed {
                                     Outcome::MarkedSeen { seen }
                                 } else {
-                                    Outcome::Refused(Refusal::Role { held: self.domain.role(person, PROJECT) })
+                                    Outcome::refused(Refusal::Role { held: self.domain.role(person, PROJECT) })
                                 };
                                 if allowed
                                     && let people::Seen::Conversation { task, .. } = seen
@@ -804,11 +804,11 @@ impl World {
                                 assert_eq!(role, None, "account admission needs no role");
                                 let outcome = match change {
                                     people::AccountChange::LoginProgram { .. } => {
-                                        Outcome::Refused(people::Refusal::NoTerminal)
+                                        Outcome::refused(people::Refusal::NoTerminal)
                                     }
                                     people::AccountChange::CancelLogin { .. }
                                     | people::AccountChange::LoginEnded { .. } => {
-                                        Outcome::Refused(people::Refusal::NotLending)
+                                        Outcome::refused(people::Refusal::NotLending)
                                     }
                                     people::AccountChange::ReadLists { .. } => Outcome::AccountReading { count: 0 },
                                     people::AccountChange::AddKey { .. } | people::AccountChange::ReplaceKey { .. } => {
@@ -903,7 +903,7 @@ impl World {
                             }
                             Op::Create { .. } => {
                                 let outcome = if self.settings.authority_refuses {
-                                    Outcome::Refused(Refusal::Authority { proposable: None, lacking: Lack::Shape })
+                                    Outcome::refused(Refusal::Authority { proposable: None, lacking: Lack::Shape })
                                 } else {
                                     let number = self.name();
                                     tasks.push((key, number));
@@ -963,7 +963,7 @@ impl World {
                             }
                             Op::Lift { hold, .. } => {
                                 let outcome = if self.settings.authority_refuses {
-                                    Outcome::Refused(Refusal::Authority {
+                                    Outcome::refused(Refusal::Authority {
                                         proposable: None,
                                         lacking: Lack::HoldOwner {
                                             hold,
@@ -981,7 +981,7 @@ impl World {
                                 );
                             }
                             Op::Measure { .. } => {
-                                let outcome = Outcome::Refused(Refusal::NotOffered);
+                                let outcome = Outcome::refused(Refusal::NotOffered);
                                 people::step(
                                     &mut self.domain,
                                     &self.env,
@@ -991,7 +991,7 @@ impl World {
                             }
                             Op::Release { task, revision, again, .. } => {
                                 let outcome = match self.holds.get(&task) {
-                                    Some(&(now, reason)) if revision != now => Outcome::Refused(Refusal::Moved {
+                                    Some(&(now, reason)) if revision != now => Outcome::refused(Refusal::Moved {
                                         now: people::Moved::Hold { revision: now, reason },
                                     }),
                                     Some(&(_, reason)) => {
@@ -1002,13 +1002,13 @@ impl World {
                                             }
                                             Outcome::Released { task }
                                         } else {
-                                            Outcome::Refused(Refusal::Authority {
+                                            Outcome::refused(Refusal::Authority {
                                                 proposable: None,
                                                 lacking: Lack::Again { required },
                                             })
                                         }
                                     }
-                                    None => Outcome::Refused(Refusal::Unknown),
+                                    None => Outcome::refused(Refusal::Unknown),
                                 };
                                 if let Outcome::Released { task } = outcome
                                     && let Some(revision) = self.specs.get(&task)
@@ -1025,14 +1025,14 @@ impl World {
                             Op::Amend { task, revision, change: Amending::People { amendment, release } } => {
                                 let outcome = match self.specs.get(&task).copied() {
                                     Some(now) if revision != now => {
-                                        Outcome::Refused(Refusal::Moved { now: people::Moved::Spec { revision: now } })
+                                        Outcome::refused(Refusal::Moved { now: people::Moved::Spec { revision: now } })
                                     }
                                     Some(now) => {
                                         if let Some((held_revision, reason)) = self.holds.get(&task).copied()
                                             && release.is_some()
                                             && release != Some(held_revision)
                                         {
-                                            Outcome::Refused(Refusal::Moved {
+                                            Outcome::refused(Refusal::Moved {
                                                 now: people::Moved::Hold { revision: held_revision, reason },
                                             })
                                         } else if release.is_some()
@@ -1040,12 +1040,12 @@ impl World {
                                                 matches!(reason, people::HoldReason::Uncertain { .. })
                                             })
                                         {
-                                            Outcome::Refused(Refusal::Authority {
+                                            Outcome::refused(Refusal::Authority {
                                                 proposable: None,
                                                 lacking: Lack::Again { required: true },
                                             })
                                         } else if amendment.authority.is_some() && self.settings.authority_refuses {
-                                            Outcome::Refused(Refusal::Authority {
+                                            Outcome::refused(Refusal::Authority {
                                                 proposable: Some(people::Accepter::Role(0)),
                                                 lacking: Lack::Shape,
                                             })
@@ -1055,7 +1055,7 @@ impl World {
                                             Outcome::Amended { task, released }
                                         }
                                     }
-                                    None => Outcome::Refused(Refusal::Unknown),
+                                    None => Outcome::refused(Refusal::Unknown),
                                 };
                                 people::step(
                                     &mut self.domain,
@@ -1069,10 +1069,10 @@ impl World {
                             | Op::AnswerPerson { task, .. }) => {
                                 let outcome = match self.person_state(task) {
                                     Some(PersonClaim { answer: Some((by, at)), .. }) => {
-                                        Outcome::Refused(Refusal::Ended { how: people::Ending::Decided { by, at } })
+                                        Outcome::refused(Refusal::Ended { how: people::Ending::Decided { by, at } })
                                     }
                                     Some(PersonClaim { holder: Some(by), answer: None }) if by != person => {
-                                        Outcome::Refused(Refusal::Taken { by })
+                                        Outcome::refused(Refusal::Taken { by })
                                     }
                                     Some(PersonClaim { holder, answer: None }) => match act {
                                         Op::TakePerson { .. } if holder.is_none() => {
@@ -1090,7 +1090,7 @@ impl World {
                                         Op::Restore { .. }
                                         | Op::TakePerson { .. }
                                         | Op::HandBackPerson { .. }
-                                        | Op::AnswerPerson { .. } => Outcome::Refused(Refusal::NotWaiting),
+                                        | Op::AnswerPerson { .. } => Outcome::refused(Refusal::NotWaiting),
                                         Op::Seen { .. }
                                         | Op::ReissueService { .. }
                                         | Op::Application { .. }
@@ -1130,7 +1130,7 @@ impl World {
                                         | Op::AccountChange { .. } => unreachable!("person task act"),
                                         _ => unreachable!("admitted person task operation"),
                                     },
-                                    None => Outcome::Refused(Refusal::Unknown),
+                                    None => Outcome::refused(Refusal::Unknown),
                                 };
                                 people::step(
                                     &mut self.domain,
@@ -1263,7 +1263,11 @@ impl World {
             let held = self.held.pop_front().expect("front present");
             assert!(self.calls.remove(&held.call), "one reply per live call");
             match &held.reply {
-                Reply::Refused(why) | Reply::Outcome(Outcome::Refused(why)) => {
+                Reply::Refused(why)
+                | Reply::Outcome(Outcome::Refused(jig_domain_people::Refused {
+                    at: None,
+                    why: jig_domain_people::Why::Refusal(why),
+                })) => {
                     self.observe(Seen::Refused { why: why.clone() });
                 }
                 Reply::Signer(_)
@@ -1430,7 +1434,7 @@ impl World {
         self.commit_all();
         assert_eq!(
             self.reply(denied),
-            Some(Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Observer) })))
+            Some(Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Observer) })))
         );
         self.ending("observer");
         for byte in

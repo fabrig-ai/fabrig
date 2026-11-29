@@ -32,7 +32,7 @@ fn a_moved_hold_is_refused_with_its_facts() {
     let (owner, to) = exchange.ask();
     exchange.reply(
         to,
-        p::Reply::Outcome(p::Outcome::Refused(p::Refusal::Moved {
+        p::Reply::Outcome(p::Outcome::refused(p::Refusal::Moved {
             now: p::Moved::Hold { revision: 31, reason: p::HoldReason::Dependency { task: 9 } },
         })),
     );
@@ -367,7 +367,7 @@ fn dependency_refusals_keep_all_names_and_outcomes_through_the_client() {
             c::Refusal::Dependency { dependency: 5, how: c::TaskStatus::Cancelled },
         ),
     ] {
-        let reply = p::Reply::Outcome(p::Outcome::Refused(why));
+        let reply = p::Reply::Outcome(p::Outcome::refused(why));
         let record = crate::translate::answers::answer(&reply, &[], &f::wire()).unwrap();
         assert_eq!(
             jig_client_protocol_link::translate::answers::answer(record, &f::client_limits()),
@@ -381,7 +381,7 @@ fn live_task_refusals_round_trip_the_client_wire() {
     use jig_client_domain::contract as c;
     use skein_lib::{List, Reader, Writer};
     let limits = f::wire();
-    let reply = p::Reply::Outcome(p::Outcome::Refused(p::Refusal::LiveTasks { tasks: Box::new([12, 15]), more: 2 }));
+    let reply = p::Reply::Outcome(p::Outcome::refused(p::Refusal::LiveTasks { tasks: Box::new([12, 15]), more: 2 }));
     let record = crate::translate::answers::answer(&reply, &[], &limits).unwrap();
     let mut writer = Writer::new(
         usize::try_from(record.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).unwrap(),
@@ -493,7 +493,7 @@ fn visibility_set_answers_as_its_document_outcome() {
 #[test]
 fn a_reserved_program_name_reaches_the_client() {
     use jig_client_domain::contract as c;
-    let reply = p::Reply::Outcome(p::Outcome::Refused(p::Refusal::ProgramNameReserved));
+    let reply = p::Reply::Outcome(p::Outcome::refused(p::Refusal::ProgramNameReserved));
     let record = crate::translate::answers::answer(&reply, &[], &f::wire()).expect("reservation answer");
     assert_eq!(
         jig_client_protocol_link::translate::answers::answer(record, &f::client_limits()),

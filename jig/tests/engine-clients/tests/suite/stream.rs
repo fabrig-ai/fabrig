@@ -322,7 +322,7 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
         &env,
         ask(42, people::AccountChange::LoginEnded { number: 1, exit: people::LoginExit::Exited { code: 0 } }),
     );
-    assert!(out.iter().any(|request| matches!(request, core::Request::Held(held) if matches!(held.as_ref(), core::Held::PeopleReply { reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotLending)), .. }))));
+    assert!(out.iter().any(|request| matches!(request, core::Request::Held(held) if matches!(held.as_ref(), core::Held::PeopleReply { reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::NotLending) })), .. }))));
 }
 
 fn opening_me(peer: &mut Peer) -> (skein_lib::Token, skein_lib::Token) {

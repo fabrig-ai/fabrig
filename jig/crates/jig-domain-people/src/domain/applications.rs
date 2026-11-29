@@ -8,6 +8,7 @@ use skein_lib::{Env, Id, Token};
 /// Judge a connector's core part as its admitted party, without allocating another key.
 /// The caller completes this part before the application flight (domain/people/acts.md, 1).
 /// Explicit model selectors refuse `Lack::Models`: parts carry no model-name context yet.
+#[expect(clippy::result_large_err, reason = "the part returns the contract's outcome by value")]
 pub fn application_part(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -16,9 +17,9 @@ pub fn application_part(
 ) -> Result<Request, Outcome> {
     domain.input();
     let id = Id::from_token(request);
-    let flight = domain.party_pending(id).ok_or(Outcome::Refused(Refusal::Unknown))?;
+    let flight = domain.party_pending(id).ok_or(Outcome::refused(Refusal::Unknown))?;
     let Some(Op::Application { .. }) = flight.intent.single() else {
-        return Err(Outcome::Refused(Refusal::NotOffered));
+        return Err(Outcome::refused(Refusal::NotOffered));
     };
     let application_project = flight.intent.project();
     // Account requests may wait on the accounts component; reissue must answer the keyed client.
@@ -31,21 +32,21 @@ pub fn application_part(
         | Op::ReissueService { .. },
     ) = intent.single()
     {
-        return Err(Outcome::Refused(Refusal::NotOffered));
+        return Err(Outcome::refused(Refusal::NotOffered));
     }
     if intent.project() != application_project {
-        return Err(Outcome::Refused(Refusal::Unknown));
+        return Err(Outcome::refused(Refusal::Unknown));
     }
     if let Some(why) = asks::shape(&env.limits, &intent) {
-        return Err(Outcome::Refused(why));
+        return Err(Outcome::refused(why));
     }
     if crate::models::has_model_selector(&intent) {
-        return Err(Outcome::Refused(Refusal::Authority { lacking: crate::Lack::Models, proposable: None }));
+        return Err(Outcome::refused(Refusal::Authority { lacking: crate::Lack::Models, proposable: None }));
     }
     let person = flight.key.person;
     let role = role(domain, person, application_project);
     if let Some(why) = admission(domain, person, role, &intent) {
-        return Err(Outcome::Refused(why));
+        return Err(Outcome::refused(why));
     }
     let flight = domain.party_pending_mut(id).expect("admitted application flight");
     assert!(flight.part.is_none(), "one core part at a time");

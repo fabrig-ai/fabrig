@@ -584,7 +584,11 @@ fn expect_refused(core: &Core, requests: &Queue<Request>, path: Path) {
     for request in requests {
         if let Request::Held(held) = request {
             if let Held::PeopleReply {
-                reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered)),
+                reply:
+                    people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                        at: None,
+                        why: people::Why::Refusal(people::Refusal::NotOffered),
+                    })),
                 ..
             } = held.as_ref()
                 && (path == Path::Party || path == Path::Proposal)

@@ -40,7 +40,7 @@ fn a_members_goal_beyond_their_pool_is_refused_when_nobody_may_accept_it() {
         people::TaskExecutor::Agent { charter: 1 },
         jig_test_profile::fixtures::Goal { budget: 600, priority: 1, ..Default::default() },
     );
-    let refused = people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Authority {
+    let refused = people::Reply::Outcome(people::Outcome::refused(people::Refusal::Authority {
         lacking: people::Lack::Budget { needs: 600, left: 100 },
         proposable: Some(people::Accepter::Nobody),
     }));
@@ -133,7 +133,7 @@ fn an_observer_is_offered_nothing_and_told_why() {
             jig_domain_contract::ops::Op::SetPool { person: 1, budget: 50 },
         ),
     );
-    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::Refused(refused))));
+    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::refused(refused))));
     assert_eq!(
         world
             .store
@@ -227,7 +227,7 @@ fn a_policy_narrowed_withdraws_an_offer_in_the_next_delivery() {
             jig_domain_contract::ops::Op::Move { task, reason: b"make mine".as_slice().into() },
         ),
     );
-    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::Refused(refused))));
+    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::refused(refused))));
     assert_eq!(world.offers.as_ref().expect("offer referee").checked, 1);
     world.watches.as_ref().expect("watch parties").finish();
     world.close();

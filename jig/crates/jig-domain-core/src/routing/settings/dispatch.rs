@@ -132,12 +132,12 @@ pub(crate) fn admitted(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, 
 
     let outcome = match core.settings_input.take() {
         Some((_, _, false)) if against != core.current.newest() => {
-            people::Outcome::Refused(people::Refusal::Stale { newest: core.current.newest() })
+            people::Outcome::refused(people::Refusal::Stale { newest: core.current.newest() })
         }
         Some((Ok(change), room, _)) => {
             if has_application(&change.items) {
                 if let Err(why) = preflight(core, env, &change, None) {
-                    people::Outcome::Refused(why)
+                    people::Outcome::refused(why)
                 } else {
                     s::application::start(core, routed, request, person, *change, room, None);
                     return;
@@ -145,12 +145,12 @@ pub(crate) fn admitted(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, 
             } else {
                 match decide(core, env, routed, s::Decider::Party(person), None, *change, room) {
                     Ok(revision) => people::Outcome::SettingsChanged { revision },
-                    Err(why) => people::Outcome::Refused(why),
+                    Err(why) => people::Outcome::refused(why),
                 }
             }
         }
-        Some((Err(why), _, _)) => people::Outcome::Refused(why),
-        None => people::Outcome::Refused(people::Refusal::NotOffered),
+        Some((Err(why), _, _)) => people::Outcome::refused(why),
+        None => people::Outcome::refused(people::Refusal::NotOffered),
     };
     routed.work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
 }
@@ -499,7 +499,7 @@ pub(crate) fn propose_admitted(
         Err(why) => {
             routed.work.push(Work::Event(Event::People(people::Event::Decided {
                 request,
-                outcome: people::Outcome::Refused(why),
+                outcome: people::Outcome::refused(why),
             })));
             return;
         }

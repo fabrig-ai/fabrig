@@ -108,7 +108,6 @@ impl Domain {
                 | OutcomeFamily::ServiceReissued
                 | OutcomeFamily::Compound
                 | OutcomeFamily::Refused
-                | OutcomeFamily::CompoundRefused
                 | OutcomeFamily::ProjectMade(_)
                 | OutcomeFamily::Settled => {}
             }

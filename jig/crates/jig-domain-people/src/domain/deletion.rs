@@ -124,7 +124,6 @@ pub(super) fn made_project(outcome: &Outcome) -> Option<u32> {
         | OutcomeFamily::SignedOut
         | OutcomeFamily::Compound
         | OutcomeFamily::Refused
-        | OutcomeFamily::CompoundRefused
         | OutcomeFamily::ServiceMade(_)
         | OutcomeFamily::ServiceReissued
         | OutcomeFamily::RolesSet(_)

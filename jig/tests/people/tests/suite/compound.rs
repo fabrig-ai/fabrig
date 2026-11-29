@@ -47,7 +47,7 @@ fn a_compound_refused_keeps_its_refusal_under_its_key_across_a_restart() {
     member(&mut world);
     let first = world.request(SIGN_IN, [1; 16], compound());
     world.commit_all();
-    let answer = Some(Reply::Outcome(Outcome::CompoundRefused { at: 1, why: Refusal::Unknown }));
+    let answer = Some(Reply::Outcome(Outcome::refused_at(Some(1), Refusal::Unknown)));
     assert_eq!(world.reply(first), answer);
     world.restart();
     let routes = world.stats().routes;

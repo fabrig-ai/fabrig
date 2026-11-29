@@ -55,7 +55,7 @@ fn a_compound_operation_naming_another_project_is_refused_at_its_place() {
 fn a_compound_refusal_names_its_first_failing_place() {
     let limits = f::wire();
     let w::Final::Refused(value) =
-        f::translated(&p::Reply::Outcome(p::Outcome::CompoundRefused { at: 1, why: p::Refusal::Unknown }), &limits)
+        f::translated(&p::Reply::Outcome(p::Outcome::refused_at(Some(1), p::Refusal::Unknown)), &limits)
     else {
         panic!("refusal")
     };

@@ -669,7 +669,7 @@ fn a_party_amendment_dropping_a_started_from_dependency_is_refused_naming_it() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit {
             which: people::LimitKind::Dependencies
         })))
     );

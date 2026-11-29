@@ -252,7 +252,7 @@ fn a_worker_joins_after_its_setting_and_places_wait_for_its_next_opening() {
     change(&mut driven, 105, s::Edit::Removed);
     assert_eq!(
         driven.reply,
-        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        Some(people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::Settings { setting: s::Setting::Worker(1), fault: s::Fault::Linked, detail: None },
         })))

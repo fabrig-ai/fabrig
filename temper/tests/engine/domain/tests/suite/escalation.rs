@@ -64,7 +64,10 @@ fn requester_passes_to_final_role_second_owner_releases_and_final_pass_refuses()
     assert!(world.store.rows.values().any(|row| matches!(
         row,
         Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
-            outcome: people::Outcome::Refused(people::Refusal::NoFurther),
+            outcome: people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::NoFurther)
+            }),
             ..
         }))
     )));
@@ -386,7 +389,7 @@ fn key_conflict_requires_immediate_refusal_and_preserves_the_saved_winner() {
         referee.clone().replied(
             &world.store.rows,
             to,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::KeyConflict)),
+            people::Reply::Outcome(people::Outcome::refused(people::Refusal::KeyConflict)),
         ),
         Err("key conflict requires the immediate refusal wrapper")
     );
@@ -400,7 +403,7 @@ fn key_conflict_requires_immediate_refusal_and_preserves_the_saved_winner() {
         if changed_ask {
             **intent = conflict.clone();
         } else {
-            *outcome = people::Outcome::Refused(people::Refusal::KeyConflict);
+            *outcome = people::Outcome::refused(people::Refusal::KeyConflict);
         }
         assert_eq!(
             referee.clone().replied(&rows, to, people::Reply::Refused(people::Refusal::KeyConflict)),

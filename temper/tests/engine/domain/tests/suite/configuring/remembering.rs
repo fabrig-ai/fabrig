@@ -168,7 +168,7 @@ fn nobody_reads_another_persons_lines() {
     );
     for (key, ask) in [(21, correction), (22, delete(&entry))] {
         world.ask(q, key, ask);
-        assert_eq!(world.reply(key), &people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown)));
+        assert_eq!(world.reply(key), &people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown)));
         assert_eq!(kept(&world), entry, "Q changes none of P's line");
     }
     let other = world.chat(ASK_TEMPLATE, q, 23);

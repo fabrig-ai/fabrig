@@ -233,7 +233,7 @@ pub(super) fn connector_ask(
                 })),
                 None => domain.work.push(Work::People(people::Event::Decided {
                     request,
-                    outcome: people::Outcome::Refused(people::Refusal::NotOffered),
+                    outcome: people::Outcome::refused(people::Refusal::NotOffered),
                 })),
             }
         }

@@ -51,7 +51,13 @@ fn a_partys_own_adopt_ask_is_refused_as_not_offered() {
     driver.settle();
     assert!(driver.delivered.iter().any(|delivery| matches!(
         delivery,
-        Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered)), .. }
+        Delivery::WebReply {
+            reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::NotOffered)
+            })),
+            ..
+        }
     )));
     assert_eq!(driver.forge.as_ref().expect("forge stand").calls, 0);
 }

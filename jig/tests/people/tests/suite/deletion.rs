@@ -398,7 +398,7 @@ fn a_closed_project_refuses_party_asks_as_one_never_made() {
             assert_eq!(people.ask(1, ask), [Request::Reply { to: to(), reply: Reply::Refused(Refusal::Unknown) }]);
         }
     }
-    let done = people.send(Event::Decided { request: pending, outcome: Outcome::Refused(Refusal::Unknown) });
+    let done = people.send(Event::Decided { request: pending, outcome: Outcome::refused(Refusal::Unknown) });
     assert_eq!(
         done.iter().filter(|row| matches!(row, Request::Reply { .. })).count(),
         2,
@@ -443,7 +443,7 @@ fn forgetting_a_project_erases_its_retained_answers_and_acts() {
         (
             4,
             (ApplicationScope::Project(PROJECT), Op::Close { task: 1, grace: None, reason: Box::new([]) }),
-            Outcome::Refused(Refusal::Unknown),
+            Outcome::refused(Refusal::Unknown),
         ),
         (
             5,
@@ -541,14 +541,20 @@ fn an_owner_may_ask_to_remove_a_project_and_a_member_may_not() {
     for (key, role) in [(10, Role::Member), (11, Role::Maintainer), (12, Role::Observer)] {
         people.send(Event::Roles { project: PROJECT, holdings: Box::new([Holding { person: PERSON, role }]) });
         let rows = people.ask(key, ask.clone());
-        assert!(rows.iter().any(|row| matches!(row, Request::Reply { reply: Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(held) })), .. } if *held == role)));
+        assert!(rows.iter().any(|row| matches!(row, Request::Reply { reply: Reply::Outcome(Outcome::Refused(jig_domain_people::Refused { at: None, why: jig_domain_people::Why::Refusal(Refusal::Role { held: Some(held) }) })), .. } if *held == role)));
         assert!(!rows.iter().any(|row| matches!(row, Request::Route { .. })));
     }
     people.send(Event::Roles { project: PROJECT, holdings: Box::new([]) });
     let rows = people.ask(13, ask);
     assert!(rows.iter().any(|row| matches!(
         row,
-        Request::Reply { reply: Reply::Outcome(Outcome::Refused(Refusal::Role { held: None })), .. }
+        Request::Reply {
+            reply: Reply::Outcome(Outcome::Refused(jig_domain_people::Refused {
+                at: None,
+                why: jig_domain_people::Why::Refusal(Refusal::Role { held: None })
+            })),
+            ..
+        }
     )));
     assert!(!rows.iter().any(|row| matches!(row, Request::Route { .. })));
 }
@@ -558,7 +564,7 @@ fn remove_project_is_valid_for_a_nonzero_project() {
     let mut people = People::new();
     assert_eq!(
         people.act(1, (ApplicationScope::Project(0), Op::RemoveProject { grace: None })),
-        [Request::Acted { to: to(), outcome: Outcome::Refused(Refusal::Unknown) }]
+        [Request::Acted { to: to(), outcome: Outcome::refused(Refusal::Unknown) }]
     );
     for project in [1, u32::MAX] {
         let request = route(&people.act(1, (ApplicationScope::Project(project), Op::RemoveProject { grace: None })));

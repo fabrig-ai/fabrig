@@ -47,9 +47,9 @@ fn an_account_change_is_admitted_for_its_holder_with_no_role() {
     ];
     for (at, value) in changes.into_iter().enumerate() {
         let expected = match value {
-            AccountChange::LoginProgram { .. } => Outcome::Refused(Refusal::NoTerminal),
+            AccountChange::LoginProgram { .. } => Outcome::refused(Refusal::NoTerminal),
             AccountChange::CancelLogin { .. } | AccountChange::LoginEnded { .. } => {
-                Outcome::Refused(Refusal::NotLending)
+                Outcome::refused(Refusal::NotLending)
             }
             AccountChange::ReadLists { .. } => Outcome::AccountReading { count: 0 },
             AccountChange::AddKey { .. } | AccountChange::ReplaceKey { .. } => Outcome::AccountKeyKept { source: 1 },
@@ -83,7 +83,7 @@ fn an_account_change_is_admitted_for_its_holder_with_no_role() {
 fn a_deployment_account_change_is_for_its_owners_only() {
     let mut world = owners();
     for (sign_in, expected) in
-        [(SIGN_IN, Outcome::AccountChanged), (SECOND_SIGN_IN, Outcome::Refused(Refusal::Role { held: None }))]
+        [(SIGN_IN, Outcome::AccountChanged), (SECOND_SIGN_IN, Outcome::refused(Refusal::Role { held: None }))]
     {
         let call =
             world.request(sign_in, [8; 16], change(AccountHolder::Deployment, AccountChange::Resume { source: 1 }));
@@ -110,7 +110,7 @@ fn a_service_may_not_change_an_account() {
     for (key, holder) in [(0, AccountHolder::Own), (1, AccountHolder::Deployment)] {
         let call = world.request(SERVICE_SIGN_IN, [key; 16], change(holder, AccountChange::Remove { account: 1 }));
         world.commit_all();
-        assert_eq!(world.reply(call), Some(Reply::Outcome(Outcome::Refused(Refusal::Role { held: None }))));
+        assert_eq!(world.reply(call), Some(Reply::Outcome(Outcome::refused(Refusal::Role { held: None }))));
     }
     world.assert_settled();
 }
@@ -187,7 +187,7 @@ fn a_non_owner_cannot_request_the_deployments_account_moves() {
     ] {
         let call = world.request(SECOND_SIGN_IN, [key; 16], change(AccountHolder::Deployment, value));
         world.commit_all();
-        assert_eq!(world.reply(call), Some(Reply::Outcome(Outcome::Refused(Refusal::Role { held: None }))));
+        assert_eq!(world.reply(call), Some(Reply::Outcome(Outcome::refused(Refusal::Role { held: None }))));
     }
     world.assert_settled();
 }

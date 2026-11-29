@@ -69,7 +69,13 @@ fn an_owner_withdraws_their_amendment_of_another_partys_task_from_its_card() {
         ),
     );
     assert!(
-        matches!(refused, p::Outcome::Refused(p::Refusal::Authority { proposable: Some(p::Accepter::Role(0)), .. })),
+        matches!(
+            refused,
+            p::Outcome::Refused(p::Refused {
+                at: None,
+                why: p::Why::Refusal(p::Refusal::Authority { proposable: Some(p::Accepter::Role(0)), .. })
+            })
+        ),
         "{refused:?}"
     );
     let proposed = account_acts::party_ask(

@@ -3,6 +3,9 @@
 pub use jig_domain_contract::ops::CallKey;
 
 pub mod fit;
+mod refusals;
+
+pub use refusals::{CallRefusal, RefusalContext};
 
 use crate::{Deployment, Limits};
 

@@ -35,7 +35,7 @@ fn an_absent_application_part_is_unknown() {
                 Op::Stop { task: 1, reason: Box::from(b"Paused".as_slice()) }
             )
         ),
-        Err(Outcome::Refused(Refusal::Unknown))
+        Err(Outcome::refused(Refusal::Unknown))
     );
 }
 
@@ -107,7 +107,7 @@ fn the_start_preserves_direct_noop_and_refusal_behavior() {
                 Op::Stop { task: 1, reason: Box::from(b"Paused".as_slice()) }
             )
         ),
-        Err(Outcome::Refused(Refusal::Unknown))
+        Err(Outcome::refused(Refusal::Unknown))
     );
     application_part_done(&mut domain, Token::new(1));
     domain.remember_result(&LIMITS, 1, result_entry());
@@ -727,7 +727,7 @@ fn explicit_start_refuses_each_required_local_link_before_sweep() {
     assert!(out.is_empty());
     let (mut domain, mut out) = new_start(&env);
     load(&mut domain, &env, person(1), &mut out);
-    load(&mut domain, &env, answer(1, roster_ask, Outcome::Refused(Refusal::Unknown)), &mut out);
+    load(&mut domain, &env, answer(1, roster_ask, Outcome::refused(Refusal::Unknown)), &mut out);
     assert!(domain.start_link(), "refused targets create no restart obligations");
 }
 
@@ -799,7 +799,7 @@ fn explicit_start_nested_representation_bounds_are_exact() {
                                 )),
                             },
                         ),
-                        Outcome::Refused(Refusal::Unknown),
+                        Outcome::refused(Refusal::Unknown),
                     );
                 }
                 4 => {
@@ -1195,10 +1195,10 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                         jig_domain_contract::requests::ApplicationScope::Project(0),
                         Op::Stop { task: 0, reason: Box::from(b"Paused".as_slice()) },
                     ),
-                    Outcome::CompoundRefused {
-                        at: 0,
-                        why: Refusal::Circle { tasks: copies(7_u64, NAMED_TASKS + extra), cut: false },
-                    },
+                    Outcome::refused_at(
+                        Some(0),
+                        Refusal::Circle { tasks: copies(7_u64, NAMED_TASKS + extra), cut: false },
+                    ),
                     RestoreBound::NamedTasks,
                     NAMED_TASKS + extra,
                     NAMED_TASKS,
@@ -1208,7 +1208,7 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                         jig_domain_contract::requests::ApplicationScope::Project(0),
                         Op::Stop { task: 0, reason: Box::from(b"Paused".as_slice()) },
                     ),
-                    Outcome::Refused(Refusal::Kept { pending: copies(7_u64, 64 + extra) }),
+                    Outcome::refused(Refusal::Kept { pending: copies(7_u64, 64 + extra) }),
                     RestoreBound::KeptPending,
                     64 + extra,
                     64,

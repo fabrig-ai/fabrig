@@ -126,9 +126,16 @@ fn acted(domain: &mut Domain, key: forge::MakingKey, outcome: people::Outcome) {
             domain.work.push(Work::Forge(forge::Event::MakingActed { key, outcome: None }));
         }
         people::Outcome::Again(_) => domain.work.push(Work::Forge(forge::Event::MakingAgain { key })),
-        people::Outcome::Refused(why) | people::Outcome::CompoundRefused { why, .. } => {
-            failed(domain, key, forge::MakeFailure::NotAllowed, refusal_words(why));
-        }
+        people::Outcome::Refused(refused) => match refused.why {
+            people::Why::Refusal(why) => failed(domain, key, forge::MakeFailure::NotAllowed, refusal_words(why)),
+            people::Why::Problem(_)
+            | people::Why::Denied { .. }
+            | people::Why::Note(_)
+            | people::Why::Moved { .. }
+            | people::Why::HoldOwner { .. }
+            | people::Why::Again { .. }
+            | people::Why::Unavailable => unreachable!("deployment acts hold party refusal facts"),
+        },
         people::Outcome::Restored { .. }
         | people::Outcome::ProjectRemoved { .. }
         | people::Outcome::AccountFinishing { .. }

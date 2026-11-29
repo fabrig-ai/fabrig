@@ -442,7 +442,7 @@ fn an_owner_ends_live_work_then_removes_under_a_new_key() {
         jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
         jig_domain_contract::ops::Op::RemoveProject { grace: None },
     );
-    let refused = people::Reply::Outcome(people::Outcome::Refused(people::Refusal::LiveTasks {
+    let refused = people::Reply::Outcome(people::Outcome::refused(people::Refusal::LiveTasks {
         tasks: Box::new([chat]),
         more: 0,
     }));
@@ -793,8 +793,10 @@ fn a_closed_project_refuses_every_entry_as_one_never_made() {
         assert_eq!(party_answer(&mut world, key + 1, closed), expected, "party entrance {index}");
         assert!(matches!(
             expected,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown))
-                | people::Reply::Refused(people::Refusal::Unknown)
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Unknown)
+            })) | people::Reply::Refused(people::Refusal::Unknown)
         ));
     }
     let mut application = Vec::new();
@@ -840,7 +842,7 @@ fn a_closed_project_refuses_every_entry_as_one_never_made() {
         let expected = world.act_answers.last().expect("unknown act answer").1.clone();
         act(&mut world, key + 1, closed);
         assert_eq!(world.act_answers.last().expect("closed act answer").1, expected);
-        assert_eq!(expected, people::Outcome::Refused(people::Refusal::Unknown));
+        assert_eq!(expected, people::Outcome::refused(people::Refusal::Unknown));
     }
     let expected = watch_end(&mut world, UNKNOWN, 800);
     assert_eq!(watch_end(&mut world, PROJECT, 801), expected);
@@ -929,7 +931,7 @@ fn a_resent_removal_answers_removed_then_unknown() {
     finish(&mut world);
     let rows = world.store.rows.clone();
     remove(&mut world, REMOVE);
-    assert_eq!(world.act_answers.last().expect("resend answer").1, people::Outcome::Refused(people::Refusal::Unknown));
+    assert_eq!(world.act_answers.last().expect("resend answer").1, people::Outcome::refused(people::Refusal::Unknown));
     assert_eq!(world.store.rows, rows, "unknown does not recreate the retained answer");
 }
 
@@ -958,7 +960,7 @@ fn a_deletion_holds_its_place_until_it_ends() {
     );
     assert_eq!(
         party_answer(&mut world, REFUSED, make.clone()),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Projects }))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Projects }))
     );
     world.advance(GRACE);
     finish(&mut world);

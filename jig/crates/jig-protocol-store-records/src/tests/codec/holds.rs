@@ -257,7 +257,7 @@ struct PeopleRow {
 
 // Read the holder back from a complete stored answer, rather than manufacturing pieces in the test.
 fn people_ask(ask: &p::PartyIntent, limits: &people::Limits) -> people::Ask {
-    let row = fixtures::people_outcomes::answered(p::Outcome::Refused(p::Refusal::Unknown));
+    let row = fixtures::people_outcomes::answered(p::Outcome::refused(p::Refusal::Unknown));
     let p::Stored::Answer { key, models, outcome, at, .. } = row else { panic!("answer fixture") };
     let row = p::Stored::Answer { key, models, outcome, at, intent: Box::new(ask.clone()) };
     let bytes = codec::people::encode(&row, limits, &[]).unwrap();

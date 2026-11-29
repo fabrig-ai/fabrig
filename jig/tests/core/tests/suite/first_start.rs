@@ -382,7 +382,7 @@ fn an_original_key_replays_before_model_admission_after_removal() {
     assert_eq!(named_edit(&mut world, sign_in, 80, b"new"), people::Reply::Refused(people::Refusal::KeyConflict));
     assert_eq!(
         named_edit(&mut world, sign_in, 81, b"removed"),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))
     );
 }
 

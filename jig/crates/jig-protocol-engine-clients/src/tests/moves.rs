@@ -229,7 +229,7 @@ fn each_move_refusal_keeps_its_reason() {
     ] {
         let mut exchange = Exchange::new();
         let (owner, to) = outgoing(&mut exchange);
-        exchange.reply(to, p::Reply::Outcome(p::Outcome::Refused(p::Refusal::AccountMove { why })));
+        exchange.reply(to, p::Reply::Outcome(p::Outcome::refused(p::Refusal::AccountMove { why })));
         let w::Final::Refused(row) = exchange.final_answer(owner) else { panic!("refused move") };
         let w::Refusal::AccountMove(value) = &row.refusal else { panic!("move refusal") };
         assert_eq!((&value.why), &expected);

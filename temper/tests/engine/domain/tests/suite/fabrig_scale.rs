@@ -300,7 +300,13 @@ fn eighty_chats_are_funded_at_once() {
     assert!(
         matches!(
             refused,
-            people::Outcome::Refused(people::Refusal::Authority { lacking: people::Lack::Budget { left: 0, .. }, .. })
+            people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Authority {
+                    lacking: people::Lack::Budget { left: 0, .. },
+                    ..
+                })
+            })
         ),
         "the eighty-first chat exceeds its owner's pool: {refused:?}"
     );

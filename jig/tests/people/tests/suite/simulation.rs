@@ -94,7 +94,7 @@ fn an_observer_is_refused_a_request_and_told_why() {
     let call = world.request(SIGN_IN, [3; 16], jig_people_world::fixtures::create(b"goal", Some(1)));
     assert!(world.reply(call).is_none(), "refusal waits for its answer commit");
     world.commit_all();
-    assert_eq!(world.reply(call), Some(Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Observer) }))));
+    assert_eq!(world.reply(call), Some(Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Observer) }))));
     assert_eq!(world.stats().routes, before);
     world.assert_settled();
 }
@@ -184,7 +184,7 @@ fn an_account_request_is_admitted_only_from_its_holder() {
         Some(Reply::Outcome(Outcome::AccountSignedOut { confirmed: true, failed_hosts: Box::new([]) }))
     );
     assert_eq!(world.stats().routes, routes + 3);
-    let refused = Some(Reply::Outcome(Outcome::Refused(Refusal::Role { held: None })));
+    let refused = Some(Reply::Outcome(Outcome::refused(Refusal::Role { held: None })));
     let other = world.request(SECOND_SIGN_IN, [5; 16], sign_in(AccountHolder::Deployment));
     let services = world.request(ACCOUNT_SERVICE_SIGN_IN, [6; 16], sign_in(AccountHolder::Own));
     world.commit_all();
@@ -366,7 +366,7 @@ fn an_answer_to_a_person_task_another_holder_took_is_refused_and_told_who() {
     assert_eq!(world.reply(take), None);
     assert_eq!(world.reply(other), None);
     world.commit_all();
-    let taken = Reply::Outcome(Outcome::Refused(Refusal::Taken { by: first }));
+    let taken = Reply::Outcome(Outcome::refused(Refusal::Taken { by: first }));
     assert_eq!(world.reply(other), Some(taken.clone()));
     world.advance(Duration::from_secs(1));
     let at = skein_lib::Wall::from_nanos(1_000_000_000);
@@ -381,7 +381,7 @@ fn an_answer_to_a_person_task_another_holder_took_is_refused_and_told_who() {
     world.commit_all();
     assert_eq!(
         world.reply(late),
-        Some(Reply::Outcome(Outcome::Refused(Refusal::Ended {
+        Some(Reply::Outcome(Outcome::refused(Refusal::Ended {
             how: jig_domain_people::Ending::Decided { by: first, at }
         })))
     );
@@ -409,7 +409,7 @@ fn a_person_task_handed_back_is_taken_by_another_holder() {
         ),
     );
     world.commit_all();
-    assert_eq!(world.reply(other), Some(Reply::Outcome(Outcome::Refused(Refusal::Taken { by: first }))));
+    assert_eq!(world.reply(other), Some(Reply::Outcome(Outcome::refused(Refusal::Taken { by: first }))));
     let handback = world.request(
         SIGN_IN,
         [5; 16],
@@ -523,7 +523,7 @@ fn a_release_naming_an_old_hold_is_refused_as_moved_saying_what_holds_it_now() {
     let call = world.request(SIGN_IN, [7; 16], ask.clone());
     assert!(world.reply(call).is_none());
     world.commit_all();
-    let expected = Some(Reply::Outcome(Outcome::Refused(Refusal::Moved {
+    let expected = Some(Reply::Outcome(Outcome::refused(Refusal::Moved {
         now: jig_domain_people::Moved::Hold { revision: 2, reason: jig_domain_people::HoldReason::Budget },
     })));
     assert_eq!(world.reply(call), expected);
@@ -563,7 +563,7 @@ fn an_amendment_on_a_spec_amended_meanwhile_is_refused_with_its_revision() {
     let call = world.request(SIGN_IN, [8; 16], ask.clone());
     world.commit_all();
     let expected =
-        Some(Reply::Outcome(Outcome::Refused(Refusal::Moved { now: jig_domain_people::Moved::Spec { revision: 2 } })));
+        Some(Reply::Outcome(Outcome::refused(Refusal::Moved { now: jig_domain_people::Moved::Spec { revision: 2 } })));
     assert_eq!(world.reply(call), expected);
     world.amended_task(STOPPED_CHAT, 3);
     world.restart();
@@ -658,7 +658,7 @@ fn an_uncertain_release_keeps_the_missing_choice_facts_on_replay() {
     world.commit_all();
     assert_eq!(
         world.reply(call),
-        Some(Reply::Outcome(Outcome::Refused(Refusal::Authority {
+        Some(Reply::Outcome(Outcome::refused(Refusal::Authority {
             proposable: None,
             lacking: jig_domain_people::Lack::Again { required: true }
         })))
@@ -912,7 +912,7 @@ fn marking_a_conversation_leaves_other_conversations_unread() {
     world.commit_all();
     assert_eq!(
         world.reply(refused),
-        Some(Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Member) })))
+        Some(Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Member) })))
     );
     assert_eq!(world.conversation_seen(other, chats[0]), 0);
     world.restart();
@@ -1189,7 +1189,7 @@ fn a_hold_owner_refusal_is_saved_and_replayed() {
     );
     let first = world.request(SIGN_IN, [42; 16], ask.clone());
     world.commit_all();
-    let expected = Some(Reply::Outcome(Outcome::Refused(Refusal::Authority {
+    let expected = Some(Reply::Outcome(Outcome::refused(Refusal::Authority {
         proposable: None,
         lacking: jig_domain_people::Lack::HoldOwner {
             hold: LIFTED_HOLD,

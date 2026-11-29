@@ -451,7 +451,7 @@ fn real_init_policy_fits_with_two_long_github_repositories() {
     );
     assert_eq!(
         reply(&driver, capacity + 1),
-        &people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit {
+        &people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit {
             which: people::LimitKind::Projects
         })),
         "the next welcome selection exceeds the profile's project capacity"

@@ -358,12 +358,13 @@ fn a_goal_naming_an_unoffered_charter_is_refused_not_offered() {
     let (config, limits) = jig_test_profile::two_charters(145);
     let mut world = World::new(Setup { seed: 145, configuration: Some(config), limits, ..Setup::default() });
     set_goal(&mut world, 9);
-    assert!(
-        world.people_answers.iter().any(|reply| matches!(
-            reply,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered))
-        ))
-    );
+    assert!(world.people_answers.iter().any(|reply| matches!(
+        reply,
+        people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::NotOffered)
+        }))
+    )));
 }
 
 fn host_world(seed: u64, kinds: jig_domain_fleet::Kinds) -> World {

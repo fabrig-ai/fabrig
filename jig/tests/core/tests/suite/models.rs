@@ -221,9 +221,9 @@ fn a_prices_change_makes_a_charter_version() {
     value.model.input_price = 0;
     let reply = change(&mut full, signed, 21, 1, Box::new([set(value)]));
     assert!(
-        matches!(reply, people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Full {
+        matches!(reply, people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Full {
         revision: 1, tasks, more: 0,
-    })) if tasks.as_ref() == [task]),
+    }) })) if tasks.as_ref() == [task]),
         "a model edit prices the old resolution as a held version"
     );
     assert_eq!(full.domain.settings().newest(), 1);
@@ -411,9 +411,16 @@ fn a_charter_left_with_no_model_is_refused_as_a_reference() {
     assert!(
         matches!(
             reply,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
-                why: people::Malformed::Settings { setting: s::Setting::Charter(1), fault: s::Fault::Reference, .. },
-                ..
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::NotWellFormed {
+                    why: people::Malformed::Settings {
+                        setting: s::Setting::Charter(1),
+                        fault: s::Fault::Reference,
+                        ..
+                    },
+                    ..
+                })
             }))
         ),
         "{reply:?}"
@@ -453,9 +460,12 @@ fn a_number_no_setting_has_is_a_hole() {
     assert!(
         matches!(
             reply,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Llm {
-                model: 31,
-                why: people::LlmWhy::Unconfigured | people::LlmWhy::Charter,
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Llm {
+                    model: 31,
+                    why: people::LlmWhy::Unconfigured | people::LlmWhy::Charter,
+                })
             }))
         ),
         "{reply:?}"

@@ -492,7 +492,7 @@ fn settings_proposals_and_running_choices_reach_the_core() {
             panic!("settings decision")
         };
         assert!(peer.answered(socket).is_none(), "the answer waits for the core decision");
-        peer.answer_request(reply_to, people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown)));
+        peer.answer_request(reply_to, people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown)));
         assert!(peer.answered(socket).is_some(), "the released answer closes this exchange");
     }
 }
@@ -520,7 +520,7 @@ fn assert_login_routed(
     };
     assert_eq!(change, expected);
     assert!(peer.answered(socket).is_none(), "waits for the core decision");
-    peer.answer_request(reply_to, people::Reply::Outcome(people::Outcome::Refused(refusal)));
+    peer.answer_request(reply_to, people::Reply::Outcome(people::Outcome::refused(refusal)));
     let answer =
         w::KeyedAnswer::decode(&limits, &mut skein_lib::Reader::new(peer.answered(socket).expect("core refusal")))
             .expect("literal login form");

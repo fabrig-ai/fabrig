@@ -406,7 +406,7 @@ fn an_owners_stock_hole_refusal_keeps_range_in_its_keyed_answer_across_restart()
         setting: settings::Setting::Template(9),
         edit: settings::Edit::Set(settings::Value::Template(Box::new(value))),
     };
-    let expected = people::Outcome::Refused(people::Refusal::NotWellFormed {
+    let expected = people::Outcome::refused(people::Refusal::NotWellFormed {
         at: 0,
         why: people::Malformed::Settings {
             setting: settings::Setting::Template(9),
@@ -553,7 +553,13 @@ fn a_narrowed_run_rule_refuses_the_next_oversized_creation_and_keeps_the_old_pro
     batch[0].authority.spend = 20;
     let answer = ask(&mut world, signed, 42, request);
     assert!(
-        matches!(answer, people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Authority { .. }))),
+        matches!(
+            answer,
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Authority { .. })
+            }))
+        ),
         "{answer:?}"
     );
     assert_eq!(world.store.rows[&root::Key::Core(core::Key::People(people::Key::Policy(1)))], policy);
@@ -687,7 +693,7 @@ fn refused_changes_preserve_all_settings_rows_and_the_newest() {
         let before = settings_rows(&world);
         assert_eq!(
             change(&mut world, signed, u8::try_from(at + 41).expect("settings fixture"), against, items),
-            people::Reply::Outcome(people::Outcome::Refused(refusal))
+            people::Reply::Outcome(people::Outcome::refused(refusal))
         );
         assert_eq!(world.domain.settings().newest(), 1);
         let after = settings_rows(&world);
@@ -769,8 +775,9 @@ fn a_member_cannot_change_settings_and_the_key_keeps_that_refusal() {
     assert!(matches!(
         answer,
         people::Reply::Refused(people::Refusal::Role { held: Some(people::Role::Member) })
-            | people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role {
-                held: Some(people::Role::Member)
+            | people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Role { held: Some(people::Role::Member) })
             }))
     ));
     assert_eq!(world.domain.settings().newest(), 1);
@@ -1552,7 +1559,7 @@ fn held_revisions_past_their_limit_refuse_the_change_naming_the_oldest_and_its_t
     let item = instructions_edit(&world, b"One revision too many.");
     assert_eq!(
         change(&mut world, signed, 104, 2, Box::new([item])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Full {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Full {
             revision: 1,
             tasks: Box::new([first]),
             more: 0
@@ -1612,7 +1619,7 @@ fn held_versions_past_their_limit_refuse_the_change_without_writing_settings() {
     let item = instructions_edit(&world, b"One version too many.");
     assert_eq!(
         change(&mut world, signed, 104, 2, Box::new([item])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Full {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Full {
             revision: 1,
             tasks: Box::new([first]),
             more: 0
@@ -1663,7 +1670,7 @@ fn move_to_newest_of_the_newest_moves_nothing_and_an_unknown_revision_is_refused
                 jig_domain_contract::ops::Op::MoveToNewest { revision: 7 }
             )
         ),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))
     );
     world.send(root::Event::Core(core::Event::People(people::Event::Roles {
         project: people::DEPLOYMENT,
@@ -1679,7 +1686,7 @@ fn move_to_newest_of_the_newest_moves_nothing_and_an_unknown_revision_is_refused
                 jig_domain_contract::ops::Op::MoveToNewest { revision: 1 }
             )
         ),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: Some(people::Role::Member) }))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: Some(people::Role::Member) }))
     );
     assert_eq!(settings_rows(&world), before);
     assert_eq!(world.domain.settings().newest(), 1);
@@ -2204,7 +2211,7 @@ fn the_bound_reached_its_named_tasks_moved_and_the_change_then_made() {
     let before = settings_rows(&world);
     assert_eq!(
         change(&mut world, signed, 104, 2, Box::new([item.clone()])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Full {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Full {
             revision: 1,
             tasks: Box::new([oldest]),
             more: 0,
@@ -2331,7 +2338,7 @@ fn a_delegation_to_a_removed_charter_is_refused_while_its_version_serves_its_tas
     batch[0].executor = people::TaskExecutor::Agent { charter: 2 };
     assert_eq!(
         ask(&mut world, signed, 103, create),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotOffered))
     );
     let member = fixtures::member(&world, jig_domain_tasks::Executor::Agent { charter: 2 }, b"Removed charter");
     world.send(world.run_act(
@@ -3008,7 +3015,7 @@ fn worker_defaults_revisions_withdrawal_return_and_release_route_as_settings() {
     );
     assert_eq!(
         refused,
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 1,
             why: people::Malformed::Settings { setting, fault: settings::Fault::Shape, detail: None }
         }))
@@ -3100,7 +3107,7 @@ fn worker_start_checks_a_digestless_default_and_refuses_its_removal() {
                     2,
                     Box::new([settings::Item { setting: settings::Setting::Worker(1), edit: settings::Edit::Removed }])
                 ),
-                people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+                people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
                     at: 0,
                     why: people::Malformed::Settings {
                         setting: settings::Setting::Worker(1),

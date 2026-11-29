@@ -207,7 +207,7 @@ fn routed(
     let Some(Work::Event(Event::People(people::Event::Decided { outcome, .. }))) = work.pop() else {
         panic!("one decision")
     };
-    assert_eq!(outcome, people::Outcome::Refused(expected));
+    assert_eq!(outcome, people::Outcome::refused(expected));
     assert!(work.is_empty());
     out
 }

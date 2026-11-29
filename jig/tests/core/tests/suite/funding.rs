@@ -481,7 +481,7 @@ fn a_roles_raise_past_the_periods_room_is_refused_whole_and_writes_nothing() {
         panic!("retained refusal answer")
     };
     assert_eq!(*key, answer_key);
-    assert_eq!(*outcome, people::Outcome::Refused(refusal));
+    assert_eq!(*outcome, people::Outcome::refused(refusal));
     assert_eq!(world.store.rows[&policy_key], policy);
     let root::Record::Core(core::Record::People(people::Stored::Policy { value, .. })) = &world.store.rows[&policy_key]
     else {

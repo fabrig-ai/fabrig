@@ -53,7 +53,7 @@ fn a_granted_act_with_an_owner_is_routed_and_answered_once_durable() {
 fn an_act_not_granted_is_not_offered_and_unsaved() {
     let mut world = World::configured(Settings::calm(951), owners(), Box::new([]));
     let refused = world.act(CONNECTOR, KEY, close());
-    answer(&world, refused, Outcome::Refused(Refusal::NotOffered));
+    answer(&world, refused, Outcome::refused(Refusal::NotOffered));
     world.reconfigure(owners(), grants());
     let accepted = world.act(CONNECTOR, KEY, close());
     world.decide_acts(&DECIDED);
@@ -84,7 +84,7 @@ fn any_act_with_no_owner_lacks_the_role_and_is_unsaved() {
         ),
     ] {
         let refused = world.act(CONNECTOR, KEY, act);
-        answer(&world, refused, Outcome::Refused(Refusal::Role { held: None }));
+        answer(&world, refused, Outcome::refused(Refusal::Role { held: None }));
     }
     world.reconfigure(owners(), grants());
     let accepted = world.act(CONNECTOR, KEY, close());
@@ -145,11 +145,11 @@ fn another_act_under_the_key_is_a_conflict() {
     world.act(CONNECTOR, KEY, close());
     let changed = (ApplicationScope::Project(PROJECT), Op::Close { task: TASK + 1, grace: None, reason: Box::new([]) });
     let pending = world.act(CONNECTOR, KEY, changed.clone());
-    answer(&world, pending, Outcome::Refused(Refusal::KeyConflict));
+    answer(&world, pending, Outcome::refused(Refusal::KeyConflict));
     world.decide_acts(&DECIDED);
     world.commit_all();
     let saved = world.act(CONNECTOR, KEY, changed);
-    answer(&world, saved, Outcome::Refused(Refusal::KeyConflict));
+    answer(&world, saved, Outcome::refused(Refusal::KeyConflict));
 }
 #[test]
 fn an_adoption_of_another_connectors_resource_is_not_offered() {
@@ -169,10 +169,10 @@ fn an_adoption_of_another_connectors_resource_is_not_offered() {
     );
     let call = world.act(CONNECTOR, KEY, act.clone());
     world.commit_all();
-    answer(&world, call, Outcome::Refused(Refusal::NotOffered));
+    answer(&world, call, Outcome::refused(Refusal::NotOffered));
     world.reconfigure(Box::new([]), Box::new([]));
     let replay = world.act(CONNECTOR, KEY, act);
-    answer(&world, replay, Outcome::Refused(Refusal::NotOffered));
+    answer(&world, replay, Outcome::refused(Refusal::NotOffered));
     assert_eq!(world.stats().routes, 0);
 }
 #[test]
@@ -257,7 +257,7 @@ fn out_of_bounds_acts_are_unsaved_with_the_partys_refusal() {
         ),
     ] {
         let call = world.act(CONNECTOR, KEY, act);
-        answer(&world, call, Outcome::Refused(why));
+        answer(&world, call, Outcome::refused(why));
     }
     let accepted = world.act(
         CONNECTOR,
@@ -297,7 +297,7 @@ fn adoption_bounds_refuse_before_retaining_a_key() {
         )
     };
     let call = world.act(CONNECTOR, KEY, adoption(path_bytes + 1));
-    answer(&world, call, Outcome::Refused(Refusal::Limit { which: LimitKind::Resource }));
+    answer(&world, call, Outcome::refused(Refusal::Limit { which: LimitKind::Resource }));
     let call = world.act(CONNECTOR, KEY, adoption(path_bytes));
     world.decide_acts(&Outcome::Adopted { project: PROJECT });
     world.commit_all();

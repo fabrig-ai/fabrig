@@ -20,7 +20,7 @@ pub(crate) fn start(
             let why = people::Refusal::NotOffered;
             let reply = if act.compound {
                 let at = u32::try_from(at).expect("bounded operation index");
-                people::Reply::Outcome(people::Outcome::CompoundRefused { at, why })
+                people::Reply::Outcome(people::Outcome::refused_at(Some(at), why))
             } else {
                 people::Reply::Refused(why)
             };

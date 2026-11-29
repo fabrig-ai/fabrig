@@ -125,11 +125,21 @@ impl Driver {
                 return Err(format!("act reply: {reply:?}"));
             };
             let accepted = if receipt.duplicate {
-                matches!(outcome, requests::Outcome::Refused(requests::Refusal::Ended { .. }))
+                matches!(
+                    outcome,
+                    requests::Outcome::Refused(requests::Refused {
+                        at: None,
+                        why: requests::Why::Refusal(requests::Refusal::Ended { .. })
+                    })
+                )
             } else if receipt.kind == people::WORDS_AFTER_ITS_RUN_ENDED {
                 matches!(
                     outcome,
-                    requests::Outcome::Said { .. } | requests::Outcome::Refused(requests::Refusal::Unknown)
+                    requests::Outcome::Said { .. }
+                        | requests::Outcome::Refused(requests::Refused {
+                            at: None,
+                            why: requests::Why::Refusal(requests::Refusal::Unknown)
+                        })
                 )
             } else if receipt.kind == people::CANCELS_A_TASK {
                 matches!(outcome, requests::Outcome::Cancelled { .. })

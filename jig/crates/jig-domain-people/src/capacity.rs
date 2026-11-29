@@ -127,7 +127,7 @@ pub(crate) fn project(intent: &PartyIntent) -> Option<u32> {
 }
 
 pub(crate) fn permanent(outcome: &Outcome) -> Option<CapacityCause> {
-    match outcome.refusal() {
+    match outcome.party_refusal() {
         Some(refusal) => room(refusal),
         None => None,
     }

@@ -485,7 +485,7 @@ mod classifications {
                     assert_eq!(domain.roles.get(&project), Some(&holdings));
                 }
                 None => {
-                    assert_eq!(result, Err(Outcome::Refused(Refusal::Unknown)), "{ask:?}");
+                    assert_eq!(result, Err(Outcome::refused(Refusal::Unknown)), "{ask:?}");
                     assert!(out.pop().is_none());
                 }
             }

@@ -593,8 +593,10 @@ fn a_nonowner_cannot_change_the_deployments_settings() {
     assert!(driver.delivered.iter().any(|delivery| matches!(
         delivery,
         Delivery::WebReply {
-            reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { .. }))
-                | people::Reply::Refused(people::Refusal::Role { .. }),
+            reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Role { .. })
+            })) | people::Reply::Refused(people::Refusal::Role { .. }),
             ..
         }
     )));
@@ -607,7 +609,10 @@ fn a_stale_owner_change_names_the_newest_revision() {
     assert!(driver.delivered.iter().any(|delivery| matches!(
         delivery,
         Delivery::WebReply {
-            reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Stale { newest: 2 })),
+            reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Stale { newest: 2 })
+            })),
             ..
         }
     )));

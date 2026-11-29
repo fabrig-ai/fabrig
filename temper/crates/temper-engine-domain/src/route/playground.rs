@@ -370,7 +370,10 @@ pub(crate) fn acted(
     };
     let (keep, why) = match outcome {
         people::Outcome::Again(_) => (true, None),
-        people::Outcome::Refused(people::Refusal::NotOffered) => (
+        people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::NotOffered),
+        }) => (
             true,
             Some(match act {
                 forge::ResetAct::RemoveProject { .. } => {
@@ -381,12 +384,12 @@ pub(crate) fn acted(
                 }
             }),
         ),
-        people::Outcome::Refused(people::Refusal::Role { held: None }) => {
-            (true, Some(b"no first owner configured".as_slice()))
-        }
+        people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Role { held: None }),
+        }) => (true, Some(b"no first owner configured".as_slice())),
         people::Outcome::Restored { .. }
         | people::Outcome::Refused(_)
-        | people::Outcome::CompoundRefused { .. }
         | people::Outcome::Compound { .. }
         | people::Outcome::AccountRemoved { .. }
         | people::Outcome::SettingsChanged { .. }

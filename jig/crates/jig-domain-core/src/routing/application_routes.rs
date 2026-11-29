@@ -53,7 +53,7 @@ pub(crate) fn start(
         let mut out = Queue::uncapped();
         out.push(Request::Held(Box::new(Held::PeopleReply {
             to: reply_to,
-            reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: None })),
+            reply: people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None })),
         })));
         if core.connectors.contains(&input.connector) {
             out.push(connector_ask(
@@ -133,7 +133,7 @@ pub(crate) fn admitted(
             }
             routed.work.push(Work::Event(Event::People(people::Event::Decided {
                 request,
-                outcome: people::Outcome::Refused(people::Refusal::NotOffered),
+                outcome: people::Outcome::refused(people::Refusal::NotOffered),
             })));
             return;
         }
@@ -144,7 +144,7 @@ pub(crate) fn admitted(
         }
         routed.work.push(Work::Event(Event::People(people::Event::Decided {
             request,
-            outcome: people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Arithmetic }),
+            outcome: people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Arithmetic }),
         })));
         return;
     };

@@ -239,7 +239,7 @@ fn retained_party_acts_keep_the_ask_bytes() {
             key: KEY,
             intent: Box::new(intent),
             models: Box::new([]),
-            outcome: Outcome::Refused(Refusal::Unknown),
+            outcome: Outcome::refused(Refusal::Unknown),
             at: Wall::from_nanos(3),
         };
         let bytes = people::encode(&row, &limits, &[]).expect("bounded answer");

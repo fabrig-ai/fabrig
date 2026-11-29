@@ -30,35 +30,34 @@ pub(crate) fn route(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, 
         let at = u32::try_from(at).expect("bounded operation count");
         let mut operation = match check(core, env, route, &admission, input) {
             Ok(operation) => operation,
-            Err(why) => return refused(work, route.request, at, people::Outcome::Refused(why)),
+            Err(why) => return decided(work, route.request, people::Outcome::refused_at(Some(at), why)),
         };
         if !projection_room(core, &operations, &operation, env.limits.tasks.tasks) {
-            return refused(
+            return decided(
                 work,
                 route.request,
-                at,
-                people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Goals }),
+                people::Outcome::refused_at(Some(at), people::Refusal::Limit { which: people::LimitKind::Goals }),
             );
         }
         match issue(&mut core.counters, &mut operation) {
             Ok(message) if first_message == 0 => first_message = message,
             Ok(_) => {}
-            Err(why) => return refused(work, route.request, at, people::Outcome::Refused(why)),
+            Err(why) => return decided(work, route.request, people::Outcome::refused_at(Some(at), why)),
         }
         if let tasks::Operation::Amend(amendment) = &operation
             && amendment.funder.is_some()
             && let Err(why) = admission.opening_pool(context)
         {
             let problem = tasks::Problem::new(Some(amendment.task), why);
-            let outcome = crate::routing::refusals::person_problem_refusal(core, problem);
-            return refused(work, route.request, at, outcome);
+            let outcome = crate::routing::refusals::compound_problem_refusal(core, problem, at);
+            return decided(work, route.request, outcome);
         }
         if let Err(problem) = admission.check(&child_env, context, operation.clone()) {
             if let Some(capacity) = problem.capacity {
                 core.tasks.remember_capacity(env.wall, capacity);
             }
-            let outcome = crate::routing::refusals::person_problem_refusal(core, *problem);
-            return refused(work, route.request, at, outcome);
+            let outcome = crate::routing::refusals::compound_problem_refusal(core, *problem, at);
+            return decided(work, route.request, outcome);
         }
         operations.push(operation).expect("same operation count");
     }
@@ -89,12 +88,7 @@ pub(crate) fn route(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, 
     })));
 }
 
-pub(crate) fn refused(work: &mut Queue<Work>, request: Token, at: u32, outcome: people::Outcome) {
-    let outcome = if let people::Outcome::Refused(why) = outcome {
-        people::Outcome::CompoundRefused { at, why }
-    } else {
-        outcome
-    };
+fn decided(work: &mut Queue<Work>, request: Token, outcome: people::Outcome) {
     work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
 }
 

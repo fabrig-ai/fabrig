@@ -378,9 +378,11 @@ fn party_reply(reply: &people::Reply) -> parties::Reply {
                 people::Again::NotReady => parties::Again::NotReady,
             })
         }
-        people::Reply::Refused(why) | people::Reply::Outcome(people::Outcome::Refused(why)) => {
-            parties::Reply::Refused(party_refusal(why.clone()))
-        }
+        people::Reply::Refused(why)
+        | people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(why),
+        })) => parties::Reply::Refused(party_refusal(why.clone())),
         people::Reply::SignedOut | people::Reply::Outcome(people::Outcome::SignedOut) => parties::Reply::SignedOut,
         people::Reply::Outcome(people::Outcome::ProposalDecided {
             proposer,

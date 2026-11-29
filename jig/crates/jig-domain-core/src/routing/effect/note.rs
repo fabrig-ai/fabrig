@@ -435,7 +435,7 @@ pub(crate) fn edit_note_request(
     if let Err(why) = admission {
         routed.work.push(Work::Event(Event::People(people::Event::Decided {
             request,
-            outcome: people::Outcome::Refused(why),
+            outcome: people::Outcome::refused(why),
         })));
     } else {
         let owner = core.begin_note_route(NoteRoute::Person { request });

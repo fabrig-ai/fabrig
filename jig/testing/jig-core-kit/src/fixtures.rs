@@ -251,7 +251,7 @@ pub fn run_with_deadline(seed: u64, deadline: Option<skein_lib::Wall>) -> crate:
 /// Assert the last party answer carries this refusal.
 pub fn refusal(world: &crate::world::World, why: jig_domain_people::Refusal) {
     use jig_domain_people as people;
-    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::Refused(why))));
+    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::refused(why))));
 }
 
 /// Finish the assigned chat with a report.

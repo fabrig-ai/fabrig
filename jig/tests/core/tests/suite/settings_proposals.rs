@@ -433,7 +433,7 @@ fn an_acceptance_refused_as_full_keeps_the_proposal_and_set_pending() {
             let cancellations = world.cancellations.clone();
             assert_eq!(
                 decide(&mut world, owner, request, OWNER, proposal, people::ProposalDecision::Accept, Some(running)),
-                people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Full {
+                people::Reply::Outcome(people::Outcome::refused(people::Refusal::Full {
                     revision: 1,
                     tasks: Box::new([first]),
                     more: 0
@@ -563,7 +563,7 @@ fn the_pending_settings_bound_admits_two_and_names_the_thirds_refusal() {
     assert_eq!(inventory(&mut world, owner).pending.len(), PENDING);
     assert_eq!(
         propose(&mut world, second, 1, 1, Box::new([item])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit {
             which: people::LimitKind::SettingsProposals
         }))
     );
@@ -594,7 +594,7 @@ fn numbers_refuse_person_and_run_proposals_at_entrance() {
     let item = stock_hole_template(&world);
     assert_eq!(
         propose(&mut world, signed, 110, 1, Box::new([item.clone()])),
-        people::Reply::Outcome(people::Outcome::Refused(stock_hole_refusal()))
+        people::Reply::Outcome(people::Outcome::refused(stock_hole_refusal()))
     );
     assert_eq!(run_propose(&mut world, 1, Box::new([item])), core::CallPart::SettingsRefused(stock_hole_refusal()));
     assert_eq!(settings_rows(&world), before);
@@ -622,7 +622,7 @@ fn a_restored_out_of_range_proposal_is_refused_and_left_pending() {
     let before = settings_rows(&world);
     assert_eq!(
         decide(&mut world, signed, 2, OWNER, number, people::ProposalDecision::Accept, Some(people::Running::Stays)),
-        people::Reply::Outcome(people::Outcome::Refused(stock_hole_refusal()))
+        people::Reply::Outcome(people::Outcome::refused(stock_hole_refusal()))
     );
     assert_eq!(settings_rows(&world), before);
     assert_eq!(inventory(&mut world, signed).pending.len(), 1);
@@ -659,12 +659,12 @@ fn entrance_refusals_keep_nothing_and_only_deployment_owners_accept() {
     for (key, against, items, why) in cases {
         assert_eq!(
             propose(&mut world, owner, key, against, items),
-            people::Reply::Outcome(people::Outcome::Refused(why))
+            people::Reply::Outcome(people::Outcome::refused(why))
         );
     }
     assert_eq!(
         propose(&mut world, outsider, 1, 1, Box::new([item.clone()])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: None }))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None }))
     );
     assert_eq!(settings_rows(&world), before);
     let proposal = proposed(&propose(&mut world, signed, 1, 1, Box::new([item])));
@@ -678,11 +678,11 @@ fn entrance_refusals_keep_nothing_and_only_deployment_owners_accept() {
             people::ProposalDecision::Accept,
             Some(people::Running::Stays)
         ),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: None }))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None }))
     );
     assert_eq!(
         decide(&mut world, owner, 4, project_owner, proposal, people::ProposalDecision::Accept, None),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::Running
         }))
@@ -714,7 +714,7 @@ fn settings_proposal_reads_hide_pending_and_retained_values_from_project_only_pa
     assert!(matches!(read(&mut world, signed, point.clone()), reads::Answer::Ended(_)));
     assert_eq!(
         decide(&mut world, owner, 2, member, proposal, people::ProposalDecision::Accept, None),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::Running
         }))
@@ -785,7 +785,7 @@ fn ordinary_party_proposal_history_stays_private_to_its_proposer() {
                 }
             )
         ),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::Running
         }))
@@ -1081,7 +1081,7 @@ fn an_owners_decision_of_a_replaced_proposal_changes_nothing() {
     }))));
     assert_eq!(
         run_decide(&mut world, signed, task, old, people::ProposalDecision::Accept, None),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))
     );
     assert_eq!(world.domain.settings().newest(), 1);
     assert_eq!(settings_rows(&world), before);
@@ -1469,7 +1469,7 @@ fn exhausted_stale_outcome_numbers_refuse_before_changing_settings() {
     let direct = run_charter(&world, b"Direct change");
     assert_eq!(
         change(&mut world, signed, 106, 1, Box::new([direct])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit {
             which: people::LimitKind::Arithmetic
         }))
     );
@@ -2007,9 +2007,9 @@ fn overlays_are_reviewed_accepted_rejected_and_withdrawn_when_stale() {
     assert_eq!(world.domain.settings().value(item.setting), Some(&value));
     assert!(matches!(
         change(&mut world, owner, 7, 2, Box::new([item.clone()])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
-            why: people::Malformed::SettingsUnchanged,
-            ..
+        people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::NotWellFormed { why: people::Malformed::SettingsUnchanged, .. })
         }))
     ));
     let stale_item = settings::Item {

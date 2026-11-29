@@ -61,7 +61,7 @@ fn deciding_an_escalation_after_its_release_is_refused_as_not_waiting() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWaiting)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWaiting)))
     );
 }
 
@@ -135,7 +135,7 @@ fn deciding_an_escalation_of_an_unseen_project_is_unknown() {
     );
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown)))
     );
 }
 

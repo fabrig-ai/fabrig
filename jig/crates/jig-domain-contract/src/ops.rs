@@ -28,6 +28,43 @@ use crate::topics::NewsClass;
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Duration, Wall};
 
+/// The operation that stopped an act, and its refusal facts (jig/docs/design/domain/operations.md, 5).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Refused {
+    /// Zero-based place in a compound; absent for a single operation.
+    pub at: Option<u32>,
+    pub why: Why,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Why {
+    Refusal(party::Refusal),
+    Problem(Problem),
+    Denied { answer: crate::effects::Answer, findings: Box<[crate::effects::Finding]> },
+    Note(Box<notes::Refusal>),
+    Moved { task: u64, now: party::Moved },
+    HoldOwner { task: u64, hold: u64, revision: u64, owner: party::HoldOwner },
+    Again { task: u64, required: bool },
+    Unavailable,
+}
+
+impl Refused {
+    /// The projection read by a party's client and by connectors.
+    #[must_use]
+    pub const fn party(&self) -> Option<&party::Refusal> {
+        match &self.why {
+            Why::Refusal(why) => Some(why),
+            Why::Problem(_)
+            | Why::Denied { .. }
+            | Why::Note(_)
+            | Why::Moved { .. }
+            | Why::HoldOwner { .. }
+            | Why::Again { .. }
+            | Why::Unavailable => None,
+        }
+    }
+}
+
 /// One bounded standing task, timer or topic interest.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SubscriptionKind {

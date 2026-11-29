@@ -54,7 +54,7 @@ fn check_refusal(test: &mut Test, sign_in: u64, party: u64, why: Refusal) {
         PartyIntent::one(ApplicationScope::Deployment, jig_domain_contract::ops::Op::ReissueService { party }),
     ));
     let expected =
-        Request::Reply { to: ReplyTo::new(Token::new(test.serial)), reply: Reply::Outcome(Outcome::Refused(why)) };
+        Request::Reply { to: ReplyTo::new(Token::new(test.serial)), reply: Reply::Outcome(Outcome::refused(why)) };
     assert_eq!(test.send(Event::ReissueService { request }), [expected]);
 }
 

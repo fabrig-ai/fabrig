@@ -163,7 +163,7 @@ fn one_past_the_proposal_limit_is_refused() {
     world.send(proposal_event(fifth, 24, 1, Box::new([charter_item(b"one too many")])));
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit {
             which: people::LimitKind::SettingsProposals
         })))
     );
@@ -338,7 +338,7 @@ fn ended_settings_decisions_keep_the_first_choice_and_pending_replacement() {
             people::Reply::Outcome(match choice {
                 Some(choice) =>
                     people::Outcome::ProposalDecided { proposer, proposal, by: OWNER, at, choice, repeated: true },
-                None => people::Outcome::Refused(people::Refusal::Unknown),
+                None => people::Outcome::refused(people::Refusal::Unknown),
             }),
             "{proposer:?}, {choice:?}, {running:?}"
         );
@@ -380,7 +380,7 @@ fn missing_proposals_are_unknown_with_or_without_running() {
         );
         assert_eq!(
             world.people_answers.last(),
-            Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown))),
+            Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))),
             "{proposer:?}, {running:?}"
         );
         assert_eq!(settings_document(&mut world, owner), settings);
@@ -654,9 +654,9 @@ fn a_proposal_without_an_owner_is_refused_at_admission() {
     world.send(proposal_event(owner, 126, 1, Box::new([charter_item(b"nobody can accept")])));
     assert!(matches!(
         world.people_answers.last(),
-        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Authority {
-            proposable: Some(people::Accepter::Nobody),
-            ..
+        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Authority { proposable: Some(people::Accepter::Nobody), .. })
         })))
     ));
     assert!(
@@ -742,7 +742,7 @@ fn a_stale_proposal_reports_the_newest_revision() {
     world.send(proposal_event(owner, 133, 1, Box::new([charter_item(b"obsolete suggestion")])));
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Stale { newest: 2 })))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Stale { newest: 2 })))
     );
     assert!(settings_document(&mut world, owner).pending.is_empty());
 }
@@ -790,7 +790,10 @@ fn a_party_without_any_role_cannot_propose_settings() {
     world.send(proposal_event(outsider, 136, 1, Box::new([charter_item(b"unauthorized suggestion")])));
     assert!(matches!(
         world.people_answers.last(),
-        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: None })))
+        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Role { held: None })
+        })))
     ));
     assert!(settings_document(&mut world, owner).pending.is_empty());
 }
@@ -969,7 +972,7 @@ fn held_versions_past_the_limit_keep_the_pending_set_across_restart() {
     decide(&mut world, owner, 157, OWNER, number, people::ProposalDecision::Accept);
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Full {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Full {
             revision: 1,
             tasks: Box::new([task]),
             more: 0,

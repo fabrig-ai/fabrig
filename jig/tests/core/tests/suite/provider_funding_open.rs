@@ -175,7 +175,11 @@ fn a_full_period_is_named_as_funding() {
             },
         ),
     );
-    let Some(people::Reply::Outcome(people::Outcome::Refused(refusal))) = world.people_answers.last() else {
+    let Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+        at: None,
+        why: people::Why::Refusal(refusal),
+    }))) = world.people_answers.last()
+    else {
         panic!("full period refuses new funding: {:?}", world.people_answers.last());
     };
     assert_eq!(told_its_funding(refusal), Ok(()));

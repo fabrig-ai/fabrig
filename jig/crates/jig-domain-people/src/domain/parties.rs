@@ -52,6 +52,7 @@ pub(super) fn valid_identity(limits: &Limits, identity: &Identity) -> bool {
     }
 }
 
+#[expect(clippy::result_large_err, reason = "return the bounded contract outcome by value to the caller")]
 pub(super) fn apply_roles(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -61,22 +62,22 @@ pub(super) fn apply_roles(
     if !domain.ready() {
         return Err(Outcome::Again(Again::NotReady));
     }
-    let flight = domain.party_pending(Id::from_token(request)).ok_or(Outcome::Refused(Refusal::Unknown))?;
+    let flight = domain.party_pending(Id::from_token(request)).ok_or(Outcome::refused(Refusal::Unknown))?;
     let (project, holdings) =
-        flight.part.as_ref().unwrap_or(&flight.intent).roster().ok_or(Outcome::Refused(Refusal::Unknown))?;
+        flight.part.as_ref().unwrap_or(&flight.intent).roster().ok_or(Outcome::refused(Refusal::Unknown))?;
     if !domain.roles.contains_key(&project) {
-        return Err(Outcome::Refused(Refusal::Unknown));
+        return Err(Outcome::refused(Refusal::Unknown));
     }
     if role(domain, flight.key.person, project) != Some(Role::Owner) {
-        return Err(Outcome::Refused(Refusal::Role { held: role(domain, flight.key.person, project) }));
+        return Err(Outcome::refused(Refusal::Role { held: role(domain, flight.key.person, project) }));
     }
     valid_roles(domain, &env.limits, project, holdings)?;
     for holding in holdings {
         if holding.person == 0 {
-            return Err(Outcome::Refused(Refusal::Limit { which: LimitKind::Roles }));
+            return Err(Outcome::refused(Refusal::Limit { which: LimitKind::Roles }));
         }
         if !domain.people.contains_key(&holding.person) {
-            return Err(Outcome::Refused(Refusal::Unknown));
+            return Err(Outcome::refused(Refusal::Unknown));
         }
     }
     let holdings = Box::<[Holding]>::from(holdings);
@@ -100,9 +101,10 @@ pub(super) fn replace_roles(domain: &mut Domain, project: u32, holdings: Box<[Ho
     }
 }
 
+#[expect(clippy::result_large_err, reason = "return the bounded contract outcome by value to the caller")]
 pub(super) fn valid_roles(domain: &Domain, limits: &Limits, project: u32, holdings: &[Holding]) -> Result<(), Outcome> {
     if holdings.len() > skein_lib::length::usize_of(limits.holdings) {
-        return Err(Outcome::Refused(Refusal::Limit { which: LimitKind::Roles }));
+        return Err(Outcome::refused(Refusal::Limit { which: LimitKind::Roles }));
     }
     if !domain.roles.contains_key(&project) && domain.roles.len() >= limits.projects {
         return Err(Outcome::Again(Again::Busy));
@@ -110,13 +112,13 @@ pub(super) fn valid_roles(domain: &Domain, limits: &Limits, project: u32, holdin
     for (at, holding) in holdings.iter().enumerate() {
         match holding.role {
             Role::Policy { role } if role <= 3 => {
-                return Err(Outcome::Refused(Refusal::Limit { which: LimitKind::Roles }));
+                return Err(Outcome::refused(Refusal::Limit { which: LimitKind::Roles }));
             }
             Role::Owner | Role::Maintainer | Role::Member | Role::Observer | Role::Policy { .. } => {}
         }
         for earlier in holdings.iter().take(at) {
             if earlier.person == holding.person {
-                return Err(Outcome::Refused(Refusal::Limit { which: LimitKind::Roles }));
+                return Err(Outcome::refused(Refusal::Limit { which: LimitKind::Roles }));
             }
         }
     }
@@ -194,11 +196,11 @@ pub(super) fn make_service(
     };
     let holdings = domain.roles.get(&project);
     let outcome = if role(domain, flight.key.person, project) != Some(Role::Owner) {
-        Outcome::Refused(Refusal::Role { held: role(domain, flight.key.person, project) })
+        Outcome::refused(Refusal::Role { held: role(domain, flight.key.person, project) })
     } else if person == 0 || domain.people.contains_key(&person) || domain.identities.contains_key(&identity.key) {
-        Outcome::Refused(Refusal::Unknown)
+        Outcome::refused(Refusal::Unknown)
     } else if !valid_identity(&env.limits, &identity) {
-        Outcome::Refused(Refusal::Limit { which: LimitKind::Identity })
+        Outcome::refused(Refusal::Limit { which: LimitKind::Identity })
     } else if domain.people.len() >= env.limits.people
         || match holdings {
             Some(rows) => rows.len() >= skein_lib::length::usize_of(env.limits.holdings),
@@ -412,7 +414,7 @@ pub(super) fn reissue_service(domain: &mut Domain, env: &Env<Limits>, request: T
             }
             Outcome::ServiceReissued { party }
         }
-        Err(why) => Outcome::Refused(why),
+        Err(why) => Outcome::refused(why),
     };
     super::answer_decided(domain, env, id, outcome, out);
 }

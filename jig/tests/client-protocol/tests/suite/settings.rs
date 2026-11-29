@@ -47,7 +47,7 @@ fn settings_requests_reach_the_core_and_keep_its_stale_fact() {
     assert_eq!(peer.answered(socket), None);
     peer.answer_request(
         reply_to,
-        jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Refused(jig_domain_people::Refusal::Stale {
+        jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::refused(jig_domain_people::Refusal::Stale {
             newest: 5,
         })),
     );

@@ -39,7 +39,7 @@ fn settings_proposals_refuse_parties_without_a_role() {
     test.signin(PARTY, SIGN_IN, identity(0, 1));
     assert_eq!(
         reply(&test.request(SIGN_IN, 1, proposed())),
-        Reply::Outcome(Outcome::Refused(Refusal::Role { held: None }))
+        Reply::Outcome(Outcome::refused(Refusal::Role { held: None }))
     );
 }
 #[test]

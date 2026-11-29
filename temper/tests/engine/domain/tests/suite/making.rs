@@ -123,7 +123,10 @@ fn make_scope_is_the_project_into_names() {
         d.delivered.iter().any(|delivery| matches!(
             delivery,
             engine::Delivery::WebReply {
-                reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: None })),
+                reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                    at: None,
+                    why: people::Why::Refusal(people::Refusal::Role { held: None })
+                })),
                 ..
             }
         )),

@@ -188,7 +188,7 @@ fn a_restore_of_a_forgotten_revision_names_the_oldest_kept() {
     assert_eq!(oldest, 3);
     assert_eq!(
         restore(&mut world, owner, 5, 1, REASON),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Forgotten { oldest }))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Forgotten { oldest }))
     );
     assert!(inventory(&mut world, owner).pending.is_empty());
     world.close();
@@ -200,7 +200,7 @@ fn a_restore_of_the_newest_is_empty() {
     let (mut world, owner) = setup();
     assert_eq!(
         restore(&mut world, owner, 1, 1, REASON),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::SettingsUnchanged
         }))
@@ -254,7 +254,7 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
         }),
     ]);
     let replies = &world.client_peer.as_ref().expect("client").delivered;
-    assert!(replies.iter().any(|(_, delivery)| matches!(delivery, root::Delivery::Core(core::Held::PeopleReply { to, reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Stale { newest: 3 })) }) if *to == ReplyTo::new(Token::new(41)))), "{replies:?}");
+    assert!(replies.iter().any(|(_, delivery)| matches!(delivery, root::Delivery::Core(core::Held::PeopleReply { to, reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Stale { newest: 3 }) })) }) if *to == ReplyTo::new(Token::new(41)))), "{replies:?}");
     assert_eq!(world.domain.settings().newest(), 3);
     assert!(inventory(&mut world, owner).pending.is_empty());
     world.close();
@@ -288,7 +288,7 @@ fn a_restore_past_the_whole_set_is_refused_too_large() {
     }
     assert_eq!(
         restore(&mut world, owner, 4, 1, REASON),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::Settings {
                 setting: settings::Setting::ProjectPolicy { project: SECOND },

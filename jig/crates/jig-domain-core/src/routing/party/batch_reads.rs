@@ -136,11 +136,11 @@ pub(crate) fn admit(
     let tasks::Event::Make { batch, places, .. } = &mut event else { return Ok(event) };
     let Some(evidence) = admission(core, request) else { return Ok(event) };
     let Some(role) = core.people.role(evidence.person, evidence.project) else {
-        terminal(core, work, request, people::Outcome::Refused(people::Refusal::Unknown));
+        terminal(core, work, request, people::Outcome::refused(people::Refusal::Unknown));
         return Err(Queue::uncapped());
     };
     if !core.open_project(evidence.project) {
-        terminal(core, work, request, people::Outcome::Refused(people::Refusal::Unknown));
+        terminal(core, work, request, people::Outcome::refused(people::Refusal::Unknown));
         return Err(Queue::uncapped());
     }
     if let Some(next) = evidence.missing(core, role, batch) {
@@ -152,7 +152,7 @@ pub(crate) fn admit(
     for member in batch.as_ref() {
         for &dependency in &member.dependencies {
             if !in_batch(batch, dependency) && !evidence.reached(core, role, env.limits.tasks.depth, dependency) {
-                terminal(core, work, request, people::Outcome::Refused(people::Refusal::Unknown));
+                terminal(core, work, request, people::Outcome::refused(people::Refusal::Unknown));
                 return Err(Queue::uncapped());
             }
         }

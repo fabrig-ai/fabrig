@@ -202,7 +202,7 @@ pub fn check(expected: &Admission, actual: &people::Reply) -> Result<(), &'stati
         }
     };
     let matches = match expected {
-        Admission::Refused(why) => *answer == people::Outcome::Refused(why.clone()),
+        Admission::Refused(why) => *answer == people::Outcome::refused(why.clone()),
         Admission::Proposed { .. } => {
             matches!(answer, people::Outcome::Proposed { .. })
         }

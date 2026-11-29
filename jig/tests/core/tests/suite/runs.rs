@@ -1099,12 +1099,14 @@ fn funding_chat(world: &mut World, key: u8) -> Option<u64> {
     crate::read_support::request(world, key, ask);
     match world.people_answers.last().expect("chat answer") {
         jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Created { first, .. }) => Some(*first),
-        jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Refused(
-            jig_domain_people::Refusal::Authority {
-                lacking: jig_domain_people::Lack::Funding | jig_domain_people::Lack::Budget { left: 0, .. },
-                ..
-            },
-        )) => None,
+        jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Refused(jig_domain_people::Refused {
+            at: None,
+            why:
+                jig_domain_people::Why::Refusal(jig_domain_people::Refusal::Authority {
+                    lacking: jig_domain_people::Lack::Funding | jig_domain_people::Lack::Budget { left: 0, .. },
+                    ..
+                }),
+        })) => None,
         answer @ (jig_domain_people::Reply::Signer(_)
         | jig_domain_people::Reply::SignedIn { .. }
         | jig_domain_people::Reply::SignedOut

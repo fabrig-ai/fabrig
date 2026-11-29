@@ -11,6 +11,7 @@ mod acts;
 mod asks;
 mod batch;
 mod compound;
+mod outcomes;
 pub(in crate::codec) mod pieces;
 pub(crate) mod policy;
 pub use asks::{ask_to_domain as decode_ask, ask_to_record as encode_ask};
@@ -209,14 +210,14 @@ pub fn encode(
         domain::Stored::Acted { key, act, outcome, at } => wire::Value::Acted(wire::StoredActed {
             key: wire::ActKey { connector: key.connector, key: key.key },
             act: acts::encode(act, limits)?,
-            outcome: mapped::outcome_to_record(outcome)?,
+            outcome: outcomes::encode(outcome)?,
             at: at.as_nanos(),
         }),
         domain::Stored::Answer { key, intent, models, outcome, at } => wire::Value::Answer(wire::StoredAnswer {
             key: encode_request_key(key),
             ask: encode_ask(intent, limits)?,
             models: encode_model_names(models)?,
-            outcome: mapped::outcome_to_record(outcome)?,
+            outcome: outcomes::encode(outcome)?,
             at: at.as_nanos(),
         }),
     };
@@ -290,7 +291,7 @@ pub fn decode(
             domain::Stored::Acted {
                 key,
                 act: Box::new(acts::decode(act, limits)?),
-                outcome: mapped::outcome_to_domain(outcome),
+                outcome: outcomes::decode(outcome),
                 at: Wall::from_nanos(at),
             }
         }
@@ -300,7 +301,7 @@ pub fn decode(
                 key: decode_request_key(key),
                 intent: Box::new(decode_ask(ask, limits)?),
                 models: decode_model_names(models)?,
-                outcome: mapped::outcome_to_domain(outcome),
+                outcome: outcomes::decode(outcome),
                 at: Wall::from_nanos(at),
             }
         }

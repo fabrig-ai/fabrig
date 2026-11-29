@@ -604,7 +604,7 @@ fn a_taken_project_name_is_refused_without_making_a_project() {
         requests.as_ref(),
         &[Request::Party(PartyRequest::Deliver(Delivery::WebReply {
             to: ReplyTo::new(Token::new(90)),
-            reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NameTaken)),
+            reply: people::Reply::Outcome(people::Outcome::refused(people::Refusal::NameTaken)),
         }))]
     );
     assert_eq!(domain.engine.core().projects.as_slice(), &[1]);

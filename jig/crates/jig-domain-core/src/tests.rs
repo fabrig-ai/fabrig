@@ -3965,7 +3965,7 @@ fn deployment_capacity_carries_keyed_refusal_identity_time_and_bounded_omissions
             &env,
             people::Event::Decided {
                 request: routed.expect("one keyed route"),
-                outcome: people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::LiveTasks }),
+                outcome: people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::LiveTasks }),
             },
             &mut out,
         );

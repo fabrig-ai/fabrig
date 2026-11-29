@@ -340,7 +340,7 @@ pub(super) fn part(
         Some(ops) => domain.work.push(Work::Core(core::Event::ApplicationPart { request, ops: Box::new(ops) })),
         None => domain.work.push(Work::Forge(forge::Event::ApplicationAnswered {
             request,
-            outcome: people::Outcome::Refused(people::Refusal::Unknown),
+            outcome: people::Outcome::refused(people::Refusal::Unknown),
         })),
     }
 }
