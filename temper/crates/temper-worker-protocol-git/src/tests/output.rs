@@ -134,12 +134,12 @@ fn lazy_fetch_failures_are_remote_and_local_failures_stay_broken() {
         (
             Kind::Merge,
             Command::Merge { theirs: fixtures::COMMIT },
-            git::Op::Merge { at: fixtures::at(), theirs: fixtures::COMMIT, identity: 1, account: None },
+            git::Op::Merge { at: fixtures::at(), theirs: fixtures::COMMIT, trees: None, identity: 1, account: None },
         ),
         (
             Kind::Merge,
             Command::MergeHistory { theirs: fixtures::COMMIT },
-            git::Op::Merge { at: fixtures::at(), theirs: fixtures::COMMIT, identity: 1, account: None },
+            git::Op::Merge { at: fixtures::at(), theirs: fixtures::COMMIT, trees: None, identity: 1, account: None },
         ),
     ] {
         for (tail, expected) in [

@@ -160,6 +160,7 @@ impl Harness {
                 | Op::Clone { .. }
                 | Op::Create { .. }
                 | Op::CheckOut { .. }
+                | Op::Contents { .. }
                 | Op::Push { .. } => Done::Succeeded,
                 Op::Brings { .. }
                 | Op::DiffPaths { .. }
@@ -402,6 +403,7 @@ fn workspace_of(op: &Op) -> Token {
         | Op::Message { at, .. }
         | Op::Brings { at, .. }
         | Op::IsAncestor { at, .. }
+        | Op::Contents { at, .. }
         | Op::Merge { at, .. }
         | Op::Commit { at, .. }
         | Op::Push { at, .. } => at.workspace,
@@ -1281,6 +1283,7 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
             | Op::Clone { .. }
             | Op::CheckOut { .. }
             | Op::Create { .. }
+            | Op::Contents { .. }
             | Op::Push { .. } => Done::Succeeded,
         };
         seen.push(op).expect("uncapped observations");
@@ -1425,6 +1428,7 @@ fn a_named_pin_reuses_a_fetched_start_or_push_commit() {
                 | Op::Message { .. }
                 | Op::Brings { .. }
                 | Op::DiffPaths { .. }
+                | Op::Contents { .. }
                 | Op::Merge { .. }
                 | Op::Commit { .. }
                 | Op::Push { .. } => {}
@@ -1469,6 +1473,7 @@ fn saved_and_resolution_starts_fetch_the_named_pin_before_checkout() {
                 | Op::Message { .. }
                 | Op::Brings { .. }
                 | Op::DiffPaths { .. }
+                | Op::Contents { .. }
                 | Op::Merge { .. }
                 | Op::Commit { .. }
                 | Op::Push { .. } => {}
@@ -1631,6 +1636,7 @@ fn pin_count(ops: &List<Op>) -> usize {
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
             | Op::DiffPaths { .. }
+            | Op::Contents { .. }
             | Op::Merge { .. }
             | Op::Commit { .. }
             | Op::Push { .. } => {}
@@ -1748,6 +1754,7 @@ fn landing_fetch_failures_fail_preparation_and_never_fall_back() {
                     | Op::Clone { .. }
                     | Op::Fetch { .. }
                     | Op::Create { .. }
+                    | Op::Contents { .. }
                     | Op::Merge { .. }
                     | Op::Commit { .. }
                     | Op::Push { .. }) => panic!("pin must precede the run: {other:?}"),
@@ -2497,6 +2504,7 @@ fn assert_account(op: Op, expected: Option<u64>, kind: Kind) {
         | Op::Keep { .. }
         | Op::Make { .. }
         | Op::CheckOut { .. }
+        | Op::Contents { .. }
         | Op::Merge { .. }
         | Op::Commit { .. } => {
             panic!("an operation that authenticates")
@@ -3407,6 +3415,7 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
                 | Op::Create { .. }
                 | Op::IsAncestor { .. }
                 | Op::DiffPaths { .. }
+                | Op::Contents { .. }
                 | Op::Merge { .. }
                 | Op::Commit { .. }
                 | Op::Message { .. }

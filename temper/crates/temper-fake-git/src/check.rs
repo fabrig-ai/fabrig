@@ -118,6 +118,8 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::Clean
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
+            | Command::Contents(_)
+            | Command::TreeMerge(_)
             | Command::DiffPaths { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
@@ -254,6 +256,8 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
+        | Command::Contents(_)
+        | Command::TreeMerge(_)
         | Command::Unmerged
         | Command::UpdateIndex { .. }
         | Command::Add

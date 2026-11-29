@@ -2700,6 +2700,7 @@ fn prepare_step(
         PrepareStep::Merge { repository, theirs, .. } => Op::Merge {
             at: place(workspace, nth(holding, repository)),
             theirs,
+            trees: None,
             identity: nth(holding, repository).identity,
             account: nth(holding, repository).account,
         },

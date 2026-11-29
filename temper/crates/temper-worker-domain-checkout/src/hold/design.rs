@@ -333,9 +333,13 @@ fn run(
             account: spec.account,
         },
         Step::Compare => Op::IsAncestor { at, ancestor: delivery.tip.expect("fetched tip"), commit: head },
-        Step::Merge => {
-            Op::Merge { at, theirs: delivery.tip.expect("fetched tip"), identity: spec.identity, account: spec.account }
-        }
+        Step::Merge => Op::Merge {
+            at,
+            theirs: delivery.tip.expect("fetched tip"),
+            trees: None,
+            identity: spec.identity,
+            account: spec.account,
+        },
         Step::Commit => {
             let branch = spec.push.as_deref().expect("a design repository is writable");
             super::commit_merge(

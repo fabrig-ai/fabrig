@@ -300,6 +300,7 @@ fn classify_failure(tail: &[u8], cut: u64, kind: git::Kind) -> Result<(), git::F
         | git::Kind::Create
         | git::Kind::Push
         | git::Kind::CheckOut
+        | git::Kind::Contents
         | git::Kind::Merge => {}
     }
     let mut end = tail.len();

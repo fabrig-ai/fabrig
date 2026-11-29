@@ -2347,6 +2347,7 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::Message { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. }
+        | Op::Contents { .. }
         | Op::Merge { .. }
         | Op::Commit { snapshot: None, .. } => return op,
     };

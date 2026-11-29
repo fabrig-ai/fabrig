@@ -1295,6 +1295,7 @@ impl World {
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
+            | Op::Contents { .. }
             | Op::Merge { .. } => {
                 panic!("a push or a save commits, pushes and verifies, nothing else: {op:?}")
             }
@@ -1427,6 +1428,7 @@ impl World {
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
+            | Op::Contents { .. }
             | Op::Merge { .. } => None,
         };
         let transfer = match &op {
@@ -1585,7 +1587,8 @@ impl World {
                     | Kind::Message
                     | Kind::Brings
                     | Kind::IsAncestor
-                    | Kind::Merge => {}
+                    | Kind::Merge
+                    | Kind::Contents => {}
                 }
                 &mut told.started
             }

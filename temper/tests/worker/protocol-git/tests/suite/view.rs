@@ -137,6 +137,7 @@ fn nonwriting_operations_and_failed_writers_start_no_view() {
                 | git::Op::Counts { .. }
                 | git::Op::Point { .. }
                 | git::Op::CheckOut { .. }
+                | git::Op::Contents { .. }
                 | git::Op::Merge { .. }
                 | git::Op::Commit { .. }
                 | git::Op::Reset { .. }

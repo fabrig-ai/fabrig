@@ -101,7 +101,9 @@ impl<T: Transport> Git<T> {
                 jobs.push_back(Job::Input(*pipes.get(&0).expect("commit stdin")));
             }
             match &checked.command {
-                Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
+                Command::UpdateIndex { .. } | Command::Contents(_) | Command::TreeMerge(_) => {
+                    unreachable!("not admitted by fake git")
+                }
                 Command::Version
                 | Command::CountObjects { .. }
                 | Command::Repack { .. }
@@ -185,7 +187,9 @@ impl<T: Transport> Git<T> {
             return true;
         }
         match &checked.command {
-            Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
+            Command::UpdateIndex { .. } | Command::Contents(_) | Command::TreeMerge(_) => {
+                unreachable!("not admitted by fake git")
+            }
             Command::Version | Command::Origin { .. } | Command::Clone { .. } | Command::Store { .. } => true,
             Command::Clean | Command::Add | Command::SnapshotReset { .. } => {
                 name == b"temper-index" || name == b"temper-conflicts"

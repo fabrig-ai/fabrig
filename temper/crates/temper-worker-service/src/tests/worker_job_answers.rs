@@ -82,7 +82,8 @@ fn merge_git(op: root::checkout::git::Op) -> root::checkout::git::Done {
         | Op::Make { .. }
         | Op::Clone { .. }
         | Op::Create { .. }
-        | Op::CheckOut { .. } => Done::Succeeded,
+        | Op::CheckOut { .. }
+        | Op::Contents { .. } => Done::Succeeded,
     }
 }
 

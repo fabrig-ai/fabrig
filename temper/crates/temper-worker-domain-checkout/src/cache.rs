@@ -535,7 +535,10 @@ impl Cache {
                 let entry = self.stores.get_mut(store_id(stores, *store)).expect("a hold borrows its store");
                 entry.fetches = entry.fetches.saturating_add(1);
             }
-            Op::CheckOut { at, .. } | Op::Merge { at, .. } | Op::Commit { at, snapshot: Some(_), .. } => {
+            Op::CheckOut { at, .. }
+            | Op::Merge { at, .. }
+            | Op::Contents { at, .. }
+            | Op::Commit { at, snapshot: Some(_), .. } => {
                 if let Some(clone) = self.repository_mut(workspace, &at.repository) {
                     clone.pack_operations = clone.pack_operations.saturating_add(1);
                 }

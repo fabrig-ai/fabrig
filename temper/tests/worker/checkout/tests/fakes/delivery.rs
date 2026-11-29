@@ -55,7 +55,8 @@ fn deliver(scenario: &mut Scenario, unchecked: bool, saved: Option<u64>) -> git:
             | Next::RemakeView { .. }
             | Next::InitView { .. }
             | Next::Alternates { .. }
-            | Next::Scan { .. } => {
+            | Next::Scan { .. }
+            | Next::WriteMergeHead { .. } => {
                 panic!("these resolutions are staged")
             }
         };

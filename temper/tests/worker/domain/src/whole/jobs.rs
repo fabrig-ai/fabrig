@@ -196,6 +196,7 @@ impl World {
                     | git::Op::DiffPaths { .. }
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
+                    | git::Op::Contents { .. }
                     | git::Op::Merge { .. } => {}
                 }
                 let done = translate::perform(&mut self.forge, &mut self.disk, op);

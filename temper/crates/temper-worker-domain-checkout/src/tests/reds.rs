@@ -45,6 +45,7 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::DiffPaths { .. }
+            | Op::Contents { .. }
             | Op::Merge { .. }
             | Op::Commit { .. }
             | Op::Push { .. }) => panic!("unexpected prepare: {other:?}"),
