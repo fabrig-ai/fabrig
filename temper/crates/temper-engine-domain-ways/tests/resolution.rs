@@ -185,6 +185,7 @@ fn stock_ways_resolve_their_procedures_and_deployment_charters() {
         WayChange {
             into: Into::Base,
             producer: Some(charter(b"implementer", CharterScope::Deployment)),
+            producer_llm: None,
             questions: Questions::Up,
             landing: ResolvedLanding { ci: true, up_to_date: true, approvals: Box::default() },
             gates: Box::new([WayGate {
@@ -192,6 +193,7 @@ fn stock_ways_resolve_their_procedures_and_deployment_charters() {
                 name: name(b"review"),
                 charter: charter(b"reviewer", CharterScope::Deployment),
                 path_only: false,
+                llm: None,
             }]),
             rules: Box::default(),
         }

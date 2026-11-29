@@ -40,7 +40,7 @@ pub(super) fn resolve(
             let recipe = named(&input.way.tasks, name)?;
             let charter = template::gate_charter(input, recipe, input.stock)?;
             gates
-                .push(WayGate { from: GateFrom::Way, name: name.clone(), charter, path_only: false })
+                .push(WayGate { from: GateFrom::Way, name: name.clone(), charter, path_only: false, llm: None })
                 .expect("the reader bounds way gates");
         }
     } else {
@@ -77,7 +77,15 @@ pub(super) fn resolve(
             })
             .expect("the reader bounds the rules");
     }
-    Ok(WayChange { into, producer, questions, landing, gates: gates.into_boxed(), rules: rules.into_boxed() })
+    Ok(WayChange {
+        into,
+        producer,
+        producer_llm: None,
+        questions,
+        landing,
+        gates: gates.into_boxed(),
+        rules: rules.into_boxed(),
+    })
 }
 
 fn landing(input: &Resolving<'_>, into: Into, way: &Landing, defaults: &Landing, stock: &Landing) -> ResolvedLanding {
@@ -119,7 +127,7 @@ fn add_default(
         None => template::gate_charter(input, named(stock_tasks, name)?, true)?,
     };
     gates
-        .push(WayGate { from: GateFrom::Defaults, name: bytes::copy_of(name), charter, path_only })
+        .push(WayGate { from: GateFrom::Defaults, name: bytes::copy_of(name), charter, path_only, llm: None })
         .expect("eight way, eight defaults, and one stock gate");
     Ok(())
 }

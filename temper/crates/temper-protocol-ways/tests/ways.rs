@@ -19,7 +19,7 @@ fn task<'a>(tasks: &'a [Recipe], name: &[u8]) -> &'a Recipe {
 }
 
 fn agent(name: &[u8]) -> Executor {
-    Executor::Agent { charter: AgentCharter::Named(name.into()), settings: None }
+    Executor::Agent { charter: AgentCharter::Named(name.into()), settings: None, llm: None }
 }
 
 fn bare(name: &[u8], executor: Executor) -> Recipe {
@@ -94,7 +94,8 @@ fn recipes_preserve_written_members_and_omissions() {
     assert_eq!(way.start.as_ref(), b"lead");
     assert_eq!(way.reaches, None);
     let lead = task(&way.tasks, b"lead");
-    let Executor::Agent { charter: AgentCharter::Composed { instructions, parts }, settings } = &lead.executor else {
+    let Executor::Agent { charter: AgentCharter::Composed { instructions, parts }, settings, .. } = &lead.executor
+    else {
         panic!("the composed executor must not become a named executor");
     };
     assert_eq!(instructions.as_ref(), [Box::from(b"implementer".as_slice()), Box::from(b"reviewer".as_slice())]);

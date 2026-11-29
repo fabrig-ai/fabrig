@@ -760,6 +760,55 @@ mod fuzzy {
     }
 
     #[test]
+    fn a_model_member_mutated_to_a_fault_is_judged_at_its_line() {
+        for seed in 0..SEEDS {
+            let mut rng = Rng::new(seed);
+            let model = format!("any-model-{:x}", rng.next_u64());
+            let base = format!(
+                "headline = 'Fast'\nstart = 'build'\n[tasks.build.executor]\nagent = 'implementer'\nmodel = '{model}'\n"
+            );
+            let (good, changed, why) = pick(
+                &mut rng,
+                &[
+                    (
+                        "speed = 'standard'",
+                        "speed = 'too:fast'",
+                        "`speed`: a speed's name is 1 to 32 bytes with no colon",
+                    ),
+                    (
+                        "sub_agents = [{ model = 'one' }, { model = 'two' }]",
+                        "sub_agents = [{ model = 'one' }, { model = 'one' }]",
+                        "`sub_agents` names `one` twice",
+                    ),
+                    (
+                        "later = { effort = 'medium' }",
+                        "later = { later = {} }",
+                        "`later`: a later choice cannot name another `later`",
+                    ),
+                    (
+                        "effort = 'high'",
+                        "effort = 3",
+                        "`effort`: an effort's name is 1 to 32 bytes with no control character",
+                    ),
+                ],
+            );
+            let deployment = deployment();
+            let (before, _) = ways::project(format!("{base}{good}\n").as_bytes()).read(FILE_BYTES);
+            let verdict = before.judge(Home::Here, &deployment);
+            assert_eq!(verdict, Verdict { method: true, faults: Box::new([]), more: 0 }, "seed {seed}");
+            assert_eq!(verdict, before.judge(Home::Here, &deployment), "seed {seed}");
+            let (after, _) = ways::project(format!("{base}{changed}\n").as_bytes()).read(FILE_BYTES);
+            let verdict = after.judge(Home::Here, &deployment);
+            assert_eq!(
+                verdict.faults.iter().map(shown).collect::<Vec<_>>(),
+                [format!(".temper/ways/fast.toml:6: {why}")],
+                "seed {seed}"
+            );
+            assert_eq!(verdict.more, 0);
+        }
+    }
+
+    #[test]
     fn arbitrary_way_files_within_the_bound_judge_deterministically() {
         for seed in 0..SEEDS {
             let mut rng = Rng::new(seed);

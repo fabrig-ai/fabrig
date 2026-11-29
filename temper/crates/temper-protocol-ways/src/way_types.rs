@@ -149,7 +149,25 @@ pub enum Executor {
     Change,
     Gathering,
     Person,
-    Agent { charter: AgentCharter, settings: Option<Name> },
+    Agent { charter: AgentCharter, settings: Option<Name>, llm: Option<WayLlm> },
+}
+
+/// The agent recipe's model names as written, independent of a deployment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WayLlm {
+    pub model: Option<Box<[u8]>>,
+    pub effort: Option<Box<[u8]>>,
+    pub speed: Option<Box<[u8]>>,
+    pub sub_agents: Box<[WayModel]>,
+    pub later: Option<Box<WayLlm>>,
+}
+
+/// One sub-agent's named model and overrides.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WayModel {
+    pub model: Box<[u8]>,
+    pub effort: Option<Box<[u8]>>,
+    pub speed: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -202,6 +220,7 @@ pub struct StockWay {
 pub struct WayChange {
     pub into: Into,
     pub producer: Option<GateCharter>,
+    pub producer_llm: Option<WayLlm>,
     pub questions: Questions,
     pub landing: ResolvedLanding,
     pub gates: Box<[WayGate]>,
@@ -221,6 +240,7 @@ pub struct WayGate {
     pub name: Name,
     pub charter: GateCharter,
     pub path_only: bool,
+    pub llm: Option<WayLlm>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,5 +1,6 @@
 //! The recipe schema (temper/docs/design/protocol/way-file.md, 3–4).
 use crate::way_landing::{into, landing, questions};
+use crate::way_llm::{self, Later};
 use crate::way_toml::{File, line, member, name_words, repeated, unknown};
 use crate::{AgentCharter, ComposedPart, ContractKind, Edge, Executor, Landing, Recipe, Wake};
 use alloc::boxed::Box;
@@ -231,22 +232,8 @@ fn bad_executor(file: &mut File, value: Value) {
 }
 
 fn charter_executor(file: &mut File, table: Table, at: u32, default_name: Option<&[u8]>) -> Option<Executor> {
-    for index in file.entries(table) {
-        let entry = file.entry(table, index);
-        let key = file.key(entry);
-        let why = match key {
-            b"agent" | b"settings" => continue,
-            b"model" => member(key, b"this temper-engine reads no model in a way; the charter's settings choose"),
-            b"effort" => member(key, b"this temper-engine reads no effort in a way; the charter's settings choose"),
-            b"speed" => member(key, b"this temper-engine reads no speed in a way; the charter's settings choose"),
-            b"sub_agents" => {
-                member(key, b"this temper-engine reads no `sub_agents` in a way; the charter's settings choose")
-            }
-            b"later" => member(key, b"this temper-engine reads no `later` in a way; the charter's settings choose"),
-            _ => unknown(key),
-        };
-        file.faults.add(line(entry.line), why);
-    }
+    let later = if default_name.is_some() { Later::Procedure } else { Later::Allowed };
+    let llm = way_llm::fields(file, table, &[b"agent", b"settings"], later);
     let mut settings = None;
     if let Some(raw) = file.value(table, b"settings") {
         settings = file.name(raw, b"settings", b"a settings charter name");
@@ -264,7 +251,7 @@ fn charter_executor(file: &mut File, table: Table, at: u32, default_name: Option
     } else {
         composed(file, raw)?
     };
-    Some(Executor::Agent { charter, settings })
+    Some(Executor::Agent { charter, settings, llm })
 }
 
 fn composed(file: &mut File, raw: Value) -> Option<AgentCharter> {

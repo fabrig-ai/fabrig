@@ -72,6 +72,7 @@ contract = "verdict"
             let expected = WayChange {
                 into,
                 producer,
+                producer_llm: None,
                 questions: if into == Into::Parent { questions } else { Questions::Up },
                 landing: ResolvedLanding {
                     ci: into == Into::Base && explicit_ci.unwrap_or(true),
@@ -83,6 +84,7 @@ contract = "verdict"
                     name: name(b"review"),
                     charter: charter(b"project-reviewer", CharterScope::Project),
                     path_only,
+                    llm: None,
                 }]),
                 rules: Box::new([WayRule {
                     patterns: Box::new([name(pattern.as_bytes())]),

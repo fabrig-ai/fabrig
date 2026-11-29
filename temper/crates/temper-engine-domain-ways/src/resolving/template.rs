@@ -126,7 +126,7 @@ fn executor(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeExecutor, Unres
 }
 
 fn charter(input: &Resolving<'_>, row: &Recipe, stock: bool) -> Result<RecipeCharter, Unresolved> {
-    let Executor::Agent { charter, settings } = &row.executor else {
+    let Executor::Agent { charter, settings, .. } = &row.executor else {
         return Err(Unresolved::NoCharter(row.name.clone()));
     };
     if let Some(settings) = settings {
