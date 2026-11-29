@@ -1,7 +1,7 @@
 //! The core's structured task waits, checked against the adapter's waits
 //! (jig/docs/design/domain/testing-fakes.md, 1.1).
 
-use jig_domain_core::{AtBound, Bound, Core, Wait as Record, WaitKind, WaitObject};
+use jig_domain_core::{AtBound, Bound, Core, Timer, Wait as Record, WaitKind, WaitObject};
 use jig_domain_people::EntryKind;
 use jig_domain_tasks::{Escalation, Phase};
 use skein_lib::Wall;
@@ -10,6 +10,8 @@ use skein_world::inspect::{Inspection, Moment, Wait, Wake};
 /// Check the live tasks' records at a quiet point. `wall` is the greatest wall
 /// reading the world has given the core; a record's bound arms nothing.
 pub fn records(core: &Core, moment: Moment, wall: Wall) -> Result<(), String> {
+    let outcome_wall = core.inspection_wall();
+    let withheld = core.inspection_timer_withheld(Timer::Tasks) || core.inspection_timer_withheld(Timer::WaitBounds);
     let mut after = None;
     while let Some(row) = core.tasks.inspection_task_after(after) {
         after = Some(row.number);
@@ -18,15 +20,16 @@ pub fn records(core: &Core, moment: Moment, wall: Wall) -> Result<(), String> {
             crate::waits::task(&core.tasks, Some(core), row, &mut adapter);
         }
         let held_at_holder = matches!(row.escalation, Escalation::Waiting { .. });
-        check_records(
-            row.number,
-            adapter.waits(),
-            &core.inspection_wait_facts(row),
-            held_at_holder,
-            moment,
-            wall,
-            |kind| core.wait_floor(kind),
-        )?;
+        let facts = core.inspection_wait_facts(row);
+        check_records(row.number, adapter.waits(), &facts, held_at_holder, moment, wall, |kind| core.wait_floor(kind))?;
+        let taking = if withheld {
+            Taking::Withheld
+        } else if matches!(row.phase, Phase::Held { .. }) || core.inspection_wait_hold_pending(row.number) {
+            Taking::Held
+        } else {
+            Taking::Now
+        };
+        check_outcomes(row.number, &facts, outcome_wall, taking, moment)?;
     }
     Ok(())
 }
