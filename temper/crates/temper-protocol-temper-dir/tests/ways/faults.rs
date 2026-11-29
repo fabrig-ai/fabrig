@@ -19,10 +19,10 @@ fn way_file_faults_pin_the_member_and_its_line() {
     let cases = [
         ("gathers = 'build'", "`gathers`: only a gathering gathers; `build` is an agent"),
         ("labels = ['approve']", "`labels`: only a person's verdict names labels; `build` is an agent"),
-        ("lands = 'whole'", "`lands`: only an agent holding a branch lands; `build` is an agent"),
-        ("into = 'base'", "`into`: only a change or an agent holding a branch has this member; `build` is an agent"),
-        ("gates = []", "`gates`: only a change or an agent holding a branch has this member; `build` is an agent"),
-        ("landing = {}", "`landing`: only a change or an agent holding a branch has this member; `build` is an agent"),
+        ("lands = 'whole'", "`lands`: only a branch holder lands; `build` is an agent"),
+        ("into = 'base'", "`into`: only a change or a branch holder has this member; `build` is an agent"),
+        ("gates = []", "`gates`: only a change or a branch holder has this member; `build` is an agent"),
+        ("landing = {}", "`landing`: only a change or a branch holder has this member; `build` is an agent"),
         ("producer = 'build'", "`producer`: only a change has this member; `build` is an agent"),
         ("questions = 'up'", "`questions`: only a change has this member; `build` is an agent"),
         ("holds = true", "`holds`: `[]`, `[\"branch\"]` or `[\"copy\"]`"),
@@ -42,11 +42,8 @@ fn way_file_faults_pin_the_member_and_its_line() {
             "freshness = 'clean'",
             "`freshness`: only an agent with `contract = \"verdict\"` can set this member; `build` is an agent",
         ),
-        (
-            "share = { alone = true }",
-            "`share`: only a change or an agent holding a branch has this member; `build` is an agent",
-        ),
-        ("catch_up = true", "`catch_up`: this temper-engine reads no `catch_up` in a way"),
+        ("share = { alone = true }", "`share`: only a change or a branch holder has this member; `build` is an agent"),
+        ("catch_up = 'when-needed'", "`catch_up`: only a branch holder sets how it catches up; `build` is an agent"),
         ("bogus = true", "unknown key `bogus`"),
         ("conversation = 'yes'", "`conversation`: a boolean"),
         ("tracked = 4", "`tracked`: a boolean"),
@@ -97,7 +94,6 @@ fn way_file_faults_pin_the_member_and_its_line() {
         (format!("{BASE}[tasks.person]\nexecutor = 'person'\nwakes = ['news']\n"), 7, "`wakes`: only an agent has this member; `person` is a person"),
         (format!("{BASE}[tasks.person]\nexecutor = 'person'\nconversation = false\n"), 7, "`conversation`: only an agent has this member; `person` is a person"),
         (format!("{BASE}[tasks.person]\nexecutor = 'person'\ndelegates = {{ build = {{}} }}\n"), 7, "`delegates`: only an agent has this member; `person` is a person"),
-        (format!("{BASE}[tasks.gather]\nexecutor = 'gathering'\ngathers = 'build'\nholds = []\n"), 8, "`holds`: this temper-engine reads no holding on a gathering"),
         (format!("{BASE}[tasks.gather]\nexecutor = 'gathering'\ngathers = 'build'\ntracked = true\n"), 8, "`tracked`: only an agent or a person can set tracking; `gather` is a gathering"),
         (format!("{BASE}[tasks.gather]\nexecutor = 'gathering'\ngathers = 'build'\ncontract = 'report'\n"), 8, "`contract`: only an agent or a person names a contract; `gather` is a gathering"),
         (format!("{BASE}[tasks.gather]\nexecutor = 'gathering'\n"), 5, "missing key `gathers`"),
@@ -136,12 +132,12 @@ fn share_faults() -> Vec<(String, u32, &'static str)> {
         (
             format!("{BASE}[tasks.person]\nexecutor = 'person'\nshare = {{ alone = true }}\n"),
             7,
-            "`share`: only a change or an agent holding a branch has this member; `person` is a person",
+            "`share`: only a change or a branch holder has this member; `person` is a person",
         ),
         (
             format!("{BASE}[tasks.gather]\nexecutor = 'gathering'\ngathers = 'build'\nshare = {{ alone = true }}\n"),
             8,
-            "`share`: only a change or an agent holding a branch has this member; `gather` is a gathering",
+            "`share`: only a change or a branch holder has this member; `gather` is a gathering",
         ),
         (
             "headline = 'Fast'\nstart = 'change'\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n[tasks.change]\nexecutor = 'change'\nproducer = 'build'\npriority = 4294967296\n".to_owned(),
@@ -355,6 +351,69 @@ fn agreement_and_depth_faults_pin_the_related_recipe() {
     }
     let (reading, _) = project(DEEP.as_bytes()).read(FILE_BYTES);
     assert!(reading.judge(Home::Here, &deployment()).faults.is_empty(), "level four is admitted");
+}
+
+const GATHERING: &str =
+    "headline = 'Fast'\nstart = 'gather'\n[tasks.gather]\nexecutor = 'gathering'\ngathers = 'build'\n";
+const CHILD: &str = "[tasks.build]\nexecutor = { agent = 'implementer' }\nholds = ['branch']\n";
+const INTO_PARENT: &str = "into = 'parent'\n";
+
+#[test]
+fn gathering_branch_and_catch_up_faults_pin_member_lines() {
+    let gathering_branch = format!("{GATHERING}holds = ['branch']\n");
+    let no_parent =
+        "`gathers` names `build`, which does not land into the gathering's branch; it needs `into = \"parent\"`";
+    for (source, line, why) in [
+        (format!("{GATHERING}holds = ['copy']\n{CHILD}"), 6, "`holds`: `[]` or `[\"branch\"]` for a gathering"),
+        (
+            format!("{gathering_branch}{INTO_PARENT}{CHILD}{INTO_PARENT}"),
+            7,
+            "`into`: a gathering's branch lands into `base`",
+        ),
+        (format!("{gathering_branch}{CHILD}"), 5, no_parent),
+        (format!("{gathering_branch}[tasks.build]\nexecutor = 'person'\n"), 5, no_parent),
+        (
+            format!("{GATHERING}holds = []\n{CHILD}{INTO_PARENT}"),
+            5,
+            "`gathers` starts `build` into `parent`, but `gather` holds no branch",
+        ),
+        (
+            format!(
+                "{BASE}delegates = {{ goal = {{}} }}\n{}{}",
+                CHILD.replace("tasks.build", "tasks.goal"),
+                INTO_PARENT
+            ),
+            5,
+            "`delegates` starts `goal` into `parent`, but `build` holds no branch",
+        ),
+        (
+            format!("{BASE}holds = ['branch']\n{INTO_PARENT}"),
+            2,
+            "`start`: a branch into `parent` needs a starter holding a branch",
+        ),
+        (
+            format!("{BASE}holds = ['branch']\ncatch_up = 'always'\n"),
+            6,
+            "`catch_up`: `when-needed` or `after-each-landing`",
+        ),
+        (
+            format!("{GATHERING}catch_up = 'when-needed'\n{CHILD}"),
+            6,
+            "`catch_up`: only a branch holder sets how it catches up; `gather` is a gathering",
+        ),
+        (
+            CHANGE.replace("producer = 'build'", "producer = 'build'\ncatch_up = 'when-needed'"),
+            6,
+            "`catch_up`: only a branch holder sets how it catches up; `land` is a change",
+        ),
+        (
+            format!("{BASE}[tasks.person]\nexecutor = 'person'\ncatch_up = 'when-needed'\n"),
+            7,
+            "`catch_up`: only a branch holder sets how it catches up; `person` is a person",
+        ),
+    ] {
+        only_fault(&project(source.as_bytes()), (WAY, line, why));
+    }
 }
 
 #[test]

@@ -98,6 +98,7 @@ enum For {
     EveryRecipe,
     Agent,
     AgentOrPerson,
+    AgentOrGathering,
     PersonVerdict,
     Tracked,
     Gathering,
@@ -111,6 +112,7 @@ impl For {
             Self::EveryRecipe => b"For every recipe. ",
             Self::Agent => b"For an agent. ",
             Self::AgentOrPerson => b"For an agent or a person. ",
+            Self::AgentOrGathering => b"For an agent or a gathering. ",
             Self::PersonVerdict => b"For a person's verdict. ",
             Self::Gathering => b"For a gathering. ",
             Self::Tracked => b"For a tracked agent or person, or a gathering. ",
@@ -186,7 +188,7 @@ impl Place {
             Self::Way => (b"A way's file", WAY),
             Self::Recipe => (b"A recipe in `[tasks.NAME]`", RECIPE),
             Self::Change => (b"A change recipe", CHANGE),
-            Self::Branch => (b"An agent recipe holding a branch", BRANCH),
+            Self::Branch => (b"An agent or gathering recipe holding a branch", BRANCH),
             Self::Copy => (b"An agent recipe holding a copy", COPY),
             Self::Delegation => (b"A `delegates` entry", DELEGATION),
             Self::Agent => (b"An agent's `executor`", AGENT),
@@ -281,7 +283,7 @@ const FRESHNESS: Row = recipe(
 const RECIPE: &[Row] = &[
     EXECUTOR, CONTRACT,
     recipe(For::PersonVerdict, b"labels", b"1 to 8 distinct names", b"`[\"approve\", \"request-changes\"]`", b"Give the person the verdicts they can return."),
-    recipe(For::Agent, b"holds", b"`[\"branch\"]`, `[\"copy\"]` or `[]`", b"`[]`", b"A branch holder is tracked and not a conversation. A copy holder is untracked, in a conversation, with a report contract and no delegation."),
+    recipe(For::AgentOrGathering, b"holds", b"`[\"branch\"]` or `[]`; an agent can also hold `[\"copy\"]`", b"`[]`", b"Branch holders are tracked and not conversations. A copy holder reports in an untracked conversation and cannot delegate."),
     recipe(For::Agent, b"conversation", b"Boolean", b"`false`", b"Open a conversation. It ends by result for a copy holder, or by the requester otherwise."),
     recipe(For::Agent, b"delegates", b"A table of up to 8 recipes of this way, not a producer or gate", b"No delegation", b"Allow starts named here, within what policy allows."),
     recipe(For::Agent, b"wakes", b"Distinct names from `results`, `questions`, `news`, `words` and `timers`", b"The charter's wake policy", b"Choose when to wake the agent."),
@@ -290,7 +292,7 @@ const RECIPE: &[Row] = &[
     recipe(For::Tracked, b"priority", b"Integer from 0 to 4,294,967,295", b"The project's template for this kind of work", b"Order tracked work. A start can set its own priority."),
     recipe(For::AgentOrPerson, b"tracked", b"Boolean", b"`true` for an agent holding a branch; `false` otherwise", b"Track the work and give it a priority."),
     LENS, ADVISORY, FRESHNESS,
-    recipe(For::Gathering, b"gathers", b"A recipe of this way, not a producer or gate", b"Required", b"Choose what the gathering starts."),
+    recipe(For::Gathering, b"gathers", b"A recipe of this way, not a producer or gate", b"Required", b"Choose what the gathering starts. If the gathering holds a branch, its child must land into it (`into = \"parent\"`)."),
 ];
 
 const INTO: Row = row(
@@ -343,10 +345,21 @@ const CHANGE: &[Row] = &[
 ];
 const BRANCH: &[Row] = &[
     row(b"lands", b"`whole`", b"`whole`", b"Land the held branch as one landing."),
-    INTO,
+    row(
+        b"into",
+        b"`base` or `parent`; `base` only for a gathering",
+        b"`base`",
+        INTO.line,
+    ),
     GATES,
     LANDING_KEY,
     SHARE_KEY,
+    row(
+        b"catch_up",
+        b"`when-needed` or `after-each-landing`",
+        b"`when-needed`",
+        b"Catch up when the holder or its closer asks, or automatically after each landing into the branch's base. Set only in the branch's recipe.",
+    ),
 ];
 const SHARE: &[Row] = &[
     row(

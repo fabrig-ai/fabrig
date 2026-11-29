@@ -3,8 +3,8 @@ use super::{Resolving, Unresolved, WorkValues, template};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, bytes};
 use temper_protocol_temper_dir::{
-    Approval, Defaults, Executor, Freshness, GateFrom, Holding, Into, Landing, Producer, Recipe, ResolvedLanding,
-    WayChange, WayGate, WayLlm, WayRule,
+    Approval, CatchUp, Defaults, Executor, Freshness, GateFrom, Holding, Into, Landing, Producer, Recipe,
+    ResolvedLanding, WayChange, WayGate, WayLlm, WayRule,
 };
 
 use temper_protocol_ways::{Grant, GrantValue};
@@ -95,6 +95,7 @@ pub(super) fn resolve(
         rules: rules.into_boxed(),
         priority,
         share: row.share.clone(),
+        catch_up: row.catch_up.unwrap_or(CatchUp::WhenNeeded),
     })
 }
 

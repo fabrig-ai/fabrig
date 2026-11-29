@@ -113,8 +113,13 @@ fn generated_way(seed: u64) -> Case {
     let (branch_share_line, branch_share) = generated_share(&mut rng);
     let (change_share_line, change_share) = generated_share(&mut rng);
     let priority_line = priority_line.as_deref().unwrap_or_default();
+    let (catch_up_line, branch_catch_up) = match rng.below(3) {
+        0 => ("", CatchUp::WhenNeeded),
+        1 => ("catch_up = 'when-needed'\n", CatchUp::WhenNeeded),
+        _ => ("catch_up = 'after-each-landing'\n", CatchUp::AfterEachLanding),
+    };
     way_text = way_text
-        .replace("[tasks.goal]\n", &format!("[tasks.goal]\n{branch_share_line}"))
+        .replace("[tasks.goal]\n", &format!("[tasks.goal]\n{branch_share_line}{catch_up_line}"))
         .replace("[tasks.change]\n", &format!("[tasks.change]\n{change_share_line}{priority_line}"));
     let reaches = format!(
         "[reaches]\nwording = \"{class}\"\n[[reaches.narrow]]\nkind = \"findings\"\nwords = \"repair {seed}\"\nclass = \"decide\"\n"
@@ -206,6 +211,7 @@ contract = "verdict"
             }]),
             priority,
             share,
+            catch_up: if into == Into::Base { branch_catch_up } else { CatchUp::WhenNeeded },
         }
     };
     Case {

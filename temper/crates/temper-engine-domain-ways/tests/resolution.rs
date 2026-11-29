@@ -27,8 +27,9 @@ use temper_engine_domain_ways::{
 };
 use temper_protocol_reaches::{Class, Classes, Kind, Subject, Way as ReachWay};
 use temper_protocol_temper_dir::{
-    Approval, CharterScope, Freshness, GateCharter, GateFrom, Into, Name, Questions, ResolvedLanding, Way, WayChange,
-    WayGate, read_change, read_classes, read_llm, read_way, read_ways_toml, stock_ways, write_classes, write_llm,
+    Approval, CatchUp, CharterScope, Freshness, GateCharter, GateFrom, Into, Name, Questions, ResolvedLanding, Way,
+    WayChange, WayGate, read_change, read_classes, read_llm, read_way, read_ways_toml, stock_ways, write_classes,
+    write_llm,
 };
 
 use temper_protocol_ways::{Combine, Share};
@@ -280,6 +281,7 @@ freshness = "clean"
             rules: Box::default(),
             priority: None,
             share: None,
+            catch_up: CatchUp::WhenNeeded,
         }
     );
     for (agent, number) in [(b"build".as_slice(), IMPLEMENTER), (b"review", REVIEWER)] {
@@ -321,6 +323,32 @@ freshness = "clean"
         recipe(&work, b"build").template.executor,
         RecipeExecutor::Agent(RecipeCharter::Deployment(IMPLEMENTER))
     );
+}
+
+#[test]
+fn branch_recipe_records_catch_up_without_changing_its_child() {
+    let room = Room::new();
+    let charters = project_charters();
+    let composed = composed();
+    for (member, expected) in [
+        ("catch_up = 'after-each-landing'\n", CatchUp::AfterEachLanding),
+        ("catch_up = 'when-needed'\n", CatchUp::WhenNeeded),
+        ("", CatchUp::WhenNeeded),
+    ] {
+        let file = PROJECT.replace("[tasks.goal]\n", &format!("[tasks.goal]\n{member}"));
+        let way = read_way(b"release", file.as_bytes()).expect("way with a branch holder");
+        let work = resolve(&Resolving {
+            stock: false,
+            charters: &charters,
+            composed: &composed,
+            ..room.input(&way, &WorkValues::EMPTY)
+        })
+        .expect("resolved way");
+        assert_eq!(
+            (change(&work, b"goal").catch_up, change(&work, b"change").catch_up),
+            (expected, CatchUp::WhenNeeded)
+        );
+    }
 }
 
 #[test]
@@ -418,6 +446,7 @@ fn named_pair_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
             rules: Box::default(),
             priority: None,
             share: None,
+            catch_up: CatchUp::WhenNeeded,
         }
     );
 }
