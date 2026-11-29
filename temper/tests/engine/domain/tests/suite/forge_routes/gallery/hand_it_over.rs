@@ -1,11 +1,12 @@
 //! The gallery's default change, through review and CI to main (temper/docs/design/protocol/way-gallery.md, 5).
 use super::{assert_taken, gallery_world};
 use crate::forge_routes::{
-    Token, engine, forge_top, goal_closes, light_rules::change_row, raw, reviews::producer_for, ways,
+    Token, decided, engine, forge_top, goal_closes, light_rules::change_row, raw, reviews::producer_for, ways,
 };
 use engine::ways::{Opens, Step};
 use temper_client_protocol_wire::v1 as wire;
 use temper_engine_domain_forge_change::Status;
+use temper_protocol_reaches::Kind;
 
 #[test]
 fn hand_it_over_takes_its_drawn_stops() {
@@ -42,7 +43,11 @@ fn hand_it_over_takes_its_drawn_stops() {
     assert_eq!(path.stops[3].opens, Opens::Gate { number: 1, charter: 4 });
     assert_eq!(path.stops[3].step, Step::Review);
 
+    decided::away(&mut world, true, None);
     let producer = producer_for(&mut world, change);
+    let answer = world.scripted_call(&producer, 103, decided::tool(Kind::Implementation));
+    assert_eq!(answer, engine::CallAnswer::Decided { took: None, reach: None });
+    assert!(decided::rows(&world).is_empty(), "stock work does not judge for its requester");
     let next = world.assigned.len();
     let before = world.merges;
     ways::produce(&mut world, change, &producer, &[(b"src/example.rs", b"An improved example.\n")], raw::Check::Passed);
