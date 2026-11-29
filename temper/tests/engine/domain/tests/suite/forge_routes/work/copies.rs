@@ -1,5 +1,6 @@
 //! Stock `chat start --way pair` at the engine's party and worker boundaries.
 use super::*;
+use temper_engine_domain_forge_change as change;
 use temper_protocol_worker_wire::v1 as wire;
 
 const CHANNEL: Token = Token::new(7);
@@ -671,5 +672,269 @@ fn an_idle_copy_asks_again_after_release_and_closes_only_on_cancel() {
         assert_eq!(world.fake.branch(REPO_PATH, branch.as_bytes()), None);
     }
     assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::Copy(task))));
+    world.close();
+}
+
+fn host_pair_and_finish(world: &mut World) {
+    let mut hello = protocol::hello_with(CHANNEL, 0, 3, stock_bounds(), Box::new([]));
+    let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: declared, .. }, .. }) =
+        &mut hello
+    else {
+        panic!("worker hello");
+    };
+    declared.jobs = Box::new([temper_engine_service_vocabulary::limits::finish_bound()]);
+    world.send(hello);
+}
+
+fn held_pair() -> (World, u64, u64, u64) {
+    let mut world = adopted(unadopted().with_finish_job());
+    host_pair_and_finish(&mut world);
+    let mut request = call(Command::Chat, Some(b"pair"));
+    request.values.budget = None;
+    let (holder, _, _) = started(start(&mut world, 181, request), b"pair");
+    let mut run = first_turn(&mut world, holder);
+    let copy_branch = run.workspace.repositories[0].push.clone().expect("copy ref");
+    let mut commit = 0;
+    for (number, words) in [(1, b"edit 1"), (2, b"edit 2"), (3, b"edit 3")] {
+        commit = world.run_push_edit(&run, &copy_branch, b"pair.txt", words, 1);
+        assert_eq!(
+            deliver_saved(&mut world, &run, commit),
+            wire::Landing::Landed(wire::Commit { commit: translate::commit(commit) })
+        );
+        assert_eq!(copy(&world, holder).offer.as_ref().expect("standing repair offer").number, number);
+        if number != 3 {
+            run = say(&mut world, holder, 181 + u8::try_from(number).expect("three offers"));
+        }
+    }
+    super::super::goal_landing::status(&mut world, commit, raw::Check::Failed);
+    let request = forge_top::LandOffer {
+        project: PROJECT,
+        task: holder,
+        offer: 3,
+        budget: forge_top::OpenBudget::Amount(100_000),
+    };
+    let answer = application(&mut world, 186, 186, Application::LandOffer(request));
+    let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change }) = answer else {
+        panic!("initial landing: {answer:?}")
+    };
+    world.tick_interval = skein_lib::Duration::from_secs(1);
+    let mut reviewed = std::collections::BTreeSet::new();
+    for _ in 0..BOUND {
+        if copy(&world, holder).due.is_some() && matches!(live_task(&world, change).phase, tasks::Phase::Held { .. }) {
+            break;
+        }
+        if let Some(review) = world
+            .assigned
+            .iter()
+            .find(|run| {
+                run.task != holder
+                    && !reviewed.contains(&run.task)
+                    && world
+                        .root
+                        .tasks()
+                        .task(run.task)
+                        .is_some_and(|row| matches!(row.contract, tasks::Contract::Verdict { .. }))
+            })
+            .cloned()
+        {
+            reviewed.insert(review.task);
+            let result =
+                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() };
+            let answer = world.protocol.answer(
+                CHANNEL,
+                review.task,
+                review.attempt,
+                0,
+                tasks::End::Finished { result, cancel_delegates: false },
+                engine::Parts::none(),
+            );
+            world.send(answer);
+        }
+        world.tick();
+    }
+    let row = world.store.change(change).expect("handed change");
+    let change::State::Held { hold, .. } = &row.change.state else { panic!("no copy hold: {:?}", row.change.state) };
+    assert_eq!(hold.cause, change::Cause::Copy { holder });
+    assert_eq!(row.change.repairs, 0);
+    let head = translate::commit(commit);
+    assert_eq!(copy(&world, holder).due, Some(forge_top::CopyDue::Repair { change, head }));
+    assert!(
+        matches!(
+            live_task(&world, change).escalation,
+            tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Person(1), .. }
+        ),
+        "the person hears the hold"
+    );
+    assert!(
+        matches!(live_task(&world, holder).phase, tasks::Phase::Active(tasks::Active::Idle)),
+        "kept news must not wake it"
+    );
+    (world, holder, change, commit)
+}
+
+#[test]
+fn pair_repairs_its_held_change_with_offer_four() {
+    use wire::Record as _;
+    let (mut world, holder, change, red) = held_pair();
+    let head = translate::commit(red);
+    let run = say(&mut world, holder, 187);
+    assert_eq!(
+        run.messages.iter().filter(|word| word.words.starts_with(format!("Change {change}:").as_bytes())).count(),
+        1
+    );
+    let copy_branch = run.workspace.repositories[0].push.clone().expect("held branch");
+    assert_eq!(
+        run.workspace.repositories[0].start,
+        engine::ForgeStart::Merge { branch: copy_branch.clone(), base: head }
+    );
+    let repaired = world.run_push_edit(&run, &copy_branch, b"pair.txt", b"fixed", 1);
+    deliver(&mut world, &run, repaired, wire::FinishHook::Other);
+    let offer = copy(&world, holder).offer.as_ref().expect("standing repair offer");
+    assert_eq!(offer.number, 4);
+    assert_eq!(offer.repairs, Some(forge_top::CopyRepair { change, head }));
+    let request =
+        forge_top::LandOffer { project: PROJECT, task: holder, offer: 4, budget: forge_top::OpenBudget::AsAllowed };
+    let answer = ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change });
+    assert_eq!(application(&mut world, 188, 188, Application::LandOffer(request)), answer);
+    assert_eq!(application(&mut world, 188, 189, Application::LandOffer(request)), answer);
+    for _ in 0..BOUND {
+        if world.jobs.iter().any(|job| job.kind == jig_domain_link::JobKind(5)) {
+            break;
+        }
+        world.tick();
+    }
+    let position =
+        world.jobs.iter().position(|job| job.kind == jig_domain_link::JobKind(5)).expect("repair finish job");
+    let job = world.jobs.remove(position);
+    let spec = wire::JobSpec::decode(&wire::CEILINGS, &mut skein_lib::Reader::new(&job.spec))
+        .expect("copy repair story fixture");
+    let request = wire::FinishRequest::decode(&wire::CEILINGS, &mut skein_lib::Reader::new(&spec.request))
+        .expect("copy repair story fixture");
+    assert_eq!(request, wire::FinishRequest { hook: true, push: true });
+    let [item] = world.job_workspaces[&job.run.raw()].repositories.as_ref() else { panic!("one home") };
+    let branch = item.push.clone().expect("change destination");
+    assert_eq!(item.expected, Some(head));
+    assert_eq!(item.start, engine::ForgeStart::Commit(translate::commit(repaired)));
+    assert_eq!(world.fake.branch(REPO_PATH, &branch), Some(red));
+    world.job_push(CHANNEL, &job, &branch, repaired, 1);
+    let result = wire::FinishAnswer::Passed(wire::Pushed { commit: Some(translate::commit(repaired)) })
+        .encode(&wire::CEILINGS)
+        .expect("copy repair story fixture");
+    let ending = host::JobEnding::Finished { result, work: host::Work { left: None, saved: None } };
+    let answer = world.protocol.answer_job(CHANNEL, job.run.raw(), job.attempt.raw(), ending);
+    world.send(answer);
+    for _ in 0..BOUND {
+        if copy(&world, holder).due.is_none() {
+            break;
+        }
+        world.tick();
+    }
+    assert_eq!(copy(&world, holder).due, None);
+    assert_eq!(
+        copy(&world, holder).change.expect("copy repair story fixture").commit,
+        Some(translate::commit(repaired))
+    );
+    assert_eq!(
+        copy(&world, holder).offer.as_ref().expect("standing repair offer").state,
+        forge_top::CopyOfferState::Landed
+    );
+    wait_landed(&mut world, CHANNEL, holder, change, repaired);
+    assert!(matches!(copy(&world, holder).due, Some(forge_top::CopyDue::Replay { .. })));
+    assert_eq!(world.merges, 1);
+    world.close();
+}
+
+#[test]
+fn cancelling_a_copys_holder_returns_the_held_change_to_temper() {
+    let (mut world, holder, change, _) = held_pair();
+    cancel_task(&mut world, holder);
+    for _ in 0..BOUND {
+        if world.store.change(change).is_some_and(|row| matches!(row.delegate, Some((_, change::Delegate::Repair(_)))))
+        {
+            break;
+        }
+        world.tick();
+    }
+    let row = world.store.change(change).expect("retained change");
+    assert!(matches!(row.delegate, Some((_, change::Delegate::Repair(_)))), "{:?}", row.change.state);
+    assert_eq!(row.change.repairs, 1);
+    assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::Subscription {
+        task: holder,
+        topic: forge_top::Topic::Copy { holder }
+    })));
+    world.close();
+}
+
+#[test]
+fn releasing_a_copy_hold_wakes_it_and_a_stale_push_supersedes_its_offer() {
+    use wire::Record as _;
+    let (mut world, holder, change, red) = held_pair();
+    let starts = world.assigned.len();
+    let revision = live_task(&world, change).revisions.hold;
+    review_person(&mut world, 187, people::Ask::Release { project: PROJECT, task: change, revision, again: None });
+    for _ in 0..BOUND {
+        if world.assigned.get(starts).is_some() {
+            break;
+        }
+        world.tick();
+    }
+    let run = world.assigned.get(starts).expect("release wakes the holder").clone();
+    assert_eq!(run.task, holder);
+    assert_eq!(
+        run.messages
+            .iter()
+            .filter(|word| word
+                .words
+                .starts_with(format!("Person 1 asks you to repair change {change} at ").as_bytes()))
+            .count(),
+        1
+    );
+    let copy_branch = run.workspace.repositories[0].push.clone().expect("held branch");
+    let commit = world.run_push_edit(&run, &copy_branch, b"pair.txt", b"repair offered", 1);
+    deliver_saved(&mut world, &run, commit);
+    let request =
+        forge_top::LandOffer { project: PROJECT, task: holder, offer: 4, budget: forge_top::OpenBudget::AsAllowed };
+    assert_eq!(
+        application(&mut world, 188, 188, Application::LandOffer(request)),
+        ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change })
+    );
+    for _ in 0..BOUND {
+        if world.jobs.iter().any(|job| job.kind == jig_domain_link::JobKind(5)) {
+            break;
+        }
+        world.tick();
+    }
+    let position =
+        world.jobs.iter().position(|job| job.kind == jig_domain_link::JobKind(5)).expect("repair finish job");
+    let job = world.jobs.remove(position);
+    let item = &world.job_workspaces[&job.run.raw()].repositories[0];
+    let branch = item.push.clone().expect("held branch");
+    assert_eq!(item.expected, Some(translate::commit(red)));
+    let moved = fake::advance(&mut world.fake, &world.fake_env, REPO_PATH, &branch, b"other", b"new head", 2)
+        .expect("outside write wins the lease");
+    let result = wire::FinishAnswer::Stale.encode(&wire::CEILINGS).expect("copy repair story fixture");
+    let ending = host::JobEnding::Finished { result, work: host::Work { left: None, saved: None } };
+    let answer = world.protocol.answer_job(CHANNEL, job.run.raw(), job.attempt.raw(), ending);
+    world.send(answer);
+    let due = Some(forge_top::CopyDue::Repair { change, head: translate::commit(moved) });
+    for _ in 0..BOUND {
+        if copy(&world, holder).due == due {
+            break;
+        }
+        world.tick();
+    }
+    assert_eq!(copy(&world, holder).due, due);
+    let row = world.store.change(change).expect("copy repair story fixture");
+    let change::State::Held { hold, .. } = row.change.state else { panic!("stale offer holds again") };
+    assert_eq!(hold.cause, change::Cause::Copy { holder });
+    assert!(hold.words.starts_with(b"Change moved"));
+    assert_eq!(
+        application(&mut world, 189, 189, Application::LandOffer(request)),
+        ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
+            task: holder,
+            offer: 4,
+            reason: forge_top::LandRefusal::HeadMoved { change }
+        })
+    );
     world.close();
 }

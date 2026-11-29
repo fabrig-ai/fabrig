@@ -159,6 +159,7 @@ mod tests {
         ForgeWorkspace {
             repositories: Box::new([crate::ForgeRepository {
                 copy: None,
+                expected: None,
                 prefixes: Box::new([]),
                 delivers: false,
                 save: None,

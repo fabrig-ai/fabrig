@@ -232,8 +232,13 @@ pub(super) fn end_reads(d: &mut Domain, task: u64) {
     d.read_line.wake();
 }
 
-pub(super) fn released(d: &mut Domain, task: u64, out: &mut Queue<Request>) {
-    if d.copies.remove(&task).is_some() {
+pub(super) fn released(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
+    if let Some(copy) = d.copies.remove(&task) {
+        if let Some(linked) = copy.change
+            && !linked.landed
+        {
+            super::copy_repair::surrender(d, env, linked.task, task, out);
+        }
         emit(out, Request::Erase { key: Key::Copy(task) });
     }
 }
@@ -298,7 +303,7 @@ impl Domain {
     }
 }
 
-fn save(row: &CopyRecord, out: &mut Queue<Request>) {
+pub(super) fn save(row: &CopyRecord, out: &mut Queue<Request>) {
     emit(out, Request::Save { release: None, read_afresh: None, record: Stored::Copy(row.clone()) });
 }
 
@@ -352,8 +357,16 @@ pub(super) fn finish_change(
             offer.state = CopyOfferState::Standing;
         }
         row.change = None;
+        row.due = None;
     }
     save(row, out);
+    let label = skein_lib::Decimal::of(task);
+    let words = if let Some(onto) = merge {
+        bytes::concat(&[b"Change ", label.as_bytes(), b" landed at ", &crate::commit_text(&onto)])
+    } else {
+        bytes::concat(&[b"Change ", label.as_bytes(), b" ended"])
+    };
+    super::copy_repair::news(d, holder, crate::Class::Kept, &words, out);
 }
 
 pub(super) fn assigned(d: &mut Domain, task: u64, turn: CopyTurn, out: &mut Queue<Request>) {
@@ -380,14 +393,27 @@ pub(super) fn answered(
     if turn.attempt != attempt {
         return;
     }
-    let mut changed = false;
+    let mut answered = false;
+    let mut saved_news: Option<&[u8]> = None;
+    let mut replay_conflict = false;
     for saved in work.saved {
         if saved.tag != row.repository {
             continue;
         }
+        saved_news = match &saved.outcome {
+            CopyLanding::Conflicted { .. } | CopyLanding::Refused => Some(b"Copy save refused"),
+            CopyLanding::Moved => Some(b"Copy save stale: its branch moved"),
+            CopyLanding::Failed => Some(b"Copy save failed"),
+            CopyLanding::Explained(explanation) => Some(if explanation.reason == crate::CopyPushReason::Refused {
+                b"Copy save refused"
+            } else {
+                b"Copy save failed"
+            }),
+            CopyLanding::Landed { .. } | CopyLanding::Unchanged => None,
+        };
         row.saved = Some(CopySave { at: env.wall, outcome: saved.outcome });
         count_saved(row, row.copy_head);
-        changed = true;
+        answered = true;
         break;
     }
     if let Some(CopyDue::Replay { .. }) = turn.start
@@ -403,13 +429,22 @@ pub(super) fn answered(
                 }
                 row.conflicts = files.into_boxed();
                 row.due = None;
-                changed = true;
+                replay_conflict = !row.conflicts.is_empty();
+                answered = true;
                 break;
             }
         }
     }
-    if changed {
-        save(row, out);
+    if !answered {
+        return;
+    }
+    row.turn = None;
+    save(row, out);
+    if let Some(words) = saved_news {
+        super::copy_repair::news(d, task, crate::Class::Kept, words, out);
+    }
+    if replay_conflict {
+        super::copy_repair::news(d, task, crate::Class::Kept, b"Copy replay conflicted", out);
     }
 }
 
@@ -573,6 +608,23 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(Commit, CopyWrit
     if changed {
         save(row, out);
     }
+}
+
+pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, out: &mut Queue<Request>) {
+    let Some(row) = d.copies.get_mut(&update.holder) else { return };
+    let Some(change) = row.change.as_mut() else { return };
+    if change.task != task || change.landed {
+        return;
+    }
+    change.commit = Some(update.commit);
+    change.offer = update.number;
+    row.due = None;
+    if let Some(offer) = row.offer.as_mut()
+        && offer.number == update.number
+    {
+        offer.state = CopyOfferState::Landed;
+    }
+    save(row, out);
 }
 
 #[cfg(test)]

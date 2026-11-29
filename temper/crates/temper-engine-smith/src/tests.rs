@@ -343,6 +343,7 @@ fn delivering_assignment() -> engine::Assignment {
     assignment.run.policy.modify = true;
     assignment.workspace.repositories = Box::new([engine::ForgeRepository {
         copy: None,
+        expected: None,
         prefixes: Box::new([]),
         delivers: true,
         save: Some(b"temper/23/s23".as_slice().into()),

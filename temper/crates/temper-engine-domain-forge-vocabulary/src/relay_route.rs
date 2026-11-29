@@ -169,6 +169,7 @@ pub fn questions_held(state: &change::State) -> bool {
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
         | change::State::Repairing { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Landing { .. }
         | change::State::Landed { .. }
         | change::State::Red { .. }

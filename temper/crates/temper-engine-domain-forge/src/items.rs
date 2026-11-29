@@ -73,6 +73,11 @@ impl Domain {
         if row.delegate != Some((child, change::Delegate::Finish)) {
             return None;
         }
+        if let Some(update) = &row.copy_update {
+            let mut item = self.prepare_item(row.repository, row.branch.clone(), update.commit, task)?;
+            item.pin = Some(update.base);
+            return Some(item);
+        }
         let mut item = self.prepare_item(row.repository, row.branch.clone(), row.kept?, task)?;
         item.pin = Some(row.source.as_ref()?.finish?);
         item.holder = None;

@@ -161,7 +161,7 @@ fn repository_item(
                 push: push.clone(),
                 expected: match &repository.copy {
                     Some(copy) => Some(copy.copy_head),
-                    None => None,
+                    None => repository.expected,
                 },
                 landing: repository.landing.clone(),
                 delivered: repository.delivered,

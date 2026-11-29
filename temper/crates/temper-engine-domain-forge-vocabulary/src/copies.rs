@@ -216,6 +216,19 @@ pub enum CopyDue {
     Repair { change: u64, head: Commit },
 }
 
+/// An accepted repair offer, pinned independently of later offers and turns.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct CopyUpdate {
+    pub holder: u64,
+    pub number: u32,
+    pub head: Commit,
+    pub commit: Commit,
+    pub base: Commit,
+    pub hook: bool,
+    /// A stale lease needs a fresh read of the destination before asking again.
+    pub readback: bool,
+}
+
 /// Start selected for the writer, independent of subsequent changes to `due`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct CopyTurn {

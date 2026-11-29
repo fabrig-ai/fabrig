@@ -1008,6 +1008,9 @@ pub fn land_refusal_to_record(value: &temper_engine_domain_forge::LandRefusal) -
         temper_engine_domain_forge::LandRefusal::Busy { change: field_000000 } => temper_client_protocol_wire::v1::LandRefusal::Busy(temper_client_protocol_wire::v1::CopyBusy {
             change: *field_000000
         }),
+        temper_engine_domain_forge::LandRefusal::HeadMoved { change: field_000000 } => temper_client_protocol_wire::v1::LandRefusal::HeadMoved(temper_client_protocol_wire::v1::CopyBusy {
+            change: *field_000000
+        }),
     }
 }
 

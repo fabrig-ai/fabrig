@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x1f, 0x1c, 0x54, 0x98, 0x3c, 0x7c, 0x8d, 0x93, 0xc2, 0xef, 0x14, 0x4a, 0xf5, 0x62, 0x3a, 0xd5, 0x92, 0xae, 0xb1,
-    0x36, 0xf7, 0xc0, 0xf5, 0x6b, 0xad, 0x3b, 0x3b, 0xae, 0x15, 0x65, 0xc2, 0xe7,
+    0xb6, 0xf1, 0xa9, 0x91, 0x8c, 0xdb, 0x8e, 0x4a, 0x1e, 0x81, 0xde, 0x68, 0xd1, 0x55, 0xca, 0x4e, 0x32, 0x79, 0x38,
+    0x85, 0xc3, 0x7f, 0xfc, 0x7a, 0x31, 0x9a, 0xb8, 0x05, 0xc6, 0x42, 0xa9, 0x85,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -13679,6 +13679,7 @@ pub enum LandRefusal {
     Retired,
     Landed,
     Busy(CopyBusy),
+    HeadMoved(CopyBusy),
 }
 
 // Record: LandRefusal.
@@ -13692,7 +13693,8 @@ impl LandRefusal {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("CopyBusy"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7] },
+        skein_codec::bounds::Node::Named("CopyBusy"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -13730,6 +13732,7 @@ impl Record for LandRefusal {
             Self::Retired => field::put(out, &[5], paths::LAND_REFUSAL_TAG),
             Self::Landed => field::put(out, &[6], paths::LAND_REFUSAL_TAG),
             Self::Busy(value) => { field::put(out, &[7], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::HeadMoved(value) => { field::put(out, &[8], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -13744,7 +13747,8 @@ impl Record for LandRefusal {
             5 => Ok(Self::Retired),
             6 => Ok(Self::Landed),
             7 => Ok(Self::Busy(CopyBusy::read(limits, reader)?)),
-            8..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            8 => Ok(Self::HeadMoved(CopyBusy::read(limits, reader)?)),
+            9..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

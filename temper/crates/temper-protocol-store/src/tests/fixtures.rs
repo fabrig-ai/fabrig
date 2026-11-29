@@ -886,6 +886,7 @@ pub fn change_hot(row: top::ChangeRow) -> top::Stored {
 pub fn change_cold(row: top::ChangeRow) -> top::Stored {
     top::Stored::ChangeCold(Box::new(row.split().0))
 }
+#[expect(clippy::too_many_lines, reason = "complete change record fixture for the store tests")]
 pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::ChangeRow {
     use temper_engine_domain_forge_change::{
         Cause, Change, Delegate, EffectResult, Freshness, Gate, GateKind, GateReport, Status,
@@ -896,6 +897,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         room: None,
         source: None,
         kept: None,
+        copy_update: None,
         regate: None,
         ci_recheck: None,
         task_release: Some(top::TaskRelease { revision: 3, at: skein_lib::Wall::from_nanos(7), measure: false }),

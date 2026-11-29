@@ -155,3 +155,128 @@ fn an_offer_whose_push_did_not_land_is_dropped_on_readback() {
     let offer = row.offer.as_ref().expect("the later offer landed");
     assert_eq!((row.next_offer, offer.number, offer.commit), (2, 1, tip));
 }
+
+const CHANGE: u64 = 73;
+const CHANGE_BRANCH: &[u8] = b"temper/73/c73";
+
+fn step_handed_change(world: &mut World, entry: u64) {
+    use temper_engine_domain_forge_change as change;
+    world.event(top::Event::StepChange {
+        task: CHANGE,
+        entry,
+        heard: change::Heard {
+            delegate_running: false,
+            flake: false,
+            no_test: false,
+            delegate_live: false,
+            review_request: None,
+            closer_waiting: false,
+            start_conflict: None,
+            lacking: None,
+            spend: None,
+            delegate: change::Status::Unknown,
+            effect: change::EffectResult::None,
+            released: false,
+            cancelled: false,
+        },
+        merge_job: false,
+        gates: Box::new([]),
+        queue_repair_active: false,
+        pending: Box::new([]),
+        kept: false,
+    });
+    world.run_for(EFFECT_TICKS);
+}
+
+#[test]
+fn a_restored_copy_hold_releases_to_one_waking_message() {
+    use temper_engine_domain_forge_change as change;
+    let mut world = World::new(73);
+    world.adopt();
+    take(&mut world);
+    world.landing_ci(b"main", true);
+    world.event(top::Event::Subscribe {
+        subscription: top::Subscriber {
+            task: HOLDER,
+            number: 9,
+            topic: top::Topic::Copy { holder: HOLDER },
+            own_change: None,
+            goal_tasks: None,
+            paths: Box::new([]),
+        },
+    });
+    world.produce(CHANGE_BRANCH);
+    let head = translate::commit(world.branch(CHANGE_BRANCH));
+    let base = translate::commit(world.branch(b"main"));
+    let mut copy = top::CopyRecord::new(HOLDER, top::tag(REPO.forge, REPO.repository), base);
+    copy.change = Some(top::CopyChange { task: CHANGE, offer: 1, commit: Some(head), landed: false, onto: None });
+    world.event(top::Event::Restore { record: top::Stored::Copy(copy) });
+    let mut row = temper_engine_forge_world::changes::change_row();
+    row.task = CHANGE;
+    row.person = Some(1);
+    row.change.task = CHANGE;
+    row.branch = CHANGE_BRANCH.into();
+    row.source = Some(top::ChangeSource { branch: OFFER.into(), at: Some(head), finish: None });
+    row.kept = Some(head);
+    row.change.state = change::State::Queued { head, ready_since: world.wall() };
+    row.change.last_head = Some(head);
+    row.pull = Some(world.open_pull(CHANGE_BRANCH, b"main"));
+    world.event(top::Event::Change { row });
+    world.event(top::Event::ReviewRequested { task: CHANGE, head });
+    world.take_seen();
+    step_handed_change(&mut world, 100);
+    let seen = world.take_seen();
+    assert!(
+        seen.iter().any(|request| matches!(
+            request,
+            top::Request::ChangeDecision {
+                task: CHANGE,
+                decision: change::Decision::Hold(change::Cause::Copy { holder: HOLDER }),
+                ..
+            }
+        )),
+        "{:?}",
+        seen.iter()
+            .filter_map(|request| match request {
+                top::Request::ChangeDecision { decision, .. } => Some(decision),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        seen.iter()
+            .filter(|request| matches!(request, top::Request::News {
+        task: HOLDER, subscription: 9, class: top::Class::Kept, news: top::News::Copy { words, .. }, ..
+    } if words.windows(b"Review requested changes".len()).any(|word| word == b"Review requested changes")))
+            .count(),
+        1
+    );
+    world.restart();
+    world.take_seen();
+    let release = top::TaskRelease { revision: 3, at: world.wall(), measure: false };
+    for _ in 0..2 {
+        world.event(top::Event::ReleaseChange { task: CHANGE, release: Some(release.clone()) });
+        step_handed_change(&mut world, 101);
+    }
+    let seen = world.take_seen();
+    assert_eq!(
+        seen.iter()
+            .filter(|request| matches!(request, top::Request::News {
+        task: HOLDER, subscription: 9, class: top::Class::Wakes, news: top::News::Copy { words, .. }, ..
+    } if words.starts_with(b"Person 1 asks you to repair change 73 at ")))
+            .count(),
+        1
+    );
+    assert!(seen.iter().any(|request| matches!(
+        request,
+        top::Request::ChangeDecision { task: CHANGE, decision: change::Decision::Wait { until: None }, .. }
+    )));
+    assert!(seen.iter().all(|request| !matches!(
+        request,
+        top::Request::ChangeDecision {
+            task: CHANGE,
+            decision: change::Decision::Delegate(change::Delegate::Repair(_)),
+            ..
+        }
+    )));
+}

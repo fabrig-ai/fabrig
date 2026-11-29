@@ -501,7 +501,11 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
     fn topic(value: &Topic) -> u64 {
         match value {
             Topic::Landings { branch, .. } => bytes(branch),
-            Topic::Ci { .. } | Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } => 0,
+            Topic::Ci { .. }
+            | Topic::Pull { .. }
+            | Topic::Participation { .. }
+            | Topic::Findings { .. }
+            | Topic::Copy { .. } => 0,
         }
     }
     match record {
@@ -1076,6 +1080,10 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             .checked_mul(u64::try_from(size_of::<SignOff>()).ok()?)?
             .checked_add(skein_lib::len_u64(row.repair_tasks.len()).checked_mul(8)?)?
             .checked_add(u64::try_from(size_of::<ChangeHot>()).ok()?)?
+            .checked_add(match &row.copy_update {
+                Some(_) => u64::try_from(size_of::<CopyUpdate>()).ok()?,
+                None => 0,
+            })?
             .checked_add(skein_lib::len_u64(row.resolution_tasks.len()).checked_mul(8)?)?
             .checked_add(match &row.ending {
                 Some(Ending::Failed { line }) => bytes(line),
@@ -1307,6 +1315,7 @@ fn change_state_bytes(value: &temper_engine_domain_forge_change::State, depth: u
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
         | change::State::Repairing { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Landing { .. }
         | change::State::Ended
         | change::State::Landed { .. }

@@ -134,6 +134,7 @@ fn ended_change(repository: Repository) -> forge::Stored {
         behind_wait: None,
         source: None,
         kept: None,
+        copy_update: None,
         regate: None,
         ci_recheck: None,
         task: CHANGE,
@@ -355,7 +356,7 @@ fn topic_is(topic: &forge::Topic, repository: Repository) -> bool {
         | forge::Topic::Ci { repository: r, .. }
         | forge::Topic::Pull { repository: r, .. }
         | forge::Topic::Participation { repository: r, .. } => *r == repository,
-        forge::Topic::Findings { .. } => false,
+        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } => false,
     }
 }
 

@@ -885,9 +885,11 @@ fn panel_hold(value: Option<change::Cause>) -> Option<w::Hold> {
         change::Cause::BranchMissing => w::Hold::Missing,
         change::Cause::PullClosed => w::Hold::Closed,
         change::Cause::Retargeted => w::Hold::Retargeted,
-        change::Cause::Failed | change::Cause::Runner | change::Cause::RedStands | change::Cause::CloseRefused => {
-            w::Hold::Failed
-        }
+        change::Cause::Copy { .. }
+        | change::Cause::Failed
+        | change::Cause::Runner
+        | change::Cause::RedStands
+        | change::Cause::CloseRefused => w::Hold::Failed,
         change::Cause::Rejected => w::Hold::Rejected,
         change::Cause::Authority(cause) => {
             w::Hold::Authority(w::AuthorityHold { reason: change::authority_words(cause) })

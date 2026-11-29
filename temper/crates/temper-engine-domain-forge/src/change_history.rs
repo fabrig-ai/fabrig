@@ -281,6 +281,7 @@ pub(crate) fn advanced(
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Landed { .. }

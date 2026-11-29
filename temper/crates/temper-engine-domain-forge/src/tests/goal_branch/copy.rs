@@ -361,23 +361,55 @@ fn a_repair_offer_names_the_change_and_head_assigned_to_its_turn() {
 
 #[test]
 fn a_copy_records_its_homes_unsuccessful_save_and_when_it_answered() {
-    let mut d = ready_copy(None);
-    claim_copy(&mut d, ATTEMPT, None);
-    let tag = tag(REPO.forge, REPO.repository);
+    let due = Some(CopyDue::Replay { from: TIP, onto: ONTO });
+    let mut d = ready_copy(due);
+    let topic = Topic::Copy { holder: HOLDER };
     outputs(
         &mut d,
-        Event::CopyAnswered {
-            task: HOLDER,
-            attempt: ATTEMPT,
-            work: Box::new(CopyWork {
-                saved: Box::new([
-                    CopySaved { tag: tag + 1, outcome: CopyLanding::Unchanged },
-                    CopySaved { tag, outcome: CopyLanding::Moved },
-                ]),
-                replayed: Box::new([]),
-            }),
+        Event::Subscribe {
+            subscription: Subscriber {
+                task: HOLDER,
+                number: 9,
+                topic: topic.clone(),
+                own_change: None,
+                goal_tasks: None,
+                paths: Box::new([]),
+            },
         },
     );
+    claim_copy(&mut d, ATTEMPT, due);
+    let tag = tag(REPO.forge, REPO.repository);
+    let work = CopyWork {
+        saved: Box::new([
+            CopySaved { tag: tag + 1, outcome: CopyLanding::Unchanged },
+            CopySaved { tag, outcome: CopyLanding::Moved },
+        ]),
+        replayed: Box::new([CopyReplayed { tag, conflicts: Box::new([b"conflict".as_slice().into()]) }]),
+    };
+    for count in [2, 0] {
+        let out = outputs(&mut d, Event::CopyAnswered { task: HOLDER, attempt: ATTEMPT, work: Box::new(work.clone()) });
+        let mut messages = skein_lib::List::with_capacity(2);
+        for request in &out {
+            if let Request::News {
+                task: HOLDER,
+                subscription: 9,
+                topic: which,
+                news: News::Copy { words, .. },
+                class: Class::Kept,
+            } = request
+                && *which == topic
+            {
+                messages.push(words.as_ref()).unwrap();
+            }
+        }
+        assert_eq!(messages.len(), count);
+        if count != 0 {
+            assert_eq!(
+                messages.as_slice(),
+                [b"Copy save stale: its branch moved".as_slice(), b"Copy replay conflicted"]
+            );
+        }
+    }
     let row = d.copy(HOLDER).unwrap();
     assert_eq!(row.saved, Some(CopySave { at: env().wall, outcome: CopyLanding::Moved }));
     assert_eq!(row.copy_head, TIP);

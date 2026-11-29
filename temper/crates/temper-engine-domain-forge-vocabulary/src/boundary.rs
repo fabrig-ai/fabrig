@@ -821,6 +821,7 @@ pub enum LandRefusal {
     Retired,
     Landed,
     Busy { change: u64 },
+    HeadMoved { change: u64 },
 }
 
 /// The repository facts shown by the adoption's terminal (client/forge/records.md).
@@ -990,6 +991,10 @@ pub enum Topic {
     Findings {
         project: u32,
     },
+    /// News for one copy’s holder, with no forge resource to watch.
+    Copy {
+        holder: u64,
+    },
 }
 /// A subscriber's classification of observed news.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -1020,6 +1025,10 @@ pub enum News {
         number: u64,
     },
     Red(crate::RedNews),
+    Copy {
+        words: Box<[u8]>,
+        class: Class,
+    },
 }
 /// A live subscription and its known paths for landing overlap.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -1138,6 +1147,7 @@ pub struct ChangeRow {
     pub source: Option<ChangeSource>,
     pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
     pub kept: Option<skein_forge::api::Commit>,
+    pub copy_update: Option<Box<crate::CopyUpdate>>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
     pub task_release: Option<TaskRelease>,
@@ -1288,6 +1298,7 @@ pub struct ChangeHot {
     pub behind_wait: Option<BehindWait>,
     pub room: Option<u64>,
     pub kept: Option<skein_forge::api::Commit>,
+    pub copy_update: Option<Box<crate::CopyUpdate>>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
     pub task_release: Option<TaskRelease>,
@@ -1348,6 +1359,7 @@ impl ChangeRow {
             source,
             way_policy,
             kept,
+            copy_update,
             regate,
             ci_recheck,
             task_release,
@@ -1441,6 +1453,7 @@ impl ChangeRow {
                 behind_wait,
                 room,
                 kept,
+                copy_update,
                 regate,
                 ci_recheck,
                 task_release,
@@ -1519,6 +1532,7 @@ impl ChangeRow {
             behind_wait,
             room,
             kept,
+            copy_update,
             regate,
             ci_recheck,
             task_release,
@@ -1569,6 +1583,7 @@ impl ChangeRow {
             source,
             way_policy,
             kept,
+            copy_update,
             regate,
             ci_recheck,
             task_release,
@@ -1676,6 +1691,7 @@ impl ChangeRow {
             | change::State::WaitingProducer { .. }
             | change::State::Resolving { .. }
             | change::State::Repairing { .. }
+            | change::State::WaitingCopy { .. }
             | change::State::Landing { .. }
             | change::State::Held { .. } => false,
         }

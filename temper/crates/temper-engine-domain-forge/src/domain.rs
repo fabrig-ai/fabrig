@@ -25,6 +25,7 @@ mod change_reads;
 mod ci_news;
 pub(crate) mod connection_wait;
 mod copy_branch;
+pub(crate) mod copy_repair;
 #[cfg(test)]
 mod frozen;
 #[path = "full.rs"]
@@ -4616,7 +4617,9 @@ fn delegate_result(
     words: &[u8],
     out: &mut Queue<Request>,
 ) {
-    if taking::finish_result(d, task, child, status, words, out) {
+    if copy_repair::result(d, env, task, child, status, words, out)
+        || taking::finish_result(d, task, child, status, words, out)
+    {
         return;
     }
     let base = match d.change(task) {
@@ -4962,6 +4965,7 @@ fn producer_result(row: &mut ChangeRow, no_change: bool, failed: bool, words: &[
         }
         change::State::Taking { .. }
         | change::State::Producing { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
@@ -5226,7 +5230,7 @@ fn step_change(d: &mut Domain, env: &Env<Limits>, input: StepInput, out: &mut Qu
         }
         heard.released = false;
     }
-    if !heard.cancelled && taking::finish_gate(d, env, task, out) {
+    if !heard.cancelled && (copy_repair::drive(d, task, &heard, out) || taking::finish_gate(d, env, task, out)) {
         return;
     }
     let Some(row) = d.changes.get(&task) else {
@@ -5483,6 +5487,7 @@ pub(crate) fn landed_commit(state: &change::State) -> Option<skein_forge::api::C
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::NoChange { .. }
@@ -6176,6 +6181,7 @@ fn execution_due(state: &change::State, pending: &PendingStep) -> bool {
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::NoChange { .. }
@@ -6279,6 +6285,7 @@ fn result_contexts(state: &change::State) -> bool {
         change::State::First { .. }
         | change::State::Queued { .. }
         | change::State::Held { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. } => true,
         change::State::Taking { .. }
         | change::State::Producing { .. }
@@ -6363,6 +6370,7 @@ pub(crate) fn queue_ready(d: &Domain, row: &ChangeRow, l: &Limits) -> (List<chan
             | change::State::Updating { .. }
             | change::State::WaitingProducer { .. }
             | change::State::Resolving { .. }
+            | change::State::WaitingCopy { .. }
             | change::State::Repairing { .. }
             | change::State::Landing { .. }
             | change::State::NoChange { .. }
@@ -6429,6 +6437,7 @@ pub(crate) fn owns_turn(row: &ChangeRow) -> bool {
         | change::State::Queued { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::NoChange { .. }
         | change::State::Ended
@@ -6473,7 +6482,9 @@ fn finish_step(d: &mut Domain, env: &Env<Limits>, pending: PendingStep, out: &mu
     } else {
         read_session::forget(d, pending.task, out);
         crate::waits::changed(d, pending.task);
-        decide_step(d, env, pending, out);
+        if !copy_repair::readback(d, env, &pending, out) {
+            decide_step(d, env, pending, out);
+        }
     }
 }
 
@@ -7082,6 +7093,9 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
             | change::Decision::Cancel
             | change::Decision::ReplayJudgement(_)
             | change::Decision::Hold(_)) => {
+                if let change::Decision::Hold(change::Cause::Copy { .. }) = decision {
+                    copy_repair::held(d, &row, out);
+                }
                 if decision == change::Decision::Hold(change::Cause::Runner) {
                     let commit = pending.branch.expect("runner fault at the checked head");
                     let words = pending.failed.hold_words(commit, crate::change_ci::baseline(&row));
@@ -7318,6 +7332,7 @@ pub(crate) fn in_queue(state: &change::State) -> bool {
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::NoChange { .. }
@@ -7601,6 +7616,8 @@ fn change_facts(
     let updates = requires.up_to_date || temper_dir == change::TemperDir::Update;
     let window = crate::settle::window(d, row.task);
     change::Facts {
+        copy_holder: copy_repair::live_holder(d, row),
+        failed_checks: pending.failed.count(),
         release_blocked: d.task_holds.get(&row.task) == Some(&TaskHold::Blocked),
         produced_nothing: if row.change.released.is_some() { produced_nothing(row) } else { None },
         revision: row.spec_revision,
@@ -8263,6 +8280,7 @@ pub(crate) fn updating_base(state: &change::State) -> Option<skein_forge::api::C
         | change::State::First { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Landed { .. }
@@ -8333,6 +8351,7 @@ pub(crate) fn matches_held(state: &change::State) -> bool {
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Landed { .. }
@@ -8454,6 +8473,7 @@ fn forget_released_step(row: &mut ChangeRow, held: &change::State) {
             | change::State::First { .. }
             | change::State::WaitingProducer { .. }
             | change::State::Resolving { .. }
+            | change::State::WaitingCopy { .. }
             | change::State::Repairing { .. }
             | change::State::Landing { .. }
             | change::State::Landed { .. }
@@ -8537,6 +8557,7 @@ fn release_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<
         emit(out, Request::Refused { task });
         return;
     };
+    copy_repair::yes(d, &row, out);
     let before = crate::panel::ready(&row);
     let owes_readback = release_owes_readback(d, env, &row) || produced_nothing(&row).is_some();
     fence_release(d, env, &mut row, out);
@@ -8673,6 +8694,7 @@ fn no_change_words(d: &Domain, task: u64) -> Option<&[u8]> {
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Landed { .. }
@@ -9135,7 +9157,7 @@ fn continue_release_inner(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
         }
         unnamed(d, env, task, true, out);
         end_change(d, env, task, out);
-        copy_branch::released(d, task, out);
+        copy_branch::released(d, env, task, out);
         heads::free(d, env, out);
         crate::room::leave(d, crate::room::Waiter::Release(task));
         d.releases.remove(&task);
@@ -9253,6 +9275,7 @@ fn end_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Requ
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Held { .. } => unreachable!("ending reduces the change to a terminal state"),
@@ -9308,6 +9331,7 @@ fn ended_change_state(
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Ended
@@ -10168,6 +10192,7 @@ fn veto_change(
             | change::State::Updating { .. }
             | change::State::WaitingProducer { .. }
             | change::State::Resolving { .. }
+            | change::State::WaitingCopy { .. }
             | change::State::Repairing { .. }
             | change::State::Landing { .. }
             | change::State::NoChange { .. }
@@ -10200,7 +10225,11 @@ fn subscribe(d: &mut Domain, env: &Env<Limits>, subscription: Subscriber, out: &
     let task = subscription.task;
     let ci = match &subscription.topic {
         Topic::Ci { repository, head } => Some((*repository, *head)),
-        Topic::Landings { .. } | Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } => None,
+        Topic::Landings { .. }
+        | Topic::Pull { .. }
+        | Topic::Participation { .. }
+        | Topic::Findings { .. }
+        | Topic::Copy { .. } => None,
     };
     if let Some(problem) = admission::subscription_problem(d, &env.limits, &subscription) {
         match problem.failure {
@@ -10215,7 +10244,11 @@ fn subscribe(d: &mut Domain, env: &Env<Limits>, subscription: Subscriber, out: &
     d.subscriptions.insert(key, subscription.clone()).expect("preflighted subscription capacity");
     let landing = match &subscription.topic {
         Topic::Landings { .. } => true,
-        Topic::Ci { .. } | Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } => false,
+        Topic::Ci { .. }
+        | Topic::Pull { .. }
+        | Topic::Participation { .. }
+        | Topic::Findings { .. }
+        | Topic::Copy { .. } => false,
     };
     let tasks = subscription.goal_tasks.clone();
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Subscription(subscription) });
@@ -10248,7 +10281,7 @@ fn unsubscribe(d: &mut Domain, env: &Env<Limits>, task: u64, topic: Topic, out: 
                 }
             }
             Topic::Landings { .. } => crate::tiers::watch(d, env, out),
-            Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } => {}
+            Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } | Topic::Copy { .. } => {}
         }
     }
 }
@@ -10303,7 +10336,8 @@ fn ci_hint(d: &mut Domain, env: &Env<Limits>, hint: &skein_forge::api::Hint, out
             | Topic::Landings { .. }
             | Topic::Pull { .. }
             | Topic::Participation { .. }
-            | Topic::Findings { .. } => {}
+            | Topic::Findings { .. }
+            | Topic::Copy { .. } => {}
         }
     }
     if subscribed {
@@ -10669,7 +10703,11 @@ fn landing_read(
                 crate::temper_revision::landed(d, env, *repository, branch, tip);
             }
         }
-        Topic::Ci { .. } | Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } => {
+        Topic::Ci { .. }
+        | Topic::Pull { .. }
+        | Topic::Participation { .. }
+        | Topic::Findings { .. }
+        | Topic::Copy { .. } => {
             unreachable!("landing comparison belongs to a landing")
         }
     }
@@ -10855,6 +10893,7 @@ pub(crate) fn classify(d: &Domain, subscription: &Subscriber, news: &News) -> Cl
                 Some(_) => Class::Kept,
             }
         }
+        News::Copy { class, .. } => *class,
         News::Ci { .. } | News::Changed { .. } | News::Red(_) => Class::Wakes,
     }
 }
@@ -11328,7 +11367,8 @@ pub(super) fn restored(
             | Topic::Landings { .. }
             | Topic::Pull { .. }
             | Topic::Participation { .. }
-            | Topic::Findings { .. } => {}
+            | Topic::Findings { .. }
+            | Topic::Copy { .. } => {}
         }
     }
     d.rebuild_settings();
@@ -11413,7 +11453,8 @@ fn read_afresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
             | Topic::Landings { .. }
             | Topic::Pull { .. }
             | Topic::Participation { .. }
-            | Topic::Findings { .. } => {}
+            | Topic::Findings { .. }
+            | Topic::Copy { .. } => {}
         }
     }
     let mut changes = List::with_capacity(env.limits.changes);
@@ -11586,7 +11627,7 @@ pub(crate) fn erase_removed_repositories(
         }
         for ((_, topic), _) in &d.subscriptions {
             let provider = match topic {
-                Topic::Findings { .. } => continue,
+                Topic::Findings { .. } | Topic::Copy { .. } => continue,
                 Topic::Landings { repository, .. }
                 | Topic::Ci { repository, .. }
                 | Topic::Pull { repository, .. }
@@ -12050,7 +12091,7 @@ impl Domain {
             RecordKind::Subscription => {
                 for (key, _) in &self.subscriptions {
                     let repository = match &key.1 {
-                        Topic::Findings { .. } => {
+                        Topic::Findings { .. } | Topic::Copy { .. } => {
                             if need.task(key.0, None) {
                                 return Key::Subscription { task: key.0, topic: key.1.clone() };
                             }

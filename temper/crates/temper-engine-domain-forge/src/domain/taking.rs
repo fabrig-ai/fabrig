@@ -69,9 +69,9 @@ pub(super) fn finish_result(
     row.delegate_status = status;
     match status {
         change::Status::Passed => match crate::jobs::finished(words) {
-            crate::jobs::Finish::Passed => {}
+            crate::jobs::Finish::Passed(None) => {}
             crate::jobs::Finish::Refused(line) => row.ending = Some(crate::Ending::Failed { line }),
-            crate::jobs::Finish::Invalid => {
+            crate::jobs::Finish::Passed(Some(_)) | crate::jobs::Finish::Stale | crate::jobs::Finish::Invalid => {
                 row.delegate_status = change::Status::Failed;
                 row.producer_failure = Some(Box::from(b"finish check returned an invalid answer".as_slice()));
             }
@@ -84,6 +84,17 @@ pub(super) fn finish_result(
         change::Status::Unknown | change::Status::Pending => {}
     }
     let saved = row.clone();
+    if let Some(crate::Ending::Failed { line }) = &saved.ending
+        && let Some(holder) = super::handed_holder(d, &saved)
+    {
+        super::copy_repair::news(
+            d,
+            holder,
+            crate::Class::Kept,
+            &skein_lib::bytes::concat(&[b"Finish job refused: ", line]),
+            out,
+        );
+    }
     save_change(d, out, saved);
     emit(out, Request::WakeProcedure { task });
     true

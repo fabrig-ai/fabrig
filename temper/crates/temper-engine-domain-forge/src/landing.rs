@@ -1012,6 +1012,7 @@ fn joinable(d: &Domain, project: u32, task: u64) -> bool {
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Queued { .. }
@@ -2051,6 +2052,7 @@ fn advance(
                                 | change::State::Updating { .. }
                                 | change::State::WaitingProducer { .. }
                                 | change::State::Resolving { .. }
+                                | change::State::WaitingCopy { .. }
                                 | change::State::Repairing { .. }
                                 | change::State::Landing { .. }
                                 | change::State::NoChange { .. }

@@ -590,6 +590,11 @@ fn land_words(why: &w::LandRefused, out: &mut Text) {
             named_number(out, b"offer ", offer);
             out.put(b" has landed");
         }
+        w::LandRefusal::HeadMoved(value) => {
+            named_number(out, b"offer ", offer);
+            named_number(out, b" is superseded: change ", value.change);
+            out.put(b" moved");
+        }
         w::LandRefusal::Busy(value) => {
             named_number(out, b"task ", why.task);
             named_number(out, b"'s change ", value.change);

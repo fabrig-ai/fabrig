@@ -109,6 +109,32 @@ impl Domain {
         true
     }
 
+    /// Accept a repair without creating a second change or reserving a second budget.
+    #[expect(clippy::too_many_arguments, reason = "one keyed answer contains the selected offer and live change")]
+    pub fn repair_opening(
+        &mut self,
+        env: &Env<Limits>,
+        request: Token,
+        token: Token,
+        retention: Duration,
+        offer: &crate::HandedOffer,
+        task: u64,
+        out: &mut Queue<Request>,
+    ) {
+        if !self.opening(env, request, token, retention, None, out) {
+            return;
+        }
+        let outcome = match super::domain::copy_repair::validate(self, offer, task) {
+            Ok(update) => {
+                super::domain::copy_repair::accept(self, env, task, update, out);
+                ApplicationOutcome::OfferLanding { task }
+            }
+            Err(reason) => ApplicationOutcome::LandRefused { task: offer.holder, offer: offer.offer.number, reason },
+        };
+        let pending = self.application.pending.remove(&request).expect("reserved repair answer");
+        finish(self, env, request, pending, outcome, out);
+    }
+
     #[must_use]
     pub fn opening_offer(&self, request: Token) -> Option<&crate::HandedOffer> {
         match self.application.pending.get(&request)?.opening.as_ref()? {

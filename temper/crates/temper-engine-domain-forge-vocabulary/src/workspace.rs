@@ -53,6 +53,8 @@ pub struct ForgeRepository {
     pub owner: Box<[u8]>,
     pub start: ForgeStart,
     pub push: Option<Box<[u8]>>,
+    /// Lease for a job pushing a pinned commit rather than a branch checkout.
+    pub expected: Option<skein_forge::api::Commit>,
     pub landing: Option<Box<[u8]>>,
     /// This task's own checked delivery (temper/docs/design/protocol/channel.md, 4).
     pub delivered: Option<skein_forge::api::Commit>,

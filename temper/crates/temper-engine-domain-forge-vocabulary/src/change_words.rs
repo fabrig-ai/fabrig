@@ -109,6 +109,7 @@ pub fn verification_words(
         | forge_change::State::WaitingProducer { .. }
         | forge_change::State::Resolving { .. }
         | forge_change::State::Repairing { .. }
+        | forge_change::State::WaitingCopy { .. }
         | forge_change::State::Landing { .. }
         | forge_change::State::Landed { .. }
         | forge_change::State::Red { .. }
@@ -193,6 +194,7 @@ pub fn news_words(news: &forge::News, limit: u32) -> Box<[u8]> {
             append_hex(&mut out, &number.to_be_bytes());
             append(&mut out, b" changed");
         }
+        forge::News::Copy { words, .. } => append(&mut out, words),
         forge::News::Red(red) => return forge::red_news_words(red, limit),
     }
     out.into_boxed()

@@ -304,7 +304,7 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
                 | Topic::Participation { repository, .. } => {
                     repositories.push(repository).expect("uncapped");
                 }
-                Topic::Findings { .. } => {}
+                Topic::Findings { .. } | Topic::Copy { .. } => {}
             }
             RecordKind::Subscription
         }

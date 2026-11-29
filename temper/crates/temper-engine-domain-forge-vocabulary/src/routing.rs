@@ -115,7 +115,7 @@ pub fn append(out: &mut List<u8>, bytes: &[u8]) {
 
 pub fn topic_name(topic: &forge::Topic, limits: &forge::Limits) -> Option<forge::Name> {
     let (repository, what) = match topic {
-        forge::Topic::Findings { .. } => return None,
+        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } => return None,
         forge::Topic::Landings { repository, branch } => {
             let mut parts = List::with_capacity(limits.name_bytes);
             let mut start = 0;
@@ -437,6 +437,7 @@ pub fn workspace_repository(
         delivered: item.delivered,
         pin: if push.is_some() { item.pin } else { None },
         push,
+        expected: None,
         // The repository's git identity, from configuration (D10).
         identity: item.credential?,
     })

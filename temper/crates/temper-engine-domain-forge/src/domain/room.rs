@@ -26,6 +26,7 @@ impl Domain {
             | change::State::Updating { .. }
             | change::State::WaitingProducer { .. }
             | change::State::Resolving { .. }
+            | change::State::WaitingCopy { .. }
             | change::State::Repairing { .. }
             | change::State::Landing { .. }
             | change::State::Landed { .. }
@@ -61,6 +62,7 @@ impl Domain {
             | change::State::Updating { .. }
             | change::State::WaitingProducer { .. }
             | change::State::Resolving { .. }
+            | change::State::WaitingCopy { .. }
             | change::State::Repairing { .. }
             | change::State::Landing { .. }
             | change::State::Held { .. } => return false,

@@ -4233,6 +4233,9 @@ pub fn land_refusal_to_record(value: &temper_engine_domain_forge_vocabulary::Lan
         temper_engine_domain_forge_vocabulary::LandRefusal::Busy { change: field_000000 } => crate::v25::LandRefusal::Busy(crate::v25::CopyBusy {
             change: *field_000000
         }),
+        temper_engine_domain_forge_vocabulary::LandRefusal::HeadMoved { change: field_000000 } => crate::v25::LandRefusal::HeadMoved(crate::v25::CopyBusy {
+            change: *field_000000
+        }),
     }
 }
 
@@ -4259,6 +4262,12 @@ pub fn land_refusal_to_domain(record: crate::v25::LandRefusal) -> temper_engine_
         crate::v25::LandRefusal::Busy(held) => {
             let crate::v25::CopyBusy { change: field_000000 } = held;
             temper_engine_domain_forge_vocabulary::LandRefusal::Busy {
+                change: field_000000
+            }
+        },
+        crate::v25::LandRefusal::HeadMoved(held) => {
+            let crate::v25::CopyBusy { change: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::LandRefusal::HeadMoved {
                 change: field_000000
             }
         },
@@ -10194,6 +10203,9 @@ pub fn topic_to_record(value: &temper_engine_domain_forge_vocabulary::Topic) -> 
         temper_engine_domain_forge_vocabulary::Topic::Findings { project: field_000000 } => crate::v25::Topic::Findings(crate::v25::FindingsTopic {
             project: *field_000000
         }),
+        temper_engine_domain_forge_vocabulary::Topic::Copy { holder: field_000000 } => crate::v25::Topic::Copy(crate::v25::CopyTopic {
+            holder: *field_000000
+        }),
     }
 }
 
@@ -10232,6 +10244,12 @@ pub fn topic_to_domain(record: crate::v25::Topic) -> temper_engine_domain_forge_
             let crate::v25::FindingsTopic { project: field_000000 } = held;
             temper_engine_domain_forge_vocabulary::Topic::Findings {
                 project: field_000000
+            }
+        },
+        crate::v25::Topic::Copy(held) => {
+            let crate::v25::CopyTopic { holder: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::Topic::Copy {
+                holder: field_000000
             }
         },
     }
@@ -11002,6 +11020,34 @@ pub fn ci_recheck_to_domain(record: crate::v25::CiRecheck) -> temper_engine_doma
             None => None,
         },
         semantic: field_000002
+    }
+}
+
+#[must_use]
+pub fn copy_update_to_record(value: &temper_engine_domain_forge_vocabulary::CopyUpdate) -> crate::v25::CopyUpdate {
+    let temper_engine_domain_forge_vocabulary::CopyUpdate { holder: field_000000, number: field_000001, head: field_000002, commit: field_000003, base: field_000004, hook: field_000005, readback: field_000006 } = value;
+    crate::v25::CopyUpdate {
+        holder: *field_000000,
+        number: *field_000001,
+        head: *field_000002,
+        commit: *field_000003,
+        base: *field_000004,
+        hook: *field_000005,
+        readback: *field_000006
+    }
+}
+
+#[must_use]
+pub fn copy_update_to_domain(record: crate::v25::CopyUpdate) -> temper_engine_domain_forge_vocabulary::CopyUpdate {
+    let crate::v25::CopyUpdate { holder: field_000000, number: field_000001, head: field_000002, commit: field_000003, base: field_000004, hook: field_000005, readback: field_000006 } = record;
+    temper_engine_domain_forge_vocabulary::CopyUpdate {
+        holder: field_000000,
+        number: field_000001,
+        head: field_000002,
+        commit: field_000003,
+        base: field_000004,
+        hook: field_000005,
+        readback: field_000006
     }
 }
 

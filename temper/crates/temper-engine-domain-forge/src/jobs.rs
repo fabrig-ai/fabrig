@@ -78,8 +78,8 @@ fn encode(spec: &v1::JobSpec, bound: u32) -> Option<Box<[u8]>> {
 
 /// Check the offered commit without a push (temper/docs/design/domain/copies/offers.md, 4).
 #[must_use]
-pub fn finish(bound: u32, result: u32) -> Option<Box<[u8]>> {
-    let request = v1::FinishRequest { hook: true, push: false }.encode(&v1::CEILINGS).ok()?;
+pub fn finish(bound: u32, result: u32, hook: bool, push: bool) -> Option<Box<[u8]>> {
+    let request = v1::FinishRequest { hook, push }.encode(&v1::CEILINGS).ok()?;
     encode(
         &v1::JobSpec {
             command: Box::from(b".temper/hooks/finish".as_slice()),
@@ -95,8 +95,9 @@ pub fn finish(bound: u32, result: u32) -> Option<Box<[u8]>> {
 }
 
 pub(crate) enum Finish {
-    Passed,
+    Passed(Option<Commit>),
     Refused(Box<[u8]>),
+    Stale,
     Invalid,
 }
 
@@ -109,7 +110,7 @@ pub(crate) fn finished(bytes: &[u8]) -> Finish {
         return Finish::Invalid;
     }
     match record {
-        v1::FinishAnswer::Passed(passed) if passed.commit.is_none() => Finish::Passed,
+        v1::FinishAnswer::Passed(passed) => Finish::Passed(passed.commit),
         v1::FinishAnswer::Refused(why) => Finish::Refused(why.output),
         v1::FinishAnswer::Changed(files) => {
             let mut words = List::uncapped();
@@ -120,6 +121,6 @@ pub(crate) fn finished(bytes: &[u8]) -> Finish {
             }
             Finish::Refused(words.into_boxed())
         }
-        v1::FinishAnswer::Passed(_) | v1::FinishAnswer::Stale => Finish::Invalid,
+        v1::FinishAnswer::Stale => Finish::Stale,
     }
 }

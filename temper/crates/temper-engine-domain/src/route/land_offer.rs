@@ -36,10 +36,25 @@ pub(super) fn admitted(
         }
         return;
     }
-    let member = prepare(domain, env, person, call);
+    let selected = select(domain, env, person, call);
     let mut out = Queue::uncapped();
     let judge = crate::translate::environment_forge(env);
     let Admission { request, token, retention } = admission;
+    if let Ok(offer) = &selected
+        && let Some(repair) = offer.offer.repairs
+        && let Some(copy) = domain.forge.copy(call.task)
+        && let Some(linked) = copy.change
+        && linked.task == repair.change
+        && !linked.landed
+    {
+        domain.forge.repair_opening(&judge, request, token, retention, offer, linked.task, &mut out);
+        forge_route::outputs(domain, env, decision, &mut out);
+        return;
+    }
+    let member = match selected {
+        Ok(offer) => prepare(domain, env, person, call, offer),
+        Err(why) => Err(refused(call, why)),
+    };
     match member {
         Ok((member, offer)) => {
             if domain.forge.offer_opening(&judge, request, token, retention, offer, &mut out) {
@@ -131,11 +146,8 @@ fn prepare(
     env: &Env<Limits>,
     person: u64,
     call: forge::LandOffer,
+    offer: forge::HandedOffer,
 ) -> Result<(people::Member, forge::HandedOffer), forge::ApplicationOutcome> {
-    let offer = match select(domain, env, person, call) {
-        Ok(offer) => offer,
-        Err(why) => return Err(refused(call, why)),
-    };
     let core_error = forge::ApplicationOutcome::CoreRefused(people::Refusal::Unknown);
     let holder = domain.tasks().task(call.task).ok_or(core_error.clone())?;
     let repository = domain.forge.repository_tag(call.project, offer.repository).ok_or(core_error.clone())?;
@@ -220,7 +232,10 @@ fn select(
     if let Some(change) = copy.change
         && !change.landed
     {
-        return Err(No::Busy { change: change.task });
+        match offer.repairs {
+            Some(repair) if repair.change == change.task => {}
+            Some(_) | None => return Err(No::Busy { change: change.task }),
+        }
     }
     Ok(forge::HandedOffer { holder: call.task, repository: copy.repository, offer: offer.clone() })
 }
@@ -266,6 +281,7 @@ mod tests {
                 row.change = Some(CopyChange { task: 88, offer: 1, commit: Some([3; 32]), landed: false, onto: None });
             }
             domain.forge.restore_begin(env.wall);
+            domain.forge.restore_begin(env.wall);
             forge::step(
                 &mut domain.forge,
                 &env.with(env.limits.forge),
@@ -274,8 +290,45 @@ mod tests {
             );
         }
         let call = forge::LandOffer { project, task, offer: ask, budget: forge::OpenBudget::AsAllowed };
-        let Err(outcome) = prepare(&domain, &env, person, call) else { panic!("made a member") };
-        assert_eq!(outcome, refused(call, why));
+        let Err(reason) = select(&domain, &env, person, call) else { panic!("selected an offer") };
+        assert_eq!(reason, why);
+    }
+
+    #[test]
+    fn a_repair_of_the_live_change_passes_the_busy_check() {
+        let change = 88;
+        for (repairing, wanted) in [(change, Ok(change)), (89, Err(Why::Busy { change }))] {
+            let executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
+            let (mut domain, env, _) = crate::tests::live_task(None, executor);
+            let task = crate::tests::make_task(&mut domain, &env, None, executor, tasks::Party::Person(1));
+            let project = domain.tasks().task(task).unwrap().project;
+            let repairs = forge::CopyRepair { change: repairing, head: [4; 32] };
+            let mut row = forge::CopyRecord::new(task, 1, [1; 32]);
+            row.change = Some(CopyChange { task: change, offer: 1, commit: Some([4; 32]), landed: false, onto: None });
+            row.offer = Some(forge::CopyOffer {
+                number: 2,
+                commit: [5; 32],
+                base: [1; 32],
+                finish: forge::FinishHook::None,
+                title: Box::new([]),
+                body: Box::new([]),
+                repairs: Some(repairs),
+                state: State::Standing,
+            });
+            domain.forge.restore_begin(env.wall);
+            forge::step(
+                &mut domain.forge,
+                &env.with(env.limits.forge),
+                forge::Event::Restore { record: forge::Stored::Copy(row) },
+                &mut Queue::uncapped(),
+            );
+            let call = forge::LandOffer { project, task, offer: 2, budget: forge::OpenBudget::AsAllowed };
+            let selected = match select(&domain, &env, 1, call) {
+                Ok(offer) => Ok(offer.offer.repairs.unwrap().change),
+                Err(why) => Err(why),
+            };
+            assert_eq!(selected, wanted);
+        }
     }
 
     #[test]
