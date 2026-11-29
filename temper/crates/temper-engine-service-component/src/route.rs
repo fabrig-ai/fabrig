@@ -442,7 +442,7 @@ fn host_request(engine: &mut Engine, request: root::HostRequest) {
             let answer = match crate::translate::ask(&bytes, limits) {
                 Some(ask) => {
                     let answer = match ask {
-                        root::wire::Ask::Admit { tag, branch, expected, commit } => {
+                        root::wire::Ask::Admit { tag, branch, expected, commit, copy } => {
                             let asking = root::wire::Asking { channel, run, attempt, number };
                             engine.events.push(root::Event::Worker(root::WorkerInput::Admit {
                                 asking,
@@ -450,6 +450,7 @@ fn host_request(engine: &mut Engine, request: root::HostRequest) {
                                 branch,
                                 expected,
                                 commit,
+                                copy,
                             }));
                             return;
                         }

@@ -418,9 +418,12 @@ pub fn workspace_repository(
         forge::items::Start::Branch(branch) => ForgeStart::Branch(branch),
         forge::items::Start::Saved(branch) => ForgeStart::Saved(branch),
         forge::items::Start::Merge { branch, base } => ForgeStart::Merge { branch, base },
+        forge::items::Start::Replay { branch, from, onto } => ForgeStart::Replay { branch, from, onto },
         forge::items::Start::Merged { branch, heads } => ForgeStart::Merged { branch, heads },
     };
+    let copy = if push.is_some() { item.copy } else { None };
     Some(ForgeRepository {
+        copy,
         prefixes: Box::new([]),
         delivers: item.delivers && push.is_some(),
         save: if push.is_some() { Some(save) } else { None },

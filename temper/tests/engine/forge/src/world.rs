@@ -1652,6 +1652,29 @@ impl World {
         self.take_top();
     }
 
+    /// Admit the sealed copy/offer facts through the same decision as a worker push.
+    pub fn admit_copy_push(
+        &mut self,
+        name: &top::Name,
+        attempt: (u64, u64),
+        expected: u64,
+        commit: u64,
+        facts: top::CopyPush,
+    ) {
+        self.top
+            .admit_worker_push(
+                &self.env,
+                name,
+                Some(translate::commit(expected)),
+                translate::commit(commit),
+                top::Sender::Attempt { task: attempt.0, attempt: attempt.1 },
+                facts,
+                &mut self.top_out,
+            )
+            .expect("copy push admitted");
+        self.take_top();
+    }
+
     /// Unlike an outside move, this delivery belongs to a scripted attempt.
     pub fn push_attempt(
         &mut self,

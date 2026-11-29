@@ -985,6 +985,7 @@ fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
         .insert(
             payload,
             crate::Parts {
+                copy: None,
                 saved: None,
                 pushed: Box::new([forge::Pushed { tag: forge::tag(3, 1), commit: SHA1, checked: true }]),
                 preparation: None,
@@ -2883,6 +2884,7 @@ fn a_record_judged_hold_names_the_deciding_read_and_its_nearest_write() {
                 head: Some(expected),
                 next: 4,
                 entries: Box::new([forge::Written {
+                    copy: None,
                     order: 3,
                     operation: forge::writes::Operation::Push { before: Some(found), after: expected },
                     sender: forge::Sender::Attempt { task: 412, attempt: 2 },

@@ -2285,7 +2285,7 @@ impl World {
         expected: Option<u64>,
         commit: u64,
     ) -> Option<worker_wire::Answer> {
-        let (number, event) = self.protocol.admit(
+        self.ask_admission(
             attempt,
             worker_wire::Admit {
                 offer: None,
@@ -2295,7 +2295,16 @@ impl World {
                 expected: expected.map(translate::commit),
                 commit: translate::commit(commit),
             },
-        );
+        )
+    }
+
+    pub fn ask_admission(
+        &mut self,
+        attempt: (Token, u64, u64),
+        ask: worker_wire::Admit,
+    ) -> Option<worker_wire::Answer> {
+        let branch = ask.branch.clone();
+        let (number, event) = self.protocol.admit(attempt, ask);
         self.send(event);
         for _ in 0..STEPS {
             if let Some(answer) = self.push_answers.remove(&number) {

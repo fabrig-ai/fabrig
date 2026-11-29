@@ -83,7 +83,22 @@ record HeadBeside = d::HeadBeside
 record Hold = d::Hold { design_writers slice }
 record Names by hand
 enum LimitSet = d::LimitSet { design_writers tuple }
-record CopyRecord = d::CopyRecord
+record CopyFiles { files slice }
+record CopyDiagnostic = d::CopyDiagnostic
+enum CopyPushReason = d::CopyPushReason
+record CopyPushFailure = d::CopyPushFailure
+record CopySavedCommit
+enum CopyLanding = d::CopyLanding { explained tuple }
+record CopySave = d::CopySave { at via s::wall }
+enum FinishHook = d::FinishHook
+record CopyRepair = d::CopyRepair
+enum CopyOfferState = d::CopyOfferState
+record CopyOffer = d::CopyOffer
+record CopyChange = d::CopyChange
+record CopyReplay
+enum CopyDue = d::CopyDue
+record CopyTurn = d::CopyTurn
+record CopyRecord = d::CopyRecord { conflicts slice, asks slice }
 record LimitHold = d::LimitHold { at via s::wall }
 record LandingsTopic
 record CiTopic
@@ -681,7 +696,10 @@ record WriteAttempt
 record WriteEntry
 enum WriteSender = wr::Sender
 enum WriteState = wr::WriteState
-record Written = wr::Written
+record OfferFacts = d::OfferFacts
+record CopyWriteOffer
+enum CopyWrite = d::CopyWrite
+record Written = wr::Written { copy boxed }
 record Writes = wr::Writes { entries slice }
 record DotTemperFile = d::DotTemperFile
 record DotTemperRefusal = d::DotTemperRefusal

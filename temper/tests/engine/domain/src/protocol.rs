@@ -133,7 +133,7 @@ pub fn failed_preparation(channel: Token, task: u64, attempt: u64, preparation: 
         model: None,
     };
     let answer = host::RunAnswer { read: None, refused: Box::new([]), turns: 0, spent: 1, ending };
-    let parts = engine::Parts { saved: None, pushed: Box::new([]), preparation: Some(preparation) };
+    let parts = engine::Parts { copy: None, saved: None, pushed: Box::new([]), preparation: Some(preparation) };
     up(channel, host::LinkUp::Answer { run: Token::new(task), attempt: Token::new(attempt), answer }, parts)
 }
 
@@ -175,12 +175,12 @@ fn link(channel: Token, link: engine::Link) -> engine::Event {
 /// The protocol decodes the ask the fleet let through.
 #[must_use]
 pub fn push_ask(asking: engine::wire::Asking, bytes: &[u8]) -> Option<engine::Event> {
-    let engine::wire::Ask::Admit { tag, branch, expected, commit } =
+    let engine::wire::Ask::Admit { tag, branch, expected, commit, copy } =
         temper_engine_service_vocabulary::translate::ask(bytes, &temper_protocol_worker_wire::v1::CEILINGS)?
     else {
         return None;
     };
-    Some(engine::Event::Worker(engine::WorkerInput::Admit { asking, tag, branch, expected, commit }))
+    Some(engine::Event::Worker(engine::WorkerInput::Admit { asking, tag, branch, expected, commit, copy }))
 }
 
 type DecodeAnswer = (bool, Box<[u8]>);

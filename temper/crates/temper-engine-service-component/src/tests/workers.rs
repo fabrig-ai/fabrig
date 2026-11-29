@@ -660,7 +660,7 @@ fn the_roots_facts_are_drained_and_counted_after_each_step() {
         channel: Token::new(7),
         link: root::Link::Up {
             up,
-            parts: root::Parts { saved: None, pushed: Box::new([]), preparation: Some(preparation) },
+            parts: root::Parts { copy: None, saved: None, pushed: Box::new([]), preparation: Some(preparation) },
         },
     }));
     fixtures::settle_root(&mut service, &mut skein_lib::Queue::uncapped());

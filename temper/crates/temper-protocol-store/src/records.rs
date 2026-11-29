@@ -111,7 +111,9 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
         d::Stored::Repository(value) => w::Value::Repository(names::encode_adopted(value)),
         d::Stored::Hold(value) => w::Value::Hold(names::encode_hold(value)),
         d::Stored::LimitHold(row) => w::Value::LimitHold(limit_holds::encode(row)),
-        d::Stored::Copy(row) => w::Value::Copy(crate::generated::store::copy_record_to_record(row)),
+        d::Stored::Copy(row) => {
+            w::Value::Copy(crate::generated::store::copy_record_to_record(row).expect("bounded copy row"))
+        }
         d::Stored::Names { task, resources } => w::Value::Names(topics::encode_names(*task, resources)),
         d::Stored::Subscription(value) => w::Value::Subscription(topics::encode_subscriber(value)),
         d::Stored::BranchHead(value) => w::Value::BranchHead(topics::encode_branch_head(value)),

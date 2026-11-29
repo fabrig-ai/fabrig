@@ -1053,6 +1053,7 @@ fn a_taskless_turn_waits_for_its_confirmed_merge_to_show_on_the_train() {
             head: Some(translate::commit(prefixes[1])),
             next: 2,
             entries: Box::new([Written {
+                copy: None,
                 order: 1,
                 sender: Sender::Entry { task: crate::reconcile::UNMADE, entry: 1 },
                 state: WriteState::Confirmed,

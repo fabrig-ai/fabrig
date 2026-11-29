@@ -148,7 +148,12 @@ fn parts_within(parts: &Parts, limits: &crate::Limits) -> bool {
         Some(tags) => tags.len() <= skein_lib::usize_of(limits.tasks.saved_resources),
         None => true,
     };
-    saved && parts.pushed.len() <= skein_lib::usize_of(limits.forge.resources_per_task)
+    let repositories = skein_lib::usize_of(limits.forge.resources_per_task);
+    let copy = match &parts.copy {
+        Some(work) => work.saved.len() <= repositories && work.replayed.len() <= repositories,
+        None => true,
+    };
+    saved && parts.pushed.len() <= repositories && copy
 }
 
 /// Interpret worker endings with forge parts and the change's failed-review policy.
@@ -401,7 +406,13 @@ fn decorate_answer(domain: &mut Domain, event: &mut core::Event) {
     };
     let (task, attempt) = (run.raw(), attempt.raw());
     let parts = domain.answer_parts.get(payload).expect("worker answer has temper parts").clone();
-    let Parts { saved, pushed, preparation } = if parts_within(&parts, &domain.limits) { parts } else { Parts::none() };
+    let Parts { saved, pushed, preparation, copy } =
+        if parts_within(&parts, &domain.limits) { parts } else { Parts::none() };
+    if domain.forge.copy(task).is_some()
+        && let Some(work) = copy
+    {
+        domain.work.push(Work::Forge(forge::Event::CopyAnswered { task, attempt, work }));
+    }
     if let Some(crate::Preparation::Conflicted { tag, head }) = &preparation {
         domain.work.push(Work::Forge(temper_engine_domain_forge::Event::StartConflicted {
             child: task,

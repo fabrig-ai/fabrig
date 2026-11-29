@@ -200,6 +200,11 @@ impl Workspace {
                 }
                 checkout::Start::Merged { branch: branch.clone(), heads: commits.into_boxed() }
             }
+            engine::ForgeStart::Replay { branch, from, onto } => checkout::Start::Replay {
+                branch: branch.clone(),
+                from: checkout::git::Commit::new(*from),
+                onto: checkout::git::Commit::new(*onto),
+            },
             engine::ForgeStart::Merge { branch, base } => {
                 checkout::Start::Merge { branch: branch.clone(), base: checkout::git::Commit::new(*base) }
             }
@@ -252,9 +257,15 @@ impl Workspace {
         let checkout::Outcome::Pushed { landings } = outcome else { panic!("write admitted") };
         let [checkout::Landing::Landed { commit }] = landings.as_ref() else { panic!("file is pushed: {landings:?}") };
         let parts = if unfinished {
-            engine::Parts { saved: Some(Box::new([repository.tag])), pushed: Box::new([]), preparation: None }
+            engine::Parts {
+                copy: None,
+                saved: Some(Box::new([repository.tag])),
+                pushed: Box::new([]),
+                preparation: None,
+            }
         } else {
             engine::Parts {
+                copy: None,
                 saved: None,
                 pushed: Box::new([forge_top::Pushed { tag: repository.tag, commit: commit.raw(), checked: true }]),
                 preparation: None,

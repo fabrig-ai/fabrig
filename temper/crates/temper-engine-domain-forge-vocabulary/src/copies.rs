@@ -1,0 +1,183 @@
+//! A holder's durable copy, its latest offer and the facts of a turn (temper/docs/design/domain/copies/contracts.md, 3).
+use alloc::boxed::Box;
+use skein_forge::api::Commit;
+use skein_lib::Wall;
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyRecord {
+    pub task: u64,
+    pub repository: u64,
+    pub base: Commit,
+    pub copy_head: Commit,
+    pub offer_head: Commit,
+    pub saved: Option<CopySave>,
+    pub next_offer: u32,
+    pub offer: Option<CopyOffer>,
+    pub change: Option<CopyChange>,
+    pub due: Option<CopyDue>,
+    pub conflicts: Box<[Box<[u8]>]>,
+    pub asks: Box<[u64]>,
+    pub saves_after: u32,
+    pub turn: Option<CopyTurn>,
+}
+
+impl CopyRecord {
+    #[must_use]
+    pub fn new(task: u64, repository: u64, base: Commit) -> Self {
+        Self {
+            task,
+            repository,
+            base,
+            copy_head: base,
+            offer_head: base,
+            saved: None,
+            next_offer: 1,
+            offer: None,
+            change: None,
+            due: None,
+            conflicts: Box::new([]),
+            asks: Box::new([]),
+            saves_after: 0,
+            turn: None,
+        }
+    }
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopySave {
+    pub at: Wall,
+    pub outcome: CopyLanding,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum CopyLanding {
+    Conflicted { files: Box<[Box<[u8]>]> },
+    Explained(CopyPushFailure),
+    Landed { commit: Commit },
+    Moved,
+    Failed,
+    Refused,
+    Unchanged,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyPushFailure {
+    pub repository: Option<u32>,
+    pub reason: CopyPushReason,
+    pub diagnostic: CopyDiagnostic,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum CopyPushReason {
+    MissingRepository,
+    MissingBranch,
+    MissingCommit,
+    Refused,
+    Unreachable,
+    Broken,
+    TimedOut,
+    Cancelled,
+    Unavailable,
+    Busy,
+    TooLarge,
+    Nothing,
+    Unknown,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyDiagnostic {
+    pub output: Box<[u8]>,
+    pub cut: u64,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum FinishHook {
+    Same,
+    Other,
+    None,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OfferFacts {
+    pub title: Box<[u8]>,
+    pub body: Box<[u8]>,
+    pub finish: FinishHook,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyOffer {
+    pub number: u32,
+    pub commit: Commit,
+    pub base: Commit,
+    pub finish: FinishHook,
+    pub title: Box<[u8]>,
+    pub body: Box<[u8]>,
+    pub repairs: Option<CopyRepair>,
+    pub state: CopyOfferState,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum CopyOfferState {
+    Standing,
+    Superseded,
+    Landed,
+    Retired,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct CopyRepair {
+    pub change: u64,
+    pub head: Commit,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct CopyChange {
+    pub task: u64,
+    pub offer: u32,
+    pub landed: bool,
+    pub onto: Option<Commit>,
+    pub commit: Option<Commit>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum CopyDue {
+    Replay { from: Commit, onto: Commit },
+    Repair { change: u64, head: Commit },
+}
+
+/// Start selected for the writer, independent of subsequent changes to `due`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct CopyTurn {
+    pub attempt: u64,
+    pub start: Option<CopyDue>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum CopyWrite {
+    Offer { base: Commit, facts: OfferFacts, repairs: Option<CopyRepair> },
+    Rewind { from: Commit, onto: Commit },
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct CopyPush {
+    pub offer: Option<OfferFacts>,
+    pub rewind: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopySaved {
+    pub tag: u64,
+    pub outcome: CopyLanding,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyReplayed {
+    pub tag: u64,
+    pub conflicts: Box<[Box<[u8]>]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct CopyWork {
+    pub saved: Box<[CopySaved]>,
+    pub replayed: Box<[CopyReplayed]>,
+}

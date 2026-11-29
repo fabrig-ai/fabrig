@@ -1224,7 +1224,13 @@ pub(crate) fn run_workspace(
     for repository in &selected {
         let saved = saved.contains(&forge::tag(repository.provider.forge, repository.provider.repository));
         let run_branch = tree_branch(repository, root, b'r', context.task, None, env.limits.forge.name_bytes)?;
-        let save = tree_branch(repository, root, b's', context.task, None, env.limits.forge.name_bytes)?;
+        let save = if let Some(copy) = domain.forge.copy(context.task)
+            && copy.repository == forge::tag(repository.provider.forge, repository.provider.repository)
+        {
+            tree_branch(repository, root, b'p', context.task, None, env.limits.forge.name_bytes)?
+        } else {
+            tree_branch(repository, root, b's', context.task, None, env.limits.forge.name_bytes)?
+        };
         let saved_branch = if saved { Some(save.clone()) } else { None };
         let mut seed = forge::items::Seed {
             project: context.project,
@@ -1273,27 +1279,17 @@ pub(crate) fn run_workspace(
             };
             let held = match holder {
                 Some(owner) => {
-                    if domain.engine.core().tasks.holder(&hub_name(
-                        domain.config.forge_connector,
-                        &name,
-                        &env.limits.tasks,
-                    )?) != Some(owner)
-                    {
+                    if workspace_holder(domain, &env.limits, &name) != Some(owner) {
                         return None;
                     }
-                    Some(authority::Writer::Ancestor)
+                    Some(if item.copy.is_some() { authority::Writer::Task } else { authority::Writer::Ancestor })
                 }
                 None if !item.delivers && unheld_run_branch(domain, &env.limits, root, context.task, repository)? => {
                     push = None;
                     None
                 }
                 None => {
-                    if domain.engine.core().tasks.holder(&hub_name(
-                        domain.config.forge_connector,
-                        &name,
-                        &env.limits.tasks,
-                    )?) != Some(context.task)
-                    {
+                    if workspace_holder(domain, &env.limits, &name) != Some(context.task) {
                         return None;
                     }
                     if let Some(existing) = domain.forge.hold(&name) {
@@ -1328,6 +1324,35 @@ pub(crate) fn run_workspace(
                     names.push(name).ok()?;
                 }
             }
+        }
+        if let Some(copy) = &item.copy {
+            if push.is_none() || !may_push(domain, env, context, repository, &copy.offer) {
+                return None;
+            }
+            let name = forge::Name {
+                forge: repository.provider.forge,
+                repository: repository.provider.repository,
+                what: branch_what(&copy.offer, env.limits.forge.name_bytes)?,
+            };
+            if workspace_holder(domain, &env.limits, &name) != Some(context.task) {
+                return None;
+            }
+            writes
+                .push(authority::Write {
+                    effect: authority::Effect {
+                        connector: domain.config.forge_connector,
+                        kind: 2,
+                        name: resource_name(repository, &name.what, env.limits.authority.segments)?,
+                        state: [0; 32],
+                        price: None,
+                        access: effect_access(repository, &name.what, 2),
+                        additional: Box::new([]),
+                        guards: Box::new([]),
+                    },
+                    held: authority::Writer::Task,
+                })
+                .ok()?;
+            names.push(name).ok()?;
         }
         repositories.push(workspace_repository(item, push, save)?).ok()?;
     }
@@ -1382,6 +1407,9 @@ pub(crate) fn claimed_writes(
         for prefix in &repository.prefixes {
             branches.push(prefix.clone()).ok()?;
         }
+        if let Some(copy) = &repository.copy {
+            branches.push(copy.offer.clone()).ok()?;
+        }
         for push in &branches {
             let name = forge::Name {
                 forge: repository.provider.forge,
@@ -1404,6 +1432,11 @@ pub(crate) fn claimed_writes(
         }
     }
     Some((writes.into_boxed(), designs.into_boxed(), holders.into_boxed()))
+}
+
+fn workspace_holder(domain: &Domain, limits: &Limits, name: &forge::Name) -> Option<u64> {
+    let resource = hub_name(domain.config.forge_connector, name, &limits.tasks)?;
+    domain.engine.core().tasks.holder(&resource)
 }
 
 fn configured_gates(

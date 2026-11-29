@@ -40,7 +40,22 @@ record Hold { beside: option HeadBeside = none name: Name task: u64 writer: opti
 record Names { task: u64 resources: list 1024 Name }
 # A task's kept limit hold (protocol/configuration/limit-settings.md, 6).
 enum LimitSet { operation, entries, holds, tasks, changes, steps, subscriptions, watches, heads, repositories, design_writers: Name }
-record CopyRecord { task: u64 repository: u64 base: fixed 32 copy_head: fixed 32 offer_head: fixed 32 }
+record CopyFiles { files: list 1024 bytes 4096 }
+record CopyDiagnostic { output: bytes 512 cut: u64 }
+enum CopyPushReason { missing_repository, missing_branch, missing_commit, refused, unreachable, broken, timed_out, cancelled, unavailable, busy, too_large, nothing, unknown }
+record CopyPushFailure { repository: option u32 reason: CopyPushReason diagnostic: CopyDiagnostic }
+record CopySavedCommit { commit: fixed 32 }
+enum CopyLanding { conflicted: CopyFiles, explained: CopyPushFailure, landed: CopySavedCommit, moved, failed, refused, unchanged }
+record CopySave { at: u64 outcome: CopyLanding }
+enum FinishHook { same, other, none }
+record CopyRepair { change: u64 head: fixed 32 }
+enum CopyOfferState { standing, superseded, landed, retired }
+record CopyOffer { number: u32 commit: fixed 32 base: fixed 32 finish: FinishHook title: bytes 256 body: bytes 16384 repairs: option CopyRepair = none state: CopyOfferState }
+record CopyChange { task: u64 offer: u32 landed: bool = false onto: option fixed 32 commit: option fixed 32 = none }
+record CopyReplay { from: fixed 32 onto: fixed 32 }
+enum CopyDue { replay: CopyReplay, repair: CopyRepair }
+record CopyTurn { attempt: u64 start: option CopyDue }
+record CopyRecord { task: u64 repository: u64 base: fixed 32 copy_head: fixed 32 offer_head: fixed 32 saved: option CopySave = none next_offer: u32 = 1 offer: option CopyOffer = none change: option CopyChange = none due: option CopyDue = none conflicts: list 64 bytes 4096 = [] asks: list 4 u64 = [] saves_after: u32 = 0 turn: option CopyTurn = none }
 record LimitHold { task: u64 member: bytes 128 configured: u64 needed: u64 revision: u64 at: u64 room: u64 set: LimitSet order: u64 = 0 }
 # 04.2: family 5, Subscription (forge::Subscriber).
 record LandingsTopic { repository: Repository branch: bytes 4096 }
@@ -728,7 +743,10 @@ record WriteAttempt { task: u64 attempt: u64 }
 record WriteEntry { task: u64 entry: u64 }
 enum WriteSender { attempt: WriteAttempt, entry: WriteEntry, previous }
 enum WriteState { admitted, sent, confirmed, refused, uncertain }
-record Written { order: u64 operation: WrittenOperation sender: WriteSender state: WriteState }
+record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook }
+record CopyWriteOffer { base: fixed 32 facts: OfferFacts repairs: option CopyRepair }
+enum CopyWrite { offer: CopyWriteOffer, rewind: CopyReplay }
+record Written { order: u64 operation: WrittenOperation sender: WriteSender state: WriteState copy: option CopyWrite = none }
 record Writes { name: Name head: option fixed 32 next: u64 entries: list 32 Written }
 
 # The repository revision (temper/docs/design/domain/forge/temper-dir.md, 3).

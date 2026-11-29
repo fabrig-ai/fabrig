@@ -382,9 +382,9 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                 domain.work.push(Work::EngineStore(store::In::Census(census)));
             }
         }
-        Event::Worker(crate::WorkerInput::Admit { asking, tag, branch, expected, commit }) => {
+        Event::Worker(crate::WorkerInput::Admit { asking, tag, branch, expected, commit, copy }) => {
             let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-            forge_route::push_admission::ask(domain, env, &mut decision, asking, tag, &branch, expected, commit);
+            forge_route::push_admission::ask(domain, env, &mut decision, asking, tag, &branch, expected, commit, copy);
             route_into(domain, env, &mut decision);
             close(domain, env, decision, out);
             return;

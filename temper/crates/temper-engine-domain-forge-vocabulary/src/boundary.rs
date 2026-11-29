@@ -2069,7 +2069,7 @@ pub enum Stored {
     Repository(Repository),
     /// A task held on a configured limit (protocol/configuration/limit-settings.md, 6).
     LimitHold(LimitHold),
-    Copy(CopyRecord),
+    Copy(crate::CopyRecord),
     /// One held resource.
     Hold(Hold),
     /// A live task's resources, or a kept task's repositories (temper/docs/design/domain/forge/adoption-connection.md, 1).
@@ -2185,16 +2185,6 @@ pub struct LimitHold {
     pub order: u64,
     pub room: u64,
     pub set: LimitSet,
-}
-
-/// A copy holder's durable base and settled heads (temper/docs/design/domain/copies/contracts.md, 3).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct CopyRecord {
-    pub task: u64,
-    pub repository: u64,
-    pub base: skein_forge::api::Commit,
-    pub copy_head: skein_forge::api::Commit,
-    pub offer_head: skein_forge::api::Commit,
 }
 
 /// The occupancy a refused operation would add to; a setting can bound several sets.
@@ -2773,6 +2763,17 @@ pub enum Event {
         writes: Box<[Name]>,
         designs: Box<[Name]>,
         holders: Box<[u64]>,
+    },
+    /// Keep the due start already selected for this assignment.
+    CopyAssigned {
+        task: u64,
+        turn: crate::CopyTurn,
+    },
+    /// A fenced answer from a copy's turn.
+    CopyAnswered {
+        task: u64,
+        attempt: u64,
+        work: Box<crate::CopyWork>,
     },
     /// Release slots and confirm each branch, head and checked-delivery flag.
     Answered {

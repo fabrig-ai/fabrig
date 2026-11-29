@@ -1709,7 +1709,9 @@ impl Domain {
     ) -> Box<[(Name, skein_forge::api::Commit, bool)]> {
         let mut names = List::with_capacity(limits.resources_per_task);
         for (name, hold) in &self.holds {
-            if hold.writer != Some(Writer::Run { task, attempt }) {
+            if hold.writer != Some(Writer::Run { task, attempt })
+                || (copy_branch::is_copy(self, name) && copy_branch::offer_ref(name))
+            {
                 continue;
             }
             for reported in pushed {
@@ -2525,6 +2527,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 d.waiting_claims.insert(task, (attempt, writes, designs, holders)).expect("one claim per live run");
             }
         }
+        Event::CopyAssigned { task, turn } => copy_branch::assigned(d, task, turn, out),
+        Event::CopyAnswered { task, attempt, work } => copy_branch::answered(d, env, task, attempt, *work, out),
         Event::Answered { task, attempt, pushed } => answered(d, env, task, attempt, &pushed, out),
         Event::Finished { task, attempt, lost } => d.finished(task, attempt, lost, out),
         Event::Lost { task, attempt } => lost(d, env, task, attempt, out),
@@ -3855,7 +3859,9 @@ fn answered(
                 reported = true;
             }
         }
-        if row.writer == Some(Writer::Run { task, attempt }) && reported {
+        // A copy's next lease waits for the fresh read; the run's report is
+        // about the copy, and cannot settle the offer ref.
+        if row.writer == Some(Writer::Run { task, attempt }) && reported && !copy_branch::is_copy(d, name) {
             freed.push(name.clone()).expect("list sized to holds");
         }
     }

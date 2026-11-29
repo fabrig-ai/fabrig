@@ -707,6 +707,7 @@ fn held_producing(why: tasks::Hold) -> (World, u64, u64) {
             cancel_delegates: false,
         },
         engine::Parts {
+            copy: None,
             pushed: Box::new([forge::Pushed {
                 tag: producer.workspace.repositories[0].tag,
                 commit: temper_engine_forge_world::translate::commit(head),

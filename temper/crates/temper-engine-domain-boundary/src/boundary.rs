@@ -219,6 +219,8 @@ pub enum Link {
 /// (jig's `protocol/channel/owners.md`, 1.2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Parts {
+    /// Outcomes for a copy's own record, rather than jig's saved-start resources.
+    pub copy: Option<Box<forge::CopyWork>>,
     /// Full set of repository tags with saved work after this terminal, when the worker made
     /// a save; absent preserves the previous set.
     pub saved: Option<Box<[u64]>>,
@@ -232,7 +234,7 @@ impl Parts {
     /// A record that carries no application part.
     #[must_use]
     pub fn none() -> Parts {
-        Parts { saved: None, pushed: Box::new([]), preparation: None }
+        Parts { copy: None, saved: None, pushed: Box::new([]), preparation: None }
     }
 }
 
@@ -397,7 +399,14 @@ pub enum Fact {
 )]
 pub enum WorkerInput {
     /// A decoded push admission ask from jig's live attempt fence.
-    Admit { asking: crate::wire::Asking, tag: u64, branch: Box<[u8]>, expected: Option<[u8; 32]>, commit: [u8; 32] },
+    Admit {
+        asking: crate::wire::Asking,
+        tag: u64,
+        branch: Box<[u8]>,
+        expected: Option<[u8; 32]>,
+        commit: [u8; 32],
+        copy: forge::CopyPush,
+    },
     /// A decoded check report from a fenced worker ask (domain/forge/reds.md, 5.6).
     CheckResults { run: Token, attempt: Token, results: crate::wire::CheckResults },
     /// A worker's prepared guide report, preceding its retained answer.

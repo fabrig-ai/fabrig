@@ -14,6 +14,11 @@ pub enum ForgeStart {
         branch: Box<[u8]>,
         base: skein_forge::api::Commit,
     },
+    Replay {
+        branch: Box<[u8]>,
+        from: skein_forge::api::Commit,
+        onto: skein_forge::api::Commit,
+    },
     /// The landing branch with each head merged into it in order
     /// (temper/docs/design/domain/worker/hosted-runs.md, 1.1).
     Merged {
@@ -22,9 +27,19 @@ pub enum ForgeStart {
     },
 }
 
+/// The extra lease and start facts of a copy's assignment.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyCheckout {
+    pub copy_head: skein_forge::api::Commit,
+    pub offer: Box<[u8]>,
+    pub offer_head: skein_forge::api::Commit,
+    pub due: Option<crate::CopyDue>,
+}
+
 /// One adopted repository translated for the worker's workspace.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ForgeRepository {
+    pub copy: Option<Box<CopyCheckout>>,
     /// Branches a prepare job may create, in stack order.
     pub prefixes: Box<[Box<[u8]>]>,
     /// This repository delivers for a goal run (temper/docs/design/domain/forge/branches.md, 1).

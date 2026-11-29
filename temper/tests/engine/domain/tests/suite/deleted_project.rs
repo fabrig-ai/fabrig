@@ -388,6 +388,7 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::LimitHold(_)
         | forge::Key::Landed(_)
         | forge::Key::Entry(_)
+        | forge::Key::Copy(_)
         | forge::Key::Change(_)
         | forge::Key::Milestone(_)
         | forge::Key::Issue(_)
@@ -473,6 +474,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         forge::Stored::PullState(row) => name_is(&row.name, repository),
         forge::Stored::Ci(row) => row.repository == repository,
         forge::Stored::Entry { entry, .. } => entry.repository == repository,
+        forge::Stored::Copy(row) => forge::untag(row.repository) == Some((repository.forge, repository.repository)),
         forge::Stored::Client(row) => match row {
             client::Stored::Live(row) => row.watch.resource.repository == repository,
             client::Stored::Repository(row) => row.repository == repository,

@@ -63,6 +63,7 @@ mod fuzzy {
     mod branch_patterns;
     mod busy;
     mod ci;
+    mod copies;
     mod gate_keys;
     mod history;
     mod lagging;

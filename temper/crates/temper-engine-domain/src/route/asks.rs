@@ -564,6 +564,13 @@ pub(super) fn application(
             if !writes.is_empty() || !designs.is_empty() {
                 domain.work.push(Work::Forge(forge::Event::Claim { task, attempt, writes, designs, holders }));
             }
+            for repository in &workspace.repositories {
+                if let Some(copy) = &repository.copy {
+                    let turn = forge::CopyTurn { attempt, start: copy.due };
+                    domain.work.push(Work::Forge(forge::Event::CopyAssigned { task, turn }));
+                    break;
+                }
+            }
             let mut out = Queue::uncapped();
             jig_domain_hub_link::step(
                 &mut domain.hub_link,

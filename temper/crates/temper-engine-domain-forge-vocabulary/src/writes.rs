@@ -20,6 +20,7 @@ pub struct Written {
     pub operation: Operation,
     pub sender: Sender,
     pub state: WriteState,
+    pub copy: Option<Box<crate::CopyWrite>>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

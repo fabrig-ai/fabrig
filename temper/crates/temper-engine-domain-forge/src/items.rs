@@ -49,6 +49,7 @@ impl Domain {
             .checked_add(skein_lib::len_u64(repository.owner.len()))?
             .checked_add(skein_lib::len_u64(branch.len()))?;
         Some(Item {
+            copy: None,
             delivers: false,
             provider,
             name: repository.name.clone(),
@@ -135,6 +136,11 @@ impl Domain {
     pub fn workspace_item(&self, seed: Seed) -> Option<Item> {
         let row = self.repository(seed.repository)?.for_project(seed.project)?;
         let repository = &row;
+        if let Some(copy) = self.copy(seed.task)
+            && copy.repository == crate::tag(seed.repository.forge, seed.repository.repository)
+        {
+            return self.copy_item(seed.task, repository, copy);
+        }
         let inherited = match seed.parent {
             Some(parent) => match self.change(parent) {
                 Some(row) if row.repository == seed.repository => match row.delegate {
@@ -238,7 +244,11 @@ impl Domain {
                             base: branch_head(self, seed.repository, &row.base)?,
                         };
                     }
-                    Start::Commit(_) | Start::Base(_) | Start::Merge { .. } | Start::Merged { .. } => {}
+                    Start::Commit(_)
+                    | Start::Base(_)
+                    | Start::Merge { .. }
+                    | Start::Merged { .. }
+                    | Start::Replay { .. } => {}
                 }
             }
         }
@@ -272,7 +282,8 @@ impl Domain {
                 | Start::Branch(_)
                 | Start::Saved(_)
                 | Start::Merge { .. }
-                | Start::Merged { .. } => None,
+                | Start::Merged { .. }
+                | Start::Replay { .. } => None,
             },
         };
         let pin = match inherited {
@@ -294,7 +305,8 @@ impl Domain {
             | Start::Branch(branch)
             | Start::Saved(branch)
             | Start::Merge { branch, .. }
-            | Start::Merged { branch, .. } => branch,
+            | Start::Merged { branch, .. }
+            | Start::Replay { branch, .. } => branch,
         };
         bytes = bytes.checked_add(skein_lib::len_u64(branch.len()))?;
         if let Start::Merged { heads, .. } = &start {
@@ -309,6 +321,7 @@ impl Domain {
             bytes = bytes.checked_add(skein_lib::len_u64(landing.len()))?;
         }
         Some(Item {
+            copy: None,
             delivers: delivers && push.is_some(),
             provider: repository.provider,
             name,
@@ -471,7 +484,7 @@ fn task_branch(name: &crate::Name, prefix: &[u8], letter: &[u8]) -> Option<(u64,
     Some((root, crate::routing::task_number(task)?))
 }
 
-fn branch_bytes(name: &crate::Name) -> Option<Box<[u8]>> {
+pub(crate) fn branch_bytes(name: &crate::Name) -> Option<Box<[u8]>> {
     let parts = match &name.what {
         crate::What::Branch(parts) => parts,
         crate::What::Repository | crate::What::Pull(_) | crate::What::Issue(_) => return None,

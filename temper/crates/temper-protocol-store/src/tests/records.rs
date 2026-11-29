@@ -8,13 +8,28 @@ use temper_engine_domain_forge as forge;
 fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
     const HOLDER: u64 = 7;
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
-    let copy = forge::CopyRecord {
-        task: HOLDER,
-        repository: forge::tag(5, 23),
-        base: [2; 32],
-        copy_head: [3; 32],
-        offer_head: [4; 32],
-    };
+    let mut copy = forge::CopyRecord::new(HOLDER, forge::tag(5, 23), [2; 32]);
+    copy.copy_head = [3; 32];
+    copy.offer_head = [4; 32];
+    let due = forge::CopyDue::Repair { change: 42, head: [5; 32] };
+    copy.next_offer = 2;
+    copy.offer = Some(forge::CopyOffer {
+        number: 1,
+        commit: copy.offer_head,
+        base: copy.base,
+        finish: forge::FinishHook::Other,
+        title: b"Checked title".as_slice().into(),
+        body: b"Checked body".as_slice().into(),
+        repairs: Some(forge::CopyRepair { change: 42, head: [5; 32] }),
+        state: forge::CopyOfferState::Standing,
+    });
+    copy.saved = Some(forge::CopySave { at: Wall::from_nanos(64), outcome: forge::CopyLanding::Moved });
+    copy.due = Some(due);
+    copy.turn = Some(forge::CopyTurn { attempt: 3, start: Some(due) });
+    copy.change = Some(forge::CopyChange { task: 42, offer: 1, landed: false, onto: None, commit: None });
+    copy.conflicts = Box::new([b"src/first.rs".as_slice().into()]);
+    copy.asks = Box::new([12]);
+    copy.saves_after = 3;
     let row = forge::Stored::Copy(copy);
     let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
     assert_eq!(key.as_ref(), &[54, 0, 0, 0, 0, 0, 0, 0, 7]);
@@ -4825,6 +4840,7 @@ fn the_writes_family_keeps_a_branch_and_its_bounded_ordered_entries() {
     for order in 1..=limit {
         entries
             .push(Written {
+                copy: None,
                 order,
                 operation: Operation::Update { pull: 19, before: [1; 32], base: [2; 32], after: None },
                 sender: Sender::Entry { task: 4, entry: order },
