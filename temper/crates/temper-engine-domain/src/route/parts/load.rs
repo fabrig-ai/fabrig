@@ -139,6 +139,7 @@ fn ordinary(
                 },
                 totals: Some(totals),
                 lines: List::with_capacity(16),
+                oldest_failed: None,
             });
             Ok(None)
         }
@@ -183,6 +184,11 @@ pub(crate) fn joined(
                 let line = joined_line(domain, env, flight.ask.party, project, task, &row);
                 match line {
                     Ok(line) => {
+                        if let Some(failed) = super::attention::failed(&line)
+                            && (ended.oldest_failed.is_none() || Some(failed) < ended.oldest_failed)
+                        {
+                            ended.oldest_failed = Some(failed);
+                        }
                         ordered.insert((Reverse(line.ended_at), line.chip.number), line).expect("ended page");
                     }
                     Err(_) => {

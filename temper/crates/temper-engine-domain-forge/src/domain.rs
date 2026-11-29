@@ -1937,6 +1937,11 @@ impl Domain {
         save_change(self, out, saved);
     }
 
+    /// Retained change rows in task order (client/forge/parts.md, 4).
+    pub fn changes(&self) -> impl Iterator<Item = (&u64, &ChangeRow)> {
+        self.changes.iter()
+    }
+
     /// Current durable change state used by the root's procedure route.
     #[must_use]
     pub fn change(&self, task: u64) -> Option<&ChangeRow> {

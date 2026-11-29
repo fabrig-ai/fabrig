@@ -1,17 +1,18 @@
 //! Compose live lines, kept ended lines and exact totals (temper/docs/design/client/forge/parts.md, 3).
 use super::{
     Box, CoreRange, Domain, Ended, Env, Limits, List, Making, Map, Phase, Range, TaskLine, core, d, encode, encoded,
-    note_load, tasks, unreadable,
+    live_task, note_load, tasks, unreadable,
 };
 
 pub(super) fn milestone(domain: &mut Domain, env: &Env<Limits>, party: u64, row: &TaskLine) -> Making {
     let task = row.chip.number;
-    let record = domain.engine.core().tasks.task(task);
+    let record = live_task(domain, task);
     if let Some(live) = record
         && (live.project != row.project || !tasks::gathering::executor(live.executor))
     {
         return unreadable();
     }
+    let is_live = record.is_some();
     let totals = super::super::milestones::read(domain, row.project, task);
     let count = match &totals {
         Some(totals) => totals.done.saturating_add(totals.failed).saturating_add(totals.closed),
@@ -19,9 +20,9 @@ pub(super) fn milestone(domain: &mut Domain, env: &Env<Limits>, party: u64, row:
     };
     let kept = domain.parts.entry(row.project, task).ended.clone();
     let kept = match kept {
-        Some(kept) if (record.is_some() || kept.totals.is_some()) && (totals.is_none() || kept.count == count) => kept,
+        Some(kept) if (is_live || kept.totals.is_some()) && (totals.is_none() || kept.count == count) => kept,
         Some(_) | None => {
-            let Some(live) = domain.engine.core().tasks.task(task) else {
+            let Some(live) = live_task(domain, task) else {
                 return Making::Load(
                     Phase::Milestone { project: row.project, task },
                     Range::Core(CoreRange::TaskResult { task }),
@@ -36,6 +37,7 @@ pub(super) fn milestone(domain: &mut Domain, env: &Env<Limits>, party: u64, row:
                 },
                 totals: None,
                 lines: List::with_capacity(16),
+                oldest_failed: None,
             };
             if count != 0 {
                 return delegates(env, party, row.project, task, ended, 0, None);
@@ -50,9 +52,9 @@ pub(super) fn milestone(domain: &mut Domain, env: &Env<Limits>, party: u64, row:
     let Some(mut totals) = totals.or(kept.totals) else { return unreadable() };
     totals.reds = domain.forge.reds_owed(row.project, task);
     let mut ordered = Map::uncapped();
-    if let Some(live) = domain.engine.core().tasks.task(task) {
+    if let Some(live) = live_task(domain, task) {
         for goal in &live.delegates {
-            let goal = domain.engine.core().tasks.task(*goal).expect("live delegate");
+            let goal = live_task(domain, *goal).expect("live delegate");
             let Ok(line) =
                 d::task_line(domain.engine.core(), &crate::limits::environment_core(env).limits, party, goal, None)
             else {
@@ -94,14 +96,15 @@ pub(super) fn milestone(domain: &mut Domain, env: &Env<Limits>, party: u64, row:
         };
         goals.push((line, headline)).expect("goal prefix");
     }
-    let whole = match domain.engine.core().tasks.task(task) {
+    let whole = match live_task(domain, task) {
         Some(live) => match live.concluded {
             Some(concluded) => Some(concluded.at),
             None => None,
         },
         None => kept.whole,
     };
-    encoded(encode::milestone(whole, &totals, goals.as_slice()))
+    let attention = super::attention::milestone(domain, row, kept.oldest_failed, &totals);
+    encoded(encode::milestone(whole, &totals, goals.as_slice(), attention))
 }
 
 pub(super) fn delegates(

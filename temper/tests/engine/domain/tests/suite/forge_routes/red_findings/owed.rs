@@ -5,6 +5,8 @@ use skein_lib::{List, Reader};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use w::Record;
 
+const GOAL_PART_WATCH: u64 = 863;
+
 fn query(milestone: u64) -> d::TaskQuery {
     let mut query = jig_test_profile::fixtures::own_tasks();
     query.project = Some(1);
@@ -50,7 +52,25 @@ fn totals(world: &mut World, milestone: u64) -> forge_top::MilestoneTotals {
 
 fn counts(world: &mut World, milestone: u64, reds: u32) {
     assert_eq!(totals(world, milestone).reds, reds, "Milestone read");
-    assert_eq!(part(world, milestone).totals.reds, reds, "milestone part");
+    let part = part(world, milestone);
+    assert_eq!(part.totals.reds, reds, "milestone part");
+    let attention = (reds != 0).then_some(w::Attention::Reds(w::AttentionReds { owed: reds }));
+    assert_eq!(part.attention, attention, "milestone attention");
+}
+
+fn goal_query(world: &World, goal: u64) -> d::TaskQuery {
+    let task = live_task(world, goal);
+    let mut goals = jig_test_profile::fixtures::own_tasks();
+    goals.project = Some(task.project);
+    goals.requester = Some(task.requester);
+    goals.label = Some(task.label);
+    goals.root = Some(task.root);
+    goals.parts = List::from_boxed(Box::new([d::PartAsk {
+        owner: wire::FORGE,
+        kind: wire::GOAL_PART,
+        version: wire::CLIENT_VERSION,
+    }]));
+    goals
 }
 
 fn watch(world: &mut World, milestone: u64, goal: u64) {
@@ -76,24 +96,52 @@ fn watch(world: &mut World, milestone: u64, goal: u64) {
         subject: d::Watched::Query { query: query(milestone) },
         window: d::Window { rows: 8, after: None },
     }));
+    let goals = goal_query(world, goal);
+    world.send(engine::Event::Party(engine::PartyInput::Watch {
+        watcher: Token::new(GOAL_PART_WATCH),
+        sign_in: world.signed_in.expect("owner"),
+        subject: d::Watched::Query { query: goals },
+        window: d::Window { rows: 8, after: None },
+    }));
     world.until(Until::Ready);
-    assert_eq!(observed(world), [1, 1, 1]);
+    assert_eq!(observed(world), [1, 1, 1, 1]);
     acknowledge(world);
 }
 
 fn acknowledge(world: &mut World) {
-    for watcher in [860, 861, 862] {
+    for watcher in [860, 861, 862, GOAL_PART_WATCH] {
         world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: Token::new(watcher) }));
     }
     world.until(Until::Ready);
 }
 
-fn observed(world: &World) -> [usize; 3] {
+fn observed(world: &World) -> [usize; 4] {
     [
         world.oracle_documents.iter().filter(|(watcher, _)| *watcher == Token::new(860)).count(),
         world.oracle_documents.iter().filter(|(watcher, _)| *watcher == Token::new(861)).count(),
         world.documents.iter().filter(|(watcher, _)| *watcher == Token::new(862)).count(),
+        world.documents.iter().filter(|(watcher, _)| *watcher == Token::new(GOAL_PART_WATCH)).count(),
     ]
+}
+
+fn watched_goal_attention(world: &World, goal: u64) -> Option<w::Attention> {
+    let row = world
+        .documents
+        .iter()
+        .rev()
+        .find_map(|(watcher, document)| match document {
+            d::Document::Lines(lines) if *watcher == Token::new(GOAL_PART_WATCH) => {
+                lines.lines.iter().find(|line| line.chip.number == goal)
+            }
+            _ => None,
+        })
+        .expect("goal part delivered by its watch");
+    goal_attention(row)
+}
+
+fn goal_attention(row: &d::TaskLine) -> Option<w::Attention> {
+    let Some(d::RowPart::Made(bytes)) = row.parts.get(0) else { panic!("goal part: {:?}", row.parts) };
+    w::GoalPart::decode(&w::CEILINGS, &mut Reader::new(bytes)).expect("goal part").attention
 }
 
 #[test]
@@ -108,12 +156,15 @@ fn blamed_filing_routing_and_clearing_mark_filtered_watches_and_milestone_parts(
     until(&mut world, LANDING_TICKS, "landed before the verdict", |world| {
         tier(world).record.sequence == 1 && tier(world).record.run.is_some()
     });
+    let goals = goal_query(&world, goal.task);
     watch(&mut world, milestone, goal.task);
     filtered::judged(&mut world, 2);
     world.until(Until::Ready);
     let before = observed(&world);
     assert_eq!(before[0..2], [2, 2], "filing marks both filtered subjects");
     assert!(before[2] >= 2, "filing marks the milestone part");
+    assert!(before[3] >= 2, "filing marks the goal part");
+    assert_eq!(watched_goal_attention(&world, goal.task), Some(w::Attention::Reds(w::AttentionReds { owed: 1 })));
     acknowledge(&mut world);
     let triager = world.assigned.iter().find(|run| run.task == triager).unwrap().clone();
     let number = findings(&world)[0].number;
@@ -149,6 +200,16 @@ fn blamed_filing_routing_and_clearing_mark_filtered_watches_and_milestone_parts(
     filtered::judged(&mut world, 3);
     world.until(Until::Ready);
     assert_eq!(observed(&world), routed.map(|n| n + 1), "judged clearing marks every blamed watch");
+    let reads::Answer::Tasks(page) = world.party_read(reads::Read::Tasks { query: goals, live: None, ended: None })
+    else {
+        panic!("goal query")
+    };
+    let ended = match &page.ended {
+        reads::EndedGroup::Rows { rows, .. } => rows.iter().find(|row| row.chip.number == goal.task),
+        reads::EndedGroup::None => None,
+    };
+    let row = page.live.iter().find(|row| row.chip.number == goal.task).or(ended).expect("goal part after clearing");
+    assert_eq!(goal_attention(row), None);
 }
 
 #[test]

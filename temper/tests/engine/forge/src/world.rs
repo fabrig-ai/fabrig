@@ -2280,7 +2280,7 @@ impl World {
                 | top::Request::MakingAct { .. }
                 | top::Request::ApplicationDone { .. }
                 | top::Request::MarkedForges
-                | top::Request::MilestoneMarked { .. }
+                | top::Request::PartMarked { .. }
                 | top::Request::Marked { .. } => {}
                 wait @ top::Request::Waits { .. } => {
                     if self.observe_waits {

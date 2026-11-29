@@ -11,6 +11,7 @@ use skein_lib::{Id, List, Map, Queue, Token, Wall};
 use temper_client_protocol_wire as wire;
 use temper_engine_domain_forge::{MilestoneTotals, parts as encode};
 
+pub(super) mod attention;
 mod load;
 mod milestones;
 pub(crate) use load::{failed, joined, loaded};
@@ -23,6 +24,7 @@ pub(crate) struct Memory {
     tick: u64,
     epoch: u64,
     entries: Map<u64, Entry>,
+    attention: attention::Marks,
 }
 #[derive(Hash, Debug)]
 struct Entry {
@@ -43,10 +45,11 @@ struct Ended {
     whole: Option<Wall>,
     totals: Option<MilestoneTotals>,
     lines: List<TaskLine>,
+    oldest_failed: Option<(Wall, u64)>,
 }
 impl Memory {
     pub(crate) fn new() -> Self {
-        Self { tick: 0, epoch: 0, entries: Map::with_capacity(KEPT) }
+        Self { tick: 0, epoch: 0, entries: Map::with_capacity(KEPT), attention: attention::Marks::new() }
     }
     fn entry(&mut self, project: u32, task: u64) -> &mut Entry {
         self.tick = self.tick.checked_add(1).expect("part use counter");
@@ -207,6 +210,10 @@ fn note_load(domain: &Domain, project: u32, task: u64) -> Making {
         })),
     )
 }
+fn live_task(domain: &Domain, task: u64) -> Option<&tasks::TaskRecord> {
+    domain.engine.core().tasks.task(task)
+}
+
 fn make(domain: &mut Domain, env: &Env<Limits>, party: u64, row: &TaskLine, kind: u32) -> Making {
     let task = row.chip.number;
     match kind {
@@ -219,7 +226,7 @@ fn make(domain: &mut Domain, env: &Env<Limits>, party: u64, row: &TaskLine, kind
             }
             let milestone = match row.requester {
                 tasks::Party::Task(parent) => {
-                    let live = domain.engine.core().tasks.task(parent);
+                    let live = live_task(domain, parent);
                     let is_milestone = match live {
                         Some(parent) => parent.project == row.project && tasks::gathering::executor(parent.executor),
                         None => match domain.forge.milestone(parent) {
@@ -232,16 +239,21 @@ fn make(domain: &mut Domain, env: &Env<Limits>, party: u64, row: &TaskLine, kind
                 tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
             };
             let own_branch = domain.forge.holds_goal_branch(task);
-            encoded(encode::goal(kept.report.as_ref(), milestone, own_branch))
+            encoded(encode::goal(kept.report.as_ref(), milestone, own_branch, attention::goal(domain, row)))
         }
         wire::MILESTONE_PART => milestone(domain, env, party, row),
+        wire::CHANGE_PART => encoded(encode::change(attention::change(domain, row))),
         _ => unreadable(),
     }
 }
 
 pub(super) fn marked(domain: &mut Domain, task: u64) {
     let mut tasks = List::with_capacity(1);
-    tasks.push(task).expect("one milestone mark");
+    tasks.push(task).expect("one row mark");
+    marked_tasks(domain, tasks);
+}
+
+fn marked_tasks(domain: &mut Domain, tasks: List<u64>) {
     super::forge_up(domain, jig_domain_contract::Up::Parts(jig_domain_contract::parts::Up::Marked { tasks }));
 }
 

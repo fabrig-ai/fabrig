@@ -3388,8 +3388,8 @@ pub enum Request {
     },
     /// The deployment's forges document changed.
     MarkedForges,
-    /// A finding's blame changed a milestone's parts (domain/red-findings.md, 10).
-    MilestoneMarked {
+    /// A finding's blame marks its goals' and milestones' parts (domain/red-findings.md, 10).
+    PartMarked {
         task: u64,
     },
     /// Replace a procedure's current waits in the core.

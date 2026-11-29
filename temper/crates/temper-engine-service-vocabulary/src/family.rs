@@ -754,7 +754,7 @@ pub fn panel(value: forge::Panel, forges: &crate::forges::Forges, limits: &w::Li
         hold: if let Some(reason) = landing_hold {
             Some(w::Hold::Authority(w::AuthorityHold { reason: Box::from(reason) }))
         } else {
-            panel_hold(value.hold)
+            parts::panel_hold(value.hold)
         },
         wait: match &value.wait {
             Some(value) => Some(maps::change_wait_to_record(value)),
@@ -861,41 +861,7 @@ fn panel_step(value: forge::PanelStep, limits: &w::Limits) -> Option<w::Step> {
     Some(record)
 }
 
-pub(crate) fn reason_to_record(value: &change::Repair) -> w::Reason {
-    match value {
-        change::Repair::Ci => w::Reason::Ci,
-        change::Repair::Review { .. } => w::Reason::Review,
-        change::Repair::TemperDir { .. } => unreachable!("projected as gating"),
-        change::Repair::Gate(gate) => w::Reason::Gate(w::GateReason { gate: *gate }),
-        change::Repair::Semantic => w::Reason::Semantic,
-        change::Repair::LandingAt { gate, .. } | change::Repair::Landing { gate } => {
-            w::Reason::Landing(w::GateReason { gate: u64::from(*gate) })
-        }
-    }
-}
-
-fn panel_hold(value: Option<change::Cause>) -> Option<w::Hold> {
-    Some(match value? {
-        change::Cause::Stalled => w::Hold::Stalled,
-        change::Cause::Repairs => w::Hold::Repairs,
-        change::Cause::Questions => w::Hold::Questions,
-        change::Cause::Resolutions => w::Hold::Resolutions,
-        change::Cause::Updates => w::Hold::Updates,
-        change::Cause::BranchMoved => w::Hold::Moved,
-        change::Cause::BranchMissing => w::Hold::Missing,
-        change::Cause::PullClosed => w::Hold::Closed,
-        change::Cause::Retargeted => w::Hold::Retargeted,
-        change::Cause::Copy { .. }
-        | change::Cause::Failed
-        | change::Cause::Runner
-        | change::Cause::RedStands
-        | change::Cause::CloseRefused => w::Hold::Failed,
-        change::Cause::Rejected => w::Hold::Rejected,
-        change::Cause::Authority(cause) => {
-            w::Hold::Authority(w::AuthorityHold { reason: change::authority_words(cause) })
-        }
-    })
-}
+pub(crate) use parts::reason_to_record;
 
 fn address(panel: &forge::Panel, number: u64, forges: &crate::forges::Forges) -> Box<[u8]> {
     pull_address(panel.forge, &panel.owner, &panel.name, number, forges)

@@ -5090,7 +5090,7 @@ fn outputs_judging(
                 super::diagnostics::emit(domain, crate::Fact::ForgeTable { words });
             }
             forge::Request::MarkedForges => domain.mark_forges(),
-            forge::Request::MilestoneMarked { task } => super::parts::marked(domain, task),
+            forge::Request::PartMarked { task } => super::parts::marked(domain, task),
             forge::Request::Waits { task, waits } => {
                 domain.work.push(Work::Core(jig_domain_core::Event::Waits {
                     connector: domain.config.forge_connector,
@@ -5131,6 +5131,7 @@ fn outputs_judging(
                     domain.engine.core_mut().counters.keep_connector_candidate(entry.number);
                 }
                 if let forge::Stored::ChangeHot(hot) = &mut record {
+                    super::parts::attention::change_saved(domain, hot);
                     fill_hold_account(domain, env, hot, out);
                 }
                 if let forge::Stored::Copy(row) = &record {
@@ -5164,6 +5165,9 @@ fn outputs_judging(
             forge::Request::Erase { key } => {
                 if let forge::Key::Milestone(task) = &key {
                     super::parts::marked(domain, *task);
+                }
+                if let forge::Key::ChangeHot(task) = &key {
+                    super::parts::attention::change_erased(domain, *task);
                 }
                 super::ways::erased(domain, &key);
                 save(decision, &env.limits, Write::Erase(Key::Forge(key)));

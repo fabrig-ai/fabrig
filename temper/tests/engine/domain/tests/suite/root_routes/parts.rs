@@ -7,6 +7,9 @@ use temper_client_protocol_wire::v1::Record as CodecRecord;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_engine_domain_world::forge_routes::{Gate, StoryLimits, Until, World};
 
+#[path = "parts/attention.rs"]
+mod attention;
+
 fn fixture() -> (Driver, engine::Assignment) {
     let mut configs = [note_config(), note_config()];
     for config in &mut configs {
@@ -236,13 +239,13 @@ fn milestone_encoding_keeps_a_sixteen_goal_prefix_within_its_bytes() {
     };
     let goals = vec![(line.clone(), None); 17];
     let encoded =
-        temper_engine_service_vocabulary::family::parts::milestone(None, &totals, &goals).expect("part fixture");
+        temper_engine_service_vocabulary::family::parts::milestone(None, &totals, &goals, None).expect("part fixture");
     let part = w::MilestonePart::decode(&w::CEILINGS, &mut Reader::new(&encoded)).expect("part fixture");
     assert_eq!((part.goals.len(), part.more), (16, 1));
     line.chip.title.bytes = vec![b'x'; 8000].into_boxed_slice();
     let goals = vec![(line, None); 17];
     let encoded =
-        temper_engine_service_vocabulary::family::parts::milestone(None, &totals, &goals).expect("part fixture");
+        temper_engine_service_vocabulary::family::parts::milestone(None, &totals, &goals, None).expect("part fixture");
     let part = w::MilestonePart::decode(&w::CEILINGS, &mut Reader::new(&encoded)).expect("part fixture");
     assert!(encoded.len() <= usize::try_from(wire::MILESTONE_PART_BYTES).expect("part fixture"));
     assert!(!part.goals.is_empty() && part.goals.len() < 16);
