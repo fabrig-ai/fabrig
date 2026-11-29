@@ -1,13 +1,6 @@
 use super::{check_reference, reference_matches, write_reference};
 use crate::{Command, TABLE, configure_with, fake};
 
-const TREE: [&skein_shell::Table; 5] = [
-    &TABLE,
-    &temper_engine_shell::ENGINE,
-    &temper_worker_shell::WORKER,
-    &temper_agent_shell::AGENT,
-    &temper_client_shell::CLIENT,
-];
 use skein_shell::{Reach, Set};
 
 fn bytes(words: &[&str]) -> Vec<Box<[u8]>> {
@@ -390,18 +383,12 @@ fn bundle_build_variable_is_internal_in_both_tables() {
 fn arguments_and_environment_documents_are_the_tables() {
     let documents = [
         ("temper-box-args.md", TABLE.arguments_document()),
-        ("temper-box-env.md", TABLE.environment_document(&TREE)),
-        ("temper-engine-env.md", temper_engine_shell::ENGINE.environment_document(&TREE)),
-        ("temper-worker-args.md", temper_worker_shell::WORKER.arguments_document()),
-        ("temper-worker-env.md", temper_worker_shell::WORKER.environment_document(&TREE)),
-        ("temper-agent-args.md", temper_agent_shell::AGENT.arguments_document()),
-        ("temper-agent-env.md", temper_agent_shell::AGENT.environment_document(&TREE)),
-        ("temper-env.md", temper_client_shell::CLIENT.environment_document(&TREE)),
-        ("common-env.md", skein_shell::Table::common_document("temper", &TREE)),
+        ("temper-box-env.md", TABLE.environment_document(&[&TABLE])),
     ];
     let write = temper_test_env::rewrite();
+    let directory = skein_scratch::paths::package().join("reference");
     for (name, rendered) in documents {
-        let path = skein_scratch::paths::tree().join("docs/design/cli").join(name);
+        let path = directory.join(name);
         if write {
             std::fs::write(path, rendered).expect("write table document");
         } else {

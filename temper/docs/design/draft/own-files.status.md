@@ -3,7 +3,6 @@
 2026-11-29. Where the design and the code lag or depart from [own-files.md](own-files.md).
 
 - **Design lags:**
-  - 3.5: `skein/docs/foundation/cli.md`, section 8, puts the CLI references under `<tree>/docs/design/cli/`.
   - 6: `.config/gate/README.md` describes `.config/gate/always.txt`, and `tools/pre-pr/design.md`, 3, its unprefixed lines as the full check's boundary packages.
 - **Design departs:**
   - 3.1: hearth's decoder sweep inventory keeps its rules and their fixture tests in fabrig-boundary, not in hearth-render-world, since linking the render world into the repository step would build it in every check that runs the step and make a package outside hearth name it (`AGENTS.md`, 1). The goal's designer decided it, 2026-11-29 (`tools/repository-step/design.md`, 3).
@@ -14,6 +13,6 @@
   - 5: a count that falls is refused until its line is lowered, where the old-forms counts pass a fall and suggest `--write`. A passing test's output reaches no one, so an unwritten fall would let a later change raise the count unseen (`tools/repository-step/design.md`, 4). The goal's designer decided it, 2026-11-29.
   - 3.2: hearth-render-world's goldens are `hearth-test-fixtures`' own, under `hearth/testing/hearth-test-fixtures/goldens/`, not `hearth-test-render`'s, and every reader takes them through its `golden` module, `hearth-test-render`'s readers too. `hearth-test-render` depends on `hearth-test-fixtures`, whose decoder corpus serves the same goldens to the configuration and template worlds, so only the lower kit lets both kits and the worlds read them through one API; in `hearth-test-render`, the two parser worlds would build render's domain to reach them. The shared test repository is `hearth-test-repository`'s, as the draft says (`hearth/docs/design/domain/render/README.md`, 6.2). The goal's designer decided it, 2026-11-29.
 - **Not yet:**
-  - 2, 3.5 and 6: the fixes of the first milestone's goals O5 and O6 and the remaining cross-package reads of the second milestone are unbuilt. `.config/gate/always.txt` still lists 17 lines. The guard counts the reads it can see in `tests/boundary/reads-outside.txt`, and the survey of 2026-11-29 counts 674 reads across packages in 125 packages.
+  - 2 and 6: the first milestone's goal O6 and the remaining cross-package reads of the second milestone are unbuilt. `.config/gate/always.txt` still lists 17 lines. The guard counts the reads it can see in `tests/boundary/reads-outside.txt`, and the survey of 2026-11-29 counts 674 reads across packages in 125 packages.
   - 3.3: temper-engine-service-component's test still embeds temper-playground-page's `playground/headers`, left for the second milestone. The file is the output of the component's policy, so by 3.5 it belongs beside that policy, in temper-engine-service-component, with a drift check there, and the page or the bundle takes it from the component. The requester's choice, 2026-11-29.
-- **Open:** 10: `common-env.md`'s place; run-time reads the guard can't see.
+- **Open:** 10: run-time reads the guard can't see.

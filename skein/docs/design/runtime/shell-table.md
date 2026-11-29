@@ -92,15 +92,20 @@ first line is its title and whose second paragraph says it's generated:
   with `**Set:**`, `**Default:**` (or `**Required.**`), `**Twin:**`,
   its line and `**Notes:**`.
 - **`<binary>-env.md`:** `# BINARY: environment`, then `## Public` and
-  `## Internal`, holding the variables the binary alone reads or sets,
-  its settings' twins among them. A variable's entry is its heading,
-  `` ### `NAME` ``, then a list whose first item is `- **Set:** public`,
-  `internal` or `test`, then `**Reads**` or `**Sets**`, `**Form:**`,
-  `**Absent:**`, `**Twin of:**` for a twin, its line and `**Notes:**`.
-- **`<tree>/docs/design/cli/common-env.md`:** `# TREE: common environment`, the variables two
-  or more of the tree's tables read, the host's among them, as
-  `<binary>-env.md` holds them, with `**Read by:**` naming the binaries.
-- **`<tree>/docs/design/cli/test-env.md`:** `# TREE: test environment`, the tree's test table,
+  `## Internal`, holding the variables the binary reads or sets, its
+  settings' twins among them, but those it reads that two or more of the
+  tables it's rendered with read. Rendered with its own table alone, as
+  every tree's are (`../../foundation/cli.md`, 8), it holds them all. A
+  variable's entry is its heading, `` ### `NAME` ``, then a list whose
+  first item is `- **Set:** public`, `internal` or `test`, then
+  `**Reads**` or `**Sets**`, `**Form:**`, `**Absent:**`, `**Twin of:**`
+  for a twin, its line and `**Notes:**`.
+- **A common page,** `Table::common_document`: `# TREE: common
+  environment`, the variables two or more of the given tables read, the
+  host's among them, as `<binary>-env.md` holds them, with
+  `**Read by:**` naming the binaries. No tree keeps one
+  (`../../foundation/cli.md`, 8).
+- **`test-env.md`:** `# TREE: test environment`, the tree's test table,
   as `<binary>-env.md` holds a variable.
 
 Entries keep their table's order; a variable read by several commands

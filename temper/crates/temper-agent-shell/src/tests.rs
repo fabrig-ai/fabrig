@@ -1,6 +1,27 @@
 //! Dispatch without a process (temper/docs/design/cli/README.md, 7.3 and 10).
 use super::{AGENT, Command, LIST, LIST_WORDS, PROGRAM_CHILD, RELAY, RUN, configure, prefixed, run_read};
 
+#[test]
+fn arguments_and_environment_documents_are_the_agent_table() {
+    let write = temper_test_env::rewrite();
+    let directory = skein_scratch::paths::package().join("reference");
+    for (name, rendered) in [
+        ("temper-agent-args.md", AGENT.arguments_document()),
+        ("temper-agent-env.md", AGENT.environment_document(&[&AGENT])),
+    ] {
+        let path = directory.join(name);
+        if write {
+            std::fs::write(path, rendered).expect("write table document");
+        } else {
+            assert_eq!(
+                std::fs::read_to_string(path).expect("table document"),
+                rendered,
+                "{name}: regenerate with SKEIN_CODEGEN_WRITE=1 and this test"
+            );
+        }
+    }
+}
+
 const VERSION: &str = "0.0.0";
 const COMMIT: &str = "0123456789ab";
 
