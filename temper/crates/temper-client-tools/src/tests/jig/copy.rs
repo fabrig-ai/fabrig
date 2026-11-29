@@ -84,7 +84,7 @@ fn task_show_names_the_time_of_a_failed_save_and_preserves_the_original_without_
         .is_some()
     );
 
-    let mut root = task_show(Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown)));
+    let mut root = task_show(Readout::Family { family: wire::FORGE, record: None });
     let printed = root.answer(root.next).expect("one unchanged task answer");
     assert_eq!(printed.status, 0);
     f::check_golden("task_goal_waiting", &printed.stdout);

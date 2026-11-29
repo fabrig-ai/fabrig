@@ -592,7 +592,7 @@ pub(super) fn pushed(
                 super::io(id, op, env, out);
                 return super::State::Pushing {
                     push,
-                    step: super::PushStep::VerifyPrefix { repository, member, failure },
+                    step: super::PushStep::VerifyPrefix { repository, member, failure: Box::new(failure) },
                     asked,
                 };
             }

@@ -859,7 +859,7 @@ impl Frame {
         let read =
             w::Owned::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&request[body_at..])).expect("owned read");
         match read.owner {
-            w::Owner::Family(_) => self.read_stock_ways(fd, read),
+            w::Owner::Family(_) => self.read_forge(fd, read),
             w::Owner::Jig if self.chat.is_some() => self.read_chat_activity(fd, &read.record),
             w::Owner::Jig if self.charter.is_some() => self.read_charter_setting(fd, &read.record),
             w::Owner::Jig => self.read_setup_or_task(fd, &read.record),

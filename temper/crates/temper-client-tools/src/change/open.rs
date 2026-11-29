@@ -43,7 +43,7 @@ pub const ROW: Tool = Tool {
 pub const LAND: Tool = Tool {
     name: b"task land",
     line: b"Land an offer of your copy",
-    prints: b"`landing: task C`, the change opened from the offer; a refusal names why nothing was made",
+    prints: b"`landing: task C`, the change opened or updated from the offer; a refusal names why it did not land",
     result: b"offer_landing",
     forms: &[&[
         positional(b"task", b"TASK", Kind::NumberRange { min: 1, max: u64::MAX }, Required, b"The copy holder"),

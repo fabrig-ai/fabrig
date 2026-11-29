@@ -102,6 +102,7 @@ pub(crate) const FINDING_BLAME_LANDING_CALL: &[&str] = &[
 ];
 pub(crate) const FINDING_BLAME_NONE_CALL: &[&str] =
     &["finding", "blame", "1/3", "--none", "no landing", "--key", "blame-none"];
+pub(crate) const LAND_OFFER: &[&str] = &["task", "land", "5", "2", "--as-allowed", "--key", "land-offer"];
 pub(crate) const EVERY_TOOL: &[&[&str]] = &[
     &["link", "--out", "record"],
     &["deployment", "checkpoint"],
@@ -303,6 +304,7 @@ pub(crate) const EVERY_TOOL: &[&[&str]] = &[
     &["draft", "list", "--project", "shop"],
     &["deployment", "census"],
     OPEN_CHANGE,
+    LAND_OFFER,
     &["worker", "list"],
     WORKER_ADD,
     WORKER_PLACES,
@@ -891,15 +893,23 @@ impl Harness {
                 self.serve(call, c::ReadResult::None(c::ReadNone::Unknown));
             }
         }
-        if let Some((_, client::Readable::Family { record, .. })) = self.family_reads.get(&call)
-            && let Some(reading) =
-                temper_client_protocol_wire::decode_reading(&record.bytes, &temper_client_protocol_wire::v1::CEILINGS)
-            && let temper_client_protocol_wire::v1::Read::Copy(_) = reading.read
-        {
+        if !self.reads.contains_key(&call) && self.copy_requested(call).is_some() {
             // Ordinary fixture tasks have no copy. A copy fixture serves its record explicitly.
-            self.serve_readout(call, client::Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown)));
+            self.serve_no_copy(call);
         }
         self.answers.remove(&call)
+    }
+    pub fn copy_requested(&self, call: u32) -> Option<u64> {
+        use temper_client_protocol_wire::{self as wire, v1 as w};
+        let (_, client::Readable::Family { record, .. }) = self.family_reads.get(&call)? else { return None };
+        let reading = wire::decode_reading(&record.bytes, &w::CEILINGS)?;
+        let w::Read::Copy(read) = reading.read else { return None };
+        Some(read.task)
+    }
+    pub fn serve_no_copy(&mut self, call: u32) {
+        assert!(self.copy_requested(call).is_some());
+        assert!(!self.reads.contains_key(&call), "serve the jig read first");
+        self.serve_readout(call, client::Readout::Family { family: temper_client_protocol_wire::FORGE, record: None });
     }
 }
 pub(crate) fn kept(prefix: u32) -> List<skein_lib::RequestRecord<client::Held>> {

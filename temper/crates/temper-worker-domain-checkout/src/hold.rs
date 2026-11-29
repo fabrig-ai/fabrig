@@ -307,7 +307,6 @@ pub(crate) struct Tips {
 }
 
 #[derive(Debug)]
-#[expect(clippy::large_enum_variant, reason = "diagnostics stay inline with a fixed byte capacity")]
 enum State {
     /// Holds a workspace and borrows stores, waiting for a preparation permit.
     Queued {
@@ -556,7 +555,7 @@ enum PushStep {
     VerifyPrefix {
         repository: u32,
         member: u32,
-        failure: Done,
+        failure: Box<Done>,
     },
     Design {
         delivery: design::Delivery,
@@ -571,10 +570,11 @@ enum PushStep {
     Push {
         repository: u32,
     },
-    /// The branch a push that may have landed went to.
+    /// The branch a push that may have landed went to. Keep its diagnostic
+    /// out of the hold slab's other states, which have nothing to verify.
     Verify {
         repository: u32,
-        failure: Done,
+        failure: Box<Done>,
     },
 }
 
@@ -2993,7 +2993,7 @@ fn pushed(
             return candidate::pushed(holding, id, push, repository, member, asked, done, None, env, out);
         }
         PushStep::VerifyPrefix { repository, member, failure } => {
-            return candidate::pushed(holding, id, push, repository, member, asked, done, Some(failure), env, out);
+            return candidate::pushed(holding, id, push, repository, member, asked, done, Some(*failure), env, out);
         }
         PushStep::Design { delivery, step } => {
             return design::pushed(holding, id, push, delivery, step, asked, done, env, out);
@@ -3123,7 +3123,7 @@ fn pushed(
             Err(failure) => return verify(holding, id, push, repository, asked, failure, env, out),
         },
         PushStep::Verify { repository, failure } => {
-            let landing = verified(holding, &push.to, repository, done, failure);
+            let landing = verified(holding, &push.to, repository, done, *failure);
             if let Landing::Landed { .. } = landing
                 && offer::checked(holding, &push.to, repository)
             {
@@ -3340,7 +3340,7 @@ fn verify(
         env,
         out,
     );
-    State::Pushing { push, step: PushStep::Verify { repository, failure }, asked }
+    State::Pushing { push, step: PushStep::Verify { repository, failure: Box::new(failure) }, asked }
 }
 
 /// Pushing, a verification done: the push landed if its branch is at the
