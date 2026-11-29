@@ -2009,12 +2009,13 @@ pub(super) fn start_recovered_change(
     let way_policy = if let Some(text) = way_bytes
         && domain.forge.change(task).is_none()
     {
-        let Some((way, questions)) = way_change::read(domain, task, text) else { return false };
-        route = Some(questions);
-        if let Some(forge::change_way::WayCharter::Deployment(number)) = &way.producer {
+        let Some(recorded) = way_change::read(domain, context, text, llm.producer) else { return false };
+        route = Some(recorded.route);
+        llm.producer = recorded.producing_llm;
+        if let Some(forge::change_way::WayCharter::Deployment(number)) = &recorded.way.producer {
             producer = Some(*number);
         }
-        Some(way)
+        Some(recorded.way)
     } else {
         None
     };
@@ -3536,7 +3537,7 @@ fn change_delegate(
                     ]),
                 },
                 match gate.kind {
-                    forge_change::GateKind::Agent => row.review_llm.clone(),
+                    forge_change::GateKind::Agent => way_change::review_llm(row, number).cloned(),
                     forge_change::GateKind::Check => row.producing_llm.clone(),
                     forge_change::GateKind::Follow => unreachable!("the forge dispatches a follow check"),
                     forge_change::GateKind::Person => None,

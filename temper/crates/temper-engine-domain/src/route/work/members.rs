@@ -76,13 +76,16 @@ pub(super) fn fill(
     let engine = domain.engine.core();
     let charter_settings =
         if let tasks::Executor::Agent { charter } = executor { engine.charter(charter) } else { None };
-    let (llm, ignored) = models::choice(
-        charter_settings,
-        &engine.settings.models,
-        executor,
-        call.llm.as_ref(),
-        call.values.llm.as_ref(),
-    );
+    let catalogue = &engine.settings.models;
+    let (llm, ignored) = if let Some(whole) = &call.values.llm {
+        (Some(whole.clone()), Box::default())
+    } else if let Some(charter) = charter_settings
+        && let Some(named) = models::recorded_models(recipe)
+    {
+        models::start_recipe_choice(domain.tasks(), catalogue, charter, authority.models, named, call.llm.as_ref())
+    } else {
+        models::choice(charter_settings, catalogue, executor, call.llm.as_ref(), None)
+    };
     let parameters = parameters(domain, recipe, call)?;
     let member = work::fill(
         recipe,

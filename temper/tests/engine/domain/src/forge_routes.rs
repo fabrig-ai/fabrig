@@ -1609,6 +1609,102 @@ impl World {
         [(bootstrap, limits), (runtime, limits)]
     }
 
+    fn store_limits(
+        limits: &engine::Limits,
+        timing: &StoryLimits,
+        stock: bool,
+        deployment: Option<&engine::Limits>,
+    ) -> engine::Limits {
+        let StoryLimits { turn, tier, .. } = *timing;
+        // Keep the world's broad page bounds and align its message codec with the root.
+        let mut store_limits = deployment.copied().unwrap_or_else(crate::store::widest);
+        if turn || tier.is_some() {
+            store_limits.tasks.executor_kinds = limits.tasks.executor_kinds;
+            store_limits.tasks.authority_grants = limits.tasks.authority_grants;
+            store_limits.authority.grants = limits.authority.grants;
+            store_limits.authority.executors = limits.authority.executors;
+            store_limits.tasks.result_bytes = limits.tasks.result_bytes;
+        }
+        if let Some(batch) = timing.batch {
+            store_limits.forge.landing_members = store_limits.forge.landing_members.max(u32::from(batch));
+            store_limits.tasks.holdings = store_limits.tasks.holdings.max(u32::from(batch));
+        }
+        store_limits.tasks.authority_grants = store_limits.tasks.authority_grants.max(limits.tasks.authority_grants);
+        store_limits.authority.grants = store_limits.authority.grants.max(limits.authority.grants);
+        store_limits.people.words = limits.people.words;
+        store_limits.tasks.message_bytes = limits.tasks.message_bytes;
+        store_limits.tasks.spec_bytes = limits.tasks.spec_bytes;
+        store_limits.people.spec_bytes = limits.tasks.spec_bytes;
+        store_limits.tasks.result_bytes = limits.tasks.result_bytes;
+        store_limits.tasks.inbox_bytes = limits.tasks.inbox_bytes;
+        store_limits.tasks.executor_kinds = limits.tasks.executor_kinds;
+        store_limits.authority.executors = limits.authority.executors;
+        store_limits.tasks.charters = limits.tasks.charters;
+        store_limits.tasks.contract_choices = limits.tasks.contract_choices;
+        if timing.authority_batch.is_some() {
+            store_limits.authority.batch = limits.authority.batch;
+            store_limits.tasks.tasks = limits.tasks.tasks;
+            store_limits.tasks.project_tasks = limits.tasks.project_tasks;
+            store_limits.tasks.tree_tasks = limits.tasks.tree_tasks;
+            store_limits.tasks.delegates = limits.tasks.delegates;
+            store_limits.tasks.batch = limits.tasks.batch;
+            store_limits.tasks.inbox_messages = limits.tasks.inbox_messages;
+        }
+        if timing.result_bytes.is_some() {
+            store_limits.forge.client.op_bytes = limits.forge.client.op_bytes;
+        }
+        if stock {
+            store_limits.forge.issue_policy = limits.forge.issue_policy;
+            store_limits.forge.client.op_bytes = limits.forge.client.op_bytes;
+            store_limits.forge.client.answer_bytes = limits.forge.client.answer_bytes;
+            store_limits.forge.client.resources = limits.forge.client.resources;
+            store_limits.forge.output = limits.forge.output;
+            store_limits.tasks.holdings = limits.tasks.holdings;
+            store_limits.journal.writes = limits.journal.writes;
+        }
+        if timing.second_project
+            || timing.project_policy.is_some()
+            || timing.settings_owner.is_some()
+            || timing.close_job.is_some()
+            || timing.goal_closer
+            || timing.landing_attempts.is_some()
+        {
+            store_limits = *limits;
+        }
+        if timing.message_bytes.is_some() {
+            // Diagnostic fixtures retain broad history pages with the runtime's task codec.
+            store_limits = temper_engine_domain_world::store::widest();
+            store_limits.tasks = limits.tasks;
+            store_limits.authority = limits.authority;
+        }
+        if timing.inbox_recipients.is_some() {
+            store_limits.people.inbox_recipients = limits.people.inbox_recipients;
+        }
+        if timing.call_records.is_some() {
+            store_limits.call_records = limits.call_records;
+        }
+        if timing.goal_question_room.is_some() {
+            store_limits = question_codec(limits);
+        }
+        store_limits
+    }
+
+    fn plain_store(limits: &engine::Limits, with_read: bool, with_change: bool) -> Store {
+        use crate::store::Layout;
+        use std::sync::OnceLock;
+
+        // Reuse only the admitted codec sizing of the fixed forge fixtures.
+        // A variant with different bounds still goes through full admission.
+        static LAYOUTS: [[OnceLock<Layout>; 2]; 2] = [const { [const { OnceLock::new() }; 2] }; 2];
+        let layout = LAYOUTS[usize::from(with_read)][usize::from(with_change)].get_or_init(|| {
+            let timing = StoryLimits::default();
+            let [(_, root), _] =
+                Self::configurations(with_read, with_change, paths::Gate::default(), None, &timing, None, &[]);
+            Layout::admit(&Self::store_limits(&root, &timing, false, None))
+        });
+        if layout.matches(limits) { Store::with_layout(layout, true) } else { Store::with_limits(limits) }
+    }
+
     #[expect(
         clippy::too_many_arguments,
         clippy::too_many_lines,
@@ -1768,81 +1864,14 @@ impl World {
         } else {
             CHANGE_WRITES
         };
-        // Keep the world's broad page bounds and align its message codec with the root.
-        let mut store_limits = match stock {
-            Some((_, _, Some(deployment))) => *deployment,
-            Some((_, _, None)) | None => temper_engine_domain_world::store::widest(),
+        let deployment = stock.and_then(|(_, _, deployment)| deployment);
+        let store_limits = Self::store_limits(&limits, timing, stock.is_some(), deployment);
+        let store = if stock.is_some() {
+            Store::with_limits(&store_limits)
+        } else {
+            Self::plain_store(&store_limits, with_read, with_change)
         };
-        if turn || tier.is_some() {
-            store_limits.tasks.executor_kinds = limits.tasks.executor_kinds;
-            store_limits.tasks.authority_grants = limits.tasks.authority_grants;
-            store_limits.authority.grants = limits.authority.grants;
-            store_limits.authority.executors = limits.authority.executors;
-            store_limits.tasks.result_bytes = limits.tasks.result_bytes;
-        }
-        if let Some(batch) = timing.batch {
-            store_limits.forge.landing_members = store_limits.forge.landing_members.max(u32::from(batch));
-            store_limits.tasks.holdings = store_limits.tasks.holdings.max(u32::from(batch));
-        }
-        store_limits.tasks.authority_grants = store_limits.tasks.authority_grants.max(limits.tasks.authority_grants);
-        store_limits.authority.grants = store_limits.authority.grants.max(limits.authority.grants);
-        store_limits.people.words = limits.people.words;
-        store_limits.tasks.message_bytes = limits.tasks.message_bytes;
-        store_limits.tasks.spec_bytes = limits.tasks.spec_bytes;
-        store_limits.people.spec_bytes = limits.tasks.spec_bytes;
-        store_limits.tasks.result_bytes = limits.tasks.result_bytes;
-        store_limits.tasks.inbox_bytes = limits.tasks.inbox_bytes;
-        store_limits.tasks.executor_kinds = limits.tasks.executor_kinds;
-        store_limits.authority.executors = limits.authority.executors;
-        store_limits.tasks.charters = limits.tasks.charters;
-        store_limits.tasks.contract_choices = limits.tasks.contract_choices;
-        if timing.authority_batch.is_some() {
-            store_limits.authority.batch = limits.authority.batch;
-            store_limits.tasks.tasks = limits.tasks.tasks;
-            store_limits.tasks.project_tasks = limits.tasks.project_tasks;
-            store_limits.tasks.tree_tasks = limits.tasks.tree_tasks;
-            store_limits.tasks.delegates = limits.tasks.delegates;
-            store_limits.tasks.batch = limits.tasks.batch;
-            store_limits.tasks.inbox_messages = limits.tasks.inbox_messages;
-        }
-        if timing.result_bytes.is_some() {
-            store_limits.forge.client.op_bytes = limits.forge.client.op_bytes;
-        }
-        if stock.is_some() {
-            store_limits.forge.issue_policy = limits.forge.issue_policy;
-            store_limits.forge.client.op_bytes = limits.forge.client.op_bytes;
-            store_limits.forge.client.answer_bytes = limits.forge.client.answer_bytes;
-            store_limits.forge.client.resources = limits.forge.client.resources;
-            store_limits.forge.output = limits.forge.output;
-            store_limits.tasks.holdings = limits.tasks.holdings;
-            store_limits.journal.writes = limits.journal.writes;
-        }
-        if timing.second_project
-            || timing.project_policy.is_some()
-            || timing.settings_owner.is_some()
-            || timing.close_job.is_some()
-            || timing.goal_closer
-            || timing.landing_attempts.is_some()
-        {
-            store_limits = limits;
-        }
-        if timing.message_bytes.is_some() {
-            // Diagnostic fixtures retain broad history pages with the runtime's task codec.
-            store_limits = temper_engine_domain_world::store::widest();
-            store_limits.tasks = limits.tasks;
-            store_limits.authority = limits.authority;
-        }
-        if timing.inbox_recipients.is_some() {
-            store_limits.people.inbox_recipients = limits.people.inbox_recipients;
-        }
-        if timing.call_records.is_some() {
-            store_limits.call_records = limits.call_records;
-        }
-        if timing.goal_question_room.is_some() {
-            store_limits = question_codec(&limits);
-        }
-        let store =
-            temper_engine_domain_world::fixtures::restored_over(Store::with_limits(&store_limits), bootstrap, &limits);
+        let store = crate::fixtures::restored_over(store, bootstrap, &limits);
         if landing_members == Some(0) {
             config.landing_held = true;
         }

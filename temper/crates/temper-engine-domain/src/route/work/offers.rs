@@ -36,6 +36,7 @@ pub(in crate::route) fn ways(domain: &Domain, project: u32) -> WorkWays {
         catalog(domain, project),
         refused,
         skein_lib::usize_of(temper_client_protocol_wire::v1::CEILINGS.ways_refused_some),
+        domain.engine.core(),
     )
 }
 
