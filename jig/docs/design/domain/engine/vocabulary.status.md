@@ -2,8 +2,6 @@
 
 2026-11-28. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
-- **Not yet:** 2.1: no `Timer::Activate`; `Admit::Finishing` is not passed while temper's byte budget is full. [in flight: change 22611]
-- **Not yet:** 2.5, *What still crosses*: a run's preparation crosses as `Now::RunPrepared`, `Event::ClaimPrepared`, `Event::ClaimRefused`, `Now::RunPreparationFailed`, `Ask::ClaimDone` and `Ask::JobClaimed`, not as `Held::Claimed` alone. [in flight: change 22623]
 
 - **Departs:**
   1.2: the optional-answer facts departure remains `jig/docs/design/client/domain/contract/answers.status.md`, 1.

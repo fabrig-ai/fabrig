@@ -2,8 +2,6 @@
 
 2026-11-28. Where jig's code lags or departs from [connectors.md](connectors.md).
 
-- **Not yet:** 2 and 10: a run's workspace items are answered to `Now::WorkspaceRequest` by the roots, not planned with its brief; the declaration says `sections`, not `plans`. [in flight: change 22617]
-- **Not yet:** 2 and 10: no claim judgement or claimed notification of the `parts` capability: the roots take a workspace's holds at `Now::RunPrepared` and refuse with `Event::ClaimRefused`, and tell the connector of a claim through `Ask::ClaimDone` and `Ask::JobClaimed`. [in flight: change 22623]
 
 
 Section 11's procedure beside its requester's own writing run is present
