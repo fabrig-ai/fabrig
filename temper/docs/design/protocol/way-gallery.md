@@ -133,8 +133,9 @@ Focused, with fuzzy where it says.
   built entry landed in a project's home and read good, work run through
   it to landing, and the stops its changes took checked against its
   work's path (`../domain/forge/change/branch-path.md`, 2.1): each stop
-  the path draws taken, in order; one made only when needed, only where
-  the run made it; and nothing taken that it doesn't draw.
+  the path draws taken, in order; one made only when needed, or one that
+  rules by path alone ask, only where the run made it; and nothing taken
+  that it doesn't draw.
   - `hand-it-over`: a change reviewed and checked, then merged.
   - `second-opinion`: the floor's review once and `safety` by its
     charter, its lens in its review's words.

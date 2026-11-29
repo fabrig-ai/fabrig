@@ -81,12 +81,16 @@ In the engine's domain world, `temper/tests/engine/domain/tests/suite/forge_rout
   changes: &[u64])`: derives `work_path(root, party, None)` and asserts
   that `changes`, in the path's segment order (a goal's change, then its
   branch's landing), took its stops as `way-gallery.md`, 5 says: each
-  stop drawn taken in order, one made only when needed matched only where
-  the run made it, nothing taken that the path doesn't draw. A stop's
-  taking is read from the change's row: its CI asked and passed, each gate
-  scheduled, by number or by its way gate's recipe name, each role's
-  approval asked, its repair, conflict and resolution where they ran, and
-  its merge.
+  stop drawn taken in order; one made only when needed, or one of rules
+  by path alone (its small words `if NAME` or `by path`), matched only
+  where the run made it; nothing taken that the path doesn't draw. A
+  stop's taking is read from the change's row: its CI asked and passed,
+  each gate scheduled, by number or by its way gate's recipe name, each
+  role's approval asked, its repair, conflict and resolution where they
+  ran, and its merge. The comparison is a function of the path and the
+  stops taken alone, so its own tests need no world.
+- `assert_taken`'s `party` is the reader the path's words are for: the
+  person who started the work, or a role's person.
 
 ## 4. Shares
 
