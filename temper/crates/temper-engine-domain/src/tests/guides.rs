@@ -202,13 +202,13 @@ fn call(task: u64, attempt: u64, completion: u32) -> Event {
             run: Token::new(task),
             attempt: Token::new(attempt),
             name: Box::from(completion.to_be_bytes()),
-            tool: b"settings".as_slice().into(),
+            tool: b"see".as_slice().into(),
             writes: false,
             deadline: Duration::from_secs(30),
             decoded: crate::CallInput::Tool(crate::Call {
                 completion,
                 position: 0,
-                tool: crate::Tool::Settings { read: core::SettingsRead::Inventory, from: 0 },
+                tool: crate::Tool::See { line: b"settings".as_slice().into(), from: 0 },
             }),
         }),
     })

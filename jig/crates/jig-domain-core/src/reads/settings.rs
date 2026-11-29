@@ -175,6 +175,7 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::C
             )))),
         ),
         Read::Setting { setting, revision, proposal: None, project: None } => {
+            let revision = if revision == 0 { core.current.newest() } else { revision };
             answer(recipient.destination, setting_value(core, setting, revision))
         }
         Read::Revision { number } => revision_read(core, env, recipient, number),

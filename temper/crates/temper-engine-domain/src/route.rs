@@ -639,6 +639,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 let routed = forge_route::step_engine(domain, env, input);
                 route_engine_requests(domain, env, decision, routed);
             }
+            Work::JigCall { channel, call, from } => host_route::jig_call(domain, env, decision, channel, call, from),
             Work::WorkerAsk { asking, decoded } => worker_asks::arrival(domain, env, decision, asking, decoded),
             Work::Decoded { to, body } => host_route::decoded_note(domain, env, decision, to, body),
             Work::ForgeRead { reply, sign_in, scope, query } => {

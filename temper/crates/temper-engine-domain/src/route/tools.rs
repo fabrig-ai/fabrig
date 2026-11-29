@@ -3,7 +3,7 @@
 use super::work::role_control;
 use super::{
     Decision, Delegate, Domain, Env, Limits, MessageForm, ProposedAction, ReplyTo, Tool, Work, call_answer,
-    current_proof, delegate_call, forge_route, relay_call, tool_kind,
+    delegate_call, forge_route, relay_call, tool_kind,
 };
 use alloc::boxed::Box;
 use jig_domain_contract::ops;
@@ -54,29 +54,6 @@ pub(crate) fn relay_payload(
     key: crate::CallKey,
     body: crate::Call,
 ) {
-    assert!(current_proof(domain, key.task, key.attempt), "fleet only relays a current claim");
-    if let Tool::ReadTask { task, field, from } = body.tool {
-        let room = crate::limits::task_read_room(&domain.limits, domain.reply_bound(key));
-        domain.work.push(Work::Core(core::Event::Read {
-            reader: core::reads::Reader::Run { to: reply_to, key, standing: core::reads::Standing::Itself },
-            read: core::reads::Read::RelatedTaskText { task, field, from, room },
-        }));
-        return;
-    }
-    // Settings reads enter before replay and admission to the durable call map.
-    // The core checks their family and answers denials through its immediate lane.
-    if let Tool::Settings { mut read, .. } = body.tool {
-        if let core::SettingsRead::Setting { revision, .. } = &mut read
-            && *revision == 0
-        {
-            *revision = domain.engine.core().current.newest();
-        }
-        domain.work.push(Work::Core(core::Event::Read {
-            reader: core::reads::Reader::Run { to: reply_to, key, standing: core::reads::Standing::Itself },
-            read: read.into_read(),
-        }));
-        return;
-    }
     if let Some(core::CallPart::Effect {
         deadline,
         outcome:
@@ -168,8 +145,6 @@ pub(crate) fn relay_payload(
                 Tool::Finding(call) => super::finding_tool::call(domain, env, decision, reply_to, key, call),
                 Tool::Follow(call) => super::follow_tool::call(domain, env, decision, reply_to, key, call),
                 Tool::Decided(call) => super::decided::call(domain, env, decision, reply_to, key, call),
-                Tool::ReadTask { .. } => unreachable!("task reads enter before replay"),
-                Tool::Settings { .. } => unreachable!("settings reads enter before replay"),
                 tool @ Tool::ProposeSettingsNote { .. } => {
                     super::host_route::settings_note(
                         domain,
@@ -201,19 +176,6 @@ pub(crate) fn relay_payload(
                     to: reply_to,
                     key,
                     part: core::CallPart::NoteRefused(why),
-                })),
-                Tool::Note { entry, recalled, records } => {
-                    super::run_act(domain, reply_to, key, ops::Op::Note { entry, recalled, records }, None);
-                }
-                Tool::NoteLines { entry, recalled, range, records } => {
-                    super::run_act(domain, reply_to, key, ops::Op::NoteLines { entry, recalled, range, records }, None);
-                }
-                Tool::MarkRead { messages } => {
-                    super::run_act(domain, reply_to, key, ops::Op::MarkRead { messages }, None);
-                }
-                Tool::Recall { by, page } => domain.work.push(Work::Core(core::Event::Read {
-                    reader: core::reads::Reader::Run { to: reply_to, key, standing: core::reads::Standing::Itself },
-                    read: core::reads::Read::Recall { by, page },
                 })),
                 Tool::Rejected(why) => domain.work.push(Work::Core(core::Event::NamedAnswer {
                     to: reply_to,
@@ -254,33 +216,13 @@ pub(crate) fn relay_payload(
                         *write,
                         Some((reason, as_holder)),
                     ),
-                    action @ (ProposedAction::Batch(_)
-                    | ProposedAction::Amend { .. }
-                    | ProposedAction::Widen { .. }
-                    | ProposedAction::Release { .. }) => {
-                        propose_call(domain, reply_to, key, action, reason, as_holder);
+                    ProposedAction::Batch(batch) => {
+                        propose_batch(domain, reply_to, key, batch, reason, as_holder);
+                    }
+                    ProposedAction::Amend { .. } | ProposedAction::Widen { .. } | ProposedAction::Release { .. } => {
+                        unreachable!("task action proposals are decoded into operations")
                     }
                 },
-                Tool::Decide { proposer, proposal, decision } => {
-                    super::run_act(
-                        domain,
-                        reply_to,
-                        key,
-                        ops::Op::DecideProposal {
-                            proposer: ops::party::Proposer::Task(proposer),
-                            proposal,
-                            decision,
-                            running: None,
-                        },
-                        None,
-                    );
-                }
-                Tool::Withdraw { proposal } => {
-                    super::run_act(domain, reply_to, key, ops::Op::Withdraw { proposal }, None);
-                }
-                Tool::DecideEscalation { task, revision, decision } => {
-                    super::run_act(domain, reply_to, key, ops::Op::DecideEscalation { task, revision, decision }, None);
-                }
                 Tool::Amend { keep_parameters, target, revision, amendment } => {
                     if let Some(words) = role_control::amendment(domain, key.task, target, &amendment) {
                         refuse_role_call(domain, reply_to, words);
@@ -298,15 +240,6 @@ pub(crate) fn relay_payload(
                         None,
                     );
                 }
-                Tool::Cancel { target, reason } => {
-                    super::run_act(domain, reply_to, key, ops::Op::Cancel { task: target, reason, grace: None }, None);
-                }
-                Tool::Release { target, revision, again } => {
-                    super::run_act(domain, reply_to, key, ops::Op::Release { task: target, revision, again }, None);
-                }
-                Tool::Measure { target, revision } => {
-                    super::run_act(domain, reply_to, key, ops::Op::Measure { task: target, revision }, None);
-                }
                 Tool::Message { target, form, words } => {
                     let kind = match form {
                         MessageForm::Words => {
@@ -320,7 +253,7 @@ pub(crate) fn relay_payload(
                             }
                             tasks::MessageKind::Words
                         }
-                        MessageForm::Question => tasks::MessageKind::Question,
+                        MessageForm::Question => unreachable!("questions are decoded into operations"),
                         MessageForm::Answer { question } => {
                             if let Some(words) = forge_route::refused_answer(
                                 domain,
@@ -341,10 +274,6 @@ pub(crate) fn relay_payload(
                     };
                     super::run_act(domain, reply_to, key, ops::Op::Message { task: target, kind, words }, None);
                 }
-                Tool::Introduce { left, right } => {
-                    super::run_act(domain, reply_to, key, ops::Op::Introduce { left, right }, None);
-                }
-                Tool::Subscribe { kind } => super::run_act(domain, reply_to, key, ops::Op::Subscribe { kind }, None),
                 Tool::SubscribeNamedForge { repository, topic, own_change, paths } => {
                     forge_route::subscribe_named_call(
                         domain, env, decision, reply_to, key, repository, topic, own_change, paths,
@@ -359,16 +288,21 @@ pub(crate) fn relay_payload(
                 Tool::EffectForge { repository, resource, write } => {
                     forge_route::effect_call(domain, env, decision, reply_to, key, repository, resource, *write, None);
                 }
-                Tool::Unsubscribe { subscription } => {
-                    let token = reply_to.into_token();
-                    if let Some(topic) = domain.forge.subscription(key.task, subscription) {
-                        assert!(
-                            domain.forge_unsubscribing.insert(token, (key.task, topic)) == Ok(None),
-                            "one connector unsubscribe"
-                        );
-                    }
-                    super::run_act(domain, ReplyTo::new(token), key, ops::Op::Unsubscribe { subscription }, None);
-                }
+                Tool::ReadTask { .. }
+                | Tool::Settings { .. }
+                | Tool::Recall { .. }
+                | Tool::Introduce { .. }
+                | Tool::MarkRead { .. }
+                | Tool::Note { .. }
+                | Tool::NoteLines { .. }
+                | Tool::Cancel { .. }
+                | Tool::Release { .. }
+                | Tool::Measure { .. }
+                | Tool::Decide { .. }
+                | Tool::DecideEscalation { .. }
+                | Tool::Withdraw { .. }
+                | Tool::Subscribe { .. }
+                | Tool::Unsubscribe { .. } => unreachable!("the protocol translates jig's tool before staging"),
             }
         }
     }
@@ -441,7 +375,7 @@ fn work_tool(
                             {
                                 Ok(super::goal::Standing::Delegate(member)) => one_member(Ok(*member)),
                                 Ok(super::goal::Standing::Propose { batch, reason }) => {
-                                    propose_call(domain, to, key, ProposedAction::Batch(batch), reason, true);
+                                    propose_batch(domain, to, key, batch, reason, true);
                                     return;
                                 }
                                 Err(why) => Err(why),
@@ -535,43 +469,23 @@ fn refuse_role_call(domain: &mut Domain, to: ReplyTo, body: Box<[u8]>) {
     super::host_route::rendered(domain, to, core::SettledAnswer::Host { error: true, body });
 }
 
-fn propose_call(
+fn propose_batch(
     domain: &mut Domain,
     to: ReplyTo,
     key: core::CallKey,
-    action: ProposedAction,
+    batch: Box<[Delegate]>,
     reason: Box<[u8]>,
     as_holder: bool,
 ) {
-    let action = match action {
-        ProposedAction::Effect { .. } => unreachable!("connector effect proposals retain their own payload"),
-        ProposedAction::Batch(batch) => {
-            if let Some(words) = role_control::batch(domain, key.task, &batch) {
-                refuse_role_call(domain, to, words.into());
-                return;
-            }
-            super::run_act(
-                domain,
-                to,
-                key,
-                ops::Op::Propose { proposed: ops::Proposed::Batch(ops::Batch::Tasks(batch)), reason, as_holder },
-                None,
-            );
-            return;
-        }
-        ProposedAction::Amend { task, revision, amendment } => {
-            tasks::ProposalAction::Amend { task, revision, amendment }
-        }
-        ProposedAction::Widen { task, authority } => tasks::ProposalAction::Widen { task, authority },
-        ProposedAction::Release { task, hold, revision } => {
-            tasks::ProposalAction::ReleasePlaced { task, hold, revision }
-        }
-    };
+    if let Some(words) = role_control::batch(domain, key.task, &batch) {
+        refuse_role_call(domain, to, words.into());
+        return;
+    }
     super::run_act(
         domain,
         to,
         key,
-        ops::Op::Propose { proposed: ops::Proposed::Task(action), reason, as_holder },
+        ops::Op::Propose { proposed: ops::Proposed::Batch(ops::Batch::Tasks(batch)), reason, as_holder },
         None,
     );
 }

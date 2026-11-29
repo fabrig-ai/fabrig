@@ -13,9 +13,15 @@ use jig_test_domain as root;
 use skein_lib::{Duration, Queue, ReplyTo, Token};
 
 fn step(world: &mut World, input: In) -> Queue<Out> {
+    let cap = world.env().limits.core.call_answer_bytes;
+    step_with_answer_cap(world, input, cap)
+}
+
+fn step_with_answer_cap(world: &mut World, input: In, cap: u32) -> Queue<Out> {
     let env = world.env();
     let mut out = Queue::uncapped();
-    engine::step(world.domain.engine_mut(), &env.with(env.limits.core), input, &mut out);
+    let limits = core::Limits { call_answer_bytes: cap, ..env.limits.core };
+    engine::step(world.domain.engine_mut(), &env.with(limits), input, &mut out);
     out
 }
 
@@ -93,6 +99,54 @@ fn related_task_text_matches_on_the_hosts_port_and_from_the_root() {
     assert!(matches!(out.pop(), Some(Out::Now(Peer::Host(CHANNEL, host::Down::Relayed { answer: Some(_), .. })))));
     assert!(out.is_empty());
     assert_eq!(world.store.applied, applied);
+    world.broken();
+}
+
+#[test]
+fn a_run_task_text_uses_the_named_room_up_to_the_engine_cap() {
+    const CAP: u32 = 8;
+    let mut world = World::new(Setup { seed: 177, ..Setup::default() });
+    world.hold_procedures = true;
+    world.delegate();
+    let task = world.procedure.expect("related delegate");
+    let key = world.call_key(20);
+    for (room, bytes) in [(3, 3), (CAP, CAP), (CAP + 1, CAP)] {
+        let mut out = step_with_answer_cap(
+            &mut world,
+            In::Core(core::Event::Read {
+                reader: Reader::Run { to: ReplyTo::new(Token::new(800)), key, standing: Standing::Itself },
+                read: Read::RelatedTaskText { task, field: TaskTextField::Specification, from: 0, room },
+            }),
+            CAP,
+        );
+        let Some(Out::Core(core::Request::Now(now))) = out.pop() else { panic!("task read: {out:?}") };
+        let core::Now::Read { answer, kind: RunReadKind::RelatedTaskText, .. } = *now else {
+            panic!("task read: {now:?}");
+        };
+        let Answer::RelatedTaskText(text) = *answer else { panic!("task text: {answer:?}") };
+        let text = text.expect("read direct delegate");
+        assert_eq!(text.words.bytes.len(), usize::try_from(bytes).unwrap(), "requested room {room}");
+        assert!(out.is_empty());
+    }
+    world.broken();
+}
+
+#[test]
+fn a_run_setting_without_a_revision_reads_the_newest() {
+    let (mut world, signed, _) = support::proposing_run(true);
+    let set = support::run_charter(&world, b"Newest instructions");
+    let setting = set.setting;
+    support::changed(&support::change(&mut world, signed, 105, 1, Box::new([set])), 2);
+    for (completion, revision, expected) in [(22, 1, 1), (23, 2, 2), (24, 0, 2)] {
+        world.run_read_at(
+            completion,
+            Standing::Itself,
+            Read::Setting { setting, revision, project: None, proposal: None },
+        );
+        let (_, _, answer) = world.settings_answers.pop().expect("run setting");
+        let Answer::Setting(document) = answer else { panic!("setting at {revision}: {answer:?}") };
+        assert_eq!((document.setting, document.revision), (setting, expected));
+    }
     world.broken();
 }
 

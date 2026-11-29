@@ -392,17 +392,16 @@ pub(super) fn connector_ask(
                 domain.work.push(Work::Forge(forge::Event::Names { task: owner, resources: names }));
             }
         }
-        Ask::Topics(topics::Ask::Unsubscribed { request, .. }) => {
+        Ask::Topics(topics::Ask::Unsubscribed { key, subscription, .. }) => {
             if connector == domain.config.forge_connector
-                && let Some((owner, topic)) = domain.forge_unsubscribing.remove(&request)
+                && let Some(topic) = domain.forge.subscription(key.task, subscription)
             {
-                domain.work.push(Work::Forge(forge::Event::Unsubscribe { task: owner, topic }));
+                domain.work.push(Work::Forge(forge::Event::Unsubscribe { task: key.task, topic }));
             }
         }
         Ask::Topics(topics::Ask::Refused { request }) => {
             if connector == domain.config.forge_connector {
                 drop(domain.forge_subscribing.remove(&request));
-                drop(domain.forge_unsubscribing.remove(&request));
             }
         }
         Ask::Requests(requests::Ask::Call { owner, to, key, deadline: _ }) => {

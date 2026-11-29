@@ -2058,7 +2058,14 @@ impl World {
                 ..
             } = link
             {
-                let decoded = self.decode_close_call(&call, &tool, &input);
+                let decoded = match self.decode_close_call(&call, &tool, &input) {
+                    engine::CallInput::Tool(body) => temper_engine_service_vocabulary::tools::typed(
+                        body,
+                        &self.env.limits,
+                        self.root.attempt_reply_bound(run, attempt),
+                    ),
+                    decoded => decoded,
+                };
                 self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::Call {
                     channel,
                     call: Box::new(engine::IncomingCall { run, attempt, name: call, tool, writes, deadline, decoded }),

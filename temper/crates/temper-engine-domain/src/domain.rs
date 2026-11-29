@@ -132,7 +132,6 @@ pub struct Domain {
     pub(crate) adoption_restore: Map<Token, (Token, Option<forge::Repository>)>,
     pub(crate) making_replies: Map<Token, forge::MakingKey>,
     pub(crate) forge_subscribing: Map<Token, forge::Subscriber>,
-    pub(crate) forge_unsubscribing: Map<Token, (u64, forge::Topic)>,
     pub(crate) forge_reading:
         Map<Token, (ReplyTo, CallKey, skein_forge::api::Repository, Option<skein_forge::api::Commit>)>,
     pub(crate) status_reading: Map<Token, forge_route::status_route::Reading>,
@@ -162,6 +161,7 @@ pub struct Domain {
     pub(crate) staged_calls: Map<Token, host_route::Staged>,
     pub(crate) staged_asks: Map<Token, Box<crate::wire::Ask>>,
     pub(crate) call_renders: Map<Token, host_route::Flight>,
+    pub(crate) jig_calls: Map<CallKey, host_route::JigCall>,
     pub(crate) work: Queue<Work>,
     pub(crate) openings: Queue<crate::WorkerOpening>,
     pub(crate) facts: Queue<Fact>,
@@ -295,11 +295,13 @@ impl Domain {
     /// names, else the local agent's; `None` where neither names one.
     #[must_use]
     pub fn reply_bound(&self, key: CallKey) -> Option<u32> {
-        self.engine
-            .core()
-            .fleet
-            .reply_bound(Token::new(key.task), Token::new(key.attempt))
-            .or(self.limits.host_reply_bytes)
+        self.attempt_reply_bound(Token::new(key.task), Token::new(key.attempt))
+    }
+
+    /// The receiving agent's configured reply bound, available before decoding its call.
+    #[must_use]
+    pub fn attempt_reply_bound(&self, run: Token, attempt: Token) -> Option<u32> {
+        self.engine.core().fleet.reply_bound(run, attempt).or(self.limits.host_reply_bytes)
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
@@ -737,7 +739,6 @@ impl Domain {
             adoption_restore: Map::with_capacity(limits.forge.adoptions),
             making_replies: Map::with_capacity(limits.forge.makings),
             forge_subscribing: Map::with_capacity(limits.fleet.calls),
-            forge_unsubscribing: Map::with_capacity(limits.fleet.calls),
             forge_reading: Map::with_capacity(limits.fleet.calls),
             status_reading: Map::uncapped(),
             next_status_owner: 0,
@@ -766,6 +767,7 @@ impl Domain {
             staged_calls: Map::uncapped(),
             staged_asks: Map::uncapped(),
             call_renders: Map::with_capacity(limits.fleet.calls),
+            jig_calls: Map::with_capacity(limits.fleet.calls),
             work: Queue::uncapped(),
             facts: Queue::with_capacity(crate::limits::FACTS),
             run_diagnostics: RunDiagnostics::new(),
@@ -910,11 +912,11 @@ impl Domain {
             && self.adoption_restore.is_empty()
             && self.making_replies.is_empty()
             && self.forge_subscribing.is_empty()
-            && self.forge_unsubscribing.is_empty()
             && self.forge_reading.is_empty()
             && self.status_reading.is_empty()
             && self.forge.briefs_idle()
             && self.call_renders.is_empty()
+            && self.jig_calls.is_empty()
             && self.forge_effecting.is_empty()
             && self.forge_effects.is_empty()
             && self.brief_connectors.is_empty()
