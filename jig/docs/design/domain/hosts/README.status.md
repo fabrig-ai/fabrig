@@ -55,9 +55,14 @@ those words and 1,024. The outcome still holds all fields and framing
 together; a field's bound alone does not promise that the whole fits.
 `README.md`, section 10 defers the general message-rendering allowance.
 
-- **Not yet:** 3, 5.2, 9: `smith-inline-agent` as a hub's agent
-  capability. 4: an admitted run's answers passing a held assignment.
-   the engine hello remains `hub.status.md`, 1. 7: the test-root message rendering gap remains `charters.status.md` (Not yet, the whole document). 8: an agent
+- **Not yet:** 1, 3, 4: no engine root composing the hub: `ops`'s root holds one on channel 0 [in flight: change 23632]
+- **Not yet:** 3, 4, 5.2, 9: `smith-inline-agent` as a hub's agent
+  capability, and the engine's own slots' worker root, the hub and
+  `smith-inline-agent` with no workspace, run by a service in the
+  engine's process: no crate composes them, and `ops`'s worlds host the
+  engine's own slots on a hub of scripted agents (`jig/tests/ops`).
+  4: an admitted run's answers passing a held assignment.
+  7: the test-root message rendering gap remains `charters.status.md` (Not yet, the whole document). 8: an agent
   process's tree contained.
 - **Departs:**  the shell-without-delivery departure remains `charters.status.md` (Departs, the whole document).
   7: a sender's label gives a person by number and the deployment by the

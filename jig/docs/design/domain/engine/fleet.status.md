@@ -5,6 +5,7 @@
 
 
 
+- **Not yet:** 1, 2: the engine's own slots as the worker `Config::own_worker` names, admitted at its hello on any link, with no host built at construction and no link reserved, its loss a worker's [in flight: change 23628]
 - **Not yet:** the whole document: runs on the engine's own slots under
   `smith-inline-agent`; the two-claim placement balance.  the point-load fences remain `vocabulary.status.md`, 1.2, and `decisions.status.md`, 1.3.
    the brief's missing sections remain `briefs.status.md`, 1.  turn-call objects remain `executors-transcripts.status.md`, 1.  the missing tools remain `executors-tools.status.md`, 1.

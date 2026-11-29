@@ -1,7 +1,11 @@
 # vocabulary: status
 
-2026-11-28. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
+2026-11-29. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
+- **Not yet:** 2.1, 2.2, 2.7: the hosts' port in the engine, `In::Host`, `In::Hosting` and `Peer::Host`, with the claimed runs, payloads, call routes and links the engine keeps, and the test root on it [in flight: change 23627]
+- **Not yet:** 2.7: temper's root on the hosts' port [in flight: change 23631]
+- **Not yet:** 2.7: `ops`'s root on the hosts' port, its hub gone [in flight: change 23632]
+- **Not yet:** 2.7: no root on the old way: `Engine::use_host_port`, the core's old host cases and `jig-domain-hub-link` gone [in flight: change 23633]
 
 - **Departs:**
   1.2: the optional-answer facts departure remains `jig/docs/design/client/domain/contract/answers.status.md`, 1.
@@ -34,3 +38,27 @@
   the engine has no query to ask (the draft's 4.1), so the engine says
   each phase as it begins and the opening as none. Decided by the goal's
   designer, 2026-11-28.
+- **Design departs:** 2.7: the hosts' port carries the link's own values
+  (`jig-domain-link`'s `LinkUp` and `LinkDown`), where the draft's 5.2 has
+  a `host::In` and `host::Down` of the core's own vocabulary, decoded as
+  they come. Why: until the protocol layer decodes turns, answers and
+  calls at its edge (the draft's 8, its own milestone), a type of the
+  engine's own would copy the link's field for field, a second type
+  adding no meaning; the decoding gives the engine its own where it adds
+  one (3). Decided by the goal's designer, 2026-11-29.
+- **Design departs:** 2.7: a claimed run is put together at its claim and
+  given back, `In::Hosting`, where the draft's 10 and 11 have the engine
+  hold the host's assignment and the root put its parts together as it
+  leaves. Why: the fleet's start needs the run's workstream, which only a
+  workspace's connector knows (temper's forge) and the contract's
+  workspace plan does not carry; the move waits for the plan to name it
+  (3). Decided by the goal's designer, 2026-11-29.
+- **Design departs:** 2.7: a fenced run's answer is handed to the root
+  and read back with the application's parts (`Peer::Host`'s and
+  `In::Host`'s `Answer`), and the root's own hand-backs cross as
+  `In::Hosting`, neither in the draft's 4.2. Why: an application judges a
+  run's end and what it saved by its own parts (temper's forge, its
+  review policy and saved work), which the engine cannot read, and a
+  claimed run put together and a relayed call's answer come from no
+  link; both go with decoding at the edge (3). Decided by the goal's
+  designer, 2026-11-29.

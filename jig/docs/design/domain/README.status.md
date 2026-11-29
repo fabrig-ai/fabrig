@@ -1,6 +1,8 @@
 # README: status
 
-2026-11-26. Where jig's code lags or departs from [README.md](README.md).
+2026-11-29. Where jig's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 2, 5: `smith-inline-agent` in the engine, hosting runs on the
-  engine's own slots, and the tools begun with their calls that it hands up.
+- **Not yet:** 2: no engine root composing the hub [in flight: change 23632]
+- **Not yet:** 2: `jig-domain-hub-link` gone from the tree [in flight: change 23633]
+- **Not yet:** 2, 5: the engine's own slots' worker, `smith-inline-agent`
+  hosting runs on them, and the tools begun with their calls that it hands up.

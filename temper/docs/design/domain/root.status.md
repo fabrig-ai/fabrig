@@ -1,6 +1,8 @@
 # root: status
 
-2026-11-28. Where temper's code lags or departs from [root.md](root.md).
+2026-11-29. Where temper's code lags or departs from [root.md](root.md).
+
+- **Not yet:** 2, 4, 4.1: temper's root on the engine's hosts' port: its link records given to the engine, its answers read with its parts, its byte budget reading the bodies the engine keeps [in flight: change 23631]
 
 
 
