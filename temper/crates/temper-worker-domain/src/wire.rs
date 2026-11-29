@@ -107,7 +107,7 @@ pub struct JobSpec {
     pub fallback: Option<Box<[u8]>>,
 }
 
-/// The finish job asks for a check, a push, or both (domain/copies/contracts.md, 4).
+/// The finish job asks for a check, a push, or both (temper/docs/design/domain/worker/jobs.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct FinishRequest {
     pub hook: bool,

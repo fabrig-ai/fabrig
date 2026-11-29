@@ -1,4 +1,4 @@
-//! A holder's durable copy, its latest offer and the facts of a turn (temper/docs/design/domain/copies/contracts.md, 3).
+//! A holder's durable copy, its latest offer and the facts of a turn (temper/docs/design/domain/copies/README.md, 2).
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
 use skein_lib::Wall;

@@ -1,5 +1,5 @@
 //! A finish job checks an offered tree and can push only that commit, under
-//! the assigned lease (temper/docs/design/domain/copies/contracts.md, 4).
+//! the assigned lease (temper/docs/design/domain/copies/offers.md, 4).
 //! Its checkout stays held until the hook and any git operation have drained.
 
 use alloc::boxed::Box;

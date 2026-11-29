@@ -23,7 +23,7 @@ use v1::Record;
 pub const DEFAULT_JOB_RESULT_BYTES: u32 = 512;
 /// The result a close job can return (domain/worker/jobs.md, 2).
 pub const CLOSE_RESULT_BYTES: u32 = 8_192;
-/// Finish's whole job envelope and typed answer (domain/copies/contracts.md, 4).
+/// Finish's whole job envelope and typed answer (temper/docs/design/domain/worker/jobs.md, 1).
 pub const FINISH_SPEC_BYTES: u32 = 4_096;
 pub const FINISH_RESULT_BYTES: u32 = 8_192;
 
