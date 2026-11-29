@@ -270,7 +270,7 @@ fn check_settlement_and_drift(driver: &mut World, rest: root::Event) {
             .released
             .iter()
             .filter(|request| matches!(request,
-        root::Request::Deliver(root::Delivery::Core(core::Held::Cancel { channel: WORKER, run, .. }))
+        root::Request::Deliver(root::Delivery::Link { channel: WORKER, down: host::LinkDown::Cancel { run, .. } })
         if run.raw() == task))
             .count(),
         ONCE,
@@ -355,23 +355,16 @@ fn worker_notices(driver: &World) -> Vec<Option<u32>> {
     driver
         .released
         .iter()
-        .filter_map(|request| {
-            if let root::Request::Deliver(root::Delivery::Core(core::Held::AcknowledgeTurn {
+        .filter_map(|request| match request {
+            root::Request::Deliver(root::Delivery::Link {
                 channel: WORKER,
-                turn,
-                ..
-            })) = request
-            {
-                Some(Some(*turn))
-            } else if let root::Request::Deliver(root::Delivery::Core(core::Held::Acknowledge {
+                down: host::LinkDown::TurnKept { turn, .. },
+            }) => Some(Some(*turn)),
+            root::Request::Deliver(root::Delivery::Link {
                 channel: WORKER,
-                ..
-            })) = request
-            {
-                Some(None)
-            } else {
-                None
-            }
+                down: host::LinkDown::Acknowledge { .. },
+            }) => Some(None),
+            _ => None,
         })
         .collect()
 }

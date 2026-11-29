@@ -133,7 +133,7 @@ fn invalid(to: ReplyTo, call: &fleet::Call, field: &'static [u8], why: kit::Why)
         },
     }
 }
-pub(super) fn result(payload: Token, bytes: &[u8]) -> root::Event {
+pub(super) fn result(channel: Token, payload: Token, bytes: &[u8]) -> root::Event {
     let end = match jig_protocol_charter::result(bytes) {
         Ok(jig_protocol_charter::RunResult::Report { words }) => {
             tasks::End::Finished { result: tasks::TaskResult::Report { words }, cancel_delegates: false }
@@ -144,7 +144,7 @@ pub(super) fn result(payload: Token, bytes: &[u8]) -> root::Event {
         Ok(jig_protocol_charter::RunResult::Verdict { label, fields, words }) => verdict(label, fields, words),
         Err(_) => tasks::End::Failed(tasks::Class::Invalid),
     };
-    root::Event::ResultRead { payload, end }
+    root::Event::Link { channel, link: root::link::Event::Answer { payload, end, saved: None, invalid_saved: false } }
 }
 fn verdict(label: Box<[u8]>, fields: Box<[jig_protocol_charter::Field]>, words: Box<[u8]>) -> tasks::End {
     let Some(code) = number(&label) else {

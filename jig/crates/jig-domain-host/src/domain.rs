@@ -1,10 +1,9 @@
 //! The host child domain's state and its entry points (section 3).
 
-use crate::{LinkDown, LinkUp};
+use crate::{Event, Hosting, LinkDown, LinkUp, Reason, Request};
 use alloc::boxed::Box;
 use skein_lib::{Env, Id, Map, Queue, Slab, Token};
 
-use crate::boundary::{Event, Hosting, Reason, Request};
 use crate::call::{self, Call};
 use crate::facts::{Fact, Facts};
 use crate::hosted::{self, Hosted};

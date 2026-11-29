@@ -300,7 +300,7 @@ fn test_client_domain_links_only_its_child_owner_vocabulary_and_foundation() {
 fn test_connector_vocabulary_and_client_value_kit_keep_their_exact_roles() {
     let all = manifests();
     for (name, expected) in [
-        ("jig-test-connector", vec!["jig-domain-contract", "skein-lib"]),
+        ("jig-test-connector", vec!["jig-domain-contract", "jig-domain-link", "skein-lib"]),
         (
             "jig-client-test-kit",
             vec!["jig-client", "jig-client-test-domain", "jig-test-connector", "skein-lib", "skein-ui"],
@@ -893,30 +893,4 @@ fn the_contract_cannot_depend_on_a_core_child() {
     let source = "[package]\nname = \"jig-domain-contract\"\n[dependencies]\njig-domain-tasks.workspace = true\nskein-lib.workspace = true\n";
     let manifest = parse_manifest(PathBuf::from("contract/Cargo.toml"), source);
     assert_eq!(core_breaches(&[manifest]), ["contract/Cargo.toml: jig-domain-tasks"]);
-}
-
-#[test]
-fn engine_hub_link_joins_only_core_host_and_link_vocabularies() {
-    let crates: Vec<_> = manifests().into_iter().filter(|m| m.name.as_deref() == Some("jig-domain-hub-link")).collect();
-    assert_eq!(crates.len(), 1, "one engine hub link");
-    for dependency in &crates[0].dependencies {
-        assert!(
-            [
-                "skein-lib",
-                "jig-domain-core-vocabulary",
-                "jig-domain-host",
-                "jig-domain-link",
-                "jig-domain-accounts",
-                "jig-domain-authority",
-                "jig-domain-brief",
-                "jig-domain-fleet",
-                "jig-domain-tasks"
-            ]
-            .contains(&dependency.as_str()),
-            "engine hub link dependency: {dependency}"
-        );
-    }
-    let source = fs::read_to_string(kit_root().join("crates/jig-domain-hub-link/src/lib.rs")).expect("hub link source");
-    assert!(source.contains("cfg_attr(not(test), no_std)"));
-    assert!(source.contains("forbid(unsafe_code)"));
 }

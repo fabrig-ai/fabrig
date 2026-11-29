@@ -33,9 +33,54 @@ pub(crate) fn restore_needs(domain: &mut jig_domain_fleet::Domain, limits: &Limi
     settle_fleet(domain, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.fleet });
 }
 
-pub(crate) fn restored_fleet(limits: &Limits, needs: jig_domain_fleet::Needs) -> jig_domain_fleet::Domain {
-    let mut domain = jig_domain_fleet::Domain::new(&limits.fleet, limits.settings.versions, needs.clone());
+pub(crate) fn restored_fleet_for(
+    limits: &Limits,
+    needs: jig_domain_fleet::Needs,
+    own_worker: Option<u32>,
+) -> jig_domain_fleet::Domain {
+    let mut domain = jig_domain_fleet::Domain::new(&limits.fleet, limits.settings.versions, needs.clone(), own_worker);
     restore_needs(&mut domain, limits, needs);
+    domain
+}
+
+pub(crate) const ENGINE: Token = Token::new(6);
+pub(crate) const OWN_POSITION: u32 = 1;
+
+pub(crate) fn connected_own_worker(limits: &Limits) -> jig_domain_fleet::Domain {
+    let mut domain = restored_fleet_for(limits, needs(), Some(OWN_POSITION + 1));
+    let membership = jig_domain_link::Membership::new(
+        Box::new([jig_domain_link::Member {
+            number: OWN_POSITION + 1,
+            name: b"engine".as_slice().into(),
+            places: limits.fleet.slots,
+            withdrawn: false,
+        }]),
+        limits.fleet.configured_workers,
+        limits.fleet.worker_name_bytes,
+    )
+    .unwrap();
+    domain.configure_workers(membership);
+    let mut out = Queue::uncapped();
+    jig_domain_fleet::step(
+        &mut domain,
+        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.fleet },
+        jig_domain_fleet::Event::Hello {
+            worker: OWN_POSITION,
+            channel: ENGINE,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                slots: limits.fleet.engine_slots,
+                stop_bound: Duration::ZERO,
+                bounds: bounds(),
+                jobs: Box::new([]),
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
+        },
+        &mut out,
+    );
+    assert!(out.is_empty());
     domain
 }
 

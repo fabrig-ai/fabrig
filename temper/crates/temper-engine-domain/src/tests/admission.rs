@@ -5,65 +5,75 @@ use jig_domain_host as host;
 use skein_lib::{ReplyTo, Token};
 
 #[test]
-fn a_full_payload_table_returns_payload_records_but_takes_metadata() {
-    let (mut domain, env) = root();
-    while crate::link::room(&domain) {
-        domain.hub_link.retain(crate::boundary::Payload::Busy);
-    }
-    let full = domain.hub_link.payload_count();
-    for input in [
-        WorkerInput::Link {
-            channel: Token::new(7),
-            link: Link::Up {
-                up: host::LinkUp::Turn {
-                    run: Token::new(1),
-                    attempt: Token::new(1),
-                    turn: host::Turn {
-                        opens_window: true,
-                        refused: Box::new([]),
-                        turn: 1,
-                        spent: 0,
-                        read: None,
-                        body: Box::new([]),
-                    },
+fn a_full_engine_payload_table_takes_records_and_answers_turns_and_parts_busy() {
+    use crate::{Delivery, Request, WorkerRequest};
+    let mut limits = super::resume_fixture::limits();
+    limits.fleet.turns = 0;
+    limits.fleet.attempts = 0;
+    let (mut domain, env) =
+        super::resume_fixture::root_with_config_and_limits(super::resume_fixture::config(7), &limits);
+    let channel = Token::new(7);
+    let run = Token::new(1);
+    let attempt = Token::new(1);
+    let mut out = skein_lib::Queue::uncapped();
+    for (up, busy) in [
+        (
+            host::LinkUp::Turn {
+                run,
+                attempt,
+                turn: host::Turn {
+                    opens_window: true,
+                    refused: Box::new([]),
+                    turn: 1,
+                    spent: 0,
+                    read: None,
+                    body: b"turn".as_slice().into(),
                 },
-                parts: Parts::none(),
             },
-        },
-        WorkerInput::Link {
-            channel: Token::new(7),
-            link: Link::Up {
-                up: host::LinkUp::Answer {
-                    run: Token::new(1),
-                    attempt: Token::new(1),
-                    answer: host::RunAnswer {
-                        read: None,
-                        refused: Box::new([]),
-                        turns: 0,
-                        spent: 0,
-                        ending: host::Ending::Refused(host::Refusal::Busy),
-                    },
+            Delivery::TurnBusy { channel, task: 1, attempt: 1, turn: 1 },
+        ),
+        (
+            host::LinkUp::Part {
+                run,
+                attempt,
+                part: jig_domain_link::Part {
+                    number: 2,
+                    turn: 1,
+                    thread: 0,
+                    call: 0,
+                    kind: jig_domain_link::PartKind::Answer,
+                    body: b"part".as_slice().into(),
                 },
-                parts: Parts::none(),
             },
-        },
-        WorkerInput::DecodedHostCall {
-            to: ReplyTo::new(Token::new(8)),
-            body: Call { completion: 1, position: 0, tool: Tool::Unavailable },
-        },
-        WorkerInput::RenderedHostCall {
-            to: ReplyTo::new(Token::new(8)),
-            answer: jig_domain_core::SettledAnswer::Host { error: true, body: Box::new([]) },
-        },
+            Delivery::PartBusy { channel, task: 1, attempt: 1, part: 2 },
+        ),
     ] {
-        assert!(
-            crate::try_step(&mut domain, &env, Event::Worker(input)).is_err(),
-            "payload ownership stays with the caller"
-        );
-        assert_eq!(domain.hub_link.payload_count(), full, "the payload cap stays");
+        let before = domain.held_bytes();
+        crate::try_step(
+            &mut domain,
+            &env,
+            Event::Worker(WorkerInput::Link { channel, link: Link::Up { up, parts: Parts::none() } }),
+        )
+        .expect("a full host payload table does not refuse the input");
+        for _ in 0_u32..2 {
+            crate::release(&mut domain, &env, &mut out);
+        }
+        assert_eq!(out.pop(), Some(Request::Worker(WorkerRequest::Deliver(busy))));
+        assert_eq!(domain.held_bytes(), before, "no busy body is retained");
     }
     for up in [
         host::LinkUp::Logins { logins: Box::new([]) },
+        host::LinkUp::Answer {
+            run,
+            attempt,
+            answer: host::RunAnswer {
+                read: None,
+                refused: Box::new([]),
+                turns: 0,
+                spent: 0,
+                ending: host::Ending::Refused(host::Refusal::Busy),
+            },
+        },
         host::LinkUp::Call {
             contract: 1,
             run: Token::new(999),
@@ -78,11 +88,23 @@ fn a_full_payload_table_returns_payload_records_but_takes_metadata() {
         crate::try_step(
             &mut domain,
             &env,
-            Event::Worker(WorkerInput::Link { channel: Token::new(7), link: Link::Up { up, parts: Parts::none() } }),
+            Event::Worker(WorkerInput::Link { channel, link: Link::Up { up, parts: Parts::none() } }),
         )
-        .expect("non-retaining records need no payload slot");
+        .expect("payload room does not pace these records");
     }
-    assert_eq!(domain.hub_link.payload_count(), full);
+    assert!(domain.answer_parts.is_empty(), "the engine drops the stale answer's receipt");
+    for input in [
+        WorkerInput::DecodedHostCall {
+            to: ReplyTo::new(Token::new(8)),
+            body: Call { completion: 1, position: 0, tool: Tool::Unavailable },
+        },
+        WorkerInput::RenderedHostCall {
+            to: ReplyTo::new(Token::new(8)),
+            answer: jig_domain_core::SettledAnswer::Host { error: true, body: Box::new([]) },
+        },
+    ] {
+        crate::try_step(&mut domain, &env, Event::Worker(input)).expect("call completions need no payload admission");
+    }
 }
 
 #[test]

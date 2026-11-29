@@ -5,7 +5,7 @@ use crate::{Domain, Event, Limits, Parts, Request, StoreRequest, WorkerInput, Wr
 use jig_domain_core as core;
 use jig_domain_fleet as fleet;
 use jig_domain_host as host;
-use jig_domain_hub_link as hub;
+
 use jig_domain_link as link;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, Env, Queue, ReplyTo, Token};
@@ -120,20 +120,48 @@ fn guides() -> Box<[tasks::Guide]> {
 }
 
 fn result(root: &mut Domain, env: &Env<Limits>, task: u64) -> Option<tasks::AttemptRow> {
-    let end = tasks::End::Parked;
-    let payload = root.hub_link.retain(crate::Payload::Answer {
-        task,
-        attempt: ATTEMPT,
-        cumulative: 0,
-        read: None,
-        refused: Box::new([]),
-        end: hub::Ending::Link(host::Ending::Ended {
-            outcome: Box::new([]),
-            work: host::Work { left: Some(Token::new(1)), saved: None },
+    crate::try_step(
+        root,
+        env,
+        Event::Worker(WorkerInput::Link {
+            channel: CHANNEL,
+            link: crate::Link::Up {
+                up: host::LinkUp::Answer {
+                    run: Token::new(task),
+                    attempt: Token::new(ATTEMPT),
+                    answer: host::RunAnswer {
+                        read: None,
+                        refused: Box::new([]),
+                        turns: 0,
+                        spent: 0,
+                        ending: host::Ending::Ended {
+                            outcome: Box::new([]),
+                            work: host::Work { left: None, saved: None },
+                        },
+                    },
+                },
+                parts: Parts::none(),
+            },
         }),
-    });
-    root.answer_parts.insert(payload, Parts::none()).unwrap();
-    crate::try_step(root, env, Event::Worker(WorkerInput::ResultRead { payload, end })).unwrap();
+    )
+    .unwrap();
+    let mut out = Queue::uncapped();
+    for _ in 0_u32..2 {
+        crate::release(root, env, &mut out);
+    }
+    let mut read = None;
+    for request in out.into_boxed() {
+        if let Request::Worker(crate::WorkerRequest::ReadResult { payload, outcome }) = request {
+            assert!(outcome.is_empty());
+            assert!(read.replace(payload).is_none());
+        } else if let Request::Store(StoreRequest::Commit { number, .. }) = request {
+            crate::try_step(root, env, Event::Store(crate::StoreInput::Committed { number, fill: 0 })).unwrap();
+        } else {
+            panic!("unexpected result read output: {request:?}");
+        }
+    }
+    let payload = read.expect("the answer is fenced before the result read");
+    crate::try_step(root, env, Event::Worker(WorkerInput::ResultRead { payload, end: tasks::End::Parked })).unwrap();
     attempt_write(root, env)
 }
 
@@ -188,8 +216,10 @@ fn a_guides_replay_after_the_attempt_closed_is_dropped() {
     let row = result(&mut root, &env, task).expect("the first answer closed the attempt");
     assert!(row.ended.is_some());
     assert_eq!(row.sources.unwrap().guides, None);
-    // Simulate a replay admitted by the fleet before it sees the terminal
-    // acknowledgement. The tasks guard must still discard this record.
+    // Replay from the fleet's pre-terminal view. The tasks guard must also
+    // reject a report that already passed the fleet's fence.
+    let (mut before, _, _) = claimed();
+    ::core::mem::swap(&mut root.engine.core_mut().fleet, &mut before.engine.core_mut().fleet);
     assert!(root.engine.core().fleet.owns_attempt(CHANNEL, Token::new(task), Token::new(ATTEMPT)));
     assert!(send_guides(&mut root, &env, task, CHANNEL).is_none(), "the late report cannot write an attempt row");
 }

@@ -354,13 +354,13 @@ section 3):
   watcher has; never stored, and marked provisional. With `views.runs`
   places held, reports for another run are dropped; after a run ends and
   frees a place, a later report can start that run's view without
-  replaying what was dropped. The core keeps `text` and `input`: the root
-  routes them as `RunText` and `RunInput`.
+  replaying what was dropped. The core keeps `text` and `input`: the
+  hosts' port routes them as `RunText` and `RunInput`.
   Reasoning is dropped and counted at that boundary. So is a piece whose
   offset is past the 32 bits the views count, where a host counts
   smith's 64 (`jig/docs/design/domain/hosts/hub.md`, 5). The protocol layer carries every kind
-  and offset as it is (`../../protocol/channel/owners.md`, 1.4), and the same root
-  route serves the engine's own hub and its workers'. A later retry
+  and offset as it is (`../../protocol/channel/owners.md`, 1.4), and the hosts' port
+  serves every host the same way, the engine's own slots too (`vocabulary.md`, 2.7). A later retry
   replaces an earlier one's text; text that starts past what the views
   hold of its retry, because facts were dropped between, marks that
   turn's text cut, as text past its bound does. It decides nothing and

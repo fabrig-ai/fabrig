@@ -1,6 +1,6 @@
 //! The forge arm's brief bindings and the assignment handoff
 //! (jig/docs/design/domain/engine/briefs.md, 1.4; jig/docs/design/domain/root.md, 7).
-use crate::boundary::{BriefBody, BriefConnector, BriefKind, BriefSection, ForgeBriefKind, Payload, Work};
+use crate::boundary::{BriefBody, BriefConnector, BriefKind, BriefSection, ForgeBriefKind, Work};
 use crate::domain::Domain;
 use crate::limits::{BriefBudgets, Limits};
 use crate::route::{forge_route, forge_up};
@@ -8,23 +8,19 @@ use alloc::boxed::Box;
 use jig_domain_brief::{GatherMissing, GatherPlaced};
 use jig_domain_contract::{Up, ops, parts};
 use jig_domain_core as core;
-use jig_domain_hub_link as hub;
+use jig_domain_core::engine::host::{Assembled, Job};
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Map, Token, Writer};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 
-pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> hub::Event {
+pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled {
     let core::Claimed { task, attempt, workspace, run } = claimed;
     let (workspace, workstream) = take_workspace(domain, task, &workspace);
     match run {
         core::ClaimedRun::Agent { mut assignment, saved, unrendered, kinds, version } => {
-            for body in &assignment.transcript {
-                domain.hold_bytes(skein_lib::len_u64(body.len()));
-            }
-            for part in &assignment.parts {
-                domain.hold_bytes(skein_lib::len_u64(part.body.len()));
-            }
+            let transcript_bytes = crate::budget::transcript_bytes(&assignment.transcript, &assignment.parts);
+            domain.hold_bytes(transcript_bytes);
             let answered = call_records(domain, &assignment.answered, unrendered);
             let brief = ::core::mem::replace(&mut assignment.brief, Box::new([]));
             let application_parts = crate::boundary::AssignmentParts {
@@ -34,9 +30,10 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> hub::Even
                 workspace,
                 workstream,
                 answered,
+                transcript_bytes,
             };
             domain.assignment_parts.insert(task, application_parts).expect("one temper assignment per task");
-            hub::Event::Start { assignment, kinds, version, workstream }
+            Assembled::Run { assignment, kinds, version, workstream }
         }
         core::ClaimedRun::Job { kind, spec, deadline, result, grants } => {
             forge_route::job_history::claimed(domain, task, attempt, kind.0);
@@ -47,9 +44,7 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> hub::Even
                 assert!(domain.job_workspaces.insert(task, kept).is_ok(), "one job assignment per task");
                 Some(Box::from(task.to_le_bytes().as_slice()))
             };
-            hub::Event::StartJob {
-                job: hub::JobStart { task, attempt, workstream, kind, spec, deadline, result, grants, workspace },
-            }
+            Assembled::Job(Box::new(Job { task, attempt, workstream, kind, spec, deadline, result, grants, workspace }))
         }
     }
 }
@@ -197,12 +192,6 @@ fn numbered_brief_kind(kind: u16) -> ForgeBriefKind {
     }
 }
 
-pub(crate) fn take_payload(domain: &mut Domain, token: Token) -> Option<Payload> {
-    domain.answer_parts.remove(&token);
-    domain.refused_calls.remove(&token);
-    domain.hub_link.take_payload(token)
-}
-
 /// Charter document kinds keep their order apart from the forge's fixed kinds
 /// (temper/docs/design/protocol/configuration/settings.md, 6).
 pub(crate) const DOCUMENT_KINDS: u16 = 16;
@@ -340,7 +329,7 @@ fn plan_home_access(
 }
 
 fn bind(domain: &mut Domain, task: u64, kind: u16, gatherable: bool) -> Token {
-    let token = domain.hub_link.fresh();
+    let token = domain.fresh_part();
     domain
         .brief_connectors
         .insert(token, BriefConnector { task, kind, gatherable })

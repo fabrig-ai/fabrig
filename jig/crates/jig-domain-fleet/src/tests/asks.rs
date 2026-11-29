@@ -3,14 +3,10 @@ use jig_domain_link::AskAnswer;
 
 #[test]
 fn asks_are_fenced_as_calls_and_answers_recheck_liveness() {
-    for channel in [C1, Token::new(0)] {
-        let mut h = Harness::new(Limits { engine_slots: 1, ..LIMITS });
-        let kinds = if channel == C1 {
-            h.hello(C1, 2, &[], &[]);
-            Kinds::Workers
-        } else {
-            Kinds::Engine
-        };
+    for channel in [C1, ENGINE] {
+        let mut h = Harness::with_own_worker(Limits { engine_slots: 1, ..LIMITS }, fixtures::needs());
+        h.hello(channel, 2, &[], &[]);
+        let kinds = if channel == C1 { Kinds::Workers } else { Kinds::Engine };
         h.step(Event::Start {
             placement: None,
             version: crate::Version { charter: 1, revision: 1 },

@@ -13,10 +13,10 @@ are connectors.md. What is still open is listed in section 14.
 
 - **The application owns the root.** skein's model nests step machines,
   and the top one is always the application's (programming-model.md,
-  4.5). The root composes the core, the application's connectors, jig's
-  host and smith's `smith-inline-agent` if it runs agents in the engine,
-  and its own child domains. It alone faces the application's protocol
-  layer.
+  4.5). The root composes the core, the application's connectors and its
+  own child domains; the engine's own slots, if it runs agents in the
+  engine, are a worker with a root of their own (hosts/README.md,
+  section 3). It alone faces the application's protocol layer.
 - **The root routes and translates; it never decides or orders.**
   Everything that makes jig's promises true (what commits together, what
   waits for a commit, the order of a restart, the check on every effect)
@@ -51,8 +51,6 @@ are connectors.md. What is still open is listed in section 14.
 <application>-domain        the root: the journal, routing, translation, putting outputs together
 ├── core                    jig's engine over its core (engine/vocabulary.md, 2)
 ├── <connector>…            the application's connectors (connectors.md)
-├── jig-domain-host         jig's hub, for runs on the engine's slots, if the application runs agents there (hosts.md)
-├── smith-inline-agent      the hub's agent in the engine, smith's: its domains in this process (hosts/README.md, 5.2)
 └── …                       the application's own child domains
 ```
 
@@ -60,18 +58,19 @@ are connectors.md. What is still open is listed in section 14.
   that outlives a step but what a child asked it to carry back (a token
   to resume). It has no records of its own in the store.
 - **Its vocabulary** is what crosses the domain boundary: the store's
-  commits and loads, the workers' channel, the clients' requests, each
-  connector's protocol, the LLM accounts' driver, timers; and, when it
-  runs agents in the engine, `smith-inline-agent`'s LLM requests and
-  their terminals, and smith's payloads it hands out to be decoded or
-  encoded (section 5). It is the union of its children's, wrapped: an
+  commits and loads, the workers' channel, every host's included, the
+  clients' requests, each connector's protocol, the LLM accounts' driver,
+  timers. It is the union of its children's, wrapped: an
   exhaustive enum per direction, with one variant per child.
 - **Its children are siblings,** sharing no types (programming-model.md,
   4.5). `jig-domain-link` is a shared leaf value crate, like skein-lib:
   it owns the link's values (hosts/hub.md, 1), the checked `SourceName`, `Worker`
   and the immutable configured-membership minter among them, which the fleet,
   the hub and accounts share. It knows no fleet, hub or accounts state, and
-  whoever reads its values names it: none of the three re-exports them.
+  whoever reads its values names it: none of the three re-exports them,
+  but the hub its link vocabulary (`LinkUp`, `LinkDown` and the values
+  they carry), along its own paths, which its readers and the channel's
+  generated translations name (hosts/hub.md, 1).
   `jig-domain-contract` is the other: the values the core and its
   connectors exchange, below both and above `jig-domain-link` alone
   (connectors.md, 2). The core knows each connector
@@ -344,31 +343,25 @@ It inspects nothing it holds. What jig asks of it:
   period source, which, keeping a calendar, says the project's periods
   from then on; the reference service's, keeping none, takes nothing
   from it.
-- **To the hub inside the engine:** the core's assignments, relays and
-  cancels for runs placed on the engine's own slots go to the hub, and
-  what it says goes back to the core as a worker's would (hosts/hub.md,
-  1). `jig-domain-hub-link` holds what every root would otherwise spell
-  on this way: the job's assignment, a settled call's relay, a brief's
-  plan, and what the core's `Now::Link` says to the link. A root sends
-  the rest to its own child or its door.
-- **Between the hub and its agent capability:** `smith-inline-agent`, in
-  the engine. The root translates between them as a worker's root does
-  between its hub and either of smith's agent capabilities, with the
-  same functions, since both kinds speak smith's parent face (hosts/README.md,
-  sections 4 and 5).
-- **Below the inline agent:** its LLM completions go to the protocol
-  layer, which runs them on smith's LLM component, keeping each slot's
-  result contract beside it, and their terminals come back to the run
-  that asked (`../protocol/llm.md`, section 3; hosts/README.md, 5.2). They pass
-  through neither the hub nor the core. The root drains the inline
-  agent's facts and content (smith's `domain/host.md`, 9.1), and a run's
-  text comes from smith's LLM component in the protocol layer
-  (`../protocol/llm.md`, section 3); both reach the hub as text and
-  activity (hosts/hub.md, 5).
-- **smith's payloads, by hand-out:** as the root routes one between the
-  hub and `smith-inline-agent`, it hands it out to the protocol layer to
-  be decoded or encoded, as a host tool's call is, and routes on what
-  comes back; it never encodes or decodes one itself (hosts/hub.md, 8).
+- **To and from every host, by one port** (engine/vocabulary.md, 2.7):
+  what a worker's link says goes to the engine as `In::Host` by its
+  channel, the engine's own slots' worker's too, and what the engine says
+  to a host, `Peer::Host`, goes to the protocol layer: in the link's
+  vocabulary to the workers' channel, and an assignment, a job's, a
+  message or a relayed call's answer to be encoded on its way there. A
+  claimed run the root has put together (section 7), and a relayed call's
+  answer it renders or finds busy, go back to the engine as `In::Hosting`;
+  a fenced run's answer the engine hands out, the root reads with its
+  parts, and gives back its end. The root keeps no table for a host and
+  builds no fleet event: the engine keeps what its hosts' traffic needs.
+- **The engine's own slots' root** (hosts/README.md, sections 3 and 4) is
+  a worker's: it translates between its hub and `smith-inline-agent` with
+  the functions every worker's root uses between its hub and either of
+  smith's agent capabilities, since both speak smith's parent face; its
+  protocol layer runs the agent's LLM completions on smith's LLM
+  component, keeping each slot's result contract beside it
+  (`../protocol/llm.md`, section 3), and decodes and encodes smith's
+  payloads, which the root hands out to it (hosts/hub.md, 8).
 - **Nothing is routed by content** beyond the variant: which child an
   event is for is in its type.
 
@@ -384,9 +377,10 @@ It inspects nothing it holds. What jig asks of it:
   a connector's operations on jig's work still need of the core's
   vocabulary the root translates until the operations come
   (engine/vocabulary.md, 3).
-- **The hub's agent vocabulary** is translated to smith's parent face and
-  back, with the same functions whichever of smith's agent capabilities
-  the root composes, smith's payloads among it by hand-out (section 5;
+- **The hub's agent vocabulary,** in a worker's root, the engine's own
+  slots' among them, is translated to smith's parent face and back, with
+  the same functions whichever of smith's agent capabilities the root
+  composes, smith's payloads among it by hand-out (section 5;
   hosts/README.md, section 4).
 - **The store's vocabulary.** The root's `Key`, `Record`, `Write` and
   `Range` wrap the core's and each connector's: one variant per child.
@@ -413,9 +407,11 @@ names a connector's parts goes on its way into the journal:
   connectors' sections and workspaces by connector and token; `assemble`
   asks each connector to hand over what it keeps under those tokens, a
   section no longer held going in as missing (engine/briefs.md, 1.4), and
-  wraps the whole in the application's assignment, which the root's hub
-  link keeps and starts on the fleet, its start held until the claim
-  commits (engine/preparation.md, 5).
+  gives the whole back to the engine, `In::Hosting`, which keeps it and
+  starts it on its fleet, `Held::Claimed` being released once the claim
+  is durable (engine/preparation.md, 5; engine/vocabulary.md, 2.7). The
+  root's protocol layer encodes it, with the parts the root keeps beside
+  it, when the engine says to which host it goes.
 - **A call's answer:** the core's part (status, the effect's key, why it
   was refused) and, for an effect made, the connector's part (what it
   made), kept under the call's key; the root asks again when the call is
@@ -545,7 +541,6 @@ commented as such. Its crate has one module per part of this document:
 ├── domain.rs       Domain, step, fire, release: the one shape (section 3)
 ├── route.rs        which child each event and each hand-off goes to (section 5)
 ├── admission.rs    its events' classes, try_step and the watermark (section 3)
-├── link.rs         the hub's link and its host, by the journal (section 5)
 ├── translate.rs    the small total functions (section 6)
 ├── assemble.rs     `assemble`: outputs put together from their owners' parts (section 7)
 ├── client_documents.rs  a party's documents, by the connector that makes them (section 5)
@@ -557,7 +552,9 @@ commented as such. Its crate has one module per part of this document:
 A new application copies it, replaces `ops`'s connectors with its own,
 and lets the compiler list the arms to fill.
 
-Its link between the core's fleet and its own hub is jig's `jig-domain-hub-link`, so the reference root holds no map of the hub's.
+Its hosts, the engine's own slots among them, are the engine's hosts'
+port's (section 5), so the reference root holds no host's table and no
+hub.
 
 ## 13. The world
 

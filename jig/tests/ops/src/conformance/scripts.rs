@@ -28,13 +28,13 @@
 //! Messages that come once its run has finished, before the stop, are not
 //! read: smith's inline agent heard the stop in the same step. If its task
 //! stays live, the unread messages wake it again according to their policy.
-use jig_conformance::{Clock, Input};
+use crate::worker::AgentEvent;
+use jig_conformance::Clock;
 use jig_domain_link::{Bounds, CountKind, EndpointBound, Operation};
 use smith_charter::Record;
 
 use jig_client_test_domain::DIALECT;
 use jig_domain_host as host;
-use jig_ops_domain as root;
 use skein_lib::{Duration, List, Token, Writer};
 use smith_transcript::v8 as transcript;
 use std::collections::BTreeMap;
@@ -83,6 +83,7 @@ struct Agent {
     unread: Vec<(Token, Box<[u8]>)>,
     pending: Option<Box<[u8]>>,
     ready: bool,
+    started_at: Option<u64>,
     parks_at: Option<u64>,
     finished: bool,
 }
@@ -96,29 +97,29 @@ impl Agents {
         self.live.values().any(|agent| !agent.finished)
     }
 
-    pub fn tool_call(&mut self, tool: &[u8], input: &[u8], writes: bool) -> root::Event {
+    pub fn tool_call(&mut self, tool: &[u8], input: &[u8], writes: bool) -> host::FromAgent {
         let (owner, agent) = self.live.iter_mut().find(|(_, agent)| !agent.finished).expect("active scripted agent");
         agent.said += 1;
         let call = name(agent.activation, agent.said);
         agent.pending = Some(call.clone());
         agent.ready = false;
-        root::Event::Agent(host::FromAgent::Called {
+        host::FromAgent::Called {
             owner: *owner,
             call,
             ask: host::Ask::Relay { tool: tool.into(), input: input.into(), writes, deadline: self.call_timeout },
-        })
+        }
     }
 
-    pub fn finish_result(&mut self, outcome: &[u8]) -> root::Event {
+    pub fn finish_result(&mut self, outcome: &[u8]) -> host::FromAgent {
         let (owner, agent) = self.live.iter_mut().find(|(_, agent)| !agent.finished).expect("active scripted agent");
         agent.finished = true;
-        root::Event::Agent(host::FromAgent::Finished {
+        host::FromAgent::Finished {
             read: agent.last_read,
             owner: *owner,
             turns: agent.turns,
             spent: agent.spent,
             finish: host::Finish::Ended { outcome: outcome.into() },
-        })
+        }
     }
 
     /// Every agent goes with the engine that hosted it.
@@ -126,7 +127,7 @@ impl Agents {
         self.live.clear();
     }
 
-    pub fn answer(&mut self, request: host::ToAgent) -> Vec<Input<root::Event>> {
+    pub fn answer(&mut self, request: host::ToAgent) -> Vec<host::FromAgent> {
         let mut out = Vec::new();
         match request {
             host::ToAgent::Start { owner, start } => {
@@ -146,6 +147,7 @@ impl Agents {
                     fresh: turns.is_empty(),
                     pending: None,
                     ready: false,
+                    started_at: None,
                     parks_at: None,
                     finished: false,
                 };
@@ -195,32 +197,34 @@ impl Agents {
             | host::ToAgent::Renewals { .. }
             | host::ToAgent::Grant { .. } => {}
         }
-        out.into_iter().map(|report| Input::Event(root::Event::Agent(report))).collect()
+        out
     }
 
-    /// The root is about to take `event`: a start it takes readies the run's
-    /// first completion.
-    pub fn stepped(&mut self, event: &root::Event) {
-        if let root::Event::Agent(host::FromAgent::Started { owner, .. }) = event
+    /// The hub is taking the start, readying the first completion.
+    pub fn stepped(&mut self, event: &host::FromAgent, now: u64) {
+        if let host::FromAgent::Started { owner, .. } = event
             && let Some(agent) = self.live.get_mut(owner)
         {
             agent.ready = true;
+            // The start is a hand-off; its first completion comes on a
+            // later tick of the capability, not in the accepting step.
+            agent.started_at = Some(now);
         }
     }
 
     /// Take each ready run's next completion, and park the runs whose wait ran out.
-    pub fn poll(&mut self, clock: Clock) -> Vec<Input<root::Event>> {
+    pub fn poll(&mut self, clock: Clock) -> Vec<AgentEvent> {
         let mut out = Vec::new();
         let owners: Vec<Token> = self.live.keys().copied().collect();
         for owner in owners {
             let agent = self.live.get_mut(&owner).expect("listed agent");
-            if agent.finished {
+            if agent.finished || agent.started_at == Some(clock.now) {
                 continue;
             }
             if agent.parks_at.is_some_and(|at| clock.now >= at) {
                 agent.parks_at = None;
                 agent.finished = true;
-                out.push(root::Event::Agent(host::FromAgent::Finished {
+                out.push(AgentEvent::Report(host::FromAgent::Finished {
                     read: agent.last_read,
                     owner,
                     turns: agent.turns,
@@ -232,7 +236,7 @@ impl Agents {
             {
                 agent.ready = false;
                 agent.finished = true;
-                out.push(root::Event::Agent(host::FromAgent::Finished {
+                out.push(AgentEvent::Report(host::FromAgent::Finished {
                     read: agent.last_read,
                     owner,
                     turns: agent.turns,
@@ -257,12 +261,12 @@ impl Agents {
                 agent.turns += 1;
                 agent.spent += 1;
                 out.extend(completion_activity(owner, agent.turns));
-                for content in stream(owner, agent, &step) {
-                    out.push(root::Event::AgentContent { owner, content });
+                for content in stream(agent, &step) {
+                    out.push(AgentEvent::Content { owner, piece: content });
                 }
                 agent.last_read = read;
                 let body = turn(agent, &texts, &step);
-                out.push(root::Event::Agent(host::FromAgent::Turn {
+                out.push(AgentEvent::Report(host::FromAgent::Turn {
                     owner,
                     turn: host::Turn {
                         opens_window: agent.turns == 1 && agent.fresh,
@@ -278,7 +282,7 @@ impl Agents {
                         agent.called(tool.as_bytes());
                         let call = name(agent.activation, agent.turns);
                         agent.pending = Some(call.clone());
-                        out.push(root::Event::Agent(host::FromAgent::Called {
+                        out.push(AgentEvent::Report(host::FromAgent::Called {
                             owner,
                             call,
                             ask: host::Ask::Relay {
@@ -290,12 +294,16 @@ impl Agents {
                         }));
                     }
                     Step::Yield => {
-                        agent.parks_at = Some(clock.now + self.waiting.as_nanos());
-                        out.push(root::Event::Agent(host::FromAgent::Yielded { owner }));
+                        // After asking for teardown, C waits for the deployment's
+                        // close instead of parking on the agent's idle timer.
+                        if role != Role::EnvironmentClose || !agent.tearing_down {
+                            agent.parks_at = Some(clock.now + self.waiting.as_nanos());
+                        }
+                        out.push(AgentEvent::Report(host::FromAgent::Yielded { owner }));
                     }
                     Step::Finish(outcome) => {
                         agent.finished = true;
-                        out.push(root::Event::Agent(host::FromAgent::Finished {
+                        out.push(AgentEvent::Report(host::FromAgent::Finished {
                             read: agent.last_read,
                             owner,
                             turns: agent.turns,
@@ -306,7 +314,7 @@ impl Agents {
                 }
             }
         }
-        out.into_iter().map(Input::Event).collect()
+        out
     }
 
     fn role(&self, charter: &[u8]) -> Role {
@@ -447,30 +455,21 @@ fn name(activation: u64, completion: u32) -> Box<[u8]> {
 }
 
 /// What a completion streams: its start, then its text or its call.
-fn stream(owner: Token, agent: &Agent, step: &Step) -> Vec<root::AgentContent> {
-    let start = root::AgentContent::Text { turn: agent.turns, retry: 0, offset: 0, text: Box::new([]) };
-    let call = |tool: &str, input: &[u8]| {
-        root::AgentContent::Call(jig_domain_views::Call {
-            identity: jig_domain_views::CallIdentity {
-                owner,
-                sequence: agent.turns,
-                retry: 0,
-                id: format!("call-{}", agent.said).into_bytes().into(),
-            },
+fn stream(agent: &Agent, step: &Step) -> Vec<host::Piece> {
+    let start = host::Piece { turn: agent.turns, retry: 0, offset: 0, kind: host::LiveKind::Text, bytes: Box::new([]) };
+    let call = |tool: &str, input: &[u8]| host::Piece {
+        turn: agent.turns,
+        retry: 0,
+        offset: 0,
+        kind: host::LiveKind::Input {
+            call: format!("call-{}", agent.said).into_bytes().into(),
             tool: tool.as_bytes().into(),
-            input: input.into(),
-            cut: false,
-            began: None,
-        })
+        },
+        bytes: input.into(),
     };
     let said = match step {
         Step::Call { tool, input } => call(tool, input.as_bytes()),
-        Step::Yield => root::AgentContent::Text {
-            turn: agent.turns,
-            retry: 0,
-            offset: 0,
-            text: b"waiting for the delegated result".as_slice().into(),
-        },
+        Step::Yield => host::Piece { bytes: b"waiting for the delegated result".as_slice().into(), ..start.clone() },
         Step::Finish(outcome) => call("finish", outcome),
     };
     vec![start, said]
@@ -630,14 +629,14 @@ pub fn lead() -> Box<[u8]> {
     .into()
 }
 
-fn completion_activity(owner: Token, turns: u32) -> Vec<root::Event> {
+fn completion_activity(owner: Token, turns: u32) -> Vec<AgentEvent> {
     let mut reports = Vec::new();
     for activity in [
         host::AgentActivity::Long { operation: Operation::Completion, span: Duration::from_secs(1) },
         host::AgentActivity::Count { kind: CountKind::LlmFinished, elapsed: Duration::ZERO, count: u64::from(turns) },
         host::AgentActivity::LongDone,
     ] {
-        reports.push(root::Event::Agent(host::FromAgent::Activity { owner, activity }));
+        reports.push(AgentEvent::Report(host::FromAgent::Activity { owner, activity }));
     }
     reports
 }

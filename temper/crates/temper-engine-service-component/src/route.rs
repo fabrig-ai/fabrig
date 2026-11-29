@@ -423,7 +423,7 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
         | root::Delivery::TakeForgeAdoption { .. }
         | root::Delivery::ForgeCall { .. }
         | root::Delivery::Bound { .. }
-        | root::Delivery::Relay { .. }
+        | root::Delivery::Hosting(_)
         | root::Delivery::Fleet(_)
         | root::Delivery::PartLoad { .. }
         | root::Delivery::EngineStore(_)

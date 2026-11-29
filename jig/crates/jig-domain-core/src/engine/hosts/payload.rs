@@ -1,14 +1,18 @@
 //! Owned payloads and link metadata (jig/docs/design/domain/hosts/hub.md, 3–8).
-use crate::Link;
+use super::{HostCall, Link, dropped};
+use crate::engine::{
+    Out, Peer,
+    host::{Channel, Down, Ending},
+};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
 use jig_domain_fleet as fleet;
-use jig_domain_host as host;
+use jig_domain_link as host;
 use jig_domain_link::Phase;
 use jig_domain_tasks as tasks;
-use skein_lib::{List, Token};
+use skein_lib::{Duration, List, Queue, Token, length::len_u64};
 #[derive(Hash, Debug)]
-pub enum Payload {
+pub(super) enum Payload {
     Busy,
     Part(core::PartRecord),
     Turn {
@@ -21,43 +25,146 @@ pub enum Payload {
         opens_window: bool,
         refused: Box<[u64]>,
     },
-    Answer {
-        task: u64,
-        attempt: u64,
-        cumulative: u64,
-        end: Ending,
-        read: Option<u64>,
-        refused: Box<[u64]>,
-    },
+    Answer(Answer),
     SettledCall(core::SettledCall),
     InboxWord(tasks::Word),
 }
-/// A scripted terminal is already read; a channel terminal is opaque.
+
 #[derive(Hash, Debug)]
-pub enum Ending {
-    Scripted(tasks::End),
-    Link(host::Ending),
-    Job(host::JobEnding),
+pub(super) struct Answer {
+    pub(super) channel: Token,
+    pub(super) task: u64,
+    pub(super) attempt: u64,
+    invalid: bool,
+    cumulative: u64,
+    ending: Reading,
+    read: Option<u64>,
+    refused: Box<[u64]>,
+}
+
+#[derive(Hash, Debug)]
+enum Reading {
+    Ready(Ending),
+    Waiting { unusable_history: bool, untooled: bool },
+    Read,
+}
+
+impl Payload {
+    pub(super) fn bytes(&self) -> u64 {
+        match self {
+            Self::Turn { transcript, .. } => len_u64(transcript.len()),
+            Self::Part(part) => len_u64(part.body.len()),
+            Self::InboxWord(word) => len_u64(word.words.len()),
+            Self::SettledCall(call) => call.owned_bytes().expect("settled call bytes fit u64"),
+            Self::Answer(answer) => match &answer.ending {
+                Reading::Ready(ending) => ending_bytes(ending),
+                Reading::Waiting { .. } | Reading::Read => 0,
+            },
+            Self::Busy => 0,
+        }
+    }
+}
+
+fn ending_bytes(ending: &Ending) -> u64 {
+    match ending {
+        Ending::Run(ending) => match ending.as_ref() {
+            host::Ending::Ended { outcome, .. } => len_u64(outcome.len()),
+            host::Ending::Failed { detail, model, .. } => {
+                let mut bytes = len_u64(detail.len());
+                if let Some(model) = model {
+                    bytes = bytes.checked_add(len_u64(model.endpoint.len())).expect("model endpoint bytes");
+                    bytes = bytes.checked_add(len_u64(model.model.len())).expect("model name bytes");
+                    if let Some(refusal) = &model.refusal {
+                        bytes = bytes.checked_add(len_u64(refusal.len())).expect("model refusal bytes");
+                    }
+                }
+                bytes
+            }
+            host::Ending::Refused(host::Refusal::Version(mismatch)) => len_u64(mismatch.wire.len()),
+            host::Ending::Refused(
+                host::Refusal::Invalid(host::Invalid::Start { why, .. }) | host::Refusal::Untranslated(why),
+            ) => len_u64(why.len()),
+            host::Ending::Parked { .. }
+            | host::Ending::Refused(
+                host::Refusal::Busy
+                | host::Refusal::Invalid(
+                    host::Invalid::Charter
+                    | host::Invalid::Transcript
+                    | host::Invalid::Grants
+                    | host::Invalid::Messages,
+                ),
+            ) => 0,
+        },
+        Ending::Job(ending) => match ending.as_ref() {
+            host::JobEnding::Finished { result, .. } => len_u64(result.len()),
+            host::JobEnding::Failed { detail, .. }
+            | host::JobEnding::Refused(
+                host::JobRefusal::Untranslated(detail)
+                | host::JobRefusal::Invalid(host::JobInvalid::Start { why: detail }),
+            ) => len_u64(detail.len()),
+            host::JobEnding::Refused(
+                host::JobRefusal::Busy
+                | host::JobRefusal::Invalid(
+                    host::JobInvalid::Kind
+                    | host::JobInvalid::Spec
+                    | host::JobInvalid::Deadline
+                    | host::JobInvalid::Grants,
+                ),
+            ) => 0,
+        },
+    }
+}
+
+pub(super) struct Receipt {
+    pub(super) receipt: Token,
+    pub(super) invalid: bool,
 }
 
 /// Retain a worker's bytes and translate only their boundary metadata.
 #[must_use]
-pub fn up(domain: &mut Link, channel: Token, up: host::LinkUp) -> Option<core::Event> {
+pub(super) fn up(
+    domain: &mut Link,
+    channel: Token,
+    up: host::LinkUp,
+    mut receipt: Option<Receipt>,
+    out: &mut Queue<Out>,
+) -> Option<core::Event> {
+    #[expect(clippy::wildcard_enum_match_arm, reason = "only answers can carry application parts")]
+    match &up {
+        host::LinkUp::Answer { .. } | host::LinkUp::JobAnswer { .. } => {}
+        _ => {
+            if let Some(receipt) = receipt.take() {
+                dropped(channel, receipt.receipt, out);
+            }
+        }
+    }
     let event = match up {
         // The owning application receives its own report, not the core's link.
         host::LinkUp::Guides { .. } => return None,
-        host::LinkUp::Part { run, attempt, part } => part_event(domain, channel, run, attempt, part),
+        host::LinkUp::Part { run, attempt, part } => {
+            if !domain.payload_room() {
+                out.push(Out::Now(Peer::Host(Channel(channel), Down::PartBusy { run, attempt, part: part.number })));
+                return None;
+            }
+            part_event(domain, channel, run, attempt, part)
+        }
         host::LinkUp::Ask { run, attempt, number, bytes } => fleet::Event::Ask { channel, run, attempt, number, bytes },
         // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too builds this route.
         host::LinkUp::Paused { state } => fleet::Event::Paused { channel, state },
         host::LinkUp::Draining => fleet::Event::Draining { channel },
-        host::LinkUp::JobAnswer { run, attempt, answer } => job_answer_event(domain, channel, run, attempt, answer),
+        host::LinkUp::JobAnswer { run, attempt, answer } => {
+            job_answer_event(domain, channel, run, attempt, answer, receipt)
+        }
         host::LinkUp::Piece { run, attempt, piece } => return live_piece(domain, run, attempt, piece),
         host::LinkUp::ListRead { read, outcome } => fleet::Event::ListRead { channel, read, outcome },
         host::LinkUp::Logins { logins } => fleet::Event::Logins { channel, logins },
         host::LinkUp::SignedOut { name, result } => fleet::Event::SignedOut { channel, name, result },
         host::LinkUp::Turn { run, attempt, turn } => {
             let number = turn.turn;
+            if !domain.payload_room() {
+                out.push(Out::Now(Peer::Host(Channel(channel), Down::TurnBusy { run, attempt, turn: number })));
+                return None;
+            }
             let body = domain.retain(Payload::Turn {
                 task: run.raw(),
                 attempt: attempt.raw(),
@@ -70,12 +177,9 @@ pub fn up(domain: &mut Link, channel: Token, up: host::LinkUp) -> Option<core::E
             });
             fleet::Event::Turn { channel, run, attempt, turn: number, body }
         }
-        host::LinkUp::Answer { run, attempt, answer } => answer_event(domain, channel, run, attempt, answer),
+        host::LinkUp::Answer { run, attempt, answer } => answer_event(domain, channel, run, attempt, answer, receipt),
         host::LinkUp::Call { run, attempt, contract, call, tool, writes, input, deadline } => {
-            domain
-                .host_calls
-                .insert(call.clone(), crate::HostCall { channel, run, attempt })
-                .expect("uncapped relay routes");
+            domain.host_calls.insert(call.clone(), HostCall { channel, run, attempt }).expect("uncapped relay routes");
             fleet::Event::Relay {
                 channel,
                 run,
@@ -135,7 +239,7 @@ fn refusals(values: Box<[host::Refused]>) -> Box<[u64]> {
     names.into_boxed()
 }
 
-pub(crate) fn ending(ending: &host::Ending, worker: Option<u32>, window: skein_lib::Duration) -> tasks::End {
+fn run_end(ending: &host::Ending, worker: Option<u32>, window: Duration) -> tasks::End {
     match ending {
         host::Ending::Refused(host::Refusal::Busy) => tasks::End::Refused,
         host::Ending::Refused(host::Refusal::Version(mismatch)) => {
@@ -232,7 +336,7 @@ fn start_reason(why: &[u8]) -> Box<[u8]> {
 }
 
 /// Unusable resume history keeps its own reason (jig/docs/design/domain/hosts/hub.md, 3).
-pub(crate) fn unusable_history(ending: &host::Ending) -> bool {
+fn unusable_history(ending: &host::Ending) -> bool {
     match ending {
         host::Ending::Refused(host::Refusal::Invalid(
             host::Invalid::Transcript | host::Invalid::Start { cause: host::StartCause::Transcript, .. },
@@ -314,6 +418,7 @@ fn job_answer_event(
     run: Token,
     attempt: Token,
     answer: host::JobEnding,
+    receipt: Option<Receipt>,
 ) -> fleet::Event {
     let kind = match &answer {
         host::JobEnding::Finished { .. } => fleet::Answer::Ended,
@@ -322,15 +427,21 @@ fn job_answer_event(
         host::JobEnding::Refused(host::JobRefusal::Untranslated(_)) => fleet::Answer::Untranslated,
         host::JobEnding::Refused(host::JobRefusal::Invalid(_)) => fleet::Answer::Invalid,
     };
-    let payload = domain.retain(Payload::Answer {
-        task: run.raw(),
-        attempt: attempt.raw(),
-        cumulative: 0,
-        read: None,
-        refused: Box::new([]),
-        end: Ending::Job(answer),
-    });
-    fleet::Event::Answer { channel, run, attempt, answer: kind, payload }
+    retain_answer(
+        domain,
+        kind,
+        receipt,
+        Answer {
+            channel,
+            task: run.raw(),
+            attempt: attempt.raw(),
+            invalid: false,
+            cumulative: 0,
+            read: None,
+            refused: Box::new([]),
+            ending: Reading::Ready(Ending::Job(Box::new(answer))),
+        },
+    )
 }
 
 fn answer_event(
@@ -339,6 +450,7 @@ fn answer_event(
     run: Token,
     attempt: Token,
     answer: host::RunAnswer,
+    receipt: Option<Receipt>,
 ) -> fleet::Event {
     let kind = match answer.ending {
         host::Ending::Ended { .. } => fleet::Answer::Ended,
@@ -349,14 +461,42 @@ fn answer_event(
         host::Ending::Refused(host::Refusal::Version(_)) => fleet::Answer::Version,
         host::Ending::Refused(host::Refusal::Untranslated(_)) => fleet::Answer::Untranslated,
     };
-    let payload = domain.retain(Payload::Answer {
-        task: run.raw(),
-        attempt: attempt.raw(),
-        cumulative: answer.spent,
-        read: read_name(answer.read),
-        refused: refusals(answer.refused),
-        end: Ending::Link(answer.ending),
-    });
+    retain_answer(
+        domain,
+        kind,
+        receipt,
+        Answer {
+            channel,
+            task: run.raw(),
+            attempt: attempt.raw(),
+            invalid: false,
+            cumulative: answer.spent,
+            read: read_name(answer.read),
+            refused: refusals(answer.refused),
+            ending: Reading::Ready(Ending::Run(Box::new(answer.ending))),
+        },
+    )
+}
+
+fn retain_answer(
+    domain: &mut Link,
+    mut kind: fleet::Answer,
+    receipt: Option<Receipt>,
+    mut answer: Answer,
+) -> fleet::Event {
+    if let Some(receipt) = &receipt
+        && receipt.invalid
+    {
+        answer.invalid = true;
+        kind = fleet::Answer::Failed { turned: None };
+    }
+    let channel = answer.channel;
+    let run = Token::new(answer.task);
+    let attempt = Token::new(answer.attempt);
+    let payload = domain.retain(Payload::Answer(answer));
+    if let Some(receipt) = receipt {
+        domain.keep_receipt(channel, payload, receipt.receipt);
+    }
     fleet::Event::Answer { channel, run, attempt, answer: kind, payload }
 }
 
@@ -394,7 +534,7 @@ fn live_piece(domain: &mut Link, run: Token, attempt: Token, piece: host::Piece)
 }
 
 /// Only a worker's shutdown suspends; the engine's own hosts still recheck (jig/docs/design/domain/engine/executors.md, 6.1).
-fn stopped(worker: Option<u32>, window: skein_lib::Duration) -> tasks::End {
+fn stopped(worker: Option<u32>, window: Duration) -> tasks::End {
     match worker {
         Some(position) => tasks::End::Suspended(tasks::Suspended {
             worker: position.checked_add(1).expect("configured worker number fits"),
@@ -406,7 +546,7 @@ fn stopped(worker: Option<u32>, window: skein_lib::Duration) -> tasks::End {
 }
 
 /// A job carries its bytes directly, with no result read (jig/docs/design/domain/engine/executors.md, 5).
-pub(crate) fn job_end(ending: &host::JobEnding, worker: Option<u32>, window: skein_lib::Duration) -> tasks::End {
+fn job_end(ending: &host::JobEnding, worker: Option<u32>, window: Duration) -> tasks::End {
     let end = match ending {
         host::JobEnding::Finished { result, .. } => {
             tasks::End::Finished { result: tasks::TaskResult::Job { bytes: result.clone() }, cancel_delegates: false }
@@ -466,4 +606,77 @@ fn job_reason(detail: &[u8]) -> Box<[u8]> {
         text.put(&[byte]).expect("one text byte per diagnostic byte");
     }
     text.finish()
+}
+
+/// Hand ownership of the ending to the reader, keeping only the fenced answer's metadata.
+pub(super) fn read(
+    link: &mut Link,
+    run: Token,
+    attempt: Token,
+    payload: Token,
+    worker: Option<u32>,
+    window: Duration,
+) -> Option<(Channel, Down)> {
+    let Some(Payload::Answer(answer)) = link.payloads.get_mut(&payload) else {
+        unreachable!("fleet retained an answer payload");
+    };
+    assert_eq!((answer.task, answer.attempt), (run.raw(), attempt.raw()), "fenced answer identity");
+    if let Reading::Waiting { .. } | Reading::Read = answer.ending {
+        return None;
+    }
+    let Reading::Ready(ending) = ::core::mem::replace(&mut answer.ending, Reading::Read) else {
+        unreachable!("unread answer");
+    };
+    let (end, unusable_history, untooled) = match &ending {
+        Ending::Run(ending) => match ending.as_ref() {
+            host::Ending::Ended { .. } => (None, false, false),
+            other @ (host::Ending::Refused(_) | host::Ending::Parked { .. } | host::Ending::Failed { .. }) => {
+                (Some(run_end(other, worker, window)), unusable_history(other), untooled(other))
+            }
+        },
+        Ending::Job(ending) => (Some(job_end(ending, worker, window)), false, false),
+    };
+    let invalid = answer.invalid;
+    answer.ending = Reading::Waiting { unusable_history: unusable_history && !invalid, untooled: untooled && !invalid };
+    let channel = answer.channel;
+    let receipt = link.take_receipt(channel, payload);
+    let end = if invalid && receipt.is_none() { Some(tasks::End::Failed(tasks::Class::Invalid)) } else { end };
+    link.release_bytes(ending_bytes(&ending));
+    Some((Channel(channel), Down::Answer { payload, run, attempt, ending, end, receipt }))
+}
+
+fn untooled(ending: &host::Ending) -> bool {
+    if let host::Ending::Failed { failure: host::Failure::Run(host::RunFailure::Untooled), .. } = ending {
+        return true;
+    }
+    false
+}
+
+pub(super) fn result(
+    link: &mut Link,
+    channel: Token,
+    payload: Token,
+    end: tasks::End,
+    saved: Option<Box<[tasks::SavedResource]>>,
+    invalid_saved: bool,
+) -> Option<core::Event> {
+    let Some(Payload::Answer(answer)) = link.payloads.get_mut(&payload) else { return None };
+    if answer.channel != channel {
+        return None;
+    }
+    let Reading::Waiting { unusable_history, untooled } = answer.ending else { return None };
+    answer.ending = Reading::Read;
+    Some(core::Event::AnswerPayload {
+        run: Token::new(answer.task),
+        attempt: Token::new(answer.attempt),
+        payload,
+        cumulative: answer.cumulative,
+        end,
+        saved,
+        invalid_saved,
+        unusable_history,
+        untooled,
+        read: answer.read,
+        refused: ::core::mem::replace(&mut answer.refused, Box::new([])),
+    })
 }

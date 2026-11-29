@@ -189,7 +189,7 @@ pub struct World {
     pub busy_turns: Vec<(u64, u64, u32)>,
     pub busy_calls: Vec<Box<[u8]>>,
     pub busy_events: Vec<root::Event>,
-    pub stop_deliveries: Vec<core::Held>,
+    pub stop_deliveries: Vec<root::Delivery>,
     pub commits: Vec<Vec<root::Write>>,
     pub list_reads: Vec<crate::lists::Reading>,
     pub worker_pauses: Vec<(Token, jig_domain_link::PauseMode)>,
@@ -286,20 +286,23 @@ impl World {
     pub fn job_hello(&mut self, channel: Token, worker: u32, kinds: Box<[JobBound]>) {
         let mut bounds = jig_test_profile::fixtures::bounds();
         bounds.endpoints = Box::new([]);
-        self.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
-            worker,
+        self.send(root::Event::Link {
             channel,
-            hello: Hello {
-                fresh: false,
-                reads_usage: true,
-                jobs: kinds,
-                bounds,
-                stop_bound: Duration::from_millis(100),
-                slots: 1,
-                workstreams: Box::new([]),
-                hosting: Box::new([]),
+            link: root::link::Event::Hello {
+                worker,
+
+                hello: Hello {
+                    fresh: false,
+                    reads_usage: true,
+                    jobs: kinds,
+                    bounds,
+                    stop_bound: Duration::from_millis(100),
+                    slots: 1,
+                    workstreams: Box::new([]),
+                    hosting: Box::new([]),
+                },
             },
-        })));
+        });
     }
 
     /// Answer through the job's host link (jig/docs/design/domain/engine/executors.md, 5).

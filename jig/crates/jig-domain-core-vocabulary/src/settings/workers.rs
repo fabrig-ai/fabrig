@@ -104,11 +104,12 @@ pub fn check_set(current: &Current, defaults: bool, items: &[Item]) -> Result<()
     }
     Ok(())
 }
-pub fn check_defaults(current: &Current, in_process: bool) -> Result<(), Failure> {
+pub fn check_defaults(current: &Current, in_process: bool, own_worker: Option<u32>) -> Result<(), Failure> {
     for (&setting, default) in &current.defaults {
         if let Some(value) = default.value.as_worker()
             && value.digest.is_none()
             && !in_process
+            && own_worker != Some(value.number)
         {
             return Err(failure(setting));
         }

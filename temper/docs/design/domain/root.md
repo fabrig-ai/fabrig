@@ -67,9 +67,11 @@ temper-engine-domain                       the root: the journal, routing, trans
   connector, the forge, and a start naming another is refused
   (`../protocol/configuration/README.md`, section 2). The root knows the forge
   by that number and matches on its variants exhaustively.
-- **No hub, no agent in the engine.** The root links `jig-domain-host`
-  for the hub's link vocabulary alone: a worker's hello and its records
-  up and down (section 3). The engine has no slots of its own
+- **No hub, no agent in the engine.** The root names the link's values
+  (`jig-domain-link`'s, which `jig-domain-host` re-exports) alone: a
+  worker's hello and its records up and down, which it gives the engine's
+  hosts' port (section 3; jig's `domain/engine/vocabulary.md`, 2.7). The
+  engine has no slots of its own
   (`fleet.engine_slots` 0) and temper's charters run on workers
   (`hosts: "workers"`), so the fleet places every run on a worker (jig's
   `domain/hosts/README.md`, section 3).
@@ -216,8 +218,9 @@ release(root):   (the service's iterate)
   work, so none is split; each variant is one or the other.
   - **Always taken:** a worker's link coming up or lost, and every record
     it sends but a call (a turn, an answer, pieces, logins, a sign-out,
-    activity, limits), with the payloads' room where a record takes a
-    slot; a host call decoded or rendered; a result read; a party's
+    activity, limits), the engine answering busy a turn or a part it has
+    no room for (jig's `domain/engine/vocabulary.md`, 2.7); a host call
+    decoded or rendered; an answer read and judged; a party's
     acknowledgements and unwatch, and a procedure step's answers; an
     account's notifications; setup and stop; the forge's answers and
     hand-offs. The new work a completion makes possible (a placement, a
@@ -322,22 +325,24 @@ one budget, `transcript_memory` in `temper-limits`
 counted at the root, which sees them all.
 
 - **What counts,** each byte once, while it is in memory:
-  - a worker's turn body, from the moment the root takes its link's
-    record until its commit is issued to the store (the write leaves the
-    root) or it is dropped, wherever the root holds it on the way (its
-    payloads, the work queue, a decision, the journal's held write): a
-    running total of the root's, raised where it takes the body and
-    lowered where it lets it go, so a move between its owners changes
-    nothing;
-  - a run's preparation, from its start: the core's
+  - a worker's turn body, while the engine keeps it for its host, in the
+    engine's count (below), and from the moment its turn's write reaches
+    the root until its commit is issued to the store (the write leaves
+    the root), wherever the root holds it on the way (the work queue, a
+    decision, the journal's held write): a running total of the root's,
+    raised where it takes the body and lowered where it lets it go, so a
+    move between its owners changes nothing;
+  - a run's preparation, from its start, and every body the engine keeps
+    for its hosts (jig's `domain/engine/vocabulary.md`, 2.7): the core's
     `Core::transcript_bytes`, which counts each preparation at its resume
     allowance (its turns' and its text's) until its load is in, then at
     the bodies and text it keeps, never the loaded window's framing or
-    its evicted history; a sum over its preparations, which its task
-    limit bounds;
-  - an assignment's turns until the worker takes them, and a brief's
-    sections from their completion at the root until its assignment goes
-    out, in the root's running total.
+    its evicted history, and each kept assignment's turns and parts and
+    each payload's body until the core takes or drops it; a sum which
+    its task and fleet limits bound;
+  - an assignment's turns, from the engine's `Assign` until the worker
+    takes them, and a brief's sections from their completion at the root
+    until its assignment goes out, in the root's running total.
   A preparation's loaded pages are taken into the core at once, counted
   by its allowance; what waits in the store answers is a person's read,
   which no budget counts.

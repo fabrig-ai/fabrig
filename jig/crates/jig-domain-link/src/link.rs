@@ -1,5 +1,8 @@
 //! The engine link's vocabulary (domain/hosts/README.md, section 2, and domain/hosts/hub.md, section 1).
-use crate::{Assignment, Grant, Login, RunAnswer, SignOutResult, SourceName, Turn};
+use crate::{
+    AskAnswer, Assignment, CountKind, Grant, JobAssignment, JobEnding, ListOutcome, Login, Operation, Part, PauseMode,
+    PauseState, Phase, RunAnswer, SignOutResult, SourceName, Turn, UsageOutcome, UsageWindow,
+};
 use alloc::boxed::Box;
 use skein_lib::{Duration, Token};
 
@@ -7,13 +10,13 @@ use skein_lib::{Duration, Token};
 pub enum LinkDown {
     /// The engine's pause ask (jig/docs/design/protocol/channel/pause.md, 2).
     Pause {
-        mode: jig_domain_link::PauseMode,
+        mode: PauseMode,
     },
     Asked {
         run: Token,
         attempt: Token,
         number: u64,
-        answer: crate::AskAnswer,
+        answer: AskAnswer,
     },
     ReadUsage {
         read: u64,
@@ -37,7 +40,7 @@ pub enum LinkDown {
         assignment: Assignment,
     },
     AssignJob {
-        job: crate::JobAssignment,
+        job: JobAssignment,
     },
     Message {
         run: Token,
@@ -88,7 +91,7 @@ pub enum LinkUp {
     },
     /// The worker's pause state (jig/docs/design/protocol/channel/pause.md, 2).
     Paused {
-        state: jig_domain_link::PauseState,
+        state: PauseState,
     },
     Ask {
         run: Token,
@@ -102,26 +105,26 @@ pub enum LinkUp {
         run: Token,
         attempt: Token,
         account: u32,
-        window: jig_domain_link::UsageWindow,
+        window: UsageWindow,
     },
     UsageRead {
         read: u64,
-        outcome: jig_domain_link::UsageOutcome,
+        outcome: UsageOutcome,
     },
     ListRead {
         read: u64,
-        outcome: jig_domain_link::ListOutcome,
+        outcome: ListOutcome,
     },
     JobAnswer {
         run: Token,
         attempt: Token,
-        answer: crate::JobEnding,
+        answer: JobEnding,
     },
     /// A piece of live content (domain/hosts/hub.md, 5).
     Piece {
         run: Token,
         attempt: Token,
-        piece: crate::Piece,
+        piece: Piece,
     },
     Logins {
         logins: Box<[Login]>,
@@ -133,7 +136,7 @@ pub enum LinkUp {
     Activity {
         run: Token,
         attempt: Token,
-        activity: crate::AgentActivity,
+        activity: AgentActivity,
     },
     Unauthorized {
         run: Token,
@@ -157,7 +160,7 @@ pub enum LinkUp {
     Part {
         run: Token,
         attempt: Token,
-        part: jig_domain_link::Part,
+        part: Part,
     },
     Turn {
         run: Token,
@@ -214,11 +217,38 @@ pub enum Relayed {
     Busy,
 }
 
+/// A piece's kind (domain/hosts/hub.md, 5); input names its call by the provider's id.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum LiveKind {
+    Text,
+    Reasoning,
+    Input { call: Box<[u8]>, tool: Box<[u8]> },
+}
+
+/// A piece of a run's live content, with the agent's numbers (domain/hosts/hub.md, 5).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Piece {
+    pub turn: u32,
+    pub retry: u32,
+    pub kind: LiveKind,
+    pub offset: u64,
+    pub bytes: Box<[u8]>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum AgentActivity {
+    Phase(Phase),
+    Long { operation: Operation, span: Duration },
+    LongDone,
+    Count { kind: CountKind, elapsed: Duration, count: u64 },
+}
+
 #[cfg(test)]
 mod tests {
     use super::LinkUp;
     use crate::{
-        AgentActivity, Ending, JobEnding, LiveKind, Phase, Piece, RunAnswer, SignOutResult, SourceName, Turn, Work,
+        AgentActivity, Ending, JobEnding, ListOutcome, LiveKind, Phase, Piece, RunAnswer, SignOutResult, SourceName,
+        Turn, Work,
     };
     use alloc::boxed::Box;
     use skein_lib::{Duration, Token};
@@ -256,7 +286,7 @@ mod tests {
                 attempt,
                 piece: Piece { turn: 1, retry: 0, kind: LiveKind::Text, offset: 0, bytes: Box::new([]) },
             },
-            LinkUp::ListRead { read: 7, outcome: jig_domain_link::ListOutcome::Listed(Box::new([])) },
+            LinkUp::ListRead { read: 7, outcome: ListOutcome::Listed(Box::new([])) },
             LinkUp::Logins { logins: Box::new([]) },
             LinkUp::SignedOut {
                 name: SourceName::new(b"source").expect("source name"),

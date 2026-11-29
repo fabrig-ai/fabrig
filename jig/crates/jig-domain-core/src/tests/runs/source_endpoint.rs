@@ -161,7 +161,7 @@ fn connect(core: &mut Core, limits: &Limits, channel: Token, endpoints: &[u32], 
         core,
         limits,
         fleet::Event::Hello {
-            worker: u32::from(channel == SECOND),
+            worker: if channel == fixtures::ENGINE { fixtures::OWN_POSITION } else { u32::from(channel == SECOND) },
             channel,
             hello: Hello {
                 fresh: false,
@@ -175,7 +175,7 @@ fn connect(core: &mut Core, limits: &Limits, channel: Token, endpoints: &[u32], 
             },
         },
     );
-    if channel != Token::new(0) {
+    if channel != fixtures::ENGINE {
         let logins: Box<[jig_domain_link::Login]> =
             if core.accounts.source(LOGIN).is_some() { Box::new([login(b"personal", state)]) } else { Box::new([]) };
         inventory(core, limits, channel, logins);
@@ -362,12 +362,19 @@ fn host_bounds_follow_the_source_not_the_stored_model() {
     assert!(!core.claim_bindings_usable(TASK, core.proofs.get(&TASK).unwrap().attempt));
     let (mut core, mut limits) = fixture(true, true);
     limits.fleet.engine_slots = 1;
+    core.own_worker = Some(fixtures::OWN_POSITION + 1);
     core.current.test_charter_mut(1).hosts = fleet::Kinds::Engine;
     core.fleet = placement_fleet(&core, &limits);
-    connect(&mut core, &limits, Token::new(0), &[DIRECT], 8192, LoginState::Usable);
+    connect(&mut core, &limits, fixtures::ENGINE, &[DIRECT], 8192, LoginState::Usable);
     let choice = core.run_choice(TASK).unwrap();
     assert_eq!(choice.placement.kind, fleet::HostKind::Engine);
     assert_eq!(choice.accounts[0].source, KEY);
+    drop(prepare(&mut core, &limits));
+    let proof = core.proofs.get_mut(&TASK).unwrap();
+    assert_eq!(proof.placement, Some(fixtures::ENGINE));
+    proof.placement = None;
+    let attempt = proof.attempt;
+    assert!(core.claim_bindings_usable(TASK, attempt), "an engine proof without a placement uses its own link");
 }
 
 #[test]

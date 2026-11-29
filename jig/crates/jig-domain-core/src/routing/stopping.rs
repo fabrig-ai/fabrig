@@ -1,4 +1,5 @@
 //! Admission while the engine drains (domain/engine/restart.md, 5).
+use crate::host_work::HostWork;
 use crate::vocabulary::connector_ask;
 use crate::{CallHolder, CallKey, Core, Event, Held, Limits, Now, Request, effects::projections, routing};
 use alloc::boxed::Box;
@@ -124,7 +125,7 @@ fn watch(watcher: Token) -> Queue<Request> {
     answer(Some(Request::Held(Box::new(Held::WatchEnded { watcher, why: views::End::Stopping }))))
 }
 fn call(to: ReplyTo) -> Queue<Request> {
-    answer(Some(Request::Now(Box::new(Now::CallBusy { to }))))
+    answer(Some(Request::Now(Box::new(Now::Host(HostWork::CallBusy { to })))))
 }
 
 fn continued_call(core: &mut Core, to: ReplyTo, key: CallKey) -> Queue<Request> {

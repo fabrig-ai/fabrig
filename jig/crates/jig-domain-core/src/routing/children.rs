@@ -1,8 +1,9 @@
 //! Fleet and account outputs translated for the root, with sibling continuations
 //! (`domain/engine/vocabulary.md`, section 1.4).
 
+use crate::host_work::HostWork;
 use crate::{
-    Core, CoreRecord, Event, Held, Key, Limits, LinkNow, Now, Record, Request, Write,
+    Core, CoreRecord, Event, Held, Key, Limits, Now, Record, Request, Write,
     routing::{Work, task::tag_task_outputs},
 };
 use alloc::boxed::Box;
@@ -148,7 +149,7 @@ pub(crate) fn tag_fleet(
             fleet::Request::TurnBusy { channel, run, attempt, turn } => {
                 Request::Held(Box::new(Held::TurnBusy { channel, run, attempt, turn }))
             }
-            fleet::Request::Drop { payload } => Request::Now(Box::new(Now::Link(LinkNow::DropPayload { payload }))),
+            fleet::Request::Drop { payload } => Request::Now(Box::new(Now::Host(HostWork::DropPayload { payload }))),
             fleet::Request::Listed { run, attempt } => {
                 let claimed = match core.proofs.get(&run.raw()) {
                     Some(proof) => proof.attempt == attempt.raw() && proof.terminal.is_none(),
@@ -355,7 +356,7 @@ pub(crate) fn tag_fleet(
                     None => (true, true),
                 };
                 if !deliver {
-                    out.push(Request::Now(Box::new(Now::Link(LinkNow::DropPayload { payload: message.words }))));
+                    out.push(Request::Now(Box::new(Now::Host(HostWork::DropPayload { payload: message.words }))));
                     continue;
                 }
                 if !core.stopping
@@ -389,10 +390,13 @@ pub(crate) fn tag_fleet(
                 Request::Now(Box::new(Now::Ask { channel, run, attempt, number, bytes }))
             }
             fleet::Request::Asked { channel, run, attempt, number, answer } => {
-                Request::Now(Box::new(Now::Link(LinkNow::Asked { channel, run, attempt, number, answer })))
+                Request::Now(Box::new(Now::Host(HostWork::Send {
+                    channel,
+                    down: jig_domain_link::LinkDown::Asked { run, attempt, number, answer },
+                })))
             }
             fleet::Request::Relay { reply_to, .. } if core.stopping => {
-                Request::Now(Box::new(Now::CallBusy { to: reply_to }))
+                Request::Now(Box::new(Now::Host(HostWork::CallBusy { to: reply_to })))
             }
             fleet::Request::Relay { reply_to, run, attempt, call } => {
                 Request::Now(Box::new(Now::Call { to: reply_to, run, attempt, call }))
@@ -401,16 +405,16 @@ pub(crate) fn tag_fleet(
                 if writes {
                     Request::Held(Box::new(Held::Relayed { channel, run, attempt, call, answer }))
                 } else {
-                    Request::Now(Box::new(Now::Link(LinkNow::Relayed { channel, run, attempt, call, answer })))
+                    Request::Now(Box::new(Now::Host(HostWork::Relayed { channel, run, attempt, call, answer })))
                 }
             }
             fleet::Request::RelayBusy { channel, run, attempt, call } => {
-                Request::Now(Box::new(Now::RelayBusy { channel, run, attempt, call }))
+                Request::Now(Box::new(Now::Host(HostWork::RelayBusy { channel, run, attempt, call })))
             }
-            fleet::Request::DropCall { call } => Request::Now(Box::new(Now::DropCall { call })),
+            fleet::Request::DropCall { call } => Request::Now(Box::new(Now::Host(HostWork::DropCall { call }))),
             fleet::Request::Undelivered { run, attempt, message, undelivered: _ } => {
                 let _pending = core.relaying.remove(&run.raw());
-                Request::Now(Box::new(Now::Undelivered { run, attempt, message }))
+                Request::Now(Box::new(Now::Host(HostWork::Undelivered { run, attempt, message })))
             }
             fleet::Request::Unauthorized { run, attempt, account, generation } => {
                 if !claim_source(core, run, attempt, account, false, &mut out) {
@@ -445,7 +449,7 @@ pub(crate) fn tag_fleet(
                 Request::Held(Box::new(Held::Grant { channel, run, attempt, grant }))
             }
             fleet::Request::Parted { run, attempt, part, body } => {
-                Request::Now(Box::new(Now::Link(LinkNow::PartPayload { run, attempt, part, body })))
+                Request::Now(Box::new(Now::Host(HostWork::PartPayload { run, attempt, part, body })))
             }
             fleet::Request::Turned { run, attempt, turn, body } if core.stopping => {
                 let mut follow = Queue::uncapped();
@@ -453,14 +457,14 @@ pub(crate) fn tag_fleet(
                 for _ in 0..follow.len() {
                     pending.push(follow.pop().expect("busy turn outputs"));
                 }
-                Request::Now(Box::new(Now::Link(LinkNow::DropPayload { payload: body })))
+                Request::Now(Box::new(Now::Host(HostWork::DropPayload { payload: body })))
             }
             fleet::Request::Turned { run, attempt, turn, body } => {
                 assert!(core.current_proof(run.raw(), attempt.raw()), "current turn has reserved proof");
-                Request::Now(Box::new(Now::Link(LinkNow::TurnPayload { run, attempt, turn, body })))
+                Request::Now(Box::new(Now::Host(HostWork::TurnPayload { run, attempt, turn, body })))
             }
             fleet::Request::Answered { payload, .. } if core.stopping => {
-                Request::Now(Box::new(Now::Link(LinkNow::DropPayload { payload })))
+                Request::Now(Box::new(Now::Host(HostWork::DropPayload { payload })))
             }
             fleet::Request::Answered { run, attempt, payload, to, answer, worker } => {
                 let _answered = to.into_token();
@@ -474,7 +478,7 @@ pub(crate) fn tag_fleet(
                         append_account(core, env, run_failed(env.now, turned), &mut out);
                     }
                 }
-                Request::Now(Box::new(Now::Link(LinkNow::AnswerPayload {
+                Request::Now(Box::new(Now::Host(HostWork::AnswerPayload {
                     run,
                     attempt,
                     payload,

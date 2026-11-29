@@ -17,8 +17,8 @@
   process, a name and a secret authenticating the worker, and the
   wires both speak checked at the opening (`channel/wires.md`, 3).
 - **The hub's vocabulary on both ends of the channel,** so the engine's
-  root routes a worker's link as it routes its own hub (`channel/README.md`,
-  section 1).
+  root gives every worker's link to the engine's hosts' port unchanged,
+  the engine's own slots' too (`channel/README.md`, section 1).
 - **The worker's link policy is its component's:** dialling, redialling
   with backoff, liveness and the grace's clock; its stop bound counted
   from the engine's view of the link (`channel/worker-link.md`, 1.1).

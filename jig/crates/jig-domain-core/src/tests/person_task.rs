@@ -581,7 +581,7 @@ fn run_progress_uses_the_current_chip_observation_and_ends_with_the_run() {
     assert!(!core.run_past_starting(u64::MAX));
     claim(&mut core, &env, task, None);
     env.limits.fleet.engine_slots = 1;
-    core.fleet = fixtures::restored_fleet(&env.limits, fixtures::needs());
+    core.fleet = fixtures::connected_own_worker(&env.limits);
     let mut out = Queue::uncapped();
     fleet::step(
         &mut core.fleet,
@@ -612,7 +612,7 @@ fn run_progress_uses_the_current_chip_observation_and_ends_with_the_run() {
             &mut core.fleet,
             &env.with(env.limits.fleet),
             fleet::Event::Observe {
-                channel: Token::new(0),
+                channel: fixtures::ENGINE,
                 run: Token::new(task),
                 attempt: Token::new(1),
                 report: fleet::Report::Activity(activity),

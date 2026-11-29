@@ -1,6 +1,6 @@
 //! The admitted step and ordered journal release (jig's domain/root.md, 3).
-use crate::boundary::{BriefConnector, Event, Fact, Payload, Read, Released, Request, Work};
-use crate::limits::{Limits, backlog, core_limits, environment_core, payload_slots, run_policy_bound, valid};
+use crate::boundary::{BriefConnector, Event, Fact, Read, Released, Request, Work};
+use crate::limits::{Limits, backlog, core_limits, environment_core, run_policy_bound, valid};
 use crate::route::{
     forge_route, host_route, policy_translate, route_core_requests, route_engine_requests, route_into, step_routed,
 };
@@ -12,7 +12,6 @@ use jig_domain_authority as authority;
 use jig_domain_contract::StartProblem;
 use jig_domain_core::Core;
 use jig_domain_core::engine::{self, Admit, Engine};
-use jig_domain_fleet as fleet;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Map, Queue, ReplyTo, Slab, Time, Token, Wall};
@@ -151,10 +150,10 @@ pub struct Domain {
     /// The last quiet forming pass consumes retries at or before its wall time.
     pub(crate) forming_judged: Option<Wall>,
     pub(crate) loads: loads::Loads,
-    pub(crate) hub_link: jig_domain_hub_link::Link,
+    next_part: u64,
     pub(crate) assignment_parts: Map<u64, crate::boundary::AssignmentParts>,
     pub(crate) answer_parts: Map<Token, crate::boundary::Parts>,
-    pub(crate) refused_calls: Map<Token, Box<[u8]>>,
+    pub(crate) result_reads: Map<Token, crate::link::Reading>,
     /// Loads of durable rows outside the working set: a run's preparation
     /// (transcript, dependencies, inputs) and historical queries.
     pub(crate) archive_reads: Slab<Option<Read>>,
@@ -234,6 +233,12 @@ impl Domain {
         self.held_bytes
             .checked_add(self.engine.core().transcript_bytes())
             .expect("held transcript and turn bytes fit u64")
+    }
+
+    pub(crate) fn fresh_part(&mut self) -> Token {
+        let token = Token::new(self.next_part);
+        self.next_part = self.next_part.checked_add(1).expect("root part token room");
+        token
     }
 
     pub(crate) fn hold_bytes(&mut self, bytes: u64) {
@@ -626,7 +631,6 @@ impl Domain {
             forge_connector,
             ways_stock: config.ways_stock,
         };
-        let link_rng = skein_lib::Rng::new(config.core.seed);
         config.core.kept_starts = Box::new([
             tasks::KeptStart { connector: forge_connector, code: forge_route::CHANGE_CODE },
             tasks::KeptStart { connector: forge_connector, code: forge_route::GOAL_CLOSER_CODE },
@@ -734,17 +738,10 @@ impl Domain {
             closer_reports: Map::uncapped(),
             closer_steps: Map::with_capacity(limits.tasks.tasks),
             loads: loads::Loads::new(&limits.loads),
-            hub_link: jig_domain_hub_link::Link::new(
-                jig_domain_hub_link::Limits {
-                    assignments: limits.tasks.tasks,
-                    payloads: payload_slots(limits).expect("valid payload room"),
-                    turns: limits.tasks.tasks,
-                },
-                link_rng,
-            ),
+            next_part: 1,
             assignment_parts: Map::with_capacity(limits.tasks.tasks),
             answer_parts: Map::uncapped(),
-            refused_calls: Map::uncapped(),
+            result_reads: Map::uncapped(),
             archive_reads: Slab::with_capacity(limits.loads.loads),
             store_answers: Queue::with_capacity(limits.loads.loads.saturating_mul(3).saturating_add(2)),
             call_renders: Map::with_capacity(limits.fleet.calls),
@@ -883,9 +880,8 @@ impl Domain {
             && self.openings.is_empty()
             && self.assignment_parts.is_empty()
             && self.job_workspaces_offered()
-            && self.hub_link.payload_count() == 0
             && self.answer_parts.is_empty()
-            && self.refused_calls.is_empty()
+            && self.result_reads.is_empty()
             && self.archive_reads.is_empty()
             && self.revision_reads.is_empty()
             && self.history_reads.is_empty()
@@ -982,7 +978,7 @@ impl Domain {
     /// (jig's `domain/hosts/hub.md`, 5; `jig/docs/design/domain/engine/views.md`).
     #[must_use]
     pub const fn pieces_dropped(&self) -> u64 {
-        self.hub_link.pieces_dropped()
+        self.engine.host_pieces_dropped()
     }
 
     /// How many of the root's own facts were dropped for want of room.
@@ -1507,15 +1503,7 @@ fn released_into(
         },
         Delivery::EngineStore(request) => crate::store_route::released(domain, request, out),
         Delivery::Fleet(event) => domain.work.push(Work::Fleet(event)),
-        Delivery::Relay { task, attempt, word, .. } => {
-            let name = Token::new(word.number);
-            let payload = domain.hub_link.retain(Payload::InboxWord(word));
-            domain.work.push(Work::Fleet(fleet::Event::Inbound {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                message: fleet::Message { name, sender: payload, words: payload },
-            }));
-        }
+        Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::In::Hosting(hosting), None)),
         Delivery::Load { waiter, range, after } => {
             request_load(domain, waiter, range, after, out);
         }

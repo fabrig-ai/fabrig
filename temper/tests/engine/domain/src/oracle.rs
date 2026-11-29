@@ -412,7 +412,7 @@ impl Driver {
             | Delivery::TakeForgeAdoption { .. }
             | Delivery::ForgeCall { .. }
             | Delivery::Procedure { .. }
-            | Delivery::Relay { .. }
+            | Delivery::Hosting(_)
             | Delivery::Fleet(_)
             | Delivery::Assigned { .. }
             | Delivery::WebReply { .. }

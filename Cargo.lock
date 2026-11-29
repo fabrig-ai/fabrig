@@ -1345,6 +1345,7 @@ dependencies = [
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
+ "jig-domain-link",
  "jig-domain-notes",
  "jig-domain-people",
  "jig-domain-tasks",
@@ -1536,19 +1537,6 @@ name = "jig-domain-host"
 version = "0.0.0"
 dependencies = [
  "jig-domain-link",
- "skein-lib",
-]
-
-[[package]]
-name = "jig-domain-hub-link"
-version = "0.0.0"
-dependencies = [
- "jig-domain-authority",
- "jig-domain-core-vocabulary",
- "jig-domain-fleet",
- "jig-domain-host",
- "jig-domain-link",
- "jig-domain-tasks",
  "skein-lib",
 ]
 
@@ -1830,8 +1818,6 @@ dependencies = [
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
- "jig-domain-host",
- "jig-domain-hub-link",
  "jig-domain-link",
  "jig-domain-notes",
  "jig-domain-people",
@@ -1842,7 +1828,6 @@ dependencies = [
  "jig-ops-domain-observability",
  "jig-ops-protocol-observability",
  "jig-protocol-charter",
- "jig-protocol-config",
  "jig-protocol-tools",
  "jig-test-domain",
  "jig-test-profile",
@@ -2512,6 +2497,7 @@ name = "jig-test-connector"
 version = "0.0.0"
 dependencies = [
  "jig-domain-contract",
+ "jig-domain-link",
  "skein-lib",
 ]
 
@@ -2551,7 +2537,6 @@ dependencies = [
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-host",
- "jig-domain-hub-link",
  "jig-domain-link",
  "jig-domain-notes",
  "jig-domain-people",
@@ -2560,7 +2545,7 @@ dependencies = [
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-store",
- "jig-protocol-tools",
+ "jig-protocol-store-records",
  "jig-test-connector",
  "jig-test-connector-kit",
  "skein-lib",
@@ -2759,10 +2744,8 @@ dependencies = [
 name = "jig-worker-link-world"
 version = "0.0.0"
 dependencies = [
- "jig-domain-core-vocabulary",
  "jig-domain-fleet",
  "jig-domain-host",
- "jig-domain-hub-link",
  "jig-domain-link",
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
@@ -6878,7 +6861,6 @@ dependencies = [
  "jig-domain-core-vocabulary",
  "jig-domain-fleet",
  "jig-domain-host",
- "jig-domain-hub-link",
  "jig-domain-link",
  "jig-domain-notes",
  "jig-domain-people",
@@ -6934,7 +6916,6 @@ dependencies = [
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-host",
- "jig-domain-hub-link",
  "jig-domain-link",
  "jig-domain-people",
  "jig-domain-tasks",

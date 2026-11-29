@@ -170,10 +170,10 @@ fn job_short_reports_the_first_short_bound_in_its_own_unit() {
 #[test]
 fn job_refusals_follow_worker_settings_before_the_engine_not_channel_tokens() {
     use crate::{JobRefusal, JobShort, JobShortfall, job_short};
-    let engine = Token::new(0);
-    let mut h = Harness::new(Limits { engine_slots: 2, ..LIMITS });
+    let engine = ENGINE;
+    let mut h = Harness::with_own_worker(Limits { engine_slots: 2, ..LIMITS }, fixtures::needs());
     assert_eq!(h.domain.job_refusal(R1, JOB), None, "engine not yet admitted");
-    greet(&mut h, engine, 0, Box::new([]));
+    greet(&mut h, engine, OWN_POSITION, Box::new([]));
     let offered = JobBound { deadline: Duration::from_secs(2), ..JOB };
     greet(&mut h, C1, 1, Box::new([]));
     greet(&mut h, C2, 0, Box::new([offered]));

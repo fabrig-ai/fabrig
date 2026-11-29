@@ -4,12 +4,19 @@ The fleet child domain knows the hosts and the runs they host:
 
 ## 1. Hosts and attempts
 
-- **Hosts of two kinds** (../hosts/README.md, section 3): workers, which dial in
-  with their slots and the workstreams their workspaces hold; and the
-  engine's own slots, a configured number, hosted by the engine's own hub
-  (../hosts/hub.md), its agent `smith-inline-agent` with no
-  workspace, present from construction. A charter says which kinds may
-  run it. A run goes to a host with a free slot of a kind its charter
+- **Hosts of two kinds** (../hosts/README.md, section 3), every one a
+  worker that dials in with its slots and the workstreams its workspaces
+  hold, through the engine's hosts' port (`vocabulary.md`, 2.7): the
+  engine's own slots, and the rest. The engine's own slots are the worker
+  the core's configuration names its own (`Config::own_worker`, by its
+  number), one of the application's default workers, in the engine's
+  process, its agent `smith-inline-agent` with no workspace
+  (`workers.md`, 3). Its hello, on whatever link it came, admits the
+  engine's kind of host, at the smallest of `fleet.engine_slots`, its
+  setting's places and its hello's slots; a hello at its position while
+  the engine has no slots is refused as one at a position with no worker.
+  No host is present from construction and no link is reserved for one.
+  A charter says which kinds may run it. A run goes to a host with a free slot of a kind its charter
   allows, whose endpoint bounds hold its models, where its sources are
   usable and that the host rule allows (below), preferring a worker that holds its
   workstream. Past `fleet.workstreams` the worker's least recently used
@@ -67,8 +74,9 @@ The fleet child domain knows the hosts and the runs they host:
 
 - **Losing contact.** A lost worker's runs are kept for a grace; one that
   reconnects says what it hosts, and the core keeps or cancels each. Past
-  the grace they are lost, and their tasks retry. The engine's own slots
-  are lost only with the engine (`restart.md`). A worker back as a new
+  the grace they are lost, and their tasks retry. The engine's own slots'
+  worker is lost as any worker is, which only a fault brings while the
+  engine runs, and its runs end with the engine (`restart.md`). A worker back as a new
   process, its hello `fresh`, ends at once, suspended, each claim of it
   that its hello does not list (`executors.md`, 6.5).
 - **A suspended task goes back to its worker.** Within its window, its

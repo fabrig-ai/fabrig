@@ -122,10 +122,12 @@ pub use crate::{
     },
     vocabulary::{
         Ask, Assignment, Carried, Claimed, ClaimedRun, CoreBriefBudgets, EscalationChoice, Event, Held,
-        HoldingsRefusal, Limits, LinkNow, NamedAction, Now, PayloadRefusal, ProposalChoice, PublicIndexLimits, Request,
+        HoldingsRefusal, Limits, NamedAction, Now, PayloadRefusal, ProposalChoice, PublicIndexLimits, Request,
         RetentionLimits, StepRefusal, Timer, ToolKind, WatchRefusal, Write,
     },
 };
+
+pub use jig_domain_core_vocabulary::host_work;
 
 pub use jig_domain_core_vocabulary::{
     AtBound, Bound, Config, ConfiguredPolicy, EndpointFacts, Figures, GATHERING, Guide, MadePart, Nearest, PartAsk,
@@ -166,6 +168,7 @@ pub struct Core {
     pub fill: u64,
     pub census: Option<Box<documents::StoreCensus>>,
     pub(crate) workers_in_process: bool,
+    pub(crate) own_worker: Option<u32>,
     pub(crate) stopping: bool,
     pub(crate) settling: bool,
     pub(crate) restart_said: bool,
@@ -187,7 +190,7 @@ pub struct Core {
     pub(crate) opened: bool,
     pub(crate) start_pending: bool,
     pub(crate) restart_attempts: u32,
-    fleet_versions: u32,
+    hosting: engine::hosts::State,
     /// Application connectors addressed only by number.
     pub connectors: Box<[u16]>,
     declarations: Box<[Declaration]>,
@@ -439,6 +442,7 @@ impl Core {
             person_answers: false,
             build: config.build,
             workers_in_process: config.workers_in_process,
+            own_worker: config.own_worker,
             stopping: false,
             settling: false,
             restart_said: false,
@@ -469,7 +473,7 @@ impl Core {
             opened: false,
             start_pending: false,
             restart_attempts: limits.fleet.attempts,
-            fleet_versions: limits.settings.versions,
+            hosting: engine::hosts::State::new(limits),
             counters: Counters::bootstrap(config.deployment),
             seed_owners: config.owners.clone(),
             seed_projects: config.seed_projects,
@@ -558,7 +562,8 @@ impl Core {
                 config.grants,
             ),
             fleet: {
-                let mut fleet = fleet::Domain::new(&limits.fleet, limits.settings.versions, fleet_needs);
+                let mut fleet =
+                    fleet::Domain::new(&limits.fleet, limits.settings.versions, fleet_needs, config.own_worker);
                 fleet.configure_workers(worker_names);
                 fleet
             },

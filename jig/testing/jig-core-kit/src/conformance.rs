@@ -283,6 +283,7 @@ impl Observer {
                 )?;
             }
             root::Delivery::Core(held) => return self.inner.delivered(now, held),
+            root::Delivery::Link { down, .. } => return self.inner.link_delivered(now, down),
             root::Delivery::CallAnswer { task, attempt, call: settled, writes, .. } => {
                 self.inner.call_answer(*task, *attempt, settled.serial, *writes)?;
             }
@@ -309,13 +310,13 @@ impl Observer {
                     },
                 )?;
             }
-            root::Delivery::Fleet(_)
+            root::Delivery::Hosting(_)
             | root::Delivery::ApplicationDocument { .. }
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Projection { .. }
             | root::Delivery::AssignedJob { .. }
-            | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
+            | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::Store(_)
             | root::Delivery::Connector(..)

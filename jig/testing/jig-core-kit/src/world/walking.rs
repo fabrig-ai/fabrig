@@ -67,12 +67,12 @@ impl Walking {
     #[expect(clippy::too_many_lines, reason = "one script handles each externally observed delivery")]
     pub(super) fn delivered(&mut self, world: &mut World, delivery: root::Delivery) {
         match delivery {
-            root::Delivery::Core(core::Held::Sources { channel, sources }) => {
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Sources { sources } } => {
                 assert!(sources.is_empty(), "walking worker source fixture");
-                world.events.push_back(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Logins {
+                world.events.push_back(root::Event::Link {
                     channel,
-                    logins: Box::new([]),
-                })));
+                    link: root::link::Event::Up(jig_domain_link::LinkUp::Logins { logins: Box::new([]) }),
+                });
             }
             root::Delivery::Projection { connector, feed } => {
                 if feed.closing {
@@ -235,7 +235,7 @@ impl Walking {
                     },
                 });
             }
-            root::Delivery::Core(core::Held::AcknowledgeTurn { channel, run, attempt, turn }) => {
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::TurnKept { run, attempt, turn } } => {
                 assert_eq!(channel, Token::new(7));
                 assert!(
                     world.store.rows.contains_key(&root::Key::Core(core::Key::Core(core::CoreKey::Turn {
@@ -259,7 +259,7 @@ impl Walking {
                     },
                 });
             }
-            root::Delivery::Core(core::Held::Acknowledge { .. }) => self.answer_acks += 1,
+            root::Delivery::Link { down: jig_domain_link::LinkDown::Acknowledge { .. }, .. } => self.answer_acks += 1,
             root::Delivery::Core(core::Held::Result { task, words, .. }) => {
                 assert!(world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))));
                 assert_eq!(words.as_ref(), b"done");
@@ -267,6 +267,7 @@ impl Walking {
             }
             root::Delivery::ApplicationDocument { .. }
             | root::Delivery::ApplicationRead { .. }
+            | root::Delivery::Link { down: jig_domain_link::LinkDown::Grant { .. }, .. }
             | root::Delivery::Core(
                 // The application's use of need arrivals is its own.
                 core::Held::NeedArrived { .. }
@@ -277,10 +278,11 @@ impl Walking {
             other @ (root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
+            | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Core(_)
-            | root::Delivery::Fleet(_)
+            | root::Delivery::Hosting(_)
             | root::Delivery::Connector(..)
             | root::Delivery::Resume(_)
             | root::Delivery::ConnectorLoad { .. }

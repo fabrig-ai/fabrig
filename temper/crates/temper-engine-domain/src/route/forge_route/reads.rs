@@ -212,13 +212,14 @@ mod tests {
         read_answer(&mut domain, owner, Err(Error::Busy));
         assert!(domain.call_renders.is_empty(), "no partial context survives the host's full-call retry");
         assert!(domain.forge_reading.is_empty());
-        let Some(Work::Fleet(jig_domain_fleet::Event::Relayed { to, answer })) = domain.work.pop() else {
+        let Some(Work::Engine(
+            jig_domain_core::engine::In::Hosting(jig_domain_core::engine::host::Hosting::Answered { to, answer: None }),
+            None,
+        )) = domain.work.pop()
+        else {
             panic!("Busy returns to the host, without a render")
         };
         assert_eq!(to.into_token(), right);
-        let Some(crate::boundary::Payload::Busy) = crate::assemble::take_payload(&mut domain, answer) else {
-            panic!("the host receives Busy, not a partial answer")
-        };
         assert!(domain.work.is_empty(), "no branch or file answer follows Busy");
     }
 }

@@ -178,9 +178,7 @@ impl Workers {
                 }
                 Some(kit::host::Output::Unsent { channel, unsent, .. }) => {
                     if unsent.mismatches() {
-                        events.push(root::Event::Core(jig_domain_core::Event::Fleet(
-                            jig_domain_fleet::Event::Mismatch { channel },
-                        )));
+                        events.push(root::Event::Link { channel, link: root::link::Event::Mismatch });
                     }
                 }
                 Some(

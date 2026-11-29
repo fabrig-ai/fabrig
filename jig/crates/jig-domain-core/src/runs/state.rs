@@ -49,13 +49,13 @@ pub struct Transcript {
 }
 
 impl Core {
-    /// The kept parts' bytes and those run preparations hold or are about to
-    /// hold, for a composing root's byte budget (skein's `programming-model.md`,
+    /// Bytes held for hosts and in kept parts, plus what preparations hold or
+    /// are about to hold, for a composing root's byte budget (skein's `programming-model.md`,
     /// 6.1): each preparation counts at its resume allowance from its start
     /// until its load is in, then at the turn bodies and text it keeps.
     #[must_use]
     pub fn transcript_bytes(&self) -> u64 {
-        let mut bytes = 0_u64;
+        let mut bytes = self.hosting.transcript_bytes();
         for (_, part) in &self.kept_parts {
             bytes = bytes.checked_add(len_u64(part.body.len())).expect("retained part bytes fit u64");
         }

@@ -1,8 +1,8 @@
 //! Admission bounds for a hosted run (domain/hosts/hub.md, section 2).
 //! Workspace items belong to the application and stay opaque here.
 
-use crate::boundary::{Invalid, RunAssignment};
 use crate::limits::Limits;
+use crate::{Invalid, RunAssignment};
 use skein_lib::length::len_u64;
 
 /// Whether `assignment` fits `limits`, and what about it does not.

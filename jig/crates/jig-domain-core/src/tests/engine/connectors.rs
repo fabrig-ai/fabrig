@@ -54,7 +54,7 @@ fn port_twins() -> (Core, Engine, Env<Limits>) {
 
 fn compare(core: &Core, engine: &Engine, expected: Queue<Request>, actual: Queue<Out>) {
     let mut expected_out = Queue::uncapped();
-    engine::append(expected, &mut expected_out);
+    engine::append_core(expected, &mut expected_out);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&expected_out), hash.hash_one(&actual), "{expected_out:?} differs from {actual:?}");
     assert_eq!(hash.hash_one(core), hash.hash_one(engine.core()), "same core state after the decision");
@@ -66,7 +66,7 @@ fn lifecycle_port() {
     // Drive a real start on fresh twins: catch-up still asks both connectors, in order.
     let mut core_start = Core::new(config(SEED), &declarations(), &env.limits).unwrap();
     let mut startup = Queue::uncapped();
-    engine::append(crate::tests::finish_start(&mut core_start, &env), &mut startup);
+    engine::append_core(crate::tests::finish_start(&mut core_start, &env), &mut startup);
     let mut catch_up = List::with_capacity(2);
     while let Some(out) = startup.pop() {
         if let Out::Ask(number, contract::Ask::Lifecycle(lifecycle::Ask::CatchUp)) = out {
@@ -270,7 +270,7 @@ fn held_connector_outputs_reach_the_port_in_order() {
         Released::Answered { key: KEY, outcome: outcome.clone() },
     ))));
     let mut out = Queue::uncapped();
-    engine::append(requests, &mut out);
+    engine::append_core(requests, &mut out);
     let Some(Out::Held(Peer::Connector(number, make))) = out.pop() else { panic!("held make") };
     assert_eq!((number, &make), (DECLARER, &Released::Make { entry: ENTRY }));
     let Some(Out::Held(Peer::Connector(number, reply))) = out.pop() else { panic!("held act reply") };
@@ -328,7 +328,9 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
             | Out::Ask(..)
             | Out::Held(Peer::Store(_)) => {}
             Out::Core(Request::Write(_)) => panic!("writes use the store port"),
-            Out::Now(_) | Out::Held(Peer::Application(_) | Peer::Resume(_)) => panic!("no start is driven"),
+            Out::Now(_) | Out::Held(Peer::Application(_) | Peer::Resume(_) | Peer::Host(..)) => {
+                panic!("no start is driven")
+            }
         }
     }
     journal.accept(decision);
@@ -353,7 +355,7 @@ fn uncased_asks_keep_their_core_request_mark() {
         expected.push(hash.hash_one(request));
     }
     let mut out = Queue::uncapped();
-    engine::append(requests, &mut out);
+    engine::append_core(requests, &mut out);
     while let Some(request) = expected.pop() {
         let Some(Out::Core(wrapped)) = out.pop() else { panic!("uncased ask stays on the core port") };
         assert_eq!(hash.hash_one(wrapped), request);
@@ -390,7 +392,7 @@ fn uncased_asks_keep_their_core_request_mark() {
         let expected = hash.hash_one(&ask);
         let mut requests = Queue::uncapped();
         requests.push(crate::vocabulary::connector_ask(DECLARER.0, ask));
-        engine::append(requests, &mut out);
+        engine::append_core(requests, &mut out);
         let Some(Out::Ask(DECLARER, observed)) = out.pop() else { panic!("brief ask takes the connector port") };
         assert_eq!(hash.hash_one(observed), expected);
     }
@@ -413,7 +415,7 @@ fn terminal_notifications_only_reach_their_declarer() {
     let mut requests = Queue::uncapped();
     crate::routing::start_task_outputs(engine.core_mut(), &env, tasks, &mut requests);
     let mut out = Queue::uncapped();
-    engine::append(requests, &mut out);
+    engine::append_core(requests, &mut out);
     let Some(Out::Core(Request::Held(held))) = out.pop() else { panic!("terminal acknowledgement") };
     let Held::TaskTerminalAcknowledged { task: TASK, attempt: 1 } = *held else { panic!("fenced attempt") };
     let Some(Out::Ask(DECLARER, contract::Ask::Resources(resources::Ask::Lost { task: TASK, attempt: 1, .. }))) =
@@ -589,7 +591,7 @@ fn an_accepted_named_subscribe_notifies_only_for_a_topic() {
             panic!("a task subscription was routed: {requests:?}");
         };
         let mut out = Queue::uncapped();
-        engine::append(requests, &mut out);
+        engine::append_core(requests, &mut out);
         // Script acceptance at the task boundary; the child reserves topic admission for SubscribeTopic.
         append_task_answer(core, &env, tasks::Request::Done { reply_to }, &mut out);
         assert_subscription_answer(&out, CALL, ask, &crate::CallPart::Subscribed { subscription: SUBSCRIPTION });
@@ -633,7 +635,7 @@ fn append_task_answer(core: &mut Core, env: &Env<Limits>, answer: tasks::Request
     child.push(answer);
     let mut requests = Queue::uncapped();
     crate::routing::start_task_outputs(core, env, child, &mut requests);
-    engine::append(requests, out);
+    engine::append_core(requests, out);
 }
 
 #[test]

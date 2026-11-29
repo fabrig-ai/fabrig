@@ -492,7 +492,8 @@ fn a_conversations_prepared_text_ask_reaches_its_assignment() {
     let claim = agent_claim(assignment, Box::new([workspace]), Box::new([]));
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     crate::route::route_core_requests(&mut domain, &env, &mut decision, claim_requests(claim));
-    let assignment = domain.hub_link.assignment(task).expect("prepared assignment");
+    accept_step(&mut domain, &env, decision);
+    let assignment = prepared_assignment(&mut domain, &env.limits.journal);
     assert!(assignment.live.text);
     assert!(!assignment.live.reasoning);
     assert!(!assignment.live.input);
@@ -519,7 +520,7 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
     core.call_settled.insert(rendered, call.clone()).unwrap();
     assignment.answered = core.settled_calls(task, assignment.attempt);
     let claim = agent_claim(assignment, Box::new([]), Box::new([(unrendered, pending)]));
-    let jig_domain_hub_link::Event::Start { assignment, .. } = crate::assemble::assemble(&mut domain, claim) else {
+    let core::engine::host::Assembled::Run { assignment, .. } = crate::assemble::assemble(&mut domain, claim) else {
         panic!("the replacement agent starts");
     };
     let assignment = crate::link::assignment(&mut domain, *assignment);
@@ -534,17 +535,32 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
 }
 
 #[test]
-fn a_refused_settlement_uses_cores_returned_reply_address() {
-    let (mut domain, _) = resume_fixture::root();
-    let payload = domain.hub_link.retain(crate::boundary::Payload::Busy);
-    domain.refused_calls.insert(payload, b"returned opaque address".as_slice().into()).unwrap();
-    let delivery = crate::route::host_route::relayed(
+fn a_refused_settlement_returns_a_busy_error_to_its_host() {
+    use core::engine::host::{Channel, Down, Hosting};
+    use skein_lib::ReplyTo;
+    let (mut domain, env) = resume_fixture::root();
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let to = Token::new(11);
+    let address = b"returned opaque address".as_slice();
+    let mut requests = Queue::uncapped();
+    requests.push(core::Request::Now(Box::new(core::Now::SettledCallRefused {
+        to: ReplyTo::new(to),
+        key: core::CallKey { task: 3, attempt: 9, completion: 1, position: 0 },
+        name: address.into(),
+        tool: b"read".as_slice().into(),
+    })));
+    crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
+    accept_step(&mut domain, &env, decision);
+    let mut out = Queue::uncapped();
+    crate::decision::resume(&mut domain.journal, &mut out);
+    let Some(Output::Deliver(Delivery::Hosting(Hosting::Answered { to: right, answer }))) = out.pop() else {
+        panic!("a held retryable answer")
+    };
+    assert_eq!(right.into_token(), to);
+    let delivery = crate::link::delivery(
         &mut domain,
-        Token::new(7),
-        Token::new(3),
-        Token::new(9),
-        b"fleet address".as_slice().into(),
-        payload,
+        Channel(Token::new(7)),
+        Down::Relayed { run: Token::new(3), attempt: Token::new(9), call: address.into(), answer },
     );
     assert_eq!(
         delivery,
@@ -553,7 +569,7 @@ fn a_refused_settlement_uses_cores_returned_reply_address() {
             down: jig_domain_host::LinkDown::Relayed {
                 run: Token::new(3),
                 attempt: Token::new(9),
-                call: b"returned opaque address".as_slice().into(),
+                call: address.into(),
                 answer: jig_domain_host::Relayed::Answer { error: true, text: b"busy".as_slice().into() },
             },
         }
@@ -619,4 +635,36 @@ fn released(delivery: Delivery) -> crate::Released {
         panic!("child continuation");
     };
     released
+}
+
+fn worker_hello(hosting: Box<[jig_domain_link::Hosting]>) -> jig_domain_link::Hello {
+    jig_domain_link::Hello {
+        fresh: false,
+        reads_usage: true,
+        jobs: Box::new([]),
+        bounds: jig_test_profile::fixtures::bounds(),
+        stop_bound: skein_lib::Duration::ZERO,
+        slots: 1,
+        workstreams: Box::new([]),
+        hosting,
+    }
+}
+
+// The journal holds the assembled claim until commit; these assembly tests
+// stop at the hand-off, without a worker to place it on.
+fn prepared_assignment(domain: &mut crate::Domain, limits: &crate::JournalLimits) -> Box<core::Assignment> {
+    while let Some(Output::Commit { number, .. }) = crate::decision::commit(&mut domain.journal, limits) {
+        crate::decision::committed(&mut domain.journal, number);
+    }
+    let mut out = Queue::uncapped();
+    loop {
+        crate::decision::resume(&mut domain.journal, &mut out);
+        let item = out.pop().expect("a prepared assignment in the journal");
+        if let Output::Deliver(Delivery::Hosting(core::engine::host::Hosting::Assembled(
+            core::engine::host::Assembled::Run { assignment, .. },
+        ))) = item
+        {
+            return assignment;
+        }
+    }
 }

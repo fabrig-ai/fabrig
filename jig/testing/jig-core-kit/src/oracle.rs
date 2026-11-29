@@ -36,6 +36,7 @@ pub(crate) fn configuration(source: &root::Config) -> root::Config {
             seed: core.seed,
             build: core.build.clone(),
             workers_in_process: core.workers_in_process,
+            own_worker: core.own_worker,
             hub_turns: core.hub_turns,
             owners: core.owners.clone(),
             grants: core.grants.clone(),

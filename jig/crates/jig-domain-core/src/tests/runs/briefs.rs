@@ -14,7 +14,7 @@ pub(super) fn tree_core_with_sections(serving: &[u16], bounds: brief::Limits) ->
     tree_core_with_declarations(Box::new([]), Box::new([]), &[], &[], serving, bounds)
 }
 
-pub(super) fn tree_with_sections(serving: &[u16], bounds: brief::Limits) -> (Core, Limits) {
+pub(in crate::tests) fn tree_with_sections(serving: &[u16], bounds: brief::Limits) -> (Core, Limits) {
     let (core, limits) = tree_core_with_sections(serving, bounds);
     (make_tree_in(core, &limits), limits)
 }
@@ -92,7 +92,7 @@ fn answer(engine: &mut Engine, env: &Env<Limits>, connector: u16, up: parts::Up)
     step(engine, env, In::Connector(Connector(connector), contract::Up::Parts(up)))
 }
 
-fn finish_index(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Box<[Out]> {
+pub(in crate::tests) fn finish_index(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Box<[Out]> {
     prepare(engine.core_mut(), &env.limits, task);
     let load = fixture_window(engine.core_mut(), task, (1, 1));
     let mut out = step(

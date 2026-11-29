@@ -1,26 +1,15 @@
 //! The core's immediate outputs: payload reads, preparation and the door
 //! (jig's `domain/root.md`, 4; `testing/jig-test-domain/src/routes.rs`).
-use super::{
-    CallAnswer, Decision, Delivery, Domain, Env, HostRequest, Limits, List, Request, Work, forge_route, relay_call,
-};
-use crate::assemble::{finish_brief_plan, take_payload};
-use crate::boundary::Payload;
+use super::{CallAnswer, Decision, Domain, Env, HostRequest, Limits, List, Request, forge_route, relay_call};
+use crate::assemble::finish_brief_plan;
 use alloc::boxed::Box;
 use jig_domain_brief as brief;
 use jig_domain_contract::parts;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 
-#[expect(clippy::too_many_lines, reason = "one exhaustive route for the engine’s immediate outputs")]
 pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, now: core::Now) {
     match now {
-        core::Now::PartBusy { key } => {
-            domain.work.push(Work::Core(core::Event::Fleet(jig_domain_fleet::Event::PartBusy {
-                run: skein_lib::Token::new(key.task),
-                attempt: skein_lib::Token::new(key.attempt),
-                part: key.number,
-            })));
-        }
         core::Now::Ask { channel, run, attempt, number, bytes } => {
             let request = Request::Worker(crate::WorkerRequest::Host(Box::new(HostRequest::Ask {
                 channel,
@@ -31,12 +20,10 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             })));
             let _sent = super::now(domain, request);
         }
-        core::Now::Link(value) => link_now(domain, value),
-        core::Now::RelayBusy { channel, run, attempt, call } => {
-            let delivery = super::host_route::busy(channel, run, attempt, call);
-            assert!(super::now(domain, crate::boundary::delivery_output(delivery)), "busy answer door reserved");
+        core::Now::RequestRefused { request, problem } => {
+            let _follow = forge_route::follow_make_refused(domain, request.raw(), problem.why);
         }
-        core::Now::CallBusy { to } => crate::stopping::call(domain, to),
+        core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host continuations belong to the engine"),
         core::Now::Call { to, run, attempt, call } => {
             if domain.settling.active() {
                 crate::stopping::call(domain, to);
@@ -44,14 +31,8 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 super::host_route::decode(domain, to, run.raw(), attempt.raw(), call);
             }
         }
-        core::Now::DropCall { call } => {
-            domain.hub_link.forget_call(&call.name);
-            let request = Request::Worker(crate::WorkerRequest::Host(Box::new(HostRequest::Dropped { call })));
-            let _sent = super::now(domain, request);
-        }
-        core::Now::Undelivered { message, .. } => drop(take_payload(domain, message.words)),
-        core::Now::SettledCallRefused { to, name, .. } => {
-            super::host_route::refused(domain, &env.limits, decision, to, name);
+        core::Now::SettledCallRefused { to, tool, .. } => {
+            super::host_route::refused(&env.limits, decision, to, tool);
         }
         core::Now::SignInRefused { to } => {
             let _sent = super::now(domain, Request::Party(crate::PartyRequest::SignInRefused { to }));
@@ -75,11 +56,10 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         }
         core::Now::DropAssignment { task } => {
             drop(domain.job_workspaces.remove(&task));
-            if let Some(assignment) = crate::link::take_assignment(domain, task) {
-                domain.release_bytes(
-                    crate::budget::assignment_bytes(&assignment),
-                    "dropped assignment turns and sections were held",
-                );
+            if let Some(parts) = domain.assignment_parts.remove(&task) {
+                let section_bytes = crate::budget::section_bytes(&parts.sections);
+                domain.release_bytes(section_bytes, "dropped assignment sections were held");
+                domain.release_bytes(parts.transcript_bytes, "dropped assignment transcript was held");
             }
         }
         core::Now::TaskRead { to, key: _, answer } => super::host_route::read(domain, to, CallAnswer::TaskRead(answer)),
@@ -118,60 +98,6 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         }
         core::Now::NotesRefused { owner, why: _ } => {
             forge_route::status_route::notes_refused(domain, env, owner);
-        }
-    }
-}
-
-fn link_now(domain: &mut Domain, value: core::LinkNow) {
-    match value {
-        core::LinkNow::Asked { channel, run, attempt, number, answer } => {
-            let delivery =
-                Delivery::Link { channel, down: jig_domain_host::LinkDown::Asked { run, attempt, number, answer } };
-            assert!(super::now(domain, crate::boundary::delivery_output(delivery)), "ask answer door reserved");
-        }
-        core::LinkNow::Relayed { channel, run, attempt, call, answer } => {
-            let delivery = super::host_route::relayed(domain, channel, run, attempt, call, answer);
-            assert!(super::now(domain, crate::boundary::delivery_output(delivery)), "read answer door reserved");
-        }
-        core::LinkNow::DropPayload { payload } => {
-            if let Some(payload) = take_payload(domain, payload) {
-                domain.release_bytes(crate::budget::payload_bytes(&payload), "dropped turn payload was held");
-            }
-        }
-        core::LinkNow::PartPayload { run, attempt, part, body } => {
-            if let Some(payload) = domain.hub_link.payload(body) {
-                let bytes = crate::budget::payload_bytes(payload);
-                domain.release_bytes(bytes, "part payload moved into the core");
-            }
-            crate::link::route(domain, jig_domain_hub_link::Event::PartPayload { run, attempt, part, body });
-        }
-        core::LinkNow::TurnPayload { run, attempt, turn, body } => {
-            crate::link::route(domain, jig_domain_hub_link::Event::TurnPayload { run, attempt, turn, body });
-        }
-        core::LinkNow::AnswerPayload { run, attempt, payload, worker, window } => {
-            crate::link::answer(domain, run, attempt, payload, worker, window);
-        }
-        core::LinkNow::AcceptedTurn { payload, task, attempt, turn, accepted } => {
-            crate::link::route(
-                domain,
-                jig_domain_hub_link::Event::AcceptedTurn { payload, task, attempt, turn, accepted },
-            );
-        }
-        core::LinkNow::RefusedPayload { request, problem } => {
-            if forge_route::follow_make_refused(domain, request.raw(), problem.why) {
-                return;
-            }
-            if let Some(value) = domain.hub_link.payload(request) {
-                let bytes = crate::budget::payload_bytes(value);
-                let answer =
-                    if let Payload::Answer { task, attempt, .. } = value { Some((*task, *attempt)) } else { None };
-                domain.release_bytes(bytes, "refused turn payload was held");
-                if let Some(key) = answer {
-                    domain.forge_left.remove(&key);
-                }
-            }
-            domain.answer_parts.remove(&request);
-            crate::link::route(domain, jig_domain_hub_link::Event::RefusedPayload { request, problem });
         }
     }
 }
@@ -245,7 +171,7 @@ fn keep_workspace(
             credentials.push(repository.identity).expect("one identity per repository");
         }
     }
-    let token = domain.hub_link.fresh();
+    let token = domain.fresh_part();
     let items = parts::Items {
         guide_limit: u32::try_from(workspace.workspace.repositories.len()).expect("bounded workspace"),
         token,

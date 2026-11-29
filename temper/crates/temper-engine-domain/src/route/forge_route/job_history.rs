@@ -4,21 +4,16 @@ use forge::history::{Job, JobFailure, JobOutcome, JobStep};
 use jig_domain_host as host;
 
 /// The worker's cause joined to the core's accepted attempt end in one step.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Hash, Debug)]
 pub(crate) struct Answer {
     task: u64,
     attempt: u64,
     outcome: JobOutcome,
 }
 
-pub(crate) fn answer(domain: &Domain, event: &jig_domain_core::Event) -> Option<Answer> {
-    let jig_domain_core::Event::AnswerPayload { run, attempt, payload, .. } = event else { return None };
-    let crate::Payload::Answer {
-        end: jig_domain_hub_link::Ending::Job(host::JobEnding::Failed { failure, .. }), ..
-    } = domain.hub_link.payload(*payload)?
-    else {
-        return None;
-    };
+pub(crate) fn answer(task: u64, attempt: u64, ending: &jig_domain_core::engine::host::Ending) -> Option<Answer> {
+    let jig_domain_core::engine::host::Ending::Job(ending) = ending else { return None };
+    let host::JobEnding::Failed { failure, .. } = ending.as_ref() else { return None };
     let outcome = match failure {
         host::JobFailure::Unprepared(_) => JobOutcome::Failed { class: JobFailure::Unprepared },
         host::JobFailure::Failed => JobOutcome::Failed { class: JobFailure::Run },
@@ -29,7 +24,7 @@ pub(crate) fn answer(domain: &Domain, event: &jig_domain_core::Event) -> Option<
         host::JobFailure::Cancelled(host::Reason::Engine) => JobOutcome::Cancelled,
         host::JobFailure::Cancelled(host::Reason::Contact | host::Reason::Shutdown) => JobOutcome::Lost,
     };
-    Some(Answer { task: run.raw(), attempt: attempt.raw(), outcome })
+    Some(Answer { task, attempt, outcome })
 }
 
 fn answered(answer: Option<Answer>, task: u64, attempt: u64) -> Option<JobOutcome> {
