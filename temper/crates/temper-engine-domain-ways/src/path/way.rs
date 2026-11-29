@@ -5,7 +5,7 @@ use super::{
 };
 use crate::{RECIPE_CHANGE, RECIPE_LLM};
 use alloc::boxed::Box;
-use jig_domain_core_vocabulary::{GATHERING, RECURRING};
+use jig_domain_core_vocabulary::{Charter, GATHERING, ProjectCharters, RECURRING};
 use jig_domain_tasks::{EndedBy, Parameter, Recipe, RecipeCharter, RecipeExecutor, RecipeName, Recipes};
 use skein_lib::{List, bytes};
 use temper_protocol_temper_dir::{CharterScope, GateCharter, Into, WayChange, WayLlm, read_change, read_llm};
@@ -28,6 +28,7 @@ pub(super) struct Plan {
 pub(super) struct Landing {
     pub name: RecipeName,
     pub change: WayChange,
+    pub shared_gate: Option<usize>,
 }
 
 impl Landing {
@@ -38,13 +39,22 @@ impl Landing {
 
 /// The work's start name comes from jig's work record, not from recipe order.
 #[must_use]
-pub fn way_start(recipes: &Recipes, start: &RecipeName) -> Option<WayStart> {
+pub fn way_start(
+    recipes: &Recipes,
+    start: &RecipeName,
+    reviewer: Option<&Charter>,
+    set: Option<&ProjectCharters>,
+) -> Option<WayStart> {
     let start = recipes.named(start)?;
     let mut texts = List::uncapped();
     for recipe in &recipes.recipes {
         if let Some(text) = text(recipe, RECIPE_CHANGE) {
             let change = read_change(text).ok()?;
-            texts.push(Landing { name: recipe.name.clone(), change }).expect("recorded change texts");
+            let shared_gate = match reviewer {
+                Some(reviewer) => shared_gate(&change, reviewer, set),
+                None => None,
+            };
+            texts.push(Landing { name: recipe.name.clone(), change, shared_gate }).expect("recorded change texts");
         }
     }
     let mut held = List::uncapped();
@@ -142,12 +152,13 @@ fn landing<'a>(texts: &'a [Landing], recipe: &Recipe) -> Option<&'a Landing> {
 }
 
 /// The first eligible recipe can share the first covering floor review, never a repository check.
-pub(super) fn shared_gate(landing: &Landing) -> Option<usize> {
-    for (index, gate) in landing.change.gates.iter().enumerate() {
-        if gate.charter.scope == CharterScope::Deployment
-            && gate.charter.name.as_ref() == b"reviewer"
-            && gate.lens.is_none()
-            && gate.llm.is_none()
+fn shared_gate(change: &WayChange, reviewer: &Charter, set: Option<&ProjectCharters>) -> Option<usize> {
+    for (index, gate) in change.gates.iter().enumerate() {
+        let separate = gate.lens.is_some() || gate.llm.is_some();
+        if (!separate
+            && gate.charter.scope == CharterScope::Deployment
+            && reviewer.name.as_deref() == Some(gate.charter.name.as_ref()))
+            || crate::work::change::copies_reviewer(&gate.charter, reviewer, set, separate)
         {
             return Some(index);
         }

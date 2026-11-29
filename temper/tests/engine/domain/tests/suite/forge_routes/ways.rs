@@ -163,6 +163,56 @@ fn a_way_adds_an_advisory_second_opinion_unless_only_docs_change() {
     world.close();
 }
 
+#[test]
+fn a_copied_reviewer_draws_only_the_floor_until_one_byte_changes() {
+    use engine::ways::{Opens, Step};
+
+    let defaults = goal_branch::stock_defaults();
+    let reviewer = defaults.charters.iter().find(|charter| charter.name.as_deref() == Some(b"reviewer")).unwrap();
+    let words = &reviewer.policy.instructions;
+    let mut edited_words = words.to_vec();
+    edited_words[0].make_ascii_lowercase();
+    assert_ne!(edited_words.as_slice(), words.as_ref());
+    let copy = charter(b"reviewer", words);
+    let edited = charter(b"reviewer", &edited_words);
+    let hand = stock_way(HAND);
+    let edited_way = std::str::from_utf8(hand).unwrap().replace("agent = \"reviewer\"", "agent = \"edited-reviewer\"");
+    let build = charter(b"implementer", BUILD_WORDS);
+    let mut world = World::configured_stock_limits(
+        &defaults,
+        &stock::box_model(),
+        &temper_engine_domain_world::forge_routes::box_limits(),
+    );
+    world.fake_env.limits.limits.files = 16;
+    world.fake_env.limits.limits.content_bytes = 2048;
+    world = work::method_world(
+        world,
+        &[
+            (b".temper/ways.toml", b"offer = ['hand-it-over', 'edited-review']\n"),
+            (HAND_PATH, hand),
+            (b".temper/ways/edited-review.toml", edited_way.as_bytes()),
+            (b".temper/charters/implementer.md", &build),
+            (b".temper/charters/reviewer.md", &copy),
+            (b".temper/charters/edited-reviewer.md", &edited),
+        ],
+    );
+    let party = world.root.core().people.sign_in_person(world.signed_in.expect("owner session")).expect("owner");
+    let floor = Opens::Gate { number: 1, charter: reviewer.number };
+    for (key, way, expected) in [
+        (101, HAND, vec![floor.clone()]),
+        (102, b"edited-review".as_slice(), vec![floor, Opens::Recipe(b"review".as_slice().into())]),
+    ] {
+        let mut request = start_request(w::Command::Change, 95_000, b"Improve the example");
+        request.way = Some(way.into());
+        let task = start(&mut world, key, request, way);
+        let path = world.root.work_path(task, party, None).expect("work path");
+        let reviews: Vec<_> =
+            path.stops.into_vec().into_iter().filter(|stop| stop.step == Step::Review).map(|stop| stop.opens).collect();
+        assert_eq!(reviews, expected);
+    }
+    world.close();
+}
+
 fn world() -> World {
     let mut world = World::configured_stock_limits_with(
         &goal_branch::stock_defaults(),

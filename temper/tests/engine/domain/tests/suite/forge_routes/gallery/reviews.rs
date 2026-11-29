@@ -28,27 +28,28 @@ fn second_opinion_runs_safety_by_its_own_charter_and_lens() {
     assert_eq!(way.as_ref(), WAY);
     let person = world.root.core().people.sign_in_person(world.signed_in.expect("owner session")).expect("owner");
     let path = world.root.work_path(change, person, None).expect("a second-opinion path");
-    assert!(
-        path.stops.iter().any(|stop| {
-            stop.step == Step::Review && matches!(&stop.opens, Opens::Recipe(name) if name.as_ref() == SAFETY_RECIPE)
-        }),
-        "the safety stop opens its own recipe"
-    );
+    let reviews: Vec<_> = path.stops.iter().filter(|stop| stop.step == Step::Review).map(|stop| &stop.opens).collect();
+    let [Opens::Gate { number: FLOOR, .. }, Opens::Recipe(safety)] = reviews.as_slice() else {
+        panic!("two drawn reviews, floor then safety: {reviews:?}");
+    };
+    assert_eq!(safety.as_ref(), SAFETY_RECIPE);
 
     let producer = producer_for(&mut world, change);
     let first = world.assigned.len();
     let merges = world.merges;
     ways::produce(&mut world, change, &producer, &[(b"src/example.rs", b"An improved example.\n")], raw::Check::Passed);
-    // Approve the reviews the work asks for without fixing whether `review` is shared with the floor.
-    for (index, stop) in path.stops.iter().filter(|stop| stop.step == Step::Review).enumerate() {
+    for (index, opens) in reviews.into_iter().enumerate() {
         let run = next_assignment(&mut world, first + index);
         let task = live_task(&world, run.task);
         assert_eq!(task.requester, tasks::Party::Task(change));
         assert!(matches!(task.contract, tasks::Contract::Verdict { .. }));
-        match &stop.opens {
+        match opens {
             Opens::Gate { number: FLOOR, .. } => {
                 assert!(task.scope.is_none(), "the floor review runs the deployment's charter");
                 assert_eq!(run.run.policy.instructions, ways::floor_words(&world));
+                assert!(task.spec.words.split(|byte| *byte == b'\n').any(|line| {
+                    line == b"This review also judges way gate `review`: its charter is the deployment's reviewer word for word."
+                }), "the floor's words name the review it shares");
             }
             Opens::Recipe(name) if name.as_ref() == SAFETY_RECIPE => {
                 assert_eq!(task.scope, Some(tasks::CharterRef::Project(SAFETY_CHARTER.into())));
@@ -60,12 +61,12 @@ fn second_opinion_runs_safety_by_its_own_charter_and_lens() {
                     "the safety review gets its lens"
                 );
             }
-            Opens::Recipe(_) => {}
             opens => panic!("unexpected review stop: {opens:?}"),
         }
         ways::approve(&mut world, &run);
     }
     ways::landed(&mut world, change);
+    assert_eq!(world.assigned.len() - first, 2, "exactly the floor and safety reviews ran");
     assert_eq!(world.merges, merges + 1);
     let row = change_row(&world, change);
     assert_eq!(row.ci.expect("CI asked").status, Status::Passed);

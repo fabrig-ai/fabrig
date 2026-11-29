@@ -61,13 +61,6 @@ fn review(world: &mut World, task: u64, next: usize, words: &[u8]) {
     ways::approve(world, &reviewer);
 }
 
-fn review_fast_lane(world: &mut World, task: u64, next: usize, floor: &[u8]) {
-    // The landed charter has the stock words, but is a project charter:
-    // its recipe review is distinct from the floor's deployment gate.
-    review(world, task, next, floor);
-    review(world, task, next + 1, floor.strip_suffix(b"\n").unwrap_or(floor));
-}
-
 fn assert_landing_path(world: &World, task: u64, party: u64, step: &Step, over: &[u8]) {
     let path = world.root.work_path(task, party, None).expect("gallery work path");
     let drawn = path.stops.iter().find(|stop| &stop.step == step).expect("the path draws its conditional stop");
@@ -83,8 +76,9 @@ fn docs_fast_lane_checks_only_the_source_change() {
     let (docs, party) = start(&mut world, FIRST_START, b"org/repo at ");
     let (_, next) = produce(&mut world, docs, DOCS, raw::Check::Pending);
     let floor = ways::floor_words(&world);
-    review_fast_lane(&mut world, docs, next, &floor);
+    review(&mut world, docs, next, &floor);
     ways::landed(&mut world, docs);
+    assert_eq!(world.assigned.len(), next + 1, "the docs change shares the floor review");
     // A landed row may retain an observed status even where CI did not gate it.
     let row = change_row(&world, docs);
     assert!(row.ci.is_none_or(|ci| ci.status == Status::Pending), "docs lands without a CI pass");
@@ -101,8 +95,9 @@ fn docs_fast_lane_checks_only_the_source_change() {
     assert_eq!(row.change.state, State::Checking { head: commit });
     assert_eq!(world.merges, merges, "pending CI holds the source change");
     goal_landing::status(&mut world, head, raw::Check::Passed);
-    review_fast_lane(&mut world, source, next, &floor);
+    review(&mut world, source, next, &floor);
     ways::landed(&mut world, source);
+    assert_eq!(world.assigned.len(), next + 1, "the source change shares the floor review");
     assert!(change_row(&world, source).ci.is_some_and(|ci| ci.head == commit && ci.status == Status::Passed));
     assert_landing_path(&world, source, party, &Step::Check, b"by path");
     world.close();

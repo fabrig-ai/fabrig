@@ -9,8 +9,9 @@ pub(super) fn read(
     context: &tasks::RunContext,
     text: &[u8],
     producing_llm: Option<tasks::LlmChoice>,
+    reviewer: u32,
 ) -> Option<change::RecordedChange> {
-    change::read(domain.engine.core(), context, text, producing_llm)
+    change::read(domain.engine.core(), context, text, producing_llm, reviewer)
 }
 
 pub(super) fn review_llm(row: &temper_engine_domain_forge::ChangeRow, number: u64) -> Option<&tasks::LlmChoice> {

@@ -1,9 +1,5 @@
 //! Coverage and gate order (temper/docs/design/domain/forge/change/gates.md, 1 and 3 and temper/docs/design/domain/forge/change/branch-path.md).
-use super::{
-    Inputs, Opens,
-    scopes::Coverage,
-    way::{Landing, shared_gate},
-};
+use super::{Inputs, Opens, scopes::Coverage, way::Landing};
 use alloc::boxed::Box;
 use skein_lib::List;
 use temper_engine_domain_forge_vocabulary::{GateLast, settings::Held};
@@ -182,7 +178,7 @@ pub(super) fn share_reviews(gates: &mut List<Gate>, landings: &[Landing]) -> boo
             continue;
         }
         for landing in landings {
-            if let Some(index) = shared_gate(landing)
+            if let Some(index) = landing.shared_gate
                 && let Some(shared) = landing.change.gates.get(index)
             {
                 gate.blocking |= !shared.advisory;

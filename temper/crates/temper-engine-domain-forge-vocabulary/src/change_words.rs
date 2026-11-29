@@ -1,6 +1,7 @@
 //! Bounded words for forge news, producers, reviews, repairs and resolutions
 //! (temper/docs/design/domain/forge/change/questions.md and repairs.md).
 use crate as forge;
+use crate::change_way::{WAY_GATE_FIRST, WayCharter};
 use crate::commit::commit_text;
 use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
@@ -219,6 +220,7 @@ pub fn review_words(
     head: &skein_forge::api::Commit,
     parameters: &[tasks::Parameter],
     bound: u32,
+    touched: forge::Touched,
 ) -> Option<Box<[u8]>> {
     // The spec's byte bound includes its base, branch and named head.
     let mut room = bound;
@@ -260,8 +262,8 @@ pub fn review_words(
         lens,
         lens_end,
     ];
-    for part in identity {
-        // The identity is required; a too-small spec cannot start an unnamed review.
+    for part in identity.into_iter().chain(review_rule_words(row, gate, touched)) {
+        // The identity and the rule this review judges are required.
         if part.len() > usize::try_from(words.room()).expect("bounded spec room") {
             return None;
         }
@@ -273,6 +275,41 @@ pub fn review_words(
     );
     append(&mut words, &row.title);
     Some(words.into_boxed())
+}
+
+fn review_rule_words(row: &forge::ChangeRow, number: u64, touched: forge::Touched) -> [&[u8]; 3] {
+    let Some(way) = &row.way_policy else { return [b""; 3] };
+    if let Some(gate) = way.gate(number) {
+        let reason: &[u8] = if gate.lens.is_some() {
+            b"` reviews separately because it has its own lens.\n"
+        } else if gate.llm.is_some() {
+            b"` reviews separately because it has its own model choice.\n"
+        } else if gate.charter != WayCharter::Deployment(row.review_charter) {
+            b"` reviews separately because its charter is not the deployment's reviewer word for word.\n"
+        } else {
+            b"` reviews separately because no floor review judges this gate.\n"
+        };
+        return [b"Way gate `", &gate.name, reason];
+    }
+    let Some(index) = way.shared_gate(row.review_charter) else { return [b""; 3] };
+    let Some(shared) = way.gates.get(index) else { return [b""; 3] };
+    if !way.covers_gate(shared, touched) {
+        return [b""; 3];
+    }
+    // The scheduler shares the first covering floor agent gate, in the order kept on the row.
+    for gate in &row.change.gates {
+        if gate.number < WAY_GATE_FIRST && gate.kind == forge_change::GateKind::Agent {
+            if gate.number == number {
+                return [
+                    b"This review also judges way gate `",
+                    &shared.name,
+                    b"`: its charter is the deployment's reviewer word for word.\n",
+                ];
+            }
+            break;
+        }
+    }
+    [b""; 3]
 }
 
 fn review_lens(row: &forge::ChangeRow, gate: u64) -> Option<&[u8]> {
@@ -534,8 +571,8 @@ pub fn delegate_words(
     (revision, request): (u64, &[u8]),
     questions: &forge_change::Questions,
     failure: Option<&forge::LandingFailure>,
-    parameters: &[tasks::Parameter],
-    bound: u32,
+    (parameters, bound): (&[tasks::Parameter], u32),
+    touched: forge::Touched,
 ) -> Option<Box<[u8]>> {
     use forge_change::Delegate;
     if kind == Delegate::Produce {
@@ -544,7 +581,7 @@ pub fn delegate_words(
     let fixed = u32::try_from(context_fixed(row.task, revision, request, questions, false)).ok()?;
     let required_bound = bound.checked_sub(fixed)?;
     let required = match kind {
-        Delegate::Gate { number, head } => review_words(row, number, &head, parameters, required_bound)?,
+        Delegate::Gate { number, head } => review_words(row, number, &head, parameters, required_bound, touched)?,
         Delegate::Repair(why) => repair_words(row, without_changes_below(why), failure, parameters, required_bound)?,
         Delegate::Resolve { .. } => resolution_words(None, parameters, required_bound)?,
         Delegate::Produce | Delegate::Merge { .. } | Delegate::Close => return None,

@@ -424,7 +424,9 @@ impl Domain {
         if work.root != root {
             return None;
         }
-        let start = crate::ways::way_start(&work.recipes, &work.start)?;
+        let reviewer = self.core().charter(self.forge.charters().review);
+        let set = self.core().project_charter_set(work.project, work.charters);
+        let start = crate::ways::way_start(&work.recipes, &work.start, reviewer, set)?;
         let repository = match repository {
             Some(name) => Some(forge_route::named_repository(self, work.project, Some(name)).ok()?),
             None => None,

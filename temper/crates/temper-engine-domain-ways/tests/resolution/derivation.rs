@@ -60,7 +60,11 @@ pub(super) fn floor() -> Inputs {
 }
 
 pub(super) fn drawn(work: &Resolved, mut inputs: Inputs) -> Path {
-    inputs.start = Start::Way(Box::new(way_start(&work.recipes, &work.start).expect("work lands")));
+    let mut reviewer = jig_test_profile::start_values::charter();
+    reviewer.name = Some(name(b"reviewer"));
+    reviewer.number = inputs.reviewer;
+    inputs.start =
+        Start::Way(Box::new(way_start(&work.recipes, &work.start, Some(&reviewer), None).expect("work lands")));
     let path = derive(&inputs);
     invariants::bounds(&path);
     path
@@ -240,6 +244,6 @@ contract = "change"
         );
         let way = read_way(b"report", text.as_bytes()).expect("nonlanding way reads");
         let work = resolve(&room.input(&way, &WorkValues::EMPTY)).expect("nonlanding way resolves");
-        assert_eq!(way_start(&work.recipes, &work.start), None);
+        assert_eq!(way_start(&work.recipes, &work.start, None, None), None);
     }
 }

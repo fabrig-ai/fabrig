@@ -269,7 +269,7 @@ impl Drawing {
     fn way_gates(&mut self, landings: &[Landing], floor_review: bool) -> bool {
         let mut review = false;
         for landing in landings {
-            let shared = if floor_review { way::shared_gate(landing) } else { None };
+            let shared = if floor_review { landing.shared_gate } else { None };
             for (index, gate) in landing.change.gates.iter().enumerate() {
                 if shared == Some(index) {
                     continue;
