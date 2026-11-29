@@ -217,6 +217,7 @@ pub(crate) fn event(
         skein_kv::Event::Released { .. } => return,
         skein_kv::Event::Opened { .. }
         | skein_kv::Event::Committed { .. }
+        | skein_kv::Event::Snapshotted { .. }
         | skein_kv::Event::Closed { .. }
         | skein_kv::Event::Failed { .. }
         | skein_kv::Event::OpenFailed { .. }
@@ -287,7 +288,7 @@ fn held(selection: &mut Selection, secret: bool, held: &HoldAnswer) -> Result<u6
         HoldAnswer::Waiting => unreachable!("both hold terminals received"),
     }
 }
-pub(super) fn release(store: &mut Store, main: bool, secret: bool, below: &mut Below) {
+pub(crate) fn release(store: &mut Store, main: bool, secret: bool, below: &mut Below) {
     for (release, secrets) in [(main, false), (secret, true)] {
         if !release {
             continue;
@@ -317,6 +318,7 @@ pub(super) fn release(store: &mut Store, main: bool, secret: bool, below: &mut B
                 skein_kv::Event::Released { .. } | skein_kv::Event::Refused { .. } => {}
                 skein_kv::Event::Opened { .. }
                 | skein_kv::Event::Committed { .. }
+                | skein_kv::Event::Snapshotted { .. }
                 | skein_kv::Event::Closed { .. }
                 | skein_kv::Event::Failed { .. }
                 | skein_kv::Event::OpenFailed { .. }

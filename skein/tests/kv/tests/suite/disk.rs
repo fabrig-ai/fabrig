@@ -273,6 +273,77 @@ fn restarts_keep_the_log_within_its_bound() {
     check_rows(&mut world, &model, &format!("round {ROUNDS}: retained log {log}, bound {bound}"));
 }
 
+const REPLAY_CEILING: u64 = 262_144;
+// 48 distinct 4 KiB rows encode to 192 KiB, so twice the live map is 384 KiB.
+const CEILING_ROWS: u64 = 48;
+const CEILING_VALUE: usize = 4096 - 2 - 8; // Row bytes less its two-byte key and eight-byte lengths.
+const CEILING_FRAME: u64 = 4096 - 8 + 9 + 26; // Key and value, one put's framing and the frame's framing.
+const CROSSING_COMMIT: u64 = REPLAY_CEILING.div_ceil(CEILING_FRAME);
+
+fn ceiling_put(number: u64) -> Op {
+    let key = u16::try_from((number - 1) % CEILING_ROWS).expect("48 keys").to_be_bytes();
+    let value = [u8::try_from(number).expect("one byte per commit"); CEILING_VALUE];
+    Op::Put { key: Box::from(key), value: Box::from(value) }
+}
+
+type CeilingModel = BTreeMap<Box<[u8]>, Box<[u8]>>;
+
+fn before_the_ceiling() -> (World, CeilingModel) {
+    // Admit a full put frame, and roll over several segments before the ceiling.
+    let mut world = World::new(Limits {
+        value: u32::try_from(CEILING_VALUE).expect("value fits u32"),
+        commit: u32::try_from(CEILING_FRAME).expect("frame fits u32"),
+        segment: 65_536,
+        chunk: 16_384,
+        snapshot_after: REPLAY_CEILING,
+        ..limits()
+    });
+    let mut model = BTreeMap::new();
+    open(&mut world, 0, "empty ceiling fixture");
+    for number in 1..CROSSING_COMMIT {
+        commit(&mut world, &mut model, number, vec![ceiling_put(number)]);
+    }
+    (world, model)
+}
+
+#[test]
+fn the_ceiling_starts_a_snapshot_below_twice_the_map() {
+    let (mut world, mut model) = before_the_ceiling();
+    let files = world.files();
+    assert_eq!(retained_log(&files), (CROSSING_COMMIT - 1) * CEILING_FRAME);
+    assert_eq!(snapshot_start(&files), None, "no snapshot before the ceiling");
+
+    commit(&mut world, &mut model, CROSSING_COMMIT, vec![ceiling_put(CROSSING_COMMIT)]);
+    let files = world.files();
+    let start = CROSSING_COMMIT + 1;
+    assert_eq!(snapshot_start(&files), Some(start), "the crossing commit starts a snapshot");
+    let segments: Vec<_> = files.keys().filter_map(|name| log_start(name)).collect();
+    assert_eq!(segments, [start], "the snapshot removes all previous segments");
+}
+
+#[test]
+fn a_crash_at_the_ceiling_replays_only_one_extra_commit() {
+    const CRASH_SEED: u64 = 1;
+    let (mut world, mut model) = before_the_ceiling();
+    let owner = Token::new(CROSSING_COMMIT);
+    let op = ceiling_put(CROSSING_COMMIT);
+    world.request_no_fire(Request::Commit { owner, ops: Box::new([op.clone()]) });
+    assert_eq!(world.pop(), Event::Committed { owner, number: CROSSING_COMMIT });
+    let Op::Put { key, value } = op else { unreachable!("ceiling fixture puts a row") };
+    model.insert(key, value);
+    world.fire_once(); // Roll over for the snapshot.
+    world.fire_once(); // Create the temporary snapshot, but don't finish it.
+    world.crash(CRASH_SEED);
+
+    let files = world.files();
+    assert_eq!(snapshot_start(&files), None, "no finished snapshot at the crash cut");
+    let replay = retained_log(&files);
+    assert!(replay > REPLAY_CEILING && replay <= REPLAY_CEILING + CEILING_FRAME, "replays {replay} bytes");
+    open(&mut world, CROSSING_COMMIT, "recovered through the crossing commit");
+    check_rows(&mut world, &model, "every recovered row");
+    assert_eq!(snapshot_start(&world.files()), Some(CROSSING_COMMIT + 1), "replayed bytes reach the ceiling");
+}
+
 #[test]
 fn a_crash_in_a_snapshot_leaves_no_segment_behind() {
     // Fifty 101-byte frames pass this ceiling; 200 more cover a later snapshot.

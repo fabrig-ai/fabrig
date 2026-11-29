@@ -1064,6 +1064,7 @@ pub(crate) fn events_up(
             | skein_kv::Event::Loaded { .. }
             | skein_kv::Event::LogRead { .. }
             | skein_kv::Event::LogUnread { .. }
+            | skein_kv::Event::Snapshotted { .. }
             | skein_kv::Event::Closed { .. }
             | skein_kv::Event::OpenFailed { .. }
             | skein_kv::Event::Recovered { .. }
@@ -1130,6 +1131,7 @@ pub(crate) fn events_up(
             | skein_kv::Event::Loaded { .. }
             | skein_kv::Event::Held { .. }
             | skein_kv::Event::Released { .. }
+            | skein_kv::Event::Snapshotted { .. }
             | skein_kv::Event::Closed { .. } => {
                 stopped(store);
             }
