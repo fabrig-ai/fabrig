@@ -296,6 +296,34 @@ const CEILING: Wall = Wall::from_nanos(Duration::from_secs(120).as_nanos());
 const EARLIER: Wall = Wall::from_nanos(Duration::from_secs(30).as_nanos());
 
 #[test]
+fn a_way_start_uses_the_projects_goal_deadline_and_priority() {
+    let mut defaults = goal_branch::stock_defaults();
+    let policy = defaults.policies.get_mut(&1).expect("stock policy");
+    for role in &mut policy.policy.roles {
+        role.authority.budget.deadline = Some(CEILING);
+    }
+    let span = Duration::from_secs(60);
+    for inherited in [true, false] {
+        if !inherited {
+            defaults.policies.get_mut(&1).expect("stock policy").templates = Box::new([people::TemplateOverride {
+                template: 2,
+                executor: None,
+                budget: None,
+                deadline: Some(people::TemplateDeadline::Span(span)),
+                priority: Some(3),
+            }]);
+        }
+        let mut world = method_world(unadopted_with(&defaults), METHOD);
+        let (task, _, _) = started(start(&mut world, 151, call(Command::Goal, None)), b"deliver");
+        let row = live_task(&world, task);
+        let (deadline, priority) =
+            if inherited { (CEILING, 1) } else { (Wall::from_nanos(row.created_at.as_nanos() + span.as_nanos()), 3) };
+        assert_eq!((row.authority.budget.deadline, row.tracked), (Some(deadline), Some(priority)));
+        world.close();
+    }
+}
+
+#[test]
 fn work_starts_take_the_requested_absolute_or_no_deadline() {
     let goal_with_span = [GOAL, b"deadline = 60\n"].concat();
     let mut world = method_world(
@@ -335,13 +363,21 @@ fn work_starts_remain_subject_to_jigs_deadline_ceiling() {
     request.values.deadline = Some(WorkDeadline::At(CEILING));
     started(start(&mut world, 151, request.clone()), b"deliver");
     request.values.deadline = Some(WorkDeadline::At(Wall::from_nanos(CEILING.as_nanos() + 1)));
-    assert!(matches!(
-        start(&mut world, 152, request),
-        ApplicationAnswer::Adopt(ApplicationOutcome::CoreRefused(people::Refusal::Authority {
-            lacking: people::Lack::Deadline,
-            ..
-        }))
-    ));
+    let chat = call(Command::Chat, Some(b"talk"));
+    for (key, request) in [(152, request), (153, chat)] {
+        // The chat's shape has no deadline; it must not borrow the role's wall as a Given deadline.
+        let answer = start(&mut world, key, request);
+        assert!(
+            matches!(
+                answer,
+                ApplicationAnswer::Adopt(ApplicationOutcome::CoreRefused(people::Refusal::Authority {
+                    lacking: people::Lack::Deadline,
+                    ..
+                }))
+            ),
+            "{answer:?}"
+        );
+    }
 }
 
 #[test]
@@ -360,6 +396,29 @@ fn a_milestones_later_goal_does_not_take_start_overrides() {
     let row = live_task(&world, task);
     assert!(row.dependencies.is_empty());
     assert_eq!(row.authority.budget.deadline, Some(CEILING), "jig inherits the parent ceiling, not the override");
+}
+
+#[test]
+fn priority_is_refused_for_an_untracked_start_and_used_for_a_tracked_start() {
+    let mut world = world();
+    let task_rows =
+        |world: &World| world.store.rows.keys().filter(|key| matches!(key, Key::Core(core::Key::Tasks(_)))).count();
+    let before = task_rows(&world);
+    let mut request = call(Command::Change, None);
+    request.values.priority = Some(3);
+    let answer = start(&mut world, 151, request);
+    let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("{answer:?}") };
+    assert_eq!(
+        words.as_ref(),
+        b"--priority: `change`, the start of way `hand-it-over`, isn't tracked; only tracked work has a priority"
+    );
+    assert_eq!(task_rows(&world), before);
+
+    let mut request = call(Command::Milestone, Some(b"milestone"));
+    request.values.priority = Some(0);
+    let (task, _, _) = started(start(&mut world, 152, request), b"milestone");
+    assert_eq!(live_task(&world, task).tracked, Some(0));
+    world.close();
 }
 
 #[test]

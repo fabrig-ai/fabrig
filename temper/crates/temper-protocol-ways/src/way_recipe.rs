@@ -128,6 +128,10 @@ fn permitted(file: &mut File, row: &Recipe, key: &[u8], raw: Value) -> bool {
     let gathering = class == b"gathering";
     let branch = row.holds_branch == Some(true);
     let why: &[u8] = match key {
+        b"priority" if change => {
+            file.bad(raw, key, b"this temper-engine orders a change by its goal's priority");
+            return false;
+        }
         b"budget" | b"deadline" | b"priority" => return true,
         b"labels" if person && row.contract != Some(ContractKind::Report) => return true,
         b"labels" => b"only a person's verdict names labels",
