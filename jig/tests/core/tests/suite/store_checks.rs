@@ -78,8 +78,8 @@ fn a_refused_record_fails_at_its_fixture_commit() {
 
 #[test]
 fn every_commit_passes_without_changing_the_live_story_or_oracle() {
-    let mut checked = World::new(Setup { seed: SEED, ..Setup::default() });
-    let mut unchecked = World::new(Setup { seed: SEED, ..Setup::default() });
+    let mut checked = crate::finite_caller(SEED);
+    let mut unchecked = crate::finite_caller(SEED);
     checked.store_checks(StoreChecks::every());
     unchecked.store_checks(StoreChecks::none("paired live-world isolation control"));
     let first = checked.store.applied;

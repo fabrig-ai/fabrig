@@ -197,6 +197,7 @@ impl Config {
 // (skein's testing-strategy.md, 6); it moves by hand only in the commit
 // of a real change that passes it, never on a type's size.
 const CONFORMANCE_HEAP_CEILING: u64 = 1_600_000;
+const CALLER_KEY: [u8; 16] = [1; 16];
 
 /// The testing engine; the trait is implemented only in ordinary world code.
 #[derive(Debug)]
@@ -425,7 +426,7 @@ impl Application for Testing {
                 10_000,
                 Box::new([
                     Act::SignIn { provider: 0, subject: 7_u64.to_be_bytes().into() },
-                    Act::Request { key: [1; 16], ask: Ask::Chat { words: b"work".as_slice().into() } },
+                    Act::Request { key: CALLER_KEY, ask: Ask::Chat { words: b"work".as_slice().into() } },
                 ]),
             )],
         );
@@ -757,7 +758,19 @@ impl Application for Testing {
                         .map(|event| Input::Event(root::Event::Core(event))),
                 );
             }
-            events.extend(peers.peers.tick(store, Time::from_nanos(clock.now)).into_iter().map(Input::Event));
+            for mut event in peers.peers.tick(store, Time::from_nanos(clock.now)) {
+                // The run-budget story measures one Finite run, not a conversation.
+                if peers.scenario == Some(Scenario::RunBudget)
+                    && let root::Event::Core(core::Event::People(people::Event::Ask {
+                        key: CALLER_KEY,
+                        ask: people::Ask::Create { batch, .. },
+                        ..
+                    })) = &mut event
+                {
+                    batch[0].flags.conversation = false;
+                }
+                events.push(Input::Event(event));
+            }
         }
         Ok(events)
     }

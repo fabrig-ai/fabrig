@@ -1141,7 +1141,11 @@ fn check_release_with_authority(
     };
     let next = match &task.phase {
         Phase::Held { was: Was::Waiting, .. } => Phase::Waiting,
-        Phase::Held { was: Was::Active(Active::Idle), why: crate::Hold::Waited, .. } => Phase::Active(Active::Idle),
+        Phase::Held { was: Was::Active(Active::Idle), why: crate::Hold::Waited, source: Some(source) }
+            if let crate::HoldSource::Wait { .. } | crate::HoldSource::Account { .. } = source.as_ref() =>
+        {
+            Phase::Active(Active::Idle)
+        }
         // If the deadline still has passed, the bound alarm holds the fresh wait
         // again with its words. Otherwise the release makes the task due.
         Phase::Held { was: Was::Active(Active::Idle), why: crate::Hold::Deadline, source: Some(source) }
