@@ -6,8 +6,8 @@ use crate::Store;
 use jig_domain_accounts as accounts;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
+use jig_domain_core::engine;
 use jig_domain_core::engine::store as engine_store;
-use jig_domain_core::engine::{self, Admit};
 use jig_domain_fleet as fleet;
 use jig_domain_link::JobBound;
 use jig_domain_link::{Grant, Hello};
@@ -189,7 +189,7 @@ pub struct World {
     pub busy_turns: Vec<(u64, u64, u32)>,
     pub busy_calls: Vec<Box<[u8]>>,
     pub busy_events: Vec<root::Event>,
-    pub stop_deliveries: Vec<core::Held>,
+    pub stop_deliveries: Vec<root::Delivery>,
     pub commits: Vec<Vec<root::Write>>,
     pub list_reads: Vec<crate::lists::Reading>,
     pub worker_pauses: Vec<(Token, jig_domain_link::PauseMode)>,
@@ -286,20 +286,23 @@ impl World {
     pub fn job_hello(&mut self, channel: Token, worker: u32, kinds: Box<[JobBound]>) {
         let mut bounds = jig_test_profile::fixtures::bounds();
         bounds.endpoints = Box::new([]);
-        self.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
-            worker,
+        self.send(root::Event::Link {
             channel,
-            hello: Hello {
-                fresh: false,
-                reads_usage: true,
-                jobs: kinds,
-                bounds,
-                stop_bound: Duration::from_millis(100),
-                slots: 1,
-                workstreams: Box::new([]),
-                hosting: Box::new([]),
+            link: root::link::Event::Hello {
+                worker,
+
+                hello: Hello {
+                    fresh: false,
+                    reads_usage: true,
+                    jobs: kinds,
+                    bounds,
+                    stop_bound: Duration::from_millis(100),
+                    slots: 1,
+                    workstreams: Box::new([]),
+                    hosting: Box::new([]),
+                },
             },
-        })));
+        });
     }
 
     /// Answer through the job's host link (jig/docs/design/domain/engine/executors.md, 5).
@@ -336,7 +339,8 @@ impl World {
     #[must_use]
     pub fn next_due(&self) -> Option<Time> {
         let (now, wall) = self.clocks();
-        let mut next = engine::next_deadline(self.domain.engine(), now, wall, Admit::All);
+        let mut next =
+            engine::next_deadline(self.domain.engine(), now, wall, self.domain.timer_admission(&self.limits));
         for deadline in self
             .domain
             .connector_deadlines()
@@ -356,8 +360,12 @@ impl World {
     /// The caller supplies clocks; neither draining nor timer delivery advances them.
     pub fn fire_due(&mut self, now: Time, wall: Wall) {
         self.set_clock(now, wall);
-        while let Some(timer) = engine::due(self.domain.engine(), now, wall, Admit::All) {
-            if !self.domain.ready() || self.stopped {
+        while let Some(timer) = engine::due(self.domain.engine(), now, wall, self.domain.timer_admission(&self.limits))
+        {
+            if !self.domain.ready()
+                || self.stopped
+                || timer == core::Timer::Activate && !self.domain.journal_mut().idle()
+            {
                 break;
             }
             let refused = self.busy_events.len();
@@ -785,7 +793,10 @@ impl World {
                 && self.watches.as_ref().is_none_or(crate::peers::WatchParties::quiescent)
             {
                 if !self.store.loading() && self.domain.ready() {
-                    if let Some(timer) = engine::due(self.domain.engine(), env.now, env.wall, Admit::All) {
+                    if let Some(timer) =
+                        engine::due(self.domain.engine(), env.now, env.wall, self.domain.timer_admission(&env.limits))
+                        && (timer != core::Timer::Activate || self.domain.journal_mut().idle())
+                    {
                         self.events.push_back(root::Event::Timer(timer));
                         continue;
                     }

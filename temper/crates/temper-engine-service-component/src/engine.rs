@@ -895,9 +895,7 @@ pub(crate) fn answer(engine: &mut Engine) {
         }
         match event {
             jig_protocol_store::Event::Opened { installation, pending, .. } => {
-                engine.store.opened = true;
-                engine.store.pending_generation = pending;
-                engine.store.installation = installation;
+                store_opened(engine, installation, pending);
             }
             jig_protocol_store::Event::OpenRefused { why, .. } => open_refused(engine, why),
             jig_protocol_store::Event::Corrupt { .. } if !engine.store.opened => {
@@ -1060,6 +1058,20 @@ fn answer_routed(engine: &mut Engine) {
             break;
         }
     }
+}
+
+fn store_opened(engine: &mut Engine, installation: [u8; 16], pending: bool) {
+    if engine.store.install_on_open.take().is_some() {
+        let limits = &engine.env.limits;
+        let application = temper_protocol_store::application(&limits.forge, limits.tasks.spec_bytes)
+            .expect("application sizes checked at construction");
+        if engine.store.install_runtime_limits(limits, application).is_err() {
+            let problems = crate::system::start_problem(b"limits", jig_protocol_config::What::Bound);
+            engine.end = Some(End::Stopped(crate::Stop::Start(problems)));
+            return;
+        }
+    }
+    engine.store.opened_limits(installation, pending);
 }
 
 fn open_refused(engine: &mut Engine, why: jig_protocol_store::OpenRefusal) {

@@ -116,10 +116,9 @@ pub(crate) fn typed_documents(
     value.temper_over("forge.resources_per_task", 2_u64);
     value.temper_over("git_component.stdout_bytes", 131_072_u64);
 
-    let mut agent = temper_agent_fixtures::configuration(&value);
+    let mut agent = temper_agent_fixtures::configuration_at(&value, directory);
     agent["profile"]["policy"]["check_timeout"] = 60_000.into();
     agent["endpoints"][0]["limits"]["idle"] = 30_000.into();
-    agent["programs"] = serde_json::json!({});
     value.jig_over("hub.run_calls", agent["profile"]["declared"]["calls_per_response"].as_u64().expect("agent calls"));
     value.jig_over("hub.inbox", agent["profile"]["policy"]["inbox"].as_u64().expect("agent inbox"));
     value.use_stock_carriers();

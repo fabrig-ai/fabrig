@@ -267,7 +267,17 @@ fn delegated(world: &mut World, run: &engine::Assignment, tool: engine::Tool) ->
 }
 
 fn goal(world: &mut World, run: &engine::Assignment, advisor: bool) -> u64 {
-    delegated(world, run, engine::Tool::Goal { recipe: None, agree: !advisor, words: WORK_WORDS.into(), advisor })
+    delegated(
+        world,
+        run,
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            agree: !advisor,
+            words: WORK_WORDS.into(),
+            advisor,
+        },
+    )
 }
 
 fn answer(world: &mut World, run: &engine::Assignment, turns: u64, end: tasks::End) {

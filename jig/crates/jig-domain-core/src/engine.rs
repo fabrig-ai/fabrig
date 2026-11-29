@@ -1,9 +1,11 @@
-//! The engine passes one decision through to the core
+//! The engine routes one decision through the core and its ports
 //! (`jig/docs/design/domain/engine/vocabulary.md`, 2).
 
 pub use jig_domain_core_vocabulary::engine::*;
 
-use crate::{Ask, Config, Core, Held, Limits, Request, Timer, start::port};
+use crate::{Ask, Config, Core, Event, Held, Limits, Request, Timer, start::port};
+
+pub(crate) mod hosts;
 use jig_domain_contract::{Connector, Declaration, StartProblem};
 
 use skein_lib::{Env, Queue, Time, Wall};
@@ -27,6 +29,12 @@ impl Engine {
         Ok(Self { core })
     }
 
+    /// Live host pieces that the engine did not deliver as text or input.
+    #[must_use]
+    pub const fn host_pieces_dropped(&self) -> u64 {
+        self.core.hosting.port.pieces_dropped()
+    }
+
     /// Shared access to the core while the ports are being introduced.
     #[must_use]
     pub fn core(&self) -> &Core {
@@ -42,20 +50,55 @@ impl Engine {
 /// Take one input as one decision, appending the core's requests in order.
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
     match input {
-        In::Core(event) => {
-            let requests = crate::step(&mut engine.core, env, event);
-            append(requests, out);
+        In::Core(event) => core_event(engine, env, event, out),
+        In::Host(channel, host::In::Receipted { receipt, .. }) if engine.core.start_failure().is_some() => {
+            out.push(Out::Now(Peer::Host(channel, host::Down::Dropped { receipt })));
         }
-        In::Store(event) => port::store(&mut engine.core, env, event, out),
-        In::Connector(connector, up) => port::connector(&mut engine.core, env, connector, up, out),
-        In::Resume(resume) => port::resume(&mut engine.core, env, resume, out),
+        In::Host(channel, input) => {
+            if let Some(event) = hosts::input(&mut engine.core.hosting.port, channel, input, out) {
+                core_event(engine, env, event, out);
+            }
+        }
+        In::Hosting(input) => {
+            let event = hosts::hosting(&mut engine.core.hosting.port, input);
+            core_event(engine, env, event, out);
+        }
+        In::Resume(resume) if resume.0.raw() >= hosts::RESUME_START => {
+            if let Some(event) = engine.core.hosting.port.resume(resume.0) {
+                core_event(engine, env, Event::Fleet(event), out);
+            }
+        }
+        input @ (In::Store(_) | In::Connector(..) | In::Resume(_)) => {
+            step_port(engine, env, input, out);
+        }
     }
+}
+
+fn step_port(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
+    let mut batch = Queue::uncapped();
+    match input {
+        In::Store(event) => port::store(&mut engine.core, env, event, &mut batch),
+        In::Connector(connector, up) => port::connector(&mut engine.core, env, connector, up, &mut batch),
+        In::Resume(resume) => port::resume(&mut engine.core, env, resume, &mut batch),
+        In::Core(_) | In::Host(..) | In::Hosting(_) => unreachable!("not a start, store or connector port input"),
+    }
+    let mut pending = Queue::uncapped();
+    for _ in 0..batch.len() {
+        let output = batch.pop().expect("engine port output count");
+        route(&mut engine.core.hosting.port, output, &mut pending, out);
+    }
+    drain(engine, env, &mut pending, out);
+}
+
+fn core_event(engine: &mut Engine, env: &Env<Limits>, event: Event, out: &mut Queue<Out>) {
+    let requests = crate::step(&mut engine.core, env, event);
+    append(engine, env, requests, out);
 }
 
 /// Fire one due timer as one decision, appending the core's requests in order.
 pub fn fire(engine: &mut Engine, env: &Env<Limits>, timer: Timer, out: &mut Queue<Out>) {
     let requests = crate::fire(&mut engine.core, env, timer);
-    append(requests, out);
+    append(engine, env, requests, out);
 }
 
 /// The core's first due timer under the root's admission.
@@ -65,6 +108,13 @@ pub fn due(engine: &Engine, now: Time, wall: Wall, admit: Admit) -> Option<Timer
         Admit::All => engine.core.due(now, wall),
         Admit::Finishing => engine.core.finishing_due(now, wall),
     }
+}
+
+/// A timer to fire when the root handles activation in a separate pass.
+/// A due activation still takes precedence over every other engine timer.
+#[must_use]
+pub fn due_deferring_activation(engine: &Engine, now: Time, wall: Wall, admit: Admit) -> Option<Timer> {
+    engine.core.due_deferring_activation(now, wall, admit == Admit::All)
 }
 
 /// The core's earliest deadline under the root's admission.
@@ -83,60 +133,103 @@ pub fn idle(engine: &Engine) -> bool {
 }
 
 /// Append requests from a direct core entrance, keeping every output at its place.
-pub fn append(mut requests: Queue<Request>, out: &mut Queue<Out>) {
+pub fn append(engine: &mut Engine, env: &Env<Limits>, requests: Queue<Request>, out: &mut Queue<Out>) {
+    let mut pending = Queue::uncapped();
+    append_host_port(&mut engine.core.hosting.port, requests, &mut pending, out);
+    drain(engine, env, &mut pending, out);
+}
+
+fn append_host_port(
+    link: &mut hosts::Link,
+    mut requests: Queue<Request>,
+    pending: &mut Queue<Event>,
+    out: &mut Queue<Out>,
+) {
     for _ in 0..requests.len() {
-        let request = requests.pop().expect("core request count");
-        let output = match request {
-            Request::Ask { connector, ask: Ask::Connector(ask) } => Out::Ask(Connector(connector), ask),
-            Request::Held(held) => match *held {
-                Held::Store(load) => Out::Held(Peer::Store(load)),
-                Held::Connector(connector, released) => Out::Held(Peer::Connector(connector, released)),
-                Held::Acted { .. }
-                | Held::Drained
-                | Held::Restarting { .. }
-                | Held::ApplicationDelivery { .. }
-                | Held::ApplicationWatchEnded { .. }
-                | Held::Read { .. }
-                | Held::Applied { .. }
-                | Held::CarriedUnused { .. }
-                | Held::Delivery { .. }
-                | Held::WatchEnded { .. }
-                | Held::SettledCall { .. }
-                | Held::Assign { .. }
-                | Held::ReadUsage { .. }
-                | Held::ReadList { .. }
-                | Held::Sources { .. }
-                | Held::CheckSource { .. }
-                | Held::PauseWorker { .. }
-                | Held::SignOutSource { .. }
-                | Held::SourceSignedOut { .. }
-                | Held::Grant { .. }
-                | Held::Relayed { .. }
-                | Held::Inbound { .. }
-                | Held::Relay { .. }
-                | Held::PeopleReply { .. }
-                | Held::CallAnswer { .. }
-                | Held::Result { .. }
-                | Held::Acknowledge { .. }
-                | Held::TaskTerminalAcknowledged { .. }
-                | Held::TaskPartKept { .. }
-                | Held::AcknowledgePart { .. }
-                | Held::PartBusy { .. }
-                | Held::TaskTurnKept { .. }
-                | Held::AcknowledgeTurn { .. }
-                | Held::Cancel { .. }
-                | Held::Refuse { .. }
-                | Held::TurnBusy { .. }
-                | Held::StopRun { .. }
-                | Held::NotesWritten { .. }
-                | Held::NotesDeleted { .. }
-                | Held::PublicRead { .. }
-                | Held::PublicWait { .. }
-                | Held::NeedArrived { .. } => Out::Core(Request::Held(held)),
-            },
-            Request::Write(write) => Out::Write(write),
-            other @ (Request::ProjectMade { .. } | Request::Ask { .. } | Request::Now(_)) => Out::Core(other),
-        };
-        out.push(output);
+        route(link, output(requests.pop().expect("core request count")), pending, out);
+    }
+}
+
+fn route(link: &mut hosts::Link, output: Out, events: &mut Queue<Event>, out: &mut Queue<Out>) {
+    match output {
+        Out::Core(Request::Held(held)) => hosts::held(link, held, out),
+        Out::Core(Request::Now(now)) => hosts::now(link, now, events, out),
+        other @ (Out::Core(Request::Ask { .. } | Request::ProjectMade { .. } | Request::Write(_))
+        | Out::Write(_)
+        | Out::Ask(..)
+        | Out::Held(_)
+        | Out::Now(_)) => out.push(other),
+    }
+}
+
+fn drain(engine: &mut Engine, env: &Env<Limits>, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
+    for _ in 0..env.limits.routes {
+        let Some(event) = pending.pop() else { break };
+        let requests = crate::step(&mut engine.core, env, event);
+        append_host_port(&mut engine.core.hosting.port, requests, pending, out);
+    }
+    assert!(pending.is_empty(), "host continuations finish in one decision");
+}
+
+/// Classify the core's requests inside the store, connector and start ports.
+/// The engine then drains any host hand-outs from their outputs.
+pub(crate) fn append_core(mut requests: Queue<Request>, out: &mut Queue<Out>) {
+    for _ in 0..requests.len() {
+        out.push(output(requests.pop().expect("core request count")));
+    }
+}
+
+fn output(request: Request) -> Out {
+    match request {
+        Request::Ask { connector, ask: Ask::Connector(ask) } => Out::Ask(Connector(connector), ask),
+        Request::Held(held) => match *held {
+            Held::Store(load) => Out::Held(Peer::Store(load)),
+            Held::Connector(connector, released) => Out::Held(Peer::Connector(connector, released)),
+            Held::Acted { .. }
+            | Held::Drained
+            | Held::Restarting { .. }
+            | Held::ApplicationDelivery { .. }
+            | Held::ApplicationWatchEnded { .. }
+            | Held::Read { .. }
+            | Held::Applied { .. }
+            | Held::CarriedUnused { .. }
+            | Held::Delivery { .. }
+            | Held::WatchEnded { .. }
+            | Held::SettledCall { .. }
+            | Held::Claimed(_)
+            | Held::Assign { .. }
+            | Held::ReadUsage { .. }
+            | Held::ReadList { .. }
+            | Held::Sources { .. }
+            | Held::CheckSource { .. }
+            | Held::PauseWorker { .. }
+            | Held::SignOutSource { .. }
+            | Held::SourceSignedOut { .. }
+            | Held::Grant { .. }
+            | Held::Relayed { .. }
+            | Held::Inbound { .. }
+            | Held::Relay { .. }
+            | Held::PeopleReply { .. }
+            | Held::CallAnswer { .. }
+            | Held::Result { .. }
+            | Held::Acknowledge { .. }
+            | Held::TaskTerminalAcknowledged { .. }
+            | Held::TaskPartKept { .. }
+            | Held::AcknowledgePart { .. }
+            | Held::PartBusy { .. }
+            | Held::TaskTurnKept { .. }
+            | Held::AcknowledgeTurn { .. }
+            | Held::Cancel { .. }
+            | Held::Refuse { .. }
+            | Held::TurnBusy { .. }
+            | Held::StopRun { .. }
+            | Held::NotesWritten { .. }
+            | Held::NotesDeleted { .. }
+            | Held::PublicRead { .. }
+            | Held::PublicWait { .. }
+            | Held::NeedArrived { .. } => Out::Core(Request::Held(held)),
+        },
+        Request::Write(write) => Out::Write(write),
+        other @ (Request::ProjectMade { .. } | Request::Ask { .. } | Request::Now(_)) => Out::Core(other),
     }
 }

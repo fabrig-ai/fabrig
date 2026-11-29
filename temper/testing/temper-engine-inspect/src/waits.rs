@@ -186,6 +186,8 @@ fn change_wakes(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) ->
             }
             if matches!(row.change.state, State::Preparing { .. }) {
                 pending_write(view, row, &mut wakes);
+            } else if view.forge.landing_of(row.task).is_none() {
+                ready_unit_wakes(view, row, &mut wakes);
             }
         }
         _ => {
@@ -220,6 +222,26 @@ fn change_wakes(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) ->
         }
     }
     wakes
+}
+
+fn ready_unit_wakes(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow, wakes: &mut Vec<Wake>) {
+    let Some(task) = view.root.and_then(|root| root.tasks().task(row.task)) else { return };
+    if task.waiting_on.is_empty() {
+        return;
+    }
+    // Use the same unit membership as formation, restricted to the direct
+    // prerequisites still kept by this task (temper/docs/design/testing/engine-checks.md, 2).
+    let graph = [temper_engine_domain_forge::ChangeDependencies { change: row.task, pending: task.waiting_on.clone() }];
+    for member in view.forge.joined_changes(task.project, row.task, &graph) {
+        if member != row.task
+            && view.forge.change(member).is_some_and(|row| !matches!(row.change.state, State::Ready { .. }))
+        {
+            let wake = view.waiter(member);
+            if !wakes.contains(&wake) {
+                wakes.push(wake);
+            }
+        }
+    }
 }
 
 fn close_wakes(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow, wakes: &mut Vec<Wake>) {

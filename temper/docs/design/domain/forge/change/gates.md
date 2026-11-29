@@ -46,6 +46,13 @@
   are supporting evidence, and the spec and rulings come first.` A
   person's approval and a check, asked with the same words, carry them
   too.
+- **A review's lens,** where its gate has one (a way's gate,
+  `../../ways/README.md`, 7), is a line of its words of its own,
+  `Judge it by this lens: ` then the lens, after the head's line and
+  before the verdict's, so its reviewer judges by it whatever its
+  charter says. A repair such a review asks for opens naming it,
+  `Repair gate N (review by its lens: LENS) at ` then the head
+  (`repairs.md`, 1).
 - **A review that cannot review fails; it never asks for changes.** A
   reviewer that could not read what it judges (the pull request, its
   files, the head), or could not judge it for any other reason of its
@@ -127,7 +134,9 @@
   change is queued takes it out of the queue until it has its verdict.
   The rules' gates (3) are not copied into a change when it is made,
   but taken at each step from the rules the forge holds then, every rule
-  covering the branch adding its own, enforced or not; a gate a changed
+  covering the branch adding its own, enforced or not. A change that
+  requires more than `forge.change_policy.gates` is refused, naming
+  the limit and the configured and required counts. A gate a changed
   rule drops is no longer waited on, and a review already running for it
   reports as an advisory one.
 - **Valid at a head, and carried over clean updates.** A verdict is given
@@ -190,7 +199,8 @@ merge, kind 4, on a pattern of landing branches (jig's
 
 - **A change of a way's work** carries one more enforcing rule, its
   work's own, covering it alone and judged with these requirements
-  wherever the covering rules are, its gates each of its own identity
+  wherever the covering rules are, its gates each of its own identity,
+  blocking or advisory and at the freshness its recipe writes
   (`../../ways/README.md`, 7). It only adds.
 - **The explicit choice to land without CI** is offered at GitHub
   adoption only when Actions is on, there is no workflow and the landing

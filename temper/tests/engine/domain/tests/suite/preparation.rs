@@ -910,9 +910,10 @@ fn a_transcript_read_landing_after_a_message_ended_its_preparation_is_dropped() 
         };
         assert_eq!(*abandoned, owner);
         assert_ne!(*replacement, owner, "stale pages issue no new load under the abandoned token");
-        // The message made the preparation stale; the replacement needs no timer.
+        // The abandoned preparation's attempt number is not reused. The
+        // replacement's activation needs no advance of the clock.
         let next = driver.last_assignment();
-        assert_eq!((next.task, next.attempt), (first.task, 2));
+        assert_eq!((next.task, next.attempt), (first.task, first.attempt + 2));
         let expected: Vec<Box<[u8]>> =
             (1..=window_len).map(|turn| Box::<[u8]>::from([b'x', u8::try_from(turn).expect("short window")])).collect();
         assert_eq!(next.transcript.as_ref(), expected.as_slice());

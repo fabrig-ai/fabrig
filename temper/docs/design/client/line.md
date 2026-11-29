@@ -178,8 +178,11 @@ command.
   date`, and the main says "This temper is out of date: run the temper
   the engine runs."; temper prints no line of its own. What is pending
   stays in DIRECTORY's small store, closed as below.
-- **Kept work dropped** (`root.md`, 1.4): when `jig-client` drops kept requests at
-  start, temper prints `temper: N requests kept in DIRECTORY were not
+- **Kept work dropped** (`root.md`, 1.4): at start, a kept store with more
+  than `requests.requests` records, apart from the stream's name, is
+  refused whole as in jig's restore (jig's `client/domain/client/README.md`, 11).
+  The line client says the store does not fit. When `jig-client` drops
+  individual kept requests at start, temper prints `temper: N requests kept in DIRECTORY were not
   sent: another version of temper made them` once, N the count it told.
 - **A service's credential,** when an answer carries one (jig's
   `protocol/client/sign-in.md`), is printed once: `temper:

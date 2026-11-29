@@ -119,7 +119,7 @@ fn charters(file: &mut File, recipes: &[Recipe], source: Option<&Reading>, deplo
     let Some(tasks) = file.table_at(file.root(), b"tasks") else { return };
     for recipe in recipes {
         match &recipe.executor {
-            Executor::Agent { charter, settings } => {
+            Executor::Agent { charter, settings, .. } => {
                 let task = file.table_at(tasks, &recipe.name).expect("a read recipe has a table");
                 let executor = file.table_at(task, b"executor").expect("an agent has an executor table");
                 match charter {

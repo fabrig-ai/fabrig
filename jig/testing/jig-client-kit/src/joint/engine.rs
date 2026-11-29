@@ -198,6 +198,7 @@ pub fn held_event(held: core::Held) -> Option<Event> {
         | core::Held::PublicWait { .. }
         | core::Held::Applied { .. }
         | core::Held::SettledCall { .. }
+        | core::Held::Claimed(_)
         | core::Held::Assign { .. }
         | core::Held::Grant { .. }
         | core::Held::Relayed { .. }
@@ -236,10 +237,7 @@ pub fn now_event(now: core::Now) -> Option<Event> {
         core::Now::RunText { watcher, turn, from, to, text, cut, call, writing } => {
             Event::RunText { watcher, turn, from, to, text, cut, call, writing }
         }
-        core::Now::RelayBusy { .. }
-        | core::Now::CallBusy { .. }
-        | core::Now::Link(_)
-        | core::Now::EffectAnswer { .. }
+        core::Now::EffectAnswer { .. }
         | core::Now::TaskRead { .. }
         | core::Now::ProposalRead { .. }
         | core::Now::SettingsAnswer { .. }
@@ -247,20 +245,16 @@ pub fn now_event(now: core::Now) -> Option<Event> {
         | core::Now::SettledCallRefused { .. }
         | core::Now::Ask { .. }
         | core::Now::Call { .. }
-        | core::Now::DropCall { .. }
-        | core::Now::Undelivered { .. }
         | core::Now::Account(_)
         | core::Now::NotesIndexed { .. }
         | core::Now::NotesRecalled { .. }
         | core::Now::NotesRefused { .. }
         | core::Now::NoteBusy { .. }
         | core::Now::DropAssignment { .. }
-        | core::Now::Activate { .. }
-        | core::Now::WorkspaceRequest { .. }
-        | core::Now::RunPreparationFailed { .. }
         | core::Now::BriefFailed { .. }
-        | core::Now::RunPrepared { .. }
+        | core::Now::Host(_)
         | core::Now::PartBusy { .. }
+        | core::Now::RequestRefused { .. }
         | core::Now::RecipesMoved { .. }
         | core::Now::ProjectChartersRefused { .. }
         | core::Now::RestoreRefused => return None,

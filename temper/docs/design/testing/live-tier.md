@@ -164,8 +164,11 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
   changes through ctl on the joined world (`checks.md`, 3), its engine holding the
   Claude deployment's stock catalogue. `TEMPER_TEST_LIVE_CLAUDE` names the
   login's resting path, a signed-in configuration directory; the box's
-  programs directory is its parent, and the source is declared by the
-  directory's own name. Nothing of it is read or copied, and once the
+  programs directory is its parent, written as `temper.toml`'s
+  `[programs]` `directory` with the machine's `claude` as `[programs]`
+  `claude`, and the source is declared by the directory's own name. The
+  script refuses a parent that is not a private directory of the user's
+  (0700), as the box would. Nothing of it is read or copied, and once the
   box has stopped the script checks the path by `stat` alone: a private
   directory, still there. Whoever runs it holds the login for the run.
   Its store is `forge-land-claude` under `TEMPER_TEST_LIVE_STORE`.

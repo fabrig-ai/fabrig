@@ -12,7 +12,7 @@ use jig_test_domain as root;
 use skein_lib::Time;
 use skein_shell::Host;
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet},
     rc::Rc,
 };
@@ -49,6 +49,7 @@ pub struct Referee {
     scenario: Scenario,
     controls: skein_world::Controls,
     store: Rc<RefCell<Store>>,
+    chat_claim: Rc<Cell<Option<agent::Claim>>>,
     rules: Rc<RefCell<rules::Referee>>,
     applied: u64,
     clients: BTreeMap<usize, usize>,
@@ -77,6 +78,7 @@ impl Referee {
     ) -> Self {
         let applied = store.applied;
         let rows = store.rows.clone();
+        let chat_claim = Rc::new(Cell::new(agent::Claim::restored(&store)));
         let finding = if applied > 0 {
             let finding = rules
                 .borrow_mut()
@@ -99,6 +101,7 @@ impl Referee {
             scenario,
             controls,
             store: Rc::new(RefCell::new(store)),
+            chat_claim,
             rules,
             applied,
             clients: BTreeMap::new(),
@@ -730,6 +733,7 @@ impl Referee {
         let Proc::Service(service) = service else { return Err(String::from("one service process")) };
         if !service.attached {
             service.store = self.store.clone();
+            service.wire.chat_claim = self.chat_claim.clone();
             service.attached = true;
             service.hold_mark = self.scenario == Scenario::MarkGate;
             if self.attached {

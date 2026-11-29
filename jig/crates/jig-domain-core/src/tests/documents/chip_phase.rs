@@ -77,7 +77,7 @@ fn chip_resource_keys_are_whole_and_oversized_keys_refuse_the_document() {
 fn chip_live_observation_uses_receipt_time_and_drops_after_loss() {
     let (mut core, mut limits) = make_tree();
     limits.fleet.engine_slots = 1;
-    core.fleet = fixtures::restored_fleet(&limits, fixtures::needs());
+    core.fleet = fixtures::connected_own_worker(&limits);
     let mut env = Env { now: Time::ZERO, wall: Wall::from_nanos(20), limits: limits.fleet };
     let mut out = Queue::uncapped();
     fleet::step(
@@ -108,7 +108,7 @@ fn chip_live_observation_uses_receipt_time_and_drops_after_loss() {
         &mut core.fleet,
         &env,
         fleet::Event::Observe {
-            channel: Token::new(0),
+            channel: fixtures::ENGINE,
             run: Token::new(2),
             attempt: Token::new(7),
             report: fleet::Report::Started,
@@ -121,7 +121,7 @@ fn chip_live_observation_uses_receipt_time_and_drops_after_loss() {
         &mut core.fleet,
         &env,
         fleet::Event::Observe {
-            channel: Token::new(0),
+            channel: fixtures::ENGINE,
             run: Token::new(2),
             attempt: Token::new(7),
             report: fleet::Report::Activity(fleet::Activity::Waiting),
@@ -139,7 +139,7 @@ fn chip_live_observation_uses_receipt_time_and_drops_after_loss() {
         &mut core.fleet,
         &env,
         fleet::Event::Observe {
-            channel: Token::new(0),
+            channel: fixtures::ENGINE,
             run: Token::new(2),
             attempt: Token::new(7),
             report: fleet::Report::Activity(fleet::Activity::Tool {
@@ -235,7 +235,7 @@ fn chip_closing_names_the_connectors_waited_on_without_counting_their_effects() 
 fn long_operation_work(operation: Operation) -> ChipWork {
     let (mut core, mut limits) = make_tree();
     limits.fleet.engine_slots = 1;
-    core.fleet = fixtures::restored_fleet(&limits, fixtures::needs());
+    core.fleet = fixtures::connected_own_worker(&limits);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.fleet };
     let mut out = Queue::uncapped();
     fleet::step(
@@ -261,7 +261,7 @@ fn long_operation_work(operation: Operation) -> ChipWork {
         &mut core.fleet,
         &env,
         fleet::Event::Observe {
-            channel: Token::new(0),
+            channel: fixtures::ENGINE,
             run: Token::new(2),
             attempt: Token::new(7),
             report: fleet::Report::Activity(fleet::Activity::Long { operation, span: Duration::from_secs(37) }),

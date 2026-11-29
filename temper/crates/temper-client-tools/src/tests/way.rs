@@ -12,6 +12,8 @@ const ROOT: u64 = 812;
 const REVISION: u64 = 41;
 const NAME: &str = "hand-it-over";
 const SOURCE: &[u8] = b"shop/.temper/ways";
+const IGNORED_BUILD: &[u8] = b"build: model no-such: the deployment holds no such model";
+const IGNORED_GATE: &[u8] = b"review: model extra: charter reviewer's settings offer no such model";
 const WAITING: &[u8] = b"waiting: shop's .temper/ has not been read yet\n";
 const GOAL: &[&str] = &["goal", "start", "Design the store", "--project", "shop", "--key", "store"];
 const CHANGE: &[&str] = &["change", "start", "Store shape\nChanges to its layout", "--project", "shop"];
@@ -41,6 +43,10 @@ pub(super) fn catalog_read(read: &client::Readable) -> Option<u32> {
     Some(*project)
 }
 pub(super) fn catalog_page(state: w::WaysState, with_offers: bool) -> client::Readout {
+    let own = match state {
+        w::WaysState::Own(_) => true,
+        w::WaysState::Stock | w::WaysState::Unread => false,
+    };
     let (refused, offered) = if with_offers {
         (
             Some(b"new revision has an unknown recipe".as_slice().into()),
@@ -50,12 +56,15 @@ pub(super) fn catalog_page(state: w::WaysState, with_offers: bool) -> client::Re
                 headline: b"Hand it over".as_slice().into(),
                 line: Some(b"One producer and one reviewer".as_slice().into()),
                 default: true,
+                ignored: if own { List::from_boxed(Box::new([IGNORED_BUILD.into()])) } else { List::with_capacity(0) },
             }])),
         )
     } else {
         (None, List::with_capacity(0))
     };
-    let wire = w::Ways { state, refused, offered }.encode(&w::CEILINGS).expect("catalog fits");
+    let ignored =
+        if own && with_offers { List::from_boxed(Box::new([IGNORED_GATE.into()])) } else { List::with_capacity(0) };
+    let wire = w::Ways { state, refused, offered, ignored }.encode(&w::CEILINGS).expect("catalog fits");
     client::Readout::Family { family: wire::FORGE, record: Some(wire) }
 }
 fn own() -> w::WaysState {
@@ -370,22 +379,19 @@ fn a_goal_in_a_way_milestone_sends_the_parent_instead_of_reading_ways() {
 #[test]
 fn way_list_prints_the_states_and_preserves_the_wire_fields_in_json() {
     let mut root = root();
-    for (state, first) in [
-        (own(), b"own ways at 41 (shop/.temper/ways)\n".as_slice()),
-        (w::WaysState::Stock, b"stock ways\n"),
-        (w::WaysState::Unread, b".temper/ not read yet\n"),
+    for (state, with_offers, expected) in [
+        (own(), true, b"own ways at 41 (shop/.temper/ways)\n\
+refused: new revision has an unknown recipe\n\
+ignored: ways.toml: review: model extra: charter reviewer's settings offer no such model\n\
+hand-it-over  change  Hand it over  default\n\x20\x20ignored: build: model no-such: the deployment holds no such model\n".as_slice()),
+        (w::WaysState::Stock, true, b"stock ways\nrefused: new revision has an unknown recipe\nhand-it-over  change  Hand it over  default\n"),
+        (w::WaysState::Unread, false, b".temper/ not read yet\n"),
     ] {
         let call = root.submit(&["way", "list", "--project", "shop"]);
-        serve_catalog(&mut root, call, state, true);
+        serve_catalog(&mut root, call, state, with_offers);
         let answer = root.answer(call).expect("list answer");
         assert_eq!(answer.status, 0);
-        assert_eq!(
-            answer.stdout.strip_prefix(first),
-            Some(
-                b"refused: new revision has an unknown recipe\nhand-it-over  change  Hand it over  default\n"
-                    .as_slice()
-            )
-        );
+        assert_eq!(answer.stdout.as_ref(), expected);
     }
     let call = root.submit(&["way", "list", "--project", "shop", "--json"]);
     serve_catalog(&mut root, call, own(), true);
@@ -394,7 +400,9 @@ fn way_list_prints_the_states_and_preserves_the_wire_fields_in_json() {
     let expected: serde_json::Value = serde_json::from_slice(br#"{
         "state":{"own":{"revision":41,"source":"shop/.temper/ways"}},
         "refused":"new revision has an unknown recipe",
-        "offered":[{"name":"hand-it-over","command":"change","headline":"Hand it over","line":"One producer and one reviewer","default":true}]
+        "ignored":["review: model extra: charter reviewer's settings offer no such model"],
+        "offered":[{"name":"hand-it-over","command":"change","headline":"Hand it over","line":"One producer and one reviewer","default":true,
+                    "ignored":["build: model no-such: the deployment holds no such model"]}]
     }"#).expect("expected wire fields");
     assert_eq!(actual, expected);
 }

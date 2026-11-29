@@ -26,9 +26,10 @@ pub(super) fn read(
     let mut view = domain.forge.copy_view(copy, holder.project, holder.root, env.limits.forge.name_bytes)?;
     if let Some(offer) = &mut view.offer
         && let Some(text) = super::land_offer::offer_change_text(domain, holder)
-        && let Some((way, _)) = change::read(core, task, text)
+        && let Some(context) = domain.tasks().run_context(task)
+        && let Some(recorded) = change::read(core, &context, text, None)
     {
-        offer.waits = Some(landing_waits(&way.landing));
+        offer.waits = Some(landing_waits(&recorded.way.landing));
     }
     let mut asks = List::with_capacity(2);
     if let Some(holder_ask) = ask(domain.tasks(), holder) {

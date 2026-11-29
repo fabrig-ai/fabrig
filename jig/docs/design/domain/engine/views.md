@@ -5,7 +5,7 @@ delivered; the core makes the documents they deliver, and answers
 parties' reads, from what its children hold. What a watch shows, and
 what a client reads, is the client's contract
 (`../../client/domain/contract/documents.md` and `../../client/domain/contract/reads.md`, section 1, and `../../client/domain/contract/watches.md`, section 1); what the core
-computes for them is said below (1 to 5).
+computes for them is said below (1 to 6).
 
 - **Watches:** jig's subjects (`../../client/domain/contract/watches.md`, 1.1):
   `me`, the signed-in party's own document (1); a task; a task's
@@ -90,27 +90,6 @@ computes for them is said below (1 to 5).
   A connector marks its own subjects (../connectors-facts.md, 1.5).
 - **Durable before shown:** a delivery waits for the last commit made
   before it, as every read's answer does (`decisions.md`, 1.2).
-- **A run's text as it is written** is the one stream: kept per live run
-  being watched, within a bound, named by the turn and the retry the host
-  reports it for (../hosts/hub.md, 5), and delivered from the offset each
-  watcher has; never stored, and marked provisional. The core keeps
-  `text` and `input`: the root routes them as `RunText` and `RunInput`.
-  Reasoning is dropped and counted at that boundary. So is a piece whose
-  offset is past the 32 bits the views count, where a host counts
-  smith's 64 (`jig/docs/design/domain/hosts/hub.md`, 5). The protocol layer carries every kind
-  and offset as it is (`../../protocol/channel/owners.md`, 1.4), and the same root
-  route serves the engine's own hub and its workers'. A later retry
-  replaces an earlier one's text; text that starts past what the views
-  hold of its retry, because facts were dropped between, marks that
-  turn's text cut, as text past its bound does. It decides nothing and
-  leaves at once (`decisions.md`, 1.2). A committed turn reaches a client through the
-  task's activity, read (`executors-transcripts.md`, 1).
-  Input retains the call being written in the current-call slot, within
-  the same id + tool + input allowance. A later call replaces it; gaps and
-  trimming the oldest bytes mark it cut. A begun call replaces it, so the
-  call being written and the call being made are never retained together.
-  A new turn or retry clears it, and committed or fenced turns cannot
-  change it. Deliveries carry the current input suffix whole as `writing`.
 - **History is the store's.** What a client shows of the past (a task's
   results, its activity, a plan's revisions and why, the ended tasks a
   query finds) is read (`decisions.md`, 1.3), paged, never held.
@@ -301,6 +280,9 @@ section 3):
     asking task, so its watches are marked as its other waits' are;
   - *its dependencies,* when it is kept (../tasks/lifecycle-endings.md, 1): the pending
     ones, the oldest first, and how many;
+  - *nothing,* when its connector has reported a wait for it
+    (`waits.md`, 4 and 6), with or without live delegates: its line's
+    first wait names that wait itself;
   - *its delegates,* when it has live delegates;
   - *news,* when it is idle, its run parked or waiting, or its procedure
     waiting on its facts: what moves it next is a message its wake
@@ -363,3 +345,30 @@ section 3):
   takes. Confirming a decision is the application's;
   the core gives the facts it shows, and takes the decision naming the
   revision its party was shown (`../../client/domain/contract/documents.md`, 2).
+
+## 6. Live run text
+
+- **A run's text as it is written** is the one stream: kept per live run
+  being watched, within a bound, named by the turn and the retry the host
+  reports it for (../hosts/hub.md, 5), and delivered from the offset each
+  watcher has; never stored, and marked provisional. With `views.runs`
+  places held, reports for another run are dropped; after a run ends and
+  frees a place, a later report can start that run's view without
+  replaying what was dropped. The core keeps `text` and `input`: the
+  hosts' port routes them as `RunText` and `RunInput`.
+  Reasoning is dropped and counted at that boundary. So is a piece whose
+  offset is past the 32 bits the views count, where a host counts
+  smith's 64 (`jig/docs/design/domain/hosts/hub.md`, 5). The protocol layer carries every kind
+  and offset as it is (`../../protocol/channel/owners.md`, 1.4), and the hosts' port
+  serves every host the same way, the engine's own slots too (`vocabulary.md`, 2.7). A later retry
+  replaces an earlier one's text; text that starts past what the views
+  hold of its retry, because facts were dropped between, marks that
+  turn's text cut, as text past its bound does. It decides nothing and
+  leaves at once (`decisions.md`, 1.2). A committed turn reaches a client through the
+  task's activity, read (`executors-transcripts.md`, 1).
+  Input retains the call being written in the current-call slot, within
+  the same id + tool + input allowance. A later call replaces it; gaps and
+  trimming the oldest bytes mark it cut. A begun call replaces it, so the
+  call being written and the call being made are never retained together.
+  A new turn or retry clears it, and committed or fenced turns cannot
+  change it. Deliveries carry the current input suffix whole as `writing`.

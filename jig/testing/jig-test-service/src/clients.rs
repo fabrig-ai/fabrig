@@ -476,7 +476,6 @@ impl Clients {
             | root::Event::StartBegin { .. }
             | root::Event::Engine(_)
             | root::Event::Link { .. }
-            | root::Event::ResultRead { .. }
             | root::Event::Stop
             | root::Event::ReadApplication { .. }
             | root::Event::Application { .. }
@@ -559,7 +558,6 @@ impl Clients {
             | root::Event::StartBegin { .. }
             | root::Event::Engine(_)
             | root::Event::Link { .. }
-            | root::Event::ResultRead { .. }
             | root::Event::Stop
             | root::Event::WriterRead { .. }
             | root::Event::ConnectorTimer { .. }

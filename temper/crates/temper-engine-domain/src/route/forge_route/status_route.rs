@@ -283,6 +283,7 @@ pub(crate) fn refused(domain: &mut Domain, task: u64, why: &jig_domain_core::Ste
 
 pub(super) fn workspace(domain: &Domain, context: &tasks::RunContext) -> RunWorkspace {
     RunWorkspace {
+        size: 0,
         workspace: super::ForgeWorkspace {
             hook_timeout_max_seconds: super::hook_timeout_max_seconds(domain, context.project),
             ..super::ForgeWorkspace::default()

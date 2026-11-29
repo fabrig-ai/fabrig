@@ -1,26 +1,26 @@
 //! A typed host-tool reply shares its mutation's commit barrier.
-use super::{call_name, started_chat, take};
+use super::{call_name, host_event, started_chat, take};
 use crate::{Domain, Event, Limits, Output, Store, step};
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_host as host;
-use skein_lib::{Duration, Env, Queue, Token, Wall};
+use jig_domain_link as host;
+use skein_lib::{Duration, Env, Queue, Wall};
 
 #[test]
-fn the_engine_hubs_call_carries_its_charters_contract_to_decode() {
-    let (mut domain, env, owner) = super::started_chat_with_contract(3);
+fn the_worker_call_carries_its_charters_contract_to_decode() {
+    let (mut domain, env, run) = started_chat();
     step(
         &mut domain,
         &env,
-        Event::Agent(host::FromAgent::Called {
-            owner,
-            call: call_name(1, 1, 0),
-            ask: host::Ask::Relay {
-                tool: b"read".as_slice().into(),
-                writes: false,
-                input: b"{}".as_slice().into(),
-                deadline: Duration::from_secs(1),
-            },
+        host_event(host::LinkUp::Call {
+            run: run.run,
+            attempt: run.attempt,
+            contract: 3,
+            call: call_name(run.attempt.raw(), 1, 0),
+            tool: b"read".as_slice().into(),
+            writes: false,
+            input: b"{}".as_slice().into(),
+            deadline: Duration::from_secs(1),
         }),
     );
     let mut contract = None;
@@ -32,19 +32,23 @@ fn the_engine_hubs_call_carries_its_charters_contract_to_decode() {
     assert_eq!(contract, Some(3));
 }
 
-fn subscription_call(domain: &mut Domain, env: &Env<Limits>, owner: Token) -> (skein_lib::ReplyTo, core::CallKey) {
+fn subscription_call(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    run: &host::RunAssignment,
+) -> (skein_lib::ReplyTo, core::CallKey) {
     step(
         domain,
         env,
-        Event::Agent(host::FromAgent::Called {
-            owner,
-            call: call_name(1, 1, 0),
-            ask: host::Ask::Relay {
-                tool: b"subscribe".as_slice().into(),
-                writes: true,
-                input: br#"{"kind":"timer","at":10000000000}"#.as_slice().into(),
-                deadline: Duration::from_secs(10),
-            },
+        host_event(host::LinkUp::Call {
+            run: run.run,
+            attempt: run.attempt,
+            contract: 1,
+            call: call_name(run.attempt.raw(), 1, 0),
+            tool: b"subscribe".as_slice().into(),
+            writes: true,
+            input: br#"{"kind":"timer","at":10000000000}"#.as_slice().into(),
+            deadline: Duration::from_secs(10),
         }),
     );
     for output in take(domain, env) {
@@ -100,7 +104,7 @@ fn subscription_answer(outputs: Box<[Output]>, key: core::CallKey) {
             | Output::Application { .. }
             | Output::IncidentAssociationRefused { .. }
             | Output::Read { .. }
-            | Output::Agent(_)
+            | Output::Host { .. }
             | Output::ToChild(_)
             | Output::ProjectMade { .. }
             | Output::Stop => {}
@@ -111,8 +115,8 @@ fn subscription_answer(outputs: Box<[Output]>, key: core::CallKey) {
 
 #[test]
 fn a_tool_mutation_and_its_reply_part_share_one_commit() {
-    let (mut domain, env, owner) = started_chat();
-    let (to, key) = subscription_call(&mut domain, &env, owner);
+    let (mut domain, env, run) = started_chat();
+    let (to, key) = subscription_call(&mut domain, &env, &run);
     step(
         &mut domain,
         &env,

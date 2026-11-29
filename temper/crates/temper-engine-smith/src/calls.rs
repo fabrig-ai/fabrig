@@ -146,7 +146,11 @@ const REMEMBER: Spec = Spec {
 
 const ASK_PROPOSE_SETTINGS_WHOLE: &[u8] = br#"{"type":"object","additionalProperties":false,"properties":{"against":{"type":"integer","minimum":1,"maximum":4294967295,"description":"The newest revision you read. A proposal against an older one is stale, and you hear the newest."},"reason":{"type":"string","description":"Why; the owners read it."},"items":{"type":"array","items":{"type":"object","additionalProperties":false,"properties":{"setting":{"type":"object","properties":{"kind":{"enum":["charter","template","policy","rules","model","worker","provider","landing-rule","forge-charter","template-goal","project-policy","project-ways","project-questions","project-classes","charter-words","project-words","follow","dependency","project-areas","project-triager","welcome","agents","limits","temper-limits"],"description":"The setting's kind."},"number":{"type":"integer","minimum":1,"description":"Number; template-goal: its template's. Omit for rules/welcome/agents/limit kinds/unnumbered project settings."},"project":{"type":"integer","minimum":1,"maximum":4294967295,"description":"Project settings: required; landing-rule: optional, absent=deployment; charter-words/template-goal/welcome: none."}},"required":["kind"],"description":"The setting, named as a settings file names it."},"set":{"description":"Its whole value as a settings file holds it; forge-charter takes a number; a document's repository is OWNER/NAME."},"edit":{"enum":["reset","removed"],"description":"In place of set: reset, to follow its default again, or removed, no longer offered."},"remove":{"type":"boolean","description":"true instead of set or edit: withdraw the setting."},"reset":{"type":"boolean","description":"true instead of set or edit: follow its default."}},"required":["setting"]},"description":"The changes, at most one per setting, in this call's part."},"more":{"type":"boolean","description":"true: hold these items for the next call; the call without it proposes them all."}},"required":["against","reason","items"]}"#;
 
-const PLAN_CHANGE_WHOLE: &[u8] = br#"{"type":"object","properties":{"recipe":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[a-z][a-z0-9-]*$","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Change's complete brief.","minLength":1},"repository":{"type":"string","description":"owner/name; omit if sole writable."},"name":{"type":"string","description":"A name for after."},"landing":{"type":"string","description":"goal/name; omit: held goal/base."},"branch":{"type":"string","enum":["mine"],"description":"mine: goal into base; omit: a new."},"merge":{"type":"string","description":"Catch-up: 40/64 hex commit."},"after":{"type":"array","description":"Task IDs/earlier names.","items":{"oneOf":[{"type":"integer","minimum":1},{"type":"string"}]}},"producer":{"type":"integer","minimum":1,"description":"Producer charter; omit: forge default."},"llm":{"type":"object","description":"producer/review:{main:{model,effort,speed},sub_agents:[{model,effort,speed}]}; speed by name or standard."},"changes":{"type":"array","description":"Batch: put all options inside each item.","items":{"type":"object","properties":{"recipe":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[a-z][a-z0-9-]*$","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Change's complete brief.","minLength":1},"repository":{"type":"string","description":"owner/name; omit if sole writable."},"name":{"type":"string","description":"A name for after."},"landing":{"type":"string","description":"goal/name; omit: held goal/base."},"branch":{"type":"string","enum":["mine"],"description":"mine: goal into base; omit: a new."},"merge":{"type":"string","description":"Catch-up: 40/64 hex commit."},"after":{"type":"array","description":"Task IDs/earlier names.","items":{"oneOf":[{"type":"integer","minimum":1},{"type":"string"}]}},"producer":{"type":"integer","minimum":1,"description":"Producer charter; omit: forge default."},"llm":{"type":"object","description":"producer/review:{main:{model,effort,speed},sub_agents:[{model,effort,speed}]}; speed by name or standard."},"repairs":{"type":"string","description":"Red landing's 40/64 hex merge commit.","pattern":"^([0-9a-f]{40}|[0-9a-f]{64})$"},"questions":{"type":"string","enum":["none","up"],"description":"up, none; omit: project setting."}},"required":["words"]},"minItems":1},"repairs":{"type":"string","description":"Red landing's 40/64 hex merge commit.","pattern":"^([0-9a-f]{40}|[0-9a-f]{64})$"},"questions":{"type":"string","enum":["none","up"],"description":"up, none; omit: project setting."}}}"#;
+const GOAL_NON_STANDING: &[u8] = br#"{"type":"object","additionalProperties":false,"properties":{"recipe":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[a-z][a-z0-9-]*$","description":"Delegated agent recipe in a way; omit if only one. Never for advisors."},"words":{"type":"string","description":"Complete brief."},"advisor":{"type":"boolean","description":"Only from a goal: survey, change nothing."},"agree":{"type":"boolean","description":"Only from chat: ask the person to agree the plan before changes."}},"required":["words"]}"#;
+
+const GOAL_WHOLE: &[u8] = br#"{"type":"object","additionalProperties":false,"properties":{"way":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[a-z][a-z0-9-]*$","description":"Role: way named in your grant."},"ci":{"type":"boolean","description":"Role: CI for base landings."},"up_to_date":{"type":"boolean","description":"Role: up to date for base landings."},"approvals":{"type":"array","maxItems":4,"description":"Role: base approvals. Empty for none.","items":{"type":"object","additionalProperties":false,"properties":{"role":{"oneOf":[{"const":"owner"},{"type":"integer","minimum":0,"maximum":4294967295}]},"people":{"type":"integer","minimum":1,"maximum":16}},"required":["role","people"]}},"recipe":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[a-z][a-z0-9-]*$","description":"Delegated agent recipe, not for advisors."},"words":{"type":"string","description":"Complete brief."},"advisor":{"type":"boolean","description":"Only from a goal: survey, change nothing."},"agree":{"type":"boolean","description":"Ask the requester to agree first."}},"required":["words"]}"#;
+
+const PLAN_CHANGE_WHOLE: &[u8] = br#"{"type":"object","properties":{"way":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[a-z][a-z0-9-]*$","description":"Standing role only: start a way named in your grant."},"ci":{"type":"boolean","description":"Standing role only: require CI for base landings, within your grant."},"up_to_date":{"type":"boolean","description":"Standing role only: require up-to-date base landings, within your grant."},"approvals":{"type":"array","maxItems":4,"description":"Standing role only: approvals for base landings, within your grant. Empty for none.","items":{"type":"object","additionalProperties":false,"properties":{"role":{"oneOf":[{"const":"owner"},{"type":"integer","minimum":0,"maximum":4294967295}]},"people":{"type":"integer","minimum":1,"maximum":16}},"required":["role","people"]}},"recipe":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[a-z][a-z0-9-]*$","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Change's complete brief.","minLength":1},"repository":{"type":"string","description":"owner/name; omit if sole writable."},"name":{"type":"string","description":"A name for after."},"landing":{"type":"string","description":"goal/name; omit: held goal/base."},"branch":{"type":"string","enum":["mine"],"description":"mine: goal into base; omit: a new."},"merge":{"type":"string","description":"Catch-up: 40/64 hex commit."},"after":{"type":"array","description":"Task IDs/earlier names.","items":{"oneOf":[{"type":"integer","minimum":1},{"type":"string"}]}},"producer":{"type":"integer","minimum":1,"description":"Producer charter; omit: forge default."},"llm":{"type":"object","description":"producer/review:{main:{model,effort,speed},sub_agents:[{model,effort,speed}]}; speed by name or standard."},"changes":{"type":"array","description":"Batch: put all options inside each item.","items":{"type":"object","properties":{"way":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[a-z][a-z0-9-]*$","description":"Standing role only: start a way named in your grant."},"ci":{"type":"boolean","description":"Standing role only: require CI for base landings, within your grant."},"up_to_date":{"type":"boolean","description":"Standing role only: require up-to-date base landings, within your grant."},"approvals":{"type":"array","maxItems":4,"description":"Standing role only: approvals for base landings, within your grant. Empty for none.","items":{"type":"object","additionalProperties":false,"properties":{"role":{"oneOf":[{"const":"owner"},{"type":"integer","minimum":0,"maximum":4294967295}]},"people":{"type":"integer","minimum":1,"maximum":16}},"required":["role","people"]}},"recipe":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[a-z][a-z0-9-]*$","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Change's complete brief.","minLength":1},"repository":{"type":"string","description":"owner/name; omit if sole writable."},"name":{"type":"string","description":"A name for after."},"landing":{"type":"string","description":"goal/name; omit: held goal/base."},"branch":{"type":"string","enum":["mine"],"description":"mine: goal into base; omit: a new."},"merge":{"type":"string","description":"Catch-up: 40/64 hex commit."},"after":{"type":"array","description":"Task IDs/earlier names.","items":{"oneOf":[{"type":"integer","minimum":1},{"type":"string"}]}},"producer":{"type":"integer","minimum":1,"description":"Producer charter; omit: forge default."},"llm":{"type":"object","description":"producer/review:{main:{model,effort,speed},sub_agents:[{model,effort,speed}]}; speed by name or standard."},"repairs":{"type":"string","description":"Red landing's 40/64 hex merge commit.","pattern":"^([0-9a-f]{40}|[0-9a-f]{64})$"},"questions":{"type":"string","enum":["none","up"],"description":"up, none; omit: project setting."}},"required":["words"]},"minItems":1},"repairs":{"type":"string","description":"Red landing's 40/64 hex merge commit.","pattern":"^([0-9a-f]{40}|[0-9a-f]{64})$"},"questions":{"type":"string","enum":["none","up"],"description":"up, none; omit: project setting."}}}"#;
 
 const DELEGATE_WHOLE: &[u8] = br#"{"type":"object","properties":{"batch":{"type":"array","description":"The tasks: each with executor, spec, contract, authority; optionally deadline_seconds, tracked, dependencies, wake, llm.","items":{"type":"object","properties":{"executor":{"type":"object","description":"{kind: agent, charter}, {kind: procedure, connector, code}, {kind: person, person} or {kind: role, role}.","properties":{"kind":{"type":"string","enum":["agent","procedure","person","role"]},"charter":{"type":"integer","minimum":0},"connector":{"type":"integer","minimum":0},"code":{"type":"integer","minimum":0},"person":{"type":"integer","minimum":0},"role":{"type":"integer","minimum":0}},"required":["kind"]},"spec":{"type":"object","properties":{"words":{"type":"string"},"parameters":{"type":"array","items":{"type":"object","description":"{name, kind: number, value}, {name, kind: bytes, value} or {name, kind: resource, connector, resource}.","properties":{"name":{"type":"integer","minimum":0},"kind":{"type":"string","enum":["number","bytes","resource"]},"value":{},"connector":{"type":"integer","minimum":0},"resource":{"type":"integer","minimum":0}},"required":["name","kind"]}},"inputs":{"type":"array","items":{"type":"integer","minimum":0}}},"required":["words"]},"contract":{"type":"object","description":"Report: words; change: connector,change_kind,words; verdict: choices. A person's or a role's report: words at least 1.","properties":{"kind":{"type":"string","enum":["report","change","verdict"]},"words":{"type":"integer","minimum":0,"description":"A person's or a role's report: words at least 1."},"connector":{"type":"integer","minimum":0},"change_kind":{"type":"integer","minimum":0},"choices":{"type":"array","items":{"type":"object","properties":{"code":{"type":"integer","minimum":0},"words":{"type":"integer","minimum":0}},"required":["code","words"]}}},"required":["kind"]},"authority":{"type":"object","description":"Whole: restate every member you keep.","properties":{"tools":{"type":"integer","description":"The tool families, as a bit set.","minimum":0},"grants":{"type":"array","items":{"type":"object","properties":{"connector":{"type":"integer","minimum":0},"kind":{"type":"integer","minimum":0},"segments":{"type":"array","items":{"type":"string"}},"terminal":{"type":"string","enum":["exact","open"]},"last":{"type":"string"}},"required":["connector","kind","segments","terminal","last"]}},"delegation":{"type":"object","properties":{"kinds":{"type":"array","items":{"type":"object","properties":{"kind":{"type":"string","enum":["agent","procedure","role"]},"number":{"type":"integer","minimum":0}},"required":["kind","number"]}},"tasks":{"type":"integer","minimum":0},"depth":{"type":"integer","minimum":0}},"required":["kinds","tasks","depth"]},"budget":{"type":"object","properties":{"spend":{"type":"integer","minimum":0},"deadline":{"type":"integer","description":"Wall-clock nanoseconds since the Unix epoch.","minimum":0}},"required":["spend"]},"notes":{"type":"integer","minimum":0,"maximum":255},"note_resources":{"type":"array","items":{"type":"object","properties":{"connector":{"type":"integer","minimum":0},"pattern":{"type":"object","properties":{"segments":{"type":"array","items":{"type":"string"}},"terminal":{"type":"string","enum":["exact","open"]},"last":{"type":"string"}},"required":["segments","terminal","last"]}},"required":["connector","pattern"]}}},"required":["tools","grants","delegation","budget","notes"]},"deadline_seconds":{"type":"integer","description":"It must end this many seconds after it is made. Give this or authority.budget.deadline; with neither, it ends with you.","minimum":1},"tracked":{"type":"object","description":"Track it as a goal at this priority, the lower first. Leave it out for an untracked task.","properties":{"priority":{"type":"integer","minimum":0,"maximum":4294967295}},"required":["priority"]},"dependencies":{"type":"array","items":{"type":"object","properties":{"kind":{"type":"string","enum":["batch","existing"]},"number":{"type":"integer","minimum":0}},"required":["kind","number"]}},"wake":{"type":"object","properties":{"words":{"type":"object","properties":{"kind":{"type":"string","enum":["never","immediate","batch"]},"count":{"type":"integer","minimum":0},"age":{"type":"integer","description":"Nanoseconds.","minimum":0}},"required":["kind"]},"notices":{"type":"object","properties":{"kind":{"type":"string","enum":["never","immediate","batch"]},"count":{"type":"integer","minimum":0},"age":{"type":"integer","description":"Nanoseconds.","minimum":0}},"required":["kind"]},"news":{"type":"object","properties":{"kind":{"type":"string","enum":["never","immediate","batch"]},"count":{"type":"integer","minimum":0},"age":{"type":"integer","description":"Nanoseconds.","minimum":0}},"required":["kind"]},"results":{"type":"string","enum":["never","each","last_or_failure"]},"questions":{"type":"boolean"},"answers":{"type":"boolean"},"timers":{"type":"boolean"}},"required":["words","notices","news","results","questions","answers","timers"]},"llm":{"type":"object","description":"main {model, effort, speed}: effort optional, speed optional by name or standard; subagents and account optional.","properties":{"main":{"type":"object","properties":{"model":{"type":"integer","minimum":0,"maximum":255},"effort":{"type":"integer","minimum":0,"maximum":255},"speed":{"type":"string","maxLength":32}},"required":["model"]},"subagents":{"type":"array","items":{"type":"object","properties":{"model":{"type":"integer","minimum":0,"maximum":255},"effort":{"type":"integer","minimum":0,"maximum":255},"speed":{"type":"string","maxLength":32}},"required":["model"]}},"account":{"type":"integer","minimum":0}},"required":["main"]},"symbolic_grants":{"type":"array","items":{"type":"object","properties":{"connector":{"type":"integer","minimum":0},"kind":{"type":"integer","minimum":0},"segments":{"type":"array","items":{"type":"string"}},"terminal":{"type":"string","enum":["exact","open"]},"last":{"type":"string"}},"required":["connector","kind","segments","terminal","last"]}}},"required":["executor","spec","contract","authority"]}}},"required":["batch"]}"#;
 
@@ -165,15 +169,15 @@ const ASK_PROPOSE_SETTINGS: Spec = Spec {
 };
 
 const CHANGE_DESCRIPTION: &[u8] = b"Write a change, open a pull request, check and merge it; hear what happened.";
-const PLAN_CHANGE: Spec = Spec { name: b"change", description: CHANGE_DESCRIPTION, schema: br#"{"type":"object","properties":{"recipe":{"type":"string","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Complete brief.","minLength":1},"repository":{"type":"string","description":"owner/name; omit if sole writable."},"producer":{"type":"integer","minimum":1,"description":"Charter; omit: default."},"questions":{"type":"string","enum":["none","up"],"description":"Omit: project default."},"changes":{"type":"array","minItems":1,"items":{"type":"object","properties":{"recipe":{"type":"string"},"words":{"type":"string","minLength":1},"producer":{"type":"integer","minimum":1},"questions":{"type":"string","enum":["none","up"]}},"required":["words"]},"description":"Batch: all options go inside each item."}},"description":"More: name, landing, after, branch, merge, llm, repairs. read_docs search \"change\" on host-tools."}"#, effect: run::HostEffect::Write, whole: Some(PLAN_CHANGE_WHOLE), offer: Offer::Family(FAMILIES.delegate) };
+const PLAN_CHANGE: Spec = Spec { name: b"change", description: CHANGE_DESCRIPTION, schema: br#"{"type":"object","properties":{"recipe":{"type":"string","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Complete brief.","minLength":1},"repository":{"type":"string","description":"owner/name; omit if sole writable."},"producer":{"type":"integer","minimum":1,"description":"Charter; omit: default."},"questions":{"type":"string","enum":["none","up"],"description":"Omit: project default."},"changes":{"type":"array","minItems":1,"items":{"type":"object","properties":{"recipe":{"type":"string"},"words":{"type":"string","minLength":1},"producer":{"type":"integer","minimum":1},"questions":{"type":"string","enum":["none","up"]}},"required":["words"]},"description":"Batch: all options go inside each item."}},"description":"More: way, ci, up_to_date, approvals (role only); name, landing, after, branch, merge, llm, repairs. read_docs search \"change\" on host-tools."}"#, effect: run::HostEffect::Write, whole: Some(PLAN_CHANGE_WHOLE), offer: Offer::Family(FAMILIES.delegate) };
 
 pub(crate) const SPECS: [Spec; 34] = [
     crate::finding::SPEC,
     crate::red::SPEC,
     crate::follow::SPEC,
     Spec { name: b"decided", description: b"May you decide for your person? Act only if decided; else see how to ask.", schema: br#"{"type":"object","additionalProperties":false,"properties":{"question":{"type":"string","description":"Up to 400 bytes."},"options":{"type":"array","minItems":2,"maxItems":6,"items":{"type":"string"},"description":"Up to 120 bytes each."},"took":{"type":"integer","minimum":0,"maximum":5,"description":"Index from 0."},"why":{"type":"string","description":"Up to 400 bytes."},"kind":{"type":"string","enum":["wording","retry","implementation","tests","dependency","departure","money","irreversible","rules","other","findings"],"description":"Kind of decision."},"paths":{"type":"array","maxItems":16,"items":{"type":"string"},"description":"Repository-relative, each 1-256 bytes, no leading /."},"under":{"type":"integer","minimum":1,"maximum":20,"description":"Project item for paths, work item for kind (project if no way); a matching path item wins."}},"required":["question","options","took","why","kind"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.control) },
-    Spec { name: b"goal", description: b"Track one goal from a way, or only for work to agree first (set agree) or a read-only survey. For a repository change, call change.", schema: br#"{"type":"object","additionalProperties":false,"properties":{"recipe":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[a-z][a-z0-9-]*$","description":"Delegated agent recipe in a way; omit if only one. Never for advisors."},"words":{"type":"string","description":"Complete brief."},"advisor":{"type":"boolean","description":"Only from a goal: survey, change nothing."},"agree":{"type":"boolean","description":"Only from chat: ask the person to agree the plan before changes."}},"required":["words"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.delegate) },
-    Spec { name: b"change", description: CHANGE_DESCRIPTION, schema: br#"{"type":"object","properties":{"recipe":{"type":"string","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Complete brief: files and exact text where it matters."},"repository":{"type":"string","description":"owner/name; omit if sole writable."}},"required":["words"]}"#, effect: run::HostEffect::Write, whole: Some(PLAN_CHANGE_WHOLE), offer: Offer::Family(FAMILIES.delegate) },
+    Spec { name: b"goal", description: b"Track one goal from a way, or only for work to agree first (set agree) or a read-only survey. For a repository change, call change.", schema: br#"{"type":"object","additionalProperties":false,"properties":{"way":{"type":"string","description":"Role: way named in your grant."},"ci":{"type":"boolean","description":"Role: base CI."},"up_to_date":{"type":"boolean","description":"Role: base up to date."},"approvals":{"type":"array","maxItems":4,"description":"Role: base approvals. Empty for none.","items":{"type":"object","additionalProperties":false,"properties":{"role":{"oneOf":[{"const":"owner"},{"type":"integer","minimum":0,"maximum":4294967295}]},"people":{"type":"integer"}},"required":["role","people"]}},"recipe":{"type":"string","description":"Recipe, not for advisors."},"words":{"type":"string"},"advisor":{"type":"boolean","description":"From a goal: survey only."},"agree":{"type":"boolean","description":"Ask the requester to agree first."}},"required":["words"]}"#, effect: run::HostEffect::Write, whole: Some(GOAL_WHOLE), offer: Offer::Family(FAMILIES.delegate) },
+    Spec { name: b"change", description: CHANGE_DESCRIPTION, schema: br#"{"type":"object","properties":{"way":{"type":"string","description":"Way named in your standing role's grant."},"ci":{"type":"boolean"},"up_to_date":{"type":"boolean"},"approvals":{"type":"array","items":{"type":"object","properties":{"role":{"oneOf":[{"const":"owner"},{"type":"integer"}]},"people":{"type":"integer"}},"required":["role","people"]}},"recipe":{"type":"string","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Complete brief: files and exact text where it matters."},"repository":{"type":"string","description":"owner/name; omit if sole writable."}},"required":["words"]}"#, effect: run::HostEffect::Write, whole: Some(PLAN_CHANGE_WHOLE), offer: Offer::Family(FAMILIES.delegate) },
     Spec { name: b"delegate", description: b"Batch direct delegates within authority. tracked {priority}: goals, lower first. Repository changes: call change.", schema: br#"{"type":"object","properties":{"batch":{"type":"array","description":"Tasks.","items":{"type":"object","properties":{"executor":{"type":"object","description":"Whole form: read_docs search \"delegate executor\" on host-tools."},"spec":{"type":"object","properties":{"words":{"type":"string"}},"required":["words"],"description":"More: parameters, inputs. read_docs search \"delegate spec\" on host-tools."},"contract":{"type":"object","description":"Whole form: read_docs search \"delegate contract\" on host-tools."},"authority":{"type":"object","description":"Whole: tools, grants, delegation, budget, notes. Whole form: read_docs search \"delegate authority\" on host-tools."}},"required":["executor","spec","contract","authority"],"description":"More: deadline_seconds, tracked, dependencies, wake, llm, symbolic_grants. read_docs search \"delegate\" on host-tools."}}},"required":["batch"]}"#, effect: run::HostEffect::Write, whole: Some(DELEGATE_WHOLE), offer: Offer::Family(FAMILIES.delegate) },
     Spec { name: b"amend", description: b"Amend a live delegate at its spec revision within authority. Omitted parameters remain; lists replace. Authority and instructions are whole.", schema: br#"{"type":"object","properties":{"target":{"type":"integer","description":"Delegate number.","minimum":1},"revision":{"type":"integer","description":"Spec revision read; omit only for priority alone.","minimum":0},"amendment":{"type":"object","description":"More: tracked, spec, dependencies, wake, llm. read_docs search \"amend amendment\" on host-tools.","properties":{"reason":{"type":"string","description":"What its live run hears."},"instructions":{"type":"string","description":"Whole instructions; empty clears."},"authority":{"type":"object","description":"Whole replacement. Whole form: read_docs search \"amend authority\" on host-tools."}},"required":["reason"]}},"required":["target","amendment"]}"#, effect: run::HostEffect::Write, whole: Some(AMEND_WHOLE), offer: Offer::Family(FAMILIES.control) },
     Spec { name: b"mark_read", description: b"Record words your task keeps unread, once a spec or a note you wrote holds them.", schema: br#"{"type":"object","properties":{"messages":{"type":"array","description":"Unrecorded message numbers.","minItems":1,"items":{"type":"integer","minimum":1}}},"required":["messages"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.message) },
@@ -222,14 +226,19 @@ pub(crate) const SPECS: [Spec; 34] = [
 /// The complete host-tool registry, with exact schemas and write effects.
 #[must_use]
 pub fn tools(timeout: Duration) -> Box<[run::HostTool]> {
-    offered_tools(timeout, tasks::Tools(u64::MAX), tasks::Tools(u64::MAX), true)
+    offered_tools(timeout, tasks::Tools(u64::MAX), tasks::Tools(u64::MAX), true, true)
 }
 
 /// Each family requires both the charter and authority; asking charters keep their own tools.
 /// Every non-asking run receives `read_docs` (domain/agent/declarations.md, 1).
 /// Root authority still decides each accepted call by its durable name.
-pub(crate) fn tools_for(timeout: Duration, charter: tasks::Tools, authority: tasks::Tools) -> Box<[run::HostTool]> {
-    offered_tools(timeout, charter, authority, false)
+pub(crate) fn tools_for(
+    timeout: Duration,
+    charter: tasks::Tools,
+    authority: tasks::Tools,
+    standing: bool,
+) -> Box<[run::HostTool]> {
+    offered_tools(timeout, charter, authority, false, standing)
 }
 
 fn offered_tools(
@@ -237,6 +246,7 @@ fn offered_tools(
     charter: tasks::Tools,
     authority: tasks::Tools,
     full: bool,
+    standing: bool,
 ) -> Box<[run::HostTool]> {
     let asking = engine::asking(charter);
     let plan = authority.0 & jig_domain_core::ToolFamilies::JIG.control.0 != 0;
@@ -248,24 +258,48 @@ fn offered_tools(
         if !full && !spec.offer.allows(charter, authority) {
             continue;
         }
-        tools.push(declaration(spec, timeout, plan)).expect("fixed tool list");
+        tools.push(declaration(spec, timeout, plan, standing)).expect("fixed tool list");
     }
     if asking && !full && ASK_PROPOSE_SETTINGS.offer.allows(charter, authority) {
-        tools.push(declaration(ASK_PROPOSE_SETTINGS, timeout, false)).expect("fixed tool list");
+        tools.push(declaration(ASK_PROPOSE_SETTINGS, timeout, false, standing)).expect("fixed tool list");
     }
     tools.into_boxed()
 }
 
-pub(crate) fn declaration(spec: Spec, timeout: Duration, plan: bool) -> run::HostTool {
+pub(crate) fn declaration(spec: Spec, timeout: Duration, plan: bool, standing: bool) -> run::HostTool {
     let spec = if plan && spec.name == b"change" { PLAN_CHANGE } else { spec };
     run::HostTool {
         reserve: false,
         name: bytes::copy_of(spec.name),
         description: bytes::copy_of(spec.description),
-        schema: bytes::copy_of(spec.schema),
+        schema: declared_schema(&spec, plan, standing),
         effect: spec.effect,
         timeout,
     }
+}
+
+fn declared_schema(spec: &Spec, plan: bool, standing: bool) -> Box<[u8]> {
+    if !standing && spec.name == b"goal" {
+        return bytes::copy_of(GOAL_NON_STANDING);
+    }
+    if standing || spec.name != b"change" {
+        return bytes::copy_of(spec.schema);
+    }
+    // The role-only properties lead the single-change projection. A plan's
+    // compact projection names them only in its reference pointer.
+    let (first, after) = if plan {
+        let names = b"way, ci, up_to_date, approvals (role only); ";
+        let first = bytes::find(spec.schema, names).expect("plan names the role's members");
+        (first, first.checked_add(names.len()).expect("bounded schema"))
+    } else {
+        let first = bytes::find(spec.schema, b"\"way\":").expect("role start properties");
+        let after = bytes::find(spec.schema, b"\"recipe\":").expect("recipe follows the role start properties");
+        (first, after)
+    };
+    bytes::concat(&[
+        spec.schema.get(..first).expect("schema before the role's members"),
+        spec.schema.get(after..).expect("schema after the role's members"),
+    ])
 }
 
 /// Decode an attested Smith host call under one activation-qualified name.
@@ -367,6 +401,7 @@ pub fn call_in(
             engine::Tool::Goal {
                 words,
                 recipe: recipe(&value)?,
+                work: role_work(&value)?,
                 advisor: optional_bool(&value, b"advisor", false)?,
                 agree: optional_bool(&value, b"agree", false)?,
             }
@@ -624,6 +659,10 @@ fn change_batch_options(value: &Value) -> Result<(), Problem> {
     for member in [
         b"repository".as_slice(),
         b"recipe",
+        b"way",
+        b"ci",
+        b"up_to_date",
+        b"approvals",
         b"name",
         b"landing",
         b"branch",
@@ -775,6 +814,7 @@ fn change(value: &Value, models: &[engine::Model]) -> Result<engine::ChangeCall,
     Ok(engine::ChangeCall {
         words,
         recipe: recipe(value)?,
+        work: role_work(value)?,
         repository,
         name,
         landing,
@@ -790,12 +830,67 @@ fn change(value: &Value, models: &[engine::Model]) -> Result<engine::ChangeCall,
 }
 
 fn recipe(value: &Value) -> Result<Option<Box<[u8]>>, Problem> {
-    let Some(value) = value.field(b"recipe")? else { return Ok(None) };
-    let name = value.text(b"recipe")?;
+    optional_name(value, b"recipe")
+}
+
+fn optional_name(value: &Value, field: &'static [u8]) -> Result<Option<Box<[u8]>>, Problem> {
+    let Some(value) = value.field(field)? else { return Ok(None) };
+    let name = value.text(field)?;
     if !jig_domain_people::settings::is_name(&name) {
-        return Err(Problem::Range(b"recipe"));
+        return Err(Problem::Range(field));
     }
     Ok(Some(name))
+}
+
+fn role_work(value: &Value) -> Result<engine::RoleWork, Problem> {
+    let approvals = match value.field(b"approvals")? {
+        Some(value) => Some(approvals(value)?),
+        None => None,
+    };
+    Ok(engine::RoleWork {
+        way: optional_name(value, b"way")?,
+        ci: named_bool(value, b"ci")?,
+        up_to_date: named_bool(value, b"up_to_date")?,
+        approvals,
+    })
+}
+
+fn named_bool(value: &Value, field: &'static [u8]) -> Result<Option<bool>, Problem> {
+    match value.field(field)? {
+        Some(value) => Ok(Some(value.boolean(field)?)),
+        None => Ok(None),
+    }
+}
+
+fn approvals(value: &Value) -> Result<Box<[engine::WorkApproval]>, Problem> {
+    let rows = value.array(b"approvals")?;
+    if rows.len() > 4 {
+        return Err(Problem::Range(b"approvals"));
+    }
+    let mut approvals: List<engine::WorkApproval> = List::with_capacity(4);
+    for row in rows {
+        let role = row.required(b"role")?;
+        let role = match role {
+            Value::String(name) if name.as_ref() == b"owner" => 0,
+            Value::String(_) => return Err(Problem::Range(b"role")),
+            Value::Number(_) | Value::Object(_) | Value::Array(_) | Value::Boolean(_) | Value::Null => {
+                role.small(b"role")?
+            }
+        };
+        let people = row.required(b"people")?.small(b"people")?;
+        if !(1..=16).contains(&people) {
+            return Err(Problem::Range(b"people"));
+        }
+        for approval in approvals.as_slice() {
+            if approval.role == role {
+                return Err(Problem::Range(b"approvals"));
+            }
+        }
+        approvals
+            .push(engine::WorkApproval { role, people, freshness: engine::WorkFreshness::Clean })
+            .expect("at most four approvals");
+    }
+    Ok(approvals.into_boxed())
 }
 
 fn change_producer(value: Option<&Value>) -> Result<Option<u32>, Problem> {

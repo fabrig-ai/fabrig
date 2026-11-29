@@ -85,6 +85,7 @@ fn configuration(limits: &core::Limits) -> core::Config {
         seed: 31,
         build: "test-build".into(),
         workers_in_process: false,
+        own_worker: None,
         hub_turns: 2,
         owners: Box::new([]),
         grants: Box::new([]),

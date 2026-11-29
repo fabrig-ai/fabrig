@@ -471,6 +471,65 @@ fn a_review_never_starts_with_a_cut_pull_identity() {
     assert!(super::review_words(&change_row(None), 1, &SHA1, &parameters, bound).is_none());
 }
 
+fn lensed_review() -> (super::forge::ChangeRow, u64) {
+    use super::forge::change_way::{ChangeWay, WayCharter, WayGate, WayRequirements, way_gate, way_gate_number};
+    use super::forge_change::Freshness;
+    let mut row = change_row(Some(42));
+    row.change.last_head = Some(SHA1);
+    let gate = WayGate {
+        name: b"review".as_slice().into(),
+        defaults: false,
+        charter: WayCharter::Deployment(row.review_charter),
+        path_only: false,
+        blocking: true,
+        freshness: Freshness::Exact,
+        lens: Some(b"data safety".as_slice().into()),
+        llm: None,
+    };
+    let number = way_gate_number(0);
+    row.change.gates = Box::new([way_gate(number, &gate)]);
+    row.way_policy = Some(Box::new(ChangeWay {
+        producer: None,
+        landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
+        gates: Box::new([gate]),
+        rules: Box::new([]),
+    }));
+    (row, number)
+}
+
+#[test]
+fn a_lensed_review_names_its_lens_between_the_head_and_verdict() {
+    let (mut row, number) = lensed_review();
+    let identity = b"Review this change at the named head\nPull request: #42\nBranch: temper/7\nBase: main\nHead: abcdef0123456789abcdef0123456789abcdef01\n";
+    let lens = b"Judge it by this lens: data safety\n";
+    let required = word_parts(&[identity, lens]);
+    let words = super::review_words(&row, number, &SHA1, &[], 512).unwrap();
+    assert!(words.strip_prefix(&*required).unwrap().starts_with(b"Verdict 1 approves"));
+    let bound = u32::try_from(required.len()).unwrap();
+    assert_eq!(super::review_words(&row, number, &SHA1, &[], bound).unwrap(), required);
+    assert!(super::review_words(&row, number, &SHA1, &[], bound - 1).is_none());
+
+    let floor = super::review_words(&row, 1, &SHA1, &[], 512).unwrap();
+    assert!(floor.strip_prefix(identity).unwrap().starts_with(b"Verdict 1 approves"));
+    row.way_policy.as_mut().unwrap().gates[0].lens = None;
+    assert_eq!(super::review_words(&row, number, &SHA1, &[], 512).unwrap(), floor);
+}
+
+#[test]
+fn a_lensed_reviews_repair_opens_with_its_lens() {
+    let (mut row, number) = lensed_review();
+    let why = super::forge_change::Repair::Gate(number);
+    assert_repair_instruction(
+        &super::repair_words(&row, why, None, &[], 512).unwrap(),
+        b"Repair gate 4294967296 (review by its lens: data safety) at abcdef012345: changes requested\nRepair the requested gate changes",
+    );
+    row.way_policy.as_mut().unwrap().gates[0].lens = None;
+    assert_repair_instruction(
+        &super::repair_words(&row, why, None, &[], 512).unwrap(),
+        b"Repair gate 4294967296 (review) at abcdef012345: changes requested\nRepair the requested gate changes",
+    );
+}
+
 #[test]
 fn a_blamed_landing_repairs_words_keep_the_boundary_before_the_bounded_list() {
     use super::forge_change::{Below, Landed, Repair};

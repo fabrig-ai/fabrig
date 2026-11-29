@@ -1345,6 +1345,7 @@ dependencies = [
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
+ "jig-domain-link",
  "jig-domain-notes",
  "jig-domain-people",
  "jig-domain-tasks",
@@ -1536,19 +1537,6 @@ name = "jig-domain-host"
 version = "0.0.0"
 dependencies = [
  "jig-domain-link",
- "skein-lib",
-]
-
-[[package]]
-name = "jig-domain-hub-link"
-version = "0.0.0"
-dependencies = [
- "jig-domain-authority",
- "jig-domain-core-vocabulary",
- "jig-domain-fleet",
- "jig-domain-host",
- "jig-domain-link",
- "jig-domain-tasks",
  "skein-lib",
 ]
 
@@ -1830,8 +1818,6 @@ dependencies = [
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
- "jig-domain-host",
- "jig-domain-hub-link",
  "jig-domain-link",
  "jig-domain-notes",
  "jig-domain-people",
@@ -1842,7 +1828,6 @@ dependencies = [
  "jig-ops-domain-observability",
  "jig-ops-protocol-observability",
  "jig-protocol-charter",
- "jig-protocol-config",
  "jig-protocol-tools",
  "jig-test-domain",
  "jig-test-profile",
@@ -2512,6 +2497,7 @@ name = "jig-test-connector"
 version = "0.0.0"
 dependencies = [
  "jig-domain-contract",
+ "jig-domain-link",
  "skein-lib",
 ]
 
@@ -2551,7 +2537,6 @@ dependencies = [
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-host",
- "jig-domain-hub-link",
  "jig-domain-link",
  "jig-domain-notes",
  "jig-domain-people",
@@ -2560,7 +2545,7 @@ dependencies = [
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-store",
- "jig-protocol-tools",
+ "jig-protocol-store-records",
  "jig-test-connector",
  "jig-test-connector-kit",
  "skein-lib",
@@ -2759,10 +2744,8 @@ dependencies = [
 name = "jig-worker-link-world"
 version = "0.0.0"
 dependencies = [
- "jig-domain-core-vocabulary",
  "jig-domain-fleet",
  "jig-domain-host",
- "jig-domain-hub-link",
  "jig-domain-link",
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
@@ -6437,6 +6420,7 @@ dependencies = [
  "temper-docs",
  "temper-fixtures",
  "temper-protocol-reaches",
+ "temper-protocol-ways",
  "temper-settings-form",
  "temper-test-env",
 ]
@@ -6739,6 +6723,7 @@ name = "temper-codecs-world"
 version = "0.0.0"
 dependencies = [
  "jig-client-protocol-wire",
+ "jig-domain-tasks",
  "jig-protocol-config",
  "jig-protocol-store",
  "sha2",
@@ -6877,7 +6862,6 @@ dependencies = [
  "jig-domain-core-vocabulary",
  "jig-domain-fleet",
  "jig-domain-host",
- "jig-domain-hub-link",
  "jig-domain-link",
  "jig-domain-notes",
  "jig-domain-people",
@@ -6920,6 +6904,7 @@ dependencies = [
  "temper-protocol-brief",
  "temper-protocol-reaches",
  "temper-protocol-temper-dir",
+ "temper-protocol-ways",
  "temper-protocol-worker-wire",
 ]
 
@@ -6933,7 +6918,6 @@ dependencies = [
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-host",
- "jig-domain-hub-link",
  "jig-domain-link",
  "jig-domain-people",
  "jig-domain-tasks",
@@ -7138,6 +7122,7 @@ dependencies = [
  "temper-engine-domain-store",
  "temper-engine-forge-world",
  "temper-protocol-member-message",
+ "temper-protocol-ways",
  "temper-protocol-worker-wire",
 ]
 
@@ -7156,11 +7141,13 @@ dependencies = [
  "jig-domain-core-vocabulary",
  "jig-domain-people",
  "jig-domain-tasks",
+ "jig-test-profile",
  "skein-lib",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-vocabulary",
  "temper-protocol-reaches",
  "temper-protocol-temper-dir",
+ "temper-protocol-ways",
 ]
 
 [[package]]

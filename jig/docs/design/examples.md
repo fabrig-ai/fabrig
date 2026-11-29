@@ -163,7 +163,9 @@ jig-ops-domain                    the engine's root
 ├── core                          jig's core
 ├── observability                 jig-ops-domain-observability
 ├── infrastructure                jig-ops-domain-infrastructure
-├── calendar                      the deployment's funding periods (protocol/configuration.md, section 5)
+└── calendar                      the deployment's funding periods (protocol/configuration.md, section 5)
+
+jig-ops-engine-slots              the engine's own slots, a worker in its process (domain/hosts/README.md, 3)
 ├── host                          jig-domain-host: hosted runs on the engine's slots (domain/hosts/hub.md)
 └── agent                         smith-inline-agent: smith's domains, one per run in flight (domain/hosts/README.md, 5.2)
 ```
@@ -172,8 +174,10 @@ jig-ops-domain                    the engine's root
   output goes into the journal.
 - **It routes, and nothing else:**
   - between the core and each connector, in their vocabularies;
-  - between the core and jig's host, which hosts the agents, and
-    between the host and its agent, `smith-inline-agent`, with the same
+  - between the engine's hosts' port and its protocol layer, by one
+    peer, its own slots' worker reaching it over its link as every
+    worker does (`domain/root.md`, section 5); that worker's root routes
+    between its host and its agent, `smith-inline-agent`, with the same
     functions a worker's root uses between its host and smith's host
     domain;
   - the verdicts the core asks of observability on infrastructure's

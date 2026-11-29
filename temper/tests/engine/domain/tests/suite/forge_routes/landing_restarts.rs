@@ -302,6 +302,10 @@ pub(crate) fn marked_prepare() -> (World, u64, u64) {
                 child.open_attempt
             );
             assert!(world.jobs.is_empty(), "no prepare assigned");
+            // The mark and child above are durable. Drain the remaining
+            // terminals without making the child's credential usable.
+            world.drain_cut();
+            assert!(world.jobs.is_empty(), "the credential still fences assignment");
             assert!(world.store.pending.is_empty(), "marks committed");
             assert!(world.pending.is_empty(), "no outstanding forge submissions at the cut");
             return (world, change, landing);
@@ -1087,7 +1091,9 @@ fn a_restart_repeats_a_taskless_turns_unfinished_readback() {
     let (mut world, changes) = ready_unmade_pair(Some(Tier::default()));
     let prefixes = seed_taskless_turn(&mut world, &changes, ReadbackTip::Descendant);
     pause_taskless_turn_readback(&mut world, changes[0].repository);
-    // Discard the first process's held calls, not its durable store.
+    // Finish ordinary journal answers while the targeted reads are still held,
+    // then discard the first process's held calls, not its durable store.
+    world.drain_cut();
     pause_taskless_turn_readback(&mut world, changes[0].repository);
     resume_taskless_turn_readback(&mut world);
     expect_taskless_turn_landed(&mut world, &changes, prefixes);

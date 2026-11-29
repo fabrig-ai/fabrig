@@ -290,21 +290,6 @@ pub(crate) fn allows_models(endpoints: &[crate::EndpointBound], models: &[ModelN
 pub const CATALOGUE_MODELS: u32 = 64;
 pub const CATALOGUE_NAME_BYTES: u32 = 4096;
 
-pub(crate) fn empty_evidence() -> Bounds {
-    Bounds {
-        program_endpoints: Box::new([]),
-        endpoints: Box::new([]),
-        turns: 0,
-        spend: 0,
-        time: Duration::ZERO,
-        waiting: Duration::ZERO,
-        checks: Duration::ZERO,
-        message_bytes: 0,
-        inbox: 0,
-        unacknowledged: 0,
-        reply_bytes: None,
-    }
-}
 pub(crate) fn evidence(bounds: &Bounds) -> Bounds {
     assert!(bounds.endpoints.len() <= skein_lib::length::usize_of(CATALOGUE_MODELS), "bounded endpoint evidence");
     bounds.clone()

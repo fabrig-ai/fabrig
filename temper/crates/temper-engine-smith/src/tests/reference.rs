@@ -121,7 +121,8 @@ fn each_offered_line_agrees_with_the_runs_declarations() {
                 | if bits & 2 != 0 { families.message.0 } else { 0 }
                 | if bits & 4 != 0 { families.settings } else { 0 }
                 | if bits & 8 != 0 { families.ask.0 } else { 0 };
-            let offered = crate::calls::tools_for(skein_lib::Duration::from_secs(1), Tools(charter), Tools(authority));
+            let offered =
+                crate::calls::tools_for(skein_lib::Duration::from_secs(1), Tools(charter), Tools(authority), false);
             let asking = temper_engine_domain::asking(Tools(charter));
             for spec in &SPECS {
                 let name = core::str::from_utf8(spec.name).expect("tool UTF-8");

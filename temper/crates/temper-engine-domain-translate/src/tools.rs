@@ -153,6 +153,7 @@ pub enum Tool {
     Goal {
         words: Box<[u8]>,
         recipe: Option<Box<[u8]>>,
+        work: RoleWork,
         advisor: bool,
         agree: bool,
     },
@@ -281,11 +282,28 @@ pub enum FindingCall {
     },
 }
 
+/// Members that only a standing role may name, at the start of its own way's work.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RoleWork {
+    pub way: Option<Box<[u8]>>,
+    pub ci: Option<bool>,
+    pub up_to_date: Option<bool>,
+    pub approvals: Option<Box<[temper_protocol_ways::Approval]>>,
+}
+
+#[expect(clippy::derivable_impls, reason = "the Default derive is banned; no work members are named by default")]
+impl Default for RoleWork {
+    fn default() -> Self {
+        Self { way: None, ci: None, up_to_date: None, approvals: None }
+    }
+}
+
 /// One change of a `change` call (domain/agent/tools-change.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCall {
     pub words: Box<[u8]>,
     pub recipe: Option<Box<[u8]>>,
+    pub work: RoleWork,
     pub repository: Option<Box<[u8]>>,
     pub name: Option<Box<[u8]>>,
     pub landing: Option<ChangeLanding>,
@@ -296,7 +314,7 @@ pub struct ChangeCall {
     pub repairs: Option<skein_forge::api::Commit>,
     pub producer: Option<u32>,
     pub llm: ChangeLlm,
-    /// A standing role may not name this member, even with an empty object.
+    /// An empty object still names this member for grant checks.
     pub llm_present: bool,
 }
 
@@ -320,6 +338,7 @@ impl ChangeCall {
         Self {
             words,
             recipe: None,
+            work: RoleWork::default(),
             repository,
             name: None,
             landing: None,

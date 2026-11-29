@@ -157,10 +157,10 @@ again when a run leaves one undecided only as 6 says.
   run's start carries the messages waiting in its task's inbox that the
   run is offered (6), each whole, oldest first, as many as the run's
   inbox takes (smith's `protocol/limits.md`, 2.3); a person's words are
-  never cut. The rest wait in the inbox, in order, and those it is offered
-  are relayed as the run reads, as what its policy lets through while it
-  runs is, never more relayed and unread than the run's inbox takes
-  (../engine/executors.md, 1 and 4).
+  never cut. With `tasks.run_inbox` offers still unread, the next word
+  the run is offered waits in the task's inbox, in order, until a turn
+  commits a read that frees room for relay or the run ends, leaving it
+  for a later run (../engine/executors.md, 1 and 4).
 - **Entries are read as messages are.** A proposal or an escalation
   waiting for a task shows in its inbox as an entry (`proposals.md`), relayed
   and read in order with its messages, and taking none of their room.

@@ -524,17 +524,16 @@ fn check_run() {
     let scratch = support::Scratch::startup("fake-check-run");
     let directory = scratch.path();
     let binary = skein_scratch::paths::binary("temper-box");
-    let (agent, _) = support::configuration::documents(directory, binary.to_str().expect("a UTF-8 binary path"));
     support::write_private(&directory.join("root.der"), skein_tls_kit::pki::ROOT);
     let data = directory.join("data");
     fs::create_dir(&data).expect("fixture data");
     let mut value = support::configuration::check_document(directory);
-    temper_agent_fixtures::apply(&mut value, &data, &serde_json::from_slice(&agent).expect("agent JSON"));
-    support::write_file(
-        &directory.join(temper_config_shell::FILE),
-        &support::configuration::file(),
-        temper_config_shell::Shape::Standalone,
-    );
+    let (agent, _) = support::configuration::documents(&data, binary.to_str().expect("a UTF-8 binary path"));
+    let mut agent: serde_json::Value = serde_json::from_slice(&agent).expect("agent JSON");
+    agent["endpoints"][0]["trust_der"] = serde_json::json!(directory.join("root.der"));
+    let file = support::configuration::file();
+    temper_agent_fixtures::apply(&mut value, &data, &agent, &file.programs);
+    support::write_file(&directory.join(temper_config_shell::FILE), &file, temper_config_shell::Shape::Standalone);
     let observations = directory.join("observations");
     fs::write(&observations, b"{\"observations_lost\":0}\n").expect("checkpoint");
     let store = directory.join("copy");

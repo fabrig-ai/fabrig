@@ -495,7 +495,10 @@ worst case (../engine/README.md, section 7):
   bound may grow without moving what the store can hold of a verdict;
 - messages and bytes per inbox, and a message's bytes, within what a run
   reads (`messages.md`, 2);
-- subscriptions, references, holds and saved resources per task;
+- subscriptions, references, holds and saved resources per task; an
+  `introduce` that needs a new place past `tasks.references` is refused
+  `Busy`, with cause `References` and the bound. A move that needs such
+  a place for the former parent or child is refused `Reference`;
 - waiters per resource's queue, and how long a task may wait for holds;
 - the tasks a circle of waits names, in a refusal or a hold (`holds.md`, 7), and
   those a change of settings refused as full names (../engine/settings.md, 2);
@@ -506,10 +509,13 @@ worst case (../engine/README.md, section 7):
   of an agent task idle with delegates still live, but a standing one
   (`standing.md`, section 2);
 - a grace's span: the longest grace a cancel may give;
-- placed holds per project and per party, live at once, and the
-  exemptions one holds (`lifecycle-holds.md`, 2), which a start refuses past the live
-  tasks: a profile that shrinks its live tasks shrinks the exemption
-  bound it inherits.
+- placed holds, live at once: a placement past `tasks.placed_holds`,
+  `tasks.project_placed_holds` or `tasks.party_placed_holds` is refused
+  `Busy`, with the cause and bound it reached. A release that needs an
+  exemption past `tasks.exemptions` is refused `Busy` with cause
+  `Exemptions` and the bound (`lifecycle-holds.md`, 2). A start refuses
+  an exemption bound past the live tasks: a profile that shrinks its live
+  tasks shrinks the exemption bound it inherits.
 
 A live task is never evicted: when the deployment is full, new batches
 are refused, and the creator hears why.

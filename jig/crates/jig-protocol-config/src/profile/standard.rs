@@ -424,16 +424,17 @@ const JOURNAL: super::JournalSizes = super::JournalSizes { commits: 3, writes: 1
 // The map's budget is the core's fill mark, 1 GiB: a project of fabrig's scale fills a team's
 // 256 MiB, since its tasks keep every milestone in the map, and past its budget the map refuses
 // every commit that grows it, before the fill mark refuses new party work.
+// The snapshot ceiling bounds crash replay independently of commit sizing (jig/docs/design/protocol/store/README.md, 8).
 const STORE_KV: skein_kv::Limits = skein_kv::Limits {
     value: 103_649_540,
     ops: 455_024,
     // 1 GiB values + 455,024 operations * (2,079 key + 9 framing) + 26 frame bytes.
     commit: 2_023_831_962,
-    // Three queued commits; segment holds two, snapshot follows one.
+    // Three queued commits; segment holds two.
     queued_bytes: 6_071_495_886,
     budget: CORE.fill_mark,
     segment: 4_047_663_924,
-    snapshot_after: 2_023_831_962,
+    snapshot_after: 16_777_216,
     chunk: 103_651_639,
     page: skein_kv::Page { rows: 2, bytes: 103_651_619 },
     record: 103_389_955,

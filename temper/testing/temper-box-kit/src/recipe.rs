@@ -111,10 +111,10 @@ fn compose(
     if let Some(owned) = owned {
         let for_forge = crate::forgejo::configuration(owned, &mut configuration, agent.clone());
         providers = providers::take(&mut configuration).unwrap_or(providers);
-        providers = temper_agent_fixtures::compose_setting(&mut configuration, &for_forge, &providers).providers;
+        providers = temper_agent_fixtures::compose_setting(&mut configuration, &for_forge, &providers, root).providers;
     }
     providers = providers::take(&mut configuration).unwrap_or(providers);
-    let setting = temper_agent_fixtures::compose_setting(&mut configuration, &agent, &providers);
+    let setting = temper_agent_fixtures::compose_setting(&mut configuration, &agent, &providers, root);
     let composed = temper_agent_fixtures::with_figures(&configuration, &setting.figures, root, &setting.providers);
     turn_bounds::apply(&mut configuration, turn_bounds::turn_body(&composed));
 

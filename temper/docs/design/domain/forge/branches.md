@@ -121,8 +121,11 @@ own, never a change's:
   choice is made with the goal.
 - **Held by its goal for its whole life,** an exclusive hold that
   refuses, and made at the tip of the home's landing branch, the one its
-  adoption names (`adoption.md`, 12), as the hold is taken, as the taking's effect. A making that fails for good holds the
-  goal, its words naming the branch and what the forge answered.
+  adoption names (`adoption.md`, 12), as the hold is taken, as the
+  taking's effect. A new branch hold past `forge.holds` is refused,
+  naming the limit and
+  the configured and required counts. A making that fails for good holds
+  the goal, its words naming the branch and what the forge answered.
   A making waits for the outbox's room and never fails for it: with the
   outbox full (`forge.entries`), it holds nothing and polls nothing, as a
   read answered `Busy` waits for the client's room. Its reads, the

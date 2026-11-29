@@ -21,7 +21,7 @@ pub use temper_engine_domain_boundary::{
 pub use temper_engine_domain_boundary::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, DocumentAction,
     EscalationChoice, FindingCall, FindingToolAnswer, FollowCall, FollowToolAnswer, KindValue, MessageForm,
-    ProposalChoice, ProposedAction, RedCall, RedToolAnswer, RememberAction, Tool, asking, no_workspace,
+    ProposalChoice, ProposedAction, RedCall, RedToolAnswer, RememberAction, RoleWork, Tool, asking, no_workspace,
 };
 use temper_engine_domain_forge as forge;
 
@@ -32,6 +32,7 @@ pub(crate) enum Work {
     PartsFailed { waiter: Token },
     CheckResults { task: u64, attempt: u64, results: crate::wire::CheckResults },
     EngineResume(jig_domain_core::engine::Resume),
+    Engine(jig_domain_core::engine::In, Option<forge_route::job_history::Answer>),
     Decoded { to: ReplyTo, body: Call },
     ForgeRead { reply: ReplyTo, sign_in: u64, scope: people::ApplicationScope, query: ForgeRead },
     Core(jig_domain_core::Event),
@@ -50,7 +51,6 @@ pub(crate) enum Work {
     ProjectGoal(Box<jig_domain_core::ProjectionFeed>),
     GoalSubscribe(forge::Subscriber),
     AgreedGoal(Box<GoalWords>),
-    Activate { context: Box<tasks::RunContext>, ready: bool },
     CloserReportReady { task: u64 },
     ChangeFromLoaded { task: u64, row: Option<Box<jig_domain_tasks::TaskRecord>> },
 }
@@ -60,37 +60,6 @@ pub(crate) struct BriefConnector {
     pub(crate) task: u64,
     pub(crate) kind: u16,
     pub(crate) gatherable: bool,
-}
-
-/// Preparation waits for the goal branch before its brief and workspace
-/// (temper/docs/design/domain/forge/branches.md, 3).
-#[derive(Hash, Debug)]
-pub(crate) enum WorkspacePreparation {
-    Ready(PreparedWorkspace),
-    Brief(Box<jig_domain_contract::parts::Preparation>),
-    Workspace { attempt: u64, context: Box<jig_domain_tasks::RunContext> },
-}
-
-impl WorkspacePreparation {
-    pub(crate) fn prepared(&self) -> &PreparedWorkspace {
-        match self {
-            Self::Ready(prepared) => prepared,
-            Self::Brief(_) | Self::Workspace { .. } => unreachable!("the workspace was answered before claiming"),
-        }
-    }
-
-    pub(crate) fn into_prepared(self) -> PreparedWorkspace {
-        match self {
-            Self::Ready(prepared) => prepared,
-            Self::Brief(_) | Self::Workspace { .. } => unreachable!("the workspace was answered before claiming"),
-        }
-    }
-}
-
-#[derive(Hash, Debug)]
-pub(crate) struct PreparedWorkspace {
-    pub(crate) workspace: forge_route::RunWorkspace,
-    pub(crate) claim_names: Box<[forge::Name]>,
 }
 
 /// A claimed job's workspace items, kept for every offer of its attempt: a
@@ -105,8 +74,6 @@ pub(crate) struct JobWorkspace {
     pub(crate) offered: bool,
 }
 
-pub(crate) use jig_domain_hub_link::Payload;
-
 /// Temper's connector parts beside the link's prepared assignment
 /// (temper/docs/design/domain/root-translation.md, 2.1).
 #[derive(Hash, Debug)]
@@ -116,6 +83,7 @@ pub(crate) struct AssignmentParts {
     pub workstream: u64,
     pub workspace: ForgeWorkspace,
     pub answered: Box<[crate::CallRecord]>,
+    pub transcript_bytes: u64,
 }
 
 #[derive(Hash, Debug)]

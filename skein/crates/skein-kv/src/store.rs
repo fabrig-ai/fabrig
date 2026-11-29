@@ -199,6 +199,7 @@ struct Dir {
     root: Fd,
     serving: Serving,
     close_owner: Option<Token>,
+    snapshot_ask: Option<SnapshotAsk>,
     #[expect(
         clippy::disallowed_types,
         reason = "segment names hold the bounded directory listing plus logs since the snapshot's start"
@@ -207,6 +208,13 @@ struct Dir {
     compaction: Compaction,
     log_bytes: u64,
     snapshot_start: Option<u64>,
+}
+
+/// One requested snapshot and the commit it must cover (skein/docs/design/data/kv.md, 5).
+#[derive(Debug)]
+struct SnapshotAsk {
+    owner: Token,
+    last: u64,
 }
 
 /// Who hears when the store serves (skein/docs/design/data/kv.md, 2).
@@ -234,10 +242,31 @@ impl Dir {
             root,
             serving: Serving::Opening { owner },
             close_owner: None,
+            snapshot_ask: None,
             segments: Vec::new(),
             compaction: Compaction::Idle,
             log_bytes: 0,
             snapshot_start: None,
+        }
+    }
+
+    fn answer_snapshot(&mut self, above: &mut Queue<Event>) {
+        if !self.compaction.is_idle() {
+            return;
+        }
+        let Some(ask) = &self.snapshot_ask else { return };
+        if self.snapshot_start.unwrap_or(0) > ask.last {
+            // The replacement and old-segment cleanup are both complete.
+            above.push(Event::Snapshotted { owner: ask.owner });
+            self.snapshot_ask = None;
+        } else if self.close_owner.is_some() {
+            self.fail_snapshot(above);
+        }
+    }
+
+    fn fail_snapshot(&mut self, above: &mut Queue<Event>) {
+        if let Some(SnapshotAsk { owner, last }) = self.snapshot_ask.take() {
+            above.push(Event::Failed { owner, number: last });
         }
     }
 
@@ -823,6 +852,7 @@ pub fn down(
                 state
             }
         }
+        Request::Snapshot { owner } => snapshot_requested(store, state, owner, &mut step),
         Request::Close { owner } => match state {
             State::Closed => {
                 step.above.push(Event::Refused { owner, refusal: Refusal::Unavailable });
@@ -837,6 +867,28 @@ pub fn down(
             State::Open { dir, phase } => close_requested(store, dir, phase, owner, &mut step),
         },
     };
+}
+
+fn snapshot_requested(store: &mut Store, state: State, owner: Token, step: &mut Step<'_>) -> State {
+    match state {
+        State::Open { mut dir, phase }
+            if available(&dir, &phase) && dir.close_owner.is_none() && dir.snapshot_ask.is_none() =>
+        {
+            if dir.compaction.is_idle() && dir.log_bytes == 0 {
+                step.above.push(Event::Snapshotted { owner });
+                return dir.at(phase);
+            }
+            dir.snapshot_ask = Some(SnapshotAsk { owner, last: store.last });
+            match phase.ready() {
+                Some(log) => follow_ready(store, dir, log, step),
+                None => dir.at(phase),
+            }
+        }
+        state @ (State::Open { .. } | State::Closed | State::Memory) => {
+            step.above.push(Event::Refused { owner, refusal: Refusal::Unavailable });
+            state
+        }
+    }
 }
 
 fn hold_requested(store: &mut Store, state: State, owner: Token, step: &mut Step<'_>) -> State {
@@ -1466,7 +1518,8 @@ fn batch_synced(
     follow_ready(store, dir, log, step)
 }
 
-fn follow_ready(store: &mut Store, dir: Dir, log: Log, step: &mut Step<'_>) -> State {
+fn follow_ready(store: &mut Store, mut dir: Dir, log: Log, step: &mut Step<'_>) -> State {
+    dir.answer_snapshot(step.above);
     place_hold(store, &dir, Some(log), false, step.above);
     if !store.hold.placed() && dir.compaction.is_idle() && !store.held_drops.is_empty() {
         let mut drops = Queue::uncapped();
@@ -1486,6 +1539,8 @@ fn follow_ready(store: &mut Store, dir: Dir, log: Log, step: &mut Step<'_>) -> S
     } else if !store.drops.is_empty() && store.held_drops.is_empty() {
         let drops = mem::replace(&mut store.drops, Queue::uncapped());
         start_payload(store, dir, payload::Task::drops(drops), Resume::Ready { log }, step)
+    } else if dir.compaction.is_idle() && dir.snapshot_ask.is_some() {
+        compaction::start(store.last, dir, log, step.below)
     } else if !store.queue.is_empty() {
         store.start_batch(dir, log, &step.env.limits, step.below)
     } else if dir.close_owner.is_some() && dir.compaction.is_idle() && store.held_drops.is_empty() {
@@ -1526,6 +1581,7 @@ fn commits_failed(
 ) -> State {
     store.repair = Repair::Required;
     store.end_hold(step.above);
+    dir.fail_snapshot(step.above);
     dir.serving = match dir.serving {
         Serving::Yes | Serving::Recovering => Serving::Recovering,
         state @ Serving::Opening { .. } => state,
@@ -1564,6 +1620,7 @@ fn announce_recovered(dir: &mut Dir, last: u64, above: &mut Queue<Event>) {
 
 fn open_failed(store: &mut Store, mut dir: Dir, failure: Failure, step: &mut Step<'_>) -> State {
     store.end_hold(step.above);
+    dir.fail_snapshot(step.above);
     if let Some(file) = mem::replace(&mut dir.compaction, Compaction::Idle).file() {
         return open_failed_file(store, dir, file, failure, step);
     }

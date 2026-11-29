@@ -110,27 +110,24 @@ pub(crate) fn proposal(
                     {
                         core.party_hold_admit(party, hold)?;
                     }
-                    if let Err(problem) = core.check_proposal_recipes(limits, task, &row.action) {
+                    let creator = if row.as_holder { tasks::Party::Person(party) } else { tasks::Party::Task(task) };
+                    if let Err(problem) = core.check_proposal_recipes(limits, creator, &row.action) {
                         return Err(if problem.why == tasks::Refusal::Executor {
                             people::Refusal::NotOffered
                         } else {
                             people::Refusal::Recipe { words: problem.words() }
                         });
                     }
-                    let action = match core.proposal_action_for_check(limits, task, &row.action, decision) {
+                    let role = role.expect("standing found role");
+                    let given = core.resolve_proposal_budget(&row.action, row.as_holder, party, role)?;
+                    let action = match core.proposal_action_for_check(limits, creator, &row.action, decision, given) {
                         Ok(action) => action,
                         Err(tasks::Refusal::Executor) => return Err(people::Refusal::NotOffered),
                         Err(_) => {
                             return Err(people::Refusal::Authority { proposable: None, lacking: people::Lack::Shape });
                         }
                     };
-                    core.proposal_person_admit(
-                        party,
-                        row.project,
-                        role.expect("standing found role"),
-                        action,
-                        limits.tasks.tree_tasks,
-                    )
+                    core.proposal_person_admit(party, row.project, role, action, limits.tasks.tree_tasks)
                 }
                 Some(Decision::Reject) => Ok(()),
                 Some(Decision::PassUp) if crate::admission::proposals::placed_release(&row.action) => {

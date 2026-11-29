@@ -725,6 +725,16 @@ impl jig::render::Parts for Parts {
     fn phrasebook(&self, text: u32) -> skein_ui::phrases::Phrasebook {
         temper_client_domain_forge::words::phrasebook(text)
     }
+    fn role_grant_words(
+        &self,
+        text: jig_client::contract::Text,
+        ways: &[jig::call::Value],
+        may_set: &[jig::call::Value],
+        may_tighten: &[jig::call::Value],
+        words_limit: u32,
+    ) -> Result<jig_client::contract::Text, runner::acts::Failed> {
+        crate::role_grant::words(text, ways, may_set, may_tighten, words_limit)
+    }
     fn release_again_refusal(&self, task: &jig_client::contract::Task) -> Option<&'static [u8]> {
         if task.chip.executor
             == (jig_client::contract::ChipExecutor::Procedure {
@@ -743,6 +753,9 @@ impl jig::render::Parts for Parts {
     fn wait_thing(&self, code: u32) -> Option<(&'static [u8], &'static [u8])> {
         let name = waits::thing_name(code)?;
         Some((name, if code == waits::THING_PULL { b" #" } else { b" " }))
+    }
+    fn wait_thing_is_wall(&self, code: u32) -> bool {
+        waits::thing_is_wall(code)
     }
     fn wait_thing_suffix(&self, code: u32) -> &'static [u8] {
         waits::thing_suffix(code)

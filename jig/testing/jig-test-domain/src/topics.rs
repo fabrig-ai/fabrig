@@ -15,8 +15,8 @@ pub(super) fn start(
     topic: u16,
     work: &mut Queue<Work>,
 ) {
-    let token = domain.hub_link.fresh();
-    domain.hub_link.keep_topic_call(token, (to, key, topic));
+    let token = domain.fresh();
+    domain.topic_calls.insert(token, (to, key, topic)).expect("uncapped topic continuations");
     work.push(Work::Connector { number, event: connector::Event::DescribeTopic { token, topic } });
 }
 
@@ -27,7 +27,7 @@ pub(super) fn described(
     resources: Option<Box<[effects::Effect]>>,
     work: &mut Queue<Work>,
 ) {
-    let Some((to, key, topic)) = domain.hub_link.take_topic_call(token) else { return };
+    let Some((to, key, topic)) = domain.topic_calls.remove(&token) else { return };
     if !domain.engine.core().current_proof(key.task, key.attempt) {
         return;
     }

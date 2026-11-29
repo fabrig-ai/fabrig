@@ -101,7 +101,7 @@ pub(super) fn start(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut
         || called.call.tool == rows::NEED_ASK_AT
     {
         let Some(me) = me(runner, client) else { return };
-        let ask = creation(&called.call, me, &env.limits);
+        let ask = creation(runner, &called.call, me, &env.limits);
         prepared(runner, client, env, called, ask, out);
         return;
     }
@@ -275,10 +275,10 @@ fn creation_names(call: &mut Call, me: &c::Me) -> Result<(), Failed> {
     }
     Ok(())
 }
-fn creation(call: &Call, me: &c::Me, limits: &Limits) -> Prepared {
+fn creation(runner: &Runner, call: &Call, me: &c::Me, limits: &Limits) -> Prepared {
     match call.tool {
         rows::GOAL_START_AT => goal::start(call, me, limits),
-        rows::ROLE_START_AT => role::start(call, me, limits),
+        rows::ROLE_START_AT => role::start(call, me, limits, runner.parts.expect("host vocabulary")),
         rows::MILESTONE_NEW_AT => milestone::new(call, me, limits),
         rows::NEED_ASK_AT => need::ask(call, me, limits),
         _ => chat(call, me, limits),

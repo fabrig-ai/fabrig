@@ -161,7 +161,7 @@ fn connect(core: &mut Core, limits: &Limits, channel: Token, endpoints: &[u32], 
         core,
         limits,
         fleet::Event::Hello {
-            worker: u32::from(channel == SECOND),
+            worker: if channel == fixtures::ENGINE { fixtures::OWN_POSITION } else { u32::from(channel == SECOND) },
             channel,
             hello: Hello {
                 fresh: false,
@@ -175,44 +175,87 @@ fn connect(core: &mut Core, limits: &Limits, channel: Token, endpoints: &[u32], 
             },
         },
     );
-    if channel != Token::new(0) {
+    if channel != fixtures::ENGINE {
         let logins: Box<[jig_domain_link::Login]> =
             if core.accounts.source(LOGIN).is_some() { Box::new([login(b"personal", state)]) } else { Box::new([]) };
         inventory(core, limits, channel, logins);
     }
 }
 fn prepare(core: &mut Core, limits: &Limits) -> (Box<RunCharter>, Box<[Grant]>) {
-    let (_, run, grants) = prepare_for(core, limits, TASK, 0);
-    (run, grants)
+    let (_, assignment, _) = prepare_for(core, limits, TASK, 0);
+    (assignment.run, assignment.grants)
 }
-fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) -> (u64, Box<RunCharter>, Box<[Grant]>) {
-    send_task(core, limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task });
-    core.contexts.insert(task, core.tasks.run_context(task).unwrap()).unwrap();
-    core.begin_transcript(task, 0, None);
-    super::briefs::plan_fixture(core, limits, task);
-    let attempt = core.workspace_flight(task).unwrap().1;
-    let out = watch_outputs(
-        core,
-        limits,
-        Event::WorkspacePrepared {
-            guide_limit,
+
+fn prepare_for(
+    core: &mut Core,
+    limits: &Limits,
+    task: u64,
+    guide_limit: u32,
+) -> (u64, Box<Assignment>, Box<[Request]>) {
+    use jig_domain_contract::{self as contract, parts};
+
+    let connector = super::briefs::SERVING;
+    let part = Token::new(10);
+    if guide_limit > 0 {
+        core.connector_recipients.plans.insert(connector).unwrap();
+    }
+    super::briefs::prepare(core, limits, task);
+    let attempt = *core.preparation_attempts.get(&task).unwrap();
+    let out = super::briefs::plan_fixture(core, limits, task);
+    let out = if guide_limit == 0 {
+        out
+    } else {
+        let plan = contract::Up::Parts(parts::Up::Planned {
             task,
-            attempt,
-            holds: Box::new([]),
-            writes: Some(Box::new([])),
-            credentials: Box::new([]),
-            workspace: None,
-        },
-    );
+            sections: Box::new([]),
+            workspace: parts::Workspace::Items(parts::Items {
+                token: part,
+                size: 0,
+                writes: Box::new([]),
+                holds: Box::new([]),
+                credentials: Box::new([]),
+                guide_limit,
+            }),
+        });
+        let planned = watch_connector_outputs(core, limits, connector, plan);
+        let mut asked = false;
+        for request in &planned {
+            if let Request::Ask {
+                connector: source,
+                ask:
+                    Ask::Connector(contract::Ask::Parts(parts::Ask::Claim { task: owner, attempt: issued, part: item })),
+            } = request
+            {
+                assert_eq!((*source, *owner, *issued, *item), (connector, task, attempt, part));
+                asked = true;
+            }
+        }
+        assert!(asked, "the workspace was offered for claim");
+        watch_connector_outputs(
+            core,
+            limits,
+            connector,
+            contract::Up::Parts(parts::Up::Claim { task, attempt, part, taken: true }),
+        )
+    };
+    let mut writes = List::with_capacity(u32::try_from(out.len()).unwrap());
+    let mut assigned = None;
     for request in out {
-        if let Request::Now(now) = request
-            && let Now::RunPrepared { run, grants, .. } = *now
-        {
-            assert!(core.claim_bindings_usable(task, attempt));
-            return (attempt, run, grants);
+        match request {
+            Request::Held(held) => {
+                if let Held::Claimed(claimed) = *held
+                    && let ClaimedRun::Agent { assignment, .. } = claimed.run
+                {
+                    assert_eq!(claimed.attempt, attempt);
+                    assert!(assigned.replace(assignment).is_none());
+                }
+            }
+            write @ Request::Write(_) => writes.push(write).unwrap(),
+            Request::ProjectMade { .. } | Request::Ask { .. } | Request::Now(_) => {}
         }
     }
-    panic!("run prepared");
+    assert!(core.claim_bindings_usable(task, attempt));
+    (attempt, assigned.expect("claimed agent"), writes.into_boxed())
 }
 
 #[test]
@@ -319,12 +362,19 @@ fn host_bounds_follow_the_source_not_the_stored_model() {
     assert!(!core.claim_bindings_usable(TASK, core.proofs.get(&TASK).unwrap().attempt));
     let (mut core, mut limits) = fixture(true, true);
     limits.fleet.engine_slots = 1;
+    core.own_worker = Some(fixtures::OWN_POSITION + 1);
     core.current.test_charter_mut(1).hosts = fleet::Kinds::Engine;
     core.fleet = placement_fleet(&core, &limits);
-    connect(&mut core, &limits, Token::new(0), &[DIRECT], 8192, LoginState::Usable);
+    connect(&mut core, &limits, fixtures::ENGINE, &[DIRECT], 8192, LoginState::Usable);
     let choice = core.run_choice(TASK).unwrap();
     assert_eq!(choice.placement.kind, fleet::HostKind::Engine);
     assert_eq!(choice.accounts[0].source, KEY);
+    drop(prepare(&mut core, &limits));
+    let proof = core.proofs.get_mut(&TASK).unwrap();
+    assert_eq!(proof.placement, Some(fixtures::ENGINE));
+    proof.placement = None;
+    let attempt = proof.attempt;
+    assert!(core.claim_bindings_usable(TASK, attempt), "an engine proof without a placement uses its own link");
 }
 
 #[test]
@@ -383,10 +433,8 @@ const CHARTER_REVISION: u64 = 4;
 const WORKSPACE_DIRS: u32 = 2;
 
 fn claim_run(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) -> (u64, u32, Box<[Request]>) {
-    let (attempt, run, _) = prepare_for(core, limits, task, guide_limit);
-    let out =
-        watch_outputs(core, limits, Event::ClaimPrepared { task, attempt, budget: run.budget, writes: Box::new([]) });
-    (attempt, run.revision, out)
+    let (attempt, assignment, out) = prepare_for(core, limits, task, guide_limit);
+    (attempt, assignment.run.revision, out)
 }
 
 fn attempt_put(out: &[Request]) -> Option<&tasks::AttemptRow> {

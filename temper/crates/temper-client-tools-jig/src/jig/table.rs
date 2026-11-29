@@ -222,6 +222,7 @@ pub const PLACEHOLDERS: &[&[u8]] = &[
     b"SOURCE",
     b"POSITION",
     b"NAME",
+    b"VALUE",
     b"HOST:PORT",
     b"URL",
     b"REVISION",

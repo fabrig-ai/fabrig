@@ -1,10 +1,17 @@
 //! A standing role fills template 7 (domain/agent/standing.md, 6).
-use super::{Call, Failed, Limits, Prepared, Request, c, empty, number, shapes, words};
+use super::{Call, Failed, Limits, Prepared, Request, c, empty, number, render, shapes, words};
+use crate::jig::call::repeated;
 
-pub(super) fn start(call: &Call, me: &c::Me, limits: &Limits) -> Prepared {
+pub(super) fn start(call: &Call, me: &c::Me, limits: &Limits, parts: &dyn render::Parts) -> Prepared {
     let project = super::super::reads::project(call, me).ok_or(Failed::Fixed(b"unknown project"))?;
     let draft = shapes::GoalDraft {
-        words: words(call, 2, limits)?,
+        words: parts.role_grant_words(
+            words(call, 2, limits)?,
+            repeated(call, 4).unwrap_or_default(),
+            repeated(call, 5).unwrap_or_default(),
+            repeated(call, 6).unwrap_or_default(),
+            limits.words,
+        )?,
         executor: c::Executor::Agent { charter: u32::try_from(number(call, 3).unwrap_or(13)).expect("charter fits") },
         budget: number(call, 1).expect("period budget"),
         deadline: None,

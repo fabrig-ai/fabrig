@@ -1,6 +1,7 @@
 //! Landing views (domain/landing.md, 14; client/ctl/tools.md, 1).
 mod details;
 pub mod history;
+mod refused;
 pub(crate) mod waits;
 use crate::{
     jig::{
@@ -207,6 +208,8 @@ fn gone(watch: &Watching, limits: &Limits) -> jig::Printed {
                 project: watch.project.expect("resolved project"),
                 turn: None,
                 landings: skein_lib::List::with_capacity(0),
+                refused: skein_lib::List::with_capacity(0),
+                refused_more: 0,
             },
             watch.called.json,
             limits,
@@ -566,6 +569,7 @@ fn list_text(panel: &w::LandingsPanel, out: &mut Text) {
         }
         out.put(b"\n");
     }
+    refused::text(panel, out);
 }
 fn optional_number(value: Option<&u64>, out: &mut Encoder) {
     match value {
@@ -766,6 +770,7 @@ fn encode_list(panel: &w::LandingsPanel, out: &mut Encoder) {
         out.object_end();
     }
     out.array_end();
+    refused::json(panel, out);
     out.object_end();
 }
 fn render_panel(

@@ -17,7 +17,10 @@
   presentation, it is a service's shell, and a one-shot command's.
   Its public `Transport` owns the socket loop and admission, including
   sockets still closing, for both this shell and a caller's shared io,
-  with a caller-chosen owner tag.
+  with a caller-chosen owner tag. A direct HTTP exchange past the native
+  transport's `Limits::exchanges` (pending and active) is answered `Lost`.
+  At `io.sockets`, a queued exchange waits for a closed socket's place
+  to be reclaimed, under its HTTP `Limits::deadline`, counted from queuing.
 - **Its engine, plain or over TLS:** the shell's settings name the
   engine one of two ways, `Settings.engine`:
 

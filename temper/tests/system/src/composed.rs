@@ -1682,7 +1682,7 @@ impl World {
             | Delivery::TakeForgeAdoption { .. }
             | Delivery::ForgeCall { .. }
             | Delivery::Bound { .. }
-            | Delivery::Relay { .. }
+            | Delivery::Hosting(_)
             | Delivery::Fleet(_)
             | Delivery::PartLoad { .. }
             | Delivery::PartBusy { .. }

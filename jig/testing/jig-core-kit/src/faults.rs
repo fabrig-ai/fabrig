@@ -8,7 +8,7 @@ use jig_fake_parties::{Act, Ask, Party, Role, Task};
 use jig_fake_workers::{Fault, Script, Worker};
 use skein_lib::{Duration, Time};
 
-/// One owner, one to three workers and optionally one permanent engine slot.
+/// One owner, one to three workers and optionally one engine slot.
 /// Every activation waits for a message before taking its turn and parking.
 #[must_use]
 pub fn workers(seed: u64, count: u32, engine: bool) -> World {
@@ -46,7 +46,7 @@ fn workers_setup(
     let mut hosts: Vec<_> =
         (0..count).map(|index| Worker::new(7 + u64::from(index), 1, vec![script(1), script(2)])).collect();
     if engine {
-        hosts.insert(0, Worker::new(0, 1, vec![script(1), script(2)]));
+        hosts.insert(0, Worker::new(crate::peers::ENGINE_CHANNEL, 1, vec![script(1), script(2)]));
     }
     let mut world = World::new(Setup {
         configuration: Some(config),

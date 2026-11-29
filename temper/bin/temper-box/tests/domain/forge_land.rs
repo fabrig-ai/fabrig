@@ -697,7 +697,7 @@ fn the_key_bootstrap_admits_only_the_anthropic_list_policy_change() {
 fn program_accounts() -> Value {
     json!({"accounts":{
         "party":[{"number":7, "provider":2, "sources":[{"kind":"program", "name":"claude-login", "usable":true}]}],
-        "program_hosts":[{"name":"worker", "connected":true, "programs":[{"name":"claude-login", "state":"usable"}]}]
+        "program_hosts":[{"name":"local", "connected":true, "programs":[{"name":"claude-login", "state":"usable"}]}]
     }})
 }
 
@@ -732,6 +732,7 @@ fn a_claude_plan_refuses_missing_or_unusable_accounts() {
         ("/accounts/party/0/provider", json!(1), "held Claude Code account missing"),
         ("/accounts/party/0/sources/0/name", json!("other-login"), "held Claude Code account missing"),
         ("/accounts/party/0/sources/0/usable", json!(false), "held Claude Code source is not usable"),
+        ("/accounts/program_hosts/0/name", json!("worker"), "held Claude Code login is not usable on the worker"),
         ("/accounts/program_hosts/0/connected", json!(false), "held Claude Code login is not usable on the worker"),
         (
             "/accounts/program_hosts/0/programs/0/state",
@@ -1724,8 +1725,8 @@ fn a_claude_configuration_replaces_openai_and_keeps_the_demo() {
     let data = Path::new("/fixture/live-claude/data");
     let executable = Path::new("/usr/bin/true");
     let init = LiveProfile::compose(data, LiveModel::ChatGpt { account: None }, executable);
-    let login = data.join("programs/claude-login");
-    let claude = LiveProfile::compose(data, LiveModel::ClaudeCode { login: &login }, executable);
+    let login = Path::new("/fixture/live-logins/claude-login");
+    let claude = LiveProfile::compose(data, LiveModel::ClaudeCode { login }, executable);
     let agent = &claude.agent;
     let demo = init.agent["endpoints"]
         .as_array()
@@ -1733,7 +1734,7 @@ fn a_claude_configuration_replaces_openai_and_keeps_the_demo() {
         .iter()
         .find(|endpoint| endpoint["name"] == "demo")
         .expect("init demo");
-    assert_eq!(agent["programs"], json!({"claude_code":{"path":"fetched", "directory":data.join("programs")}}));
+    assert_eq!(agent["programs"], json!({"claude_code":{"path":executable, "directory":"/fixture/live-logins"}}));
     assert_eq!(
         agent["endpoints"],
         json!([
@@ -1772,8 +1773,13 @@ fn stock_charters_keep_eight_models_and_choose_the_boxs_scripted_default() {
     use support::forge_land::{LiveModel, LiveProfile};
 
     let data = Path::new("/fixture/live-claude/data");
-    let login = data.join("programs/claude-login");
-    let profile = LiveProfile::compose(data, LiveModel::ClaudeCode { login: &login }, Path::new("/usr/bin/true"));
+    let login = Path::new("/fixture/live-logins/claude-login");
+    let executable = Path::new("/usr/bin/true");
+    let profile = LiveProfile::compose(data, LiveModel::ClaudeCode { login }, executable);
+    assert_eq!(
+        profile.agent["programs"],
+        json!({"claude_code":{"path":executable, "directory":"/fixture/live-logins"}})
+    );
     let (engine, given) = profile.engine(&data.with_file_name("config"));
     let defaults = given.defaults(&engine.llm, engine.limits.core.tasks.result_bytes).expect("stock");
     let mut ordinary: Vec<_> = defaults

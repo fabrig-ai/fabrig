@@ -337,7 +337,11 @@ record LandingWait = f::LandingWait { since via s::wall }
 
 record LandingPanel by hand
 record LandingLine = f::LandingLine { last_event via s::wall, changes slice, repositories slice, landed slice }
-record LandingsPanel = f::LandingsView { now via s::wall, turn_since via s::wall, landings slice }
+record RefusedTrainLandings { holders slice }
+record RefusedTrainJig { retry via s::wall }
+enum RefusedTrainCause = f::RefusedTrainCause
+record RefusedTrain = f::RefusedTrain { since via s::wall, changes slice }
+record LandingsPanel = f::LandingsView { now via s::wall, turn_since via s::wall, landings slice, refused slice }
 record ChangesQueued = f::ChangesQueued { ready_since via s::wall, checks_since via s::wall }
 record ChangesQueue = f::ChangesQueue { changes slice }
 record ChangesSigned = f::ChangesSigned { party = person, at via s::wall }

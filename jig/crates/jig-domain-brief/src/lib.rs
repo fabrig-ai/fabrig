@@ -24,4 +24,6 @@ pub use orchestrated::{
     Domain as GatherDomain, Event as GatherEvent, Missing as GatherMissing, Placed as GatherPlaced,
     Request as GatherRequest, fire as gather_fire, step as gather_step, valid,
 };
-pub use planned::{ConnectorAction, ConnectorPlan, Core, Placement, Placing, Plan, Planned, core_name, place, plan};
+pub use planned::{
+    ConnectorAction, ConnectorPlan, Core, Placement, Placing, Plan, Planned, core_name, place, plan, valid_plan,
+};

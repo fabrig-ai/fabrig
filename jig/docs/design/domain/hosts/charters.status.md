@@ -4,7 +4,7 @@
 
 
 - **Not yet:**  the inline capability remains `README.status.md`, 3, 5.2 and 9.  held-assignment answers remain `README.status.md`, 4.
-   the engine hello remains `hub.status.md`, 1. the whole document: the test root puts
+   the whole document: the test root puts
   a task's message together itself, rendering its words by
   `jig_protocol_tools::words` (`jig/testing/jig-test-domain/src/link.rs`,
   `down`), because its manifest does not link `jig-protocol-charter`.

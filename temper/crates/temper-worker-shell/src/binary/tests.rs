@@ -217,7 +217,7 @@ fn toml_worker_login_prints_each_refusal_on_its_own_line() {
                         let programs = read.file.programs.clone();
                         Ok((read, programs))
                     },
-                    |_, _, _| panic!("refused file must not reach program setup"),
+                    |_, _, _, _| panic!("refused file must not reach program setup"),
                 )
                 .map(|_| panic!("refused file must not return a command"))
             }),

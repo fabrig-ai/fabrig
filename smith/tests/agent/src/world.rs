@@ -5,6 +5,7 @@
 //! terminals. Only public counters are read for final quiescence checks.
 
 mod jobs;
+mod trace;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque, hash_map::DefaultHasher};
 use std::hash::{Hash, Hasher};
@@ -1027,7 +1028,7 @@ impl<B: Backend> World<B> {
                 self.record_entrance(crate::orders::Entrance::Fire, mark);
             }
             while let Some(request) = self.stage.out.pop() {
-                self.trace.log(self.now, format!("agent -> {request:?}"));
+                self.trace.log(self.now, format_args!("agent -> {:?}", trace::Outgoing(&request)));
                 self.request(request);
             }
             let lower_immediate = self.advance_provider();

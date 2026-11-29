@@ -60,8 +60,8 @@ shape, below (`binaries.md`, 1): `temper-engine serve` an engine alone (`binarie
   the store and the secrets' store among it; a
   worker alone's, its secret, its root, where its workspaces are, and
   its programs directory. No two processes share one.
-- **Memory by its service:** `engine.memory_bytes` meters the engine's
-  held transcripts and turns (`../domain/root.md`, 4.1). Memory budgets
+- **Memory by its service:** `transcript_memory` in `temper-limits`
+  meters the engine's held transcripts and turns (`../domain/root.md`, 4.1). Memory budgets
   are not startup heap sums (configuration/limits.md); io's sockets
   belong to their own service.
 - **`temper-box program-login`** takes a worker alone's directories as it
@@ -112,7 +112,9 @@ w1, w2       temper-box serve DIRS     after the engine: each a worker alone
   strictly below the engine's grace, `fleet.grace_ms`, and admits it at
   the smaller of its setting's places and its hello's slots. A name with
   no setting, a withdrawn one and a wrong secret are refused alike, *not
-  admitted*. The worker redials, jittered and doubling, until it links.
+  admitted*. A hello that needs a new worker slot when `fleet.workers`
+  is full is refused `no room: fleet.workers is N`, N the configured
+  figure. The worker redials, jittered and doubling, until it links.
 - **Secrets are the description's fixtures:** each worker's secret,
   rendered into its process's directories (5), and its digest in the
   description's settings file; a fixed pair, a test's, never a

@@ -1,5 +1,6 @@
 //! The decoded engine tools, translated into core or connector vocabulary
 //! (domain/routing.md, 2; jig's `domain/engine/executors-tools.md`, 1).
+use super::work::role_control;
 use super::{
     Decision, Delegate, Domain, Env, EscalationChoice, Limits, MessageForm, ProposalChoice, ProposedAction, ReplyTo,
     Tool, Work, call_answer, current_proof, delegate_call, forge_route, relay_call, tool_kind,
@@ -186,8 +187,9 @@ pub(crate) fn relay_payload(
                 Tool::Change { changes } => {
                     work_tool(domain, env, decision, reply_to, key, WorkTool::Change(changes));
                 }
-                Tool::Goal { words, recipe, advisor, agree } => {
-                    work_tool(domain, env, decision, reply_to, key, WorkTool::Goal { words, recipe, advisor, agree });
+                Tool::Goal { words, recipe, work, advisor, agree } => {
+                    let goal = GoalTool { words, recipe, work, advisor, agree };
+                    work_tool(domain, env, decision, reply_to, key, WorkTool::Goal(goal));
                 }
                 Tool::Unavailable => {
                     domain.work.push(Work::Core(core::Event::NamedAnswer {
@@ -244,7 +246,11 @@ pub(crate) fn relay_payload(
                     part: core::CallPart::ProposalRefused(tasks::Problem::new(None, why)),
                 })),
                 Tool::Delegate { batch } => {
-                    delegate_call(domain, env, reply_to, key, batch);
+                    if let Some(words) = role_control::batch(domain, key.task, &batch) {
+                        refuse_role_call(domain, reply_to, words.into());
+                    } else {
+                        delegate_call(domain, env, reply_to, key, batch);
+                    }
                 }
                 Tool::Propose { action, reason, as_holder } => match action {
                     ProposedAction::Effect { repository, resource, write } => forge_route::effect_call(
@@ -303,6 +309,10 @@ pub(crate) fn relay_payload(
                     }));
                 }
                 Tool::Amend { keep_parameters, target, revision, amendment } => {
+                    if let Some(words) = role_control::amendment(domain, key.task, target, &amendment) {
+                        refuse_role_call(domain, reply_to, words);
+                        return;
+                    }
                     domain.work.push(Work::Core(core::Event::NamedAction {
                         to: reply_to,
                         key,
@@ -431,7 +441,15 @@ pub(super) fn settings_value(
 
 enum WorkTool {
     Change(Box<[crate::ChangeCall]>),
-    Goal { words: Box<[u8]>, recipe: Option<Box<[u8]>>, advisor: bool, agree: bool },
+    Goal(GoalTool),
+}
+
+pub(super) struct GoalTool {
+    pub(super) words: Box<[u8]>,
+    pub(super) recipe: Option<Box<[u8]>>,
+    pub(super) work: crate::RoleWork,
+    pub(super) advisor: bool,
+    pub(super) agree: bool,
 }
 
 fn work_tool(
@@ -446,7 +464,7 @@ fn work_tool(
     let to = ReplyTo::new(right);
     let expanded = match domain.tasks().delegation(key.task) {
         Some(context) => {
-            let role = super::work::tool::role(domain, key.task, context.project);
+            let role = super::work::tool::role(domain, key.task);
             match tool {
                 WorkTool::Change(changes) => {
                     let plan = if role {
@@ -462,18 +480,37 @@ fn work_tool(
                         Err(why) => Err(why),
                     }
                 }
-                WorkTool::Goal { words, recipe, advisor, agree } => {
-                    let selected = goal_refusal(domain, key.task, role, recipe.as_deref(), advisor, agree);
-                    if let Err(why) = selected {
-                        Err(why)
-                    } else if role && !advisor {
-                        one_member(super::goal::standing(domain, env, decision, key.task, &context, words, agree))
-                    } else if agree {
-                        super::goal::request_words(domain, env, decision, to, key, words, recipe);
-                        return;
-                    } else {
-                        let goal = super::goal::Goal { words, recipe: recipe.as_deref(), advisor, person_words: None };
-                        one_member(super::goal::member(domain, env, key.task, &context, goal))
+                WorkTool::Goal(goal) => {
+                    let named = super::work::tool::member(&goal.work);
+                    let starts_way = role
+                        && (!goal.advisor || named.is_some())
+                        && super::work::tool::starts_way(domain, context.project, &goal.work);
+                    match goal_grant(domain, key.task, role, starts_way, &goal) {
+                        Err(why) => Err(why),
+                        Ok(grant) if starts_way => {
+                            match super::goal::standing(domain, env, decision, key.task, &context, goal, grant.as_ref())
+                            {
+                                Ok(super::goal::Standing::Delegate(member)) => one_member(Ok(*member)),
+                                Ok(super::goal::Standing::Propose { batch, reason }) => {
+                                    propose_call(domain, to, key, ProposedAction::Batch(batch), reason, true);
+                                    return;
+                                }
+                                Err(why) => Err(why),
+                            }
+                        }
+                        Ok(_) if goal.agree => {
+                            super::goal::request_words(domain, env, decision, to, key, goal.words, goal.recipe);
+                            return;
+                        }
+                        Ok(_) => {
+                            let goal = super::goal::Goal {
+                                words: goal.words,
+                                recipe: goal.recipe.as_deref(),
+                                advisor: goal.advisor,
+                                person_words: None,
+                            };
+                            one_member(super::goal::member(domain, env, key.task, &context, goal))
+                        }
                     }
                 }
             }
@@ -511,26 +548,42 @@ fn one_member(
     }
 }
 
-fn goal_refusal(
+fn goal_grant(
     domain: &Domain,
     task: u64,
     role: bool,
-    recipe: Option<&[u8]>,
-    advisor: bool,
-    agree: bool,
-) -> Result<(), forge_route::ChangeRefused> {
-    if role && recipe.is_some() {
-        return Err(forge_route::ChangeRefused::Words(super::work::tool::ROLE_GRANT.into()));
-    }
-    super::goal::select(domain, task, recipe, advisor)?;
-    if let Some(words) = super::goal::refusal(domain, task, advisor, agree) {
+    starts_way: bool,
+    goal: &GoalTool,
+) -> Result<Option<temper_protocol_ways::Grant>, forge_route::ChangeRefused> {
+    use super::work::tool;
+    let recipe = goal.recipe.as_deref();
+    let grant = if starts_way {
+        let grant = tool::grant(domain, task)?;
+        tool::check_grant(grant.as_ref(), &goal.work, recipe.is_some(), None)?;
+        if goal.advisor {
+            return Err(tool::ask_person(&[b"an advisor is a leaf and starts no way"]));
+        }
+        grant
+    } else {
+        tool::outside(&goal.work)?;
+        if role && recipe.is_some() {
+            return Err(tool::ask_person(&[b"recipe: a standing role has no work with a way; use way"]));
+        }
+        super::goal::select(domain, task, recipe, goal.advisor)?;
+        None
+    };
+    if let Some(words) = super::goal::refusal(domain, task, goal.advisor, goal.agree) {
         return Err(forge_route::ChangeRefused::Words(words.into()));
     }
-    Ok(())
+    Ok(grant)
 }
 
 fn propose_settings(domain: &mut Domain, to: ReplyTo, key: crate::CallKey, tool: Tool) {
     super::settings_parts::call(domain, to, key, tool);
+}
+
+fn refuse_role_call(domain: &mut Domain, to: ReplyTo, body: Box<[u8]>) {
+    super::host_route::rendered(domain, to, core::SettledAnswer::Host { error: true, body });
 }
 
 fn propose_call(
@@ -544,6 +597,10 @@ fn propose_call(
     let action = match action {
         ProposedAction::Effect { .. } => unreachable!("connector effect proposals retain their own payload"),
         ProposedAction::Batch(batch) => {
+            if let Some(words) = role_control::batch(domain, key.task, &batch) {
+                refuse_role_call(domain, to, words.into());
+                return;
+            }
             domain.work.push(Work::Core(jig_domain_core::Event::NamedAction {
                 to,
                 key,

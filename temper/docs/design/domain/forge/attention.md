@@ -56,7 +56,7 @@ read.
 
 - **`ProjectFacts`,** one row a project that has landed anything, or
   that held open findings at a sitting (3, *When*), held in memory,
-  restored whole at the restart step, at most `judge_projects`:
+  restored whole at the restart step, at most `forge.judge_projects`:
   - `landed`, the count of the changes landed, into every landing
     branch of the project. A merge to a goal's branch counts: a change
     that lands on a goal's branch and the goal's own landing on main
@@ -71,9 +71,9 @@ read.
   A landing is counted in the decision that first logs its change in
   the landing log (`../after-landing-storage.md`, section 1), once a change; the
   row is saved and the subject `status` marked there. A project with no
-  repository left in `repositories` counts nothing. Past the bound a
-  landing is not counted, as `Landed`'s are not past theirs
-  (`../../protocol/store.md`, section 7).
+  repository left in `repositories` counts nothing. A project without a
+  row is not counted while the table is full. The `Landed` log has its
+  own bound (`../../protocol/store.md`, section 7).
 - **`Looked`,** one row a party and a project, held in memory, restored
   whole, at most `bindings` times `judge_projects`:
   - `previous` and `latest`, walls: the end of the sitting before this

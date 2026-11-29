@@ -828,7 +828,7 @@ pub(crate) fn answer(
         return;
     };
     let on = Where::On(from);
-    let worker = domain.channels.get(from).expect("answering channel in contact").worker;
+    let worker = domain.channels.get(from).expect("answering channel in contact").external_worker();
     let entry = domain.attempts.get_mut(id).expect("a named attempt is tracked");
     let before = implied(&entry.state);
     let state = mem::replace(&mut entry.state, State::Closed);

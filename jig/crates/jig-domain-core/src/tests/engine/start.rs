@@ -144,7 +144,7 @@ impl World {
                 )
                 | Out::Now(_)
                 | Out::Ask(..)
-                | Out::Held(Peer::Application(_) | Peer::Connector(..) | Peer::Store(_))) => {
+                | Out::Held(Peer::Application(_) | Peer::Connector(..) | Peer::Store(_) | Peer::Host(..))) => {
                     panic!("not a start commit: {other:?}");
                 }
             }

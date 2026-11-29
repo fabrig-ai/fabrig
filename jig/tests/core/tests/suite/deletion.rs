@@ -31,12 +31,14 @@ const GRACE: Duration = Duration::from_secs(5);
 const CHAT_OPERATIONS: u32 = 3; // The conversation and its two live delegates.
 const SHARED: u32 = 0;
 const SOLE: u32 = 2;
+const PROJECT_ROOM: u32 = 3; // The seed and two made projects.
+const ROSTER_ROOM: u32 = PROJECT_ROOM + 1; // Includes the deployment roster.
 
 fn configuration(seed: u64) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = jig_core_world::faults::plan_fixture(seed);
     limits.core.people.operations = CHAT_OPERATIONS;
-    limits.core.authority.projects = 3;
-    limits.core.people.projects = 4;
+    limits.core.authority.projects = PROJECT_ROOM;
+    limits.core.people.projects = ROSTER_ROOM;
     limits.core.people.initial_owners = 2;
     limits.core.accounts.accounts = 2;
     limits.core.accounts.holder_accounts = 2;
@@ -50,7 +52,7 @@ fn configuration(seed: u64) -> (root::Config, root::Limits) {
         may: Box::new([people::ActKind::RemoveProject, people::ActKind::Close, people::ActKind::Adopt]),
     }]);
     config.core.defaults.rules = authority::Domain::new(config.core.defaults.rules.clone(), limits.core.authority)
-        .expect("three project identities")
+        .expect("project room")
         .rules()
         .clone();
     config.core.defaults.policies = Map::with_capacity(1);
@@ -939,6 +941,31 @@ fn a_resent_removal_answers_removed_then_unknown() {
     remove(&mut world, REMOVE);
     assert_eq!(world.act_answers.last().expect("resend answer").1, people::Outcome::Refused(people::Refusal::Unknown));
     assert_eq!(world.store.rows, rows, "unknown does not recreate the retained answer");
+}
+
+#[test]
+fn a_deletion_holds_its_place_until_it_ends() {
+    const FILL: u8 = 130;
+    const REFUSED: u8 = 132;
+    const AFTER: u8 = 133;
+    const NEXT: u32 = PROJECT_ROOM + 1; // The seed is 1; the refusal takes no number.
+    let mut world = deleted_world(SEED);
+    for (key, name) in [(FILL, "Tally"), (FILL + 1, "Ledger")] {
+        let _reply = party_answer(&mut world, key, people::Ask::MakeProject { name: name.into(), policy: 1 });
+    }
+    remove_graced(&mut world);
+
+    let make = people::Ask::MakeProject { name: "Project 1".into(), policy: 1 };
+    assert_eq!(
+        party_answer(&mut world, REFUSED, make.clone()),
+        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Projects }))
+    );
+    world.advance(GRACE);
+    finish(&mut world);
+    assert_eq!(
+        party_answer(&mut world, AFTER, make),
+        people::Reply::Outcome(people::Outcome::ProjectMade { project: NEXT })
+    );
 }
 
 #[test]

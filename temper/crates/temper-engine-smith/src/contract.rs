@@ -23,6 +23,7 @@ pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v12.txt"),
     include_str!("../contract/host-tools-v13.txt"),
     include_str!("../contract/host-tools-v14.txt"),
+    include_str!("../contract/host-tools-v15.txt"),
 ];
 const ADAPTERS: &[Adapter] = &[
     Adapter { version: 10, tool: b"note", map: identity },
@@ -262,6 +263,9 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 12, tool: b"goal", map: identity },
     Adapter { version: 13, tool: b"change", map: identity },
     Adapter { version: 13, tool: b"goal", map: identity },
+    // v15 adds optional standing-role start values.
+    Adapter { version: 14, tool: b"change", map: identity },
+    Adapter { version: 14, tool: b"goal", map: identity },
     // v14 explains which classes `under` names; the old input maps unchanged.
     Adapter { version: 6, tool: b"decided", map: identity },
     Adapter { version: 7, tool: b"decided", map: identity },

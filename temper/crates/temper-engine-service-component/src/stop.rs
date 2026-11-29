@@ -23,6 +23,7 @@ pub(crate) fn shutdown(engine: &mut Engine) {
             Some(why) => End::Stopped(why),
             None => End::Aborted,
         });
+        engine.abort_if_ended();
         return;
     }
     engine.drain = Some(Drain {
@@ -105,7 +106,7 @@ pub(crate) fn advance(engine: &mut Engine) {
         && engine.events.is_empty()
         && engine.requests.is_empty()
     {
-        engine.store.close();
+        engine.store.close_settled();
         if engine.store.closed() {
             engine.end = Some(match drain.stopped.take() {
                 Some(why) => End::Stopped(why),

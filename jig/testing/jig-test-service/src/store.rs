@@ -116,6 +116,9 @@ impl Store {
             let _up = self.routed.pop();
         }
     }
+    pub(super) fn close_settled(&mut self) {
+        self.host.close_settled();
+    }
     pub(super) fn complete(&mut self, mut complete: Complete) {
         let index = crate::tokens::store_index(complete.op).expect("driver namespace");
         complete.op = Token::new(complete.op.untagged());

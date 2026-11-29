@@ -55,10 +55,10 @@ side is `../protocol/setup/box-front.md`, 1.
     `temper-box.part` and `temper-box.sha256.part`. Each directory from
     `bin/` down is made `0o700` when missing.
   - **Under the lock:** the lock file, `0o600`, is opened and locked
-    exclusively, waiting while another `temper` holds it, before the
-    cache is read, and held until the file is published or refused, so
-    that of two `temper box` at once one fetches and the other then finds
-    it.
+    exclusively before the cache is read. A contender waits until the
+    holder releases it or exits, then reads the cache under the lock.
+    The holder keeps it until publication or refusal, so a waiter can
+    reuse the file a successful fetch publishes.
   - **Reused** when `temper-box`'s SHA-256 equals the one in
     `temper-box.sha256` and its identity is the wanted one. A file whose
     sum is missing or differs is removed, with its sum, and fetched

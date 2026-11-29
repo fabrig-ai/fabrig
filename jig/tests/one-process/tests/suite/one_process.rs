@@ -43,13 +43,26 @@ fn a_drained_stop_interrupts_the_worker_s_claims_and_spends_no_try() {
 
 #[test]
 fn a_kill_before_a_commit_loses_nothing_a_person_saw() {
-    // Cut at engine submission 185 from spawn, before the first turn's commit.
-    const BEFORE_TURN_COMMIT: u32 = 185;
+    // Cut after chat admission is durable, before preparation saves the first attempt or any turn commits.
+    const BEFORE_TURN_COMMIT: u32 = 177;
     let outcome = crash(skein_world::Cut::Kill, BEFORE_TURN_COMMIT);
     assert_eq!(outcome.verdict, Verdict::Passed);
     assert_eq!(outcome.restarts, 1);
     assert!(outcome.drained);
 }
+#[test]
+fn a_cold_chat_takes_its_identity_from_the_first_durable_claim() {
+    // Cut once with an unclaimed reservation, and once after claim 1 has started and kept a turn.
+    // The agent pipe referee requires conversation 2 in the first case and conversation 1 in the second.
+    for (before, settled) in [(192, 0), (289, 1)] {
+        let outcome = world::crash(fixtures::calm(1), skein_world::Cut::Kill, before);
+        assert_eq!(outcome.verdict, Verdict::Passed, "kill before {before}");
+        assert_eq!(outcome.restarts, 1, "kill before {before}");
+        assert_eq!(outcome.claims_settled_at_restart, settled, "kill before {before}");
+        assert!(outcome.drained, "kill before {before}");
+    }
+}
+
 #[test]
 fn a_power_loss_mid_run_restarts_and_adopts_nothing_from_the_dead_worker() {
     // Submission 289 cuts after the first durable turn.

@@ -1,5 +1,6 @@
 //! The work's change and branch texts (temper/docs/design/protocol/way-file.md, 7.1).
-use crate::way_landing::{into, landing_fields, patterns, questions, require_landing_fields};
+use crate::way_landing::{freshness, into, landing_fields, lens, patterns, questions, require_landing_fields};
+use crate::way_llm::{self, Later};
 use crate::way_recipe::gate_names;
 use crate::way_toml::{File, line, member};
 use crate::{
@@ -15,8 +16,11 @@ use skein_toml::{Limits, Table, Value};
 const RULE_PATTERNS: u32 = 36;
 const RULES: u32 = 8;
 const GATES: u32 = 17; // Eight way recipes, eight defaults recipes, and the stock fallback.
-const RECORD_BYTES: u32 = 160_000;
-const LIMITS: Limits = Limits { input_bytes: RECORD_BYTES, depth: 8, entries: 1024 };
+// In addition to the landing/rules text, each role can write nine triples of
+// bounded names (up to 384 escaped bytes per triple), plus their TOML keys.
+const RECORD_BYTES: u32 = 232_000;
+const LIMITS: Limits = Limits { input_bytes: RECORD_BYTES, depth: 8, entries: 1536 };
+const LANDING_LIMITS: Limits = Limits { input_bytes: 160_000, depth: 8, entries: 1024 };
 const PATH: &[u8] = b"change";
 
 /// Read the resolved text a change or branch landing keeps.
@@ -44,13 +48,14 @@ fn extract(file: &mut File) -> Option<WayChange> {
         file.faults.add(file.at(root, b"into"), member(b"into", b"a handed change lands into `base`"));
     }
     let mut producer = None;
+    let mut producer_llm = None;
     if let Some(raw) = file.value(root, b"producer")
         && let Some(table) = file.table(raw, b"producer", b"a producer charter table")
     {
         if handed {
             file.faults.add(line(raw.line), member(b"producer", b"a handed change has no producer charter"));
         }
-        file.keys(table, &[b"charter", b"scope"]);
+        producer_llm = way_llm::fields(file, table, &[b"charter", b"scope"], Later::Procedure);
         producer = charter(file, table, line(raw.line));
     }
     let mut landing = None;
@@ -68,7 +73,16 @@ fn extract(file: &mut File) -> Option<WayChange> {
     let gates = gates?;
     let rules = rules?;
     check_path_only(file, root, &rules);
-    Some(WayChange { into: into?, questions: questions?, producer, handed, landing: landing?, gates, rules })
+    Some(WayChange {
+        into: into?,
+        questions: questions?,
+        producer,
+        producer_llm,
+        handed,
+        landing: landing?,
+        gates,
+        rules,
+    })
 }
 
 fn resolved_landing(file: &mut File, table: Table, at: u32) -> Option<ResolvedLanding> {
@@ -121,7 +135,12 @@ fn read_gates(file: &mut File, raw: Value) -> Option<Box<[WayGate]>> {
 
 fn gate(file: &mut File, raw: Value) -> Option<WayGate> {
     let table = file.table(raw, b"gates", b"a resolved gate table")?;
-    file.keys(table, &[b"from", b"name", b"charter", b"scope", b"path_only"]);
+    let llm = way_llm::fields(
+        file,
+        table,
+        &[b"from", b"name", b"charter", b"scope", b"path_only", b"advisory", b"freshness", b"lens"],
+        Later::Procedure,
+    );
     let at = line(raw.line);
     let from = if let Some(raw) = file.required(table, b"from", at) {
         match file.string(raw) {
@@ -142,13 +161,34 @@ fn gate(file: &mut File, raw: Value) -> Option<WayGate> {
     };
     let charter = charter(file, table, at);
     let path_only = file.boolean(table, b"path_only").unwrap_or(false);
+    let advisory = file.boolean(table, b"advisory").unwrap_or(false);
+    // Work without a written freshness counts only its exact head.
+    let mut freshness_value = Freshness::Exact;
+    if let Some(raw) = file.value(table, b"freshness")
+        && let Some(found) = freshness(file, raw)
+    {
+        freshness_value = found;
+    }
+    let mut lens_text = None;
+    if let Some(raw) = file.value(table, b"lens") {
+        lens_text = lens(file, raw);
+    }
     let from = from?;
     let name = name?;
     if from == GateFrom::Way && file.value(table, b"path_only").is_some() {
         let why = bytes::concat(&[b"`path_only` is only for a defaults gate: `", &name, b"`"]);
         file.faults.add(file.at(table, b"path_only"), why);
     }
-    Some(WayGate { from, name, charter: charter?, path_only })
+    Some(WayGate {
+        from,
+        name,
+        charter: charter?,
+        path_only,
+        advisory,
+        freshness: freshness_value,
+        lens: lens_text,
+        llm,
+    })
 }
 
 fn read_rules(file: &mut File, raw: Value, gates: Option<&[WayGate]>) -> Option<Box<[WayRule]>> {
@@ -165,7 +205,7 @@ fn read_rules(file: &mut File, raw: Value, gates: Option<&[WayGate]>) -> Option<
 
 fn rule(file: &mut File, raw: Value, all: Option<&[WayGate]>) -> Option<WayRule> {
     let table = file.table(raw, b"rules", b"a resolved rule table")?;
-    file.keys(table, &[b"patterns", b"ci", b"up_to_date", b"gates", b"approvals"]);
+    file.keys(table, &[b"patterns", b"ci", b"up_to_date", b"gates", b"approvals", b"unless_only"]);
     let at = line(raw.line);
     let patterns = if let Some(raw) = file.required(table, b"patterns", at) {
         patterns(file, raw, RULE_PATTERNS, b"an array of 1 to 36 path patterns")
@@ -184,9 +224,11 @@ fn rule(file: &mut File, raw: Value, all: Option<&[WayGate]>) -> Option<WayRule>
             }
         }
     }
+    let unless_only = file.boolean(table, b"unless_only").unwrap_or(false);
     let landing = landing?;
     Some(WayRule {
         patterns: patterns?,
+        unless_only,
         ci: landing.ci,
         up_to_date: landing.up_to_date,
         approvals: landing.approvals,
@@ -251,6 +293,9 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
     } else if let Some(producer) = &change.producer {
         text.put(b"\n[producer]\n");
         text.charter(producer);
+        if let Some(llm) = &change.producer_llm {
+            way_llm::write_fields(&mut text, llm, b"\n[[producer.sub_agents]]\n");
+        }
     }
     text.put(b"\n[landing]\n");
     text.landing(change.landing.ci, change.landing.up_to_date, &change.landing.approvals);
@@ -266,10 +311,23 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
         if gate.path_only {
             text.put(b"path_only = true\n");
         }
+        if gate.advisory {
+            text.put(b"advisory = true\n");
+        }
+        text.quoted(b"freshness", freshness_text(gate.freshness));
+        if let Some(lens) = &gate.lens {
+            text.quoted(b"lens", lens);
+        }
+        if let Some(llm) = &gate.llm {
+            way_llm::write_fields(&mut text, llm, b"\n[[gates.sub_agents]]\n");
+        }
     }
     for rule in &change.rules {
         text.put(b"\n[[rules]]\n");
         text.strings(b"patterns", &rule.patterns);
+        if rule.unless_only {
+            text.put(b"unless_only = true\n");
+        }
         text.landing(rule.ci, rule.up_to_date, &rule.approvals);
         text.strings(b"gates", &rule.gates);
     }
@@ -281,7 +339,7 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
 /// A malformed landing text does not describe a work's values.
 pub fn read_landing(text: &[u8]) -> Result<crate::Landing, Box<[Fault]>> {
     const WORK: &[u8] = b"landing";
-    let mut file = match File::open_bounded(text, false, &LIMITS) {
+    let mut file = match File::open_bounded(text, false, &LANDING_LIMITS) {
         Ok(file) => file,
         Err(faults) => return Err(faults.boxed(WORK)),
     };
@@ -312,6 +370,13 @@ pub fn write_landing(landing: &crate::Landing) -> Box<[u8]> {
         text.approvals(approvals);
     }
     text.finish()
+}
+
+fn freshness_text(freshness: Freshness) -> &'static [u8] {
+    match freshness {
+        Freshness::Exact => b"exact",
+        Freshness::Clean => b"clean",
+    }
 }
 
 pub(crate) struct Text {
@@ -387,10 +452,9 @@ impl Text {
             self.put(Decimal::of(u64::from(approval.role)).as_bytes());
             self.put(b", people = ");
             self.put(Decimal::of(u64::from(approval.people)).as_bytes());
-            self.put(match approval.freshness {
-                Freshness::Exact => b", freshness = \"exact\" }",
-                Freshness::Clean => b", freshness = \"clean\" }",
-            });
+            self.put(b", freshness = \"");
+            self.put(freshness_text(approval.freshness));
+            self.put(b"\" }");
         }
         self.put(b"]\n");
     }

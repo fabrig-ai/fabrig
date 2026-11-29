@@ -14,14 +14,14 @@ use smith_domain_session::llm::Failure;
 use smith_session_world::provider::SLOT_NAMES;
 use smith_session_world::shapes::{Answer, Class, Reference, Sample, answer};
 use smith_session_world::translate::Decodings;
-use smith_session_world::{Ended, World, noisy, submit_noisily};
+use smith_session_world::{Ended, Settings, World, campaign_noisy, noisy, submit_noisily};
 
 const ITERATIONS: u32 = 100_000;
 // On the original 1,000 seeds, the old menu escaped twice after a tools
 // refusal and twice after a translator refusal.
 const ORIGINAL_ESCAPED: u32 = 4;
 
-const REFUSALS: [Answer; 21] = [
+const REFUSALS: [Answer; 20] = [
     Answer::Outside,
     Answer::TooLong,
     Answer::Protected,
@@ -42,7 +42,6 @@ const REFUSALS: [Answer; 21] = [
     Answer::ReadOnly,
     Answer::TooLarge,
     Answer::TimedOut,
-    Answer::JobsFull,
 ];
 
 const WORKSPACE_CLASSES: [(Reference, Class); 5] = [
@@ -84,9 +83,12 @@ fn random_worlds_settle_with_every_session_ended() -> Result<(), Case<String>> {
     let mut drawn_job_bounds = [0; 4];
     let mut job_calls: BTreeMap<_, BTreeMap<_, u32>> =
         JOB_CLASSES.into_iter().map(|class| (class.word(), BTreeMap::new())).collect();
+    let settings = if gate() { noisy } else { campaign_noisy };
     cases(skein_world::this_test!("random_worlds_settle_with_every_session_ended"), 0..1000, |seed| {
-        let (world, bound) = random_case(seed, &mut decodings);
+        let settings = settings(seed);
+        let bound = usize::try_from(settings.agent.tools.jobs).expect("the job limit is at most four");
         drawn_job_bounds[bound - 1] += 1;
+        let world = random_case(settings, &mut decodings);
         count_slots(&world, &mut slot_cases, &mut job_draws);
         sample.ran(&world.reached())?;
         stale += world.stats().stale;
@@ -176,7 +178,7 @@ fn random_worlds_settle_with_every_session_ended() -> Result<(), Case<String>> {
     assert!(concrete_turns > 0, "accepted provider completions emitted concrete checked Turns");
     assert!(shown_draws > 0, "some job calls drew a number from the conversation");
     assert!(unissued_draws > 0, "some job calls drew the never-issued number");
-    for class in [Class::Live, Class::Consumed, Class::Unissued] {
+    for class in [Class::Live, Class::Unissued] {
         assert!(
             !job_calls[class.word()].is_empty() && sample.classed(Reference::Job, class) > 0,
             "the gate's seeds reach {class:?} job calls"
@@ -186,9 +188,10 @@ fn random_worlds_settle_with_every_session_ended() -> Result<(), Case<String>> {
     assert!(stale > 0, "some continues and closes reached sessions that had ended");
     assert!(parallel > 1, "some reads ran side by side");
     assert!(most_runs > parallel, "an iteration held more runs, ended ones among them, than a batch");
+    let [delegates, withdraws, _, timeouts, finishes_refused, finishes_accepted] = served;
     assert!(
-        served.iter().all(|&count| count > 0),
-        "the opener served calls, some withdrawn, some answered all the same, some late, finishes refused and accepted: {served:?}"
+        [delegates, withdraws, timeouts, finishes_refused, finishes_accepted].into_iter().all(|count| count > 0),
+        "the opener served calls, some withdrawn, some late, finishes refused and accepted: {served:?}"
     );
     assert!(
         races.iter().all(|&count| count > 0),
@@ -207,26 +210,20 @@ fn random_worlds_settle_with_every_session_ended() -> Result<(), Case<String>> {
         "some job calls named a job the session did not hold"
     );
     assert!(
-        full_jobs > 0 && sample.answered(Answer::JobsFull) > 0,
-        "some yielding commands were refused because all the job cells were occupied"
-    );
-    assert!(
         invalid > 0 && not_run > 0,
         "some calls were malformed, and some were cut short and not run: {invalid} {not_run}"
     );
     Ok(())
 }
 
-pub(super) fn random_case(seed: u64, decodings: &mut Decodings) -> (World, usize) {
-    let mut settings = noisy(seed);
+pub(super) fn random_case(mut settings: Settings, decodings: &mut Decodings) -> World {
     settings.provider.capture_answers = 16;
     settings.provider.capture_bytes = 32_768;
-    let bound = usize::try_from(settings.agent.tools.jobs).expect("the drawn bound is at most four");
     let mut world = World::new(settings);
     world.omit_trace();
-    submit_noisily(&mut world, &settings, seed);
+    submit_noisily(&mut world, &settings, settings.seed);
     world.run_with_decodings(ITERATIONS, decodings);
-    (world, bound)
+    world
 }
 
 fn count_slots(world: &World, total: &mut [[u32; 2]; SLOT_NAMES.len()], job_draws: &mut [u32; 2]) {

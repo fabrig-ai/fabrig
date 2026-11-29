@@ -19,7 +19,10 @@ pub(crate) fn next(core: &mut Core, task: u64, most: u32) -> Option<Held> {
     let word = core.tasks.next_waiting(task, previous)?;
     assert!(
         core.relaying
-            .insert(task, PendingRelay { previous, message: word.number })
+            .insert(
+                task,
+                PendingRelay { previous, message: word.number, brings_news: !jig_domain_tasks::own_timer(task, &word) }
+            )
             .expect("relay per live task")
             .is_none(),
         "one relay per run"

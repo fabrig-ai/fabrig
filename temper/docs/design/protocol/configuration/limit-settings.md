@@ -152,9 +152,11 @@ this document says how settings lie over it.
   with `people.operations` and so with `live_goals`, 100,881,496 bytes at
   40 and about 249 MB at 100. Its page bound is key plus value, or a
   turn's frame where that is larger, and its chunk the value's with its
-  framing. Its commits', segments', snapshots' and queue's figures follow
+  framing. Its commits', segments' and queue's figures follow
   the map's budget, the root's fill mark, and the journal's writes, and
-  don't move.
+  don't move. Its snapshots' ceiling is the stock's 16 MiB, which
+  follows no record and bounds a crash's replay (jig's
+  `protocol/store/README.md`, 8).
 - **The store's ceilings are derived, never written.** jig's stock
   profile caps a value at 103,387,876 bytes and a page at 103,389,955,
   its own layout's needs (jig's `protocol/store/records.md`, 4). temper's
@@ -440,8 +442,9 @@ this document says how settings lie over it.
   refused with `RefusalCause::Limit` naming it, and holds in these words.
 - **The held work goes on by itself.** The forge keeps each task it held
   on a limit, with the limit, what it needed and its hold's revision,
-  across a restart. It ends that hold, so the task's work retries as a
-  person's release would, when:
+  across a restart. The restore refuses more than `tasks.tasks` limit
+  holds, naming their table and its figure (section 3). The forge ends
+  that hold, so the task's work retries as a person's release would, when:
   - room frees on that limit (an entry leaves the outbox, a hold's row
     goes, a task's name goes), the oldest first, as many as now fit;
   - the limit rises at once (section 5), every one waiting on it;

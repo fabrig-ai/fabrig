@@ -165,6 +165,7 @@ pub(crate) fn delivered(peers: &mut Neighbours, store: &Store, delivery: &root::
         root::Delivery::AssignedJob { .. }
         | root::Delivery::Link { .. }
         | root::Delivery::ProjectMade { .. }
+        | root::Delivery::Host { .. }
         | root::Delivery::CallBusy { .. }
         | root::Delivery::ApplicationDocument { .. }
         | root::Delivery::ApplicationRead { .. }
@@ -174,7 +175,7 @@ pub(crate) fn delivered(peers: &mut Neighbours, store: &Store, delivery: &root::
         | root::Delivery::Core(_)
         | root::Delivery::CallAnswer { .. }
         | root::Delivery::Assigned { .. }
-        | root::Delivery::Fleet(_)
+        | root::Delivery::Hosting(_)
         | root::Delivery::System { .. }
         | root::Delivery::LostRead { .. }
         | root::Delivery::Store(_)

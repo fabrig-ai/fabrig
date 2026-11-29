@@ -333,9 +333,10 @@ terminal draw the same path.
 - **Read when shown:** the chat page reads each address it shows once,
   through the forge's read `View` in the chat's project (`../../forge/records.md`), equal
   addresses sharing one read, and again when the session's `settings`
-  watch names a newer revision. Until it answers, the block says
-  "Drawing VIEW…"; a read refused or failed says in a line that the view
-  could not be drawn, and the address.
+  watch names a newer revision. At most 32 distinct addresses get reads;
+  blocks beyond that room say "Drawing VIEW…" without asking for a read.
+  The same line shows while a read waits for its answer; a read refused
+  or failed says in a line that the view could not be drawn, and the address.
 - **Drawn:** a path as temper's own drawing kind beside skein's flows,
   in fabrig.ai's language as the look request `ask-temper-ways` draws it:
   its stops on a line, a person's and an agent's above it, code's below,

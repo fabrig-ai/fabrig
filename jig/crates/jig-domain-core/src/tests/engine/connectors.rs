@@ -37,7 +37,7 @@ fn declarations() -> [Declaration; 2] {
                 waits_for_dependencies: false,
             }]),
             projects_goals: true,
-            sections: false,
+            plans: false,
         },
     ]
 }
@@ -54,7 +54,7 @@ fn port_twins() -> (Core, Engine, Env<Limits>) {
 
 fn compare(core: &Core, engine: &Engine, expected: Queue<Request>, actual: Queue<Out>) {
     let mut expected_out = Queue::uncapped();
-    engine::append(expected, &mut expected_out);
+    engine::append_core(expected, &mut expected_out);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&expected_out), hash.hash_one(&actual), "{expected_out:?} differs from {actual:?}");
     assert_eq!(hash.hash_one(core), hash.hash_one(engine.core()), "same core state after the decision");
@@ -66,7 +66,7 @@ fn lifecycle_port() {
     // Drive a real start on fresh twins: catch-up still asks both connectors, in order.
     let mut core_start = Core::new(config(SEED), &declarations(), &env.limits).unwrap();
     let mut startup = Queue::uncapped();
-    engine::append(crate::tests::finish_start(&mut core_start, &env), &mut startup);
+    engine::append_core(crate::tests::finish_start(&mut core_start, &env), &mut startup);
     let mut catch_up = List::with_capacity(2);
     while let Some(out) = startup.pop() {
         if let Out::Ask(number, contract::Ask::Lifecycle(lifecycle::Ask::CatchUp)) = out {
@@ -167,9 +167,9 @@ fn a_procedure_start_names_only_a_direct_person_conversation() {
         let mut procedure = crate::tests::new_row(core, TASK, funder, None);
         procedure.executor = tasks::Executor::Procedure { connector: DECLARER.0, code: CODE };
         fixtures::make_batch(core, &env.limits, creator, Box::new([procedure]));
-        let context = core.tasks.run_context(TASK).expect("procedure ready to activate");
+        crate::routing::children::remember_due(core, TASK, false);
         let mut out = Queue::uncapped();
-        engine::step(&mut engine, &env, In::Core(Event::Activate { context, ready: true }), &mut out);
+        engine::fire(&mut engine, &env, Timer::Activate, &mut out);
         let mut start = None;
         while let Some(output) = out.pop() {
             if let Out::Ask(DECLARER, contract::Ask::Procedures(ask @ procedures::Ask::Start { .. })) = output {
@@ -270,7 +270,7 @@ fn held_connector_outputs_reach_the_port_in_order() {
         Released::Answered { key: KEY, outcome: outcome.clone() },
     ))));
     let mut out = Queue::uncapped();
-    engine::append(requests, &mut out);
+    engine::append_core(requests, &mut out);
     let Some(Out::Held(Peer::Connector(number, make))) = out.pop() else { panic!("held make") };
     assert_eq!((number, &make), (DECLARER, &Released::Make { entry: ENTRY }));
     let Some(Out::Held(Peer::Connector(number, reply))) = out.pop() else { panic!("held act reply") };
@@ -328,7 +328,9 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
             | Out::Ask(..)
             | Out::Held(Peer::Store(_)) => {}
             Out::Core(Request::Write(_)) => panic!("writes use the store port"),
-            Out::Now(_) | Out::Held(Peer::Application(_) | Peer::Resume(_)) => panic!("no start is driven"),
+            Out::Now(_) | Out::Held(Peer::Application(_) | Peer::Resume(_) | Peer::Host(..)) => {
+                panic!("no start is driven")
+            }
         }
     }
     journal.accept(decision);
@@ -343,25 +345,9 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
 
 #[test]
 fn uncased_asks_keep_their_core_request_mark() {
-    use jig_domain_fleet::{Kinds, Version};
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     let mut requests = Queue::uncapped();
-    for ask in [
-        Ask::Workers(Box::new([])),
-        Ask::Providers(Box::new([])),
-        Ask::Catalogue { models: Box::new([]) },
-        Ask::ClaimDone { task: TASK, attempt: 1, kinds: Kinds::Both, version: Version { charter: 1, revision: 2 } },
-        Ask::JobClaimed {
-            task: TASK,
-            attempt: 1,
-            kind: jig_domain_link::JobKind(1),
-            spec: Box::new([]),
-            deadline: skein_lib::Duration::ZERO,
-            result: 0,
-            grants: Box::new([]),
-            workspace: None,
-        },
-    ] {
+    for ask in [Ask::Workers(Box::new([])), Ask::Providers(Box::new([])), Ask::Catalogue { models: Box::new([]) }] {
         requests.push(Request::Ask { connector: EMPTY.0, ask });
     }
     let mut expected = Queue::uncapped();
@@ -369,7 +355,7 @@ fn uncased_asks_keep_their_core_request_mark() {
         expected.push(hash.hash_one(request));
     }
     let mut out = Queue::uncapped();
-    engine::append(requests, &mut out);
+    engine::append_core(requests, &mut out);
     while let Some(request) = expected.pop() {
         let Some(Out::Core(wrapped)) = out.pop() else { panic!("uncased ask stays on the core port") };
         assert_eq!(hash.hash_one(wrapped), request);
@@ -381,6 +367,16 @@ fn uncased_asks_keep_their_core_request_mark() {
             task: TASK,
             project: PROJECT,
             requester: tasks::Party::Person(PERSON),
+            attempt: 1,
+            executor: tasks::Executor::Agent { charter: 1 },
+            spec: tasks::Spec {
+                job: None,
+                words: Box::new([]),
+                parameters: Box::new([]),
+                inputs: Box::new([]),
+                asks: false,
+            },
+            saved: Box::new([]),
             root: TASK,
             documents: Box::new([]),
             core: Box::new([]),
@@ -389,14 +385,14 @@ fn uncased_asks_keep_their_core_request_mark() {
         })),
         parts::Ask::Gather { task: TASK, section: OWNER, budget: 3, deadline: Time::from_nanos(10) },
         parts::Ask::Cut { task: TASK, section: OWNER, size: 2 },
-        parts::Ask::Drop { task: TASK, section: OWNER },
+        parts::Ask::Drop { task: TASK, part: OWNER },
         parts::Ask::Abandon { task: TASK },
     ] {
         let ask = contract::Ask::Parts(ask);
         let expected = hash.hash_one(&ask);
         let mut requests = Queue::uncapped();
         requests.push(crate::vocabulary::connector_ask(DECLARER.0, ask));
-        engine::append(requests, &mut out);
+        engine::append_core(requests, &mut out);
         let Some(Out::Ask(DECLARER, observed)) = out.pop() else { panic!("brief ask takes the connector port") };
         assert_eq!(hash.hash_one(observed), expected);
     }
@@ -419,7 +415,7 @@ fn terminal_notifications_only_reach_their_declarer() {
     let mut requests = Queue::uncapped();
     crate::routing::start_task_outputs(engine.core_mut(), &env, tasks, &mut requests);
     let mut out = Queue::uncapped();
-    engine::append(requests, &mut out);
+    engine::append_core(requests, &mut out);
     let Some(Out::Core(Request::Held(held))) = out.pop() else { panic!("terminal acknowledgement") };
     let Held::TaskTerminalAcknowledged { task: TASK, attempt: 1 } = *held else { panic!("fenced attempt") };
     let Some(Out::Ask(DECLARER, contract::Ask::Resources(resources::Ask::Lost { task: TASK, attempt: 1, .. }))) =
@@ -595,7 +591,7 @@ fn an_accepted_named_subscribe_notifies_only_for_a_topic() {
             panic!("a task subscription was routed: {requests:?}");
         };
         let mut out = Queue::uncapped();
-        engine::append(requests, &mut out);
+        engine::append_core(requests, &mut out);
         // Script acceptance at the task boundary; the child reserves topic admission for SubscribeTopic.
         append_task_answer(core, &env, tasks::Request::Done { reply_to }, &mut out);
         assert_subscription_answer(&out, CALL, ask, &crate::CallPart::Subscribed { subscription: SUBSCRIPTION });
@@ -639,7 +635,7 @@ fn append_task_answer(core: &mut Core, env: &Env<Limits>, answer: tasks::Request
     child.push(answer);
     let mut requests = Queue::uncapped();
     crate::routing::start_task_outputs(core, env, child, &mut requests);
-    engine::append(requests, out);
+    engine::append_core(requests, out);
 }
 
 #[test]
@@ -649,7 +645,12 @@ fn a_topic_notifies_only_its_connector() {
         let core = engine.core_mut();
         assert!(core.reserve_call(CALL, crate::CallHolder::Routed));
         let route = if remove {
-            crate::RoutedCall::Unsubscribe { key: CALL, subscription: SUBSCRIPTION, topic: Some((EMPTY.0, TOPIC)) }
+            crate::RoutedCall::Unsubscribe {
+                key: CALL,
+                subscription: SUBSCRIPTION,
+                topic: Some((EMPTY.0, TOPIC)),
+                timer: false,
+            }
         } else {
             crate::RoutedCall::Subscribe { key: CALL, subscription: SUBSCRIPTION, topic: Some((EMPTY.0, TOPIC)) }
         };

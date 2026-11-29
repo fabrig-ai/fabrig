@@ -52,6 +52,7 @@ pub(crate) fn person(
         proposal: proposal.number,
         by,
         moved: Some(now),
+        given: None,
     });
     work.push(Work::Event(Event::Tasks(tasks::Event::WithdrawProposal {
         reply_to: ReplyTo::new(request),

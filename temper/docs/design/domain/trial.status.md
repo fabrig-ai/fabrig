@@ -1,6 +1,6 @@
 # trial: status
 
-2026-11-27. Where temper's code lags or departs from [trial.md](trial.md).
+2026-11-29. Where temper's code lags or departs from [trial.md](trial.md).
 
 
 
@@ -15,6 +15,8 @@ retry judges the offer again. An unserved later trial is refused before
 allocating a person's seed. The engine story has rows for both provider
 orders and a second account of one provider; the joined client story
 holds the later account's line, failure and retry on that account.
+
+- **Not yet:** 3.1: when all `Limits::rows` trial rows (at most 64) are running, the child drops a try that needs a new row while the root answers `Tried` instead of refusing it.
 
 - **Not yet:** 2, 6.1: verification on a real account remains unknown:
   no outcome of the model-check request's real-box walk is supplied for

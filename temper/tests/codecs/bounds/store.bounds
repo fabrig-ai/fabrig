@@ -50,7 +50,7 @@ CallPayload: ceilings encoded=1073746015 decoded=1073758384; at_most(3) encoded=
 CallRead: ceilings encoded=1073746014 decoded=1073758384; at_most(3) encoded=153 decoded=233
 Change: ceilings encoded=134895 decoded=142720; at_most(3) encoded=1018 decoded=555
 ChangeCi: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
-ChangeCold: ceilings encoded=3250679 decoded=3259184; at_most(3) encoded=841 decoded=1314
+ChangeCold: ceilings encoded=3297216 decoded=3324120; at_most(3) encoded=1036 decoded=1839
 ChangeEnding: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 ChangeFailure: ceilings encoded=1048580 decoded=1048576; at_most(3) encoded=7 decoded=3
 ChangeFollows: ceilings encoded=32776 decoded=32768; at_most(3) encoded=104 decoded=96
@@ -65,7 +65,7 @@ ChangeResult: ceilings encoded=4194393 decoded=4194304; at_most(3) encoded=101 d
 ChangeSource: ceilings encoded=4166 decoded=4096; at_most(3) encoded=73 decoded=3
 ChangeState: ceilings encoded=66456 decoded=66432; at_most(3) encoded=327 decoded=195
 ChangeStatus: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-ChangeWay: ceilings encoded=37547 decoded=44272; at_most(3) encoded=378 decoded=1023
+ChangeWay: ceilings encoded=84084 decoded=109208; at_most(3) encoded=573 decoded=1548
 CharterValue: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 CharterWords: ceilings encoded=124 decoded=120; at_most(3) encoded=7 decoded=3
 Check: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -345,7 +345,7 @@ LandingLeftChange: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 LandingLog: ceilings encoded=561001482 decoded=569604096; at_most(3) encoded=2722 decoded=4698
 LandingMember: ceilings encoded=6908 decoded=6912; at_most(3) encoded=375 decoded=135
 LandingOperation: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-LandingOwnHold: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
+LandingOwnHold: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
 LandingPhase: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
 LandingPlace: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 LandingPrefix: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
@@ -358,7 +358,7 @@ LandingRepairAt: ceilings encoded=137 decoded=64; at_most(3) encoded=121 decoded
 LandingResolve: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 LandingRound: ceilings encoded=67437459 decoded=68237824; at_most(3) encoded=209 decoded=324
 LandingRoundEnd: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-LandingRow: ceilings encoded=157936026 decoded=169376256; at_most(3) encoded=3233 decoded=3678
+LandingRow: ceilings encoded=157936033 decoded=169376256; at_most(3) encoded=3240 decoded=3678
 LandingRule: ceilings encoded=70622 decoded=70918; at_most(3) encoded=78 decoded=69
 LandingRun: ceilings encoded=99 decoded=0; at_most(3) encoded=99 decoded=0
 LandingSearch: ceilings encoded=67424589 decoded=68225024; at_most(3) encoded=130 decoded=315
@@ -366,10 +366,10 @@ LandingSearchTests: ceilings encoded=67424585 decoded=68225024; at_most(3) encod
 LandingSearched: ceilings encoded=581 decoded=512; at_most(3) encoded=93 decoded=24
 LandingSelectedGate: ceilings encoded=1052677 decoded=1064960; at_most(3) encoded=26 decoded=57
 LandingSelection: ceilings encoded=1052676 decoded=1064960; at_most(3) encoded=25 decoded=57
-LandingState: ceilings encoded=67884517 decoded=68704896; at_most(3) encoded=1577 decoded=1698
-LandingStuck: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
-LandingStuckHold: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
-LandingStuckMember: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+LandingState: ceilings encoded=67884524 decoded=68704896; at_most(3) encoded=1584 decoded=1698
+LandingStuck: ceilings encoded=19 decoded=0; at_most(3) encoded=19 decoded=0
+LandingStuckHold: ceilings encoded=19 decoded=0; at_most(3) encoded=19 decoded=0
+LandingStuckMember: ceilings encoded=18 decoded=0; at_most(3) encoded=18 decoded=0
 LandingStuckTrain: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 LandingStuckWake: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 LandingTimeout: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
@@ -636,8 +636,8 @@ Way: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 WayCharter: ceilings encoded=137 decoded=128; at_most(3) encoded=15 decoded=6
 WayComposed: ceilings encoded=136 decoded=128; at_most(3) encoded=14 decoded=6
 WayDeployment: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-WayGate: ceilings encoded=207 decoded=192; at_most(3) encoded=24 decoded=9
-WayPathRule: ceilings encoded=4230 decoded=4864; at_most(3) encoded=83 decoded=150
+WayGate: ceilings encoded=2944 decoded=3928; at_most(3) encoded=88 decoded=96
+WayPathRule: ceilings encoded=4231 decoded=4864; at_most(3) encoded=84 decoded=150
 WayProject: ceilings encoded=68 decoded=64; at_most(3) encoded=7 decoded=3
 WayRequirements: ceilings encoded=42 decoded=48; at_most(3) encoded=33 decoded=36
 Welcome: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

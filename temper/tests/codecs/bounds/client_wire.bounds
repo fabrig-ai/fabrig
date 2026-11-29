@@ -301,7 +301,7 @@ LandingWaitFor: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 LandingWaitNone: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 LandingWaitThen: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 LandingWaitUnbounded: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-LandingsPanel: ceilings encoded=1290852 decoded=1309184; at_most(3) encoded=810 decoded=1455
+LandingsPanel: ceilings encoded=1345948 decoded=1365632; at_most(3) encoded=1106 decoded=2034
 LandingsSubject: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 LimitApplies: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 LimitHold: ceilings encoded=100 decoded=64; at_most(3) encoded=39 decoded=3
@@ -351,7 +351,7 @@ NotDrawn: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 Offer: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 OfferLanding: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OfferRequester: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-OfferedWay: ceilings encoded=648 decoded=632; at_most(3) encoded=25 decoded=9
+OfferedWay: ceilings encoded=4524 decoded=4600; at_most(3) encoded=50 decoded=66
 OpenAmount: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OpenBudget: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 OpenChange: ceilings encoded=20845 decoded=20800; at_most(3) encoded=66 decoded=21
@@ -419,6 +419,10 @@ Receipted: ceilings encoded=2068 decoded=2048; at_most(3) encoded=23 decoded=3
 Red: ceilings encoded=262308 decoded=262656; at_most(3) encoded=57 decoded=57
 Refused: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 RefusedGate: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+RefusedTrain: ceilings encoded=3443 decoded=3392; at_most(3) encoded=96 decoded=57
+RefusedTrainCause: ceilings encoded=277 decoded=256; at_most(3) encoded=33 decoded=24
+RefusedTrainJig: ceilings encoded=276 decoded=256; at_most(3) encoded=23 decoded=3
+RefusedTrainLandings: ceilings encoded=32 decoded=24; at_most(3) encoded=32 decoded=24
 RemoveDevice: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 RemoveForge: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 RemoveRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -528,7 +532,7 @@ Watching: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Way: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 WayRole: ceilings encoded=497 decoded=480; at_most(3) encoded=20 decoded=3
 WayView: ceilings encoded=32886 decoded=37568; at_most(3) encoded=304 decoded=783
-Ways: ceilings encoded=42776 decoded=45312; at_most(3) encoded=105 decoded=201
+Ways: ceilings encoded=294716 decoded=305280; at_most(3) encoded=205 decoded=525
 WaysPanel: ceilings encoded=42121270 decoded=42146936; at_most(3) encoded=1732 decoded=4626
 WaysRead: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 WaysState: ceilings encoded=269 decoded=256; at_most(3) encoded=16 decoded=3

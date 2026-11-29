@@ -59,7 +59,8 @@ pub(crate) fn proposal_stalled(
     if current != holder {
         return;
     }
-    let Some(next) = core.proposal_holder(&env.limits, proposer, &row.action, Some(holder), env.wall) else {
+    let Some(next) = core.proposal_holder(&env.limits, proposer, &row.action, row.as_holder, Some(holder), env.wall)
+    else {
         return;
     };
     let revision = core.tasks.task(proposer).expect("pending proposer remains live").revision;
@@ -87,7 +88,7 @@ pub(crate) fn proposal_reroute_needed(
         return;
     }
     let tasks::ProposalState::Pending { holder: current, .. } = row.state else { return };
-    let Some(next) = core.proposal_holder(&env.limits, proposer, &row.action, None, env.wall) else {
+    let Some(next) = core.proposal_holder(&env.limits, proposer, &row.action, row.as_holder, None, env.wall) else {
         return;
     };
     if current == next {

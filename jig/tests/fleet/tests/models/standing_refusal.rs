@@ -9,7 +9,7 @@ impl Fleet {
         let limits = fleet::Limits { engine_slots: 1, workers: 1, history, ..jig_fleet_world::LIMITS };
         let needs = fleet::Needs { message_bytes: 10, ..jig_fleet_world::fixtures::model_needs() };
         Self {
-            domain: jig_fleet_world::fixtures::domain(&limits, needs),
+            domain: jig_fleet_world::fixtures::domain_for(&limits, needs, Some(8)),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
         }
     }
@@ -67,27 +67,30 @@ fn standing_is_independent_of_history_capacity_eviction_and_fact_drains() {
 }
 
 #[test]
-fn failed_engine_hello_is_not_live_and_reserved_repeats_do_not_replace_it() {
+fn failed_engine_hello_is_not_live_and_a_later_hello_can_admit_it() {
     let mut f = Fleet::standing(0);
     f.at_hello(1, 11, 0, Fleet::short(), Duration::ZERO);
-    f.at_hello(0, 12, 0, Fleet::short(), Duration::ZERO);
+    f.at_hello(7, 12, 7, Fleet::short(), Duration::ZERO);
     let engine = Some((HostKind::Engine, 12, HelloRefusal::Agent { why: AgentShortfall::Message }));
     assert_eq!(f.refused(Kinds::Both), engine);
     assert_eq!(f.refused(Kinds::Engine), engine);
     assert_eq!(f.refused(Kinds::Workers).expect("worker refusal stands").1, 11);
-    f.at_hello(0, 30, 0, Fleet::good(), Duration::ZERO);
-    assert_eq!(f.refused(Kinds::Both), engine, "ReservedChannel cannot overwrite the observed refusal");
     f.at_hello(2, 12, 0, Fleet::short(), Duration::ZERO);
     assert_eq!(f.refused(Kinds::Both), engine, "engine wins equal wall times deterministically");
     f.at_hello(3, 13, 0, Fleet::short(), Duration::ZERO);
     assert_eq!(f.refused(Kinds::Both).expect("allowed refusal stands").0, HostKind::Worker);
     assert_eq!(f.refused(Kinds::Engine), engine);
+    assert!(f.domain.host_views().is_empty(), "refusal never builds a host");
+    f.at_hello(8, 30, 7, Fleet::good(), Duration::ZERO);
+    assert_eq!(f.refused(Kinds::Engine), None);
+    f.lost(8);
+    assert_eq!(f.refused(Kinds::Engine), None, "same-kind admission clears even after its loss");
 }
 
 #[test]
 fn admission_clears_only_its_kind_and_an_ineligible_host_suppresses_both() {
     let mut f = Fleet::standing(0);
-    f.at_hello(0, 12, 0, Fleet::short(), Duration::ZERO);
+    f.at_hello(7, 12, 7, Fleet::short(), Duration::ZERO);
     f.at_hello(1, 13, 0, Fleet::short(), Duration::ZERO);
     f.at_hello(2, 14, 0, Fleet::good(), Duration::ZERO);
     assert_eq!(f.refused(Kinds::Both), None, "admitted host suppresses even without requested models");
@@ -121,7 +124,7 @@ fn admission_clears_only_its_kind_and_an_ineligible_host_suppresses_both() {
 fn engine_admission_does_not_clear_a_worker_refusal() {
     let mut f = Fleet::standing(0);
     f.at_hello(1, 12, 0, Fleet::short(), Duration::ZERO);
-    f.at_hello(0, 13, 0, Fleet::good(), Duration::ZERO);
+    f.at_hello(7, 13, 7, Fleet::good(), Duration::ZERO);
     assert_eq!(f.refused(Kinds::Both), None);
     assert_eq!(f.refused(Kinds::Engine), None);
     assert_eq!(f.refused(Kinds::Workers).expect("worker refusal stands").1, 12);

@@ -36,6 +36,9 @@ fn verdict(value: &w::Ci) -> &'static [u8] {
 }
 pub(super) fn train_text(value: &w::Train, out: &mut Text) {
     out.put(b"train: ");
+    train_name(value, out);
+}
+pub(super) fn train_name(value: &w::Train, out: &mut Text) {
     out.put(&value.owner);
     out.put(b"/");
     out.put(&value.name);

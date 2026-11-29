@@ -226,9 +226,8 @@ has `refusal: option text 24 = none`
   vocabulary (`../../domain/hosts/hub.md`, 1): `jig-protocol-engine-workers`
   encodes it from the fleet's request, beside the hub's records; the
   worker's link takes it, and at its deadline asks its root for the
-  hub's kept copy of the turn, which goes up again as any turn. For the
-  engine's own hub, its root keeps the backoff the same way, on its
-  protocol layer's timers. A call answered busy goes back to its run,
+  hub's kept copy of the turn, which goes up again as any turn, on the
+  engine's own slots' link too. A call answered busy goes back to its run,
   which asks it again after a backoff (smith's `domain/run.md`, 5.2). An
   answer the engine leaves unacknowledged is sent again after the next
   hello.

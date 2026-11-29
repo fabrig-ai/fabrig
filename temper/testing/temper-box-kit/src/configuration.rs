@@ -130,7 +130,7 @@ pub fn typed_documents(directory: &Path, _program: &str) -> (Vec<u8>, temper_pla
     value.temper_over("forge.landing_members", 3_u64);
     value.temper_over("forge.resources_per_task", 4_u64);
 
-    let mut agent = temper_agent_fixtures::configuration(&value);
+    let mut agent = temper_agent_fixtures::configuration_at(&value, directory);
     agent["endpoints"][0]["address"] = "127.0.0.1:0".into();
     agent["endpoints"][0]["transport"] = "tls".into();
     agent["endpoints"][0]["server_name"] = "skein.test".into();
@@ -140,7 +140,6 @@ pub fn typed_documents(directory: &Path, _program: &str) -> (Vec<u8>, temper_pla
     // Keep the fixture's deadlines while taking the store's default agent figures.
     agent["profile"]["policy"]["check_timeout"] = 60_000.into();
     agent["endpoints"][0]["limits"]["idle"] = 30_000.into();
-    agent["programs"] = serde_json::json!({});
     value.jig_over("hub.run_calls", agent["profile"]["declared"]["calls_per_response"].as_u64().expect("agent calls"));
     value.jig_over("hub.inbox", agent["profile"]["policy"]["inbox"].as_u64().expect("agent inbox"));
     use_derived(&mut value);

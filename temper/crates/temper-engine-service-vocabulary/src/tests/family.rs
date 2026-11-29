@@ -2164,6 +2164,8 @@ fn a_landings_view_encodes_to_its_list() {
             repositories: Box::new([Box::from(b"acme/shop".as_slice())]),
             landed: Box::new([[3; 32]]),
         }]),
+        refused: Box::new([]),
+        refused_more: 0,
     };
     let bytes = family::document(forge::Document::Landings(value), &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
     let got = wire::decode_landings_panel(&bytes, &w::CEILINGS).unwrap();

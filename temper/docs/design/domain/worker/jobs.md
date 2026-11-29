@@ -80,8 +80,10 @@ smith's agent processes, and declares in its hello the kinds it runs:
 
 ## 2. Limits and command requests
 
-- **The worker's limits** bound a job's spec, its result, its output
-  files and its processes, and a job beyond them is refused as invalid.
+- **The worker's limits** bound a job's spec, its result and its output
+  files, and a job beyond them is refused as invalid. The worker's places
+  set the `jobs` bound: a start past it returns `StartRefused` with `jobs bound`.
+  Each admitted job has at most one process or one hook check at a time.
 - **The merge kind,** kind 3, verb `merge`, delivering, is built first
   (`../../protocol/tooling.md`, 4.1). Its checkout holds one repository,
   the change's, under its own name, writable, prepared as a resolution's is:
@@ -238,7 +240,9 @@ smith's agent processes, and declares in its hello the kinds it runs:
 
 Before writing the request or starting the command, the job capability
 refuses a command path that is absolute or contains a `..` segment. The path
-resolves relative to the job's workspace root (2026-11-04).
+resolves relative to the job's workspace root (2026-11-04). The worker's
+places also bound simultaneous job file operations: when they fill, a write
+answers `written: false` and a read answers `bytes: None`.
 
 A merge job prepares whatever the count of the files in conflict. Past
 the checkout's `conflicts`, every file stays marked in the tree and

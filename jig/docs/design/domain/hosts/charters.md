@@ -22,7 +22,7 @@ Every other run has no `deliver`: a verdict's run, and a report's run whose poli
 
 A run granted `deliver` by a change among its outcomes is also granted smith's `save` (smith's `domain/run-delivery.md`, 1.5), so that it can keep its work in progress, unchecked, before it asks a question; a run whose `deliver` its root's `delivers` gave, and every other, is not. Like `deliver`, it is jig's decision, in `charter`.
 
-Its `hosted` puts a run's whole hand-over together from what the hub link kept (the core's `Assignment`), and so reads the brief's placed parts: the brief's sections with their titles, the charter, the start's messages with their senders and words, and the answered calls by their names. What a root gives it is its own: its tools, its endpoints, its deployment and its bounds. A place in the brief that an application offers no section for refuses the assignment. Its `message` puts together, the same way, a task's message to a run under way, with its sender and words. So a root that calls them renders no words, titles or a call's name, and the hub receives the same assignment from each. An application with a tool vocabulary of its own, as temper is (`temper/docs/design/protocol/components.md`), puts its hand-over together itself.
+Its `hosted` puts a run's whole hand-over together from the assignment the engine hands its protocol layer (the core's `Assignment`, `../engine/vocabulary.md`, 2.7), and so reads the brief's placed parts: the brief's sections with their titles, the charter, the start's messages with their senders and words, and the answered calls by their names. What a root gives it is its own: its tools, its endpoints, its deployment and its bounds. A place in the brief that an application offers no section for refuses the assignment. Its `message` puts together, the same way, a task's message to a run under way, with its sender and words. So a root that calls them renders no words, titles or a call's name, and the hub receives the same assignment from each. An application with a tool vocabulary of its own, as temper is (`temper/docs/design/protocol/components.md`), puts its hand-over together itself.
 
 ## 2. Instructions, tools and contracts
 
@@ -44,8 +44,8 @@ Its `hosted` puts a run's whole hand-over together from what the hub link kept (
   function that decodes its calls and the one that renders its answers;
   a call's input is decoded into the core's or the connector's typed
   request, or answered as an error naming what is wrong. The engine's
-  protocol layer decodes every call the fleet has admitted, from workers
-  and from the engine's own hub alike, so no domain parses a call's input
+  protocol layer decodes every call the fleet has admitted, from every
+  worker, the engine's own slots' too, so no domain parses a call's input
   (`../../protocol/channel/owners.md`, 1.3).
 - **The engine's tools that act on tasks, `introduce` aside, speak a
   party's operations** (../engine/executors-tools.md, 1; ../people/acts.md, 1). Each host

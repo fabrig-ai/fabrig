@@ -4,9 +4,10 @@ d 700 1000 state/generations
 d 700 1000 state/generations/1
 f 644 1000 state/generations/1/manifest
 d 700 1000 state/generations/1/secrets
-f 600 1000 state/generations/1/secrets/log-00000000000000000001
+f 600 1000 state/generations/1/secrets/log-00000000000000000013
+f 600 1000 state/generations/1/secrets/snapshot
 d 700 1000 state/generations/1/store
-f 600 1000 state/generations/1/store/log-00000000000000000001
+f 600 1000 state/generations/1/store/log-00000000000000000140
 d 700 1000 state/generations/1/store/logs
 d 700 1000 state/generations/1/store/logs/0000000000000000
 f 600 1000 state/generations/1/store/logs/0000000000000000/0000000000000002
@@ -20,6 +21,7 @@ f 600 1000 state/generations/1/store/logs/0000000000000000/000000000000000a
 f 600 1000 state/generations/1/store/logs/0000000000000000/000000000000000b
 f 600 1000 state/generations/1/store/logs/0000000000000000/000000000000000c
 f 600 1000 state/generations/1/store/logs/0000000000000000/000000000000000d
+f 600 1000 state/generations/1/store/snapshot
 d 700 1000 state/transcripts
 d 755 1000 worker
 d 700 1000 worker/gitdirs

@@ -14,8 +14,10 @@ worker's,
 `figures.md` what the engine sends a worker at its opening,
 `restart.md` the restart an engine says before it stops, and
 `pause.md` how an engine asks a worker to take no new work, to drain,
-or to take work again. An application with no workers has no channel: its
-engine's hub is linked to the core directly (`../../domain/hosts/hub.md`, 1).
+or to take work again. Every host is a worker on it, the engine's own
+slots too, over an in-process address (`../../domain/hosts/hub.md`, 1);
+an application with no workers, its own slots none of them, has no
+channel.
 What is still open is listed in `README.md`, section 13.
 
 - [`owners.md`](owners.md): bytes of other owners and where they are decoded.
@@ -45,10 +47,9 @@ What is still open is listed in `README.md`, section 13.
   (`../../domain/hosts/hub.md`, 1). On a worker, `jig-protocol-worker-link`
   hands the hub what the engine sent; on the engine,
   `jig-protocol-engine-workers` hands the engine's root what the
-  worker's hub sent, in the same vocabulary the engine's own hub speaks.
-  The engine's root routes a worker's link as it routes its own hub,
-  with the same translations to and from the core's fleet
-  (`../../domain/root.md`, section 5).
+  worker's hub sent, in the same values, which the engine's root gives
+  the engine's hosts' port unchanged (`../../domain/engine/vocabulary.md`,
+  2.7; `../../domain/root.md`, section 5).
 - **What is not jig's crosses as bytes:** smith's payloads (the
   charter, a resumed run's transcript, turns, call names and a run's
   result), in smith's own versioned encodings, as the hub holds them
@@ -191,9 +192,10 @@ worker, `Accept` or `Refuse` from the engine, then each side's `Terms`.
     change `io.output` to agree. This check precedes replacing an
     existing channel. A figures opening isn't held to it
     (`figures.md`, 3);
-  - room for one more channel: the fleet's limit on workers, less the
-    channels open, or *busy*. An opening under the name of a worker that
-    has a channel always has room, since it replaces that channel (4.2).
+  - room for one more channel: `fleet.workers` less the authenticated
+    worker links already open, or *busy*. An opening under the name of
+    a worker that has a channel always has room, since it replaces that
+    channel (4.2).
 - **jig's reasons,** from 256 as skein's channel reserves them:
   *unauthorized*, *wires*, *busy*, *replaced* (4.2), *not admitted*
   (no worker setting takes the credential, above, or the fleet refused
@@ -380,7 +382,8 @@ worker, `Accept` or `Refuse` from the engine, then each side's `Terms`.
   the secret's bytes, the handshake's, hello's, ping's, silence's and
   stall's deadlines, the backoff's first span and ceiling, the span that
   proves a channel, and, on the engine's side, the connections opening at
-  once.
+  once and the configured worker names. More than `link.names` names
+  refuses construction with `Unusable::Workers`.
 - **The room is the stream's, not the domains'.** The application's
   protocol layer gives each component its io's `largest_room`, the same
   cap io grants the stream's room by, in one process as between hosts.

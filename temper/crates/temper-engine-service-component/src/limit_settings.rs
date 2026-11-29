@@ -195,11 +195,7 @@ impl Store {
         let (jig_taken, temper_taken) = (Box::from(jig_taken), Box::from(temper_taken));
         let application = temper_protocol_store::application(&resolved.root.forge, resolved.root.tasks.spec_bytes)
             .ok_or(bad(b"temper-limits"))?;
-        if let Err(why) = self.host.install_limits(
-            &temper_engine_domain::core_limits(&resolved.root),
-            application,
-            resolved.root.journal.transcript_bytes.max(resolved.root.loads.transcript_bytes),
-        ) {
+        if let Err(why) = self.install_runtime_limits(&resolved.root, application) {
             return Err(match why {
                 jig_protocol_store::InstallRefusal::NotOpening => bad(b"limits"),
                 jig_protocol_store::InstallRefusal::Store(why) => {
@@ -225,6 +221,18 @@ impl Store {
             held: held.is_some(),
         })
     }
+    pub(crate) fn install_runtime_limits(
+        &mut self,
+        limits: &temper_engine_domain::Limits,
+        application: jig_protocol_store::sizes::Application,
+    ) -> Result<(), jig_protocol_store::InstallRefusal> {
+        self.host.install_limits(
+            &temper_engine_domain::core_limits(limits),
+            application,
+            limits.journal.transcript_bytes.max(limits.loads.transcript_bytes),
+        )
+    }
+
     /// Opening's terminal is consumed before building the root. Other terminals
     /// (notably the census) stay queued for the root's normal first pass.
     pub fn opened_limits(&mut self, installation: [u8; 16], pending: bool) {

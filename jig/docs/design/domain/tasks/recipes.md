@@ -66,9 +66,16 @@ Each recipe:
 
 - **The application's alone:** a creation carries recipes only where the
   application makes it: a party's root through the application's part
-  (`../root.md`), or a delegate the application expands from its own
-  tool call. A client's request and jig's own `delegate` tool carry
-  none, so no party or agent writes the edges it is admitted by.
+  (`../root.md`), a delegate the application expands from its own
+  tool call, or the batch of a proposal the application makes from its
+  own tool call, kept with the proposal and made at its acceptance
+  (`proposals.md`, 5). A client's request and jig's own `delegate` and
+  `propose` tools carry none, so no party or agent writes the edges it
+  is admitted by. temper's standing role proposing a gathering to its
+  person is one (temper's `temper/docs/design/domain/ways/README.md`,
+  10): accepted as the accepter's, the gathering is a party's root
+  (`gatherings.md`, 2), its work's recipes checked as at any root's
+  creation.
 - **The root names its recipe,** one of its recipes, and is made from it
   (4). It is the work's root; a task is in at most one work.
 - **Kept on the root's record** from the decision that makes it, in one
@@ -123,9 +130,9 @@ Each recipe:
   authority, as a charter's binding does
   (`../engine/project-charters.md`, 4), naming the work's name, the
   creator's recipe and the recipe asked, and saying which fails: no
-  such edge, `at_most` reached, or not made from its recipe. Authority
-  and funds are then checked as for any creation: a template grants
-  nothing.
+  such edge, `at_most` reached, `lifetime recipe count is full` (5), or
+  not made from its recipe. Authority and funds are then checked as for
+  any creation: a template grants nothing.
 
 ## 5. Moved to newer recipes
 
@@ -140,8 +147,11 @@ Each recipe:
   changes anything.
 - **What moves:** tasks made afterwards take the new recipes and set;
   `at_most` counts the children made from a recipe of the same name
-  before and after. Tasks already made keep their records, words and
-  settings.
+  before and after. Each parent keeps a lifetime count per recipe name
+  used, up to `COUNTS` (8192), within `tasks.tree_tasks`. A creation that
+  would need a new count past that room is refused; a name it already
+  counts needs no new place. Tasks already made keep their records,
+  words and settings.
 
 ## 6. The work's charters
 
@@ -191,7 +201,12 @@ says.
 
 - **Made:** a root with recipes kept, every task beneath it recording
   the work and its recipe; recipes refused from a client's request; each
-  fault of 2 refused, naming the recipe.
+  fault of 2 refused, naming the recipe; a proposed gathering carrying
+  recipes, accepted as its accepter's, made a work with them, across a
+  restart between its proposal and its acceptance, its root funded from
+  its recipe's budget, else as allowed from the accepter's pool
+  (`../authority-budgets.md`, 1), and refused as lacking budget where
+  that pool has nothing left.
 - **Admitted:** along `delegates` and `gathers`; past `at_most`, counting
   ended children; along no edge; not made from its recipe; a leaf with
   none; a procedure's child with none; each path of 4, a batch refused

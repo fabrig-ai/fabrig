@@ -19,6 +19,7 @@ skein-checks.workspace = true
 [dev-dependencies]
 sha2.workspace = true
 temper-engine-service-vocabulary.workspace = true
+jig-domain-tasks.workspace = true
 jig-protocol-store.workspace = true
 skein-heap.workspace = true
 skein-scratch.workspace = true

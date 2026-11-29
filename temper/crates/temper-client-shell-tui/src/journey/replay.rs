@@ -116,6 +116,7 @@ impl Replay {
                 | Line::Front
                 | Line::SetUp
                 | Line::BoxLog(_)
+                | Line::Site(_)
                 | Line::Local
                 | Line::Noted(_)
                 | Line::Address(_)
@@ -252,6 +253,7 @@ impl Replay {
             | Line::Front
             | Line::SetUp
             | Line::BoxLog(_)
+            | Line::Site(_)
             | Line::Local
             | Line::Noted(_)
             | Line::Address(_)
@@ -378,6 +380,12 @@ pub(super) fn facts(lines: &[Line]) -> Result<(Facts, usize), Unreadable> {
     } else {
         Box::default()
     };
+    let site = if front && let Some(Line::Site(site)) = lines.get(at) {
+        at += 1;
+        site.clone()
+    } else {
+        Box::default()
+    };
     let mut kept = Vec::new();
     while let Some(Line::Stored { key, bytes }) = lines.get(at) {
         kept.push(jig_client::Record { key: key.clone(), bytes: bytes.clone() });
@@ -411,6 +419,7 @@ pub(super) fn facts(lines: &[Line]) -> Result<(Facts, usize), Unreadable> {
             front,
             set_up,
             box_log,
+            site,
             note,
             kept,
             credential,
@@ -542,6 +551,7 @@ fn envelope(lines: &[Line], at: usize) -> Result<(), Unreadable> {
             | Line::Front
             | Line::SetUp
             | Line::BoxLog(_)
+            | Line::Site(_)
             | Line::Local
             | Line::Noted(_)
             | Line::Address(_)

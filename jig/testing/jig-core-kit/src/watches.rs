@@ -190,7 +190,6 @@ impl Parties {
             }
             root::Event::Core(_)
             | root::Event::Link { .. }
-            | root::Event::ResultRead { .. }
             | root::Event::Credential { .. }
             | root::Event::ReadApplication { .. }
             | root::Event::Application { .. }
@@ -367,13 +366,14 @@ impl Parties {
             root::Delivery::Core(_)
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Application { .. }
-            | root::Delivery::Fleet(_)
+            | root::Delivery::Hosting(_)
             | root::Delivery::Projection { .. }
             | root::Delivery::Message { .. }
             | root::Delivery::Assigned { .. }
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
+            | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::System { .. }

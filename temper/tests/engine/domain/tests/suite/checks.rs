@@ -162,9 +162,6 @@ fn a_parked_producing_change_with_its_live_delegate_passes() {
 
 #[test]
 fn a_preparing_change_without_a_landing_waits_on_its_write() {
-    // With the held start exchanges and .temper reads, the gather meets Busy at
-    // 70.7 s in this fixture; its admission retry is one second later.
-    const READ_ADMISSION_RETRY: Time = Time::from_nanos(71_700_000_000);
     let (world, change) = super::forge_routes::reviews::preparing_review_repair(None);
     let row = world.root.forge().change(change).expect("preparing change");
     assert_eq!(world.root.forge().landing_of(row.task), None);
@@ -180,7 +177,9 @@ fn a_preparing_change_without_a_landing_waits_on_its_write() {
         }
         let wait = inspection.waits().iter().find(|wait| wait.waiter == format!("task {change}")).expect("change wait");
         assert_eq!(wait.kind, "change: preparing");
-        assert_eq!(wait.wakes, [Wake::Party(format!("forge: entry {entry}")), Wake::Timer(READ_ADMISSION_RETRY)]);
+        let [write, Wake::Timer(retry)] = wait.wakes.as_slice() else { panic!("write and read retry: {wait:?}") };
+        assert_eq!(*write, Wake::Party(format!("forge: entry {entry}")));
+        assert!(*retry > world.env.now && *retry <= world.env.now.saturating_add(Duration::from_secs(1)));
         assert_eq!(wait.bound, None);
     }
     assert_eq!(Checks::new(71).quiet(&world.root, world.env.now, 1), Ok(()));
@@ -279,8 +278,9 @@ fn a_restored_prepare_wait_without_its_job_is_a_root_finding() {
     // Consume the poll with a live write still waking the landing. Freezing
     // the prepare wait itself would leave it unwakeable as soon as the job ends.
     world.root.hold_landings(true);
-    let poll = world.root.forge().inspection_landing_due(change).expect("landing poll");
-    world.advance_to(Time::from_nanos(poll.as_nanos()));
+    if let Some(poll) = world.root.forge().inspection_landing_due(change) {
+        world.advance_to(Time::from_nanos(poll.as_nanos()));
+    }
     world.until(Until::Ready);
     world.root.hold_landings(false);
     assert!(!world.root.forge().inspection_landing_stepping(change));

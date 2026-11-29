@@ -5,6 +5,7 @@ use temper_protocol_temper_dir::{
 };
 
 mod faults;
+mod models;
 
 const WAY: &str = ".temper/ways/fast.toml";
 pub(super) const BASE: &str =
@@ -19,7 +20,7 @@ pub(super) fn project(body: &[u8]) -> Tree {
 }
 
 fn agent(name: &[u8]) -> Executor {
-    Executor::Agent { charter: AgentCharter::Named(name.into()), settings: None }
+    Executor::Agent { charter: AgentCharter::Named(name.into()), settings: None, llm: None }
 }
 
 #[test]

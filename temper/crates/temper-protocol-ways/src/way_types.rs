@@ -54,6 +54,7 @@ pub struct DefaultSet {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DefaultRule {
     pub sets: Box<[Name]>,
+    pub unless_only: Option<bool>,
     pub ci: Option<bool>,
     pub up_to_date: Option<bool>,
     pub gates: Option<Box<[Name]>>,
@@ -111,6 +112,9 @@ pub struct Recipe {
     pub deadline: Option<u32>,
     pub priority: Option<u32>,
     pub tracked: Option<bool>,
+    pub lens: Option<Box<[u8]>>,
+    pub advisory: Option<bool>,
+    pub freshness: Option<Freshness>,
     pub gathers: Option<Name>,
     pub into: Option<Into>,
     pub producer: Option<Producer>,
@@ -163,7 +167,25 @@ pub enum Executor {
     Change,
     Gathering,
     Person,
-    Agent { charter: AgentCharter, settings: Option<Name> },
+    Agent { charter: AgentCharter, settings: Option<Name>, llm: Option<WayLlm> },
+}
+
+/// The agent recipe's model names as written, independent of a deployment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WayLlm {
+    pub model: Option<Box<[u8]>>,
+    pub effort: Option<Box<[u8]>>,
+    pub speed: Option<Box<[u8]>>,
+    pub sub_agents: Box<[WayModel]>,
+    pub later: Option<Box<WayLlm>>,
+}
+
+/// One sub-agent's named model and overrides.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WayModel {
+    pub model: Box<[u8]>,
+    pub effort: Option<Box<[u8]>>,
+    pub speed: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -217,6 +239,7 @@ pub struct WayChange {
     pub into: Into,
     pub producer: Option<GateCharter>,
     pub handed: bool,
+    pub producer_llm: Option<WayLlm>,
     pub questions: Questions,
     pub landing: ResolvedLanding,
     pub gates: Box<[WayGate]>,
@@ -236,6 +259,10 @@ pub struct WayGate {
     pub name: Name,
     pub charter: GateCharter,
     pub path_only: bool,
+    pub llm: Option<WayLlm>,
+    pub advisory: bool,
+    pub freshness: Freshness,
+    pub lens: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -260,6 +287,7 @@ pub enum CharterScope {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WayRule {
     pub patterns: Box<[Box<[u8]>]>,
+    pub unless_only: bool,
     pub ci: bool,
     pub up_to_date: bool,
     pub approvals: Box<[Approval]>,

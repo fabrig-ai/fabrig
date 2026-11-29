@@ -2,16 +2,19 @@
 use super::{fixtures as f, goldens};
 use crate::{BoxLine, Local, Scheme, Told, Tui, look};
 use jig_client::{Up, contract as c};
-use skein_lib::{List, Queue, Secret};
+use skein_lib::{List, Queue, Secret, Wall};
 use skein_ui::{Role, Style};
 use temper_client_domain::{self as d, Address, Domain, Event, Request};
 use temper_client_protocol_wire::{self as wire, v1 as w};
+
+mod download;
 
 // The request's review size; the secret is thirty-two zero bytes, never a credential.
 const FULL: skein_ui_screen::Size = skein_ui_screen::Size { columns: 80, rows: 24 };
 const PRINTED: &[u8] = b"http://127.0.0.1:8367/sign-in?secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const OPEN: &str = "Welcome. Set temper up in your browser: open this link on this machine.";
-const PENDING: &str = "The link comes here once the box has started.";
+const PENDING: &str = "Welcome. Set temper up in your browser: its link comes once the box starts.";
+const STARTING: &str = "Starting the box…";
 const ONCE: &str = "It signs you in as this temper's owner, once, within 2 hours.";
 const FOLLOW: &str = "Setting temper up in your browser";
 const FOLLOWED: &str = "The steps are the browser's; this screen follows them.";
@@ -24,8 +27,8 @@ const READY: [Style; 4] = [look::STEP_DONE, look::STEP_DONE, look::STEP_DONE, lo
 
 fn front(link: Option<&[u8]>) -> Tui {
     let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Front { set_up: false, box_log: Box::default() });
-    tui.step(Told::Stage { stage: crate::BoxStage::Running });
+    tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
+    tui.step(Told::Stage { stage: crate::BoxStage::Running, at: f::NOW });
     if let Some(link) = link {
         tui.step(Told::BoxLine { line: BoxLine::Link { url: Secret::new(link.into()) } });
     }
@@ -38,6 +41,21 @@ fn build_with_words(root: &Domain, tui: &Tui, words: crate::words::Words) -> cra
     let mut view = f::view_of(words);
     f::build(&mut view, tui, root);
     view
+}
+fn at(view: &mut crate::View, root: &Domain, tui: &Tui, wall: Wall) {
+    let mut out = Queue::with_capacity(crate::limits(&f::limits(), &skein_ui::Limits::EMPTY, 512).unwrap().patches);
+    crate::build(view, tui, root, wall, &mut out);
+}
+fn frame(view: &crate::View, size: skein_ui_screen::Size) -> skein_ui_screen::Frame {
+    let mut frame = skein_ui_screen::Frame::new(size);
+    skein_ui_screen::render(
+        view.tree(),
+        &crate::theme(Scheme::Dark, None),
+        size,
+        &mut skein_ui_screen::Focus::default(),
+        &mut frame,
+    );
+    frame
 }
 fn body(tree: &skein_ui::Tree) -> List<Box<[u8]>> {
     let mut result = List::with_capacity(tree.len());
@@ -319,8 +337,8 @@ fn the_welcome_says_each_state() {
         }
         match expected {
             Expect::Before => {
-                want.push(OPEN.as_bytes().into()).unwrap();
                 if let Some(link) = tui.printed() {
+                    want.push(OPEN.as_bytes().into()).unwrap();
                     let printed =
                         if name == "non UTF-8 link" { "link�".as_bytes().into() } else { link.expose().into() };
                     want.push(printed).unwrap();
@@ -522,7 +540,11 @@ fn the_welcomes_are_their_goldens() {
 
 fn starting_tui() -> Tui {
     let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Front { set_up: true, box_log: b"/srv/temper/box/logs/box.log".as_slice().into() });
+    tui.step(Told::Front {
+        set_up: true,
+        box_log: b"/srv/temper/box/logs/box.log".as_slice().into(),
+        site: b"fabrig.ai".as_slice().into(),
+    });
     tui.step(Told::Local { local: Local::Signing });
     tui.header(false, b"0.0.0 (b948f40d6df1)".as_slice().into());
     tui
@@ -574,15 +596,10 @@ fn the_starting_steps_follow_the_facts() {
     use jig_client_protocol_wire::SignInAnswer;
     let rows = [
         (
-            BoxStage::Fetching { done: 12_300_000, total: Some(24_100_000) },
+            BoxStage::Finding,
             StartingRoot::SignedOut,
-            [
-                "Downloading temper-box, once for this build: 12.3 of 24.1 MB",
-                "temper starting",
-                "Signing in",
-                "Your projects",
-            ],
-            [look::STEP_NOW, look::STEP_AHEAD, look::STEP_AHEAD, look::STEP_AHEAD],
+            [STARTING, "temper starting", "Signing in", "Your projects"],
+            [look::BOX_STEP, look::STEP_AHEAD, look::STEP_AHEAD, look::STEP_AHEAD],
         ),
         (
             BoxStage::Running,
@@ -665,7 +682,7 @@ fn the_starting_steps_follow_the_facts() {
     for (stage, root, labels, marks) in rows {
         let root = root.domain();
         let mut tui = starting_tui();
-        tui.step(Told::Stage { stage });
+        tui.step(Told::Stage { stage, at: f::NOW });
         tui.step(Told::BoxLine { line: BoxLine::Starting { name: b"Forgejo".as_slice().into() } });
         tui.step(Told::BoxLine { line: BoxLine::Log { line: b"00:00:00Z Not on the quiet line".as_slice().into() } });
         let view = build(&root, &tui);
@@ -707,7 +724,7 @@ fn the_starting_steps_follow_the_facts() {
         super::limits::fits(tree, &crate::limits(&f::limits(), &skein_ui::Limits::EMPTY, 512).unwrap());
     }
     let mut tui = starting_tui();
-    tui.step(Told::Stage { stage: BoxStage::Failed { why: b"fetch failed".as_slice().into() } });
+    tui.step(Told::Stage { stage: BoxStage::Failed { why: b"fetch failed".as_slice().into() }, at: f::NOW });
     let root = f::signed_out();
     let view = build(&root, &tui);
     let tree = view.tree();
@@ -745,10 +762,10 @@ fn the_starting_screen_gives_way_once() {
     let mut tui = starting_tui();
     assert!(crate::view::starting::shown(&root, &tui));
     assert!(!crate::view::welcome::shown(&root, &tui));
-    tui.step(Told::Front { set_up: false, box_log: Box::default() });
+    tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
     assert!(!crate::view::starting::shown(&root, &tui));
     assert!(crate::view::welcome::shown(&root, &tui));
-    tui.step(Told::Front { set_up: true, box_log: Box::default() });
+    tui.step(Told::Front { set_up: true, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
     tui.step(Told::Local { local: Local::Ended });
     assert!(crate::sign_in_drawn(&root, &tui));
     assert!(!crate::view::starting::shown(&root, &tui));
@@ -779,8 +796,8 @@ fn the_starting_path_is_lossy_whole_and_wrapped() {
     let root = f::signed_out();
     let mut tui = starting_tui();
     let path = b"/srv/temper/a-long-directory/another-long-directory/box/logs/box-\xff.log";
-    tui.step(Told::Front { set_up: true, box_log: path.as_slice().into() });
-    tui.step(Told::Stage { stage: crate::BoxStage::Running });
+    tui.step(Told::Front { set_up: true, box_log: path.as_slice().into(), site: b"fabrig.ai".as_slice().into() });
+    tui.step(Told::Stage { stage: crate::BoxStage::Running, at: f::NOW });
     let view = build(&root, &tui);
     let detail = " · its log in /srv/temper/a-long-directory/another-long-directory/box/logs/box-�.log";
     f::find(view.tree(), Role::Text, detail.as_bytes());
@@ -817,13 +834,19 @@ fn the_starting_path_is_lossy_whole_and_wrapped() {
 fn the_starting_screens_are_their_goldens() {
     let root = f::signed_out();
     let mut fetching = starting_tui();
-    fetching.step(Told::Stage { stage: crate::BoxStage::Fetching { done: 12_300_000, total: Some(24_100_000) } });
+    fetching.step(Told::Stage {
+        stage: crate::BoxStage::Fetching { done: 12_300_000, total: Some(24_100_000) },
+        at: f::NOW,
+    });
     let mut running = starting_tui();
-    running.step(Told::Stage { stage: crate::BoxStage::Running });
+    running.step(Told::Stage { stage: crate::BoxStage::Running, at: f::NOW });
     running.step(Told::BoxLine { line: BoxLine::Starting { name: b"Forgejo".as_slice().into() } });
     let mut failed = starting_tui();
-    failed.step(Told::Stage { stage: crate::BoxStage::Failed { why: b"fetch failed".as_slice().into() } });
-    let views = [build(&root, &fetching), build(&root, &running), build(&root, &failed)];
+    failed.step(Told::Stage { stage: crate::BoxStage::Failed { why: b"fetch failed".as_slice().into() }, at: f::NOW });
+    fetching.step(Told::Size { columns: FULL.columns });
+    let mut download = f::view_of(f::words());
+    at(&mut download, &root, &fetching, Wall::from_nanos(10_000_000_000));
+    let views = [download, build(&root, &running), build(&root, &failed)];
     let mut rows = List::with_capacity(3);
     for ((name, want), view) in [
         ("starting-fetching-80x24-dark", include_bytes!("golden/starting-fetching-80x24-dark.txt").as_slice()),
@@ -1050,109 +1073,93 @@ fn welcome_read(rows: &[w::ForgeRow], linked: bool, model: Option<c::Accounts>, 
 
 #[test]
 #[expect(clippy::disallowed_macros, reason = "the stage golden table embeds its frames")]
-#[expect(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "body rows are collected for comparison across stages"
-)]
-#[expect(clippy::too_many_lines, reason = "stage frames pin the stable body and failed link section")]
 fn the_starting_box_welcomes_are_their_goldens() {
     use crate::BoxStage;
+    const WIDE: skein_ui_screen::Size = skein_ui_screen::Size { columns: 150, rows: 39 };
+    let fetching = BoxStage::Fetching { done: 15_400_000, total: Some(24_100_000) };
+    let waiting = BoxStage::Fetching { done: 5_000_000, total: Some(24_100_000) };
+    let without_size = BoxStage::Fetching { done: 12_300_000, total: None };
+    let root = f::signed_out();
     let rows = [
         (
             "welcome-finding-80x24-dark",
             BoxStage::Finding,
-            None,
+            (0, 0),
+            FULL,
             include_bytes!("golden/welcome-finding-80x24-dark.txt").as_slice(),
         ),
         (
             "welcome-fetching-80x24-dark",
-            BoxStage::Fetching { done: 12_300_000, total: Some(24_100_000) },
-            None,
+            fetching.clone(),
+            (17_600, 17_600),
+            FULL,
             include_bytes!("golden/welcome-fetching-80x24-dark.txt").as_slice(),
         ),
         (
+            "welcome-fetching-150x39-dark",
+            fetching,
+            (17_600, 17_600),
+            WIDE,
+            include_bytes!("golden/welcome-fetching-150x39-dark.txt").as_slice(),
+        ),
+        (
+            "welcome-waiting-80x24-dark",
+            waiting,
+            (2_000, 17_100),
+            FULL,
+            include_bytes!("golden/welcome-waiting-80x24-dark.txt").as_slice(),
+        ),
+        (
             "welcome-fetching-unsized-80x24-dark",
-            BoxStage::Fetching { done: 12_300_000, total: None },
-            None,
+            without_size,
+            (1_000, 1_000),
+            FULL,
             include_bytes!("golden/welcome-fetching-unsized-80x24-dark.txt").as_slice(),
         ),
         (
             "welcome-starting-80x24-dark",
             BoxStage::Starting,
-            Some(b"10:41:01 Starting serve".as_slice()),
+            (0, 0),
+            FULL,
             include_bytes!("golden/welcome-starting-80x24-dark.txt").as_slice(),
         ),
         (
             "welcome-failed-80x24-dark",
             BoxStage::Failed { why: b"WHY".as_slice().into() },
-            None,
+            (0, 0),
+            FULL,
             include_bytes!("golden/welcome-failed-80x24-dark.txt").as_slice(),
         ),
     ];
-    let root = f::signed_out();
     let mut views = List::with_capacity(u32::try_from(rows.len()).unwrap());
-    let mut first_body = None;
-    for (_, stage, log, _) in &rows {
+    for (_, stage, (reported, drawn), size, _) in &rows {
         let mut tui = front(None);
-        tui.step(Told::Size { columns: FULL.columns });
+        tui.step(Told::Size { columns: size.columns });
         tui.step(Told::Local { local: Local::Signing });
-        tui.step(Told::Stage { stage: stage.clone() });
-        if let Some(line) = log {
-            tui.step(Told::BoxLine { line: BoxLine::Log { line: (*line).into() } });
-        }
-        let view = build(&root, &tui);
-        let lines = body(view.tree());
-        if let BoxStage::Failed { .. } = stage {
-            let node = f::find(view.tree(), Role::Paragraph, b"temper-box could not start: WHY");
-            assert!(node.styles.as_slice().contains(&look::REFUSED));
-            f::find(view.tree(), Role::Paragraph, b"Ctrl+C closes; temper then says what to do.");
-            assert!(!lines.iter().any(|line| line.as_ref() == ONCE.as_bytes()));
-            assert!(!lines.iter().any(|line| line.as_ref() == PENDING.as_bytes()));
-        } else {
-            assert_eq!(
-                lines.iter().map(Box::as_ref).collect::<Vec<_>>(),
-                [
-                    OPEN.as_bytes(),
-                    PENDING.as_bytes(),
-                    ONCE.as_bytes(),
-                    "In the browser  1 Welcome · 2 Forge · 3 Model · 4 Ready".as_bytes(),
-                ]
-            );
-            let mut frame = skein_ui_screen::Frame::new(FULL);
-            skein_ui_screen::render(
-                view.tree(),
-                &crate::theme(Scheme::Dark, None),
-                FULL,
-                &mut skein_ui_screen::Focus::default(),
-                &mut frame,
-            );
-            let printed = frame.print();
-            let text = core::str::from_utf8(&printed).unwrap();
-            let body_rows: Vec<_> = text.lines().take(20).map(str::to_owned).collect();
-            assert_eq!(body_rows[5], "");
-            assert_eq!(body_rows[6], " The link comes here once the box has started.");
-            assert_eq!(body_rows[7], "");
-            assert_eq!(body_rows[8], " It signs you in as this temper's owner, once, within 2 hours.");
-            assert_eq!(body_rows[10], " In the browser  1 Welcome · 2 Forge · 3 Model · 4 Ready");
-            if let Some(first) = &first_body {
-                assert_eq!(&body_rows, first, "the body's rows do not move while the box starts");
-            } else {
-                first_body = Some(body_rows);
+        if let BoxStage::Fetching { total, .. } = stage {
+            download::fetch(&mut tui, 0, *total, 0);
+            if total.is_some() {
+                download::fetch(&mut tui, 241_000, *total, 0);
             }
         }
+        tui.step(Told::Stage { stage: stage.clone(), at: download::wall(*reported) });
+        if *stage == BoxStage::Starting {
+            tui.step(Told::BoxLine { line: BoxLine::Log { line: b"23:32:06Z Starting serve".as_slice().into() } });
+        }
+        let mut view = f::view_of(f::words());
+        at(&mut view, &root, &tui, download::wall(*drawn));
         super::limits::fits(view.tree(), &crate::limits(&f::limits(), &skein_ui::Limits::EMPTY, 512).unwrap());
         views.push(view).unwrap();
     }
     let mut checks = List::with_capacity(u32::try_from(rows.len()).unwrap());
-    for ((name, _, _, want), view) in rows.iter().zip(&views) {
+    for ((name, _, _, size, want), view) in rows.iter().zip(&views) {
         checks
             .push(goldens::Golden {
                 name,
                 tree: view.tree(),
                 scheme: Scheme::Dark,
                 background: Some(crate::theme::palette(Scheme::Dark)[0].1),
-                size: FULL,
+                size: *size,
                 focus: skein_ui_screen::Focus::default(),
                 want,
             })
@@ -1163,27 +1170,15 @@ fn the_starting_box_welcomes_are_their_goldens() {
 }
 
 fn startup_details() {
-    use crate::{BoxStage, view};
-    for (done, total, want) in [
-        (12_349_999, Some(24_199_999), "Downloading temper-box, once for this build: 12.3 of 24.1 MB"),
-        (0, None, "Downloading temper-box, once for this build: 0.0 MB"),
-        (u64::MAX, None, "Downloading temper-box, once for this build: 18446744073709.5 MB"),
-    ] {
-        let mut tui = front(None);
-        tui.step(Told::Stage { stage: BoxStage::Fetching { done, total } });
-        assert_eq!(view::front::stage(&tui, &f::words()), Some((want.as_bytes().into(), look::HINT)));
-    }
     let signed_out = f::signed_out();
     let mut tui = front(None);
-    assert!(view::front::stage(&tui, &f::words()).is_none(), "running without a link draws nothing");
-    tui.step(Told::Stage { stage: BoxStage::Failed { why: b"\xff\x80".as_slice().into() } });
-    assert_eq!(
-        view::front::stage(&tui, &f::words()),
-        Some(("temper-box could not start: ��".as_bytes().into(), look::REFUSED))
-    );
+    tui.step(Told::Local { local: Local::Signing });
+    tui.step(Told::Stage { stage: crate::BoxStage::Failed { why: b"\xff\x80".as_slice().into() }, at: f::NOW });
+    let view = build(&signed_out, &tui);
+    f::find(view.tree(), Role::Paragraph, "temper-box could not start: ��".as_bytes());
     let mut tui = front(None);
     tui.step(Told::Local { local: Local::Signing });
-    tui.step(Told::Stage { stage: BoxStage::Failed { why: Box::new([0xff; 513]) } });
+    tui.step(Told::Stage { stage: crate::BoxStage::Failed { why: Box::new([0xff; 513]) }, at: f::NOW });
     let view = build(&signed_out, &tui);
     super::limits::fits(view.tree(), &crate::limits(&f::limits(), &skein_ui::Limits::EMPTY, 512).unwrap());
 }

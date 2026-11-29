@@ -67,6 +67,7 @@ pub struct Start {
     pub front: bool,
     pub set_up: bool,
     pub box_log: Box<[u8]>,
+    pub site: Box<[u8]>,
 }
 
 /// The startup files that belong to one engine, not to the front's preview.
@@ -496,8 +497,8 @@ impl Host {
         state.header(start.plain, start.version);
         self.state = Some(state);
         if start.front {
-            self.tell(Told::Front { set_up: start.set_up, box_log: start.box_log });
-            self.tell(Told::Stage { stage: tui::BoxStage::Finding });
+            self.tell(Told::Front { set_up: start.set_up, box_log: start.box_log, site: start.site });
+            self.tell(Told::Stage { stage: tui::BoxStage::Finding, at: self.env.wall });
             self.handed = true;
         }
         self.size = start.size;
@@ -1712,7 +1713,7 @@ impl Host {
     fn stage(&mut self, stage: tui::BoxStage, duties: &mut Duties) {
         let ended = matches!(stage, tui::BoxStage::Ended { .. });
         if !self.stopping || matches!(stage, tui::BoxStage::Ended { .. } | tui::BoxStage::Failed { .. }) {
-            self.tell(Told::Stage { stage });
+            self.tell(Told::Stage { stage, at: self.env.wall });
         }
         if self.state().box_stage() == &tui::BoxStage::Stopping {
             self.stopping = true;
@@ -1733,7 +1734,7 @@ impl Host {
             self.stopping = true;
             self.need = None;
             self.tell(Told::Stay);
-            self.tell(Told::Stage { stage: tui::BoxStage::Stopping });
+            self.tell(Told::Stage { stage: tui::BoxStage::Stopping, at: self.env.wall });
             duties.stop = Some(Stop::First);
         }
     }

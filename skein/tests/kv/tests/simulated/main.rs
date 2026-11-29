@@ -1,6 +1,8 @@
 #[global_allocator]
 static HEAP: skein_heap::Counting = skein_heap::Counting;
 
+#[path = "../suite/asked.rs"]
+mod asked;
 #[path = "../suite/census.rs"]
 mod census;
 #[path = "../suite/disk.rs"]

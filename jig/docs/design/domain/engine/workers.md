@@ -41,7 +41,9 @@ places runs on the workers is `fleet.md`; the channel they open is
   engine's process passes its own worker, as temper's box passes
   `local` (temper's `protocol/cluster.md`, 1); an engine whose workers
   dial in passes none, and an owner adds each. An application that
-  passes no defaults has none either: `jig-protocol-config` reads no
+  passes defaults past `fleet.configured_workers` is refused at start
+  as `Workers { limit }`. An application that passes no defaults has
+  none either: `jig-protocol-config` reads no
   worker from the document, whose `engine.hosts.workers` is refused by
   name (7).
 - **The current workers** are the defaults with the stored changes over
@@ -93,7 +95,9 @@ The worker kind joins `settings.md`, 1's one check, with its faults:
 - ***shape*, for the digest.** No digest marks the worker that shares
   the engine's process, which opens on an in-process listener and has
   no secret to check (4). Only a default may lack one, and only where
-  the core's workers are in process (`Config.workers_in_process`); a
+  the core's workers are in process (`Config.workers_in_process`) or it
+  is the engine's own slots' worker (`Config.own_worker`, `fleet.md`, 1),
+  which shares the engine's process whatever its other workers do; a
   set over a digest-less default keeps none, and a set over any other
   number carries one. Removing a digest-less worker is out of shape:
   the box's worker cannot be removed.

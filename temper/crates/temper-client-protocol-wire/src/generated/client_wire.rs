@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xb6, 0xf1, 0xa9, 0x91, 0x8c, 0xdb, 0x8e, 0x4a, 0x1e, 0x81, 0xde, 0x68, 0xd1, 0x55, 0xca, 0x4e, 0x32, 0x79, 0x38,
-    0x85, 0xc3, 0x7f, 0xfc, 0x7a, 0x31, 0x9a, 0xb8, 0x05, 0xc6, 0x42, 0xa9, 0x85,
+    0x10, 0x4b, 0xc3, 0x63, 0xfe, 0x7d, 0x4f, 0x0c, 0xb1, 0xf2, 0x98, 0x75, 0x62, 0x6b, 0x4a, 0x69, 0x89, 0x25, 0x3c,
+    0x72, 0xad, 0xc3, 0xe8, 0xcf, 0x5c, 0x46, 0x92, 0x80, 0xf6, 0xc7, 0xff, 0xc4,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -205,8 +205,12 @@ pub struct Limits {
     pub offered_way_name: u32,
     pub offered_way_headline: u32,
     pub offered_way_line_some: u32,
+    pub offered_way_ignored: u32,
+    pub offered_way_ignored_item: u32,
     pub ways_refused_some: u32,
     pub ways_offered: u32,
+    pub ways_ignored: u32,
+    pub ways_ignored_item: u32,
     pub standing_offer_title: u32,
     pub standing_offer_waits_some: u32,
     pub copy_change_state: u32,
@@ -250,7 +254,11 @@ pub struct Limits {
     pub landing_line_repositories: u32,
     pub landing_line_repositories_item: u32,
     pub landing_line_landed: u32,
+    pub refused_train_landings_holders: u32,
+    pub refused_train_jig_why: u32,
+    pub refused_train_changes: u32,
     pub landings_panel_landings: u32,
+    pub landings_panel_refused: u32,
     pub changes_queued_title: u32,
     pub changes_queue_repository: u32,
     pub changes_queue_branch: u32,
@@ -562,8 +570,12 @@ pub const CEILINGS: Limits = Limits {
     offered_way_name: 32,
     offered_way_headline: 120,
     offered_way_line_some: 480,
+    offered_way_ignored: 8,
+    offered_way_ignored_item: 480,
     ways_refused_some: 1_024,
     ways_offered: 64,
+    ways_ignored: 8,
+    ways_ignored_item: 480,
     standing_offer_title: 240,
     standing_offer_waits_some: 1_024,
     copy_change_state: 16,
@@ -607,7 +619,11 @@ pub const CEILINGS: Limits = Limits {
     landing_line_repositories: 8,
     landing_line_repositories_item: 2_048,
     landing_line_landed: 8,
+    refused_train_landings_holders: 3,
+    refused_train_jig_why: 256,
+    refused_train_changes: 8,
     landings_panel_landings: 64,
+    landings_panel_refused: 16,
     changes_queued_title: 256,
     changes_queue_repository: 2_048,
     changes_queue_branch: 1_024,
@@ -919,8 +935,12 @@ pub const LIMIT_NAMES: &[&str] = &[
     "offered_way_name",
     "offered_way_headline",
     "offered_way_line_some",
+    "offered_way_ignored",
+    "offered_way_ignored_item",
     "ways_refused_some",
     "ways_offered",
+    "ways_ignored",
+    "ways_ignored_item",
     "standing_offer_title",
     "standing_offer_waits_some",
     "copy_change_state",
@@ -964,7 +984,11 @@ pub const LIMIT_NAMES: &[&str] = &[
     "landing_line_repositories",
     "landing_line_repositories_item",
     "landing_line_landed",
+    "refused_train_landings_holders",
+    "refused_train_jig_why",
+    "refused_train_changes",
     "landings_panel_landings",
+    "landings_panel_refused",
     "changes_queued_title",
     "changes_queue_repository",
     "changes_queue_branch",
@@ -1280,8 +1304,12 @@ impl Limits {
             self.offered_way_name,
             self.offered_way_headline,
             self.offered_way_line_some,
+            self.offered_way_ignored,
+            self.offered_way_ignored_item,
             self.ways_refused_some,
             self.ways_offered,
+            self.ways_ignored,
+            self.ways_ignored_item,
             self.standing_offer_title,
             self.standing_offer_waits_some,
             self.copy_change_state,
@@ -1325,7 +1353,11 @@ impl Limits {
             self.landing_line_repositories,
             self.landing_line_repositories_item,
             self.landing_line_landed,
+            self.refused_train_landings_holders,
+            self.refused_train_jig_why,
+            self.refused_train_changes,
             self.landings_panel_landings,
+            self.landings_panel_refused,
             self.changes_queued_title,
             self.changes_queue_repository,
             self.changes_queue_branch,
@@ -1642,8 +1674,12 @@ impl Limits {
             offered_way_name: self.offered_way_name.min(most),
             offered_way_headline: self.offered_way_headline.min(most),
             offered_way_line_some: self.offered_way_line_some.min(most),
+            offered_way_ignored: self.offered_way_ignored.min(most),
+            offered_way_ignored_item: self.offered_way_ignored_item.min(most),
             ways_refused_some: self.ways_refused_some.min(most),
             ways_offered: self.ways_offered.min(most),
+            ways_ignored: self.ways_ignored.min(most),
+            ways_ignored_item: self.ways_ignored_item.min(most),
             standing_offer_title: self.standing_offer_title.min(most),
             standing_offer_waits_some: self.standing_offer_waits_some.min(most),
             copy_change_state: self.copy_change_state.min(most),
@@ -1687,7 +1723,11 @@ impl Limits {
             landing_line_repositories: self.landing_line_repositories.min(most),
             landing_line_repositories_item: self.landing_line_repositories_item.min(most),
             landing_line_landed: self.landing_line_landed.min(most),
+            refused_train_landings_holders: self.refused_train_landings_holders.min(most),
+            refused_train_jig_why: self.refused_train_jig_why.min(most),
+            refused_train_changes: self.refused_train_changes.min(most),
             landings_panel_landings: self.landings_panel_landings.min(most),
+            landings_panel_refused: self.landings_panel_refused.min(most),
             changes_queued_title: self.changes_queued_title.min(most),
             changes_queue_repository: self.changes_queue_repository.min(most),
             changes_queue_branch: self.changes_queue_branch.min(most),
@@ -2001,8 +2041,12 @@ const LIMIT_PATHS: &[Path] = &[
     paths::OFFERED_WAY_NAME,
     paths::OFFERED_WAY_HEADLINE,
     paths::OFFERED_WAY_LINE,
+    paths::OFFERED_WAY_IGNORED,
+    paths::OFFERED_WAY_IGNORED,
     paths::WAYS_REFUSED,
     paths::WAYS_OFFERED,
+    paths::WAYS_IGNORED,
+    paths::WAYS_IGNORED,
     paths::STANDING_OFFER_TITLE,
     paths::STANDING_OFFER_WAITS,
     paths::COPY_CHANGE_STATE,
@@ -2046,7 +2090,11 @@ const LIMIT_PATHS: &[Path] = &[
     paths::LANDING_LINE_REPOSITORIES,
     paths::LANDING_LINE_REPOSITORIES,
     paths::LANDING_LINE_LANDED,
+    paths::REFUSED_TRAIN_LANDINGS_HOLDERS,
+    paths::REFUSED_TRAIN_JIG_WHY,
+    paths::REFUSED_TRAIN_CHANGES,
     paths::LANDINGS_PANEL_LANDINGS,
+    paths::LANDINGS_PANEL_REFUSED,
     paths::CHANGES_QUEUED_TITLE,
     paths::CHANGES_QUEUE_REPOSITORY,
     paths::CHANGES_QUEUE_BRANCH,
@@ -3180,10 +3228,12 @@ pub mod paths {
     pub const OFFERED_WAY_HEADLINE: Path = Path::new("OfferedWay.headline");
     pub const OFFERED_WAY_LINE: Path = Path::new("OfferedWay.line");
     pub const OFFERED_WAY_DEFAULT: Path = Path::new("OfferedWay.default");
+    pub const OFFERED_WAY_IGNORED: Path = Path::new("OfferedWay.ignored");
     pub const OFFERED_WAY_TAIL: Path = Path::new("OfferedWay (tail)");
     pub const WAYS_STATE: Path = Path::new("Ways.state");
     pub const WAYS_REFUSED: Path = Path::new("Ways.refused");
     pub const WAYS_OFFERED: Path = Path::new("Ways.offered");
+    pub const WAYS_IGNORED: Path = Path::new("Ways.ignored");
     pub const WAYS_VERSION: Path = Path::new("Ways (version)");
     pub const WAYS_TAIL: Path = Path::new("Ways (tail)");
     pub const COPY_READ_TASK: Path = Path::new("CopyRead.task");
@@ -3420,11 +3470,26 @@ pub mod paths {
     pub const LANDING_LINE_TRAIN: Path = Path::new("LandingLine.train");
     pub const LANDING_LINE_WAITS: Path = Path::new("LandingLine.waits");
     pub const LANDING_LINE_TAIL: Path = Path::new("LandingLine (tail)");
+    pub const REFUSED_TRAIN_LANDINGS_LANDINGS: Path = Path::new("RefusedTrainLandings.landings");
+    pub const REFUSED_TRAIN_LANDINGS_HOLDERS: Path = Path::new("RefusedTrainLandings.holders");
+    pub const REFUSED_TRAIN_LANDINGS_TAIL: Path = Path::new("RefusedTrainLandings (tail)");
+    pub const REFUSED_TRAIN_JIG_MAKE: Path = Path::new("RefusedTrainJig.make");
+    pub const REFUSED_TRAIN_JIG_WHY: Path = Path::new("RefusedTrainJig.why");
+    pub const REFUSED_TRAIN_JIG_RETRY: Path = Path::new("RefusedTrainJig.retry");
+    pub const REFUSED_TRAIN_JIG_TAIL: Path = Path::new("RefusedTrainJig (tail)");
+    pub const REFUSED_TRAIN_CAUSE_TAG: Path = Path::new("RefusedTrainCause (tag)");
+    pub const REFUSED_TRAIN_TRAIN: Path = Path::new("RefusedTrain.train");
+    pub const REFUSED_TRAIN_SINCE: Path = Path::new("RefusedTrain.since");
+    pub const REFUSED_TRAIN_CAUSE: Path = Path::new("RefusedTrain.cause");
+    pub const REFUSED_TRAIN_CHANGES: Path = Path::new("RefusedTrain.changes");
+    pub const REFUSED_TRAIN_TAIL: Path = Path::new("RefusedTrain (tail)");
     pub const LANDINGS_PANEL_NOW: Path = Path::new("LandingsPanel.now");
     pub const LANDINGS_PANEL_TURN_SINCE: Path = Path::new("LandingsPanel.turn_since");
     pub const LANDINGS_PANEL_PROJECT: Path = Path::new("LandingsPanel.project");
     pub const LANDINGS_PANEL_TURN: Path = Path::new("LandingsPanel.turn");
     pub const LANDINGS_PANEL_LANDINGS: Path = Path::new("LandingsPanel.landings");
+    pub const LANDINGS_PANEL_REFUSED: Path = Path::new("LandingsPanel.refused");
+    pub const LANDINGS_PANEL_REFUSED_MORE: Path = Path::new("LandingsPanel.refused_more");
     pub const LANDINGS_PANEL_VERSION: Path = Path::new("LandingsPanel (version)");
     pub const LANDINGS_PANEL_TAIL: Path = Path::new("LandingsPanel (tail)");
     pub const CHANGES_QUEUED_TASK: Path = Path::new("ChangesQueued.task");
@@ -24404,6 +24469,7 @@ pub struct OfferedWay {
     pub headline: Box<[u8]>,
     pub line: Option<Box<[u8]>>,
     pub default: bool,
+    pub ignored: List<Box<[u8]>>,
 }
 
 // Record: OfferedWay.
@@ -24416,11 +24482,13 @@ impl OfferedWay {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_way_line_some) },
         skein_codec::bounds::Node::Option { item: 4 },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 6] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_way_ignored_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, offered_way_ignored), item: 7, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 16;
+    pub const ENCODED_AT_ZERO: u64 = 20;
 }
 
 impl Record for OfferedWay {
@@ -24450,6 +24518,7 @@ impl Record for OfferedWay {
         field::write(field::Text { limit: limits.offered_way_headline.min(CEILINGS.offered_way_headline) }, &self.headline, limits, out, paths::OFFERED_WAY_HEADLINE)?;
         field::write(field::Optional { item: field::Text { limit: limits.offered_way_line_some.min(CEILINGS.offered_way_line_some) } }, &self.line, limits, out, paths::OFFERED_WAY_LINE)?;
         field::write(field::Boolean, &self.default, limits, out, paths::OFFERED_WAY_DEFAULT)?;
+        field::write(field::Sequence { limit: limits.offered_way_ignored.min(CEILINGS.offered_way_ignored), minimum: 4, item: field::Text { limit: limits.offered_way_ignored_item.min(CEILINGS.offered_way_ignored_item) } }, &self.ignored, limits, out, paths::OFFERED_WAY_IGNORED)?;
         Ok(())
     }
 
@@ -24460,6 +24529,7 @@ impl Record for OfferedWay {
             headline: field::read(field::Text { limit: limits.offered_way_headline.min(CEILINGS.offered_way_headline) }, limits, reader, paths::OFFERED_WAY_HEADLINE)?,
             line: field::read(field::Optional { item: field::Text { limit: limits.offered_way_line_some.min(CEILINGS.offered_way_line_some) } }, limits, reader, paths::OFFERED_WAY_LINE)?,
             default: field::read(field::Boolean, limits, reader, paths::OFFERED_WAY_DEFAULT)?,
+            ignored: field::read(field::Sequence { limit: limits.offered_way_ignored.min(CEILINGS.offered_way_ignored), minimum: 4, item: field::Text { limit: limits.offered_way_ignored_item.min(CEILINGS.offered_way_ignored_item) } }, limits, reader, paths::OFFERED_WAY_IGNORED)?,
         })
     }
 }
@@ -24470,6 +24540,7 @@ pub struct Ways {
     pub state: WaysState,
     pub refused: Option<Box<[u8]>>,
     pub offered: List<OfferedWay>,
+    pub ignored: List<Box<[u8]>>,
 }
 
 // Record: Ways.
@@ -24480,11 +24551,13 @@ impl Ways {
         skein_codec::bounds::Node::Option { item: 1 },
         skein_codec::bounds::Node::Named("OfferedWay"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, ways_offered), item: 3, size: size_of::<OfferedWay>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, ways_ignored_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, ways_ignored), item: 5, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 24;
+    pub const ENCODED_AT_ZERO: u64 = 28;
 }
 
 impl Record for Ways {
@@ -24512,7 +24585,8 @@ impl Record for Ways {
         field::put(out, &VERSION.to_be_bytes(), paths::WAYS_VERSION)?;
         field::write(field::Nested, &self.state, limits, out, paths::WAYS_STATE)?;
         field::write(field::Optional { item: field::Text { limit: limits.ways_refused_some.min(CEILINGS.ways_refused_some) } }, &self.refused, limits, out, paths::WAYS_REFUSED)?;
-        field::write(field::Sequence { limit: limits.ways_offered.min(CEILINGS.ways_offered), minimum: 11, item: field::Nested }, &self.offered, limits, out, paths::WAYS_OFFERED)?;
+        field::write(field::Sequence { limit: limits.ways_offered.min(CEILINGS.ways_offered), minimum: 15, item: field::Nested }, &self.offered, limits, out, paths::WAYS_OFFERED)?;
+        field::write(field::Sequence { limit: limits.ways_ignored.min(CEILINGS.ways_ignored), minimum: 4, item: field::Text { limit: limits.ways_ignored_item.min(CEILINGS.ways_ignored_item) } }, &self.ignored, limits, out, paths::WAYS_IGNORED)?;
         Ok(())
     }
 
@@ -24521,7 +24595,8 @@ impl Record for Ways {
         Ok(Self {
             state: field::read(field::Nested, limits, reader, paths::WAYS_STATE)?,
             refused: field::read(field::Optional { item: field::Text { limit: limits.ways_refused_some.min(CEILINGS.ways_refused_some) } }, limits, reader, paths::WAYS_REFUSED)?,
-            offered: field::read(field::Sequence { limit: limits.ways_offered.min(CEILINGS.ways_offered), minimum: 11, item: field::Nested }, limits, reader, paths::WAYS_OFFERED)?,
+            offered: field::read(field::Sequence { limit: limits.ways_offered.min(CEILINGS.ways_offered), minimum: 15, item: field::Nested }, limits, reader, paths::WAYS_OFFERED)?,
+            ignored: field::read(field::Sequence { limit: limits.ways_ignored.min(CEILINGS.ways_ignored), minimum: 4, item: field::Text { limit: limits.ways_ignored_item.min(CEILINGS.ways_ignored_item) } }, limits, reader, paths::WAYS_IGNORED)?,
         })
     }
 }
@@ -28790,6 +28865,239 @@ impl Record for LandingLine {
     }
 }
 
+// Type: RefusedTrainLandings.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RefusedTrainLandings {
+    pub landings: u32,
+    pub holders: List<u64>,
+}
+
+// Record: RefusedTrainLandings.
+impl RefusedTrainLandings {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, refused_train_landings_holders), item: 1, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for RefusedTrainLandings {
+    type Limits = Limits;
+    const TAIL: Path = paths::REFUSED_TRAIN_LANDINGS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusedTrainLandings")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusedTrainLandings")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.landings, limits, out, paths::REFUSED_TRAIN_LANDINGS_LANDINGS)?;
+        field::write(field::Sequence { limit: limits.refused_train_landings_holders.min(CEILINGS.refused_train_landings_holders), minimum: 8, item: field::U64 }, &self.holders, limits, out, paths::REFUSED_TRAIN_LANDINGS_HOLDERS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            landings: field::read(field::U32, limits, reader, paths::REFUSED_TRAIN_LANDINGS_LANDINGS)?,
+            holders: field::read(field::Sequence { limit: limits.refused_train_landings_holders.min(CEILINGS.refused_train_landings_holders), minimum: 8, item: field::U64 }, limits, reader, paths::REFUSED_TRAIN_LANDINGS_HOLDERS)?,
+        })
+    }
+}
+
+// Type: RefusedTrainJig.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RefusedTrainJig {
+    pub make: u64,
+    pub why: Box<[u8]>,
+    pub retry: u64,
+}
+
+// Record: RefusedTrainJig.
+impl RefusedTrainJig {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, refused_train_jig_why) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 20;
+}
+
+impl Record for RefusedTrainJig {
+    type Limits = Limits;
+    const TAIL: Path = paths::REFUSED_TRAIN_JIG_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusedTrainJig")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusedTrainJig")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.make, limits, out, paths::REFUSED_TRAIN_JIG_MAKE)?;
+        field::write(field::Bytes { limit: limits.refused_train_jig_why.min(CEILINGS.refused_train_jig_why) }, &self.why, limits, out, paths::REFUSED_TRAIN_JIG_WHY)?;
+        field::write(field::U64, &self.retry, limits, out, paths::REFUSED_TRAIN_JIG_RETRY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            make: field::read(field::U64, limits, reader, paths::REFUSED_TRAIN_JIG_MAKE)?,
+            why: field::read(field::Bytes { limit: limits.refused_train_jig_why.min(CEILINGS.refused_train_jig_why) }, limits, reader, paths::REFUSED_TRAIN_JIG_WHY)?,
+            retry: field::read(field::U64, limits, reader, paths::REFUSED_TRAIN_JIG_RETRY)?,
+        })
+    }
+}
+
+// Type: RefusedTrainCause.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum RefusedTrainCause {
+    Landings(RefusedTrainLandings),
+    Jig(RefusedTrainJig),
+}
+
+// Record: RefusedTrainCause.
+impl RefusedTrainCause {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("RefusedTrainLandings"),
+        skein_codec::bounds::Node::Named("RefusedTrainJig"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 21;
+}
+
+impl Record for RefusedTrainCause {
+    type Limits = Limits;
+    const TAIL: Path = paths::REFUSED_TRAIN_CAUSE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusedTrainCause")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusedTrainCause")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Landings(value) => { field::put(out, &[0], paths::REFUSED_TRAIN_CAUSE_TAG)?; value.write(limits, out) },
+            Self::Jig(value) => { field::put(out, &[1], paths::REFUSED_TRAIN_CAUSE_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::REFUSED_TRAIN_CAUSE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Landings(RefusedTrainLandings::read(limits, reader)?)),
+            1 => Ok(Self::Jig(RefusedTrainJig::read(limits, reader)?)),
+            2..=u8::MAX => Err(Problem { path: paths::REFUSED_TRAIN_CAUSE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: RefusedTrain.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RefusedTrain {
+    pub train: Train,
+    pub since: u64,
+    pub cause: RefusedTrainCause,
+    pub changes: List<u64>,
+}
+
+// Record: RefusedTrain.
+impl RefusedTrain {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Train"),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("RefusedTrainCause"),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, refused_train_changes), item: 3, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 51;
+}
+
+impl Record for RefusedTrain {
+    type Limits = Limits;
+    const TAIL: Path = paths::REFUSED_TRAIN_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusedTrain")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusedTrain")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.train, limits, out, paths::REFUSED_TRAIN_TRAIN)?;
+        field::write(field::U64, &self.since, limits, out, paths::REFUSED_TRAIN_SINCE)?;
+        field::write(field::Nested, &self.cause, limits, out, paths::REFUSED_TRAIN_CAUSE)?;
+        field::write(field::Sequence { limit: limits.refused_train_changes.min(CEILINGS.refused_train_changes), minimum: 8, item: field::U64 }, &self.changes, limits, out, paths::REFUSED_TRAIN_CHANGES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            train: field::read(field::Nested, limits, reader, paths::REFUSED_TRAIN_TRAIN)?,
+            since: field::read(field::U64, limits, reader, paths::REFUSED_TRAIN_SINCE)?,
+            cause: field::read(field::Nested, limits, reader, paths::REFUSED_TRAIN_CAUSE)?,
+            changes: field::read(field::Sequence { limit: limits.refused_train_changes.min(CEILINGS.refused_train_changes), minimum: 8, item: field::U64 }, limits, reader, paths::REFUSED_TRAIN_CHANGES)?,
+        })
+    }
+}
+
 // Type: LandingsPanel.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LandingsPanel {
@@ -28798,6 +29106,8 @@ pub struct LandingsPanel {
     pub project: u32,
     pub turn: Option<u64>,
     pub landings: List<LandingLine>,
+    pub refused: List<RefusedTrain>,
+    pub refused_more: u32,
 }
 
 // Record: LandingsPanel.
@@ -28811,11 +29121,14 @@ impl LandingsPanel {
         skein_codec::bounds::Node::Option { item: 4 },
         skein_codec::bounds::Node::Named("LandingLine"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landings_panel_landings), item: 6, size: size_of::<LandingLine>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 3, 5, 7] },
+        skein_codec::bounds::Node::Named("RefusedTrain"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landings_panel_refused), item: 8, size: size_of::<RefusedTrain>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 3, 5, 7, 9, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 36;
+    pub const ENCODED_AT_ZERO: u64 = 44;
 }
 
 impl Record for LandingsPanel {
@@ -28846,6 +29159,8 @@ impl Record for LandingsPanel {
         field::write(field::U32, &self.project, limits, out, paths::LANDINGS_PANEL_PROJECT)?;
         field::write(field::Optional { item: field::U64 }, &self.turn, limits, out, paths::LANDINGS_PANEL_TURN)?;
         field::write(field::Sequence { limit: limits.landings_panel_landings.min(CEILINGS.landings_panel_landings), minimum: 25, item: field::Nested }, &self.landings, limits, out, paths::LANDINGS_PANEL_LANDINGS)?;
+        field::write(field::Sequence { limit: limits.landings_panel_refused.min(CEILINGS.landings_panel_refused), minimum: 39, item: field::Nested }, &self.refused, limits, out, paths::LANDINGS_PANEL_REFUSED)?;
+        field::write(field::U32, &self.refused_more, limits, out, paths::LANDINGS_PANEL_REFUSED_MORE)?;
         Ok(())
     }
 
@@ -28857,6 +29172,8 @@ impl Record for LandingsPanel {
             project: field::read(field::U32, limits, reader, paths::LANDINGS_PANEL_PROJECT)?,
             turn: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LANDINGS_PANEL_TURN)?,
             landings: field::read(field::Sequence { limit: limits.landings_panel_landings.min(CEILINGS.landings_panel_landings), minimum: 25, item: field::Nested }, limits, reader, paths::LANDINGS_PANEL_LANDINGS)?,
+            refused: field::read(field::Sequence { limit: limits.landings_panel_refused.min(CEILINGS.landings_panel_refused), minimum: 39, item: field::Nested }, limits, reader, paths::LANDINGS_PANEL_REFUSED)?,
+            refused_more: field::read(field::U32, limits, reader, paths::LANDINGS_PANEL_REFUSED_MORE)?,
         })
     }
 }
@@ -37983,6 +38300,10 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Red", nodes: Red::SHAPE },
     skein_codec::bounds::Declaration { name: "Refused", nodes: Refused::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusedGate", nodes: RefusedGate::SHAPE },
+    skein_codec::bounds::Declaration { name: "RefusedTrain", nodes: RefusedTrain::SHAPE },
+    skein_codec::bounds::Declaration { name: "RefusedTrainCause", nodes: RefusedTrainCause::SHAPE },
+    skein_codec::bounds::Declaration { name: "RefusedTrainJig", nodes: RefusedTrainJig::SHAPE },
+    skein_codec::bounds::Declaration { name: "RefusedTrainLandings", nodes: RefusedTrainLandings::SHAPE },
     skein_codec::bounds::Declaration { name: "RemoveDevice", nodes: RemoveDevice::SHAPE },
     skein_codec::bounds::Declaration { name: "RemoveForge", nodes: RemoveForge::SHAPE },
     skein_codec::bounds::Declaration { name: "RemoveRefused", nodes: RemoveRefused::SHAPE },
@@ -38300,8 +38621,12 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.offered_way_name,
     CEILINGS.offered_way_headline,
     CEILINGS.offered_way_line_some,
+    CEILINGS.offered_way_ignored,
+    CEILINGS.offered_way_ignored_item,
     CEILINGS.ways_refused_some,
     CEILINGS.ways_offered,
+    CEILINGS.ways_ignored,
+    CEILINGS.ways_ignored_item,
     CEILINGS.standing_offer_title,
     CEILINGS.standing_offer_waits_some,
     CEILINGS.copy_change_state,
@@ -38345,7 +38670,11 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.landing_line_repositories,
     CEILINGS.landing_line_repositories_item,
     CEILINGS.landing_line_landed,
+    CEILINGS.refused_train_landings_holders,
+    CEILINGS.refused_train_jig_why,
+    CEILINGS.refused_train_changes,
     CEILINGS.landings_panel_landings,
+    CEILINGS.landings_panel_refused,
     CEILINGS.changes_queued_title,
     CEILINGS.changes_queue_repository,
     CEILINGS.changes_queue_branch,

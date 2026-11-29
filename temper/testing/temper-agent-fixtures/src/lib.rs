@@ -2,7 +2,9 @@
 //!
 //! temper/docs/design/testing/README.md, 5.
 use serde_json::Value;
+use std::path::Path;
 use temper_client_protocol_wire::v1::Record;
+use temper_config_shell::Programs;
 
 pub mod providers;
 #[must_use]
@@ -15,26 +17,27 @@ pub fn stock(boxed: bool) -> Value {
         std::path::Path::new("/fixture/data"),
         boxed,
         &temper_engine_service_stock::providers(),
+        &Programs::default(),
     );
     agent["programs"] = serde_json::json!({"claude_code":{"path":"/fixture/claude","directory":"/fixture/programs"}});
     agent
 }
 #[must_use]
 pub fn configuration(document: &Value) -> Value {
+    configuration_at(document, Path::new("/fixture/data"))
+}
+
+/// Compose an in-memory fixture with the box's default programs at its own data root.
+#[must_use]
+pub fn configuration_at(document: &Value, data: &Path) -> Value {
     let providers =
         document.get("world_providers").map_or_else(temper_engine_service_stock::providers, providers::values);
-    with_providers(document, &providers)
+    with_figures(document, &temper_engine_service_stock::stock::agents(), data, &providers)
 }
 /// Compose prospective figures from a world's typed provider configuration.
 #[must_use]
 pub fn with_providers(document: &Value, providers: &[jig_protocol_config::ProviderSetting]) -> Value {
-    given_values(
-        document,
-        &temper_engine_service_stock::stock::agents(),
-        std::path::Path::new("/fixture/data"),
-        true,
-        providers,
-    )
+    with_figures(document, &temper_engine_service_stock::stock::agents(), Path::new("/fixture/data"), providers)
 }
 /// Compose Smith's document over explicit agents and providers, without reading startup copies.
 #[must_use]
@@ -44,7 +47,19 @@ pub fn with_figures(
     data: &std::path::Path,
     providers: &[jig_protocol_config::ProviderSetting],
 ) -> Value {
-    given_values(document, agents, data, true, providers)
+    with_figures_in(document, agents, data, providers, &Programs::default())
+}
+
+/// Compose Smith's document with the fixture's explicit programs.
+#[must_use]
+pub fn with_figures_in(
+    document: &Value,
+    agents: &temper_client_protocol_wire::v1::AgentFigures,
+    data: &Path,
+    providers: &[jig_protocol_config::ProviderSetting],
+    programs: &Programs,
+) -> Value {
+    given_values(document, agents, data, true, providers, programs)
 }
 fn given_values(
     document: &Value,
@@ -52,22 +67,10 @@ fn given_values(
     data: &std::path::Path,
     boxed: bool,
     providers: &[jig_protocol_config::ProviderSetting],
+    programs: &Programs,
 ) -> Value {
     let bytes = serde_json::to_vec(&document["engine"]).expect("engine JSON");
-    let document = jig_protocol_config::document(
-        &bytes,
-        &jig_protocol_config::DocumentLimits { bytes: 1_048_576, tokens: 1_048_576, depth: 32 },
-    )
-    .expect("engine document");
-    let mut engine = jig_protocol_config::engine(
-        &document,
-        0,
-        &jig_protocol_config::Directories::working(),
-        jig_protocol_config::Defaults::PassedProviders,
-        &temper_engine_service_startup::startup::fixed(&jig_protocol_config::Directories::working())
-            .expect("fixture constants"),
-    )
-    .expect("engine configuration");
+    let mut engine = fixture_engine(&bytes);
     let fixed = if boxed {
         Box::new([temper_engine_service_stock::stock::scripted(([127, 0, 0, 1], 8370).into())]) as Box<[_]>
     } else {
@@ -76,9 +79,54 @@ fn given_values(
     let defaults = temper_engine_service_stock::stock::defaults(&engine.llm, 32);
     let running = if boxed { crate::providers::without_scripted(providers) } else { providers.into() };
     jig_protocol_config::pass_providers(&mut engine, defaults, &running, fixed).expect("fixture providers");
+    written_agent(document, &engine, agents, data, programs)
+}
+
+fn fixture_engine(bytes: &[u8]) -> jig_protocol_config::Engine {
+    let parsed = jig_protocol_config::document(
+        bytes,
+        &jig_protocol_config::DocumentLimits { bytes: 1_048_576, tokens: 1_048_576, depth: 32 },
+    )
+    .expect("engine document");
+    jig_protocol_config::engine(
+        &parsed,
+        0,
+        &jig_protocol_config::Directories::working(),
+        jig_protocol_config::Defaults::PassedProviders,
+        &temper_engine_service_startup::startup::fixed(&jig_protocol_config::Directories::working())
+            .expect("fixture constants"),
+    )
+    .expect("engine configuration")
+}
+
+fn written_agent(
+    document: &Value,
+    engine: &jig_protocol_config::Engine,
+    agents: &temper_client_protocol_wire::v1::AgentFigures,
+    data: &Path,
+    programs: &Programs,
+) -> Value {
     let own = temper_engine_service_vocabulary::limits::stock();
-    let figures = temper_engine_service_vocabulary::figures::Composer::new(&engine, &own).compose(agents);
-    let bytes = temper_worker_shell::agent::figures::configuration(&figures, None, data, &[]).expect("agent writer");
+    let figures = temper_engine_service_vocabulary::figures::Composer::new(engine, &own).compose(agents);
+    // The fixture supplies no inherited PATH or HOME. Explicit [environment] is retained in the start.
+    let environment: Vec<_> = document["application"]["environment"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|entry| {
+            (
+                entry["name"].as_str().expect("environment name").as_bytes().into(),
+                entry["value"].as_str().expect("environment value").as_bytes().into(),
+            )
+        })
+        .collect();
+    let bytes = temper_worker_shell::agent::figures::configuration_in(
+        &figures,
+        programs.claude.as_deref(),
+        &programs.directory_in(data),
+        &environment,
+    )
+    .expect("agent writer");
     serde_json::from_slice(&bytes).expect("written agent JSON")
 }
 
@@ -111,16 +159,21 @@ pub fn start(directory: &std::path::Path) -> Value {
 /// Read the agent's prospective configuration without retaining a configuration-directory agent file.
 #[must_use]
 pub fn read(directory: &std::path::Path) -> Value {
-    let document = start(directory);
-    at(&document, &data(directory))
+    let (read, _) = configuration_file(directory);
+    let document = serde_json::from_slice(&read.document).expect("fixture start document");
+    at_in(&document, &data(directory), &read.file.programs)
 }
 #[must_use]
 pub fn at(document: &Value, directory: &std::path::Path) -> Value {
+    at_in(document, directory, &Programs::default())
+}
+
+fn at_in(document: &Value, directory: &Path, programs: &Programs) -> Value {
     let agents = agent_figures(directory);
     let providers = document
         .get("world_providers")
         .map_or_else(|| providers::values(&providers::read(directory)), providers::values);
-    with_figures(document, &agents, directory, &providers)
+    with_figures_in(document, &agents, directory, &providers, programs)
 }
 /// The native fixture's retained agents, or stock when no copy was laid.
 #[must_use]
@@ -162,14 +215,14 @@ fn configuration_file(directory: &std::path::Path) -> (temper_config_shell::Read
 pub fn install(directory: &std::path::Path, agent: &Value) {
     let (read, shape) = configuration_file(directory);
     let mut document = serde_json::from_slice(&read.document).expect("fixture start document");
-    apply(&mut document, &data(directory), agent);
+    apply(&mut document, &data(directory), agent, &read.file.programs);
     std::fs::write(directory.join(temper_config_shell::FILE), temper_config_shell::render(&read.file, shape))
         .expect("fixture file");
 }
 /// Update a fixture already being edited, keeping the store copy beside its data.
-pub fn apply(document: &mut Value, directory: &std::path::Path, agent: &Value) {
-    let providers = providers::take(document).unwrap_or_else(|| providers::values(&providers::read(directory)));
-    compose_setting(document, agent, &providers).lay(directory);
+pub fn apply(document: &mut Value, data: &Path, agent: &Value, programs: &Programs) {
+    let providers = providers::take(document).unwrap_or_else(|| providers::values(&providers::read(data)));
+    compose_setting_in(document, agent, &providers, data, programs).lay(data);
 }
 
 /// The agent's prospective setting and the corresponding providers, before either is written.
@@ -195,16 +248,32 @@ impl Setting {
     }
 }
 
-/// Compose the typed startup copies from an agent edit and the preceding providers.
+/// Compose the typed startup copies for an in-memory start with default programs.
 #[must_use]
-#[expect(clippy::too_many_lines, reason = "one agent edit supplies the figure and provider copies together")]
 pub fn compose_setting(
     document: &mut Value,
     agent: &Value,
     providers: &[jig_protocol_config::ProviderSetting],
+    data: &Path,
+) -> Setting {
+    compose_setting_in(document, agent, providers, data, &Programs::default())
+}
+
+/// Compose the typed startup copies from an agent edit and the preceding providers.
+#[must_use]
+#[expect(clippy::too_many_lines, reason = "one agent edit supplies the figure and provider copies together")]
+pub fn compose_setting_in(
+    document: &mut Value,
+    agent: &Value,
+    providers: &[jig_protocol_config::ProviderSetting],
+    data: &Path,
+    programs: &Programs,
 ) -> Setting {
     use skein_lib::List;
     use temper_client_protocol_wire::v1 as w;
+    if let Some(refusal) = agent_edit_refusal(document, agent, data, programs) {
+        panic!("{refusal}");
+    }
     let mut providers = providers::without_scripted(providers).into_vec();
     let mut endpoints = Vec::new();
     let mut limits = List::with_capacity(w::CEILINGS.agent_figures_endpoints);
@@ -317,6 +386,75 @@ pub fn compose_setting(
     }
     document["engine"].as_object_mut().expect("engine").remove("llm");
     Setting { figures, providers: providers.into_boxed_slice() }
+}
+
+/// Report the first edited member that differs from the worker's writer outside `endpoints` and `profile`.
+/// The agent edit is a fixture's JSON object.
+#[must_use]
+pub fn agent_edit_refusal(document: &Value, agent: &Value, data: &Path, programs: &Programs) -> Option<String> {
+    let edits = agent.as_object().expect("agent edit object");
+    if edits.keys().all(|member| matches!(member.as_str(), "endpoints" | "profile")) {
+        return None;
+    }
+    // The compared members do not depend on figures. Use init's engine, without
+    // parsing fixture-specific engine inputs that belong to the world's admission.
+    let init: Value = serde_json::from_slice(&temper_config_shell::init_document(false)).expect("init start");
+    let engine = fixture_engine(&serde_json::to_vec(&init["engine"]).expect("init engine JSON"));
+    let written = written_agent(document, &engine, &temper_engine_service_stock::stock::agents(), data, programs);
+    for (member, edited) in edits {
+        if matches!(member.as_str(), "endpoints" | "profile") {
+            continue;
+        }
+        let Some(path) = first_difference(member.clone(), Some(edited), written.get(member)) else {
+            continue;
+        };
+        let refusal = format!("agent edit: {path}: the box does not take this from the agent");
+        let remedy = match path.as_str() {
+            "programs.claude_code.directory" => Some("[programs] directory"),
+            "programs.claude_code.path" => Some("[programs] claude"),
+            _ if member == "environment" => Some("[environment]"),
+            _ => None,
+        };
+        return Some(match remedy {
+            Some(member) => format!("{refusal}; give {}'s {member}", temper_config_shell::FILE),
+            None => refusal,
+        });
+    }
+    None
+}
+
+fn first_difference(path: String, edited: Option<&Value>, written: Option<&Value>) -> Option<String> {
+    if edited == written {
+        return None;
+    }
+    match (edited, written) {
+        (Some(Value::Object(a)), Some(Value::Object(b))) => {
+            for key in a.keys().chain(b.keys().filter(|key| !a.contains_key(*key))) {
+                if let Some(path) = first_difference(format!("{path}.{key}"), a.get(key), b.get(key)) {
+                    return Some(path);
+                }
+            }
+        }
+        (Some(Value::Array(a)), Some(Value::Array(b))) => {
+            for index in 0..a.len().max(b.len()) {
+                if let Some(path) = first_difference(format!("{path}[{index}]"), a.get(index), b.get(index)) {
+                    return Some(path);
+                }
+            }
+        }
+        (Some(Value::Object(members)), None) | (None, Some(Value::Object(members))) => {
+            if let Some((key, value)) = members.iter().next() {
+                return first_difference(format!("{path}.{key}"), Some(value), None);
+            }
+        }
+        (Some(Value::Array(items)), None) | (None, Some(Value::Array(items))) => {
+            if let Some(value) = items.first() {
+                return first_difference(format!("{path}[0]"), Some(value), None);
+            }
+        }
+        _ => {}
+    }
+    Some(path)
 }
 
 fn provider_json(provider: &jig_protocol_config::ProviderSetting) -> Value {

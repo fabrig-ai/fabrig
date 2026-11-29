@@ -1,6 +1,6 @@
 //! Ownership identities beside the byte pacing world stories.
-use super::{held_assignment, resume_fixture, turn};
-use crate::{Decision, Delivery, Domain, Event, Limits, Payload, Request, Write};
+use super::{agent_assignment, agent_claim, claim_requests, held_assignment, keep_run_workspace, resume_fixture, turn};
+use crate::{Decision, Delivery, Domain, Event, Limits, Request, Write};
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
@@ -12,77 +12,69 @@ fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, output: 
     crate::route::route_core_requests(domain, env, decision, requests);
 }
 
-fn payload(domain: &mut Domain) -> Token {
-    let payload = Payload::Turn {
-        task: 1,
-        attempt: 1,
-        turn: 1,
-        cumulative: 1,
-        read: None,
-        transcript: b"turn body".as_slice().into(),
-        opens_window: true,
-        refused: Box::new([]),
-    };
-    domain.hold_bytes(crate::budget::payload_bytes(&payload));
-    domain.hub_link.retain(payload)
+fn pending_turn(domain: &mut Domain, env: &Env<Limits>) -> Token {
+    use core::engine::{In, host as port};
+    use jig_domain_link as host;
+    let channel = port::Channel(Token::new(7));
+    let run = Token::new(1);
+    let attempt = Token::new(1);
+    let hello = super::worker_hello(Box::new([host::Hosting { run, attempt, phase: host::Phase::Active }]));
+    let _opened = crate::engine::step(&mut domain.engine, env, In::Host(channel, port::In::Hello { worker: 0, hello }));
+    let pending = crate::engine::step(
+        &mut domain.engine,
+        env,
+        In::Host(
+            channel,
+            port::In::Up(host::LinkUp::Turn {
+                run,
+                attempt,
+                turn: host::Turn {
+                    turn: 1,
+                    spent: 1,
+                    read: None,
+                    opens_window: true,
+                    refused: Box::new([]),
+                    body: b"turn body".as_slice().into(),
+                },
+            }),
+        ),
+    );
+    assert!(pending.is_empty(), "the engine keeps the turn for a stray waiting for adoption: {pending:?}");
+    // The only retained payload is the first token in the engine's host namespace.
+    Token::tagged(15, 1).unwrap()
 }
 
 fn keep_assignment(domain: &mut Domain, assignment: crate::Assignment) {
-    let crate::Assignment {
-        check_timeout: _,
-        task,
-        attempt,
-        conversation,
-        live,
-        charter,
-        run,
-        sections,
-        messages,
-        saved,
-        workstream,
-        workspace,
-        transcript,
-        parts,
-        answered,
-        settled,
-        grants,
-    } = assignment;
+    let crate::Assignment { task, sections, saved, workstream, workspace, transcript, parts, answered, .. } =
+        assignment;
+    let transcript_bytes = crate::budget::transcript_bytes(&transcript, &parts);
     domain
         .assignment_parts
-        .insert(task, crate::boundary::AssignmentParts { sections, saved, workstream, workspace, answered })
+        .insert(
+            task,
+            crate::boundary::AssignmentParts { sections, saved, workstream, workspace, answered, transcript_bytes },
+        )
         .unwrap();
-    domain.hub_link.keep_assignment(jig_domain_hub_link::Assignment {
-        parts,
-        task,
-        attempt,
-        conversation,
-        live: core::LiveAsk { text: live.text, reasoning: live.reasoning, input: live.input },
-        charter,
-        run,
-        brief: Box::new([]),
-        messages,
-        transcript,
-        answered: settled,
-        grants,
-    });
 }
 
 #[test]
 fn dropped_and_refused_turn_payloads_release_their_bodies() {
     for refused in [false, true] {
-        let (mut domain, env) = resume_fixture::root();
+        let (mut domain, env) = turn_root();
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        let token = payload(&mut domain);
+        let token = pending_turn(&mut domain, &env);
         assert_eq!(domain.held_bytes(), 9);
         let output = if refused {
-            core::Now::Link(core::LinkNow::RefusedPayload {
+            core::host_work::HostWork::RefusedPayload {
                 request: token,
                 problem: tasks::Problem::new(Some(1), tasks::Refusal::Read),
-            })
+            }
         } else {
-            core::Now::Link(core::LinkNow::DropPayload { payload: token })
+            core::host_work::HostWork::DropPayload { payload: token }
         };
-        now(&mut domain, &env, &mut decision, output);
+        let mut requests = Queue::uncapped();
+        requests.push(core::Request::Now(Box::new(core::Now::Host(output))));
+        crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
         assert_eq!(domain.held_bytes(), 0);
         domain.reclaim();
         assert_eq!(domain.held_bytes(), 0, "slot reclamation changes no body ownership");
@@ -91,53 +83,18 @@ fn dropped_and_refused_turn_payloads_release_their_bodies() {
 
 #[test]
 fn prepared_sections_are_counted_until_the_assignment_is_dropped() {
-    use crate::boundary::{PreparedWorkspace, WorkspacePreparation};
-    use crate::route::forge_route::RunWorkspace;
     let (mut domain, env) = resume_fixture::root();
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    let fixture = held_assignment();
-    let task = fixture.task;
-    domain
-        .run_workspaces
-        .insert(
-            task,
-            WorkspacePreparation::Ready(PreparedWorkspace {
-                workspace: RunWorkspace {
-                    workspace: fixture.workspace,
-                    workstream: fixture.workstream,
-                    writes: Box::new([]),
-                    names: Box::new([]),
-                    designs: Box::new([]),
-                    own_holds: Box::new([]),
-                },
-                claim_names: Box::new([]),
-            }),
-        )
-        .unwrap();
+    let mut assignment = agent_assignment(1);
+    let task = assignment.task;
+    let workspace = keep_run_workspace(&mut domain, task, Token::new(5), Box::new([]));
     assert_eq!(domain.held_bytes(), 0);
-    now(
-        &mut domain,
-        &env,
-        &mut decision,
-        core::Now::RunPrepared {
-            task,
-            attempt: fixture.attempt,
-            conversation: fixture.conversation,
-            live: core::LiveAsk { text: false, reasoning: false, input: false },
-            charter: fixture.charter,
-            run: fixture.run,
-            messages: Box::new([]),
-            saved: Box::new([]),
-            transcript: Box::new([]),
-            parts: Box::new([]),
-            answered: Box::new([]),
-            grants: Box::new([]),
-            brief: Box::new([jig_domain_brief::GatherPlaced::Core {
-                kind: jig_domain_brief::Core::Task,
-                text: b"completed section".as_slice().into(),
-            }]),
-        },
-    );
+    assignment.brief = Box::new([jig_domain_brief::GatherPlaced::Core {
+        kind: jig_domain_brief::Core::Task,
+        text: b"completed section".as_slice().into(),
+    }]);
+    let claim = agent_claim(assignment, Box::new([workspace]), Box::new([]));
+    crate::route::route_core_requests(&mut domain, &env, &mut decision, claim_requests(claim));
     assert_eq!(domain.held_bytes(), 17);
     now(&mut domain, &env, &mut decision, core::Now::DropAssignment { task });
     assert_eq!(domain.held_bytes(), 0);
@@ -210,7 +167,6 @@ fn replacing_a_turn_write_releases_only_the_old_body_and_issue_releases_the_new_
     let mut requests = Queue::with_capacity(2);
     for length in [5, 7] {
         let write = turn(1, length);
-        domain.hold_bytes(crate::budget::turn_bytes(&write));
         let Write::Save(crate::Record::Core(row)) = write else { unreachable!() };
         requests.push(core::Request::Write(core::Write::Save(row)));
     }
@@ -320,15 +276,20 @@ fn accepted_new_turns_move_the_charge_to_a_write_and_already_turns_release_it() 
     for accepted in [tasks::Accepted::New, tasks::Accepted::Already] {
         let (mut domain, env) = turn_root();
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        let token = payload(&mut domain);
-        now(
-            &mut domain,
-            &env,
-            &mut decision,
-            core::Now::Link(core::LinkNow::AcceptedTurn { payload: token, task: 1, attempt: 1, turn: 1, accepted }),
-        );
-        assert_eq!(domain.held_bytes(), 9, "moving from slab into work keeps the charge");
-        crate::route::route_into(&mut domain, &env, &mut decision);
+        let token = pending_turn(&mut domain, &env);
+        assert_eq!(domain.engine.core().transcript_bytes(), 9, "the engine holds the body up to the write");
+        let mut requests = Queue::uncapped();
+        requests.push(core::Request::Now(Box::new(core::Now::Host(core::host_work::HostWork::AcceptedTurn {
+            payload: token,
+            task: 1,
+            attempt: 1,
+            turn: 1,
+            accepted,
+        }))));
+        let mut routed = Queue::uncapped();
+        core::engine::append(&mut domain.engine, &crate::limits::environment_core(&env), requests, &mut routed);
+        assert_eq!(domain.engine.core().transcript_bytes(), 0, "the engine no longer owns the body");
+        crate::route::route_engine_requests(&mut domain, &env, &mut decision, routed);
         let expected = if accepted == tasks::Accepted::New { 9 } else { 0 };
         assert_eq!(domain.held_bytes(), expected);
         crate::decision::accept_routed(

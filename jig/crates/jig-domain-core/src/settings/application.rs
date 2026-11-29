@@ -655,6 +655,7 @@ fn finish_proposal(
                 proposal,
                 by: person,
                 moved: None,
+                given: None,
             });
             tasks::Event::DecideSettingsProposal {
                 reply_to: Some(skein_lib::ReplyTo::new(request)),

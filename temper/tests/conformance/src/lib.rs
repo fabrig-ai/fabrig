@@ -366,7 +366,7 @@ impl Application for Temper {
                 peers.observed.push(r::Observed::Uncertain { connector: 0, key });
             }
         }
-        peers.worker.restart_engine();
+        peers.worker.restart_engine(false);
         peers.expenses.refresh(&peers.worker.expenses);
         peers.generation += 1;
         peers.started = false;

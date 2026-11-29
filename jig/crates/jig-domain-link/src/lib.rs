@@ -7,6 +7,20 @@ extern crate alloc;
 use alloc::boxed::Box;
 use skein_lib::{Duration, Token, Wall};
 
+mod job;
+mod link;
+mod model;
+mod run;
+
+pub use job::{JobAssignment, JobEnding, JobFailure, JobInvalid, JobRefusal};
+pub use link::{AgentActivity, LinkDown, LinkUp, LiveKind, Piece, Relayed};
+pub use model::{ModelEvidence, ModelFailure, ModelFailureKind};
+pub use run::{
+    AgentFailure, AnsweredCall, Assignment, Bound, DeliveryOutcome, Ending, Exceeded, Failure, Invalid, LiveAsk,
+    MessageRefusal, Mismatch, Preparation, Reason, Refusal, Refused, RunAnswer, RunAssignment, RunFailure,
+    SettledAnswer, StartCause, StartMessage, Turn, Work, Workspace,
+};
+
 /// How a root takes an event (jig/docs/design/domain/root.md, 3).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Class {
@@ -381,7 +395,30 @@ pub enum Phase {
 
 #[cfg(test)]
 mod tests {
-    use super::{Class, Form, GrantTable, Scheme};
+    use super::{Class, Form, GrantTable, LinkDown, LinkUp, Relayed, Scheme, Turn};
+    use alloc::boxed::Box;
+    use skein_lib::Token;
+
+    #[test]
+    fn turns_and_relay_replies_use_only_link_values() {
+        const FIRST_TURN: u32 = 1;
+        let run = Token::new(1);
+        let attempt = Token::new(2);
+        // Both records must be constructible using only the leaf's types.
+        let _turn = LinkUp::Turn {
+            run,
+            attempt,
+            turn: Turn {
+                opens_window: false,
+                refused: Box::new([]),
+                turn: FIRST_TURN,
+                spent: 0,
+                read: None,
+                body: Box::new([]),
+            },
+        };
+        let _reply = LinkDown::Relayed { run, attempt, call: Box::from(&b"call"[..]), answer: Relayed::Busy };
+    }
 
     #[test]
     fn a_childs_new_work_names_its_class() {

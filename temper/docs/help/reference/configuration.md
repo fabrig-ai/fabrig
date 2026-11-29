@@ -43,6 +43,7 @@ S: `temper-box`; E: `temper-engine`; W: `temper-worker`. Help lists public keys 
 | `[programs]` | S W | public | a table | found or fetched | programs by their paths |
 | `programs.git` | S W | public | an absolute path, no NUL, at most 1048576 bytes | found on PATH | the git executable |
 | `programs.claude` | S W | public | an absolute path, no NUL, at most 1048576 bytes | found on PATH or fetched | the Claude executable |
+| `programs.directory` | S W | public | an absolute path, no NUL, at most 1048576 bytes | programs in the data directory | the directory holding program source logins |
 | `programs.forgejo` | S | public | an absolute path, no NUL, at most 1048576 bytes | fetched at set-up | the Forgejo executable |
 | `programs.runner` | S | public | an absolute path, no NUL, at most 1048576 bytes | fetched at set-up | the Forgejo runner executable |
 | `[environment]` | S W | public | a table of strings; names nonempty without = or NUL, values without NUL | PATH and HOME appended where absent | one line for each variable |

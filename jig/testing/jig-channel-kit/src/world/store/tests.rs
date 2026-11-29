@@ -49,20 +49,33 @@ fn a_repair_snapshot_preserves_the_durable_prefix_through_another_restart() {
         store.observe(&mut capture.events, &codec, crate::fixtures::store_names(), &limits.root.connector).is_empty()
     );
     assert_eq!(store.rows.get(&root::Record::Core(row.clone()).key()), Some(&root::Record::Core(row.clone())));
-    store.recovering();
     capture.names.insert(1, b"generations/7/store/snapshot".to_vec());
-    capture.complete(&Complete {
+    let read = || Complete {
         op: Token::new(3),
         kind: Op::Read { fd: Fd::new(1), buf: snapshot.clone().into(), at: 0 },
         result: Ok(Done::Count(u32::try_from(snapshot.len()).expect("fixture length"))),
-    });
+    };
+    let row = root::Record::Core(row);
+    store.recovering();
+    capture.complete(&read());
     assert_eq!(
         store.observe(&mut capture.events, &codec, crate::fixtures::store_names(), &limits.root.connector).len(),
         1
     );
     assert_eq!(store.applied, 1);
     assert_eq!(store.recovered, [1].into());
-    assert_eq!(store.rows.get(&root::Record::Core(row.clone()).key()), Some(&root::Record::Core(row)));
+    assert_eq!(store.rows.get(&row.key()), Some(&row));
+
+    store.recovering_settled();
+    assert!(store.rows.is_empty(), "the settled restart cannot use the old observer's rows");
+    assert!(!store.settled_prefix_recovered());
+    capture.complete(&read());
+    assert!(
+        store.observe(&mut capture.events, &codec, crate::fixtures::store_names(), &limits.root.connector).is_empty(),
+        "reading back the drained prefix must not report a new commit"
+    );
+    assert!(store.settled_prefix_recovered());
+    assert_eq!(store.rows.get(&row.key()), Some(&row));
 }
 
 fn log_path() -> Vec<u8> {

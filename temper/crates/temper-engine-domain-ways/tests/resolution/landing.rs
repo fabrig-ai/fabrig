@@ -13,16 +13,108 @@ name = "crate"
 patterns = ["temper/crates/temper-engine-domain-ways/src/**"]
 [[defaults.rules]]
 sets = ["crate", "docs"]
+unless_only = true
 ci = true
 gates = ["review", "paths"]
 approvals = [{ role = 90, people = 1 }]
+[[defaults.rules]]
+sets = ["docs"]
+up_to_date = true
 [tasks.review]
 executor = { agent = "project-reviewer" }
 contract = "verdict"
+advisory = true
+freshness = "exact"
+lens = "State the compatibility risk"
 [tasks.paths]
 executor = { agent = "project-reviewer" }
 contract = "verdict"
+advisory = true
+freshness = "exact"
+lens = "Read every changed path"
 "#;
+
+#[test]
+fn recorded_gate_policy_reaches_the_forge_and_keeps_legacy_defaults() {
+    use jig_domain_tasks as tasks;
+    use temper_engine_domain_forge_change::Freshness;
+    use temper_engine_domain_ways::work::change;
+
+    let limits = jig_test_profile::limits().core;
+    let config = jig_test_profile::config(1).core;
+    let authority = jig_domain_core_vocabulary::translate::task_authority(
+        &config.seed_projects[0].policy.policy.roles[0].authority,
+    );
+    let core = jig_test_profile::new_core(config, &limits).expect("core for reading a project charter reference");
+    let context = tasks::RunContext {
+        session_wake: false,
+        session_kinds: tasks::Reasons::EMPTY,
+        reasons: tasks::Reasons::FIRST,
+        ended_by: EndedBy::Result,
+        llm: None,
+        payer: tasks::Payer::Party(1),
+        task: 1,
+        last_message: 0,
+        inbox: Box::new([]),
+        delegates: Box::new([]),
+        dependencies: Box::new([]),
+        added: Box::new([]),
+        pending: Box::new([]),
+        saved: Box::new([]),
+        previous_attempt: 0,
+        ever_turned: false,
+        tries: tasks::Tries::NONE,
+        invalid_result: None,
+        project: 1,
+        executor: tasks::Executor::Procedure { connector: FORGE, code: 1 },
+        spec: tasks::Spec {
+            job: None,
+            asks: false,
+            words: b"change".as_slice().into(),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+        },
+        contract: Contract::Report { words: RESULT_BYTES },
+        requester: tasks::Party::Person(1),
+        authority,
+        numbers: tasks::Numbers { budget: 20, spent: 0, spent_below: 0, reserved: 0 },
+    };
+    let cases = [
+        (
+            ("advisory = true\nfreshness = \"clean\"\nlens = \"data safety\"", "unless_only = true"),
+            (false, Freshness::Clean, Some(b"data safety".as_slice()), true),
+        ),
+        (("", ""), (true, Freshness::Exact, None, false)),
+    ];
+    for ((gate_fields, rule_fields), expected) in cases {
+        let text = format!(
+            r#"into = "base"
+questions = "none"
+[landing]
+ci = false
+up_to_date = false
+approvals = []
+[[gates]]
+from = "way"
+name = "safety"
+charter = "reviewer"
+scope = "project"
+{gate_fields}
+[[rules]]
+patterns = ["docs/**"]
+ci = true
+up_to_date = false
+approvals = []
+gates = []
+{rule_fields}
+"#,
+        );
+        let way = change::read(&core, &context, text.as_bytes(), None).expect("recorded change policy reads").way;
+        let [gate] = way.gates.as_ref() else { panic!("one recorded gate") };
+        let [rule] = way.rules.as_ref() else { panic!("one recorded rule") };
+        assert_eq!((gate.blocking, gate.freshness, gate.lens.as_deref(), rule.unless_only), expected);
+    }
+}
 
 struct Row {
     into: Into,
@@ -220,6 +312,9 @@ fn landing_members_fall_through_independently_at_base_and_held() {
     }
 }
 
+const WAY_GATE: &str = "gates = [\"way-review\"]";
+const WAY_LENS: &str = "Check the data model";
+
 #[test]
 fn project_gates_questions_path_rules_and_approvals_keep_their_layers() {
     let room = Room::new();
@@ -242,7 +337,7 @@ fn project_gates_questions_path_rules_and_approvals_keep_their_layers() {
         ),
         (
             "way override",
-            "gates = [\"way-review\"]",
+            WAY_GATE,
             "questions = \"up\"",
             Some(&defaults),
             Questions::Up,
@@ -263,7 +358,7 @@ fn project_gates_questions_path_rules_and_approvals_keep_their_layers() {
         (
             "way replaces held gates",
             "",
-            "gates = [\"way-review\"]",
+            WAY_GATE,
             Some(&held_defaults),
             Questions::Up,
             Questions::None,
@@ -273,9 +368,12 @@ fn project_gates_questions_path_rules_and_approvals_keep_their_layers() {
     ];
     for (case, goal_override, held_override, ways, kind_six, expected_questions, base_from, held_from) in cases {
         let own = ways.is_some();
-        let source = PROJECT
+        let mut source = PROJECT
             .replace("[tasks.goal]", &format!("[tasks.goal]\n{goal_override}"))
             .replace("[tasks.change]", &format!("[tasks.change]\n{held_override}"));
+        if goal_override == WAY_GATE || held_override == WAY_GATE {
+            source = format!("{source}advisory = true\nfreshness = \"exact\"\nlens = \"{WAY_LENS}\"\n");
+        }
         let way = read_way(b"release", source.as_bytes()).unwrap();
         let input = Resolving {
             ways,
@@ -296,34 +394,9 @@ fn project_gates_questions_path_rules_and_approvals_keep_their_layers() {
         assert_eq!(held.questions, expected_questions, "{case}");
         let base = change(&work, b"goal");
         for (change, from) in [(&base, base_from), (&held, held_from)] {
-            let landing_gate = change.gates.iter().find(|gate| !gate.path_only);
-            assert_eq!(landing_gate.map(|gate| gate.from), from, "{case}");
-            if let Some(gate) = landing_gate {
-                let (expected_name, expected_charter) = match gate.from {
-                    GateFrom::Way => (b"way-review".as_slice(), charter(b"project-reviewer", CharterScope::Project)),
-                    GateFrom::Defaults if own => {
-                        (b"review".as_slice(), charter(b"project-reviewer", CharterScope::Project))
-                    }
-                    GateFrom::Defaults => (b"review".as_slice(), charter(b"reviewer", CharterScope::Deployment)),
-                };
-                assert_eq!(gate.name.as_ref(), expected_name, "{case}");
-                assert_eq!(gate.charter, expected_charter, "{case}");
-            }
+            assert_landing_gate(change, from, own, case);
             if own {
-                assert_eq!(change.rules.len(), 1, "{case}");
-                assert_eq!(
-                    change.rules[0].patterns.as_ref(),
-                    [name(b"temper/crates/temper-engine-domain-ways/src/**"), name(b"docs/**"), name(b"README.md")]
-                );
-                assert_eq!(change.rules[0].gates.as_ref(), [name(b"review"), name(b"paths")]);
-                assert_eq!(change.gates.iter().filter(|gate| gate.from == GateFrom::Defaults).count(), 2);
-                for gate in change.gates.iter().filter(|gate| gate.from == GateFrom::Defaults) {
-                    assert_eq!(
-                        gate.path_only,
-                        gate.name.as_ref() == b"paths" || from != Some(GateFrom::Defaults),
-                        "{case}"
-                    );
-                }
+                assert_default_rules_and_gates(change, from, case);
             } else {
                 assert!(change.rules.is_empty());
             }
@@ -333,5 +406,51 @@ fn project_gates_questions_path_rules_and_approvals_keep_their_layers() {
         } else {
             assert!(work.approvals.is_empty());
         }
+    }
+}
+
+fn assert_landing_gate(change: &WayChange, from: Option<GateFrom>, own: bool, case: &str) {
+    let landing_gate = change.gates.iter().find(|gate| !gate.path_only);
+    assert_eq!(landing_gate.map(|gate| gate.from), from, "{case}");
+    if let Some(gate) = landing_gate {
+        let (expected_name, expected_charter) = match gate.from {
+            GateFrom::Way => (b"way-review".as_slice(), charter(b"project-reviewer", CharterScope::Project)),
+            GateFrom::Defaults if own => (b"review".as_slice(), charter(b"project-reviewer", CharterScope::Project)),
+            GateFrom::Defaults => (b"review".as_slice(), charter(b"reviewer", CharterScope::Deployment)),
+        };
+        assert_eq!(gate.name.as_ref(), expected_name, "{case}");
+        assert_eq!(gate.charter, expected_charter, "{case}");
+        if gate.from == GateFrom::Way {
+            assert_eq!(
+                (gate.advisory, gate.freshness, gate.lens.as_deref()),
+                (true, Freshness::Exact, Some(WAY_LENS.as_bytes())),
+                "{case}"
+            );
+        } else if !own {
+            assert_eq!((gate.advisory, gate.freshness, gate.lens.as_deref()), (false, Freshness::Clean, None));
+        }
+    }
+}
+
+fn assert_default_rules_and_gates(change: &WayChange, from: Option<GateFrom>, case: &str) {
+    const DEFAULT_RULES: usize = 2; // DEFAULTS names two rules, one of each coverage form.
+    assert_eq!(change.rules.len(), DEFAULT_RULES, "{case}");
+    assert!(change.rules[0].unless_only, "{case}");
+    assert!(!change.rules[1].unless_only, "{case}");
+    assert_eq!(
+        change.rules[0].patterns.as_ref(),
+        [name(b"temper/crates/temper-engine-domain-ways/src/**"), name(b"docs/**"), name(b"README.md")]
+    );
+    assert_eq!(change.rules[0].gates.as_ref(), [name(b"review"), name(b"paths")]);
+    assert_eq!(change.gates.iter().filter(|gate| gate.from == GateFrom::Defaults).count(), 2);
+    for gate in change.gates.iter().filter(|gate| gate.from == GateFrom::Defaults) {
+        let paths = gate.name.as_ref() == b"paths";
+        assert_eq!(gate.path_only, paths || from != Some(GateFrom::Defaults), "{case}");
+        let lens = if paths { "Read every changed path" } else { "State the compatibility risk" };
+        assert_eq!(
+            (gate.advisory, gate.freshness, gate.lens.as_deref()),
+            (true, Freshness::Exact, Some(lens.as_bytes())),
+            "{case}"
+        );
     }
 }

@@ -128,7 +128,8 @@ pub(crate) fn write(
         broaden(&mut project["policy"]["projections"]);
     }
     fixtures::turn_bounds::apply(value, fixtures::turn_bounds::turn_body(&agent));
-    temper_agent_fixtures::apply(value, path, &agent);
+    let file = fixtures::file::standalone(value);
+    temper_agent_fixtures::apply(value, path, &agent, &file.programs);
     fixtures::finish_configuration(path, value)?;
     fixtures::private(&path.join("world-agent.json"), &serde_json::to_vec(&agent)?)
 }

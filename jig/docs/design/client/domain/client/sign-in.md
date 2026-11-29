@@ -67,7 +67,9 @@
   start.
 - **An approval, asked and decided** (`../../../protocol/client/sign-in.md`
   ), each one exchange whose one answer the client tells the
-  application, `Approval`, and keeps nothing of:
+  application, `Approval`, and keeps nothing of. One ask and one read
+  or decision may be in flight; another for the same place is answered
+  busy, unsent:
   - *`AskApproval { port }`,* sent with no credential, by a client
     signed out, `port` its loopback return, `Option<u16>`, or none:
     `Asked { secret, code, expires }`, the secret the application's to

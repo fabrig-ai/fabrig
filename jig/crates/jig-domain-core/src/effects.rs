@@ -964,6 +964,7 @@ fn complete_accept(
                 proposal: proposal.number,
                 by: person,
                 moved: None,
+                given: None,
             })
         }
     };
@@ -1249,7 +1250,7 @@ pub(crate) fn procedure_propose(
         procedure_wait(core, work, task, step);
         return;
     }
-    let Some(holder) = core.proposal_holder(&env.limits, task, &action, None, env.wall) else {
+    let Some(holder) = core.proposal_holder(&env.limits, task, &action, false, None, env.wall) else {
         drop_with(out, connector, owner, authority::Answer::Refuse, connector::EffectRefusal::Proposal);
         procedure_wait(core, work, task, step);
         return;

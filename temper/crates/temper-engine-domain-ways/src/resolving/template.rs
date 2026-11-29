@@ -25,9 +25,14 @@ pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeTempl
         Executor::Agent { .. } if conversation => 1,
         Executor::Agent { .. } | Executor::Person | Executor::Change => 2,
     };
-    let shape = shape(input.shapes, number);
+    let shape = named_shape(input.shapes, number);
     let Contract::Report { words } = shape.contract else {
         unreachable!("the deployment's chat, goal and milestone shapes supply the report byte limit")
+    };
+    let tracked = match row.executor {
+        Executor::Gathering => true,
+        Executor::Agent { .. } | Executor::Person => row.tracked.unwrap_or(branch),
+        Executor::Change => false,
     };
     let mut template = RecipeTemplate {
         executor: executor(input, row)?,
@@ -39,10 +44,13 @@ pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeTempl
         },
         deadline: match row.deadline {
             Some(seconds) => TemplateDeadline::Span(Duration::from_secs(u64::from(seconds))),
-            None => TemplateDeadline::Given,
+            None => shape.deadline,
         },
-        tracked: if row.tracked.unwrap_or(branch) {
-            Some(row.priority.unwrap_or(shape.tracked.unwrap_or(1)))
+        tracked: if tracked {
+            Some(match row.priority.or(shape.tracked) {
+                Some(priority) => priority,
+                None => named_shape(input.shapes, 2).tracked.unwrap_or(1),
+            })
         } else {
             None
         },
@@ -116,7 +124,7 @@ fn with_symbol(symbol: Symbol, resources: &[Symbol]) -> Box<[Symbol]> {
     holds.into_boxed()
 }
 
-fn shape(shapes: &[Template], number: u32) -> &Template {
+fn named_shape(shapes: &[Template], number: u32) -> &Template {
     for template in shapes {
         if template.number == number {
             return template;
@@ -135,7 +143,7 @@ fn executor(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeExecutor, Unres
 }
 
 fn charter(input: &Resolving<'_>, row: &Recipe, stock: bool) -> Result<RecipeCharter, Unresolved> {
-    let Executor::Agent { charter, settings } = &row.executor else {
+    let Executor::Agent { charter, settings, .. } = &row.executor else {
         return Err(Unresolved::NoCharter(row.name.clone()));
     };
     if let Some(settings) = settings {

@@ -1891,7 +1891,7 @@ pub struct LandingHeard {
     pub job: Option<crate::history::JobStep>,
     pub outcomes: Box<[crate::preparation::Prepared]>,
     pub dependencies: Box<[ChangeDependencies]>,
-    pub held: Box<[u64]>,
+    pub held: Box<[HeldMember]>,
     /// Members whose task is closing, ended or not among jig's live tasks
     /// (landing-liveness.md, 4). The top reads each as `MemberFacts::cancelled`.
     pub ended: Box<[u64]>,
@@ -1901,6 +1901,12 @@ pub struct LandingHeard {
     pub kept: Box<[u64]>,
     pub released: bool,
     pub cancelled: bool,
+}
+/// A held member and the party whose placed hold, if any, is on its change task.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct HeldMember {
+    pub change: u64,
+    pub party: Option<u64>,
 }
 /// Family 24, a result of a run dispatched by temper (domain/landing-proof.md, 1.2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

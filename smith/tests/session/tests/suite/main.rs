@@ -29,8 +29,10 @@ mod fuzzy {
         let mut sample = smith_session_world::shapes::Sample::new("edge_seeds_are_valid_cases");
         let mut decodings = smith_session_world::translate::Decodings::default();
         for seed in [u64::MAX, 1 << 63] {
-            let (world, _) = simulation::random_case(seed, &mut decodings);
-            sample.ran(&world.reached()).expect("the case holds only shapes in form");
+            for settings in [smith_session_world::noisy(seed), smith_session_world::campaign_noisy(seed)] {
+                let world = simulation::random_case(settings, &mut decodings);
+                sample.ran(&world.reached()).expect("the case holds only shapes in form");
+            }
         }
     }
 }

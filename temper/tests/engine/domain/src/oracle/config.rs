@@ -51,6 +51,7 @@ pub fn copy(config: &engine::Config) -> engine::Config {
             seed: c.seed,
             build: c.build.clone(),
             workers_in_process: c.workers_in_process,
+            own_worker: c.own_worker,
             hub_turns: c.hub_turns,
             owners: c.owners.clone(),
             grants: c.grants.clone(),

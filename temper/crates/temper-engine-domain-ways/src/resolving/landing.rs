@@ -1,10 +1,13 @@
 //! Landing members are layered; path rules only add to the result (temper/docs/design/domain/ways/README.md, 3 and 7).
-use super::{Resolving, Unresolved, template};
+use super::{Resolving, Unresolved, WorkValues, template};
 use alloc::boxed::Box;
-use skein_lib::{List, bytes};
+use skein_lib::{Decimal, List, bytes};
 use temper_protocol_temper_dir::{
-    Defaults, GateFrom, Into, Landing, Producer, Recipe, ResolvedLanding, WayChange, WayGate, WayRule,
+    Approval, Defaults, Executor, Freshness, GateFrom, Holding, Into, Landing, Producer, Recipe, ResolvedLanding,
+    WayChange, WayGate, WayLlm, WayRule,
 };
+
+use temper_protocol_ways::{Grant, GrantValue};
 
 pub(super) fn resolve(
     input: &Resolving<'_>,
@@ -21,28 +24,25 @@ pub(super) fn resolve(
         Into::Base => (&defaults.landing_base, &stock.landing_base, &defaults.gates_base, &stock.gates_base),
         Into::Parent => (&defaults.landing_held, &stock.landing_held, &defaults.gates_held, &stock.gates_held),
     };
-    let landing = landing(input, into, &row.landing, project_landing, stock_landing);
+    let landing = landing(input.values, into, &row.landing, project_landing, stock_landing);
     let project_questions = match input.ways {
         Some(ways) => ways.defaults.questions,
         None => None,
     };
     let questions = row.questions.or(project_questions).unwrap_or(input.questions);
-    let producer = match &row.producer {
+    let (producer, producer_llm) = match &row.producer {
         Some(Producer::Recipe(name)) => {
             let producer = named(&input.way.tasks, name)?;
-            Some(template::gate_charter(input, producer, input.stock)?)
+            (Some(template::gate_charter(input, producer, input.stock)?), models(producer))
         }
-        Some(Producer::Handed) | None => None,
+        Some(Producer::Handed) | None => (None, None),
     };
     let handed = row.producer == Some(Producer::Handed);
     let mut gates = List::with_capacity(17);
     if let Some(names) = &row.gates {
         for name in names {
             let recipe = named(&input.way.tasks, name)?;
-            let charter = template::gate_charter(input, recipe, input.stock)?;
-            gates
-                .push(WayGate { from: GateFrom::Way, name: name.clone(), charter, path_only: false })
-                .expect("the reader bounds way gates");
+            gates.push(gate(input, recipe, input.stock, GateFrom::Way, false)?).expect("the reader bounds way gates");
         }
     } else {
         let names = project_gates.as_deref().or(stock_gates.as_deref()).unwrap_or_default();
@@ -71,6 +71,7 @@ pub(super) fn resolve(
         rules
             .push(WayRule {
                 patterns: patterns.into_boxed(),
+                unless_only: rule.unless_only.unwrap_or(false),
                 ci: rule.ci.unwrap_or(false),
                 up_to_date: rule.up_to_date.unwrap_or(false),
                 approvals: rule.approvals.clone().unwrap_or_default(),
@@ -78,12 +79,21 @@ pub(super) fn resolve(
             })
             .expect("the reader bounds the rules");
     }
-    Ok(WayChange { into, producer, handed, questions, landing, gates: gates.into_boxed(), rules: rules.into_boxed() })
+    Ok(WayChange {
+        into,
+        producer,
+        producer_llm,
+        handed,
+        questions,
+        landing,
+        gates: gates.into_boxed(),
+        rules: rules.into_boxed(),
+    })
 }
 
-fn landing(input: &Resolving<'_>, into: Into, way: &Landing, defaults: &Landing, stock: &Landing) -> ResolvedLanding {
+fn landing(values: &WorkValues, into: Into, way: &Landing, defaults: &Landing, stock: &Landing) -> ResolvedLanding {
     let (ci, up_to_date, approvals) = match into {
-        Into::Base => (input.values.ci, input.values.up_to_date, input.values.approvals.as_deref()),
+        Into::Base => (values.ci, values.up_to_date, values.approvals.as_deref()),
         Into::Parent => (None, None, None),
     };
     ResolvedLanding {
@@ -96,6 +106,84 @@ fn landing(input: &Resolving<'_>, into: Into, way: &Landing, defaults: &Landing,
                 .or(stock.approvals.as_deref())
                 .unwrap_or_default(),
         ),
+    }
+}
+
+/// Compare a role's named values with the landing they would replace. The floor and
+/// path rules are additive; neither is part of the value the work can replace.
+#[must_use]
+pub fn loosens(input: &Resolving<'_>, grant: &Grant) -> Option<Box<[u8]>> {
+    let values = input.values;
+    let ci = values.ci == Some(false) && grant.gives(GrantValue::Ci) == Some(true);
+    let up_to_date = values.up_to_date == Some(false) && grant.gives(GrantValue::UpToDate) == Some(true);
+    let approvals = grant.gives(GrantValue::Approvals) == Some(true) && values.approvals.is_some();
+    if !ci && !up_to_date && !approvals {
+        return None;
+    }
+    let (stock, _) = temper_protocol_temper_dir::stock_defaults();
+    let defaults = match input.ways {
+        Some(ways) => &ways.defaults,
+        None => &stock,
+    };
+    for recipe in &input.way.tasks {
+        if (recipe.executor != Executor::Change && recipe.holds != Some(Holding::Branch))
+            || recipe.into == Some(Into::Parent)
+        {
+            continue;
+        }
+        let below =
+            landing(&WorkValues::EMPTY, Into::Base, &recipe.landing, &defaults.landing_base, &stock.landing_base);
+        let value = if ci && below.ci {
+            Some(b"ci: false would loosen true".as_slice().into())
+        } else if up_to_date && below.up_to_date {
+            Some(b"up_to_date: false would loosen true".as_slice().into())
+        } else if approvals {
+            approval_loosens(values.approvals.as_deref().expect("approval override"), &below.approvals)
+        } else {
+            None
+        };
+        if let Some(value) = value {
+            return Some(bytes::concat(&[&value, b" for base landing of recipe `", &recipe.name, b"`"]));
+        }
+    }
+    None
+}
+
+fn approval_loosens(given: &[Approval], below: &[Approval]) -> Option<Box<[u8]>> {
+    for required in below {
+        let mut provided = None;
+        for approval in given {
+            if approval.role == required.role {
+                provided = Some(approval);
+                break;
+            }
+        }
+        let (people, freshness) = match provided {
+            Some(approval) => (approval.people, approval.freshness),
+            None => (0, Freshness::Clean),
+        };
+        if people < required.people || (freshness == Freshness::Clean && required.freshness == Freshness::Exact) {
+            let role = Decimal::of(u64::from(required.role));
+            let role = if required.role == 0 { b"owner" } else { role.as_bytes() };
+            return Some(bytes::concat(&[
+                b"approvals: ",
+                role,
+                b" would get ",
+                Decimal::of(u64::from(people)).as_bytes(),
+                freshness_words(freshness),
+                b" but the layers below require ",
+                Decimal::of(u64::from(required.people)).as_bytes(),
+                freshness_words(required.freshness),
+            ]));
+        }
+    }
+    None
+}
+
+fn freshness_words(freshness: Freshness) -> &'static [u8] {
+    match freshness {
+        Freshness::Exact => b" exact",
+        Freshness::Clean => b" clean",
     }
 }
 
@@ -115,14 +203,40 @@ fn add_default(
         Some(ways) => find(&ways.tasks, name),
         None => None,
     };
-    let charter = match project {
-        Some(recipe) => template::gate_charter(input, recipe, false)?,
-        None => template::gate_charter(input, named(stock_tasks, name)?, true)?,
+    let (recipe, stock) = match project {
+        Some(recipe) => (recipe, false),
+        None => (named(stock_tasks, name)?, true),
     };
     gates
-        .push(WayGate { from: GateFrom::Defaults, name: bytes::copy_of(name), charter, path_only })
+        .push(gate(input, recipe, stock, GateFrom::Defaults, path_only)?)
         .expect("eight way, eight defaults, and one stock gate");
     Ok(())
+}
+
+fn models(recipe: &Recipe) -> Option<WayLlm> {
+    match &recipe.executor {
+        Executor::Agent { llm, .. } => llm.clone(),
+        Executor::Gathering | Executor::Person | Executor::Change => None,
+    }
+}
+
+fn gate(
+    input: &Resolving<'_>,
+    recipe: &Recipe,
+    stock: bool,
+    from: GateFrom,
+    path_only: bool,
+) -> Result<WayGate, Unresolved> {
+    Ok(WayGate {
+        from,
+        name: recipe.name.clone(),
+        charter: template::gate_charter(input, recipe, stock)?,
+        path_only,
+        advisory: recipe.advisory.unwrap_or(false),
+        freshness: recipe.freshness.unwrap_or(Freshness::Clean),
+        lens: recipe.lens.clone(),
+        llm: models(recipe),
+    })
 }
 
 fn named<'a>(tasks: &'a [Recipe], name: &[u8]) -> Result<&'a Recipe, Unresolved> {

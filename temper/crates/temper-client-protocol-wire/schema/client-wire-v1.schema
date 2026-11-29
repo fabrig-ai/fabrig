@@ -388,8 +388,8 @@ versioned record LimitHoldsAnswer { rows: list 32 LimitHold next: option u64 }
 record WaysRead { project: u32 = 0 }
 record OwnWays { revision: u64 = 0 source: text 256 = "" }
 enum WaysState { unread, stock, own: OwnWays }
-record OfferedWay { name: text 32 = "" command: option Command = none headline: text 120 = "" line: option text 480 = none default: bool = false }
-versioned record Ways { state: WaysState = unread refused: option text 1024 = none offered: list 64 OfferedWay = [] }
+record OfferedWay { name: text 32 = "" command: option Command = none headline: text 120 = "" line: option text 480 = none default: bool = false ignored: list 8 text 480 = [] }
+versioned record Ways { state: WaysState = unread refused: option text 1024 = none offered: list 64 OfferedWay = [] ignored: list 8 text 480 = [] }
 
 record CopyRead { task: u64 }
 enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead }
@@ -466,7 +466,12 @@ enum LandingWaitBound { at: LandingWaitAt, none: LandingWaitNone }
 record LandingWait { on: LandingWaitFor change: option u64 gate: option bytes 256 run: option u64 landing: option u64 since: option u64 = none bound: option LandingWaitBound = none }
 versioned record LandingPanel { waits: option LandingWait task: u64 project: u32 phase: LandingPhase hold: option LandingHold members: list 8 Member preparation: u16 stale_proofs: u32 turn: option u64 train: option Train round: option LandingRound }
 record LandingLine { step: option LandingStep last_event: option u64 task: u64 phase: LandingPhase changes: list 8 u64 repositories: list 8 bytes 2048 landed: list 8 fixed 32 train: option Train waits: option LandingWait = none }
-versioned record LandingsPanel { now: u64 turn_since: option u64 project: u32 turn: option u64 landings: list 64 LandingLine }
+# Forming refusals (temper/docs/design/domain/landing-forming.md, 3).
+record RefusedTrainLandings { landings: u32 holders: list 3 u64 }
+record RefusedTrainJig { make: u64 why: bytes 256 retry: u64 }
+enum RefusedTrainCause { landings: RefusedTrainLandings, jig: RefusedTrainJig }
+record RefusedTrain { train: Train since: u64 cause: RefusedTrainCause changes: list 8 u64 }
+versioned record LandingsPanel { now: u64 turn_since: option u64 project: u32 turn: option u64 landings: list 64 LandingLine refused: list 16 RefusedTrain = [] refused_more: u32 = 0 }
 # A project's changes (temper/docs/design/client/forge/records.md).
 record ChangesQueued { task: u64 title: bytes 256 ready_since: u64 checks_since: option u64 goal: option ChangeFrom chat: option ChangeFrom milestone: option ChangeFrom }
 record ChangesQueue { repository: bytes 2048 branch: bytes 1024 red: bool changes: list 32 ChangesQueued way: Way in_flight: option TrainLanding }

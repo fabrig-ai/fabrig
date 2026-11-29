@@ -2,7 +2,7 @@
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
 use crate::vocabulary::connector_ask;
-use crate::{Core, CoreKey, Held, Key, Limits, Now, Request, Write};
+use crate::{Core, CoreKey, Held, Key, Limits, Request, Write};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract as contract;
@@ -230,15 +230,14 @@ pub(crate) fn release(
     }
 }
 
-pub(crate) fn activate(core: &mut Core, context: Box<tasks::RunContext>, out: &mut Queue<Request>) {
+pub(crate) fn activate(core: &mut Core, task: u64) {
     // A suspension window can activate without publishing (domain/engine/executors.md, 6).
-    if core.tasks.task(context.task).is_some() {
-        core.wait_alarms.changed(context.task);
+    if core.tasks.task(task).is_some() {
+        core.wait_alarms.changed(task);
     }
-    if core.settling || core.pending_note_briefs.get(&context.task) == Some(&crate::routing::NoteBrief::Activation) {
-        let _pending = core.pending_note_briefs.remove(&context.task);
-        crate::routing::children::remember_due(core, context);
-        return;
+    let needs_load = core.pending_note_briefs.get(&task) == Some(&crate::routing::NoteBrief::Activation);
+    if core.settling || needs_load {
+        let _pending = core.pending_note_briefs.remove(&task);
     }
-    out.push(Request::Now(Box::new(Now::Activate { context })));
+    crate::routing::children::remember_due(core, task, needs_load);
 }
