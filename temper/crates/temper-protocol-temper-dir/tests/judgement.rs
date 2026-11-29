@@ -787,7 +787,6 @@ mod fuzzy {
 
     #[test]
     fn mutating_one_good_member_names_its_one_fault() {
-        // Appended after the original nine lines, so the gate's members are lines 15–17.
         const GATE: &str = "holds = ['branch']\ngates = ['review']\n[tasks.review]\nexecutor = { agent = 'reviewer' }\ncontract = 'verdict'\nlens = 'data safety'\nadvisory = true\nfreshness = 'exact'\n";
         const DEFAULTS: &str = "offer = ['fast']\n[[defaults.sets]]\nname = 'docs'\npatterns = ['docs/**']\n[[defaults.rules]]\nsets = ['docs']\nci = true\nunless_only = true\n";
         for seed in 0..SEEDS {
@@ -814,17 +813,19 @@ mod fuzzy {
                     ("start = 'build'", "start = 'other'", 2, "`start` names `other`, which is no recipe of this way"),
                 ],
             );
+            // Gate member lines follow the build recipe; defaults are in a separate file.
+            let gate_offset = u32::try_from(good.lines().count()).expect("short way fixture");
             let new_member = pick(
                 &mut rng,
                 &[
                     (
                         "lens = 'data safety'",
                         "lens = ''",
-                        15,
+                        gate_offset + 6,
                         "`lens`: 1 to 120 bytes of text with no control character",
                     ),
-                    ("advisory = true", "advisory = 'yes'", 16, "`advisory`: a boolean"),
-                    ("freshness = 'exact'", "freshness = 'stale'", 17, "`freshness`: `exact` or `clean`"),
+                    ("advisory = true", "advisory = 'yes'", gate_offset + 7, "`advisory`: a boolean"),
+                    ("freshness = 'exact'", "freshness = 'stale'", gate_offset + 8, "`freshness`: `exact` or `clean`"),
                     ("unless_only = true", "unless_only = 1", 8, "`unless_only`: a boolean"),
                 ],
             );
