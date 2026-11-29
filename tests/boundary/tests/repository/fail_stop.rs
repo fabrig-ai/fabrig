@@ -4,8 +4,10 @@
 //! bin targets, wherever cargo finds them, and reads each one's source: in each `fn main()`,
 //! only white space, `//` comments, `use` and `const` items and the helper's
 //! first-line dispatch may come before `skein_fail_stop::install();`
-//! (skein/docs/design/runtime/shell-startup.md, 1.4). A source with no `fn main()` breaches it. A source it cannot
-//! read and metadata it does not read are failures, never skips.
+//! (skein/docs/design/runtime/shell-startup.md, 1.4). The process fixture's one-line
+//! wrappers delegate to the shared library's `main`, which is checked in their place.
+//! A source with no `fn main()` breaches it. A source it cannot read and metadata it
+//! does not read are failures, never skips.
 
 use std::fs;
 use std::process::Command;
@@ -29,8 +31,15 @@ fn every_binary_installs_the_hook_first() {
             "the check reads {tree}'s binaries"
         );
     }
-    let breaches =
-        breaches(&binaries, |binary| fs::read_to_string(root.join(&binary.path)).map_err(|why| why.to_string()));
+    let read = |path: &str| fs::read_to_string(root.join(path)).map_err(|why| format!("{path}: {why}"));
+    let breaches = breaches(&binaries, |binary| {
+        let source = read(&binary.path)?;
+        if source.trim() == "#[rustfmt::skip]\nfn main() -> std::process::ExitCode { skein_process_fixture::main() }" {
+            read("skein/testing/skein-process-fixture/src/lib.rs")
+        } else {
+            Ok(source)
+        }
+    });
     assert!(
         breaches.is_empty(),
         "Each binary's main installs skein_fail_stop's hook first (skein/docs/foundation/programming-model.md, 2):\n{}",

@@ -1,7 +1,7 @@
 //! Largest values at the ceilings, or at the largest clamp under the cap.
 
-use super::codec_memory::family;
 use jig_ops_client_protocol_wire::v1::Record;
+use skein_codec_memory::family;
 
 const CAP: u64 = 64 * 1024 * 1024;
 

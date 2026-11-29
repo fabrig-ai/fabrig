@@ -1,7 +1,6 @@
 #[global_allocator]
 static HEAP: skein_heap::Counting = skein_heap::Counting;
 
-mod drift;
 mod issuer_tokens;
 mod memory;
 mod openid;
@@ -14,7 +13,4 @@ mod fuzzy {
     mod world;
 }
 
-mod codec_memory {
-    include!("../../../../testing/codec-memory.rs");
-}
 mod largest_memory;

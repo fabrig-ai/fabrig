@@ -1273,6 +1273,7 @@ dependencies = [
  "jig-test-profile",
  "jig-test-store",
  "skein-codec",
+ "skein-codec-memory",
  "skein-codegen",
  "skein-heap",
  "skein-lib",
@@ -1300,7 +1301,7 @@ dependencies = [
  "jig-domain-people",
  "jig-protocol-transcript",
  "jig-test-profile",
- "skein-codegen",
+ "skein-codec-memory",
  "skein-fake-person",
  "skein-heap",
  "skein-lib",
@@ -1630,6 +1631,7 @@ dependencies = [
  "jig-test-profile",
  "jig-test-service",
  "serde_json",
+ "skein-codec-memory",
  "skein-codegen",
  "skein-heap",
  "skein-http",
@@ -1923,7 +1925,7 @@ dependencies = [
  "jig-test-profile",
  "jig-test-service",
  "sha2",
- "skein-codegen",
+ "skein-codec-memory",
  "skein-fake-person",
  "skein-heap",
  "skein-http",
@@ -2020,6 +2022,7 @@ dependencies = [
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-store",
+ "skein-codec-memory",
  "skein-codegen",
  "skein-fake-peers",
  "skein-heap",
@@ -2387,6 +2390,7 @@ dependencies = [
  "jig-protocol-worker-wire",
  "jig-test-store",
  "skein-codec",
+ "skein-codec-memory",
  "skein-codegen",
  "skein-heap",
  "skein-kv",
@@ -2525,7 +2529,7 @@ dependencies = [
  "jig-test-store",
  "jig-test-system",
  "sha2",
- "skein-codegen",
+ "skein-codec-memory",
  "skein-heap",
  "skein-lib",
  "skein-world",
@@ -2775,6 +2779,7 @@ version = "0.0.0"
 dependencies = [
  "jig-protocol-worker-wire",
  "skein-codec",
+ "skein-codec-memory",
  "skein-codegen",
  "skein-heap",
  "skein-lib",
@@ -3191,10 +3196,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "skein-codec-memory"
+version = "0.0.0"
+dependencies = [
+ "skein-codegen",
+ "skein-heap",
+ "skein-lib",
+]
+
+[[package]]
 name = "skein-codec-tests"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codec-memory",
  "skein-codegen",
  "skein-heap",
  "skein-lib",
@@ -3232,6 +3247,7 @@ dependencies = [
  "skein-fork",
  "skein-io",
  "skein-lib",
+ "skein-process-fixture",
  "skein-scratch",
  "skein-shell",
  "skein-world",
@@ -3803,11 +3819,11 @@ dependencies = [
 name = "skein-io-world"
 version = "0.0.0"
 dependencies = [
- "skein-fail-stop",
  "skein-fake-machine",
  "skein-heap",
  "skein-io",
  "skein-lib",
+ "skein-process-fixture",
  "skein-scratch",
  "skein-shell",
  "skein-sim",
@@ -4030,7 +4046,9 @@ name = "skein-oauth-codec"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -4061,6 +4079,7 @@ name = "skein-oauth-world"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codec-memory",
  "skein-codegen",
  "skein-fake-oauth",
  "skein-heap",
@@ -4068,7 +4087,6 @@ dependencies = [
  "skein-llm",
  "skein-llm-kit",
  "skein-oauth",
- "skein-scratch",
  "skein-world",
 ]
 
@@ -4102,6 +4120,16 @@ dependencies = [
  "skein-sim-world",
  "skein-ui-web",
  "skein-world",
+]
+
+[[package]]
+name = "skein-process-fixture"
+version = "0.0.0"
+dependencies = [
+ "skein-fail-stop",
+ "skein-io",
+ "skein-lib",
+ "skein-shell",
 ]
 
 [[package]]
@@ -4335,6 +4363,7 @@ name = "skein-ui-example-view"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codec-memory",
  "skein-codegen",
  "skein-fake-person",
  "skein-heap",
@@ -4471,6 +4500,7 @@ dependencies = [
  "skein-http",
  "skein-io",
  "skein-lib",
+ "skein-process-fixture",
  "skein-scratch",
  "skein-shell",
  "skein-sim",
@@ -4829,6 +4859,7 @@ version = "0.0.0"
 dependencies = [
  "skein-channel",
  "skein-codec",
+ "skein-codec-memory",
  "skein-codegen",
  "skein-heap",
  "skein-json",
@@ -6733,6 +6764,7 @@ dependencies = [
  "sha2",
  "skein-checks",
  "skein-codec",
+ "skein-codec-memory",
  "skein-codegen",
  "skein-fake-forge-github",
  "skein-forge",

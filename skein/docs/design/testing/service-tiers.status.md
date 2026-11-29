@@ -1,6 +1,6 @@
 # service-tiers: status
 
-2026-11-25. Where the tree's code lags or departs from [service-tiers.md](service-tiers.md).
+2026-11-29. Where the tree's code lags or departs from [service-tiers.md](service-tiers.md).
 
 - **Not yet:**
   - 1: address-only reuse checks still do not count allocations
