@@ -768,11 +768,9 @@ impl Application for Testing {
             for mut event in peers.peers.tick(store, Time::from_nanos(clock.now)) {
                 // The run-budget story measures one Finite run, not a conversation.
                 if peers.scenario == Some(Scenario::RunBudget)
-                    && let root::Event::Core(core::Event::People(people::Event::Ask {
-                        key: CALLER_KEY,
-                        ask: people::Ask::Create { batch, .. },
-                        ..
-                    })) = &mut event
+                    && let root::Event::Core(core::Event::Act { act, .. }) = &mut event
+                    && let jig::ops::Actor::Party { key: CALLER_KEY, .. } = act.by
+                    && let Some(jig::ops::Op::Create { batch: jig::ops::Batch::People(batch) }) = act.ops.get_mut(0)
                 {
                     batch[0].flags.conversation = false;
                 }
