@@ -27,6 +27,7 @@ pub(super) fn goal_me() -> c::Me {
     let project = me.projects.get_mut(0).expect("project");
     let mut goal = project.templates.get(0).expect("chat").clone();
     goal.number = 2;
+    goal.name = None;
     goal.executor = c::TemplateExecutor::Chosen;
     goal.budget = c::TemplateBudget::Given;
     goal.deadline = c::TemplateDeadline::Given;

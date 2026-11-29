@@ -756,6 +756,8 @@ fn plan_chat(directory: &Path, issuer: oauth::Peer, exceeded: bool) {
                 ctl::Step::Run(ctl::Call::new(&[
                     "chat",
                     "start",
+                    "--template",
+                    "chat",
                     "--project",
                     "1",
                     "--model",

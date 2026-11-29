@@ -211,7 +211,7 @@ real key in that restored form.
   serve and three or four ctl processes: a process start costs most on
   the slowest machines the cap below names.
 - **A chat's history:** what a reading story reads is made through
-  `temper ctl` before a page opens on it: `playground start`, `chat start`
+  `temper ctl` before a page opens on it: `playground start`, `chat start --template chat`
   and `task message`, each answer waited for with
   `task show --until replied`. A face of its own signs ctl in with the printed
   link and opens the spent link, so that the server prints the reader's. A page

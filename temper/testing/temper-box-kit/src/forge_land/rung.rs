@@ -1288,6 +1288,8 @@ fn walk(driver: &mut Driver, paths: &[PathBuf; 3], account: &Path, probe: Option
         &[
             "chat",
             "start",
+            "--template",
+            "chat",
             "--project",
             &project,
             "--model",

@@ -430,7 +430,7 @@ pub const WORK_PRIORITY: super::table::Argument = flag(
 pub const CHAT_CREATE: Tool = Tool {
     name: b"chat start",
     line: b"Start a chat in a project",
-    prints: b"`done: task N, chat`, or `proposed: PROPOSAL, to RECIPIENT` when another party must agree",
+    prints: b"`done: task N, chat`, then the source and save notice for a chat with a copy; with a template, `proposed: PROPOSAL, to RECIPIENT` when another party must agree",
     result: b"chat_create",
     forms: &[&[
         flag(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project"),
@@ -439,7 +439,7 @@ pub const CHAT_CREATE: Tool = Tool {
             b"TEMPLATE",
             Kind::NameOrNumber { min: 0, max: u64::MAX },
             Optional,
-            b"A chat template by name or number; the stock path without --template uses the project's chat template",
+            b"Start without a copy using --template chat, or name another chat template by name or number",
         ),
         positional(b"text", b"TEXT", Kind::Text, Required, b"The opening words"),
         super::table::Argument { line: b"A model the chat may use, as model list shows it", ..MODEL },
@@ -453,7 +453,6 @@ pub const CHAT_CREATE: Tool = Tool {
         ),
         SPEED,
         SUBAGENT_SPEED,
-        WAY,
         WORK_BUDGET,
         WORK_ALLOWED,
         WORK_DEADLINE,
@@ -466,8 +465,8 @@ pub const CHAT_CREATE: Tool = Tool {
     keyed: Keyed::Required,
     area: 1,
     notes: b"--effort needs --model; omitted, it takes the model's default effort.
---model wins each run, later too. Otherwise keep the template's choice.
-Only --sub-agent replaces first sub-agents; it needs --model.
+--model wins every run; otherwise keep the recipe or template choice.
+--sub-agent replaces first sub-agents; it needs --template and --model.
 Two distinct models from model list:
 --sub-agent MODEL_A:EFFORT_A --sub-agent MODEL_B:EFFORT_B
 Available choices only: they neither start children nor assign by order.
@@ -477,8 +476,8 @@ Each model has one child effort; multiple children may use that choice.
 Choose a speed from model list, or standard. Faster costs more.
 Omitted: the charter's speed or the model's default.
 Flag refusal names flag, value, bound; nothing made.
-Past bounds but proposable: proposed (exit 0). `chat not offered` or
-`chat exceeds offered bounds` (exit 1): your party can't start it.
+Template starts past bounds can be proposed (exit 0). Otherwise:
+`chat not offered` or `chat exceeds offered bounds` (exit 1).
 An unoffered --template fails (exit 1), naming offered chat templates.
 Then task show TASK --until replied.
 ",

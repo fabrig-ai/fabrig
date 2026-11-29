@@ -121,7 +121,7 @@ does not reach it; grant it to the App on GitHub's installation page.
 Name `OWNER/NAME` in the request:
 
 ```
-temper ctl DIR chat start --project PROJECT - --key KEY < REQUEST
+temper ctl DIR chat start --project PROJECT --template chat - --key KEY < REQUEST
 temper ctl DIR change show CHANGE --until landed --timeout 3600
 ```
 

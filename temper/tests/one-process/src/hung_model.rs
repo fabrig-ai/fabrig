@@ -179,7 +179,7 @@ fn open(caller: &mut Caller, link: Box<[u8]>) {
         ],
         &["account", "add-key", "1", "/setup/llm.key", "--deployment", "--key", "hung-account"],
         &["account", "list", "--until", "usable"],
-        &["chat", "start", "--project", "1", "--key", "hung-chat", "Hello"],
+        &["chat", "start", "--template", "chat", "--project", "1", "--key", "hung-chat", "Hello"],
     ] {
         call(caller, words);
     }

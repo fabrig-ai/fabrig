@@ -396,6 +396,7 @@ impl Judge {
         self.stage = Stage::WorkerRead;
         Ok(())
     }
+    #[expect(clippy::too_many_lines, reason = "the cluster turn's stages share one referee")]
     fn completed(&mut self, now: Time, host: &mut Root, calls: &[support::Ended]) -> Result<(), String> {
         let call = calls.last().ok_or("completed story call")?;
         match self.stage {
@@ -403,7 +404,18 @@ impl Judge {
                 let cue = if self.cut == Cut::Engine { CHAT } else { DELIVERY };
                 self.calls(
                     host,
-                    vec![Call::new(&["chat", "start", "--project", "1", "--key", "cluster-chat", cue, "--json"])],
+                    vec![Call::new(&[
+                        "chat",
+                        "start",
+                        "--template",
+                        "chat",
+                        "--project",
+                        "1",
+                        "--key",
+                        "cluster-chat",
+                        cue,
+                        "--json",
+                    ])],
                 )?;
                 self.stage = Stage::Created;
             }

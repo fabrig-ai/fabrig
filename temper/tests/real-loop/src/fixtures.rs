@@ -327,7 +327,10 @@ pub fn signed_chat(key: &'static str) -> Vec<crate::calls::Step> {
         calls::{D1, call, sign_in},
         scripts,
     };
-    vec![sign_in(D1), call(D1, argv!["chat", "start", "--project", PROJECT, "--key", key, scripts::WORDS])]
+    vec![
+        sign_in(D1),
+        call(D1, argv!["chat", "start", "--template", "chat", "--project", PROJECT, "--key", key, scripts::WORDS]),
+    ]
 }
 
 /// The key smoke uses the standard `OpenAI` route rather than the Codex account route.

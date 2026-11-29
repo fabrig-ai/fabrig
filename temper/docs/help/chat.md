@@ -124,8 +124,9 @@ A chat is a conversation between a party and an agent in a project: an untracked
   run received. For individual turns, `task activity TASK` gives the
   attempt and turn as `A.T`; `task turn TASK A.T` reads its parts, with
   `--part PART --from OFFSET` to follow a cut part's continuation.
-- **ctl:** `chat start` starts one in a project and `chat show` reads
-  one; `task message` sends it words; `chat close` ends it, and the
+- **ctl:** `chat start --template chat` starts this kind of chat in a
+  project. Without `--template`, `chat start` starts a chat with its
+  own copy of the project repository. `chat show` reads either chat; `task message` sends it words; `chat close` ends it, and the
   same `chat close` again gets its first answer; `task show` on its
   task with `--until replied` returns once it has answered or waits on
   someone; `task tree` shows the change tasks it started.
@@ -137,7 +138,7 @@ A chat is a conversation between a party and an agent in a project: an untracked
 
   On the web, choose **Ask temper** in the project's rail or **Ask** in
   the tab bar to open its newest open chat, or start a new one.
-- **The stock chat's runs** use the host tools `change`, `goal`,
+- **Runs of `--template chat`** use the host tools `change`, `goal`,
   `delegate`, `decided` and `message`, and read these pages with `read_docs`.
   Ask temper reads with `see`, keeps its chat's document with `document`,
   keeps a line about you across your chats with `remember` when you ask
@@ -149,10 +150,10 @@ A chat is a conversation between a party and an agent in a project: an untracked
 
 For the configuration members that need a restart, read `temper help configuration`.
 
-- `chat start` uses the project's chat template unless `--template`
-  names another of its chat templates; a template that is no chat's
-  starts none.
+- To start a chat without a copy, choose one of the project's chat
+  templates with `chat start --template TEMPLATE`. A template that is
+  no chat's starts none.
 - temper does not promise a final summary before the close's grace
   ends.
-- A chat whose request goes past what the party may start alone is
-  proposed instead, and starts only once accepted.
+- A chat started from a template whose request goes past what the party
+  may start alone is proposed instead, and starts only once accepted.

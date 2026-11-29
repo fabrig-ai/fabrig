@@ -16,6 +16,7 @@ const IGNORED_BUILD: &[u8] = b"build: model no-such: the deployment holds no suc
 const IGNORED_GATE: &[u8] = b"review: model extra: charter reviewer's settings offer no such model";
 const WAITING: &[u8] = b"waiting: shop's .temper/ has not been read yet\n";
 const GOAL: &[&str] = &["goal", "start", "Design the store", "--project", "shop", "--key", "store"];
+const CHAT: &[&str] = &["chat", "start", "--project", "shop", "--budget", "4.00", "hello", "--key", "start-chat"];
 const CHANGE: &[&str] = &["change", "start", "Store shape\nChanges to its layout", "--project", "shop"];
 const MOVE: &[&str] = &["way", "update", "812"];
 pub(super) const KEYED: &[&[&str]] = &[
@@ -101,8 +102,7 @@ fn named_way_starts_use_temper_and_print_ignored_values() {
         &[b"--model special: charter implementer's settings offer no such model", b"--speed fast: not offered"];
     let mut root = root();
     for (argv, kind, words, done) in [
-        (f::CREATE_CHAT_CALL, w::Command::Chat, b"hello".as_slice(), b"done: task 812, chat\n".as_slice()),
-        (GOAL, w::Command::Goal, b"Design the store", b"done: task 812, goal\n"),
+        (GOAL, w::Command::Goal, b"Design the store".as_slice(), b"done: task 812, goal\n".as_slice()),
         (
             &["milestone", "new", "Store shape", "--words", "Lay it out", "--project", "shop", "--key", "milestone"],
             w::Command::Milestone,
@@ -237,10 +237,9 @@ fn change_start_passes_work_values_and_ordered_dependencies() {
 #[test]
 fn chat_start_prints_the_copy_cap_as_an_ordinary_work_refusal() {
     let mut root = root();
-    let call = root.submit(f::extended(f::CREATE_CHAT_CALL, &["--way", "pair"]).as_slice());
-    let work = start(&root, call);
-    assert_eq!(work.command, w::Command::Chat);
-    assert_eq!(work.way.as_deref(), Some(b"pair".as_slice()));
+    let call = root.submit(CHAT);
+    serve_catalog(&mut root, call, w::WaysState::Stock, false);
+    assert_chat_start(&root, call);
     root.adoption_answer(
         call,
         w::Outcome::WorkRefused(w::WorkRefused {
@@ -258,8 +257,9 @@ fn start_refuses_contradictions_and_bad_flags_before_reads() {
         (GOAL, &["--way", NAME, "--template", "2"][..], "--way cannot be used with --template"),
         (GOAL, &["--way", NAME, "--charter", "5"], "--way cannot be used with --charter"),
         (GOAL, &["--way", NAME, "--milestone", "812"], "--way cannot be used with --milestone"),
-        (f::CREATE_CHAT_CALL, &["--way", NAME, "--template", "1"], "--way cannot be used with --template"),
-        (f::CREATE_CHAT_CALL, &["--way", NAME, "--charter", "5"], "takes no --charter"),
+        (CHAT, &["--way", NAME], "chat start takes no --way: a chat's exits are the project's ways"),
+        (f::CREATE_CHAT_CALL, &["--way", NAME], "chat start takes no --way: a chat's exits are the project's ways"),
+        (f::CREATE_CHAT_CALL, &["--charter", "5"], "takes no --charter"),
         (
             &["milestone", "new", "Store shape", "--project", "shop", "--key", "milestone"],
             &["--way", NAME, "--charter", "5"],
@@ -323,31 +323,81 @@ fn default_starts_recheck_unread_ways_then_use_the_projects_default() {
     assert_eq!(root.notices.len(), 1);
 }
 
+fn assert_chat_start(root: &f::Harness, call: u32) {
+    let work = start(root, call);
+    assert_eq!((work.command, work.way), (w::Command::Chat, None));
+    assert_eq!(work.words.as_ref(), b"hello");
+    assert_eq!(work.budget, Some(w::WorkBudget::Amount(w::WorkBudgetAmount { amount: 400 })));
+}
+
 #[test]
-fn stock_and_explicit_template_starts_keep_jigs_chat_creation() {
-    let me = f::choice_me(f::CHAT_BUDGET);
-    let words = f::call_words(f::CREATE_CHAT_CALL, 2);
-    let expected = jig_client::shapes::chat(&me, PROJECT, words).expect("stock chat fits");
-    for explicit_template in [false, true] {
-        let mut root = f::choice_root(me.clone());
-        root.stock_ways = false;
-        let call = if explicit_template {
-            root.submit(f::extended(f::CREATE_CHAT_CALL, &["--template", "1"]).as_slice())
-        } else {
-            let call = root.submit(f::CREATE_CHAT_CALL);
-            assert!(root.nothing_sent());
-            serve_catalog(&mut root, call, w::WaysState::Stock, false);
-            call
-        };
-        assert!(root.reads.is_empty() && root.family_reads.is_empty());
-        assert_eq!(f::act_ask(&root, call), &expected);
+fn chat_start_uses_start_work_for_stock_and_own_ways_and_prints_its_source() {
+    for (state, source, expected) in [
+        (
+            w::WaysState::Stock,
+            b"stock".as_slice(),
+            b"done: task 812, chat\nchat: stock\nYour chat saves its copy at each turn's end.\n".as_slice(),
+        ),
+        (
+            own(),
+            SOURCE,
+            b"done: task 812, chat\nchat: shop/.temper/ways\nYour chat saves its copy at each turn's end.\n",
+        ),
+    ] {
+        let mut root = root();
+        let call = root.submit(CHAT);
+        assert!(root.nothing_sent());
+        serve_catalog(&mut root, call, state, false);
+        assert_chat_start(&root, call);
+        root.adoption_answer(
+            call,
+            w::Outcome::Started(w::Started {
+                task: ROOT,
+                way: b"chat".as_slice().into(),
+                source: source.into(),
+                ignored: List::with_capacity(0),
+            }),
+        );
+        let answer = root.answer(call).expect("chat started");
+        assert_eq!((answer.status, answer.stdout.as_ref()), (0, expected));
+        assert!(answer.stderr.is_empty());
     }
+}
+
+#[test]
+fn chat_start_rechecks_unread_ways_before_sending_work() {
+    let mut root = root();
+    let call = root.submit(CHAT);
+    serve_catalog(&mut root, call, w::WaysState::Unread, false);
+    assert_eq!(root.notices.get(0).expect("stderr notice").as_ref(), WAITING);
+    assert!(root.answer(call).is_none() && root.nothing_sent());
+
+    root.now = crate::root::next_deadline(&root.root).expect("retry armed");
+    root.serving = Some(call);
+    root.fire();
+    root.serving = None;
+    assert!(root.nothing_sent());
+    serve_catalog(&mut root, call, own(), false);
+    assert_chat_start(&root, call);
+    assert_eq!(root.sends.len(), 1);
+    assert_eq!(root.notices.len(), 1);
+}
+
+#[test]
+fn unread_chat_start_is_final_not_another_wait() {
+    let mut root = root();
+    let call = root.submit(CHAT);
+    serve_catalog(&mut root, call, own(), false);
+    root.adoption_answer(call, w::Outcome::Unread);
+    let answer = root.answer(call).expect("the named request answered");
+    assert_eq!((answer.status, answer.stderr.as_ref()), (1, WAITING));
+    assert!(root.notices.is_empty() && root.family_reads.is_empty());
 }
 
 #[test]
 fn unread_ways_stop_at_the_wait_deadline() {
     let mut root = root();
-    let call = root.submit(f::CREATE_CHAT_CALL);
+    let call = root.submit(CHAT);
     serve_catalog(&mut root, call, w::WaysState::Unread, false);
     root.now = root.now.saturating_add(root.limits.tools.wait);
     root.serving = Some(call);
@@ -511,4 +561,16 @@ fn task_show_prints_a_way_only_for_work_members() {
                 .is_some();
         assert_eq!(has_line, member);
     }
+}
+
+#[test]
+fn task_show_prints_the_chat_source_instead_of_a_way() {
+    let (mut root, call, mut task) = f::task_read();
+    task.work = task.chip.task;
+    task.recipe = Some(b"chat".as_slice().into());
+    task.recipes = Some(c::WorkRecipes { name: b"chat".as_slice().into(), source: SOURCE.into(), revision: REVISION });
+    root.serve(call, f::task_result(task));
+    let answer = root.answer(call).expect("task show");
+    assert!(skein_lib::bytes::find(&answer.stdout, b"\nchat: shop/.temper/ways\n").is_some());
+    assert!(skein_lib::bytes::find(&answer.stdout, b"\nway: ").is_none());
 }

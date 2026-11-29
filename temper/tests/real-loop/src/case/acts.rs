@@ -78,7 +78,10 @@ pub fn step_4_1() -> Vec<calls::Step> {
                 "adopt-kit"
             ],
         ),
-        call(D1, argv!["chat", "start", "--project", number(PROJECT), "--key", "schedule", PERSON]),
+        call(
+            D1,
+            argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "schedule", PERSON],
+        ),
         // Keep these watches live: a fresh wait on an ended delegate exits
         // unknown. jig's crates/jig-domain-core/src/routing/views.rs:304 maps
         // documents/small.rs:23-28's missing/ended live row to that refusal.
@@ -106,7 +109,10 @@ pub const READS_4_3: &[(Read, usize)] = &[
 pub fn step_4_3(base: usize) -> Vec<calls::Step> {
     use super::{B, BENCHMARK, CHECK, CHECK_PERSON};
     vec![
-        call(D1, argv!["chat", "start", "--project", number(PROJECT), "--key", "check", CHECK_PERSON]),
+        call(
+            D1,
+            argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "check", CHECK_PERSON],
+        ),
         start(D1, argv!["task", "show", number(CHECK), "--until", "ended", "--json"]),
         calls::watching(base + CHECK_DIRECTOR_ENDED),
         // Each replied wait follows a completed delegation, admitting the
@@ -170,7 +176,10 @@ pub fn step_4_6(base: usize) -> Vec<calls::Step> {
     use super::{HANG, HANG_PERSON, HANG_READ};
     vec![
         sign_in(D1),
-        call(D1, argv!["chat", "start", "--project", number(PROJECT), "--key", "hang", HANG_PERSON]),
+        call(
+            D1,
+            argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "hang", HANG_PERSON],
+        ),
         start(D1, argv!["task", "show", number(HANG), "--until", "ended", "--json"]),
         calls::watching(base + HANG_ENDED),
         // ctl's predicates distinguish phase/replied, but cannot select a
@@ -227,7 +236,10 @@ pub fn step_5_1() -> Vec<calls::Step> {
                 "rules-kit"
             ],
         ),
-        call(D1, argv!["chat", "start", "--project", number(PROJECT), "--key", "rules", RULES_PERSON]),
+        call(
+            D1,
+            argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "rules", RULES_PERSON],
+        ),
         start(D1, argv!["task", "show", number(RULES), "--until", "ended", "--json"]),
         // The committed delegation creates A before its opening turn is watched.
         call(D1, argv!["task", "show", number(RULES), "--until", "replied"]),
@@ -252,7 +264,10 @@ pub fn step_5_3() -> Vec<calls::Step> {
     use super::{MOVER, SHAPE, SHAPE_PERSON};
     vec![
         sign_in(D1),
-        call(D1, argv!["chat", "start", "--project", number(PROJECT), "--key", "shape", SHAPE_PERSON]),
+        call(
+            D1,
+            argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "shape", SHAPE_PERSON],
+        ),
         call(D1, argv!["task", "show", number(SHAPE), "--until", "replied"]),
         start(D1, argv!["task", "show", number(SHAPE), "--until", "ended", "--json"]),
         until(D1, argv!["task", "show", number(MOVER), "--json"], super::NEW_BRIEF.as_bytes(), b"\"task\""),
@@ -300,7 +315,10 @@ pub fn step_5_2() -> Vec<calls::Step> {
                 "adopt-kit"
             ],
         ),
-        call(D1, argv!["chat", "start", "--project", number(PROJECT), "--key", "pause", PAUSE_PERSON]),
+        call(
+            D1,
+            argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "pause", PAUSE_PERSON],
+        ),
         call(D1, argv!["task", "show", number(PAUSE), "--until", "replied"]),
         call(D1, argv!["task", "show", number(BOWNER), "--until", "replied"]),
         until(D1, argv!["task", "show", number(H1), "--json"], Agent::Review.cue(), b"\"task\""),
@@ -357,7 +375,20 @@ pub fn step_5_4() -> Vec<calls::Step> {
                 "adopt-kit"
             ],
         ),
-        call(D1, argv!["chat", "start", "--project", number(PROJECT), "--key", "direction", DIRECTION_PERSON]),
+        call(
+            D1,
+            argv![
+                "chat",
+                "start",
+                "--template",
+                "chat",
+                "--project",
+                number(PROJECT),
+                "--key",
+                "direction",
+                DIRECTION_PERSON
+            ],
+        ),
         call(D1, argv!["task", "show", number(DIRECTION), "--until", "replied"]),
         call(D1, argv!["task", "show", number(STORY_OWNER), "--until", "replied"]),
         until(D1, argv!["task", "show", number(X3), "--json"], Agent::Review.cue(), b"\"task\""),
@@ -499,7 +530,10 @@ pub fn step_6_6() -> Vec<calls::Step> {
         ));
     }
     steps.extend([
-        call(D1, argv!["chat", "start", "--project", number(PROJECT), "--key", "waiting", PERSON]),
+        call(
+            D1,
+            argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "waiting", PERSON],
+        ),
         call(D1, argv!["task", "show", number(STARTER), "--until", "replied"]),
         call(D1, argv!["task", "show", number(E1), "--until", "ended"]),
         calls::release_hold(REPIN_HOLD),
@@ -542,7 +576,7 @@ pub fn step_6_8() -> Vec<calls::Step> {
                 "qa-adopt"
             ],
         ),
-        call(D1, argv!["chat", "start", "--project", number(PROJECT), "--key", "qa", PERSON]),
+        call(D1, argv!["chat", "start", "--template", "chat", "--project", number(PROJECT), "--key", "qa", PERSON]),
         call(D1, argv!["task", "show", number(DIRECTOR), "--until", "ended"]),
     ];
     for task in [A1, T, C, CODER, REVIEWER] {

@@ -609,6 +609,8 @@ impl Judge {
             vec![ctl::Call::new(&[
                 "chat",
                 "start",
+                "--template",
+                "chat",
                 "--project",
                 "1",
                 "--key",

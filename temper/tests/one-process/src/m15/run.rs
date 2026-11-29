@@ -98,6 +98,8 @@ fn commands(caller: &mut Caller, link: Box<[u8]>, app: u64) -> usize {
     caller.commands.push_back(Command::new(&[
         b"chat",
         b"start",
+        b"--template",
+        b"chat",
         b"--project",
         b"1",
         b"--key",
