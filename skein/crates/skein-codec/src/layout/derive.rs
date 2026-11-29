@@ -363,7 +363,8 @@ impl Builder {
             let part = Named::Declaration(decl);
             // Current names are unique. A declaration still at its text
             // position with its current name needs no name-table lookup.
-            let found = if same_text || (at < old.declarations() && old_names.spelled(part) == new_names.spelled(part)) {
+            let found = if same_text || (at < old.declarations() && old_names.spelled(part) == new_names.spelled(part))
+            {
                 Some(decl)
             } else {
                 match old_names.matched(new_names, part, self.policy) {
