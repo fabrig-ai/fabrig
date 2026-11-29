@@ -312,6 +312,7 @@ mod inspect;
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct PendingClaim {
     pub attempt: u64,
+    pub brings_news: bool,
     pub offered: tasks::Reasons,
     pub session_end: Option<tasks::SessionEnd>,
     pub fresh: Option<tasks::Fresh>,

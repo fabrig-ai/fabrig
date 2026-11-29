@@ -193,6 +193,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
                 DUE,
                 PendingClaim {
                     attempt: ATTEMPT,
+                    brings_news: false,
                     offered: tasks::Reasons::ALL,
                     session_end: None,
                     fresh: None,

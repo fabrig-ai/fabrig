@@ -275,6 +275,7 @@ fn a_refused_claim_keeps_the_conversation_for_the_next_resume() {
             task,
             jig_domain_core::PendingClaim {
                 attempt: pending.attempt,
+                brings_news: false,
                 offered: tasks::Reasons::ALL,
                 session_end: None,
                 fresh: None,

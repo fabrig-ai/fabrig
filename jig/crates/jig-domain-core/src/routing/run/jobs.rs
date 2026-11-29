@@ -149,6 +149,7 @@ pub(crate) fn prepared(
             task,
             crate::PendingClaim {
                 attempt,
+                brings_news: false,
                 offered: tasks::Reasons::ALL,
                 session_end: None,
                 fresh: None,

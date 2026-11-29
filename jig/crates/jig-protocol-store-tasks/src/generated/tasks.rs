@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x18, 0x54, 0xa5, 0x53, 0xb8, 0x8b, 0x24, 0x01, 0x2b, 0x09, 0x90, 0x46, 0xaf, 0x3d, 0xfd, 0x85, 0x51, 0x0a, 0xb1,
-    0x87, 0x48, 0xa2, 0xf7, 0x19, 0x97, 0xfb, 0x83, 0x64, 0x83, 0x12, 0xc7, 0x4c,
+    0x77, 0xdf, 0xc4, 0x38, 0xd7, 0x8a, 0x89, 0x8e, 0x73, 0x69, 0xb6, 0x73, 0xf9, 0x0c, 0x38, 0x53, 0xa1, 0xd3, 0x12,
+    0x46, 0x20, 0x9d, 0x79, 0xf7, 0x1b, 0x04, 0x7a, 0x98, 0x42, 0x62, 0x6d, 0x7f,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -1713,6 +1713,9 @@ pub mod paths {
     pub const TASK_HISTORY_REVISION: Path = Path::new("TaskHistory.revision");
     pub const TASK_HISTORY_COMPOSED_SCOPE: Path = Path::new("TaskHistory.composed_scope");
     pub const TASK_HISTORY_TAIL: Path = Path::new("TaskHistory (tail)");
+    pub const NEWS_WAIT_SINCE: Path = Path::new("NewsWait.since");
+    pub const NEWS_WAIT_QUIET_WAKES: Path = Path::new("NewsWait.quiet_wakes");
+    pub const NEWS_WAIT_TAIL: Path = Path::new("NewsWait (tail)");
     pub const TASK_RUN_MILESTONE: Path = Path::new("TaskRun.milestone");
     pub const TASK_RUN_ACTIVITY: Path = Path::new("TaskRun.activity");
     pub const TASK_RUN_DUE_REASON: Path = Path::new("TaskRun.due_reason");
@@ -1735,6 +1738,7 @@ pub mod paths {
     pub const TASK_RUN_SUSPENSION: Path = Path::new("TaskRun.suspension");
     pub const TASK_RUN_SUSPENDED: Path = Path::new("TaskRun.suspended");
     pub const TASK_RUN_RESTARTED: Path = Path::new("TaskRun.restarted");
+    pub const TASK_RUN_NEWS_WAIT: Path = Path::new("TaskRun.news_wait");
     pub const TASK_RUN_TAIL: Path = Path::new("TaskRun (tail)");
     pub const ADDED_TASK: Path = Path::new("Added.task");
     pub const ADDED_AT: Path = Path::new("Added.at");
@@ -18506,6 +18510,60 @@ impl Record for TaskHistory {
     }
 }
 
+// Type: NewsWait.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct NewsWait {
+    pub since: u64,
+    pub quiet_wakes: u32,
+}
+
+// Record: NewsWait.
+impl NewsWait {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for NewsWait {
+    type Limits = Limits;
+    const TAIL: Path = paths::NEWS_WAIT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NewsWait")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NewsWait")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.since, limits, out, paths::NEWS_WAIT_SINCE)?;
+        field::write(field::U32, &self.quiet_wakes, limits, out, paths::NEWS_WAIT_QUIET_WAKES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            since: field::read(field::U64, limits, reader, paths::NEWS_WAIT_SINCE)?,
+            quiet_wakes: field::read(field::U32, limits, reader, paths::NEWS_WAIT_QUIET_WAKES)?,
+        })
+    }
+}
+
 // Type: TaskRun.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[expect(clippy::struct_excessive_bools, reason = "the schema names each boolean independently")]
@@ -18532,6 +18590,7 @@ pub struct TaskRun {
     pub suspension: Option<Suspension>,
     pub suspended: u64,
     pub restarted: bool,
+    pub news_wait: Option<NewsWait>,
 }
 
 // Record: TaskRun.
@@ -18563,11 +18622,13 @@ impl TaskRun {
         skein_codec::bounds::Node::Option { item: 22 },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 16, 17, 18, 19, 21, 23, 24, 25] },
+        skein_codec::bounds::Node::Named("NewsWait"),
+        skein_codec::bounds::Node::Option { item: 26 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 16, 17, 18, 19, 21, 23, 24, 25, 27] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 515;
+    pub const ENCODED_AT_ZERO: u64 = 528;
 }
 
 impl Record for TaskRun {
@@ -18614,6 +18675,7 @@ impl Record for TaskRun {
         field::write(field::Optional { item: field::Nested }, &self.suspension, limits, out, paths::TASK_RUN_SUSPENSION)?;
         field::write(field::U64, &self.suspended, limits, out, paths::TASK_RUN_SUSPENDED)?;
         field::write(field::Boolean, &self.restarted, limits, out, paths::TASK_RUN_RESTARTED)?;
+        field::write(field::Optional { item: field::Nested }, &self.news_wait, limits, out, paths::TASK_RUN_NEWS_WAIT)?;
         Ok(())
     }
 
@@ -18641,6 +18703,7 @@ impl Record for TaskRun {
             suspension: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RUN_SUSPENSION)?,
             suspended: field::read(field::U64, limits, reader, paths::TASK_RUN_SUSPENDED)?,
             restarted: field::read(field::Boolean, limits, reader, paths::TASK_RUN_RESTARTED)?,
+            news_wait: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RUN_NEWS_WAIT)?,
         })
     }
 }
@@ -19414,7 +19477,7 @@ impl BeforeTalk {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1408;
+    pub const ENCODED_AT_ZERO: u64 = 1421;
 }
 
 impl Record for BeforeTalk {
@@ -19549,7 +19612,7 @@ impl TaskRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1468;
+    pub const ENCODED_AT_ZERO: u64 = 1481;
 }
 
 impl Record for TaskRecord {
@@ -19907,7 +19970,7 @@ impl LiveHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1387;
+    pub const ENCODED_AT_ZERO: u64 = 1400;
 }
 
 impl Record for LiveHot {
@@ -21221,7 +21284,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1469;
+    pub const ENCODED_AT_ZERO: u64 = 1482;
 }
 
 impl Record for Value {
@@ -21375,7 +21438,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1475;
+    pub const ENCODED_AT_ZERO: u64 = 1488;
 }
 
 impl Record for Row {
@@ -25034,6 +25097,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Name", nodes: Name::SHAPE },
     skein_codec::bounds::Declaration { name: "NewsClass", nodes: NewsClass::SHAPE },
     skein_codec::bounds::Declaration { name: "NewsMessage", nodes: NewsMessage::SHAPE },
+    skein_codec::bounds::Declaration { name: "NewsWait", nodes: NewsWait::SHAPE },
     skein_codec::bounds::Declaration { name: "NoticeCredit", nodes: NoticeCredit::SHAPE },
     skein_codec::bounds::Declaration { name: "NoticeHeld", nodes: NoticeHeld::SHAPE },
     skein_codec::bounds::Declaration { name: "NoticeMessage", nodes: NoticeMessage::SHAPE },

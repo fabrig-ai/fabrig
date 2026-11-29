@@ -26,6 +26,16 @@ fn current_record() -> domain::TaskRecord {
 }
 
 #[test]
+fn a_live_task_round_trips_its_news_wait() {
+    let mut record = current_record();
+    record.phase = domain::Phase::Active(domain::Active::Idle);
+    record.phase_since = Wall::from_nanos(80);
+    record.news_wait = Some(domain::NewsWait { since: Wall::from_nanos(41), quiet_wakes: 3 });
+    let row = live_record(record);
+    assert_eq!(saved_tasks(&row), Ok(row));
+}
+
+#[test]
 fn a_live_task_round_trips_its_parked_result() {
     for parked in [
         domain::TaskResult::Report { words: b"delivered".as_slice().into() },

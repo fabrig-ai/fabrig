@@ -262,6 +262,13 @@ pub struct SettingsRevision {
     pub run: Option<u32>,
 }
 
+/// A parked `news` interval (domain/engine/waits.md, 3).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct NewsWait {
+    pub since: Wall,
+    pub quiet_wakes: u32,
+}
+
 /// Owned durable task state emitted to root storage; root uses `RunContext` for preparation and
 /// does not maintain a mutable copy of this ledger. (domain/tasks/README.md, section 3 and domain/tasks/lifecycle.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -328,6 +335,7 @@ pub struct TaskRecord {
     pub changed: Wall,
     /// Injected wall time at which the current lifecycle phase began.
     pub phase_since: Wall,
+    pub news_wait: Option<NewsWait>,
     /// When the present hold first wrote its line; older rows fall back to `phase_since`.
     pub held_since: Option<Wall>,
     /// First matching task start report: root reports placement or adoption, not agent or tool start.

@@ -92,7 +92,14 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
     core.claiming
         .insert(
             1,
-            PendingClaim { attempt: 7, offered: tasks::Reasons::ALL, session_end: None, fresh: None, sources: None },
+            PendingClaim {
+                attempt: 7,
+                brings_news: false,
+                offered: tasks::Reasons::ALL,
+                session_end: None,
+                fresh: None,
+                sources: None,
+            },
         )
         .unwrap();
     records.extend(activity_decision(
@@ -262,7 +269,14 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
     core.claiming
         .insert(
             1,
-            PendingClaim { attempt: 8, offered: tasks::Reasons::ALL, session_end: None, fresh: None, sources: None },
+            PendingClaim {
+                attempt: 8,
+                brings_news: false,
+                offered: tasks::Reasons::ALL,
+                session_end: None,
+                fresh: None,
+                sources: None,
+            },
         )
         .unwrap();
     let resumed = activity_decision(
@@ -305,7 +319,14 @@ fn cumulative_read_core() -> (Core, Env<Limits>) {
     core.claiming
         .insert(
             1,
-            PendingClaim { attempt: 7, offered: tasks::Reasons::ALL, session_end: None, fresh: None, sources: None },
+            PendingClaim {
+                attempt: 7,
+                brings_news: false,
+                offered: tasks::Reasons::ALL,
+                session_end: None,
+                fresh: None,
+                sources: None,
+            },
         )
         .unwrap();
     activity_decision(&mut core, &env, Event::ClaimPrepared { task: 1, attempt: 7, budget: 10, writes: Box::new([]) });

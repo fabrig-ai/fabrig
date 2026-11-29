@@ -330,6 +330,7 @@ record TaskHistory {
     revision: u64
     composed_scope: option CharterComposed = none
 }
+record NewsWait { since: u64 quiet_wakes: u32 }
 record TaskRun {
     milestone: u64
     activity: u64
@@ -352,6 +353,7 @@ record TaskRun {
     suspension: option Suspension = none
     suspended: u64 = 0
     restarted: bool = false
+    news_wait: option NewsWait = none
 }
 record Added { task: u64 at: u64 by: Party }
 record TaskDefinition {

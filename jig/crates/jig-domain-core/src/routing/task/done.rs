@@ -24,6 +24,9 @@ pub(crate) fn done(
         None => {
             if let Some(prepared) = core.claiming.remove(&token.raw()) {
                 let attempt = prepared.attempt;
+                if prepared.brings_news {
+                    core.tasks.break_quiet_wake(token.raw(), attempt);
+                }
                 core.claim_done(token.raw(), attempt, out);
             }
         }
@@ -201,7 +204,10 @@ fn call_done(
             }
             (key, CallPart::Subscribed { subscription })
         }
-        RoutedCall::Unsubscribe { key, subscription, topic } => {
+        RoutedCall::Unsubscribe { key, subscription, topic, timer } => {
+            if !timer {
+                core.tasks.break_quiet_wake(key.task, key.attempt);
+            }
             if let Some((connector, topic)) = topic {
                 out.push(connector_ask(
                     connector,

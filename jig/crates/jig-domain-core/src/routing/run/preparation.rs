@@ -221,6 +221,10 @@ pub(crate) fn workspace_prepared(
     let instructions = super::parts::run_instructions(charter, project_words, own, reasons, standing);
     let offered = super::parts::offered_kinds(charter, project_words, own.is_some(), reasons, standing);
     let messages = start_messages(context.inbox, env.limits.tasks.run_inbox, offered);
+    let mut brings_news = false;
+    for word in &messages {
+        brings_news |= !tasks::own_timer(task, word);
+    }
     let mut proof = start_proof(core, task, attempt, conversation, &messages);
     proof.host = allowance.choice.placement.kind;
     proof.placement = Some(allowance.choice.placement.channel);
@@ -294,7 +298,8 @@ pub(crate) fn workspace_prepared(
     };
     let sources = Some(tasks::ClaimSources { build: core.build.clone(), settings: run.revision, source, guide_limit });
     assert!(
-        core.claiming.insert(task, PendingClaim { attempt, offered, session_end, fresh, sources }) == Ok(None),
+        core.claiming.insert(task, PendingClaim { attempt, brings_news, offered, session_end, fresh, sources })
+            == Ok(None),
         "one pending claim per task"
     );
     out.push(Request::Now(Box::new(Now::RunPrepared {
