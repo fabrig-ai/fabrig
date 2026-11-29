@@ -33,6 +33,8 @@ import sys
 import tempfile
 
 TREES = ("temper", "smith", "skein", "jig", "hearth")
+TEMPER_DOCS = "temper/crates/temper-docs/"
+DOC_ROOTS = tuple(f"{tree}/docs/" for tree in TREES) + (TEMPER_DOCS,)
 CODE_EXT = (".rs", ".py", ".sh", ".toml", ".js")
 SLASH_COMMENTS = (".rs", ".js")
 ALLOW = "tools/citations/allow.txt"
@@ -168,8 +170,8 @@ def walk(root, every_md=False):
                     yield rel, False
                 elif name in ("AGENTS.md", "CLAUDE.md") and "fixtures" not in parts:
                     yield rel, False
-                elif len(parts) >= 3 and parts[0] in TREES and parts[1] == "docs":
-                    if not (parts[2] == "development" and DATED.search(name)):
+                elif rel.startswith(DOC_ROOTS):
+                    if not (parts[1:3] == ["docs", "development"] and DATED.search(name)):
                         yield rel, False
             elif name.endswith(CODE_EXT) and not every_md:
                 yield rel, True

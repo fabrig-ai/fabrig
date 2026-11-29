@@ -77,8 +77,8 @@ def address(text):
     path = parts[0]
     if path.startswith("/") or any(p in ("", ".", "..") for p in path.rstrip("/").split("/")):
         raise ValueError("want a repository-relative path without . or ..")
-    if not any(path.startswith(f"{tree}/docs/") for tree in c.TREES):
-        raise ValueError("path must be under one of the five trees' docs/")
+    if not path.startswith(c.DOC_ROOTS):
+        raise ValueError(f"path must be under one of the five trees' docs/ or under {c.TEMPER_DOCS}")
     return path, parts[1] if len(parts) == 2 else None
 
 
@@ -460,15 +460,22 @@ class Plan:
             dest[at:at] = chunk
         return rows
 
-    def styled(self, tree, src, target, token, owner, is_code):
+    def styled(self, tree, src, target, cite, is_code, owner=None):
+        token = cite.token if cite.token is not None else os.path.basename(target)
+        owner = owner or cite.owner
+        home, old_home = c.tree_of(src), c.tree_of(cite.file)
+        same_tree = home == c.tree_of(target)
         if token.startswith("/"):
             candidate = "/" + target
         elif token.split("/", 1)[0] in c.TREES + ("tools", "tests", ".config"):
             candidate = target
-        elif owner and owner != c.tree_of(src):
+        elif owner and owner != home:
             candidate = os.path.relpath(target, f"{owner}/docs/design")
+        elif (same_tree and home and old_home and cite.how == "loose"
+              and cite.target == f"{old_home}/{token}"):
+            # The old token resolved from its tree root, not the citing directory.
+            candidate = target[len(home) + 1:]
         elif is_code and not token.startswith(("./", "../")):
-            home = c.tree_of(src)
             if token.startswith("docs/") and home:
                 bases = [home]
             else:
@@ -477,14 +484,14 @@ class Plan:
             candidate = os.path.relpath(target, base or ".")
         else:
             candidate = (os.path.relpath(target, os.path.dirname(src) or ".")
-                         if c.tree_of(src) == c.tree_of(target) else target)
+                         if same_tree else target)
             if token.startswith("./") and not candidate.startswith("."):
                 candidate = "./" + candidate
         candidates = [candidate]
-        if c.tree_of(src) == c.tree_of(target):
+        if same_tree:
             candidates.append(os.path.relpath(target, os.path.dirname(src) or "."))
-            if is_code and c.tree_of(src):
-                candidates.append(os.path.relpath(target, f"{c.tree_of(src)}/docs/design"))
+            if is_code and home:
+                candidates.append(os.path.relpath(target, f"{home}/docs/design"))
         candidates.append(target)
         for candidate in candidates:
             resolved, how = c.resolve(tree, src, candidate, owner, is_code)
@@ -842,7 +849,7 @@ class Plan:
         parts = []
         for target, numbers in groups:
             path_target = target[:-3] + ".status.md" if cite.target and cite.target.endswith(".status.md") and cite.kind == "path" else target
-            token = self.styled(after, source, path_target, cite.token or os.path.basename(path_target), cite.owner, is_code)
+            token = self.styled(after, source, path_target, cite, is_code)
             nums = list(numbers)
             if "" in nums:
                 suffix = ""
@@ -1108,7 +1115,7 @@ class Plan:
                     if qualify_owner:
                         resolved, how = c.resolve(after, source, cite.token, qualify_owner, is_code)
                         token = cite.token if resolved == target and how != "suffix-ambiguous" else self.styled(
-                            after, source, target, cite.token, qualify_owner, is_code)
+                            after, source, target, cite, is_code, owner=qualify_owner)
                         start, _ = self.reference_span(cite)
                         pre = self.lines(path)[start.line - 1][:start.column - 1]
                         named = re.search(r"(?i)\b" + qualify_owner + r"\s+$", pre)
@@ -1119,7 +1126,7 @@ class Plan:
                     elif target == cite.target and source == path and resolved == target and how != "suffix-ambiguous":
                         token = cite.token
                     else:
-                        token = self.styled(after, source, target, cite.token, cite.owner, is_code)
+                        token = self.styled(after, source, target, cite, is_code)
                     if expanded and destinations and all(d and not d[1] for d in destinations):
                         if cite.link:
                             self.edit(cite.start, cite.end, token)
