@@ -23,6 +23,8 @@ use std::ptr;
 
 use skein_io::kernel::{Done, Error, Fd, Resources, Signal, Spawn, Target, Way};
 
+pub(super) mod spawned;
+
 unsafe extern "C" {
     fn pidfd_getpid(pidfd: libc::c_int) -> libc::pid_t;
     fn posix_spawnattr_setcgroup_np(attributes: *mut libc::posix_spawnattr_t, cgroup: libc::c_int) -> libc::c_int;
@@ -380,6 +382,7 @@ fn reap_helper(pidfd: Fd) -> Result<bool, i32> {
             )
         };
         if result == 0 {
+            spawned::reaped(pidfd);
             // SAFETY: successful waitid initialized the SIGCHLD union member.
             let status = unsafe { info.si_status() };
             return Ok(info.si_code == libc::CLD_EXITED && status == 0);
@@ -554,21 +557,23 @@ fn spawn_prepared(
                     i16::try_from(libc::POSIX_SPAWN_SETSIGMASK | group_flag).expect("spawn flag fits i16"),
                 )
             })?;
-            let mut pidfd = -1_i32;
-            // SAFETY: all arrays are NUL-terminated and stable for the call;
-            // the initialized actions and attributes live through it.
-            let rc = unsafe {
-                pidfd_spawn(
-                    ptr::from_mut(&mut pidfd),
-                    path.as_ptr(),
-                    ptr::from_ref(&actions),
-                    ptr::from_ref(&attributes),
-                    argv_ptrs.as_ptr(),
-                    env_ptrs.as_ptr(),
-                )
-            };
-            action(rc)?;
-            fd(pidfd)
+            spawned::record(|| {
+                let mut pidfd = -1_i32;
+                // SAFETY: all arrays are NUL-terminated and stable for the call;
+                // the initialized actions and attributes live through it.
+                let rc = unsafe {
+                    pidfd_spawn(
+                        ptr::from_mut(&mut pidfd),
+                        path.as_ptr(),
+                        ptr::from_ref(&actions),
+                        ptr::from_ref(&attributes),
+                        argv_ptrs.as_ptr(),
+                        env_ptrs.as_ptr(),
+                    )
+                };
+                action(rc)?;
+                fd(pidfd)
+            })
         })();
         // SAFETY: no spawn call can still read the attributes.
         let _destroyed = unsafe { libc::posix_spawnattr_destroy(ptr::from_mut(&mut attributes)) };
@@ -753,7 +758,7 @@ pub(crate) fn abandon_binary(pidfd: Option<Fd>, descriptors: &[Fd]) {
         // SAFETY: the uniquely owned pidfd identifies this observer's child,
         // and info is writable for the whole synchronous cleanup call. A
         // concurrent ring wait may already have reaped it (ECHILD is harmless).
-        let _waited = unsafe {
+        let waited = unsafe {
             libc::waitid(
                 libc::P_PIDFD,
                 u32::try_from(pidfd.raw()).expect("a positive pidfd"),
@@ -761,6 +766,9 @@ pub(crate) fn abandon_binary(pidfd: Option<Fd>, descriptors: &[Fd]) {
                 libc::WEXITED,
             )
         };
+        if waited == 0 {
+            spawned::reaped(pidfd);
+        }
     }
     for descriptor in descriptors {
         // SAFETY: the observer owns these quiescent descriptors: no record
@@ -776,6 +784,10 @@ pub(crate) fn resources(who: i32) -> Result<Resources, Error> {
     if unsafe { libc::getrusage(who, ptr::from_mut(&mut value)) } != 0 {
         return Err(Error::Other(super::last_errno()));
     }
+    decode_resources(value)
+}
+
+fn decode_resources(value: libc::rusage) -> Result<Resources, Error> {
     Ok(Resources {
         user: cpu(value.ru_utime)?,
         system: cpu(value.ru_stime)?,
@@ -880,7 +892,39 @@ pub(crate) fn poll_child(pidfd: Fd, reap: bool) -> Result<Option<skein_io::kerne
     if pid == 0 {
         return Ok(None);
     }
+    if reap {
+        spawned::reaped(pidfd);
+    }
     super::sync::child_exit(&info).map(Some)
+}
+
+/// Whether this pidfd names a child spawned by this process's shell.
+pub(crate) fn spawned_here(pidfd: Fd) -> Result<bool, Error> {
+    spawned::contains(pidfd)
+}
+
+/// Observes an exited child's resources without reaping it. Linux includes
+/// the resources of descendants already reaped by this child.
+pub(crate) fn child_usage(pidfd: Fd) -> Result<Option<Resources>, Error> {
+    // SAFETY: these C records are zero-initialized output storage.
+    let (mut info, mut usage): (libc::siginfo_t, libc::rusage) = unsafe { std::mem::zeroed() };
+    // SAFETY: Linux's waitid syscall accepts a fifth argument for rusage.
+    // Both outputs stay writable, and the owned pidfd names just this child.
+    let result = unsafe {
+        libc::syscall(
+            libc::SYS_waitid,
+            libc::P_PIDFD,
+            pidfd.raw(),
+            ptr::from_mut(&mut info),
+            libc::WEXITED | libc::WNOHANG | libc::WNOWAIT,
+            ptr::from_mut(&mut usage),
+        )
+    };
+    if result < 0 {
+        return Err(Error::Other(super::last_errno()));
+    }
+    // SAFETY: successful waitid filled the child status, or cleared si_pid.
+    if unsafe { info.si_pid() } == 0 { Ok(None) } else { decode_resources(usage).map(Some) }
 }
 
 /// Tests exit readiness without requiring the process to be this observer's child.

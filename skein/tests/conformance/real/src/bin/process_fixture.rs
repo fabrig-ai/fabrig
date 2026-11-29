@@ -94,6 +94,12 @@ fn fixture(mode: Option<&str>, args: &mut std::env::Args, owner: u32) -> ExitCod
             std::hint::black_box(accumulator);
             ExitCode::SUCCESS
         }
+        Some("usage-memory") => {
+            const WORKING_SET: usize = 32 * 1024 * 1024;
+            let bytes = vec![1_u8; WORKING_SET];
+            std::hint::black_box(&bytes);
+            ExitCode::SUCCESS
+        }
         Some("exit") => {
             let code = args.next().expect("exit code").parse::<u8>().expect("numeric exit code");
             ExitCode::from(code)
