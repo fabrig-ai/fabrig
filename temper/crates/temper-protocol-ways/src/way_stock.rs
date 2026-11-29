@@ -9,6 +9,7 @@ pub fn stock_ways() -> &'static [StockWay] {
     const WAYS: &[StockWay] = &[
         StockWay { name: b"hand-it-over", text: include_bytes!("stock/hand-it-over.toml") },
         StockWay { name: b"milestone", text: include_bytes!("stock/milestone.toml") },
+        StockWay { name: b"pair", text: include_bytes!("stock/pair.toml") },
     ];
     WAYS
 }

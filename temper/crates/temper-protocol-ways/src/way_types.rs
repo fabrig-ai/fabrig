@@ -102,7 +102,8 @@ pub struct Recipe {
     pub executor: Executor,
     pub contract: Option<ContractKind>,
     pub labels: Option<Box<[Name]>>,
-    pub holds_branch: Option<bool>,
+    pub holds: Option<Holding>,
+    pub offers: Option<Name>,
     pub conversation: Option<bool>,
     pub delegates: Option<Box<[Edge]>>,
     pub wakes: Option<Box<[Wake]>>,
@@ -112,16 +113,29 @@ pub struct Recipe {
     pub tracked: Option<bool>,
     pub gathers: Option<Name>,
     pub into: Option<Into>,
-    pub producer: Option<Name>,
+    pub producer: Option<Producer>,
     pub gates: Option<Box<[Name]>>,
     pub landing: Landing,
     pub questions: Option<Questions>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Holding {
+    None,
+    Branch,
+    Copy,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Producer {
+    Recipe(Name),
+    Handed,
+}
+
 impl Recipe {
     /// Tracking after the recipe's omission rule, without changing its written value.
     pub(crate) fn is_tracked(&self) -> bool {
-        self.tracked.unwrap_or(self.holds_branch == Some(true))
+        self.tracked.unwrap_or(self.holds == Some(Holding::Branch))
     }
 }
 
@@ -202,6 +216,7 @@ pub struct StockWay {
 pub struct WayChange {
     pub into: Into,
     pub producer: Option<GateCharter>,
+    pub handed: bool,
     pub questions: Questions,
     pub landing: ResolvedLanding,
     pub gates: Box<[WayGate]>,

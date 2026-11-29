@@ -1,4 +1,4 @@
-offer = ["hand-it-over", "milestone"]
+offer = ["hand-it-over", "milestone", "pair"]
 
 [default]
 change = "hand-it-over"

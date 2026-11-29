@@ -25,11 +25,17 @@ fn judged_way_records_resolve_twice_and_round_trip() {
         let question_word = if questions == Questions::Up { "up" } else { "none" };
         let class = if rng.chance(500) { "ask" } else { "decide" };
         let gates = if path_only { "[]" } else { "[\"review\"]" };
-        let way_text = PROJECT.replace("[tasks.change]", &format!("[tasks.change]\nquestions = \"{question_word}\""));
+        let mut way_text =
+            PROJECT.replace("[tasks.change]", &format!("[tasks.change]\nquestions = \"{question_word}\""));
         let reaches = format!(
             "[reaches]\nwording = \"{class}\"\n[[reaches.narrow]]\nkind = \"findings\"\nwords = \"repair {seed}\"\nclass = \"decide\"\n"
         );
-        let way_text = [way_text, reaches.clone()].concat();
+        let offers = rng.chance(500);
+        way_text.push_str("[tasks.pair]\nexecutor = { agent = \"draft\" }\nholds = [\"copy\"]\nconversation = true\n");
+        if offers {
+            way_text.push_str("offers = \"land\"\n[tasks.land]\nexecutor = \"change\"\nproducer = \"handed\"\n");
+        }
+        way_text.push_str(&reaches);
         let way = read_way(b"release", way_text.as_bytes()).expect("seed generates a judged way");
         let defaults = format!(
             r#"offer = ["release"]
@@ -60,6 +66,15 @@ contract = "verdict"
         };
         let work = resolve(&input).expect("judged way with its charters resolves");
         assert_eq!(resolve(&input), Ok(work.clone()), "seed {seed}");
+        let copy = recipe(&work, b"pair");
+        assert_eq!(copy.template.flags.ended_by, EndedBy::Result, "seed {seed}");
+        if offers {
+            assert_eq!(text(&copy.parameters, RECIPE_OFFERS), b"land", "seed {seed}");
+            let handed = change(&work, b"land");
+            assert!(handed.handed && handed.producer.is_none(), "seed {seed}");
+        } else {
+            assert!(copy.parameters.is_empty(), "seed {seed}");
+        }
         let classes = text(&work.recipes.parameters, WORK_CLASSES);
         let expected_classes = way.reaches.as_ref().unwrap();
         assert_eq!(read_classes(classes).as_ref(), Ok(expected_classes), "seed {seed}");
@@ -72,6 +87,7 @@ contract = "verdict"
             let expected = WayChange {
                 into,
                 producer,
+                handed: false,
                 questions: if into == Into::Parent { questions } else { Questions::Up },
                 landing: ResolvedLanding {
                     ci: into == Into::Base && explicit_ci.unwrap_or(true),

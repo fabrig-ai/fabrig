@@ -967,41 +967,30 @@ pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
 /// Only charter values set at an entrance are checked; resets and stored
 /// proposal acceptances retain their admitted values (temper/docs/design/domain/agent/tools.md).
 pub(crate) fn room_refusal(domain: &Domain, items: &[core::settings::Item]) -> Option<people::Refusal> {
-    use core::settings::{Edit, Setting, Value};
-    let host = domain.host_part;
+    use core::settings::{Edit, Setting};
+    let current = &domain.engine.core().current;
     for (index, item) in items.iter().enumerate() {
-        if let Setting::Charter(_) = item.setting
-            && let Edit::Set(value) = &item.edit
+        let Setting::Charter(number) = item.setting else { continue };
+        if let Edit::Set(_) = &item.edit
+            && let Some(charter) = current.made_charter(number, false, items)
+            && let Err(short) = domain.host_part.check(&charter)
         {
-            let made;
-            let charter = match value {
-                Value::Charter(charter) => charter,
-                Value::Overlay(overlay) => {
-                    let Some(Value::Charter(default)) = domain.engine.core().current.default_value(item.setting) else {
-                        // Jig refuses an overlay without a default as reference.
-                        continue;
-                    };
-                    made = core::settings::overlaid(default, overlay);
-                    &made
-                }
-                Value::Template(_)
-                | Value::Policy(_)
-                | Value::Rules(_)
-                | Value::Model(_)
-                | Value::Limits(_)
-                | Value::Provider(_)
-                | Value::Worker(_)
-                | Value::Application(_) => {
-                    continue;
-                }
-            };
-            if let Err(short) = host.check(charter) {
-                return Some(people::Refusal::Judged {
-                    at: u32::try_from(index).expect("bounded settings items"),
-                    setting: item.setting,
-                    why: short.words(),
-                });
-            }
+            return Some(people::Refusal::Judged {
+                at: u32::try_from(index).expect("bounded settings items"),
+                setting: item.setting,
+                why: short.words(),
+            });
+        }
+        if let Some(link) = current.charter_capabilities
+            && (number == link.source || number == link.target)
+            && let Some(charter) = current.made_charter(link.target, false, items)
+            && let Err(short) = domain.host_part.check(&charter)
+        {
+            return Some(people::Refusal::Judged {
+                at: u32::try_from(index).expect("bounded settings items"),
+                setting: item.setting,
+                why: short.words(),
+            });
         }
     }
     None

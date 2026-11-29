@@ -1509,6 +1509,29 @@ fn overlay_requires_a_default_and_keeps_its_stored_identity() {
     }
 }
 
+#[test]
+fn an_inherited_capability_change_versions_the_target_without_setting_it() {
+    let (mut current, _, limits, _) = numbered_defaults();
+    let source = Setting::Charter(1);
+    let target = Setting::Charter(2);
+    let (_, value) = numbered_value(&current, source, 2);
+    current.defaults.insert(target, Default { value: value.clone(), revision: 1 }).unwrap();
+    current.charter_capabilities = Some(CharterCapabilities { source: 1, target: 2 });
+    charters::rebuild(&mut current, &limits);
+    let old = current.resolved_charter(2).unwrap().clone();
+    let mut overlay = Overlay::empty();
+    overlay.shell = Some(!old.policy.shell);
+    let edits = [Item { setting: source, edit: Edit::Set(Value::Overlay(Box::new(overlay))) }];
+    let versioned = charters::version_items(&current, &edits, None, &limits);
+    assert_eq!(versioned.len(), 2, "a source edit also versions the target");
+    assert_eq!(versioned[1].setting, target);
+    drop(apply(&mut current, &edits, 2));
+    drop(charters::stamp(&mut current, &versioned[1..], 2));
+    charters::rebuild(&mut current, &limits);
+    assert_eq!(current.lookup(target), (Some(&value), Some((false, 2))));
+    assert_ne!(current.resolved_charter(2).unwrap().policy.shell, old.policy.shell);
+}
+
 fn worker_value(number: u32, name: &[u8]) -> WorkerSetting {
     WorkerSetting { number, name: name.into(), places: 4, digest: Some([7; 32]), withdrawn: false }
 }

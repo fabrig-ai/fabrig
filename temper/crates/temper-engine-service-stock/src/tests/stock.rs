@@ -41,9 +41,51 @@ fn stock_items_stay_within_the_stock_numbers() {
     for (number, _) in &defaults.policies {
         assert!(*number <= jig_domain_people::STOCK_NUMBERS, "policy {number}");
     }
+    assert!(defaults.rules.ceiling.delegation.kinds.contains(&jig_domain_authority::Executor::Charter(17)));
     for model in &defaults.models {
         assert!(model.number <= jig_domain_people::STOCK_NUMBERS, "model {}", model.number);
     }
+}
+
+#[test]
+fn stock_pair_follows_the_implementers_capabilities_and_keeps_its_own_run() {
+    use jig_domain_core::settings::{CharterCapabilities, Current, Edit, Item, Overlay, Setting, Value};
+    use jig_domain_tasks::{Tools, WakePolicy};
+    let engine = engine(&generated());
+    let defaults = crate::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
+    let mut current = Current::new(defaults, &engine.limits.core, &[]);
+    current.charter_capabilities = Some(CharterCapabilities { target: 17, source: 2 });
+    let pair = current.made_charter(17, false, &[]).unwrap();
+    assert_eq!(pair.name.as_deref(), Some(b"pair".as_slice()));
+    assert_eq!(pair.policy.tools, Tools(514));
+    assert!(!pair.policy.shell);
+    assert_eq!(pair.policy.waiting, skein_lib::Duration::from_millis(0));
+    assert!(pair.policy.resume);
+    assert_eq!(pair.wake, WakePolicy::DEFAULT);
+    let mut overlay = Overlay::empty();
+    overlay.shell = Some(true);
+    overlay.alternatives = Some(Box::new([]));
+    overlay.model = Some(pair.policy.alternatives[0].clone());
+    overlay.tools = Some(Tools(512));
+    let edits = [Item { setting: Setting::Charter(2), edit: Edit::Set(Value::Overlay(Box::new(overlay))) }];
+    let implementer = current.made_charter(2, false, &edits).unwrap();
+    let overlaid_pair = current.made_charter(17, false, &edits).unwrap();
+    assert!(overlaid_pair.policy.shell, "the implementer's overlay grants shell to its pair");
+    assert_eq!(overlaid_pair.policy.model, implementer.policy.model);
+    assert_eq!(overlaid_pair.policy.alternatives, implementer.policy.alternatives);
+    assert_eq!(overlaid_pair.hosts, implementer.hosts);
+    assert_eq!(overlaid_pair.policy.tools, implementer.policy.tools);
+    assert_eq!(overlaid_pair.policy.waiting, pair.policy.waiting);
+    assert_eq!(overlaid_pair.policy.resume, pair.policy.resume);
+    assert_eq!(overlaid_pair.policy.instructions, pair.policy.instructions);
+    assert_eq!(overlaid_pair.wake, pair.wake);
+    let [item] = edits;
+    let Edit::Set(value) = item.edit else { panic!("setting an overlay") };
+    current
+        .changes
+        .insert(item.setting, jig_domain_core::settings::Changed { value: Some(value), revision: 2 })
+        .unwrap();
+    assert_eq!(current.made_charter(17, false, &[]), Some(overlaid_pair));
 }
 
 #[test]
@@ -1923,7 +1965,7 @@ fn kinds_are_declared_with_their_bounds() {
 #[test]
 fn the_binary_gives_the_forges_stock_at_every_start() {
     // protocol/configuration/stock.md: every project's rule 1, both forge charters and each charter's words and template 4's work.
-    const ITEMS: usize = 18;
+    const ITEMS: usize = 19;
     use temper_engine_domain_forge::{self as forge, settings};
     let engine = fixtures::engine();
     let limits = crate::limits::engine(&engine.jig.limits, &engine.limits).unwrap();
@@ -1992,6 +2034,12 @@ fn every_stock_charter_has_exactly_one_fitting_line() {
         assert_eq!(lines.len(), 1, "charter {} has exactly one stock line", charter.number);
         assert_eq!(lines[0].scope, 0, "charter {} has deployment words", charter.number);
         let Value::CharterWords(line) = &lines[0].value.value else { panic!("charter {} has words", charter.number) };
+        if charter.number == 17 {
+            assert_eq!(
+                line.as_ref(),
+                b"works with you in a copy of its own, and offers what it delivers for you to land"
+            );
+        }
         assert!(words_fit(line, LINE_BYTES), "charter {} has a fitting line", charter.number);
     }
 }
@@ -2569,6 +2617,7 @@ fn stock_setting_names_and_template_display_words_are_distinct() {
         (14, b"triager"),
         (15, b"prover"),
         (16, b"porter"),
+        (17, b"pair"),
     ];
     assert_eq!(defaults.charters.len(), charters.len());
     for (number, name) in charters {

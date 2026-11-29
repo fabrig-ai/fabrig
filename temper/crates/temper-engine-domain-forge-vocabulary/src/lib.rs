@@ -20,6 +20,10 @@ use alloc::boxed::Box;
 pub const REPAIR_FLAKE: u32 = 1;
 pub const REPAIR_NO_TEST: u32 = 2;
 
+/// Task-held forge resource symbols (domain/copies/contracts.md, 2).
+pub const GOAL_BRANCH_SYMBOL: u16 = 1;
+pub const COPY_SYMBOL: u16 = 2;
+
 pub mod address;
 pub mod approvals;
 pub mod away;

@@ -1,7 +1,7 @@
 //! The work's change and branch texts (temper/docs/design/protocol/way-file.md, 7.1).
 use crate::way_landing::{into, landing_fields, patterns, questions, require_landing_fields};
 use crate::way_recipe::gate_names;
-use crate::way_toml::{File, line};
+use crate::way_toml::{File, line, member};
 use crate::{
     Approval, CharterScope, Fault, Freshness, GateCharter, GateFrom, Into, Questions, ResolvedLanding, WayChange,
     WayGate, WayRule,
@@ -36,13 +36,20 @@ pub fn read_change(text: &[u8]) -> Result<WayChange, Box<[Fault]>> {
 
 fn extract(file: &mut File) -> Option<WayChange> {
     let root = file.doc.root();
-    file.keys(root, &[b"into", b"questions", b"producer", b"landing", b"gates", b"rules"]);
+    file.keys(root, &[b"into", b"questions", b"producer", b"handed", b"landing", b"gates", b"rules"]);
     let into = if let Some(raw) = file.required(root, b"into", 0) { into(file, raw) } else { None };
     let questions = if let Some(raw) = file.required(root, b"questions", 0) { questions(file, raw) } else { None };
+    let handed = file.boolean(root, b"handed").unwrap_or(false);
+    if handed && into == Some(Into::Parent) {
+        file.faults.add(file.at(root, b"into"), member(b"into", b"a handed change lands into `base`"));
+    }
     let mut producer = None;
     if let Some(raw) = file.value(root, b"producer")
         && let Some(table) = file.table(raw, b"producer", b"a producer charter table")
     {
+        if handed {
+            file.faults.add(line(raw.line), member(b"producer", b"a handed change has no producer charter"));
+        }
         file.keys(table, &[b"charter", b"scope"]);
         producer = charter(file, table, line(raw.line));
     }
@@ -61,7 +68,7 @@ fn extract(file: &mut File) -> Option<WayChange> {
     let gates = gates?;
     let rules = rules?;
     check_path_only(file, root, &rules);
-    Some(WayChange { into: into?, questions: questions?, producer, landing: landing?, gates, rules })
+    Some(WayChange { into: into?, questions: questions?, producer, handed, landing: landing?, gates, rules })
 }
 
 fn resolved_landing(file: &mut File, table: Table, at: u32) -> Option<ResolvedLanding> {
@@ -239,7 +246,9 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
     if change.rules.is_empty() {
         text.put(b"rules = []\n");
     }
-    if let Some(producer) = &change.producer {
+    if change.handed {
+        text.put(b"handed = true\n");
+    } else if let Some(producer) = &change.producer {
         text.put(b"\n[producer]\n");
         text.charter(producer);
     }

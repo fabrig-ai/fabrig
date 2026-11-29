@@ -369,7 +369,7 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     assert_eq!(available.state, WorkWaysState::Stock);
     assert_eq!(
         available.offered.iter().map(|way| way.name.as_ref()).collect::<Vec<_>>(),
-        [b"hand-it-over".as_slice(), b"milestone"]
+        [b"hand-it-over".as_slice(), b"milestone", b"pair"]
     );
     let (change, source, _) = started(start(&mut world, 151, call(Command::Change, None)), b"hand-it-over");
     assert!(source.starts_with(b"stock at temper-engine "));

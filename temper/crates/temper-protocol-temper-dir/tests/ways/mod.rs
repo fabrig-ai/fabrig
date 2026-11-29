@@ -31,11 +31,13 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     let mut deployment = deployment();
     let mut offered = deployment.offered.into_vec();
     offered.push(CharterRoom { name: b"goal".as_slice().into(), bytes: Some(1024), parts: 1 });
+    offered.push(CharterRoom { name: b"pair".as_slice().into(), bytes: Some(1024), parts: 1 });
     deployment.offered = offered.into();
     assert_eq!(reading.judge(Home::Here, &deployment), Verdict { method: true, faults: Box::new([]), more: 0 });
     let fixture = std::fs::read(root.join("ways.toml")).unwrap();
     let ways = read_ways_toml(&fixture).expect("the fixture reads standalone too");
-    let names = [Box::from(b"hand-it-over".as_slice()), Box::from(b"milestone".as_slice())];
+    let names =
+        [Box::from(b"hand-it-over".as_slice()), Box::from(b"milestone".as_slice()), Box::from(b"pair".as_slice())];
     assert_eq!(ways.offer.as_ref(), names);
     assert_eq!(ways.default.as_ref(), [(Command::Change, names[0].clone()), (Command::Milestone, names[1].clone())]);
     assert_eq!(

@@ -73,6 +73,7 @@ pub fn core_config(seed: u64, projects: u32) -> jig_domain_core::Config {
         build: "test-build".into(),
         workers_in_process: false,
         jobs: Box::new([]),
+        charter_capabilities: None,
         kept_starts: Box::new([]),
 
         hub_turns: HUB_TURNS,

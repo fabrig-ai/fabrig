@@ -3,7 +3,7 @@ use super::{Resolving, Unresolved, template};
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
 use temper_protocol_temper_dir::{
-    Defaults, GateFrom, Into, Landing, Recipe, ResolvedLanding, WayChange, WayGate, WayRule,
+    Defaults, GateFrom, Into, Landing, Producer, Recipe, ResolvedLanding, WayChange, WayGate, WayRule,
 };
 
 pub(super) fn resolve(
@@ -28,12 +28,13 @@ pub(super) fn resolve(
     };
     let questions = row.questions.or(project_questions).unwrap_or(input.questions);
     let producer = match &row.producer {
-        Some(name) => {
+        Some(Producer::Recipe(name)) => {
             let producer = named(&input.way.tasks, name)?;
             Some(template::gate_charter(input, producer, input.stock)?)
         }
-        None => None,
+        Some(Producer::Handed) | None => None,
     };
+    let handed = row.producer == Some(Producer::Handed);
     let mut gates = List::with_capacity(17);
     if let Some(names) = &row.gates {
         for name in names {
@@ -77,7 +78,7 @@ pub(super) fn resolve(
             })
             .expect("the reader bounds the rules");
     }
-    Ok(WayChange { into, producer, questions, landing, gates: gates.into_boxed(), rules: rules.into_boxed() })
+    Ok(WayChange { into, producer, handed, questions, landing, gates: gates.into_boxed(), rules: rules.into_boxed() })
 }
 
 fn landing(input: &Resolving<'_>, into: Into, way: &Landing, defaults: &Landing, stock: &Landing) -> ResolvedLanding {

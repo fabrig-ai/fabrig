@@ -16,7 +16,8 @@ pub mod work;
 pub use path::cards::role_card;
 pub use path::*;
 pub use resolving::{
-    RECIPE_CHANGE, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues, resolve,
+    RECIPE_CHANGE, RECIPE_OFFERS, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline,
+    WorkValues, resolve,
 };
 pub use ways::*;
 pub use words::{can, cut_on_word, first_sentence, role_who};

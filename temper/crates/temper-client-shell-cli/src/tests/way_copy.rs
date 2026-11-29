@@ -109,7 +109,7 @@ fn names_the_stock_when_an_unknown_way_is_refused() {
     refused(
         &[b"way", b"copy", b"unknown"],
         deployment(),
-        b"temper ctl: no stock way is named unknown; stock ways: hand-it-over, milestone\n",
+        b"temper ctl: no stock way is named unknown; stock ways: hand-it-over, milestone, pair\n",
     );
 }
 
