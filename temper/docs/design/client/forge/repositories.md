@@ -52,8 +52,9 @@ shorter.
   "Searching · 100 read so far", then "214 repositories", or "3 of 214
   repositories" under a search; each with " · N picked" while some are.
 - **The rows keep the forge's order,** since recent first would need every
-  page first. At most `picker.rows` are kept (`family.md`, 5); past it
-  the count says so, and "Not listed" takes the rest by name.
+  page first. At `picker.rows` (`family.md`, 5) the picker reads no more
+  pages and says "The picker is full. Use Not listed to add another
+  repository."
 - **Plural:** rows have checkboxes, what is picked stays through a search,
   a new forge or account picks nothing, and the button counts them:
   "Adopt OWNER/NAME", "Adopt N repositories". "Make it the project's home"

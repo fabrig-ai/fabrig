@@ -53,6 +53,11 @@ Signing in through the browser is split from [the browser overview](README.md).
   A link forgotten by the engine, after a restart included, is unknown.
   A cookie still live does not override that paragraph; a reload uses
   the cookie instead (`README.md`, section 3).
+- **Authorization** sends one exchange at a time. The link answers a
+  second `Authorize` while one is in flight as busy, unsent. The page
+  waits for any earlier authorization to end and for the client's
+  `exchanges` to have room before sending; a busy answer is shown, not
+  retried.
 - **A terminal's approval** (`../pages/README.md`, *The approval page*):
   the page at `/terminal` signs in with `Transport`, by the cookie, as a
   reload does. jig's cookie is `SameSite=Strict` under jig's prefix, so

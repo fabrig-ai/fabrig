@@ -39,6 +39,7 @@ pub fn task_record() -> jig_domain_tasks::TaskRecord {
         suspension: None,
         suspended: 0,
         restarted: false,
+        news_wait: None,
         placed: None,
         settings: task::SettingsRevision { task: 3, run: Some(2) },
         charters: 0,

@@ -72,7 +72,7 @@ ready ones and starts a goal from each (`../../client/pages/work.md`, 1,
   - `missing`: the forge answers the branch or the path missing;
   - `not a file`: a directory at the path;
   - `unreachable`: any other read's failure, the forge not connected
-    among them;
+    among them, or `forge.applications` draft reads already in flight;
   - `unknown`: `not_ready` or `started` with no row;
   - `full`: a new row with the project at `DRAFTS` and none of its rows
     unlisted. A new row at the bound otherwise erases the project's

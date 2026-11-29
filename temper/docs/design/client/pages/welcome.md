@@ -182,8 +182,9 @@
       (`../../draft/repository-copies.md`, 5.4). A line that does not read
       alerts `Not an address: LINE. Write it as github.com/owner/name.`;
       none at all alerts `At least one address, as
-      github.com/owner/name.`; more than 16 alerts `At most 16 addresses.`.
-      Nothing is sent until they read. The forge connects with no
+      github.com/owner/name.`; a seventeenth address refuses the batch:
+      `At most 16 addresses.`
+      Nothing is sent until all the addresses fit and read. The forge connects with no
       repository made, and the copies wait for Ready;
     - nothing for now, which makes none. Ready offers "My project" and the
       plain lead.

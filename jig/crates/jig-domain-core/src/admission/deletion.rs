@@ -31,6 +31,10 @@ impl Deletions {
         Self { live: Map::with_capacity(projects), resume: false, walk: None, routing: false }
     }
 
+    pub(crate) fn len(&self) -> u32 {
+        self.live.len()
+    }
+
     pub(crate) fn contains(&self, project: u32) -> bool {
         self.live.contains_key(&project)
     }

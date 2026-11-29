@@ -1193,6 +1193,8 @@ pub(crate) fn apply_release(
         });
     }
     let task = task_mut(domain, number).expect("entrance found live task");
+    task.record.news_wait = None;
+    task.quiet_wake = None;
     if let Some(notice) = notice {
         task.record.last_message = notice.word.number;
         task.record.inbox = notice.inbox;

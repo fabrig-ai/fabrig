@@ -366,6 +366,13 @@ fn task_history(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<wi
     })
 }
 
+const fn news_wait(wait: Option<domain::NewsWait>) -> Option<wire::NewsWait> {
+    match wait {
+        Some(wait) => Some(wire::NewsWait { since: wait.since.as_nanos(), quiet_wakes: wait.quiet_wakes }),
+        None => None,
+    }
+}
+
 fn task_run(
     source: &domain::TaskRecord,
     limits: &wire::Limits,
@@ -394,6 +401,7 @@ fn task_run(
         suspension: super::lifecycle::suspension(source.suspension),
         suspended: source.suspended,
         restarted: source.restarted,
+        news_wait: news_wait(source.news_wait),
     })
 }
 
@@ -556,6 +564,10 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
         suspension: super::lifecycle::read_suspension(run.suspension),
         suspended: run.suspended,
         restarted: run.restarted,
+        news_wait: match run.news_wait {
+            Some(wait) => Some(domain::NewsWait { since: Wall::from_nanos(wait.since), quiet_wakes: wait.quiet_wakes }),
+            None => None,
+        },
         activity: run.activity,
         due_reason: value::read_why(run.due_reason),
         narrowing: run.narrowing,
@@ -773,6 +785,7 @@ pub fn live_hot(
         suspension,
         suspended,
         restarted,
+        news_wait: wait,
         due_reason,
         narrowing,
         llm_changed,
@@ -863,6 +876,7 @@ pub fn live_hot(
         suspension: super::lifecycle::suspension(*suspension),
         suspended: *suspended,
         restarted: *restarted,
+        news_wait: news_wait(*wait),
         due_reason: value::why(*due_reason),
         reasons: reasons.0,
         offered: offered.0,

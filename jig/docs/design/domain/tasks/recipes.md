@@ -123,9 +123,9 @@ Each recipe:
   authority, as a charter's binding does
   (`../engine/project-charters.md`, 4), naming the work's name, the
   creator's recipe and the recipe asked, and saying which fails: no
-  such edge, `at_most` reached, or not made from its recipe. Authority
-  and funds are then checked as for any creation: a template grants
-  nothing.
+  such edge, `at_most` reached, `lifetime recipe count is full` (5), or
+  not made from its recipe. Authority and funds are then checked as for
+  any creation: a template grants nothing.
 
 ## 5. Moved to newer recipes
 
@@ -140,8 +140,11 @@ Each recipe:
   changes anything.
 - **What moves:** tasks made afterwards take the new recipes and set;
   `at_most` counts the children made from a recipe of the same name
-  before and after. Tasks already made keep their records, words and
-  settings.
+  before and after. Each parent keeps a lifetime count per recipe name
+  used, up to `COUNTS` (8192), within `tasks.tree_tasks`. A creation that
+  would need a new count past that room is refused; a name it already
+  counts needs no new place. Tasks already made keep their records,
+  words and settings.
 
 ## 6. The work's charters
 

@@ -2,9 +2,9 @@
 
 These are native counting-allocator bytes, not browser memory or resident size.
 The playground binary's test holds the service's first-step held bytes from
-the 2026-11-14 worker-wire v8 table below, and its other bounds from the
-2026-11-14 store-shape S4 merge table, each with a quarter's margin rounded
-up to two significant digits.
+the 2026-11-14 worker-wire v8 table below, and its first-step peak and start
+held and peak from the 2026-11-29 startup store commits table, each with a
+quarter's margin rounded up to two significant digits.
 The fake disk's start bound uses the 2026-11-25 "Stored stock charters at
 start" table below; the separate bounded-waits run is also recorded there.
 The prepared schemas' bound uses the 2026-11-23 "Prepared schemas before
@@ -19,13 +19,13 @@ From the repository root, with seed 7, the epoch wall clock, calm simulator,
 and trace off:
 
 ```sh
-cargo nextest run -p temper-playground-world --test memory --no-capture </dev/null
+tools/tiers/test -p temper-playground-world --test memory -E 'test(=story_as_world_at_its_first_step_and_start)' --no-capture </dev/null
 cargo nextest run -p temper-one-process-world --test memory --run-ignored only --no-capture </dev/null
 ```
 
 The playground measurement passes. The first step is one world step, including
 one turn of every admitted process. Start is the first idle boundary with
-nothing due now: 171 world steps in the prepared schemas table. The two snapshots
+nothing due now: 178 world steps in the current service table. The two snapshots
 use separate identical worlds, so each disk can be destroyed and its retained heap
 measured separately.
 The service process contains both engine and worker; they are not separate
@@ -247,7 +247,7 @@ Only the exceeded service start held ceiling moves: 630,245 plus a quarter,
 rounded up to two significant digits, gives 790,000 bytes, replacing 600,000.
 Every other ceiling stays as it is. No runtime limit changes.
 
-### Current service table: store-shape S4 merge
+### Earlier service table: store-shape S4 merge
 
 Measured 2026-11-14 (`date -u`), on `temper62826/g2826`, at saved commit
 `088057bdab8395f39a98734e9fdeeed24fe6b8d1` with the merge resolutions.
@@ -443,9 +443,73 @@ implementation is unchanged: sync trims spare file capacity, shares file
 bytes with the durable view, and clears that file's pending writes. The
 increase is consistent with larger stored records, not an extra retained copy.
 
-Only the exceeded `DISK_START_RETAINED` ceiling moves: 271,396 plus a quarter
-is 339,245, which rounds up to 340,000 bytes at two significant digits,
-replacing 270,797. Every other ceiling stays as it is. No runtime limit changes.
+On that branch, only the exceeded `DISK_START_RETAINED` ceiling moved:
+271,396 plus a quarter is 339,245, which rounds up to 340,000 bytes at two
+significant digits, replacing 270,797. The merged code kept the 338,703-byte
+ceiling from the stored stock charters table. No runtime limit changed.
+
+### Current service table: startup store commits
+
+Measured 2026-11-29 11:12:21 UTC (`date -u`) at commit
+`db1b8e10a1c17034565dd9db0535fe34043a4a84`. All comparisons stayed on in one
+focused run of `story_as_world_at_its_first_step_and_start`. First step takes
+one world step; start takes 178 world steps.
+
+| Process | First step held | First step peak | Start held | Start peak |
+|---|---:|---:|---:|---:|
+| 0: service (engine + worker) | 460,691 | 666,464 | 955,842 | 1,295,376 |
+| 1: fake LLM | 28,537 | 28,537 | 29,273 | 29,273 |
+| 2: fake forge HTTP | 31,098 | 31,098 | 31,839 | 31,883 |
+| 3: visitor | 1,054 | 1,068 | 1,054 | 1,068 |
+| 4: git | not admitted | not admitted | 3,530 | 3,530 |
+
+| Outside the processes | First step retained | Start retained |
+|---|---:|---:|
+| Fake disk | 4,509 | 305,014 |
+| Shared forge before start | 7,501 | not separately measured at start |
+| Prepared schemas before start | 736,025 | not separately measured at start |
+
+The first-step service peak is back under the pre-11-14 ceiling of 690,000
+bytes. To account for the start figures, local probes split the service's
+turn spans into consecutive spans at call boundaries. Other probes dropped
+owned fields under separate spans at the snapshots and just before the peak
+turn. These measured bytes freed, not the sizes of the types. The probes
+reproduced the table's figures and were removed afterwards.
+
+| Service held bytes | First step | Before step 97 | Start idle |
+|---|---:|---:|---:|
+| Engine domain | 234,258 | 253,548 | 281,190 |
+| Engine store | 19,286 | 634,649 | 361,098 |
+| Engine side of the worker link | 142,286 | 142,592 | 180,044 |
+| Worker | 41,581 | 47,121 | 55,073 |
+| Other engine fields and its box | 9,326 | 11,515 | 19,782 |
+| Not assigned by the drops | 13,954 | 16,659 | 58,655 |
+| Total metered | 460,691 | 1,106,084 | 955,842 |
+
+Start held exceeds the old 790,000-byte ceiling by 165,842. The largest
+increase from the first step to idle is the engine store, up 341,812 bytes.
+At idle, its main KV store keeps 312,983 bytes in the committed map (none at
+the first step). That map alone accounts for more than the excess: the
+other metered bytes total 642,859. This accounts for the current snapshot;
+it is not a comparison of component sizes with the earlier build.
+
+The start peak exceeds the old 760,000-byte ceiling by 535,376. Of that,
+346,084 bytes were already over the ceiling entering step 97. The engine
+store's carried bytes include 359,208 in the KV batch awaiting sync (with
+its operations and encoded frame), 23,396 in projected admissions, and
+225,591 in jig's layout registry. In step 97 the engine's store iteration
+handles the main log's `Synced` completion. Inside `batch_synced`, the span
+around `KvMap::apply` grew by 189,288 bytes as it put copies of the pending
+keys and values into the committed map, before the pending batch was freed.
+The span does not split key and value copies from map or census storage.
+With the 4 bytes of net growth earlier in that turn (not assigned to an
+allocation), the high water is 1,106,084 + 4 + 189,288 = 1,295,376 bytes.
+
+Only three service ceilings move. First-step peak 666,464 plus a quarter is
+833,080, rounded up to 840,000. Start held 955,842 plus a quarter is
+1,194,802.5, rounded up to 1,200,000. Start peak 1,295,376 plus a quarter is
+1,619,220, rounded up to 1,700,000. First-step held stays at 470,000. No other
+ceiling or runtime limit moves.
 
 ## Halving the knobs
 

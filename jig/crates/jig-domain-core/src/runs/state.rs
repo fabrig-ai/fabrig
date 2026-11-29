@@ -438,7 +438,7 @@ pub enum RoutedCall {
     RecordNote { key: CallKey, name: u64, revision: u32, change: jig_domain_notes::LineChange },
     Introduce(CallKey),
     Subscribe { key: CallKey, subscription: u64, topic: Option<(u16, u64)> },
-    Unsubscribe { key: CallKey, subscription: u64, topic: Option<(u16, u64)> },
+    Unsubscribe { key: CallKey, subscription: u64, topic: Option<(u16, u64)>, timer: bool },
     Control { key: CallKey, target: u64, revised: bool },
 }
 
@@ -451,6 +451,7 @@ pub struct RetainedResult {
 
 #[derive(Hash, Debug)]
 pub struct PendingRelay {
+    pub brings_news: bool,
     pub previous: Option<u64>,
     pub message: u64,
 }

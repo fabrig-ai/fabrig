@@ -170,7 +170,8 @@ read by the application: ui.sections(), ui.shown()
   learns how their own request ended.
 - **Full is a refusal the page shows.** A document naming more objects
   than the working set holds keeps what fits in its order, and the page
-  says how many more there are.
+  says how many more there are. A new object past `objects` or a new
+  source past an object's `sources` is refused as `Limit::Objects`.
 
 ## 4. Requests
 
@@ -239,8 +240,10 @@ read by the application: ui.sections(), ui.shown()
   no intent across a restart, since its records are its drafts and its
   place (8). Refused, or unknown whether made, it shows as a notice
   (7); made, it shows in what it made. Kept for another party, it is
-  counted for the page someone else's work (pages.md, section 8). Kept
-  work the client dropped at start, unread, is told by how many
+  counted for the page someone else's work (pages.md, section 8). Past
+  `kept`, the view reports `Limit::Requests` and leaves the extra
+  request out of the view, not out of the client's table. Kept work
+  the client dropped at start, unread, is told by how many
   (`Dropped`; client/small-store.md, section 1; root.md, section 8): a notice says
   that many requests kept from before were not sent.
 - **Bounded.** The intents it keeps are a limit; an act past them is
@@ -255,10 +258,12 @@ read by the application: ui.sections(), ui.shown()
   count of the reference UI's own writes (a composer cleared once its
   words are sent, a draft restored), so the view writes a field's value
   only when that count moved and the person's typing is never
-  overwritten (`view.md`, section 6).
+  overwritten (`view.md`, section 6). A new field past `fields` is
+  refused as `Limit::Fields`; a field already held stays editable.
 - **Composers keep their drafts per task,** across pages and reloads,
   among the reference UI's records (8), bounded by the drafts kept;
-  the oldest untouched leaves first.
+  the least recently touched draft leaves first, if its place is needed
+  for a new draft.
 - **One confirmation at a time:** the act, the object and the revision
   the act names, as the object's document gave it when the confirmation
   opened, the choices made (an option of a person task, what becomes of
@@ -353,7 +358,8 @@ read by the application: ui.sections(), ui.shown()
   declarations are free to change, since no record at another layout is
   read.
 - **Bounded:** the drafts kept, a draft's bytes and a place's are
-  limits.
+  limits. A record past `records` with no record it can replace is
+  refused as `Limit::Records`.
 
 ## 9. Limits and envelopes
 
@@ -361,7 +367,7 @@ The reference UI's limits are its own: its windows, folds and its pages' bounds;
 
 Each is configured and bounds what the view accepts or builds:
 
-- objects in a page's working set; rows per window; turns a
+- `objects` in a page's working set and `sources` per object (3); rows per window; turns a
   conversation's window holds; nodes of a plan held; the pages its reads
   were handed that it keeps (3), one per read handle, each priced at
   the client's bytes of a page handed over (client/README.md, section 11);
@@ -375,7 +381,7 @@ Each is configured and bounds what the view accepts or builds:
   the arrangement's beside them; on an application's page, every
   section of one task, one project and one inbox filter, with the
   conversations and the deployment (pages.md, 12.5);
-- drafts kept; notices;
+- `kept` restored requests (4); `fields` and `drafts` (5); `records` (8); notices;
 - bytes a person may write (the engine's own bound on words); bytes of
   any one text shown (a spec, a result, a turn); bytes of a provisional
   turn;

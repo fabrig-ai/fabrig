@@ -99,7 +99,9 @@
   - *beside the table:* it carries a name, the engine key its caller
     gives and never makes from the value (../contract/requests.md, 1), and goes
     as one exchange: never in a `Save`, never parked, never sent again
-    by the client;
+    by the client. Carried requests count against `requests.requests`
+    and `requests.bytes` apart from the table; past either, the client
+    refuses at once by its limit, without sending or saving;
   - *its one answer* is the engine's, done or refused; or the client's
     own *unsent*, when the engine answered busy or not ready, the link
     is down, or the party is signed out or not yet confirmed: the
