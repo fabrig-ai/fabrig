@@ -6451,6 +6451,7 @@ dependencies = [
  "skein-lib",
  "skein-ui",
  "temper-client-domain-forge",
+ "temper-protocol-ways",
  "temper-settings-form",
 ]
 
