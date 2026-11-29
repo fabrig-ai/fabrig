@@ -2992,6 +2992,9 @@ pub fn refusal_to_record(value: &jig_domain_people::Refusal) -> Result<crate::pe
         jig_domain_people::Refusal::Recipe { words: field_000000 } => crate::people_v17::Refusal::Recipe(crate::people_v17::RefusalRecipe {
             words: field_000000.clone()
         }),
+        jig_domain_people::Refusal::NotRequester { person: field_000000 } => crate::people_v17::Refusal::NotRequester(crate::people_v17::RefusalNotRequester {
+            person: *field_000000
+        }),
     })
 }
 
@@ -3207,6 +3210,12 @@ pub fn refusal_to_domain(record: crate::people_v17::Refusal) -> jig_domain_peopl
             let crate::people_v17::RefusalRecipe { words: field_000000 } = held;
             jig_domain_people::Refusal::Recipe {
                 words: field_000000
+            }
+        },
+        crate::people_v17::Refusal::NotRequester(held) => {
+            let crate::people_v17::RefusalNotRequester { person: field_000000 } = held;
+            jig_domain_people::Refusal::NotRequester {
+                person: field_000000
             }
         },
     }

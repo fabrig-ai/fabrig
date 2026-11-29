@@ -516,6 +516,7 @@ fn opening(words: &str, mode: run::Mode) -> run::Opening {
     let charter = run::Charter {
         check_timeout: None,
         mode,
+        conversation: false,
         resume: false,
         waiting: Duration::ZERO,
         instructions: b"Help the person plan their work.".as_slice().into(),

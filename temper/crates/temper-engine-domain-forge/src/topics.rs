@@ -61,7 +61,8 @@ pub(crate) fn refresh(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Qu
                 | Topic::Ci { .. }
                 | Topic::Pull { .. }
                 | Topic::Participation { .. }
-                | Topic::Findings { .. } => {}
+                | Topic::Findings { .. }
+                | Topic::Copy { .. } => {}
             }
         }
     }
@@ -194,6 +195,7 @@ fn finish(d: &mut Domain, pending: Pending, paths: Option<Box<[Box<[u8]>]>>) {
 pub(crate) fn classify(d: &Domain, subscriber: &Subscriber, news: &News) -> Class {
     let (after, files) = match news {
         News::Landing { after, files, .. } => (after, files),
+        News::Copy { class, .. } => return *class,
         News::Ci { .. } | News::Changed { .. } | News::Red(_) => return Class::Wakes,
     };
     let Some(tasks) = &subscriber.goal_tasks else { return domain::classify(d, subscriber, news) };
@@ -232,6 +234,7 @@ pub(crate) fn classify(d: &Domain, subscriber: &Subscriber, news: &News) -> Clas
             | change::State::Updating { .. }
             | change::State::WaitingProducer { .. }
             | change::State::Resolving { .. }
+            | change::State::WaitingCopy { .. }
             | change::State::Repairing { .. }
             | change::State::Landing { .. }
             | change::State::Held { .. } => {}
@@ -248,7 +251,8 @@ pub(crate) fn classify(d: &Domain, subscriber: &Subscriber, news: &News) -> Clas
             | Topic::Ci { .. }
             | Topic::Pull { .. }
             | Topic::Participation { .. }
-            | Topic::Findings { .. } => continue,
+            | Topic::Findings { .. }
+            | Topic::Copy { .. } => continue,
         }
         let cached = match d.goal_files.get(task) {
             Some(cached) if Some(cached.head) == row.change.last_head => cached.paths.as_ref(),

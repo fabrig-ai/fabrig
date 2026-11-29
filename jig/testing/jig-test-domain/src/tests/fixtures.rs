@@ -125,6 +125,7 @@ pub fn configuration() -> Config {
             fixed_providers: Box::new([]),
             parts: Box::new([]),
             jobs: Box::new([]),
+            charter_capabilities: None,
             kept_starts: Box::new([]),
 
             deployment: [1; 16],
@@ -207,6 +208,7 @@ pub fn run() -> Box<core::RunCharter> {
     Box::new(core::RunCharter {
         revision: 1,
         ended_by: jig_domain_tasks::EndedBy::Result,
+        conversation: false,
         sources: Box::new([Some(1)]),
         accounts: Box::new([]),
         placement: jig_domain_fleet::PlacementConstraint { channel: CHANNEL, kind: jig_domain_fleet::HostKind::Worker },

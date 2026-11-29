@@ -59,6 +59,8 @@ impl Fixture {
                 rerun: None,
                 key: key.into(),
                 repositories: Box::new([Repository {
+                    copy: false,
+                    offer: None,
                     admit: false,
                     name: b"app".as_slice().into(),
                     remote: remote.into(),

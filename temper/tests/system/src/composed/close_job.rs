@@ -108,7 +108,7 @@ impl World {
             turns: Box::new([call(b"wait", b"{}")]),
         };
         let mut world = Self::configured_with(seed, goal.clone(), true, hook_config);
-        world.chat_ending = tasks::EndedBy::Closer(tasks::Closer { connector: 1, code: 6 });
+        world.chat_flags.ended_by = tasks::EndedBy::Closer(tasks::Closer { connector: 1, code: 6 });
         world.goal_branch = true;
         world.scripts.push_back(goal);
         world.forge.advance(REMOTE, b"main", temper_engine_domain_forge::CLOSE_HOOK, COMMAND);

@@ -16,10 +16,21 @@ pub enum Start {
     /// The task's saved work takes precedence over its procedure's start.
     Saved(Box<[u8]>),
     /// Resolve this branch against the named base commit.
-    Merge { branch: Box<[u8]>, base: api::Commit },
+    Merge {
+        branch: Box<[u8]>,
+        base: api::Commit,
+    },
+    Replay {
+        branch: Box<[u8]>,
+        from: api::Commit,
+        onto: api::Commit,
+    },
     /// The landing branch with each head merged into it in order
     /// (temper/docs/design/domain/worker/hosted-runs.md, 1.1).
-    Merged { branch: Box<[u8]>, heads: Box<[api::Commit]> },
+    Merged {
+        branch: Box<[u8]>,
+        heads: Box<[api::Commit]>,
+    },
 }
 /// Root-translated identities and branch names for one repository.
 #[derive(Clone, Debug)]
@@ -36,6 +47,7 @@ pub struct Seed {
 /// A sized workspace item ready to hand to the worker.
 #[derive(Debug)]
 pub struct Item {
+    pub copy: Option<Box<crate::workspace::CopyCheckout>>,
     /// This item delivers a goal's design straight to its goal branch.
     pub delivers: bool,
     pub provider: api::Repository,

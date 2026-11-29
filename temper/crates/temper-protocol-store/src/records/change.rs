@@ -6,6 +6,7 @@ use temper_engine_domain_forge_change as d;
 use temper_engine_domain_forge_vocabulary as top;
 fn encode_hold(value: d::Cause) -> w::ChangeHold {
     match value {
+        d::Cause::Copy { holder } => w::ChangeHold::Copy(w::CopyHold { holder }),
         d::Cause::Stalled => w::ChangeHold::Stalled,
         d::Cause::Repairs => w::ChangeHold::Repairs,
         d::Cause::Resolutions => w::ChangeHold::Resolutions,
@@ -25,6 +26,7 @@ fn encode_hold(value: d::Cause) -> w::ChangeHold {
 }
 fn decode_hold(value: w::ChangeHold) -> d::Cause {
     match value {
+        w::ChangeHold::Copy(value) => d::Cause::Copy { holder: value.holder },
         w::ChangeHold::Stalled => d::Cause::Stalled,
         w::ChangeHold::Repairs => d::Cause::Repairs,
         w::ChangeHold::Resolutions => d::Cause::Resolutions,
@@ -76,6 +78,9 @@ fn encode_live(value: &d::State) -> w::ChangeLive {
         d::State::Recreating { head } => w::ChangeLive::Recreating(w::ChangeHead { head: *head }),
         d::State::Reopening { requested, retarget } => {
             w::ChangeLive::Reopening(w::Reopening { requested: *requested, retarget: *retarget })
+        }
+        d::State::WaitingCopy { holder, head } => {
+            w::ChangeLive::WaitingCopy(w::WaitingCopy { holder: *holder, head: *head })
         }
         d::State::Checking { head } => w::ChangeLive::Checking(w::ChangeHead { head: *head }),
         d::State::CancellingGates { head } => w::ChangeLive::CancellingGates(w::ChangeHead { head: *head }),
@@ -146,6 +151,7 @@ fn encode_progress(value: &d::State) -> w::ChangeLive {
         | d::State::Opening { .. }
         | d::State::Recreating { .. }
         | d::State::Reopening { .. }
+        | d::State::WaitingCopy { .. }
         | d::State::Checking { .. }
         | d::State::CancellingGates { .. }
         | d::State::Judging { .. }
@@ -174,6 +180,7 @@ fn decode_live(value: w::ChangeLive) -> d::State {
             let w::Reopening { requested, retarget } = value;
             d::State::Reopening { requested, retarget }
         }
+        w::ChangeLive::WaitingCopy(value) => d::State::WaitingCopy { holder: value.holder, head: value.head },
         w::ChangeLive::Checking(value) => {
             let w::ChangeHead { head } = value;
             d::State::Checking { head }
@@ -263,6 +270,7 @@ fn decode_progress(value: w::ChangeLive) -> d::State {
         | w::ChangeLive::Opening(_)
         | w::ChangeLive::Recreating(_)
         | w::ChangeLive::Reopening(_)
+        | w::ChangeLive::WaitingCopy(_)
         | w::ChangeLive::Checking(_)
         | w::ChangeLive::CancellingGates(_)
         | w::ChangeLive::Judging(_)
@@ -529,6 +537,10 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
         asks.push(map::landing_handed_to_record(ask)).expect(FITS);
     }
     w::ChangeHot {
+        copy_update: match &value.copy_update {
+            Some(update) => Some(map::copy_update_to_record(update)),
+            None => None,
+        },
         behind_wait: match value.behind_wait.as_ref() {
             Some(wait) => Some(map::behind_wait_to_record(wait)),
             None => None,
@@ -653,6 +665,10 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
         asks.push(map::landing_handed_to_domain(ask)).expect(FITS);
     }
     Ok(top::ChangeHot {
+        copy_update: match value.copy_update {
+            Some(update) => Some(Box::new(map::copy_update_to_domain(update))),
+            None => None,
+        },
         behind_wait: match value.behind_wait {
             Some(wait) => Some(map::behind_wait_to_domain(wait)),
             None => None,

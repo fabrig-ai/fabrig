@@ -190,6 +190,12 @@ pub(crate) fn source_show(
     let argv = if json { &["task", "show", "1", "--json"][..] } else { &["task", "show", "1"][..] };
     let call = root.submit(argv);
     root.serve(call, super::task_result(source_summary(core, &limits, &row)));
+    if json {
+        assert_eq!(root.copy_requested(call), None);
+    } else {
+        assert_eq!(root.copy_requested(call), Some(1));
+        root.serve_no_copy(call);
+    }
     let mut offsets = skein_lib::List::with_capacity(tools.text);
     for _ in 0..tools.text {
         let Some((_, jig_client::contract::Read::TaskText { task, field, from })) = root.reads.get(&call) else {

@@ -10,9 +10,11 @@
 use super::fixtures;
 use crate::startup::{Problems, checks, lines};
 
-// The stock catalogue holds twelve charters and seven templates.
-// Authority and task executor places hold its eighteen delegation kinds.
-const ENGINE_OVERRIDES: &str = r#""tasks.charters":13,"core.templates":7,"authority.executors":22,"tasks.executor_kinds":22,"tasks.result_bytes":32,"tasks.run_inbox":2,"hub.turns":1,"people.amendment_bytes":64,"core.policy_bytes":8192,"tasks.spec_bytes":128,"tasks.message_bytes":512,"tasks.hold_bytes":64,"tasks.authority_bytes":64,"people.words":512,"core.call_answer_bytes":2048,"notes.recalled":1"#;
+#[path = "../../../../testing/stock_counts.rs"]
+mod stock_counts;
+use crate::stock;
+
+const ENGINE_OVERRIDES: &str = r#""core.templates":7,"tasks.result_bytes":32,"tasks.run_inbox":2,"hub.turns":1,"people.amendment_bytes":64,"core.policy_bytes":8192,"tasks.spec_bytes":128,"tasks.message_bytes":512,"tasks.hold_bytes":64,"tasks.authority_bytes":64,"people.words":512,"core.call_answer_bytes":2048,"notes.recalled":1"#;
 
 fn started(document: &(impl fixtures::Input + ?Sized)) -> Box<[u8]> {
     let found = match fixtures::start(
@@ -37,7 +39,11 @@ fn overridden(document: &(impl fixtures::Input + ?Sized), path: &[u8], shipped: 
     fixtures::with(document, path, format!("{{{shipped},{extra}}}").as_bytes())
 }
 fn engine_with(extra: &str) -> fixtures::Start {
-    overridden(&fixtures::document(), b"engine.limits.overrides", ENGINE_OVERRIDES, extra)
+    let (charters, executors) = stock_counts::stock_counts();
+    let figures = format!(
+        r#"{ENGINE_OVERRIDES},"tasks.charters":{charters},"authority.executors":{executors},"tasks.executor_kinds":{executors}"#
+    );
+    overridden(&fixtures::document(), b"engine.limits.overrides", &figures, extra)
 }
 /// The fixture engine's root as the start makes it, held to `limits`.
 fn root(limits: &temper_engine_domain::Limits) -> Box<[u8]> {
@@ -480,7 +486,7 @@ fn the_reference_room_starts_and_holds_its_relations() {
         assert_eq!(own[name].as_u64(), Some(value), "application {name}");
     }
     let parsed = super::stock::engine(&document);
-    let defaults = crate::stock::with_models(parsed.llm.models.clone(), parsed.limits.core.tasks.result_bytes);
+    let defaults = stock::with_models(parsed.llm.models.clone(), parsed.limits.core.tasks.result_bytes);
     for number in [5, 2] {
         let charter = super::reference_settings::charter(&defaults, number);
         assert_eq!(u64::from(charter.policy.model.output), output);
@@ -523,7 +529,7 @@ fn init_documents_start_without_carrier_overrides() {
         &fixtures::seeds(),
         skein_lib::List::with_capacity(0),
         None,
-        &crate::stock::Given::Stock,
+        &stock::Given::Stock,
         None,
     )
     .unwrap();
@@ -555,7 +561,7 @@ fn box_start_refuses_twice_the_stock_turn_without_panicking() {
         &fixtures::seeds(),
         skein_lib::List::with_capacity(0),
         None,
-        &crate::stock::Given::Stock,
+        &stock::Given::Stock,
         None,
     )
     .err()

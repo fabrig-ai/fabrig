@@ -337,3 +337,83 @@ fn a_program_child_compacts_without_closing_its_conversation() {
     assert_eq!(owner, main);
     assert!(h.next().is_empty(), "only the conversation's end sends Close");
 }
+
+#[test]
+fn a_finite_program_conversation_listens_twice_then_parks_or_finishes() {
+    for finishes in [false, true] {
+        let mut h = program();
+        let mut selected = Charter { conversation: true, ..charter() };
+        selected.reserve.time = LIMITS.run.check_timeout;
+        selected.grants.deliver = Some(ChangeSpec { fields: Box::new([]), checks_must_pass: true });
+        selected.grants.save = true;
+        let (run, mut owner, prompt) = h.admit(7, selected);
+        for name in [Served::Finish, Served::Deliver, Served::Save, Served::Wait, Served::InspectAgent] {
+            assert!(prompt.served.contains(&name), "missing {name:?}");
+        }
+        for turn in 1..=2 {
+            let emitted = h.says(owner, b"A reply");
+            let [Request::Waiting { read, .. }] = emitted.as_ref() else { panic!("waiting: {emitted:?}") };
+            assert_eq!(*read, if turn == 1 { None } else { Some(Token::new(1)) });
+            assert_eq!(h.turns.len(), turn);
+            assert!(h.next().is_empty(), "the program is not nudged while it listens");
+            if turn == 2 && !finishes {
+                break;
+            }
+            let emitted = h.step(Event::Message {
+                run,
+                name: Token::new(u64::from(turn)),
+                label: bytes(b"person"),
+                text: bytes(b"Go on"),
+                finish_requested: false,
+            });
+            let [Request::Lower(crate::Lower::Complete { owner: next, prompt, .. })] = emitted.as_ref() else {
+                panic!("message continues the program: {emitted:?}");
+            };
+            let last = prompt.messages.last().expect("waking words");
+            let [Block::Text { text, .. }] = last.content.as_ref() else { panic!("one user message") };
+            assert_eq!(text.as_ref(), b"person: Go on");
+            owner = *next;
+        }
+        if finishes {
+            assert!(h.answer(owner, Box::new([served(b"finish", verdict(b"approve"))])).is_empty());
+            let emitted = h.next();
+            let [Request::Answer { answer: run::Answer::Accepted { turns: 3, .. }, read: Some(read), .. }] =
+                emitted.as_ref()
+            else {
+                panic!("accepted: {emitted:?}");
+            };
+            assert_eq!(*read, Token::new(2));
+        } else {
+            h.env.now = h.env.now.saturating_add(Duration::from_secs(30));
+            let fired = h.fire();
+            let emitted = if fired.is_empty() { h.next() } else { fired };
+            let [Request::Answer { answer: run::Answer::Parked { turns: 2, .. }, read: Some(read), .. }] =
+                emitted.as_ref()
+            else {
+                panic!("parked: {emitted:?}");
+            };
+            assert_eq!(*read, Token::new(1));
+        }
+    }
+}
+
+#[test]
+fn a_finite_program_conversation_parks_after_its_text_only_reserve() {
+    let mut h = program();
+    let mut selected = Charter { conversation: true, ..charter() };
+    selected.budget.turns = 2;
+    selected.reserve = run::charter::Reserve { turns: 1, time: Duration::from_secs(60) };
+    let (_, owner, _) = h.admit(7, selected);
+    let emitted = h.says(owner, b"Ordinary budget is now spent");
+    let [Request::Lower(crate::Lower::Complete { owner, prompt, .. })] = emitted.as_ref() else {
+        panic!("request for a final reply: {emitted:?}");
+    };
+    assert_eq!(prompt.choice, crate::llm::ToolChoice::None);
+    assert!(prompt.served.contains(&Served::Finish), "the offered inventory stays fixed");
+    let emitted = h.says(*owner, b"The checks remain");
+    let [Request::Waiting { .. }] = emitted.as_ref() else { panic!("waiting: {emitted:?}") };
+    let emitted = h.next();
+    let [Request::Answer { answer: run::Answer::Parked { turns: 2, .. }, .. }] = emitted.as_ref() else {
+        panic!("parked: {emitted:?}");
+    };
+}

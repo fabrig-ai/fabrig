@@ -6,7 +6,7 @@ use jig_client_protocol_wire as w;
 use skein_forge::api::{Answer, Entry, EntryKind, Read};
 use skein_io::kernel::Exit;
 use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, Home, Reading, Verdict};
-use temper_protocol_ways::{gallery, read_ways_toml};
+use temper_protocol_ways::{gallery, read_ways_toml, stock_ways};
 
 const HAND_IT_OVER: &[u8] = b"hand-it-over";
 const WAY: &[u8] = b".temper/ways/hand-it-over.toml";
@@ -20,6 +20,7 @@ const SECOND_OPINION: &[u8] = b"second-opinion";
 const DATA_SAFETY: &[u8] = b".temper/charters/data-safety-reviewer.md";
 const REVIEWER_NUMBER: u32 = IMPLEMENTER_NUMBER + 1;
 const GOAL_NUMBER: u32 = REVIEWER_NUMBER + 1;
+const PAIR_NUMBER: u32 = GOAL_NUMBER + 1;
 const COPY: &[&[u8]] = &[b"way", b"copy", HAND_IT_OVER];
 const BUILD_WORDS: &[u8] = b"Build it.\n";
 const REVIEW_WORDS: &[u8] = b"Review it.\n\n## part, on: result\nRead the result.\n";
@@ -97,6 +98,31 @@ fn copies_each_built_way_and_its_charters_into_an_empty_checkout() {
         assert_eq!(charter_reads(case), stock.iter().map(|&(_, _, number)| number).collect::<Vec<_>>());
         assert_eq!(judge(case), Verdict { method: true, faults: Box::default(), more: 0 });
     }
+}
+
+#[test]
+fn copies_stock_pair_without_adding_it_to_the_gallery() {
+    const WAY: &[u8] = b".temper/ways/pair.toml";
+    const CHARTER: &[u8] = b".temper/charters/pair.md";
+    let stock = stock_ways().iter().find(|way| way.name == b"pair").expect("stock Pair");
+    let entry = gallery().iter().find(|entry| entry.name == stock.name).expect("held gallery entry");
+    assert!(entry.files.is_empty() && entry.needs.is_some());
+
+    let case = deployment().with_charter(Charter {
+        name: Some(stock.name),
+        instructions: b"Work in your own copy.",
+        parts: &[],
+        overlay: None,
+    });
+    let frame = copy(&[b"way", b"copy", stock.name], case);
+    assert_eq!(frame.exit(), Some(Exit::Code(0)), "{}", String::from_utf8_lossy(frame.stderr()));
+    let case = frame.charter.as_ref().expect("the checkout");
+    assert_eq!(case.published, [WAY, CHARTER, OFFERS]);
+    assert_eq!(case.tree[WAY], stock.text);
+    assert_eq!(case.tree[CHARTER], b"Work in your own copy.\n");
+    assert_eq!(case.tree[OFFERS], b"offer = [\"pair\"]\n");
+    assert_eq!(charter_reads(case), [PAIR_NUMBER]);
+    assert_eq!(judge(case), Verdict { method: true, faults: Box::default(), more: 0 });
 }
 
 #[test]
@@ -269,7 +295,7 @@ fn judge(case: &Case) -> Verdict {
         };
         reading.take(&result).expect("checkout answer");
     }
-    let offered = [IMPLEMENTER, REVIEWER, GOAL].map(|name| CharterRoom {
+    let offered = [IMPLEMENTER, REVIEWER, GOAL, b"pair"].map(|name| CharterRoom {
         name: name.into(),
         bytes: Some(u64::from(FILE_BYTES)),
         parts: 4,

@@ -36,55 +36,83 @@ pub(super) fn make_task_with_budget(
     authority: tasks::Authority,
     budget: u64,
 ) -> u64 {
-    let goal = crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Task).unwrap();
+    let goal = crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Task).expect("fixture task number");
+    let mut new = funded_task(goal, 1, executor, authority);
+    new.tracked = tracked;
+    new.numbers.budget = budget;
+    new.spec.words = b"live goal".as_slice().into();
+    start_task(domain, env, creator, [ReplyTo::new(Token::new(2)), ReplyTo::new(Token::new(3))], true, new);
+    assert_eq!(domain.engine.core().tasks.task(goal).expect("live goal").tracked, tracked);
+    goal
+}
+
+pub(super) fn funded_task(
+    number: u64,
+    project: u32,
+    executor: tasks::Executor,
+    authority: tasks::Authority,
+) -> tasks::New {
+    tasks::New {
+        recipe: None,
+        recipes: None,
+        symbols: Box::new([]),
+        charter: None,
+        charter_scope: tasks::CharterScope::Project,
+        number,
+        project,
+        label: 0,
+        flags: tasks::Flags::PLAIN,
+        executor,
+        llm: None,
+        spec: tasks::Spec {
+            job: None,
+            asks: false,
+            words: Box::new([]),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+        },
+        contract: tasks::Contract::Report { words: 1 },
+        deadline: tasks::Deadline::Named,
+        authority,
+        numbers: tasks::Numbers { budget: 1, spent: 0, spent_below: 0, reserved: 0 },
+        funder: tasks::Funder::Period { project, period: 1 },
+        dependencies: Box::new([]),
+        holdings: Box::new([]),
+        wake: tasks::WakePolicy::DEFAULT,
+        recurring: None,
+        tracked: None,
+    }
+}
+
+pub(super) fn start_task(
+    domain: &mut crate::Domain,
+    env: &Env<crate::Limits>,
+    creator: tasks::Party,
+    [period_reply, make_reply]: [ReplyTo; 2],
+    restoring: bool,
+    new: tasks::New,
+) {
+    let project = new.project;
     let task_env = env.with(env.limits.tasks);
     let mut out = Queue::uncapped();
     for event in [
-        tasks::Event::Restored,
-        tasks::Event::OpenPeriod { reply_to: ReplyTo::new(Token::new(2)), project: 1, period: 1, budget: 100 },
-        tasks::Event::Make {
+        restoring.then_some(tasks::Event::Restored),
+        Some(tasks::Event::OpenPeriod { reply_to: period_reply, project, period: 1, budget: 100 }),
+        Some(tasks::Event::Make {
             reads_project: false,
             maker: None,
             places: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(3)),
+            reply_to: make_reply,
             creator,
-            batch: Box::new([tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                number: goal,
-                project: 1,
-                label: 0,
-                flags: tasks::Flags::PLAIN,
-                executor,
-                llm: None,
-                spec: tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"live goal".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                },
-                contract: tasks::Contract::Report { words: 1 },
-                deadline: tasks::Deadline::Named,
-                authority,
-                numbers: tasks::Numbers { budget, spent: 0, spent_below: 0, reserved: 0 },
-                funder: tasks::Funder::Period { project: 1, period: 1 },
-                dependencies: Box::new([]),
-                holdings: Box::new([]),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked,
-            }]),
-        },
-    ] {
+            batch: Box::new([new]),
+        }),
+    ]
+    .into_iter()
+    .flatten()
+    {
         tasks::step(&mut domain.engine.core_mut().tasks, &task_env, event, &mut out);
         while out.pop().is_some() {}
     }
-    assert_eq!(domain.engine.core().tasks.task(goal).expect("live goal").tracked, tracked);
-    goal
 }
 
 fn terminal(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64) -> In {

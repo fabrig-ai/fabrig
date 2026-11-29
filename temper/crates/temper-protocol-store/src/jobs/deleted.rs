@@ -277,6 +277,8 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
                 }
                 ApplicationOutcome::Opened { .. }
                 | ApplicationOutcome::OpenRefused(_)
+                | ApplicationOutcome::OfferLanding { .. }
+                | ApplicationOutcome::LandRefused { .. }
                 | ApplicationOutcome::Work(_)
                 | ApplicationOutcome::CoreRefused(_)
                 | ApplicationOutcome::ForgeRefused(_)
@@ -302,7 +304,7 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
                 | Topic::Participation { repository, .. } => {
                     repositories.push(repository).expect("uncapped");
                 }
-                Topic::Findings { .. } => {}
+                Topic::Findings { .. } | Topic::Copy { .. } => {}
             }
             RecordKind::Subscription
         }
@@ -338,6 +340,7 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
         }
         Stored::Writes(_)
         | Stored::LimitHold(_)
+        | Stored::Copy(_)
         | Stored::Names { .. }
         | Stored::Call { .. }
         | Stored::Repository(_)

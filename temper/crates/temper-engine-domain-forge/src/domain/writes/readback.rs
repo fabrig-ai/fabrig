@@ -4,6 +4,7 @@ use super::{
     save_changed,
 };
 use crate::Limits;
+use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Pull, Read, Repository};
 use skein_forge_client::{Event, What};
 use skein_lib::{Env, List, Map, Time, Token};
@@ -172,8 +173,8 @@ pub(super) fn intent(d: &mut Domain, name: &Name, order: u64, observed: Commit, 
 
 pub(super) fn push_read(d: &mut Domain, name: &Name, order: u64, tip: Option<Commit>, commit: Commit) {
     let check = match tip {
-        Some(tip) => Check::Contains { tip, contains: commit, then: Then::Push { lost: true } },
-        None => Check::Branch { lost: true },
+        Some(tip) if !offer_ref(d, name) => Check::Contains { tip, contains: commit, then: Then::Push { lost: true } },
+        Some(_) | None => Check::Branch { lost: true },
     };
     schedule(d, name, order, check);
 }
@@ -439,10 +440,23 @@ fn branch_after_failed_push(op: &Operation, lost: bool, tip: Option<Commit>) -> 
     if !lost || before(op) != Tip::Known(tip) { Found::Refuse } else { Found::NoProof { observed: tip } }
 }
 
+fn offer_ref(d: &Domain, name: &Name) -> bool {
+    super::copy_branch::offer_ref(name) && super::copy_branch::is_copy(d, name)
+}
+
 fn found_branch(d: &Domain, name: &Name, op: &Operation, lost: bool, result: Result<Answer, Error>) -> Found {
     let Ok(tip) = branch_tip(result) else { return Found::Retry };
     if let Operation::Writer { before } = op {
         return previous::writer_read(d, name, *before, tip, lost);
+    }
+    // The copy can build past an offer that failed to push. Its later
+    // offer's ancestry is not evidence that the offer ref was at the
+    // abandoned commit. A later lease reading that commit is evidence.
+    if let Operation::Push { after, .. } = op
+        && offer_ref(d, name)
+        && tip != Some(*after)
+    {
+        return branch_after_failed_push(op, lost, tip);
     }
     branch_answer(op, lost, tip)
 }
@@ -502,6 +516,7 @@ fn apply(d: &mut Domain, env: &Env<Limits>, key: (Name, u64), check: Check, foun
             }
             if contains {
                 save_changed(row, Some(head), &mut d.write_heads, out);
+                super::copy_branch::settled(d, name, Box::new([]), out);
             }
             if !contains {
                 d.write_reads.checked.insert(key, Checked { head: Some(head), observed }).expect("one check per write");
@@ -540,12 +555,18 @@ pub(super) fn settle(
 ) {
     let Some(row) = d.writes.get_mut(name) else { return };
     let previous = row.head;
+    let mut facts = List::uncapped();
     for entry in &mut row.entries {
         if entry.order != order || !entry.state.unsettled() {
             continue;
         }
         entry.state = state;
         if state == WriteState::Confirmed {
+            if let Some(fact) = entry.copy.take()
+                && let Operation::Push { after, .. } = entry.operation
+            {
+                facts.push((after, *fact)).expect("one fact per settled write");
+            }
             match &mut entry.operation {
                 Operation::Update { after, .. } | Operation::MergedInto { after, .. } => {
                     if let Some(head) = head {
@@ -576,6 +597,9 @@ pub(super) fn settle(
         advance(row);
     }
     save_changed(row, previous, &mut d.write_heads, out);
+    if state == WriteState::Confirmed {
+        super::copy_branch::settled(d, name, facts.into_boxed(), out);
+    }
     forget(d, name, order);
     if !d.heads.contains_key(name) && !d.holds.contains_key(name) {
         super::remove(d, name, out);

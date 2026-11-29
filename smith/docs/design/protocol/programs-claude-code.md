@@ -501,6 +501,14 @@ backend (../domain/run-messages.md, section 1, and ../domain/run.md, section 7.2
   reserve is stopped as a cancel is.
 - **The fake program** plays it (`programs.md`, section 8): several turns on one
   input, a `result` each, until its input closes.
+- **A Finite run in conversation** (../domain/run-messages.md, 1) is
+  launched as a Finite run is, with its result contract and its tools,
+  `finish`, `deliver`, `save` and `wait` among them, and converses as
+  this section says: a turn ending with nonempty text and no call is a
+  reply, which listens and parks the program as an Open run's does, never
+  nudged; its wind-down's last reply parks. A `finish` ends it as a
+  Finite run's does. Its children take `inspect` alone, as every program
+  child does (1.10).
 
 ### 1.10 Sub-agents
 

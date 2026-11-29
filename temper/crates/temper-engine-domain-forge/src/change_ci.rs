@@ -14,6 +14,16 @@ pub(super) struct Failed {
     runs: Map<u64, Option<api::Run>>,
 }
 impl Failed {
+    pub(super) fn count(&self) -> u32 {
+        let mut count: u32 = 0;
+        for check in &self.checks {
+            if check.check == Check::Failed {
+                count = count.saturating_add(1);
+            }
+        }
+        count
+    }
+
     pub(super) fn baseline(&self, head: Commit) -> Box<[JobAttempt]> {
         release_baseline(&self.checks, head)
     }

@@ -41,9 +41,51 @@ fn stock_items_stay_within_the_stock_numbers() {
     for (number, _) in &defaults.policies {
         assert!(*number <= jig_domain_people::STOCK_NUMBERS, "policy {number}");
     }
+    assert!(defaults.rules.ceiling.delegation.kinds.contains(&jig_domain_authority::Executor::Charter(17)));
     for model in &defaults.models {
         assert!(model.number <= jig_domain_people::STOCK_NUMBERS, "model {}", model.number);
     }
+}
+
+#[test]
+fn stock_pair_follows_the_implementers_capabilities_and_keeps_its_own_run() {
+    use jig_domain_core::settings::{CharterCapabilities, Current, Edit, Item, Overlay, Setting, Value};
+    use jig_domain_tasks::{Tools, WakePolicy};
+    let engine = engine(&generated());
+    let defaults = crate::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
+    let mut current = Current::new(defaults, &engine.limits.core, &[]);
+    current.charter_capabilities = Some(CharterCapabilities { target: 17, source: 2 });
+    let pair = current.made_charter(17, false, &[]).unwrap();
+    assert_eq!(pair.name.as_deref(), Some(b"pair".as_slice()));
+    assert_eq!(pair.policy.tools, Tools(514));
+    assert!(!pair.policy.shell);
+    assert_eq!(pair.policy.waiting, skein_lib::Duration::from_millis(0));
+    assert!(pair.policy.resume);
+    assert_eq!(pair.wake, WakePolicy::DEFAULT);
+    let mut overlay = Overlay::empty();
+    overlay.shell = Some(true);
+    overlay.alternatives = Some(Box::new([]));
+    overlay.model = Some(pair.policy.alternatives[0].clone());
+    overlay.tools = Some(Tools(512));
+    let edits = [Item { setting: Setting::Charter(2), edit: Edit::Set(Value::Overlay(Box::new(overlay))) }];
+    let implementer = current.made_charter(2, false, &edits).unwrap();
+    let overlaid_pair = current.made_charter(17, false, &edits).unwrap();
+    assert!(overlaid_pair.policy.shell, "the implementer's overlay grants shell to its pair");
+    assert_eq!(overlaid_pair.policy.model, implementer.policy.model);
+    assert_eq!(overlaid_pair.policy.alternatives, implementer.policy.alternatives);
+    assert_eq!(overlaid_pair.hosts, implementer.hosts);
+    assert_eq!(overlaid_pair.policy.tools, implementer.policy.tools);
+    assert_eq!(overlaid_pair.policy.waiting, pair.policy.waiting);
+    assert_eq!(overlaid_pair.policy.resume, pair.policy.resume);
+    assert_eq!(overlaid_pair.policy.instructions, pair.policy.instructions);
+    assert_eq!(overlaid_pair.wake, pair.wake);
+    let [item] = edits;
+    let Edit::Set(value) = item.edit else { panic!("setting an overlay") };
+    current
+        .changes
+        .insert(item.setting, jig_domain_core::settings::Changed { value: Some(value), revision: 2 })
+        .unwrap();
+    assert_eq!(current.made_charter(17, false, &[]), Some(overlaid_pair));
 }
 
 #[test]
@@ -96,6 +138,9 @@ fn the_stock_holds_a_goals_note_scope_and_an_observer_none() {
 #[test]
 fn configure_reference_authority_allows_coordinator_tools() {
     use jig_domain_authority::{Answer, Call, NoteScope, Scopes};
+    // The reference removes two charters from stock; the role also omits the other two roles.
+    const REFERENCE_CEILING_EXECUTORS: usize = 21;
+    const REFERENCE_ROLE_EXECUTORS: usize = 19;
     let engine = engine(&generated());
     let stock = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let policy = stock.policies.get(&1).unwrap().policy.clone();
@@ -125,9 +170,9 @@ fn configure_reference_authority_allows_coordinator_tools() {
             .collect();
     }
     widen_reference(&mut configured.roles[0].authority, &required);
-    assert_eq!(rules.ceiling.delegation.kinds.len(), 19);
-    assert_eq!(configured.ceiling.delegation.kinds.len(), 19);
-    assert_eq!(configured.roles[0].authority.delegation.kinds.len(), 17);
+    assert_eq!(rules.ceiling.delegation.kinds.len(), REFERENCE_CEILING_EXECUTORS);
+    assert_eq!(configured.ceiling.delegation.kinds.len(), REFERENCE_CEILING_EXECUTORS);
+    assert_eq!(configured.roles[0].authority.delegation.kinds.len(), REFERENCE_ROLE_EXECUTORS);
     for (old, new) in [
         (&stock.rules.ceiling, &rules.ceiling),
         (&policy.ceiling, &configured.ceiling),
@@ -162,7 +207,14 @@ fn assert_reference_authority(old: &jig_domain_authority::Authority, new: &jig_d
     restored.notes = old.notes;
     restored.delegation.kinds = old.delegation.kinds.clone();
     assert_eq!(&restored, old, "budgets, grants and other authority fields survive");
-    for executor in [Executor::Charter(5), Executor::Procedure(6), Executor::Job(4), Executor::Role(0)] {
+    for executor in [
+        Executor::Charter(5),
+        Executor::Charter(17),
+        Executor::Procedure(6),
+        Executor::Job(4),
+        Executor::Job(temper_engine_domain_forge::FINISH_KIND),
+        Executor::Role(0),
+    ] {
         assert!(new.delegation.kinds.contains(&executor));
     }
 }
@@ -336,20 +388,11 @@ fn stock_chats_inspect_and_delegate_while_coders_modify() {
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     for charter in &defaults.charters {
-        assert_eq!(
-            charter.policy.inspect,
-            charter.number != 9
-                && charter.number != 10
-                && charter.number != 11
-                && charter.number != 12
-                && charter.number < 13
-        );
+        let number = charter.number;
+        assert_eq!(charter.policy.inspect, number < 9 || number == 17);
         assert!(!charter.policy.shell);
-        assert_eq!(charter.policy.modify, charter.number == 2 || charter.number == 5);
-        assert_eq!(
-            charter.policy.agents,
-            charter.number == 1 || charter.number == 2 || charter.number == 5 || charter.number == 12
-        );
+        assert_eq!(charter.policy.modify, number == 2 || number == 5 || number == 17);
+        assert_eq!(charter.policy.agents, number == 1 || number == 2 || number == 5 || number == 12 || number == 17);
     }
 }
 
@@ -1924,7 +1967,7 @@ fn kinds_are_declared_with_their_bounds() {
 #[test]
 fn the_binary_gives_the_forges_stock_at_every_start() {
     // protocol/configuration/stock.md: every project's rule 1, both forge charters and each charter's words and template 4's work.
-    const ITEMS: usize = 18;
+    const ITEMS: usize = 19;
     use temper_engine_domain_forge::{self as forge, settings};
     let engine = fixtures::engine();
     let limits = crate::limits::engine(&engine.jig.limits, &engine.limits).unwrap();
@@ -1993,6 +2036,12 @@ fn every_stock_charter_has_exactly_one_fitting_line() {
         assert_eq!(lines.len(), 1, "charter {} has exactly one stock line", charter.number);
         assert_eq!(lines[0].scope, 0, "charter {} has deployment words", charter.number);
         let Value::CharterWords(line) = &lines[0].value.value else { panic!("charter {} has words", charter.number) };
+        if charter.number == 17 {
+            assert_eq!(
+                line.as_ref(),
+                b"works with you in a copy of its own, and offers what it delivers for you to land"
+            );
+        }
         assert!(words_fit(line, LINE_BYTES), "charter {} has a fitting line", charter.number);
     }
 }
@@ -2511,18 +2560,26 @@ fn the_stock_has_no_foreman() {
 }
 
 #[test]
-fn the_prepare_executor_needs_both_stock_executor_limits() {
+fn the_stock_ceiling_needs_both_executor_limits() {
     use jig_domain_core::settings::Setting;
+    // The stock ceiling includes twelve charters, four procedures, four jobs and three roles.
+    const STOCK_EXECUTORS: u64 = 23;
+    const TOO_FEW_EXECUTORS: u64 = STOCK_EXECUTORS - 1;
     let engine = engine(&generated());
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     for name in [b"authority.executors".as_slice(), b"tasks.executor_kinds".as_slice()] {
         let mut limits = engine.limits;
-        config::overrides::apply(&mut limits, name, 21).unwrap();
+        config::overrides::apply(&mut limits, name, STOCK_EXECUTORS).unwrap();
         assert_eq!(crate::stock::floors(&defaults, &limits), Ok(()));
-        config::overrides::apply(&mut limits, name, 20).unwrap();
+        config::overrides::apply(&mut limits, name, TOO_FEW_EXECUTORS).unwrap();
         assert_eq!(
             crate::stock::floors(&defaults, &limits),
-            Err(crate::stock::Floor { limit: name, configured: 20, needed: 21, setting: Setting::Rules })
+            Err(crate::stock::Floor {
+                limit: name,
+                configured: TOO_FEW_EXECUTORS,
+                needed: STOCK_EXECUTORS,
+                setting: Setting::Rules
+            })
         );
     }
 }
@@ -2570,6 +2627,7 @@ fn stock_setting_names_and_template_display_words_are_distinct() {
         (14, b"triager"),
         (15, b"prover"),
         (16, b"porter"),
+        (17, b"pair"),
     ];
     assert_eq!(defaults.charters.len(), charters.len());
     for (number, name) in charters {

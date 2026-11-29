@@ -2,7 +2,7 @@
 //! answers slowly or badly, tools that fail, openers that abandon, cancel
 //! and close twice; and sessions opened at random, with budgets of every
 //! size, some too large and some spent before they start
-//! (smith/docs/design/domain/session.md, 10).
+//! (smith/docs/design/domain/session-world.md).
 
 use skein_fake_llm_domain::Config;
 use skein_lib::{Duration, Rng, Time};

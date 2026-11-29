@@ -8,13 +8,13 @@ use crate::{
         table::{
             Keyed, Kind,
             Occurs::{Optional, Required},
-            Tool, flag, switch,
+            Tool, flag, positional, switch,
         },
     },
     root::Limits,
 };
 use alloc::{boxed::Box, collections::BTreeMap};
-use jig_client::{Ask, Client, Event, Key, Outcome, Told, contract as c};
+use jig_client::{Ask, Client, Event, Handle, Key, Outcome, Readable, Readout, Told, contract as c};
 use skein_lib::{Env, Queue};
 use temper_client_domain_forge::{forge, owner::Owner};
 use temper_client_protocol_wire::v1::Record;
@@ -40,28 +40,72 @@ pub const ROW: Tool = Tool {
     area: 6,
     notes: b"Give --branch, --title, and either --budget or --as-allowed.\n--repository is OWNER/NAME. --at is sent lowercase.\nA replay under the same key answers the first. A change that fails later\nwas opened: read it with change show TASK.\n",
 };
+pub const LAND: Tool = Tool {
+    name: b"task land",
+    line: b"Land an offer of your copy",
+    prints: b"`landing: task C`, the change opened or updated from the offer; a refusal names why it did not land",
+    result: b"offer_landing",
+    forms: &[&[
+        positional(b"task", b"TASK", Kind::NumberRange { min: 1, max: u64::MAX }, Required, b"The copy holder"),
+        positional(
+            b"offer",
+            b"OFFER",
+            Kind::NumberRange { min: 1, max: 4_294_967_295 },
+            Required,
+            b"The offer's number",
+        ),
+        flag(b"budget", b"AMOUNT", Kind::Amount, Optional, b"A separate budget for the change; or --as-allowed"),
+        switch(b"as-allowed", b"Take what your role allows instead of a named budget"),
+    ]],
+    keyed: Keyed::Required,
+    area: 6,
+    notes: b"Give either --budget or --as-allowed. A replay under the same key answers the first.\n",
+};
+
+#[derive(Debug)]
+enum Opening {
+    Open(w::OpenChange),
+    Land(w::LandOffer),
+}
+impl Opening {
+    fn project(&self) -> u32 {
+        match self {
+            Self::Open(value) => value.project,
+            Self::Land(value) => value.project,
+        }
+    }
+    fn tool(&self) -> &'static Tool {
+        match self {
+            Self::Open(_) => &ROW,
+            Self::Land(_) => &LAND,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct Opens {
     waiting: BTreeMap<u32, Called>,
+    reading: BTreeMap<Handle, Called>,
     pending: BTreeMap<Key, Pending>,
     pub(crate) json: bool,
 }
 #[derive(Debug)]
 struct Pending {
-    request: w::OpenChange,
+    request: Opening,
     project: Option<Box<[u8]>>,
     called: Option<Called>,
 }
 impl Opens {
     pub(crate) fn new() -> Self {
-        Self { waiting: BTreeMap::new(), pending: BTreeMap::new(), json: false }
+        Self { waiting: BTreeMap::new(), reading: BTreeMap::new(), pending: BTreeMap::new(), json: false }
     }
     pub(crate) fn calls(&self) -> usize {
-        self.waiting.len().checked_add(self.pending.len()).expect("bounded calls")
+        self.waiting.len().saturating_add(self.reading.len()).saturating_add(self.pending.len())
     }
 }
 pub(crate) fn owns(call: &Call) -> bool {
-    crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool").name == ROW.name
+    let name = crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool").name;
+    name == ROW.name || name == LAND.name
 }
 fn text(call: &Call, at: usize) -> Option<&[u8]> {
     match value(call, at) {
@@ -152,6 +196,15 @@ pub(crate) fn call(state: &mut Opens, client: &Client, env: &Env<Limits>, called
         fail(called, b"invalid change open call", out);
         return;
     }
+    if landing(&called.call) {
+        if value(&called.call, 2).is_some() == value(&called.call, 3).is_some() {
+            fail(called, b"task land needs either --budget AMOUNT or --as-allowed", out);
+        } else {
+            state.waiting.insert(called.call_number, called);
+            ready(state, client, env, out);
+        }
+        return;
+    }
     if value(&called.call, 2).is_none()
         || value(&called.call, 5).is_none()
         || (value(&called.call, 7).is_none() && value(&called.call, 8).is_none())
@@ -175,11 +228,19 @@ fn lowercase(bytes: Option<&[u8]>) -> Option<Box<[u8]>> {
     bytes.make_ascii_lowercase();
     Some(bytes)
 }
-fn ask(request: &w::OpenChange, limits: &Limits) -> Option<Ask> {
+fn landing(call: &Call) -> bool {
+    crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool").name == LAND.name
+}
+fn ask(request: &Opening, limits: &Limits) -> Option<Ask> {
     let bounds = forge::wire_limits(&limits.domain.forge)?;
-    let record = w::Requesting { request: w::Request::OpenChange(request.clone()) };
+    let record = w::Requesting {
+        request: match request {
+            Opening::Open(value) => w::Request::OpenChange(value.clone()),
+            Opening::Land(value) => w::Request::LandOffer(value.clone()),
+        },
+    };
     Some(Ask::Family {
-        scope: c::Scope::Project(request.project),
+        scope: c::Scope::Project(request.project()),
         record: jig_client::Family {
             family: wire::FORGE,
             version: wire::CLIENT_VERSION,
@@ -191,43 +252,68 @@ pub(crate) fn ready(state: &mut Opens, client: &Client, env: &Env<Limits>, out: 
     let Some(me) = crate::forge::me(client) else { return };
     for _ in 0..state.waiting.len() {
         let Some((_, called)) = state.waiting.pop_first() else { break };
+        if landing(&called.call) {
+            if let [project] = me.projects.as_slice() {
+                send(state, client, env, called, project.project, out);
+            } else {
+                let task = number(&called.call, 0).expect("copy holder");
+                let handle = Handle { asker: Owner::Forge.asker(), number: (u64::from(called.call_number) << 32) | 1 };
+                state.reading.insert(handle, called);
+                out.push(Out::Client { event: Event::Read { handle, read: Readable::Jig(c::Read::Task { task }) } });
+            }
+            continue;
+        }
         let Some(project) = jig::runner::reads::project(&called.call, me) else {
             fail(called, b"unknown project", out);
             continue;
         };
-        let call = &called.call;
-        let repository = match text(call, 1) {
-            Some(bytes) => repository(bytes),
-            None => None,
-        };
-        let budget = match number(call, 7) {
-            Some(amount) => w::OpenBudget::Amount(w::OpenAmount { amount }),
-            None => w::OpenBudget::AsAllowed,
-        };
-        let request = w::OpenChange {
+        send(state, client, env, called, project, out);
+    }
+}
+fn budget(call: &Call, at: usize) -> w::OpenBudget {
+    match number(call, at) {
+        Some(amount) => w::OpenBudget::Amount(w::OpenAmount { amount }),
+        None => w::OpenBudget::AsAllowed,
+    }
+}
+fn send(state: &mut Opens, client: &Client, env: &Env<Limits>, called: Called, project: u32, out: &mut Queue<Out>) {
+    let call = &called.call;
+    let request = if landing(call) {
+        Opening::Land(w::LandOffer {
             project,
-            repository,
+            task: number(call, 0).expect("copy holder"),
+            offer: u32::try_from(number(call, 1).expect("offer number")).expect("bounded offer number"),
+            budget: budget(call, 2),
+        })
+    } else {
+        Opening::Open(w::OpenChange {
+            project,
+            repository: match text(call, 1) {
+                Some(bytes) => repository(bytes),
+                None => None,
+            },
             branch: text(call, 2).expect("required branch").into(),
             at: lowercase(text(call, 3)),
             into: owned(text(call, 4)),
             title: text(call, 5).expect("required title").into(),
             body: owned(text(call, 6)),
-            budget,
-        };
-        let Some(sent) = ask(&request, &env.limits) else {
-            fail(called, b"change open past the forge's bounds", out);
-            continue;
-        };
-        let project = match value(call, 0) {
-            Some(Value::Project(Project::Name(name))) => Some(name.clone()),
-            _ => None,
-        };
-        let key = jig::key::local(Owner::Forge.asker(), called.call_number);
-        assert!(client.pending(key).is_none(), "unique call number");
-        let name = Some(crate::key::engine(call.key.as_ref().expect("change open requires key")));
-        state.pending.insert(key, Pending { request, project, called: Some(called) });
-        out.push(Out::Client { event: Event::Send { key, name, request: sent } });
-    }
+            budget: budget(call, 7),
+        })
+    };
+    let Some(sent) = ask(&request, &env.limits) else {
+        let why = skein_lib::bytes::concat(&[request.tool().name, b" past the forge's bounds"]);
+        fail(called, &why, out);
+        return;
+    };
+    let project = match value(call, 0) {
+        Some(Value::Project(Project::Name(name))) => Some(name.clone()),
+        _ => None,
+    };
+    let key = jig::key::local(Owner::Forge.asker(), called.call_number);
+    assert!(client.pending(key).is_none(), "unique call number");
+    let name = Some(crate::key::engine(call.key.as_ref().expect("opening requires key")));
+    state.pending.insert(key, Pending { request, project, called: Some(called) });
+    out.push(Out::Client { event: Event::Send { key, name, request: sent } });
 }
 pub(crate) fn told(state: &mut Opens, client: &Client, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) {
     match told {
@@ -238,7 +324,13 @@ pub(crate) fn told(state: &mut Opens, client: &Client, env: &Env<Limits>, told: 
             }
             let bounds = forge::wire_limits(&env.limits.domain.forge).expect("checked limits");
             let Some(request) = wire::decode_requesting(&record.bytes, &bounds) else { return };
-            let w::Request::OpenChange(request) = request.request else { return };
+            let request = if let w::Request::OpenChange(request) = request.request {
+                Opening::Open(request)
+            } else if let w::Request::LandOffer(request) = request.request {
+                Opening::Land(request)
+            } else {
+                return;
+            };
             state.pending.insert(*key, Pending { request, project: None, called: None });
         }
         Told::Answered { key, outcome } => {
@@ -253,11 +345,35 @@ pub(crate) fn told(state: &mut Opens, client: &Client, env: &Env<Limits>, told: 
                 None => out.push(Out::Kept { line: if printed.status == 0 { printed.stdout } else { printed.stderr } }),
             }
         }
+        Told::Page { handle, page } => {
+            let Some(called) = state.reading.remove(handle) else { return };
+            let project = if let Readout::Jig(c::ReadResult::Value(document)) = page {
+                match render::read_task(document) {
+                    Some((task, _)) => Some(task.project),
+                    None => None,
+                }
+            } else {
+                None
+            };
+            if let Some(project) = project {
+                send(state, client, env, called, project, out);
+            } else {
+                let mut measure = Text::measure();
+                let task = number(&called.call, 0).expect("copy holder");
+                let reason = w::LandRefused { task, offer: 0, reason: w::LandRefusal::NoCopy };
+                land_words(&reason, &mut measure);
+                let mut text = Text::writing_exact(measure);
+                land_words(&reason, &mut text);
+                out.push(Out::Printed {
+                    number: called.number,
+                    printed: render::failure(&text.finish(), called.json, 2),
+                });
+            }
+        }
         Told::Changed { .. }
         | Told::Ended { .. }
         | Told::Pending { .. }
         | Told::Text { .. }
-        | Told::Page { .. }
         | Told::Link { .. }
         | Told::Dropped { .. } => {}
     }
@@ -268,14 +384,14 @@ fn project_name<'a>(p: &'a Pending, client: &'a Client) -> &'a [u8] {
     }
     if let Some(me) = crate::forge::me(client) {
         for project in &me.projects {
-            if project.project == p.request.project {
+            if project.project == p.request.project() {
                 return project.name.bytes();
             }
         }
     }
     b"(no longer offered)"
 }
-fn refusal(p: &Pending, project: &[u8], why: &w::OpenRefusal, out: &mut Text) {
+fn refusal(open: &w::OpenChange, project: &[u8], why: &w::OpenRefusal, out: &mut Text) {
     match why {
         w::OpenRefusal::Several(rows) => {
             out.put(b"project ");
@@ -295,7 +411,7 @@ fn refusal(p: &Pending, project: &[u8], why: &w::OpenRefusal, out: &mut Text) {
             out.put(b" has no repository a change lands into");
         }
         w::OpenRefusal::NotARepository => {
-            if let Some(repository) = &p.request.repository {
+            if let Some(repository) = &open.repository {
                 out.put(&repository.owner);
                 out.put(b"/");
                 out.put(&repository.name);
@@ -304,7 +420,7 @@ fn refusal(p: &Pending, project: &[u8], why: &w::OpenRefusal, out: &mut Text) {
             out.put(project);
         }
         w::OpenRefusal::UnderPrefix(row) => {
-            out.put(p.request.into.as_deref().unwrap_or(&p.request.branch));
+            out.put(open.into.as_deref().unwrap_or(&open.branch));
             out.put(b" is under ");
             out.put(&row.owner);
             out.put(b"/");
@@ -313,11 +429,15 @@ fn refusal(p: &Pending, project: &[u8], why: &w::OpenRefusal, out: &mut Text) {
             out.put(&row.prefix);
             out.put(b": a change lands into one of its landing branches");
         }
+        w::OpenRefusal::CopyRef(row) => {
+            out.put(&row.branch);
+            out.put(b" is a copy ref and cannot be used as a change source");
+        }
         w::OpenRefusal::NamePast(row) => {
-            let branch = if u64::try_from(p.request.branch.len()).expect("bounded branch") > u64::from(row.bound) {
-                &p.request.branch
+            let branch = if u64::try_from(open.branch.len()).expect("bounded branch") > u64::from(row.bound) {
+                &open.branch
             } else {
-                p.request.into.as_deref().unwrap_or(&p.request.branch)
+                open.into.as_deref().unwrap_or(&open.branch)
             };
             out.put(branch);
             out.put(b" is past the forge's ");
@@ -326,27 +446,31 @@ fn refusal(p: &Pending, project: &[u8], why: &w::OpenRefusal, out: &mut Text) {
         }
     }
 }
-fn refused(p: &Pending, client: &Client, why: &w::OpenRefusal, json: bool) -> jig::Printed {
+fn refused(p: &Pending, open: &w::OpenChange, client: &Client, why: &w::OpenRefusal, json: bool) -> jig::Printed {
     let project = project_name(p, client);
     let mut measure = Text::measure();
     measure.put(b"temper ctl: change open: ");
-    refusal(p, project, why, &mut measure);
+    refusal(open, project, why, &mut measure);
     let mut out = Text::writing_exact(measure);
     out.put(b"temper ctl: change open: ");
-    refusal(p, project, why, &mut out);
+    refusal(open, project, why, &mut out);
     render::failure(&out.finish(), json, 2)
 }
-fn core_refused(why: &c::Refusal, json: bool, limits: &Limits) -> jig::Printed {
+fn core_refused(tool: &Tool, why: &c::Refusal, json: bool, limits: &Limits) -> jig::Printed {
     let book = render::document::phrasebook(limits.tools.text);
     let mut measure = Text::measure();
-    measure.put(b"temper ctl: change open: ");
+    measure.put(b"temper ctl: ");
+    measure.put(tool.name);
+    measure.put(b": ");
     render::acts::refusal(why, &book, &mut measure);
     let mut out = Text::writing_exact(measure);
-    out.put(b"temper ctl: change open: ");
+    out.put(b"temper ctl: ");
+    out.put(tool.name);
+    out.put(b": ");
     render::acts::refusal(why, &book, &mut out);
     render::failure(&out.finish(), json, 2)
 }
-fn opened(task: u64, json: bool, limits: &Limits) -> jig::Printed {
+fn opened(task: u64, prefix: &[u8], json: bool, limits: &Limits) -> jig::Printed {
     let bytes = if json {
         let bounds = skein_json::writer::Limits { depth: 1, length: limits.tools.text };
         let mut measure = skein_json::writer::Encoder::measure(&bounds);
@@ -357,11 +481,11 @@ fn opened(task: u64, json: bool, limits: &Limits) -> jig::Printed {
         render::outcome::newline(&out.finish())
     } else {
         let mut measure = Text::measure();
-        measure.put(b"task ");
+        measure.put(prefix);
         measure.number(task);
         measure.put(b"\n");
         let mut out = Text::writing_exact(measure);
-        out.put(b"task ");
+        out.put(prefix);
         out.number(task);
         out.put(b"\n");
         out.finish()
@@ -376,8 +500,9 @@ fn opened_json(task: u64, out: &mut skein_json::writer::Encoder) {
 }
 fn print(p: &Pending, client: &Client, outcome: &Outcome, json: bool, limits: &Limits) -> jig::Printed {
     let request = ask(&p.request, limits).expect("validated request");
-    let mut operation = render::outcome::Operation::for_call(&request, &ROW);
-    operation.word = ROW.name;
+    let tool = p.request.tool();
+    let mut operation = render::outcome::Operation::for_call(&request, tool);
+    operation.word = tool.name;
     if let Outcome::Answered(jig_client::Answered::Family(record)) = outcome {
         if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
             return render::failure(b"change open answer decoding failed", json, 1);
@@ -390,16 +515,25 @@ fn print(p: &Pending, client: &Client, outcome: &Outcome, json: bool, limits: &L
         if !reader.is_empty() {
             return render::failure(b"change open answer decoding failed", json, 1);
         }
-        if let w::Outcome::Opened(row) = &answer.outcome {
-            return opened(row.task, json, limits);
-        }
-        if let w::Outcome::OpenRefused(why) = &answer.outcome {
-            return refused(p, client, &why.reason, json);
+        match (&p.request, &answer.outcome) {
+            (Opening::Open(_), w::Outcome::Opened(row)) => return opened(row.task, b"task ", json, limits),
+            (Opening::Open(open), w::Outcome::OpenRefused(why)) => return refused(p, open, client, &why.reason, json),
+            (Opening::Land(_), w::Outcome::OfferLanding(row)) => {
+                return opened(row.task, b"landing: task ", json, limits);
+            }
+            (Opening::Land(_), w::Outcome::LandRefused(why)) => {
+                let mut measure = Text::measure();
+                land_words(why, &mut measure);
+                let mut text = Text::writing_exact(measure);
+                land_words(why, &mut text);
+                return render::failure(&text.finish(), json, 2);
+            }
+            _ => {}
         }
         if let Some(forge::Answer::CoreRefused(why)) =
             forge::answer(&limits.domain, &jig_client::Answered::Family(record.clone()))
         {
-            return core_refused(&why, json, limits);
+            return core_refused(tool, &why, json, limits);
         }
         if let w::Outcome::Unknown = &answer.outcome {
             return render::outcome::print(
@@ -414,7 +548,57 @@ fn print(p: &Pending, client: &Client, outcome: &Outcome, json: bool, limits: &L
         return render::failure(b"unexpected change open answer", json, 1);
     }
     if let Outcome::Answered(jig_client::Answered::Jig(c::Answer::Refused { refusal, .. })) = outcome {
-        return core_refused(refusal, json, limits);
+        return core_refused(tool, refusal, json, limits);
     }
     render::outcome::print(&operation, outcome, json, None, &limits.tools, crate::root::DIAGNOSTIC_PREFIX)
+}
+
+fn named_number(out: &mut Text, name: &[u8], number: u64) {
+    out.put(name);
+    out.number(number);
+}
+
+fn land_words(why: &w::LandRefused, out: &mut Text) {
+    let offer = u64::from(why.offer);
+    match &why.reason {
+        w::LandRefusal::NoCopy => {
+            named_number(out, b"task ", why.task);
+            out.put(b" holds no copy");
+        }
+        w::LandRefusal::Ended => {
+            named_number(out, b"task ", why.task);
+            out.put(b" has ended");
+        }
+        w::LandRefusal::NotRequester(value) => {
+            named_number(out, b"only person ", value.person);
+            named_number(out, b" lands task ", why.task);
+            out.put(b"'s offers");
+        }
+        w::LandRefusal::NoOffer => {
+            named_number(out, b"task ", why.task);
+            named_number(out, b" has made no offer ", offer);
+        }
+        w::LandRefusal::Superseded(value) => {
+            named_number(out, b"offer ", offer);
+            named_number(out, b" is superseded by offer ", u64::from(value.newest));
+        }
+        w::LandRefusal::Retired => {
+            named_number(out, b"offer ", offer);
+            out.put(b" is retired: its base moved");
+        }
+        w::LandRefusal::Landed => {
+            named_number(out, b"offer ", offer);
+            out.put(b" has landed");
+        }
+        w::LandRefusal::HeadMoved(value) => {
+            named_number(out, b"offer ", offer);
+            named_number(out, b" is superseded: change ", value.change);
+            out.put(b" moved");
+        }
+        w::LandRefusal::Busy(value) => {
+            named_number(out, b"task ", why.task);
+            named_number(out, b"'s change ", value.change);
+            out.put(b" is still landing");
+        }
+    }
 }

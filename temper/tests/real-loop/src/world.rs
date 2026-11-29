@@ -20,6 +20,19 @@ impl Proc {
     pub(crate) fn new(kind: Kind) -> Self {
         Self { kind, diagnostics: diagnostics::Operations::default() }
     }
+    fn take_adopted(&mut self, into: &mut std::collections::BTreeSet<skein_io::kernel::Fd>) {
+        match &mut self.kind {
+            Kind::Service(host) => into.extend(host.adopted.drain(..)),
+            Kind::Agent(agent) => into.extend(agent.adopted.take()),
+            Kind::Llm(_)
+            | Kind::Forge(_)
+            | Kind::Issuer(_)
+            | Kind::Caller(_)
+            | Kind::Ctl(_)
+            | Kind::Terminal(_)
+            | Kind::Git(_) => {}
+        }
+    }
     pub(crate) fn observed_engine(&self) -> Option<(u64, &jig_domain_tasks::Domain, &diagnostics::Operations)> {
         let Kind::Service(host) = &self.kind else { return None };
         let engine = host.service.as_ref()?.engine_domain()?;
@@ -219,6 +232,17 @@ fn run_with_agent(
     sign_in: bool,
     agent: agent::Factory,
 ) -> CheckedOutcome<Proc> {
+    teardown::completed(teardown::isolated(|| try_run_with_agent(scratch, recipe, steps, direct_key, sign_in, agent)))
+}
+
+fn try_run_with_agent(
+    scratch: &skein_scratch::Scratch,
+    recipe: impl FnOnce() -> llm::Recipe,
+    steps: impl FnOnce() -> Vec<crate::calls::Step>,
+    direct_key: bool,
+    sign_in: bool,
+    agent: agent::Factory,
+) -> Result<CheckedOutcome<Proc>, String> {
     warm_runtime();
     let patience = crate::PATIENCE;
     // As the browser tier does, reserve a kernel port before the immutable
@@ -227,7 +251,7 @@ fn run_with_agent(
         sign_in.then(|| std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("issuer port"));
     let issuer = reservation.as_ref().map(|listener| listener.local_addr().expect("issuer address"));
     let mut world = World::new_controlled_checked(|controls| Judge {
-        checks: diagnostics::Judge::new(crate::patience::Patience::new(patience)),
+        checks: diagnostics::Judge::new(crate::patience::Patience::in_world(patience, controls.clone())),
         controls,
         workers: Vec::new(),
         lifecycle: Lifecycle::default(),
@@ -239,6 +263,7 @@ fn run_with_agent(
         llm_history: LlmHistory::default(),
         children: Children::default(),
     });
+    world.require_hosted(Proc::take_adopted);
     world.spawn(|| {
         Proc::new(Kind::Llm(Box::new(Llm {
             pending_streak: crate::patience::PendingStreak::default(),
@@ -270,7 +295,7 @@ fn run_with_agent(
             Proc::new(Kind::Issuer(Box::new(peer)))
         });
     }
-    world.run(&skein_shell::Clock::new(), patience)
+    world.try_run(&skein_shell::Clock::new(), patience)
 }
 type Rules = fn() -> Box<[Box<[skein_fake_llm_domain::api::Rule]>]>;
 type Scripts = fn(std::net::SocketAddr) -> Box<[skein_fake_llm_domain::api::Script]>;
@@ -350,11 +375,20 @@ pub(crate) fn run_forge(
     scripts: Scripts,
     steps: impl FnOnce() -> Vec<crate::calls::Step>,
 ) -> skein_world::real::Outcome<Proc> {
+    teardown::completed(teardown::isolated(|| try_run_forge(scratch, fixture, scripts, steps)))
+}
+
+fn try_run_forge(
+    scratch: &skein_scratch::Scratch,
+    fixture: forge::Fixture,
+    scripts: Scripts,
+    steps: impl FnOnce() -> Vec<crate::calls::Step>,
+) -> Result<skein_world::real::Outcome<Proc>, String> {
     warm_runtime();
     let patience = crate::PATIENCE;
     let state = std::rc::Rc::new(std::cell::RefCell::new(None));
     let mut world = World::new_controlled(|controls| Judge {
-        checks: diagnostics::Judge::new(crate::patience::Patience::new(patience)),
+        checks: diagnostics::Judge::new(crate::patience::Patience::in_world(patience, controls.clone())),
         controls,
         workers: Vec::new(),
         lifecycle: Lifecycle::default(),
@@ -366,6 +400,7 @@ pub(crate) fn run_forge(
         llm_history: LlmHistory::default(),
         children: Children::default(),
     });
+    world.require_hosted(Proc::take_adopted);
     world.spawn(|| {
         Proc::new(Kind::Llm(Box::new(Llm {
             pending_streak: crate::patience::PendingStreak::default(),
@@ -397,9 +432,7 @@ pub(crate) fn run_forge(
     let mut git = crate::git::program();
     git.instances = agents;
     world.host_roots(git, crate::git::roots);
-    let outcome = world.run(&skein_shell::Clock::new(), patience);
-    crate::git::share(None);
-    outcome
+    run_with_forge(world, &state)
 }
 fn host<R: Referee<Proc>>(
     world: &mut World<Proc, R>,
@@ -410,12 +443,14 @@ fn host<R: Referee<Proc>>(
     agent: agent::Factory,
 ) {
     let root = skein_shell::open_root(path).expect("caller launch root");
+    let controls = world.controls();
     world.spawn_with_fds(vec![root], || {
-        Proc::new(Kind::Caller(Box::new(if direct_key {
+        let caller = if direct_key {
             Caller::new(steps(), path.into(), root)
         } else {
             Caller::provisioned(steps(), path.into(), root)
-        })))
+        };
+        Proc::new(Kind::Caller(Box::new(caller.in_world(controls))))
     });
     let limits = temper_client_shell_cli::limits::native();
     world.host_roots(
@@ -917,6 +952,9 @@ impl Referee<Proc> for Judge {
     fn overdue(&self, _now: Time) -> Option<String> {
         self.checks.overdue(self.failure.as_ref())
     }
+    fn starved(&mut self) -> Option<skein_world::Starved> {
+        self.checks.patience.take_starved()
+    }
     fn passed(&self) -> bool {
         self.lifecycle.passed(self.failure.is_some() || self.checks.finding.is_some())
     }
@@ -985,9 +1023,24 @@ pub(crate) fn run_cluster_forge(
     rules: Rules,
     steps: impl FnOnce() -> Vec<crate::calls::Step>,
 ) -> skein_world::real::Outcome<Proc> {
+    teardown::completed(teardown::isolated(|| {
+        try_run_cluster_forge(workers, late, scratch, fixture, scripts, rules, steps)
+    }))
+}
+
+fn try_run_cluster_forge(
+    workers: &[&'static str],
+    late: &[&str],
+    scratch: &[skein_scratch::Scratch],
+    fixture: forge::Fixture,
+    scripts: Scripts,
+    rules: Rules,
+    steps: impl FnOnce() -> Vec<crate::calls::Step>,
+) -> Result<skein_world::real::Outcome<Proc>, String> {
     let patience = crate::PATIENCE;
     let state = std::rc::Rc::new(std::cell::RefCell::new(None));
     let mut world = World::new_controlled(|controls| cluster_judge(controls, workers, Some(state.clone()), patience));
+    world.require_hosted(Proc::take_adopted);
     cluster_roots(
         &mut world,
         workers,
@@ -1003,7 +1056,15 @@ pub(crate) fn run_cluster_forge(
         *state.borrow_mut() = Some(forge);
         Proc::new(Kind::Forge(Box::new(ForgePeer::new(peer))))
     });
-    world.run(&skein_shell::Clock::new(), patience)
+    run_with_forge(world, &state)
+}
+
+fn run_with_forge(
+    world: World<Proc, Judge>,
+    state: &std::cell::RefCell<Option<forge::State>>,
+) -> Result<skein_world::real::Outcome<Proc>, String> {
+    let transport = state.borrow().as_ref().ok_or("spawned forge")?.transport.clone();
+    crate::git::with_transport(transport, || world.try_run(&skein_shell::Clock::new(), crate::PATIENCE))
 }
 
 #[must_use]
@@ -1015,7 +1076,7 @@ pub fn cluster_judge(
 ) -> Judge {
     warm_runtime();
     Judge {
-        checks: diagnostics::Judge::new(crate::patience::Patience::new(patience)),
+        checks: diagnostics::Judge::new(crate::patience::Patience::in_world(patience, controls.clone())),
         controls,
         workers: workers.to_vec(),
         lifecycle: Lifecycle::default(),

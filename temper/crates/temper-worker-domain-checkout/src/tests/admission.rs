@@ -15,7 +15,15 @@ fn missing_branch() -> Done {
 }
 
 fn ask(hold: Token, branch: &[u8], expected: Option<Commit>, head: Commit) -> Request {
-    Request::AdmitPush { client: CLIENT, hold, repository: 0, branch: bytes(branch), expected, commit: head }
+    Request::AdmitPush {
+        admission: crate::Admission::Ordinary,
+        client: CLIENT,
+        hold,
+        repository: 0,
+        branch: bytes(branch),
+        expected,
+        commit: head,
+    }
 }
 
 #[test]
@@ -42,6 +50,7 @@ fn delivery_and_both_saves_wait_and_use_the_fresh_tip_as_their_lease() {
             let op = io(h.one(Event::PushAdmission { hold, answer: Ok(()) }), hold);
             let leased = match expected {
                 Some(_) => Op::Push {
+                    rewind: false,
                     at,
                     remote: remote(b"a"),
                     commit: head,

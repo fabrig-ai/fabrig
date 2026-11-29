@@ -83,7 +83,7 @@ fn yielded_working(
     env: &Env<Limits>,
     out: &mut Queue<Request>,
 ) -> State {
-    let replied = match run.charter.mode {
+    let replied = match run.charter.reply_mode() {
         Mode::Finite => false,
         Mode::Open => match stop {
             Stop::EndTurn => !text.is_empty(),
@@ -143,8 +143,9 @@ fn yielded_finishing(
     match final_remaining(run, env.now) {
         Ok(()) if run.inbox.has_queued() => continue_messages(run, reply_to, main, peer, &env.limits, out),
         Ok(()) => {
-            let note = match run.charter.mode {
+            let note = match run.charter.reply_mode() {
                 Mode::Finite => prompt::finish_now(),
+                Mode::Open if run.charter.conversation => prompt::last_conversation_reply(),
                 Mode::Open => prompt::last_reply(),
             };
             say(reply_to, main, peer, note, out)

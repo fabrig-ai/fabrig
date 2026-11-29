@@ -24,6 +24,7 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   | 10, a trial's | answers one word, so that a new model is known to run |
   | 11, Ask temper's | explains how work runs here, and proposes changes to it |
   | 12, the drafter's | writes a draft with you, one question at a time, and starts nothing |
+  | 17, a pair's | works with you in a copy of its own, and offers what it delivers for you to land |
 
   A charter a deployment adds has none, so Roles says it by its
   instructions' first sentence.
@@ -113,6 +114,17 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   stock's standing roles, take charter 13's policy, its models, hosts,
   run and tools, so that they differ by their instructions alone; the
   rules' and policy 1's delegation reach them as they reach charter 13.
+- **Charter 17, a pair's** (`../../domain/copies/README.md`, 4), named
+  `pair`, takes charter 2's models, hosts and tools, its `shell`
+  included, wherever they are read, so that a deployment sets them on
+  the implementer alone and a pair holds nothing an implementer doesn't:
+  its host families charter 2's, 514, read and message; smith's
+  `deliver` and `save`, `modify`, and `shell` where charter 2 has it.
+  Its own are its instructions (`../../domain/copies/README.md`, 4), a
+  waiting time of none, so that each reply parks at once, a run that
+  resumes, and jig's default wake policy, which wakes it on its person's
+  words. A deployment that sets one of charter 2's members on charter 17
+  sets it there, as on any charter.
 
 ## 4. Ask temper and its template
 

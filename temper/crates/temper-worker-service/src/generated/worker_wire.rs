@@ -53,6 +53,29 @@ pub fn start_to_domain(record: temper_protocol_worker_wire::v1::Start) -> temper
                 }
             }
         },
+        temper_protocol_worker_wire::v1::Start::Replay(held) => {
+            let temper_protocol_worker_wire::v1::Replay { branch: field_000000, from: field_000001, onto: field_000002 } = held;
+            temper_worker_domain::wire::Start::Replay {
+                branch: field_000000,
+                from: field_000001,
+                onto: field_000002
+            }
+        },
+    }
+}
+
+#[must_use]
+pub fn target_to_domain(record: temper_protocol_worker_wire::v1::Target) -> temper_worker_domain::wire::Target {
+    let temper_protocol_worker_wire::v1::Target { branch: field_000000, expected: field_000001 } = record;
+    temper_worker_domain::wire::Target {
+        branch: field_000000,
+        expected: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
@@ -60,7 +83,7 @@ pub fn start_to_domain(record: temper_protocol_worker_wire::v1::Start) -> temper
 pub fn access_to_domain(record: temper_protocol_worker_wire::v1::Access) -> temper_worker_domain::wire::Access {
     match record {
         temper_protocol_worker_wire::v1::Access::Writable(held) => {
-            let temper_protocol_worker_wire::v1::Writable { push: field_000000, expected: field_000001, landing: field_000002, delivered: field_000003, pin: field_000004 } = held;
+            let temper_protocol_worker_wire::v1::Writable { push: field_000000, expected: field_000001, landing: field_000002, delivered: field_000003, pin: field_000004, offer: field_000005 } = held;
             temper_worker_domain::wire::Access::Writable {
                 push: field_000000,
                 expected: match field_000001 {
@@ -87,6 +110,13 @@ pub fn access_to_domain(record: temper_protocol_worker_wire::v1::Access) -> temp
                 pin: match field_000004 {
                     Some(item) => {
                         let converted = item;
+                        Some(converted)
+                    }
+                    None => None,
+                },
+                offer: match field_000005 {
+                    Some(item) => {
+                        let converted = target_to_domain(item);
                         Some(converted)
                     }
                     None => None,
@@ -258,6 +288,25 @@ pub fn check_results_to_record(value: &temper_worker_domain::wire::CheckResults)
     })
 }
 
+#[must_use]
+pub fn finish_hook_to_record(value: &temper_worker_domain::wire::FinishHook) -> temper_protocol_worker_wire::v1::FinishHook {
+    match value {
+        temper_worker_domain::wire::FinishHook::Same => temper_protocol_worker_wire::v1::FinishHook::Same,
+        temper_worker_domain::wire::FinishHook::Other => temper_protocol_worker_wire::v1::FinishHook::Other,
+        temper_worker_domain::wire::FinishHook::None => temper_protocol_worker_wire::v1::FinishHook::None,
+    }
+}
+
+#[must_use]
+pub fn offer_facts_to_record(value: &temper_worker_domain::wire::OfferFacts) -> temper_protocol_worker_wire::v1::OfferFacts {
+    let temper_worker_domain::wire::OfferFacts { title: field_000000, body: field_000001, finish: field_000002 } = value;
+    temper_protocol_worker_wire::v1::OfferFacts {
+        title: crate::translate::offer_title_to_record(field_000000),
+        body: crate::translate::offer_body_to_record(field_000001),
+        finish: finish_hook_to_record(field_000002)
+    }
+}
+
 pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_protocol_worker_wire::v1::Ask, temper_protocol_worker_wire::v1::Problem> {
     Ok(match value {
         temper_worker_domain::wire::Ask::Reds => temper_protocol_worker_wire::v1::Ask::Reds,
@@ -265,7 +314,7 @@ pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_p
         temper_worker_domain::wire::Ask::Landed { head: field_000000 } => temper_protocol_worker_wire::v1::Ask::Landed(temper_protocol_worker_wire::v1::Head {
             head: *field_000000
         }),
-        temper_worker_domain::wire::Ask::Admit { tag: field_000000, branch: field_000001, expected: field_000002, commit: field_000003 } => temper_protocol_worker_wire::v1::Ask::Admit(temper_protocol_worker_wire::v1::Admit {
+        temper_worker_domain::wire::Ask::Admit { tag: field_000000, branch: field_000001, expected: field_000002, commit: field_000003, offer: field_000004, rewind: field_000005 } => temper_protocol_worker_wire::v1::Ask::Admit(temper_protocol_worker_wire::v1::Admit {
             tag: *field_000000,
             branch: field_000001.clone(),
             expected: match field_000002 {
@@ -275,7 +324,15 @@ pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_p
                 }
                 None => None,
             },
-            commit: *field_000003
+            commit: *field_000003,
+            offer: match field_000004 {
+                Some(item) => {
+                    let converted = offer_facts_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            },
+            rewind: *field_000005
         }),
     })
 }

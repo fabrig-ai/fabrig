@@ -721,7 +721,20 @@ impl Referee {
         }
 
         if matches!(self.story, crate::stories::Story::Facts) && self.injected {
-            self.views.borrow_mut().reply.act(procs, &self.store.borrow())?;
+            let mut views = self.views.borrow_mut();
+            let committed = views.reply.committed;
+            views.reply.act(procs, &self.store.borrow())?;
+            if !committed && views.reply.committed {
+                // Continue the conversation after the reply, while its activation is listening.
+                self.party.extend(Box::new([parties::Act::Request {
+                    key: [2; 16],
+                    ask: parties::Ask::Say {
+                        task: parties::Task::Last,
+                        words: b"Please finish now".as_slice().into(),
+                        release: None,
+                    },
+                }]));
+            }
         }
 
         if let crate::stories::Story::Resume(point) = self.story {

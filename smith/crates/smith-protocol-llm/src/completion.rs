@@ -228,6 +228,7 @@ fn decode(name: &[u8], input: &[u8], context: &Context, held: u64) -> Result<llm
             | llm::Served::Deliver
             | llm::Served::Finish
             | llm::Served::SubAgent
+            | llm::Served::InspectAgent
             | llm::Served::Wait => {}
         }
     }

@@ -220,7 +220,7 @@ pub struct World {
     account_generation: Option<u64>,
     account_read: Option<jig_domain_core::reads::Answer>,
     creating: jig_test_profile::fixtures::Creating,
-    chat_ending: tasks::EndedBy,
+    chat_flags: tasks::Flags,
     goal_branch: bool,
     root: engine::Domain,
     env: Env<engine::Limits>,
@@ -373,7 +373,9 @@ impl World {
     /// Start a keyed chat through jig's independently scripted party.
     #[must_use]
     pub fn chat(seed: u64, script: Script) -> Self {
-        Self::configured(seed, script, false)
+        let mut world = Self::configured(seed, script, false);
+        world.chat_flags.conversation = false;
+        world
     }
 
     /// Read a large family design with unequal engine and receiving allowances.
@@ -639,7 +641,7 @@ impl World {
             account_read: None,
             goal_branch: false,
             creating: jig_test_profile::fixtures::Creating::new(&config.core, limits.tasks.tree_tasks),
-            chat_ending: chat_ending(&config),
+            chat_flags: chat_flags(&config),
             root: engine::Domain::new(config, &limits).expect("valid engine configuration"),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             root_out: Queue::uncapped(),
@@ -1040,8 +1042,9 @@ impl World {
             batch[0].tracked = Some(1);
             batch[0].symbols = Box::new([people::Symbol { connector: 1, symbol: 1 }]);
         }
-        // As jig_client::shapes::chat does, copy the template's ending into Create.
-        batch[0].flags.ended_by = match self.chat_ending {
+        // As jig_client::shapes::chat does, copy the chat's flags into Create.
+        batch[0].flags.conversation = self.chat_flags.conversation;
+        batch[0].flags.ended_by = match self.chat_flags.ended_by {
             tasks::EndedBy::Result => people::EndedBy::Result,
             tasks::EndedBy::Requester => people::EndedBy::Requester,
             tasks::EndedBy::Standing => people::EndedBy::Standing,
@@ -1957,6 +1960,15 @@ impl World {
             worker::Request::Answer { run, attempt, answer, work, preparation } => {
                 self.worker_answer(at, run, attempt, answer, &work, preparation);
             }
+            worker::Request::EncodeFinish { owner, answer } => {
+                let own = temper_service_core::limits::stock();
+                let limits = temper_worker_service::worker_settings::payload_limits(
+                    &temper_worker_service::worker_settings::Limits::shared(own),
+                )
+                .expect("worker payload limits");
+                let result = temper_worker_service::worker_route::finish_answer(answer, &limits);
+                self.lanes[at].worker_events.push_back(worker::Event::FinishEncoded { owner, result });
+            }
             worker::Request::JobAnswer { run, attempt, answer, work, preparation } => {
                 let parts = link::parts(&work, preparation);
                 self.up_at(at, engine::Link::Up { up: host::LinkUp::JobAnswer { run, attempt, answer }, parts });
@@ -2324,7 +2336,8 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::Fetch { remote, .. }
         | Op::Counts { remote, .. }
         | Op::Create { remote, .. }
-        | Op::Push { remote, .. } => remote,
+        | Op::Push { remote, .. }
+        | Op::PushLeased { remote, .. } => remote,
         Op::Commit { snapshot: Some(snapshot), .. } => &mut snapshot.remote,
         Op::Reds { .. }
         | Op::Reset { .. }
@@ -2332,9 +2345,12 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::Point { .. }
         | Op::Keep { .. }
         | Op::Make { .. }
+        | Op::Replay { .. }
+        | Op::FinishHook { .. }
         | Op::CheckOut { .. }
         | Op::Look { .. }
         | Op::DiffPaths { .. }
+        | Op::Tracked { .. }
         | Op::Message { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. }
@@ -2478,6 +2494,6 @@ fn repository_forge(seed: u64) -> Forge {
     forge
 }
 
-fn chat_ending(config: &engine::Config) -> tasks::EndedBy {
-    config.core.defaults.templates.iter().find(|template| template.number == 1).expect("chat template").flags.ended_by
+fn chat_flags(config: &engine::Config) -> tasks::Flags {
+    config.core.defaults.templates.iter().find(|template| template.number == 1).expect("chat template").flags
 }

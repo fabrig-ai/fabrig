@@ -260,9 +260,7 @@ impl Room {
                     continue 'charters;
                 }
             }
-            if let Some(value) = current.value(setting)
-                && let Some(charter) = current.made_charter(setting, value)
-            {
+            if let Some(charter) = current.made_charter(number, false, edits) {
                 self.fit(charter.number, self.bound_with_add(&charter, models, added))?;
             }
         }
@@ -318,14 +316,8 @@ impl Room {
         }
         let models = settings::catalogue::overlay(current, false, items);
         for (index, item) in items.iter().enumerate() {
-            let settings::Setting::Charter(_) = item.setting else { continue };
-            let value = match &item.edit {
-                settings::Edit::Set(value) => Some(value),
-                settings::Edit::Reset => current.default_value(item.setting),
-                settings::Edit::Removed => None,
-            };
-            if let Some(value) = value
-                && let Some(charter) = current.made_charter(item.setting, value)
+            let settings::Setting::Charter(number) = item.setting else { continue };
+            if let Some(charter) = current.made_charter(number, false, items)
                 && let Err(failure) = self.check(&charter, &models)
             {
                 return Some((u32::try_from(index).expect("bounded settings items"), item.setting, failure));

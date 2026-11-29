@@ -190,6 +190,14 @@ pub(super) fn connector_ask(
                 emit(decision, &env.limits, Delivery::Procedure { task, step, connector, code });
             }
         }
+        ask @ Ask::Requests(requests::Ask::PartAnswered { .. }) => {
+            if connector == domain.config.forge_connector {
+                if let Ask::Requests(requests::Ask::PartAnswered { request, outcome }) = &ask {
+                    super::land_offer::creation(domain, env, *request, outcome);
+                }
+                forward(domain, ask);
+            }
+        }
         Ask::Lifecycle(lifecycle::Ask::Adopt { request, project, adoption }) => {
             if connector == domain.config.forge_connector
                 && domain.engine.core().application_part_request(request).is_none()
@@ -497,8 +505,7 @@ pub(super) fn connector_ask(
             settings::Ask::ForgetReplaced { .. }
             | settings::Ask::DropProposal { .. }
             | settings::Ask::SaveDefaults { .. },
-        )
-        | Ask::Requests(requests::Ask::PartAnswered { .. })) => {
+        )) => {
             if connector == domain.config.forge_connector {
                 forward(domain, ask);
             }

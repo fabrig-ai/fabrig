@@ -244,6 +244,7 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
                 }
                 root::PartyRequest::Deliver(root::Delivery::ForgeRead { reply, answer }) => {
                     let bounds = &temper_client_protocol_wire::v1::CEILINGS;
+                    let absent = answer == root::ForgeReadAnswer::Copy(None);
                     let record = match answer {
                         root::ForgeReadAnswer::Limits { after, held } => match engine.limits_in_force() {
                             Some(state) => {
@@ -251,7 +252,8 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
                             }
                             None => None,
                         },
-                        other @ (root::ForgeReadAnswer::LimitHolds { .. }
+                        other @ (root::ForgeReadAnswer::Copy(_)
+                        | root::ForgeReadAnswer::LimitHolds { .. }
                         | root::ForgeReadAnswer::Milestone(_)
                         | root::ForgeReadAnswer::Ways(_)
                         | root::ForgeReadAnswer::History(_)
@@ -263,15 +265,16 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
                             crate::family::forge_read(other, &engine.clients.program_environment, bounds)
                         }
                     };
-                    match record {
-                        Some(record) => Some(jig_protocol_engine_clients::Event::Application(
+                    if record.is_some() || absent {
+                        Some(jig_protocol_engine_clients::Event::Application(
                             jig_protocol_engine_clients::FromApplication::Read {
                                 reply,
                                 family: temper_client_protocol_wire::FORGE,
-                                record: Some(record),
+                                record,
                             },
-                        )),
-                        None => Some(jig_protocol_engine_clients::Event::Abort),
+                        ))
+                    } else {
+                        Some(jig_protocol_engine_clients::Event::Abort)
                     }
                 }
                 root::PartyRequest::Deliver(root::Delivery::Application { to, outcome }) => {

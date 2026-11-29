@@ -643,12 +643,27 @@ pub fn close_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     }
 }
 
+/// The finish job's kind and bounds (temper/docs/design/domain/copies/offers.md, 4).
+#[must_use]
+pub fn finish_bound() -> JobBound {
+    JobBound {
+        kind: JobKind(temper_engine_domain_forge::FINISH_KIND),
+        spec: temper_protocol_worker_wire::FINISH_SPEC_BYTES,
+        result: temper_protocol_worker_wire::FINISH_RESULT_BYTES,
+        deadline: temper_service_core::limits::hook_job_deadline_limit(),
+    }
+}
+
 /// The engine's declared kinds, ascending (temper/docs/design/domain/worker/jobs.md).
 #[must_use]
 pub fn jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
-    let mut jobs = List::with_capacity(3);
+    let mut jobs = List::with_capacity(4);
     for bound in prepare_jobs(jig).iter().chain(merge_jobs(jig).iter()).chain(close_jobs(jig).iter()) {
-        jobs.push(*bound).expect("three built job kinds");
+        jobs.push(*bound).expect("bounded engine job kinds");
+    }
+    let finish = finish_bound();
+    if finish.spec <= jig.core.tasks.spec_bytes && finish.result <= jig.core.tasks.result_bytes {
+        jobs.push(finish).expect("bounded engine job kinds");
     }
     jobs.into_boxed()
 }
@@ -658,10 +673,13 @@ mod making_tests {
     #[test]
     fn the_stock_engine_declares_both_hook_kinds_at_the_ceiling_limit() {
         let jobs = jobs(&jig_protocol_config::stock());
-        let [_, merge, close] = jobs.as_ref() else { panic!("stock declares prepare, merge and close") };
+        let [_, merge, close, finish] = jobs.as_ref() else {
+            panic!("stock declares prepare, merge, close and finish")
+        };
         let deadline = Duration::from_secs(86_400);
         assert_eq!((merge.kind, merge.deadline), (JobKind(MERGE_KIND), deadline));
         assert_eq!((close.kind, close.deadline), (JobKind(temper_engine_domain_forge::CLOSE_KIND), deadline));
+        assert_eq!((finish.kind, finish.deadline), (JobKind(temper_engine_domain_forge::FINISH_KIND), deadline));
     }
     #[test]
     fn stock_tier_failures_fit_the_finding_signature() {

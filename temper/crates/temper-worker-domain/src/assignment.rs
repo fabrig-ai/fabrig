@@ -55,6 +55,18 @@ fn repository(repository: &Repository, limits: &Limits) -> Result<(), &'static [
                 return Err(b"branch");
             }
         }
+        Start::Replay { branch, .. } => {
+            let Access::Writable { push, .. } = &repository.access else { return Err(b"copy replay branch") };
+            if !repository.copy
+                || !repository.admit
+                || push != branch
+                || !name(branch, limits)
+                || limits.checkout.conflicts == 0
+                || limits.checkout.path_bytes == 0
+            {
+                return Err(b"copy replay branch");
+            }
+        }
         Start::Commit { .. } => {}
         Start::Merged { branch, heads } => {
             if limits.checkout.conflicts == 0 || limits.checkout.path_bytes == 0 {
@@ -89,7 +101,18 @@ fn repository(repository: &Repository, limits: &Limits) -> Result<(), &'static [
             }
             Ok(())
         }
-        Access::Writable { push, landing, pin, .. } => {
+        Access::Writable { push, landing, pin, offer, .. } => {
+            if let Some(target) = offer
+                && (!repository.copy || !repository.admit || target.branch == *push || !name(&target.branch, limits))
+            {
+                return Err(b"offer branch");
+            }
+            if repository.copy
+                && let Some(branch) = &repository.save
+                && branch != push
+            {
+                return Err(b"copy save branch");
+            }
             if pin.is_some() && landing.is_some() {
                 return Err(b"repository pin and landing");
             }

@@ -117,6 +117,7 @@ fn charter(held: u64) -> Charter {
     Charter {
         check_timeout: None,
         mode: smith_domain_run::Mode::Finite,
+        conversation: false,
         reserve: smith_domain_run::charter::Reserve { turns: 0, time: LIMITS.check_timeout },
         instructions,
         brief,
@@ -174,28 +175,8 @@ fn charter(held: u64) -> Charter {
             failure: None,
         },
         budget: BUDGET,
-        llm: Llm {
-            effort: None,
-            speed: None,
-            prices: smith_domain_run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },
-            account: Some(0),
-            endpoint: Endpoint(0),
-            model: bytes(1),
-            window: 8192,
-            output: 1,
-            dialect: 1,
-        },
-        models: Box::new([Llm {
-            effort: None,
-            speed: None,
-            prices: smith_domain_run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },
-            account: Some(0),
-            endpoint: Endpoint(0),
-            model: bytes(1),
-            window: 8192,
-            output: 1,
-            dialect: 1,
-        }]),
+        llm: charter_model(),
+        models: Box::new([charter_model()]),
         conventions: Some(smith_domain_run::Conventions {
             guide: b"AGENTS.md".as_slice().into(),
             checks: b".temper/pre-pr".as_slice().into(),
@@ -203,6 +184,20 @@ fn charter(held: u64) -> Charter {
         }),
         resume: false,
         waiting: Duration::from_secs(30),
+    }
+}
+
+fn charter_model() -> Llm {
+    Llm {
+        effort: None,
+        speed: None,
+        prices: smith_domain_run::Prices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1_000_000 },
+        account: Some(0),
+        endpoint: Endpoint(0),
+        model: bytes(1),
+        window: 8192,
+        output: 1,
+        dialect: 1,
     }
 }
 
@@ -714,6 +709,7 @@ fn full_delivery_charter(limits: &Limits) -> Charter {
     Charter {
         check_timeout: None,
         mode: smith_domain_run::Mode::Finite,
+        conversation: false,
         reserve: smith_domain_run::charter::Reserve { turns: 0, time: limits.check_timeout },
         instructions,
         brief,

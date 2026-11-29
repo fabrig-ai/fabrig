@@ -122,13 +122,70 @@ pub fn job_items(
 }
 /// Decode the job's spec at the protocol boundary (temper/docs/design/protocol/tooling.md, 2).
 pub fn job_spec(
+    kind: jig_domain_link::JobKind,
     bytes: &[u8],
     limits: &temper_protocol_worker_wire::v1::Limits,
 ) -> Result<temper_worker_domain::wire::JobSpec, temper_worker_domain::wire::Undecodable> {
     let spec = temper_protocol_worker_wire::v1::JobSpec::decode(limits, &mut Reader::new(bytes))
         .or(Err(temper_worker_domain::wire::Undecodable))?;
-    Ok(translate::job_spec_to_domain(spec))
+    let mut spec = translate::job_spec_to_domain(spec);
+    if kind == temper_worker_domain::tooling::FINISH_KIND {
+        let mut reader = Reader::new(&spec.request);
+        let ask = temper_protocol_worker_wire::v1::FinishRequest::decode(limits, &mut reader)
+            .or(Err(temper_worker_domain::wire::Undecodable))?;
+        if !reader.is_empty() {
+            return Err(temper_worker_domain::wire::Undecodable);
+        }
+        spec.finish = Some(temper_worker_domain::wire::FinishRequest { hook: ask.hook, push: ask.push });
+    }
+    Ok(spec)
 }
+
+/// Encode a finish answer within its declaration, keeping whole changed paths.
+#[must_use]
+pub fn finish_answer(
+    answer: temper_worker_domain::wire::FinishAnswer,
+    limits: &temper_protocol_worker_wire::v1::Limits,
+) -> Option<Box<[u8]>> {
+    use temper_protocol_worker_wire::v1;
+    use temper_worker_domain::wire::FinishAnswer;
+    let bound = usize::try_from(crate::worker_settings::FINISH_RESULT_BYTES).ok()?;
+    let record = match answer {
+        FinishAnswer::Passed { commit } => v1::FinishAnswer::Passed(v1::Pushed { commit }),
+        FinishAnswer::Refused { output, cut } => {
+            let start = output.len().saturating_sub(skein_lib::usize_of(limits.diagnostic_output));
+            let output = v1::Diagnostic {
+                output: output.get(start..)?.into(),
+                cut: cut.saturating_add(u64::try_from(start).ok()?),
+            };
+            v1::FinishAnswer::Refused(output)
+        }
+        FinishAnswer::Changed { files } => {
+            // The finish tag and list count take five bytes; each bytes field starts with its length.
+            let mut left = bound.checked_sub(5)?;
+            let mut fits = List::with_capacity(limits.files_files);
+            for path in files {
+                let size = path.len().checked_add(4)?;
+                if size > left
+                    || fits.len() == fits.capacity()
+                    || path.len() > skein_lib::usize_of(limits.files_files_item)
+                {
+                    break;
+                }
+                left = left.checked_sub(size)?;
+                fits.push(path).expect("room for a whole path");
+            }
+            if fits.is_empty() {
+                return None;
+            }
+            v1::FinishAnswer::Changed(v1::Files { files: fits })
+        }
+        FinishAnswer::Stale => v1::FinishAnswer::Stale,
+    };
+    let bytes = record.encode(limits).ok()?;
+    if bytes.len() <= bound { Some(bytes) } else { None }
+}
+
 fn part(token: Token, parts: &[jig_protocol_worker_wire::Part]) -> Option<&[u8]> {
     for part in parts {
         if part.token == token {

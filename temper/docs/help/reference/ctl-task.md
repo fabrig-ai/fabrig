@@ -371,3 +371,18 @@ Key: none.
 Each guide names its repository, commit, path, bytes, whether whole and its SHA-256.
 Pages follow task history; a page can have no attempts and still have a cursor.
 ```
+
+## task land
+
+```
+task land TASK OFFER [--budget AMOUNT] [--as-allowed] --key KEY
+  TASK (task): a number from 1 to 18446744073709551615; required. The copy holder
+  OFFER (offer): a number from 1 to 4294967295; required. The offer's number
+  --budget AMOUNT: an amount with at most two decimals, as 130 or 1.25; optional. A separate budget for the change; or --as-allowed
+  --as-allowed: a switch. Take what your role allows instead of a named budget
+Land an offer of your copy
+Prints: `landing: task C`, the change opened or updated from the offer; a refusal names why it did not land
+--json: the record offer_landing.
+Key: --key KEY, required.
+Give either --budget or --as-allowed. A replay under the same key answers the first.
+```

@@ -311,3 +311,117 @@ fn a_taken_head_already_in_the_landing_branch_ends_without_a_pull() {
     release(&mut world, top::ReleaseEnding::Done);
     untouched(&mut world);
 }
+
+const OFFER: &[u8] = b"temper/4/o4";
+const CHECK: u64 = 52;
+
+fn handed(finish: bool) -> (World, Commit, Commit) {
+    let mut world = World::turn();
+    world.adopt();
+    let base = translate::commit(world.branch(b"main"));
+    world.produce_on(OFFER, b"main");
+    let head = translate::commit(world.branch(OFFER));
+    let mut row = changes::change_row();
+    row.branch = OWN.into();
+    row.source = Some(top::ChangeSource { branch: OFFER.into(), at: Some(head), finish: finish.then_some(base) });
+    row.kept = Some(head);
+    row.change.state = change::State::Taking { requested: false };
+    row.change.since = world.wall();
+    world.event(top::Event::Hold { task: TASK, resource: name(OWN), entry: 0, from: None });
+    world.event(top::Event::Change { row });
+    world.take_calls();
+    (world, head, base)
+}
+
+fn finish_job(world: &mut World) {
+    assert_eq!(step(world, 1), change::Decision::Delegate(change::Delegate::Finish));
+    world.event(top::Event::Delegated { task: TASK, child: CHECK, kind: change::Delegate::Finish, close_at: None });
+    assert!(!world.has_branch(OWN));
+}
+
+fn end_check(world: &mut World, status: change::Status, words: Box<[u8]>) {
+    world.event(top::Event::DelegateResult {
+        task: TASK,
+        child: CHECK,
+        ended_at: None,
+        status,
+        no_change: false,
+        flake: false,
+        no_test: false,
+        failed: status == change::Status::Failed,
+        lost: false,
+        cancelled: false,
+        words,
+    });
+}
+
+#[test]
+fn no_finish_hook_makes_the_kept_commit_without_reading_the_moved_offer() {
+    let (mut world, head, _) = handed(false);
+    world.push_file(OFFER, b"file", b"third delivery");
+    assert_ne!(translate::commit(world.branch(OFFER)), head);
+    assert_eq!(step(&mut world, 1), change::Decision::Effect(change::Effect::CreateBranch { head }));
+    assert_eq!(translate::commit(world.branch(OWN)), head);
+    assert!(!world.take_calls().contains(&Op::Read(Read::Branch { branch: OFFER.into() })));
+}
+
+#[test]
+fn the_finish_check_keeps_the_commit_and_base_and_only_pass_makes_the_branch() {
+    use temper_protocol_worker_wire::v1 as worker;
+    use worker::Record;
+    let (mut world, head, base) = handed(true);
+    finish_job(&mut world);
+    world.push_file(OFFER, b"file", b"third delivery");
+    world.push_file(b"main", b"new", b"new landing tip");
+    let row = world.change(TASK);
+    assert_eq!(row.kept, Some(head));
+    assert_eq!(row.source.as_ref().unwrap().finish, Some(base));
+    assert_eq!(step(&mut world, 2), change::Decision::Wait { until: None });
+    assert!(!world.has_branch(OWN));
+    let pass = worker::FinishAnswer::Passed(worker::Pushed { commit: None }).encode(&worker::CEILINGS).unwrap();
+    end_check(&mut world, change::Status::Passed, pass);
+    assert_eq!(step(&mut world, 3), change::Decision::Effect(change::Effect::CreateBranch { head }));
+    assert_eq!(translate::commit(world.branch(OWN)), head);
+    assert!(!world.take_calls().contains(&Op::Read(Read::Branch { branch: OFFER.into() })));
+}
+
+#[test]
+fn finish_refusal_ends_taking_with_the_hook_tail() {
+    use temper_protocol_worker_wire::v1 as worker;
+    use worker::Record;
+    let (mut world, _, _) = handed(true);
+    finish_job(&mut world);
+    let failed = worker::FinishAnswer::Refused(worker::Diagnostic { output: b"hook tail".as_slice().into(), cut: 13 });
+    end_check(&mut world, change::Status::Passed, failed.encode(&worker::CEILINGS).unwrap());
+    assert_eq!(step(&mut world, 2), change::Decision::Failed);
+    assert_eq!(world.change(TASK).ending, Some(top::Ending::Failed { line: b"hook tail".as_slice().into() }));
+    assert!(!world.has_branch(OWN));
+}
+
+#[test]
+fn finish_changed_files_end_taking_and_name_the_files() {
+    use temper_protocol_worker_wire::v1 as worker;
+    use worker::Record;
+    let (mut world, _, _) = handed(true);
+    finish_job(&mut world);
+    let failed = worker::FinishAnswer::Changed(worker::Files {
+        files: skein_lib::List::from_boxed(Box::new([b"one.txt".as_slice().into(), b"two.txt".as_slice().into()])),
+    });
+    end_check(&mut world, change::Status::Passed, failed.encode(&worker::CEILINGS).unwrap());
+    assert_eq!(step(&mut world, 2), change::Decision::Failed);
+    assert_eq!(
+        world.change(TASK).ending,
+        Some(top::Ending::Failed { line: b"finish changed tracked files:\none.txt\ntwo.txt".as_slice().into() })
+    );
+    assert!(!world.has_branch(OWN));
+}
+
+#[test]
+fn finish_job_exhaustion_holds_taking_with_the_failure_words() {
+    let (mut world, _, _) = handed(true);
+    finish_job(&mut world);
+    end_check(&mut world, change::Status::Failed, b"checkout timed out".as_slice().into());
+    assert_eq!(step(&mut world, 2), change::Decision::Hold(change::Cause::Failed));
+    assert_eq!(world.change(TASK).producer_failure.as_deref(), Some(b"finish check: checkout timed out".as_slice()));
+    assert!(!world.has_branch(OWN));
+}

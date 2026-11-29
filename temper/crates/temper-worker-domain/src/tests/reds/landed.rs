@@ -9,6 +9,7 @@ fn prepared() -> Harness {
     items.repositories[0].start =
         wire::Start::Merged { branch: Box::from(b"goal".as_slice()), heads: Box::new([DEPENDENCY]) };
     items.repositories[0].access = wire::Access::Writable {
+        offer: None,
         push: Box::from(b"topic".as_slice()),
         landing: Some(Box::from(b"goal".as_slice())),
         expected: None,
