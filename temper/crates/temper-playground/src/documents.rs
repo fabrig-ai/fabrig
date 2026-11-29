@@ -202,13 +202,11 @@ pub fn world_document_with(edit: impl FnOnce(&mut Configuration)) -> Configurati
     }
     edit(&mut value);
     let (charters, _) = stock_counts::stock_counts();
+    value.jig_over_all([("people.amendment_bytes", stock_chat_payload())]);
     let figures = [
-        // Stock owner authority: 1,187 bytes, plus the longest 31-byte story cue.
-        ("people.amendment_bytes", 1218_u32),
         ("tasks.hold_bytes", 256),
         ("tasks.funders", 4),
         ("tasks.dependencies", 2),
-        // Stock charter words run through number 16.
         ("tasks.charters", u32::try_from(charters).expect("stock charter count")),
         ("notes.entries_per_scope", 2),
         ("notes.party_entries", 2),
@@ -225,6 +223,27 @@ pub fn world_document_with(edit: impl FnOnce(&mut Configuration)) -> Configurati
     settings::strip_models(&mut value);
     value
 }
+fn stock_chat_payload() -> u64 {
+    static BYTES: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *BYTES.get_or_init(|| {
+        let llm = jig_protocol_config::Llm { endpoints: Box::new([]), models: Box::new([]), providers: Box::new([]) };
+        let defaults = stock::defaults(&llm, 128);
+        let policy = &defaults.policies.get(&1).expect("stock policy 1").policy;
+        let owner = &policy.roles.iter().find(|role| role.number == 0).expect("stock owner role").authority;
+        let authority = jig_domain_core::authority_to_people(owner).expect("stock owner authority");
+        let authority_bytes = jig_domain_people::authority_bytes(&authority).expect("stock authority fits");
+        let story: serde_json::Value = serde_json::from_slice(crate::stories::A.llm).expect("story A scripts");
+        let cue_bytes = story["asked"]
+            .as_array()
+            .expect("chat scripts")
+            .iter()
+            .map(|script| skein_lib::len_u64(script["cue"].as_str().expect("chat cue").len()))
+            .max()
+            .expect("chat cues");
+        authority_bytes.checked_add(cue_bytes).expect("stock chat payload fits")
+    })
+}
+
 /// The chat stories' policy: seed projects on the world's policy 2, delegation depth 4, and the
 /// chat limits.
 pub fn chat_policy(value: &mut Configuration) {

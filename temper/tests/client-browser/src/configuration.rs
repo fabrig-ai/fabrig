@@ -6,7 +6,7 @@
 //! through `temper_fixtures::ports` (temper/docs/design/testing/process-tier.md, Three at a time).
 //! Ctl commits the world's kept providers before a restart (temper/docs/design/protocol/configuration/providers.md, 3, 6).
 #[path = "../../../testing/stock_counts.rs"]
-mod stock_counts;
+pub(crate) mod stock_counts;
 use temper_engine_service_stock::stock;
 
 use std::{fs, net::SocketAddr, os::unix::fs::PermissionsExt, path::Path};
@@ -705,7 +705,8 @@ mod tests {
         let scratch = skein_scratch::Scratch::new("browser-figures");
         super::write(scratch.path(), &scratch.path().join("bundle"));
         let mut value = super::configuration(scratch.path());
-        assert_eq!(value.jig.core.documents.lines, 11);
+        let (charters, _) = super::stock_counts::stock_counts();
+        assert_eq!(u64::from(value.jig.core.documents.lines), charters - 1, "trial is not offered");
         crate::account_provider(&mut value, &crate::account_registration("http://127.0.0.1:9"));
         super::persist(scratch.path(), &value);
         let restored = super::configuration(scratch.path());

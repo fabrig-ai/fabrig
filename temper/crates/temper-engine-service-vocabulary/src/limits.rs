@@ -673,10 +673,13 @@ mod making_tests {
     #[test]
     fn the_stock_engine_declares_both_hook_kinds_at_the_ceiling_limit() {
         let jobs = jobs(&jig_protocol_config::stock());
-        let [_, merge, close] = jobs.as_ref() else { panic!("stock declares prepare, merge and close") };
+        let [_, merge, close, finish] = jobs.as_ref() else {
+            panic!("stock declares prepare, merge, close and finish")
+        };
         let deadline = Duration::from_secs(86_400);
         assert_eq!((merge.kind, merge.deadline), (JobKind(MERGE_KIND), deadline));
         assert_eq!((close.kind, close.deadline), (JobKind(temper_engine_domain_forge::CLOSE_KIND), deadline));
+        assert_eq!((finish.kind, finish.deadline), (JobKind(temper_engine_domain_forge::FINISH_KIND), deadline));
     }
     #[test]
     fn stock_tier_failures_fit_the_finding_signature() {

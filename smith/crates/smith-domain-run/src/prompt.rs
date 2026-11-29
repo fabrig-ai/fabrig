@@ -88,11 +88,9 @@ fn render_fixed(text: &mut Text) {
     text.put(b"\n");
     render_checkout(text, &[], &[], b"", None);
     text.put(b"\n");
-    render_agents(text, &[], true);
+    render_agents(text, &[], false);
     text.put(b"\n");
     text.put(WAIT);
-    text.put(CONVERSATION_REPLY);
-    text.put(b"\n");
     text.put(SAVE);
     render_finishing(text, &OutcomeSpec { change: None, verdicts: Box::new([]), failure: None, report: None }, false);
     render_answering(text);
@@ -585,8 +583,10 @@ fn render_system(
         match charter.mode {
             Mode::Finite => {
                 if charter.conversation {
+                    text.host = true;
                     text.put(CONVERSATION_REPLY);
                     text.put(b"\n");
+                    text.host = false;
                 }
                 render_finishing(text, &charter.outcome, !found.checks.is_empty());
             }
@@ -625,9 +625,12 @@ fn render_agents(text: &mut Text, models: &[Llm], conversation: bool) {
         b"You can ask for a sub-agent: an LLM of its own, working on a brief you write, with tools no wider than ",
     );
     text.put(b"yours and a share of the ordinary budget above the reserve. Its last message comes back with usage.\n");
-    // Measure the longest form in `render_fixed`: the conversation alternative below.
+    // The ordinary continuation is longer than the fixed continuation here.
+    // The inspect-only note is selected by the charter, so charge it to the host.
     if conversation {
+        text.host = true;
         text.put(CONVERSATION_CHILDREN);
+        text.host = false;
         text.put(b"A child starts cold: give it a focused brief naming paths, decisions and scope. A child must stay within the tools granted to main.\n");
     } else {
         text.put(b"A child starts cold: give it a focused brief naming paths, decisions and scope. Inspect-only children may work side by side; a writing child works alone.\n");
@@ -1197,6 +1200,33 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
         assert!(skein_lib::bytes::find(&rendered, note).is_some());
         assert!(skein_lib::bytes::find(&super::fixed_prompt(), note).is_some());
         assert_eq!(super::fixed_prompt_bytes(), Some(skein_lib::len_u64(super::fixed_prompt().len())));
+    }
+
+    #[test]
+    fn finite_conversation_prose_is_charged_only_to_the_charter_that_renders_it() {
+        let mut policy = Charter { mode: Mode::Finite, conversation: false, ..charter() };
+        policy.grants.agents = true;
+        let mounted = workspace();
+        let found = Found::with_capacity(0);
+        let shared = super::fixed_prompt();
+        let shared_bytes = super::fixed_prompt_bytes().expect("bounded fixed prompt");
+        let ordinary = system(&policy, Some(&mounted), &found, policy.budget, false);
+        let ordinary_host = super::host_bytes(&policy, Some(&mounted), 0).unwrap();
+        policy.conversation = true;
+        let conversation = system(&policy, Some(&mounted), &found, policy.budget, false);
+        let conversation_host = super::host_bytes(&policy, Some(&mounted), 0).unwrap();
+
+        for note in [super::CONVERSATION_REPLY, super::CONVERSATION_CHILDREN] {
+            assert!(skein_lib::bytes::find(&conversation, note).is_some());
+            assert!(skein_lib::bytes::find(&ordinary, note).is_none());
+        }
+        assert_eq!(conversation_host - ordinary_host, 276);
+        assert_eq!(shared_bytes, 2_935, "conversation does not grow the shared fixed prompt");
+        for note in [super::CONVERSATION_REPLY, super::CONVERSATION_CHILDREN] {
+            assert!(skein_lib::bytes::find(&shared, note).is_none());
+        }
+        assert!(skein_lib::len_u64(ordinary.len()) <= shared_bytes + ordinary_host);
+        assert!(skein_lib::len_u64(conversation.len()) <= shared_bytes + conversation_host);
     }
 
     #[test]
