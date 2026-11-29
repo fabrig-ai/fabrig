@@ -78,6 +78,11 @@ pub(super) fn resolve(
             })
             .expect("the reader bounds the rules");
     }
+    let priority = if row.executor == Executor::Change {
+        if row.name == input.way.start { input.values.priority.or(row.priority) } else { row.priority }
+    } else {
+        None
+    };
     Ok(WayChange {
         into,
         producer,
@@ -86,8 +91,8 @@ pub(super) fn resolve(
         landing,
         gates: gates.into_boxed(),
         rules: rules.into_boxed(),
-        priority: None,
-        share: None,
+        priority,
+        share: row.share.clone(),
     })
 }
 

@@ -109,7 +109,7 @@ fn root_member(
 ) -> Result<Member, Refusal> {
     let resolved = resolution(domain, env, decision, call.project, selection, &call.values)?;
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
-    if call.values.priority.is_some() && recipe.template.tracked.is_none() {
+    if call.values.priority.is_some() && call.command != Command::Change && recipe.template.tracked.is_none() {
         return Err(Refusal::Words(bytes::concat(&[
             b"--priority: `",
             &recipe.name,
