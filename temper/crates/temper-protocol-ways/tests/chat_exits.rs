@@ -2,7 +2,7 @@
 #![cfg(test)]
 #![expect(clippy::disallowed_macros, reason = "the fixtures compose TOML and label the faulty cases")]
 use temper_protocol_ways::{
-    AgentCharter, ContractKind, Executor, Exit, ExitKind, Holding, STOCK_LAND, Take, Wake, exit_kind, exits, read_way,
+    AgentCharter, ContractKind, Executor, Exit, ExitKind, Holding, Take, Wake, exit_kind, exits, read_way,
     read_ways_toml, stock_ways,
 };
 
@@ -13,9 +13,9 @@ const CHAT_HEAD: &str = "offer = ['way']\n[chat]\nexecutor = { agent = 'guide' }
 
 #[test]
 fn exits_keep_offer_order_and_the_ways_words() {
-    let [hand, mile, pair] = stock_ways() else { panic!("the stock list of direct starts is unchanged") };
-    let stock = [&STOCK_LAND, hand, mile, pair].map(|file| read_way(file.name, file.text).expect("stock way reads"));
-    assert_eq!(stock.each_ref().map(exit_kind), [Some(ExitKind::Landing), None, None, None]);
+    let [land, hand, mile] = stock_ways() else { panic!("one landing exit and two direct starts") };
+    let stock = [land, hand, mile].map(|file| read_way(file.name, file.text).expect("stock way reads"));
+    assert_eq!(stock.each_ref().map(exit_kind), [Some(ExitKind::Landing), None, None]);
     assert_eq!(
         exits(&stock).as_ref(),
         [Exit {
@@ -138,7 +138,7 @@ fn chat_reads_its_written_recipe_or_the_stock_recipe() {
         );
         assert_eq!((recipe.holds, recipe.conversation, recipe.contract), (Some(Holding::Copy), Some(true), contract));
         assert_eq!((recipe.wakes.as_deref(), recipe.budget, recipe.deadline), (wakes, budget, deadline));
-        assert_eq!((recipe.tracked, recipe.offers, recipe.delegates), (None, None, None));
+        assert_eq!((recipe.tracked, recipe.delegates), (None, None));
     }
 }
 

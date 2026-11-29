@@ -100,9 +100,9 @@ If omitted: `["approve", "request-changes"]`.
 
 ### `holds`
 
-For an agent. A branch holder is tracked and not a conversation. A copy holder is untracked, in a conversation, with a report contract and no delegation.
+For an agent. A branch holder is tracked and not a conversation. Only `[chat]` holds a copy.
 
-Form: `["branch"]`, `["copy"]` or `[]`.
+Form: `["branch"]` or `[]`.
 If omitted: `[]`.
 
 ### `conversation`
@@ -248,15 +248,6 @@ Set landing requirements member by member.
 
 Form: A landing table.
 If omitted: The defaults' landing requirements for `into`.
-
-## An agent recipe holding a copy
-
-### `offers`
-
-Let the requester land the offered commit from the held copy by code.
-
-Form: A change recipe with `producer = "handed"`.
-If omitted: No landing offer.
 
 ## A `delegates` entry
 
@@ -577,13 +568,6 @@ Form: A chat recipe table.
 If omitted: The stock's chat recipe.
 
 ## The command choices in `[default]`
-
-### `chat`
-
-Default for chat starts; the way starts with a conversation agent.
-
-Form: A name in `offer`.
-If omitted: No project default for this command.
 
 ### `change`
 

@@ -621,7 +621,7 @@ pub fn checked_with(models: Box<[CatalogueModel]>, result_bytes: u32) -> Option<
         trial(&models),
         ask_charter(&models),
         drafter(&models),
-        pair(&models),
+        copy_chat(&models),
     ]);
     // jig prices the costliest completion; one reserve turn plus one is 2C.
     let mut completion = 0;
@@ -770,7 +770,7 @@ fn charter(
         alternatives.push(alternative).expect("one per remaining configured model");
     }
     let name: &[u8] = match number {
-        1 => b"chat",
+        1 => b"delegating-chat",
         2 => b"implementer",
         4 => b"reviewer",
         5 => b"goal",
@@ -782,7 +782,7 @@ fn charter(
         14 => b"triager",
         15 => b"prover",
         16 => b"porter",
-        17 => b"pair",
+        17 => b"chat",
         _ => unreachable!("only stock charters"),
     };
     Charter {
@@ -846,14 +846,14 @@ fn drafter(models: &[CatalogueModel]) -> Charter {
     value.policy.agents = true;
     value
 }
-// A pair's checked-in default matches the implementer; inherited fields are
+// The chat's default matches the implementer; inherited fields are
 // also assembled from the current charter at setting reads (stock.md, 3).
-fn pair(models: &[CatalogueModel]) -> Charter {
+fn copy_chat(models: &[CatalogueModel]) -> Charter {
     let mut value = charter(
         17,
         WORK_TURNS,
         WORK_TIME,
-        include_bytes!("../../../docs/charters/stock/pair.md"),
+        include_bytes!("../../../docs/charters/stock/chat.md"),
         models,
         FIRST_CHOICES,
     );
@@ -1185,7 +1185,7 @@ pub fn forge(_limits: &temper_engine_domain::Limits) -> Box<[temper_engine_domai
             9,
             17,
             settings::Value::CharterWords(bytes::copy_of(
-                b"works with you in a copy of its own, and offers what it delivers for you to land",
+                b"works with you on the code in a copy of its own, and offers what you make through the project's exits",
             )),
         ),
         (21, 1, settings::Value::AgentFigures(agents())),

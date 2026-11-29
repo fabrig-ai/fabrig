@@ -1,4 +1,5 @@
 //! A change task takes its recorded policy from its recipe (temper/docs/design/protocol/way-file.md, 7.1).
+use crate::resolving::{RECIPE_LANDING_EXIT, RECIPE_OFFERS};
 use alloc::boxed::Box;
 use skein_lib::List;
 use temper_protocol_temper_dir as dir;
@@ -227,8 +228,15 @@ pub fn charter(core: &Core, task: u64, choice: dir::GateCharter) -> Option<WayCh
         dir::CharterScope::Project => Some(WayCharter::Project(choice.name)),
         dir::CharterScope::Deployment => Some(WayCharter::Deployment(core.charter_named(&choice.name)?)),
         dir::CharterScope::Composed => {
-            let way = core.work(task)?.name.clone();
-            Some(WayCharter::Composed { way, recipe: choice.name })
+            let work = core.work(task)?;
+            // The transitional chat record stores the exit's start, but its
+            // composed charters still live under the exit's way name.
+            let exit = if work.name.as_ref() == b"chat" {
+                change_text(&offer_recipe(core, task)?.parameters, RECIPE_LANDING_EXIT)?
+            } else {
+                &work.name
+            };
+            Some(WayCharter::Composed { way: exit.into(), recipe: choice.name })
         }
     }
 }
@@ -258,6 +266,14 @@ pub fn delegate(
         }
         forge_change::Delegate::Merge { .. } | forge_change::Delegate::Close | forge_change::Delegate::Finish => None,
     }
+}
+
+/// The pinned landing start for a chat's offer, or for a retained Pair.
+#[must_use]
+pub fn offer_recipe(core: &Core, task: u64) -> Option<&tasks::Recipe> {
+    let work = core.work(task)?;
+    let holder = work.named(core.tasks.task(task)?.recipe.as_deref()?)?;
+    work.named(change_text(&holder.parameters, RECIPE_OFFERS)?)
 }
 
 #[must_use]

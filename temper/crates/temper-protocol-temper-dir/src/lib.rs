@@ -18,7 +18,7 @@ pub use temper_protocol_ways::{
     Executor, Exit, ExitKind, Fault, Freshness, GateCharter, GateFrom, Holding, Into, Landing, Name, Producer,
     Questions, Recipe, ResolvedLanding, STOCK_LAND, StockWay, Take, Wake, Way, WayChange, WayGate, WayLlm, WayModel,
     WayRule, WaysToml, exit_kind, exits, read_change, read_classes, read_landing, read_llm, read_way, read_ways_toml,
-    stock_defaults, stock_ways, write_change, write_classes, write_landing, write_llm,
+    stock_chat, stock_defaults, stock_ways, write_change, write_classes, write_landing, write_llm,
 };
 
 const ROOT: &[u8] = b".temper";

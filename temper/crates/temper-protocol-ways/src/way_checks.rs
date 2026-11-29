@@ -30,7 +30,6 @@ pub(crate) fn agree(file: &mut File, way: &Way, tasks: Table) {
                 );
             }
         }
-        check_copy(file, way, table, recipe);
         if let Executor::Agent { llm: Some(llm), .. } = &recipe.executor
             && llm.later.is_some()
             && (is_producer(&way.tasks, &recipe.name) || is_gate(&way.tasks, &recipe.name))
@@ -68,36 +67,6 @@ pub(crate) fn agree(file: &mut File, way: &Way, tasks: Table) {
     }
 }
 
-fn check_copy(file: &mut File, way: &Way, table: Table, recipe: &Recipe) {
-    if recipe.holds == Some(Holding::Copy) {
-        if recipe.conversation != Some(true) {
-            let at =
-                if recipe.conversation.is_some() { file.at(table, b"conversation") } else { file.at(table, b"holds") };
-            file.faults.add(at, member(b"holds", b"an agent holding a copy must be in a conversation"));
-        }
-        if recipe.contract.unwrap_or(ContractKind::Report) != ContractKind::Report {
-            file.faults.add(file.at(table, b"contract"), member(b"contract", b"an agent holding a copy reports"));
-        }
-        if recipe.delegates.is_some() {
-            file.faults
-                .add(file.at(table, b"delegates"), member(b"delegates", b"an agent holding a copy cannot delegate"));
-        }
-        if recipe.is_tracked() {
-            file.faults.add(file.at(table, b"tracked"), member(b"tracked", b"an agent holding a copy is untracked"));
-        }
-    }
-    if let Some(name) = &recipe.offers {
-        let good = match find(&way.tasks, name) {
-            Some(target) => is_handed_change(target),
-            None => false,
-        };
-        if !good {
-            let why = bytes::concat(&[b"`offers` names `", name, b"`, not a change with `producer = \"handed\"`"]);
-            file.faults.add(file.at(table, b"offers"), why);
-        }
-    }
-}
-
 pub(crate) fn check_handed(file: &mut File, way: &Way, tasks: Table) {
     let landing = exit_kind(way) == Some(ExitKind::Landing);
     for recipe in &way.tasks {
@@ -106,16 +75,13 @@ pub(crate) fn check_handed(file: &mut File, way: &Way, tasks: Table) {
         }
         let table = file.table_at(tasks, &recipe.name).expect("a read recipe has its table");
         let start_of_exit = landing && recipe.name == way.start;
-        if !start_of_exit && !is_offered(&way.tasks, &recipe.name) {
+        if !start_of_exit {
             file.faults.add(
                 file.at(table, b"producer"),
-                member(
-                    b"producer",
-                    b"a handed change must be the start of a way taking `[\"diff\"]` or be named by `offers`",
-                ),
+                member(b"producer", b"a handed change must be the start of a way taking `[\"diff\"]`"),
             );
         }
-        if recipe.into == Some(Into::Parent) || (start_of_exit && recipe.into != Some(Into::Base)) {
+        if recipe.into != Some(Into::Base) {
             let at = if recipe.into.is_some() { file.at(table, b"into") } else { file.at(table, b"producer") };
             file.faults.add(at, member(b"into", b"a handed change lands into `base`"));
         }
@@ -124,15 +90,6 @@ pub(crate) fn check_handed(file: &mut File, way: &Way, tasks: Table) {
 
 pub(crate) fn is_handed_change(recipe: &Recipe) -> bool {
     recipe.executor == Executor::Change && recipe.producer == Some(Producer::Handed)
-}
-
-fn is_offered(tasks: &[Recipe], name: &[u8]) -> bool {
-    for task in tasks {
-        if task.offers.as_deref() == Some(name) {
-            return true;
-        }
-    }
-    false
 }
 
 fn check_procedure(file: &mut File, way: &Way, table: Table, recipe: &Recipe) {

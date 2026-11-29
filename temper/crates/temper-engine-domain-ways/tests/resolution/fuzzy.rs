@@ -17,13 +17,19 @@ fn judged_way_records_resolve_twice_and_round_trip() {
     for seed in 0..SEEDS {
         let case = generated_way(seed);
         let input = case.input(&room, &charter_names, &composed_keys);
-        let work = resolve(&input).expect("judged way with its charters resolves");
-        assert_eq!(resolve(&input), Ok(work.clone()), "seed {seed}");
-        let copy = recipe(&work, b"pair");
+        let work = resolve(&input, &case.way).expect("judged way with its charters resolves");
+        assert_eq!(resolve(&input, &case.way), Ok(work.clone()), "seed {seed}");
+        let chat = temper_engine_domain_ways::resolve_chat(
+            &Resolving { name: name(b"chat"), ..input },
+            &case.defaults.chat,
+            case.exit.as_ref(),
+        )
+        .expect("the project's chat resolves");
+        let copy = recipe(&chat, b"chat");
         assert_eq!(copy.template.flags.ended_by, EndedBy::Result, "seed {seed}");
-        if case.offers {
+        if case.exit.is_some() {
             assert_eq!(text(&copy.parameters, RECIPE_OFFERS), b"land", "seed {seed}");
-            let handed = change(&work, b"land");
+            let handed = change(&chat, b"land");
             assert!(handed.handed && handed.producer.is_none(), "seed {seed}");
         } else {
             assert!(copy.parameters.is_empty(), "seed {seed}");
@@ -53,7 +59,7 @@ struct Case {
     defaults: WaysToml,
     values: WorkValues,
     priority: Option<u32>,
-    offers: bool,
+    exit: Option<Way>,
     base: WayChange,
     held: WayChange,
 }
@@ -65,7 +71,7 @@ impl Case {
             stock: false,
             charters,
             composed,
-            ..room.input(&self.way, &self.values)
+            ..room.input(&self.way.name, &self.values)
         }
     }
 }
@@ -112,11 +118,7 @@ fn generated_way(seed: u64) -> Case {
     let later = if rng.chance(500) { ", later = { model = \"follow-up\", effort = \"low\" }" } else { "" };
     let executor = format!("executor = {{ agent = \"draft\", model = \"model-{seed}\"{effort}{pacing}{subs}{later} }}");
     let mut way_text = way_text.replace("executor = { agent = \"draft\" }", &executor);
-    let offers = rng.chance(500);
-    way_text.push_str("[tasks.pair]\nexecutor = { agent = \"draft\" }\nholds = [\"copy\"]\nconversation = true\n");
-    if offers {
-        way_text.push_str("offers = \"land\"\n[tasks.land]\nexecutor = \"change\"\nproducer = \"handed\"\n");
-    }
+    let exit = rng.chance(500).then(|| stock(b"land"));
     way_text.push_str(&reaches);
 
     let way = read_way(b"release", way_text.as_bytes()).expect("seed generates a judged way");
@@ -137,7 +139,12 @@ gates = ["review"]
 [tasks.review]
 executor = {{ agent = "project-reviewer" }}
 contract = "verdict"
-{default_gate}"#
+{default_gate}
+[chat]
+executor = {{ agent = "draft" }}
+holds = ["copy"]
+conversation = true
+"#
     );
     let defaults = read_ways_toml(defaults.as_bytes()).expect("seed generates judged defaults");
     let values = WorkValues { ci: explicit_ci, up_to_date: explicit_up_to_date, ..WorkValues::EMPTY };
@@ -197,7 +204,7 @@ contract = "verdict"
         defaults,
         values,
         priority,
-        offers,
+        exit,
         base: expected(Into::Base, None),
         held: expected(Into::Parent, Some(charter(b"build", CharterScope::Composed))),
     }

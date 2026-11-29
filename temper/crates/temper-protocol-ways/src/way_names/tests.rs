@@ -176,15 +176,6 @@ fn samples(place: Place) -> &'static [Sample] {
                 )]
             }
         }
-        Place::Copy => {
-            const {
-                &[sample(
-                    RECIPE,
-                    &["!executor = { agent = 'guide' }\n!holds = ['copy']\n!conversation = true\n!offers = 'land'\n"],
-                    "[tasks.land]\nexecutor = 'change'\nproducer = 'handed'\n",
-                )]
-            }
-        }
         Place::Delegation => {
             const {
                 &[sample(
@@ -316,7 +307,7 @@ fn samples(place: Place) -> &'static [Sample] {
             const {
                 &[sample(
                     "offer = ['example']\n[default]\n",
-                    &["chat = 'example'\nchange = 'example'\ngoal = 'example'\nmilestone = 'example'\n"],
+                    &["change = 'example'\ngoal = 'example'\nmilestone = 'example'\n"],
                     "",
                 )]
             }
@@ -384,7 +375,6 @@ fn toml(place: Place, body: &str) -> Result<(), Box<[Fault]>> {
         | Place::Recipe
         | Place::Change
         | Place::Branch
-        | Place::Copy
         | Place::Delegation
         | Place::Agent
         | Place::Composition

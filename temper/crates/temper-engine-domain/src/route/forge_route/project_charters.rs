@@ -139,6 +139,9 @@ fn read_composed(
         Err(faults) => return Err(way_unreadable(row, file, &faults)),
     };
     let mut composed = List::uncapped();
+    if let Some(charter) = assemble(row, charters, b"chat", offers.chat)? {
+        composed.push(charter).expect("one composed chat");
+    }
     for name in &offers.offer {
         let path = bytes::concat(&[b".temper/ways/", name, b".toml"]);
         let Some(file) = revision_file(row, &path) else { return Err(missing(row, &path)) };

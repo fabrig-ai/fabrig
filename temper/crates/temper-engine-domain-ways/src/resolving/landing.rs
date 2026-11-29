@@ -3,7 +3,7 @@ use super::{Resolving, Unresolved, WorkValues, template};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, bytes};
 use temper_protocol_temper_dir::{
-    Approval, Defaults, Executor, Freshness, GateFrom, Holding, Into, Landing, Producer, Recipe, ResolvedLanding,
+    Approval, Defaults, Executor, Freshness, GateFrom, Holding, Into, Landing, Producer, Recipe, ResolvedLanding, Way,
     WayChange, WayGate, WayLlm, WayRule,
 };
 
@@ -11,6 +11,7 @@ use temper_protocol_ways::{Grant, GrantValue};
 
 pub(super) fn resolve(
     input: &Resolving<'_>,
+    way: &Way,
     row: &Recipe,
     stock: &Defaults,
     stock_tasks: &[Recipe],
@@ -32,7 +33,7 @@ pub(super) fn resolve(
     let questions = row.questions.or(project_questions).unwrap_or(input.questions);
     let (producer, producer_llm) = match &row.producer {
         Some(Producer::Recipe(name)) => {
-            let producer = named(&input.way.tasks, name)?;
+            let producer = named(&way.tasks, name)?;
             (Some(template::gate_charter(input, producer, input.stock)?), models(producer))
         }
         Some(Producer::Handed) | None => (None, None),
@@ -41,7 +42,7 @@ pub(super) fn resolve(
     let mut gates = List::with_capacity(17);
     if let Some(names) = &row.gates {
         for name in names {
-            let recipe = named(&input.way.tasks, name)?;
+            let recipe = named(&way.tasks, name)?;
             gates.push(gate(input, recipe, input.stock, GateFrom::Way, false)?).expect("the reader bounds way gates");
         }
     } else {
@@ -112,7 +113,7 @@ fn landing(values: &WorkValues, into: Into, way: &Landing, defaults: &Landing, s
 /// Compare a role's named values with the landing they would replace. The floor and
 /// path rules are additive; neither is part of the value the work can replace.
 #[must_use]
-pub fn loosens(input: &Resolving<'_>, grant: &Grant) -> Option<Box<[u8]>> {
+pub fn loosens(input: &Resolving<'_>, way: &Way, grant: &Grant) -> Option<Box<[u8]>> {
     let values = input.values;
     let ci = values.ci == Some(false) && grant.gives(GrantValue::Ci) == Some(true);
     let up_to_date = values.up_to_date == Some(false) && grant.gives(GrantValue::UpToDate) == Some(true);
@@ -125,7 +126,7 @@ pub fn loosens(input: &Resolving<'_>, grant: &Grant) -> Option<Box<[u8]>> {
         Some(ways) => &ways.defaults,
         None => &stock,
     };
-    for recipe in &input.way.tasks {
+    for recipe in &way.tasks {
         if (recipe.executor != Executor::Change && recipe.holds != Some(Holding::Branch))
             || recipe.into == Some(Into::Parent)
         {

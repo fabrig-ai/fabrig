@@ -10,8 +10,8 @@ use jig_domain_tasks::{LlmChoice, Parameter, PersonAddress, Recipes, TemplateBud
 use skein_lib::{Duration, List, Wall, usize_of};
 use temper_protocol_reaches::{Classes, Subject};
 use temper_protocol_temper_dir::{
-    Approval, Executor, Holding, Landing, Name, Questions, Way, WaysToml, stock_defaults, write_change, write_classes,
-    write_landing, write_llm,
+    Approval, Executor, Holding, Landing, Name, Questions, Recipe, Way, WaysToml, stock_defaults, write_change,
+    write_classes, write_landing, write_llm,
 };
 
 pub const WORK_CLASSES: u32 = 1;
@@ -19,10 +19,10 @@ pub const WORK_LANDING: u32 = 2;
 pub const RECIPE_CHANGE: u32 = 1;
 pub const RECIPE_LLM: u32 = 2;
 pub const RECIPE_OFFERS: u32 = 3;
+pub(crate) const RECIPE_LANDING_EXIT: u32 = 4;
 
 #[derive(Debug)]
 pub struct Resolving<'a> {
-    pub way: &'a Way,
     pub ways: Option<&'a WaysToml>,
     pub stock: bool,
     pub name: Name,
@@ -89,20 +89,22 @@ pub enum Unresolved {
 ///
 /// # Panics
 /// The deployment must have supplied shapes 1, 2 and 8, each with its result-byte bound.
-pub fn resolve(input: &Resolving<'_>) -> Result<Resolved, Unresolved> {
+pub fn resolve(input: &Resolving<'_>, way: &Way) -> Result<Resolved, Unresolved> {
     let (stock, stock_tasks) = stock_defaults();
     let landing =
         Landing { ci: input.values.ci, up_to_date: input.values.up_to_date, approvals: input.values.approvals.clone() };
     check_approvals(landing.approvals.as_deref().unwrap_or_default())?;
-    let parameters =
-        Box::new([text(input, WORK_CLASSES, classes(input)?)?, text(input, WORK_LANDING, write_landing(&landing))?]);
+    let parameters = Box::new([
+        text(input, WORK_CLASSES, classes(input, way)?)?,
+        text(input, WORK_LANDING, write_landing(&landing))?,
+    ]);
     let mut recipes = List::with_capacity(8);
     let mut approvals = List::with_capacity(8 * 9 * 4);
-    for row in &input.way.tasks {
-        let template = template::resolve(input, row)?;
+    for row in &way.tasks {
+        let template = template::resolve(input, row, row.name == way.start)?;
         let mut recipe_parameters = List::with_capacity(2);
         if row.executor == Executor::Change || row.holds == Some(Holding::Branch) {
-            let change = landing::resolve(input, row, &stock, &stock_tasks)?;
+            let change = landing::resolve(input, way, row, &stock, &stock_tasks)?;
             collect(&mut approvals, &change.landing.approvals);
             for rule in &change.rules {
                 collect(&mut approvals, &rule.approvals);
@@ -111,9 +113,6 @@ pub fn resolve(input: &Resolving<'_>) -> Result<Resolved, Unresolved> {
         }
         if let Executor::Agent { llm: Some(llm), .. } = &row.executor {
             recipe_parameters.push(text(input, RECIPE_LLM, write_llm(llm))?).expect("one models text");
-        }
-        if let Some(offers) = &row.offers {
-            recipe_parameters.push(text(input, RECIPE_OFFERS, offers.clone())?).expect("one offer text");
         }
         let mut delegates = List::with_capacity(8);
         for edge in row.delegates.as_deref().unwrap_or_default() {
@@ -138,13 +137,90 @@ pub fn resolve(input: &Resolving<'_>) -> Result<Resolved, Unresolved> {
             parameters,
             recipes: recipes.into_boxed(),
         },
-        start: input.way.start.clone(),
+        start: way.start.clone(),
         approvals: approvals.into_boxed(),
     })
 }
 
-fn classes(input: &Resolving<'_>) -> Result<Box<[u8]>, Unresolved> {
-    if let Some(classes) = &input.way.reaches {
+/// Resolve the chat's own recipe. Its classes ask on every decision.
+///
+/// # Errors
+/// A charter is missing, an approval is malformed, or text does not fit the record.
+///
+/// # Panics
+/// The deployment must have supplied shapes 1, 2 and 8, each with its result-byte bound.
+pub fn resolve_chat(input: &Resolving<'_>, chat: &Recipe, exit: Option<&Way>) -> Result<Resolved, Unresolved> {
+    let template = template::resolve(input, chat, true)?;
+    let mut parameters = List::with_capacity(2);
+    if let Executor::Agent { llm: Some(llm), .. } = &chat.executor {
+        parameters.push(text(input, RECIPE_LLM, write_llm(llm))?).expect("one models text");
+    }
+    let mut approvals = List::with_capacity(9 * 4);
+    let land = record_transitional_landing_recipe(input, exit, &mut parameters, &mut approvals)?;
+    let mut recipes = List::with_capacity(2);
+    recipes
+        .push(jig_domain_tasks::Recipe {
+            name: chat.name.clone(),
+            template,
+            delegates: Box::default(),
+            gathers: None,
+            parameters: parameters.into_boxed(),
+        })
+        .expect("one chat recipe");
+    if let Some(land) = land {
+        recipes.push(land).expect("at most one landing recipe");
+    }
+    let classes = write_classes(&Classes { items: Box::default(), sets: Box::default() });
+    Ok(Resolved {
+        recipes: Recipes {
+            name: chat.name.clone(),
+            source: input.source.clone(),
+            revision: input.revision,
+            parameters: Box::new([text(input, WORK_CLASSES, classes)?]),
+            recipes: recipes.into_boxed(),
+        },
+        start: chat.name.clone(),
+        approvals: approvals.into_boxed(),
+    })
+}
+
+// `task land` still reads Pair's record format. Keep only the exit's resolved
+// start recipe until landing can read the recipe captured on the offer instead.
+fn record_transitional_landing_recipe(
+    input: &Resolving<'_>,
+    exit: Option<&Way>,
+    chat_parameters: &mut List<Parameter>,
+    approvals: &mut List<Approval>,
+) -> Result<Option<jig_domain_tasks::Recipe>, Unresolved> {
+    let Some(way) = exit else { return Ok(None) };
+    let row =
+        temper_protocol_ways::judgement::find(&way.tasks, &way.start).expect("the landing exit has its start recipe");
+    let exit_input = Resolving { name: way.name.clone(), source: input.source.clone(), ..*input };
+    let (stock, stock_tasks) = stock_defaults();
+    check_approvals(input.values.approvals.as_deref().unwrap_or_default())?;
+    let change = landing::resolve(&exit_input, way, row, &stock, &stock_tasks)?;
+    collect(approvals, &change.landing.approvals);
+    for rule in &change.rules {
+        collect(approvals, &rule.approvals);
+    }
+    // The exit may call its starting recipe `chat`. Only the holder has that
+    // name in this record; the compatibility link can use any other name.
+    let name = if row.name.as_ref() == b"chat" { b"land".as_slice().into() } else { row.name.clone() };
+    chat_parameters.push(text(input, RECIPE_OFFERS, name.clone())?).expect("one landing link");
+    Ok(Some(jig_domain_tasks::Recipe {
+        name,
+        template: template::resolve(&exit_input, row, false)?,
+        delegates: Box::default(),
+        gathers: None,
+        parameters: Box::new([
+            text(input, RECIPE_CHANGE, write_change(&change))?,
+            text(input, RECIPE_LANDING_EXIT, way.name.clone())?,
+        ]),
+    }))
+}
+
+fn classes(input: &Resolving<'_>, way: &Way) -> Result<Box<[u8]>, Unresolved> {
+    if let Some(classes) = &way.reaches {
         return Ok(write_classes(classes));
     }
     if let Some(ways) = input.ways

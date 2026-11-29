@@ -4,7 +4,7 @@ extern crate alloc;
 use alloc::collections::BTreeSet;
 use jig_domain_people::settings::is_name;
 use settings_form::{Limits, file};
-use temper_protocol_ways::{GalleryKind, STOCK_LAND, gallery, read_grant, read_way, read_ways_toml, stock_ways};
+use temper_protocol_ways::{GalleryKind, gallery, read_grant, read_way, read_ways_toml, stock_ways};
 
 #[test]
 fn gallery_has_ordered_unique_names_and_complete_entries() {
@@ -55,9 +55,8 @@ fn gallery_has_ordered_unique_names_and_complete_entries() {
 #[test]
 fn built_gallery_entries_use_the_stock_texts_for_stock_ways() {
     for entry in gallery().iter().take(3) {
-        let stock = [&STOCK_LAND]
-            .into_iter()
-            .chain(stock_ways())
+        let stock = stock_ways()
+            .iter()
             .find(|way| way.name == entry.name)
             .expect("the gallery begins with the three stock entries");
         let file = entry.files.first().expect("stock way file");

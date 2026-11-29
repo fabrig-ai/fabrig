@@ -16,7 +16,7 @@ use temper_protocol_temper_dir::{
 pub(crate) const CHANGE_CODE: u32 = 2;
 pub(crate) const GOAL_CLOSER_CODE: u32 = 6;
 
-pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeTemplate, Unresolved> {
+pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe, start: bool) -> Result<RecipeTemplate, Unresolved> {
     let conversation = row.conversation.unwrap_or(false);
     let branch = row.holds == Some(Holding::Branch);
     let copy = row.holds == Some(Holding::Copy);
@@ -92,7 +92,7 @@ pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeTempl
         template.resources = Box::default();
         template.wake = Some(WakePolicy::DEFAULT);
     }
-    if row.name == input.way.start {
+    if start {
         if let Some(budget) = input.values.budget {
             template.budget = budget;
         }

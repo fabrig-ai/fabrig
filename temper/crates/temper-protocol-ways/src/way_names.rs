@@ -11,7 +11,6 @@ pub(crate) enum Place {
     Recipe,
     Change,
     Branch,
-    Copy,
     Delegation,
     Agent,
     Composition,
@@ -159,7 +158,6 @@ impl Place {
         Self::Recipe,
         Self::Change,
         Self::Branch,
-        Self::Copy,
         Self::Delegation,
         Self::Agent,
         Self::Composition,
@@ -190,7 +188,6 @@ impl Place {
             Self::Recipe => (b"A recipe in `[tasks.NAME]`", RECIPE),
             Self::Change => (b"A change recipe", CHANGE),
             Self::Branch => (b"An agent recipe holding a branch", BRANCH),
-            Self::Copy => (b"An agent recipe holding a copy", COPY),
             Self::Delegation => (b"A `delegates` entry", DELEGATION),
             Self::Agent => (b"An agent's `executor`", AGENT),
             Self::Composition => (b"An `executor.agent` table", COMPOSITION),
@@ -309,18 +306,63 @@ const DEADLINE: Row = recipe(
     b"Set a deadline within the applicable ceilings. A start can set its own deadline.",
 );
 const RECIPE: &[Row] = &[
-    EXECUTOR, CONTRACT,
-    recipe(For::PersonVerdict, b"labels", b"1 to 8 distinct names", b"`[\"approve\", \"request-changes\"]`", b"Give the person the verdicts they can return."),
-    recipe(For::Agent, b"holds", b"`[\"branch\"]`, `[\"copy\"]` or `[]`", b"`[]`", b"A branch holder is tracked and not a conversation. A copy holder is untracked, in a conversation, with a report contract and no delegation."),
-    recipe(For::Agent, b"conversation", b"Boolean", b"`false`", b"Open a conversation. It ends by result for a copy holder, or by the requester otherwise."),
-    recipe(For::Agent, b"delegates", b"A table of up to 8 recipes of this way, not a producer or gate", b"No delegation", b"Allow starts named here, within what policy allows."),
+    EXECUTOR,
+    CONTRACT,
+    recipe(
+        For::PersonVerdict,
+        b"labels",
+        b"1 to 8 distinct names",
+        b"`[\"approve\", \"request-changes\"]`",
+        b"Give the person the verdicts they can return.",
+    ),
+    recipe(
+        For::Agent,
+        b"holds",
+        b"`[\"branch\"]` or `[]`",
+        b"`[]`",
+        b"A branch holder is tracked and not a conversation. Only `[chat]` holds a copy.",
+    ),
+    recipe(
+        For::Agent,
+        b"conversation",
+        b"Boolean",
+        b"`false`",
+        b"Open a conversation. It ends by result for a copy holder, or by the requester otherwise.",
+    ),
+    recipe(
+        For::Agent,
+        b"delegates",
+        b"A table of up to 8 recipes of this way, not a producer or gate",
+        b"No delegation",
+        b"Allow starts named here, within what policy allows.",
+    ),
     WAKES,
     BUDGET,
     DEADLINE,
-    recipe(For::Tracked, b"priority", b"Integer from 0 to 4,294,967,295", b"The project's template for this kind of work", b"Order tracked work. A start can set its own priority."),
-    recipe(For::AgentOrPerson, b"tracked", b"Boolean", b"`true` for an agent holding a branch; `false` otherwise", b"Track the work and give it a priority."),
-    LENS, ADVISORY, FRESHNESS,
-    recipe(For::Gathering, b"gathers", b"A recipe of this way, not a producer or gate", b"Required", b"Choose what the gathering starts."),
+    recipe(
+        For::Tracked,
+        b"priority",
+        b"Integer from 0 to 4,294,967,295",
+        b"The project's template for this kind of work",
+        b"Order tracked work. A start can set its own priority.",
+    ),
+    recipe(
+        For::AgentOrPerson,
+        b"tracked",
+        b"Boolean",
+        b"`true` for an agent holding a branch; `false` otherwise",
+        b"Track the work and give it a priority.",
+    ),
+    LENS,
+    ADVISORY,
+    FRESHNESS,
+    recipe(
+        For::Gathering,
+        b"gathers",
+        b"A recipe of this way, not a producer or gate",
+        b"Required",
+        b"Choose what the gathering starts.",
+    ),
 ];
 
 const INTO: Row = row(
@@ -360,12 +402,6 @@ const CHANGE: &[Row] = &[
 ];
 const BRANCH: &[Row] =
     &[row(b"lands", b"`whole`", b"`whole`", b"Land the held branch as one landing."), INTO, GATES, LANDING_KEY];
-const COPY: &[Row] = &[row(
-    b"offers",
-    b"A change recipe with `producer = \"handed\"`",
-    b"No landing offer",
-    b"Let the requester land the offered commit from the held copy by code.",
-)];
 const DELEGATION: &[Row] = &[row(
     b"at_most",
     b"Integer from 0 to 4,294,967,295",
@@ -546,7 +582,6 @@ const fn command(command: Command, line: &'static [u8]) -> Row {
     typed(Name::Command(command), b"A name in `offer`", b"No project default for this command", line)
 }
 const COMMAND: &[Row] = &[
-    command(Command::Chat, b"Default for chat starts; the way starts with a conversation agent."),
     command(Command::Change, b"Default for change starts; the way starts with a change."),
     command(Command::Goal, b"Default for goal starts; the way starts with an agent outside a conversation."),
     command(Command::Milestone, b"Default for milestone starts; the way starts with a gathering."),
@@ -708,7 +743,7 @@ pub fn way_file_reference(out: &mut Writer) -> Result<(), Overflow> {
             Place::Part => activation_reasons(out)?,
             Place::Rule => out.put(b"\nA default path rule needs at least one of `ci`, `up_to_date`, `approvals` and `gates`.\n")?,
             Place::GrantLine => out.put(b"\nWrite grant lines once each, from the first byte of a line. A value may appear only once across both `May` lines.\n")?,
-            Place::Way | Place::Takes | Place::Recipe | Place::Change | Place::Branch | Place::Copy | Place::Delegation | Place::Agent
+            Place::Way | Place::Takes | Place::Recipe | Place::Change | Place::Branch | Place::Delegation | Place::Agent
             | Place::Composition | Place::Later | Place::SubAgent | Place::Landing | Place::Approval
             | Place::Reaches | Place::Narrow | Place::Offer | Place::Command | Place::Defaults
             | Place::LandingTarget | Place::GateTarget | Place::Set | Place::DefaultGate | Place::Chat | Place::GrantValue => {}

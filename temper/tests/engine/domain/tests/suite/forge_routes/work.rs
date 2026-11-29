@@ -296,8 +296,7 @@ fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
     assert!(source.starts_with(b"org/repo at "));
     let mut gather = 0;
     for (key, command, name, recipe, marked) in [
-        (151, Command::Chat, b"talk".as_slice(), b"talk".as_slice(), true),
-        (152, Command::Change, b"give", b"change", true),
+        (152, Command::Change, b"give".as_slice(), b"change".as_slice(), true),
         (153, Command::Goal, b"grind", b"goal", false),
         (154, Command::Milestone, b"gather", b"milestone", true),
     ] {
@@ -341,7 +340,7 @@ fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
     assert_eq!(own.offered[0].headline.as_ref(), b"Talk it through");
     assert_eq!(own.offered[0].line.as_deref(), Some(b"Ask about the code.".as_slice()));
     started(start(&mut world, 155, call(Command::Goal, None)), b"deliver");
-    started(start(&mut world, 156, call(Command::Chat, None)), b"talk");
+    assert_eq!((own.offered[0].command, own.offered[0].default), (None, false));
     let mut new_goal = call(Command::Goal, None);
     new_goal.milestone = Some(gather);
     let (goal, _, _) = started(start(&mut world, 157, new_goal), b"gather");
@@ -727,10 +726,12 @@ fn way_starts_refuse_late_or_missing_deadlines() {
     let mut goal = call(Command::Goal, None);
     goal.values.deadline =
         Some(WorkDeadline::At(Wall::from_nanos(ROLE_CEILING.as_nanos() + Duration::from_secs(1).as_nanos())));
+    let mut missing = call(Command::Goal, None);
+    missing.values.deadline = Some(WorkDeadline::None);
     let before = world.root.deployment().tasks;
     for (key, request, asks) in [
         (151, goal, "way `deliver`'s `goal` asks 2026-12-01T00:00:01Z"),
-        (152, call(Command::Chat, Some(b"talk")), "way `talk`'s `talk` asks no deadline"),
+        (152, missing, "way `deliver`'s `goal` asks no deadline"),
     ] {
         let words = format!(
             "deadline: {asks}, later than 2026-12-01T00:00:00Z, the latest your role allows; start it with --deadline no later than that"
@@ -830,7 +831,7 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     assert!(available.offered.iter().all(|way| way.ignored.is_empty()));
     assert_eq!(
         available.offered.iter().map(|way| way.name.as_ref()).collect::<Vec<_>>(),
-        [b"hand-it-over".as_slice(), b"milestone", b"pair"]
+        [b"land".as_slice(), b"hand-it-over", b"milestone"]
     );
     let (change, source, _) = started(start(&mut world, 151, call(Command::Change, None)), b"hand-it-over");
     assert!(source.starts_with(b"stock at temper-engine "));
@@ -887,7 +888,7 @@ fn work_refusals_order_offer_fit_resolution_signers_and_admission() {
     let listed = ways(&mut world);
     assert!(matches!(listed.state, WorkWaysState::Own { revision: listed, .. } if listed == revision));
     assert_eq!(listed.refused, refused_revision.refused.map(|refusal| refusal.words));
-    started(start(&mut world, 156, call(Command::Chat, Some(b"talk"))), b"talk");
+    started(start(&mut world, 156, call(Command::Change, None)), b"give");
     world.oracle_settle();
     let mut world = approval_identity::approval_identity_world(world, false, true, false, true);
     let mut request = call(Command::Change, Some(b"give"));

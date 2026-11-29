@@ -408,6 +408,41 @@ hand-it-over  change  Hand it over  default\n\x20\x20ignored: build: model no-su
 }
 
 #[test]
+fn way_list_prints_a_landing_exit_without_a_command_in_text_and_json() {
+    const ARGV: [&str; 4] = ["way", "list", "--project", "shop"];
+    let mut root = root();
+    let ways = w::Ways {
+        state: w::WaysState::Stock,
+        refused: None,
+        offered: List::from_boxed(Box::new([w::OfferedWay {
+            name: b"land".as_slice().into(),
+            command: None,
+            headline: b"Land what you and the agent made".as_slice().into(),
+            line: None,
+            default: false,
+            ignored: List::with_capacity(0),
+        }])),
+        ignored: List::with_capacity(0),
+    };
+    let json_argv = f::extended(&ARGV, &["--json"]);
+    for (argv, json) in [(ARGV.as_slice(), false), (json_argv.as_slice(), true)] {
+        let call = root.submit(argv);
+        assert_eq!(catalog_read(&root.family_reads.get(&call).expect("ways read").1), Some(PROJECT));
+        let wire = ways.encode(&w::CEILINGS).expect("stock ways fit");
+        root.serve_readout(call, client::Readout::Family { family: wire::FORGE, record: Some(wire) });
+        let answer = root.answer(call).expect("list answer");
+        assert_eq!(answer.status, 0);
+        if json {
+            let actual: serde_json::Value = serde_json::from_slice(&answer.stdout).unwrap();
+            assert_eq!(actual["offered"][0]["name"], "land");
+            assert_eq!(actual["offered"][0].get("command"), Some(&serde_json::Value::Null));
+        } else {
+            assert_eq!(answer.stdout.as_ref(), b"stock ways\nland  Land what you and the agent made\n");
+        }
+    }
+}
+
+#[test]
 fn way_update_sends_move_and_prints_revision_or_refusal() {
     let mut root = root();
     for (outcome, status, text) in [

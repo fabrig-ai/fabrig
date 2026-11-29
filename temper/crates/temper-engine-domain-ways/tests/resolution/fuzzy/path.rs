@@ -11,7 +11,7 @@ fn recorded_path_replays_and_includes_work_gates_and_approvals() {
     let composed_keys = composed();
     for seed in 0..SEEDS {
         let case = generated_way(seed);
-        let work = resolve(&case.input(&room, &charter_names, &composed_keys)).expect("judged way resolves");
+        let work = resolve(&case.input(&room, &charter_names, &composed_keys), &case.way).expect("judged way resolves");
         let role = case.held.rules[0].approvals[0].role;
         let inputs = seeded_floor(seed, role);
         let path = derivation::drawn(&work, inputs.clone());

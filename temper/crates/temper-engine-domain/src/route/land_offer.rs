@@ -2,7 +2,10 @@
 use super::{Decision, Domain, Limits, Work, core, forge, forge_route, opened, people, tasks, work::Admission};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Env, Id, Queue, Token, bytes};
-use temper_engine_domain_ways::{RECIPE_CHANGE, RECIPE_OFFERS, work::change::change_text};
+use temper_engine_domain_ways::{
+    RECIPE_CHANGE,
+    work::change::{change_text, offer_recipe},
+};
 
 #[derive(Hash, Debug)]
 pub(crate) struct ReadHolder {
@@ -148,10 +151,7 @@ fn prepare(
 }
 
 pub(super) fn offer_change_text<'a>(domain: &'a Domain, holder: &tasks::TaskRecord) -> Option<&'a [u8]> {
-    let recipes = domain.core().work(holder.number)?;
-    let recipe = recipes.named(holder.recipe.as_deref()?)?;
-    let name = change_text(&recipe.parameters, RECIPE_OFFERS)?;
-    let change = recipes.named(name)?;
+    let change = offer_recipe(domain.core(), holder.number)?;
     change_text(&change.parameters, RECIPE_CHANGE)
 }
 

@@ -11,6 +11,7 @@ use skein_lib::{List, bytes};
 use skein_toml::{Table, Value, ValueKind};
 
 pub(crate) const TASKS: u32 = 8;
+const EXITS: &[u8] = b"a chat's exits are the ways `offer` names that have `takes`";
 const GATE_NAMES: &[u8] = b"an array of at most 8 distinct gate recipe names";
 
 pub(crate) fn tasks(file: &mut File, value: Value, defaults: bool) -> Option<Box<[Recipe]>> {
@@ -57,6 +58,8 @@ fn recipe(file: &mut File, name: Box<[u8]>, value: Value, defaults: bool) -> Opt
         let raw = entry.value;
         if let Some(why) = refused_later(&key) {
             file.bad(raw, &key, why);
+        } else if key.as_ref() == b"offers" {
+            file.bad(raw, &key, EXITS);
         } else if !recipe_key(&key) {
             file.faults.add(line(raw.line), unknown(&key));
         } else if key.as_ref() == b"executor" {
@@ -106,7 +109,6 @@ fn recipe_row(name: Box<[u8]>, executor: Executor, contract: Option<ContractKind
         executor,
         contract,
         holds: holding,
-        offers: None,
         labels: None,
         conversation: None,
         delegates: None,
@@ -187,7 +189,7 @@ pub(crate) fn chat(file: &mut File, value: Value) -> Recipe {
 fn chat_refusal(key: &[u8]) -> Option<&'static [u8]> {
     match key {
         b"delegates" => Some(b"the chat starts nothing; its exits are offers"),
-        b"offers" => Some(b"the chat's exits are the ways `offer` names that have `takes`"),
+        b"offers" => Some(EXITS),
         b"tracked" | b"priority" => Some(b"the chat is untracked"),
         _ if recipe_key(key) => Some(b"the chat's recipe has no such member"),
         _ => None,
@@ -204,10 +206,7 @@ pub(crate) fn executor_name(executor: &Executor) -> &'static [u8] {
 }
 
 fn recipe_key(key: &[u8]) -> bool {
-    Place::Recipe.recognizes(key)
-        || Place::Change.recognizes(key)
-        || Place::Branch.recognizes(key)
-        || Place::Copy.recognizes(key)
+    Place::Recipe.recognizes(key) || Place::Change.recognizes(key) || Place::Branch.recognizes(key)
 }
 
 fn permitted(file: &mut File, row: &Recipe, key: &[u8], raw: Value) -> bool {
@@ -231,8 +230,6 @@ fn permitted(file: &mut File, row: &Recipe, key: &[u8], raw: Value) -> bool {
             return false;
         }
         b"holds" | b"conversation" | b"delegates" | b"wakes" => b"only an agent has this member",
-        b"offers" if row.holds == Some(Holding::Copy) => return true,
-        b"offers" => b"only an agent holding a copy offers",
         b"tracked" if agent || person => return true,
         b"tracked" => b"only an agent or a person can set tracking",
         b"lens" | b"advisory" | b"freshness" if agent && row.contract == Some(ContractKind::Verdict) => return true,
@@ -259,7 +256,6 @@ fn misplaced(file: &mut File, raw: Value, key: &[u8], why: &[u8], name: &[u8], c
 fn member_value(file: &mut File, table: Table, row: &mut Recipe, key: &[u8], raw: Value) {
     match key {
         b"holds" => {} // Read before members whose availability depends on the holding.
-        b"offers" => row.offers = file.name(raw, key, b"a recipe name"),
         b"labels" => row.labels = file.names(raw, key, b"an array of 1 to 8 distinct verdict labels", 1, 8),
         b"conversation" => row.conversation = file.boolean(table, key),
         b"delegates" => row.delegates = delegates(file, raw),
@@ -446,7 +442,7 @@ fn read_contract(file: &mut File, table: Table, class: &[u8]) -> Option<Contract
 }
 
 fn holds(file: &mut File, raw: Value) -> Option<Holding> {
-    let why = b"`[]`, `[\"branch\"]` or `[\"copy\"]`";
+    let why = b"`[]` or `[\"branch\"]`";
     let array = file.bounded(raw, b"holds", why, 0, 1, false)?;
     if file.elements(array).is_empty() {
         return Some(Holding::None);
@@ -454,7 +450,10 @@ fn holds(file: &mut File, raw: Value) -> Option<Holding> {
     let value = file.element(array, 0);
     match file.string(value) {
         Some(b"branch") => Some(Holding::Branch),
-        Some(b"copy") => Some(Holding::Copy),
+        Some(b"copy") => {
+            file.bad(value, b"holds", b"a copy is the chat's alone, `[chat]` in ways.toml");
+            None
+        }
         Some(_) | None => {
             file.bad(value, b"holds", why);
             None

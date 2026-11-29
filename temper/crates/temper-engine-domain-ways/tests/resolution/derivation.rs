@@ -99,7 +99,8 @@ fn recorded_stock_ways_follow_the_same_stops_as_templates() {
             2,
         ),
     ] {
-        let work = resolve(&room.input(&stock(way), &WorkValues::EMPTY)).expect("stock way resolves");
+        let stock = stock(way);
+        let work = resolve(&room.input(&stock.name, &WorkValues::EMPTY), &stock).expect("stock way resolves");
         let path = drawn(&work, floor());
         let template = derive(&Inputs { start, ..floor() });
         assert_eq!(path.stops.len(), template.stops.len(), "{}", str::from_utf8(way).unwrap());
@@ -130,12 +131,15 @@ contract = "change"
     );
     let way = read_way(b"example", text.as_bytes()).expect("project way reads");
     let ways = defaults.map(|text| read_ways_toml(text.as_bytes()).expect("defaults read"));
-    resolve(&Resolving {
-        ways: ways.as_ref(),
-        stock: false,
-        charters: &CHARTERS.map(name),
-        ..room.input(&way, &WorkValues::EMPTY)
-    })
+    resolve(
+        &Resolving {
+            ways: ways.as_ref(),
+            stock: false,
+            charters: &CHARTERS.map(name),
+            ..room.input(&way.name, &WorkValues::EMPTY)
+        },
+        &way,
+    )
     .expect("project way resolves")
 }
 
@@ -243,7 +247,7 @@ contract = "change"
 {entry}"#
         );
         let way = read_way(b"report", text.as_bytes()).expect("nonlanding way reads");
-        let work = resolve(&room.input(&way, &WorkValues::EMPTY)).expect("nonlanding way resolves");
+        let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("nonlanding way resolves");
         assert_eq!(way_start(&work.recipes, &work.start, None, None), None);
     }
 }

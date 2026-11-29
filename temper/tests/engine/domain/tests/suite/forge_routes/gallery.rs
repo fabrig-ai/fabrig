@@ -2,7 +2,7 @@
 use super::{StoryLimits, World, engine, fake, forge_top, raw, stock, translate, work};
 use engine::ways::{Opens, Path, Step, Stop};
 use temper_engine_domain_forge_change::{State, Status};
-use temper_protocol_ways::{AgentCharter, Executor, GalleryEntry, GalleryKind, gallery};
+use temper_protocol_ways::{AgentCharter, Executor, GalleryEntry, GalleryKind, gallery, stock_ways};
 
 mod hand_it_over;
 mod milestones;
@@ -61,9 +61,9 @@ pub(crate) fn gallery_world_with_owners(name: &[u8], owners: u32) -> World {
         }
         _ => panic!("gallery worlds take one or two owners"),
     }
-    // A non-stock way is taken as `way copy` writes it in an empty directory (temper/docs/design/client/ctl/ways.md, 3).
+    // Run stock entries as stock. Give other ways the offer `way copy` writes in an empty directory.
     let offer = (entry.kind == GalleryKind::Way
-        && !matches!(name, b"hand-it-over" | b"milestone")
+        && !stock_ways().iter().any(|way| way.name == name)
         && !entry.files.iter().any(|file| file.path == WAYS))
     .then(|| [b"offer = [\"".as_slice(), name, b"\"]\n"].concat());
     let charters = stock_charters(entry, &defaults.charters);
@@ -392,7 +392,7 @@ fn every_built_gallery_entry_reads_good() {
         } else if own_defaults {
             assert_eq!(names, [b"hand-it-over".as_slice(), b"milestone"]);
         } else {
-            assert_eq!(names, [b"hand-it-over".as_slice(), b"milestone", b"pair"]);
+            assert_eq!(names, [b"land".as_slice(), b"hand-it-over", b"milestone"]);
         }
         if copied.is_some() || own_defaults {
             assert!(matches!(ways.state, engine::WorkWaysState::Own { revision: read, .. } if read == revision));

@@ -661,7 +661,7 @@ impl Domain {
             tasks::KeptStart { connector: forge_connector, code: forge_route::GOAL_CLOSER_CODE },
         ]);
         for charter in &config.core.defaults.charters {
-            if charter.number == 17 && charter.name.as_deref() == Some(b"pair") {
+            if charter.number == 17 && charter.name.as_deref() == Some(b"chat") {
                 config.core.charter_capabilities =
                     Some(jig_domain_core::settings::CharterCapabilities { target: 17, source: 2 });
                 break;

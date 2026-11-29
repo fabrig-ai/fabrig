@@ -155,9 +155,7 @@ fn check_command(file: &mut File, table: Table, command: Command, name: &[u8], s
         Executor::Change => (command == Command::Change, b"a change"),
         Executor::Gathering => (command == Command::Milestone, b"a gathering"),
         Executor::Person => (false, b"a person"),
-        Executor::Agent { .. } if start.conversation == Some(true) => {
-            (command == Command::Chat, b"an agent in a conversation")
-        }
+        Executor::Agent { .. } if start.conversation == Some(true) => (false, b"an agent in a conversation"),
         Executor::Agent { .. } => (command == Command::Goal, b"an agent in no conversation"),
     };
     if !fits {

@@ -141,7 +141,6 @@ pub struct Recipe {
     pub contract: Option<ContractKind>,
     pub labels: Option<Box<[Name]>>,
     pub holds: Option<Holding>,
-    pub offers: Option<Name>,
     pub conversation: Option<bool>,
     pub delegates: Option<Box<[Edge]>>,
     pub wakes: Option<Box<[Wake]>>,

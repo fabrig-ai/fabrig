@@ -579,7 +579,7 @@ fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
     let deployment = DeploymentCharters {
         offered: Box::new([
             CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
-            CharterRoom { name: b"pair".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
+            CharterRoom { name: b"chat".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
         ]),
         limit: 32,
     };
@@ -591,7 +591,6 @@ fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
         [
             ".temper/ways/hand-it-over.toml: missing key `headline`",
             ".temper/ways/hand-it-over.toml:13: `reviewer` has no file: .temper/charters/reviewer.md",
-            ".temper/ways/pair.toml: missing key `headline`",
         ]
     );
 }

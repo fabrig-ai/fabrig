@@ -156,7 +156,7 @@ fn read_offer(file: &mut File, raw: Value) -> Option<Box<[Name]>> {
 
 fn read_commands(file: &mut File, raw: Value, offered: &[Name]) -> Option<Box<[(Command, Name)]>> {
     let table = file.table(raw, b"default", b"a table of start commands")?;
-    let mut result = List::with_capacity(4);
+    let mut result = List::with_capacity(3);
     let mut names = Set::with_capacity(u32::try_from(offered.len()).expect("the input bounds the offer"));
     for name in offered {
         names.insert(name.as_ref()).expect("a slot per offered name");
@@ -164,6 +164,11 @@ fn read_commands(file: &mut File, raw: Value, offered: &[Name]) -> Option<Box<[(
     for index in file.entries(table) {
         let entry = file.entry(table, index);
         let key = file.key(entry);
+        if key == b"chat" {
+            file.faults
+                .add(line(entry.line), bytes::copy_of(b"`default.chat`: a chat names no way; its recipe is `[chat]`"));
+            continue;
+        }
         let command = match Place::Command.named(key) {
             Some(SchemaName::Command(command)) => command,
             Some(SchemaName::Key(_) | SchemaName::Kind(_) | SchemaName::GrantLine(_) | SchemaName::GrantValue(_)) => {
@@ -178,7 +183,7 @@ fn read_commands(file: &mut File, raw: Value, offered: &[Name]) -> Option<Box<[(
         let dotted = bytes::concat(&[b"default.", key]);
         if let Some(name) = file.name(entry.value, &dotted, b"a way name") {
             if names.contains(name.as_ref()) {
-                result.push((command, name)).expect("TOML allows each of the four commands once");
+                result.push((command, name)).expect("TOML allows each of the three commands once");
             } else {
                 file.faults.add(
                     line(entry.line),

@@ -9,9 +9,6 @@ pub(crate) const HAND_IT_OVER: &[u8] = include_bytes!("stock/hand-it-over.toml")
 #[expect(clippy::disallowed_macros, reason = "stock and the gallery share the built-in way text")]
 pub(crate) const MILESTONE: &[u8] = include_bytes!("stock/milestone.toml");
 
-#[expect(clippy::disallowed_macros, reason = "the design supplies Pair as a build-included stock way")]
-const PAIR: &[u8] = include_bytes!("stock/pair.toml");
-
 #[expect(clippy::disallowed_macros, reason = "the stock and the gallery share the built-in landing exit text")]
 pub const STOCK_LAND: StockWay = StockWay { name: b"land", text: include_bytes!("stock/land.toml") };
 
@@ -22,9 +19,9 @@ const DEFAULTS: &[u8] = include_bytes!("stock/defaults.toml");
 #[must_use]
 pub fn stock_ways() -> &'static [StockWay] {
     const WAYS: &[StockWay] = &[
+        STOCK_LAND,
         StockWay { name: b"hand-it-over", text: HAND_IT_OVER },
         StockWay { name: b"milestone", text: MILESTONE },
-        StockWay { name: b"pair", text: PAIR },
     ];
     WAYS
 }
@@ -36,8 +33,9 @@ pub fn stock_defaults() -> (Defaults, Box<[Recipe]>) {
     (parsed.defaults, parsed.tasks)
 }
 
-/// Read just the stock recipe so omission handling can use the same recipe reader.
-pub(crate) fn stock_chat() -> Recipe {
+/// Read the stock chat recipe with the project recipe reader.
+#[must_use]
+pub fn stock_chat() -> Recipe {
     let mut file = File::open(DEFAULTS, true).expect("the built-in defaults read");
     let raw = file.value(file.root(), b"chat").expect("the built-in defaults hold a chat recipe");
     let recipe = chat(&mut file, raw);
