@@ -417,7 +417,7 @@ impl Domain {
         self.forge.home(project)
     }
 
-    /// A work's way over a repository of its project (temper/docs/design/protocol/contracts.md, 2).
+    /// A work's way over a repository of its project.
     #[must_use]
     pub fn work_path(&self, root: u64, party: u64, repository: Option<&[u8]>) -> Option<crate::ways::Path> {
         let work = self.tasks().work_record(root)?;

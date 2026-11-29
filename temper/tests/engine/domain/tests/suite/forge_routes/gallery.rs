@@ -1,4 +1,4 @@
-//! Gallery worlds and the comparison of drawn and taken stops (temper/docs/design/protocol/contracts.md, 3).
+//! Gallery worlds and the comparison of drawn and taken stops.
 use super::{StoryLimits, World, engine, fake, forge_top, raw, stock, translate, work};
 use engine::ways::{Opens, Path, Step, Stop};
 use temper_engine_domain_forge_change::{State, Status};
