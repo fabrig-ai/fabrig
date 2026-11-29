@@ -19,7 +19,7 @@ use core::marker::PhantomData;
 use alloc::rc::Rc;
 use core::cell::{Cell, RefCell};
 use skein_io::kernel::ServiceSignal;
-use skein_lib::{Queue, Time};
+use skein_lib::{Duration, Queue, Time};
 
 use crate::{Cut, Deadline, Starved};
 
@@ -74,11 +74,6 @@ pub trait Referee<P> {
 
     /// Whether every expectation is met.
     fn passed(&self) -> bool;
-
-    /// Adds the fixture's owned process trees to the real run's deadline.
-    /// The real loop calls this after a turn with no finding, before waiting.
-    /// It retains ownership of the verdict and cleanup. Simulated worlds never ask.
-    fn watch_deadline(&mut self, _procs: &[P], _deadline: &mut Deadline) {}
 
     /// A deadline this referee keeps itself passed unanswered and was starved
     /// (testing-strategy.md, 2.10): the real loop ends what the world owns and
@@ -206,11 +201,24 @@ pub(crate) enum Control {
 pub struct Controls {
     pub(crate) pending: Rc<RefCell<Queue<Control>>>,
     pub(crate) sched_start: Rc<Cell<Option<crate::real::Sched>>>,
+    pub(crate) owned: crate::deadline::Owned,
 }
 
 impl Controls {
     pub(crate) fn new() -> Self {
-        Self { pending: Rc::new(RefCell::new(Queue::with_capacity(256))), sched_start: Rc::new(Cell::new(None)) }
+        Self {
+            pending: Rc::new(RefCell::new(Queue::with_capacity(256))),
+            sched_start: Rc::new(Cell::new(None)),
+            owned: crate::deadline::Owned::default(),
+        }
+    }
+
+    /// Arms a real deadline for a wait on this world, including its owned children.
+    #[must_use]
+    pub fn arm_deadline(&self, what: &'static str, patience: Duration) -> Deadline {
+        let mut deadline = Deadline::arm(what, patience);
+        deadline.watch_owned(&self.owned);
+        deadline
     }
 
     /// Delivers a signal to the named root or hosted child in the next turn.

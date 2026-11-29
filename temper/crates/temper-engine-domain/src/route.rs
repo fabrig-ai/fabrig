@@ -5,15 +5,18 @@ pub(crate) mod approvals;
 mod asks;
 pub(crate) mod calendar;
 pub(crate) mod checkpoints;
+mod copy_read;
 mod diagnostics;
 pub(crate) mod forge_route;
 pub(crate) mod held;
 pub(crate) mod host_route;
+pub(crate) mod land_offer;
 mod making;
 mod opened;
 pub(crate) mod playground;
 pub(crate) mod standing;
 mod start_report;
+mod worker_asks;
 pub use host_route::{AskHow, HostDelivery, HostRequest};
 mod decided;
 pub(crate) mod document;
@@ -380,13 +383,6 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                 domain.work.push(Work::EngineStore(store::In::Census(census)));
             }
         }
-        Event::Worker(crate::WorkerInput::Admit { asking, tag, branch, expected, commit }) => {
-            let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-            forge_route::push_admission::ask(domain, env, &mut decision, asking, tag, &branch, expected, commit);
-            route_into(domain, env, &mut decision);
-            close(domain, env, decision, out);
-            return;
-        }
         Event::Worker(crate::WorkerInput::Guides { channel, run, attempt, guides }) => {
             if domain.worker_fleet().owns_attempt(channel, run, attempt) {
                 domain.work.push(Work::Core(core::Event::RunGuides {
@@ -396,11 +392,11 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                 }));
             }
         }
-        Event::Worker(crate::WorkerInput::CheckResults { run, attempt, results }) => {
-            domain.work.push(Work::CheckResults { task: run.raw(), attempt: attempt.raw(), results });
+        Event::Worker(crate::WorkerInput::Ask { asking, decoded }) => {
+            domain.work.push(Work::WorkerAsk { asking, decoded });
         }
-        Event::Worker(crate::WorkerInput::Asked { channel, run, attempt, number, answer }) => {
-            crate::wire::asked(domain, channel, run, attempt, number, answer);
+        Event::Worker(crate::WorkerInput::Asked { asking, answer }) => {
+            worker_asks::answered(domain, asking, answer);
         }
         Event::Worker(crate::WorkerInput::Opened { worker, statement }) => {
             domain.openings.push(crate::WorkerOpening { worker, statement, at: env.wall });
@@ -408,15 +404,13 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         }
         Event::Worker(crate::WorkerInput::Link { channel, link }) => {
             let input = crate::link::receive(domain, channel, link);
-            domain.work.push(Work::Engine(input, None));
+            domain.work.push(Work::Engine(input));
         }
-        Event::Worker(crate::WorkerInput::DecodedHostCall { to, body }) => {
+        Event::Worker(crate::WorkerInput::Call { channel, call }) => host_route::arrival(domain, channel, *call),
+        Event::Worker(crate::WorkerInput::DecodedSettingsNote { to, body }) => {
             domain.work.push(Work::Decoded { to, body });
         }
         Event::Worker(crate::WorkerInput::RenderedHostCall { to, answer }) => host_route::rendered(domain, to, answer),
-        Event::Worker(crate::WorkerInput::ResultRead { payload, end }) => {
-            crate::link::result_read(domain, payload, end);
-        }
     }
     let decision = route(domain, env);
     close(domain, env, decision, out);
@@ -472,23 +466,16 @@ pub(crate) fn route_engine_requests(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    outputs: Queue<Out>,
-) {
-    route_engine_with_job(domain, env, decision, outputs, None);
-}
-
-fn route_engine_with_job(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
     mut outputs: Queue<Out>,
-    job_answer: Option<forge_route::job_history::Answer>,
 ) {
+    let mut job_answer = None;
     forge_route::limit_holds::reconcile(domain, env, decision);
     standing::saved(domain, env, decision, &outputs);
     let note_projects = parts::note_projects(&outputs);
     for _ in 0..outputs.len() {
-        let Some(request) = engine_output(domain, env, decision, outputs.pop().expect("engine output count")) else {
+        let Some(request) =
+            engine_output(domain, env, decision, outputs.pop().expect("engine output count"), &mut job_answer)
+        else {
             if domain.start_stop.is_some() {
                 return;
             }
@@ -579,6 +566,7 @@ fn engine_output(
     env: &Env<Limits>,
     decision: &mut Decision,
     output: Out,
+    job_answer: &mut Option<forge_route::job_history::Answer>,
 ) -> Option<core::Request> {
     match output {
         Out::Core(request) => return Some(request),
@@ -594,6 +582,16 @@ fn engine_output(
         }
         Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
             unreachable!("engine port marks determine their delivery")
+        }
+        Out::Ask(
+            connector,
+            jig_domain_contract::Ask::Resources(jig_domain_contract::resources::Ask::Left { task, attempt, part }),
+        ) => {
+            if connector.0 == domain.config.forge_connector
+                && let Some(answer) = crate::link::left(domain, task, attempt, part)
+            {
+                assert!(job_answer.replace(answer).is_none(), "one job answer in its decision");
+            }
         }
         Out::Ask(connector, ask) => asks::connector_ask(domain, env, decision, connector, ask),
         Out::Held(Peer::Connector(connector, released)) => {
@@ -638,14 +636,12 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 let routed = forge_route::step_engine(domain, env, In::Resume(resume));
                 route_engine_requests(domain, env, decision, routed);
             }
-            Work::Engine(input, job) => {
+            Work::Engine(input) => {
                 let routed = forge_route::step_engine(domain, env, input);
-                route_engine_with_job(domain, env, decision, routed, job);
+                route_engine_requests(domain, env, decision, routed);
             }
-            Work::CheckResults { task, attempt, results } => {
-                forge_route::reds::check_results(domain, env, decision, task, attempt, results);
-            }
-            Work::Decoded { to, body } => host_route::decoded(domain, env, decision, to, body),
+            Work::WorkerAsk { asking, decoded } => worker_asks::arrival(domain, env, decision, asking, decoded),
+            Work::Decoded { to, body } => host_route::decoded_note(domain, env, decision, to, body),
             Work::ForgeRead { reply, sign_in, scope, query } => {
                 kinds::read(domain, env, decision, reply, sign_in, scope, query);
             }
@@ -955,41 +951,30 @@ pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
 /// Only charter values set at an entrance are checked; resets and stored
 /// proposal acceptances retain their admitted values (temper/docs/design/domain/agent/tools.md).
 pub(crate) fn room_refusal(domain: &Domain, items: &[core::settings::Item]) -> Option<people::Refusal> {
-    use core::settings::{Edit, Setting, Value};
-    let host = domain.host_part;
+    use core::settings::{Edit, Setting};
+    let current = &domain.engine.core().current;
     for (index, item) in items.iter().enumerate() {
-        if let Setting::Charter(_) = item.setting
-            && let Edit::Set(value) = &item.edit
+        let Setting::Charter(number) = item.setting else { continue };
+        if let Edit::Set(_) = &item.edit
+            && let Some(charter) = current.made_charter(number, false, items)
+            && let Err(short) = domain.host_part.check(&charter)
         {
-            let made;
-            let charter = match value {
-                Value::Charter(charter) => charter,
-                Value::Overlay(overlay) => {
-                    let Some(Value::Charter(default)) = domain.engine.core().current.default_value(item.setting) else {
-                        // Jig refuses an overlay without a default as reference.
-                        continue;
-                    };
-                    made = core::settings::overlaid(default, overlay);
-                    &made
-                }
-                Value::Template(_)
-                | Value::Policy(_)
-                | Value::Rules(_)
-                | Value::Model(_)
-                | Value::Limits(_)
-                | Value::Provider(_)
-                | Value::Worker(_)
-                | Value::Application(_) => {
-                    continue;
-                }
-            };
-            if let Err(short) = host.check(charter) {
-                return Some(people::Refusal::Judged {
-                    at: u32::try_from(index).expect("bounded settings items"),
-                    setting: item.setting,
-                    why: short.words(),
-                });
-            }
+            return Some(people::Refusal::Judged {
+                at: u32::try_from(index).expect("bounded settings items"),
+                setting: item.setting,
+                why: short.words(),
+            });
+        }
+        if let Some(link) = current.charter_capabilities
+            && (number == link.source || number == link.target)
+            && let Some(charter) = current.made_charter(link.target, false, items)
+            && let Err(short) = domain.host_part.check(&charter)
+        {
+            return Some(people::Refusal::Judged {
+                at: u32::try_from(index).expect("bounded settings items"),
+                setting: item.setting,
+                why: short.words(),
+            });
         }
     }
     None

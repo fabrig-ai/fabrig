@@ -40,3 +40,5 @@ task notes TASK --project PROJECT [--after CURSOR]
   Read a task's notes, each body whole
 task runs TASK [--after CURSOR]
   Read a task's attempts and what their runs were told from
+task land TASK OFFER [--budget AMOUNT] [--as-allowed] --key KEY
+  Land an offer of your copy

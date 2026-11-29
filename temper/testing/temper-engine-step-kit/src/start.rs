@@ -132,6 +132,87 @@ macro_rules! start_fixture {
                 }
             }
 
+            /// A durable sign-in and its deployment role, independent of the root driver.
+            pub fn signed_in_rows(
+                role: Option<jig_domain_people::Role>,
+                sign_in: u64,
+            ) -> [jig_domain_people::Stored; 3] {
+                use jig_domain_people as people;
+                [
+                    people::Stored::Person {
+                        number: 1,
+                        identity: people::Identity {
+                            key: people::IdentityKey { provider: 0, subject: b"owner".as_slice().into() },
+                            login: Box::new([]),
+                            name: Box::new([]),
+                        },
+                    },
+                    people::Stored::SignIn { number: sign_in, person: 1, expires: skein_lib::Wall::from_nanos(100) },
+                    people::Stored::Roles {
+                        project: 0,
+                        holdings: match role {
+                            Some(role) => Box::new([people::Holding { person: 1, role }]),
+                            None => Box::new([]),
+                        },
+                    },
+                ]
+            }
+
+            // Drive the root's existing journal seam; only its store acknowledgements are scripted.
+            pub fn settle(domain: &mut engine::Domain, env: &Env<engine::Limits>) -> Box<[engine::Request]> {
+                use engine::{Event, Request, StoreInput, StoreRequest};
+                use skein_lib::{List, Queue};
+                let mut out = Queue::uncapped();
+                let mut requests = List::uncapped();
+                for _ in 0_u32..256 {
+                    engine::release(domain, env, &mut out);
+                    engine::release(domain, env, &mut out);
+                    while let Some(request) = out.pop() {
+                        match request {
+                            Request::Store(StoreRequest::Commit { number, .. }) => {
+                                engine::try_step(domain, env, Event::Store(StoreInput::Committed { number, fill: 0 }))
+                                    .unwrap();
+                            }
+                            Request::ToChild(released) => {
+                                engine::try_step(domain, env, Event::Released(released)).unwrap()
+                            }
+                            request @ (Request::ForgeKept(_)
+                            | Request::ForgeGone { .. }
+                            | Request::ChoosePlace { .. }
+                            | Request::BoxGroup { .. }
+                            | Request::PlaygroundActs { .. }
+                            | Request::ResetAct { .. }
+                            | Request::BoxRemove { .. }
+                            | Request::MakingCopied { .. }
+                            | Request::SetUp { .. }
+                            | Request::Bound { .. }
+                            | Request::Connect { .. }
+                            | Request::Replace { .. }
+                            | Request::Manifest { .. }
+                            | Request::AdoptAccess { .. }
+                            | Request::Reachable { .. }
+                            | Request::Install { .. }
+                            | Request::Accept { .. }
+                            | Request::EraseCarried { .. }
+                            | Request::Setup { .. }
+                            | Request::Store(_)
+                            | Request::Worker(_)
+                            | Request::Party(_)
+                            | Request::Forge { .. }
+                            | Request::Account(_)
+                            | Request::Busy(_)
+                            | Request::Unsettled(_)
+                            | Request::Restarting { .. }
+                            | Request::LimitSettingsCommitted { .. }
+                            | Request::Drained
+                            | Request::Stop) => requests.push(request).unwrap(),
+                        }
+                    }
+                    engine::try_step(domain, env, Event::Resume).unwrap();
+                }
+                requests.into_boxed()
+            }
+
             /// A typed durable store for the root's startup protocol; every release is an input.
             pub struct StartStore {
                 pub rows: std::collections::BTreeMap<engine::Key, engine::Record>,

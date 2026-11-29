@@ -27,6 +27,13 @@ const LIMITS: Limits = Limits {
 struct Parts;
 
 impl render::Parts for Parts {
+    fn task_details_read(&self, project: u32, task: u64) -> Option<Readable> {
+        Some(Readable::Family {
+            scope: c::Scope::Project(project),
+            window: c::Window { rows: 1, after: None },
+            record: jig_client::Family { family: 7, version: 1, bytes: Box::new(task.to_le_bytes()) },
+        })
+    }
     fn diagnostic_prefix(&self) -> &'static [u8] {
         b"ctl"
     }
@@ -86,6 +93,7 @@ impl render::Parts for Parts {
 
 fn tools() -> [&'static Tool; 45] {
     let mut tools = [&rows::HELP; 45];
+    *tools.get_mut(usize::from(rows::TASK_AT)).expect("task show row") = &rows::TASK;
     *tools.get_mut(usize::from(rows::SETTINGS_AT)).expect("inventory row") = &rows::SETTINGS;
     *tools.get_mut(usize::from(rows::SETTING_AT)).expect("setting row") = &rows::SETTING;
     tools
@@ -356,4 +364,28 @@ fn charter_preview_json_keeps_the_whole_read_despite_the_reason() {
     assert_eq!(printed.strip_prefix(plain.strip_suffix(b"}").expect("object end")), Some(
         r#","project":{"name":"implementer","revision":4,"source":"org/shop at 1a2b3c4d5e6f","settings":"builder","instructions":"Café.\n","parts":[{"on":["question"],"instructions":"Ask first."},{"on":["first","question"],"instructions":"Read the spec."}]}}"#.as_bytes()
     ));
+}
+
+#[test]
+fn task_details_use_a_separate_slot_and_only_keep_a_served_record() {
+    let runner = Runner::new(Asker(1), b"preview", 0);
+    let mut reading = reading(&[b"task", b"show", b"7"]);
+    let mut out = Queue::with_capacity(2);
+    start_task_details(&runner, &mut reading, 3, 7, &mut out);
+    let Some(Out::Client { event: Event::Read { handle: asked, read: Readable::Family { scope, record, .. } } }) =
+        out.pop()
+    else {
+        panic!("supplemental family read");
+    };
+    assert_eq!(asked, handle(&runner, reading.called.call_number, TASK_DETAILS));
+    assert_eq!(scope, c::Scope::Project(3));
+    assert_eq!(record.bytes.as_ref(), &7_u64.to_le_bytes());
+    assert_eq!(reading.pending, 1 << TASK_DETAILS);
+    for page in [Readout::Family { family: 7, record: None }, Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown))] {
+        keep_task_details(&mut reading, page);
+        assert!(reading.task_details.is_none(), "absence is not a task read error");
+    }
+    let served = Readout::Family { family: 7, record: Some(b"copy".as_slice().into()) };
+    keep_task_details(&mut reading, served.clone());
+    assert_eq!(reading.task_details, Some(served));
 }

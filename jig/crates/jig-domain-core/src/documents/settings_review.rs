@@ -45,11 +45,18 @@ pub(super) fn review(
                 now,
                 origin,
                 would_be: match would_be {
-                    Some(value @ s::Value::Overlay(_)) => match core.current.made_charter(item.setting, value) {
-                        Some(charter) => Some(s::Value::Charter(Box::new(charter))),
-                        None => None,
-                    },
-                    Some(value) => Some(value.clone()),
+                    Some(value) => {
+                        if let s::Setting::Charter(number) = item.setting
+                            && (value.as_charter().is_none() || core.current.inherits_capabilities(number))
+                        {
+                            match core.current.made_charter(number, false, &set.items) {
+                                Some(charter) => Some(s::Value::Charter(Box::new(charter))),
+                                None => None,
+                            }
+                        } else {
+                            Some(value.clone())
+                        }
+                    }
                     None => None,
                 },
                 application: None,

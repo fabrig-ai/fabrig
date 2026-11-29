@@ -4,7 +4,7 @@ use ::core::hash::{BuildHasher, BuildHasherDefault};
 use jig_domain_core as core;
 use jig_domain_core::engine::{
     self, In, Out, Peer,
-    host::{Assembled, Channel, Down, Hosting as HostWork},
+    host::{Answer, Assembled, Channel, Down, Ended, Hosting as HostWork},
 };
 use jig_domain_fleet as fleet;
 use jig_domain_host as host;
@@ -247,18 +247,45 @@ fn a_lost_link_reaches_the_fleet_as_its_channel_lost() {
 }
 
 #[test]
-fn a_fenced_result_is_handed_out_before_the_answer_is_read() {
+fn a_decoded_result_reaches_the_engine_with_its_answer() {
     let (mut domain, env) = linked_run();
-    crate::step(&mut domain, &env, Event::Link { channel: CHANNEL.0, link: link::Event::Up(fixtures::answer()) });
-    let Request::ReadResult { channel, payload, outcome } = domain.now.pop().expect("fenced result handout") else {
-        panic!("opaque result leaves for reading");
-    };
-    assert_eq!(channel, CHANNEL.0);
-    assert_eq!(outcome.as_ref(), b"opaque result");
-    assert!(domain.engine.core().proofs.get(&fixtures::RUN.raw()).expect("the claim is still live").terminal.is_none());
-    let answer = link::Event::Answer { payload, end: tasks::End::Parked, saved: None, invalid_saved: false };
-    crate::step(&mut domain, &env, Event::Link { channel, link: answer });
-    assert!(domain.now.is_empty(), "the reading is consumed, not requested again");
+    claimed_task(&mut domain, &env);
+    let end = tasks::End::Parked;
+    let link = decoded(fixtures::answer(), Some(end.clone()));
+    crate::step(&mut domain, &env, Event::Link { channel: CHANNEL.0, link });
+    assert!(domain.now.is_empty(), "nothing is requested of the result codec");
+    assert_eq!(recorded_end(&domain), end);
+}
+
+fn decoded(value: host::LinkUp, end: Option<tasks::End>) -> link::Event {
+    let host::LinkUp::Answer { run, attempt, mut answer } = value else { panic!("run answer fixture") };
+    // The linked fixture has not offered any words or kept a read turn.
+    answer.read = None;
+    answer.refused = Box::new([]);
+    link::Event::Ended(Box::new(Ended {
+        run,
+        attempt,
+        answer: Answer::Run(Box::new(answer)),
+        end,
+        saved: None,
+        invalid_saved: false,
+        invalid: false,
+        part: None,
+    }))
+}
+
+fn recorded_end(domain: &Domain) -> tasks::End {
+    domain
+        .engine
+        .core()
+        .proofs
+        .get(&fixtures::RUN.raw())
+        .expect("claim")
+        .terminal
+        .as_ref()
+        .expect("terminal")
+        .end
+        .clone()
 }
 
 fn linked_delivery(domain: &mut Domain, env: &Env<Limits>, held: core::Held) -> Delivery {
@@ -292,22 +319,10 @@ fn channel_records_leave_as_the_hub_s_vocabulary() {
 
 fn read_end(value: host::LinkUp) -> tasks::End {
     let (mut domain, env) = linked_run();
-    let mut output = host_input(&mut domain, &env, link::Event::Up(value));
-    let mut work = fixtures::work();
-    while let Some(out) = output.pop() {
-        if let Out::Now(Peer::Host(
-            CHANNEL,
-            Down::Answer { run: fixtures::RUN, attempt: fixtures::ATTEMPT, payload, ending, end, receipt: None },
-        )) = out
-        {
-            link::answer(&mut domain, CHANNEL, payload, ending, end, &mut work);
-        }
-    }
+    claimed_task(&mut domain, &env);
+    host_input(&mut domain, &env, decoded(value, None));
     assert!(domain.now.is_empty(), "classified endings need no protocol codec");
-    let Some(Work::Engine(In::Host(CHANNEL, link::Event::Answer { end, .. }))) = work.pop() else {
-        panic!("the typed end returns to the engine");
-    };
-    end
+    recorded_end(&domain)
 }
 
 #[test]
@@ -386,7 +401,9 @@ fn release_claimed(
             out
         }
         input @ HostWork::Assembled(Assembled::Job(_)) => placed(domain, env, input),
-        HostWork::Answered { .. } => unreachable!("a released claim assembles an assignment"),
+        HostWork::Answered { .. } | HostWork::Rendered { .. } | HostWork::Asked { .. } => {
+            unreachable!("a released claim assembles an assignment")
+        }
     };
     crate::routes::route_engine(domain, &mut decision, out, &mut fixtures::work());
     domain.journal.accept(decision);
@@ -678,8 +695,8 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
                 other @ (Request::StoreCatalogue { .. }
                 | Request::Workers(_)
                 | Request::ClientsCatalogue { .. }
-                | Request::ReadResult { .. }
                 | Request::Busy { .. }
+                | Request::Staged(_)
                 | Request::Deliver(_)
                 | Request::Now(_)
                 | Request::Stop) => panic!("unexpected continuation output: {other:?}"),
@@ -912,33 +929,6 @@ fn a_job_assignment_carries_its_workspace_items_through_the_commit() {
     assert_eq!(job.spec.as_ref(), b"spec");
     assert_eq!(job.workspace, Some(host::Workspace { workstream: task, items: fixtures::RUN }));
     assert_eq!(items.as_deref(), Some(b"workspace".as_slice()));
-}
-
-#[test]
-fn a_worker_cannot_claim_the_scripted_result_marker() {
-    let (mut domain, env) = linked_run();
-    let host::LinkUp::Answer { run, attempt, mut answer } = fixtures::answer() else { panic!("answer fixture") };
-    let host::Ending::Ended { work, .. } = &mut answer.ending else { panic!("finished answer fixture") };
-    work.left = Some(Token::new(u64::MAX));
-    crate::step(
-        &mut domain,
-        &env,
-        Event::Link { channel: CHANNEL.0, link: link::Event::Up(host::LinkUp::Answer { run, attempt, answer }) },
-    );
-    assert!(domain.now.is_empty(), "a forged marker must not reach either result reader");
-    assert!(
-        domain.engine.core().fleet.owns_attempt(CHANNEL.0, run, attempt),
-        "the malformed answer never reaches the engine"
-    );
-    let mut out = Queue::uncapped();
-    if let Some(commit) = domain.journal.commit() {
-        domain.journal.committed(commit.number);
-    }
-    domain.journal.release(&mut out);
-    let Some(Delivery::Host { channel: Channel(channel), down: Down::Refuse { hello: None } }) = out.pop() else {
-        panic!("the malformed host input is refused");
-    };
-    assert_eq!(channel, CHANNEL.0);
 }
 
 fn claimed_task(domain: &mut Domain, env: &Env<Limits>) {

@@ -587,3 +587,115 @@ fn a_second_finish_emits_no_second_yield() {
     );
     assert!(harness.resume().is_empty());
 }
+
+#[test]
+fn open_refuses_the_finite_conversation_flag() {
+    let selected = Charter { conversation: true, ..policy() };
+    assert_eq!(
+        answered(Harness::new(LIMITS).start_workspace(HOST, selected, None)),
+        (HOST, Answer::Refused(Refusal::Invalid(Invalid::MalformedCharter)))
+    );
+}
+
+#[test]
+fn finite_conversation_leaves_its_read_fence_when_it_parks() {
+    let mut harness = Harness::new(LIMITS);
+    let selected = Charter { conversation: true, ..charter() };
+    let (run, main) = harness.running_on(HOST, PEER, selected);
+    drop(harness.step(message(run, FIRST, b"Work")));
+    assert_eq!(
+        harness.step(reply(main, Stop::EndTurn, b"Hi")).as_ref(),
+        &[Request::Say { peer: Token::new(PEER), text: bytes(b"person: Work") }]
+    );
+    drop(harness.step(told(main, 1)));
+    assert_eq!(
+        harness.step(reply(main, Stop::EndTurn, b"Here's an answer")).as_ref(),
+        &[Request::Waiting { host_run: Token::new(HOST), read: Some(FIRST) }]
+    );
+    harness.after(Duration::from_nanos(IDLE.as_nanos() - 1));
+    assert!(!harness.domain.is_due(harness.env.now));
+    harness.after(Duration::from_nanos(1));
+    assert_eq!(harness.fire().as_ref(), &[Request::Close { peer: Token::new(PEER) }]);
+    let emitted = harness.step(settled(main, Spend::ZERO));
+    let [Request::Answer { answer: Answer::Parked { turns: 1, .. }, read: Some(FIRST), .. }] = emitted.as_ref() else {
+        panic!("parked with the last told fence: {emitted:?}")
+    };
+}
+
+#[test]
+fn finite_conversation_finishes_only_with_a_judged_result_after_queued_words() {
+    let mut harness = Harness::new(LIMITS);
+    let selected = Charter { conversation: true, ..text_charter(false) };
+    let (run, main) = harness.running_on(HOST, PEER, selected);
+    drop(harness.step(finish_request(run, FIRST, b"Read this before deciding")));
+    assert_eq!(
+        harness.step(finish(main, 20, report())).as_ref(),
+        &[returned(20, Returned::Crossed { text: crate::prompt::crossed() })]
+    );
+    assert_eq!(
+        crate::offer_messages(&mut harness.domain, main, &LIMITS).as_deref(),
+        Some(b"person: Read this before deciding".as_slice())
+    );
+    drop(harness.step(told(main, 1)));
+    let rejected = harness.step(finish(main, 21, text_result(false, b"too much text")));
+    let [Request::Return { result: Returned::Rejected { .. }, .. }] = rejected.as_ref() else {
+        panic!("invalid report: {rejected:?}")
+    };
+    assert_eq!(
+        harness.step(finish(main, 22, report())).as_ref(),
+        &[returned(22, Returned::Accepted), Request::Close { peer: Token::new(PEER) }]
+    );
+    let emitted = harness.step(settled(main, Spend::ZERO));
+    let [Request::Answer { answer, read: Some(FIRST), .. }] = emitted.as_ref() else { panic!("accepted: {emitted:?}") };
+    assert_eq!(*answer, Answer::Accepted { outcome: report(), spent: Spend::ZERO, turns: 1 });
+}
+
+#[test]
+fn finite_conversation_wind_down_parks_on_text_and_fails_without_it() {
+    for (stop, text, parked) in
+        [(Stop::EndTurn, b"What remains".as_slice(), true), (Stop::EndTurn, b"".as_slice(), false)]
+    {
+        let mut selected = Charter { conversation: true, ..charter() };
+        selected.reserve = crate::charter::Reserve { turns: 1, time: Duration::from_secs(60) };
+        let ordinary = Duration::from_nanos(selected.budget.time.as_nanos() - selected.reserve.time.as_nanos());
+        let mut harness = Harness::new(LIMITS);
+        let (run, main) = harness.running_on(HOST, PEER, selected);
+        drop(harness.step(told(main, 1)));
+        harness.after(ordinary);
+        drop(harness.fire());
+        let crate::CompletionPermit::Final { note: Some(note) } =
+            crate::completion_permit(&mut harness.domain, main, harness.env.now, crate::Most::Unreserved)
+        else {
+            panic!("the last reply is requested")
+        };
+        assert!(skein_lib::bytes::find(&note, b"reply and say what is left").is_some());
+        let owner = Token::new(500);
+        assert_eq!(crate::reserve(&mut harness.domain, main, owner, crate::Most::Unreserved), Ok(()));
+        assert!(crate::settle_reservation(&mut harness.domain, main, owner, 0));
+        drop(harness.step(told(main, 2)));
+        drop(harness.step(message(run, NEXT, b"For another activation")));
+        let emitted = harness.step(reply(main, stop, text));
+        if parked {
+            assert_eq!(
+                emitted.as_ref(),
+                &[
+                    Request::Waiting { host_run: Token::new(HOST), read: None },
+                    Request::Close { peer: Token::new(PEER) }
+                ]
+            );
+        } else {
+            assert_eq!(emitted.as_ref(), &[Request::Close { peer: Token::new(PEER) }]);
+        }
+        let emitted = harness.step(settled(main, Spend::ZERO));
+        let [Request::Answer { answer, read: None, .. }] = emitted.as_ref() else {
+            panic!("one terminal: {emitted:?}")
+        };
+        if parked {
+            let Answer::Parked { turns: 2, .. } = answer else { panic!("successful text parks: {answer:?}") };
+        } else {
+            let Answer::Failed { failure: RunFailure::Budget { exhausted: Exhausted::Turns, .. }, .. } = answer else {
+                panic!("empty final reply fails: {answer:?}")
+            };
+        }
+    }
+}

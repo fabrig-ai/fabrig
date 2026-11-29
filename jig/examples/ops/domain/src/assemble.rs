@@ -40,7 +40,9 @@ pub(crate) fn encode_assignment(
     env: &Env<Limits>,
     assignment: &core::Assignment,
 ) -> Option<link::Assignment> {
-    charter::hosted(
+    // The codec still rejects missing endpoint names and invalid fields
+    // (for example, non-UTF-8 text or a field over its codec limit).
+    let encoded = charter::hosted(
         assignment,
         charter::RootParts {
             tools: domain.tools.clone(),
@@ -48,7 +50,14 @@ pub(crate) fn encode_assignment(
             deployment: &domain.deployment,
             limits: &env.limits.charter,
         },
-    )
+    )?;
+    // Some settings apply inside the core, such as a provider list's
+    // catalogue update, without an application refusal. Backstop those here.
+    if skein_lib::len_u64(encoded.assignment.charter.len()) <= domain.charter_room.bytes() {
+        Some(encoded)
+    } else {
+        None
+    }
 }
 /// One connector read's route back to the engine.
 #[derive(Debug)]

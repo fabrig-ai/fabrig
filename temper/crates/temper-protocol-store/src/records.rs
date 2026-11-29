@@ -111,6 +111,9 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
         d::Stored::Repository(value) => w::Value::Repository(names::encode_adopted(value)),
         d::Stored::Hold(value) => w::Value::Hold(names::encode_hold(value)),
         d::Stored::LimitHold(row) => w::Value::LimitHold(limit_holds::encode(row)),
+        d::Stored::Copy(row) => {
+            w::Value::Copy(Box::new(crate::generated::store::copy_record_to_record(row).expect("bounded copy row")))
+        }
         d::Stored::Names { task, resources } => w::Value::Names(topics::encode_names(*task, resources)),
         d::Stored::Subscription(value) => w::Value::Subscription(topics::encode_subscriber(value)),
         d::Stored::BranchHead(value) => w::Value::BranchHead(topics::encode_branch_head(value)),
@@ -224,6 +227,11 @@ pub fn decode(bytes: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
         w::Value::Repository(value) => d::Stored::Repository(names::decode_adopted(value, bounds)?),
         w::Value::Hold(value) => d::Stored::Hold(names::decode_hold(value, bounds)?),
         w::Value::LimitHold(row) => d::Stored::LimitHold(limit_holds::decode(row, bounds)?),
+        w::Value::Copy(row) => {
+            let row = crate::generated::store::copy_record_to_domain(*row);
+            d::untag(row.repository).ok_or(Undecodable::Malformed)?;
+            d::Stored::Copy(Box::new(row))
+        }
         w::Value::Names(value) => {
             let w::Names { task, resources } = value;
             d::Stored::Names { task, resources: topics::decode_names(resources, bounds)? }

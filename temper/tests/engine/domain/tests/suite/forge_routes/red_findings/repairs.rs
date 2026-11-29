@@ -206,8 +206,11 @@ fn a_named_repair_makes_one_funded_goal_and_routes_two_findings_in_its_kept_deci
     let event = world.protocol.call(Token::new(7), triager.task, triager.attempt, 180, input.clone());
     world.send(event);
     let mut atomic = false;
-    for _ in 0..LANDING_TICKS {
-        world.tick();
+    // A decoded call can submit its decision in the arrival step.
+    for tick in 0..=LANDING_TICKS {
+        if tick != 0 {
+            world.tick();
+        }
         for (_, writes) in &world.store.pending {
             let findings = writes.iter().filter(|write| matches!(write, engine::Write::Save(Record::Forge { row }) if matches!(row.as_ref(), forge::Stored::Finding(row) if row.state == forge::FindingState::Routed))).count();
             if findings != 0 {

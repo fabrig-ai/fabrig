@@ -632,7 +632,11 @@ impl Core {
         if keep_previous {
             after.insert(previous, ()).expect("previous newest name");
         }
-        let version_items = super::charters::version_items(&self.current, items.as_slice(), &env.limits);
+        let given = match self.settings_restore.position {
+            DefaultsPosition::Stored => Some(&self.settings_restore.defaults),
+            DefaultsPosition::Given => None,
+        };
+        let version_items = super::charters::version_items(&self.current, items.as_slice(), given, &env.limits);
         let plan = self.held.plan_release(&self.current, &version_items, newest, &after, &env.limits);
         if after.len() > env.limits.settings.revisions {
             self.refuse_held(HeldLimit::Revisions, after.len(), env.limits.settings.revisions);

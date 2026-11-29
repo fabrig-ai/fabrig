@@ -374,6 +374,18 @@ impl Domain {
     pub fn landing_held(&self) -> bool {
         self.landing.held
     }
+    /// The committed kind 4 fields that govern copies live; landing itself still takes its settings at restore.
+    #[must_use]
+    pub fn copy_bounds(&self, project: u32) -> (u32, u16) {
+        use crate::settings::{COPY_IDLE_ASK_SECONDS_DEFAULT, LIVE_COPIES_PER_PERSON_DEFAULT, Value};
+        if let Some(value) = self.setting(4, project, 1)
+            && let Value::Landing(landing) = &value.value
+        {
+            return (landing.copy_idle_ask_seconds, landing.live_copies_per_person);
+        }
+        (COPY_IDLE_ASK_SECONDS_DEFAULT, LIVE_COPIES_PER_PERSON_DEFAULT)
+    }
+
     /// The landing built at restore, never the current proposed or committed setting.
     #[must_use]
     pub fn landing_settings(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {
@@ -837,10 +849,19 @@ impl Domain {
     /// Each ready turn change names a train to judge; the root filters kept tasks.
     #[must_use]
     pub fn waiting_trains(&self) -> Box<[(api::Repository, Box<[u8]>)]> {
-        let mut trains = List::with_capacity(self.landing.limits.changes);
+        let mut trains: List<(api::Repository, Box<[u8]>)> = List::with_capacity(self.landing.limits.changes);
         for (_, row) in &self.changes {
-            if waiting(self, row) && !trains.as_slice().contains(&(row.repository, row.base.clone())) {
-                trains.push((row.repository, row.base.clone())).expect("bounded changes");
+            if waiting(self, row) {
+                let mut seen = false;
+                for (repository, branch) in &trains {
+                    if *repository == row.repository && *branch == row.base {
+                        seen = true;
+                        break;
+                    }
+                }
+                if !seen {
+                    trains.push((row.repository, row.base.clone())).expect("bounded changes");
+                }
             }
         }
         trains.into_boxed()
@@ -940,10 +961,10 @@ pub(crate) fn append_words(words: &mut List<u8>, bytes: &[u8]) {
 #[expect(clippy::match_like_matches_macro, reason = "the foundation requires explicit matching")]
 pub(crate) fn waiting(d: &Domain, row: &crate::ChangeRow) -> bool {
     row.change.way == change::Way::Turn
-        && d.landing_of(row.task).is_none()
-        && row.asks.is_empty()
-        && !d.turn_approval_wait(row)
         && if let change::State::Ready { .. } = row.change.state { true } else { false }
+        && row.asks.is_empty()
+        && d.landing_of(row.task).is_none()
+        && !d.turn_approval_wait(row)
 }
 fn ordered_changes(d: &Domain, joined: &[u64], graph: &[crate::ChangeDependencies]) -> Box<[u64]> {
     let mut ordered = List::with_capacity(d.landing.limits.changes);
@@ -1000,6 +1021,7 @@ fn joinable(d: &Domain, project: u32, task: u64) -> bool {
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Queued { .. }
@@ -2057,6 +2079,7 @@ fn advance(
                                 | change::State::Updating { .. }
                                 | change::State::WaitingProducer { .. }
                                 | change::State::Resolving { .. }
+                                | change::State::WaitingCopy { .. }
                                 | change::State::Repairing { .. }
                                 | change::State::Landing { .. }
                                 | change::State::NoChange { .. }

@@ -653,6 +653,7 @@ pub(crate) fn asked(row: &ChangeRow) -> Option<api::Commit> {
         | c::State::Updating { .. }
         | c::State::WaitingProducer { .. }
         | c::State::Resolving { .. }
+        | c::State::WaitingCopy { .. }
         | c::State::Repairing { .. }
         | c::State::Landing { .. }
         | c::State::Landed { .. }

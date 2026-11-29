@@ -1,5 +1,5 @@
 //! Yielded commands and their pending replies on the world's clock.
-//! Contracts: smith/docs/design/domain/session.md, 10; smith/docs/design/domain/tools.md, 5.
+//! Contracts: smith/docs/design/domain/session-world.md; smith/docs/design/domain/tools.md, 5.
 
 use super::{Block, Decoded, Delivery, Done, Duration, Key, Returned, Stats, Time, Token, World, agent, io, tools};
 use crate::shapes::Class;

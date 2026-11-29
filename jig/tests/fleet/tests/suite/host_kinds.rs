@@ -363,10 +363,10 @@ fn a_worker_holding_the_workstream_is_preferred_over_a_free_engine_slot() {
                 run: task,
                 attempt,
                 answer: Answer::Busy,
-                payload: Token::new(12),
+                terminal: jig_fleet_world::fixtures::terminal(Answer::Busy, Token::new(12)),
             }
         ),
-        vec![Request::Drop { payload: Token::new(12) }]
+        vec![Request::Drop { part: jig_fleet_world::fixtures::answer_part(Token::new(12)) }]
     );
     assert_eq!(
         place(&mut domain, limits),

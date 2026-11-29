@@ -1,6 +1,6 @@
 //! Stateless host tools and fenced results (protocol/llm.md, 4 and 5).
+use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
 use jig_domain_host as host;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token, Writer};
@@ -8,46 +8,68 @@ use smith_domain_run as run;
 use temper_engine_domain as engine;
 use temper_engine_smith::{Decoded, ForgeReadBounds, Problem};
 
-/// Decode a host call without configured models or repository identities.
+/// Decode one worker call using the configured model and repository names.
 #[must_use]
-pub fn decode(to: ReplyTo, task: u64, attempt: u64, call: &fleet::Call) -> engine::Event {
-    decode_configured(to, task, attempt, call.contract, call, &[], &[], &[])
-}
-/// Decode a host call using the component's configured models and repository identities.
-#[must_use]
-#[expect(clippy::too_many_arguments, reason = "the call's contract travels with its configured decoding context")]
 pub fn decode_configured(
-    to: ReplyTo,
-    _task: u64,
-    attempt: u64,
-    contract: u16,
-    call: &fleet::Call,
+    up: host::LinkUp,
     models: &[engine::Model],
     catalogue: &[core::settings::CatalogueModel],
     repositories: &[engine::RepositoryIdentity],
-) -> engine::Event {
-    let Some(name) = jig_protocol_charter::call_key(&call.name, attempt) else {
-        return invalid(to, Problem::Malformed);
+    name_bytes: u64,
+    answer_bytes: u32,
+) -> engine::IncomingCall {
+    let host::LinkUp::Call { run, attempt, contract, call: name, tool, writes, input, deadline } = up else {
+        unreachable!("only calls reach the tools decoder")
     };
-    if call.input.len() > run::HostInput::CAPACITY {
-        return invalid(to, Problem::TooLarge);
-    }
-    let Some(input) = run::HostInput::attested(call.input.clone()) else {
-        return invalid(to, Problem::Malformed);
-    };
-    let name = run::CallName { activation: name.activation, completion: name.completion, position: name.position };
-    match temper_engine_smith::call_for_contract(contract, name, &call.tool, &input, models, catalogue, repositories) {
-        Ok(Decoded::Call(body)) => engine::Event::Worker(engine::WorkerInput::DecodedHostCall { to, body }),
-        Ok(Decoded::Answered(answer)) => {
-            let (body, error) = answer.into_parts();
-            engine::Event::Worker(engine::WorkerInput::RenderedHostCall {
-                to,
-                answer: core::SettledAnswer::Host { error, body },
-            })
+    let decoded = if skein_lib::length::len_u64(name.len()) > name_bytes {
+        // The engine answers this from the envelope; do not read the name or input.
+        engine::CallInput::Answered(core::SettledAnswer::Host { error: true, body: Box::new([]) })
+    } else {
+        match decode(attempt, contract, (&name, &tool, input), models, catalogue, repositories) {
+            Ok(Decoded::Call(body)) => engine::CallInput::Tool(body),
+            Ok(Decoded::Answered(answer)) => {
+                let (body, error) = answer.into_parts();
+                engine::CallInput::Answered(bounded_answer(&tool, answer_bytes, body, error))
+            }
+            Err(problem) => {
+                let body = invalid(problem);
+                engine::CallInput::Answered(bounded_answer(&tool, answer_bytes, body, true))
+            }
         }
-        Err(problem) => invalid(to, problem),
+    };
+    engine::IncomingCall { run, attempt, name, tool, writes, deadline, decoded }
+}
+
+fn decode(
+    attempt: Token,
+    contract: u16,
+    (name, tool, input): (&[u8], &[u8], Box<[u8]>),
+    models: &[engine::Model],
+    catalogue: &[core::settings::CatalogueModel],
+    repositories: &[engine::RepositoryIdentity],
+) -> Result<Decoded, Problem> {
+    let Some(name) = jig_protocol_charter::call_key(name, attempt.raw()) else {
+        return Err(Problem::Malformed);
+    };
+    if input.len() > run::HostInput::CAPACITY {
+        return Err(Problem::TooLarge);
+    }
+    let Some(input) = run::HostInput::attested(input) else { return Err(Problem::Malformed) };
+    let name = run::CallName { activation: name.activation, completion: name.completion, position: name.position };
+    temper_engine_smith::call_for_contract(contract, name, tool, &input, models, catalogue, repositories)
+}
+
+/// Keep a protocol answer within the same bound as a rendered call terminal.
+#[must_use]
+pub fn bounded_answer(tool: &[u8], answer_bytes: u32, body: Box<[u8]>, error: bool) -> core::SettledAnswer {
+    let bytes = skein_lib::length::len_u64(tool.len()).saturating_add(skein_lib::length::len_u64(body.len()));
+    if tool.is_empty() || bytes > u64::from(answer_bytes) {
+        core::SettledAnswer::Host { error: true, body: b"invalid call".as_slice().into() }
+    } else {
+        core::SettledAnswer::Host { error, body }
     }
 }
+
 /// Translate an internally authorized whole settings note into a proposal call.
 #[must_use]
 pub fn settings_note(
@@ -57,12 +79,15 @@ pub fn settings_note(
     models: &[core::settings::CatalogueModel],
 ) -> engine::Event {
     match temper_engine_smith::settings_note(call, body, models) {
-        Ok(Decoded::Call(body)) => engine::Event::Worker(engine::WorkerInput::DecodedHostCall { to, body }),
+        Ok(Decoded::Call(body)) => engine::Event::Worker(engine::WorkerInput::DecodedSettingsNote { to, body }),
         Ok(Decoded::Answered(answer)) => rendered(to, answer),
-        Err(problem) => invalid(to, problem),
+        Err(problem) => engine::Event::Worker(engine::WorkerInput::RenderedHostCall {
+            to,
+            answer: core::SettledAnswer::Host { error: true, body: invalid(problem) },
+        }),
     }
 }
-fn invalid(to: ReplyTo, problem: Problem) -> engine::Event {
+fn invalid(problem: Problem) -> Box<[u8]> {
     let (body, member): (&[u8], Option<&[u8]>) = match problem {
         Problem::ActMember { tool, member } => {
             let mut writer = Writer::new(tool.len().saturating_add(member.len()).saturating_add(b": member ".len()).saturating_add(b" does not belong to this act".len()));
@@ -70,9 +95,7 @@ fn invalid(to: ReplyTo, problem: Problem) -> engine::Event {
             writer.put(b": member ").expect("measured separator");
             writer.put(&member).expect("measured member");
             writer.put(b" does not belong to this act").expect("measured refusal");
-            return engine::Event::Worker(engine::WorkerInput::RenderedHostCall {
-                to, answer: core::SettledAnswer::Host { error: true, body: writer.finish() },
-            });
+            return writer.finish();
         }
         Problem::Malformed => (b"malformed host call", None),
         Problem::TooLarge => (b"host call too large", None),
@@ -93,10 +116,7 @@ fn invalid(to: ReplyTo, problem: Problem) -> engine::Event {
             writer.put(separator).expect("measured separator");
             writer.put(member).expect("static member name");
             writer.put(guidance).expect("measured guidance");
-            return engine::Event::Worker(engine::WorkerInput::RenderedHostCall {
-                to,
-                answer: core::SettledAnswer::Host { error: true, body: writer.finish() },
-            });
+            return writer.finish();
         }
         Problem::Type(member) => (b"host call member of wrong type", Some(member)),
         Problem::Range(b"full commit identifier") => (
@@ -110,7 +130,7 @@ fn invalid(to: ReplyTo, problem: Problem) -> engine::Event {
         Problem::UnknownTool => (b"unknown tool", None),
         Problem::Unasked(_) => (b"host call answer of an unasked kind", None),
     };
-    let body = match member {
+    match member {
         None => body.into(),
         Some(member) => {
             let mut writer = Writer::new(
@@ -125,11 +145,7 @@ fn invalid(to: ReplyTo, problem: Problem) -> engine::Event {
             writer.put(member).expect("static member name");
             writer.finish()
         }
-    };
-    engine::Event::Worker(engine::WorkerInput::RenderedHostCall {
-        to,
-        answer: core::SettledAnswer::Host { error: true, body },
-    })
+    }
 }
 /// Render a typed answer as the component's bounded host-call terminal.
 #[must_use]
@@ -206,10 +222,37 @@ fn rendered(to: ReplyTo, answer: smith_domain_run::HostAnswer) -> engine::Event 
         answer: core::SettledAnswer::Host { error, body },
     })
 }
-/// Translate a declared task outcome into the component's result-read terminal.
+/// Read an answer as it arrives, including temper's view of its parts and review state.
 #[must_use]
-pub fn result(payload: Token, outcome: &[u8], change: Option<temper_engine_smith::ChangeResource>) -> engine::Event {
-    let end = match smith_protocol_translate::decode_declared(outcome, &smith_charter::CEILINGS) {
+pub fn answer(domain: &engine::Domain, up: host::LinkUp, parts: engine::Parts) -> engine::Link {
+    use core::engine::host::Answer;
+    #[expect(clippy::wildcard_enum_match_arm, reason = "other link records are not answers")]
+    let (run, attempt, answer) = match up {
+        host::LinkUp::Answer { run, attempt, answer } => (run, attempt, Answer::Run(Box::new(answer))),
+        host::LinkUp::JobAnswer { run, attempt, answer } => (run, attempt, Answer::Job(Box::new(answer))),
+        up => return engine::Link::Up { up, parts },
+    };
+    let mut link = domain.decode_answer(run, attempt, answer, parts);
+    if let engine::Link::Ended { ended, parts } = &mut link
+        && !ended.invalid
+        && let Answer::Run(answer) = &ended.answer
+        && let host::Ending::Ended { outcome, .. } = &answer.ending
+    {
+        let change = match domain.change_resource(run.raw(), attempt.raw(), parts) {
+            Some((connector, kind, resource)) => {
+                Some(temper_engine_smith::ChangeResource { connector, kind, resource })
+            }
+            None => None,
+        };
+        ended.end = Some(result(outcome, change));
+    }
+    link
+}
+
+/// Decode a finished run's declared outcome into its task end.
+#[must_use]
+pub fn result(outcome: &[u8], change: Option<temper_engine_smith::ChangeResource>) -> tasks::End {
+    match smith_protocol_translate::decode_declared(outcome, &smith_charter::CEILINGS) {
         Ok(outcome) => {
             let spent = run::Spend {
                 turns: 0,
@@ -226,8 +269,7 @@ pub fn result(payload: Token, outcome: &[u8], change: Option<temper_engine_smith
             }
         }
         Err(_) => tasks::End::Failed(tasks::Class::Invalid),
-    };
-    engine::Event::Worker(engine::WorkerInput::ResultRead { payload, end })
+    }
 }
 /// The hub carries a settled workspace delivery as host text.
 #[must_use]

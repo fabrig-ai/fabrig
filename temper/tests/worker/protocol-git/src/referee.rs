@@ -82,6 +82,8 @@ impl Referee {
                 | git::Done::Paths { .. }
                 | git::Done::Message { .. }
                 | git::Done::Brings { .. }
+                | git::Done::Replayed { .. }
+                | git::Done::FinishHook { .. }
                 | git::Done::IsAncestor { .. }
                 | git::Done::Merged
                 | git::Done::Conflicted { .. }

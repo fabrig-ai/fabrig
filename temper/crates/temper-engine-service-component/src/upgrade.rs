@@ -95,7 +95,8 @@ pub(crate) fn prepare_stopped(engine: &mut Engine) {
     if let Some(accounts) = &mut engine.accounts {
         accounts.abort();
     }
-    engine.workers.abort(engine.env.now, &mut engine.events);
+    engine.workers.abort(engine.env.now, &mut engine.worker_inputs);
+    engine.receive_workers();
     engine.setup.close();
     engine.forge.down(skein_forge_connection::Request::Close);
     crate::engine::forge_pass(engine);

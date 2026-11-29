@@ -108,6 +108,8 @@ pub enum Served {
     Finish,
     /// Ask for a sub-agent.
     SubAgent,
+    /// Ask for a sub-agent with inspect as its only permitted family.
+    InspectAgent,
 }
 
 /// One ordered conversation message, with sender and owned bounded content.

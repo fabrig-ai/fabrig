@@ -208,6 +208,7 @@ pub(crate) fn ready(state: &mut Devices, client: &Client, env: &Env<Limits>, out
         }
     }
 }
+#[expect(clippy::too_many_lines, reason = "one exhaustive forge wire dispatch for device responses")]
 pub(crate) fn told(state: &mut Devices, client: &Client, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) {
     match told {
         Told::Kept { key, request: Ask::Family { scope: c::Scope::Own, record } }
@@ -240,6 +241,7 @@ pub(crate) fn told(state: &mut Devices, client: &Client, env: &Env<Limits>, told
                 | w::Request::SetAway(_)
                 | w::Request::SetDraft(_)
                 | w::Request::OpenChange(_)
+                | w::Request::LandOffer(_)
                 | w::Request::TierAct(_)
                 | w::Request::FollowAct(_)
                 | w::Request::FileFinding(_)
@@ -402,6 +404,8 @@ fn answer(request: &Ask, outcome: &Outcome, number: u32, json: bool, limits: &Li
         | w::Outcome::Follow(_)
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)
+        | w::Outcome::OfferLanding(_)
+        | w::Outcome::LandRefused(_)
         | w::Outcome::Tier(_)
         | w::Outcome::Filed(_)
         | w::Outcome::Handed

@@ -6,6 +6,8 @@ use settings_form::{
 };
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 
+use super::stock_counts;
+
 #[test]
 fn the_page_leaves_room_for_more_fields() {
     let page = fields::page(&temper_client_tools::limits::form());
@@ -21,6 +23,14 @@ fn the_page_is_what_fields_renders() {
     assert_eq!(speed.shape, Shape::ModelEffort);
     assert!(matches!(speed.value, Value::Text(fields::Bound::Limit(fields::Limit::ModelEffortSpeedSome))));
     assert!(!speed.null);
+    for (path, width) in [
+        (b"project-landing.copy_idle_ask_seconds".as_slice(), Width::U32),
+        (b"project-landing.live_copies_per_person".as_slice(), Width::U16),
+    ] {
+        let field = fields::resolve(path).expect("copy bound field");
+        assert_eq!(field.shape, Shape::ProjectLanding);
+        assert!(matches!(field.value, Value::Integer(found) if found == width));
+    }
     let rendered = fields::page(&limits);
     let rendered = std::str::from_utf8(&rendered).expect("printable ASCII page");
     if temper_test_env::rewrite() {
@@ -250,8 +260,8 @@ fn walk(shape: Shape, value: Json) {
 
 #[test]
 fn every_member_ctl_prints_for_the_stock_is_a_field() {
-    // The fixture has one model, twelve charters, seven templates, one policy and the rules.
-    const STOCK_VALUES: usize = 22;
+    // The fixture has one model, the stock charters, seven templates, one policy and the rules.
+    let (charters, _) = stock_counts::stock_counts();
     let llm = llm();
     let models = models(&llm);
     let stock =
@@ -275,7 +285,7 @@ fn every_member_ctl_prints_for_the_stock_is_a_field() {
     }
     walk(Shape::Rules, printed(&StockValue::Rules(Box::new(stock.rules)), &models));
     checked += 1;
-    assert_eq!(checked, STOCK_VALUES, "every stock value checked");
+    assert_eq!(checked, 1 + charters + 7 + 1 + 1, "every stock value checked");
 }
 
 fn setting_paths(text: &str) -> Vec<&str> {

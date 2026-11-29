@@ -200,6 +200,7 @@ pub(super) fn check(request: &Request, items: &wire::Workspace, limits: &crate::
         wire::Start::Commit { commit } => commit == request.from.raw(),
         wire::Start::Base { .. }
         | wire::Start::Branch { .. }
+        | wire::Start::Replay { .. }
         | wire::Start::Saved { .. }
         | wire::Start::Merge { .. }
         | wire::Start::Merged { .. } => false,

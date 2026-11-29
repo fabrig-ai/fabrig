@@ -1,16 +1,10 @@
 # pair: status
 
-2026-11-27. Where the design lags or departs from [pair.md](pair.md).
+2026-11-29. Where the design lags or departs from [pair.md](pair.md).
 
-- **Design lags:**
-  - 3.1: no agent holds refs and a checkout of its own across turns; no host saves at a turn's end (smith's `domain/run-delivery.md`, 1.5); no ref is refused as a source by its kind (`../domain/forge/change/opened.md`).
-  - 3.2: smith's `domain/run.md`, section 1: only an Open run converses, a Finite run's text reply ending its turn unfinished; jig derives a run's mode from the task's ending, not a recipe (jig's `protocol/channel/layouts.md`, 2.2); jig's `domain/tasks/lifecycle.md`, section 2: a parked result-ended agent with nothing awaited is woken and spends a try; a chat's words are any reader's to send.
-  - 3.3: admission refuses no change or landing by the asking run's recipe; smith's sub-agent may take its parent's workspace families (smith's `domain/run.md`, 5.3).
-  - 3.4: a delivery moves no offer, and an unchanged tree's delivery returns nothing (smith's `domain/run-delivery.md`, 1.2); no offer record exists.
-  - 3.5: no `task land`; no hook job at acceptance, nor a hook resolved in an offered tree, beside the link rule H1 landed ([hooks.md](hooks.md), section 3); `OpenChange` takes no offer.
-  - 3.6: an opened change's repairs are temper's alone (`../domain/forge/change/repairs.md`, section 1); no hold names a pair; a later delivery doesn't reach an open change.
-  - 3.7: no replay of a copy onto a landed base.
-  - 3.8: no idle ask, live-pair cap or pair budget cap exists.
-  - 4: [../protocol/configuration/stock.md](../protocol/configuration/stock.md) has no `pair` charter or way; `ways-recipes.md`'s `offers` and `copy` are new with this draft.
-- **Design departs:** none.
+- **Design lags:** none.
+- **Design departs:**
+  - 3.5, step 2: no fence. "Land this" keeps the offer's commit itself, reading no ref, and the finish job checks that commit, so a turn running meanwhile changes nothing of what lands, and nothing waits for a turn or stops one (`../domain/copies/offers.md`, 3). Goal 22114's designer decided, 2026-11-29: jig has no fence for an agent's turns, and the pin keeps what the fence was for.
+  - 3.7: the replay onto the landed base runs as the holder's next turn starts, in its preparation, the turn's own hold of the copy keeping it from racing a save, rather than under a fence as the change lands; a conflict reaches the agent as news at its turn after (`../domain/copies/offers.md`, 6). Goal 22114's designer decided, 2026-11-29, for the same reason.
+  - 3.1 and [ways-recipes.md](ways-recipes.md), 2: a copy is held only by an agent in a conversation, with a report contract and no `delegates` (`../protocol/way-file.md`, 3.2), since its offers are its person's to land and it starts nothing. Goal 22114's designer decided, 2026-11-29.
 - **Open:** none.

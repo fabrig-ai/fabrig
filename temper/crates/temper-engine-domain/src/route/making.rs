@@ -194,7 +194,6 @@ pub(super) fn held(domain: &mut Domain, held: core::Held) -> Option<core::Held> 
         | core::Held::CarriedUnused { .. }
         | core::Held::Delivery { .. }
         | core::Held::WatchEnded { .. }
-        | core::Held::SettledCall { .. }
         | core::Held::Claimed(_)
         | core::Held::Assign { .. }
         | core::Held::ReadUsage { .. }
@@ -205,7 +204,6 @@ pub(super) fn held(domain: &mut Domain, held: core::Held) -> Option<core::Held> 
         | core::Held::SignOutSource { .. }
         | core::Held::SourceSignedOut { .. }
         | core::Held::Grant { .. }
-        | core::Held::Relayed { .. }
         | core::Held::Inbound { .. }
         | core::Held::Relay { .. }
         | core::Held::PeopleReply { .. }

@@ -1511,3 +1511,26 @@ fn settle_selected_check(harness: &mut Harness, requested: &[Request], selected:
     let [Request::Deliver { owner, .. }] = landing else { panic!("one submission, no second check: {landing:?}") };
     *owner
 }
+
+#[test]
+fn a_finite_conversation_keeps_checked_delivery_and_unchecked_save() {
+    let mut harness = Harness::new(LIMITS);
+    let mut policy = Charter { conversation: true, ..mid_report() };
+    policy.grants.save = true;
+    let (run, main) = mid_running_policy(&mut harness, policy);
+    let mut saving = mid_ask(main, 2);
+    let Event::Delegated { ask, .. } = &mut saving else { panic!("save call") };
+    *ask = Ask::Save;
+    let emitted = harness.step(saving);
+    let [Request::Save { owner, .. }] = emitted.as_ref() else { panic!("save has no check: {emitted:?}") };
+    assert_eq!(
+        harness.step(Event::Delivered { owner: *owner, delivery: delivered() }).as_ref(),
+        &[returned(50, Returned::Delivered(receipts()))]
+    );
+    let owner = submit_mid(&mut harness, main);
+    assert_eq!(
+        harness.step(Event::Delivered { owner, delivery: delivered() }).as_ref(),
+        &[returned(50, Returned::Delivered(receipts()))]
+    );
+    assert!(harness.domain.runs.get(skein_lib::Id::from_token(run)).is_some(), "delivery is not a terminal result");
+}

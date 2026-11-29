@@ -206,6 +206,13 @@ fn response(world: &mut World, request: root::Request) -> Option<client::Event> 
             },
         },
 
+        root::Request::Unlinked {
+            request:
+                client::UnlinkedRequest::Down {
+                    down: client::Down::Read { read, what: client::Readable::Family { scope, record, .. } },
+                },
+        } => client::Event::Up { up: client::Up::ReadDone { read, result: copy_details(world, scope, &record) } },
+
         root::Request::Client { .. }
         | root::Request::Unlinked { .. }
         | root::Request::Ready
@@ -216,6 +223,19 @@ fn response(world: &mut World, request: root::Request) -> Option<client::Event> 
         | root::Request::Printed { .. }
         | root::Request::Fact { .. } => return None,
     })
+}
+
+fn copy_details(world: &mut World, scope: c::Scope, record: &client::Family) -> client::Readout {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    assert_eq!((record.family, record.version), (wire::FORGE, wire::CLIENT_VERSION));
+    let c::Scope::Project(project) = scope else { panic!("task details project") };
+    let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).expect("task details read");
+    let w::Read::Copy(details) = reading.read else { panic!("copy details") };
+    let answer = temper_engine_domain::ForgeReadAnswer::Copy(world.party_copy(project, details.task));
+    client::Readout::Family {
+        family: wire::FORGE,
+        record: temper_engine_service_vocabulary::family::forge_read(answer, b"", &w::CEILINGS),
+    }
 }
 
 /// Exercise ctl's wire decoding and both renderers with the retained hold account.

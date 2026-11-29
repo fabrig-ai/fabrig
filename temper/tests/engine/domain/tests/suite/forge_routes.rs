@@ -2618,7 +2618,7 @@ fn a_saved_repository_tag_becomes_a_concrete_checkout_in_the_next_attempt() {
         first.attempt,
         0,
         tasks::End::Parked,
-        engine::Parts { saved: Some(Box::new([forge_top::tag(1, 3)])), pushed: Box::new([]), preparation: None },
+        engine::Parts { saved: Some(Box::new([forge_top::tag(1, 3)])), ..engine::Parts::none() },
     );
     world.send(event);
     world.advance_ticks(30);
@@ -3697,17 +3697,10 @@ fn pending_issue_effect_in(mut world: World, budget: Option<u64>) -> (World, eng
     (world, assignment)
 }
 
-/// Step the protocol layer's decode of the call just sent, before any other input.
+/// Collect the decision for the call just sent, before any other input.
 fn decoded(world: &mut World) {
     temper_engine_domain_world::poll(&mut world.root, &world.env, &mut world.out);
     world.collect();
-    assert!(
-        world
-            .immediate
-            .iter()
-            .any(|event| matches!(event, engine::Event::Worker(engine::WorkerInput::DecodedHostCall { .. }))),
-        "the root asked to decode the call"
-    );
     world.flush();
 }
 
@@ -4004,6 +3997,7 @@ fn a_tracked_goals_changes_install_their_landing_topic_alone_without_agent_calls
             cancel_delegates: false,
         },
         engine::Parts {
+            copy: None,
             saved: None,
             pushed: Box::new([forge_top::Pushed {
                 tag: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),

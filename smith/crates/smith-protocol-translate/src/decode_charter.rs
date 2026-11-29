@@ -53,6 +53,7 @@ fn translate_charter(charter: wire::Charter, endpoints: &Endpoints) -> Result<ru
     Ok(run::Charter {
         check_timeout: charter.check_timeout,
         mode: mapped::mode_to_domain(charter.mode),
+        conversation: charter.conversation,
         resume: charter.resume,
         waiting: charter.waiting,
         instructions: charter.instructions,

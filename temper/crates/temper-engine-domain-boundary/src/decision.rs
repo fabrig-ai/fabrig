@@ -744,11 +744,7 @@ pub fn resume(journal: &mut Journal, out: &mut Queue<Output>) {
             crate::Output::Forge { call, repository, op } => {
                 out.push(Output::Deliver(Delivery::ForgeCall { call, repository, op }));
             }
-            request @ (crate::Output::Worker(
-                crate::WorkerRequest::Settings(_)
-                | crate::WorkerRequest::Host(_)
-                | crate::WorkerRequest::ReadResult { .. },
-            )
+            request @ (crate::Output::Worker(crate::WorkerRequest::Settings(_) | crate::WorkerRequest::Host(_))
             | crate::Output::Party(
                 crate::PartyRequest::Catalogue { .. }
                 | crate::PartyRequest::SignInRefused { .. }
@@ -803,10 +799,8 @@ fn fleet_delivery_within(event: &jig_domain_fleet::Event) -> bool {
         | Event::Start { .. }
         | Event::TurnKept { .. }
         | Event::Acknowledge { .. }
-        | Event::Cancel { .. }
-        | Event::Relayed { .. } => true,
-        Event::Ask { .. }
-        | Event::Asked { .. }
+        | Event::Cancel { .. } => true,
+        Event::Asked { .. }
         | Event::CancelUsage { .. }
         | Event::ReadUsage { .. }
         | Event::ReadList { .. }
@@ -824,7 +818,6 @@ fn fleet_delivery_within(event: &jig_domain_fleet::Event) -> bool {
         | Event::Logins { .. }
         | Event::SignedOut { .. }
         | Event::Inbound { .. }
-        | Event::Relay { .. }
         | Event::Adopt { .. }
         | Event::Cross { .. }
         | Event::Interrupt { .. }

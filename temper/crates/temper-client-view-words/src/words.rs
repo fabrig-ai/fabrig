@@ -2390,7 +2390,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Repository making rows use eight phrases and eighteen segments (client/pages/README.md).
 // Landing searches show the probe, both bounds and blamed prefixes (domain/landing-search.md, 8).
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
-const PHRASES: u32 = 2965;
+const PHRASES: u32 = 2966;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2418,9 +2418,9 @@ const PHRASES: u32 = 2965;
 // The command’s Copy adds three literal segments (client/pages/README.md).
 // The composer picker removes the bar and explicit-apply phrase segments (3.5).
 // Landing waits add 17 literal segments (client/web/public.md, 3).
-const SEGMENTS: u32 = 5526;
+const SEGMENTS: u32 = 5529;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 68938;
+const ENGLISH_BYTES: u32 = 68972;
 const ALL: [Word; 2212] = [
     Word::WorkMilestoneLede,
     Word::MsGoals,

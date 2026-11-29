@@ -7,6 +7,10 @@ use jig_domain_host as host;
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Token};
 
+pub(super) const MISSING: &[u8] = b"[missing]";
+// The transcript title is the longest fixed section title.
+pub(super) const TRANSCRIPT_TITLE: &[u8] = b"Conversation";
+
 /// A root's own part of a run's hand-over (domain/hosts/charters.md).
 #[derive(Debug)]
 pub struct RootParts<'a> {
@@ -27,10 +31,10 @@ pub fn hosted(assignment: &core::Assignment, parts: RootParts<'_>) -> Option<hos
                 text: text.clone(),
             },
             brief::GatherPlaced::CoreMissing { kind, .. } => {
-                Section { title: title(*kind).into(), text: b"[missing]".as_slice().into() }
+                Section { title: title(*kind).into(), text: MISSING.into() }
             }
             brief::GatherPlaced::Missing { .. } => {
-                Section { title: b"Context".as_slice().into(), text: b"[missing]".as_slice().into() }
+                Section { title: b"Context".as_slice().into(), text: MISSING.into() }
             }
             brief::GatherPlaced::Connector { .. } => return None,
         };
@@ -115,7 +119,7 @@ const fn title(kind: brief::Core) -> &'static [u8] {
         brief::Core::Waiting => b"Waiting",
         brief::Core::NotesIndex => b"Notes",
         brief::Core::Preferences => b"Preferences",
-        brief::Core::TranscriptTail => b"Conversation",
+        brief::Core::TranscriptTail => TRANSCRIPT_TITLE,
     }
 }
 const fn delivery(value: core::DeliveryOutcome) -> host::DeliveryOutcome {

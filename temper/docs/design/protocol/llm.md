@@ -30,7 +30,7 @@ from the client (credentials-llm-accounts.md, section 1). What is open is listed
   charter and the result are the same either way (sections 4 and 5).
 - **Host tools are temper's:** the root's `Tool` vocabulary, declared,
   decoded and answered by `temper-engine-smith`, which the engine's
-  routing calls after the fleet has fenced each call (section 4).
+  routing calls as each call arrives, before the fleet fences it (section 4).
   Nothing is parsed in a domain.
 - **The charter and a run's result are temper's translation:**
   `temper-engine-smith` writes smith's charter from the root's
@@ -143,29 +143,33 @@ agent    every LLM call: smith's agent shell, over skein's LLM client
   task's result reaches its requester as a `result` message when it
   ends, and that its specification, `field` left out, shows a running
   task's state, holds and questions. The other refusals keep their words.
-- **Decoded in the routing** (jig's `protocol/channel/owners.md`, 1.3), in the
-  step that routes the call, keeping no state:
-  1. the fleet fences the call, and the root hands it out as
-     `HostRequest::Decode { to, task, attempt, call }`;
-  2. the routing decodes the call's name with smith's channel codec
+- **Decoded in the routing as it arrives** (jig's `protocol/channel/owners.md`, 1.3;
+  jig's `domain/engine/decoding.md`, 3), before the root steps the engine
+  with it, keeping no state:
+  1. the routing decodes the call's name with smith's channel codec
      (`smith_channel::CallName`), whose activation must be the attempt,
-     and its input with `temper_engine_smith::call`;
-  3. it hands the typed call back as `WorkerInput::DecodedHostCall { to,
-     body }`.
-- **A call that does not decode** is answered at once as an error that
-  names what is wrong (its `temper_engine_smith::Problem`: malformed,
-  too large, a member missing, of the wrong type or out of range, each
-  naming the member by its name, `repository` or `number`, an
-  unknown tool), and decides nothing: the routing renders the error as
-  smith's text and hands it to the root as `WorkerInput::RenderedHostCall
-  { to, answer }`, with the answer marked an error, and the root relays
-  it to the run with no commit and no record (`../domain/routing.md`, 2);
-  the run may ask again with a corrected input under a new name.
+     and its input with `temper_engine_smith::call`, by the contract the
+     call names;
+  2. it gives the root the call with its typed body, which the root keeps
+     under a token, staged for the forge's connector, and the engine's
+     fleet fences;
+  3. once the fleet admits it, the engine has the root take it up, or
+     forget it.
+- **A call that does not decode** is answered as an error that names
+  what is wrong (its `temper_engine_smith::Problem`: malformed, too
+  large, a member missing, of the wrong type or out of range, each
+  naming the member by its name, `repository` or `number`, an unknown
+  tool), and decides nothing: the routing renders the error as smith's
+  text and gives it with the call, marked an error, and the engine relays
+  it to the run, once its fleet admits the call, with no commit and no
+  record (`../domain/routing.md`, 2); the run may ask again with a
+  corrected input under a new name.
 - **Answered in the routing:** once a decided call's commit is durable,
   the root hands its answer out (`HostDelivery::Render`); the routing
   renders it with `temper_engine_smith::answer_bounded`, as smith's text with
   whether it is an error, and hands it back as
-  `WorkerInput::RenderedHostCall { to, answer }`. An answer that cannot
+  `WorkerInput::RenderedHostCall { to, answer }`, which the root gives the
+  engine to keep with the call's record (jig's `domain/engine/decoding.md`, 7). An answer that cannot
   be rendered becomes a bounded error, so no decided call is left
   unanswered. A job log's suffix is fitted after its metadata and cut
   marker, with byte escapes priced, to `core.call_answer_bytes` less the
@@ -195,15 +199,17 @@ agent    every LLM call: smith's agent shell, over skein's LLM client
   the core reads only what jig's records carry beside them (jig's
   `protocol/channel/owners.md`, 1.1).
 - **A run's result.** The worker's routing encodes smith's result before
-  the hub keeps the answer. Once the fleet has fenced an ended answer,
-  the root hands its result out as `WorkerRequest::ReadResult { payload,
-  outcome }`; the routing decodes smith's result
+  the hub keeps the answer. As an ended answer arrives, before the
+  engine's fleet fences it, the engine's routing decodes smith's result
   (`smith_protocol_channel::decode_declared`), translates it with
   `temper_engine_smith::result` into the root's ending of the task, and
-  hands it back as `WorkerInput::ResultRead { payload, end }`. A change's
-  resource comes from what the worker and the forge settled, never from
-  the LLM's fields, and a change with none is invalid. A result that
-  does not decode or translate fails its attempt as invalid (jig's
+  gives it with the answer (jig's `domain/engine/decoding.md`, 5); a
+  failed run that is its change's current review, failing for want of a
+  judgement, it reads as a failed review there too
+  (`../domain/forge/change/gates.md`, 1). A change's resource comes from
+  what the worker and the forge settled, never from the LLM's fields, and
+  a change with none is invalid. A result that does not decode or
+  translate fails its attempt as invalid (jig's
   `protocol/channel/owners.md`, 1.1).
 - **Charter policy is jig's.** `temper-engine-smith` supplies the rendered
   brief and host-tool declarations to `jig-protocol-charter::assignment`,

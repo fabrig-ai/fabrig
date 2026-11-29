@@ -1243,14 +1243,10 @@ fn a_decoded_job_zero_read_reaches_the_fake_and_is_answered() {
     assert_eq!((pin.run, pin.job, pin.attempt), (2, 0, 1));
     let before = world.forge_calls;
     let mut event = world.protocol.call(Token::new(7), chat.task, chat.attempt, 93, call);
-    let engine::Event::Worker(engine::WorkerInput::Link {
-        link: engine::Link::Up { up: host::LinkUp::Call { tool, .. }, .. },
-        ..
-    }) = &mut event
-    else {
-        panic!("worker call")
+    let engine::Event::Worker(engine::WorkerInput::Call { call, .. }) = &mut event else {
+        panic!("decoded worker call")
     };
-    *tool = b"read_job".as_slice().into();
+    call.tool = b"read_job".as_slice().into();
     world.send(event);
     for _ in 0..200 {
         world.tick();

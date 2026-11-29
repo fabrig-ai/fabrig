@@ -119,6 +119,10 @@ pub enum Ask {
     Unname { task: u64 },
     /// Notification: a task took a write hold under this outbox entry; no answer.
     Hold { task: u64, resource: Name, entry: u64 },
+    /// Notification: the fleet handed on this answer; keep what its part says the run left.
+    Left { task: u64, attempt: u64, part: Token },
+    /// Notification: the fleet dropped this answer; forget its part.
+    Forget { part: Token },
     /// Notification: a fenced attempt was lost; its named writes need fresh reads.
     Lost { task: u64, attempt: u64, resources: Box<[Name]> },
     /// Judgement: which holdings a task needs, answered by `Up::Holdings`.

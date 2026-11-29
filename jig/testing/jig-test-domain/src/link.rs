@@ -1,11 +1,11 @@
 //! Protocol routing of the engine's host deliveries (jig/docs/design/domain/engine/vocabulary.md, 2.7).
 
-use crate::{Delivery, Domain, Request, messages};
+use crate::Delivery;
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_core::engine::{
     In,
-    host::{Channel, Down, Ending},
+    host::{Channel, Down},
 };
 use jig_domain_host as host;
 use jig_domain_tasks as tasks;
@@ -56,45 +56,7 @@ pub(super) fn delivery(Channel(channel): Channel, down: Down, writes: bool) -> D
         notice @ (Down::TurnBusy { .. } | Down::PartBusy { .. } | Down::Refuse { .. }) => {
             Delivery::Host { channel: Channel(channel), down: notice }
         }
-        Down::Answer { .. } => unreachable!("the root reads an answer in its decision"),
-        Down::Dropped { .. } => unreachable!("this root does not keep answer parts"),
     }
-}
-
-/// Refuse the private marker on every ordinary link entrance, including `In::Host`.
-pub(super) fn forged_ending(input: &In) -> Option<Channel> {
-    if let In::Host(channel, Event::Up(host::LinkUp::Answer { answer, .. })) = input
-        && let host::Ending::Ended { work, .. } = &answer.ending
-        && messages::scripted(work)
-    {
-        return Some(*channel);
-    }
-    None
-}
-
-pub(super) fn answer(
-    domain: &mut Domain,
-    channel: Channel,
-    payload: Token,
-    ending: Ending,
-    end: Option<tasks::End>,
-    work: &mut Queue<Work>,
-) {
-    let end = if let Some(end) = end {
-        end
-    } else if let Ending::Run(ending) = ending
-        && let host::Ending::Ended { outcome, work: result } = *ending
-    {
-        if messages::scripted(&result) {
-            messages::read_ending(&outcome)
-        } else {
-            domain.now.push(Request::ReadResult { channel: channel.0, payload, outcome });
-            return;
-        }
-    } else {
-        unreachable!("only a finished run needs a protocol reading");
-    };
-    work.push(Work::Engine(In::Host(channel, Event::Answer { payload, end, saved: None, invalid_saved: false })));
 }
 
 pub(super) enum Work {

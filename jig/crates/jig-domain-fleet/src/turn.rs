@@ -1,9 +1,5 @@
-//! Turns and parts are opaque parent payloads. The fleet holds only their admission
-//! and committed prefixes (domain/engine/executors-transcripts.md, 1 and domain/engine/fleet.md; domain/hosts/hub.md, section 4).
-//! A stray's body stays here until adoption; every body leaves exactly once
-//! in `Turned`, `Parted` or `Drop`. Handed admissions own no payload. Cleanup and
-//! adoption release one held body per resume, so each emits at most two
-//! requests, including an acknowledgement or busy notice and a drop.
+//! A stray's turn or part waits by value for adoption. A live attempt
+//! transfers the value and keeps only its admission until commitment.
 
 use skein_lib::{Id, Queue, Token};
 
@@ -28,10 +24,50 @@ impl Kind {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Hash, Debug)]
+pub(crate) enum Piece {
+    Turn(jig_domain_link::Turn),
+    Part(jig_domain_link::Part),
+}
+
+impl Piece {
+    const fn key(&self) -> (Kind, u32) {
+        match self {
+            Self::Turn(turn) => (Kind::Turn, turn.turn),
+            Self::Part(part) => (Kind::Part, part.number),
+        }
+    }
+
+    fn bytes(&self) -> u64 {
+        match self {
+            Self::Turn(turn) => skein_lib::length::len_u64(turn.body.len()),
+            Self::Part(part) => skein_lib::length::len_u64(part.body.len()),
+        }
+    }
+
+    fn handed(self, run: Token, attempt: Token) -> Request {
+        match self {
+            Self::Turn(turn) => Request::Turned { run, attempt, turn },
+            Self::Part(part) => Request::Parted { run, attempt, part },
+        }
+    }
+}
+
+#[derive(Hash, Debug)]
 pub(crate) enum Pending {
-    Held { body: Token },
+    Held(Piece),
     Handed,
+}
+
+pub(crate) fn remove(domain: &mut Domain, key: &(Id<Attempt>, Kind, u32)) -> Pending {
+    let pending = domain.turns.remove(key).expect("the pending piece is present");
+    match &pending {
+        Pending::Held(piece) => {
+            domain.turn_bytes = domain.turn_bytes.checked_sub(piece.bytes()).expect("the fleet held these bytes");
+        }
+        Pending::Handed => {}
+    }
+    pending
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -61,23 +97,11 @@ fn face(domain: &Domain, entry: &Attempt) -> Face {
     }
 }
 
-fn drop(domain: &mut Domain, body: Token, out: &mut Queue<Request>) {
-    domain.facts.push(Fact::Dropped);
-    out.push(Request::Drop { payload: body });
-}
-
 fn acknowledged(kind: Kind, channel: Token, run: Token, attempt: Token, turn: u32, out: &mut Queue<Request>) {
     out.push(match kind {
         Kind::Turn => Request::AcknowledgeTurn { channel, run, attempt, turn },
         Kind::Part => Request::AcknowledgePart { channel, run, attempt, part: turn },
     });
-}
-
-fn handed(kind: Kind, run: Token, attempt: Token, turn: u32, body: Token) -> Request {
-    match kind {
-        Kind::Turn => Request::Turned { run, attempt, turn, body },
-        Kind::Part => Request::Parted { run, attempt, part: turn, body },
-    }
 }
 
 fn blocked(kind: Kind, channel: Token, run: Token, attempt: Token, turn: u32) -> Request {
@@ -87,65 +111,77 @@ fn blocked(kind: Kind, channel: Token, run: Token, attempt: Token, turn: u32) ->
     }
 }
 
-#[expect(clippy::too_many_arguments, reason = "one numbered payload admission carries its kind and fenced identity")]
 pub(crate) fn received(
     domain: &mut Domain,
-    kind: Kind,
     channel: Token,
     run: Token,
     attempt: Token,
-    turn: u32,
-    body: Token,
+    piece: Piece,
     out: &mut Queue<Request>,
 ) {
-    if !domain.tokens.contains_key(&channel) || turn == 0 {
-        drop(domain, body, out);
+    let (kind, number) = piece.key();
+    if !domain.tokens.contains_key(&channel) || number == 0 {
+        domain.facts.push(Fact::Dropped);
         return;
     }
     let Some(&id) = domain.names.get(&(run, attempt)) else {
-        acknowledged(kind, channel, run, attempt, turn, out);
-        drop(domain, body, out);
+        acknowledged(kind, channel, run, attempt, number, out);
+        domain.facts.push(Fact::Dropped);
         return;
     };
     let entry = domain.attempts.get(id).expect("a named attempt is tracked");
     if entry.job.is_some() {
-        drop(domain, body, out);
+        domain.facts.push(Fact::Dropped);
         return;
     }
-    let held = kind.prefix(entry);
-    let pending = match face(domain, entry) {
-        Face::Live { channel: Some(owned) } if owned == channel => Pending::Handed,
-        Face::Stray { channel: Some(owned) } if owned == channel => Pending::Held { body },
+    let stray = match face(domain, entry) {
+        Face::Live { channel: Some(owned) } if owned == channel => false,
+        Face::Stray { channel: Some(owned) } if owned == channel => true,
         Face::Fenced { channel: Some(owned) } if owned == channel => {
-            acknowledged(kind, channel, run, attempt, turn, out);
-            drop(domain, body, out);
+            acknowledged(kind, channel, run, attempt, number, out);
+            domain.facts.push(Fact::Dropped);
             return;
         }
         Face::Live { .. } | Face::Stray { .. } | Face::Fenced { .. } | Face::Unplaced => {
-            drop(domain, body, out);
+            domain.facts.push(Fact::Dropped);
             return;
         }
     };
-    if turn <= held {
-        acknowledged(kind, channel, run, attempt, turn, out);
-        drop(domain, body, out);
+    if number <= kind.prefix(entry) {
+        acknowledged(kind, channel, run, attempt, number, out);
+        domain.facts.push(Fact::Dropped);
         return;
     }
-    if domain.turns.contains_key(&(id, kind, turn)) {
-        drop(domain, body, out);
+    let key = (id, kind, number);
+    if domain.turns.contains_key(&key) {
+        domain.facts.push(Fact::Dropped);
         return;
     }
-    match domain.turns.insert((id, kind, turn), pending) {
-        Ok(None) => match pending {
-            Pending::Handed => out.push(handed(kind, run, attempt, turn, body)),
-            Pending::Held { .. } => {}
-        },
-        Ok(Some(_)) => unreachable!("a duplicate admission was checked above"),
-        Err(_) => {
-            out.push(blocked(kind, channel, run, attempt, turn));
-            drop(domain, body, out);
-        }
+    if domain.turns.len() == domain.turns.capacity() {
+        out.push(blocked(kind, channel, run, attempt, number));
+        domain.facts.push(Fact::Dropped);
+        return;
     }
+    if stray {
+        domain.turn_bytes = domain.turn_bytes.checked_add(piece.bytes()).expect("held piece bytes fit u64");
+        let old = domain.turns.insert(key, Pending::Held(piece)).expect("room for the held piece");
+        assert!(old.is_none(), "fresh piece admission");
+    } else {
+        hand(domain, key, piece, run, attempt, out);
+    }
+}
+
+fn hand(
+    domain: &mut Domain,
+    key: (Id<Attempt>, Kind, u32),
+    piece: Piece,
+    run: Token,
+    attempt: Token,
+    out: &mut Queue<Request>,
+) {
+    let old = domain.turns.insert(key, Pending::Handed).expect("room for the handed piece");
+    assert!(old.is_none(), "fresh handed admission");
+    out.push(piece.handed(run, attempt));
 }
 
 /// The parent commits turns consecutively and acknowledges parts in order. A stale
@@ -172,7 +208,7 @@ pub(crate) fn kept(domain: &mut Domain, kind: Kind, run: Token, attempt: Token, 
         Some(Pending::Handed) => {
             domain.turns.remove(&(id, kind, turn));
         }
-        Some(Pending::Held { .. }) => domain.turning = true,
+        Some(Pending::Held(_)) => domain.turning = true,
         None => {}
     }
     let entry = domain.attempts.get(id).expect("a named attempt is tracked");
@@ -193,7 +229,7 @@ pub(crate) fn busy(domain: &mut Domain, kind: Kind, run: Token, attempt: Token, 
         Some(Pending::Handed) => {
             domain.turns.remove(&(id, kind, turn));
         }
-        Some(Pending::Held { .. }) | None => return,
+        Some(Pending::Held(_)) | None => return,
     }
     let entry = domain.attempts.get(id).expect("a named attempt is tracked");
     match face(domain, entry) {
@@ -214,7 +250,7 @@ pub(crate) fn resume(domain: &mut Domain, out: &mut Queue<Request>) {
             Some(entry) => match face(domain, entry) {
                 Face::Fenced { .. } => true,
                 Face::Live { .. } => match pending {
-                    Pending::Held { .. } => true,
+                    Pending::Held(_) => true,
                     Pending::Handed => key.2 <= key.1.prefix(entry),
                 },
                 Face::Stray { .. } => key.2 <= key.1.prefix(entry),
@@ -230,16 +266,16 @@ pub(crate) fn resume(domain: &mut Domain, out: &mut Queue<Request>) {
         domain.turning = false;
         return;
     };
-    let pending = domain.turns.remove(&key).expect("selected above");
+    let pending = remove(domain, &key);
     match pending {
         Pending::Handed => {}
-        Pending::Held { body } => {
+        Pending::Held(piece) => {
             let Some(entry) = domain.attempts.get(key.0) else {
-                drop(domain, body, out);
+                domain.facts.push(Fact::Dropped);
                 return;
             };
             if entry.job.is_some() {
-                drop(domain, body, out);
+                domain.facts.push(Fact::Dropped);
                 return;
             }
             let (run, attempt, turn) = (entry.run, entry.token, key.2);
@@ -247,15 +283,13 @@ pub(crate) fn resume(domain: &mut Domain, out: &mut Queue<Request>) {
             let kept = turn <= kind.prefix(entry);
             match face(domain, entry) {
                 Face::Live { .. } if !kept => {
-                    let room = domain.turns.insert(key, Pending::Handed);
-                    assert!(room == Ok(None), "removing the held body made room");
-                    out.push(handed(kind, run, attempt, turn, body));
+                    hand(domain, key, piece, run, attempt, out);
                 }
                 Face::Live { channel } | Face::Stray { channel } | Face::Fenced { channel } => {
                     if let Some(channel) = channel {
                         acknowledged(kind, channel, run, attempt, turn, out);
                     }
-                    drop(domain, body, out);
+                    domain.facts.push(Fact::Dropped);
                 }
                 Face::Unplaced => unreachable!("unplaced bodies are not ready"),
             }

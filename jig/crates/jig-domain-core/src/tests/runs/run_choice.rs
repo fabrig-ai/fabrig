@@ -311,7 +311,7 @@ fn an_unavailable_suspension_worker_is_not_replaced_or_explained_by_another_host
                             run: Token::new(TASK),
                             attempt: Token::new(42),
                             answer: fleet::Answer::Untranslated,
-                            payload: SECOND,
+                            terminal: terminal_fixture(fleet::Outcome::End(tasks::End::Parked)),
                         },
                     );
                 }
@@ -708,7 +708,7 @@ fn a_lower_numbered_goals_waiting_run_starts_first() {
                 run: Token::new(TASK),
                 attempt: BUSY_ATTEMPT,
                 answer: fleet::Answer::Ended,
-                payload: Token::new(1),
+                terminal: terminal_fixture(fleet::Outcome::End(tasks::End::Parked)),
             },
             &mut out,
         );
@@ -866,13 +866,12 @@ fn terminal_after_zero_reset(account_terminal: bool) -> tasks::Tries {
     proof.account_failure = Some(1);
     proof.account_terminal = account_terminal;
     core.proofs.insert(TASK, proof).unwrap();
-    let _out = step(
+    let _out = step_answer(
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
-        Event::AnswerPayload {
+        FencedAnswer {
             run: Token::new(TASK),
             attempt: Token::new(7),
-            payload: Token::new(99),
             cumulative: 1,
             end: tasks::End::Failed(tasks::Class::Run),
             saved: None,
@@ -921,42 +920,41 @@ fn claim_account_run(core: &mut Core, env: &Env<Limits>, attempt: u64) {
     );
 }
 
-/// An answer carries its channel's worker and the fleet's current window to translation (executors.md, 6.1, 6.4).
+/// A shutdown uses its answering worker and the current restart window (executors.md, 6.1, 6.4).
 #[test]
-fn an_answer_carries_its_worker_and_the_current_restart_window_to_the_link() {
-    let (mut core, mut limits) = ready(false);
-    core.proofs.insert(TASK, RunProof::claimed(TASK, 7, 7, None, fleet::HostKind::Worker)).unwrap();
+fn a_shutdown_answer_uses_its_worker_and_current_restart_window() {
     for (worker, window) in [(Some(1), Duration::from_secs(17)), (None, Duration::ZERO)] {
+        let (mut core, mut limits) = ready(false);
         limits.fleet.restart_wait = window;
-        let mut child = Queue::uncapped();
-        child.push(fleet::Request::Answered {
-            to: ReplyTo::new(FIRST),
-            run: Token::new(TASK),
-            attempt: Token::new(7),
-            payload: Token::new(99),
-            answer: fleet::Answer::Failed { turned: None },
-            worker,
-        });
-        let mut out = crate::routing::children::tag_fleet(
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+        claim_account_run(&mut core, &env, 7);
+        core.proofs.insert(TASK, RunProof::claimed(TASK, 7, 7, None, fleet::HostKind::Worker)).unwrap();
+        drop(crate::routing::decide(
             &mut core,
-            &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
-            &mut Queue::uncapped(),
-            child,
+            &env,
+            Work::Answer {
+                run: Token::new(TASK),
+                attempt: Token::new(7),
+                worker,
+                terminal: terminal_fixture(fleet::Outcome::Stopped),
+            },
+        ));
+        let end = &core.proofs.get(&TASK).unwrap().terminal.as_ref().unwrap().end;
+        assert_eq!(
+            *end,
+            if let Some(worker) = worker {
+                tasks::End::Suspended(tasks::Suspended { worker: worker + 1, why: tasks::SuspendWhy::Stopped, window })
+            } else {
+                tasks::End::Recheck
+            }
         );
-        let Some(Request::Now(now)) = out.pop() else { panic!("link answer") };
-        let Now::Host(host_work::HostWork::AnswerPayload { worker: named, window: length, .. }) = *now else {
-            panic!("link answer")
-        };
-        assert_eq!((named, length), (worker, window));
-        assert!(out.is_empty());
     }
 }
 
-fn account_run_answer(attempt: u64) -> Event {
-    Event::AnswerPayload {
+fn account_run_answer(attempt: u64) -> FencedAnswer {
+    FencedAnswer {
         run: Token::new(TASK),
         attempt: Token::new(attempt),
-        payload: Token::new(99),
         cumulative: 1,
         end: tasks::End::Failed(tasks::Class::Run),
         saved: None,
@@ -988,7 +986,7 @@ fn a_usable_terminal_pauses_each_claim_without_spending_a_try() {
         proof.account_failure = Some(1);
         proof.account_terminal = true;
         core.proofs.insert(TASK, proof).unwrap();
-        drop(step(&mut core, &env, account_run_answer(attempt)));
+        drop(step_answer(&mut core, &env, account_run_answer(attempt)));
         let row = core.tasks.task(TASK).unwrap();
         assert_ne!(
             row.phase,
@@ -1058,7 +1056,7 @@ fn an_unusable_terminal_rechecks_and_waits_for_its_account() {
         proof.account_failure = Some(1);
         proof.account_terminal = true;
         core.proofs.insert(TASK, proof).unwrap();
-        drop(step(&mut core, &env, account_run_answer(7)));
+        drop(step_answer(&mut core, &env, account_run_answer(7)));
         assert_eq!(core.proofs.get(&TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Recheck);
         let row = core.tasks.task(TASK).unwrap();
         assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
@@ -2060,11 +2058,10 @@ fn a_crossed_claim_passes_its_committed_turns_or_calls_to_the_fleet() {
     }
 }
 
-fn invalid_start_answer(attempt: u64, refused: &[u64]) -> Event {
-    Event::AnswerPayload {
+fn invalid_start_answer(attempt: u64, refused: &[u64]) -> FencedAnswer {
+    FencedAnswer {
         run: Token::new(OPEN_TASK),
         attempt: Token::new(attempt),
-        payload: Token::new(99),
         cumulative: 0,
         end: tasks::End::Failed(tasks::Class::Invalid),
         saved: None,
@@ -2082,10 +2079,10 @@ fn unusable_history_keeps_its_transient_class_while_an_account_waits() {
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
     core.proofs.get_mut(&OPEN_TASK).expect("claimed proof").account_terminal = true;
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
-    let Event::AnswerPayload { end, unusable_history, .. } = &mut answer else { panic!("answer fixture") };
+    let FencedAnswer { end, unusable_history, .. } = &mut answer;
     *end = tasks::End::Failed(tasks::Class::Transient);
     *unusable_history = true;
-    let _out = step(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
+    let _out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
     assert_eq!(
         core.proofs.get(&OPEN_TASK).expect("answered proof").terminal.as_ref().expect("terminal").end,
         tasks::End::Failed(tasks::Class::Transient)
@@ -2101,11 +2098,11 @@ fn a_priced_interruption_keeps_saved_work_and_spends_no_try() {
     let saved: Box<[tasks::SavedResource]> =
         Box::new([tasks::SavedResource { connector: 1, path: Box::new([b"kept-work".as_slice().into()]) }]);
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
-    let Event::AnswerPayload { end, cumulative, saved: work, .. } = &mut answer else { panic!("answer fixture") };
+    let FencedAnswer { end, cumulative, saved: work, .. } = &mut answer;
     *end = tasks::End::Recheck;
     *cumulative = 3;
     *work = Some(saved.clone());
-    let _out = step(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
+    let _out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
     let task = core.tasks.task(OPEN_TASK).expect("interrupted task");
     assert_eq!(task.tries, before.tries);
     assert_eq!(task.refusals, before.refusals);
@@ -2116,23 +2113,21 @@ fn a_priced_interruption_keeps_saved_work_and_spends_no_try() {
 }
 
 #[test]
-fn a_stale_grants_refusal_drops_its_payload_without_rechecking() {
+fn a_stale_grants_refusal_does_not_recheck() {
     let (mut core, limits) = placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
     let current = OPEN_ATTEMPT + 1;
     claim_open(&mut core, &limits, current);
     let before = core.tasks.task(OPEN_TASK).unwrap().clone();
-    let out =
-        step(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, invalid_start_answer(OPEN_ATTEMPT, &[]));
+    let out = step_answer(
+        &mut core,
+        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
+        invalid_start_answer(OPEN_ATTEMPT, &[]),
+    );
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap(), &before);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().refusals, before.refusals);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
     assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().attempt, current);
     assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal, None);
-    let mut out = out;
-    assert_eq!(out.len(), 1);
-    let Some(Request::Now(now)) = out.pop() else { panic!("drop the stale payload") };
-    let Now::Host(host_work::HostWork::DropPayload { payload }) = *now else { panic!("drop the stale payload") };
-    assert_eq!(payload, Token::new(99));
     assert!(out.is_empty());
 }
 
@@ -2149,8 +2144,11 @@ fn an_alternatives_program_source_does_not_spare_a_try() {
     ]);
     core.proofs.get_mut(&OPEN_TASK).unwrap().accounts = bindings.clone();
     let refusals = core.tasks.task(OPEN_TASK).unwrap().refusals;
-    let _out =
-        step(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, invalid_start_answer(OPEN_ATTEMPT, &[]));
+    let _out = step_answer(
+        &mut core,
+        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
+        invalid_start_answer(OPEN_ATTEMPT, &[]),
+    );
     let proof = core.proofs.get(&OPEN_TASK).unwrap();
     assert_eq!(proof.terminal.as_ref().unwrap().end, tasks::End::Failed(tasks::Class::Invalid));
     assert_eq!(proof.accounts.as_ref(), bindings.as_ref());
@@ -2168,8 +2166,11 @@ fn an_invalid_start_spends_a_try_despite_wrong_provider() {
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
     core.proofs.get_mut(&OPEN_TASK).unwrap().accounts[0].provider = 2;
     let refusals = core.tasks.task(OPEN_TASK).unwrap().refusals;
-    let _out =
-        step(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, invalid_start_answer(OPEN_ATTEMPT, &[]));
+    let _out = step_answer(
+        &mut core,
+        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
+        invalid_start_answer(OPEN_ATTEMPT, &[]),
+    );
     assert_eq!(
         core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
         tasks::End::Failed(tasks::Class::Invalid)
@@ -2187,7 +2188,7 @@ fn a_grants_refusal_above_the_offered_message_is_invalid() {
     claim_open(&mut core, &limits, OPEN_ATTEMPT);
     core.proofs.get_mut(&OPEN_TASK).unwrap().offered = Some(OFFERED);
     let refusals = core.tasks.task(OPEN_TASK).unwrap().refusals;
-    let _out = step(
+    let _out = step_answer(
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
         invalid_start_answer(OPEN_ATTEMPT, &[OFFERED + 1]),
@@ -2339,7 +2340,7 @@ fn a_repeated_grants_refusal_spends_its_tries() {
     let mut env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     for (attempt, invalid) in [(OPEN_ATTEMPT, 1), (OPEN_ATTEMPT + 1, LAST_INVALID_TRY)] {
         claim_existing_open(&mut core, &limits, attempt);
-        let _out = step(&mut core, &env, invalid_start_answer(attempt, &[]));
+        let _out = step_answer(&mut core, &env, invalid_start_answer(attempt, &[]));
         assert_eq!(
             core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
             tasks::End::Failed(tasks::Class::Invalid)
@@ -2445,13 +2446,12 @@ fn an_invalid_start_spends_a_try_across_fences_and_endings() {
                     core.proofs.get_mut(&OPEN_TASK).unwrap().turn =
                         Some(TurnProof { turn: 1, cumulative: 0, read: None });
                 }
-                let _out = step(
+                let _out = step_answer(
                     &mut core,
                     &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
-                    Event::AnswerPayload {
+                    FencedAnswer {
                         run: Token::new(OPEN_TASK),
                         attempt: Token::new(OPEN_ATTEMPT),
-                        payload: Token::new(99),
                         cumulative,
                         end: tasks::End::Failed(tasks::Class::Invalid),
                         saved: None,
@@ -2469,7 +2469,7 @@ fn an_invalid_start_spends_a_try_across_fences_and_endings() {
                 let terminal = core.proofs.get(&OPEN_TASK).unwrap().terminal.clone();
                 assert_eq!(terminal.as_ref().unwrap().end, tasks::End::Failed(tasks::Class::Invalid));
                 let before = core.tasks.task(OPEN_TASK).unwrap().clone();
-                let _replay = step(
+                let _replay = step_answer(
                     &mut core,
                     &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
                     invalid_start_answer(OPEN_ATTEMPT, &[]),
@@ -2582,9 +2582,9 @@ fn an_infrastructure_failure_rechecks_while_its_account_waits() {
         claim_open(&mut core, &limits, OPEN_ATTEMPT);
         core.proofs.get_mut(&OPEN_TASK).unwrap().account_terminal = true;
         let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
-        let Event::AnswerPayload { end, .. } = &mut answer else { panic!("answer fixture") };
+        let FencedAnswer { end, .. } = &mut answer;
         *end = failure;
-        let _out = step(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
+        let _out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
         assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Recheck);
         assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
         assert_eq!(core.tasks.task(OPEN_TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
@@ -2598,9 +2598,9 @@ fn a_bound_failure_is_not_rechecked_while_its_account_waits() {
     core.proofs.get_mut(&OPEN_TASK).unwrap().account_terminal = true;
     let exceeded = tasks::Exceeded { bound: tasks::Bound::Reasoning, value: 2048 };
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
-    let Event::AnswerPayload { end, .. } = &mut answer else { panic!("answer fixture") };
+    let FencedAnswer { end, .. } = &mut answer;
     *end = tasks::End::Exceeded(exceeded);
-    let _out = step(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
+    let _out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
     assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Exceeded(exceeded));
     let task = core.tasks.task(OPEN_TASK).unwrap();
     assert_eq!(
@@ -2639,13 +2639,12 @@ fn an_answer_whose_followups_pass_the_batch_bytes_is_invalid() {
         } else {
             tasks::ResultFollowups::Delegates(batch)
         };
-        let _out = step(
+        let _out = step_answer(
             &mut core,
             &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
-            Event::AnswerPayload {
+            FencedAnswer {
                 run: Token::new(OPEN_TASK),
                 attempt: Token::new(OPEN_ATTEMPT),
-                payload: Token::new(99),
                 cumulative: 0,
                 end: tasks::End::FinishedWithFollowups {
                     result: tasks::TaskResult::Verdict { code: 7, fields: Box::new([]), words: Box::new([]) },
@@ -2662,7 +2661,7 @@ fn an_answer_whose_followups_pass_the_batch_bytes_is_invalid() {
         let terminal = core.proofs.get(&OPEN_TASK).unwrap().terminal.clone();
         assert_eq!(terminal.as_ref().unwrap().end, tasks::End::Failed(tasks::Class::Invalid));
         let before = core.tasks.task(OPEN_TASK).unwrap().clone();
-        let _replay = step(
+        let _replay = step_answer(
             &mut core,
             &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             invalid_start_answer(OPEN_ATTEMPT, &[]),
@@ -2726,9 +2725,9 @@ fn chat_stopped_for_its_next_choice() -> (Core, Env<Limits>) {
 fn a_chat_stopped_for_its_next_choice_keeps_a_parked_terminal() {
     let (mut core, env) = chat_stopped_for_its_next_choice();
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
-    let Event::AnswerPayload { end, .. } = &mut answer else { panic!("answer fixture") };
+    let FencedAnswer { end, .. } = &mut answer;
     *end = tasks::End::Failed(tasks::Class::Agent);
-    drop(step(&mut core, &env, answer));
+    drop(step_answer(&mut core, &env, answer));
     assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap().tries, tasks::Tries::NONE);
 }
@@ -2789,9 +2788,9 @@ fn a_version_refusal_pauses_without_closing_the_window_or_counting_a_try() {
         Some(CurrentWindow { attempt: OPEN_ATTEMPT, turn: 1, closed: false });
     let reason: Box<[u8]> = b"version mismatch: smith-charter 5, the worker reads 4".as_slice().into();
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
-    let Event::AnswerPayload { end, .. } = &mut answer else { panic!("answer fixture") };
+    let FencedAnswer { end, .. } = &mut answer;
     *end = tasks::End::RefusedWithReason { reason: reason.clone() };
-    let _out = step(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
+    let _out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
     let task = core.tasks.task(OPEN_TASK).unwrap();
     assert_eq!(task.tries, before);
     assert_eq!(task.retry_notice, Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason) }));
@@ -2805,11 +2804,11 @@ fn a_version_refusal_pauses_without_closing_the_window_or_counting_a_try() {
 #[test]
 fn an_untranslated_run_claims_again_without_a_try_on_another_channel() {
     let (mut core, limits) = ready(false);
-    claim_open(&mut core, &limits, OPEN_ATTEMPT);
+    make_task_ended_by(&mut core, &limits, OPEN_TASK, tasks::EndedBy::Result);
+    claim_existing_open(&mut core, &limits, OPEN_ATTEMPT);
     let run = Token::new(OPEN_TASK);
     let attempt = Token::new(OPEN_ATTEMPT);
     let version = core.charter_version(OPEN_TASK).unwrap();
-    let payload = Token::new(99);
     let mut env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let start = |attempt, placement| fleet::Event::Start {
         placement,
@@ -2836,18 +2835,24 @@ fn an_untranslated_run_claims_again_without_a_try_on_another_channel() {
     fleet::step(
         &mut core.fleet,
         &env.with(limits.fleet),
-        fleet::Event::Answer { channel: FIRST, run, attempt, answer: fleet::Answer::Untranslated, payload },
+        fleet::Event::Answer {
+            channel: FIRST,
+            run,
+            attempt,
+            answer: fleet::Answer::Untranslated,
+            terminal: terminal_fixture(fleet::Outcome::End(tasks::End::Refused)),
+        },
         &mut out,
     );
     let Some(fleet::Request::Answered { answer, .. }) = out.pop() else { panic!("fleet's answer") };
     assert_eq!(answer, fleet::Answer::Untranslated);
     // The hosts' port delivers this payload for the fleet's Answered request.
     let reason: Box<[u8]> =
-        b"the worker's layout cannot keep smith-charter Charter.check_timeout: field".as_slice().into();
+        b"the worker's layout cannot keep smith-charter Charter.conversation: field".as_slice().into();
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
-    let Event::AnswerPayload { end, .. } = &mut answer else { panic!("answer fixture") };
+    let FencedAnswer { end, .. } = &mut answer;
     *end = tasks::End::RefusedWithReason { reason: reason.clone() };
-    drop(step(&mut core, &env, answer));
+    drop(step_answer(&mut core, &env, answer));
     let task = core.tasks.task(OPEN_TASK).unwrap();
     assert_eq!(task.tries, tasks::Tries::NONE);
     assert_eq!(task.retry_notice, Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason) }));
@@ -2886,9 +2891,9 @@ fn untooled_fixture() -> (Core, Limits) {
     (core, limits)
 }
 
-fn untooled_answer(attempt: u64) -> Event {
+fn untooled_answer(attempt: u64) -> FencedAnswer {
     let mut answer = invalid_start_answer(attempt, &[]);
-    let Event::AnswerPayload { end, untooled, .. } = &mut answer else { panic!("answer fixture") };
+    let FencedAnswer { end, untooled, .. } = &mut answer;
     *end = tasks::End::Refused;
     *untooled = true;
     answer
@@ -2900,7 +2905,7 @@ fn an_untooled_program_refuses_once_without_a_try_and_leaves_its_place_to_other_
     let before = core.tasks.task(OPEN_TASK).unwrap().tries;
     core.proofs.get_mut(&OPEN_TASK).unwrap().account_terminal = true;
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    drop(step(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
+    drop(step_answer(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
     let reason: Box<[u8]> =
         b"claude_code started without smith's tools: account personal on worker box-1".as_slice().into();
     let proof = core.proofs.get(&OPEN_TASK).unwrap();
@@ -2911,7 +2916,7 @@ fn an_untooled_program_refuses_once_without_a_try_and_leaves_its_place_to_other_
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = task.phase else {
         panic!("place refusal pauses without a hold")
     };
-    drop(step(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
+    drop(step_answer(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
     assert_eq!(core.tasks.task(OPEN_TASK).unwrap(), &task);
     let choice = core.run_choice(OPEN_TASK).unwrap();
     assert_eq!((choice.placement.channel, choice.accounts[0].source), (SECOND, PERSONAL_SOURCE));
@@ -2923,7 +2928,7 @@ fn an_untooled_program_refuses_once_without_a_try_and_leaves_its_place_to_other_
 fn an_untooled_task_with_no_place_waits_without_timer_driven_claims() {
     let (mut core, limits) = untooled_fixture();
     let mut env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    drop(step(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
+    drop(step_answer(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
     let tasks::Phase::Active(tasks::Active::BackingOff { until }) = core.tasks.task(OPEN_TASK).unwrap().phase else {
         panic!("first pause")
     };
@@ -2932,7 +2937,7 @@ fn an_untooled_task_with_no_place_waits_without_timer_driven_claims() {
     drop(fire(&mut core, &env, Timer::Tasks));
     claim_existing_open(&mut core, &limits, OPEN_ATTEMPT + 1);
     core.proofs.get_mut(&OPEN_TASK).unwrap().placement = Some(SECOND);
-    drop(step(&mut core, &env, untooled_answer(OPEN_ATTEMPT + 1)));
+    drop(step_answer(&mut core, &env, untooled_answer(OPEN_ATTEMPT + 1)));
     assert_eq!(
         core.fleet.untooled(Token::new(OPEN_TASK)),
         Some(fleet::Untooled { channel: SECOND, worker: 1, source: SourceName::new(b"personal").unwrap() })
@@ -2972,7 +2977,7 @@ fn an_untooled_answer_without_a_main_program_binding_stays_a_run_failure() {
     let (mut core, limits) = untooled_fixture();
     core.proofs.get_mut(&OPEN_TASK).unwrap().accounts =
         Box::new([authority::AccountBinding { provider: 1, account: 0, source: 1 }]);
-    drop(step(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, untooled_answer(OPEN_ATTEMPT)));
+    drop(step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, untooled_answer(OPEN_ATTEMPT)));
     assert_eq!(
         core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
         tasks::End::Failed(tasks::Class::Run)
@@ -3036,7 +3041,7 @@ fn an_untooled_answer_names_the_current_claim_channel_after_adoption() {
             run: Token::new(OPEN_TASK),
             attempt: Token::new(OPEN_ATTEMPT),
             answer: fleet::Answer::Failed { turned: None },
-            payload: Token::new(99),
+            terminal: terminal_fixture(fleet::Outcome::End(tasks::End::Failed(tasks::Class::Run))),
         },
         &mut out,
     );
@@ -3047,7 +3052,7 @@ fn an_untooled_answer_names_the_current_claim_channel_after_adoption() {
         core.fleet.attempt_views(),
         core.fleet.host_views()
     );
-    drop(step(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
+    drop(step_answer(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
     assert_eq!(
         core.fleet.untooled(Token::new(OPEN_TASK)),
         Some(fleet::Untooled { channel: SECOND, worker: 1, source: SourceName::new(b"personal").unwrap() })
@@ -3068,7 +3073,11 @@ fn an_untooled_reason_keeps_its_head_and_names_an_unconfigured_worker_by_number(
         core.current.test_charter_mut(1).policy.model.program = Some(program.clone().into_boxed_slice());
         core.settings.models[0].program = Some(program.clone().into_boxed_slice());
         core.fleet.configure_workers(jig_domain_link::Membership::empty());
-        drop(step(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, untooled_answer(OPEN_ATTEMPT)));
+        drop(step_answer(
+            &mut core,
+            &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
+            untooled_answer(OPEN_ATTEMPT),
+        ));
         let tasks::End::RefusedWithReason { reason } =
             &core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end
         else {
@@ -3092,7 +3101,7 @@ fn a_checked_or_resigned_login_reopens_the_tasks_program_place() {
     for check in [true, false] {
         let (mut core, limits) = untooled_fixture();
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-        drop(step(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
+        drop(step_answer(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
         assert_eq!(core.run_choice(OPEN_TASK).unwrap().placement.channel, SECOND);
         if check {
             drop(step(
@@ -3135,7 +3144,7 @@ fn a_program_fault_preserves_the_holders_source_order_on_its_worker() {
         Box::new([login(b"personal", LoginState::Usable)]),
     );
     assert_eq!(core.run_choice(OPEN_TASK).unwrap().accounts[0].source, PERSONAL_SOURCE);
-    drop(step(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
+    drop(step_answer(&mut core, &env, untooled_answer(OPEN_ATTEMPT)));
     let choice = core.run_choice(OPEN_TASK).unwrap();
     assert_eq!((choice.placement.channel, choice.accounts[0].source), (FIRST, 1));
     assert_eq!(core.run_choice(TASK).unwrap().accounts[0].source, PERSONAL_SOURCE);
@@ -3207,7 +3216,7 @@ fn a_settling_core_leaves_a_waiting_attempt_unplaced_after_a_slot_frees() {
             run: Token::new(1),
             attempt: Token::new(11),
             answer: fleet::Answer::Ended,
-            payload: Token::new(1),
+            terminal: terminal_fixture(fleet::Outcome::End(tasks::End::Parked)),
         },
         fleet::Event::Acknowledge { run: Token::new(1), attempt: Token::new(11) },
     ] {

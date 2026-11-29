@@ -71,6 +71,8 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             }
             resources::Ask::Unname { .. }
             | resources::Ask::Hold { .. }
+            | resources::Ask::Left { .. }
+            | resources::Ask::Forget { .. }
             | resources::Ask::Lost { .. }
             | resources::Ask::RepairRefused { .. }
             | resources::Ask::DelegateRefused { .. } => None,
@@ -114,7 +116,11 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | parts::Ask::Claimed { .. },
         )
         | contract::Ask::Requests(
-            requests::Ask::Decide { .. } | requests::Ask::Drop { .. } | requests::Ask::PartAnswered { .. },
+            requests::Ask::Decide { .. }
+            | requests::Ask::Call { .. }
+            | requests::Ask::Asked { .. }
+            | requests::Ask::Drop { .. }
+            | requests::Ask::PartAnswered { .. },
         )
         | contract::Ask::Lifecycle(
             lifecycle::Ask::Restore

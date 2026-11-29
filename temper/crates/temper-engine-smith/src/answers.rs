@@ -1496,6 +1496,10 @@ fn subscription_refusal(
 fn subscription_topic(text: &mut Text, topic: &temper_engine_domain_forge::Topic) -> Result<(), Problem> {
     use temper_engine_domain_forge::Topic;
     let repository = match topic {
+        Topic::Copy { holder } => {
+            text.add(b"copy task ")?;
+            return text.number(*holder);
+        }
         Topic::Findings { project } => {
             text.add(b"findings project ")?;
             return text.number(u64::from(*project));
@@ -1514,7 +1518,9 @@ fn subscription_topic(text: &mut Text, topic: &temper_engine_domain_forge::Topic
             text.add(match topic {
                 Topic::Pull { .. } => b"pull ",
                 Topic::Participation { .. } => b"participation ",
-                Topic::Landings { .. } | Topic::Ci { .. } | Topic::Findings { .. } => unreachable!("numbered topic"),
+                Topic::Landings { .. } | Topic::Ci { .. } | Topic::Findings { .. } | Topic::Copy { .. } => {
+                    unreachable!("numbered topic")
+                }
             })?;
             text.number(*number)?;
             *repository

@@ -8,6 +8,9 @@ mod init_clients;
 mod limits;
 mod reference_settings;
 mod settings_fields;
+#[path = "../../../testing/stock_counts.rs"]
+mod stock_counts;
+use temper_service::stock;
 
 // jig/docs/design/protocol/client/sign-in.md; temper/docs/design/protocol/setup/box-supervision.md, 1.
 #[test]

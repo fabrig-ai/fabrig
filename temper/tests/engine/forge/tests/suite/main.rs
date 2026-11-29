@@ -9,6 +9,7 @@ mod change_history;
 mod change_reads;
 mod changes;
 mod check_record_open;
+mod copy_branch;
 mod delivered;
 mod exclusions;
 mod follow_check;
@@ -62,6 +63,7 @@ mod fuzzy {
     mod branch_patterns;
     mod busy;
     mod ci;
+    mod copies;
     mod gate_keys;
     mod history;
     mod lagging;

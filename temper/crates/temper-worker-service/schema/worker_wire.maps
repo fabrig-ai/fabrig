@@ -9,7 +9,9 @@ record Merge
 record Merged { heads slice }
 record Branch
 record Commit
+record Replay
 enum Start = w::Start
+record Target = w::Target
 record Writable
 record Prefixes { branches slice }
 enum Access = w::Access
@@ -17,8 +19,9 @@ record Repository by hand
 record Items by hand
 record JobSpec by hand
 record Landed = w::Landed to record
-record Left by hand
 record Files by hand
+record Replayed by hand
+record Left by hand
 enum PushReason = w::PushReason to record
 record Diagnostic by hand
 record PushFailure = w::PushFailure to record
@@ -44,6 +47,8 @@ record CheckResults = w::CheckResults to record {
     flakes slice
 }
 record Head
+enum FinishHook = w::FinishHook to record
+record OfferFacts = w::OfferFacts to record { title via own::offer_title, body via own::offer_body }
 record Admit
 enum Ask = w::Ask to record { results tuple }
 record Red = w::Red { head via own::head }

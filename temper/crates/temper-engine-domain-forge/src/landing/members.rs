@@ -277,6 +277,7 @@ pub(super) fn asked(row: &ChangeRow, landing: &LandingRow) -> bool {
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Held { .. }

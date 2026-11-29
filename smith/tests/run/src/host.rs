@@ -495,6 +495,7 @@ impl Host {
         let charter = Charter {
             check_timeout: None,
             mode: smith_domain_run::Mode::Finite,
+            conversation: false,
             reserve: finishing_reserve(script, budget, change || deliver.is_some()),
             instructions: Box::new([]),
             brief: smith_domain_run::Brief {

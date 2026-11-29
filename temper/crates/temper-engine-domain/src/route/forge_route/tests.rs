@@ -972,35 +972,27 @@ fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
         },
         &mut out,
     );
-    let receipt = domain.fresh_part();
-    let payload = Token::new(37);
-    domain
-        .answer_parts
-        .insert(
-            receipt,
-            crate::Parts {
-                saved: None,
-                pushed: Box::new([forge::Pushed { tag: forge::tag(3, 1), commit: SHA1, checked: true }]),
-                preparation: None,
-            },
-        )
-        .unwrap();
-    crate::link::now(
-        &mut domain,
-        port::Channel(Token::new(7)),
-        port::Down::Answer {
-            run: Token::new(41),
-            attempt: Token::new(1),
-            payload,
-            receipt: Some(receipt),
-            ending: port::Ending::Run(Box::new(host::Ending::Parked { work: host::Work { left: None, saved: None } })),
-            end: Some(jig_domain_tasks::End::Parked),
+    let link = domain.decode_answer(
+        Token::new(41),
+        Token::new(1),
+        port::Answer::Run(Box::new(host::RunAnswer {
+            read: None,
+            refused: Box::new([]),
+            turns: 0,
+            spent: 0,
+            ending: host::Ending::Parked { work: host::Work { left: None, saved: None } },
+        })),
+        crate::Parts {
+            pushed: Box::new([forge::Pushed { tag: forge::tag(3, 1), commit: SHA1, checked: true }]),
+            ..crate::Parts::none()
         },
     );
-    let Some(Work::Engine(In::Host(_, port::In::Answer { end, .. }), None)) = domain.work.pop() else {
+    let In::Host(_, port::In::Ended(ended)) = crate::link::receive(&mut domain, Token::new(7), link) else {
         panic!("parked answer")
     };
-    assert_eq!(end, jig_domain_tasks::End::Parked);
+    let (_, part) = ended.part.expect("pushed heads wait for Left");
+    assert!(crate::link::left(&mut domain, 41, 1, part).is_none());
+    assert!(domain.answer_parts.is_empty());
     // The core's terminal acknowledgement asks Lost for parked and ended answers alike.
     let connector = domain.config.forge_connector;
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
@@ -1653,6 +1645,7 @@ fn a_landing_repair_charter_fit_cuts_pull_contents_and_keeps_its_whole_ci() {
     let instructions = super::repair_words(&row, why, Some(&failure), &[], 4096).unwrap();
     let mut charter = run::Charter {
         mode: run::Mode::Finite,
+        conversation: false,
         resume: false,
         waiting: Duration::ZERO,
         instructions: instructions.clone(),
@@ -2880,6 +2873,7 @@ fn a_record_judged_hold_names_the_deciding_read_and_its_nearest_write() {
                 head: Some(expected),
                 next: 4,
                 entries: Box::new([forge::Written {
+                    copy: None,
                     order: 3,
                     operation: forge::writes::Operation::Push { before: Some(found), after: expected },
                     sender: forge::Sender::Attempt { task: 412, attempt: 2 },

@@ -657,7 +657,6 @@ impl Bytes {
             | root::Output::Store(_)
             | root::Output::Observability(_)
             | root::Output::Infrastructure(_)
-            | root::Output::ReadResult { .. }
             | root::Output::Read { .. }
             | root::Output::Host { .. }
             | root::Output::ToChild(_)

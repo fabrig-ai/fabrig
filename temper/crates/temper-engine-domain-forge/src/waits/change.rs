@@ -372,7 +372,7 @@ fn step(state: &State) -> Option<u32> {
         State::Updating { .. } => code::CHANGE_UPDATING,
         State::WaitingProducer { .. } => code::CHANGE_WAITING_PRODUCER,
         State::Resolving { .. } => code::CHANGE_RESOLVING,
-        State::Repairing { .. } => code::CHANGE_REPAIRING,
+        State::Repairing { .. } | State::WaitingCopy { .. } => code::CHANGE_REPAIRING,
         State::Landing { .. } => code::CHANGE_LANDING,
         State::Landed { .. } => code::CHANGE_LANDED,
         State::Red { .. } => code::CHANGE_RED,

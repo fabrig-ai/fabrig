@@ -711,7 +711,8 @@ pub(super) fn refresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request
             | Topic::Landings { .. }
             | Topic::Pull { .. }
             | Topic::Participation { .. }
-            | Topic::Findings { .. } => {}
+            | Topic::Findings { .. }
+            | Topic::Copy { .. } => {}
         }
     }
     for (repository, head) in &heads {

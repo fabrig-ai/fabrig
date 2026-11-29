@@ -9,12 +9,14 @@ project's period (`../protocol/configuration/startup.md`, section 1), accounts'
 events and a git identity's generation to the core; the forge's events
 to the forge; a timer to the child that armed it. What temper adds:
 
-- **A worker's bytes stay with the root.** A turn's transcript and an
-  answer's outcome and parts are kept under tokens the fleet names, until
-  the core takes or drops them; the fleet sees their metadata alone.
-- **An ended run's outcome** goes out to the protocol layer to read, with
-  the change it may name; its typed end comes back to the core, temper's
-  parts translated (`root-translation.md`, 2.4).
+- **A worker's records arrive decoded** (jig's `domain/engine/decoding.md`):
+  the engine holds a turn's transcript and an answer's value while its
+  fleet fences them. An answer's outcome is read by the protocol layer as
+  it arrives, with the change it may name and the review it may judge
+  (`../protocol/llm.md`, section 5), so its typed end comes with it; what
+  its parts say it saved comes translated, and the rest of its parts the
+  root keeps under a token until the engine says the fleet handed the
+  answer on or dropped it (`root-translation.md`, 2.4).
 - **An adoption,** an application request, goes to the core to admit by
   key, then to the forge (4).
 - **A forge's set up,** `SetUp { forge }` (`../client/engine.md`
@@ -53,11 +55,13 @@ to the forge; a timer to the child that armed it. What temper adds:
 
 ## 2. Host calls
 
-- **Fenced, then decoded by hand-out.** The fleet admits a call only from
-  its task's live attempt; the root hands it out (`HostRequest::Decode`),
-  and the protocol layer decodes its input into the root's `Tool`
-  (`../protocol/llm.md`, section 4). No domain parses a call's input
-  (jig's `domain/engine/vocabulary.md`, 1.4).
+- **Decoded as it arrives, then fenced.** The protocol layer decodes a
+  call's input into the root's `Tool` as its record arrives
+  (`../protocol/llm.md`, section 4); the root keeps it under a token, staged
+  for the forge's connector, and the engine's fleet admits the call only
+  from its task's live attempt, then takes it up, or has the root forget
+  it (jig's `domain/engine/decoding.md`, 3). No domain parses a call's
+  input (jig's `domain/engine/vocabulary.md`, 1.4).
 - **Checked for shape** against the core's bounds before any child sees
   it: a call past them becomes its refusal, answered and recorded as any
   decided call is.
@@ -114,10 +118,12 @@ to the forge; a timer to the child that armed it. What temper adds:
   2026-11-08, item 3). A temper worker names its agent's, so its runs read
   in pages of that bound, 10,662 bytes at `temper-box init`'s figures.
 - **Rendered by hand-out.** A decided call's answer goes out to be
-  rendered (`HostDelivery::Render`) and comes back as smith takes it; the
-  core keeps the rendered answer with the call's record, so a call asked
-  again is answered without rendering again. A read's answer leaves
-  through the door. A rendered call past the configured core call-answer
+  rendered (`HostDelivery::Render`) and comes back as smith takes it, to
+  the engine by its hosts' port; the engine keeps the rendered answer
+  with the call's record and relays it itself once that is durable, so a
+  call asked again is answered without rendering again (jig's
+  `domain/engine/decoding.md`, 7). A read's answer leaves through the
+  door. A rendered call past the configured core call-answer
   byte bound is refused with the existing busy answer.
 
 ## 3. The core's asks of the forge

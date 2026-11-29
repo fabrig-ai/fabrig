@@ -108,7 +108,7 @@ impl World {
             turns: Box::new([call(b"wait", b"{}")]),
         };
         let mut world = Self::configured_with(seed, goal.clone(), true, hook_config);
-        world.chat_ending = tasks::EndedBy::Closer(tasks::Closer { connector: 1, code: 6 });
+        world.chat_flags.ended_by = tasks::EndedBy::Closer(tasks::Closer { connector: 1, code: 6 });
         world.goal_branch = true;
         world.scripts.push_back(goal);
         world.forge.advance(REMOTE, b"main", temper_engine_domain_forge::CLOSE_HOOK, COMMAND);
@@ -153,15 +153,11 @@ impl World {
     }
 
     // Supply the direct procedure delegation, including its close request parameter.
-    pub(super) fn decode_close_call(
-        &mut self,
-        to: skein_lib::ReplyTo,
-        call: &jig_domain_fleet::Call,
-    ) -> engine::WorkerInput {
-        if self.close_job.is_none() || call.tool.as_ref() != b"change" {
-            return super::review::decode(to, call);
+    pub(super) fn decode_close_call(&mut self, name: &[u8], tool: &[u8], input: &[u8]) -> engine::CallInput {
+        if self.close_job.is_none() || tool != b"change" {
+            return super::review::decode(name, tool, input);
         }
-        let mut body = link::decode(call);
+        let mut body = link::decode(name, tool, input);
         let goal = self.assignment();
         let key = engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(goal.task)));
         let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(live)))) =
@@ -193,7 +189,7 @@ impl World {
         ]);
         self.close_job.as_mut().expect("close story").tip = Some(tip);
         body.tool = engine::Tool::Delegate { batch: Box::new([delegate]) };
-        engine::WorkerInput::DecodedHostCall { to, body }
+        engine::CallInput::Tool(body)
     }
 
     pub(super) fn is_close_hook_story(&self) -> bool {

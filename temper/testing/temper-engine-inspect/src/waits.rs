@@ -635,6 +635,7 @@ fn change_kind(state: &State) -> Option<&'static str> {
         State::Updating { .. } => "change: updating",
         State::WaitingProducer { .. } | State::Resolving { .. } => "change: resolving",
         State::Repairing { .. } => "change: repairing",
+        State::WaitingCopy { .. } => "change: waiting for copy repair",
         State::CancellingGates { .. } => "change: cancelling gates",
         State::Held { .. } => "change: held",
         State::Ended => return None,

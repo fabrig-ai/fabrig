@@ -809,6 +809,7 @@ fn startup_configuration(
         ("tasks.charters", jig.charters.len()),
         ("core.templates", jig.templates.len()),
         ("authority.executors", jig.rules.ceiling.delegation.kinds.len()),
+        ("tasks.executor_kinds", jig.rules.ceiling.delegation.kinds.len()),
     ] {
         let count = u64::try_from(count).expect("configured default count");
         let row = jig_protocol_config::names::NAMES.iter().find(|row| row.name == name).expect("kept count limit");

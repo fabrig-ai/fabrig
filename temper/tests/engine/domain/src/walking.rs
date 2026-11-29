@@ -336,6 +336,7 @@ pub fn config(seed: u64) -> engine::Config {
             workers_in_process: false,
             own_worker: None,
             jobs: Box::new([]),
+            charter_capabilities: None,
             kept_starts: Box::new([]),
 
             hub_turns: HUB_TURNS,
@@ -756,6 +757,7 @@ impl World {
             if crate::waits_for_start(&self.domain, &event) {
                 self.queue(event, 0);
             } else {
+                let event = self.protocol.arrival(event, &self.domain, &self.environment.limits);
                 engine::step(&mut self.domain, &self.environment, event);
             }
             engine::release(&mut self.domain, &self.environment, &mut self.out);

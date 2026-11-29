@@ -175,6 +175,7 @@ fn child_opening(run: &Run, brief: &[u8], plan: agent::Plan, ordinal: u32, limit
         workspace: run.workspace.clone(),
         budget: plan.budget,
         finish: false,
+        conversation: false,
         families: plan.families,
         line: charter::line(&plan.llm, limits.compaction_material),
         llm: plan.llm,

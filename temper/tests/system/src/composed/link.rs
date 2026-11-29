@@ -10,9 +10,7 @@
 //! translation.
 
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
 use jig_domain_host as host;
-use jig_domain_tasks as tasks;
 use skein_lib::{Reader, Token};
 use smith_channel::Record;
 use smith_domain_run as run;
@@ -84,7 +82,7 @@ pub fn job(
         panic!("job assignment down")
     };
     let items = temper_worker_service::worker_route::job_items(&job, &parts, limits);
-    let spec = temper_worker_service::worker_route::job_spec(&job.spec, limits);
+    let spec = temper_worker_service::worker_route::job_spec(job.kind, &job.spec, limits);
     temper_worker_domain::Event::AssignJob { job, items, spec }
 }
 
@@ -117,14 +115,14 @@ pub fn parts(work: &wire::Work, preparation: Option<wire::Preparation>) -> engin
 /// A relayed call decoded into the engine's tool vocabulary: smith's call
 /// name by smith's channel codec, its input by temper's charter translation.
 #[must_use]
-pub fn decode(call: &fleet::Call) -> engine::Call {
-    let mut reader = Reader::new(&call.name);
+pub fn decode(name: &[u8], tool: &[u8], bytes: &[u8]) -> engine::Call {
+    let mut reader = Reader::new(name);
     let name = smith_channel::CallName::decode(&smith_channel::CEILINGS, &mut reader).expect("smith's call name");
     assert!(reader.is_empty(), "one whole call name");
     let name = run::CallName { activation: name.activation, completion: name.completion, position: name.position };
-    let input = run::HostInput::attested(call.input.clone()).expect("bounded host input");
-    let temper_engine_smith::Decoded::Call(body) = temper_engine_smith::call(name, &call.tool, &input)
-        .unwrap_or_else(|error| panic!("tool {:?}: {error:?}, input {:?}", call.tool, call.input))
+    let input = run::HostInput::attested(bytes.into()).expect("bounded host input");
+    let temper_engine_smith::Decoded::Call(body) = temper_engine_smith::call(name, tool, &input)
+        .unwrap_or_else(|error| panic!("tool {tool:?}: {error:?}, input {bytes:?}"))
     else {
         panic!("script tool answered at decode")
     };
@@ -172,29 +170,6 @@ pub fn render(
         panic!("rendered host call")
     };
     answer
-}
-
-/// An ended answer's outcome read back as the engine's task ending: smith's
-/// result codec, then temper's translation of an accepted result.
-#[must_use]
-pub fn end(outcome: &[u8]) -> tasks::End {
-    end_with(outcome, None)
-}
-
-/// Translate a terminal with the resource established by the engine's forge route.
-pub fn end_with(outcome: &[u8], change: Option<temper_engine_smith::ChangeResource>) -> tasks::End {
-    let declared = smith_protocol_channel::decode_declared(outcome, &smith_charter::CEILINGS).expect("smith's result");
-    let spent = run::Spend {
-        turns: 0,
-        input: None,
-        output: None,
-        cache_read: None,
-        cache_write: None,
-        reasoning: None,
-        units: 0,
-    };
-    let answer = run::Answer::Accepted { outcome: declared, spent, turns: 0 };
-    temper_engine_smith::result(answer, change).expect("a result the engine takes").end
 }
 
 fn forges(forge: settings::Forge) -> temper_engine_service_vocabulary::forges::Forges {

@@ -94,6 +94,7 @@ fn fit(words: &List<u8>) -> Box<[u8]> {
 
 pub fn branch_reason(held: Option<Cause>) -> Option<&'static [u8]> {
     match held {
+        Some(Cause::Copy { .. }) => Some(b"its copy's repair"),
         Some(Cause::Repairs) => Some(b"repairs"),
         Some(Cause::Runner) => Some(b"its CI runner's re-runs"),
         Some(Cause::Resolutions) => Some(b"conflict resolutions"),

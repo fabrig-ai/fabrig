@@ -31,6 +31,9 @@ pub(crate) fn keep(domain: &mut Domain, task: u64, attempt: u64, workspace: &For
         if item.prefixes.is_empty() {
             let push = item.push.as_ref().expect("writable item");
             add(&mut destinations, item, push, false);
+            if let Some(copy) = &item.copy {
+                add(&mut destinations, item, &copy.offer, false);
+            }
             if let crate::ForgeStart::Base(base) = &item.start {
                 add(&mut destinations, item, base, true);
             }
@@ -75,17 +78,19 @@ pub(crate) fn ask(
     branch: &[u8],
     expected: Option<Commit>,
     commit: Commit,
+    copy: forge::CopyPush,
 ) {
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
     let answer = if let Some(name) = named(domain, &env.limits, task, attempt, tag, branch, expected.is_none()) {
         let mut out = Queue::uncapped();
-        let answer = match domain.forge.admit_push(
+        let answer = match domain.forge.admit_worker_push(
             &env.with(env.limits.forge),
             &name,
             expected,
             commit,
             forge::Sender::Attempt { task, attempt },
+            copy,
             &mut out,
         ) {
             Ok(()) => Answer::Admitted,
@@ -147,18 +152,15 @@ fn named(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tests::guides::{ATTEMPT, CHANNEL, claimed_in};
     use crate::{Event, Record, Request, StoreInput, StoreRequest, WorkerInput, WorkerRequest, Write};
     use skein_lib::Token;
 
-    #[test]
-    fn a_push_is_admitted_only_after_its_record_commits() {
-        let (mut domain, env) = crate::tests::resume_fixture::root();
-        let branch = b"temper/7";
-        let provider = Repository { forge: 1, repository: 2 };
-        let asking = Asking { channel: Token::new(7), run: Token::new(7), attempt: Token::new(1), number: 1 };
-        let tag = 3;
-        let workspace = ForgeWorkspace {
+    fn test_workspace(provider: Repository, tag: u64, branch: &[u8]) -> ForgeWorkspace {
+        ForgeWorkspace {
             repositories: Box::new([crate::ForgeRepository {
+                copy: None,
+                expected: None,
                 prefixes: Box::new([]),
                 delivers: false,
                 save: None,
@@ -168,21 +170,60 @@ mod tests {
                 host: b"forge.example".as_slice().into(),
                 owner: b"org".as_slice().into(),
                 start: crate::ForgeStart::Base(b"main".as_slice().into()),
-                push: Some(branch.as_slice().into()),
+                push: Some(branch.into()),
                 landing: None,
                 delivered: None,
                 pin: None,
                 identity: 1,
             }]),
             ..ForgeWorkspace::default()
-        };
-        keep(&mut domain, 7, 1, &workspace, false);
+        }
+    }
+
+    #[test]
+    fn an_offer_destination_belongs_only_to_the_assigned_attempt() {
+        let (mut domain, env) = crate::tests::resume_fixture::root();
+        let tag = 3;
+        let task = 7;
+        let attempt = 1;
+        let offer = b"temper/7/o7";
+        let mut workspace = test_workspace(Repository { forge: 1, repository: 2 }, tag, b"temper/7/p7");
+        workspace.repositories[0].copy = Some(Box::new(forge::workspace::CopyCheckout {
+            copy_head: [1; 32],
+            offer: offer.as_slice().into(),
+            offer_head: [2; 32],
+            due: None,
+        }));
+        keep(&mut domain, task, attempt, &workspace, true);
+        assert!(named(&domain, &env.limits, task, attempt, tag, offer, false).is_some());
+        assert!(named(&domain, &env.limits, task, attempt + 1, tag, offer, false).is_none());
+        assert!(named(&domain, &env.limits, task + 1, attempt, tag, offer, false).is_none());
+    }
+
+    #[test]
+    fn a_push_is_admitted_only_after_its_record_commits() {
+        let (mut domain, env, task) = claimed_in(jig_domain_link::Phase::Active);
+        let branch = b"temper/7";
+        let provider = Repository { forge: 1, repository: 2 };
+        let asking = Asking { channel: CHANNEL, run: Token::new(task), attempt: Token::new(ATTEMPT), number: 1 };
+        let tag = 3;
+        let workspace = test_workspace(provider, tag, branch);
+        keep(&mut domain, task, ATTEMPT, &workspace, false);
         let expected = Some([6; 32]);
         let commit = [7; 32];
         crate::step(
             &mut domain,
             &env,
-            Event::Worker(WorkerInput::Admit { asking, tag, branch: branch.as_slice().into(), expected, commit }),
+            Event::Worker(WorkerInput::Ask {
+                asking,
+                decoded: Some(Box::new(crate::wire::Ask::Admit {
+                    tag,
+                    branch: branch.as_slice().into(),
+                    expected,
+                    commit,
+                    copy: forge::CopyPush::default(),
+                })),
+            }),
         );
         let mut out = Queue::uncapped();
         crate::release(&mut domain, &env, &mut out);
@@ -203,8 +244,9 @@ mod tests {
                 assert_eq!(
                     row.entries.as_ref(),
                     &[forge::Written {
+                        copy: None,
                         order: 1,
-                        sender: forge::Sender::Attempt { task: 7, attempt: 1 },
+                        sender: forge::Sender::Attempt { task, attempt: ATTEMPT },
                         state: forge::WriteState::Admitted,
                         operation: forge::writes::Operation::Push { before: expected, after: commit },
                     }]

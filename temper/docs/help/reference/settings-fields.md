@@ -4,7 +4,7 @@ Kind: reference
 
 JSON types, bounds and effects for settings files and `settings show`.
 
-`settings show KIND N`: read/edit/set whole. Refusals: shape/count/reference/rules/budget/grace/owner/linked/accounts. Spend: deployment model-price units. uN=unsigned 0..2^N-1; bool=true/false; t[N]/h[N]=text/lowercase hex <=N bytes; ns=nanoseconds; [N] T<=N entries. ? optional, ! required, |null nullable. A|B=alternatives; choice=described JSON strings. set=setting.kind; project-policy=policy. Setting names: lowercase letters/digits/-, letter first; stock keeps its name.
+`settings show KIND N`: read/edit/set whole. Refusals: shape/count/reference/rules/budget/grace/owner/linked/accounts. Spend: deployment model-price units. uN:unsigned 0..2^N-1, bool:true/false, t[N]/h[N]:text/lowercase hex <=N bytes, ns:nanoseconds, [N] T:<=N entries. ? optional, ! required, |null nullable, A|B alternatives. Choices: JSON strings. set=setting.kind; project-policy=policy. Names: lowercase letters/digits/-, letter first; stock names stay.
 
 ## file
 `settings apply`/`settings propose` file.
@@ -12,7 +12,7 @@ JSON types, bounds and effects for settings files and `settings show`.
 - format:u64;? min 1, default 1.
 
 ## item
-A `setting` and exactly one `set`/`edit`/`overlay`/`remove`/`reset`.
+`setting` plus exactly one `set`/`edit`/`overlay`/`remove`/`reset`.
 - setting:setting;Target.
 - overlay:overlay;Charter overlay.
 - remove:bool;true: withdraw.
@@ -21,9 +21,9 @@ A `setting` and exactly one `set`/`edit`/`overlay`/`remove`/`reset`.
 - edit:choice;Named edit. `removed`: Withdraw even a default, except rules. `reset`: Erase change; use default.
 
 ## setting
-Kind and number, or project for project settings.
-- kind:`model|worker|provider|charter|template|policy|project-policy|rules|landing-rule|forge-charter|template-goal|follow|dependency|project-ways|project-questions|project-classes|charter-words|project-words|project-landing|project-gates|project-areas|project-triager|agents|welcome|limits|temper-limits`;setting's kind. `project-policy`: Project policy: `set` only, once per file alongside other settings. `project-landing`: Next start. `project-gates`: Next start.
-- number:u32;Number >=1; omit for rules/welcome/limit kinds and unnumbered project settings.
+Kind and number; project for project settings.
+- kind:`model|worker|provider|charter|template|policy|project-policy|rules|landing-rule|forge-charter|template-goal|follow|dependency|project-ways|project-questions|project-classes|charter-words|project-words|project-landing|project-gates|project-areas|project-triager|agents|welcome|limits|temper-limits`;setting's kind. `project-policy`: `set` only, once per file, with other settings.
+- number:u32;>=1; omit for rules/welcome/limit kinds and unnumbered project settings.
 - project:u32;! project settings/follow/dependency. Absent: charter-words/welcome/agents/limit kinds. Landing rule: >=1; absent: deployment-wide.
 
 ## charter
@@ -423,7 +423,7 @@ Last segment: a one-member object.
 
 ## delegation
 The delegates a task may make.
-- kinds:[22] delegate;Who its delegates may be.
+- kinds:[24] delegate;Who its delegates may be.
 - tasks:u32;Tree's lifetime task count, not concurrent.
 - depth:u32;How far below it its tree may go; 0 allows no delegate.
 
@@ -560,15 +560,15 @@ Classes by kind and path set; absent: Agents review's table.
 ## class-item
 Kind/set, optional words, class; one wordless item per subject. Money, irreversible, rules and other always wait, with no item.
 - kind:`wording|retry|implementation|tests|dependency|departure|findings`;Exactly one of kind or set.
-- set:u8;set in this table, from 1 to 6; exactly one of kind or set.
+- set:u8;Set in this table, 1..6; exactly one of kind or set.
 - words:t[120];? item wording; absent=empty.
 - class:choice;Wait is never a table class. `decide`: Agents decide and list it. `ask`: Ask the person; Away may decide. `ask-away`: Ask the person even when away.
 
 ## path-set
 Repository-relative path patterns, uniquely numbered 1 to 6.
-- number:u8;Distinct within the table, from 1 to 6.
+- number:u8;Distinct in this table, 1..6.
 - name:t[40];nonempty name.
-- patterns:[6] t[80];Nonempty repository-relative patterns: * within segments, ** for a whole segment.
+- patterns:[6] t[80];Nonempty repo-relative patterns: * within segments, ** as a segment.
 
 ## charter-words
 Purpose by charter number: 1-120 UTF-8 bytes, no controls; default: instructions' first sentence.
@@ -579,23 +579,25 @@ How work runs headline and lede; default: way's words.
 - lede:t[480];! 1-480 UTF-8 bytes, no controls.
 
 ## project-landing
-Landing at the next start.
+Landing: next start. Copy bounds: live.
 - by:choice;? `queue`: Default. `turn`: Prepare, prove, turn.
 - wait:choice;? `cleared`: Default. `landed`: Ends at landing.
 - combine:landing-combine-settings;? main merge, other squash.
-- batch:u16;? 1 to forge.landing_members; default 1.
+- batch:u16;? 1..forge.landing_members; default 1.
 - landing_attempts:u8;? min 1; default 3.
 - gate_retries:u8;? default 2.
 - tier_retries:u8;? default 2.
 - flakes:landing-flakes;? default rerun at checkout.rerun_processes.
-- check_timeout_ms:u64;? 1000 to 86400000; default none.
-- hook_timeout_max_seconds:u32;? 1 to 86400; default 3600.
-- temper_dir_sign_off:bool;? default false; true requires an eligible owner on every writable repository's forge.
-- gate_timeout_ms:u64;? 60000 to 86400000; default 3600000.
+- check_timeout_ms:u64;? 1000..86400000; default none.
+- hook_timeout_max_seconds:u32;? 1..86400; default 3600.
+- temper_dir_sign_off:bool;? true needs an eligible owner per writable repo's forge; default false.
+- copy_idle_ask_seconds:u32;? 3600..31536000 s before idle copy asks to stay; default 259200.
+- live_copies_per_person:u16;? 1..1024 live copies/person/project; default 16.
+- gate_timeout_ms:u64;? 60000..86400000; default 3600000.
 - verification_bound_ms:u64;? default 7200000.
 - merge_job:t[4096];? relative, no NUL or .. segments; see merge command in configuration.
 - close_job:t[4096];? relative, no NUL or .. segments.
-- repairs:repairs;? default none; requires wait landed.
+- repairs:repairs;? default none; needs wait landed.
 
 ## landing-flakes
 String `none` or object `{"rerun": N}`.

@@ -48,6 +48,7 @@ fn prepare_and_release(h: &mut Harness, fetches: &mut u32, pin: bool, pack_end: 
     let mut checkout = None;
     for _ in 0..PREPARE_OPERATIONS {
         let done = match op {
+            Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
             Op::Store { store, .. } => {
                 assert_eq!(*fetches, 0, "the store is made only once");
                 assert_eq!(store, store_token(b"a"));
@@ -90,6 +91,8 @@ fn prepare_and_release(h: &mut Harness, fetches: &mut u32, pin: bool, pack_end: 
             | Op::Merge { .. }
             | Op::Commit { .. }
             | Op::Keep { .. }
+            | Op::Replay { .. }
+            | Op::FinishHook { .. }
             | Op::Push { .. }) => panic!("prepare reaches checkout before packing: {other:?}"),
         };
         op = h.next(hold, done);
@@ -117,7 +120,7 @@ fn prepare_and_release(h: &mut Harness, fetches: &mut u32, pin: bool, pack_end: 
         ready,
         Request::Prepared {
             client: Token::new(1),
-            prepared: Prepared::Ready { workspace: at.workspace, conflicts: Box::new([]) },
+            prepared: Prepared::Ready { replayed: Box::new([]), workspace: at.workspace, conflicts: Box::new([]) },
         },
         "no Pack before the threshold, nor a second Pack for the same repository"
     );

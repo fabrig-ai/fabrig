@@ -492,7 +492,7 @@ fn taking_keeps_its_stall_through_an_away_forge() {
     let mut d = fixtures::adopted_domain();
     let mut row = fixtures::opening_row();
     let branch = b"pushed".as_slice();
-    row.source = Some(ChangeSource { branch: branch.into(), at: None });
+    row.source = Some(ChangeSource { branch: branch.into(), at: None, finish: None });
     row.change.state = State::Taking { requested: false };
     row.change.since = clock.wall;
     row.pending = None;

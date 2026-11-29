@@ -7,16 +7,19 @@ use jig_domain_tasks::{
     TemplateBudget, TemplateDeadline, Verdict, WakePolicy, WakeRule,
 };
 use skein_lib::{Duration, List};
-use temper_protocol_temper_dir::{AgentCharter, CharterScope, ContractKind, Executor, GateCharter, Recipe, Wake};
+use temper_engine_domain_forge_vocabulary::{COPY_SYMBOL, GOAL_BRANCH_SYMBOL};
+use temper_protocol_temper_dir::{
+    AgentCharter, CharterScope, ContractKind, Executor, GateCharter, Holding, Recipe, Wake,
+};
 
 // Forge procedure, closer and holding symbol also used by the root's change and goal builders.
 pub(crate) const CHANGE_CODE: u32 = 2;
 pub(crate) const GOAL_CLOSER_CODE: u32 = 6;
-const GOAL_BRANCH_SYMBOL: u16 = 1;
 
 pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeTemplate, Unresolved> {
     let conversation = row.conversation.unwrap_or(false);
-    let holds = row.holds_branch.unwrap_or(false);
+    let branch = row.holds == Some(Holding::Branch);
+    let copy = row.holds == Some(Holding::Copy);
     let number = match row.executor {
         Executor::Gathering => 8,
         Executor::Agent { .. } if conversation => 1,
@@ -28,7 +31,7 @@ pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeTempl
     };
     let tracked = match row.executor {
         Executor::Gathering => true,
-        Executor::Agent { .. } | Executor::Person => row.tracked.unwrap_or(holds),
+        Executor::Agent { .. } | Executor::Person => row.tracked.unwrap_or(branch),
         Executor::Change => false,
     };
     let mut template = RecipeTemplate {
@@ -64,15 +67,22 @@ pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeTempl
     template.flags.conversation = conversation;
     template.flags.ended_by = match row.executor {
         Executor::Gathering => EndedBy::Requester,
-        Executor::Agent { .. } if holds => EndedBy::Closer(Closer { connector: input.forge, code: GOAL_CLOSER_CODE }),
-        Executor::Agent { .. } if conversation => EndedBy::Requester,
+        Executor::Agent { .. } if branch => EndedBy::Closer(Closer { connector: input.forge, code: GOAL_CLOSER_CODE }),
+        Executor::Agent { .. } if conversation && !copy => EndedBy::Requester,
         Executor::Person | Executor::Agent { .. } | Executor::Change => EndedBy::Result,
     };
     if conversation {
         template.flags.listed = true;
     }
-    if holds {
-        template.resources = branch(input.forge, &template.resources);
+    if branch {
+        template.resources =
+            with_symbol(Symbol { connector: input.forge, symbol: GOAL_BRANCH_SYMBOL }, &template.resources);
+    }
+    if copy {
+        // jig subtracts this many levels, saturating at zero even for a root
+        // made from its person's offer. A zero-depth creator cannot create a leaf.
+        template.shallower = u32::MAX;
+        template.resources = Box::new([Symbol { connector: input.forge, symbol: COPY_SYMBOL }]);
     }
     if row.executor == Executor::Change {
         template.shallower = 1;
@@ -101,8 +111,7 @@ pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeTempl
     Ok(template)
 }
 
-fn branch(forge: u16, resources: &[Symbol]) -> Box<[Symbol]> {
-    let symbol = Symbol { connector: forge, symbol: GOAL_BRANCH_SYMBOL };
+fn with_symbol(symbol: Symbol, resources: &[Symbol]) -> Box<[Symbol]> {
     if resources.contains(&symbol) {
         return Box::from(resources);
     }
