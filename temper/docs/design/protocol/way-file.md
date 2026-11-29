@@ -55,8 +55,9 @@ hold:
 | `executor` | every recipe | `"change"`, `"gathering"`, `"person"`, or a table for an agent (3.1) | a fault |
 | `contract` | an agent, a person | `"report"`, `"verdict"` or `"change"`; a person's not `"change"` | an agent's `"report"`, a person's `"verdict"` |
 | `labels` | a person's verdict | 1 to 8 names, none twice | `["approve", "request-changes"]` |
-| `holds` | an agent | `["branch"]` or `[]` | `[]` |
+| `holds` | an agent | `["branch"]`, `["copy"]` or `[]` | `[]` |
 | `conversation` | an agent | a boolean | `false` |
+| `offers` | an agent holding a copy | the name of a change recipe of the way whose `producer` is `"handed"` (4.1) | none |
 | `delegates` | an agent | a table: each key a recipe of the way, its value `{ at_most = N }` or `{}`, N a whole number to 4,294,967,295 | none |
 | `wakes` | an agent | an array of `results`, `questions`, `news`, `words` and `timers`, none twice | the charter's wake policy |
 | `budget` | every recipe | an amount in the deployment's unit, as a start's `--budget` takes it (`../client/ctl/areas-goals.md`) | the layers' (`../domain/ways/README.md`, 3) |
@@ -95,14 +96,22 @@ gathers; `build` is an agent``.
 ### 3.2 Derived, and agreeing with itself
 
 - **Derived:** an agent holding a branch is tracked and ended by its
-  closer (`../domain/forge/branches-closer.md`, 1); an agent in a
+  closer (`../domain/forge/branches-closer.md`, 1); an agent holding a
+  copy is in a conversation, listed, untracked and ended by its result,
+  with no closer (`../domain/copies/README.md`, 1); any other agent in a
   conversation is listed and ended by its requester; any other agent or
   person is ended by its result; a gathering is ended by its requester.
   `tracked` left out is `true` for an agent holding a branch and
-  `false` for any other; `tracked = false` on one holding a branch is a
-  fault.
+  `false` for any other; `tracked = false` on one holding a branch, and
+  `tracked = true` on one holding a copy, are faults.
 - **Refused as contradicting** (`../draft/ways-recipes.md`, 2): `lands`
-  without `holds = ["branch"]`; a conversation holding a branch; `gathers`
+  without `holds = ["branch"]`; a conversation holding a branch; a copy
+  held by an agent not in a conversation, or whose `contract` isn't
+  `"report"`, or with `delegates`, since a copy's holder starts nothing
+  (`../domain/copies/README.md`, 4); `offers` without `holds = ["copy"]`,
+  or naming a recipe that isn't a change whose `producer` is `"handed"`;
+  a change whose `producer` is `"handed"` that no `offers` names, or
+  whose `into` isn't `"base"`; `gathers`
   anywhere but a gathering; a change's `producer` naming a recipe that
   isn't an agent with `contract = "change"`; a `gates` entry naming one
   that isn't an agent with `contract = "verdict"`, or one with `labels`;
@@ -110,11 +119,9 @@ gathers; `build` is an agent``.
   producer; `delegates` or `gathers` naming a recipe not in the file, or
   a change's producer or gate; a change with `into = "parent"` started by
   a recipe that holds no branch.
-- **Pair's and later goals' members,** refused by name until the build
-  that reads them: `holds = ["copy"]`, `offers` and `producer = "handed"`
-  ([`../draft/pair.md`](../draft/pair.md)); `lens`, `advisory`,
-  `freshness` (W8); `share` (W12); `catch_up`, and `holds` on a
-  gathering (W13).
+- **Later goals' members,** refused by name until the build that reads
+  them: `lens`, `advisory`, `freshness` (W8); `share` (W12); `catch_up`,
+  and `holds` on a gathering (W13).
 
 ### 3.3 The guardrails
 
@@ -140,7 +147,7 @@ gathers; `build` is an agent``.
 | Member | Its value | Absent |
 |---|---|---|
 | `into` | `"parent"`, the branch its starter holds; `"base"`, the repository's landing branch | `"base"` |
-| `producer` | an agent recipe with `contract = "change"` | a fault |
+| `producer` | an agent recipe with `contract = "change"`; or `"handed"`, a head its requester hands in by "Land this", an offer of a copy's holder that names it in `offers` (`../domain/copies/offers.md`, 2) | a fault |
 | `gates` | an array of agent recipes with `contract = "verdict"`, none twice; `[]` none | the defaults' for its `into` (6) |
 | `landing` | 4.3 | the defaults' for its `into` |
 | `questions` | `"up"` or `"none"`, how its producer's questions travel | the defaults' |
@@ -253,7 +260,8 @@ back by the same reader to the same values:
   takes from its recipe: TOML holding
   - `into`, as 4.1, and `questions`;
   - `[producer]`, a change's alone, `{ charter, scope }` as a gate's
-    below, its producer recipe's charter;
+    below, its producer recipe's charter; a handed change has none, and
+    holds `handed = true` in its place, read as false where left out;
   - `landing`, as 4.3, `ci`, `up_to_date` and `approvals` each written;
   - `[[gates]]`, each `{ from, name, charter, scope, path_only }`:
     `from` `"way"` or `"defaults"`, so a way's gate and a default's of
@@ -275,18 +283,23 @@ back by the same reader to the same values:
 
 ## 8. The stock ways
 
-- **Files in temper's build,** `hand-it-over.toml` and `milestone.toml`,
-  the compositions of `../draft/ways-recipes.md`, 4, each with a
-  `headline` and a `line`, and their `[reaches]` written out:
-  `wording`, `retry` and `tests` at `"decide"`, the rest at `"ask"`, and
-  a narrow item of `findings` at `"decide"`, "a repair goal for a
-  routine red after landing". Hand it over's change takes `gates =
-  ["review"]` and its own `review` recipe; Milestone's goal lands
-  `into = "base"` with `gates = []`, as Draft first's landing; its
-  change lands `into = "parent"`.
-- **Pair** joins them when [`../draft/pair.md`](../draft/pair.md) lands.
+- **Files in temper's build,** `hand-it-over.toml`, `milestone.toml` and
+  `pair.toml`, the compositions of `../draft/ways-recipes.md`, 4, each
+  with a `headline` and a `line`. Hand it over's and Milestone's
+  `[reaches]` are written out: `wording`, `retry` and `tests` at
+  `"decide"`, the rest at `"ask"`, and a narrow item of `findings` at
+  `"decide"`, "a repair goal for a routine red after landing". Hand it
+  over's change takes `gates = ["review"]` and its own `review` recipe;
+  Milestone's goal lands `into = "base"` with `gates = []`, as Draft
+  first's landing; its change lands `into = "parent"`.
+- **Pair** is `../draft/pair.md`, 4's file whole, with no model: its
+  `pair` recipe an agent of the `pair` charter holding a copy, in a
+  conversation, with `contract = "report"` and `offers = "land"`; its
+  `land` recipe a change `into = "base"`, `producer = "handed"`, `gates
+  = []` and `landing = { ci = true, up_to_date = true }`; its `[reaches]`
+  present and empty, so that every decision asks, even when away.
 - **Their charters are the deployment's,** by name (3.1): `implementer`,
-  `reviewer` and `goal`.
+  `reviewer`, `goal` and `pair` (`configuration/stock.md`, 2).
 - **Judged in the build's tests,** against the stock's charters, with no
   fault; `way copy` writes them (`../client/ctl/ways.md`).
 
@@ -317,7 +330,10 @@ Focused, with fuzzy where it says, in the reader's crate.
 - **Every member** of 3 and 4 read as written and left out, and the
   derived flags of 3.2.
 - **The stock ways** read and judge with no fault against the stock's
-  charters, and Hand it over's and Milestone's recipes are 8's.
+  charters, and Hand it over's, Milestone's and Pair's recipes are 8's.
+- **A copy's members:** `holds = ["copy"]`, `offers` and `producer =
+  "handed"` read as written, each contradiction of 3.2 refused with its
+  line, and a handed change's text written and read back.
 - **The fixtures:** `../../examples/formats/ways/1/` reads with no
   fault; `temper-dir/1/`, written before a way's members were read,
   reads with the faults this reader names for it, its words pinned
@@ -335,10 +351,15 @@ Focused, with fuzzy where it says, in the reader's crate.
   `format`, and no project's work read one.
 - **dev.fabrig.ai** needs no step: fabrig's `.temper/` holds no
   `ways.toml`.
+- **Pair's members** (`holds = ["copy"]`, `offers`, `producer =
+  "handed"`, a change text's `handed`) are format 1's too, read first by
+  the build that reads copies: a build before it refused them by name,
+  so no revision it judged holds one, and the stock Pair way is offered
+  only by a build that runs it.
 
 ## 12. Later
 
 - **Models in a way** (W6), **gates' lenses and several approvals with
   `unless_only`** (W8), **`share`** (W12), **a gathering's branch and
-  `catch_up`** (W13), and **Pair's members** when its draft lands.
+  `catch_up`** (W13).
 - **A role's name** beyond `owner`, with the pages' pass.

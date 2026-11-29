@@ -107,7 +107,7 @@ its run tries it is held, as a task past its tries is (6), for
 `Failures` of the run's class, its hold's words `Its runs parked with
 nothing left to await, past its N run tries.`, N the run tries its
 class allows, cut as a hold's reason is (`REASON_BYTES`). It is not
-failed: whoever its hold reaches decides what follows (`stuck.md`, 5). A task ended by its requester may remain idle (9), and so may a standing one (`standing.md`, section 2). A task ended by its closer is
+failed: whoever its hold reaches decides what follows (`stuck.md`, 5). A task ended by its requester may remain idle (9), and so may a standing one (`standing.md`, section 2), and so may a conversation ended by its result (`../hosts/charters.md`, 4): its park waits for its requester's words, so it is never due by this rule, numbers no notice and spends no try. A task ended by its closer is
 not due by this rule: where it would be, jig makes its closer instead,
 and numbers no notice (11).
 

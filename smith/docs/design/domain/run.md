@@ -16,7 +16,10 @@ is listed in section 13.
 - **Finite or open.** The host selects `Mode::Finite`, with a result accepted
   through `finish`, or `Mode::Open`, whose text replies wait and whose
   activation parks. Open requires `wait` and forbids `deliver`; it offers
-  neither terminal tool. The host decides what ends the conversation.
+  neither terminal tool. The host decides what ends the conversation. A
+  Finite run may be in conversation: its text replies wait and park as
+  Open's do, and it keeps `finish`, `deliver` and `save`
+  (`run-messages.md`, 1, *A Finite run in conversation*).
 - **A flexible LLM driver.** A chat with a person, research, a triage, a
   review, operating a system through its host's tools, a coordinator
   revising a plan, a code change: what a run is for is its charter's. The
@@ -236,6 +239,12 @@ section 6).
   them, opening each that fits and refusing the rest, so a burst of
   calls is answered whole, call by call, whichever backend asked it. A
   run's room is as configured; no burst changes it.
+- **In conversation, inspect alone.** A Finite run in conversation
+  (`run-messages.md`, 1) offers its children `inspect` and no other
+  family, whatever its own: its `sub_agent` schema names `inspect`
+  alone, and a call asking for `modify` or `shell` is refused as wider
+  than the run allows, no child opening, as a program backend's
+  children are. Its children hold no lease and run side by side.
 - **No nesting.** A child never opens children, and is never offered
   `sub_agent`. A call that asks for nesting anyway is refused with a
   typed problem saying that a sub-agent does its work itself
