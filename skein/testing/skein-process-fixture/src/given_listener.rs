@@ -4,6 +4,7 @@ use skein_io::{self as io, Addr, Event, Request};
 use skein_lib::{Duration, Queue, Token};
 use skein_shell::{Clock, Kernel, Wait};
 
+#[must_use]
 pub fn limits() -> io::Limits {
     io::Limits {
         intake: 8,

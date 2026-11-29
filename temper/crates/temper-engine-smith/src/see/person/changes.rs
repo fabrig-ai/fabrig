@@ -189,6 +189,7 @@ fn hold(value: c::Cause) -> &'static [u8] {
         c::Cause::Runner => b"its CI runner ran out of re-runs; the change was not judged",
         c::Cause::RedStands => b"its repair changed nothing and its red stands",
         c::Cause::CloseRefused => b"its close check refused the goal's branch",
+        c::Cause::GoalBase => b"the landing base gained .goal/",
         c::Cause::Rejected => b"a required gate was rejected",
         c::Cause::Authority(_) => b"the next delegate needs more authority",
         c::Cause::Questions => b"the question allowance was exhausted",

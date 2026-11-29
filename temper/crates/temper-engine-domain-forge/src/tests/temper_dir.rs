@@ -4,6 +4,9 @@ use fixtures::{BASE, CHANGE, HEAD};
 use skein_forge::api::{Answer, Commit, CommitMessage, Entry, EntryKind, Error, Op, Read};
 use temper_engine_domain_forge_change::{self as policy, Decision, Delegate, Effect, Repair, Status, Way};
 
+#[path = "temper_dir/goal.rs"]
+mod goal;
+
 const MOVED: Commit = [14; 32];
 const WAYS: &[u8] = b".temper/ways.toml";
 
@@ -33,12 +36,22 @@ fn gating() -> policy::State {
 fn gather(d: &mut Domain, base: Commit, contains_base: Status) -> Box<[Request]> {
     let row = d.change(CHANGE).expect("change");
     let branch_name = row.branch.clone();
+    let source = row.source.clone().zip(row.source_head);
     let pull = skein_forge::api::Pull { base: row.base.clone(), base_commit: Some(base), ..fixtures::open_pull() };
     fixtures::step_change(d);
     for _ in 0_u32..16 {
         let (call, op) = fixtures::next_call(d);
         if let Op::Read(Read::Branch { branch }) = op {
-            fixtures::answer(d, call, Ok(Answer::Commit(if branch == branch_name { HEAD } else { base })));
+            let tip = if branch == branch_name {
+                HEAD
+            } else if let Some((name, tip)) = &source
+                && *name == branch
+            {
+                *tip
+            } else {
+                base
+            };
+            fixtures::answer(d, call, Ok(Answer::Commit(tip)));
         } else if let Op::Read(Read::Pull { .. }) = op {
             fixtures::answer(d, call, Ok(Answer::Pull(pull.clone())));
         } else if let Op::Read(Read::Checks { .. }) = op {

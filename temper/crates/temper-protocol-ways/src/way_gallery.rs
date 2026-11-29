@@ -118,15 +118,21 @@ const ENTRIES: &[GalleryEntry] = &[
             name: b"hotfix",
             kind: GalleryKind::Way,
             line: b"Go straight into the landing branch, first in line, with decisions made now and told after, but still wait for CI.",
-            needs: Some(b"a change's own place in its queue"),
-            files: &[],
+            needs: None,
+            files: &[GalleryFile {
+                path: b".temper/ways/hotfix.toml",
+                text: include_bytes!("gallery/hotfix.toml"),
+            }],
         },
         GalleryEntry {
             name: b"night-batch",
             kind: GalleryKind::Way,
             line: b"Run small goals on a cheaper model at low priority, landing them in turns of up to four.",
-            needs: Some(b"landings shared in turns"),
-            files: &[],
+            needs: None,
+            files: &[GalleryFile {
+                path: b".temper/ways/night-batch.toml",
+                text: include_bytes!("gallery/night-batch.toml"),
+            }],
         },
         GalleryEntry {
             name: b"careful-newcomer",

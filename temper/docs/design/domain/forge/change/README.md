@@ -179,6 +179,11 @@ the branch:
 - **Beside the run that made it:** the goal's own runs push design to
   the branch while the change lives (`../branches.md`, 3). That doesn't stop the change,
   which steps at the head it reads (`drift.md`, 1).
+- **A prepared landing:** where the goal's branch holds the goal's own
+  `.goal/`, its landing is made with bytes parameter 21, its *source*,
+  the goal's branch: a change of its own branch, holding its prepared
+  heads, made by job kind 5 from the source's tip, whose repairs,
+  resolutions and updates go to its source (`../goal-plan.md`, 4).
 
 The question route is number parameter 14: 2 for `up`; absent means
 `none`. The root writes it only for `up`. Any other value, 1, the retired

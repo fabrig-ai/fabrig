@@ -124,7 +124,9 @@ pub enum Op {
     Brings { at: Place, head: Commit, base: Commit, upstream: Commit },
     /// Stream paths differing between two commits, including deletions, without
     /// rename detection. Ends Paths with the first name in git's order, or none;
-    /// `markdown: false` excludes Markdown names for design delivery. Each path is bounded; the file count is not.
+    /// `markdown: false` excludes Markdown names for design delivery and checks
+    /// the resulting plan if the diff adds or modifies an entry under `.goal/`.
+    /// Each path is bounded; the file count is not.
     DiffPaths { at: Place, before: Commit, after: Commit, markdown: bool },
     /// Name tracked work-tree changes and staged paths relative to the offered commit.
     /// The work tree and the run's index are inspected separately. Ends in Paths.
@@ -180,6 +182,10 @@ pub enum Op {
         identity: u32,
         account: Option<u64>,
     },
+    /// Set the source tree's root `.goal` entry to the base's. Commit on tip and source
+    /// (one parent if identical), or end `Unchanged` if a distinct tip already represents source.
+    /// Local; does not touch the index, work tree or refs.
+    ProjectHead { at: Place, tip: Commit, source: Commit, base: Commit, title: Box<[u8]>, identity: u32 },
 }
 
 /// Whether a workspace was saved by a drain or was held when its worker stopped.
@@ -266,9 +272,10 @@ pub enum Done {
     Results {
         bytes: Option<Box<[u8]>>,
     },
-    /// Complete changed-path list, bounded by the checkout's conflict/path limits.
+    /// The first relevant path, if any. A plan refusal names that entry and its reason.
     Paths {
         files: Box<[Box<[u8]>]>,
+        goal_plan: Option<crate::goal_plan::Why>,
     },
     /// The directory holds the requested remote.
     Looked {
@@ -329,6 +336,13 @@ pub enum Done {
         fault: Fault,
         diagnostic: PushDiagnostic,
     },
+}
+
+impl Done {
+    #[must_use]
+    pub const fn paths(files: Box<[Box<[u8]>]>) -> Self {
+        Self::Paths { files, goal_plan: None }
+    }
 }
 
 /// Why an operation failed.
@@ -428,7 +442,7 @@ impl Op {
             Op::Message { .. } => Kind::Message,
             Op::Brings { .. } => Kind::Brings,
             Op::DiffPaths { .. } | Op::Tracked { .. } => Kind::DiffPaths,
-            Op::Commit { .. } => Kind::Commit,
+            Op::Commit { .. } | Op::ProjectHead { .. } => Kind::Commit,
             Op::Push { .. } | Op::PushLeased { .. } => Kind::Push,
         }
     }
@@ -457,6 +471,7 @@ impl Op {
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
+            | Op::ProjectHead { .. }
             | Op::DiffPaths { .. }
             | Op::FinishHook { .. }
             | Op::Tracked { .. }

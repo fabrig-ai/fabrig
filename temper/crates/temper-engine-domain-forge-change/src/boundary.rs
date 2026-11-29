@@ -228,6 +228,8 @@ pub enum Cause {
     Questions,
     /// The copy’s live holder supplies the repair.
     Copy { holder: u64 },
+    /// The landing base gained `.goal/` after the goal began.
+    GoalBase,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -250,7 +252,9 @@ impl Cause {
             | Self::Authority(_)
             | Self::Questions => Kind::Bound,
             Self::BranchMoved | Self::BranchMissing | Self::PullClosed | Self::Retargeted => Kind::Forge,
-            Self::RedStands | Self::Rejected | Self::CloseRefused | Self::Copy { .. } => Kind::Judgement,
+            Self::RedStands | Self::Rejected | Self::CloseRefused | Self::Copy { .. } | Self::GoalBase => {
+                Kind::Judgement
+            }
             Self::Failed => Kind::Failure,
         }
     }
@@ -530,6 +534,8 @@ pub enum TemperDir {
     Fault { head: Commit },
     AwaitingOwner { until: Wall },
     OwnerRequested { head: Commit },
+    GoalRemake { at: Commit },
+    GoalBase,
 }
 
 /// Fresh forge and queue facts gathered by the top.
@@ -561,6 +567,8 @@ pub struct Facts {
     pub recheck: Recheck,
     /// The head its current repair was asked to repair, even after a push.
     pub repair_head: Option<Commit>,
+    /// The writable source tip, distinct from the checked head of a prepared landing.
+    pub source_head: Option<Commit>,
     /// Pending dependencies in the order of the change's dependencies.
     pub pending: Box<[Pending]>,
     pub ask: Option<Handed>,
@@ -713,6 +721,8 @@ pub enum Delegate {
     Merge { base: Commit, from: Option<Commit> },
     /// Check the accepted offer before making the change branch.
     Finish,
+    /// Prepare on the change's branch at `before`, at the row's pinned source and base.
+    Head { before: Commit },
 }
 
 /// The effect the top should commit after checking authority.

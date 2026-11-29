@@ -43,6 +43,7 @@ pub const PRODUCER_SPEND: u64 = 40;
 pub const IMPLICATIONS: [u16; 2] = [1, 2];
 /// The repository agent's turn allowance.
 pub const CHARTER_TURNS: u32 = 8;
+
 /// Engine overrides for the composition.
 pub const ENGINE_OVERRIDES: [(&str, u32); 22] = [
     ("tasks.tasks", 4),

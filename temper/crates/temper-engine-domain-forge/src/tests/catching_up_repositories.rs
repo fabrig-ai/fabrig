@@ -127,7 +127,15 @@ fn no_report(requests: &[Request]) {
     }))));
 }
 fn hold(repository: api::Repository, task: u64) -> Hold {
-    Hold { name: name(repository), task, writer: None, design_writers: Box::new([]), beside: None, drift: None }
+    Hold {
+        name: name(repository),
+        task,
+        writer: None,
+        dot_goal: DotGoal::Unrecorded,
+        design_writers: Box::new([]),
+        beside: None,
+        drift: None,
+    }
 }
 fn release(task: u64) -> ReleaseRow {
     ReleaseRow {

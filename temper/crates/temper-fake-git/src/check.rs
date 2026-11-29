@@ -29,7 +29,7 @@ pub struct Checked {
     pub credential: Option<Credential>,
     /// The admitted Authorization header, forwarded verbatim on repository calls.
     pub authorization: Option<Secret>,
-    /// commit-tree's stdin, filled by the hosted program after admission.
+    /// Stdin of commit-tree or mktree, filled by the hosted program after admission.
     pub message: Vec<u8>,
 }
 /// Usage is a normal git exit; a broken protocol rule fails the world.
@@ -122,11 +122,13 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::Contents(_)
             | Command::TreeMerge(_)
             | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
             | Command::Tracked { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
             | Command::BringsList { .. }
             | Command::IsAncestor { .. }
+            | Command::Project(_)
             | Command::Push { .. } => return Err(Refusal::Broken("author outside commit")),
         }
         let author = (take(&mut env, b"GIT_AUTHOR_NAME")?, take(&mut env, b"GIT_AUTHOR_EMAIL")?);
@@ -269,10 +271,12 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         | Command::CommitTree { .. }
         | Command::Origin { .. }
         | Command::DiffPaths { .. }
+        | Command::GoalTree { .. }
         | Command::Tracked { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
         | Command::BringsList { .. }
+        | Command::Project(_)
         | Command::IsAncestor { .. } => None,
     }
 }
@@ -302,6 +306,7 @@ fn parse_directories(mut args: &[&[u8]]) -> Option<Directories> {
     Some((parse(&words)?, git_dir, work_tree))
 }
 fn parse(args: &[&[u8]]) -> Option<Command> {
+    use invocation::Project;
     Some(match args {
         [b"rev-parse", b"--verify", b"--quiet", b"refs/temper/landing^{commit}"] => Command::Reds(CheckCommand::Pin),
         [b"merge-base", b"refs/temper/landing", b"HEAD"] => Command::Reds(CheckCommand::Base { merging: false }),
@@ -442,11 +447,26 @@ fn parse(args: &[&[u8]]) -> Option<Command> {
         ] => Command::MergeHistory { theirs: invocation::object(range.strip_prefix(b"HEAD...")?)? },
         [b"diff-files", b"--name-only", b"-z", b"--diff-filter=U"] => Command::Unmerged,
         [b"add", b"--all", b"--", b".", b":(exclude,glob)**/.*.log"] => Command::Add,
-        [b"diff-tree", b"--no-commit-id", b"--name-only", b"--no-renames", b"-r", b"-z", before, after, b"--"] => {
+        [b"diff-tree", b"--no-commit-id", b"--name-status", b"--no-renames", b"-r", b"-z", before, after, b"--"] => {
             Command::DiffPaths { before: invocation::object(before)?, after: invocation::object(after)? }
+        }
+        [b"ls-tree", b"-r", b"-t", b"-l", b"-z", commit, b"--", b".goal/"] => {
+            Command::GoalTree { commit: invocation::object(commit)? }
         }
         [b"diff-index", b"--cached", b"--quiet", parent, b"--"] => {
             Command::DiffIndex { parent: invocation::object(parent)? }
+        }
+        [b"ls-tree", b"--full-tree", b"-z", base, b"--", b".goal"] => {
+            Command::Project(Project::Base { commit: invocation::object(base.strip_suffix(b"^{commit}")?)? })
+        }
+        [b"ls-tree", b"--full-tree", b"-z", source, b"--"] => Command::Project(Project::Source {
+            commit: invocation::object(source.strip_suffix(b"^{commit}")?)?,
+            goal: Box::new([]),
+        }),
+        [b"mktree", b"-z", b"--missing"] => Command::Project(Project::Make { entries: Box::new([]) }),
+        [b"rev-parse", b"--verify", tip] if tip.ends_with(b"^{tree}") => {
+            let commit = invocation::object(tip.strip_suffix(b"^{tree}")?)?;
+            Command::Project(Project::Tip { commit, tree: commit })
         }
         [b"write-tree"] => Command::WriteTree,
         [b"commit-tree", tree, b"-p", parent, b"-F", b"-"] => {

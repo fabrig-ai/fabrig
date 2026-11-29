@@ -69,6 +69,9 @@ fn a_home_lands_its_ways_and_runs_work_by_them() {
     let build = charter(b"implementer", BUILD_WORDS);
     let review = charter(b"reviewer", REVIEW_WORDS);
     let goal = charter(b"goal", GOAL_WORDS);
+    let sharing_milestone = std::str::from_utf8(stock_way(MILESTONE))
+        .expect("stock milestone is TOML")
+        .replace("[tasks.goal]", "[tasks.goal]\npriority = 6\nshare = { alone = true, combine = 'squash' }");
     let installed = land_method(
         &mut world,
         &legacy,
@@ -77,7 +80,7 @@ fn a_home_lands_its_ways_and_runs_work_by_them() {
         &[
             (b".temper/ways.toml", OFFER),
             (HAND_PATH, hand),
-            (b".temper/ways/milestone.toml", stock_way(MILESTONE)),
+            (b".temper/ways/milestone.toml", sharing_milestone.as_bytes()),
             (b".temper/charters/implementer.md", &build),
             (b".temper/charters/reviewer.md", &review),
             (b".temper/charters/goal.md", &goal),
@@ -362,7 +365,7 @@ pub(super) fn produce(
     task: u64,
     producer: &engine::Assignment,
     files: &[(&[u8], &[u8])],
-    ci: raw::Check,
+    ci: impl Into<Option<raw::Check>>,
 ) -> u64 {
     let row = change_row(world, task);
     let mut head = world.fake.branch(REPO, &row.base).expect("landing branch");
@@ -370,7 +373,9 @@ pub(super) fn produce(
         head = world.worker_commit(head, path, bytes);
     }
     world.run_push(producer, &row.branch, head, WRITER);
-    status(world, head, ci);
+    if let Some(ci) = ci.into() {
+        status(world, head, ci);
+    }
     let tasks::Contract::Change { connector, kind, .. } = live_task(world, producer.task).contract else {
         panic!("a producer delivers a change")
     };
@@ -614,8 +619,21 @@ fn land_goal_branch(world: &mut World, goal: &engine::Assignment, branch: &[u8])
     let landing = wait_landing(world, closer);
     let row = change_row(world, landing);
     assert_eq!((row.branch.as_ref(), row.base.as_ref()), (branch, MAIN));
+    let policy = row.way_policy.expect("the closer takes the goal recipe");
+    let work = world.root.core().work(goal.task).expect("jig's recorded work");
+    assert_eq!(policy.way.as_ref(), Some(&work.name));
+    assert_eq!(policy.priority, None, "the holder's priority stays on the goal");
     assert_eq!(
-        row.way_policy.expect("the closer takes the goal recipe").landing.approvals.as_ref(),
+        policy.share,
+        Some(forge_top::change_way::ChangeShare {
+            alone: true,
+            with: None,
+            at_most: None,
+            combine: Some(forge_top::change_way::LandingCombine::Squash),
+        })
+    );
+    assert_eq!(
+        policy.landing.approvals.as_ref(),
         &[forge_top::settings::RuleApproval { role: 0, people: 1, freshness: forge_top::JudgeFreshness::Clean }]
     );
     let floor = floor_words(world);

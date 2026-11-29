@@ -51,6 +51,7 @@ pub(crate) struct RootConfig {
     pub(crate) merge_kind: Option<JobBound>,
     pub(crate) close_kind: Option<JobBound>,
     pub(crate) finish_kind: Option<JobBound>,
+    pub(crate) head_kind: Option<JobBound>,
     pub(crate) forge_connector: u16,
 }
 

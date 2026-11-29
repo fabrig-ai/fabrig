@@ -8,7 +8,15 @@ fn carrying() -> Domain {
     d.holds
         .insert(
             name.clone(),
-            Hold { name, task: 7, writer: None, beside: None, design_writers: Box::new([]), drift: None },
+            Hold {
+                name,
+                task: 7,
+                writer: None,
+                beside: None,
+                dot_goal: DotGoal::Unrecorded,
+                design_writers: Box::new([]),
+                drift: None,
+            },
         )
         .unwrap();
     add_change(&mut d, CHANGE, b"temper/7/g7");
@@ -63,6 +71,7 @@ fn merged_pull() -> PendingStep {
         merge_job: false,
         pending: Box::new([]),
         branch: Some(HEAD),
+        source_tip: None,
         branch_fresh: false,
         drift: None,
         behind: None,

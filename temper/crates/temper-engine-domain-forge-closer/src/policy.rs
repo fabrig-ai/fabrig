@@ -1,5 +1,6 @@
 //! A goal's ordered, repeatable closing steps (temper/docs/design/domain/forge/branches-closer.md, 1).
 use alloc::boxed::Box;
+use skein_forge::api::Commit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Step {
@@ -94,6 +95,15 @@ pub enum CloseJob {
     Declared,
 }
 
+/// The fresh landing check, including the plan names from the source listing only.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum LandingCheck {
+    Contained,
+    HeldBranch,
+    Prepared { files: Box<[Box<[u8]>]>, others: u32 },
+    OnlyPlan { head: Commit },
+}
+
 #[derive(Debug)]
 pub struct Facts {
     pub report: ReportRead,
@@ -104,7 +114,7 @@ pub struct Facts {
     pub catch_up: Option<Box<[u64]>>,
     pub pending: bool,
     pub landed: Box<[u64]>,
-    pub base_holds: Option<bool>,
+    pub landing: Option<LandingCheck>,
     pub child: Child,
     pub landing_child: Child,
     pub released: bool,
@@ -293,10 +303,10 @@ fn land(facts: &Facts) -> Decision {
     if !facts.goal_branch {
         return Decision::Report;
     }
-    match facts.base_holds {
+    match &facts.landing {
         None => Decision::Check,
-        Some(true) => Decision::Report,
-        Some(false) => Decision::Make(Step::Land),
+        Some(LandingCheck::Contained | LandingCheck::OnlyPlan { .. }) => Decision::Report,
+        Some(LandingCheck::HeldBranch | LandingCheck::Prepared { .. }) => Decision::Make(Step::Land),
     }
 }
 

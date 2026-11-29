@@ -30,10 +30,6 @@ pub(crate) enum Point {
 }
 
 impl Point {
-    pub(super) fn is_result(&self, token: Token) -> bool {
-        if let Self::Result { request, .. } = self { *request == token } else { false }
-    }
-
     pub(super) fn range(&self) -> store::Range {
         let key = match self {
             Self::Result { task, .. }

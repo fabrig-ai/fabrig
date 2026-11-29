@@ -1,7 +1,7 @@
 //! The worker's job capability (temper/docs/design/domain/worker/jobs.md):
 //! a project's command runs in its job's directory with the arguments and
 //! environment of temper/docs/design/protocol/tooling.md, 2. An empty command
-//! for kind 1 runs temper's own prepare, without a process (temper/docs/design/domain/worker/jobs.md).
+//! for kind 1 or 5 runs temper's own job, without a project process.
 //!
 //! Sans-io: the parent routes file and process requests to the protocol
 //! layer. A process deadline is data; the protocol layer kills the process
@@ -24,6 +24,9 @@ mod tests;
 pub use boundary::{Conflict, End, Event, Exit, Fallback, Hooks, Kind, Request, Spec};
 pub use domain::Domain;
 pub use domain::step;
+
+/// The prepared landing's head, built by the worker (temper/docs/design/domain/worker/jobs.md, 2).
+pub const HEAD_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(6);
 pub use limits::{Invalid, Limits, valid};
 pub use temper_protocol_hooks as hooks;
 pub use temper_protocol_hooks::{
