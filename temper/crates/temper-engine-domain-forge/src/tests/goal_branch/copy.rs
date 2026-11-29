@@ -98,7 +98,7 @@ fn a_copy_restarts_after_the_base_read_without_reading_a_new_tip() {
 }
 
 #[test]
-fn finishing_a_copy_deletes_even_an_already_absent_ref() {
+fn cancelling_a_copy_deletes_even_an_already_absent_ref() {
     let mut d = fresh_with_home_read();
     holders(&mut d);
     landing_tip(&mut d);
@@ -107,7 +107,7 @@ fn finishing_a_copy_deletes_even_an_already_absent_ref() {
     made_at(&mut d, OFFER_TAKING, OFFER);
     outputs(
         &mut d,
-        Event::Release { task: HOLDER, root: GOAL, ending: ReleaseEnding::Done, reason: None, entry: CLOSING },
+        Event::Release { task: HOLDER, root: GOAL, ending: ReleaseEnding::Cancelled, reason: None, entry: CLOSING },
     );
     let call = committed_write(&mut d, CLOSING, Write::DeleteBranch { branch: OFFER.into() });
     fixtures::answer(&mut d, call, Err(Error::Missing));

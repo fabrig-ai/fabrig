@@ -65,9 +65,13 @@ fn say(world: &mut World, task: u64, key: u8) -> engine::Assignment {
 }
 
 fn reply(world: &mut World, run: &engine::Assignment, parts: engine::Parts) {
+    park_after_reply(world, run, b"Here is the work", tasks::End::Parked, parts);
+}
+
+fn park_after_reply(world: &mut World, run: &engine::Assignment, words: &[u8], end: tasks::End, parts: engine::Parts) {
     let read = run.messages.last().map(|word| word.number);
-    world.send(protocol::turn(CHANNEL, run.task, run.attempt, 1, 0, read, b"Here is the work"));
-    let mut event = world.protocol.answer(CHANNEL, run.task, run.attempt, 0, tasks::End::Parked, parts);
+    world.send(protocol::turn(CHANNEL, run.task, run.attempt, 1, 0, read, words));
+    let mut event = world.protocol.answer(CHANNEL, run.task, run.attempt, 0, end, parts);
     let engine::Event::Worker(engine::WorkerInput::Link {
         link: engine::Link::Up { up: host::LinkUp::Answer { answer, .. }, .. },
         ..
@@ -84,7 +88,7 @@ fn reply(world: &mut World, run: &engine::Assignment, parts: engine::Parts) {
             return;
         }
     }
-    panic!("holder did not park");
+    panic!("holder did not park: {:?}", world.root.tasks().task(run.task).map(|row| &row.phase));
 }
 
 fn saved(world: &mut World, run: &engine::Assignment, branch: &[u8], text: &[u8]) -> u64 {
@@ -204,6 +208,45 @@ fn stock_pair_gets_checked_copy_tools_and_inherits_shell() {
         reply(&mut world, &run, engine::Parts::none());
         world.close();
     }
+}
+
+#[test]
+fn a_copy_survives_a_finished_turn_and_is_deleted_on_cancel() {
+    const REPORT: &[u8] = b"The copy is ready";
+    let mut world = world();
+    host_stock(&mut world);
+    let (task, _, _) = started(start(&mut world, 181, pair_request()), b"pair");
+    let run = first_turn(&mut world, task);
+    let before = copy(&world, task).clone();
+    let copy_ref = format!("temper/{task}/p{task}");
+    let offer_ref = format!("temper/{task}/o{task}");
+    let before_copy = world.fake.branch(REPO_PATH, copy_ref.as_bytes()).expect("copy ref");
+    let before_offer = world.fake.branch(REPO_PATH, offer_ref.as_bytes()).expect("offer ref");
+
+    assert!(live_task(&world, task).flags.result_conversation());
+    let end =
+        tasks::End::Finished { result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false };
+    park_after_reply(&mut world, &run, REPORT, end, engine::Parts::none());
+    world.until(Until::Ready);
+    let parked = live_task(&world, task);
+    assert_eq!(parked.last_reply, 1);
+    assert_eq!(parked.tries, tasks::Tries::NONE);
+    assert!(!parked.inbox.iter().any(|word| word.kind == tasks::MessageKind::NothingAwaited));
+    assert_eq!(copy(&world, task), &before);
+    assert_eq!(world.fake.branch(REPO_PATH, copy_ref.as_bytes()), Some(before_copy));
+    assert_eq!(world.fake.branch(REPO_PATH, offer_ref.as_bytes()), Some(before_offer));
+
+    let next = say(&mut world, task, 182);
+    assert!(next.attempt > run.attempt);
+    assert_eq!(next.conversation, run.conversation);
+    assert_eq!(next.transcript.as_ref(), &[Box::<[u8]>::from(REPORT)]);
+    assert!(next.messages.iter().any(|word| word.words.as_ref() == b"Go on"));
+    reply(&mut world, &next, engine::Parts::none());
+    cancel_task(&mut world, task);
+    assert_eq!(world.fake.branch(REPO_PATH, copy_ref.as_bytes()), None);
+    assert_eq!(world.fake.branch(REPO_PATH, offer_ref.as_bytes()), None);
+    assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::Copy(task))));
+    world.close();
 }
 
 #[test]

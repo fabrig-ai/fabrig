@@ -106,9 +106,9 @@ fn classify(problem: smith::Problem) -> Undecodable {
     }
 }
 
-fn translate(limits: TurnLimits, source: &smith::Turn, inspect_system: bool) -> Turn {
+fn translate(limits: TurnLimits, source: &smith::Turn, whole: bool) -> Turn {
     let mut budget = Budget { left: limits.text, cut: false };
-    let supplied = inspect_system && source.system.is_some();
+    let supplied = whole && source.system.is_some();
     let system_fits = supplied && source.messages.len() < limits.messages;
     let mut messages =
         List::with_capacity(limits.messages.min(source.messages.len().saturating_add(u32::from(system_fits))));
@@ -119,11 +119,14 @@ fn translate(limits: TurnLimits, source: &smith::Turn, inspect_system: bool) -> 
     }
     let offset = usize::from(!messages.is_empty());
     append_messages(limits, source, &mut messages, &mut budget);
+    let reply = if whole { None } else { finish_reply(source) };
     // Names are already priced. Each later pass walks only the retained window.
     for price in [Price::Texts, Price::Outcomes, Price::Inputs, Price::Summaries] {
         for (original, message) in source.messages.iter().zip(messages.iter_mut().skip(offset)) {
             for (original, block) in original.blocks.iter().zip(message.blocks.iter_mut()) {
-                fill_block(source, original, block, price, limits.outcome, &mut budget);
+                if !fill_reply(reply, original, block, price, &mut budget) {
+                    fill_block(source, original, block, price, limits.outcome, &mut budget);
+                }
             }
         }
     }
@@ -266,21 +269,96 @@ fn fill_block(
 }
 
 fn fill_call_outcome(source: &smith::Turn, id: &[u8], call: &mut Call, bound: u32, budget: &mut Budget) {
+    if let Some(returned) = call_result(source, id) {
+        let outcome = result_text(returned, Some(bound), budget);
+        call.outcome = Some(outcome.text);
+        call.failed = outcome.failed;
+        call.answer = Some(answer::word(returned));
+    }
+}
+
+fn call_result<'a>(source: &'a smith::Turn, id: &[u8]) -> Option<&'a smith::Returned> {
     for message in &source.messages {
         for candidate in &message.blocks {
             match candidate {
-                smith::Block::Result(result) => {
-                    if result.id.as_ref() == id {
-                        let outcome = result_text(&result.returned, Some(bound), budget);
-                        call.outcome = Some(outcome.text);
-                        call.failed = outcome.failed;
-                        call.answer = Some(answer::word(&result.returned));
-                        return;
-                    }
-                }
-                smith::Block::Text(_) | smith::Block::Refusal(_) | smith::Block::Call(_) | smith::Block::Opaque(_) => {}
+                smith::Block::Result(result) if result.id.as_ref() == id => return Some(&result.returned),
+                smith::Block::Result(_)
+                | smith::Block::Text(_)
+                | smith::Block::Refusal(_)
+                | smith::Block::Call(_)
+                | smith::Block::Opaque(_) => {}
             }
         }
+    }
+    None
+}
+
+/// Smith keeps accepted conversational finish words as feedback on that call.
+/// Show them as the assistant's reply on activity pages; whole reads keep the call.
+fn finish_reply(source: &smith::Turn) -> Option<(&[u8], &[u8])> {
+    for message in &source.messages {
+        if message.role != smith::Role::Assistant {
+            continue;
+        }
+        for block in &message.blocks {
+            match block {
+                smith::Block::Call(call) if call.name.as_ref() == b"finish" => {
+                    match call_result(source, call.id.as_ref()) {
+                        Some(smith::Returned::Said(said)) if !said.error => {
+                            if let Some(words) = said.text.as_ref().strip_prefix(b"accepted\n") {
+                                return Some((call.id.as_ref(), words));
+                            }
+                        }
+                        Some(
+                            smith::Returned::Said(_)
+                            | smith::Returned::Outcome(_)
+                            | smith::Returned::Invalid(_)
+                            | smith::Returned::NotRun(_)
+                            | smith::Returned::Withdrawn,
+                        )
+                        | None => {}
+                    }
+                }
+                smith::Block::Call(_)
+                | smith::Block::Result(_)
+                | smith::Block::Text(_)
+                | smith::Block::Refusal(_)
+                | smith::Block::Opaque(_) => {}
+            }
+        }
+    }
+    None
+}
+
+fn fill_reply(
+    reply: Option<(&[u8], &[u8])>,
+    original: &smith::Block,
+    block: &mut Block,
+    price: Price,
+    budget: &mut Budget,
+) -> bool {
+    let Some((id, words)) = reply else { return false };
+    match original {
+        smith::Block::Call(call) if call.id.as_ref() == id => {
+            if price == Price::Texts {
+                *block = Block::Text(budget.text(words));
+            }
+            true
+        }
+        smith::Block::Result(result) if result.id.as_ref() == id => {
+            if price == Price::Summaries {
+                match block {
+                    Block::Result { summary, .. } => *summary = budget.text(b"accepted"),
+                    Block::Text(_) | Block::Opaque { .. } | Block::Call(_) => unreachable!("retained result block"),
+                }
+            }
+            true
+        }
+        smith::Block::Call(_)
+        | smith::Block::Result(_)
+        | smith::Block::Text(_)
+        | smith::Block::Refusal(_)
+        | smith::Block::Opaque(_) => false,
     }
 }
 

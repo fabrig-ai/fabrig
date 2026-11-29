@@ -266,6 +266,28 @@ fn the_outcomes_cards_read_stay_as_written() {
 }
 
 #[test]
+fn accepted_finish_words_are_assistant_text_in_the_conversation() {
+    const ID: &[u8] = b"finish-id";
+    const WORDS: &[u8] = b"I checked the copy.\nIt is ready.";
+    let finish = SBlock::Call(smith::Call {
+        id: ID.into(),
+        name: b"finish".as_slice().into(),
+        input: b"{}".as_slice().into(),
+        replay: None,
+    });
+    let bytes = encode(&source(&[
+        message(smith::Role::Assistant, &[finish]),
+        message(smith::Role::User, &[result(ID, said(b"accepted\nI checked the copy.\nIt is ready."))]),
+    ]));
+    let turn = conversation(&limits(), &bytes).unwrap();
+    let reply = turn.messages.get(0).unwrap();
+    let [Block::Text(text)] = reply.blocks.as_slice() else { panic!("assistant reply: {reply:?}") };
+    assert_eq!(reply.speaker, Speaker::Assistant);
+    assert_eq!(text.bytes(), WORDS);
+    assert_eq!(call_at(&decode(&limits(), &bytes).unwrap(), 0, 0).tool.bytes(), b"finish");
+}
+
+#[test]
 fn a_whole_file_read_has_its_line_count_and_no_skipped_lines() {
     let source = source(&[
         message(smith::Role::Assistant, &[call(b"read-id")]),

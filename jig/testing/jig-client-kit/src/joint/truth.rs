@@ -51,6 +51,8 @@ impl Truth {
         let (waiting, words, ended) = facts(&snapshot.rows);
         for task in ended.difference(&self.ended) {
             observed.push(Observed::Ended { task: *task, commit });
+            // An inbox result is a separate card from the task whose reply it keeps.
+            observed.push(Observed::Stopped { card: crate::observe::key(ObjectKey::Result(*task)), commit });
         }
         for card in self.waiting.difference(&waiting) {
             observed.push(Observed::Stopped { card: card.clone(), commit });

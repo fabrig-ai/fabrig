@@ -591,7 +591,7 @@ fn opening_a_chat_clears_its_reply_from_the_engines_inbox() {
 #[test]
 fn a_refused_close_stays_in_its_sheet_until_kept() {
     let mut world = fixtures::world(fixtures::SEED);
-    let task = fixtures::replied_chat(world.front(), b"Finish while I consider closing");
+    let task = fixtures::replied_chat(world.front(), b"Close elsewhere while I consider closing");
     let person = world.client(fixtures::PARTY, fixtures::chat_page(task));
     world.person(
         person,
@@ -602,7 +602,7 @@ fn a_refused_close_stays_in_its_sheet_until_kept() {
         ],
     );
     assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
-    fixtures::finish_replied_chat(world.front(), task);
+    fixtures::cancel_replied_chat(world.front(), task);
     world.person(
         person,
         vec![
@@ -615,7 +615,7 @@ fn a_refused_close_stays_in_its_sheet_until_kept() {
             },
             Step::Press { find: Find::named(Role::Button, b"Keep it") },
             Step::Gone { find: Find::named(Role::Dialog, b"Close this chat?"), within: fixtures::WITHIN },
-            Step::See { find: Find::text(b"The chat is complete"), within: fixtures::WITHIN },
+            Step::See { find: Find::text(b"Closed at"), within: fixtures::WITHIN },
         ],
     );
     let outcome = world.run(Until::Done);

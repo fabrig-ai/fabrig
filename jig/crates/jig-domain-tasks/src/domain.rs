@@ -565,7 +565,7 @@ impl Domain {
         let record = record(self, task)?;
         let made_below = record.made.checked_sub(1)?;
         let tasks_left = record.authority.delegation.tasks.checked_sub(made_below)?;
-        let deciding = !crate::run::ends::pending(&[], record.flags.ended_by).open()
+        let deciding = !crate::run::ends::pending(&[], record.flags).open()
             && !crate::run::ends::kept(self, task).blocks_claims()
             && match record.phase {
                 Phase::Waiting | Phase::Active(_) => match record.executor {

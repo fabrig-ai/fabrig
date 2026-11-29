@@ -1,6 +1,6 @@
 //! Kept facts and requester authority (domain/tasks/lifecycle.md, 7, and domain/tasks/lifecycle-endings.md, 1–2).
 use super::revisions::{Harness, LIMITS, task};
-use crate::{Domain, Event, Party, Stored};
+use crate::{Domain, Event, Flags, Party, Stored};
 use alloc::boxed::Box;
 
 #[test]
@@ -19,7 +19,7 @@ fn shared_kept_rule_separates_claims_from_finish_authority() {
         (&[][..], EndedBy::Requester, false, true, false, false, false),
         (&[2][..], EndedBy::Requester, true, true, true, false, true),
     ] {
-        let kept = crate::run::ends::pending(dependencies, ended_by);
+        let kept = crate::run::ends::pending(dependencies, Flags { ended_by, ..Flags::PLAIN });
         assert_eq!(kept.blocks_claims(), blocks);
         assert_eq!(kept.may_be_due(Executor::Agent { charter: 1 }), !blocks);
         assert_eq!(kept.discards(&done), discards);
@@ -35,10 +35,10 @@ fn shared_kept_rule_separates_claims_from_finish_authority() {
 
 #[test]
 fn an_own_question_parks_only_a_runs_finished_failure() {
-    use crate::{End, EndedBy, ResultFollowups, TaskResult};
+    use crate::{End, ResultFollowups, TaskResult};
     let failure = TaskResult::Failure { reason: Box::new([]) };
     let finished = End::Finished { result: failure.clone(), cancel_delegates: false };
-    let question = crate::run::ends::pending(&[], EndedBy::Result).with_question(Some(1));
+    let question = crate::run::ends::pending(&[], Flags::PLAIN).with_question(Some(1));
     for (name, kept, end, parks) in [
         ("own question", question, finished.clone(), true),
         (
@@ -47,8 +47,8 @@ fn an_own_question_parks_only_a_runs_finished_failure() {
             End::FinishedWithFollowups { result: failure, followups: ResultFollowups::Delegates(Box::new([])) },
             true,
         ),
-        ("dependency only", crate::run::ends::pending(&[2], EndedBy::Result), finished.clone(), false),
-        ("owing only", crate::run::ends::pending(&[], EndedBy::Result).with_owing(true), finished, false),
+        ("dependency only", crate::run::ends::pending(&[2], Flags::PLAIN), finished.clone(), false),
+        ("owing only", crate::run::ends::pending(&[], Flags::PLAIN).with_owing(true), finished, false),
         ("run failed", question, End::Failed(crate::Class::Run), false),
     ] {
         assert_eq!(kept.run_parks(&end), parks, "{name}");

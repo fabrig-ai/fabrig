@@ -398,6 +398,50 @@ fn a_finite_program_conversation_listens_twice_then_parks_or_finishes() {
 }
 
 #[test]
+fn a_finite_conversations_accepted_report_is_kept_on_its_finish_call() {
+    use run::outcome::{Report, TextSpec};
+
+    const WORDS: &[u8] = b"I checked the copy.\nIt is ready.";
+    for conversation in [false, true] {
+        let mut h = program();
+        let mut selected = Charter { conversation, ..charter() };
+        selected.outcome.report = Some(TextSpec { max: 128, fields: Box::new([]) });
+        let (_, owner, _) = h.admit(7, selected);
+        let finish = Said::ToolCall {
+            id: bytes(b"finish-id"),
+            name: bytes(b"finish"),
+            input: bytes(b"{}"), // Only the typed declaration carries the report words here.
+            call: Decoded::Served {
+                ask: Ask::Finish { outcome: Declared::Report(Report { text: bytes(WORDS), fields: Box::new([]) }) },
+            },
+            replay: None,
+        };
+        assert!(h.answer(owner, Box::new([finish])).is_empty());
+        let emitted = h.next();
+        let [Request::Answer { answer: run::Answer::Accepted { turns: 1, .. }, .. }] = emitted.as_ref() else {
+            panic!("accepted finish: {emitted:?}");
+        };
+        let turn = h.turns.last().expect("settled finish turn");
+        let mut result = None;
+        for message in &turn.messages {
+            for block in &message.content {
+                if let session::llm::Block::ToolResult {
+                    id,
+                    result: session::llm::Returned::Text { text, error: false, .. },
+                } = block
+                    && id.as_ref() == b"finish-id"
+                {
+                    result = Some(text.as_ref());
+                }
+            }
+        }
+        let expected =
+            if conversation { b"accepted\nI checked the copy.\nIt is ready.".as_slice() } else { b"accepted" };
+        assert_eq!(result, Some(expected));
+    }
+}
+
+#[test]
 fn a_finite_program_conversation_parks_after_its_text_only_reserve() {
     let mut h = program();
     let mut selected = Charter { conversation: true, ..charter() };

@@ -877,18 +877,33 @@ pub fn replied_chat(front: &mut Joint, words: &[u8]) -> u64 {
     front.engine.settle();
     task
 }
-/// Finish a replied chat normally, retaining its unread turn beside its Result.
-pub fn finish_replied_chat(front: &mut Joint, task: u64) {
-    let run = front.engine.task(task).expect("running replied chat");
+fn cancel_chat(front: &mut Joint, task: u64, reason: &[u8]) {
+    const CANCEL_REPLY: Token = Token::new(1036);
+    let mut key = [66; 16];
+    key[..8].copy_from_slice(&task.to_be_bytes());
+    front.engine.sign_in();
+    front.engine.settle();
+    front.engine.send(engine::Event::Party(engine::PartyInput::Ask {
+        models: Box::new([]),
+        reply_to: skein_lib::ReplyTo::new(CANCEL_REPLY),
+        sign_in: front.engine.session(),
+        key,
+        ask: jig_domain_people::Ask::Cancel { project: CHAT_PROJECT, task, reason: reason.into(), grace: None },
+    }));
+    front.engine.settle();
+}
+
+/// Cancel a replied chat, retaining its unread turn beside its cancellation Result.
+pub fn cancel_replied_chat(front: &mut Joint, task: u64) {
+    const REASON: &[u8] = b"The chat is complete";
+    cancel_chat(front, task, REASON);
+    let run = front.engine.task(task).expect("cancelled chat draining its run");
     front.engine.answer(
         QUESTION_WORKER,
         task,
         run.attempt,
         run.run_spent,
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"The chat is complete".as_slice().into() },
-            cancel_delegates: false,
-        },
+        tasks::End::Finished { result: tasks::TaskResult::Report { words: REASON.into() }, cancel_delegates: false },
         engine::Parts::none(),
     );
     front.engine.settle();
@@ -1861,7 +1876,7 @@ pub fn worker_settings_world(seed: u64) -> World<Temper, Joint> {
     world_with(seed, front)
 }
 
-/// Finish the chat's assigned run at the spend this funding story scripts.
+/// Finish the chat's assigned run at the scripted spend, then close it to release its budget.
 pub fn finish_chat(front: &mut Joint, task: u64, spent: u64) {
     let attempt = front.hosted_attempt(task).expect("the chat reached its worker");
     front.engine.answer(
@@ -1876,6 +1891,7 @@ pub fn finish_chat(front: &mut Joint, task: u64, spent: u64) {
         engine::Parts::none(),
     );
     front.engine.settle();
+    cancel_chat(front, task, b"The chat is complete");
 }
 
 /// Temper's kinds configured as in the domain world's settings stories.
