@@ -38,6 +38,9 @@ pub(crate) fn waited(d: &Domain, limits: &Limits, task: u64) -> Option<Reported>
     if let Some(wait) = fresh_report(d, limits, task) {
         return Some(wait);
     }
+    if let Some(wait) = crate::landing::timeout::report(d, task) {
+        return Some(wait);
+    }
     let forge = read_wait::repository_waiting(d, task)?.forge;
     if row.room.is_some() {
         let wait = room::waited(d, limits, task, LANDING_ROOM)?;

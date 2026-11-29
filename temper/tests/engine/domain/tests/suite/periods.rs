@@ -84,7 +84,7 @@ fn a_period_is_renewed_at_its_next_start() {
     let times = first.period.expect("period times");
     assert_eq!(times.next, Some(Wall::from_nanos(times.began.as_nanos() + PERIOD_SPAN.as_nanos())));
     d.fire_at(PERIOD_SPAN);
-    d.pump();
+    d.settle();
     let second = ledger(&d, 1, 2);
     assert_eq!(second.numbers, tasks::Numbers { budget: 1000, reserved: 0, spent: 0, spent_below: 0 });
     assert_eq!(
@@ -104,7 +104,7 @@ fn a_start_past_a_next_start_opens_one_period_from_the_starts_time() {
     let first = ledger(&d, 1, 1);
     let now = 4 * PERIOD_SPAN.as_nanos();
     let mut d = Driver::from_store_at(d.take_store(), config(10402), &limits(), Wall::from_nanos(now));
-    d.pump();
+    d.settle();
     assert_eq!(periods(&d, 1), vec![1, 2]);
     assert_eq!(ledger(&d, 1, 1), first);
     assert_eq!(

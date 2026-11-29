@@ -8100,10 +8100,8 @@ fn emit_change_effect(
     }
     plan.admit(d, &entry, out);
     keep_entry(d, entry, None, out);
-    if let change::State::Taking { .. } = row.change.state {
-        let until = skein_lib::Wall::from_nanos(
-            row.change.since.as_nanos().saturating_add(env.limits.change_policy.stall.as_nanos()),
-        );
+    if let change::State::Taking { .. } | change::State::Updating { .. } = row.change.state {
+        let until = crate::waits::step_bound(row.change.since, env.limits.change_policy.stall);
         d.wait_change(env, row.task, Some(until));
     }
     emit(

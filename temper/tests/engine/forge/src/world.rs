@@ -2004,7 +2004,16 @@ impl World {
     }
 
     pub fn run_for(&mut self, seconds: u64) {
-        let end = self.env.now.saturating_add(Duration::from_secs(seconds));
+        self.run_until(self.env.now.saturating_add(Duration::from_secs(seconds)));
+    }
+
+    /// Visit a wall deadline exactly, delivering due timers before returning.
+    pub fn run_until_wall(&mut self, wall: Wall) {
+        let remaining = wall.as_nanos().checked_sub(self.wall().as_nanos()).expect("future wall deadline");
+        self.run_until(self.env.now.saturating_add(Duration::from_nanos(remaining)));
+    }
+
+    fn run_until(&mut self, end: Time) {
         for _ in 0..20_000 {
             if !self.iterate(end) {
                 return;

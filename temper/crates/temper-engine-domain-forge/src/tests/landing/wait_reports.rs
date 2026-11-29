@@ -157,6 +157,74 @@ fn a_gate_holds_at_its_reported_bound_before_its_poll() {
     assert_eq!(d.landing_hold_words(LANDING).unwrap().as_ref(), b"gate gate of org/repo: run 8 running past its bound");
 }
 
+#[test]
+fn the_timeout_reads_start_at_the_run_bound_and_hold_if_the_run_read_stalls() {
+    use jig_domain_core_vocabulary::waits::AtBound;
+    use skein_forge::api::{Op, Read, RunState};
+    use temper_client_protocol_wire::waits::{LANDING_READ_RUN, THING_RUN};
+    const STALL: Duration = Duration::from_secs(2);
+    let (mut d, _, mut run) = clocked_gate();
+    let mut clock = env();
+    clock.limits.change_policy.stall = STALL;
+    run.state = RunState::Running;
+    let (decision, report) = poll_clocked_gate_with_report(&mut d, &clock, &run);
+    let policy::Decision::Wait { until, .. } = decision else { panic!("running gate") };
+    let ReportedBound::At { at, then: AtBound::Hold } = report.unwrap()[0].bound else {
+        panic!("run wait has a timeout")
+    };
+    d.offered_change(fixtures::CHANGE);
+    d.wait_landing(&clock, LANDING, until);
+    let span = Duration::from_nanos(at.as_nanos() - clock.wall.as_nanos());
+    let out = fixtures::advance(&mut d, &mut clock, span);
+    assert!(collected(out).contains(&Request::WakeProcedure { task: LANDING }));
+    d.offered_landing(LANDING);
+    let offered = collected(offer_clocked_gate(&mut d, &clock));
+    assert_eq!(fixtures::next_at(&mut d, &clock).1, Op::Read(Read::Run { run: run.id }));
+    let report = owned_wait_report(&offered, LANDING).expect("confirmation replaces the run wait");
+    assert_eq!(report[0].since, at);
+    assert_eq!(report[0].bound, ReportedBound::At { at: advanced_wall(at, STALL), then: AtBound::Hold });
+    let WaitObject::Procedure { step, things } = &report[0].object else { panic!("confirmation step") };
+    assert_eq!(*step, LANDING_READ_RUN);
+    assert_eq!(things.as_slice(), &[Thing { what: THING_RUN, number: run.number, owner: None }]);
+    assert_eq!(d.landing(LANDING).unwrap().landing.phase, policy::Phase::Proving);
+
+    let mut out = fixtures::advance(&mut d, &mut clock, STALL);
+    accept_landings(&mut d, &clock, &mut out);
+    assert!(collected(out).contains(&Request::LandingDecision {
+        task: LANDING,
+        decision: policy::Decision::Hold(policy::Hold::Read),
+        entry: None,
+        evidence: None,
+        head_trailers: Box::new([]),
+    }));
+    assert!(d.landing_hold_words(LANDING).unwrap().starts_with(b"read: run for run 8: no answer"));
+}
+
+#[test]
+fn a_run_found_complete_by_the_timeout_read_takes_its_verdict() {
+    use jig_domain_core_vocabulary::waits::AtBound;
+    use skein_forge::api::{Answer, Conclusion, Op, Read, RunState};
+    let (mut d, key, mut run) = clocked_gate();
+    let mut clock = env();
+    run.state = RunState::Running;
+    let (_, report) = poll_clocked_gate_with_report(&mut d, &clock, &run);
+    let ReportedBound::At { at, then: AtBound::Hold } = report.unwrap()[0].bound else {
+        panic!("run wait has a timeout")
+    };
+    let span = Duration::from_nanos(at.as_nanos() - clock.wall.as_nanos());
+    fixtures::advance(&mut d, &mut clock, span);
+    offer_clocked_gate(&mut d, &clock);
+    let (call, op) = fixtures::next_at(&mut d, &clock);
+    assert_eq!(op, Op::Read(Read::Run { run: run.id }));
+    let last_poll = run.clone();
+    run.state = RunState::Completed;
+    run.conclusion = Some(Conclusion::Success);
+    fixtures::answer_at(&mut d, &clock, call, Ok(Answer::Run(run)));
+    let (decision, _) = finish_clocked_gate(&mut d, &clock, &last_poll);
+    assert!(!matches!(decision, policy::Decision::Hold(_)), "fresh green beats the timeout: {decision:?}");
+    assert!(d.receipt(&key).expect("the completed run has a receipt").passed);
+}
+
 fn connection(d: &mut Domain, clock: &Env<Limits>, connected: bool) -> Box<[Request]> {
     let state = if connected {
         Connection::Connected { id: 7, login: b"bot".as_slice().into() }

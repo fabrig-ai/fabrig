@@ -233,6 +233,12 @@ fn step_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32, observe
         let first = first_in_queue(d, row, env.wall, &env.limits);
         return behind(phase, since, if first == Some(row.task) { None } else { first });
     }
+    if let State::Ready { .. } = row.change.state
+        && row.asks.is_empty()
+        && let Some(landing) = d.landing_of(row.task)
+    {
+        return behind(phase, since, Some(landing));
+    }
     if crate::landing::waiting(d, row) {
         if let Some(landing) = d.train_holder(row.repository, &row.base) {
             return behind(phase, since, Some(landing));
