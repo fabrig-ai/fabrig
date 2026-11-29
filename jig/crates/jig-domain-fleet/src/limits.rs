@@ -70,7 +70,7 @@ pub fn valid(limits: &Limits, versions: u32) -> bool {
 }
 
 fn valid_counts(limits: &Limits, versions: u32) -> Option<()> {
-    limits.workers.checked_add(u32::from(limits.engine_slots > 0))?.checked_add(limits.history)?;
+    limits.workers.checked_add(limits.history)?;
     tracked(limits)?;
     needs_bytes(limits, versions)?;
     Some(())

@@ -32,6 +32,9 @@ const LIMITS: Limits = Limits {
     history: 4,
 };
 
+const ENGINE: Token = Token::new(7);
+const OWN_POSITION: u32 = 7;
+
 const C1: Token = Token::new(101);
 const C2: Token = Token::new(102);
 const C3: Token = Token::new(103);
@@ -67,19 +70,23 @@ impl Harness {
         Self::with_needs(limits, fixtures::needs())
     }
 
-    fn with_needs(limits: Limits, needs: crate::Needs) -> Harness {
-        Self::with_versions(limits, 0, needs)
+    fn with_own_worker(limits: Limits, needs: crate::Needs) -> Harness {
+        Self::with_versions(limits, 0, needs, Some(OWN_POSITION + 1))
     }
 
-    fn with_versions(limits: Limits, versions: u32, needs: crate::Needs) -> Harness {
-        let mut h = Self::unrestored(limits, versions, needs.clone());
+    fn with_needs(limits: Limits, needs: crate::Needs) -> Harness {
+        Self::with_versions(limits, 0, needs, None)
+    }
+
+    fn with_versions(limits: Limits, versions: u32, needs: crate::Needs, own_worker: Option<u32>) -> Harness {
+        let mut h = Self::unrestored(limits, versions, needs.clone(), own_worker);
         assert!(h.step(Event::Needs(needs)).is_empty());
         h
     }
 
-    fn unrestored(limits: Limits, versions: u32, needs: crate::Needs) -> Harness {
+    fn unrestored(limits: Limits, versions: u32, needs: crate::Needs, own_worker: Option<u32>) -> Harness {
         let out = Queue::uncapped();
-        let mut domain = Domain::new(&limits, versions, needs);
+        let mut domain = Domain::new(&limits, versions, needs, own_worker);
         let mut names = List::with_capacity(limits.configured_workers);
         for index in 0..limits.configured_workers {
             let name = skein_lib::Decimal::of(u64::from(index));
@@ -696,8 +703,8 @@ fn a_checked_channel_loss_returns_the_queued_claim_for_recheck() {
 fn a_worker_restricted_probe_ignores_other_hosts_affinity_and_room() {
     let version = crate::Version { charter: 1, revision: 1 };
     for affinity in [false, true] {
-        let mut h = Harness::new(Limits { engine_slots: 2, ..LIMITS });
-        h.hello(Token::new(0), 2, &[], &[]);
+        let mut h = Harness::with_own_worker(Limits { engine_slots: 2, ..LIMITS }, fixtures::needs());
+        h.hello(ENGINE, 2, &[], &[]);
         h.hello(C1, 2, if affinity { &[1] } else { &[] }, &[]);
         h.hello(C2, 1, &[], &[]);
         let restricted = h.domain.probe(Kinds::Both, 1, version, &[], &[], Some(38));
@@ -1634,7 +1641,9 @@ fn active_report(h: &mut Harness, channel: Token) -> Box<[Request]> {
 fn free_kind_follows_the_placement_rule() {
     let mut limits = LIMITS;
     limits.engine_slots = 1;
-    let mut h = Harness::new(limits);
+    let mut h = Harness::with_own_worker(limits, fixtures::needs());
+    assert!(h.domain.host_views().is_empty());
+    h.hello(ENGINE, 1, &[], &[]);
     assert_eq!(h.domain.free_kind(Kinds::Both, 7, crate::Version { charter: 1, revision: 1 }), Some(HostKind::Engine));
     assert_eq!(h.domain.free_kind(Kinds::Workers, 7, crate::Version { charter: 1, revision: 1 }), None);
     h.hello(C1, 2, &[], &[]);

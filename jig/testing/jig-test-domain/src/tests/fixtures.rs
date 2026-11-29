@@ -131,6 +131,7 @@ pub fn configuration() -> Config {
             seed: 1,
             build: "test-build".into(),
             workers_in_process: false,
+            own_worker: None,
             hub_turns: 2,
             grants: Box::new([]),
             owners: Box::new([]),

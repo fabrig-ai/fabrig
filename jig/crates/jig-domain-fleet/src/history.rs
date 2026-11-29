@@ -37,6 +37,7 @@ pub struct BoundsRefusal {
 pub(crate) struct LostHost {
     pub(crate) worker: Option<u32>,
     pub(crate) channel: Token,
+    pub(crate) kind: crate::HostKind,
     pub(crate) slots: u32,
     pub(crate) draining: bool,
     pub(crate) until: Time,
@@ -65,20 +66,10 @@ pub(crate) fn lost(domain: &mut crate::Domain, host: LostHost) {
     domain.lost_hosts.insert(host.channel, host).expect("bounded lost host history");
 }
 
-pub(crate) fn refused(domain: &mut crate::Domain, record: HelloRefusalRecord) {
-    match record.why {
-        HelloRefusal::ReservedChannel => {}
-        HelloRefusal::JobKinds
-        | HelloRefusal::Agent { .. }
-        | HelloRefusal::Workers { .. }
-        | HelloRefusal::Position { .. }
-        | HelloRefusal::StopBound { .. } => {
-            if record.channel == Token::new(0) {
-                domain.standing_engine = Some(record);
-            } else {
-                domain.standing_worker = Some(record);
-            }
-        }
+pub(crate) fn refused(domain: &mut crate::Domain, kind: crate::HostKind, record: HelloRefusalRecord) {
+    match kind {
+        crate::HostKind::Engine => domain.standing_engine = Some(record),
+        crate::HostKind::Worker => domain.standing_worker = Some(record),
     }
     if domain.hello_refusals.capacity() == 0 {
         domain.hello_history_lost = domain.hello_history_lost.saturating_add(1);

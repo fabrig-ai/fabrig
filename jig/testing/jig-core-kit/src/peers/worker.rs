@@ -10,7 +10,6 @@ impl Peers {
                     worker: u32::try_from(
                         self.workers
                             .iter()
-                            .filter(|worker| worker.channel != 0)
                             .position(|worker| worker.channel == channel)
                             .expect("configured peer worker"),
                     )

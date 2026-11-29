@@ -238,7 +238,12 @@ impl Core {
         let channel = match proof.placement {
             Some(channel) => channel,
             None => match proof.host {
-                fleet::HostKind::Engine => skein_lib::Token::new(0),
+                fleet::HostKind::Engine => {
+                    let Some(number) = self.own_worker else { return false };
+                    let Some(position) = number.checked_sub(1) else { return false };
+                    let Some(channel) = self.fleet.worker_channel(position) else { return false };
+                    channel
+                }
                 fleet::HostKind::Worker => return false,
             },
         };

@@ -690,6 +690,7 @@ pub(crate) fn config(seed: u64) -> Config {
         seed,
         build: "test-build".into(),
         workers_in_process: false,
+        own_worker: None,
         hub_turns: 2,
         grants: Box::new([]),
         owners: Box::new([people::InitialOwner {

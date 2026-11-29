@@ -74,6 +74,8 @@ fn fixture_with_commits(commits: u32) -> (Domain, Env<Limits>) {
             name: Box::from(&b"fake"[..]),
         }]),
     };
+    config.core.own_worker = Some(1);
+    config.core.defaults.workers[0].digest = None;
     config.core.defaults.charters[0].hosts = jig_domain_fleet::Kinds::Engine;
     (
         Domain::new(config, &limits).expect("fixture core configuration"),

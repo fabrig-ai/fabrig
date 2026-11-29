@@ -93,6 +93,14 @@ impl Channel {
         }
     }
 
+    /// Worker to name in an answer or job refusal; the engine's host is anonymous there.
+    pub(crate) fn external_worker(&self) -> Option<u32> {
+        match self.kind {
+            HostKind::Engine => None,
+            HostKind::Worker => self.worker,
+        }
+    }
+
     pub(crate) fn paused(&self) -> bool {
         match self.pause() {
             jig_domain_link::PauseState::Taking => false,
@@ -161,27 +169,6 @@ pub(crate) fn cache(channel: &mut Channel, limits: &Limits, workstream: u64) {
     assert!(room.is_ok(), "room was made above");
 }
 
-fn admit_worker(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    channel: Token,
-    worker: u32,
-    hello: &Hello,
-    out: &mut Queue<Request>,
-) -> bool {
-    let mut occupied = false;
-    for (_, id) in &domain.tokens {
-        if let Some(host) = domain.channels.get(*id) {
-            occupied |= host.worker == Some(worker);
-        }
-    }
-    if domain.worker_names.worker(worker).is_none() || occupied {
-        refuse(domain, env, channel, hello, crate::HelloRefusal::Position { worker }, None, out);
-        return false;
-    }
-    true
-}
-
 #[derive(Hash, Debug)]
 pub(crate) struct HeldHello {
     channel: Token,
@@ -218,20 +205,15 @@ pub(crate) fn hello(
         return;
     }
     let limits = &env.limits;
-    let engine = channel == Token::new(0);
-    let reserved = match domain.engine_hello {
-        crate::domain::EngineHello::Expected => false,
-        crate::domain::EngineHello::Heard | crate::domain::EngineHello::Admitted => true,
-    };
-    if engine && reserved {
-        refuse(domain, env, channel, &hello, crate::HelloRefusal::ReservedChannel, None, out);
+    if domain.tokens.contains_key(&channel) {
+        domain.facts.push(Fact::Dropped);
         return;
     }
-    if engine {
-        domain.engine_hello = crate::domain::EngineHello::Heard;
-    }
-    if !engine && domain.tokens.contains_key(&channel) {
-        domain.facts.push(Fact::Dropped);
+    let kind = domain.host_kind(worker);
+    let engine = kind == HostKind::Engine;
+    let link = (channel, kind);
+    if engine && limits.engine_slots == 0 {
+        refuse(domain, env, link, &hello, crate::HelloRefusal::Position { worker }, None, out);
         return;
     }
     let mut previous = None;
@@ -239,7 +221,7 @@ pub(crate) fn hello(
         if let Some(kind) = previous
             && kind >= bound.kind
         {
-            refuse(domain, env, channel, &hello, crate::HelloRefusal::JobKinds, None, out);
+            refuse(domain, env, link, &hello, crate::HelloRefusal::JobKinds, None, out);
             return;
         }
         previous = Some(bound.kind);
@@ -253,28 +235,14 @@ pub(crate) fn hello(
         out.push(Request::Refuse { channel, hello: None });
         return;
     }
-    let kind = if engine { HostKind::Engine } else { HostKind::Worker };
     if let Some(why) = crate::needs::shortfall(&domain.needs, &hello.bounds, kind) {
         let figures = crate::figures(&domain.needs, &hello.bounds, kind, why);
-        refuse(domain, env, channel, &hello, crate::HelloRefusal::Agent { why }, figures, out);
+        refuse(domain, env, link, &hello, crate::HelloRefusal::Agent { why }, figures, out);
         return;
     }
-    if engine {
-        if let Some(&id) = domain.tokens.get(&channel) {
-            let host = domain.channels.get_mut(id).expect("engine slots reserved");
-            // Drop the construction bits before allocating their replacement.
-            host.eligible = Box::new([]);
-            host.eligible = crate::needs::eligibility(&domain.needs, &hello.bounds.endpoints);
-            host.evidence = crate::needs::evidence(&hello.bounds);
-            host.program_endpoints = hello.bounds.program_endpoints;
-            host.jobs = hello.jobs;
-            domain.engine_hello = crate::domain::EngineHello::Admitted;
-            domain.standing_engine = None;
-            domain.placing = true;
-        }
-        return;
-    }
-    if !admit_worker(domain, env, channel, worker, &hello, out) {
+    let places = domain.worker_names.places(worker);
+    if places.is_none() || domain.worker_channel(worker).is_some() {
+        refuse(domain, env, link, &hello, crate::HelloRefusal::Position { worker }, None, out);
         return;
     }
     let too_long = hello.stop_bound >= limits.grace;
@@ -284,24 +252,30 @@ pub(crate) fn hello(
         } else {
             crate::HelloRefusal::Workers { limit: limits.workers }
         };
-        refuse(domain, env, channel, &hello, why, None, out);
+        refuse(domain, env, link, &hello, why, None, out);
         return;
     }
     let _previous = domain.worker_links.insert(worker, (true, env.wall)).expect("configured worker link bound");
-    let places = domain.worker_names.places(worker).expect("admitted worker setting");
+    let places = places.expect("admitted worker setting");
     let Hello { slots, workstreams, hosting, stop_bound: _, bounds, jobs, fresh, reads_usage } = hello;
     let position = worker;
+    let cap = if engine { limits.engine_slots.min(limits.slots) } else { limits.slots };
+    let sources = if engine {
+        crate::sources::Sources::new(Box::new([]), 0, false)
+    } else {
+        crate::sources::Sources::new(domain.program_sources.clone(), limits.program_sources, true)
+    };
     let mut worker = Channel {
         jobs,
         evidence: crate::needs::evidence(&bounds),
         program_endpoints: bounds.program_endpoints,
         worker: Some(worker),
-        sources: crate::sources::Sources::new(domain.program_sources.clone(), limits.program_sources, true),
+        sources,
         reads_usage,
         eligible: crate::needs::eligibility(&domain.needs, &bounds.endpoints),
-        kind: HostKind::Worker,
+        kind,
         token: channel,
-        slots: slots.min(places).min(limits.slots),
+        slots: slots.min(places).min(cap),
         draining: false,
         shutting_down: false,
         pause_mode: jig_domain_link::PauseMode::Resume,
@@ -321,7 +295,30 @@ pub(crate) fn hello(
     };
     let named = domain.tokens.insert(channel, id);
     assert!(named == Ok(None), "a channel is named once, with room for every worker");
-    domain.standing_worker = None;
+    match kind {
+        HostKind::Engine => domain.standing_engine = None,
+        HostKind::Worker => domain.standing_worker = None,
+    }
+    let listed = list_hosting(domain, env, id, channel, hosting, out);
+    if fresh {
+        attempt::restarted(domain, position, out);
+    }
+    if !engine {
+        out.push(Request::Sources { channel, sources: domain.program_sources.clone() });
+    }
+    domain.facts.push(Fact::Hello { listed });
+    domain.placing = true;
+}
+
+fn list_hosting(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    id: Id<Channel>,
+    channel: Token,
+    hosting: Box<[Hosting]>,
+    out: &mut Queue<Request>,
+) -> u32 {
+    let limits = &env.limits;
     let most = limits.slots.saturating_mul(2);
     let mut listed: u32 = 0;
     for Hosting { run, attempt, phase } in hosting {
@@ -344,18 +341,13 @@ pub(crate) fn hello(
         }
         listed = listed.saturating_add(1);
     }
-    if fresh {
-        attempt::restarted(domain, position, out);
-    }
-    out.push(Request::Sources { channel, sources: domain.program_sources.clone() });
-    domain.facts.push(Fact::Hello { listed });
-    domain.placing = true;
+    listed
 }
 
 fn refuse(
     domain: &mut Domain,
     env: &Env<Limits>,
-    channel: Token,
+    (channel, kind): (Token, HostKind),
     hello: &Hello,
     why: crate::HelloRefusal,
     figures: Option<crate::Figures>,
@@ -363,6 +355,7 @@ fn refuse(
 ) {
     crate::history::refused(
         domain,
+        kind,
         crate::HelloRefusalRecord {
             channel,
             at: env.wall,
@@ -385,9 +378,6 @@ pub(crate) fn lost(domain: &mut Domain, env: &Env<Limits>, channel: Token, out: 
             domain.held_hellos.push(held);
         }
     }
-    if channel == Token::new(0) {
-        return;
-    }
     let Some(id) = domain.tokens.remove(&channel) else {
         return;
     };
@@ -396,6 +386,7 @@ pub(crate) fn lost(domain: &mut Domain, env: &Env<Limits>, channel: Token, out: 
     let entry = domain.channels.get_mut(id).expect("a named channel is in contact");
     crate::sources::lost(&mut entry.sources, channel, out);
     let worker = entry.worker;
+    let kind = entry.kind;
     if let Some(position) = worker {
         let _previous = domain.worker_links.insert(position, (false, env.wall)).expect("configured worker link bound");
     }
@@ -407,7 +398,7 @@ pub(crate) fn lost(domain: &mut Domain, env: &Env<Limits>, channel: Token, out: 
         attempt::adrift(domain, attempt, channel, worker, until);
     }
     domain.channels.retire(id);
-    crate::history::lost(domain, crate::history::LostHost { worker, channel, slots, draining, until });
+    crate::history::lost(domain, crate::history::LostHost { worker, channel, kind, slots, draining, until });
     domain.facts.push(Fact::Lost { adrift: hosts.len() });
 }
 
@@ -552,15 +543,8 @@ pub fn job_short(declared: &[jig_domain_link::JobBound], job: jig_domain_link::J
     Some(JobShortfall { why: JobShort::Kind, figures: None })
 }
 
-fn takes_jobs(domain: &Domain, channel: &Channel) -> bool {
-    let admitted = match channel.kind {
-        HostKind::Worker => true,
-        HostKind::Engine => match domain.engine_hello {
-            crate::domain::EngineHello::Admitted => true,
-            crate::domain::EngineHello::Expected | crate::domain::EngineHello::Heard => false,
-        },
-    };
-    admitted && !(channel.draining || channel.shutting_down || channel.paused() || channel.mismatched)
+fn takes_jobs(channel: &Channel) -> bool {
+    !(channel.draining || channel.shutting_down || channel.paused() || channel.mismatched)
 }
 
 pub(crate) fn job_refusal(domain: &Domain, run: Token, job: jig_domain_link::JobBound) -> Option<JobRefusal> {
@@ -568,12 +552,12 @@ pub(crate) fn job_refusal(domain: &Domain, run: Token, job: jig_domain_link::Job
     let mut earliest = u64::MAX;
     for (_, &id) in &domain.tokens {
         let channel = domain.channels.get(id).expect("connected channel");
-        if !takes_jobs(domain, channel) {
+        if !takes_jobs(channel) {
             continue;
         }
         let short =
             if channel.untranslated.as_slice().contains(&run) { None } else { Some(job_short(&channel.jobs, job)?) };
-        let (order, worker) = match channel.worker {
+        let (order, worker) = match channel.external_worker() {
             Some(position) => (u64::from(position), Some(position.checked_add(1).expect("worker setting number"))),
             None => (u64::MAX, None),
         };
@@ -597,7 +581,7 @@ pub(crate) fn choose_job(
         let channel = domain.channels.get(id).expect("connected channel");
         let free = channel.slots.saturating_sub(channel.hosts.len());
         if free == 0
-            || !takes_jobs(domain, channel)
+            || !takes_jobs(channel)
             || channel.untranslated.as_slice().contains(&run)
             || job_short(&channel.jobs, job).is_some()
         {

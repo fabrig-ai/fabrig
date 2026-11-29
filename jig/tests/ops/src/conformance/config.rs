@@ -116,6 +116,8 @@ pub fn root_for(seed: u64, environment_chat: bool) -> (Config, Limits) {
             name: Box::from(&b"fake"[..]),
         }]),
     };
+    config.core.own_worker = Some(1);
+    config.core.defaults.workers[0].digest = None;
     limits.observability.answer_bytes = 2048;
     limits.infrastructure.tasks = 8;
     limits.infrastructure.procedures = 8;

@@ -166,6 +166,7 @@ pub struct Core {
     pub fill: u64,
     pub census: Option<Box<documents::StoreCensus>>,
     pub(crate) workers_in_process: bool,
+    pub(crate) own_worker: Option<u32>,
     pub(crate) stopping: bool,
     pub(crate) settling: bool,
     pub(crate) restart_said: bool,
@@ -439,6 +440,7 @@ impl Core {
             person_answers: false,
             build: config.build,
             workers_in_process: config.workers_in_process,
+            own_worker: config.own_worker,
             stopping: false,
             settling: false,
             restart_said: false,
@@ -558,7 +560,8 @@ impl Core {
                 config.grants,
             ),
             fleet: {
-                let mut fleet = fleet::Domain::new(&limits.fleet, limits.settings.versions, fleet_needs);
+                let mut fleet =
+                    fleet::Domain::new(&limits.fleet, limits.settings.versions, fleet_needs, config.own_worker);
                 fleet.configure_workers(worker_names);
                 fleet
             },

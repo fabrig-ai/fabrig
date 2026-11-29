@@ -70,7 +70,11 @@ pub(in crate::tests) fn host_with_endpoints(
         &mut core.fleet,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.fleet },
         fleet::Event::Hello {
-            worker: u32::from(channel == SECOND).min(limits.fleet.workers.saturating_sub(1)),
+            worker: if channel == fixtures::ENGINE {
+                fixtures::OWN_POSITION
+            } else {
+                u32::from(channel == SECOND).min(limits.fleet.workers.saturating_sub(1))
+            },
             channel,
             hello: Hello {
                 fresh: false,
@@ -85,12 +89,14 @@ pub(in crate::tests) fn host_with_endpoints(
         },
         &mut out,
     );
-    fleet::step(
-        &mut core.fleet,
-        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.fleet },
-        fleet::Event::Logins { channel, logins },
-        &mut out,
-    );
+    if channel != fixtures::ENGINE {
+        fleet::step(
+            &mut core.fleet,
+            &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.fleet },
+            fleet::Event::Logins { channel, logins },
+            &mut out,
+        );
+    }
 }
 fn ready(none: bool) -> (Core, Limits) {
     let (base, mut limits) = core();
@@ -1119,7 +1125,7 @@ fn a_task_document_distinguishes_an_application_credential_wait() {
 fn a_progress_count_leaves_due_task_watches_unmarked() {
     let (mut core, mut limits) = ready(false);
     limits.fleet.engine_slots = 1;
-    core.fleet = fixtures::restored_fleet(&limits, fixtures::needs());
+    core.fleet = fixtures::connected_own_worker(&limits);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.fleet };
     let mut out = Queue::uncapped();
     fleet::step(
@@ -1143,7 +1149,7 @@ fn a_progress_count_leaves_due_task_watches_unmarked() {
         &mut core.fleet,
         &env,
         fleet::Event::Observe {
-            channel: Token::new(0),
+            channel: fixtures::ENGINE,
             run: Token::new(2),
             attempt: Token::new(7),
             report: fleet::Report::Started,
@@ -1160,7 +1166,7 @@ fn a_progress_count_leaves_due_task_watches_unmarked() {
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::from_nanos(1), limits },
         Event::Fleet(fleet::Event::Observe {
-            channel: Token::new(0),
+            channel: fixtures::ENGINE,
             run: Token::new(2),
             attempt: Token::new(7),
             report: fleet::Report::Count { kind: CountKind::TextArrived, elapsed: Duration::ZERO, count: 1 },
@@ -1190,7 +1196,7 @@ pub(in crate::tests) fn placement_fleet(core: &Core, limits: &Limits) -> fleet::
     config.defaults.charters[0].hosts = core.charter(1).unwrap().hosts;
     config.defaults.charters[0].policy = core.charter(1).unwrap().policy.clone();
     config.defaults.charters[0].policy.alternatives = core.settings.models[1..].into();
-    let mut fleet = fixtures::restored_fleet(limits, fleet_needs::configured(&config, limits));
+    let mut fleet = fixtures::restored_fleet_for(limits, fleet_needs::configured(&config, limits), core.own_worker);
     fleet.configure_workers(crate::limits::problems(&config.defaults.workers, limits).unwrap());
     fleet
 }
@@ -1430,8 +1436,9 @@ fn the_engine_never_takes_a_program_source() {
     core.current.test_charter_mut(1).hosts = fleet::Kinds::Engine;
     let mut limits = limits;
     limits.fleet.engine_slots = 1;
+    core.own_worker = Some(fixtures::OWN_POSITION + 1);
     core.fleet = placement_fleet(&core, &limits);
-    host(&mut core, &limits, Token::new(0), &[b"scripted"]);
+    host(&mut core, &limits, fixtures::ENGINE, &[b"scripted"]);
     assert_eq!(
         core.run_choice(TASK),
         Err(RunWait::Account { account: Some(0), source: Some(PERSONAL_SOURCE), why: accounts::WaitWhy::Host })
@@ -1592,9 +1599,14 @@ fn due_and_preparing_documents_refine_only_the_host_wait_from_an_actual_refused_
         let mut configuration = config(41);
         configuration.defaults.charters[0].hosts = fleet::Kinds::Both;
         let needs = fleet_needs::configured(&configuration, &limits);
-        core.fleet = fixtures::restored_fleet(&limits, needs.clone());
+        let own_worker = Some(fixtures::OWN_POSITION + 1);
+        core.fleet = fixtures::restored_fleet_for(&limits, needs.clone(), own_worker);
+        core.fleet.configure_workers(crate::limits::problems(&configuration.defaults.workers, &limits).unwrap());
         assert_eq!(document_wait(&core, &limits), Some(TaskRunWait::Host));
-        let channel = if kind == fleet::HostKind::Engine { Token::new(0) } else { FIRST };
+        let (worker, channel) = match kind {
+            fleet::HostKind::Engine => (fixtures::OWN_POSITION, fixtures::ENGINE),
+            fleet::HostKind::Worker => (0, FIRST),
+        };
         let at = Wall::from_nanos(1234);
         let mut bounds = fixtures::bounds();
         bounds.turns = 0;
@@ -1604,7 +1616,7 @@ fn due_and_preparing_documents_refine_only_the_host_wait_from_an_actual_refused_
             at,
             fleet::Event::Hello {
                 channel,
-                worker: 0,
+                worker,
                 hello: Hello {
                     fresh: false,
                     reads_usage: true,
@@ -1637,7 +1649,8 @@ fn due_and_preparing_documents_refine_only_the_host_wait_from_an_actual_refused_
         send_task(&mut core, &limits, tasks::Event::Hold { task: TASK, why: tasks::Hold::Uncertain { entry: 1 } });
         assert_eq!(document_wait(&core, &limits), None);
         // A new fleet has no durable refusal; observing it again reconstructs the explanation.
-        core.fleet = fixtures::restored_fleet(&limits, needs);
+        core.fleet = fixtures::restored_fleet_for(&limits, needs, own_worker);
+        core.fleet.configure_workers(crate::limits::problems(&configuration.defaults.workers, &limits).unwrap());
         let mut row = core.tasks.task(TASK).unwrap().clone();
         row.phase = tasks::Phase::Active(tasks::Active::Due);
         assert_eq!(task_from_row(&core, &limits, 1, &row, Wall::EPOCH).unwrap().run_wait, Some(TaskRunWait::Host));
@@ -1647,7 +1660,7 @@ fn due_and_preparing_documents_refine_only_the_host_wait_from_an_actual_refused_
             at,
             fleet::Event::Hello {
                 channel,
-                worker: 0,
+                worker,
                 hello: Hello {
                     fresh: false,
                     reads_usage: true,

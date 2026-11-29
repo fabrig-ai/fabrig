@@ -43,8 +43,16 @@ impl Measured {
     }
 
     fn with_needs(limits: Limits, needs: impl FnOnce() -> jig_domain_fleet::Needs) -> Measured {
+        Self::for_worker(limits, needs, None)
+    }
+
+    fn for_worker(
+        limits: Limits,
+        needs: impl FnOnce() -> jig_domain_fleet::Needs,
+        own_worker: Option<u32>,
+    ) -> Measured {
         let meter = Meter::new();
-        let domain = jig_fleet_world::fixtures::domain(&limits, needs());
+        let domain = jig_fleet_world::fixtures::domain_for(&limits, needs(), own_worker);
         let out = Queue::uncapped();
         Measured { domain, env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, out, meter, names: 0 }
     }
@@ -263,7 +271,6 @@ fn a_full_fleet_refuses_new_work_and_drains() {
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "one measured lifecycle keeps adoption, relay and teardown in order")]
 fn every_entry_point_preserves_its_lifecycle() {
     let mut fleet = Measured::new(LIMITS);
     // Hellos: a worker with strays and answers it holds, before the parent
@@ -358,11 +365,11 @@ fn every_entry_point_preserves_its_lifecycle() {
     fleet.at(30);
     fleet.settle();
     assert_eq!((fleet.domain.attempts(), fleet.domain.calls()), (0, 0));
-    fleet.hello(Token::new(0), Vec::new());
     for number in 10..=10 + LIMITS.history {
         fleet.hello(channel(number), Vec::new());
+        // Another link at the same position churns the refusal history.
+        fleet.hello(channel(number + LIMITS.configured_workers), Vec::new());
         fleet.step(Event::Lost { channel: channel(number) });
-        fleet.hello(Token::new(0), Vec::new());
     }
     assert!(fleet.domain.host_history_lost() > 0);
     assert!(fleet.domain.hello_history_lost() > 0);
@@ -418,13 +425,14 @@ fn held_turns_refuse_overflow_and_release_after_adoption() {
 #[test]
 fn two_standing_refusals_with_no_history_retain_no_additional_heap() {
     let limits = Limits { needs_bytes: 4096, engine_slots: 1, history: 0, ..LIMITS };
-    let mut world = Measured::with_needs(limits, || jig_domain_fleet::Needs {
-        message_bytes: 10,
-        ..jig_fleet_world::fixtures::model_needs()
-    });
+    let mut world = Measured::for_worker(
+        limits,
+        || jig_domain_fleet::Needs { message_bytes: 10, ..jig_fleet_world::fixtures::model_needs() },
+        Some(8),
+    );
     let hello = |channel, bounds| Event::Hello {
         channel,
-        worker: 0,
+        worker: if channel == Token::new(7) { 7 } else { 0 },
         hello: Hello {
             fresh: false,
             reads_usage: true,
@@ -442,7 +450,7 @@ fn two_standing_refusals_with_no_history_retain_no_additional_heap() {
         Bounds { program_endpoints: Box::new([0, 0]), ..jig_fleet_world::fixtures::bounds() },
     ));
     let before = world.meter.held();
-    for channel in [Token::new(0), Token::new(1), Token::new(2)] {
+    for channel in [Token::new(7), Token::new(1), Token::new(2)] {
         world.step(hello(channel, Bounds { message_bytes: 9, ..jig_fleet_world::fixtures::bounds() }));
     }
     assert_eq!(world.meter.held(), before, "standing refusals retain no heap beyond the warmed queues");
@@ -455,10 +463,10 @@ fn two_standing_refusals_with_no_history_retain_no_additional_heap() {
 fn full_endpoint_metadata_including_engine_fits_its_accounted_channels() {
     let mut limits = LIMITS;
     limits.engine_slots = 1;
-    let mut world = Measured::new(limits);
-    world.hello(Token::new(0), Vec::new());
-    for worker in 1..=limits.workers {
+    let mut world = Measured::for_worker(limits, jig_fleet_world::fixtures::needs, Some(8));
+    world.hello(Token::new(7), Vec::new());
+    for worker in 1..limits.workers {
         world.hello(Token::new(u64::from(worker)), Vec::new());
     }
-    assert_eq!(world.domain.program_endpoint(Token::new(0), 0), Some(true));
+    assert_eq!(world.domain.program_endpoint(Token::new(7), 0), Some(true));
 }

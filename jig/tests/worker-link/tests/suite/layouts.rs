@@ -725,7 +725,7 @@ fn retry_on_another_channel(channel: Token, up: host::LinkUp, hello: &link::Hell
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let needs =
         fleet::Needs { charters: Box::new([]), spend: 0, message_bytes: 0, start_messages: 0, unacknowledged: 0 };
-    let mut fleet = fleet::Domain::new(&limits, 0, needs.clone());
+    let mut fleet = fleet::Domain::new(&limits, 0, needs.clone(), None);
     let names = [
         link::Member { number: 1, name: b"first".as_slice().into(), places: 1, withdrawn: false },
         link::Member { number: 2, name: b"second".as_slice().into(), places: 1, withdrawn: false },

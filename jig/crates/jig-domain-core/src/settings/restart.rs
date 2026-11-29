@@ -280,7 +280,7 @@ impl Core {
         if self.refuse_numbers() || self.refuse_taken() {
             return false;
         }
-        if let Err(failure) = super::workers::check_defaults(&self.current, self.workers_in_process) {
+        if let Err(failure) = super::workers::check_defaults(&self.current, self.workers_in_process, self.own_worker) {
             let _request = self.refuse_settings(failure);
             return false;
         }

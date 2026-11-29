@@ -98,7 +98,16 @@ pub fn model_bounds(names: &[&[u8]]) -> Bounds {
 /// Fixed configured membership for the fleet worlds, independent of live channels.
 #[must_use]
 pub fn domain(limits: &jig_domain_fleet::Limits, needs: jig_domain_fleet::Needs) -> jig_domain_fleet::Domain {
-    let mut domain = restored_fleet(limits, needs);
+    domain_for(limits, needs, None)
+}
+
+#[must_use]
+pub fn domain_for(
+    limits: &jig_domain_fleet::Limits,
+    needs: jig_domain_fleet::Needs,
+    own_worker: Option<u32>,
+) -> jig_domain_fleet::Domain {
+    let mut domain = restore_fleet(limits, needs, own_worker);
     let names = (0..limits.configured_workers)
         .map(|index| jig_domain_link::Member {
             number: index + 1,
@@ -116,7 +125,15 @@ pub fn domain(limits: &jig_domain_fleet::Limits, needs: jig_domain_fleet::Needs)
 /// A runtime fleet fixture has heard its start's restored needs.
 #[must_use]
 pub fn restored_fleet(limits: &jig_domain_fleet::Limits, needs: jig_domain_fleet::Needs) -> jig_domain_fleet::Domain {
-    let mut domain = jig_domain_fleet::Domain::new(limits, 0, needs.clone());
+    restore_fleet(limits, needs, None)
+}
+
+fn restore_fleet(
+    limits: &jig_domain_fleet::Limits,
+    needs: jig_domain_fleet::Needs,
+    own_worker: Option<u32>,
+) -> jig_domain_fleet::Domain {
+    let mut domain = jig_domain_fleet::Domain::new(limits, 0, needs.clone(), own_worker);
     let mut out = skein_lib::Queue::uncapped();
     jig_domain_fleet::step(
         &mut domain,

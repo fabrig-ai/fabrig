@@ -110,9 +110,10 @@ impl Domain {
         let turn_rng = skein_lib::Rng::new(config.core.seed ^ 0x5455_524E_4255_5359);
         let mut core_config = config.core;
         core_config.hub_turns = limits.host.turns;
+        let own_worker = core_config.own_worker;
         let declarations = crate::translate::declarations(config.backend, limits);
         let mut engine = Engine::new(core_config, &declarations, &limits.core)?;
-        check_engine_hello(&mut engine.core_mut().fleet, &limits.core.fleet, config.agent_bounds, limits.host.slots);
+        check_engine_hello(&mut engine.core_mut().fleet, &limits.core.fleet, own_worker, config.agent_bounds);
         assert!(
             limits.core.tasks.inbox_messages
                 <= observability::message_capacity(&limits.observability).expect("watch news bound"),
@@ -419,19 +420,29 @@ pub(crate) fn now(domain: &mut Domain, value: Output) {
     domain.journal.now(value).expect("bounded door drained by each domain iteration");
 }
 
-fn check_engine_hello(domain: &mut fleet::Domain, limits: &fleet::Limits, agent_bounds: Bounds, slots: u32) {
+fn check_engine_hello(
+    domain: &mut fleet::Domain,
+    limits: &fleet::Limits,
+    own_worker: Option<u32>,
+    agent_bounds: Bounds,
+) {
+    let Some(number) = own_worker else { return };
+    let Some(worker) = number.checked_sub(1) else { return };
+    if limits.engine_slots == 0 {
+        return;
+    }
     let mut out = Queue::uncapped();
     fleet::step(
         domain,
         &Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: *limits },
         fleet::Event::Hello {
-            worker: 0,
+            worker,
             channel: Token::new(0),
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
                 jobs: Box::default(),
-                slots,
+                slots: limits.engine_slots,
                 stop_bound: skein_lib::Duration::ZERO,
                 workstreams: Box::new([]),
                 hosting: Box::new([]),

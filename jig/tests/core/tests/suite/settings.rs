@@ -1889,7 +1889,9 @@ fn a_goal_on_an_older_revision_runs_where_its_version_allows() {
     limits.core.tasks.inbox_bytes += limits.core.tasks.message_bytes;
     config.core.defaults.charters[0].hosts = fleet::Kinds::Engine;
     config.core.defaults.rules.maximum_run_spend = 20;
+    peers::own_worker(&mut config, 2);
     limits.core.fleet.engine_slots = 1;
+    limits.core.fleet.workers = 2;
     peers::journal(&mut limits);
     let mut world = World::new(Setup {
         configuration: Some(config),
@@ -1901,8 +1903,8 @@ fn a_goal_on_an_older_revision_runs_where_its_version_allows() {
     let signed = sign_in(&mut world);
     world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
     world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(0),
+        worker: 1,
+        channel: Token::new(peers::ENGINE_CHANNEL),
         hello: Hello {
             fresh: false,
             reads_usage: true,
@@ -1939,7 +1941,7 @@ fn a_goal_on_an_older_revision_runs_where_its_version_allows() {
     assert_eq!(next.task, goal);
     assert_eq!(
         next.run.placement,
-        fleet::PlacementConstraint { channel: Token::new(0), kind: fleet::HostKind::Engine }
+        fleet::PlacementConstraint { channel: Token::new(peers::ENGINE_CHANNEL), kind: fleet::HostKind::Engine }
     );
     assert_eq!(fixtures::live_row(&world, goal).settings.run, Some(1));
     fixtures::finish_chat(&mut world, 0, b"Done");
@@ -2801,14 +2803,15 @@ fn stored_workers_past_a_lowered_bound_refuse_start_with_the_number() {
 
 #[test]
 fn worker_start_checks_a_digestless_default_and_refuses_its_removal() {
-    for in_process in [true, false] {
+    for (in_process, own_worker) in [(true, None), (false, None), (false, Some(1))] {
         let mut world = start(64);
         seed_restart_accounts(&mut world);
         let mut config = configuration().0;
         config.core.workers_in_process = in_process;
+        config.core.own_worker = own_worker;
         config.core.defaults.workers = Box::new([settings::WorkerSetting { digest: None, ..worker_value(1) }]);
         world.restart_with(config);
-        if in_process {
+        if in_process || own_worker.is_some() {
             assert!(world.domain.ready());
             let signed = sign_in(&mut world);
             assert_eq!(

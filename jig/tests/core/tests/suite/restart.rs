@@ -153,7 +153,7 @@ fn an_engine_claim_is_settled_at_once_instead_of_waiting_for_a_worker() {
         let mut record = record;
         if let root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof))) = &mut record {
             proof.host = fleet::HostKind::Engine;
-            proof.placement = Some(Token::new(0));
+            proof.placement = Some(Token::new(jig_core_world::peers::ENGINE_CHANNEL));
             seeded.push(record);
         }
     }
@@ -731,7 +731,9 @@ fn a_restart_restores_unread_results_and_chat_totals() {
 fn both_kinds_engine_fixture(seed: u64) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = jig_core_world::world::fixture(seed, false);
     config.core.defaults.charters[0].hosts = fleet::Kinds::Both;
+    jig_core_world::peers::own_worker(&mut config, 2);
     limits.core.fleet.engine_slots = 2;
+    limits.core.fleet.workers = 2;
     limits.core.fleet.slots = 1;
     (config, limits)
 }
@@ -744,7 +746,7 @@ fn a_restart_settles_an_engine_claim_of_a_both_kinds_charter_at_once() {
     let task = assignment.task;
     let attempt = assignment.attempt;
     world.send(root::Event::Turn {
-        channel: Token::new(0),
+        channel: Token::new(jig_core_world::peers::ENGINE_CHANNEL),
         task,
         attempt,
         turn: 1,

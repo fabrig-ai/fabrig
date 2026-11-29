@@ -1596,11 +1596,14 @@ fn worker_settings_check_shape_count_identity_and_digest() {
         check(&current, &[Item { setting: Setting::Worker(1), edit: Edit::Removed }]),
         Err(Failure { setting: Setting::Worker(1), fault: Fault::Shape, detail: None })
     );
-    assert_eq!(workers::check_defaults(&current, true), Ok(()));
-    assert_eq!(
-        workers::check_defaults(&current, false),
-        Err(Failure { setting: Setting::Worker(1), fault: Fault::Shape, detail: None })
-    );
+    assert_eq!(workers::check_defaults(&current, true, None), Ok(()));
+    assert_eq!(workers::check_defaults(&current, false, Some(1)), Ok(()));
+    for own_worker in [None, Some(2)] {
+        assert_eq!(
+            workers::check_defaults(&current, false, own_worker),
+            Err(Failure { setting: Setting::Worker(1), fault: Fault::Shape, detail: None })
+        );
+    }
 }
 
 fn decide_worker(

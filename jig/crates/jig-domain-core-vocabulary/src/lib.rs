@@ -122,6 +122,8 @@ pub struct Config {
     pub seed: u64,
     /// Workers share this engine's process and cannot outlive it.
     pub workers_in_process: bool,
+    /// The engine's own worker number; none when it runs no agents.
+    pub own_worker: Option<u32>,
     /// Normal retained turns per attempt in the deployment's hub.
     pub hub_turns: u32,
     /// Initial authenticated owners.

@@ -94,6 +94,8 @@ impl State {
                 }
                 script.push(workers::Script::Finish { report: Box::new([]) });
                 let mut worker = workers::Worker::new(0, 1, vec![script.into_boxed_slice()]);
+                // The root's hub has said hello. This script stands in for its agent only.
+                assert!(matches!(worker.tick(Time::ZERO).as_slice(), [workers::Up::Hello { .. }]));
                 worker.assign(assignment);
                 self.workers.insert(owner, worker);
                 self.turns.insert(owner, 0);
@@ -339,6 +341,8 @@ impl ScenarioApplication for Ops {
             Config::new(seed, if scenario == Scenario::ShrinkingPool { Story::Environment } else { Story::Night });
         config.scenario = Some(scenario);
         config.limits.core.fleet.engine_slots = 4;
+        config.limits.core.fleet.slots = 4;
+        std::rc::Rc::make_mut(&mut config.configuration).core.defaults.workers[0].places = 4;
         config.limits.host.slots = 4;
         config.limits.infrastructure.retry_after_seconds = 1;
         Some(config)
