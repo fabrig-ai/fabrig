@@ -22,6 +22,8 @@ use std::thread;
 /// How many names a new scratch directory tries before it gives up.
 const TRIES: u32 = 1000;
 
+const PRIVATE_MODE: u32 = 0o700;
+
 /// A directory of its own, removed when dropped.
 #[derive(Debug)]
 pub struct Scratch {
@@ -34,10 +36,10 @@ impl Scratch {
     /// the owner's alone (0700). Its path is canonical, no link on its way:
     /// the shell's startup reads refuse links there (runtime/readiness.md, 5),
     /// and macOS's temporary directory is under
-    /// `/var`, a link to `/private/var`. It is made `0o700` whatever the
-    /// process's umask, as a private root is (runtime/io/files.md, 11): a test
-    /// that hands it to a check refusing what others may read passes under
-    /// umask 022 as under 077.
+    /// `/var`, a link to `/private/var`. The directory is private at creation
+    /// and any owner permissions removed by the umask are restored before
+    /// returning, so tests of private roots (runtime/io/files.md, 11) can use
+    /// it regardless of the runner's umask.
     #[must_use]
     pub fn new(label: &str) -> Scratch {
         let base = std::env::temp_dir();
@@ -53,8 +55,19 @@ impl Scratch {
         let pid = std::process::id();
         for n in 0..TRIES {
             let path = base.join(format!("skein-{label}-{pid}-{n}"));
-            match fs::DirBuilder::new().mode(0o700).create(&path) {
-                Ok(()) => return Scratch { path },
+            // Keep group and other permissions off even before restoring any
+            // owner permissions the umask took away.
+            match fs::DirBuilder::new().mode(PRIVATE_MODE).create(&path) {
+                Ok(()) => {
+                    let scratch = Scratch { path };
+                    restore_owner_permissions(scratch.path()).unwrap_or_else(|error| {
+                        fail(&format!(
+                            "setting permissions on the scratch directory {}: {error}",
+                            scratch.path().display()
+                        ))
+                    });
+                    return scratch;
+                }
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
                 Err(error) => fail(&format!("a scratch directory beneath {}: {error}", base.display())),
             }
@@ -88,11 +101,19 @@ pub(crate) fn fail(what: &str) -> ! {
     panic!("{what}");
 }
 
+/// Restores any owner permissions masked off at creation.
+fn restore_owner_permissions(path: &Path) -> std::io::Result<()> {
+    if fs::metadata(path)?.permissions().mode() & PRIVATE_MODE != PRIVATE_MODE {
+        fs::set_permissions(path, fs::Permissions::from_mode(PRIVATE_MODE))?;
+    }
+    Ok(())
+}
+
 /// Gives `dir`, and every directory beneath it, its owner's read, write and
 /// search permissions, so that it can be emptied. Symbolic links are not
 /// followed: what they lead to is not the scratch directory's.
 fn reopen(dir: &Path) -> std::io::Result<()> {
-    fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
+    fs::set_permissions(dir, fs::Permissions::from_mode(PRIVATE_MODE))?;
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         if entry.file_type()?.is_dir() {
@@ -105,15 +126,18 @@ fn reopen(dir: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::Scratch;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
+
+    fn permission_bits(path: &Path) -> u32 {
+        fs::metadata(path).expect("fixture metadata").permissions().mode() & 0o777
+    }
 
     #[test]
     fn a_scratch_directory_is_the_owners_alone() {
-        use std::fs;
-        use std::os::unix::fs::PermissionsExt;
-
         let scratch = Scratch::new("private");
-        let metadata = fs::metadata(scratch.path()).expect("the scratch directory");
-        assert_eq!(metadata.permissions().mode() & 0o777, 0o700);
+        assert_eq!(permission_bits(scratch.path()), 0o700);
     }
 
     #[test]
@@ -136,15 +160,52 @@ mod tests {
     #[test]
     fn a_scratch_directory_has_no_link_on_its_way() {
         let scratch = Scratch::new("canonical");
-        assert_eq!(std::fs::canonicalize(scratch.path()).expect("the scratch directory"), scratch.path());
+        assert_eq!(fs::canonicalize(scratch.path()).expect("the scratch directory"), scratch.path());
+    }
+
+    const EXPECTED_FILE_MODE: &str = "SKEIN_SCRATCH_EXPECTED_FILE_MODE";
+    const CHECKED: &str = "checked scratch and control file modes";
+
+    #[test]
+    #[expect(clippy::disallowed_types, reason = "a child shell sets its own umask without changing the test runner's")]
+    fn a_scratch_directory_is_private_whatever_the_umask() {
+        let executable = std::env::current_exe().expect("test binary");
+        // Plain files start at 0666; these masks leave 0644 and 0000 respectively.
+        // The second mask also takes away all of the directory's owner bits.
+        for (umask, file_mode) in [("022", "644"), ("777", "000")] {
+            let output = std::process::Command::new("/bin/sh")
+                .args(["-c", "umask \"$1\" && shift && exec \"$0\" \"$@\""])
+                .arg(&executable)
+                .args([umask, "--exact", "tests::scratch_mode_in_child", "--nocapture"])
+                .env(EXPECTED_FILE_MODE, file_mode)
+                .output()
+                .expect("run scratch mode check in child");
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            assert!(
+                output.status.success() && stdout.contains(CHECKED),
+                "scratch mode check under umask {umask}: {}\n{stdout}{}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
     }
 
     #[test]
-    fn a_scratch_directory_is_private_whatever_the_umask() {
-        use std::os::unix::fs::PermissionsExt;
-
+    #[expect(clippy::disallowed_methods, reason = "the isolated test reads the parent's expected file mode")]
+    fn scratch_mode_in_child() {
+        let Ok(expected_file_mode) = std::env::var(EXPECTED_FILE_MODE) else {
+            return;
+        };
+        let expected_file_mode = u32::from_str_radix(&expected_file_mode, 8).expect("octal mode");
         let scratch = Scratch::new("private");
-        let mode = std::fs::metadata(scratch.path()).expect("the scratch directory").permissions().mode();
-        assert_eq!(mode & 0o777, 0o700, "{}", scratch.path().display());
+        let mode = permission_bits(scratch.path());
+        assert_eq!(mode, 0o700, "{} has mode {mode:04o}", scratch.path().display());
+        let control = scratch.path().join("control");
+        fs::write(&control, b"").expect("plain control file");
+        assert_eq!(permission_bits(&control), expected_file_mode, "control file reflects the child's umask");
+        #[expect(clippy::print_stdout, reason = "the parent checks this witness that the assertions ran")]
+        {
+            println!("{CHECKED}");
+        }
     }
 }
