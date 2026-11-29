@@ -165,7 +165,10 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   repository of its project, the one the ways document takes where none
   is named. No client's read carries it yet and no `ways` document holds
   one: the pages that draw it are `../../../draft/ways.execution.md`,
-  W14's.
+  W14's. A work's path whose branch lands into its parent's holds at
+  most 32 stops, three segments with their bars; every other path keeps
+  a client's path's 24 (`../../../client/forge/records.md`, 13), so a
+  client's read that carries a nested path settles its bound then.
 
 ## 3. Rules and stops on the path
 
