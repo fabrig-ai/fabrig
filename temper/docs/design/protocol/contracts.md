@@ -46,9 +46,12 @@ In `temper-engine-domain-ways` (`../domain/forge/change/branch-path.md`,
 
 - `Start` gains `Way(Box<WayStart>)`; `WayStart`'s members are the
   derivation's own.
-- `pub fn way_start(recipes: &Recipes) -> Option<WayStart>`, jig's
-  recipes as a work's root keeps them; `None` for a way that lands
-  nothing, and for recipes whose change texts don't read.
+- `pub fn way_start(recipes: &Recipes, start: &Name) -> Option<WayStart>`,
+  jig's recipes as a work's root keeps them and the name of its start
+  recipe, as jig's work record keeps it (`WorkRecord.start`) and
+  `Resolved.start` gives it: one owner, no parameter of temper's
+  repeating it; `None` for a way that lands nothing, for a start no
+  recipe has, and for recipes whose change texts don't read.
 - `Opens` gains `Recipe(Box<[u8]>)`, a recipe of the way by its name. A
   `ways` document's paths open none; the clients' panel encodes one as
   opening nothing.
@@ -60,7 +63,8 @@ In `temper-engine-domain`:
   work whose root is `root`, for the reader `party`, over `repository`,
   `OWNER/NAME`, of the work's project, or the one the ways document
   takes where `None`; `None` where the task holds no recipes or its way
-  has no path.
+  has no path. It reads the recipes and the start's name from jig's work
+  record on `root`.
 
 ## 3. The world's helpers
 
