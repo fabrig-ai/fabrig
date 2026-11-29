@@ -183,7 +183,9 @@ producing ─► opening ─► gating ─► ready ─► in its landing ─►
     amendment of a task that may name the other one (jig's
     `domain/tasks/changes.md`'s rule for dependencies). `with` is
     symmetric and transitive, and a change is ready to land only when
-    every change of its closure is.
+    every change of its closure is. A change's share, from its way,
+    says which units may land beside its own, and joins none
+    (`landing-share.md`, 2).
   - **A dependency across repositories** joins its two changes, unless
     the project's setting `dependencies_join` says such dependencies
     only order them. A dependency that only orders, and any dependency

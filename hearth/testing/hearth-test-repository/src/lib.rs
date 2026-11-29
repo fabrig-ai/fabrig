@@ -24,6 +24,15 @@ pub use resolution::*;
 pub mod reserved;
 pub use reserved::{MOTD_DIFF_TEXT, MOTD_KIND};
 
+#[cfg(test)]
+mod tests;
+
+/// The pinned test repository's directory in the running test's tree.
+#[must_use]
+pub fn directory() -> PathBuf {
+    skein_scratch::paths::tree().join("testing/hearth-test-repository/repository")
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct File {
     pub path: &'static str,

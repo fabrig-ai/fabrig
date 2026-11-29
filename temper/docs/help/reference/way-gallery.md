@@ -497,7 +497,40 @@ Kind: a way.
 
 Go straight into the landing branch, first in line, with decisions made now and told after, but still wait for CI.
 
-This build doesn't hold it: it needs a change's own place in its queue.
+### `.temper/ways/hotfix.toml`
+
+```
+format = 1
+headline = "A fix, fast: first in line, decided now, told after"
+start = "change"
+
+[tasks.change]
+executor = "change"
+into = "base"
+producer = "build"
+priority = 0
+gates = []
+landing = { ci = true, up_to_date = true }
+
+[tasks.build]
+executor = { agent = "implementer", model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }
+contract = "change"
+
+[reaches]
+wording = "decide"
+retry = "decide"
+tests = "decide"
+implementation = "decide"
+dependency = "decide"
+departure = "decide"
+findings = "decide"
+```
+
+Copy the way into the project's home repository and land the files.
+
+```
+temper ctl DIR way copy hotfix
+```
 
 ## night-batch
 
@@ -505,7 +538,47 @@ Kind: a way.
 
 Run small goals on a cheaper model at low priority, landing them in turns of up to four.
 
-This build doesn't hold it: it needs landings shared in turns.
+### `.temper/ways/night-batch.toml`
+
+```
+format = 1
+headline = "A batch of small goals, landing together in turns"
+start = "batch"
+
+[tasks.batch]
+executor = "gathering"
+gathers = "goal"
+
+[tasks.goal]
+executor = { agent = "goal", model = "claude-sonnet-5-5", effort = "medium" }
+contract = "report"
+holds = ["branch"]
+lands = "whole"
+into = "base"
+priority = 900
+deadline = 259200
+gates = []
+landing = { ci = true, up_to_date = true }
+share = { with = ["night-batch"], at_most = 4, combine = "squash" }
+delegates = { change = { at_most = 10 } }
+
+[tasks.change]
+executor = "change"
+into = "parent"
+producer = "build"
+gates = []
+landing = { ci = false, up_to_date = false }
+
+[tasks.build]
+executor = { agent = "implementer", model = "gpt-6.2-sol", effort = "medium" }
+contract = "change"
+```
+
+Copy the way into the project's home repository and land the files.
+
+```
+temper ctl DIR way copy night-batch
+```
 
 ## careful-newcomer
 

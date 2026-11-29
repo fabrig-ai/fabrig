@@ -50,7 +50,7 @@ CallPayload: ceilings encoded=1073746015 decoded=1073758384; at_most(3) encoded=
 CallRead: ceilings encoded=1073746014 decoded=1073758384; at_most(3) encoded=153 decoded=233
 Change: ceilings encoded=134895 decoded=142720; at_most(3) encoded=1018 decoded=555
 ChangeCi: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
-ChangeCold: ceilings encoded=3297216 decoded=3324120; at_most(3) encoded=1036 decoded=1839
+ChangeCold: ceilings encoded=3297846 decoded=3324920; at_most(3) encoded=1082 decoded=1899
 ChangeEnding: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 ChangeFailure: ceilings encoded=1048580 decoded=1048576; at_most(3) encoded=7 decoded=3
 ChangeFollows: ceilings encoded=32776 decoded=32768; at_most(3) encoded=104 decoded=96
@@ -62,10 +62,11 @@ ChangeJudged: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 ChangeLive: ceilings encoded=65541 decoded=65536; at_most(3) encoded=136 decoded=48
 ChangeReply: ceilings encoded=533 decoded=512; at_most(3) encoded=24 decoded=3
 ChangeResult: ceilings encoded=4194393 decoded=4194304; at_most(3) encoded=101 decoded=12
+ChangeShare: ceilings encoded=587 decoded=768; at_most(3) encoded=32 decoded=57
 ChangeSource: ceilings encoded=4166 decoded=4096; at_most(3) encoded=73 decoded=3
 ChangeState: ceilings encoded=66456 decoded=66432; at_most(3) encoded=327 decoded=195
 ChangeStatus: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-ChangeWay: ceilings encoded=84084 decoded=109208; at_most(3) encoded=573 decoded=1548
+ChangeWay: ceilings encoded=84714 decoded=110008; at_most(3) encoded=619 decoded=1608
 CharterValue: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 CharterWords: ceilings encoded=124 decoded=120; at_most(3) encoded=7 decoded=3
 Check: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

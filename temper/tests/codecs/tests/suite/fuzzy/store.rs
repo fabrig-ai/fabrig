@@ -667,6 +667,9 @@ fn way_policy(rng: &mut Rng) -> Option<Box<forge::change_way::ChangeWay>> {
             lens: None,
         }]),
         rules: Box::new([]),
+        way: None,
+        priority: None,
+        share: None,
     }))
 }
 

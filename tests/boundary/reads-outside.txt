@@ -1,8 +1,6 @@
 # Reads outside package directories (tools/repository-step/design.md, 4).
 # Lower a count when the reads fall; remove its line at zero.
 github-conformance 1
-hearth-builder-world 3
-hearth-test-repository 8
 jig-client-view-codec 1
 jig-protocol-accounts 1
 jig-protocol-store 4

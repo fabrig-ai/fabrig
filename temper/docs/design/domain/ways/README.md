@@ -2,7 +2,7 @@
 
 Provisional, 2026-11-28, revised 2026-11-29, from `../../draft/ways.md`,
 sections 4, 5, 7 and 11, and `../../draft/ways-recipes.md`, sections 1
-to 4 (`../../draft/ways.execution.md`, W4, W5, W6, W7 and W8). How a piece
+to 4 (`../../draft/ways.execution.md`, W4, W5, W6, W7, W8 and W12). How a piece
 of work picks a way when it starts, how temper resolves that way to the
 work's recipes at the project's repository revision, what the work
 records and starts from that record, the rule its changes add to the
@@ -79,8 +79,9 @@ are `../../client/ctl/ways.md`.
   start's; `--way` beside `--template`; unread, which waits; a way not
   offered, naming those offered; a way that doesn't fit, naming what its
   `start` is; a way that doesn't resolve (4); a `--priority` whose start
-  recipe isn't tracked (3), ``--priority: `change`, the start of way
-  `hand-it-over`, isn't tracked; only tracked work has a priority``;
+  recipe is an agent that isn't tracked (3), ``--priority: `talk`, the
+  start of way `quick-chat`, isn't tracked; only tracked work has a
+  priority``, where a change's start takes it as its own (3);
   a deadline past its bound (3); then jig's refusals of the creation, as any creation's (authority,
   funds, bounds).
 - **The answer** names the work's root task, its way and its source,
@@ -104,7 +105,8 @@ as well, every time.
 | models, efforts, speeds | the catalogue and the policy's models | the charter's | a recipe's executor (`../../protocol/way-file.md`, 3.1) | a start's `--model`, `--effort` and `--speed`; the `change` tool's `llm` |
 | budget | the policy's ceilings, the parent's bounds | — | a recipe's | a start's flags, a tool's split, as today |
 | deadline | the deadline the task must fit under: its parent's, its role's, the project's and the deployment's ceilings | the project's template of the recipe's shape | a recipe's `deadline` | a start's `--deadline` or `--no-deadline`, for its start recipe |
-| priority | a priority only where the task is tracked | the project's template of the recipe's shape | a recipe's `priority` | a start's `--priority`, for its start recipe |
+| priority | a priority only where the task is tracked, or a change's own | the project's template of the recipe's shape | a recipe's `priority` | a start's `--priority`, for its start recipe |
+| sharing a landing | the project's `by`, `batch` and `landing_members` | the project's `combine` | a change's or branch's `share` | — |
 | what a task may start | the policy's delegation | — | `delegates`, `gathers` | — |
 | when a task wakes | — | the charter's wake policy | `wakes` | — |
 
@@ -184,13 +186,21 @@ as well, every time.
   tracked, as template 8 is (`../milestones.md`, 2); an agent or a
   person is tracked as its recipe's `tracked` says or derives
   (`../../protocol/way-file.md`, 3.2); a change is not. A recipe's
-  `priority` on a task that isn't tracked is a fault of its file, and a
-  change's is a later build's (`../../protocol/way-file.md`, 3.2). A
-  start's `--priority` whose start recipe isn't tracked is refused (2),
-  not ignored: no deployment makes it apply. jig bounds no priority at a
-  creation, so a way's is any number, as a start's `--priority` is;
-  reordering live goals stays a maintainer's
+  `priority` on an agent or a person that isn't tracked is a fault of
+  its file, and a start's `--priority` whose start recipe is one is
+  refused (2), not ignored: no deployment makes it apply. jig bounds no
+  priority at a creation, so a way's is any number, as a start's
+  `--priority` is; reordering live goals stays a maintainer's
   (`jig/docs/design/domain/people/acts.md`, 1).
+- **A change's own priority** (`../../draft/ways-recipes.md`, 3): a
+  change recipe's `priority`, or a start's `--priority` where the change
+  is the start recipe, the start's winning, is the change's place in its
+  queue (`../forge/queues.md`) in place of its goal's. It is temper's
+  alone, never jig's, since a change isn't tracked; it is fixed when the
+  change starts, and a goal's priority moving later moves it no more. A
+  change with neither follows its goal's, as a change of no way does,
+  and so does a branch's landing, whose holder's `priority` is its
+  goal's own (`../../protocol/way-file.md`, 4.2).
 - **Who sets the work's values:** its requester, at its start. A person
   may set any value the floor leaves free, lower than the way's
   included (the user, 2026-11-27). A standing role sets only what its
@@ -290,12 +300,18 @@ as well, every time.
     text, what the change procedure takes for what it lands
     (`../forge/change/README.md`, 1): its `into`, its producer's charter
     and models, its questions route, and the work's own rule (7) with
-    each gate's charter and models. The root copies it onto each change
+    each gate's charter and models; a change's own priority (3); and its
+    share (`../landing-share.md`, 2). The root copies it onto each change
     it makes from the recipe, as one parameter of the change's, in place
     of the producer's and the route's of today;
   - *a copy holder's recipe:* the name of the recipe its `offers`
     names, a text, from which "Land this" makes the change it opens
     (`../copies/offers.md`, 2).
+- **A change records its way** as it starts, from that parameter: its
+  rule (7), its own priority and its share, and the name of its work's
+  way from jig's record of the work, so that forming judges another
+  change's share against it from the change's row alone
+  (`../landing-share.md`, 6).
 - **A change's agents take their recipes' models:** when a change of
   the work starts, its producer recipe's models, taken as 3 says for the
   producer's charter and the change's authority, become its producer
@@ -614,7 +630,10 @@ temper's world.
   shape's template as the project's policy overrides it, of each shape;
   a written value winning, and the start's flags on its start recipe
   alone; a gathering tracked at template 8's priority; a start's
-  `--priority` refused where its start recipe isn't tracked; a
+  `--priority` refused where its start recipe is an agent or a person
+  that isn't tracked, and taken as a change's own where it is a change;
+  a change's own priority ordering it in its queue, kept while its
+  goal's moves, and a change of a way without one following its goal; a
   deadline past its bound refused in 3's words, at a start, by a
   start's `--deadline`, for a milestone's goal and from a `goal` and a
   `change` tool, with no task made, and one at its bound admitted.
@@ -637,8 +656,7 @@ temper's world.
 
 ## 13. Later
 
-- **The gallery** (W9),
-  **sharing a landing** (W12), **a gathering's branch
+- **The gallery** (W9), **a gathering's branch
   and catch-ups by way** (W13), **the pages** (W14), a way's gate shown
   by its name and lens among them: the clients' wire carries a gate's
   number, kind, blocking and verdict alone.

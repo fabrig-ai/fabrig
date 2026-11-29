@@ -10,6 +10,9 @@ pub(crate) fn policy() -> ChangeWay {
         landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
         gates: Box::new([]),
         rules: Box::new([]),
+        way: None,
+        priority: None,
+        share: None,
     }
 }
 

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x9a, 0x4c, 0xd1, 0xeb, 0xe7, 0x51, 0xa5, 0x2d, 0x07, 0xc8, 0x49, 0x3a, 0x43, 0x2f, 0xc7, 0xee, 0xc5, 0x1d, 0xcb,
-    0xce, 0x4a, 0x07, 0x6f, 0xfc, 0x63, 0x1a, 0xae, 0xc0, 0x0e, 0x16, 0x9f, 0xe1,
+    0x3b, 0xae, 0x5c, 0xe4, 0x21, 0x53, 0xaa, 0xb2, 0xc8, 0x1d, 0x63, 0xea, 0x66, 0x5c, 0x02, 0x8e, 0xd0, 0x1d, 0x98,
+    0x51, 0x85, 0xde, 0x9d, 0x0e, 0xce, 0x26, 0x10, 0x78, 0x7e, 0x59, 0xe9, 0xbb,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -363,8 +363,11 @@ pub struct Limits {
     pub way_path_rule_patterns_item: u32,
     pub way_path_rule_gates: u32,
     pub way_path_rule_gates_item: u32,
+    pub change_share_with_some: u32,
+    pub change_share_with_some_item: u32,
     pub change_way_gates: u32,
     pub change_way_rules: u32,
+    pub change_way_way_some: u32,
     pub change_cold_goal_title_some: u32,
     pub change_cold_draft_some: u32,
     pub change_cold_branch: u32,
@@ -792,8 +795,11 @@ pub const CEILINGS: Limits = Limits {
     way_path_rule_patterns_item: 80,
     way_path_rule_gates: 17,
     way_path_rule_gates_item: 64,
+    change_share_with_some: 16,
+    change_share_with_some_item: 32,
     change_way_gates: 17,
     change_way_rules: 8,
+    change_way_way_some: 32,
     change_cold_goal_title_some: 256,
     change_cold_draft_some: 256,
     change_cold_branch: 4_096,
@@ -1221,8 +1227,11 @@ pub const LIMIT_NAMES: &[&str] = &[
     "way_path_rule_patterns_item",
     "way_path_rule_gates",
     "way_path_rule_gates_item",
+    "change_share_with_some",
+    "change_share_with_some_item",
     "change_way_gates",
     "change_way_rules",
+    "change_way_way_some",
     "change_cold_goal_title_some",
     "change_cold_draft_some",
     "change_cold_branch",
@@ -1654,8 +1663,11 @@ impl Limits {
             self.way_path_rule_patterns_item,
             self.way_path_rule_gates,
             self.way_path_rule_gates_item,
+            self.change_share_with_some,
+            self.change_share_with_some_item,
             self.change_way_gates,
             self.change_way_rules,
+            self.change_way_way_some,
             self.change_cold_goal_title_some,
             self.change_cold_draft_some,
             self.change_cold_branch,
@@ -2088,8 +2100,11 @@ impl Limits {
             way_path_rule_patterns_item: self.way_path_rule_patterns_item.min(most),
             way_path_rule_gates: self.way_path_rule_gates.min(most),
             way_path_rule_gates_item: self.way_path_rule_gates_item.min(most),
+            change_share_with_some: self.change_share_with_some.min(most),
+            change_share_with_some_item: self.change_share_with_some_item.min(most),
             change_way_gates: self.change_way_gates.min(most),
             change_way_rules: self.change_way_rules.min(most),
+            change_way_way_some: self.change_way_way_some.min(most),
             change_cold_goal_title_some: self.change_cold_goal_title_some.min(most),
             change_cold_draft_some: self.change_cold_draft_some.min(most),
             change_cold_branch: self.change_cold_branch.min(most),
@@ -2519,8 +2534,11 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WAY_PATH_RULE_PATTERNS,
     paths::WAY_PATH_RULE_GATES,
     paths::WAY_PATH_RULE_GATES,
+    paths::CHANGE_SHARE_WITH,
+    paths::CHANGE_SHARE_WITH,
     paths::CHANGE_WAY_GATES,
     paths::CHANGE_WAY_RULES,
+    paths::CHANGE_WAY_WAY,
     paths::CHANGE_COLD_GOAL_TITLE,
     paths::CHANGE_COLD_DRAFT,
     paths::CHANGE_COLD_BRANCH,
@@ -4580,10 +4598,18 @@ pub mod paths {
     pub const WAY_PATH_RULE_GATES: Path = Path::new("WayPathRule.gates");
     pub const WAY_PATH_RULE_UNLESS_ONLY: Path = Path::new("WayPathRule.unless_only");
     pub const WAY_PATH_RULE_TAIL: Path = Path::new("WayPathRule (tail)");
+    pub const CHANGE_SHARE_ALONE: Path = Path::new("ChangeShare.alone");
+    pub const CHANGE_SHARE_WITH: Path = Path::new("ChangeShare.with");
+    pub const CHANGE_SHARE_AT_MOST: Path = Path::new("ChangeShare.at_most");
+    pub const CHANGE_SHARE_COMBINE: Path = Path::new("ChangeShare.combine");
+    pub const CHANGE_SHARE_TAIL: Path = Path::new("ChangeShare (tail)");
     pub const CHANGE_WAY_PRODUCER: Path = Path::new("ChangeWay.producer");
     pub const CHANGE_WAY_LANDING: Path = Path::new("ChangeWay.landing");
     pub const CHANGE_WAY_GATES: Path = Path::new("ChangeWay.gates");
     pub const CHANGE_WAY_RULES: Path = Path::new("ChangeWay.rules");
+    pub const CHANGE_WAY_WAY: Path = Path::new("ChangeWay.way");
+    pub const CHANGE_WAY_PRIORITY: Path = Path::new("ChangeWay.priority");
+    pub const CHANGE_WAY_SHARE: Path = Path::new("ChangeWay.share");
     pub const CHANGE_WAY_TAIL: Path = Path::new("ChangeWay (tail)");
     pub const CHANGE_COLD_WAY_POLICY: Path = Path::new("ChangeCold.way_policy");
     pub const CHANGE_COLD_PERSON: Path = Path::new("ChangeCold.person");
@@ -40140,6 +40166,72 @@ impl Record for WayPathRule {
     }
 }
 
+// Type: ChangeShare.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ChangeShare {
+    pub alone: bool,
+    pub with: Option<List<Box<[u8]>>>,
+    pub at_most: Option<u16>,
+    pub combine: Option<LandingCombine>,
+}
+
+// Record: ChangeShare.
+impl ChangeShare {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_share_with_some_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_share_with_some), item: 1, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Named("LandingCombine"),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 3, 5, 7] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 11;
+}
+
+impl Record for ChangeShare {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHANGE_SHARE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangeShare")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangeShare")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Boolean, &self.alone, limits, out, paths::CHANGE_SHARE_ALONE)?;
+        field::write(field::Optional { item: field::Sequence { limit: limits.change_share_with_some.min(CEILINGS.change_share_with_some), minimum: 4, item: field::Bytes { limit: limits.change_share_with_some_item.min(CEILINGS.change_share_with_some_item) } } }, &self.with, limits, out, paths::CHANGE_SHARE_WITH)?;
+        field::write(field::Optional { item: field::U16 }, &self.at_most, limits, out, paths::CHANGE_SHARE_AT_MOST)?;
+        field::write(field::Optional { item: field::Nested }, &self.combine, limits, out, paths::CHANGE_SHARE_COMBINE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            alone: field::read(field::Boolean, limits, reader, paths::CHANGE_SHARE_ALONE)?,
+            with: field::read(field::Optional { item: field::Sequence { limit: limits.change_share_with_some.min(CEILINGS.change_share_with_some), minimum: 4, item: field::Bytes { limit: limits.change_share_with_some_item.min(CEILINGS.change_share_with_some_item) } } }, limits, reader, paths::CHANGE_SHARE_WITH)?,
+            at_most: field::read(field::Optional { item: field::U16 }, limits, reader, paths::CHANGE_SHARE_AT_MOST)?,
+            combine: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_SHARE_COMBINE)?,
+        })
+    }
+}
+
 // Type: ChangeWay.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChangeWay {
@@ -40147,6 +40239,9 @@ pub struct ChangeWay {
     pub landing: WayRequirements,
     pub gates: List<WayGate>,
     pub rules: List<WayPathRule>,
+    pub way: Option<Box<[u8]>>,
+    pub priority: Option<u32>,
+    pub share: Option<ChangeShare>,
 }
 
 // Record: ChangeWay.
@@ -40159,11 +40254,17 @@ impl ChangeWay {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_way_gates), item: 3, size: size_of::<WayGate>() },
         skein_codec::bounds::Node::Named("WayPathRule"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_way_rules), item: 5, size: size_of::<WayPathRule>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_way_way_some) },
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 9 },
+        skein_codec::bounds::Node::Named("ChangeShare"),
+        skein_codec::bounds::Node::Option { item: 11 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6, 8, 10, 12] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 24;
+    pub const ENCODED_AT_ZERO: u64 = 46;
 }
 
 impl Record for ChangeWay {
@@ -40192,6 +40293,9 @@ impl Record for ChangeWay {
         field::write(field::Nested, &self.landing, limits, out, paths::CHANGE_WAY_LANDING)?;
         field::write(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 15, item: field::Nested }, &self.gates, limits, out, paths::CHANGE_WAY_GATES)?;
         field::write(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 15, item: field::Nested }, &self.rules, limits, out, paths::CHANGE_WAY_RULES)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.change_way_way_some.min(CEILINGS.change_way_way_some) } }, &self.way, limits, out, paths::CHANGE_WAY_WAY)?;
+        field::write(field::Optional { item: field::U32 }, &self.priority, limits, out, paths::CHANGE_WAY_PRIORITY)?;
+        field::write(field::Optional { item: field::Nested }, &self.share, limits, out, paths::CHANGE_WAY_SHARE)?;
         Ok(())
     }
 
@@ -40201,6 +40305,9 @@ impl Record for ChangeWay {
             landing: field::read(field::Nested, limits, reader, paths::CHANGE_WAY_LANDING)?,
             gates: field::read(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 15, item: field::Nested }, limits, reader, paths::CHANGE_WAY_GATES)?,
             rules: field::read(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 15, item: field::Nested }, limits, reader, paths::CHANGE_WAY_RULES)?,
+            way: field::read(field::Optional { item: field::Bytes { limit: limits.change_way_way_some.min(CEILINGS.change_way_way_some) } }, limits, reader, paths::CHANGE_WAY_WAY)?,
+            priority: field::read(field::Optional { item: field::U32 }, limits, reader, paths::CHANGE_WAY_PRIORITY)?,
+            share: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_WAY_SHARE)?,
         })
     }
 }
@@ -40276,7 +40383,7 @@ impl ChangeCold {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 292;
+    pub const ENCODED_AT_ZERO: u64 = 314;
 }
 
 impl Record for ChangeCold {
@@ -47071,6 +47178,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ChangeLive", nodes: ChangeLive::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeReply", nodes: ChangeReply::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeResult", nodes: ChangeResult::SHAPE },
+    skein_codec::bounds::Declaration { name: "ChangeShare", nodes: ChangeShare::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeSource", nodes: ChangeSource::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeState", nodes: ChangeState::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeStatus", nodes: ChangeStatus::SHAPE },
@@ -48024,8 +48132,11 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.way_path_rule_patterns_item,
     CEILINGS.way_path_rule_gates,
     CEILINGS.way_path_rule_gates_item,
+    CEILINGS.change_share_with_some,
+    CEILINGS.change_share_with_some_item,
     CEILINGS.change_way_gates,
     CEILINGS.change_way_rules,
+    CEILINGS.change_way_way_some,
     CEILINGS.change_cold_goal_title_some,
     CEILINGS.change_cold_draft_some,
     CEILINGS.change_cold_branch,

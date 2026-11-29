@@ -1,19 +1,18 @@
 //! Four arrival orders per repository, as session 29 prescribes.
 use crate::golden::{self, Golden, Kind, Leaf};
-use skein_scratch::paths;
 use std::{fs, path::Path};
 
 pub const GOLDEN_SEEDS: core::ops::Range<u64> = 0..4;
 
 #[must_use]
 pub fn expectations(name: &str) -> Golden {
-    // Resolution keeps only expected output here. Its repository is under testing/repos/test.
-    golden::load_from(name, &paths::tree().join("tests/render/resolution"))
+    // Resolution keeps only expected output here. Its repository is the test repository, hearth-test-repository's own.
+    golden::load_from(name, &golden::directory("resolution"))
 }
 
 pub fn check_digests(name: &str) {
     let golden = expectations(name);
-    let root = paths::tree().join("tests/render").join(name);
+    let root = golden::directory(name);
     let mut leaves = Vec::new();
     let kinds = if name == "fleet" { FLEET_KINDS } else { &[] };
     read_leaves(&root, &root, kinds, &mut leaves);
