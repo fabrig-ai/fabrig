@@ -32,6 +32,10 @@ printed in a world from the engine's own answers by
   passes, in its order (`look.md`), with no module: each page links them as
   the bundle's page does, so `temper.css`'s files resolve as they do
   in the bundle. The bundle's own page and its empty module are unused.
+  `temper-client-shell-web` owns those stylesheets and files and exports
+  their paths in that order, and the gallery takes them from it, never
+  building a path into the shell's directory
+  (`../../draft/own-files.md`, 2).
 - **An index,** `OUT/index.html`: each state's name, in the gallery's
   order, linking its page, with its mockup's address beside it where a
   mockup draws it.

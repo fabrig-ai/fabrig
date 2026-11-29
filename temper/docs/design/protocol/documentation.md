@@ -15,9 +15,10 @@ help. People read the site, which is outside temper's design.
   except Ask temper, which reads with `see help`
   (`../domain/agent/agents.md`, 1). Every page is written for an agent
   about to act.
-- **Pages in `docs/help/`, one table.** `temper-docs` holds a row per
-  page: its name, kind, title, summary and text. The table is the map
-  (2.4), and the directory equals it.
+- **Pages in `temper-docs`' `help/`, one table.** The crate holds the
+  pages' files in its own directory, `temper/crates/temper-docs/help/`,
+  and a row per page: its name, kind, title, summary and text. The table
+  is the map (2.4), and the directory equals it.
 - **Six kinds, each with its template and bound:** `index`, `concept`,
   `walk`, `recipe`, `way` and `reference`, the last generated from the
   code's tables (2.2).
@@ -51,15 +52,15 @@ help. People read the site, which is outside temper's design.
   design or the source is a finding (`../../development/qa.md`,
   section 6).
 - **People read the site,** the user's: it may render any page of
-  `docs/help/` as it is; nothing here is written for it.
+  `temper-docs`' `help/` as it is; nothing here is written for it.
   `temper open`, a person's terminal, keeps its usage line alone.
 
 ## 2. The source
 
 ### 2.1 A page
 
-- **One file** of `docs/help/`, the generated ones under
-  `docs/help/reference/`, named by its stem in lower case, letters,
+- **One file** of `temper-docs`' `help/`, the generated ones under
+  `help/reference/`, named by its stem in lower case, letters,
   digits and `-`, at most 32 bytes, unique across both: `landing-rule`.
 - **Its head:** its first line is its title, `# ` and at most 80 bytes;
   then a line `Kind: K`; then its summary, one paragraph of one
@@ -223,6 +224,15 @@ on.
   hits, with whether more matched. Words are split on whitespace, at
   most 8 of at most 32 bytes each; more, or longer, is refused naming
   the bound.
+- **The reference example** (`configuration/reference.md`, 1), in the
+  crate's `reference/`: `temper_docs::reference` holds each of its files,
+  its four documents and its README, as a `pub const` of its text by
+  `include_str!`, for the tests and tools that read them. No product
+  code names them, and a const is linked only where it is used, so the
+  example stays out of every binary, as its README says.
+- **What it holds is its own:** its tests read only its directory, and
+  another package reads a page or the example through this API, never by
+  path (`../draft/own-files.md`, 2).
 
 ## 4. `temper help`
 
@@ -280,7 +290,7 @@ Every binary's `help`, `BINARY` its name (`../cli/README.md`, 5):
 
 | Where | What |
 |---|---|
-| `temper-docs`' step tests | the table equals `docs/help/`'s files, in name, kind and bytes; each page's head within 2.1's bounds; each page within its kind's bound, its headings its kind's (2.2), a walk's steps each with `Expect:`; `index` names every concept, walk and recipe once; every `temper help NAME` in a page names a page; placeholders (2.1) and the voice's words (2.3) in written pages; `page` over a page's lines (a cut at a line end, a long line cut at a character, `from` past the end, `next`); `search` over a small fixture table (all words, case, order, the limit and more) |
+| `temper-docs`' step tests | the table equals its `help/`'s files, in name, kind and bytes; each page's head within 2.1's bounds; each page within its kind's bound, its headings its kind's (2.2), a walk's steps each with `Expect:`; `index` names every concept, walk and recipe once; every `temper help NAME` in a page names a page; placeholders (2.1) and the voice's words (2.3) in written pages; `page` over a page's lines (a cut at a line end, a long line cut at a character, `from` past the end, `next`); `search` over a small fixture table (all words, case, order, the limit and more) |
 | `temper-box-shell`'s step tests | every fenced line of every page that starts `temper ctl ` parses with ctl's argument parser to a tool, cut at its first shell operator (`|`, `>`, `<`, `;`, `&&`) and each placeholder replaced by a value of its kind (`PROPOSAL` by `t1/1`, a number's by `1`), and every one that starts `temper-box ` and names another command parses with the binary's; each reference page equals what its table renders (`settings-fields` first, from ctl's `FIELDS`, `../client/ctl/tools-acts.md` 1), printing the page as it should be; every setting field a written page names in a code span as a path from its kind (`charter.model.name`) resolves to a row of `FIELDS`; a page that says a ctl group or tool does not exist (`no ctl group `NAME``, `NAME (no tool)`) fails when the table has it, so a tool's landing finds the pages that deny it; `temper help`, `help NAME`, an unknown name and `--search` print and exit as `documentation.md`, section 4 says |
 | `temper-engine-smith`'s step tests | `read_docs`' schema; a page's first and next cut; a search; an unknown page; both members, or neither, answered as an error naming what is wrong |
 | the engine's domain world | a run's `read_docs` call answered with no commit, no record, and the run going on (one story) |
@@ -291,7 +301,7 @@ to a suite's time beyond milliseconds.
 ## 7. Open questions
 
 - **Translations.** Default: English only.
-- **The site.** The user's: whatever it renders of `docs/help/`.
+- **The site.** The user's: whatever it renders of `temper-docs`' `help/`.
 - **A page of a release's changes,** read by Ask temper when
   a release's revision changed a default (`../draft/configuring.md`,
   3.2). Default: a page `releases`, newest first, joining the map with
@@ -300,9 +310,13 @@ to a suite's time beyond milliseconds.
 ## 8. The reference pages
 
 Each reference page is rendered from one table by the crate that holds
-the table, checked in under `docs/help/reference/`, and held equal to
-its rendering by its crate's step test (section 6), which prints the page
-as it should be. A table's text (its lines and notes) is documentation,
+the table, checked in under `temper-docs`' `help/reference/`, and held
+equal to its rendering by its crate's step test (section 6), which
+compares the rendering with the page `temper_docs::find` gives, prints
+the page as it should be, and, asked to write
+(`SKEIN_CODEGEN_WRITE=1`), writes the file in `temper-docs`. The test
+reads the page through `temper-docs`' API, and `temper-docs`' own test
+holds the table to its files, so a page's change runs both. A table's text (its lines and notes) is documentation,
 in section 2.3's voice.
 
 | Page | Its table | A row |
