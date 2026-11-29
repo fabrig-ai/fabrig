@@ -14,6 +14,7 @@ use smith_domain_tools::{self as tools, Authority, Directory, Done, Effect, Faul
 use smith_tools_world::translate as io;
 
 use crate::fixture;
+use crate::provider::MenuStyle;
 use crate::shapes::{Reached, completion_tools, recorded_result};
 use crate::tickets::{SERVED, Ticketed, Tickets};
 use crate::translate;
@@ -102,8 +103,10 @@ pub struct Settings {
     pub tool_errors: u32,
     /// Mount a second, read-only directory at `/ref` in each session's workspace.
     pub reference: bool,
-    /// Give the shared menu's README body more draws to exercise dependent calls.
-    pub rewrite_heavy: bool,
+    /// Which tool bodies get extra draws in this world.
+    pub menu: MenuStyle,
+    /// Open with only shell and job, and with room in the cache budget for later polls.
+    pub job_heavy: bool,
     /// How many times the opener nudges a session that yields before it
     /// closes it, drawn for each session.
     pub nudges: Count,
@@ -191,7 +194,8 @@ impl Settings {
             tool: Span::millis(10, 500),
             tool_errors: 0,
             reference: false,
-            rewrite_heavy: false,
+            menu: MenuStyle::Ordinary,
+            job_heavy: false,
             nudges: Count { min: 0, max: 0 },
             think: Span::millis(0, 50),
             abandon: 0,
@@ -694,7 +698,7 @@ impl World {
             &settings.provider,
             seeds,
             Scripts { cued: scripts, asked: Box::new([]), otherwise: Box::new([]) },
-            crate::provider::weighted_menu(settings.rewrite_heavy),
+            crate::provider::weighted_menu(settings.menu),
             Rules { cued: Box::new([]), asked: Box::new([]) },
             replay,
         )

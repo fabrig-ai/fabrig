@@ -678,6 +678,12 @@ budgets.
   its worlds grant `shell` and `job` alone, one call per answer, with
   up to 1200 cached tokens read and 512 written, not 600 and 80. Fixed
   loops and pinned seeds take the gate's in every mode.
+  - **A follow-up body at the gate:** outside the rewrite-heavy worlds,
+    where the drawn malformed chance is 200–214 per mille, three
+    ordinary menu entries use the fixture's two-line guide, a short
+    read window, a yielding command and the job slot.
+  - **Why a follow-up body:** the short conversations can draw a
+    continuation offset and a job call's number from their results.
   - **Why a drawn bound:** a gate session rarely holds two jobs at
     once, so four cells never fill at its seeds. A drawn bound, a tiny
     limit for a count (`smith/docs/design/testing.md`, 6), reaches the
