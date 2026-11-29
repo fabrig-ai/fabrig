@@ -1,7 +1,6 @@
 //! Protocol-world checks for reviewed goldens.
 use super::{File, Laid, Scenario};
 use hearth_test_render::golden::{self, Kind, Leaf};
-use skein_scratch::paths;
 use std::{fs, path::Path};
 #[must_use]
 pub fn files_of(leaves: &[Leaf]) -> Vec<File> {
@@ -71,8 +70,7 @@ pub const PROTOCOL_ERRORS: &[(&str, GoldenCall)] =
     &[("errors/tool", GoldenCall::KilledGit), ("errors/resolution", GoldenCall::Resolve)];
 
 pub fn check_protocol_golden(name: &str, call: GoldenCall) {
-    let root = paths::tree().join("tests/render");
-    let files = fixture_files(&root.join(name), &[]);
+    let files = fixture_files(&golden::directory(name), &[]);
     let scenario = match call {
         GoldenCall::KilledGit => {
             scenario_of(&files, &[], Some(super::Fault::KilledAt { stdout_bytes: super::KILLED_BYTES }))
@@ -80,8 +78,8 @@ pub fn check_protocol_golden(name: &str, call: GoldenCall) {
         GoldenCall::Resolve => super::resolving(&files),
     };
     let run = crate::protocol::run(&scenario, PROTOCOL_ERROR_SEED);
-    // Resolution keeps only expected output here. Its repository is under testing/repos/test.
-    let golden = golden::load_from(name, &root.join("resolution"));
+    // Resolution keeps only expected output here. Its repository is the test repository, hearth-test-repository's own.
+    let golden = golden::load_from(name, &golden::directory("resolution"));
     let verdict = golden.check("", &text(&run), run.code);
     assert!(verdict.is_clean(), "{}: {}", golden.name, verdict.report());
 }

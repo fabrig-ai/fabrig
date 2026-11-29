@@ -1,4 +1,4 @@
-//! The reviewed repositories as decoder corpora, shared by the two parser worlds.
+//! The reviewed repositories and their decoder corpora.
 use skein_scratch::paths;
 use std::{
     fs,
@@ -8,13 +8,19 @@ use std::{
 pub const CASES: core::ops::Range<u64> = 0..4;
 pub const SEED: u64 = 0x0030_6000;
 const REPOSITORIES: &[&str] = &["merge", "templates", "fleet", "cluster", "exports", "errors"];
+
+/// Locate a reviewed repository or a case such as `errors/sorted`.
+#[must_use]
+pub fn directory(name: &str) -> PathBuf {
+    paths::tree().join("testing/hearth-test-fixtures/goldens").join(name)
+}
+
 /// Read source files only, excluding expectations, rendered witnesses and links.
 #[must_use]
 pub fn corpus(extension: &str) -> Vec<(PathBuf, Vec<u8>)> {
-    let root = paths::tree().join("tests/render");
     let mut files = Vec::new();
     for name in REPOSITORIES {
-        visit(&root.join(name), extension, &mut files);
+        visit(&directory(name), extension, &mut files);
     }
     assert!(!files.is_empty(), "reviewed {extension} corpus exists");
     files
