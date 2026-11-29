@@ -51,12 +51,13 @@ This document holds home on All projects, split from [`home.md`](home.md).
       projects, each open need once (`needs-you.md`, 1, *What the client
       keeps*, *The needs' rows*), "N+" where the needs' rows or
       `approvals` is cut. With N the sum
-      over the projects shown of `landed` less `seen`, and P the number of
-      them where it is above 0: "N changes landed across P projects.",
-      P in number words to "nine", digits after; with P one, "N changes
-      landed in PROJECT." or "One change landed in PROJECT."; for N 0,
-      with a `last_landed` on any project shown, "The last change landed
-      SPAN ago.", the newest, SPAN the kicker's word, "just now" under a
+      over the projects shown of `main` less `seen_main`, the pieces of
+      work landed into main (`../forge/records.md`, 11), and P the number of
+      them where it is above 0: "N pieces of work landed across P
+      projects.", P in number words to "nine", digits after; with P one,
+      "N pieces of work landed in PROJECT." or "One piece of work landed
+      in PROJECT."; for N 0, with a `last_main` on any project shown, "The
+      last piece of work landed SPAN ago.", the newest, SPAN the kicker's word, "just now" under a
       minute; nothing with nothing landed. It never says a brief's
       `sentence`: across projects the headline is code's;
     - *the lede:* the briefs joined, `all_home::brief`: each project's
@@ -150,8 +151,9 @@ This document holds home on All projects, split from [`home.md`](home.md).
     its composer, unsent, as if typed there; with none it does nothing.
   - *On a phone* (`phone-home.html`): the kicker "Sunday 08:04 · last
     looked 9 h ago", `../view.md`, 6's short span; the headline,
-    "31 changes landed. Two things need you.", whose landed sentence names
-    no project, whatever P: "N changes landed." or "One change landed.",
+    "31 pieces of work landed. Two things need you.", whose landed sentence
+    names no project, whatever P: "N pieces of work landed." or "One piece
+    of work landed.",
     and for N 0 the wide page's, then the needs sentence as above, a
     level-1 heading in the phone's form beside the wide one, as the
     kicker's two forms are; the lede as above; the byline "The status

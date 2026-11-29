@@ -227,12 +227,16 @@
       finding needs you.", "Two findings need you.", "11 findings need
       you." (`../../draft/home-for-a-person.md`, 3 and 5). The needs sentence is one
       function's (`common::home::needs_sentence`) wherever it is said:
-      Home on All projects and Needs you's intro say it so too. With N as `landed`
-      less `seen`, and a brief new to the person where its `landed` is above
-      `seen` or its `at` is after `previous`, the landed sentence is a new
-      brief's `sentence`; else "One change landed since you last looked." or
-      "N changes landed since you last looked."; for 0, with `landed` above 0
-      and a `last_landed`, "The last change landed SPAN ago.", SPAN the
+      Home on All projects and Needs you's intro say it so too. With N as `main`
+      less `seen_main`, the pieces of work landed into main
+      (`../forge/records.md`, 11), and a brief new to the person where its
+      `main` is above `seen_main` or its `at` is after `previous`, so that a
+      brief written before `main`, its `main` 0, is judged by its `at` alone,
+      the landed sentence is a new
+      brief's `sentence`; else "One piece of work landed since you last
+      looked." or "N pieces of work landed since you last looked."; for 0,
+      with `main` above 0 and a `last_main`, "The last piece of work landed
+      SPAN ago.", SPAN the
       kicker's word, "just now" under a minute; nothing with nothing landed.
       So a landing never stands under "Nothing needs you." alone, whatever
       became of the brief: a failed or refused run isn't the person's
@@ -416,7 +420,7 @@
       milestones' goals too (`work.md`, 1, *A wait's names*).
   - *The foot,* `temper-home-facts`, after the last section, 13.5 px and
     muted: "Landing: ", then the landing's line (`../forge/pages.md`, *Changes*), the
-    same function's, from `queued`, `last_landed`, `branch` and `red`:
+    same function's, from `queued`, `last_main`, `branch` and `red`:
     "3 queued · last landed 6 min ago"; "main last moved 1 h ago ·
     nothing queued"; "nothing has landed yet"; then " · main red" in the
     signal's colour while `red`; then " · " and "Changes", a link to

@@ -2,21 +2,24 @@
 
 Provisional, 2026-11-17. From `../../draft/page-round-trips.md`, sections
 4, 5 and 8, milestone R2 of `../../draft/page-round-trips.execution.md`,
-on jig's mechanism (jig's `client/domain/contract/parts.md`). It gives
-temper's three kinds of part: what each holds and is made from, how the
-engine makes them, what the pages ask and stop reading for them; and how
-the pages read a list's ended group again by its mark. The changes'
+on jig's mechanism (jig's `client/domain/contract/parts.md`), and from
+`../../draft/home-at-a-glance.md`, section 7, for what needs attention.
+It gives temper's four kinds of part: what each holds and is made from,
+how the engine makes them, what the pages ask and stop reading for them;
+and how the pages read a list's ended group again by its mark. The changes'
 rows naming their goal, chat, milestone and signers are `records.md`,
 *A project's changes*; the trials' rows' run wait, `../../domain/trial.md`,
 section 6.
 
 ## 1. In one page
 
-- **Three kinds** (2), owner `FORGE`, at `CLIENT_VERSION`: a goal's, its
+- **Four kinds** (2), owner `FORGE`, at `CLIENT_VERSION`: a goal's, its
   newest report's headline, the milestone that gathers it and whether it
   holds a goal branch; a chat's,
   its document's description; a milestone's, whole or so far, its
-  totals and its goals as its card draws them.
+  totals and its goals as its card draws them; a change's. A goal's, a
+  milestone's and a change's say what needs attention in their piece of
+  work (4, *What needs attention*), the client wording it (5).
 - **Their records** (3) are the forge family's, from its version 29.
 - **Made by the engine's root** (4) from the core's live state, the
   forge's rows and loads of notes and ended tasks, keeping memory-only
@@ -35,9 +38,10 @@ version `CLIENT_VERSION`.
 
 | Kind | Number | Bytes | Inputs | Holds |
 |---|---|---|---|---|
-| `GOAL_PART` | 1 | 1,024 | `notes` | its newest report's headline and when it was written; the milestone that gathers it; whether it holds a goal branch |
+| `GOAL_PART` | 1 | 1,024 | `notes`, `records` | its newest report's headline and when it was written; the milestone that gathers it; whether it holds a goal branch; what needs attention |
 | `CHAT_PART` | 2 | 1,024 | `notes` | its document's description |
-| `MILESTONE_PART` | 3 | 32,768 | `line`, `delegates`, `delegate_notes`, `records` | whole or so far; its totals; at most 16 of its goals, each its line and its report's headline; how many more |
+| `MILESTONE_PART` | 3 | 32,768 | `line`, `delegates`, `delegate_notes`, `records` | whole or so far; its totals; at most 16 of its goals, each its line and its report's headline; how many more; what needs attention |
+| `CHANGE_PART` | 4 | 1,024 | `records` | what needs attention |
 
 - **Within the window:** the browser's and the terminal's windows are 16
   rows (jig's `client/domain/client/README.md`, section 11), so 16 rows,
@@ -55,11 +59,21 @@ The forge family's, from version 29, beside its other records
 
 ```
 record GoalReport { headline: bytes 512 at: u64 }
-versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false }
+# hold: jig-client-protocol-wire's HoldCategory, encoded at jig's VERSION.
+record AttentionHeld { task: u64 since: u64 hold: bytes 256 }
+# hold: the change panel's Hold (records.md, 4).
+record AttentionForgeHeld { since: u64 hold: Hold }
+record AttentionFailed { at: option u64 }
+# why: the change panel's Reason (records.md, 4).
+record AttentionRepairing { why: Reason }
+record AttentionReds { owed: u32 }
+enum Attention { held: AttentionHeld, forge_held: AttentionForgeHeld, failed: AttentionFailed, repairing: AttentionRepairing, reds: AttentionReds }
+versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none }
 versioned record ChatPart { document: option bytes 512 }
 # line: jig-client-protocol-wire's TaskLine, encoded at jig's VERSION, with no parts.
 record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
-versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 }
+versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none }
+versioned record ChangePart { attention: option Attention }
 ```
 
 - **`GoalPart`:** `report`, the newest note in the task's scope whose
@@ -99,6 +113,19 @@ versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals
     `headline`, the goal part's `report.headline` of that goal;
   - `more`, the goals it doesn't list: its totals' `done`, `failed`,
     `closed` and `live` together, less those it lists.
+- **`ChangePart`,** of a change task's row, and `attention`, appended to
+  `GoalPart` and `MilestonePart` with its default, so a part of an engine
+  before reads none: what needs attention (4, *What needs attention*),
+  none where nothing does. `held`, a task's own hold, by its `task`, its
+  hold's category, jig's own value encoded through jig's translation as a
+  milestone goal's `line` is, and `since`, when that hold began, the
+  record's `held_since`; `forge_held`, a change the forge holds, by its
+  cause and its hold's `since`; `failed`, a goal ended failed, `at` its
+  ending, none where the milestone's totals count one its part didn't
+  read; `repairing`, a change repairing, by its reason; `reds`, the reds
+  after landing owed. Times are nanoseconds since the epoch. These
+  fields and the new kind change the client wire's layout, its version
+  frozen (`../../protocol/wires.md`, 9).
 
 ## 4. Made by the engine's root
 
@@ -137,22 +164,72 @@ versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals
   routes drops the entry of the task in whose scope it is; a milestone's
   ended goals are made again when its ended count moves, and a goal's
   headline in them comes from that goal's own entry.
+- **What needs attention,** a goal's, a milestone's and a change's
+  `attention`: code's facts, never an agent's words, joined over the
+  row's piece of work, every one of its tasks and changes, not only
+  those a part lists:
+  - *a goal's* piece is the goal, every live task below it, and the
+    forge's change of each; *a milestone's*, the milestone, its goals,
+    live and ended, every live task below them, and the forge's change
+    of each; *a change's*, the change task, every live task below it, and
+    the forge's change of it. A row whose task the forge holds no change
+    of has a change part with none;
+  - *the facts,* the first that holds in this order: `held`, a task of
+    the piece held, or `forge_held`, a change the forge holds, its cause
+    standing for its task's own hold; `failed`, the goal ended failed, or
+    one of the milestone's goals; `repairing`, a change of the piece in
+    its repairing step (`../../domain/forge/change/repairs.md`, 1); and
+    `reds`, the uncleared reds after landing blamed on the goal or the
+    milestone, counted as a milestone's totals count its `reds`
+    (`../../domain/red-findings.md`, section 10), none on a change's. A
+    gate's refusal is no failure: its change repairs or holds, and says
+    so. *Waits on you* comes between `repairing` and `reds`, and is the
+    reader's, the client joining it from the needs it holds (5), never the
+    part;
+  - *within a fact,* the oldest: the hold begun first, either kind; the
+    failed goal ended first among the ended goals the milestone's part
+    reads (3), `at` none where its totals count a failed goal none of
+    those is; the change whose repairing step began first; a tie the
+    lower task first;
+  - *from memory:* the core's live tasks, the forge's change rows and its
+    findings, and the ended goals the milestone's part already reads; it
+    loads nothing of its own, and its visibility is its row's: only the
+    row's project's tasks, changes and findings are read.
 - **Marked by its inputs** (jig's `domain/engine/views.md`, 2): a goal's
   and a chat's part by their notes; a milestone's by its line, its
   goals' lines and their notes, by its forge row, and by its reds: the
   root sends the forge's `parts::Up::Marked { tasks }` naming M wherever
   the forge's row of M changes (its last landing, its end), and wherever
   a decision writes a finding whose blame names M, before the write or
-  after (`../../domain/red-findings.md`, section 10).
+  after (`../../domain/red-findings.md`, section 10). What needs
+  attention is marked as it changes and as it clears: a task held,
+  released or ended marks its ancestors' rows through jig's own task
+  marks; the root sends `parts::Up::Marked` naming a change, its goal and
+  that goal's milestone wherever the forge saves the change into or out
+  of its held or repairing step, and a goal too wherever a finding's
+  blame names it, as it names M.
 - **Visibility** is its row's (jig's `client/domain/contract/parts.md`,
   4): a part reads only within its row's project.
 
 ## 5. What the pages ask
 
 `temper_client_domain_forge::parts` holds the client's side: `asks`,
-each kind's `PartAsk`, and `goal`, `chat` and `milestone`, each the
+each kind's `PartAsk`, and `goal`, `chat`, `milestone` and `change`, each the
 row's part of its kind decoded from its `TaskLine`: `Some` for a value
 under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
+
+- **What needs attention, in words:** one function,
+  `temper_client_view_parts::shared::attention::reason`, Home's and
+  Work's, the browser's and the terminal's, gives a part's `attention`
+  its one line, fixed per fact and filled with code's facts: "Held 3 h:
+  an effect failed for good.", the hold's span by `../view.md`, 6's
+  short span and its category's or cause's words as a held card and a
+  change's panel say them; "A goal failed at 14:20.", by `../view.md`,
+  6's *clock*, "A goal failed." with no `at`; "Repairing: CI failed at
+  its updated head.", the reason in its panel's words; "Two reds after
+  landing owed.", "One red after landing owed.", the number in words
+  from two to nine, digits from ten. The reader's *waits on you* joins
+  the same function where a page draws it.
 
 - **The goals' query** (`../pages/work.md`, 1, *Goals*) names `GOAL_PART`,
   its live watch and its ended reads alike. A row's headline and its
