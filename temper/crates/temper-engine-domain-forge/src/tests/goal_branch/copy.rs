@@ -402,3 +402,87 @@ fn copy_idle_sweeps_at_most_hourly_and_keeps_the_latest_four_asks() {
     assert_eq!(d.keep_copy_ask(HOLDER, 5), None);
     assert_eq!(d.copy(HOLDER).unwrap().asks.as_ref(), &[2, 3, 4, 5]);
 }
+
+#[test]
+fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_next() {
+    const NEXT: [u8; 32] = [6; 32];
+    for answer_first in [false, true] {
+        let mut d = ready_copy(None);
+        claim_copy(&mut d, ATTEMPT, None);
+        let row = d.copies.get_mut(&HOLDER).unwrap();
+        row.offer = Some(CopyOffer {
+            number: 1,
+            commit: TIP,
+            base: TIP,
+            title: "é".repeat(61).into_bytes().into_boxed_slice(),
+            body: Box::new([]),
+            finish: FinishHook::Same,
+            repairs: None,
+            state: CopyOfferState::Standing,
+        });
+        row.next_offer = 2;
+        let tag = row.repository;
+        let view =
+            |d: &Domain| d.copy_view(d.copy(HOLDER).unwrap(), adopted().project, 7, env().limits.name_bytes).unwrap();
+        let shown = view(&d);
+        assert_eq!(shown.branch.as_ref(), COPY);
+        let offer = shown.offer.unwrap();
+        assert_eq!(offer.title.as_ref(), "é".repeat(60).as_bytes());
+        assert_eq!(offer.saves_after, 0);
+        for (before, commit, saves) in [(TIP, AFTER, 1), (AFTER, NEXT, 2)] {
+            let write = |d: &mut Domain| {
+                d.observe(&name(COPY), Some(commit), Actor::Writer, &mut Queue::uncapped());
+            };
+            let saved = |d: &mut Domain| {
+                outputs(
+                    d,
+                    Event::CopyAnswered {
+                        task: HOLDER,
+                        attempt: ATTEMPT,
+                        work: Box::new(CopyWork {
+                            saved: Box::new([CopySaved { tag, outcome: CopyLanding::Landed { commit } }]),
+                            replayed: Box::new([]),
+                        }),
+                    },
+                );
+            };
+            d.admit_worker_push(
+                &env(),
+                &name(COPY),
+                Some(before),
+                commit,
+                Sender::Attempt { task: HOLDER, attempt: ATTEMPT },
+                CopyPush::default(),
+                &mut Queue::uncapped(),
+            )
+            .unwrap();
+            if answer_first {
+                saved(&mut d);
+            } else {
+                write(&mut d);
+            }
+            assert_eq!(view(&d).offer.unwrap().saves_after, saves - 1);
+            if answer_first {
+                write(&mut d);
+            } else {
+                saved(&mut d);
+            }
+            let copy = view(&d);
+            assert_eq!(copy.head, commit);
+            assert_eq!(copy.offer.unwrap().saves_after, saves);
+        }
+        d.admit_worker_push(
+            &env(),
+            &name(OFFER),
+            Some(TIP),
+            NEXT,
+            Sender::Attempt { task: HOLDER, attempt: ATTEMPT },
+            CopyPush { offer: Some(facts()), rewind: false },
+            &mut Queue::uncapped(),
+        )
+        .unwrap();
+        d.observe(&name(OFFER), Some(NEXT), Actor::Writer, &mut Queue::uncapped());
+        let offer = view(&d).offer.unwrap();
+        assert_eq!((offer.number, offer.commit, offer.saves_after), (2, NEXT, 0));
+    }
+}

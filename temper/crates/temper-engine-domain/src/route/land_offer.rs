@@ -142,11 +142,7 @@ fn prepare(
     let branch =
         forge::routing::tree_branch(&repository, holder.root, b'o', call.task, None, env.limits.forge.name_bytes)
             .ok_or(core_error.clone())?;
-    let recipes = domain.core().work(call.task).ok_or(core_error.clone())?;
-    let recipe = recipes.named(holder.recipe.as_deref().ok_or(core_error.clone())?).ok_or(core_error.clone())?;
-    let name = change_text(&recipe.parameters, RECIPE_OFFERS).ok_or(core_error.clone())?;
-    let recipe = recipes.named(name).ok_or(core_error.clone())?;
-    let text = change_text(&recipe.parameters, RECIPE_CHANGE).ok_or(core_error)?;
+    let text = offer_change_text(domain, holder).ok_or(core_error)?;
     let commit = forge::commit_text(&offer.offer.commit);
     let base = repository.landing.clone();
     let words = bytes::concat(&[
@@ -170,6 +166,14 @@ fn prepare(
     };
     let member = opened::build(domain, env, person, &repository, base, call.budget, words, source)?;
     Ok((member, offer))
+}
+
+pub(super) fn offer_change_text<'a>(domain: &'a Domain, holder: &tasks::TaskRecord) -> Option<&'a [u8]> {
+    let recipes = domain.core().work(holder.number)?;
+    let recipe = recipes.named(holder.recipe.as_deref()?)?;
+    let name = change_text(&recipe.parameters, RECIPE_OFFERS)?;
+    let change = recipes.named(name)?;
+    change_text(&change.parameters, RECIPE_CHANGE)
 }
 
 fn select(

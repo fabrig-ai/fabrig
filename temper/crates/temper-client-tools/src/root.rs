@@ -646,6 +646,12 @@ mod tests;
 #[derive(Debug)]
 pub struct Parts;
 impl jig::render::Parts for Parts {
+    fn task_details_read(&self, project: u32, task: u64) -> Option<jig_client::Readable> {
+        Some(crate::copy::read(project, task))
+    }
+    fn task_details_text(&self, page: &jig_client::Readout, out: &mut jig::render::Text) {
+        crate::copy::text(page, out);
+    }
     fn extra_read(&self, reading: &runner::reads::Reading) -> Option<(u32, jig_client::Readable)> {
         match crate::settings::inventory_next(reading) {
             Some(read) => Some(read),

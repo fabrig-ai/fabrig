@@ -3,12 +3,12 @@ use super::{Domain, Env, Key, Limits, Name, Request, Stored, emit, goal_branch};
 use crate::items::{Item, Start, branch_bytes};
 use crate::workspace::CopyCheckout;
 use crate::{
-    CopyDue, CopyLanding, CopyOffer, CopyOfferState, CopyPush, CopyRecord, CopyRepair, CopySave, CopyTurn, CopyWork,
-    CopyWrite, Sender, What, Writer,
+    CopyChangeView, CopyDue, CopyLanding, CopyOffer, CopyOfferState, CopyOfferView, CopyPush, CopyRecord, CopyRepair,
+    CopySave, CopySaveOutcome, CopySaveView, CopyState, CopyTurn, CopyView, CopyWork, CopyWrite, Sender, What, Writer,
 };
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
-use skein_lib::{Duration, List, Queue, Wall};
+use skein_lib::{Duration, List, Queue, Wall, bytes};
 
 const HOUR: Duration = Duration::from_secs(3_600);
 
@@ -26,6 +26,36 @@ impl Domain {
     #[must_use]
     pub fn copy(&self, task: u64) -> Option<&CopyRecord> {
         self.copies.get(&task)
+    }
+
+    /// Project the forge facts of a copy, with scope and the task tree supplied by the root.
+    #[must_use]
+    pub fn copy_view(&self, row: &CopyRecord, project: u32, root: u64, name_bytes: u32) -> Option<CopyView> {
+        let repository = self.repository_tag(project, row.repository)?;
+        let branch = crate::routing::tree_branch(&repository, root, b'p', row.task, None, name_bytes)?;
+        Some(CopyView {
+            branch,
+            head: row.copy_head,
+            base: row.base,
+            saved: match &row.saved {
+                Some(save) => Some(saved_view(save)),
+                None => None,
+            },
+            conflicts: row.conflicts.clone(),
+            offer: match &row.offer {
+                Some(offer) if offer.state == CopyOfferState::Standing => Some(offer_view(offer, row.saves_after)),
+                Some(_) | None => None,
+            },
+            change: match row.change {
+                Some(change) => Some(CopyChangeView {
+                    task: change.task,
+                    state: if change.landed { b"landed".as_slice() } else { b"landing" }.into(),
+                }),
+                None => None,
+            },
+            asks: Box::new([]),
+            state: CopyState::Paused,
+        })
     }
 
     /// The forge's idle sweep participates while it has candidates or any kept copies.
@@ -91,6 +121,43 @@ impl Domain {
             confirmed = confirmed.saturating_add(1);
         }
         confirmed == 1
+    }
+}
+
+fn saved_view(save: &CopySave) -> CopySaveView {
+    let outcome = match save.outcome {
+        CopyLanding::Conflicted { .. } => CopySaveOutcome::Conflicted,
+        CopyLanding::Explained(_) => CopySaveOutcome::Explained,
+        CopyLanding::Landed { .. } => CopySaveOutcome::Landed,
+        CopyLanding::Moved => CopySaveOutcome::Moved,
+        CopyLanding::Failed => CopySaveOutcome::Failed,
+        CopyLanding::Refused => CopySaveOutcome::Refused,
+        CopyLanding::Unchanged => CopySaveOutcome::Unchanged,
+    };
+    CopySaveView { at: save.at, outcome }
+}
+
+fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
+    let title = bytes::utf8_replaced(&offer.title);
+    let mut end = title.len();
+    let mut characters = 0_u8;
+    // UTF-8 continuation bytes do not begin a character.
+    for (offset, &byte) in title.iter().enumerate() {
+        if byte & 0xc0 == 0x80 {
+            continue;
+        }
+        if characters == 60 {
+            end = offset;
+            break;
+        }
+        characters = characters.saturating_add(1);
+    }
+    CopyOfferView {
+        number: offer.number,
+        commit: offer.commit,
+        title: bytes::copy_of(title.get(..end).expect("title's character boundary")),
+        saves_after,
+        waits: None,
     }
 }
 

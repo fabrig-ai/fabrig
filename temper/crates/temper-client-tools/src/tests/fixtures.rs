@@ -891,6 +891,14 @@ impl Harness {
                 self.serve(call, c::ReadResult::None(c::ReadNone::Unknown));
             }
         }
+        if let Some((_, client::Readable::Family { record, .. })) = self.family_reads.get(&call)
+            && let Some(reading) =
+                temper_client_protocol_wire::decode_reading(&record.bytes, &temper_client_protocol_wire::v1::CEILINGS)
+            && let temper_client_protocol_wire::v1::Read::Copy(_) = reading.read
+        {
+            // Ordinary fixture tasks have no copy. A copy fixture serves its record explicitly.
+            self.serve_readout(call, client::Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown)));
+        }
         self.answers.remove(&call)
     }
 }

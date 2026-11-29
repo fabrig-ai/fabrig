@@ -391,8 +391,18 @@ enum WaysState { unread, stock, own: OwnWays }
 record OfferedWay { name: text 32 = "" command: option Command = none headline: text 120 = "" line: option text 480 = none default: bool = false }
 versioned record Ways { state: WaysState = unread refused: option text 1024 = none offered: list 64 OfferedWay = [] }
 
-enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead }
+record CopyRead { task: u64 }
+enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead }
 versioned record Reading { read: Read }
+
+# temper/docs/design/domain/copies/README.md, 6: no readable copy is no record.
+enum CopyState { pairing, paused, asks_you, landing, landed, closed }
+enum CopySaveOutcome { conflicted, explained, landed, moved, failed, refused, unchanged }
+record CopySaved { at: u64 outcome: CopySaveOutcome }
+record StandingOffer { number: u32 commit: fixed 32 title: text 240 saves_after: u32 waits: option text 1024 }
+record CopyChange { task: u64 state: text 16 }
+record CopyAsk { task: u64 revision: u64 words: text 1024 }
+versioned record CopyAnswer { branch: bytes 1024 head: fixed 32 base: fixed 32 saved: option CopySaved conflicts: list 64 bytes 4096 offer: option StandingOffer change: option CopyChange asks: list 2 CopyAsk state: CopyState }
 
 # temper/docs/design/client/forge/records.md: no playground is no record.
 enum PlaygroundState { starting, running, resetting }

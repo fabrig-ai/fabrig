@@ -541,7 +541,8 @@ pub(super) fn read(
                 super::ways::view::read(domain, env, decision, reply, sign_in, project, address);
                 return;
             }
-            crate::ForgeRead::Limits { .. }
+            crate::ForgeRead::Copy { .. }
+            | crate::ForgeRead::Limits { .. }
             | crate::ForgeRead::LimitHolds { .. }
             | crate::ForgeRead::Setting { .. }
             | crate::ForgeRead::RevisionSetting { .. }
@@ -556,6 +557,9 @@ pub(super) fn read(
         Some(why) => crate::Delivery::Read { reply, answer: Answer::None(why) },
         None => {
             let answer = match query {
+                crate::ForgeRead::Copy { task } => {
+                    crate::ForgeReadAnswer::Copy(super::copy_read::read(domain, env, sign_in, scope, task))
+                }
                 crate::ForgeRead::History(_) => unreachable!("history reads have their own answer"),
                 crate::ForgeRead::View { .. } => unreachable!("view reads have their own answer"),
                 crate::ForgeRead::Ways { project } => {
@@ -607,6 +611,14 @@ pub(super) fn read(
     super::emit(decision, &env.limits, delivery);
 }
 
+pub(super) fn read_party(domain: &Domain, env: &Env<Limits>, sign_in: u64) -> Option<u64> {
+    domain.core().people.person(sign_in, env.now, env.wall)
+}
+
+pub(super) fn read_role(domain: &Domain, party: u64, project: u32) -> Option<jig_domain_people::Role> {
+    domain.core().people.role(party, project)
+}
+
 fn read_refusal(
     domain: &Domain,
     env: &Env<Limits>,
@@ -616,23 +628,24 @@ fn read_refusal(
 ) -> Option<jig_domain_core::reads::Why> {
     use jig_domain_core::reads::Why;
     use jig_domain_people::{ApplicationScope, DEPLOYMENT};
-    let party = domain.engine.core().people.person(sign_in, env.now, env.wall);
+    if let crate::ForgeRead::Copy { .. } = query {
+        // The copy read applies task visibility and deliberately answers with no record on refusal.
+        return None;
+    }
+    let party = read_party(domain, env, sign_in);
     match party {
         None => Some(if domain.engine.core().people.ready() { Why::SignedOut } else { Why::Unknown }),
         Some(party) => {
             let permitted = match scope {
                 ApplicationScope::Deployment => match query {
-                    crate::ForgeRead::History(query) => {
-                        domain.engine.core().people.role(party, query.project).is_some()
-                    }
+                    crate::ForgeRead::Copy { .. } => unreachable!("copy reads apply task visibility"),
+                    crate::ForgeRead::History(query) => read_role(domain, party, query.project).is_some(),
                     crate::ForgeRead::View { project, .. }
                     | crate::ForgeRead::Finding { project, .. }
                     | crate::ForgeRead::Ways { project }
-                    | crate::ForgeRead::Milestone { project, .. } => {
-                        domain.engine.core().people.role(party, *project).is_some()
-                    }
+                    | crate::ForgeRead::Milestone { project, .. } => read_role(domain, party, *project).is_some(),
                     crate::ForgeRead::ProgramEnvironment => {
-                        domain.engine.core().people.role(party, DEPLOYMENT) == Some(jig_domain_people::Role::Owner)
+                        read_role(domain, party, DEPLOYMENT) == Some(jig_domain_people::Role::Owner)
                     }
                     crate::ForgeRead::LimitHolds { .. }
                     | crate::ForgeRead::Setting { kind: 20, scope: 0, number: 1 }
@@ -640,12 +653,11 @@ fn read_refusal(
                     crate::ForgeRead::Limits { .. }
                     | crate::ForgeRead::Setting { .. }
                     | crate::ForgeRead::RevisionSetting { .. }
-                    | crate::ForgeRead::ProposalItems { .. } => {
-                        domain.engine.core().people.role(party, DEPLOYMENT).is_some()
-                    }
+                    | crate::ForgeRead::ProposalItems { .. } => read_role(domain, party, DEPLOYMENT).is_some(),
                 },
                 ApplicationScope::Project(project) => {
                     let own_kind = match query {
+                        crate::ForgeRead::Copy { .. } => unreachable!("copy reads apply task visibility"),
                         crate::ForgeRead::History(query) => query.project == project,
                         crate::ForgeRead::View { project: requested, .. }
                         | crate::ForgeRead::Finding { project: requested, .. }
@@ -669,7 +681,7 @@ fn read_refusal(
                         | crate::ForgeRead::ProposalItems { .. }
                         | crate::ForgeRead::ProgramEnvironment => false,
                     };
-                    project != DEPLOYMENT && own_kind && domain.engine.core().people.role(party, project).is_some()
+                    project != DEPLOYMENT && own_kind && read_role(domain, party, project).is_some()
                 }
                 ApplicationScope::Own => false,
             };
@@ -687,8 +699,8 @@ fn limit_holds(
     after: Option<u64>,
 ) -> crate::ForgeReadAnswer {
     use jig_domain_people::{ApplicationScope, DEPLOYMENT};
-    let party = domain.engine.core().people.person(sign_in, env.now, env.wall).expect("authorized hold read");
-    let deployment = domain.engine.core().people.role(party, DEPLOYMENT).is_some();
+    let party = read_party(domain, env, sign_in).expect("authorized hold read");
+    let deployment = read_role(domain, party, DEPLOYMENT).is_some();
     let mut ordered = skein_lib::Map::with_capacity(domain.forge_limit_holds.len());
     for row in domain.forge_limit_holds() {
         if row.task <= after.unwrap_or(0) {
@@ -696,9 +708,7 @@ fn limit_holds(
         }
         let Some(task) = domain.engine.core().tasks.task(row.task) else { continue };
         let visible = match scope {
-            ApplicationScope::Deployment => {
-                deployment || domain.engine.core().people.role(party, task.project).is_some()
-            }
+            ApplicationScope::Deployment => deployment || read_role(domain, party, task.project).is_some(),
             ApplicationScope::Project(project) => task.project == project,
             ApplicationScope::Own => false,
         };

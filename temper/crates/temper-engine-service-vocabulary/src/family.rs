@@ -608,7 +608,8 @@ pub fn to_root(
                             None
                         }
                     }
-                    read @ (w::Read::Limits(_)
+                    read @ (w::Read::Copy(_)
+                    | w::Read::Limits(_)
                     | w::Read::LimitHolds(_)
                     | w::Read::Setting(_)
                     | w::Read::RevisionSetting(_)
@@ -1639,6 +1640,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             let record = w::LimitHoldsAnswer { rows: encoded, next };
             record.encode(limits).ok()
         }
+        root::ForgeReadAnswer::Copy(value) => maps::copy_answer_to_record(value?.as_ref()).ok()?.encode(limits).ok(),
         root::ForgeReadAnswer::History(value) => history::answer(value, limits),
         root::ForgeReadAnswer::Ways(value) => work::ways(*value, limits),
         root::ForgeReadAnswer::Milestone(value) => milestones::answer(value, limits),
@@ -1676,6 +1678,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
 
 fn forge_settings_query(read: w::Read) -> Option<root::ForgeRead> {
     match read {
+        w::Read::Copy(value) => Some(root::ForgeRead::Copy { task: value.task }),
         w::Read::Limits(value) => Some(root::ForgeRead::Limits { after: value.after }),
         w::Read::LimitHolds(value) => Some(root::ForgeRead::LimitHolds { after: value.after }),
         w::Read::Ways(value) => Some(root::ForgeRead::Ways { project: value.project }),

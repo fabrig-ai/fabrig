@@ -1,5 +1,6 @@
 //! The root's typed settings routes (temper/docs/design/domain/routing.md, 6;
 //! temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+mod copy;
 mod limit_reads;
 use super::*;
 use crate::{Domain, KindValue, Limits as RootLimits, Work};
@@ -45,7 +46,10 @@ fn charter(number: u32) -> settings::SizedValue {
 }
 
 fn root() -> (Domain, Env<RootLimits>) {
-    let mut limits = resume_fixture::limits();
+    root_with_limits(resume_fixture::limits())
+}
+
+fn root_with_limits(mut limits: RootLimits) -> (Domain, Env<RootLimits>) {
     limits.tasks.charters = CHARTERS;
     let (mut domain, env) = resume_fixture::root_with_config_and_limits(resume_fixture::config(7), &limits);
     domain.forge.give_settings_defaults(Box::new([
@@ -736,8 +740,16 @@ fn reader_with_identity(
     project: u32,
     key: jig_domain_people::IdentityKey,
 ) -> (Domain, Env<RootLimits>) {
+    ready_reader(root(), role, project, key)
+}
+
+fn ready_reader(
+    (mut domain, env): (Domain, Env<RootLimits>),
+    role: Option<jig_domain_people::Role>,
+    project: u32,
+    key: jig_domain_people::IdentityKey,
+) -> (Domain, Env<RootLimits>) {
     use jig_domain_people as people;
-    let (mut domain, env) = root();
     domain.engine.core_mut().people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
     domain.engine.core_mut().people.start_restore(env.wall);
     let mut out = Queue::uncapped();

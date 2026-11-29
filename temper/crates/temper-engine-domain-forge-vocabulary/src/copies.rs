@@ -3,6 +3,69 @@ use alloc::boxed::Box;
 use skein_forge::api::Commit;
 use skein_lib::Wall;
 
+/// The copy's readable facts, joined to the holder and change at the root.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyView {
+    pub branch: Box<[u8]>,
+    pub head: Commit,
+    pub base: Commit,
+    pub saved: Option<CopySaveView>,
+    pub conflicts: Box<[Box<[u8]>]>,
+    pub offer: Option<CopyOfferView>,
+    pub change: Option<CopyChangeView>,
+    pub asks: Box<[CopyAsk]>,
+    pub state: CopyState,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum CopyState {
+    Pairing,
+    Paused,
+    AsksYou,
+    Landing,
+    Landed,
+    Closed,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct CopySaveView {
+    pub at: Wall,
+    pub outcome: CopySaveOutcome,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum CopySaveOutcome {
+    Conflicted,
+    Explained,
+    Landed,
+    Moved,
+    Failed,
+    Refused,
+    Unchanged,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyOfferView {
+    pub number: u32,
+    pub commit: Commit,
+    pub title: Box<[u8]>,
+    pub saves_after: u32,
+    pub waits: Option<Box<[u8]>>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyChangeView {
+    pub task: u64,
+    pub state: Box<[u8]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyAsk {
+    pub task: u64,
+    pub revision: u64,
+    pub words: Box<[u8]>,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyRecord {
     pub task: u64,

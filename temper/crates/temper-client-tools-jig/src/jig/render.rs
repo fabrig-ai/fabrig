@@ -253,6 +253,11 @@ pub trait Parts: core::fmt::Debug {
     fn extra_read(&self, _reading: &crate::jig::runner::reads::Reading) -> Option<(u32, jig_client::Readable)> {
         None
     }
+    /// An optional family document read only after the task itself is readable.
+    fn task_details_read(&self, _project: u32, _task: u64) -> Option<jig_client::Readable> {
+        None
+    }
+    fn task_details_text(&self, _page: &Readout, _out: &mut Text) {}
     /// Supplemental watches are read once and retained as family pages at their first delivery.
     fn extra_watch(&self, _reading: &crate::jig::runner::reads::Reading) -> Option<(u32, jig_client::Watchable)> {
         None
@@ -700,6 +705,7 @@ pub fn settings_refusal(why: &contract::Refusal, text: u32) -> Box<[u8]> {
 fn plain_task(reading: &crate::jig::runner::reads::Reading) -> bool {
     reading.called.call.tool == 3
         && reading.person.is_none()
+        && reading.task_details.is_none()
         && reading.pages.len() == 1
         && reading.documents.is_empty()
         && reading.specification.is_none()

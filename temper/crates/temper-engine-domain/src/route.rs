@@ -5,6 +5,7 @@ pub(crate) mod approvals;
 mod asks;
 pub(crate) mod calendar;
 pub(crate) mod checkpoints;
+mod copy_read;
 mod diagnostics;
 pub(crate) mod forge_route;
 pub(crate) mod held;
