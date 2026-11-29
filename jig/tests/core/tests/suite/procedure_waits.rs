@@ -1,4 +1,6 @@
 //! Connector reports in the core world (jig/docs/design/domain/engine/waits.md, 6 and 7).
+mod rules;
+
 use jig_core_world::{
     fixtures::{PARTY, delegate, member},
     reads,
