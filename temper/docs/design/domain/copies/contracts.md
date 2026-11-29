@@ -74,6 +74,13 @@ deletes this file and its status.
 - **Change parameter 20:** a number parameter on a handed change, the
   holder's task; no other change carries it. Parameter 19 holds
   `OFFERREF:COMMIT` as an opened change's source does.
+- **A handed change's finish pin:** the engine's stored change source
+  appends `finish: option` the accepted offer's base, with default none, set
+  from the creation's acknowledgement only where the offer's relation is
+  `other`. The change's stored delegate enum appends a finish-job variant,
+  so that the change runs kind 5, and tries it again, from the commit and
+  base it took, whatever later deliveries do to `CopyRecord.offer`. A
+  repair's update runs the same variant.
 - **A change held for its copy:** hold cause `Cause::Copy { holder: u64 }`
   in `temper-engine-domain-forge-change`'s boundary.
 
