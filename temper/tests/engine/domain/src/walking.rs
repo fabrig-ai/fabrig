@@ -6,7 +6,7 @@ use crate::journal_limits as journal;
 use crate::protocol::{self, Protocol};
 use crate::replay::{same_digest, same_text};
 use crate::store::Store;
-use crate::walking_referee::{FINAL_SPEND, QUESTION, REPORT, TURNS, WalkingReferee};
+use crate::walking_referee::{CLOSE_REASON, FINAL_SPEND, QUESTION, REPORT, TURNS, WalkingReferee};
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
 use jig_domain_core::engine::store as engine_store;
@@ -557,12 +557,20 @@ enum TerminalRecovery {
     Complete,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub(crate) enum Story {
+    #[default]
+    Report,
+    Chat,
+}
+
 /// Complete frozen world state between iterations; only the store and scripts
 /// outlive replacement of the root process (domain/root.md, section 11).
 #[derive(Hash, Debug)]
 pub struct World {
     ends: crate::ends::Ends,
     settings: Settings,
+    story: Story,
     domain: engine::Domain,
     environment: Env<engine::Limits>,
     out: Queue<engine::Request>,
@@ -598,13 +606,24 @@ impl World {
     /// Construct the real children and schedule startup plus an empty worker hello.
     #[must_use]
     pub fn new(settings: Settings) -> World {
+        Self::start(settings, Story::Report)
+    }
+
+    /// Run a Finite conversation: finish parks it and the person cancels it.
+    #[must_use]
+    pub fn conversation(settings: Settings) -> World {
+        assert!(!settings.terminal_restart, "this cut crosses a Finite report's finish");
+        Self::start(settings, Story::Chat)
+    }
+
+    fn start(settings: Settings, scenario: Story) -> World {
         assert!(!(settings.restart && settings.terminal_restart), "one chosen process cut per story");
         let limits = limits();
         let store = crate::fixtures::restored_store(config(settings.seed), &limits);
-        Self::over(settings, store)
+        Self::over(settings, store, scenario)
     }
 
-    fn over(settings: Settings, store: Store) -> World {
+    fn over(settings: Settings, store: Store, scenario: Story) -> World {
         let limits = limits();
         let config = config(settings.seed);
         let mut ends = crate::ends::Ends::new(settings.seed, crate::ends::OPENING);
@@ -616,7 +635,7 @@ impl World {
             out: Queue::uncapped(),
             events: VecDeque::new(),
             store,
-            referee: WalkingReferee::default(),
+            referee: WalkingReferee::new(scenario),
             finding: None,
             checks: crate::checks::Checks::new(settings.seed),
             bound_steps: 0,
@@ -636,6 +655,7 @@ impl World {
             protocol: Protocol::default(),
             period_sent: false,
             settings,
+            story: scenario,
         };
         world.queue(engine::Event::Restart { pending: world.store.pending_generation }, 0);
         world.hello();
@@ -906,6 +926,19 @@ impl World {
         self.queue(event, 0);
     }
 
+    fn close_chat(&mut self, task: u64) {
+        self.queue(
+            engine::Event::Party(engine::PartyInput::Ask {
+                models: Box::new([]),
+                reply_to: ReplyTo::new(Token::new(103)),
+                sign_in: self.session.expect("requester signed in"),
+                key: [6; 16],
+                ask: people::Ask::Cancel { project: 1, task, reason: CLOSE_REASON.into(), grace: None },
+            }),
+            0,
+        );
+    }
+
     #[expect(clippy::too_many_lines, reason = "one collection pass routes the world’s finite peers")]
     fn observe(&mut self) {
         while let Some(request) = self.out.pop() {
@@ -1059,7 +1092,7 @@ impl World {
                         reply_to: ReplyTo::new(Token::new(102)),
                         sign_in,
                         key: [5; 16],
-                        ask: crate::walking::chat(1, QUESTION),
+                        ask: walking_ask(self.story),
                     }),
                     0,
                 );
@@ -1071,6 +1104,12 @@ impl World {
                 assert_eq!(task, last, "one template task");
                 assert_eq!(given, Some(people::Given { task, amount: 500 }), "template funding receipt");
                 self.referee.started(&self.store.rows, task).expect("atomic chat task and answer");
+            }
+            Delivery::WebReply { to, reply: people::Reply::Outcome(people::Outcome::Cancelled { task }) }
+                if self.story == Story::Chat =>
+            {
+                assert_eq!(to, ReplyTo::new(Token::new(103)));
+                self.referee.cancelled(&self.store.rows, task).expect("cancel reply follows durable close");
             }
             Delivery::Assigned { channel, assignment } => {
                 self.check_assignment(channel, &assignment);
@@ -1111,6 +1150,8 @@ impl World {
                         if self.settings.terminal_restart {
                             self.terminal_recovery = TerminalRecovery::AwaitingReplayAck;
                             self.answer();
+                        } else if self.story == Story::Chat {
+                            self.close_chat(task);
                         }
                     }
                     TerminalRecovery::Complete => panic!("ACK after both scripted sends completed"),
@@ -1240,7 +1281,7 @@ impl World {
 pub fn run_replayed(settings: Settings) -> World {
     let mut first = World::new(settings);
     // Each world owns its store; only the common bootstrap is performed once.
-    let mut replay = World::over(settings, first.store.fork());
+    let mut replay = World::over(settings, first.store.fork(), first.story);
     for _ in 0..600 {
         if first.settled() {
             assert!(replay.settled());
@@ -1290,6 +1331,13 @@ mod tests {
 
 mod creating;
 pub use creating::{chat, configured_chat, goal, goal_from};
+
+pub(crate) fn walking_ask(story: Story) -> people::Ask {
+    let people::Ask::Create { project, mut batch } = chat(1, QUESTION) else { unreachable!("walking task template") };
+    // The report recovery stories exercise a Finite task outside a conversation.
+    batch[0].flags.conversation = story == Story::Chat;
+    people::Ask::Create { project, batch }
+}
 
 fn provider_setting() -> jig_domain_core::settings::ProviderSetting {
     use jig_domain_core::settings::{Endpoint, EndpointAddress, Provider, ProviderSetting, Transport};

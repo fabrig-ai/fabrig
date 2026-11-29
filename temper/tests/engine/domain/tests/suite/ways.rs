@@ -391,10 +391,9 @@ fn view_driver() -> (Driver, engine::Assignment) {
     let mut owner = config.core.owners[0].clone();
     owner.project = people::DEPLOYMENT;
     config.core.owners = Box::new([config.core.owners[0].clone(), owner]);
-    let mut template = config.core.defaults.templates[0].clone();
+    let mut template = config.core.defaults.templates[1].clone();
     template.number = 4;
     template.executor = people::TemplateExecutor::Charter(1);
-    template.tracked = Some(1);
     template.resources = Box::new([people::Symbol { connector: 0, symbol: 1 }]);
     config.core.defaults.templates = config.core.defaults.templates.into_vec().into_iter().chain([template]).collect();
     temper_engine_domain_world::oracle::config::set_landing(
@@ -698,23 +697,71 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
         })
         .expect("stranger sign-in");
     assert_eq!(read_view(&mut driver, stranger, "way Agents review"), Err(jig_domain_core::reads::Why::Unknown));
-    driver.answer(
-        CHANNEL,
-        run.task,
-        run.attempt,
-        0,
-        jig_domain_tasks::End::Finished {
-            result: jig_domain_tasks::TaskResult::Report { words: b"The ways are explained.".as_slice().into() },
-            cancel_delegates: false,
-        },
-        engine::Parts::none(),
-    );
-    driver.settle();
+    close_view_chat(&mut driver, &run, owner, proposal);
     // Let the configured tier finish its pending poll before the restart oracle takes its snapshot.
     if let Some(due) = driver.root.next_deadline(&driver.env) {
         driver.fire_at(skein_lib::Duration::from_nanos(due.as_nanos()));
         driver.settle();
     }
+}
+
+fn close_view_chat(driver: &mut Driver, run: &engine::Assignment, owner: u64, proposal: u64) {
+    use jig_domain_tasks as tasks;
+    const REPLY: &[u8] = b"The ways are explained.";
+    let decision = driver
+        .task(run.task)
+        .expect("live proposing chat")
+        .inbox
+        .iter()
+        .find(|word| {
+            matches!(word.kind,
+            tasks::MessageKind::SettingsDecision { proposal: named, outcome: tasks::SettingsOutcome::Accepted { .. } }
+                if named == proposal)
+        })
+        .expect("the run hears its accepted proposal")
+        .number;
+    driver.send(temper_engine_domain_world::protocol::turn(
+        CHANNEL,
+        run.task,
+        run.attempt,
+        1,
+        0,
+        Some(decision),
+        REPLY,
+    ));
+    driver.settle();
+    driver.answer(
+        CHANNEL,
+        run.task,
+        run.attempt,
+        0,
+        tasks::End::Finished { result: tasks::TaskResult::Report { words: REPLY.into() }, cancel_delegates: false },
+        engine::Parts::none(),
+    );
+    driver.settle();
+    let parked = driver.task(run.task).expect("finish leaves the conversation live");
+    assert_eq!(parked.phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert_eq!(parked.last_answer, Some(run.attempt));
+    assert_eq!(parked.tries, tasks::Tries::NONE);
+    assert!(parked.inbox.is_empty(), "the turn kept the proposal decision as read");
+    let token = Token::new(61);
+    driver.send(Event::Party(PartyInput::Ask {
+        reply_to: ReplyTo::new(token),
+        sign_in: owner,
+        key: [61; 16],
+        models: Box::new([]),
+        ask: people::Ask::Cancel {
+            project: PROJECT,
+            task: run.task,
+            reason: b"Chat closed".as_slice().into(),
+            grace: None,
+        },
+    }));
+    driver.settle();
+    assert!(driver.delivered.iter().any(|delivery| matches!(delivery,
+        Delivery::WebReply { to, reply: people::Reply::Outcome(people::Outcome::Cancelled { task }) }
+            if *to == ReplyTo::new(token) && *task == run.task)));
+    assert!(driver.task(run.task).is_none(), "requester cancel ends the parked chat");
 }
 
 // The stock paths cross the root's settings, adoption and watch boundaries.
