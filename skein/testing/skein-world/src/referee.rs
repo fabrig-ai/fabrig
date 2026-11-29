@@ -21,7 +21,7 @@ use core::cell::{Cell, RefCell};
 use skein_io::kernel::ServiceSignal;
 use skein_lib::{Queue, Time};
 
-use crate::{Cut, Starved};
+use crate::{Cut, Deadline, Starved};
 
 /// Where the referee places a scenario's last word (testing-strategy.md, 6).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,6 +74,11 @@ pub trait Referee<P> {
 
     /// Whether every expectation is met.
     fn passed(&self) -> bool;
+
+    /// Adds the fixture's owned process trees to the real run's deadline.
+    /// The real loop calls this after a turn with no finding, before waiting.
+    /// It retains ownership of the verdict and cleanup. Simulated worlds never ask.
+    fn watch_deadline(&mut self, _procs: &[P], _deadline: &mut Deadline) {}
 
     /// A deadline this referee keeps itself passed unanswered and was starved
     /// (testing-strategy.md, 2.10): the real loop ends what the world owns and
