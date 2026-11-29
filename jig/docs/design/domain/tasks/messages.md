@@ -364,7 +364,10 @@ application's topic as any other, its route saying so.
   hears a party's words from its requester alone: any other party's
   words to it, standalone or in a compound operation, are refused at
   admission, the refusal naming the requester (`../people/acts.md`, 1),
-  and nothing reaches the task. A task that may message it by reference
+  and nothing reaches the task. Where its requester is a task or the
+  deployment, no party is its requester: every party's words are
+  refused as not offered, which names nothing, a person ancestor's
+  too. A task that may message it by reference
   still may, as any task's.
 - **No broadcast.** Who may talk to whom stays visible and bounded.
 - **A conversation's questions:** a question a delegate asks its
