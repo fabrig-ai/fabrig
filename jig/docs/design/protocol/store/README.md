@@ -373,13 +373,39 @@ the application's part with the application's codecs.
   (`../limits.md`).
 - **Checked once:** `check` gives the check's result, `Checked`: the
   limits with the codec view derived from them; `runtime_limits` gives
-  the runtime one, its turn's transcript bound narrowed. The component
+  the runtime one, its turn's transcript bound narrowed for what a
+  commit writes, while every read of a stored frame keeps the built-in
+  ceiling (`transcripts.md`, 6). The component
   is made over one (`Store::over`, `Store::on_directory`,
   `host::Hosted::new`) and derives no bound again, and an install takes
-  the runtime check's view as it is. A reopen over the same maps at the
+  the runtime check's view as it is. An engine makes its host over the
+  opening check, never the runtime one, and installs the runtime one
+  before restore (`install_limits`), so `Hosted::opening_limits` gives
+  the bounds the host was made over, before any setting; the runtime
+  check alone serves to check a candidate (a preflight, a rehearsal). A
+  reopen over the same maps at the
   same limits takes the `Checked` the first component was made over; one
   at other limits is checked afresh. `Store::checked` gives the one in
   force.
+- **The maps' snapshot ceiling,** skein-kv's `snapshot_after` (skein's
+  `data/kv.md`, 5), is the stock profile's 16 MiB (16,777,216 bytes),
+  the same for both maps, and `sizes::fill` leaves it as the profile
+  gives it. It bounds the log a restart after a crash replays, so no
+  record's size derives it, as `fill` derives the commit, segment and
+  queue figures. No deployment sets it: every deployment wants a short
+  restart, and the stock is what dev.fabrig.ai runs (the user,
+  2026-11-29). temper's help gives it on the engine limits page.
+- **A settled close snapshots both maps first.** The engine's drain
+  (`../service.md`, 5, step 4) closes the store through the host's
+  settled close: it cancels checkpoint-taking, so that no hold delays a
+  rename, asks each map `Snapshot` (skein's `data/kv.md`, 2 and 5), and
+  closes the drivers once both have answered, so that the next start
+  replays no frame of either log. A map that fails or refuses the ask
+  ends the close as the host's close does, its next open recovering as
+  after a crash. An abort, a failed commit's stop, and a close of a
+  store whose maps are not open close at once (`Hosted::close`), and so
+  do the closes of an upgrade's generation and of a rehearsal's copy,
+  which leave their files as they are (`opening.md`, 2).
 
 `jig_protocol_store::host` hosts the three file drivers around the store for any engine: the drivers, their kernel hand-offs and their adoption and close. An application's service routes its own keys and records to it and writes no driver of its own.
 
@@ -481,7 +507,7 @@ component's (`keys.md`, 1.4, `records.md`, 3).
 ### 10.10 What skein owes
 
 io's `OpenWrite` and `Cut` (skein's `runtime/io/files.md`), for transcripts.md, 2 and 4. skein-kv serves as it is: its in-memory mode, its key writer, its
-fill. Its accounts driver takes the owner's store as keeper, made with
+fill, and the `Snapshot` a settled close asks (8). Its accounts driver takes the owner's store as keeper, made with
 the records it holds (skein's `oauth/accounts.md`, 4).
 
 ### 10.11 What the application owes

@@ -152,9 +152,11 @@ this document says how settings lie over it.
   with `people.operations` and so with `live_goals`, 100,881,496 bytes at
   40 and about 249 MB at 100. Its page bound is key plus value, or a
   turn's frame where that is larger, and its chunk the value's with its
-  framing. Its commits', segments', snapshots' and queue's figures follow
+  framing. Its commits', segments' and queue's figures follow
   the map's budget, the root's fill mark, and the journal's writes, and
-  don't move.
+  don't move. Its snapshots' ceiling is the stock's 16 MiB, which
+  follows no record and bounds a crash's replay (jig's
+  `protocol/store/README.md`, 8).
 - **The store's ceilings are derived, never written.** jig's stock
   profile caps a value at 103,387,876 bytes and a page at 103,389,955,
   its own layout's needs (jig's `protocol/store/records.md`, 4). temper's
