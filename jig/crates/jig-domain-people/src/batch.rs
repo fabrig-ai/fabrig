@@ -176,7 +176,7 @@ pub(crate) fn valid(limits: &crate::Limits, batch: &[Member]) -> bool {
 pub enum EndedBy {
     Result,
     Requester,
-    /// A named procedure closes an agent task (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+    /// A named procedure closes a task (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
     Closer(Closer),
     /// A standing agent task ends only by cancel (jig/docs/design/domain/tasks/standing.md, 2).
     Standing,
@@ -197,7 +197,11 @@ pub fn shaped(member: &Member) -> bool {
         TaskExecutor::Agent { .. } | TaskExecutor::Person(_) => false,
     };
     if gathering {
-        return member.flags.ended_by == EndedBy::Requester
+        let ending = match member.flags.ended_by {
+            EndedBy::Requester | EndedBy::Closer(_) => true,
+            EndedBy::Result | EndedBy::Standing => false,
+        };
+        return ending
             && !member.flags.conversation
             && member.dependencies.is_empty()
             && match member.contract {

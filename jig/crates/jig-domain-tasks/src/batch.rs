@@ -166,7 +166,9 @@ fn check_with_result_proposal(
             let Some(parent) = record(domain, number) else {
                 return Err(problem(Some(number), Refusal::Unknown));
             };
-            if let Some(concluded) = parent.concluded {
+            if let Some(concluded) = parent.concluded
+                && maker.is_some()
+            {
                 return Err(problem(Some(number), Refusal::Concluded { at: concluded.at }));
             }
             if matches_job(parent.executor) {

@@ -99,7 +99,8 @@ pub struct Path {
     pub stops: Box<[Stop]>,
 }
 
-pub const STOPS: usize = 24; // a path's most stops
+pub const STOPS: usize = 24; // a nonnested path's most stops, including stock ways shown by clients
+pub const NESTED_STOPS: usize = 32; // an engine-only path with a branch into its parent's
 pub const FACTS: usize = 4; // a card's most facts
 pub const OVER: usize = 16;
 pub const WORDS: usize = 64; // a stop's words' most bytes

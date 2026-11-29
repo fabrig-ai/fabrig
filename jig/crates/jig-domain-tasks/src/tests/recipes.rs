@@ -257,6 +257,26 @@ fn gathering_edges_and_procedure_children_have_distinct_origins() {
 }
 
 #[test]
+fn a_gathering_recipe_can_name_its_closer() {
+    const CLOSE: crate::Closer = crate::Closer { connector: 1, code: 6 };
+    let mut h = Harness::new();
+    let mut set = recipes(1, 1);
+    set.recipes[0].template.executor = RecipeExecutor::Procedure { connector: u16::MAX, code: 2 };
+    set.recipes[0].template.flags.ended_by = crate::EndedBy::Closer(CLOSE);
+    set.recipes[0].delegates = Box::new([]);
+    let mut start = root(set);
+    start.executor = Executor::Procedure { connector: u16::MAX, code: 2 };
+    start.flags.ended_by = crate::EndedBy::Closer(CLOSE);
+    start.authority.delegation.kinds = Box::new([crate::AuthorityExecutor::Procedure(CLOSE.code)]);
+    let _made = create(&mut h, Party::Person(9), Some(9), Box::new([start]));
+    assert_eq!(h.domain.task(1).expect("admitted gathering recipe").flags.ended_by, crate::EndedBy::Closer(CLOSE));
+    let mut member = child(2, None);
+    member.tracked = Some(1);
+    let _made = create(&mut h, Party::Task(1), None, Box::new([member]));
+    assert_eq!(h.domain.task(2).expect("application work within the gathering").work, 1);
+}
+
+#[test]
 fn invalid_work_definitions_name_the_section_two_fault() {
     use crate::InvalidRecipe;
     for (fault, words) in [

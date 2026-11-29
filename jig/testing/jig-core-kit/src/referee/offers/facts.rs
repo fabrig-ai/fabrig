@@ -97,6 +97,22 @@ fn beyond(value: &Beyond) -> Admission {
 /// `None` means the draft is outside the supplied supported form or its old facts are incomplete.
 /// A draft naming an LLM choice is outside it: offers carry no bound on models, which the core
 /// checks against configuration, charter and authority.
+fn missing_gathering_closer(member: &people::Member) -> Option<Admission> {
+    let people::EndedBy::Closer(closer) = member.flags.ended_by else { return None };
+    if member.executor
+        != (people::TaskExecutor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING })
+        || member.authority.delegation.kinds.contains(&people::Executor::Procedure(closer.code))
+    {
+        return None;
+    }
+    Some(Admission::Refused(people::Refusal::Authority {
+        proposable: None,
+        lacking: people::Lack::TaskKind {
+            executor: Some(people::TaskExecutor::Procedure { connector: closer.connector, code: closer.code }),
+        },
+    }))
+}
+
 pub(super) fn predict(value: &Admission, ask: &people::Ask, before: Option<&Task>) -> Option<Admission> {
     let Admission::Bounded { within, beyond: outcome } = value else {
         return Some(value.clone());
@@ -129,6 +145,9 @@ pub(super) fn predict(value: &Admission, ask: &people::Ask, before: Option<&Task
             };
             if !supported || member.llm.is_some() || amount > maximum_budget || !deadline(*maximum_deadline, *until) {
                 return None;
+            }
+            if let Some(refusal) = missing_gathering_closer(member) {
+                return Some(refusal);
             }
             Some(if amount <= pool_left && amount <= budget && deadline(*latest, *until) {
                 Admission::Allowed

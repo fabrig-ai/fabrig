@@ -219,6 +219,8 @@ pub struct TaskRecord {
     pub recipe_counts: Box<[crate::RecipeCount]>,
     /// The first concluding party and decision (domain/tasks/gatherings.md, 3).
     pub concluded: Option<crate::Concluded>,
+    /// Machinery beneath a gathering, not one of the delegates a party joined to it.
+    pub application_delegate: bool,
     pub talk: Option<crate::Talk>,
     /// The standing task's current session (jig/docs/design/domain/tasks/standing.md, 7).
     pub session: Option<crate::Session>,

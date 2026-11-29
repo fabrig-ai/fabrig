@@ -152,7 +152,7 @@ pub(crate) fn make_batch(
     state.pending_period = None;
     task_mut(domain, task).expect("recurring task live").record.phase = Phase::Active(Active::Idle);
     publish(domain, env, task, out);
-    let _numbers = make_admitted(domain, env, Party::Task(task), batch, bindings, out);
+    let _numbers = make_admitted(domain, env, Party::Task(task), None, batch, bindings, out);
 }
 
 pub(crate) fn valid_template(limits: &Limits, project: u32, budget: u64, batch: &[New]) -> bool {
