@@ -32,7 +32,7 @@ real costs of each step.
   `Packages` index, whole and signed, so apt verifies them as it would
   snapshot.debian.org's, with the host's keys (hearth/docs/design/domain/render/spec.md, 2.2), and any
   request resolves. `test-min` and
-  `test-boot` are targets of the test repository (`testing/repos`) with
+  `test-boot` are targets of the test repository (`testing/hearth-test-repository/repository`) with
   the requests above, and the resolve scenario compares their closures
   (`README.md`, 3.2). The pin's first timestamp is the canonical one
   snapshot.debian.org gives for the time the pin is made; a bump is a
