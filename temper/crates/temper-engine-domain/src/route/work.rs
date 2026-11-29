@@ -1,6 +1,7 @@
 //! Start and move work at the project's repository revision (temper/docs/design/domain/ways/README.md, 2, 4 and 9).
 mod members;
 mod offers;
+pub(super) mod role_control;
 pub(super) mod tool;
 
 use super::{Decision, Domain, Env, Limits, Work, core, forge, forge_route, people, tasks};

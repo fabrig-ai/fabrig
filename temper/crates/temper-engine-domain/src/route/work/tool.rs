@@ -27,12 +27,14 @@ pub(in crate::route) fn role_grant(domain: &Domain, task: u64) -> Result<Option<
 pub(in crate::route) fn grant(domain: &Domain, task: u64) -> Result<Option<Grant>, ChangeRefused> {
     match role_grant(domain, task) {
         Ok(grant) => Ok(grant),
-        Err(faults) => {
-            let fault = faults.first().expect("a grant reader error has a fault");
-            let line = Decimal::of(u64::from(fault.line));
-            Err(ask_person(&[b"line ", line.as_bytes(), b": ", &fault.why]))
-        }
+        Err(faults) => Err(ask_person(&[&grant_fault(&faults)])),
     }
+}
+
+pub(super) fn grant_fault(faults: &[Fault]) -> Box<[u8]> {
+    let fault = faults.first().expect("a grant reader error has a fault");
+    let line = Decimal::of(u64::from(fault.line));
+    bytes::concat(&[b"line ", line.as_bytes(), b": ", &fault.why])
 }
 
 /// An unnamed stock call keeps the legacy path; an unread home is not a stock catalog.

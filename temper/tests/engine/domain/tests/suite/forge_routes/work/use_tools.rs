@@ -5,6 +5,9 @@ use engine::{
 };
 use temper_engine_domain::ways::RECIPE_CHANGE;
 
+#[path = "use_tools/role_control.rs"]
+mod role_control;
+
 const CHANNEL: Token = Token::new(7);
 const WORDS: &[u8] = b"Change the first example";
 const GATHER: &[u8] = b"milestone";
@@ -138,7 +141,7 @@ fn refused_tool(world: &mut World, run: &engine::Assignment, number: u64, tool: 
             return;
         }
     }
-    panic!("no refusal; replies {:?}", world.answers);
+    panic!("call {number} did not refuse; replies {:?}", world.answers);
 }
 
 fn nested() -> (World, engine::Assignment) {

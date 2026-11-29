@@ -1,5 +1,6 @@
 //! The decoded engine tools, translated into core or connector vocabulary
 //! (domain/routing.md, 2; jig's `domain/engine/executors-tools.md`, 1).
+use super::work::role_control;
 use super::{
     Decision, Delegate, Domain, Env, EscalationChoice, Limits, MessageForm, ProposalChoice, ProposedAction, ReplyTo,
     Tool, Work, call_answer, current_proof, delegate_call, forge_route, relay_call, tool_kind,
@@ -245,7 +246,11 @@ pub(crate) fn relay_payload(
                     part: core::CallPart::ProposalRefused(tasks::Problem::new(None, why)),
                 })),
                 Tool::Delegate { batch } => {
-                    delegate_call(domain, env, reply_to, key, batch);
+                    if let Some(words) = role_control::batch(domain, key.task, &batch) {
+                        refuse_role_call(domain, reply_to, words.into());
+                    } else {
+                        delegate_call(domain, env, reply_to, key, batch);
+                    }
                 }
                 Tool::Propose { action, reason, as_holder } => match action {
                     ProposedAction::Effect { repository, resource, write } => forge_route::effect_call(
@@ -304,6 +309,10 @@ pub(crate) fn relay_payload(
                     }));
                 }
                 Tool::Amend { keep_parameters, target, revision, amendment } => {
+                    if let Some(words) = role_control::amendment(domain, key.task, target, &amendment) {
+                        refuse_role_call(domain, reply_to, words);
+                        return;
+                    }
                     domain.work.push(Work::Core(core::Event::NamedAction {
                         to: reply_to,
                         key,
@@ -571,6 +580,10 @@ fn propose_settings(domain: &mut Domain, to: ReplyTo, key: crate::CallKey, tool:
     super::settings_parts::call(domain, to, key, tool);
 }
 
+fn refuse_role_call(domain: &mut Domain, to: ReplyTo, body: Box<[u8]>) {
+    super::host_route::rendered(domain, to, core::SettledAnswer::Host { error: true, body });
+}
+
 fn propose_call(
     domain: &mut Domain,
     to: ReplyTo,
@@ -582,6 +595,10 @@ fn propose_call(
     let action = match action {
         ProposedAction::Effect { .. } => unreachable!("connector effect proposals retain their own payload"),
         ProposedAction::Batch(batch) => {
+            if let Some(words) = role_control::batch(domain, key.task, &batch) {
+                refuse_role_call(domain, to, words.into());
+                return;
+            }
             domain.work.push(Work::Core(jig_domain_core::Event::NamedAction {
                 to,
                 key,
