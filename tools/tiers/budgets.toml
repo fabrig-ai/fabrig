@@ -10,8 +10,8 @@
 # Exception: fuzzy temper simulated's level, and default temper domain's at 826.2 G, are the user's figures of 11-28 for jig's run
 # preparation in the engine, whose designed activation writes one more durable commit per run. Fuzzy temper domain's at 463 G and
 # fuzzy temper system's at 153 G are the user's figures of 11-29 for a goal's own plan, whose close, landing and checkout worlds the
-# gate's suites gain. Default temper domain's is at 843 G by the user's word of 11-29 for this goal's copy and landing stories;
-# a separate profiling pass comes later.
+# gate's suites gain. Default temper domain's is at 885 G by the user's words of 11-29 for the copy goal's and the landing-sharing
+# goal's stories ("okay raise for now", 18:3xZ; "raise to 885G for now, profile separately later", 19:0xZ); profiling comes later.
 [tools]
 
 # Removed checks (section 13; none used a measured check counter):
@@ -303,7 +303,7 @@ ideal_instructions = 189_800_000_000
 [gate.default.temper.domain]
 cpu_s = 136
 instructions = 641_400_000_000
-accepted_instructions = 843_000_000_000
+accepted_instructions = 885_000_000_000
 ideal_s = 20
 ideal_instructions = 89_800_000_000
 
