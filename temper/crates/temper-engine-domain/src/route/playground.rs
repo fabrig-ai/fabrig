@@ -256,6 +256,8 @@ pub(crate) fn adopted(domain: &mut Domain, token: Token, outcome: Option<forge::
                 forge::ApplicationOutcome::Work(_)
                 | forge::ApplicationOutcome::Opened { .. }
                 | forge::ApplicationOutcome::OpenRefused(_)
+                | forge::ApplicationOutcome::OfferLanding { .. }
+                | forge::ApplicationOutcome::LandRefused { .. }
                 | forge::ApplicationOutcome::Follow(_)
                 | forge::ApplicationOutcome::CoreRefused(_)
                 | forge::ApplicationOutcome::ForgeRefused(_)

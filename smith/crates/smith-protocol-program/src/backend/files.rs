@@ -240,7 +240,11 @@ impl Backend {
                                 &schema.description,
                                 b" On this backend a sub-agent reads only: its tools are [\"inspect\"]. Several asked in one message run side by side.",
                             ]),
-                            input_schema: json::sub_agent_schema(&schema.schema),
+                            input_schema: if prompt.served.contains(&llm::Served::InspectAgent) {
+                                schema.schema
+                            } else {
+                                json::sub_agent_schema(&schema.schema)
+                            },
                         })
                         .expect("inventory capacity");
                 }
@@ -274,6 +278,7 @@ impl Backend {
                     .expect("host inventory capacity"),
                 llm::Served::Wait
                 | llm::Served::SubAgent
+                | llm::Served::InspectAgent
                 | llm::Served::Save
                 | llm::Served::Deliver
                 | llm::Served::Finish => {}

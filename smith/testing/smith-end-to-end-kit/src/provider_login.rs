@@ -119,7 +119,7 @@ pub fn run(
         visited: false,
         started: false,
     });
-    world.spawn_with_fds(binary.descriptors(), || Process::Binary(Box::new(binary)));
+    world.spawn_binary(binary, |binary| Process::Binary(Box::new(binary)));
     world.spawn_with_fds(smith_real_world::listener_fds(34_444), || {
         Process::Script(Proc::Issuer(Box::new(IssuerProcess::provider(34_444, subject, plan, again, revocation))))
     });
@@ -204,7 +204,7 @@ pub fn terminal_key(scratch: &Scratch, name: &str) -> Ran {
     let Streams::Terminal { stream } = streams else { unreachable!() };
     let mut world =
         real::World::new(super::Settling::new(clock.now().now, clock.now().now.saturating_add(Duration::from_secs(2))));
-    world.spawn_with_fds(binary.descriptors(), || Process::Binary(Box::new(binary)));
+    world.spawn_binary(binary, |binary| Process::Binary(Box::new(binary)));
     world.spawn_with_fds(descriptors, || {
         Process::Script(Proc::Terminal(Box::new(Terminal::attached(stream, Vec::new()))))
     });

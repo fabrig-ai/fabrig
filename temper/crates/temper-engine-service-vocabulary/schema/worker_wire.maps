@@ -1,6 +1,7 @@
 records temper_protocol_worker_wire::v1
 use e = temper_engine_domain
 use own = crate::translate
+by hand own
 refuses own::head_to_domain
 refuses own::head_to_record
 direction to record
@@ -9,13 +10,17 @@ record Merge
 record Merged { heads slice }
 record Branch stands for branch
 record Commit stands for commit
-enum Start = e::ForgeStart { base tuple, branch tuple, commit tuple, saved tuple }
+record Replay by hand
+enum Start by hand
+record Target by hand
 record Writable by hand
 record Prefixes by hand
 enum Access by hand
 record Repository by hand
 record Items by hand
 record Landed = temper_engine_domain_forge::Pushed to domain
+record Files by hand
+record Replayed by hand
 record Left by hand
 enum Landing by hand
 record SavedRepository by hand
@@ -40,8 +45,10 @@ record CheckResults = e::wire::CheckResults to domain {
     flakes slice
 }
 record Head
-record Admit
-enum Ask = e::wire::Ask to domain { results tuple }
+enum FinishHook by hand
+record OfferFacts by hand
+record Admit by hand
+enum Ask by hand
 record Red = e::RunRed { head via own::head }
 record Reds by hand
 record Unadmitted by hand

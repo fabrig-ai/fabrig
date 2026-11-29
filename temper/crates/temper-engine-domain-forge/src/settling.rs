@@ -32,6 +32,7 @@ pub(crate) fn settling_head(landing: Option<u64>, row: &ChangeRow) -> Option<Com
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Landed { .. }

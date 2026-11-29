@@ -135,9 +135,11 @@ digest: task 7c1e09a2b44f0d13
   S, T` and `timer at WALL`, or `nothing armed`; a procedure's `step S`,
   each thing it names by its connector's words and number, with `of
   task O` where one owns it, a number the connector's table names an
-  instant printed as a WALL (`../../domain/forge/waits.md`, 3, code 15). BOUND is as the line's, or `no bound: no
-  deadline`, `no bound: standing`, `no bound: behind task N` or `no
-  bound: an operator's hold`. A holder prints as `requester:` prints a
+  instant printed as a WALL (`../../domain/forge/waits.md`, 3, code 15).
+  BOUND is as the line's, or `no bound: no deadline`, `no bound: standing`,
+  `no bound: behind task N`, `no bound: an operator's hold` or `no bound:
+  behind an outage`, whose object names the forge as its thing. A holder
+  prints as `requester:` prints a
   party, a role as `role R in project P`, a task as `task T`. A document
   that cut its waits to its lines ends them with `  … K more`:
 
@@ -431,8 +433,8 @@ may change with them.
   (as the text prints it), `object` (an object named for its kind, as
   `waits_on` is), `since` (a wall in nanoseconds), `bound` (`{"at": …,
   "then": …}`, `then` one of `hold`, `pass_up`, `overdue` and `give_up`,
-  or `{"none": …}`, one of `no_deadline`, `standing`, `operator_hold` and
-  `{"behind": N}`) and `hears` (`null` or the holder). `waits_on` stays
+  or `{"none": …}`, one of `no_deadline`, `standing`, `operator_hold`,
+  `outage` and `{"behind": N}`) and `hears` (`null` or the holder). `waits_on` stays
   as jig gives it (1).
 - **`waits`** prints the record `waits`: `now` (a wall in nanoseconds,
   the first page's), `waits`, an array in the read's order, each `{"chip":

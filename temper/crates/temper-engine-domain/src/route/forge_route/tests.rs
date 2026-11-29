@@ -983,9 +983,8 @@ fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
             ending: host::Ending::Parked { work: host::Work { left: None, saved: None } },
         })),
         crate::Parts {
-            saved: None,
             pushed: Box::new([forge::Pushed { tag: forge::tag(3, 1), commit: SHA1, checked: true }]),
-            preparation: None,
+            ..crate::Parts::none()
         },
     );
     let In::Host(_, port::In::Ended(ended)) = crate::link::receive(&mut domain, Token::new(7), link) else {
@@ -1646,6 +1645,7 @@ fn a_landing_repair_charter_fit_cuts_pull_contents_and_keeps_its_whole_ci() {
     let instructions = super::repair_words(&row, why, Some(&failure), &[], 4096).unwrap();
     let mut charter = run::Charter {
         mode: run::Mode::Finite,
+        conversation: false,
         resume: false,
         waiting: Duration::ZERO,
         instructions: instructions.clone(),
@@ -2873,6 +2873,7 @@ fn a_record_judged_hold_names_the_deciding_read_and_its_nearest_write() {
                 head: Some(expected),
                 next: 4,
                 entries: Box::new([forge::Written {
+                    copy: None,
                     order: 3,
                     operation: forge::writes::Operation::Push { before: Some(found), after: expected },
                     sender: forge::Sender::Attempt { task: 412, attempt: 2 },

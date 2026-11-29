@@ -66,6 +66,17 @@ smith's agent processes, and declares in its hello the kinds it runs:
   its items name as writable, as a fast-forward onto that branch through
   the checkout's push (`checkouts.md`), as a run's delivery is; a push refused
   fails the job as undelivered.
+- **The finish job, kind 5** (`../copies/offers.md`, 4), runs no tooling
+  command: its checkout is the offer's commit exactly, `refs/temper/landing`
+  pinned at the offer's base; where its request asks, it runs the tree's
+  `.temper/hooks/finish` as smith runs a check (smith's
+  `domain/run-delivery.md`, 1.1), bounded by the tree's hook timeout
+  within the project's ceiling; a run that leaves a tracked file changed
+  is refused, naming the files; and where its request asks, on a pass,
+  it pushes the commit to the branch its items name as writable under
+  the lease of their expected head. The worker writes its answer itself:
+  passed, with the pushed commit where it pushed; refused, with the
+  output's tail; changed; or stale, the branch not at the expected head.
 
 ## 2. Limits and command requests
 
@@ -77,7 +88,10 @@ smith's agent processes, and declares in its hello the kinds it runs:
   (`../../protocol/tooling.md`, 4.1). Its checkout holds one repository,
   the change's, under its own name, writable, prepared as a resolution's is:
   the head checked out and the base merged in, not committed, the
-  conflicts marked (`checkouts.md`); its command is found in that
+  conflicts marked (`checkouts.md`), but that where the head holds
+  `.temper/hooks/pre-merge`, the worker fetches the contents it reads,
+  runs it between the head's check out and the merge, and merges the
+  trees it gives (`../../protocol/tooling.md`, 4.3); its command is found in that
   checkout, the repository's `.temper/hooks/merge`, or, in a repository
   without `.temper/hooks/`, the project's `merge_job`
   (`../../protocol/hooks.md`, 4.2, 4.3 and 5), so the spec's command is the

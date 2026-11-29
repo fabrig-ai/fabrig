@@ -1,6 +1,6 @@
 //! Agreement of recipes, guardrails and charter links (temper/docs/design/protocol/way-file.md, 3.2–3.3 and 9).
 use crate::way_toml::{File, member};
-use crate::{ContractKind, Executor, Into, Recipe, Way};
+use crate::{ContractKind, Executor, Holding, Into, Producer, Recipe, Way};
 use skein_lib::{Set, bytes};
 use skein_toml::Table;
 
@@ -18,7 +18,7 @@ pub fn find<'a>(tasks: &'a [Recipe], name: &[u8]) -> Option<&'a Recipe> {
 pub(crate) fn agree(file: &mut File, way: &Way, tasks: Table) {
     for recipe in &way.tasks {
         let table = file.table_at(tasks, &recipe.name).expect("a read recipe has its table");
-        if recipe.holds_branch == Some(true) {
+        if recipe.holds == Some(Holding::Branch) {
             if !recipe.is_tracked() {
                 file.faults
                     .add(file.at(table, b"tracked"), member(b"tracked", b"an agent holding a branch is tracked"));
@@ -30,6 +30,7 @@ pub(crate) fn agree(file: &mut File, way: &Way, tasks: Table) {
                 );
             }
         }
+        check_copy(file, way, table, recipe);
         if let Executor::Agent { llm: Some(llm), .. } = &recipe.executor
             && llm.later.is_some()
             && (is_producer(&way.tasks, &recipe.name) || is_gate(&way.tasks, &recipe.name))
@@ -66,8 +67,60 @@ pub(crate) fn agree(file: &mut File, way: &Way, tasks: Table) {
     }
 }
 
+fn check_copy(file: &mut File, way: &Way, table: Table, recipe: &Recipe) {
+    if recipe.holds == Some(Holding::Copy) {
+        if recipe.conversation != Some(true) {
+            let at =
+                if recipe.conversation.is_some() { file.at(table, b"conversation") } else { file.at(table, b"holds") };
+            file.faults.add(at, member(b"holds", b"an agent holding a copy must be in a conversation"));
+        }
+        if recipe.contract.unwrap_or(ContractKind::Report) != ContractKind::Report {
+            file.faults.add(file.at(table, b"contract"), member(b"contract", b"an agent holding a copy reports"));
+        }
+        if recipe.delegates.is_some() {
+            file.faults
+                .add(file.at(table, b"delegates"), member(b"delegates", b"an agent holding a copy cannot delegate"));
+        }
+        if recipe.is_tracked() {
+            file.faults.add(file.at(table, b"tracked"), member(b"tracked", b"an agent holding a copy is untracked"));
+        }
+    }
+    if let Some(name) = &recipe.offers {
+        let good = match find(&way.tasks, name) {
+            Some(target) => is_handed_change(target),
+            None => false,
+        };
+        if !good {
+            let why = bytes::concat(&[b"`offers` names `", name, b"`, not a change with `producer = \"handed\"`"]);
+            file.faults.add(file.at(table, b"offers"), why);
+        }
+    }
+    if is_handed_change(recipe) {
+        if !is_offered(&way.tasks, &recipe.name) {
+            file.faults
+                .add(file.at(table, b"producer"), member(b"producer", b"a handed change must be named by `offers`"));
+        }
+        if recipe.into == Some(Into::Parent) {
+            file.faults.add(file.at(table, b"into"), member(b"into", b"a handed change lands into `base`"));
+        }
+    }
+}
+
+fn is_handed_change(recipe: &Recipe) -> bool {
+    recipe.executor == Executor::Change && recipe.producer == Some(Producer::Handed)
+}
+
+fn is_offered(tasks: &[Recipe], name: &[u8]) -> bool {
+    for task in tasks {
+        if task.offers.as_deref() == Some(name) {
+            return true;
+        }
+    }
+    false
+}
+
 fn check_procedure(file: &mut File, way: &Way, table: Table, recipe: &Recipe) {
-    if let Some(name) = &recipe.producer {
+    if let Some(Producer::Recipe(name)) = &recipe.producer {
         let good = if let Some(producer) = find(&way.tasks, name) {
             agent(producer) && producer.contract == Some(ContractKind::Change)
         } else {
@@ -131,7 +184,9 @@ fn agent(recipe: &Recipe) -> bool {
 
 fn is_producer(tasks: &[Recipe], name: &[u8]) -> bool {
     for task in tasks {
-        if task.producer.as_deref() == Some(name) {
+        if let Some(Producer::Recipe(producer)) = &task.producer
+            && producer.as_ref() == name
+        {
             return true;
         }
     }
@@ -161,7 +216,7 @@ fn link(file: &mut File, way: &Way, parent: &Recipe, key: &[u8], name: &[u8], at
     if is_producer(&way.tasks, name) || is_gate(&way.tasks, name) {
         file.faults.add(at, bytes::concat(&[b"`", key, b"` names `", name, b"`, a procedure's producer or gate"]));
     }
-    if is_parent_change(child) && parent.holds_branch != Some(true) {
+    if is_parent_change(child) && parent.holds != Some(Holding::Branch) {
         file.faults.add(
             at,
             bytes::concat(&[

@@ -62,7 +62,8 @@ pub fn decode(
         | Kind::Save
         | Kind::Wait => {}
     }
-    match call(kind, tokens) {
+    let inspect_only = kind == Kind::SubAgent && served.contains(&llm::Served::InspectAgent);
+    match call(kind, tokens, inspect_only) {
         Ok(value) => value,
         Err(problem) => invalid(problem),
     }
@@ -88,10 +89,11 @@ fn offered(served: &[llm::Served], kind: Kind) -> bool {
         match declaration {
             llm::Served::Save if kind == Kind::Save => return true,
             llm::Served::Wait if kind == Kind::Wait => return true,
-            llm::Served::SubAgent if kind == Kind::SubAgent => return true,
+            llm::Served::SubAgent | llm::Served::InspectAgent if kind == Kind::SubAgent => return true,
             llm::Served::Save
             | llm::Served::Wait
             | llm::Served::SubAgent
+            | llm::Served::InspectAgent
             | llm::Served::Host(_)
             | llm::Served::Deliver
             | llm::Served::Finish => {}
@@ -100,7 +102,7 @@ fn offered(served: &[llm::Served], kind: Kind) -> bool {
     false
 }
 
-fn call(kind: Kind, tokens: &Document) -> Result<llm::Decoded, llm::Problem> {
+fn call(kind: Kind, tokens: &Document, inspect_only: bool) -> Result<llm::Decoded, llm::Problem> {
     let result = match kind {
         Kind::Read => llm::Decoded::Owned {
             call: tools::Call::Read {
@@ -168,7 +170,7 @@ fn call(kind: Kind, tokens: &Document) -> Result<llm::Decoded, llm::Problem> {
         Kind::SubAgent => llm::Decoded::Served {
             ask: run::Ask::SubAgent {
                 brief: required_string(tokens, b"brief")?,
-                families: families(tokens)?,
+                families: families(tokens, inspect_only)?,
                 llm: optional_string(tokens, b"llm")?,
                 share: run::Share {
                     turns: optional_u32(tokens, b"max_turns")?,
@@ -472,7 +474,7 @@ fn append_part(parts: &mut List<tools::Part>, piece: &[u8]) -> Result<(), llm::P
     parts.push(part).or(Err(llm::Problem::TooLarge))
 }
 
-fn families(document: &Document) -> Result<run::charter::Families, llm::Problem> {
+fn families(document: &Document, inspect_only: bool) -> Result<run::charter::Families, llm::Problem> {
     let mut inspect = false;
     let mut modify = false;
     let mut shell = false;
@@ -500,8 +502,8 @@ fn families(document: &Document) -> Result<run::charter::Families, llm::Problem>
             JsonKind::String if in_tools && depth == 2 => {
                 match document.text(record).ok_or(llm::Problem::NotAnObject)? {
                     b"inspect" => inspect = true,
-                    b"modify" => modify = true,
-                    b"shell" => shell = true,
+                    b"modify" if !inspect_only => modify = true,
+                    b"shell" if !inspect_only => shell = true,
                     _ => return Err(bad_value(b"tools")),
                 }
             }

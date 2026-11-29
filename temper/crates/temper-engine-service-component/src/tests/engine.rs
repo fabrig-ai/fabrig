@@ -1261,7 +1261,7 @@ fn retired_setting(key: temper_engine_domain_forge::settings::SettingKey) -> (Bo
     } else {
         w::SettingValue::Charter(w::CharterValue { number: 6 })
     };
-    let value = w::SizedValue { value, size: 1 };
+    let value = Box::new(w::SizedValue { value, size: 1 });
     let row =
         w::SettingRow { kind: key.kind, scope: key.scope, number: key.number, slot, edit: w::SettingEdit::Set(value) };
     let row = w::Row { value: w::Value::Setting(row) };

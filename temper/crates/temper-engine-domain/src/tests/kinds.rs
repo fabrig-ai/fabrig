@@ -1,5 +1,6 @@
 //! The root's typed settings routes (temper/docs/design/domain/routing.md, 6;
 //! temper/docs/design/protocol/configuration/settings-kinds.md, 1).
+mod copy;
 mod limit_reads;
 use super::*;
 use crate::{Domain, KindValue, Limits as RootLimits, Work};
@@ -45,7 +46,10 @@ fn charter(number: u32) -> settings::SizedValue {
 }
 
 fn root() -> (Domain, Env<RootLimits>) {
-    let mut limits = resume_fixture::limits();
+    root_with_limits(resume_fixture::limits())
+}
+
+fn root_with_limits(mut limits: RootLimits) -> (Domain, Env<RootLimits>) {
     limits.tasks.charters = CHARTERS;
     let (mut domain, env) = resume_fixture::root_with_config_and_limits(resume_fixture::config(7), &limits);
     domain.forge.give_settings_defaults(Box::new([
@@ -736,8 +740,16 @@ fn reader_with_identity(
     project: u32,
     key: jig_domain_people::IdentityKey,
 ) -> (Domain, Env<RootLimits>) {
+    ready_reader(root(), role, project, key)
+}
+
+fn ready_reader(
+    (mut domain, env): (Domain, Env<RootLimits>),
+    role: Option<jig_domain_people::Role>,
+    project: u32,
+    key: jig_domain_people::IdentityKey,
+) -> (Domain, Env<RootLimits>) {
     use jig_domain_people as people;
-    let (mut domain, env) = root();
     domain.engine.core_mut().people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
     domain.engine.core_mut().people.start_restore(env.wall);
     let mut out = Queue::uncapped();
@@ -1537,43 +1549,13 @@ fn make_follow_owner_task(
     label: u32,
     standing: &jig_domain_tasks::TaskRecord,
 ) {
-    use jig_domain_tasks as tasks;
-    for event in [
-        tasks::Event::OpenPeriod { reply_to: READ_REPLY, project, period: 1, budget: 100 },
-        tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: READ_REPLY,
-            creator: tasks::Party::Deployment { project },
-            batch: Box::new([tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                number: 52,
-                project,
-                label,
-                flags: standing.flags,
-                executor: standing.executor,
-                llm: None,
-                spec: standing.spec.clone(),
-                contract: standing.contract.clone(),
-                deadline: tasks::Deadline::Named,
-                authority: standing.authority.clone(),
-                numbers: tasks::Numbers { budget: 1, spent: 0, spent_below: 0, reserved: 0 },
-                funder: tasks::Funder::Period { project, period: 1 },
-                dependencies: Box::new([]),
-                holdings: Box::new([]),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: None,
-            }]),
-        },
-    ] {
-        tasks::step(&mut domain.engine.core_mut().tasks, &env.with(env.limits.tasks), event, &mut Queue::uncapped());
-    }
+    use super::projection_settled::{funded_task, start_task};
+    let mut new = funded_task(52, project, standing.executor, standing.authority.clone());
+    new.label = label;
+    new.flags = standing.flags;
+    new.spec = standing.spec.clone();
+    new.contract = standing.contract.clone();
+    start_task(domain, env, jig_domain_tasks::Party::Deployment { project }, [READ_REPLY, READ_REPLY], false, new);
 }
 
 #[test]
@@ -1758,6 +1740,27 @@ fn a_follow_refusal_names_the_follow_and_the_failing_member() {
             connector::Judged::Refuse { why: expected.as_bytes().into() },
             "{fault}"
         );
+    }
+}
+
+#[test]
+fn follows_refuse_copy_and_offer_refs_by_name() {
+    let (mut domain, env) = follow_root();
+    for (branch, why) in [
+        (b"own/7/p7".as_slice(), b"follow 1: its source own/7/p7 is a copy ref".as_slice()),
+        (b"own/7/o7".as_slice(), b"follow 1: its source own/7/o7 is a copy ref".as_slice()),
+    ] {
+        let mut value = follow_value();
+        let mut source = follow_repository(value.source.repository.repository, forge::Role::Context, false);
+        source.prefix = b"own/".as_slice().into();
+        forge::step(
+            &mut domain.forge,
+            &env.with(env.limits.forge),
+            forge::Event::Restore { record: forge::Stored::Repository(source) },
+            &mut Queue::uncapped(),
+        );
+        value.source.branch = branch.into();
+        assert_eq!(judge_follow(&mut domain, &env, 1, value), connector::Judged::Refuse { why: why.into() });
     }
 }
 

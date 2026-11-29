@@ -200,10 +200,11 @@ impl core::ops::DerefMut for Configuration {
 /// The retained figures of story A, supplied typed beside its document.
 #[must_use]
 pub fn story_a(document: Value) -> Configuration {
+    let (charters, executors) = super::stock_counts::stock_counts();
     let mut world = Configuration::stock(document);
     world.limits.root.transcript_memory = 1_152_921_504_606_846_976_u64;
     world.jig_over_all([
-        ("authority.executors", 22_u64),
+        ("authority.executors", executors),
         ("authority.grants", 16_u64),
         ("authority.projects", 2_u64),
         ("authority.segments", 8_u64),
@@ -230,7 +231,8 @@ pub fn story_a(document: Value) -> Configuration {
         ("notes.party_entries", 2_u64),
         ("notes.recalled", 2_u64),
         ("notes.scopes", 32_u64),
-        ("people.amendment_bytes", 1218_u64),
+        // A Create owns the person’s words and the stock policy’s full authority.
+        ("people.amendment_bytes", 2048_u64),
         ("people.holdings", 2_u64),
         ("people.inbox_tasks", 8_u64),
         ("people.operations", 2_u64),
@@ -244,10 +246,10 @@ pub fn story_a(document: Value) -> Configuration {
         ("tasks.authority_grants", 15_u64),
         ("tasks.batch", 1_u64),
         ("tasks.charter_documents", 0_u64),
-        ("tasks.charters", 16_u64),
+        ("tasks.charters", charters),
         ("tasks.delegates", 1_u64),
         ("tasks.dependencies", 2_u64),
-        ("tasks.executor_kinds", 22_u64),
+        ("tasks.executor_kinds", executors),
         ("tasks.exemptions", 2_u64),
         ("tasks.funders", 4_u64),
         ("tasks.hold_bytes", 256_u64),

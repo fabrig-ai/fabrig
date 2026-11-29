@@ -45,6 +45,7 @@ pub fn copy(config: &engine::Config) -> engine::Config {
             fixed_providers: c.fixed_providers.clone(),
             parts: config.core.parts.clone(),
             jobs: c.jobs.clone(),
+            charter_capabilities: None,
             kept_starts: Box::new([]),
             deployment: c.deployment,
             seed: c.seed,

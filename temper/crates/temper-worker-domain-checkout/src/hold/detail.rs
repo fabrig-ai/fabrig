@@ -36,6 +36,8 @@ pub(super) fn preparation_detail(
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::Replayed { .. }
+        | Done::FinishHook { .. }
         | Done::Brings { .. }
         | Done::IsAncestor { .. }
         | Done::Merged => return Box::new([]),
@@ -76,6 +78,7 @@ pub(super) fn preparation_detail(
         PrepareStep::ReadCreate { repository, .. } | PrepareStep::Refetch { repository } => {
             (b"refetch base", Some(repository))
         }
+        PrepareStep::Replay { repository, .. } => (b"replay copy", Some(repository)),
         PrepareStep::AdmitCreate { .. } => unreachable!("an admission is not IO"),
         PrepareStep::CheckOut { repository, .. } => (b"check out", Some(repository)),
         PrepareStep::FetchPush { repository, .. } => (b"fetch push", Some(repository)),
@@ -87,9 +90,10 @@ pub(super) fn preparation_detail(
         PrepareStep::FetchBase { repository, .. } => (b"fetch base", Some(repository)),
         PrepareStep::PointBase { repository, .. } => (b"point base", Some(repository)),
         PrepareStep::CheckOutMerge { repository, .. } => (b"check out merge", Some(repository)),
+        PrepareStep::PreMerge { repository, phase } => (phase.operation(), Some(repository)),
         PrepareStep::CompareBase { repository, .. } => (b"compare base", Some(repository)),
         PrepareStep::CompareHead { repository, .. } => (b"compare head", Some(repository)),
-        PrepareStep::Merge { repository, theirs, head: Some(_) } if conflicted => {
+        PrepareStep::Merge { repository, theirs, head: Some(_), .. } if conflicted => {
             conflict_head = Some((repository, theirs));
             (b"merge", Some(repository))
         }
@@ -139,6 +143,7 @@ pub(super) fn preparation_detail(
             Start::Merged { branch, .. } => branch,
             Start::Base { .. }
             | Start::Branch { .. }
+            | Start::Replay { .. }
             | Start::Commit { .. }
             | Start::Saved { .. }
             | Start::Merge { .. }

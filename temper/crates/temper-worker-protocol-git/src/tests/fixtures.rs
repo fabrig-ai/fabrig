@@ -71,6 +71,7 @@ pub fn commit_op(merging: Option<git::Commit>) -> git::Op {
 }
 pub fn push_op(expected: Option<git::Commit>) -> git::Op {
     git::Op::Push {
+        rewind: false,
         at: at(),
         remote: Box::from(REMOTE),
         commit: COMMIT,
@@ -505,6 +506,7 @@ fn clone_file_kind(kind: &skein_io::kernel::Op) -> skein_io::kernel::Op {
         Op::MakeDirectory { dir, name, mode } => Op::MakeDirectory { dir: *dir, name: name.clone(), mode: *mode },
         Op::List { fd, entries, names } => Op::List { fd: *fd, entries: entries.clone(), names: names.clone() },
         Op::Close { fd } => Op::Close { fd: *fd },
+        Op::Truncate { fd, length } => Op::Truncate { fd: *fd, length: *length },
         Op::HardLink { .. }
         | Op::Lock { .. }
         | Op::Socket { .. }
@@ -516,7 +518,6 @@ fn clone_file_kind(kind: &skein_io::kernel::Op) -> skein_io::kernel::Op {
         | Op::Send { .. }
         | Op::Shutdown { .. }
         | Op::Append { .. }
-        | Op::Truncate { .. }
         | Op::Sync { .. }
         | Op::Stat { .. }
         | Op::Spawn { .. }

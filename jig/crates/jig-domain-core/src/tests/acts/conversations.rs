@@ -14,20 +14,7 @@ const UNKNOWN_PARTY: u64 = 2;
 fn conversation() -> (Core, Limits) {
     let (mut core, limits) = tree_core();
     sign_in(&mut core, &limits);
-    let mut row = new_row(&core, CONVERSATION, tasks::Funder::Period { project: PROJECT, period: PERIOD }, None);
-    row.flags.conversation = true;
-    send_task(
-        &mut core,
-        &limits,
-        tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(MAKE)),
-            creator: tasks::Party::Person(PARTY),
-            batch: Box::new([row]),
-        },
-    );
+    make_conversation(&mut core, &limits, CONVERSATION, tasks::Party::Person(PARTY), tasks::EndedBy::Result);
     (core, limits)
 }
 
@@ -156,4 +143,164 @@ fn cancelling_a_conversation_left_held_is_admitted() {
         ),
         people::Outcome::Cancelled { task: CONVERSATION }
     );
+}
+
+const VISITOR: u64 = 2;
+const AMENDING: u32 = 4;
+const CHAT: u64 = 2;
+const DELEGATE: u64 = 2;
+const SAY: Token = Token::new(120);
+const WORDS: &[u8] = b"Please continue";
+
+fn make_conversation(core: &mut Core, limits: &Limits, task: u64, requester: tasks::Party, ended_by: tasks::EndedBy) {
+    let funder = match requester {
+        tasks::Party::Task(parent) => tasks::Funder::Task(parent),
+        tasks::Party::Person(_) | tasks::Party::Deployment { .. } => {
+            tasks::Funder::Period { project: PROJECT, period: PERIOD }
+        }
+    };
+    let mut row = new_row(core, task, funder, None);
+    row.flags = tasks::Flags { ended_by, conversation: true, ..tasks::Flags::PLAIN };
+    send_task(
+        core,
+        limits,
+        tasks::Event::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply_to: ReplyTo::new(Token::new(MAKE)),
+            creator: requester,
+            batch: Box::new([row]),
+        },
+    );
+}
+
+fn words(
+    core: &mut Core,
+    limits: &Limits,
+    in_compound: bool,
+    person: u64,
+    task: u64,
+) -> Result<tasks::Event, people::Refusal> {
+    if !in_compound {
+        return core.person_message(
+            limits,
+            PersonMessage {
+                request: SAY,
+                person,
+                project: PROJECT,
+                task,
+                question: None,
+                words: WORDS.into(),
+                at: Wall::EPOCH,
+            },
+        );
+    }
+    let mut work = Queue::uncapped();
+    let role = core.people.role(person, PROJECT);
+    compound::route(
+        core,
+        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
+        &mut work,
+        crate::routing::party::dispatch::Party { request: SAY, person, project: PROJECT, role },
+        List::from_boxed(Box::new([people::Operation::Message { task, words: WORDS.into() }])),
+    );
+    let event = work.pop().expect("compound returns a decision or a task operation");
+    assert!(work.is_empty());
+    if let Work::Event(Event::People(people::Event::Decided {
+        request: SAY,
+        outcome: people::Outcome::CompoundRefused { at: 0, why },
+    })) = event
+    {
+        return Err(why);
+    }
+    let Work::Event(Event::Tasks(event @ tasks::Event::Compound { .. })) = event else {
+        panic!("not a words route");
+    };
+    Ok(event)
+}
+
+#[test]
+fn only_the_requester_sends_party_words_to_a_result_ended_conversation() {
+    for in_compound in [false, true] {
+        let (mut core, mut limits) = tree_core();
+        tracking::permit_role(&mut core, &mut limits, AMENDING);
+        assert!(core.authority.role(PROJECT, AMENDING).unwrap().requests.allows(authority::RequestKind::Amend));
+        make_conversation(&mut core, &limits, CONVERSATION, tasks::Party::Person(PARTY), tasks::EndedBy::Result);
+        make_conversation(&mut core, &limits, CHAT, tasks::Party::Person(PARTY), tasks::EndedBy::Requester);
+        let before = core.tasks.task(CONVERSATION).unwrap().clone();
+        for role in [people::Role::Owner, people::Role::Maintainer, people::Role::Policy { role: AMENDING }] {
+            let mut out = Queue::uncapped();
+            people::step(
+                &mut core.people,
+                &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people },
+                people::Event::Roles {
+                    project: PROJECT,
+                    holdings: Box::new([
+                        people::Holding { person: PARTY, role: people::Role::Owner },
+                        people::Holding { person: VISITOR, role },
+                    ]),
+                },
+                &mut out,
+            );
+            assert_eq!(core.people.role(VISITOR, PROJECT), Some(role));
+            assert_eq!(
+                words(&mut core, &limits, in_compound, VISITOR, CONVERSATION).unwrap_err(),
+                people::Refusal::NotRequester { person: PARTY },
+                "{role:?}, compound={in_compound}"
+            );
+            assert_eq!(core.tasks.task(CONVERSATION), Some(&before));
+        }
+        for (person, task) in [(PARTY, CONVERSATION), (VISITOR, CHAT)] {
+            let event = words(&mut core, &limits, in_compound, person, task).expect("words admitted");
+            send_task(&mut core, &limits, event);
+            let word = core.tasks.task(task).unwrap().inbox.last().unwrap();
+            assert_eq!((word.from, word.words.as_ref()), (tasks::Party::Person(person), WORDS));
+        }
+    }
+}
+
+#[test]
+fn a_task_requested_conversation_hears_task_words_by_reference_but_not_its_person_ancestor() {
+    let (mut core, limits) = tree_core();
+    let mut out = Queue::uncapped();
+    people::step(
+        &mut core.people,
+        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people },
+        people::Event::Roles {
+            project: PROJECT,
+            holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Member }]),
+        },
+        &mut out,
+    );
+    make_conversation(&mut core, &limits, CONVERSATION, tasks::Party::Person(PARTY), tasks::EndedBy::Requester);
+    let from = tasks::Party::Task(CONVERSATION);
+    make_conversation(&mut core, &limits, DELEGATE, from, tasks::EndedBy::Result);
+    let before = core.tasks.task(DELEGATE).unwrap().clone();
+    for in_compound in [false, true] {
+        assert_eq!(words(&mut core, &limits, in_compound, PARTY, DELEGATE).unwrap_err(), people::Refusal::NotOffered);
+        assert_eq!(core.tasks.task(DELEGATE), Some(&before));
+    }
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Message {
+            reply_to: ReplyTo::new(SAY),
+            project: PROJECT,
+            operation: tasks::Message {
+                task: DELEGATE,
+                word: tasks::Word {
+                    number: 1,
+                    from,
+                    kind: tasks::MessageKind::Words,
+                    words: WORDS.into(),
+                    at: Wall::EPOCH,
+                    hits: 1,
+                    eligible: false,
+                },
+            },
+        },
+    );
+    let word = core.tasks.task(DELEGATE).unwrap().inbox.last().unwrap();
+    assert_eq!((word.from, word.words.as_ref()), (from, WORDS));
 }

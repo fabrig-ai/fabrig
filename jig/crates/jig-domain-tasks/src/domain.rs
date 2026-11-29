@@ -238,9 +238,9 @@ impl Domain {
     /// Borrowed live projection copied into a bounded result for snapshot construction.
     #[must_use]
     pub fn view_tasks(&self) -> Box<[ViewTask]> {
-        let mut rows = List::with_capacity(self.names.capacity());
-        for (number, _) in &self.names {
-            let row = record(self, *number).expect("indexed live row");
+        let mut rows = List::with_capacity(self.names.len());
+        for (number, id) in &self.names {
+            let row = &self.tasks.get(*id).expect("name indexes live task").record;
             rows.push(ViewTask {
                 number: *number,
                 project: row.project,

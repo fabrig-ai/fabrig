@@ -2,10 +2,9 @@
 use super::*;
 use jig_domain_core::settings as s;
 use temper_engine_domain_forge::settings;
-use temper_engine_domain_world::kinds;
+use temper_engine_domain_world::{forge_routes::SETTINGS_CHARTER, kinds};
 
 const ASK_CHARTER: u32 = 11;
-const SETTINGS_CHARTER: u32 = 17;
 
 fn box_owner() -> people::IdentityKey {
     people::IdentityKey { provider: 3, subject: b"owner-a".as_slice().into() }

@@ -387,6 +387,7 @@ fn pushed(world: &mut World, run: &engine::Assignment, turns: u64, head: u64) {
             cancel_delegates: false,
         },
         engine::Parts {
+            copy: None,
             saved: None,
             pushed: Box::new([forge_top::Pushed {
                 tag: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
@@ -1016,6 +1017,7 @@ fn an_agreed_goal_finishing_before_asking_is_parked_then_woken_and_asks() {
             cancel_delegates: false,
         },
         engine::Parts {
+            copy: None,
             saved: None,
             pushed: Box::new([forge_top::Pushed { tag, commit: translate::commit(head), checked: true }]),
             preparation: None,

@@ -3,7 +3,6 @@
 use jig_core_world::Fault as StoreFault;
 use jig_core_world::faults;
 use jig_core_world::world::Cut;
-use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_core as core;
 use jig_domain_people as people;
@@ -49,7 +48,7 @@ fn assert_saved_at_cut(world: &World, cut: Cut, chosen: impl Fn(&root::Record) -
 }
 
 pub(crate) fn effect_cut_sweep(cuts: &[Cut]) {
-    let mut world = World::new(Setup { seed: 300, ..Setup::default() });
+    let mut world = crate::finite_caller(300);
     world.sweep(cuts.to_vec());
     effect_scenario(&mut world);
     if let Some(cut) = world.forked_cut() {
@@ -60,7 +59,7 @@ pub(crate) fn effect_cut_sweep(cuts: &[Cut]) {
 }
 
 fn an_effect_cut_recovers_checking(cut: Cut, check: impl FnOnce(&World)) {
-    let mut world = World::new(Setup { seed: 300, ..Setup::default() });
+    let mut world = crate::finite_caller(300);
     world.cut = Some(cut);
     effect_scenario(&mut world);
     effect_cut_checks(&mut world, cut, check);
@@ -83,7 +82,7 @@ fn effect_cut_checks(world: &mut World, cut: Cut, check: impl FnOnce(&World)) {
 
 #[test]
 fn forked_commit_cuts_end_as_fresh_cuts_do() {
-    let mut reference = World::new(Setup { seed: 300, ..Setup::default() });
+    let mut reference = crate::finite_caller(300);
     let first = reference.store.applied + 1;
     effect_scenario(&mut reference);
     let last = reference.store.applied;
@@ -97,7 +96,7 @@ fn forked_commit_cuts_end_as_fresh_cuts_do() {
             Cut::Disk { .. } | Cut::Failed(_) => false,
         })
         .map(|cut| {
-            let mut world = World::new(Setup { seed: 300, ..Setup::default() });
+            let mut world = crate::finite_caller(300);
             world.cut = Some(cut);
             effect_scenario(&mut world);
             effect_cut_checks(&mut world, cut, |_| {});
@@ -113,7 +112,7 @@ fn forked_commit_cuts_end_as_fresh_cuts_do() {
             )
         })
         .collect::<Vec<_>>();
-    let mut world = World::new(Setup { seed: 300, ..Setup::default() });
+    let mut world = crate::finite_caller(300);
     world.sweep(cuts.clone());
     effect_scenario(&mut world);
     if let Some(cut) = world.forked_cut() {
@@ -140,7 +139,7 @@ fn forked_commit_cuts_end_as_fresh_cuts_do() {
 
 #[test]
 fn an_effect_and_its_terminal_survive_both_crash_cuts() {
-    let mut reference = World::new(Setup { seed: 300, ..Setup::default() });
+    let mut reference = crate::finite_caller(300);
     effect_scenario(&mut reference);
     for chosen in [outbox, terminal] {
         let number = commit_saving(&reference, chosen);
@@ -151,7 +150,7 @@ fn an_effect_and_its_terminal_survive_both_crash_cuts() {
 }
 
 pub(crate) fn failed_commit_sweep(cuts: &[Cut]) {
-    let mut world = World::new(Setup { seed: 301, ..Setup::default() });
+    let mut world = crate::finite_caller(301);
     world.sweep(cuts.to_vec());
     effect_scenario(&mut world);
     if let Some(Cut::Failed(number)) = world.forked_cut() {
@@ -162,7 +161,7 @@ pub(crate) fn failed_commit_sweep(cuts: &[Cut]) {
 }
 
 fn a_failed_commit_stops_checking(number: u64, check: impl FnOnce(&World)) {
-    let mut world = World::new(Setup { seed: 301, ..Setup::default() });
+    let mut world = crate::finite_caller(301);
     world.store.fault(StoreFault::Fail { commit: number });
     effect_scenario(&mut world);
     failed_commit_checks(&mut world, number, check);
@@ -184,7 +183,7 @@ fn failed_commit_checks(world: &mut World, number: u64, check: impl FnOnce(&Worl
 
 #[test]
 fn a_failed_effect_or_terminal_commit_stops_before_any_later_output() {
-    let mut reference = World::new(Setup { seed: 301, ..Setup::default() });
+    let mut reference = crate::finite_caller(301);
     effect_scenario(&mut reference);
     for chosen in [outbox, terminal] {
         let number = commit_saving(&reference, chosen);

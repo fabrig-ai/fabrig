@@ -62,6 +62,7 @@ fn decoded_batch_reserves_refusal_cells_before_any_payload() {
     let cell = u64::try_from(size_of::<Decoded>()).expect("cell size fits");
     let offered = crate::translate::Offered {
         main: true,
+        conversation: false,
         host_tools: Box::new([]),
         finish: false,
         deliver: false,
@@ -400,6 +401,7 @@ fn charter() -> Charter {
     Charter {
         check_timeout: None,
         mode: run::Mode::Finite,
+        conversation: false,
         reserve: run::charter::Reserve { turns: 0, time: Duration::ZERO },
         instructions: Box::new([]),
         brief: smith_domain_run::Brief {

@@ -115,6 +115,12 @@ all. Then temper's:
 11. **ways/README.md:** a piece of work's way: its start, values in four
     layers, its resolution to the work's recipes, the work's own rule
     and classes, and running work keeping its way.
+12. **copies/:** an agent's copy of a repository, held between its
+    turns in a conversation with its person:
+    - `README.md`: the copy and its offer refs, its run, what it holds
+      and starts, its bounds, and what a person reads;
+    - `offers.md`: a passing delivery as an offer, "Land this", the
+      open change's repairs, and the copy's move after landing.
 
 ## 2. Structure
 

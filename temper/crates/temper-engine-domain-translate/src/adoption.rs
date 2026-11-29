@@ -6,6 +6,7 @@ use jig_domain_people as people;
 #[must_use]
 pub fn adoption_refusal_words(why: people::Refusal) -> Box<[u8]> {
     let words = match why {
+        people::Refusal::NotRequester { .. } => unreachable!("only sending party words checks the requester"),
         people::Refusal::LiveTasks { .. } => unreachable!("only an owner's RemoveProject refuses live tasks"),
         people::Refusal::NotOffered => b"the forge connector is not granted adopt (engine.acts)".as_slice(),
         people::Refusal::Role { held: None } => b"adopt has no configured first owner",

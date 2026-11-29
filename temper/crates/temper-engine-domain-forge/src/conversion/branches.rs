@@ -76,7 +76,9 @@ struct Entries {
 
 impl Entries {
     fn push(&mut self, operation: Operation, sender: Sender, state: WriteState) {
-        self.rows.push(Written { order: self.next, operation, sender, state }).expect("conversion checked the bound");
+        self.rows
+            .push(Written { order: self.next, operation, sender, state, copy: None })
+            .expect("conversion checked the bound");
         self.next = self.next.checked_add(1).expect("orders bounded by WRITES");
     }
 

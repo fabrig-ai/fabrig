@@ -754,6 +754,7 @@ fn decide_act(
                             })
                         }
                         jig_domain_people::Refusal::Forgotten { .. }
+                        | jig_domain_people::Refusal::NotRequester { .. }
                         | jig_domain_people::Refusal::Recipe { .. }
                         | jig_domain_people::Refusal::Judged { .. }
                         | jig_domain_people::Refusal::Stale { .. }

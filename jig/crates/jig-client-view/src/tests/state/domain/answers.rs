@@ -65,6 +65,7 @@ fn refusals_keep_every_engine_fact_and_moved_reads_the_current_object_without_lo
         Refusal::Role { held: Some(HeldRole::Policy { role: 2 }) },
         Refusal::Role { held: None },
         Refusal::Taken { by: 71 },
+        Refusal::NotRequester { person: 71 },
         Refusal::NotWaiting,
         Refusal::NoFurther,
         Refusal::Authority { lacking: Lacking::Deadline { asked: None, latest: None }, proposable: None },
@@ -121,6 +122,7 @@ fn refusals_keep_every_engine_fact_and_moved_reads_the_current_object_without_lo
             }
             Refusal::Forgotten { .. }
             | Refusal::Judged { .. }
+            | Refusal::NotRequester { .. }
             | Refusal::Recipe { .. }
             | Refusal::Full(_)
             | Refusal::LiveTasks { .. }

@@ -1,0 +1,340 @@
+//! Land this, as the requester of a copy (temper/docs/design/domain/copies/offers.md, 3).
+use super::{Decision, Domain, Limits, Work, core, forge, forge_route, opened, people, tasks, work::Admission};
+use alloc::boxed::Box;
+use jig_domain_contract::{
+    ops::{Batch, Op},
+    requests::ApplicationScope,
+};
+use skein_lib::{Decimal, Env, Id, Queue, Token, bytes};
+use temper_engine_domain_ways::{RECIPE_CHANGE, RECIPE_OFFERS, work::change::change_text};
+
+#[derive(Hash, Debug)]
+pub(crate) struct ReadHolder {
+    admission: Admission,
+    call: forge::LandOffer,
+}
+
+pub(super) fn admitted(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    admission: Admission,
+    person: u64,
+    call: forge::LandOffer,
+) {
+    if domain.tasks().task(call.task).is_none() && domain.forge.copy(call.task).is_none() {
+        // Release erases the copy's live row; jig's ended task still names its holds.
+        let read = crate::boundary::Read::LandHolder(ReadHolder { admission, call });
+        if let Ok(waiter) = domain.archive_reads.insert(Some(read)) {
+            let range = crate::Range::Core(crate::CoreRange::TaskResult { task: call.task });
+            super::emit(decision, &env.limits, crate::Delivery::Load { waiter: waiter.token(), range, after: None });
+        } else {
+            super::applications::finished(domain, admission.request, Err(people::Again::Busy));
+        }
+        return;
+    }
+    let selected = select(domain, env, person, call);
+    let mut out = Queue::uncapped();
+    let judge = crate::translate::environment_forge(env);
+    let Admission { request, token, retention } = admission;
+    match selected {
+        Ok(Selected { offer, repair: Some(change) }) => {
+            domain.forge.repair_opening(&judge, request, token, retention, &offer, change, &mut out);
+        }
+        Ok(Selected { offer, repair: None }) => match prepare(domain, env, person, call, &offer) {
+            Ok(member) => {
+                if domain.forge.offer_opening(&judge, request, token, retention, offer, &mut out) {
+                    domain.work.push(Work::Core(core::Event::ApplicationPart {
+                        request,
+                        ops: Box::new(people::PartyIntent::one(
+                            ApplicationScope::Project(call.project),
+                            Op::Create { batch: Batch::People(Box::new([member])) },
+                        )),
+                    }));
+                }
+            }
+            Err(outcome) => {
+                domain.forge.opening(&judge, request, token, retention, Some(outcome), &mut out);
+            }
+        },
+        Err(why) => {
+            domain.forge.opening(&judge, request, token, retention, Some(refused(call, why)), &mut out);
+        }
+    }
+    forge_route::outputs(domain, env, decision, &mut out);
+}
+
+pub(crate) fn loaded(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    waiter: Token,
+    rows: Option<Box<[crate::Record]>>,
+) {
+    let Some(crate::boundary::Read::LandHolder(ReadHolder { admission, call })) =
+        crate::archive::take_read(domain, waiter)
+    else {
+        return;
+    };
+    domain.archive_reads.retire(Id::from_token(waiter));
+    let Some(rows) = rows else {
+        super::applications::finished(domain, admission.request, Err(people::Again::Busy));
+        return;
+    };
+    let mut reason = forge::LandRefusal::NoCopy;
+    for row in &rows {
+        if let crate::Record::Core(core::Record::Tasks(tasks::Stored::Ended(holder))) = row
+            && holder.number == call.task
+            && holder.project == call.project
+            && holds_copy(domain, env, holder)
+        {
+            reason = forge::LandRefusal::Ended;
+            break;
+        }
+    }
+    let mut out = Queue::uncapped();
+    let Admission { request, token, retention } = admission;
+    let judge = crate::translate::environment_forge(env);
+    domain.forge.opening(&judge, request, token, retention, Some(refused(call, reason)), &mut out);
+    forge_route::outputs(domain, env, decision, &mut out);
+}
+
+fn holds_copy(domain: &Domain, env: &Env<Limits>, holder: &tasks::TaskRecord) -> bool {
+    let bound = env.limits.forge.name_bytes;
+    for holding in &holder.holdings {
+        if let tasks::Holding::Write { resource, kind: 1 } = holding
+            && let Some(name) = forge::routing::forge_name(domain.config.forge_connector, resource, bound)
+            && let Some(repository) =
+                domain.forge.repository_tag(holder.project, forge::tag(name.forge, name.repository))
+            && let Some(branch) =
+                forge::routing::tree_branch(&repository, holder.root, b'o', holder.number, None, bound)
+            && forge::routing::branch_what(&branch, bound) == Some(name.what)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn prepare(
+    domain: &Domain,
+    env: &Env<Limits>,
+    person: u64,
+    call: forge::LandOffer,
+    offer: &forge::HandedOffer,
+) -> Result<people::Member, forge::ApplicationOutcome> {
+    let core_error = forge::ApplicationOutcome::CoreRefused(people::Refusal::Unknown);
+    let holder = domain.tasks().task(call.task).ok_or(core_error.clone())?;
+    let repository = domain.forge.repository_tag(call.project, offer.repository).ok_or(core_error.clone())?;
+    let branch =
+        forge::routing::tree_branch(&repository, holder.root, b'o', call.task, None, env.limits.forge.name_bytes)
+            .ok_or(core_error.clone())?;
+    let text = offer_change_text(domain, holder).ok_or(core_error)?;
+    let commit = forge::commit_text(&offer.offer.commit);
+    let base = repository.landing.clone();
+    let words = bytes::concat(&[
+        b"Landed by person ",
+        Decimal::of(person).as_bytes(),
+        b" from offer ",
+        Decimal::of(u64::from(call.offer)).as_bytes(),
+        b" of task ",
+        Decimal::of(call.task).as_bytes(),
+        b" at ",
+        &commit,
+        b" into ",
+        &base,
+        b".\n\n",
+        &offer.offer.body,
+    ]);
+    let source = forge_route::OpenedSource {
+        title: offer.offer.title.clone(),
+        parameter: bytes::concat(&[&branch, b":", &commit]),
+        handed: Some(forge_route::HandedSource { holder: call.task, text: text.into() }),
+    };
+    opened::build(domain, env, person, &repository, base, call.budget, words, source)
+}
+
+pub(super) fn offer_change_text<'a>(domain: &'a Domain, holder: &tasks::TaskRecord) -> Option<&'a [u8]> {
+    let recipes = domain.core().work(holder.number)?;
+    let recipe = recipes.named(holder.recipe.as_deref()?)?;
+    let name = change_text(&recipe.parameters, RECIPE_OFFERS)?;
+    let change = recipes.named(name)?;
+    change_text(&change.parameters, RECIPE_CHANGE)
+}
+
+struct Selected {
+    offer: forge::HandedOffer,
+    repair: Option<u64>,
+}
+
+fn select(
+    domain: &Domain,
+    env: &Env<Limits>,
+    person: u64,
+    call: forge::LandOffer,
+) -> Result<Selected, forge::LandRefusal> {
+    use forge::LandRefusal as No;
+    let holder = domain.tasks().task(call.task);
+    if let Some(row) = holder
+        && row.project != call.project
+    {
+        return Err(No::NoCopy);
+    }
+    let copy = domain.forge.copy(call.task);
+    if copy.is_none() {
+        match holder {
+            Some(row) if holds_copy(domain, env, row) => {}
+            Some(_) | None => return Err(No::NoCopy),
+        }
+    }
+    let holder = holder.ok_or(No::Ended)?;
+    if let tasks::Phase::Closing(_) | tasks::Phase::Ended(_) = holder.phase {
+        return Err(No::Ended);
+    }
+    let requester = super::decided::person(domain, call.task).ok_or(No::NotRequester { person: 0 })?;
+    if requester != person {
+        return Err(No::NotRequester { person: requester });
+    }
+    let copy = copy.ok_or(No::NoOffer)?;
+    let offer = copy.offer.as_ref().ok_or(No::NoOffer)?;
+    if call.offer == 0 || call.offer > offer.number {
+        return Err(No::NoOffer);
+    }
+    if call.offer < offer.number || offer.state == forge::CopyOfferState::Superseded {
+        return Err(No::Superseded { newest: offer.number });
+    }
+    match offer.state {
+        forge::CopyOfferState::Retired => return Err(No::Retired),
+        forge::CopyOfferState::Landed => return Err(No::Landed),
+        forge::CopyOfferState::Standing | forge::CopyOfferState::Superseded => {}
+    }
+    let repair = if let Some(change) = copy.change
+        && !change.landed
+    {
+        match offer.repairs {
+            Some(repair) if repair.change == change.task => Some(change.task),
+            Some(_) | None => return Err(No::Busy { change: change.task }),
+        }
+    } else {
+        None
+    };
+    let offer = forge::HandedOffer { holder: call.task, repository: copy.repository, offer: offer.clone() };
+    Ok(Selected { offer, repair })
+}
+
+fn refused(call: forge::LandOffer, reason: forge::LandRefusal) -> forge::ApplicationOutcome {
+    forge::ApplicationOutcome::LandRefused { task: call.task, offer: call.offer, reason }
+}
+
+// The synchronous Create part establishes provenance before a due procedure can take the source.
+pub(super) fn creation(domain: &mut Domain, env: &Env<Limits>, request: Token, outcome: &people::Outcome) {
+    let people::Outcome::Created { first, .. } = outcome else { return };
+    let Some(offer) = domain.forge.opening_offer(request) else { return };
+    let pin = if offer.offer.finish == forge::FinishHook::Other { Some(offer.offer.base) } else { None };
+    let Some(context) = domain.tasks().run_context(*first) else { return };
+    forge_route::register_handed(domain, env, &context, offer.holder, pin);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use forge::{CopyChange, CopyOfferState as State, LandRefusal as Why};
+
+    fn selected(
+        person: u64,
+        ask: u32,
+        state: Option<State>,
+        live: bool,
+        busy: bool,
+        repairs: Option<forge::CopyRepair>,
+    ) -> Result<Selected, Why> {
+        let executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
+        let (mut domain, env, _) = crate::tests::live_task(None, executor);
+        let task = crate::tests::make_task(&mut domain, &env, None, executor, tasks::Party::Person(1));
+        let project = domain.tasks().task(task).expect("live holder fixture").project;
+        let task = if live { task } else { task.checked_add(1).expect("fixture task") };
+        if let Some(state) = state {
+            let mut row = forge::CopyRecord::new(task, 1, [1; 32]);
+            row.next_offer = 3;
+            row.offer = Some(forge::CopyOffer {
+                number: 2,
+                commit: [2; 32],
+                base: [1; 32],
+                finish: forge::FinishHook::None,
+                title: Box::new([]),
+                body: Box::new([]),
+                repairs,
+                state,
+            });
+            if busy {
+                row.change = Some(CopyChange { task: 88, offer: 1, commit: Some([3; 32]), landed: false, onto: None });
+            }
+            domain.forge.restore_begin(env.wall);
+            forge::step(
+                &mut domain.forge,
+                &env.with(env.limits.forge),
+                forge::Event::Restore { record: forge::Stored::Copy(Box::new(row)) },
+                &mut Queue::uncapped(),
+            );
+        }
+        let call = forge::LandOffer { project, task, offer: ask, budget: forge::OpenBudget::AsAllowed };
+        select(&domain, &env, person, call)
+    }
+
+    fn refusal(person: u64, ask: u32, offer: Option<State>, live: bool, busy: bool, why: Why) {
+        let Err(reason) = selected(person, ask, offer, live, busy, None) else { panic!("selected an offer") };
+        assert_eq!(reason, why);
+    }
+
+    #[test]
+    fn a_repair_of_the_live_change_passes_the_busy_check() {
+        let change = 88;
+        for (repairing, wanted) in [(change, Ok(change)), (89, Err(Why::Busy { change }))] {
+            let repairs = forge::CopyRepair { change: repairing, head: [4; 32] };
+            let selected = match selected(1, 2, Some(State::Standing), true, true, Some(repairs)) {
+                Ok(Selected { offer, .. }) => {
+                    Ok(offer.offer.repairs.expect("the selected offer names its repair").change)
+                }
+                Err(why) => Err(why),
+            };
+            assert_eq!(selected, wanted);
+        }
+    }
+
+    #[test]
+    fn no_copy() {
+        refusal(1, 2, None, true, false, Why::NoCopy);
+    }
+    #[test]
+    fn ended_copy() {
+        refusal(1, 2, Some(State::Standing), false, false, Why::Ended);
+    }
+    #[test]
+    fn only_requester() {
+        refusal(9, 2, Some(State::Standing), true, false, Why::NotRequester { person: 1 });
+    }
+    #[test]
+    fn no_such_offer() {
+        refusal(1, 3, Some(State::Standing), true, false, Why::NoOffer);
+    }
+    #[test]
+    fn superseded_offer_names_newest() {
+        refusal(1, 1, Some(State::Standing), true, false, Why::Superseded { newest: 2 });
+    }
+    #[test]
+    fn retired_offer() {
+        refusal(1, 2, Some(State::Retired), true, false, Why::Retired);
+    }
+    #[test]
+    fn landed_offer() {
+        refusal(1, 2, Some(State::Landed), true, false, Why::Landed);
+    }
+    #[test]
+    fn busy_copy_names_its_live_change() {
+        refusal(1, 2, Some(State::Standing), true, true, Why::Busy { change: 88 });
+    }
+    #[test]
+    fn ended_wins_over_the_missing_offer() {
+        refusal(9, 5, Some(State::Standing), false, true, Why::Ended);
+    }
+}

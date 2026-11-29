@@ -749,7 +749,6 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
 #[expect(clippy::too_many_lines, reason = "the fixture names the stock, adoption and restored tiers together")]
 fn path_driver(ci_and_tiers: bool, equal_paths: bool) -> Driver {
     let mut limits = kinds::limits();
-    limits.tasks.charters = 16; // Kind 9's stock lines run up to charter 16.
     limits.tasks.spec_bytes = 512;
     limits.tasks.parameters = 4;
     limits.people.requests = 8; // Adoption, chat and the owner's settings change.
@@ -1082,7 +1081,6 @@ fn path_sign_offs_refresh_when_another_person_becomes_an_owner() {
 fn a_ways_watch_marks_a_live_triager_only_after_its_commit() {
     use jig_domain_authority::Executor;
     let (mut config, mut limits) = configuration();
-    limits.tasks.charters = 16;
     limits.authority.executors = 2;
     limits.documents.executors = 2;
     limits.tasks.executor_kinds = 2;

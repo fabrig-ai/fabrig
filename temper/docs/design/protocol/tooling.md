@@ -4,7 +4,8 @@ Provisional, 2026-11-10. The contract between temper
 and a project's own tooling: the `prepare` and `key` commands a project
 that lands by turn may name (`../domain/landing-prepare.md`, 1.3, and `../domain/landing-proof.md`, 1.1),
 the `merge` command any repository may keep for the merge job
-(`../domain/forge/change/repairs.md`), and the `close` command any repository may keep
+(`../domain/forge/change/repairs.md`), with the `pre-merge` command run before its merge,
+and the `close` command any repository may keep
 for a goal's closer (`../domain/forge/branches-closer.md`, 1), each its hook or, in a
 repository without `.temper/hooks/`, a path its project names (`hooks.md`); what temper gives them,
 what they write, and how they end. temper runs them as jobs on a worker
@@ -23,6 +24,12 @@ what they write, and how they end. temper runs them as jobs on a worker
   `.temper/hooks/close`, or, in a repository without `.temper/hooks/`,
   the project's `merge_job` or `close_job`, found in the job's checkout
   (`hooks.md`, 4.2, 4.3 and 5).
+- **Before a merge job's merge,** the repository's `pre-merge` hook,
+  `.temper/hooks/pre-merge`, may give the trees the merge is made from:
+  the head's, the commit merged in's and their merge base's. temper
+  merges those trees, keeping the merge's real parents, and goes on as
+  4.1 says; a hook that is absent, fails or runs out of time gives
+  nothing, and the merge is made as before it (4.3).
 - **A directory, not a forge.** temper fetches every repository the
   command needs into a directory it gives the command, and pushes what
   the command made. The command holds no credential, reaches no forge,
@@ -40,10 +47,10 @@ what they write, and how they end. temper runs them as jobs on a worker
 ## 2. How a command is run
 
 - **Its argument list:** the command's path, then `prepare`, `key`,
-  `merge` or `close`, then the request file's path. Its directory is the
+  `pre-merge`, `merge` or `close`, then the request file's path. Its directory is the
   job's directory, and the command's path is relative to it: under
   `home/` for `prepare` and `key`, under the merged repository's name for
-  `merge`, and under the goal's branch's repository's name for
+  `pre-merge` and `merge`, and under the goal's branch's repository's name for
   `close`.
 - **Its environment** is `PATH` from the worker's configuration,
   `HOME` the job's directory, `LANG=C.UTF-8`, `TEMPER_JOB` the job's
@@ -53,11 +60,12 @@ what they write, and how they end. temper runs them as jobs on a worker
   limit, in decimal. For a close whose job asks for an outdated finding
   (4.2), it adds `TEMPER_CLOSE_OUTDATED=3`. Nothing else: no credential,
   no token, no variable of the worker's.
-- **Its time** is the project's `prepare_timeout`, or for `merge` and
+- **Its time** is the project's `prepare_timeout`, or for `pre-merge`, `merge` and
   `close` the hook's time, its `config.toml`'s or ten minutes, cut at
   the project's `hook_timeout_max_seconds`, which is the job's deadline
   (`hooks.md`, 2.3), after which it and its children are killed and the
-  job fails as the command's failure.
+  job fails as the command's failure, but for `pre-merge`, which then
+  gives nothing (4.3).
 - **Its network** is the worker's containment's (`../domain/worker/README.md`,
   section 8), and a command needs none.
 - **Only what its checkout holds.** A hook uses only what its checkout
@@ -237,7 +245,9 @@ baseline recounted, a generated file made again), with no model.
 - **Its directory** holds one repository, the one the job writes, under
   its own name (`<name>/`): checked out at the head being merged into, with the base
   merged in by temper and not committed, git's merge in progress, the
-  conflicting files marked and unmerged in the index.
+  conflicting files marked and unmerged in the index. Where the
+  `pre-merge` hook gave trees, the merge in progress is made from them,
+  with the same HEAD and MERGE_HEAD (4.3).
 - **`request.json`:** `{"version": 1, "head": COMMIT, "base": COMMIT}`:
   the head merged into, and the commit merged in. The conflicting files
   are the index's (`git diff --name-only --diff-filter=U`), which the
@@ -356,7 +366,9 @@ base:
 
 The result is compact JSON, no spaces between its tokens, and its members are
 `settled`, `left` and `more`, in that order, `left` absent when empty
-and `more` absent when nothing was omitted.
+and `more` absent when nothing was omitted. Where a `pre-merge` hook
+ran, the job's result carries its member first, which the worker
+writes, not the command (4.3).
 
 **Carried, never parsed.** The worker and the engine carry the result
 as bytes within its bound (`../domain/worker/jobs.md`), into the
@@ -492,6 +504,95 @@ keeps of a goal's work in its own files.
 - **Deterministic by contract,** as `merge`: the same tree and request
   give the same staged tree, and a second run over its own commit stages
   nothing.
+
+### 4.3 `pre-merge`
+
+The merge job's hook before git's merge (`hooks.md`, 2.1): it may give
+the trees the merge is made from, so that the merge carries what the
+project's own tools know how to carry, as fabrig's carries an edit to
+where a split moved its section (fabrig's `tools/citations/README.md`).
+It needs no model, as `merge`.
+
+- **Its command:** the repository's `.temper/hooks/pre-merge`, found in
+  the merge job's checkout at the head, before anything is merged
+  (`hooks.md`, 4.3). A repository without `.temper/hooks/` has none, and
+  no setting names one (`hooks.md`, 5). Only a merge job runs it: a
+  resolution's merge in progress is made without it (`hooks.md`, 7).
+- **Its directory** is the merge job's (4.1), its repository checked out
+  at the head, clean, with nothing merged. Before the hook runs, the
+  worker fetches the contents of the commit merged in's tree and of each
+  of their merge bases' trees (`git-operations.md`, 1.15), so the hook
+  reads the three trees' files, the head's checked out, and every commit
+  and tree of the history from its checkout. Other contents of the
+  history may be missing, and its git fetches nothing
+  (`git-operations.md`, 1.13). A failure of that fetch is the job's, as
+  a failure of the merge's own fetch is, tried again within its tries.
+- **`request.json`** is the merge's (4.1), written by the worker before
+  the hook runs: `{"version":1,"head":"HEAD","base":"BASE"}`, the head
+  merged into and the commit merged in. The hook finds their merge base
+  itself.
+- **What it writes:** git objects in its repository, as git writes them
+  from the checkout (`git write-tree`, `git hash-object -w`): the trees
+  it gives and the objects they reach. It leaves the work tree, the
+  index, HEAD and every reference as it was given them, and a scratch
+  tree it needs is its own, removed before it exits. Whatever it leaves,
+  the worker checks the head out again, clean (`git-operations.md`,
+  1.5), before the merge, and removes `result.json` once it has read it,
+  so the merge command meets nothing of the hook's.
+- **`result.json`, exit 0:**
+  `{"head":"TREE","base":"TREE","merge_base":"TREE","said":"TEXT"}`: the
+  head's tree, the commit merged in's and their merge base's, each a
+  tree object's id in lowercase hexadecimal of the repository's width,
+  40 or 64 digits, and TEXT what the hook did, for the job's result
+  (below). temper then merges the trees (`git-operations.md`, 1.6):
+  git's merge of the commit merged in's tree into the head's, the merge
+  base's tree as their base, its merge in progress left as any merge's
+  is, with HEAD the head and MERGE_HEAD the commit merged in. So the
+  merge's commit keeps its real parents, and the job goes on as 4.1
+  says: the merge command settles what it knows, and the change's
+  resolution takes what is left.
+- **`result.json`, exit 3:** `{"said":"TEXT"}`: the hook gives nothing,
+  TEXT saying why, and the merge is made as without the hook.
+- **Its form:** compact JSON, these members in this order, TEXT a JSON
+  string with ASCII output (`\n`, `\"`, `\uXXXX` escaped), as 4.1's
+  paths are, the whole at most the merge kind's result bound with its
+  newline (`../domain/worker/jobs.md`, 2).
+- **Anything else gives nothing:** any other exit or a signal, a result
+  missing, past its bound or of another form, a tree id that names no
+  tree, trees git's merge can't make (`Broken`), the hook's time run out
+  (`hooks.md`, 2.3), a hook `hooks.md`, 2.2 refuses, or a fault of its
+  `config.toml`. The worker then makes the merge as without the hook,
+  from the head checked out clean, and says why (below). None of these
+  fails the job or spends a try, so a hook before the merge never leaves
+  a merge worse than none would.
+- **No hook, as before:** where the checkout at the head holds no
+  `.temper/hooks/pre-merge`, nothing is fetched for it, the merge is
+  made as before, and the job's result carries no member for it.
+- **The job's result says what it gave.** Where the hook was found, the
+  merge job's result, the merge command's or none's
+  `{"settled":[],"hook":"none"}` (4.1; `hooks.md`, 4.2), carries
+  `"pre-merge":"TEXT"` as its first member, written by the worker after
+  the result's opening `{`, reading nothing else of it, so the result is
+  still carried and never parsed (4.1). TEXT is the hook's on exit 0 and
+  3, and otherwise the worker's:
+  - ``hook `.temper/hooks/pre-merge`: exit N``, or ``: signal N``, its
+    error output's tail going to the worker's log line for the job;
+  - ``hook `.temper/hooks/pre-merge`: ran past its N s``;
+  - ``hook `.temper/hooks/pre-merge`: WHY``, WHY a refused hook's, as
+    `hooks.md`, 4.3 words it (`not executable`), or the `config.toml`
+    fault's line (`hooks.md`, 2.3);
+  - ``hook `.temper/hooks/pre-merge`: result: WHY``, WHY
+    `missing or past its bound`, as a job's result read words it
+    (`../domain/worker/jobs.md`, 4), or `not its form`;
+  - ``hook `.temper/hooks/pre-merge`: its trees did not merge``.
+
+  TEXT is cut at a character, its end `...`, so that the whole result
+  stays within the merge kind's result bound; where not even
+  `"pre-merge":"...",` fits, the member is left out. The worker's log
+  line for the job names TEXT too.
+- **Deterministic by contract,** as `merge`: the same head and base give
+  the same trees and the same TEXT, so a job tried again makes the same
+  merge.
 
 ## 5. `key`
 

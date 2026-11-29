@@ -89,6 +89,7 @@ pub enum Unbounded {
     Standing,
     Behind(u64),
     OperatorHold,
+    Outage,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

@@ -3,6 +3,7 @@
 //! writes.
 //! A requester's confirmed branch moves become its change's new head
 //! (temper/docs/design/domain/forge/change/drift.md, 1).
+mod fresh_change;
 mod taking;
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
@@ -24,6 +25,8 @@ mod catching_up;
 mod change_reads;
 mod ci_news;
 pub(crate) mod connection_wait;
+mod copy_branch;
+pub(crate) mod copy_repair;
 #[cfg(test)]
 mod frozen;
 #[path = "full.rs"]
@@ -327,6 +330,9 @@ pub struct Domain {
     pub(crate) repositories: Map<skein_forge::api::Repository, Box<Repository>>,
     pub(crate) names: Map<u64, Box<[Name]>>,
     pub(crate) holds: Map<Name, Hold>,
+    pub(crate) copies: Map<u64, crate::CopyRecord>,
+    copy_idle_at: Option<skein_lib::Wall>,
+    copy_idle_candidates: Queue<u64>,
     pub(crate) subscriptions: Map<(u64, Topic), Subscriber>,
     pub(crate) goal_files: Map<u64, topics::Files>,
     pub(crate) goal_file_reads: Map<Token, topics::Pending>,
@@ -368,7 +374,7 @@ pub struct Domain {
     release_reads: Map<u64, release_reads::Clock>,
     waiting_release_outcomes: Map<u64, (skein_forge_client::Outcome, Option<crate::EffectAccount>)>,
     /// Restored procedures and entries awaiting their restart observations (forge/catching-up.md, 4).
-    fresh_waits: Map<u64, Box<[skein_forge::api::Repository]>>,
+    pub(crate) fresh_waits: Map<u64, Box<[skein_forge::api::Repository]>>,
     fresh_steps: Map<u64, FreshStep>,
     entry_looks: Set<u64>,
     pub(crate) fresh_branches: Set<Name>,
@@ -387,7 +393,7 @@ pub struct Domain {
     pub(crate) stall_words: Map<u64, crate::stall::Report>,
     pub(crate) read_sessions: Map<u64, read_session::Session>,
     // Volatile, bounded by changes (temper/docs/design/domain/forge/adoption-connection.md, 1).
-    change_connections: Option<Box<Map<u64, skein_lib::Wall>>>,
+    change_connections: Option<Box<Map<u64, connection_wait::Wait>>>,
     start_conflicts: Map<u64, skein_forge::api::Commit>,
     // Volatile input for the next change step, never restored (domain/forge/change/gates.md, 1).
     review_requests: Map<u64, skein_forge::api::Commit>,
@@ -431,8 +437,11 @@ pub struct Domain {
     restore_phase: RestorePhase,
     pub(crate) reconciliation: crate::reconcile::Reconciliation,
     pub(crate) restore_started: Option<skein_lib::Wall>,
+    pub(crate) restore_now: Option<skein_lib::Time>,
+    fresh_step_figure: Duration,
     restore_fit: Option<Box<RestoreFit>>,
     outage: Option<Box<outage::State>>,
+    outages: Map<u16, outage::Record>,
     pub(crate) client: skein_forge_client::Domain,
     client_out: Queue<skein_forge_client::Request>,
     // A refused brief read waits for the next client reclamation.
@@ -527,20 +536,12 @@ impl Domain {
             None => crate::Connection::NotConnected,
         }
     }
-    pub(crate) fn change_access_lost(&self, row: &ChangeRow) -> bool {
-        if !self.repositories.contains_key(&row.repository) {
-            return true;
-        }
-        if let crate::Connection::Connected { .. } = self.connection(row.repository.forge) {
-            if connection_wait::contains(self, row.task) {
-                return true;
-            }
-            if let Some(owner) = step_owner(self, row.task) {
-                return outage::exempts_change(self, row.task, owner);
-            }
-            return false;
-        }
-        true
+    fn change_outage(&self, row: &ChangeRow) -> bool {
+        outage::since(self, row.repository.forge).is_some() || connection_wait::contains(self, row.task)
+    }
+
+    fn change_due_active(&self, task: u64) -> bool {
+        if let Some(row) = self.changes.get(&task) { !self.change_outage(row) } else { true }
     }
 
     pub(crate) fn change_landing_withheld(&self, row: &ChangeRow) -> bool {
@@ -740,6 +741,8 @@ impl Domain {
             Some(
                 outcome @ (crate::ApplicationOutcome::Opened { .. }
                 | crate::ApplicationOutcome::OpenRefused(_)
+                | crate::ApplicationOutcome::OfferLanding { .. }
+                | crate::ApplicationOutcome::LandRefused { .. }
                 | crate::ApplicationOutcome::Adopted(_)
                 | crate::ApplicationOutcome::CoreRefused(_)
                 | crate::ApplicationOutcome::ForgeRefused(_)),
@@ -1042,7 +1045,7 @@ impl Domain {
     /// A call ended without an entry; offer its room to the line's first waiter.
     pub fn unreserve_call(&mut self, env: &Env<Limits>, owner: Token, task: u64, out: &mut Queue<Request>) {
         self.take_call_room(owner, task);
-        crate::room::ask(self, env, out);
+        crate::room::finish_step(self, env, out);
     }
 
     /// The highest candidate still held by a change gathering or waiting for fresh facts.
@@ -1135,6 +1138,7 @@ impl Domain {
         }
         Ok(Domain {
             outage: None,
+            outages: Map::with_capacity(l.forges),
             machine: None,
             retire_pending: false,
             releasing: release::State::new(l),
@@ -1194,6 +1198,9 @@ impl Domain {
                     .ok_or(skein_forge::api::Error::TooLarge(skein_forge::api::Excess::unnamed()))?,
             ),
             holds: Map::with_capacity(l.holds),
+            copies: Map::with_capacity(l.tasks),
+            copy_idle_at: None,
+            copy_idle_candidates: Queue::uncapped(),
             subscriptions: Map::with_capacity(l.subscriptions),
             goal_files: Map::with_capacity(l.changes),
             goal_file_reads: Map::with_capacity(l.changes),
@@ -1301,6 +1308,8 @@ impl Domain {
             restore_phase: RestorePhase::Cold,
             reconciliation: crate::reconcile::Reconciliation::new(l),
             restore_started: None,
+            restore_now: None,
+            fresh_step_figure: l.waits.step,
             restore_fit: None,
             client: skein_forge_client::Domain::configured(
                 &l.client,
@@ -1463,6 +1472,7 @@ impl Domain {
         }
         let mut next = read_session::deadline(self);
         for at in &[
+            fresh_change::deadline(self),
             crate::history::sweep::deadline(self),
             crate::findings::judging::deadline(self),
             self.room.deadline,
@@ -1484,7 +1494,15 @@ impl Domain {
                 });
             }
         }
-        for deadlines in [&self.change_due, &self.landing.due, &self.tier_ops.due] {
+        for (task, deadline) in &self.change_due {
+            if self.change_due_active(*task) {
+                next = Some(match next {
+                    Some(previous) => previous.min(*deadline),
+                    None => *deadline,
+                });
+            }
+        }
+        for deadlines in [&self.landing.due, &self.tier_ops.due] {
             for (_, deadline) in deadlines {
                 next = Some(match next {
                     Some(previous) => previous.min(*deadline),
@@ -1712,7 +1730,9 @@ impl Domain {
     ) -> Box<[(Name, skein_forge::api::Commit, bool)]> {
         let mut names = List::with_capacity(limits.resources_per_task);
         for (name, hold) in &self.holds {
-            if hold.writer != Some(Writer::Run { task, attempt }) {
+            if hold.writer != Some(Writer::Run { task, attempt })
+                || (copy_branch::is_copy(self, name) && copy_branch::offer_ref(name))
+            {
                 continue;
             }
             for reported in pushed {
@@ -2214,7 +2234,6 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::Connection { forge, state } => {
             let was_connected = !connection_wait::disconnected(&d.connection(forge));
-            let connected = !connection_wait::disconnected(&state);
             if d.forge_ended(forge) {
                 return;
             }
@@ -2264,11 +2283,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 | crate::Connection::Connected { .. }
                 | crate::Connection::Stopped { .. } => None,
             };
+            outage::connection(d, env, forge, &state, was_connected, out);
             d.connections.insert(forge, (state, failed)).expect("configured forge connections");
-            if was_connected != connected {
-                read_session::connection(d, env, forge, connected, out);
-                crate::landing::read_connection(d, env, forge, connected);
-            }
             match d.connection(forge) {
                 crate::Connection::Connected { .. } => connection_wait::connected(d, env, forge, out),
                 crate::Connection::NotConnected
@@ -2528,6 +2544,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 d.waiting_claims.insert(task, (attempt, writes, designs, holders)).expect("one claim per live run");
             }
         }
+        Event::CopyAssigned { task, turn } => copy_branch::assigned(d, task, turn, out),
+        Event::CopyAnswered { task, attempt, work } => copy_branch::answered(d, env, task, attempt, *work, out),
         Event::Answered { task, attempt, pushed } => answered(d, env, task, attempt, &pushed, out),
         Event::Finished { task, attempt, lost } => d.finished(task, attempt, lost, out),
         Event::Lost { task, attempt } => lost(d, env, task, attempt, out),
@@ -2643,7 +2661,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::RetireFailedClose { task, child } => {
             if let Some(row) = d.changes.get_mut(&task)
-                && row.delegate == Some((child, change::Delegate::Close))
+                && (row.delegate == Some((child, change::Delegate::Close))
+                    || row.delegate == Some((child, change::Delegate::Finish)))
                 && row.delegate_status == change::Status::Failed
             {
                 row.delegate = None;
@@ -2841,7 +2860,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         d.retire_pending = false;
         retire_ended(d, env, out);
     }
-    crate::room::ask(d, env, out);
+    crate::room::finish_step(d, env, out);
 }
 
 /// Drive one child call after prior saves have committed.
@@ -2872,10 +2891,10 @@ fn drive(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::follows::resume(d, env, out);
     crate::playground::expire(d, env.now, out);
     brief::expire(d, env.now, out);
-    crate::room::ask(d, env, out);
+    crate::room::finish_step(d, env, out);
     let before = out.len();
     if handoff_one(d, env, out) || env.now.as_nanos() == u64::MAX {
-        crate::room::ask(d, env, out);
+        crate::room::finish_step(d, env, out);
     }
     if out.len() != before {
         // An admission refusal already spent this step's child output burst.
@@ -2892,7 +2911,7 @@ fn drive(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let child_env = child_env(env);
     skein_forge_client::resume(&mut d.client, &child_env, &mut d.client_out);
     drain(d, env, out);
-    crate::room::ask(d, env, out);
+    crate::room::finish_step(d, env, out);
     if out.room() > 0
         && let Some((task, wake)) = d.procedure_wakes.iter().next()
     {
@@ -2962,9 +2981,10 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
             d.projection_waits.insert(*goal).expect("one wait per issue");
         }
     }
+    fresh_change::fire(d, env, out);
     let mut changes = List::with_capacity(env.limits.changes);
     for (task, when) in &d.change_due {
-        if *when <= env.wall && changes.room() > 0 {
+        if *when <= env.wall && changes.room() > 0 && d.change_due_active(*task) {
             changes.push(*task).expect("bounded ready change");
         }
     }
@@ -2988,9 +3008,9 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let child_env = child_env(env);
     skein_forge_client::fire(&mut d.client, &child_env, &mut d.client_out);
     drain(d, env, out);
-    crate::room::ask(d, env, out);
+    crate::room::finish_step(d, env, out);
     if crate::room::fire(d, env, out) {
-        crate::room::ask(d, env, out);
+        crate::room::finish_step(d, env, out);
     }
 }
 
@@ -3013,7 +3033,7 @@ pub(crate) fn child(d: &mut Domain, env: &Env<Limits>, event: skein_forge_client
     if let skein_forge_client::Event::Fence { resource } = &event {
         writes::kept::fence(d, env, resource);
     }
-    outage::track(d, env, &event);
+    outage::track(d, env, &event, out);
     client_step(d, env, event, out);
     outage::refresh(d, env, out);
 }
@@ -3125,6 +3145,12 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                     continue;
                 };
                 kept.check_owner(entry, task);
+                if let skein_forge_client::Outcome::Failed(
+                    skein_forge::api::Error::Unavailable | skein_forge::api::Error::Timeout,
+                ) = outcome
+                {
+                    outage::away(d, env, kept.entry.repository.forge);
+                }
                 let looked = outcome != skein_forge_client::Outcome::Queued && d.entry_looks.remove(&entry);
                 // The landing owns merge readback and round cleanup; neither creates a root effect hold.
                 let mut landing_merge = false;
@@ -3200,6 +3226,9 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                         erase_flight(d, task, entry, out);
                     }
                 }
+                if let skein_forge_client::Outcome::Made { made: skein_forge_client::Made::Branch(_), .. } = outcome {
+                    copy_branch::advance(d, env, task, out);
+                }
                 if looked {
                     wake_once(out, task);
                 }
@@ -3244,8 +3273,7 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                 if let Some(read) = d.lost.get_mut(&owner) {
                     read.last_answer = result.as_ref().err().copied();
                 }
-                if outage::read_ended(d, env, owner, &result, out) {
-                    crate::landing::read_unavailable(d, owner);
+                if outage::read_ended(d, env, owner, &result) {
                     if let Err(error) = result {
                         crate::closer::selection_unavailable(d, owner, error);
                     }
@@ -3495,20 +3523,7 @@ pub(crate) fn to_client(name: &Name, l: &Limits) -> Option<skein_forge_client::R
         What::Repository => skein_forge_client::What::Repository,
         What::Pull(number) => skein_forge_client::What::Pull(*number),
         What::Issue(number) => skein_forge_client::What::Issue(*number),
-        What::Branch(parts) => {
-            let mut bytes = List::with_capacity(l.name_bytes);
-            for (index, part) in parts.iter().enumerate() {
-                if index > 0 && bytes.push(b'/').is_err() {
-                    return None;
-                }
-                for byte in part {
-                    if bytes.push(*byte).is_err() {
-                        return None;
-                    }
-                }
-            }
-            skein_forge_client::What::Branch(bytes.into_boxed())
-        }
+        What::Branch(parts) => skein_forge_client::What::Branch(crate::items::joined_branch(parts, l.name_bytes)?),
     };
     Some(skein_forge_client::Resource { repository, what })
 }
@@ -3855,7 +3870,9 @@ fn answered(
                 reported = true;
             }
         }
-        if row.writer == Some(Writer::Run { task, attempt }) && reported {
+        // A copy's next lease waits for the fresh read; the run's report is
+        // about the copy, and cannot settle the offer ref.
+        if row.writer == Some(Writer::Run { task, attempt }) && reported && !copy_branch::is_copy(d, name) {
             freed.push(name.clone()).expect("list sized to holds");
         }
     }
@@ -4388,6 +4405,7 @@ fn delegated(
         change::Delegate::Resolve { .. } => row.resolution_tasks = task_account(&row.resolution_tasks, child),
         change::Delegate::Produce
         | change::Delegate::Close
+        | change::Delegate::Finish
         | change::Delegate::Merge { .. }
         | change::Delegate::Gate { .. } => {}
     }
@@ -4404,6 +4422,7 @@ fn delegated(
         change::Delegate::Resolve { .. } | change::Delegate::Merge { .. } => row.merge_result = None,
         change::Delegate::Produce
         | change::Delegate::Close
+        | change::Delegate::Finish
         | change::Delegate::Repair(_)
         | change::Delegate::Gate { .. } => {}
     }
@@ -4427,6 +4446,7 @@ fn delegate_base(d: &Domain, task: u64, kind: change::Delegate) -> Option<skein_
         },
         change::Delegate::Produce
         | change::Delegate::Close
+        | change::Delegate::Finish
         | change::Delegate::Resolve { .. }
         | change::Delegate::Merge { .. }
         | change::Delegate::Gate { .. } => None,
@@ -4438,6 +4458,7 @@ fn merge_delegate(kind: change::Delegate) -> bool {
         change::Delegate::Merge { .. } => true,
         change::Delegate::Produce
         | change::Delegate::Close
+        | change::Delegate::Finish
         | change::Delegate::Repair(_)
         | change::Delegate::Resolve { .. }
         | change::Delegate::Gate { .. } => false,
@@ -4523,6 +4544,7 @@ fn delegate_admission_refused(
         }
         change::Delegate::Produce
         | change::Delegate::Close
+        | change::Delegate::Finish
         | change::Delegate::Repair(_)
         | change::Delegate::Gate { .. } => {}
     }
@@ -4598,6 +4620,11 @@ fn delegate_result(
     words: &[u8],
     out: &mut Queue<Request>,
 ) {
+    if copy_repair::result(d, env, task, child, status, words, out)
+        || taking::finish_result(d, task, child, status, words, out)
+    {
+        return;
+    }
     let base = match d.change(task) {
         Some(row) => match row.delegate {
             Some((_, kind)) => delegate_base(d, task, kind),
@@ -4638,6 +4665,7 @@ fn delegate_result(
         change::Delegate::Gate { .. } => false,
         change::Delegate::Produce
         | change::Delegate::Close
+        | change::Delegate::Finish
         | change::Delegate::Repair(_)
         | change::Delegate::Resolve { .. }
         | change::Delegate::Merge { .. } => true,
@@ -4663,7 +4691,10 @@ fn delegate_result(
     }
     // Keep the merge's identity through the fresh branch read, including after restart.
     match kind {
-        change::Delegate::Merge { .. } | change::Delegate::Close | change::Delegate::Resolve { .. } => {}
+        change::Delegate::Merge { .. }
+        | change::Delegate::Close
+        | change::Delegate::Finish
+        | change::Delegate::Resolve { .. } => {}
         change::Delegate::Produce | change::Delegate::Repair(_) | change::Delegate::Gate { .. } => row.delegate = None,
     }
     d.start_conflicts.remove(&task);
@@ -4674,6 +4705,7 @@ fn delegate_result(
             change::Delegate::Repair(_) => true,
             change::Delegate::Produce
             | change::Delegate::Close
+            | change::Delegate::Finish
             | change::Delegate::Gate { .. }
             | change::Delegate::Resolve { .. }
             | change::Delegate::Merge { .. } => false,
@@ -4686,6 +4718,7 @@ fn delegate_result(
                 return;
             }
         }
+        change::Delegate::Finish => unreachable!("the finish result is handled before other delegates"),
         change::Delegate::Close => {
             crate::close::clear_findings(row);
             if row.delegate_status == change::Status::Passed {
@@ -4835,7 +4868,7 @@ fn failed_delegate_words(
 ) -> Option<Box<[u8]>> {
     let (name, recovery): (&[u8], &[u8]) = match kind {
         // A producer's whole result already occupies the hold account's bound.
-        change::Delegate::Produce | change::Delegate::Close => return None,
+        change::Delegate::Produce | change::Delegate::Close | change::Delegate::Finish => return None,
         change::Delegate::Repair(_) => (b"repair", b"ask for a fresh repair"),
         change::Delegate::Resolve { .. } => (b"resolution", b"read the branch and base afresh"),
         change::Delegate::Merge { .. } => (b"merge job", b"read the branch and base afresh"),
@@ -4884,7 +4917,7 @@ fn cancelled_delegate_words(kind: change::Delegate, child: u64, words: &[u8]) ->
         change::Delegate::Repair(_) => b"repair",
         change::Delegate::Resolve { .. } => b"resolution",
         change::Delegate::Merge { .. } => b"merge job",
-        change::Delegate::Gate { .. } => return None,
+        change::Delegate::Gate { .. } | change::Delegate::Finish => return None,
     };
     let number = skein_lib::Decimal::of(child);
     let separator: &[u8] = if words.is_empty() { b"" } else { b": " };
@@ -4935,6 +4968,7 @@ fn producer_result(row: &mut ChangeRow, no_change: bool, failed: bool, words: &[
         }
         change::State::Taking { .. }
         | change::State::Producing { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
@@ -5199,6 +5233,9 @@ fn step_change(d: &mut Domain, env: &Env<Limits>, input: StepInput, out: &mut Qu
         }
         heard.released = false;
     }
+    if !heard.cancelled && (copy_repair::drive(d, task, &heard, out) || taking::finish_gate(d, env, task, out)) {
+        return;
+    }
     let Some(row) = d.changes.get(&task) else {
         emit(out, Request::Refused { task });
         return;
@@ -5453,6 +5490,7 @@ pub(crate) fn landed_commit(state: &change::State) -> Option<skein_forge::api::C
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::NoChange { .. }
@@ -5473,9 +5511,13 @@ fn step_verified(
         d.fresh_steps
             .insert(task, FreshStep::Verified { merge, heard: Box::new(heard) })
             .expect("one parked step per change");
+        crate::waits::changed(d, task);
         return;
     }
     let mut row = d.changes.get(&task).expect("known landed change").clone();
+    if !heard.cancelled && park_change_for_outage(d, env, &row, out) {
+        return;
+    }
     let pending = PendingStep {
         task,
         entry: 0,
@@ -5605,6 +5647,10 @@ fn step_read(
         }
         return;
     }
+    if result == Err(skein_forge::api::Error::NotConnected) {
+        connection_wait::wait(d, env, pending.task, out);
+        return;
+    }
     if (pending.stage == StepStage::TemperProbe || pending.stage == StepStage::TemperDir)
         && result == Err(skein_forge::api::Error::Busy)
     {
@@ -5663,10 +5709,6 @@ fn step_read(
     if pending.stage != StepStage::Paths && result == Err(skein_forge::api::Error::Busy) {
         pending.retry_at = Some(env.now.saturating_add(Duration::from_secs(1)));
         d.steps.insert(owner, pending).expect("capacity retry keeps the gather");
-        return;
-    }
-    if result == Err(skein_forge::api::Error::NotConnected) {
-        connection_wait::wait(d, env, pending.task, out);
         return;
     }
     let closing = close_unrequested(row);
@@ -6146,6 +6188,7 @@ fn execution_due(state: &change::State, pending: &PendingStep) -> bool {
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::NoChange { .. }
@@ -6249,6 +6292,7 @@ fn result_contexts(state: &change::State) -> bool {
         change::State::First { .. }
         | change::State::Queued { .. }
         | change::State::Held { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. } => true,
         change::State::Taking { .. }
         | change::State::Producing { .. }
@@ -6333,6 +6377,7 @@ pub(crate) fn queue_ready(d: &Domain, row: &ChangeRow, l: &Limits) -> (List<chan
             | change::State::Updating { .. }
             | change::State::WaitingProducer { .. }
             | change::State::Resolving { .. }
+            | change::State::WaitingCopy { .. }
             | change::State::Repairing { .. }
             | change::State::Landing { .. }
             | change::State::NoChange { .. }
@@ -6399,6 +6444,7 @@ pub(crate) fn owns_turn(row: &ChangeRow) -> bool {
         | change::State::Queued { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::NoChange { .. }
         | change::State::Ended
@@ -6443,7 +6489,85 @@ fn finish_step(d: &mut Domain, env: &Env<Limits>, pending: PendingStep, out: &mu
     } else {
         read_session::forget(d, pending.task, out);
         crate::waits::changed(d, pending.task);
-        decide_step(d, env, pending, out);
+        if !copy_repair::readback(d, env, &pending, out) {
+            decide_step(d, env, pending, out);
+        }
+    }
+}
+
+/// A retry can reach policy without an answered forge read. Do not judge
+/// a bounded wait on those facts while its forge is down.
+fn park_change_for_outage(d: &Domain, env: &Env<Limits>, row: &ChangeRow, out: &mut Queue<Request>) -> bool {
+    if !d.change_outage(row) || crate::waits::timed_change(d, env, row).is_none() {
+        return false;
+    }
+    emit(
+        out,
+        Request::ChangeDecision {
+            task: row.task,
+            decision: change::Decision::Wait { until: None },
+            entry: None,
+            evidence: None,
+            close_at: None,
+            close_refusal: None,
+        },
+    );
+    true
+}
+
+fn resume_changes_after_outage(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    forge: u16,
+    start: skein_lib::Wall,
+    out: &mut Queue<Request>,
+) {
+    let mut tasks = List::with_capacity(env.limits.changes);
+    for (task, row) in &d.changes {
+        if row.repository.forge == forge {
+            tasks.push(*task).expect("bounded changes");
+        }
+    }
+    for task in tasks.into_boxed() {
+        connection_wait::recorded(d, task);
+        resume_change_after_outage(d, env, task, start, out);
+    }
+}
+
+fn resume_change_after_outage(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    start: skein_lib::Wall,
+    out: &mut Queue<Request>,
+) {
+    let Some(row) = d.changes.get(&task) else { return };
+    let timed = crate::waits::timed_change(d, env, row);
+    let prior = row.change.since;
+    let prior_behind = row.behind_wait;
+    let elapsed = outage::gap(prior, start, env.wall);
+    if timed.is_some() && elapsed > Duration::ZERO {
+        let moved = crate::waits::step_bound(prior, elapsed);
+        let row = d.changes.get_mut(&task).expect("known change");
+        row.change.since = moved;
+        // The outage moves the origin of the same wait; it does not start a new one.
+        if let Some(clock) = &mut row.change.clock
+            && clock.since == prior
+        {
+            clock.since = moved;
+        }
+        if let change::State::Landed { since, .. } = &mut row.change.state {
+            *since = crate::waits::step_bound(*since, outage::gap(*since, start, env.wall));
+        }
+        crate::waits::move_stall(d, task, prior, moved);
+        if let Some(until) = d.change_due.get_mut(&task) {
+            *until = crate::waits::step_bound(*until, elapsed);
+        }
+    }
+    read_session::ride_outage(d, task, start, env.wall);
+    let row = d.changes.get(&task).expect("known change");
+    if row.change.since != prior || row.behind_wait != prior_behind {
+        save_change_parts(d, out, row.clone());
     }
 }
 
@@ -6527,17 +6651,36 @@ fn hold_read_session(
     pending: Option<&PendingStep>,
     out: &mut Queue<Request>,
 ) {
-    if wait_fresh(d, task, &[]) {
+    let Some(row) = d.changes.get(&task) else { return };
+    if wait_fresh(d, task, &[row.repository]) {
         return;
     }
+    hold_change_wait(d, env, task, pending, None, out);
+}
+
+fn hold_change_wait(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    pending: Option<&PendingStep>,
+    words: Option<Box<[u8]>>,
+    out: &mut Queue<Request>,
+) {
     let Some(mut row) = d.changes.get(&task).cloned() else { return };
+    if d.change_outage(&row) {
+        return;
+    }
     d.merge_withheld.remove(&task);
     let before = crate::panel::ready(&row);
     let prior = row.change.clone();
     let owned = row.change.owns_turn;
     row.change.owns_turn = false;
     let was = if let change::State::Held { was, .. } = row.change.state { was } else { Box::new(row.change.state) };
-    row.change.state = change::State::Held { was, hold: change::Hold::new(change::Cause::Stalled, env.wall) };
+    let mut hold = change::Hold::new(change::Cause::Stalled, env.wall);
+    if let Some(words) = words {
+        hold.words = words;
+    }
+    row.change.state = change::State::Held { was, hold };
     row.change.released = None;
     let evidence = match pending {
         Some(pending) => step_evidence(d, &row, pending, prior),
@@ -6760,11 +6903,15 @@ fn change_standing(d: &Domain, env: &Env<Limits>, row: &ChangeRow, pending: &Pen
 #[expect(clippy::too_many_lines, reason = "one coherent snapshot records a green repair ending before stepping onward")]
 fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out: &mut Queue<Request>) {
     if !repository_reads::change_fresh(d, pending.task) {
+        crate::waits::changed(d, pending.task);
         d.fresh_steps.insert(pending.task, FreshStep::Gather(Box::new(pending))).expect("one parked step per change");
         return;
     }
     pending.progress = List::uncapped();
     let Some(mut row) = titled_change(d, env, &pending, out) else { return };
+    if !pending.heard.cancelled && park_change_for_outage(d, env, &row, out) {
+        return;
+    }
     crate::job_history::merged(d, env.wall, &mut row, pending.branch, out);
     let before = crate::panel::ready(&row);
     let prior = row.change.clone();
@@ -7052,6 +7199,9 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
             | change::Decision::Cancel
             | change::Decision::ReplayJudgement(_)
             | change::Decision::Hold(_)) => {
+                if let change::Decision::Hold(change::Cause::Copy { .. }) = decision {
+                    copy_repair::held(d, &row, out);
+                }
                 if decision == change::Decision::Hold(change::Cause::Runner) {
                     let commit = pending.branch.expect("runner fault at the checked head");
                     let words = pending.failed.hold_words(commit, crate::change_ci::baseline(&row));
@@ -7288,6 +7438,7 @@ pub(crate) fn in_queue(state: &change::State) -> bool {
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::NoChange { .. }
@@ -7571,6 +7722,8 @@ fn change_facts(
     let updates = requires.up_to_date || temper_dir == change::TemperDir::Update;
     let window = crate::settle::window(d, row.task);
     change::Facts {
+        copy_holder: copy_repair::live_holder(d, row),
+        failed_checks: pending.failed.count(),
         release_blocked: d.task_holds.get(&row.task) == Some(&TaskHold::Blocked),
         produced_nothing: if row.change.released.is_some() { produced_nothing(row) } else { None },
         revision: row.spec_revision,
@@ -7607,6 +7760,7 @@ fn change_facts(
             Some(gather) => Some(gather.reading()),
             None => None,
         },
+        execution_outage: outage::execution_gap(d, row.repository.forge, row.change.clock, env.wall),
         base_ci: change::Ci {
             head: base_tip,
             status: if !has_ci || !requires.ci || row.base_repair { change::Status::Passed } else { pending.base_ci },
@@ -8170,6 +8324,12 @@ pub(crate) fn change_outcome(
     }
     d.changes.insert(task, saved.clone()).expect("retained change");
     save_change(d, out, saved.clone());
+    if let change::State::Taking { .. } = saved.change.state
+        && handed_holder(d, &saved).is_some()
+    {
+        branch_due(d, task);
+        wake_once(out, task);
+    }
     match outcome {
         skein_forge_client::Outcome::Made {
             made: skein_forge_client::Made::Updated(commit) | skein_forge_client::Made::Branch(commit),
@@ -8227,6 +8387,7 @@ pub(crate) fn updating_base(state: &change::State) -> Option<skein_forge::api::C
         | change::State::First { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Landed { .. }
@@ -8297,6 +8458,7 @@ pub(crate) fn matches_held(state: &change::State) -> bool {
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Landed { .. }
@@ -8359,6 +8521,7 @@ fn retire_failed_delegate(row: &mut ChangeRow) {
             _,
             change::Delegate::Produce
             | change::Delegate::Close
+            | change::Delegate::Finish
             | change::Delegate::Repair(_)
             | change::Delegate::Gate { .. },
         ))
@@ -8417,6 +8580,7 @@ fn forget_released_step(row: &mut ChangeRow, held: &change::State) {
             | change::State::First { .. }
             | change::State::WaitingProducer { .. }
             | change::State::Resolving { .. }
+            | change::State::WaitingCopy { .. }
             | change::State::Repairing { .. }
             | change::State::Landing { .. }
             | change::State::Landed { .. }
@@ -8500,6 +8664,7 @@ fn release_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<
         emit(out, Request::Refused { task });
         return;
     };
+    copy_repair::yes(d, &row, out);
     let before = crate::panel::ready(&row);
     let owes_readback = release_owes_readback(d, env, &row) || produced_nothing(&row).is_some();
     fence_release(d, env, &mut row, out);
@@ -8636,6 +8801,7 @@ fn no_change_words(d: &Domain, task: u64) -> Option<&[u8]> {
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Landed { .. }
@@ -8740,6 +8906,7 @@ fn settle_effects(
         emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Release(row) });
         false
     };
+    copy_branch::end_reads(d, task);
     crate::closer::ended(d, task);
     crate::landing::closing(d, env, task, ending, out);
     crate::tiers::closing(d, env, task, ending, out);
@@ -9008,8 +9175,14 @@ fn continue_release_inner(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
                 release_reads::waiting(d, env, task, release_reads::Read::Making(name));
                 return;
             }
-            if let Some(writer) = writer {
-                let words = release_failure::writing(d, &name, writer);
+            let copy = copy_branch::is_copy(d, &name);
+            let writing = match writer {
+                Some(Writer::Entry(number)) if copy => d.entries.contains_key(&number),
+                Some(_) => true,
+                None => false,
+            };
+            if writing {
+                let words = release_failure::writing(d, &name, writer.expect("live writer"));
                 release_failure::held(d, &mut row, words, out);
                 return;
             }
@@ -9022,7 +9195,7 @@ fn continue_release_inner(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
                     emit(out, Request::Erase { key: Key::Hold(name) });
                     continue;
                 }
-            } else if row.ending == ReleaseEnding::Failed && row.root != task {
+            } else if row.ending == ReleaseEnding::Failed && row.root != task && !copy {
                 let hold = d.holds.get_mut(&name).expect("selected hold");
                 hold.task = row.root;
                 save_hold(out, hold.clone());
@@ -9091,6 +9264,7 @@ fn continue_release_inner(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
         }
         unnamed(d, env, task, true, out);
         end_change(d, env, task, out);
+        copy_branch::released(d, env, task, out);
         heads::free(d, env, out);
         crate::room::leave(d, crate::room::Waiter::Release(task));
         d.releases.remove(&task);
@@ -9136,12 +9310,27 @@ fn release_pull(d: &mut Domain, env: &Env<Limits>, row: &mut ReleaseRow, entry: 
 }
 
 /// The panel outlives its task, but never its task's live state (domain/forge/change/gates.md, 1).
+pub(crate) fn link_offer(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
+    copy_branch::link(d, offer, task, out);
+}
+
+fn handed_holder(d: &Domain, row: &ChangeRow) -> Option<u64> {
+    let source = row.source.as_ref()?;
+    let repository = d.repository(row.repository)?;
+    let (_, holder) = crate::routing::copy_ref(&repository.prefix, &source.branch)?;
+    Some(holder)
+}
+
 fn end_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
     d.fresh_steps.remove(&task);
     d.fresh_waits.remove(&task);
     crate::room::leave(d, crate::room::Waiter::Change(task));
     connection_wait::take(d, task);
     let merge = recorded_merge(d, task);
+    let copy_holder = match d.changes.get(&task) {
+        Some(row) => handed_holder(d, row),
+        None => None,
+    };
     let cancelled = match d.releases.get(&task) {
         Some(row) => row.ending == ReleaseEnding::Cancelled,
         None => false,
@@ -9193,6 +9382,7 @@ fn end_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Requ
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Held { .. } => unreachable!("ending reduces the change to a terminal state"),
@@ -9202,6 +9392,7 @@ fn end_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Requ
     row.delegate = None;
     row.drift = None;
     let mut saved = row.clone();
+    copy_branch::finish_change(d, copy_holder, task, landed_commit(&saved.change.state), out);
     if landed_commit(&prior.state).is_none() && landed_commit(&saved.change.state).is_some() {
         reds::landed(d, &env.limits, &saved, out);
     } else {
@@ -9247,6 +9438,7 @@ fn ended_change_state(
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::Ended
@@ -10107,6 +10299,7 @@ fn veto_change(
             | change::State::Updating { .. }
             | change::State::WaitingProducer { .. }
             | change::State::Resolving { .. }
+            | change::State::WaitingCopy { .. }
             | change::State::Repairing { .. }
             | change::State::Landing { .. }
             | change::State::NoChange { .. }
@@ -10139,7 +10332,11 @@ fn subscribe(d: &mut Domain, env: &Env<Limits>, subscription: Subscriber, out: &
     let task = subscription.task;
     let ci = match &subscription.topic {
         Topic::Ci { repository, head } => Some((*repository, *head)),
-        Topic::Landings { .. } | Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } => None,
+        Topic::Landings { .. }
+        | Topic::Pull { .. }
+        | Topic::Participation { .. }
+        | Topic::Findings { .. }
+        | Topic::Copy { .. } => None,
     };
     if let Some(problem) = admission::subscription_problem(d, &env.limits, &subscription) {
         match problem.failure {
@@ -10154,7 +10351,11 @@ fn subscribe(d: &mut Domain, env: &Env<Limits>, subscription: Subscriber, out: &
     d.subscriptions.insert(key, subscription.clone()).expect("preflighted subscription capacity");
     let landing = match &subscription.topic {
         Topic::Landings { .. } => true,
-        Topic::Ci { .. } | Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } => false,
+        Topic::Ci { .. }
+        | Topic::Pull { .. }
+        | Topic::Participation { .. }
+        | Topic::Findings { .. }
+        | Topic::Copy { .. } => false,
     };
     let tasks = subscription.goal_tasks.clone();
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Subscription(subscription) });
@@ -10187,7 +10388,7 @@ fn unsubscribe(d: &mut Domain, env: &Env<Limits>, task: u64, topic: Topic, out: 
                 }
             }
             Topic::Landings { .. } => crate::tiers::watch(d, env, out),
-            Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } => {}
+            Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } | Topic::Copy { .. } => {}
         }
     }
 }
@@ -10242,7 +10443,8 @@ fn ci_hint(d: &mut Domain, env: &Env<Limits>, hint: &skein_forge::api::Hint, out
             | Topic::Landings { .. }
             | Topic::Pull { .. }
             | Topic::Participation { .. }
-            | Topic::Findings { .. } => {}
+            | Topic::Findings { .. }
+            | Topic::Copy { .. } => {}
         }
     }
     if subscribed {
@@ -10608,7 +10810,11 @@ fn landing_read(
                 crate::temper_revision::landed(d, env, *repository, branch, tip);
             }
         }
-        Topic::Ci { .. } | Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } => {
+        Topic::Ci { .. }
+        | Topic::Pull { .. }
+        | Topic::Participation { .. }
+        | Topic::Findings { .. }
+        | Topic::Copy { .. } => {
             unreachable!("landing comparison belongs to a landing")
         }
     }
@@ -10794,6 +11000,7 @@ pub(crate) fn classify(d: &Domain, subscription: &Subscriber, news: &News) -> Cl
                 Some(_) => Class::Kept,
             }
         }
+        News::Copy { class, .. } => *class,
         News::Ci { .. } | News::Changed { .. } | News::Red(_) => Class::Wakes,
     }
 }
@@ -10989,6 +11196,7 @@ fn clear_merge_reviews(
 #[expect(clippy::too_many_lines, reason = "one exhaustive durable row restoration dispatcher")]
 pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
     let started = d.restore_started.expect("restore_begin precedes every restored row");
+    d.restore_now.get_or_insert(env.now);
     if d.restore_fit.is_some() {
         return;
     }
@@ -11087,6 +11295,9 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
         }
         Stored::Repository(row) => {
             d.repositories.insert(row.provider, Box::new(row)).expect("restored repository within limits");
+        }
+        Stored::Copy(row) => {
+            d.copies.insert(row.task, *row).expect("restored copy room checked");
         }
         Stored::Hold(row) => {
             d.holds.insert(row.name.clone(), row).expect("restored hold within limits");
@@ -11264,7 +11475,8 @@ pub(super) fn restored(
             | Topic::Landings { .. }
             | Topic::Pull { .. }
             | Topic::Participation { .. }
-            | Topic::Findings { .. } => {}
+            | Topic::Findings { .. }
+            | Topic::Copy { .. } => {}
         }
     }
     d.rebuild_settings();
@@ -11349,7 +11561,8 @@ fn read_afresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
             | Topic::Landings { .. }
             | Topic::Pull { .. }
             | Topic::Participation { .. }
-            | Topic::Findings { .. } => {}
+            | Topic::Findings { .. }
+            | Topic::Copy { .. } => {}
         }
     }
     let mut changes = List::with_capacity(env.limits.changes);
@@ -11522,7 +11735,7 @@ pub(crate) fn erase_removed_repositories(
         }
         for ((_, topic), _) in &d.subscriptions {
             let provider = match topic {
-                Topic::Findings { .. } => continue,
+                Topic::Findings { .. } | Topic::Copy { .. } => continue,
                 Topic::Landings { repository, .. }
                 | Topic::Ci { repository, .. }
                 | Topic::Pull { repository, .. }
@@ -11555,7 +11768,6 @@ fn read_afresh_complete(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Reque
         d.restart_fresh = None;
         writes::readback::restart(d, out);
         emit(out, Request::Up(jig::Up::Lifecycle(jig::lifecycle::Up::Done { stage: RestartStage::ReadAfresh })));
-        read_session::fresh(d, env);
         crate::temper_revision::restart(d, env);
     }
     if d.restart_reads_started {
@@ -11667,6 +11879,9 @@ pub(crate) fn wait_fresh(d: &mut Domain, task: u64, repositories: &[skein_forge:
         return false;
     }
     d.fresh_waits.insert(task, waiting.into_boxed()).expect("one restart waiter per procedure");
+    if d.changes.contains_key(&task) {
+        crate::waits::changed(d, task);
+    }
     true
 }
 
@@ -11944,6 +12159,16 @@ impl Domain {
                     }
                 }
             }
+            RecordKind::Copy => {
+                for (task, row) in &self.copies {
+                    let (forge, repository) = untag(row.repository).expect("decoded repository tag");
+                    if need.repository(skein_forge::api::Repository { forge, repository })
+                        || need.task(*task, Some(forge))
+                    {
+                        return Key::Copy(*task);
+                    }
+                }
+            }
             RecordKind::Hold => {
                 for (key, row) in &self.holds {
                     for writer in &row.design_writers {
@@ -11976,7 +12201,7 @@ impl Domain {
             RecordKind::Subscription => {
                 for (key, _) in &self.subscriptions {
                     let repository = match &key.1 {
-                        Topic::Findings { .. } => {
+                        Topic::Findings { .. } | Topic::Copy { .. } => {
                             if need.task(key.0, None) {
                                 return Key::Subscription { task: key.0, topic: key.1.clone() };
                             }
@@ -12066,6 +12291,8 @@ impl Domain {
                         | crate::ApplicationOutcome::Follow(_)
                         | crate::ApplicationOutcome::Opened { .. }
                         | crate::ApplicationOutcome::OpenRefused(_)
+                        | crate::ApplicationOutcome::OfferLanding { .. }
+                        | crate::ApplicationOutcome::LandRefused { .. }
                         | crate::ApplicationOutcome::Work(_)
                         | crate::ApplicationOutcome::MakeRefused(_) => false,
                     } {

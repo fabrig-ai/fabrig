@@ -62,6 +62,7 @@ pub(crate) fn start_closer_step(
         super::holds::hold(domain, task, b"the goal closer requires the project's adopted home");
         return;
     };
+    domain.forge.bind_closer_project(task, context.project);
     let mut row = domain.forge.closer(task).cloned().unwrap_or(forge::CloserRow {
         task,
         goal,
@@ -455,6 +456,7 @@ fn ending(row: &forge::ChangeRow) -> Option<forge::Ending> {
         | super::forge_change::State::Updating { .. }
         | super::forge_change::State::WaitingProducer { .. }
         | super::forge_change::State::Resolving { .. }
+        | super::forge_change::State::WaitingCopy { .. }
         | super::forge_change::State::Repairing { .. }
         | super::forge_change::State::Landing { .. }
         | super::forge_change::State::Held { .. } => None,
@@ -523,6 +525,7 @@ fn close_child(domain: &Domain, task: &tasks::TaskRecord) -> c::Child {
         | State::Updating { .. }
         | State::WaitingProducer { .. }
         | State::Resolving { .. }
+        | State::WaitingCopy { .. }
         | State::Repairing { .. }
         | State::Landing { .. }
         | State::Held { .. }
@@ -895,6 +898,7 @@ fn why(row: &forge::ChangeRow, ending: forge::Ending) -> c::Why {
                 | super::forge_change::State::Updating { .. }
                 | super::forge_change::State::WaitingProducer { .. }
                 | super::forge_change::State::Resolving { .. }
+                | super::forge_change::State::WaitingCopy { .. }
                 | super::forge_change::State::Repairing { .. }
                 | super::forge_change::State::Landing { .. }
                 | super::forge_change::State::Held { .. }
@@ -977,6 +981,7 @@ fn report(domain: &Domain, closer: &forge::CloserRow, words: &[u8], branch: Opti
                 | super::forge_change::State::Updating { .. }
                 | super::forge_change::State::WaitingProducer { .. }
                 | super::forge_change::State::Resolving { .. }
+                | super::forge_change::State::WaitingCopy { .. }
                 | super::forge_change::State::Repairing { .. }
                 | super::forge_change::State::Landing { .. }
                 | super::forge_change::State::Held { .. }

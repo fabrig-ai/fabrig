@@ -65,6 +65,8 @@ fn full_spec(limits: &Limits, n: u32) -> Spec {
     let mut repositories = Vec::new();
     for place in 0..limits.repositories {
         repositories.push(Repository {
+            copy: false,
+            offer: None,
             admit: false,
             prefixes: Box::new([]),
             save: Some(bytes(limits.name_bytes)),
@@ -126,12 +128,11 @@ impl Fill {
                 Request::Prepared { prepared, .. } => Asked::Prepared {
                     prepared: match prepared {
                         Prepared::Candidate { .. } => unreachable!("branch-only clients"),
-                        Prepared::Ready { workspace, conflicts } | Prepared::Recovered { workspace, conflicts, .. } => {
-                            Preparation::Ready {
-                                workspace,
-                                conflicts: conflicts.iter().map(|row| skein_lib::len_u64(row.files.len())).sum(),
-                            }
-                        }
+                        Prepared::Ready { replayed: _, workspace, conflicts }
+                        | Prepared::Recovered { workspace, conflicts, .. } => Preparation::Ready {
+                            workspace,
+                            conflicts: conflicts.iter().map(|row| skein_lib::len_u64(row.files.len())).sum(),
+                        },
                         Prepared::Refused { refusal } => Preparation::Refused { refusal },
                         Prepared::Failed { failure, .. } => Preparation::Failed { failure },
                         Prepared::Aborted => Preparation::Aborted,
@@ -143,6 +144,7 @@ impl Fill {
                 | Request::Saved { outcome: Outcome::Refused { refusal }, .. } => Asked::Refused { refusal },
                 Request::Released { .. } => Asked::Released,
                 Request::Cancel { .. } => Asked::Cancel,
+                Request::PreMerge { .. } | Request::PreMergeNote { .. } => panic!("ordinary prepares do not run hooks"),
             });
         }
         self.meter.check(measured, self.heap_ceiling, &self.env.limits);

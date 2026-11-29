@@ -79,6 +79,7 @@ fn live_producer_with_route(mut world: World, questions_up: bool) -> (World, u64
         0,
         tasks::End::Parked,
         engine::Parts {
+            copy: None,
             saved: None,
             pushed: Box::new([forge_top::Pushed {
                 tag: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
@@ -286,6 +287,7 @@ fn a_turn_preparation_waits_for_its_producers_final_head() {
             cancel_delegates: false,
         },
         engine::Parts {
+            copy: None,
             saved: None,
             pushed: Box::new([forge_top::Pushed {
                 tag: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),

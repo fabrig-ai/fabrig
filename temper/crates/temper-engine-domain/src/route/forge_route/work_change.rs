@@ -110,10 +110,12 @@ pub(in crate::route) fn standing(
 }
 
 fn repository(domain: &Domain, project: u32, change: &ChangeCall) -> Result<forge::Repository, ChangeRefused> {
-    match super::change_repository(domain, project, change.repository.as_deref()) {
-        Ok(repository) => Ok(repository),
-        Err(why) => Err(ChangeRefused::Refusal(why)),
-    }
+    let repository = match super::change_repository(domain, project, change.repository.as_deref()) {
+        Ok(repository) => repository,
+        Err(why) => return Err(ChangeRefused::Refusal(why)),
+    };
+    super::refuse_named_branch(&repository, change)?;
+    Ok(repository)
 }
 
 fn creation(repository: &forge::Repository, change: &ChangeCall) -> StartWork {

@@ -325,6 +325,20 @@ pub fn prepare_in_with_inputs_and_limits(
     projects: &[config::Project],
     limits: Option<(&config::Limits, &service::limits::Limits)>,
 ) -> Result<service::Service, String> {
+    prepare_owned_in_with_inputs_and_limits(binary, environment, working, directories, given, projects, limits)
+        .map(|(service, _)| service)
+}
+
+/// Prepare a hosted service and name the descriptors opened by its shell.
+pub fn prepare_owned_in_with_inputs_and_limits(
+    binary: &str,
+    environment: &[EnvironmentEntry],
+    working: &[u8],
+    directories: &Directories,
+    given: &service::stock::Given,
+    projects: &[config::Project],
+    limits: Option<(&config::Limits, &service::limits::Limits)>,
+) -> Result<(service::Service, Vec<Fd>), String> {
     let read = temper_service_shell::configuration::read(directories, temper_config_shell::Shape::EngineAlone)
         .map_err(|why| prefixed(&format!("{binary} serve"), &why))?;
     let mut owned = Vec::new();
@@ -342,10 +356,13 @@ pub fn prepare_in_with_inputs_and_limits(
         limits,
     )
     .map(|(service, _)| service);
-    if result.is_err() {
-        close(owned);
+    match result {
+        Ok(service) => Ok((service, owned)),
+        Err(why) => {
+            close(owned);
+            Err(prefixed(&format!("{binary} serve"), &read.problems(&why)))
+        }
     }
-    result.map_err(|why| prefixed(&format!("{binary} serve"), &read.problems(&why)))
 }
 
 /// The same for an in-process world's service, with the supplied defaults.

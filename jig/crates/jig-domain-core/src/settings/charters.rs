@@ -5,9 +5,9 @@ pub use jig_domain_core_vocabulary::settings::charters::*;
 use alloc::boxed::Box;
 use jig_domain_fleet as fleet;
 use jig_domain_tasks as tasks;
-use skein_lib::{List, Time, Wall};
+use skein_lib::{List, Map, Time, Wall};
 
-use super::{CatalogueModel, Current, Edit, Item, Setting};
+use super::{CatalogueModel, Current, Default, Edit, Item, Setting};
 use crate::{Core, Limits, Settings};
 
 pub(crate) fn left_out(charter: &Charter, models: &[CatalogueModel], limits: &Limits) -> u32 {
@@ -16,22 +16,23 @@ pub(crate) fn left_out(charter: &Charter, models: &[CatalogueModel], limits: &Li
 
 pub(crate) fn rebuild(current: &mut Current, limits: &Limits) {
     let models = super::catalogue::entries(current);
-    current.resolved = skein_lib::Map::with_capacity(limits.tasks.charters);
+    current.resolved = Map::with_capacity(limits.tasks.charters);
     for number in current.offered_charters() {
-        if let Some(charter) = resolved(
-            &current
-                .made_charter(Setting::Charter(number), current.value(Setting::Charter(number)).expect("offered value"))
-                .expect("offered charter"),
-            &models,
-            limits,
-        ) {
+        if let Some(charter) =
+            resolved(&current.made_charter(number, false, &[]).expect("offered charter"), &models, limits)
+        {
             current.resolved.insert(number, charter).expect("checked charter count");
         }
     }
 }
 
 /// Names alone are enough for held-version preflight; implicit changes retain the set value.
-pub(crate) fn version_items(current: &Current, items: &[Item], limits: &Limits) -> Box<[Item]> {
+pub(crate) fn version_items(
+    current: &Current,
+    items: &[Item],
+    given: Option<&Map<Setting, Default>>,
+    limits: &Limits,
+) -> Box<[Item]> {
     let models = super::catalogue::overlay(current, false, items);
     let mut result = List::with_capacity(
         u32::try_from(items.len())
@@ -48,8 +49,14 @@ pub(crate) fn version_items(current: &Current, items: &[Item], limits: &Limits) 
             continue;
         }
         let value = current.value(setting).expect("offered value");
-        let charter = current.made_charter(setting, value).expect("offered charter");
-        let after = resolved(&charter, &models, limits);
+        let charter = match given {
+            Some(given) if current.inherits_capabilities(number) => current.released_charter(number, given),
+            Some(_) | None => current.made_charter(number, false, items),
+        };
+        let after = match charter {
+            Some(charter) => resolved(&charter, &models, limits),
+            None => None,
+        };
         if after.as_ref() != Some(current.resolved_charter(number).expect("offered resolution")) {
             result.push(Item { setting, edit: Edit::Set(value.clone()) }).expect("implicit charter items");
         }
@@ -57,7 +64,7 @@ pub(crate) fn version_items(current: &Current, items: &[Item], limits: &Limits) 
     result.into_boxed()
 }
 
-/// Stamp only resolutions that a model edit changed; their stored charter stays as set.
+/// Stamp resolutions changed indirectly; their stored charter stays as set.
 pub(crate) fn stamp(current: &mut Current, items: &[Item], revision: u32) -> List<crate::Write> {
     let mut writes = List::with_capacity(u32::try_from(items.len()).expect("version items"));
     for item in items {

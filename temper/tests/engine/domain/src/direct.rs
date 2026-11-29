@@ -14,6 +14,12 @@ use crate::protocol::Protocol;
 use crate::store::Store;
 use crate::walking::{config, limits};
 
+#[derive(Clone, Copy)]
+enum TransactionTrace {
+    Keep,
+    Omit,
+}
+
 pub struct Driver {
     pub ends: crate::ends::Ends,
     pub(crate) store_checks: check::Run,
@@ -40,6 +46,7 @@ pub struct Driver {
     pub stopped: bool,
     pub fail_archive_once: bool,
     pub transactions: Vec<Vec<Write>>,
+    trace_transactions: TransactionTrace,
     pub host_requests: Vec<Box<engine::HostRequest>>,
     /// Load count at each switch ask, to observe its position in the script.
     pub switches: Vec<usize>,
@@ -135,7 +142,22 @@ impl Driver {
 
     /// An empty deployment for stories that exercise the real first-start cut itself.
     #[must_use]
-    pub fn cold(store: Store, mut config: engine::Config, limits: &engine::Limits) -> Driver {
+    pub fn cold(store: Store, config: engine::Config, limits: &engine::Limits) -> Driver {
+        Self::cold_tracing(store, config, limits, TransactionTrace::Keep)
+    }
+
+    /// Bootstraps a store for another driver; it observes the same start and
+    /// commit outcomes, but no story reads this driver's transaction trace.
+    pub(crate) fn bootstrap(store: Store, config: engine::Config, limits: &engine::Limits) -> Driver {
+        Self::cold_tracing(store, config, limits, TransactionTrace::Omit)
+    }
+
+    fn cold_tracing(
+        store: Store,
+        mut config: engine::Config,
+        limits: &engine::Limits,
+        trace_transactions: TransactionTrace,
+    ) -> Driver {
         // Nominal fixture workers offer the scenario's full fleet capacity.
         for worker in &mut config.core.defaults.workers {
             worker.places = limits.fleet.slots;
@@ -167,6 +189,7 @@ impl Driver {
             stopped: false,
             fail_archive_once: false,
             transactions: Vec::new(),
+            trace_transactions,
             host_requests: Vec::new(),
             switches: Vec::new(),
             loads: Vec::new(),
@@ -323,7 +346,9 @@ impl Driver {
                     self.events.push_back(engine::Event::Store(answer));
                 }
                 engine::Request::Store(engine::StoreRequest::Commit { number, writes }) => {
-                    self.transactions.push(writes.to_vec());
+                    if matches!(self.trace_transactions, TransactionTrace::Keep) {
+                        self.transactions.push(writes.to_vec());
+                    }
                     self.store.pending.push_back((number, writes));
                 }
                 engine::Request::Store(engine::StoreRequest::Checkpoint { token }) => {

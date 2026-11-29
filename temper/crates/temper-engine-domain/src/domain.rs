@@ -624,6 +624,7 @@ impl Domain {
         let mut prepare_kind = None;
         let mut merge_kind = None;
         let mut close_kind = None;
+        let mut finish_kind = None;
         for bound in &config.core.jobs {
             if bound.kind.0 == forge::PREPARE_KIND {
                 prepare_kind = Some(*bound);
@@ -633,6 +634,9 @@ impl Domain {
                     result: temper_protocol_worker_wire::CLOSE_RESULT_BYTES,
                     ..*bound
                 });
+            }
+            if bound.kind.0 == forge::FINISH_KIND {
+                finish_kind = Some(*bound);
             }
             if bound.kind.0 == forge::MERGE_KIND {
                 merge_kind = Some(*bound);
@@ -650,6 +654,7 @@ impl Domain {
             prepare_kind,
             merge_kind,
             close_kind,
+            finish_kind,
             forge_connector,
             ways_stock: config.ways_stock,
         };
@@ -657,6 +662,13 @@ impl Domain {
             tasks::KeptStart { connector: forge_connector, code: forge_route::CHANGE_CODE },
             tasks::KeptStart { connector: forge_connector, code: forge_route::GOAL_CLOSER_CODE },
         ]);
+        for charter in &config.core.defaults.charters {
+            if charter.number == 17 && charter.name.as_deref() == Some(b"pair") {
+                config.core.charter_capabilities =
+                    Some(jig_domain_core::settings::CharterCapabilities { target: 17, source: 2 });
+                break;
+            }
+        }
         let declarations = [forge_declaration(forge_connector)];
         let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
         // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
@@ -863,19 +875,13 @@ impl Domain {
     /// over the supplied default its runs will read after the release links
     /// (temper/docs/design/domain/agent/room.md, 4.1).
     pub(crate) fn check_room(&self) -> Result<(), crate::room::Refusal> {
-        use jig_domain_core::settings::{Setting, Value, overlaid};
-        let host = self.host_part;
-        for setting in self.engine.core().current.offered().into_boxed() {
-            if let Setting::Charter(number) = setting {
-                if let Some(overlay) = self.engine.core().current.overlay(setting) {
-                    let Some(Value::Charter(default)) = self.engine.core().current.default_value(setting) else {
-                        // Jig refuses a stored overlay whose supplied default is absent.
-                        continue;
-                    };
-                    host.check(&overlaid(default, overlay))?;
-                } else if let Some(charter) = self.engine.core().current.charter(number) {
-                    host.check(charter)?;
-                }
+        use jig_domain_core::settings::Setting;
+        let current = &self.engine.core().current;
+        for setting in current.offered().into_boxed() {
+            if let Setting::Charter(number) = setting
+                && let Some(charter) = current.made_charter(number, false, &[])
+            {
+                self.host_part.check(&charter)?;
             }
         }
         Ok(())
@@ -1435,6 +1441,7 @@ pub(crate) fn fire_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Queu
             route_into(domain, env, &mut decision);
         }
         if !domain.engine.core().settling() {
+            forge_route::copy_idle::sweep(domain, env, &mut decision);
             let routed =
                 crate::engine::step(&mut domain.engine, env, engine::In::Core(jig_domain_core::Event::EffectDeadline));
             route_engine_requests(domain, env, &mut decision, routed);

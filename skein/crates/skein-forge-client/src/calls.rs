@@ -75,6 +75,19 @@ struct Budget {
     reset: Option<Time>,
 }
 impl Domain {
+    /// Whether an outstanding call belongs to keeping up, whose read errors
+    /// go to its poll backoff rather than the fresh reader's attempts
+    /// (skein/docs/design/forge/client.md, 4 and 5).
+    #[must_use]
+    pub fn keeping_call(&self, token: Token) -> bool {
+        let Some(id) = self.calls.flights.get(&token) else { return false };
+        let call = self.calls.slab.get(*id).expect("an in-flight call remains");
+        match call.owner {
+            Owner::Resource(_) | Owner::Repository(_) => true,
+            Owner::Read(_) | Owner::Entry(_) => false,
+        }
+    }
+
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub fn inspection_call_capacity(&self) -> u32 {

@@ -14,10 +14,11 @@ use jig_domain_core::{self as core, settings as s};
 use jig_domain_people as people;
 use skein_lib::{Duration, ReplyTo, Token};
 use temper_engine_domain::{self as engine, Delivery, Event, Key, PartyInput, Record, Write};
-use temper_engine_domain_world::{direct::Driver, host_tool::host_tool, store::Store, walking};
+use temper_engine_domain_world::{
+    direct::Driver, forge_routes::SETTINGS_CHARTER, host_tool::host_tool, store::Store, walking,
+};
 
 const SEED: u64 = 9761;
-const SETTINGS_CHARTER: u32 = 17;
 const SETTINGS_TEMPLATE: u32 = 12;
 // Restoration keeps two archived revisions; pruning keeps one (jig's domain/engine/settings-store.md, 1).
 const HISTORY: u32 = 2;
@@ -313,12 +314,11 @@ fn stock_limits() -> engine::Limits {
     let mut limits = walking::limits();
     // Room for the stock policy and the world's settings charter, with fourteen grants.
     limits.authority.grants = 16;
-    // The standing charters, closer procedure and close job are delegation targets.
-    limits.authority.executors = 22;
+    limits.authority.executors = temper_engine_domain_world::kinds::STOCK_EXECUTORS;
+    limits.tasks.executor_kinds = temper_engine_domain_world::kinds::STOCK_EXECUTORS;
     limits.authority.roles = 4;
     limits.documents.grants = 16;
-    // The standing charters, closer procedure and close job are delegation targets.
-    limits.documents.executors = 22;
+    limits.documents.executors = temper_engine_domain_world::kinds::STOCK_EXECUTORS;
     limits.notes.scopes = 32;
     // Room for the stock charters and the world's settings charter.
     limits.tasks.charters = 17;

@@ -114,6 +114,9 @@ fn workspace_facts_waiting(domain: &Domain, context: &tasks::RunContext) -> bool
 }
 
 fn waiting_for_goal_workspace(domain: &Domain, context: &parts::Preparation) -> bool {
+    if domain.forge.copy_waiting(context.task) {
+        return true;
+    }
     let charter = match context.executor {
         tasks::Executor::Agent { charter } => charter,
         tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => return false,

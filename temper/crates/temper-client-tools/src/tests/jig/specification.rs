@@ -96,6 +96,8 @@ fn task_show_keeps_its_overview_when_a_supplemental_read_cannot_advance() {
         let mut root = f::signed_in(f::PARTY);
         let call = root.submit(&["task", "show", "1"]);
         root.serve(call, f::task_result(f::source_summary(engine.core(), &limits, &row)));
+        assert_eq!(root.copy_requested(call), Some(1));
+        root.serve_no_copy(call);
         let Some((_, c::Read::TaskText { from: 128, .. })) = root.reads.get(&call) else {
             panic!("supplemental read follows the overview");
         };

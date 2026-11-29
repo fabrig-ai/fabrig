@@ -1,5 +1,5 @@
 //! The waits of a change (temper/docs/design/domain/forge/waits.md, 4).
-use crate::domain::{first_in_queue, read_session};
+use crate::domain::{first_in_queue, outage, read_session};
 use crate::{ChangeRow, Domain, Limits, room};
 use jig_domain_core_vocabulary::waits::{AtBound, Reported, ReportedBound, Thing, Unbounded, WaitKind, WaitObject};
 use skein_lib::{Duration, Env, List, Map, Wall};
@@ -54,7 +54,7 @@ pub(super) fn waits(d: &Domain, env: &Env<Limits>, task: u64) -> List<Reported> 
     }
     let mut waits = held_answers(row, phase);
     if waits.is_empty()
-        && let Some(wait) = waited(d, env, row, phase)
+        && let Some(wait) = waited(d, env, row)
     {
         waits.push(wait).expect("one change wait");
     }
@@ -86,11 +86,38 @@ fn held_answers(row: &ChangeRow, phase: u32) -> List<Reported> {
     waits
 }
 
-fn waited(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32) -> Option<Reported> {
+fn waited(d: &Domain, env: &Env<Limits>, row: &ChangeRow) -> Option<Reported> {
+    let phase = live_step(d, row)?;
+    let forge = row.repository.forge;
+    if let Some(since) = d.change_waiting_for_fresh(row) {
+        if let Some(wait) = outage::behind(d, forge, phase, since) {
+            return Some(wait);
+        }
+        let mut things = List::with_capacity(1);
+        things.push(thing(code::THING_FRESH_READS, u64::from(forge))).expect("one forge");
+        return Some(at(phase, things, since, d.fresh_change_bound(row, since), AtBound::Hold));
+    }
+    let wait = own_wait(d, env, row, phase)?;
+    if let ReportedBound::At { .. } = wait.bound {
+        return outage::behind(d, forge, phase, wait.since).or(Some(wait));
+    }
+    Some(wait)
+}
+
+pub(super) fn live_step(d: &Domain, row: &ChangeRow) -> Option<u32> {
+    let phase = step(&row.change.state)?;
     let observed = d.wait_reports.changes.get(&row.task);
-    if delegate_live(row, observed) || d.change_access_lost(row) {
+    if delegate_live(row, observed) || !d.repositories.contains_key(&row.repository) {
         return None;
     }
+    // Release cleanup keeps its bound in the top; it is not a change wait.
+    if row.ending.is_some() || d.releases.contains_key(&row.task) {
+        return None;
+    }
+    Some(phase)
+}
+
+pub(super) fn own_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32) -> Option<Reported> {
     if let Some(wait) = room::waited(d, &env.limits, row.task, phase) {
         return Some(wait);
     }
@@ -98,6 +125,7 @@ fn waited(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32) -> Option<
         return verification_wait(d, row, phase, since);
     }
     let since = row.change.since;
+    let observed = d.wait_reports.changes.get(&row.task);
     if let State::Producing { .. } = row.change.state
         && let Some(facts) = observed
         && let Some(dependency) = facts.dependencies.as_slice().first()
@@ -230,7 +258,8 @@ fn step_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32, observe
     let end = if let Some(clock) = clock
         && !plain
     {
-        after(clock.at, clock.remaining(clock.at, limits))
+        let outage = outage::within_wall(d, row.repository.forge, clock.at, env.wall);
+        after(after(clock.at, clock.remaining(clock.at, limits)), outage)
     } else {
         after(since, limits.stall)
     };
@@ -343,7 +372,7 @@ fn step(state: &State) -> Option<u32> {
         State::Updating { .. } => code::CHANGE_UPDATING,
         State::WaitingProducer { .. } => code::CHANGE_WAITING_PRODUCER,
         State::Resolving { .. } => code::CHANGE_RESOLVING,
-        State::Repairing { .. } => code::CHANGE_REPAIRING,
+        State::Repairing { .. } | State::WaitingCopy { .. } => code::CHANGE_REPAIRING,
         State::Landing { .. } => code::CHANGE_LANDING,
         State::Landed { .. } => code::CHANGE_LANDED,
         State::Red { .. } => code::CHANGE_RED,

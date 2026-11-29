@@ -644,7 +644,7 @@ fn a_worker_must_restart_if_its_layout_cannot_keep_a_job_spec() {
     assert_eq!(
         verdict(Some(kept()), Box::new([w1, opening("w2")])),
         format!(
-            "temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge) and 4 (close); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
+            "temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge), 4 (close) and 5 (finish); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
         )
     );
 }
@@ -661,8 +661,9 @@ fn all_job_shortfalls_come_before_layout_gaps() {
             "temper-box upgrade: worker w1 must restart: job kind 1 (prepare): it runs none\n\
              temper-box upgrade: worker w1 must restart: job kind 3 (merge): it runs none\n\
              temper-box upgrade: worker w1 must restart: job kind 4 (close): it runs none\n\
-             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire Repository.identity: field, sent in assignments and jobs of kinds 1 (prepare), 3 (merge) and 4 (close); this binary's temper-worker-wire is at {hex}\n\
-             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge) and 4 (close); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
+             temper-box upgrade: worker w1 must restart: job kind 5 (finish): it runs none\n\
+             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire Repository.identity: field, sent in assignments and jobs of kinds 1 (prepare), 3 (merge), 4 (close) and 5 (finish); this binary's temper-worker-wire is at {hex}\n\
+             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge), 4 (close) and 5 (finish); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
         )
     );
 }

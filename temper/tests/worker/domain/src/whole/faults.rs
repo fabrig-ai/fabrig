@@ -60,6 +60,7 @@ impl Faults {
                 | Op::Counts { .. }
                 | Op::Point { .. }
                 | Op::CheckOut { .. }
+                | Op::Contents { .. }
                 | Op::Merge { .. }
                 | Op::Commit { .. }
                 | Op::Reset { .. }

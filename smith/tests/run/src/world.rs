@@ -426,6 +426,8 @@ pub struct World {
     charges_seen: Vec<(Time, Token, crate::facts_referee::Charged)>,
     empty_brief_wait: Option<bool>,
     open_runs: bool,
+    finite_conversations: bool,
+    message_before_reply: bool,
     waiting_time: Option<Duration>,
     awaiting_message: Option<run::Message>,
     carried_messages: Box<[run::Message]>,
@@ -498,6 +500,8 @@ impl World {
             charges_seen: Vec::new(),
             empty_brief_wait: None,
             open_runs: false,
+            finite_conversations: false,
+            message_before_reply: false,
             waiting_time: None,
             awaiting_message: None,
             carried_messages: Box::default(),
@@ -631,6 +635,13 @@ impl World {
     /// Give scripted starts the Open contract, including its required wait grant.
     pub fn open_runs(&mut self) {
         self.open_runs = true;
+    }
+
+    /// Make Finite starts converse. Optionally queue one follow-up before the first yield.
+    pub fn finite_conversations(&mut self, message_before_reply: bool) {
+        self.finite_conversations = true;
+        self.message_before_reply = message_before_reply;
+        self.partner.tell_turns();
     }
 
     /// Record scheduling boundaries without changing the world's delivery or phase order.
@@ -1562,6 +1573,9 @@ impl World {
             charter.grants.wait = true;
             charter.grants.deliver = None;
         }
+        if self.finite_conversations {
+            charter.conversation = true;
+        }
         if let Some(wait) = self.empty_brief_wait {
             charter.brief.sections = Box::default();
             charter.grants.wait = wait;
@@ -1675,6 +1689,10 @@ impl World {
     /// A completion's price precedes its raw usage without an invented race.
     fn hand_callback(&mut self, price: Option<run::Event>, event: run::Event) {
         let run = self.run_of(&event);
+        if self.message_before_reply && matches!(&event, run::Event::Yielded { stop: run::Stop::EndTurn, .. }) {
+            self.message_before_reply = false;
+            self.person_message(run.expect("a yield belongs to a run"));
+        }
         let inject = match run {
             Some(_) => self.rng.chance(self.settings.inject),
             None => false,

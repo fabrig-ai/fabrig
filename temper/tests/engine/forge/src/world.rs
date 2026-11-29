@@ -1409,6 +1409,10 @@ impl World {
         self.pending.iter().any(|(_, pending)| pending.generation == self.generation && pending.op == *op)
     }
     #[must_use]
+    pub fn domain(&self) -> &top::Domain {
+        &self.top
+    }
+    #[must_use]
     pub fn stored(&self) -> &Map<top::Key, top::Stored> {
         &self.stored
     }
@@ -1645,6 +1649,29 @@ impl World {
                 &mut self.top_out,
             )
             .expect("scripted write admitted");
+        self.take_top();
+    }
+
+    /// Admit the sealed copy/offer facts through the same decision as a worker push.
+    pub fn admit_copy_push(
+        &mut self,
+        name: &top::Name,
+        attempt: (u64, u64),
+        expected: u64,
+        commit: u64,
+        facts: top::CopyPush,
+    ) {
+        self.top
+            .admit_worker_push(
+                &self.env,
+                name,
+                Some(translate::commit(expected)),
+                translate::commit(commit),
+                top::Sender::Attempt { task: attempt.0, attempt: attempt.1 },
+                facts,
+                &mut self.top_out,
+            )
+            .expect("copy push admitted");
         self.take_top();
     }
 
@@ -2711,6 +2738,7 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::Repository(row) => top::Key::Repository(row.provider),
         top::Stored::Hold(row) => top::Key::Hold(row.name.clone()),
         top::Stored::LimitHold(row) => top::Key::LimitHold(row.task),
+        top::Stored::Copy(row) => top::Key::Copy(row.task),
         top::Stored::Names { task, .. } => top::Key::Names(*task),
         top::Stored::Subscription(row) => top::Key::Subscription { task: row.task, topic: row.topic.clone() },
         top::Stored::BranchHead(row) => top::Key::BranchHead(row.name.clone()),

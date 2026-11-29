@@ -435,12 +435,34 @@ impl Proposal {
     }
 }
 
+/// A target charter takes its default model choices, hosts and tools from this source.
+/// The target's other defaults and any explicit overrides remain its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CharterCapabilities {
+    pub target: u32,
+    pub source: u32,
+}
+
+impl CharterCapabilities {
+    pub(crate) fn inherit(target: &mut Charter, source: &Charter) {
+        target.hosts = source.hosts;
+        target.policy.model.clone_from(&source.policy.model);
+        target.policy.alternatives.clone_from(&source.policy.alternatives);
+        target.policy.tools = source.policy.tools;
+        target.policy.inspect = source.policy.inspect;
+        target.policy.modify = source.policy.modify;
+        target.policy.shell = source.policy.shell;
+        target.policy.agents = source.policy.agents;
+    }
+}
+
 /// Defaults and changes own set values; resolved charters cache the catalogue.
 /// Revision history stays in the store.
 #[derive(Hash, Debug)]
 pub struct Current {
     pub fixed_providers: Box<[ProviderSetting]>,
     pub resolved: Map<u32, Charter>,
+    pub charter_capabilities: Option<CharterCapabilities>,
     pub defaults: Map<Setting, Default>,
     pub changes: Map<Setting, Changed>,
     pub applications: Map<Setting, application::State>,
@@ -506,6 +528,7 @@ impl Current {
             defaults: values,
             fixed_providers: Box::new([]),
             resolved: Map::with_capacity(limits.tasks.charters),
+            charter_capabilities: None,
             applications: Map::with_capacity(application::capacity(kinds, limits).expect("application settings count")),
             changes: Map::with_capacity(capacity(limits).expect("settings count")),
             head: Head {
@@ -560,26 +583,88 @@ impl Current {
     }
     #[must_use]
     pub fn charter(&self, number: u32) -> Option<&Charter> {
-        if self.overlay(Setting::Charter(number)).is_some() {
+        if self.inherits_capabilities(number) || self.overlay(Setting::Charter(number)).is_some() {
             self.resolved.get(&number)
         } else {
             self.value(Setting::Charter(number))?.as_charter()
         }
     }
     #[must_use]
-    pub fn made_charter(&self, setting: Setting, value: &Value) -> Option<Charter> {
-        match value {
-            Value::Overlay(overlay) => Some(overlaid(self.default_value(setting)?.as_charter()?, overlay)),
-            Value::Charter(charter) => Some(charter.as_ref().clone()),
+    pub fn inherits_capabilities(&self, number: u32) -> bool {
+        match self.charter_capabilities {
+            Some(link) => link.target == number,
+            None => false,
+        }
+    }
+    /// Assemble the charter in the settings set being judged, before catalogue resolution.
+    #[must_use]
+    pub fn made_charter(&self, number: u32, defaults: bool, items: &[Item]) -> Option<Charter> {
+        self.charter_from(number, defaults, items, &self.defaults)
+    }
+    /// The charter a release will assemble once its supplied defaults replace the stored ones.
+    #[must_use]
+    pub fn released_charter(&self, number: u32, given: &Map<Setting, Default>) -> Option<Charter> {
+        self.charter_from(number, false, &[], given)
+    }
+    fn charter_from(
+        &self,
+        number: u32,
+        defaults: bool,
+        items: &[Item],
+        supplied: &Map<Setting, Default>,
+    ) -> Option<Charter> {
+        let setting = Setting::Charter(number);
+        let (value, explicit) = self.charter_value(setting, defaults, items, supplied)?;
+        let mut charter = match value {
+            Value::Charter(charter) if explicit => return Some(charter.as_ref().clone()),
+            Value::Charter(charter) => charter.as_ref().clone(),
+            Value::Overlay(_) => supplied.get(&setting)?.value.as_charter()?.clone(),
             Value::Template(_)
             | Value::Policy(_)
             | Value::Rules(_)
-            | Value::Provider(_)
-            | Value::Limits(_)
-            | Value::Worker(_)
             | Value::Model(_)
-            | Value::Application(_) => None,
+            | Value::Limits(_)
+            | Value::Provider(_)
+            | Value::Worker(_)
+            | Value::Application(_) => return None,
+        };
+        if let Some(link) = self.charter_capabilities
+            && number == link.target
+            && link.source != number
+            && let Some((source, _)) = self.charter_value(Setting::Charter(link.source), defaults, items, supplied)
+        {
+            if let Some(source) = source.as_charter() {
+                CharterCapabilities::inherit(&mut charter, source);
+            } else if let Value::Overlay(overlay) = source
+                && let Some(base) = supplied.get(&Setting::Charter(link.source))
+                && let Some(base) = base.value.as_charter()
+            {
+                CharterCapabilities::inherit(&mut charter, &overlaid(base, overlay));
+            }
         }
+        if let Value::Overlay(overlay) = value {
+            charter = overlaid(&charter, overlay);
+        }
+        Some(charter)
+    }
+    fn charter_value<'a>(
+        &'a self,
+        setting: Setting,
+        defaults: bool,
+        items: &'a [Item],
+        supplied: &'a Map<Setting, Default>,
+    ) -> Option<(&'a Value, bool)> {
+        match check::edit(items, setting) {
+            Some(Edit::Set(value)) => return Some((value, true)),
+            Some(Edit::Removed) => return None,
+            None if !defaults => {
+                if let Some(change) = self.changes.get(&setting) {
+                    return Some((change.value.as_ref()?, true));
+                }
+            }
+            Some(Edit::Reset) | None => {}
+        }
+        Some((&supplied.get(&setting)?.value, false))
     }
     #[must_use]
     pub fn overlay(&self, setting: Setting) -> Option<&Overlay> {

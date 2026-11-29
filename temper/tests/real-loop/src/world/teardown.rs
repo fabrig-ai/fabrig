@@ -1,10 +1,37 @@
-//! Startup failure is terminal after the unreleased caller closes its descriptors.
+//! Story boundaries, including startup failure after the caller closes its descriptors.
 use super::{ForgePeer, Judge, Kind, Llm, Proc, cluster_judge, host};
 use crate::{agent, llm, service::ServiceHost};
 use skein_lib::Time;
 use skein_shell::Host;
 use skein_world::{Referee, real::World};
 use std::{cell::Cell, net::TcpListener, rc::Rc};
+
+/// The suite runs stories serially. Keep pre-existing children out of a story's
+/// verdict and count unreaped exits as leaks as well as running children.
+pub(crate) fn isolated<T>(run: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    let before = children()?;
+    let outcome = run();
+    let after = children().and_then(|after| unchanged_children(&before, &after));
+    match (outcome, after) {
+        (Ok(outcome), Ok(())) => Ok(outcome),
+        (Ok(_), Err(leak)) | (Err(leak), Ok(())) => Err(leak),
+        (Err(finding), Err(leak)) => Err(format!("{finding}\n{leak}")),
+    }
+}
+
+fn children() -> Result<Box<[u32]>, String> {
+    skein_shell::unreaped_children().map_err(|errno| format!("observing the story's OS children: errno {errno}"))
+}
+
+fn unchanged_children(before: &[u32], after: &[u32]) -> Result<(), String> {
+    let mut leaked: Vec<_> = after.iter().filter(|pid| !before.contains(pid)).copied().collect();
+    leaked.sort_unstable();
+    if leaked.is_empty() { Ok(()) } else { Err(format!("story left unreaped OS children: {leaked:?}")) }
+}
+
+pub(crate) fn completed<T>(outcome: Result<T, String>) -> T {
+    outcome.unwrap_or_else(|finding| panic!("{finding}"))
+}
 
 #[derive(Default)]
 pub struct Receipt {
@@ -36,12 +63,23 @@ impl Referee<Proc> for Recording {
     fn overdue(&self, now: Time) -> Option<String> {
         self.judge.overdue(now)
     }
+    fn starved(&mut self) -> Option<skein_world::Starved> {
+        self.judge.starved()
+    }
     fn passed(&self) -> bool {
         self.judge.passed()
     }
 }
 
 pub fn startup(
+    scratch: &skein_scratch::Scratch,
+    occupied: Option<&TcpListener>,
+    receipt: Rc<Receipt>,
+) -> Result<skein_world::real::Outcome<Proc>, String> {
+    isolated(|| startup_isolated(scratch, occupied, receipt))
+}
+
+fn startup_isolated(
     scratch: &skein_scratch::Scratch,
     occupied: Option<&TcpListener>,
     receipt: Rc<Receipt>,
@@ -53,6 +91,7 @@ pub fn startup(
         judge.github = Some(state);
         Recording { judge, receipt }
     });
+    world.require_hosted(Proc::take_adopted);
     world.spawn(|| {
         Proc::new(Kind::Llm(Box::new(Llm {
             pending_streak: crate::patience::PendingStreak::default(),
@@ -76,4 +115,19 @@ pub fn startup(
     host(&mut world, scratch.path(), || vec![crate::calls::sign_in(crate::calls::D1)], true, 1, agent::agent);
     world.spawn(|| Proc::new(Kind::Forge(Box::new(ForgePeer::new(peer)))));
     world.try_run(&skein_shell::Clock::new(), patience)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unchanged_children;
+
+    #[test]
+    fn teardown_names_only_children_started_by_the_story() {
+        const EXISTING: u32 = 10;
+        const LEAKED: u32 = 47;
+        assert_eq!(
+            unchanged_children(&[EXISTING], &[EXISTING, LEAKED]),
+            Err("story left unreaped OS children: [47]".into())
+        );
+    }
 }

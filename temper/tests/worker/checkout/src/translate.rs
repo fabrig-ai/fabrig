@@ -7,7 +7,7 @@ use skein_lib::Token;
 use std::collections::BTreeMap;
 use temper_fake_checkout::Checkout;
 use temper_fake_checkout::git::{self, Pushed, Remote, What};
-use temper_worker_domain_checkout::git::{Commit, Done, Fault, Missing, Op, Place};
+use temper_worker_domain_checkout::git::{Commit, Done, Fault, Missing, Op, Place, Trees};
 
 mod machine;
 pub use machine::{cut, perform_with_capacity, used, writes};
@@ -23,12 +23,15 @@ pub fn commit(fake: u64) -> Commit {
 /// The fake's name for the domain's `commit`.
 #[must_use]
 pub fn fake(commit: Commit) -> u64 {
+    fake_id(commit).expect("a commit the forge named")
+}
+
+fn fake_id(commit: Commit) -> Option<u64> {
     let raw = commit.raw();
     let mut count = [0; 8];
     count.copy_from_slice(&raw[8..16]);
     let count = u64::from_be_bytes(count);
-    assert_eq!(commit, self::commit(count), "a commit the forge named");
-    count
+    (commit == self::commit(count)).then_some(count)
 }
 
 /// Where io keeps the workspace `workspace`.
@@ -67,14 +70,19 @@ pub fn workspace(op: &Op) -> Option<Token> {
         | Op::Counts { at, .. }
         | Op::Create { at, .. }
         | Op::CheckOut { at, .. }
+        | Op::Replay { at, .. }
+        | Op::FinishHook { at, .. }
         | Op::Look { at, .. }
         | Op::DiffPaths { at, .. }
+        | Op::Tracked { at, .. }
         | Op::Message { at, .. }
         | Op::Brings { at, .. }
         | Op::IsAncestor { at, .. }
+        | Op::Contents { at, .. }
         | Op::Merge { at, .. }
         | Op::Commit { at, .. }
-        | Op::Push { at, .. } => Some(at.workspace),
+        | Op::Push { at, .. }
+        | Op::PushLeased { at, .. } => Some(at.workspace),
     }
 }
 
@@ -84,12 +92,15 @@ pub fn identity(op: &Op) -> Option<u32> {
     match op {
         Op::Store { identity, .. }
         | Op::CheckOut { identity, .. }
+        | Op::Contents { identity, .. }
+        | Op::Replay { identity, .. }
         | Op::Merge { identity, .. }
         | Op::Fetch { identity, .. }
         | Op::Counts { identity, .. }
         | Op::Create { identity, .. }
         | Op::Commit { identity, .. }
-        | Op::Push { identity, .. } => Some(*identity),
+        | Op::Push { identity, .. }
+        | Op::PushLeased { identity, .. } => Some(*identity),
         Op::Reds { .. }
         | Op::Reset { .. }
         | Op::Pack { .. }
@@ -99,7 +110,9 @@ pub fn identity(op: &Op) -> Option<u32> {
         | Op::Make { .. }
         | Op::Look { .. }
         | Op::DiffPaths { .. }
+        | Op::Tracked { .. }
         | Op::Message { .. }
+        | Op::FinishHook { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. } => None,
     }
@@ -113,7 +126,8 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Fetch { remote, .. }
         | Op::Counts { remote, .. }
         | Op::Create { remote, .. }
-        | Op::Push { remote, .. } => Some(remote),
+        | Op::Push { remote, .. }
+        | Op::PushLeased { remote, .. } => Some(remote),
         Op::Commit { snapshot, .. } => snapshot.as_ref().map(|snapshot| snapshot.remote.as_ref()),
         Op::Reds { .. }
         | Op::Reset { .. }
@@ -123,10 +137,14 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Keep { .. }
         | Op::Make { .. }
         | Op::CheckOut { .. }
+        | Op::Contents { .. }
+        | Op::Replay { .. }
         | Op::Merge { .. }
         | Op::Look { .. }
         | Op::DiffPaths { .. }
+        | Op::Tracked { .. }
         | Op::Message { .. }
+        | Op::FinishHook { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. } => None,
     }
@@ -141,6 +159,8 @@ pub fn perform(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Chec
 #[expect(clippy::too_many_lines, reason = "the world translates every checkout operation in one table")]
 fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Checkout, op: Op) -> Done {
     match op {
+        Op::Replay { .. } | Op::FinishHook { .. } => panic!("copy sequences are exercised with real git"),
+        Op::Tracked { .. } | Op::PushLeased { .. } => panic!("finish git is scripted at the worker boundary"),
         Op::Keep { workspace, mark } => {
             let path = format!("kept/{}", workspace.raw());
             if let Some(mark) = mark {
@@ -357,9 +377,22 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
             Done::IsAncestor { contains: contains(forge, fake(ancestor), fake(commit)) }
         }
 
-        Op::Merge { at, theirs, .. } => {
+        // The fake's commit objects come with their contents.
+        Op::Contents { at, .. } => {
             assert_cloned(disk, &at);
-            let merged = git::merge(forge, disk, &path(&at), fake(theirs)).expect("merge parent is locally fetched");
+            Done::Succeeded
+        }
+        Op::Merge { at, theirs, trees, .. } => {
+            assert_cloned(disk, &at);
+            let repository = path(&at);
+            let merged = if let Some(trees) = trees {
+                let Some(merged) = merge_supplied(forge, disk, &repository, fake(theirs), trees) else {
+                    return Done::Failed { fault: Fault::Broken };
+                };
+                merged
+            } else {
+                git::merge(forge, disk, &repository, fake(theirs)).expect("merge parent is locally fetched")
+            };
             machine::add_pack(disk, &[path(&at).as_slice(), b"/.git"].concat());
             if merged.conflicts.is_empty() {
                 Done::Merged
@@ -370,7 +403,7 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                 }
             }
         }
-        Op::Push { at, remote, commit, branch, expected, identity: _, account: _ } => {
+        Op::Push { rewind: _, at, remote, commit, branch, expected, identity: _, account: _ } => {
             assert_cloned(disk, &at);
             let pushed = match expected {
                 Some(expected) => {
@@ -389,6 +422,22 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
             }
         }
     }
+}
+
+// Supplied ids in this model name fetched commits' trees. It has no
+// separately named tree objects or objects written by a hook's git.
+fn merge_supplied(
+    forge: &impl Remote,
+    disk: &mut Checkout,
+    at: &[u8],
+    theirs: u64,
+    trees: Trees,
+) -> Option<git::Merged> {
+    let (base, head, their_tree) = (fake_id(trees.base)?, fake_id(trees.head)?, fake_id(trees.theirs)?);
+    if [base, head, their_tree, theirs].iter().any(|id| !git::object_present(disk, at, *id)) {
+        return None;
+    }
+    Some(git::merge_trees(disk, at, theirs, &forge.tree(base), &forge.tree(head), &forge.tree(their_tree)))
 }
 
 /// `perform`, with the git layer's rules on the checkout's `conflicts`

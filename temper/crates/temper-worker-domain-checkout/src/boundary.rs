@@ -28,7 +28,29 @@ use alloc::boxed::Box;
 
 use skein_lib::{Time, Token};
 
-use crate::git::{Commit, Done, Missing, Op};
+use crate::git::{Commit, Done, Missing, Op, Place, Trees};
+
+/// A merge job's hook, between checkout and merge (protocol/tooling.md, 4.3).
+#[derive(PartialEq, Eq, Debug)]
+pub enum PreMerge {
+    Check { at: Place },
+    Run { at: Place, head: Commit, base: Commit, seconds: Option<u32> },
+    Stop,
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub enum PreMergeAnswer {
+    Absent,
+    Found { seconds: Option<u32> },
+    Refused { note: PreMergeNote },
+    Ran { trees: Option<Trees>, note: PreMergeNote },
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub enum PreMergeNote {
+    Said { text: Box<[u8]>, stderr: Box<[u8]> },
+    TreesDidNotMerge { stderr: Box<[u8]> },
+}
 
 /// parent -> checkout
 #[derive(PartialEq, Eq, Debug)]
@@ -46,6 +68,10 @@ pub enum Event {
     /// until it releases it. Answered by exactly one `Prepared`, after a
     /// `Held` if it was admitted.
     Prepare { client: Token, spec: Spec },
+    /// A kind-3 job, which may transform the trees of its one merge.
+    PrepareMergeJob { client: Token, spec: Spec },
+    /// The terminal for a pre-merge probe or run, even after `Stop`.
+    PreMerge { hold: Token, answer: PreMergeAnswer },
     /// Commit what each writable repository of the workspace `hold` holds,
     /// exactly as it is, and push it to the repository's push branch.
     /// Answered by exactly one `Pushed`.
@@ -89,6 +115,7 @@ pub enum Request {
         branch: Box<[u8]>,
         expected: Option<Commit>,
         commit: Commit,
+        admission: Admission,
     },
     WithdrawAdmission {
         client: Token,
@@ -131,6 +158,17 @@ pub enum Request {
     Released {
         client: Token,
     },
+    /// Find or run the merge job's hook in the checked-out head.
+    PreMerge {
+        client: Token,
+        hold: Token,
+        op: PreMerge,
+    },
+    /// What the hook gave (or why its trees were not used).
+    PreMergeNote {
+        client: Token,
+        note: PreMergeNote,
+    },
     /// Ask io for `op`, giving up at `deadline`: io runs the race (5.3).
     Io {
         owner: Token,
@@ -164,6 +202,8 @@ pub struct Repository {
     pub save: Option<Box<[u8]>>,
     /// Every push must wait for the engine to admit it.
     pub admit: bool,
+    pub copy: bool,
+    pub offer: Option<OfferTarget>,
     /// Its directory in the workspace, beside the others': one path
     /// component, so neither empty, `.` nor `..`, without `/` or NUL, and not
     /// `.git` in any case.
@@ -197,6 +237,28 @@ pub struct Repository {
     pub pin: Option<Commit>,
 }
 
+/// The checked offer destination, separate from the copy itself.
+#[derive(PartialEq, Eq, Debug)]
+pub struct OfferTarget {
+    pub branch: Box<[u8]>,
+    pub expected: Option<Commit>,
+}
+
+/// The extra facts attached only to a checked offer or a replay's leased push.
+#[derive(PartialEq, Eq, Debug)]
+pub enum Admission {
+    Ordinary,
+    Offer { message: Message, finish: FinishHook },
+    Rewind,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum FinishHook {
+    Same,
+    Other,
+    None,
+}
+
 /// Where a repository starts. Whatever the workspace held, nothing local is
 /// authoritative: it is fetched and checked out afresh.
 #[derive(PartialEq, Eq, Debug)]
@@ -204,21 +266,42 @@ pub enum Start {
     /// The tip of a base branch. If the forge does not have it, it is created
     /// there from the default branch, only created, never moved, for a
     /// repository that may be written; for one that may not, it is missing.
-    Base { branch: Box<[u8]> },
+    Base {
+        branch: Box<[u8]>,
+    },
     /// The tip of a branch, which must exist.
-    Branch { branch: Box<[u8]> },
+    Branch {
+        branch: Box<[u8]>,
+    },
     /// A commit, which must exist.
-    Commit { commit: Commit },
+    Commit {
+        commit: Commit,
+    },
+    Replay {
+        branch: Box<[u8]>,
+        from: Commit,
+        onto: Commit,
+    },
     /// Saved work: the tip of the saved-work branch, which must exist.
-    Saved { branch: Box<[u8]> },
+    Saved {
+        branch: Box<[u8]>,
+    },
     /// Fetch the branch and base, check out the branch and leave their merge
     /// in progress. The next commit records both parents even if unchanged.
-    Merge { branch: Box<[u8]>, base: Commit },
+    Merge {
+        branch: Box<[u8]>,
+        base: Commit,
+    },
     /// A landing's ordered members, combined during preparation (temper/docs/design/domain/worker/jobs.md).
-    Prepare { request: Box<CandidateSpec> },
+    Prepare {
+        request: Box<CandidateSpec>,
+    },
     /// The tip of a base branch with each head merged into it in order, each
     /// merge committed (domain/worker/checkouts.md).
-    Merged { branch: Box<[u8]>, heads: Box<[Commit]> },
+    Merged {
+        branch: Box<[u8]>,
+        heads: Box<[Commit]>,
+    },
 }
 
 /// A round's merge train inputs (temper/docs/design/domain/worker/jobs.md). Boxed only
@@ -257,9 +340,14 @@ pub struct Message {
 pub enum Prepared {
     /// The workspace is ready, in the directory io names `workspace`: each
     /// repository at its starting point.
-    Ready { workspace: Token, conflicts: Box<[Conflicts]> },
+    Ready { workspace: Token, conflicts: Box<[Conflicts]>, replayed: Box<[Conflicts]> },
     /// A crashed hold was saved before preparing this workspace as a saved start.
-    Recovered { workspace: Token, conflicts: Box<[Conflicts]>, saved: Box<[crate::git::KeptRepository]> },
+    Recovered {
+        workspace: Token,
+        conflicts: Box<[Conflicts]>,
+        saved: Box<[crate::git::KeptRepository]>,
+        replayed: Box<[Conflicts]>,
+    },
     /// The members' prefixes and conflicts, prepared without a process.
     Candidate { workspace: Token, outcome: Candidate },
     /// Refused at the entrance: nothing is held.
@@ -382,6 +470,7 @@ impl Start {
             Self::Base { .. }
             | Self::Branch { .. }
             | Self::Commit { .. }
+            | Self::Replay { .. }
             | Self::Merge { .. }
             | Self::Prepare { .. }
             | Self::Merged { .. } => false,

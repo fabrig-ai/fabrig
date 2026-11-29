@@ -4030,6 +4030,7 @@ pub fn unbounded_to_domain(record: jig_client_protocol_wire::v44::Unbounded) -> 
             held
         }),
         jig_client_protocol_wire::v44::Unbounded::OperatorHold => jig_client_domain::contract::Unbounded::OperatorHold,
+        jig_client_protocol_wire::v44::Unbounded::Outage => jig_client_domain::contract::Unbounded::Outage,
     }
 }
 

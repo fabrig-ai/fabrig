@@ -16,6 +16,7 @@ pub(in crate::worker) struct File {
     most: u32,
     result: Option<Buffer>,
     failed: bool,
+    removal: Option<&'static [u8]>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Phase {
@@ -30,6 +31,7 @@ enum Phase {
 pub(in crate::worker) enum Next {
     Run(Op),
     End(Event),
+    Removed(bool),
 }
 impl File {
     pub(in crate::worker) fn owner(&self) -> Token {
@@ -47,6 +49,7 @@ impl File {
                 most: 0,
                 result: None,
                 failed: false,
+                removal: None,
             },
             Op::Open { root, path, how: OpenHow::CreateNoFollow { mode: Some(0o600) } },
         )
@@ -63,9 +66,50 @@ impl File {
                 most,
                 result: Some(Buffer::with_capacity(most)),
                 failed: false,
+                removal: None,
             },
             Op::Open { root, path, how: OpenHow::ReadNoFollow },
         )
+    }
+    pub(super) fn remove(owner: Token, root: Fd, dir: Box<[u8]>, name: &'static [u8]) -> (Self, Op) {
+        (
+            Self {
+                owner,
+                fd: None,
+                phase: Phase::Open,
+                write: false,
+                bytes: Box::new([]),
+                at: 0,
+                most: 0,
+                result: None,
+                failed: false,
+                removal: Some(name),
+            },
+            Op::Open { root, path: dir, how: OpenHow::DirectoryNoFollow },
+        )
+    }
+    fn remove_complete(&mut self, name: &[u8], answer: kernel::Complete) -> Next {
+        match self.phase {
+            Phase::Open => match answer.result {
+                Ok(Done::Fd(dir)) => {
+                    self.fd = Some(dir);
+                    self.phase = Phase::Transfer;
+                    Next::Run(Op::Remove { dir, name: name.into(), directory: false })
+                }
+                Err(_) => Next::Removed(false),
+                Ok(_) => unreachable!("opening a directory answers a descriptor"),
+            },
+            Phase::Transfer => {
+                let Op::Remove { dir, directory, .. } = answer.kind else { unreachable!("file removal") };
+                if answer.result == Err(kernel::Error::IsADirectory) && !directory {
+                    return Next::Run(Op::Remove { dir, name: name.into(), directory: true });
+                }
+                self.failed = answer.result.is_err() && answer.result != Err(kernel::Error::NotFound);
+                self.close()
+            }
+            Phase::Close => Next::Removed(!self.failed && answer.result.is_ok()),
+            Phase::Existing | Phase::Truncate | Phase::Size => unreachable!("removal neither reads nor writes a file"),
+        }
     }
     fn end(&mut self) -> Next {
         Next::End(if self.write {
@@ -100,6 +144,9 @@ impl File {
         }
     }
     pub(in crate::worker) fn complete(&mut self, complete: kernel::Complete, abort: bool) -> Next {
+        if let Some(name) = self.removal {
+            return self.remove_complete(name, complete);
+        }
         self.failed |= abort;
         if self.phase == Phase::Close {
             self.failed |= complete.result.is_err();

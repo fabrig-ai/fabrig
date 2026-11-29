@@ -300,6 +300,7 @@ fn saving_repair_rebriefs(reported: bool) {
     let merges = world.merges;
     let parts = if reported {
         engine::Parts {
+            copy: None,
             pushed: Box::new([forge_top::Pushed {
                 tag: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
                 commit: translate::commit(saved),

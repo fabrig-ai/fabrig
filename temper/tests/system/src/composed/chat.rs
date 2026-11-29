@@ -329,7 +329,7 @@ pub fn assert_committed_landing_reply() {
     const CHAT: u64 = 1;
     const REPLY: &[u8] = b"The change landed.";
     let mut world = requested_chat(Vec::new(), b"Add CSV export to widget");
-    world.chat_ending = tasks::EndedBy::Result;
+    world.chat_flags.ended_by = tasks::EndedBy::Result;
     let mut world = echo_change(world, "Add CSV export to widget", "export.csv", "fruit,count\\n");
     let report = landing_report(&mut world);
     let merge = main_commit(&world);
@@ -384,7 +384,7 @@ fn echo_change(mut world: World, request: &str, path: &str, content: &str) -> Wo
     }
     let hex = main_commit(&world);
     let mut first_reply = text_script(b"I started the change.").turns[0].clone();
-    if world.chat_ending == tasks::EndedBy::Result {
+    if world.chat_flags.ended_by == tasks::EndedBy::Result {
         // A finite chat must park explicitly to wait for its delegate.
         let mut wait = call(b"wait", b"{}");
         wait.lines = [first_reply.lines, wait.lines].concat().into_boxed_slice();

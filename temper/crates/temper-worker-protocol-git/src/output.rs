@@ -8,6 +8,7 @@ use temper_worker_domain_checkout::{self as checkout, git};
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Status {
     FastForward,
+    ForcedUpdate,
     NewBranch,
     UpToDate,
     NonFastForward,
@@ -110,6 +111,7 @@ pub fn status(stdout: &[u8], branch: &[u8]) -> Option<Status> {
         invocation::object(from)?;
         found = Some(match flag {
             b" " if !summary.is_empty() => Status::FastForward,
+            b"+" if !summary.is_empty() => Status::ForcedUpdate,
             b"*" if summary == b"[new branch]" => Status::NewBranch,
             b"=" if summary == b"[up to date]" => Status::UpToDate,
             b"!" => match summary {
@@ -291,7 +293,8 @@ fn classify_failure(tail: &[u8], cut: u64, kind: git::Kind) -> Result<(), git::F
         | git::Kind::IsAncestor
         | git::Kind::Keep
         | git::Kind::Make
-        | git::Kind::Commit => {
+        | git::Kind::Commit
+        | git::Kind::FinishHook => {
             return Err(git::Fault::Broken);
         }
         git::Kind::Store
@@ -300,7 +303,9 @@ fn classify_failure(tail: &[u8], cut: u64, kind: git::Kind) -> Result<(), git::F
         | git::Kind::Create
         | git::Kind::Push
         | git::Kind::CheckOut
-        | git::Kind::Merge => {}
+        | git::Kind::Contents
+        | git::Kind::Merge
+        | git::Kind::Replay => {}
     }
     let mut end = tail.len();
     for (at, byte) in tail.iter().enumerate().rev() {

@@ -3,6 +3,27 @@
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 
 use jig_core_world::test_support::run_helpers;
+
+fn finite_caller(seed: u64) -> jig_core_world::world::World {
+    use jig_core_world::world::{Setup, World, fixture};
+    use jig_domain_people as people;
+    use jig_test_profile::fixtures::{Creating, create_chat};
+
+    let setup = Setup { seed, ..Setup::default() };
+    let (configuration, _) = fixture(seed, setup.requirement);
+    let creating = Creating::new(&configuration.core, setup.limits.core.tasks.tree_tasks);
+    let people::Ask::Create { project, mut batch } = create_chat(&creating, 1, 0, b"make an effect".as_slice().into())
+    else {
+        unreachable!("the caller fixture creates one task")
+    };
+    // These stories check the commits after an ordinary Finite run parks.
+    batch[0].flags.conversation = false;
+    World::new(Setup {
+        configuration: Some(configuration),
+        initial: Some(people::Ask::Create { project, batch }),
+        ..setup
+    })
+}
 #[path = "../settings/support.rs"]
 mod settings_support;
 

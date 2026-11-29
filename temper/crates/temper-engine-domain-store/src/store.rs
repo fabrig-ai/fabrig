@@ -1127,7 +1127,8 @@ pub fn call_answer_bytes(answer: &CallAnswer) -> Option<u64> {
                 temper_engine_domain_forge::Topic::Ci { .. }
                 | temper_engine_domain_forge::Topic::Pull { .. }
                 | temper_engine_domain_forge::Topic::Participation { .. }
-                | temper_engine_domain_forge::Topic::Findings { .. } => 0,
+                | temper_engine_domain_forge::Topic::Findings { .. }
+                | temper_engine_domain_forge::Topic::Copy { .. } => 0,
             };
             bytes
                 .checked_add(skein_lib::len_u64(cause.len()))?

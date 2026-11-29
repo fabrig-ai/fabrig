@@ -216,19 +216,19 @@ fn roles_append_live_standing_charters_then_follow_producers_once_in_source_orde
         (9, Some(b"16;;")),
         (1, None),
         (2, Some(b";;")),
-        (8, Some(b"17;0.1;")),
+        (8, Some(b"18;0.1;")),
         (3, Some(b"2;;")),
         (4, Some(b"1;;")),
         (5, Some(b"21;;")), // Not held in settings.
         (6, Some(b"13;;")),
         (7, Some(b"")),
-        (10, Some(b"17;;")),
+        (10, Some(b"18;;")),
     ]);
     let session = driver.session();
     let role = start(&mut driver, session, &template, 50, 13);
     assert_eq!(driver.task(role).expect("live role").label, 3);
     let initial = cards(&mut driver, session);
-    assert_eq!(initial.iter().map(|(number, _, _)| *number).collect::<Vec<_>>(), [1, 2, 4, 9, 13, 17, 16]);
+    assert_eq!(initial.iter().map(|(number, _, _)| *number).collect::<Vec<_>>(), [1, 2, 4, 9, 13, 18, 16]);
     assert_eq!(initial[3].1, "Status agent");
     assert_eq!(initial[4].1, "Standing role");
     assert_eq!(initial[4].2, "For each standing role: owns its work for the project's life and keeps its Now");
@@ -242,7 +242,7 @@ fn roles_append_live_standing_charters_then_follow_producers_once_in_source_orde
     let ended = start(&mut driver, session, &template, 56, 15);
     cancel(&mut driver, session, 57, ended);
     let got = cards(&mut driver, session);
-    assert_eq!(got.iter().map(|(number, _, _)| *number).collect::<Vec<_>>(), [1, 2, 4, 9, 13, 14, 17, 16]);
+    assert_eq!(got.iter().map(|(number, _, _)| *number).collect::<Vec<_>>(), [1, 2, 4, 9, 13, 14, 18, 16]);
     assert_eq!(got[4], initial[4], "two roles under 13 still give one card");
     assert_eq!(got[5].1, "Standing role");
     assert_eq!(

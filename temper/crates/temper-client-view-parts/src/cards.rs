@@ -26,6 +26,7 @@ pub fn refusal_words(words: &Words, value: &c::Refusal) -> Box<[u8]> {
         c::Refusal::Judged { why, .. } => Some(Hole::Name(why.bytes().into())),
         c::Refusal::Recipe { words } => Some(Hole::Name(words.clone())),
         c::Refusal::Account { account, .. } => Some(Hole::Number(u64::from(*account))),
+        c::Refusal::NotRequester { person } => Some(Hole::Number(*person)),
         c::Refusal::Taken { by } => Some(Hole::Number(*by)),
         c::Refusal::Llm { model, .. } => Some(Hole::Name(words.model_name(model.bytes()))),
         c::Refusal::Stale(stale) => Some(Hole::Number(u64::from(stale.newest))),

@@ -87,9 +87,9 @@ it. A step that acts keeps no wait: `nothing; it steps next`.
   - **The last advance** is the landing's last step that committed
     anything to its row but its wait, its last event's time, its turn's
     start and its hold's words; or its release; or the engine's start,
-    which reads every fact afresh (`landing.md`, 15); or the end of a
-    cause that stops its clock (below). A step that only waits again,
-    on the same wait or another, is no advance. The running engine
+    which reads every fact afresh (`landing.md`, 15). A step that only
+    waits again, on the same wait or another, is no advance, and nor is
+    an outage's end (below). The running engine
     keeps it, unstored, with the count of reads the top made for the
     landing since it.
   - **A wait on the forge** is a step's wait on a read again at a
@@ -102,10 +102,12 @@ it. A step that acts keeps no wait: `nothing; it steps next`.
     that task's waits bound; `prepare`, whose job has its own bound;
     `release`; and room, whose bound is `forge/waits.md`, 7's.
   - **Its clock** counts from the last advance. It stands still while
-    the landing's forge is not connected or a read of it is retried for
-    an outage, as a change's stall does (`forge/change/stalls.md`, 1,
-    *A wait for access is not one*), and counts afresh from that cause's
-    end.
+    the landing's forge is in an outage (`forge/keeping-up.md`, 5), not
+    connected or away, as a change's stall does
+    (`forge/change/stalls.md`, 1, *A wait for access is not one*), and
+    at the outage's end goes on with what it had counted: the outage
+    moves its bound later by its gap (2026-11-29, `forge/waits.md`, 2).
+    Meanwhile its wait is behind the outage, with no bound.
   - **Past the deployment's stall,** `forge.change_policy.stall_ms`,
     the bound every wait of a change on the forge has
     (`forge/change/stalls.md`, 1), a landing still waiting on the forge

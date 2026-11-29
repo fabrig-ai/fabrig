@@ -52,6 +52,7 @@ fn a_parked_producers_existing_change_waits_for_its_resumed_terminal_to_commit()
         0,
         tasks::End::Parked,
         engine::Parts {
+            copy: None,
             saved: Some(Box::new([tag])),
             pushed: Box::new([forge_top::Pushed { tag, commit: translate::commit(pushed), checked: true }]),
             preparation: None,
@@ -124,6 +125,7 @@ fn a_parked_producers_existing_change_waits_for_its_resumed_terminal_to_commit()
             cancel_delegates: false,
         },
         engine::Parts {
+            copy: None,
             saved: None,
             pushed: Box::new([forge_top::Pushed { tag, commit: translate::commit(pushed), checked: true }]),
             preparation: None,

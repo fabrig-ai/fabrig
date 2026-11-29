@@ -7,11 +7,17 @@ pub(crate) const HAND_IT_OVER: &[u8] = include_bytes!("stock/hand-it-over.toml")
 #[expect(clippy::disallowed_macros, reason = "stock and the gallery share the built-in way text")]
 pub(crate) const MILESTONE: &[u8] = include_bytes!("stock/milestone.toml");
 
+#[expect(clippy::disallowed_macros, reason = "the design supplies Pair as a build-included stock way")]
+const PAIR: &[u8] = include_bytes!("stock/pair.toml");
+
 /// The stock ways, in offer order.
 #[must_use]
 pub fn stock_ways() -> &'static [StockWay] {
-    const WAYS: &[StockWay] =
-        &[StockWay { name: b"hand-it-over", text: HAND_IT_OVER }, StockWay { name: b"milestone", text: MILESTONE }];
+    const WAYS: &[StockWay] = &[
+        StockWay { name: b"hand-it-over", text: HAND_IT_OVER },
+        StockWay { name: b"milestone", text: MILESTONE },
+        StockWay { name: b"pair", text: PAIR },
+    ];
     WAYS
 }
 

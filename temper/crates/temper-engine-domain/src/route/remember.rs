@@ -67,6 +67,7 @@ pub(crate) fn call(
                 | Read::ChangeFrom { .. }
                 | Read::GoalWords(_)
                 | Read::ChangeDelegate { .. }
+                | Read::LandHolder(_)
                 | Read::History { .. }
                 | Read::SettingsNote { .. }
                 | Read::CloserReport(_)

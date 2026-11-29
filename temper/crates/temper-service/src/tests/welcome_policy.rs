@@ -200,21 +200,8 @@ fn a_fresh_box_me_lists_the_stock_charters_at_fabrig_scale() {
         procedures.iter().map(|procedure| (procedure.connector, procedure.code)).collect::<Vec<_>>(),
         [(1, 2), (core::RECURRING, core::GATHERING), (1, 3), (1, 4), (1, 6)]
     );
-    assert_eq!(charters.as_slice(), &[1, 2, 4, 5, 9, 11, 12, 13, 14, 15, 16]);
-    let charters = charters.as_slice().to_vec();
-    for (number, (turns, seconds)) in charters.into_iter().zip([
-        (64, 3600),
-        (800, 28_800),
-        (800, 28_800),
-        (800, 28_800),
-        (4, 300),
-        (64, 3600),
-        (64, 3600),
-        (800, 28_800),
-        (800, 28_800),
-        (800, 28_800),
-        (800, 28_800),
-    ]) {
+    assert_eq!(charters.as_slice(), STOCK_OFFERS.map(|(number, _, _)| number));
+    for (number, turns, seconds) in STOCK_OFFERS {
         let token = Token::new(1000 + u64::from(number));
         driver.send(Event::Party(PartyInput::Read {
             reply_to: ReplyTo::new(token),
@@ -249,6 +236,22 @@ fn a_fresh_box_me_lists_the_stock_charters_at_fabrig_scale() {
         assert_eq!(charter.policy.reserve_time, reserve, "charter {number}");
     }
 }
+
+// Charter number, maximum turns, and wall seconds, in offer order.
+const STOCK_OFFERS: [(u32, u32, u64); 12] = [
+    (1, 64, 3600),
+    (2, 800, 28_800),
+    (4, 800, 28_800),
+    (5, 800, 28_800),
+    (9, 4, 300),
+    (11, 64, 3600),
+    (12, 64, 3600),
+    (13, 800, 28_800),
+    (14, 800, 28_800),
+    (15, 800, 28_800),
+    (16, 800, 28_800),
+    (17, 800, 28_800),
+];
 
 fn policies(driver: &Driver) -> Vec<(u32, people::PolicyValue)> {
     driver
@@ -314,7 +317,8 @@ fn real_init_policy_fits_with_two_long_github_repositories() {
     // Init runs the Standard profile; also prove the stricter product question.
     assert_eq!(limits.policy_bytes, 16_384);
     assert!(config.core.seed_projects.is_empty());
-    assert_eq!(config.kinds_stock.len(), 18);
+    assert_eq!(config.kinds_stock.len(), 19);
+    assert!(config.kinds_stock.iter().any(|row| (row.kind, row.scope, row.number) == (9, 0, 17)));
     let stock = config.core.defaults.policies.get(&1).expect("stock policy 1");
     let snapshot =
         core::policy_snapshot(&stock.policy, &stock.permissions, &stock.templates).expect("whole stock policy");
@@ -457,8 +461,8 @@ fn real_init_policy_fits_with_two_long_github_repositories() {
         "the next welcome selection exceeds the profile's project capacity"
     );
     let bytes = people::policy_bytes(&snapshot).expect("exact joined snapshot bytes");
-    // Each standing charter and the prepare job occupy one place in all four policy authorities.
-    assert_eq!(bytes, 6455);
+    // Pair and finish occupy one 8-byte executor place each in all four policy authorities.
+    assert_eq!(bytes, 6_519);
     std::eprintln!(
         "real init joined policy: {bytes}/8192 requested bytes, configured bound {}; profile project capacity {capacity}; adopted=2; owner=39, repositories=64 bytes each; next welcome MakeProject refuses Projects",
         limits.policy_bytes

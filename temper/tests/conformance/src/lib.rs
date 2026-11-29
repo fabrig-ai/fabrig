@@ -698,7 +698,7 @@ impl Application for Temper {
                     peers.chatted = true;
                     events.push(engine::Event::Party(engine::PartyInput::Act {
                         act: Box::new({
-                            let intent = chat(peers, store, 1, b"work");
+                            let intent = bootstrap_caller(peers, store);
                             jig_domain_contract::ops::Act {
                                 by: jig_domain_contract::ops::Actor::Party {
                                     reply: ReplyTo::new(Token::new(92)),
@@ -872,6 +872,20 @@ fn destination(to: &mut ReplyTo) -> u64 {
     let token = std::mem::replace(to, ReplyTo::new(Token::new(0))).into_token();
     *to = ReplyTo::new(token);
     token.raw()
+}
+
+fn bootstrap_caller(peers: &Peers, store: &Store) -> jig_domain_people::PartyIntent {
+    use jig_conformance::scenarios::Scenario;
+    use jig_domain_contract::ops::{Batch, Op};
+
+    let mut intent = chat(peers, store, 1, b"work");
+    // Neither the budgeted run nor the caller that sets up standing work is a conversation.
+    if matches!(peers.scenario, Some(Scenario::RunBudget | Scenario::StandingTask))
+        && let Some(Op::Create { batch: Batch::People(batch) }) = intent.ops.get_mut(0)
+    {
+        batch[0].flags.conversation = false;
+    }
+    intent
 }
 
 pub(crate) fn chat(peers: &Peers, store: &Store, project: u32, words: &[u8]) -> jig_domain_people::PartyIntent {
