@@ -136,9 +136,18 @@ A closed set, so that every view, test and tool reads the same names.
     dependency;
   - while it waits in a resource's queue, that resource;
   - while its next run waits, what it waits for (`account` or `host`);
+  - while it is idle, its procedure's waits where its connector has
+    reported any (6), with or without a live delegate;
   - while it isn't working, each live delegate;
-  - while it is idle with no live delegate: its procedure's waits where
-    its connector has reported any (6), else `news`.
+  - while it is idle with no live delegate and no report, `news`.
+
+  A procedure reports beside a live delegate only what it knows that
+  delegate stands behind, an answer it holds for it among them
+  (temper's `domain/forge/waits.md`, 4), so its report comes before the
+  delegate's wait, and its line names it where no earlier group's wait
+  comes first. An answer held behind a dependency the task is kept for
+  comes after that `dependency` wait, which its line names first: the
+  same task holds both, and the report stays among the task's own.
 
   A task is **working** while its run is live and not waiting: it has its
   `party` and `question` waits, and, kept, its `dependency` waits, since
@@ -232,7 +241,8 @@ A closed set, so that every view, test and tool reads the same names.
   most four, each a kind, an object, a *since*, and a bound: its own
   clock's instant with what happens then, its kind's figure with what
   happens then, or none with its reason. A report replaces the last one;
-  an empty report leaves the task to `news`.
+  an empty report leaves the task to its delegates' waits, or to `news`
+  with none (4).
 - **When:** whenever they change, after a step that changes them or a
   fact it reads that does (`../connectors-procedures.md`, 1.2), and once
   for each of its live procedure tasks after a start, as its catching up

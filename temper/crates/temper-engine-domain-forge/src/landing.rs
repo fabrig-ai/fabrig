@@ -1311,6 +1311,7 @@ fn fresh(gates: &[policy::Gate]) -> policy::MemberFacts {
         preparation: policy::Preparation::Idle,
         record: policy::Status::Unknown,
         held: false,
+        held_by: None,
         judgement: policy::Status::Passed,
         judge_at_turn: false,
         refused: None,
@@ -2140,8 +2141,15 @@ fn advance(
                         } else {
                             false
                         };
-                    fact.held = p.heard.held.contains(&member.change)
-                        || if let change::State::Held { .. } = change.change.state { true } else { false };
+                    fact.held = if let change::State::Held { .. } = change.change.state { true } else { false };
+                    fact.held_by = None;
+                    for held in &p.heard.held {
+                        if held.change == member.change {
+                            fact.held = true;
+                            fact.held_by = held.party;
+                            break;
+                        }
+                    }
                     fact.cancelled = change.change.state == change::State::Ended
                         || p.heard.ended.contains(&member.change)
                         || p.heard.cancelled;
@@ -5940,11 +5948,17 @@ impl Domain {
     fn stuck_words(&self, row: &LandingRow, cause: policy::Stuck) -> Box<[u8]> {
         use skein_lib::Decimal;
         let words = match cause {
-            policy::Stuck::Member { change, held } => concat(&[
-                b"cannot move: member change ",
-                Decimal::of(change).as_bytes(),
-                if held { b" is held" } else { b" has ended" },
-            ]),
+            policy::Stuck::Member { change, held, party } => {
+                let change = Decimal::of(change);
+                let start: &[u8] = b"cannot move: member change ";
+                if !held {
+                    concat(&[start, change.as_bytes(), b" has ended"])
+                } else if let Some(party) = party {
+                    concat(&[start, change.as_bytes(), b" is held by party ", Decimal::of(party).as_bytes()])
+                } else {
+                    concat(&[start, change.as_bytes(), b" is held"])
+                }
+            }
             policy::Stuck::Train { landing } => {
                 concat(&[b"cannot move: landing ", Decimal::of(landing).as_bytes(), b" holds its train"])
             }

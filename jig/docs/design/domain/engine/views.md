@@ -280,6 +280,9 @@ section 3):
     asking task, so its watches are marked as its other waits' are;
   - *its dependencies,* when it is kept (../tasks/lifecycle-endings.md, 1): the pending
     ones, the oldest first, and how many;
+  - *nothing,* when its connector has reported a wait for it
+    (`waits.md`, 4 and 6), with or without live delegates: its line's
+    first wait names that wait itself;
   - *its delegates,* when it has live delegates;
   - *news,* when it is idle, its run parked or waiting, or its procedure
     waiting on its facts: what moves it next is a message its wake

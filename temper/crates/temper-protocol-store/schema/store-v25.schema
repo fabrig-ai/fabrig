@@ -318,7 +318,7 @@ record LandingClaimed { change: u64 }
 record LandingWaitMember { member: u16 }
 record LandingWaitGate { member: u16 gate: u16 }
 enum LandingAwaited { release, ready: LandingWaitMember, turn, prepare, prefixes, open, close, delete: LandingWaitMember, post: LandingWaitGate, run: LandingWaitGate, receipt: LandingWaitGate, judgement: LandingWaitMember, merge, record: LandingWaitMember, ancestry: LandingWaitMember, read }
-record LandingStuckMember { change: u64 held: bool }
+record LandingStuckMember { change: u64 held: bool party: option u64 = none }
 record LandingStuckTrain { landing: u64 }
 record LandingStuckWake { on: LandingAwaited }
 enum LandingStuck { member: LandingStuckMember, train: LandingStuckTrain, wake: LandingStuckWake }

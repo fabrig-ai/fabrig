@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xe2, 0x77, 0xbc, 0x32, 0x57, 0x70, 0x1c, 0x9d, 0x53, 0x62, 0x16, 0x39, 0x00, 0x48, 0xf4, 0xa8, 0xf4, 0xbc, 0x02,
-    0x1e, 0x11, 0x3b, 0x0f, 0x6b, 0x86, 0x72, 0x24, 0x54, 0x35, 0x67, 0x31, 0x8e,
+    0x4e, 0x54, 0x7f, 0x2b, 0x53, 0x68, 0xb4, 0x02, 0x29, 0x0b, 0x07, 0x24, 0xbd, 0xa5, 0xcd, 0xe2, 0xa2, 0x30, 0x61,
+    0x07, 0x3b, 0x61, 0x97, 0x42, 0x6e, 0x78, 0xd5, 0x67, 0x96, 0x71, 0x16, 0xc9,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3491,6 +3491,7 @@ pub mod paths {
     pub const LANDING_AWAITED_TAG: Path = Path::new("LandingAwaited (tag)");
     pub const LANDING_STUCK_MEMBER_CHANGE: Path = Path::new("LandingStuckMember.change");
     pub const LANDING_STUCK_MEMBER_HELD: Path = Path::new("LandingStuckMember.held");
+    pub const LANDING_STUCK_MEMBER_PARTY: Path = Path::new("LandingStuckMember.party");
     pub const LANDING_STUCK_MEMBER_TAIL: Path = Path::new("LandingStuckMember (tail)");
     pub const LANDING_STUCK_TRAIN_LANDING: Path = Path::new("LandingStuckTrain.landing");
     pub const LANDING_STUCK_TRAIN_TAIL: Path = Path::new("LandingStuckTrain (tail)");
@@ -22286,6 +22287,7 @@ impl Record for LandingAwaited {
 pub struct LandingStuckMember {
     pub change: u64,
     pub held: bool,
+    pub party: Option<u64>,
 }
 
 // Record: LandingStuckMember.
@@ -22293,11 +22295,13 @@ impl LandingStuckMember {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 18;
 }
 
 impl Record for LandingStuckMember {
@@ -22324,6 +22328,7 @@ impl Record for LandingStuckMember {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.change, limits, out, paths::LANDING_STUCK_MEMBER_CHANGE)?;
         field::write(field::Boolean, &self.held, limits, out, paths::LANDING_STUCK_MEMBER_HELD)?;
+        field::write(field::Optional { item: field::U64 }, &self.party, limits, out, paths::LANDING_STUCK_MEMBER_PARTY)?;
         Ok(())
     }
 
@@ -22331,6 +22336,7 @@ impl Record for LandingStuckMember {
         Ok(Self {
             change: field::read(field::U64, limits, reader, paths::LANDING_STUCK_MEMBER_CHANGE)?,
             held: field::read(field::Boolean, limits, reader, paths::LANDING_STUCK_MEMBER_HELD)?,
+            party: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LANDING_STUCK_MEMBER_PARTY)?,
         })
     }
 }
@@ -22453,7 +22459,7 @@ impl LandingStuck {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
+    pub const ENCODED_AT_ZERO: u64 = 19;
 }
 
 impl Record for LandingStuck {
@@ -22510,7 +22516,7 @@ impl LandingStuckHold {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
+    pub const ENCODED_AT_ZERO: u64 = 19;
 }
 
 impl Record for LandingStuckHold {
@@ -22574,7 +22580,7 @@ impl LandingOwnHold {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 13;
+    pub const ENCODED_AT_ZERO: u64 = 20;
 }
 
 impl Record for LandingOwnHold {
@@ -23404,7 +23410,7 @@ impl LandingState {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 293;
+    pub const ENCODED_AT_ZERO: u64 = 300;
 }
 
 impl Record for LandingState {
@@ -24497,7 +24503,7 @@ impl LandingRow {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 410;
+    pub const ENCODED_AT_ZERO: u64 = 417;
 }
 
 impl Record for LandingRow {

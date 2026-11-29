@@ -4013,9 +4013,16 @@ pub fn landing_awaited_to_domain(record: crate::v25::LandingAwaited) -> temper_e
 #[must_use]
 pub fn landing_stuck_to_record(value: &temper_engine_domain_forge_landing::Stuck) -> crate::v25::LandingStuck {
     match value {
-        temper_engine_domain_forge_landing::Stuck::Member { change: field_000000, held: field_000001 } => crate::v25::LandingStuck::Member(crate::v25::LandingStuckMember {
+        temper_engine_domain_forge_landing::Stuck::Member { change: field_000000, held: field_000001, party: field_000002 } => crate::v25::LandingStuck::Member(crate::v25::LandingStuckMember {
             change: *field_000000,
-            held: *field_000001
+            held: *field_000001,
+            party: match field_000002 {
+                Some(item) => {
+                    let converted = *item;
+                    Some(converted)
+                }
+                None => None,
+            }
         }),
         temper_engine_domain_forge_landing::Stuck::Train { landing: field_000000 } => crate::v25::LandingStuck::Train(crate::v25::LandingStuckTrain {
             landing: *field_000000
@@ -4030,10 +4037,17 @@ pub fn landing_stuck_to_record(value: &temper_engine_domain_forge_landing::Stuck
 pub fn landing_stuck_to_domain(record: crate::v25::LandingStuck) -> temper_engine_domain_forge_landing::Stuck {
     match record {
         crate::v25::LandingStuck::Member(held) => {
-            let crate::v25::LandingStuckMember { change: field_000000, held: field_000001 } = held;
+            let crate::v25::LandingStuckMember { change: field_000000, held: field_000001, party: field_000002 } = held;
             temper_engine_domain_forge_landing::Stuck::Member {
                 change: field_000000,
-                held: field_000001
+                held: field_000001,
+                party: match field_000002 {
+                    Some(item) => {
+                        let converted = item;
+                        Some(converted)
+                    }
+                    None => None,
+                }
             }
         },
         crate::v25::LandingStuck::Train(held) => {
