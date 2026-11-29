@@ -213,7 +213,10 @@ it (`../worker/jobs.md`):
 As both clients will draw them (`../../draft/pair.md`, 3.7), from the
 records: pairing, a turn running; paused, parked; asks you, a hold on
 the holder or on its change waiting for the person; landing, its change
-live; landed, its change landed since the last turn; closed.
+live; landed, its change landed since the last turn; closed, its holder
+ended while its record stays. The record goes with its refs
+(`README.md`, 2), keeping no snapshot: then `task show` prints the
+ended task alone, as any task's.
 
 ## 8. Upgrades
 
