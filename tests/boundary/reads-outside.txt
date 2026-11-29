@@ -45,7 +45,7 @@ smith-protocol-events 5
 smith-protocol-llm 1
 smith-session-world 1
 temper-box 2
-temper-box-kit 4
+temper-box-kit 3
 temper-box-shell 20
 temper-client-bundle 1
 temper-client-gallery-tool 1
@@ -70,9 +70,7 @@ temper-engine-smith 2
 temper-fake 1
 temper-fetch 1
 temper-init 2
-temper-one-process-world 3
-temper-playground 1
-temper-playground-page 1
+temper-one-process-world 1
 temper-protocol-store 2
 temper-protocol-temper-dir 4
 temper-service 5

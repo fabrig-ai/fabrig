@@ -558,7 +558,7 @@ Focused and native: no box, browser or terminal starts.
   (`../protocol/tooling.md`, 4.2), its staged files landing as a change
   of their own, one at a time. That replaces the writer's timer (4.1).
 - **The playground's `story-a.log`**
-  (`temper/tests/playground/tests/fixtures/`), another recording on main
+  (`temper/crates/temper-playground/stories/a/story-a.log`), another recording on main
   that the merge job regenerates (`tools/merge/README.md`): the same
   rule would have a test make it and no file keep it.
 - **The render check's reads kept to its copies:** with file access a
