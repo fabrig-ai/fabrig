@@ -34,6 +34,8 @@ pub struct Store {
     pub(crate) fixture_admission: Option<Box<crate::tests::fixtures::StoreAdmission>>,
     // Keep the store's machines in place when the substrate moves to an engine.
     pub(crate) host: Box<Hosted>,
+    /// A directly adopted deployment envelope installs runtime bounds on Opened.
+    pub(crate) install_on_open: Option<()>,
     pub(crate) routes: route::Routes,
     pub(crate) routed: Queue<Up>,
     pub(crate) submitted: Queue<Submit>,
@@ -92,6 +94,7 @@ impl Store {
             routes,
             routed: Queue::uncapped(),
             host,
+            install_on_open: None,
             submitted: Queue::with_capacity(KERNEL_HANDOFF_ENTRIES),
             opened: false,
             pending_generation: false,

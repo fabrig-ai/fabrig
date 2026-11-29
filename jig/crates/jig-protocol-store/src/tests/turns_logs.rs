@@ -206,8 +206,21 @@ fn log_read_kinds_match_files_and_keep_directional_offset_cursors() {
     assert_eq!(next, None);
 }
 
-fn party_scene(file: bool) -> (Store, Box<[u8]>) {
+const WIDE: u32 = 4_096;
+const NARROW: u32 = 1_024;
+const KEPT: usize = 3_000;
+const FITS: usize = 1_000;
+const ROOM: u64 = 4_096;
+const PARTY_ROOM: u64 = 65_536;
+
+fn install(store: &mut Store, transcript_bytes: u32) {
+    let core = store.limits.core;
+    store.install_limits(&core, fixtures::APPLICATION, transcript_bytes).unwrap();
+}
+
+fn party_scene(file: bool, transcript: &[u8]) -> (Store, Box<[u8]>) {
     let mut store = fixtures::opened();
+    install(&mut store, WIDE);
     let mut writes = List::with_capacity(4);
     writes.push(fixtures::header(1)).unwrap();
     let Record::Tasks(jig_domain_tasks::Stored::Ended(mut owner)) =
@@ -232,7 +245,7 @@ fn party_scene(file: bool) -> (Store, Box<[u8]>) {
     } else {
         fixtures::committed(&mut store, writes.into_boxed());
     }
-    let turns = [fixtures::window_turn(LIVE, 1, 1, b"one"), fixtures::turn(LIVE, 1, 2, &[b'x'; 1024])];
+    let turns = [fixtures::window_turn(LIVE, 1, 1, b"one"), fixtures::turn(LIVE, 1, 2, transcript)];
     let mut above = Queue::uncapped();
     let mut below = fixtures::below();
     crate::down(
@@ -255,8 +268,8 @@ fn party_scene(file: bool) -> (Store, Box<[u8]>) {
 
 #[test]
 fn activity_and_party_turn_answers_match_files_including_oversize_evidence() {
-    let (mut file, disk) = party_scene(true);
-    let (mut log, _) = party_scene(false);
+    let (mut file, disk) = party_scene(true, &[b'x'; 1_024]);
+    let (mut log, _) = party_scene(false, &[b'x'; 1_024]);
     let mut range = fixtures::read(fixtures::ALICE, reads::Scope::Turn { task: LIVE, attempt: 1, turn: 2 });
     range.bytes = 65_536;
     let events = ask(&mut log, None, Request::Read { owner: OWNER, range });
@@ -292,6 +305,135 @@ fn activity_and_party_turn_answers_match_files_including_oversize_evidence() {
                 }
                 super::history_logs::equal(got, expected);
             }
+        }
+    }
+}
+
+fn reopen_narrower(store: Store) -> Store {
+    let mut store = fixtures::reopen(store);
+    let events = fixtures::run(
+        &mut store,
+        Request::Open {
+            purpose: crate::Purpose::Serve,
+            owner: OWNER,
+            root: fixtures::ROOT,
+            installation: fixtures::INSTALLATION,
+        },
+    );
+    let Some(Event::Opened { last: 2, .. }) = events.first() else { panic!("reopen: {events:?}") };
+    install(&mut store, NARROW);
+    store
+}
+
+fn window(limits: Option<crate::WindowPage>) -> TranscriptRead {
+    TranscriptRead::Window { task: LIVE, attempt: 1, turn: 1, after: None, limits }
+}
+
+fn party_read(store: &mut Store, disk: Option<&[u8]>, scope: reads::Scope, bytes: u64) -> engine_store::Answer {
+    let mut range = fixtures::read(fixtures::ALICE, scope);
+    range.bytes = bytes;
+    let mut events = ask(store, disk, Request::Read { owner: OWNER, range }).into_iter();
+    let Some(Event::Read { owner: OWNER, result }) = events.next() else { panic!("party read") };
+    assert!(events.next().is_none());
+    result
+}
+
+#[test]
+fn lowering_the_write_bound_keeps_committed_turns_readable() {
+    let payload = [b'x'; KEPT];
+    let kept = fixtures::turn(LIVE, 1, 2, &payload);
+    for file in [true, false] {
+        let (store, disk) = party_scene(file, &payload);
+        let mut store = reopen_narrower(store);
+        let disk = file.then_some(disk.as_ref());
+        let (turns, next, cut) = page(ask(&mut store, disk, transcript(window(None), 2, ROOM)));
+        assert_eq!(turns.get(1), Some(&kept));
+        assert_eq!((next, cut), (None, None));
+        for scope in [reads::Scope::Turn { task: LIVE, attempt: 1, turn: 2 }, reads::Scope::Activity { task: LIVE }] {
+            let result = party_read(&mut store, disk, scope, PARTY_ROOM);
+            let engine_store::Answer::Rows(engine_store::Rows::Read { rows, .. }) = result else {
+                panic!("complete party read: {result:?}");
+            };
+            let record = Record::Core(CoreRecord::Turn(kept.clone()));
+            let mut found = false;
+            for row in &rows {
+                found |= row.related.as_ref().unwrap_or(&row.value) == &record;
+            }
+            assert!(found, "the party read carries the kept turn");
+        }
+    }
+}
+
+#[test]
+fn a_kept_turn_between_bounds_still_cuts_or_names_its_size() {
+    let payload = [b'x'; KEPT];
+    let mut kept = fixtures::turn(LIVE, 1, 2, &payload);
+    kept.transcript = Box::new([]);
+    for file in [true, false] {
+        let (store, disk) = party_scene(file, &payload);
+        let mut store = reopen_narrower(store);
+        let disk = file.then_some(disk.as_ref());
+        let scope = reads::Scope::Turn { task: LIVE, attempt: 1, turn: 2 };
+        let engine_store::Answer::Rows(engine_store::Rows::Read { rows, .. }) =
+            party_read(&mut store, disk, scope.clone(), PARTY_ROOM)
+        else {
+            panic!("complete read for the turn's charge");
+        };
+        let tight = rows[0].owned_bytes().unwrap().checked_sub(1).unwrap();
+        let result = party_read(&mut store, disk, scope, tight);
+        let engine_store::Answer::Failed(engine_store::Failure::TurnProblem {
+            why: reads::TurnFailure::TooLarge { bytes },
+            ..
+        }) = result
+        else {
+            panic!("oversize evidence: {result:?}")
+        };
+        assert_eq!(bytes, u64::try_from(KEPT).unwrap());
+        // First the encoded page room, then the decoded resume limit, each on its own.
+        let decoded = crate::WindowPage { row_bytes: NARROW, bytes: WIDE, turn_overhead: 0 };
+        for (room, limits) in [(u64::from(NARROW), None), (ROOM, Some(decoded))] {
+            let (_, next, cut) = page(ask(&mut store, disk, transcript(window(limits), 2, room)));
+            assert!(next.is_some());
+            assert_eq!(cut, None);
+            let read = TranscriptRead::Window { task: LIVE, attempt: 1, turn: 1, after: next, limits };
+            let (turns, next, cut) = page(ask(&mut store, disk, transcript(read, 2, room)));
+            assert_eq!(turns.as_ref(), core::slice::from_ref(&kept));
+            assert_eq!((next, cut), (None, Some(u32::try_from(KEPT).unwrap())));
+        }
+    }
+}
+
+#[test]
+fn lowering_the_write_bound_refuses_new_oversized_turns() {
+    let payload = [b'x'; KEPT];
+    for file in [true, false] {
+        let (store, _) = party_scene(file, &payload);
+        let mut store = reopen_narrower(store);
+        let mut above = Queue::uncapped();
+        let mut below = fixtures::below();
+        for (number, payload) in [(3, &[b'x'; FITS][..]), (4, payload.as_slice())] {
+            let turn = fixtures::turn(LIVE, 1, u32::try_from(number).unwrap(), payload);
+            let writes =
+                Box::new([fixtures::header(number), fixtures::save(Record::Core(CoreRecord::Turn(turn.clone())))]);
+            crate::down(&mut store, &fixtures::env(), fixtures::commit(number, writes), &mut above, &mut below);
+            if number == 3 && file {
+                assert!(above.is_empty());
+                fixtures::written(&mut store, below, &[turn]);
+                assert_eq!(store.stores.store.last(), number);
+                below = fixtures::below();
+            } else if number == 3 {
+                let Some(Event::Committed { number: 3, .. }) = above.pop() else { panic!("bounded log turn commits") };
+            } else {
+                let event = above.pop();
+                let Some(Event::Failed { number: 4, why: crate::CommitFailure::Check(crate::CommitCheck::Encoding) }) =
+                    event
+                else {
+                    panic!("turn above the installed write bound: {event:?}");
+                };
+                assert_eq!(store.stores.store.last(), 3);
+            }
+            assert!(above.is_empty());
+            assert!(below.transcripts.is_empty() && below.store.is_empty());
         }
     }
 }
