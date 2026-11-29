@@ -816,20 +816,6 @@ pub enum Event {
     People(people::Event),
     /// Host, run or attempt.
     Fleet(fleet::Event),
-    /// Fenced host part; its body remains opaque.
-    PartPayload {
-        record: crate::PartRecord,
-    },
-    /// Contents of a fenced host turn payload.
-    TurnPayload {
-        run: Token,
-        attempt: Token,
-        turn: u32,
-        body: Token,
-        read: Option<u64>,
-        cumulative: u64,
-        refused: Box<[u64]>,
-    },
     /// Contents of a fenced host answer payload.
     AnswerPayload {
         run: Token,
@@ -846,18 +832,7 @@ pub enum Event {
         read: Option<u64>,
         refused: Box<[u64]>,
     },
-    /// Accepted host turn and its owned transcript.
-    AcceptedTurn {
-        task: u64,
-        attempt: u64,
-        turn: u32,
-        accepted: tasks::Accepted,
-        opens_window: bool,
-        cumulative: u64,
-        read: Option<u64>,
-        transcript: Box<[u8]>,
-    },
-    /// Fenced host payload for a refused task request.
+    /// Fenced host answer for a refused task request.
     RefusedPayload {
         request: Token,
         problem: tasks::Problem,
@@ -908,8 +883,6 @@ pub enum Event {
 /// Connector-free shape of a retained host payload after refusal.
 #[derive(Hash, Debug)]
 pub enum PayloadRefusal {
-    /// One rejected host turn.
-    Turn { task: u64, attempt: u64, turn: u32 },
     /// One rejected host answer.
     Answer { task: u64, attempt: u64 },
 }
@@ -1155,10 +1128,7 @@ impl Event {
             | Self::RunGuides { .. }
             | Self::ConnectorRepair { .. }
             | Self::PersonTask { .. }
-            | Self::PartPayload { .. }
-            | Self::TurnPayload { .. }
             | Self::AnswerPayload { .. }
-            | Self::AcceptedTurn { .. }
             | Self::RefusedPayload { .. }
             | Self::NamedAnswer { .. }
             | Self::Delegate { .. }

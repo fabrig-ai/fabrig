@@ -177,20 +177,3 @@ pub(crate) fn acknowledged(
         ));
     }
 }
-
-pub(crate) fn turn_acknowledged(
-    reply_to: ReplyTo,
-    task: u64,
-    attempt: u64,
-    turn: u32,
-    accepted: tasks::Accepted,
-    out: &mut Queue<Request>,
-) {
-    out.push(Request::Now(Box::new(Now::Host(HostWork::AcceptedTurn {
-        payload: reply_to.into_token(),
-        task,
-        attempt,
-        turn,
-        accepted,
-    }))));
-}

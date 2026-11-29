@@ -169,3 +169,31 @@ pub fn model_endpoint(name: &[u8]) -> u32 {
         _ => panic!("unknown model fixture"),
     }
 }
+
+/// A numbered word with independent sender, metadata and opaque words.
+#[must_use]
+pub fn message(number: u64) -> jig_domain_fleet::Message {
+    use jig_domain_contract::ops::{MessageKind, Party};
+    jig_domain_fleet::Message {
+        number,
+        from: Party::Task(5),
+        kind: MessageKind::Words,
+        words: Box::from(number.to_be_bytes()),
+        at: skein_lib::Wall::EPOCH,
+        hits: 1,
+        eligible: true,
+    }
+}
+
+/// Put the world's opaque body identifier on the wire as eight bytes.
+#[must_use]
+pub fn turn(turn: u32, body: u64) -> jig_domain_link::Turn {
+    jig_domain_link::Turn {
+        turn,
+        spent: u64::from(turn),
+        read: None,
+        opens_window: false,
+        refused: Box::new([]),
+        body: Box::from(body.to_be_bytes()),
+    }
+}

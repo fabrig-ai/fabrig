@@ -20,23 +20,9 @@ pub enum HostWork {
         call: Box<[u8]>,
         answer: Token,
     },
-    /// Forget a engine-held host payload that the fleet no longer needs.
+    /// Forget an engine-held answer that the fleet no longer needs.
     DropPayload {
         payload: Token,
-    },
-    /// Read the engine-held part after the fleet admits it.
-    PartPayload {
-        run: Token,
-        attempt: Token,
-        part: u32,
-        body: Token,
-    },
-    /// Read the engine-held turn payload before routing the charged turn.
-    TurnPayload {
-        run: Token,
-        attempt: Token,
-        turn: u32,
-        body: Token,
     },
     /// Read and translate the engine-held answer payload before the task terminal.
     AnswerPayload {
@@ -48,15 +34,7 @@ pub enum HostWork {
         /// Fleet restart wait at the answer's decision.
         window: skein_lib::Duration,
     },
-    /// Read the engine-held transcript after the task accepts its charge.
-    AcceptedTurn {
-        payload: Token,
-        task: u64,
-        attempt: u64,
-        turn: u32,
-        accepted: tasks::Accepted,
-    },
-    /// Inspect a engine-held host payload after the task child refuses it.
+    /// Inspect an engine-held answer after the task child refuses it.
     RefusedPayload {
         request: Token,
         problem: tasks::Problem,
@@ -75,11 +53,5 @@ pub enum HostWork {
     /// A fenced call or an overlong name changed nothing.
     DropCall {
         call: fleet::Call,
-    },
-    /// The host did not take this message; its durable inbox word remains unread.
-    Undelivered {
-        run: Token,
-        attempt: Token,
-        message: fleet::Message,
     },
 }

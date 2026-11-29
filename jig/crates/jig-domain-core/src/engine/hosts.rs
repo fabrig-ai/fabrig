@@ -49,13 +49,12 @@ pub(super) struct Link {
     jobs: Map<u64, Box<Job>>,
     payloads: Map<Token, Payload>,
     receipts: Map<Token, Map<Token, Token>>,
-    payload_limit: u32,
     next_payload: u64,
     bytes: u64,
     pieces_dropped: u64,
     host_calls: Map<Box<[u8]>, HostCall>,
     channels: Map<Token, ()>,
-    continuations: Map<Token, fleet::Event>,
+    continuations: Map<Token, (fleet::Event, u64)>,
     next_resume: u64,
 }
 
@@ -64,11 +63,8 @@ impl Link {
         Self {
             runs: Map::with_capacity(limits.tasks.tasks),
             jobs: Map::with_capacity(limits.tasks.tasks),
-            // Terminals, relayed answers and words complete admitted work. Only
-            // a new turn or part may be refused for want of payload room.
             payloads: Map::uncapped(),
             receipts: Map::uncapped(),
-            payload_limit: limits.fleet.turns.checked_add(limits.fleet.attempts).expect("host payload room"),
             next_payload: 1,
             bytes: 0,
             pieces_dropped: 0,
@@ -86,10 +82,6 @@ impl Link {
 
     fn connected(&self, channel: Token) -> bool {
         self.channels.contains_key(&channel)
-    }
-
-    fn payload_room(&self) -> bool {
-        self.payloads.len() < self.payload_limit
     }
 
     fn retain(&mut self, value: Payload) -> Token {
@@ -145,17 +137,24 @@ impl Link {
     }
 
     fn hold(&mut self, event: fleet::Event, out: &mut Queue<Out>) {
+        self.hold_counted(event, 0, out);
+    }
+
+    fn hold_counted(&mut self, event: fleet::Event, bytes: u64, out: &mut Queue<Out>) {
         let token = Token::new(self.next_resume);
         self.next_resume = self.next_resume.checked_add(1).expect("host continuation names");
+        self.bytes = self.bytes.checked_add(bytes).expect("held continuation bytes fit u64");
         assert!(
-            self.continuations.insert(token, event).expect("uncapped host continuations").is_none(),
+            self.continuations.insert(token, (event, bytes)).expect("uncapped host continuations").is_none(),
             "fresh continuation name"
         );
         out.push(Out::Held(Peer::Resume(Resume(token))));
     }
 
     pub(super) fn resume(&mut self, token: Token) -> Option<fleet::Event> {
-        self.continuations.remove(&token)
+        let (event, bytes) = self.continuations.remove(&token)?;
+        self.release_bytes(bytes);
+        Some(event)
     }
 }
 

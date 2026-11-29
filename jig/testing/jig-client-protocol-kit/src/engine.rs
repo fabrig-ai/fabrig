@@ -474,10 +474,7 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::Period { .. }
         | core::Event::People(_)
         | core::Event::Fleet(_)
-        | core::Event::PartPayload { .. }
-        | core::Event::TurnPayload { .. }
         | core::Event::AnswerPayload { .. }
-        | core::Event::AcceptedTurn { .. }
         | core::Event::RefusedPayload { .. }
         | core::Event::NamedAnswer { .. }
         | core::Event::SubscribeTopic { .. }

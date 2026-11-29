@@ -96,9 +96,10 @@ fn adopting_a_job_drops_a_turn_retained_before_its_claim() {
         hosting: Box::new([Hosting { run: R1, attempt: A1, phase: Phase::Active }]),
     };
     h.step(Event::Hello { channel: C1, worker: 0, hello });
-    assert!(h.step(Event::Turn { channel: C1, run: R1, attempt: A1, turn: 1, body: payload(6) }).is_empty());
+    assert!(h.step(Event::Turn { channel: C1, run: R1, attempt: A1, turn: turn_value(1, 6) }).is_empty());
     h.step(job(R1, A1, JOB, true));
-    assert_eq!(&*h.settle(), &[Request::Drop { payload: payload(6) }]);
+    h.settle();
+    assert_eq!(h.domain.transcript_bytes(), 0, "adopting a job drops the held body");
 }
 /// jig/docs/design/domain/engine/executors.md, 5: a job does not wait on a run's login inventory.
 #[test]

@@ -166,18 +166,20 @@ fn a_decision_keeps_its_place_until_the_turn_retires_it() {
     assert_retained(&core, ROOM_CALL, CallPart::Introduced);
     assert!(!core.reserve_connector_call(ROOM_FRESH), "moving a place doesn't free it");
 
-    let out = watch_outputs(
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let out = crate::routing::run::turns::route_accepted_turn(
         &mut core,
-        &limits,
-        Event::AcceptedTurn {
+        &env,
+        tasks::Accepted::New,
+        TurnRecord {
             task: ROOM_CALL.task,
             attempt: ROOM_CALL.attempt,
             turn: ROOM_NEXT.completion,
-            accepted: tasks::Accepted::New,
-            cumulative: 0,
+            spent: 0,
             read: None,
             transcript: b"turn carrying the call answer".as_slice().into(),
             opens_window: false,
+            at: env.wall,
         },
     );
     let mut erased = List::with_capacity(limits.call_records);

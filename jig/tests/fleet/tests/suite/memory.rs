@@ -328,11 +328,7 @@ fn every_entry_point_preserves_its_lifecycle() {
         panic!("a call relayed up");
     };
     fleet.step(Event::Relayed { to: reply_to, answer: Token::new(3) });
-    fleet.step(Event::Inbound {
-        run: r3,
-        attempt: a3,
-        message: jig_domain_fleet::Message { name: Token::new(4), sender: Token::new(4), words: Token::new(4) },
-    });
+    fleet.step(Event::Inbound { run: r3, attempt: a3, message: jig_fleet_world::fixtures::message(4) });
 
     fleet.step(Event::Observe {
         channel: placed[0].0,
@@ -388,12 +384,17 @@ fn held_turns_refuse_overflow_and_release_after_adoption() {
     let (run, attempt) = (fleet.name(), fleet.name());
     fleet.hello(channel(0), vec![Hosting { run, attempt, phase: Phase::Active }]);
     for turn in 1..=limits.turns {
-        let out =
-            fleet.step(Event::Turn { channel: channel(0), run, attempt, turn, body: Token::new(u64::from(turn)) });
+        let out = fleet.step(Event::Turn {
+            channel: channel(0),
+            run,
+            attempt,
+            turn: jig_fleet_world::fixtures::turn(turn, u64::from(turn)),
+        });
         assert!(out.is_empty(), "a stray holds its turn for adoption");
     }
-    let refused = fleet.step(Event::Turn { channel: channel(0), run, attempt, turn: 9, body: Token::new(9) });
-    assert!(matches!(refused[..], [Request::TurnBusy { .. }, Request::Drop { .. }]));
+    let refused =
+        fleet.step(Event::Turn { channel: channel(0), run, attempt, turn: jig_fleet_world::fixtures::turn(9, 9) });
+    assert!(matches!(refused[..], [Request::TurnBusy { .. }]));
     fleet.step(Event::Adopt {
         kept_part: 0,
         worker: None,
@@ -412,9 +413,9 @@ fn held_turns_refuse_overflow_and_release_after_adoption() {
         fleet.step(Event::TurnKept { run, attempt, turn });
     }
     // Parent pressure frees the remaining admission for retry as well.
-    fleet.step(Event::Turn { channel: channel(0), run, attempt, turn: 9, body: Token::new(90) });
+    fleet.step(Event::Turn { channel: channel(0), run, attempt, turn: jig_fleet_world::fixtures::turn(9, 90) });
     fleet.step(Event::TurnBusy { run, attempt, turn: 9 });
-    fleet.step(Event::Turn { channel: channel(0), run, attempt, turn: 9, body: Token::new(91) });
+    fleet.step(Event::Turn { channel: channel(0), run, attempt, turn: jig_fleet_world::fixtures::turn(9, 91) });
     fleet.step(Event::TurnKept { run, attempt, turn: 9 });
     fleet.step(Event::Answer { channel: channel(0), run, attempt, answer: Answer::Ended, payload: Token::new(99) });
     fleet.step(Event::Acknowledge { run, attempt });

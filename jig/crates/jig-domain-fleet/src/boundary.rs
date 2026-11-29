@@ -42,13 +42,12 @@
 //! What the fleet passes through and never reads is the parent's. An
 //! assignment (its charter, workspace and transcript) is named by its run and
 //! attempt, and the parent attaches it to the [`Request::Assign`] that
-//! names them. An inbound event, a relayed call and its answer, a run's
-//! answer, turns and facts are each named by a token the parent issues, and
-//! echoed exactly once: in the request that passes it on, or in a
-//! [`Request::Drop`] that tells the parent to forget it. Tokens of different
-//! families may be equal.
+//! names them. A run's answer and a relayed call's answer are named by a token
+//! the parent issues, echoed in the request that passes it on or in a
+//! [`Request::Drop`] that tells the parent to forget it. Turns, parts and
+//! inbound messages travel by value.
 
-pub use jig_domain_contract::ops::HostKind;
+pub use jig_domain_contract::ops::{HostKind, Word as Message};
 
 use alloc::boxed::Box;
 pub(crate) use jig_domain_link::{Grant, GrantTable, Hello, Hosting, Phase};
@@ -99,14 +98,6 @@ pub struct Assignment {
     pub turns: Token,
     /// The parent's calls settled since its last turn, including opaque delivery evidence.
     pub answered: Token,
-}
-
-/// A message's name and the parent's label and words, passed through unchanged.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct Message {
-    pub name: Token,
-    pub sender: Token,
-    pub words: Token,
 }
 
 /// A named host call (domain/hosts/README.md, section 2). Its name and write flag are kept while
@@ -389,15 +380,13 @@ pub enum Event {
         answer: Answer,
         payload: Token,
     },
-    /// From the current worker: an opaque turn numbered from one. Its body
-    /// is echoed exactly once by `Turned` or `Drop`; a duplicate before
-    /// commitment is dropped unacknowledged. Strays' turns wait for adoption.
+    /// From the current worker: an opaque saved part numbered from one.
+    /// A duplicate before commitment is dropped unacknowledged.
     Part {
         channel: Token,
         run: Token,
         attempt: Token,
-        part: u32,
-        body: Token,
+        part: jig_domain_link::Part,
     },
     PartKept {
         run: Token,
@@ -409,12 +398,12 @@ pub enum Event {
         attempt: Token,
         part: u32,
     },
+    /// A stray's turn waits for adoption, as does its saved part.
     Turn {
         channel: Token,
         run: Token,
         attempt: Token,
-        turn: u32,
-        body: Token,
+        turn: jig_domain_link::Turn,
     },
     /// The parent committed the prefix through `turn`. Commitments arrive in
     /// order; the worker may forget this turn. Adoption restores the prefix.
@@ -625,14 +614,12 @@ pub enum Request {
         run: Token,
         attempt: Token,
     },
-    /// To the parent: this turn's body, once per admission, for commitment.
-    /// The parent owns the body after this request and answers with `TurnKept`
-    /// or `TurnBusy`. An engine restart may hand an uncommitted turn on again.
+    /// To the parent: this saved part, once per admission, for commitment.
+    /// The parent owns the body and answers with `PartKept` or `PartBusy`.
     Parted {
         run: Token,
         attempt: Token,
-        part: u32,
-        body: Token,
+        part: jig_domain_link::Part,
     },
     AcknowledgePart {
         channel: Token,
@@ -646,11 +633,12 @@ pub enum Request {
         attempt: Token,
         part: u32,
     },
+    /// To the parent: this turn, once per admission, for commitment.
+    /// The parent owns the body and answers with `TurnKept` or `TurnBusy`.
     Turned {
         run: Token,
         attempt: Token,
-        turn: u32,
-        body: Token,
+        turn: jig_domain_link::Turn,
     },
     /// To the current worker: this turn is committed or fenced off.
     AcknowledgeTurn {
@@ -660,7 +648,7 @@ pub enum Request {
         turn: u32,
     },
     /// To the current worker: no admission or commitment room; keep this turn
-    /// and retry after a backoff. A received body also gets `Drop`.
+    /// and retry after a backoff.
     TurnBusy {
         channel: Token,
         run: Token,

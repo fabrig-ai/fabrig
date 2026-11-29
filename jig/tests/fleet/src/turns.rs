@@ -142,8 +142,6 @@ struct World {
     out: Queue<Request>,
     worker: BTreeMap<u32, Held>,
     parent: BTreeMap<u32, u64>,
-    payloads: BTreeMap<Token, (u32, u64)>,
-    serial: u64,
     channel: Option<Token>,
     channels: u64,
     loaded: bool,
@@ -175,8 +173,6 @@ impl World {
             out: Queue::uncapped(),
             worker: BTreeMap::new(),
             parent: BTreeMap::new(),
-            payloads: BTreeMap::new(),
-            serial: 100,
             channel: None,
             channels: 20,
             loaded: false,
@@ -233,9 +229,9 @@ impl World {
                 | Request::SignedOut { .. } => {
                     unreachable!("source world owns commands")
                 }
-                Request::Turned { turn, body, .. } => {
-                    let (number, words) = self.payloads.remove(&body).expect("one body handoff");
-                    assert_eq!(number, turn);
+                Request::Turned { turn, .. } => {
+                    let words = u64::from_be_bytes(turn.body.as_ref().try_into().expect("opaque eight-byte body"));
+                    let turn = turn.turn;
                     self.see(Seen::Handed { turn, body: words });
                     // The parent cannot commit out of order. It refuses this
                     // admission at once rather than hold room ahead of a gap.
@@ -262,9 +258,6 @@ impl World {
                     if let Some(held) = self.worker.get_mut(&turn) {
                         held.send_at = Some(self.tick + 1 + self.rng.below(5));
                     }
-                }
-                Request::Drop { payload } => {
-                    self.payloads.remove(&payload).expect("one body handoff");
                 }
                 Request::Discharged
                 | Request::Placed { .. }
@@ -305,6 +298,7 @@ impl World {
                 | Request::Withdrawn { .. }
                 | Request::Refused { .. }
                 | Request::AssignJob { .. }
+                | Request::Drop { .. }
                 | Request::Observed { .. } => panic!("unexpected turn-world request: {request:?}"),
             }
         }
@@ -366,10 +360,7 @@ impl World {
 
     fn send(&mut self, turn: u32, body: u64) {
         let Some(channel) = self.channel else { return };
-        self.serial += 1;
-        let token = Token::new(self.serial);
-        assert!(self.payloads.insert(token, (turn, body)).is_none());
-        self.step(Event::Turn { channel, run: RUN, attempt: ATTEMPT, turn, body: token });
+        self.step(Event::Turn { channel, run: RUN, attempt: ATTEMPT, turn: crate::fixtures::turn(turn, body) });
     }
 
     fn run(mut self) -> Report {
@@ -403,7 +394,6 @@ impl World {
                 self.channel = None;
                 self.loaded = false;
                 self.parent.clear();
-                self.payloads.clear();
                 self.see(Seen::Restart);
                 self.hello();
                 self.report.replays += 1;
@@ -466,7 +456,7 @@ impl World {
         });
         self.step(Event::Acknowledge { run: RUN, attempt: ATTEMPT });
         self.settle();
-        assert!(self.payloads.is_empty(), "every body was handed or dropped");
+        assert_eq!(self.domain.transcript_bytes(), 0, "every body was handed or dropped");
         assert_eq!(self.domain.attempts(), 0);
         assert_eq!(self.domain.turns(), 0);
         self.report.committed = self.kept;
