@@ -66,9 +66,16 @@ Each recipe:
 
 - **The application's alone:** a creation carries recipes only where the
   application makes it: a party's root through the application's part
-  (`../root.md`), or a delegate the application expands from its own
-  tool call. A client's request and jig's own `delegate` tool carry
-  none, so no party or agent writes the edges it is admitted by.
+  (`../root.md`), a delegate the application expands from its own
+  tool call, or the batch of a proposal the application makes from its
+  own tool call, kept with the proposal and made at its acceptance
+  (`proposals.md`, 5). A client's request and jig's own `delegate` and
+  `propose` tools carry none, so no party or agent writes the edges it
+  is admitted by. temper's standing role proposing a gathering to its
+  person is one (temper's `temper/docs/design/domain/ways/README.md`,
+  10): accepted as the accepter's, the gathering is a party's root
+  (`gatherings.md`, 2), its work's recipes checked as at any root's
+  creation.
 - **The root names its recipe,** one of its recipes, and is made from it
   (4). It is the work's root; a task is in at most one work.
 - **Kept on the root's record** from the decision that makes it, in one
@@ -191,7 +198,9 @@ says.
 
 - **Made:** a root with recipes kept, every task beneath it recording
   the work and its recipe; recipes refused from a client's request; each
-  fault of 2 refused, naming the recipe.
+  fault of 2 refused, naming the recipe; a proposed gathering carrying
+  recipes, accepted as its accepter's, made a work with them, across a
+  restart between its proposal and its acceptance.
 - **Admitted:** along `delegates` and `gathers`; past `at_most`, counting
   ended children; along no edge; not made from its recipe; a leaf with
   none; a procedure's child with none; each path of 4, a batch refused

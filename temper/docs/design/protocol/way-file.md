@@ -2,10 +2,12 @@
 
 Provisional, 2026-11-28, from `../draft/ways-recipes.md`, sections 1 to
 4, `../draft/ways.md`, 5.3, and `../draft/ways-temper-dir.md`, sections
-1 to 3 (`../draft/ways.execution.md`, W4). What a way's file
+1 to 3 (`../draft/ways.execution.md`, W4), revised 2026-11-29 for a
+role's grant (`../draft/ways.md`, 7.3; W5). What a way's file
 `.temper/ways/NAME.toml` says, what `ways.toml` adds for the project's
-defaults across its ways, the stock ways' own files, and the checks
-they add to the judgement of `.temper/` (`temper-dir.md`, 8). How a way
+defaults across its ways, the stock ways' own files, the checks they
+add to the judgement of `.temper/` (`temper-dir.md`, 8), and the lines
+of a standing role's grant. How a way
 is resolved and run is `../domain/ways/README.md`.
 
 ## 1. In one page
@@ -231,7 +233,8 @@ What reaches the work's requester, written out
 - **Its callers:** the judgement (`temper-dir.md`, 8), the engine's
   resolution of a way at a repository revision
   (`../domain/ways/README.md`, 4), the stock ways (8), and `temper ctl
-  way copy` (`../client/ctl/ways.md`).
+  way copy` (`../client/ctl/ways.md`); for a role's grant (7.2), the
+  engine's checks of a role's acts and `temper ctl role start`.
 - **A revision's files always read:** the revision took them judged
   (`../domain/forge/temper-dir.md`, 3), so a file that doesn't read at
   resolution is the build's fault, logged naming the file, and the start
@@ -272,6 +275,33 @@ back by the same reader to the same values:
     names of `[[gates]]` entries from `"defaults"`.
 - **Kept reading** as format 1's files are (`temper-dir.md`, 7): a
   record written by one build is read by every later one.
+
+### 7.2 A role's grant
+
+A standing role's grant (`../domain/ways/README.md`, 10) is lines of
+its spec's words, read by the same reader wherever they stand there,
+each a whole line from its first byte:
+
+- **`Ways: NAME, NAME`:** 1 to 16 ways' names (`temper-dir.md`, 4),
+  none twice, separated by commas, the spaces around each name ignored.
+- **`May set: VALUE, ...`** and **`May tighten: VALUE, ...`:** each 1 to
+  8 of `ci`, `up_to_date`, `approvals`, `llm`, `producer`, `questions`,
+  `priority` and `deadline`, separated as `Ways:`'s are; `May tighten:`
+  names only `ci`, `up_to_date` and `approvals`; no value twice, in one
+  line or across both.
+- **Each line at most once.** Words with no `Ways:` line hold no grant,
+  and a `May` line without one is a fault.
+- **A fault** names the line by its number in the words, from 1, and
+  why, as 9's do: ``line 6: `May tighten:` names `llm`, which only `May
+  set:` gives``.
+- **Written** by `temper ctl role start` (`../client/ctl/tools-acts.md`,
+  1) after the words and a blank line: `Ways:`, then `May set:` and `May
+  tighten:` where each names any, in that order, names in the order
+  given, joined by a comma and a space, each line ending in a line feed;
+  read back to the same values.
+- **Kept reading:** every later build reads these lines; a value a later
+  design adds is a fault to a build before it, which refuses the role's
+  starts naming the line.
 
 ## 8. The stock ways
 
@@ -325,6 +355,9 @@ Focused, with fuzzy where it says, in the reader's crate.
 - **Fuzzy:** any way's file within the bounds is judged within them and
   the same twice; a good file with one member changed to a fault's form
   is judged with that fault.
+- **A role's grant** (7.2): each fault, its words and line; the lines
+  found among other words; fuzzy, any grant within the bounds written
+  and read back to the same values.
 
 ## 11. Upgrades
 

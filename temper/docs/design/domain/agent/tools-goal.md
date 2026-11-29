@@ -114,6 +114,12 @@ In a way's work, `goal` takes `recipe`, the agent recipe its caller's
 recipe `delegates`, and makes the task from it; an advisor is no way's
 and is made as here (`../ways/README.md`, 6).
 
+A standing role's `goal` takes `way`, `ci`, `up_to_date` and
+`approvals`, as its `change` does (`tools-change.md`, 1), within its
+grant, and starts the way's work, the role its requester; a way whose
+`start` is a gathering it proposes to its person, and the answer names
+the proposal (`../ways/README.md`, 10).
+
 ## 2. Open questions
 
 None.

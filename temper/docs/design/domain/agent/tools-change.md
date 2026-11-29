@@ -237,6 +237,15 @@ delegate from what it knows:
   from, among those its caller's recipe `delegates`; left out, the one
   there is. Its landing, producer, gates and route are the recipe's,
   and `landing` and `branch` are refused there (`../ways/README.md`, 6).
+- **`way`, `ci`, `up_to_date` and `approvals`,** a standing role's start
+  of a piece of work alone (`../ways/README.md`, 10): `way`, the name of
+  a way the project offers; `ci` and `up_to_date`, booleans; `approvals`,
+  an array of `{"role": "owner" | N, "people": N}`, `[]` for none, as a
+  start's `--approval` gives them (`../../client/ctl/ways.md`, 1); the
+  three for the work's landings into `base`. The role's grant decides
+  which it may name. Another run's call naming one is refused before
+  anything is made, naming the member and saying that a standing role
+  starts a way with it and a person with `temper ctl`.
 - **Members to come** join each change's object, each optional and
   checked by the root as it decides that change's delegate, leaving
   these as they are.
