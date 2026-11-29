@@ -202,6 +202,9 @@ impl QuestionAnswerer {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Refusal {
+    Recipe {
+        words: Box<[u8]>,
+    },
     QuestionAnswered {
         question: u64,
         by: QuestionAnswerer,

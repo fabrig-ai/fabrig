@@ -26,6 +26,7 @@ pub(crate) use read_wait::unavailable as read_unavailable;
 mod saved_follow;
 pub(crate) use saved_follow::rebuild;
 pub(crate) mod members;
+mod temper_dir;
 
 #[derive(Clone, Copy, Hash, Debug)]
 pub(crate) enum GateProblem {
@@ -122,9 +123,18 @@ pub(crate) struct Pending {
     cleaned: bool,
     upstream: Option<api::Commit>,
     paths: Box<[Paths]>,
+    temper_dir: Option<Box<temper_dir::Check>>,
     reads: Map<(api::Repository, GatherRead), Result<api::Answer, api::Error>>,
     stall: Option<crate::stall::Report>,
 }
+#[cfg(test)]
+impl Pending {
+    #[expect(clippy::match_like_matches_macro, reason = "the step's fixture uses the stage pattern")]
+    pub(crate) fn checking_temper_dir(&self) -> bool {
+        if let Stage::TemperDir = self.stage { true } else { false }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Retry {
     None,
@@ -136,6 +146,7 @@ enum Retry {
 struct Paths {
     files: Box<[Box<[u8]>]>,
     whole: bool,
+    comparison: Option<temper_dir::Comparison>,
 }
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 enum GatherRead {
@@ -161,6 +172,7 @@ enum Stage {
     Pull(u16),
     Reviews(u16, u32),
     Paths(u16),
+    TemperDir,
     Collect,
     CleanupPull,
     CleanupBranch(u16),
@@ -930,6 +942,7 @@ pub(crate) fn waiting(d: &Domain, row: &crate::ChangeRow) -> bool {
     row.change.way == change::Way::Turn
         && d.landing_of(row.task).is_none()
         && row.asks.is_empty()
+        && !d.turn_approval_wait(row)
         && if let change::State::Ready { .. } = row.change.state { true } else { false }
 }
 fn ordered_changes(d: &Domain, joined: &[u64], graph: &[crate::ChangeDependencies]) -> Box<[u64]> {
@@ -1299,6 +1312,7 @@ fn fresh(gates: &[policy::Gate]) -> policy::MemberFacts {
         record: policy::Status::Unknown,
         held: false,
         judgement: policy::Status::Passed,
+        judge_at_turn: false,
         refused: None,
     }
 }
@@ -1342,6 +1356,7 @@ fn unread_evidence(member: u64, change: &crate::ChangeRow) -> crate::LandingEvid
             readback_owed: false,
             nearest_write: None,
             touched: crate::Touched::UNKNOWN,
+            temper_dir: crate::TemperDirEvidence::Uncovered,
             prior: change.change.clone(),
             head: None,
             base_tip: [0; 32],
@@ -1526,7 +1541,7 @@ pub(crate) fn step(
         let change = d.changes.get(&member.change).expect("member change");
         evidence.push(unread_evidence(member.change, change)).expect("bounded evidence");
         facts.push(fresh(d.train_gates(&row, repository(member)))).expect("admitted members");
-        paths.push(Paths { files: Box::new([]), whole: false }).expect("admitted members");
+        paths.push(Paths { files: Box::new([]), whole: false, comparison: None }).expect("admitted members");
     }
     let Some(first) = row.landing.members.first() else {
         return;
@@ -1562,6 +1577,7 @@ pub(crate) fn step(
                 woken: false,
                 evidence: evidence.into_boxed(),
                 paths: paths.into_boxed(),
+                temper_dir: None,
                 opened: None,
                 closed: policy::Status::Unknown,
                 round_pull: policy::RoundPull::Unread,
@@ -2134,6 +2150,7 @@ fn advance(
                 }
                 Stage::Reviews(_, _)
                 | Stage::Paths(_)
+                | Stage::TemperDir
                 | Stage::Collect
                 | Stage::Round { .. }
                 | Stage::StallRun
@@ -2185,23 +2202,23 @@ fn advance(
             let member = row.landing.members.get(usize::from(index)).expect("member");
             let change = d.changes.get(&member.change).expect("member's change");
             let after = path_candidate(&row, index);
-            if let Some((after, repository)) = after.zip(d.repositories.get(&change.repository)) {
-                for held in &d.landing_rules(repository.project) {
-                    if !held.rule.sets.is_empty() && crate::covers_branch(&held.rule.pattern, repository, &change.base)
-                    {
-                        let before = p.facts.get(usize::from(index)).expect("member fact").main;
-                        let repo = change.repository;
-                        p.stage = Stage::Paths(index);
-                        ask(d, env, owner, p, repo, api::Read::Compare { before, after }, out);
-                        return;
-                    }
-                }
+            if let Some((after, repository)) = after.zip(d.repositories.get(&change.repository))
+                && d.compares_paths(change, repository)
+            {
+                let before = p.facts.get(usize::from(index)).expect("member fact").main;
+                let repo = change.repository;
+                p.stage = Stage::Paths(index);
+                ask(d, env, owner, p, repo, api::Read::Compare { before, after }, out);
+                return;
             }
             next_member(d, env, owner, p, &row, index, out);
         }
         Stage::Paths(index) => {
             let fact = p.facts.get(usize::from(index)).expect("member fact");
             let paths = p.paths.get_mut(usize::from(index)).expect("member paths");
+            if let api::Read::Compare { before, after } = p.read {
+                paths.comparison = Some(temper_dir::Comparison::new(before, after, &answer));
+            }
             if let Ok(api::Answer::Compare { before, after, files, changed, .. }) = answer {
                 paths.whole = before == fact.main
                     && Some(after) == path_candidate(&row, index)
@@ -2210,6 +2227,7 @@ fn advance(
             }
             next_member(d, env, owner, p, &row, index, out);
         }
+        Stage::TemperDir => temper_dir::answered(d, env, owner, p, &row, &answer, out),
         Stage::TurnPull => {
             let Ok(api::Answer::Pull(pull)) = answer else {
                 read_failed(d, &row, &p, error, out);
@@ -3097,6 +3115,36 @@ fn cleanup_branch(
     p.cleaned = true;
     collect(d, env, owner, p, out);
 }
+/// Rebind a member's pass to the merge's target, not to that member's own prefix.
+pub(crate) fn temper_dir_tree(row: &LandingRow, prefix: api::Commit, tip: api::Commit) -> Option<api::Commit> {
+    if let policy::Phase::Turn { .. } = row.landing.phase
+        && row.landing.round.ending.is_none()
+    {
+        if row.landing.round.branch.is_empty() {
+            for member in &row.landing.members {
+                if member.left.is_none()
+                    && member.landed.is_none()
+                    && member.candidate == Some(prefix)
+                    && member.base == Some(tip)
+                {
+                    return Some(prefix);
+                }
+            }
+        } else {
+            let top = turn_top(row)?;
+            for member in row.landing.members.iter().take(usize::from(top).saturating_add(1)) {
+                if member.left.is_none() && member.landed.is_none() && member.candidate == Some(prefix) {
+                    let target = row.landing.members.get(usize::from(top))?;
+                    if target.base == Some(tip) {
+                        return target.candidate;
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 fn turn_top(row: &LandingRow) -> Option<u16> {
     if let policy::Phase::Turn { .. } = row.landing.phase
         && !row.landing.round.branch.is_empty()
@@ -3409,6 +3457,62 @@ fn cleanup_ownership(d: &Domain, row: &LandingRow, facts: &mut [policy::MemberFa
     None
 }
 
+fn round_gates(d: &Domain, limits: &Limits, row: &crate::ChangeRow, paths: &Paths) -> Option<Box<[change::Gate]>> {
+    let repository = d.repositories.get(&row.repository)?;
+    let touched = d.touched_paths(row, &paths.files, paths.whole);
+    let way = row.way_policy.as_deref()?;
+    d.configured_change_gates(limits, repository, &row.base, touched, Some((way, row.review_charter)))
+}
+
+fn prefix_gates(
+    row: &crate::ChangeRow,
+    member: &policy::Member,
+    prefix: api::Commit,
+    selected: &[change::Gate],
+    fact: &mut policy::MemberFacts,
+) {
+    fact.judgement = policy::Status::Passed;
+    for gate in selected {
+        prefix_gate(row, member, prefix, *gate, fact);
+    }
+    // The follow workflow is selected outside the rules, on the source row alone.
+    if row.way_policy.is_some() {
+        for gate in &row.change.gates {
+            if gate.kind == change::GateKind::Follow {
+                prefix_gate(row, member, prefix, *gate, fact);
+            }
+        }
+    }
+}
+
+fn prefix_gate(
+    row: &crate::ChangeRow,
+    member: &policy::Member,
+    prefix: api::Commit,
+    gate: change::Gate,
+    fact: &mut policy::MemberFacts,
+) {
+    if !gate.blocking {
+        return;
+    }
+    if !member.judging && (gate.kind == change::GateKind::Check || gate.freshness == change::Freshness::Exact) {
+        fact.judgement = policy::Status::Pending;
+        return;
+    }
+    match change::prefix_verdict(
+        &row.change,
+        gate,
+        &row.verdicts,
+        member.head.expect("round head"),
+        prefix,
+        row.spec_revision,
+    ) {
+        change::Status::Failed => fact.refused = Some(gate.number),
+        change::Status::Unknown | change::Status::Pending => fact.judgement = policy::Status::Pending,
+        change::Status::Passed => {}
+    }
+}
+
 #[expect(clippy::too_many_lines, reason = "one policy decision and its atomic durable outputs")]
 fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, out: &mut Queue<Request>) {
     let mut row = d.landing.rows.get(&p.task).expect("pending landing").clone();
@@ -3447,29 +3551,16 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             && let Some(prefix) = member.candidate
         {
             let change = d.changes.get(&member.change).expect("member change");
-            fact.judgement = policy::Status::Passed;
-            for gate in &change.change.gates {
-                if !gate.blocking {
-                    continue;
-                }
-                if !(if row.landing.round.branch.is_empty() { row.landing.round.judging } else { member.judging })
-                    && (gate.kind == change::GateKind::Check || gate.freshness == change::Freshness::Exact)
-                {
+            if change.way_policy.is_some() {
+                fact.judge_at_turn = true;
+                let paths = p.paths.get(index).expect("member paths");
+                if let Some(gates) = round_gates(d, &env.limits, change, paths) {
+                    prefix_gates(change, member, prefix, &gates, fact);
+                } else {
                     fact.judgement = policy::Status::Pending;
-                    continue;
                 }
-                match change::prefix_verdict(
-                    &change.change,
-                    *gate,
-                    &change.verdicts,
-                    member.head.expect("round head"),
-                    prefix,
-                    change.spec_revision,
-                ) {
-                    change::Status::Failed => fact.refused = Some(gate.number),
-                    change::Status::Unknown | change::Status::Pending => fact.judgement = policy::Status::Pending,
-                    change::Status::Passed => {}
-                }
+            } else {
+                prefix_gates(change, member, prefix, &change.change.gates, fact);
             }
         }
         fact.preparation = preparation;
@@ -3611,6 +3702,22 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             };
         }
     }
+    // Coverage can grow (for example, a comparison becomes incomplete).
+    // If a completed way judgement lacks a newly required verdict, ask again
+    // at the same prefix, but never replace an outstanding judgement.
+    for (member, fact) in row.landing.members.iter_mut().zip(p.facts.iter()) {
+        if !row.landing.round.branch.is_empty()
+            && member.judging
+            && !fact.asked
+            && fact.refused.is_none()
+            && fact.judgement == policy::Status::Pending
+            && let Some(change) = d.changes.get(&member.change)
+            && change.way_policy.is_some()
+            && let change::State::Ready { .. } = change.change.state
+        {
+            member.judging = false;
+        }
+    }
     let cleanup = cleanup_ownership(d, &row, &mut p.facts);
     let top = round_top(&row).unwrap_or(0);
     let facts = policy::Facts {
@@ -3632,7 +3739,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         Some((_, _, _, _, _, settings, _)) => *settings,
         None => policy::Project::DEFAULT,
     };
-    let stepped = policy::step(
+    let mut stepped = policy::step(
         &row.landing,
         &facts,
         &project,
@@ -3647,6 +3754,19 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         },
         env.wall,
     );
+    let mut candidate_fault = None;
+    if let policy::Decision::Merge { member, candidate } = stepped.decision {
+        let target = temper_dir::Target::new(&row, &p, member, candidate);
+        if let Some(check) = temper_dir::checked(&p, target) {
+            if let temper_dir::Judgement::Fault(fault) = check {
+                stepped = policy::candidate_fault(row.landing.clone(), &facts, &fault.covered);
+                candidate_fault = Some(temper_dir::take_fault(&mut p));
+            }
+        } else {
+            temper_dir::start(d, env, owner, p, &row, target, out);
+            return;
+        }
+    }
     let writing = write_member(stepped.decision);
     if let Some((member, on)) = writing
         && !admit_entry(
@@ -3819,9 +3939,12 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                 evidence.facts.size = None;
             }
             evidence.facts.head = Some(candidate);
+            if !recording {
+                evidence.facts.temper_dir = temper_dir::evidence(&p, position);
+            }
             let paths = p.paths.get(usize::from(position)).expect("member paths");
-            let classes = d.project_classes(row.landing.project);
-            evidence.facts.touched = crate::touched(&classes, &paths.files, paths.whole);
+            let change = d.changes.get(&m.change).expect("member change");
+            evidence.facts.touched = d.touched_paths(change, &paths.files, paths.whole);
             evidence.facts.base_tip = fact.main;
             evidence.facts.contains_base =
                 match if fact.candidate.is_some() { policy::Status::Passed } else { fact.contains_main } {
@@ -3945,11 +4068,26 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         }
         policy::Decision::Judge { member } => {
             let m = row.landing.members.get(usize::from(member)).expect("member");
+            let paths = p.paths.get(usize::from(member)).expect("member paths");
+            let (rule_paths, selected) = match d.changes.get(&m.change) {
+                Some(change) if change.way_policy.is_some() => {
+                    let touched = d.touched_paths(change, &paths.files, paths.whole);
+                    (
+                        if touched.whole {
+                            Some(change::JudgedPaths { floor: touched.sets, way: touched.way_rules })
+                        } else {
+                            None
+                        },
+                        round_gates(d, &env.limits, change, paths),
+                    )
+                }
+                Some(_) | None => (None, None),
+            };
             if let Some(change) = d.changes.get_mut(&m.change) {
                 let mut verdicts = List::with_capacity(env.limits.change_policy.gates);
                 for verdict in &change.verdicts {
                     let mut exact = false;
-                    for gate in &change.change.gates {
+                    for gate in selected.as_deref().unwrap_or(&change.change.gates) {
                         if gate.number == verdict.number
                             && gate.blocking
                             && (gate.freshness == change::Freshness::Exact || gate.kind == change::GateKind::Check)
@@ -3970,6 +4108,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                 branch: m.branch.clone(),
                 base: row.landing.branch.clone(),
                 prefix: m.candidate.expect("prefix"),
+                rule_paths,
             });
             members::hand(d, &row, member, ask, out);
         }
@@ -4282,6 +4421,9 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
     }
     if crate::views::matches_turn(&row.landing.phase) && !crate::views::matches_turn(&prior.landing.phase) {
         row.turn_since = Some(env.wall);
+    }
+    if let Some(fault) = candidate_fault {
+        temper_dir::hold_members(d, env, &row, fault, out);
     }
     save(d, env, row, out);
     if let Some(step) = news {
@@ -4724,7 +4866,7 @@ fn empty_gate_receipt(key: &ReceiptKey, receipt: &Receipt) -> bool {
     }
     match &receipt.report {
         ReceiptReport::Unread => true,
-        ReceiptReport::Tests(tests) => tests.is_empty(),
+        ReceiptReport::Tests(tests) => tests.tests.is_empty(),
         ReceiptReport::Unset | ReceiptReport::Many { .. } => false,
     }
 }
@@ -5288,7 +5430,7 @@ fn start_flake_rerun(
         return false;
     }
     let tests = match report {
-        ReceiptReport::Tests(tests) => tests,
+        ReceiptReport::Tests(tests) => &tests.tests,
         ReceiptReport::Unset | ReceiptReport::Unread | ReceiptReport::Many { .. } => return false,
     };
     let gate = match &key.check {
@@ -6064,7 +6206,11 @@ impl Domain {
         let (gate, candidate) = match why {
             change::Repair::LandingAt { gate, candidate, .. } => (gate, Some(candidate)),
             change::Repair::Landing { gate } => (gate, None),
-            change::Repair::Ci | change::Repair::Semantic | change::Repair::Gate(_) | change::Repair::Review { .. } => {
+            change::Repair::Ci
+            | change::Repair::Semantic
+            | change::Repair::Gate(_)
+            | change::Repair::Review { .. }
+            | change::Repair::TemperDir { .. } => {
                 return None;
             }
         };
@@ -6849,13 +6995,17 @@ fn receipt_report(
         Ok(NamedFailures::Tests(tests)) => {
             let mut kept = List::with_capacity(limits.failing_tests);
             for test in tests {
-                let fuzzy = match &report.fuzzy {
+                let matched = match &report.fuzzy {
                     Some(prefix) => test.name.starts_with(prefix),
                     None => false,
                 };
-                kept.push(crate::ReceiptTest { key: test.key, fuzzy }).expect("bounded report");
+                kept.push(crate::ReceiptTest { key: test.key, matched }).expect("bounded report");
             }
-            ReceiptReport::Tests(kept.into_boxed())
+            ReceiptReport::Tests(crate::ReceiptTests {
+                tests: kept.into_boxed(),
+                matched: report.matched.clone(),
+                rest: report.rest.clone(),
+            })
         }
     }
 }
@@ -6980,7 +7130,7 @@ fn judge_end(
     let shown = match &ended.report {
         ReceiptReport::Unset if workflow_failed => policy::Shown::Failures,
         ReceiptReport::Many { .. } => policy::Shown::Failures,
-        ReceiptReport::Tests(tests) if !tests.is_empty() => policy::Shown::Failures,
+        ReceiptReport::Tests(tests) if !tests.tests.is_empty() => policy::Shown::Failures,
         ReceiptReport::Unset | ReceiptReport::Unread | ReceiptReport::Tests(_) => policy::Shown::Nothing,
     };
     let (runner, job) = if let Some((fault, job)) = job_fault {

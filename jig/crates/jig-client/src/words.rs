@@ -167,7 +167,7 @@ impl Word {
             },
             Refusal::Unlinked { .. } => RefusalWord::Unlinked,
             Refusal::Concluded { .. } => RefusalWord::Concluded,
-            Refusal::Judged { .. } => RefusalWord::Judged,
+            Refusal::Recipe { .. } | Refusal::Judged { .. } => RefusalWord::Judged,
             Refusal::Forgotten { .. } => RefusalWord::Forgotten,
             Refusal::Stale(_) => RefusalWord::Stale,
             Refusal::Full(_) => RefusalWord::Full,

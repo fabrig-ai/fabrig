@@ -9,23 +9,7 @@ pub const NUMBERS: u32 = 64;
 /// (jig/docs/design/domain/engine/settings.md, 1).
 pub const STOCK_NUMBERS: u32 = 32;
 
-/// The byte bound for a charter, template or policy's name (jig/docs/design/domain/engine/settings.md, 1).
-pub const NAME_BYTES: u32 = 32;
-
-/// A name starts with a lowercase ASCII letter, followed by letters, digits or hyphens.
-#[must_use]
-pub fn is_name(bytes: &[u8]) -> bool {
-    let Some((first, rest)) = bytes.split_first() else { return false };
-    if !first.is_ascii_lowercase() || bytes.len() > skein_lib::usize_of(NAME_BYTES) {
-        return false;
-    }
-    for byte in rest {
-        if !byte.is_ascii_lowercase() && !byte.is_ascii_digit() && *byte != b'-' {
-            return false;
-        }
-    }
-    true
-}
+pub use jig_domain_contract::recipes::{NAME_BYTES, is_name};
 
 /// Whether an accepted settings revision moves running work (domain/engine/settings.md, 2).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

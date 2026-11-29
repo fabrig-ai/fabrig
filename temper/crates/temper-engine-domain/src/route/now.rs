@@ -92,8 +92,19 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         core::Now::NoteBusy { to, key: _ } => {
             relay_call(domain, &env.limits, decision, to, CallAnswer::NoteRefused(jig_domain_notes::Refusal::Busy));
         }
+        core::Now::RecipesMoved { root, result } => super::work::moved(domain, env, decision, root, result),
+        core::Now::ProjectChartersRefused { project, revision, fault } => {
+            super::diagnostics::emit(
+                domain,
+                crate::Fact::ProjectCharters(crate::ProjectChartersDiagnostic {
+                    project,
+                    revision,
+                    fault: crate::ProjectChartersFault::Refused(fault),
+                }),
+            );
+        }
         core::Now::RestoreRefused => {
-            domain.stop_core();
+            unreachable!("the engine port reports start refusals with their failure");
         }
         core::Now::Account(request) => {
             assert!(super::now(domain, Request::Account(request)), "admitted account output fits the door");

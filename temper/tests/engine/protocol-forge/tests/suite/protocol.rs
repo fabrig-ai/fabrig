@@ -82,6 +82,7 @@ fn change_row() -> top::ChangeRow {
         base_repair: false,
         queue_repair: None,
         queue_repairs: 0,
+        way_policy: None,
         producing_charter: 2,
         review_charter: 4,
         producing_llm: None,
@@ -90,6 +91,7 @@ fn change_row() -> top::ChangeRow {
         questions: temper_engine_domain_forge_change::Questions::default(),
         effect_account: None,
         producer_failure: None,
+        temper_dir_fault: None,
         runner_ci: None,
         close_at: None,
         report: Box::new([]),
@@ -585,6 +587,7 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::Resource { .. }
                 | top::Request::Adopted { .. }
                 | top::Request::Save { .. }
+                | top::Request::SaveTemperRevision { .. }
                 | top::Request::MarkedForges
                 | top::Request::Waits { .. }
                 | top::Request::MilestoneMarked { .. }
@@ -621,7 +624,6 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::ApplicationPart { .. }
                 | top::Request::ApplicationDone { .. }
                 | top::Request::ApplicationAgain { .. }
-                | top::Request::RestartDone { .. }
                 | top::Request::LandingNews { .. }
                 | top::Request::AskDropped { .. }
                 | top::Request::LandingReady { .. }

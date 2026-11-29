@@ -126,7 +126,9 @@ the triager first, are charters 14 to 16
   read and spend.
 - **It may** start goals and changes, with `goal` and `change`
   (`tools.md`), under its project's way, so that they are checked,
-  reviewed and landed as any work is: a change of a task with no goal
+  reviewed and landed as any work is; where its project's revision holds
+  `ways.toml`, each in its command's default way, setting no value of
+  the way's until a grant gives it one (`../ways/README.md`, 10): a change of a task with no goal
   branch lands on its repository's landing branch
   (`../forge/change/README.md`); answer its own work's questions, and
   call `decided` where its project's classes let it

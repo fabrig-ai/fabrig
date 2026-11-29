@@ -81,7 +81,7 @@ of domain/host.md, section 2.
   started without smith's tools to a run's failures, and version 8 a
   model failure's status to its report.
   Its version is frozen at 14, as every wire's is (temper's
-  `draft/layouts-both-ways.md`, 3, which the user approved on
+  `draft/archive/layouts-both-ways.md`, 3, which the user approved on
   2026-11-18, in place of the owner's rule of 2026-11-12 that moved it
   with every change to its layout): a change is made in its current text
   alone, its `schema/` holds that text and no other, and no older text
@@ -189,7 +189,7 @@ of domain/host.md, section 2.
   activation it was told in, its `turn`, `thread`, `call` and `kind`, and
   its body's bytes, as the part record had them (section 4). The
   transcript's turns and the parts count together against the resume
-  limit, in turns and bytes (protocol/limits.md, 3.6). A host sends main's
+  limit, in turns and bytes (`limits-derivation.md`, 1.6). A host sends main's
   parts, then each sub-agent's, all of one `call` or none, in call
   order, while they fit; where main's do not, it sends the window alone.
   The agent drops parts past the limit, or that do not decode, and

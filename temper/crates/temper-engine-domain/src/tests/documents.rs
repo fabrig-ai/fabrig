@@ -36,6 +36,8 @@ fn document(heading: Option<&[u8]>) -> parts::Document {
     }
 }
 
+const BUILD: &str = "1a2b3c4d5e6f";
+
 fn root(sections: u32, documents: Box<[parts::Document]>) -> (Domain, Env<Limits>) {
     use jig_domain_accounts as accounts;
     use jig_domain_people as people;
@@ -45,6 +47,7 @@ fn root(sections: u32, documents: Box<[parts::Document]>) -> (Domain, Env<Limits
     limits.forge.brief_sections =
         limits.brief.briefs.checked_mul(limits.brief.sections).unwrap().checked_mul(2).unwrap();
     let mut config = resume_fixture::config(7);
+    config.core.build = BUILD.into();
     config.core.defaults.charters[0].documents = documents;
     resume_fixture::root_with_records(
         config,
@@ -428,7 +431,7 @@ fn plan_from_engine(domain: &mut Domain, env: &Env<Limits>, task: u64) -> parts:
                 return *plan;
             } else if let Out::Held(Peer::Store(store::Out::Load { load, range: store::Range::Notes(_) })) = output {
                 next = Some(load);
-            } else if let Out::Core(core::Request::Write(_)) = output {
+            } else if let Out::Write(_) = output {
             } else {
                 panic!("expected a note load or plan, got {output:?}");
             }
@@ -686,7 +689,7 @@ fn gathered_document(handoff: DocumentHandoff) -> (crate::Assignment, u32) {
     domain.reclaim();
     assert!(domain.brief_connectors.is_empty());
     assert!(domain.forge.briefs_idle());
-    (assignment, size)
+    (domain, env, assignment, size)
 }
 
 fn titled_document(assignment: &crate::Assignment) -> &crate::BriefSection {
@@ -885,4 +888,26 @@ fn two_parties_watching_dismissed_get_their_own_documents() {
     assert!(got.contains(&dismissal_answer()));
     assert!(got.contains(&dismissal_document(first, &[1])));
     assert!(got.contains(&dismissal_document(second, &[2])));
+}
+
+#[test]
+fn a_root_build_is_kept_on_the_claimed_attempt() {
+    let (mut domain, env, assignment, _) = prepared_document(DocumentHandoff::Held);
+    let out = step(
+        &mut domain,
+        &env,
+        In::Core(core::Event::ClaimPrepared {
+            task: assignment.task,
+            attempt: assignment.attempt,
+            budget: assignment.run.budget,
+            writes: Box::new([]),
+        }),
+    );
+    for output in &out {
+        if let Out::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Attempt(row)))) = output {
+            assert_eq!(row.sources.as_ref().expect("claim sources").build.as_ref(), BUILD);
+            return;
+        }
+    }
+    panic!("claim did not write its attempt: {out:?}");
 }

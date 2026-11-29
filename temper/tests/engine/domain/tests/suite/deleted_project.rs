@@ -201,12 +201,14 @@ fn ended_change(repository: Repository) -> forge::Stored {
         base_repair: false,
         queue_repair: None,
         queue_repairs: 0,
+        way_policy: None,
         producing_charter: 1,
         review_charter: 1,
         producing_llm: None,
         review_llm: None,
         effect_account: None,
         producer_failure: None,
+        temper_dir_fault: None,
         runner_ci: None,
         close_at: None,
         report: Box::new([]),
@@ -404,6 +406,7 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::Making(_)
         | forge::Key::PersonBrief { .. }
         | forge::Key::ProjectFacts { .. }
+        | forge::Key::DotTemperRevision { .. }
         | forge::Key::Looked { .. }
         | forge::Key::Away { .. }
         | forge::Key::Decided { .. }
@@ -489,7 +492,8 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
             | forge::ApplicationOutcome::MakeKept
             | forge::ApplicationOutcome::Opened { .. }
             | forge::ApplicationOutcome::OpenRefused(_)
-            | forge::ApplicationOutcome::MakeRefused(_) => false,
+            | forge::ApplicationOutcome::MakeRefused(_)
+            | forge::ApplicationOutcome::Work(_) => false,
         },
         forge::Stored::Landing(row) => row.landing.members.iter().any(|member| {
             member.repository.forge == repository.forge && member.repository.repository == repository.repository
@@ -543,6 +547,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         | forge::Stored::Milestone(_)
         | forge::Stored::PersonBrief(_)
         | forge::Stored::ProjectFacts(_)
+        | forge::Stored::DotTemperRevision(_)
         | forge::Stored::Looked(_)
         | forge::Stored::Away(_)
         | forge::Stored::Decided(_)

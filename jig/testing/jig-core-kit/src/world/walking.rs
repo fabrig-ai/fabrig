@@ -157,6 +157,10 @@ impl Walking {
                         };
                         self.delegated = true;
                         let delegate = core::Delegate {
+                            recipe: None,
+                            recipes: None,
+                            charter: None,
+                            charter_scope: jig_domain_tasks::CharterScope::Project,
                             deadline: jig_domain_tasks::Deadline::Named,
                             label: 0,
                             flags: jig_domain_tasks::Flags::PLAIN,
@@ -278,7 +282,8 @@ impl Walking {
             | root::Delivery::Core(_)
             | root::Delivery::Fleet(_)
             | root::Delivery::Connector(..)
-            | root::Delivery::Start(_)
+            | root::Delivery::Resume(_)
+            | root::Delivery::ConnectorLoad { .. }
             | root::Delivery::System { .. }
             | root::Delivery::Application { .. }
             | root::Delivery::LostRead { .. }) => {

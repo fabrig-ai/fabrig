@@ -27,6 +27,8 @@ pub mod boundary;
 pub mod brief;
 pub mod brief_words;
 pub mod change_llm_text;
+pub mod change_way;
+pub use change_way::WAY_CHANGE;
 pub mod change_words;
 pub mod checks;
 pub mod closer;
@@ -160,7 +162,8 @@ pub use views::{
 
 /// The prepare job (temper/docs/design/domain/worker/jobs.md).
 pub const PREPARE_KIND: u32 = 1;
-
+/// The key job (temper/docs/design/domain/worker/jobs.md).
+pub const KEY_KIND: u32 = 2;
 /// The merge job (temper/docs/design/domain/worker/jobs.md).
 pub const MERGE_KIND: u32 = 3;
 /// The close job (temper/docs/design/domain/worker/jobs.md).
@@ -377,6 +380,7 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::LandingLog(row) => Key::LandingLog { repository: row.repository },
         Stored::Milestone(row) => Key::Milestone(row.task),
         Stored::ProjectFacts(row) => Key::ProjectFacts { project: row.project },
+        Stored::DotTemperRevision(row) => Key::DotTemperRevision { project: row.project },
         Stored::PersonBrief(row) => Key::PersonBrief { party: row.party, project: row.project },
         Stored::Device(row) => Key::Device { party: row.party, number: row.number },
         Stored::LandedDraft(row) => Key::LandedDraft { repository: row.repository, path: row.path.clone() },
@@ -805,6 +809,19 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                     Some(held)
                 }
             },
+            ApplicationOutcome::Work(work) => match work {
+                WorkOutcome::Started { way, source, ignored, .. } => {
+                    let mut held = bytes(way).checked_add(bytes(source))?.checked_add(
+                        skein_lib::len_u64(ignored.len()).checked_mul(u64::try_from(size_of::<Box<[u8]>>()).ok()?)?,
+                    )?;
+                    for words in ignored {
+                        held = held.checked_add(bytes(words))?;
+                    }
+                    Some(held)
+                }
+                WorkOutcome::Refused { words } => Some(bytes(words)),
+                WorkOutcome::Unread | WorkOutcome::Moved { .. } => Some(0),
+            },
             ApplicationOutcome::Opened { .. }
             | ApplicationOutcome::CoreRefused(_)
             | ApplicationOutcome::ForgeRefused(_)
@@ -884,6 +901,16 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                     | Op::Writer { .. }
                     | Op::Compare { .. } => held,
                 };
+            }
+            Some(held)
+        }
+        Stored::DotTemperRevision(row) => {
+            let mut held = match &row.refused {
+                Some(refused) => bytes(&refused.words),
+                None => 0,
+            };
+            for file in &row.files {
+                held = held.checked_add(bytes(&file.path))?.checked_add(bytes(&file.bytes))?;
             }
             Some(held)
         }
@@ -969,6 +996,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             .checked_mul(u64::try_from(size_of::<SignOff>()).ok()?)?
             .checked_add(skein_lib::len_u64(row.repair_tasks.len()).checked_mul(8)?)?
             .checked_add(u64::try_from(size_of::<ChangeRow>()).ok()?)?
+            .checked_add(change_way::owned_bytes(row.way_policy.as_deref())?)?
             .checked_add(skein_lib::len_u64(row.resolution_tasks.len()).checked_mul(8)?)?
             .checked_add(match &row.ending {
                 Some(Ending::Failed { line }) => bytes(line),
@@ -1088,6 +1116,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             .checked_add(change_state_bytes(&row.change.state, 0)?),
         Stored::ChangeCold(row) => u64::try_from(size_of::<ChangeCold>())
             .ok()?
+            .checked_add(change_way::owned_bytes(row.way_policy.as_deref())?)?
             .checked_add(match &row.source {
                 Some(source) => bytes(&source.branch),
                 None => 0,

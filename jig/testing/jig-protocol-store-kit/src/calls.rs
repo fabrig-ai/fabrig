@@ -15,6 +15,7 @@ pub fn call(part: core::CallPart) -> core::CoreRecord {
 #[must_use]
 pub fn problem() -> tasks::Problem {
     tasks::Problem {
+        recipe: None,
         task: Some(1),
         why: tasks::Refusal::LiveDelegates,
         blocked_by: Some(Box::new([2, 3])),

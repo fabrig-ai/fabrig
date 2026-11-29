@@ -327,6 +327,7 @@ fn finished_chat() -> (Core, Limits, Box<[Record]>) {
         &mut core,
         &limits,
         tasks::Event::Claim {
+            sources: None,
             fresh: None,
             session_end: None,
             offered: jig_domain_tasks::Reasons::ALL,
@@ -1089,114 +1090,80 @@ fn original_stored_ancestry_fits_at_depth_and_one_under_refuses_the_whole_page()
     assert_eq!(core.tasks.task(1).unwrap().requester, tasks::Party::Person(1));
 }
 
-// Inline names grow ModelEffort from 3 to 37 bytes and grow the complete
-// choice carrier by 64 bytes (first and later main, including alignment).
-const MODEL_EFFORT_BYTES: u64 = 37;
-const MODEL_EFFORT_GROWTH: u64 = MODEL_EFFORT_BYTES - 3;
-const CHOICE_CARRIER_GROWTH: u64 = 64;
+// A stored template reserves its own record, name and shown text, not a task
+// creation envelope. Reserve for the larger of the two contract payloads:
+// verdict rows with their fields and names, or approval bytes and hold segments.
+// The first and later model lists and the resource symbols are separate heaps.
+#[expect(clippy::arithmetic_side_effects, reason = "the expectation sums small fixed fixture limits")]
+fn template_list_bytes(limits: &Limits) -> u64 {
+    let fields_per_verdict = tasks::VERDICT_FIELDS.min(limits.tasks.result_bytes);
+    let verdicts = List::<tasks::Verdict>::price(limits.tasks.contract_choices).unwrap()
+        + u64::from(limits.tasks.contract_choices)
+            * (List::<tasks::FieldRule>::price(fields_per_verdict).unwrap() + u64::from(limits.tasks.result_bytes));
+    let approval = u64::from(limits.tasks.result_bytes + limits.tasks.hold_bytes)
+        + List::<Box<[u8]>>::price(limits.tasks.hold_segments).unwrap();
+    let heap_per_template = verdicts.max(approval)
+        + 2 * List::<tasks::ModelEffort>::price(tasks::MODELS).unwrap()
+        + List::<people::Symbol>::price(limits.tasks.holdings).unwrap()
+        + u64::from(people::settings::NAME_BYTES + limits.documents.text_bytes);
+    List::<Template>::price(limits.templates).unwrap() + u64::from(limits.templates) * heap_per_template
+}
 
-fn settings_document_bytes(limits: &Limits) -> u64 {
-    const VALUE_SETS: u64 = 2;
-    // Both the catalogue row and the charter's inline model carry a 16-byte
-    // speeds slice and a 16-byte optional box for the default speed name.
-    const MODEL_SPEED_FIELDS: u64 = 2 * 16;
-    // A speed has a 72-byte carrier (including its prices), a 32-byte name,
-    // and up to two aliases, each a 16-byte box owning up to 32 bytes.
-    const SPEED_NAME_BYTES: u64 = 32;
-    const SPEED_BYTES: u64 = 72 + SPEED_NAME_BYTES + 2 * (16 + SPEED_NAME_BYTES);
-    // The largest route is direct: four speeds and a separately owned default
-    // speed name, with no program bytes (domain/engine/settings-catalogue.md 1).
-    const DIRECT_ROUTE_BYTES: u64 = 4 * SPEED_BYTES + SPEED_NAME_BYTES;
-    // Each set holds 64 catalogue rows. In addition to the speed fields and
-    // route, each row prices 192 bytes of carrier, two names, a description,
-    // efforts and the default effort.
-    const CATALOGUE_ROWS: u64 = 64;
-    const CATALOGUE_ROW_BYTES: u64 =
-        192 + MODEL_SPEED_FIELDS + 2 * 4096 + 512 + 16 * (32 + 16) + 32 + DIRECT_ROUTE_BYTES;
+#[expect(clippy::arithmetic_side_effects, reason = "the expectation sums small fixed fixture limits")]
+fn settings_document_bytes(limits: &Limits, template_list: u64) -> u64 {
+    // Each of the 64 catalogue rows holds two names, a description, effort
+    // names with a default, and the largest route: four direct speeds and the
+    // default speed name. A speed holds its prices, name and two aliases.
+    const SPEED_BYTES: u64 = 72 + 32 + 2 * (16 + 32);
+    const CATALOGUE_ROW_BYTES: u64 = 192 + 2 * 16 + 2 * 4096 + 512 + 16 * (32 + 16) + 32 + 4 * SPEED_BYTES + 32;
 
-    // A settings inventory document is priced beside every document (domain/engine/settings-store.md 1).
-    // Four pending inventory heads add 96 bytes; the two value sets and
-    // bounded review/item-head carriers add 115,248 bytes at this fixture.
-    // Four older held revision heads, each with its holder count, add 288 bytes.
-    // Sixteen retained specification lines carry eight aligned bytes for asks.
-    // Two value sets each price charter wake policies and two documents.
-    // Templates retain resource slices and specification lines retain job specs.
-    // Application settings enlarge SettingLine by 8 bytes for each of the 11
-    // defaults and 11 changes, ReviewItem by 24 bytes for 128 items (Setting
-    // and its two optional Values), and RevisionItemHead by 8 bytes for 128 heads.
-    // Optional application states add 40 bytes per inventory and review row;
-    // each of the 128 review rows also prices 255 charter numbers at four bytes.
-    // The settings review carries a 16-byte optional proposal key.
-    // Each of its two value sets also carries one project's whole policy:
-    // 8,192 owned bytes and the 208-byte ConfiguredPolicy carrier.
-    // The two value sets each carry eight bytes for RunPolicy.tools.
-    // Each set also carries a 16-byte parts slice and eight templates, each with
-    // 24-byte later choices in both its Template and New carriers.
-    // Two limit override lists and their inventory lines occupy 2 * (256 * (40 + 64 + 120) + 88) bytes.
-    // The closer adds 2 * 8 * (16 + 8) bytes to the Template and New carriers.
-    // The inventory shares one model range. The fixed subtotal leaves the
-    // charters' run bytes and their inline speed fields to the count below.
-    // The inventory retains 64 names each for charters, templates and policies.
-    // 88 inventory rows not priced separately gain a 16-byte name carrier, as
-    // do one charter, eight templates and two policies in each review set.
-    const NAMED_SETTINGS_BYTES: u64 = 3 * 64 * 32 + (88 + VALUE_SETS * (1 + 8 + 2)) * 16;
-    const OTHER: u64 = 119_504
-        + 4 * 72
-        + 16 * 8
-        + 2 * 8 * 16
-        + 16 * 8
-        + 2 * 56
-        + 2 * 2 * 440
-        + 2 * 8
-        + 2 * 11 * 8
-        + 128 * 24
-        + 128 * 8
-        + 2 * 11 * 40
-        + 128 * 40
-        + 128 * 255 * 4
-        + 16
-        + 2 * (8192 + 208)
-        + 2 * 8
-        + VALUE_SETS * CATALOGUE_ROWS * CATALOGUE_ROW_BYTES
-        + CATALOGUE_ROWS * 88
-        + 2 * (16 + 8 * (24 + 24))
-        + 2 * 8 * (16 + 8)
-        // Each Template and New grows inline; the New bound prices both
-        // sub-agent arrays, one larger than before and one newly counted.
-        + 2 * 8 * (2 * CHOICE_CARRIER_GROWTH + 64 * (MODEL_EFFORT_GROWTH + MODEL_EFFORT_BYTES))
-        + 2 * (256 * (40 + 64 + 120) + 88)
-        + NAMED_SETTINGS_BYTES;
-    // Each set's one charter reserves the fixture's run bytes and includes
-    // the speed fields in its inline model.
-    let charter = u64::from(limits.run_bytes).checked_add(MODEL_SPEED_FIELDS).unwrap();
-    let charters = VALUE_SETS.checked_mul(u64::from(limits.tasks.charters)).unwrap().checked_mul(charter).unwrap();
-    let worker = u64::try_from(size_of::<SettingLine>())
-        .unwrap()
-        .checked_add(u64::try_from(size_of::<crate::settings::WorkerSetting>()).unwrap())
-        .unwrap()
-        .checked_add(u64::from(limits.fleet.worker_name_bytes))
-        .unwrap();
-    u64::from(limits.fleet.configured_workers)
-        .checked_mul(2)
-        .unwrap()
-        .checked_mul(worker)
-        .unwrap()
-        .checked_add(charters)
-        .unwrap()
-        .checked_add(OTHER)
-        .unwrap()
+    // The inventory has 88 built-in lines: 64 catalogue rows plus one default
+    // and one change for each of 12 other settings. It also reserves both
+    // provider and worker ranges; the fixture has no application kinds.
+    // Inventory names and shown text are separate from the review's values.
+    let inventory_rows = 88 + 2 * (crate::settings::PROVIDERS + limits.fleet.configured_workers);
+    let inventory = List::<SettingLine>::price(inventory_rows).unwrap()
+        + 3 * 64 * 32
+        + 2 * u64::from(limits.templates) * u64::from(limits.documents.text_bytes)
+        + List::<HeldRevision>::price(5).unwrap()
+        + List::<SettingsProposal>::price(4).unwrap()
+        + u64::try_from(size_of::<crate::documents::Settings>()).unwrap();
+
+    // Each review set holds one charter with two documents. A document keeps
+    // a 256-byte path, an 80-byte heading and one 32-byte authority segment.
+    let charter = List::<Charter>::price(1).unwrap()
+        + u64::from(limits.run_bytes)
+        + 2 * (List::<crate::settings::Document>::price(1).unwrap() + 256 + 80 + 16 + 32);
+    let policies = 2 * (limits.policy_bytes + List::<ConfiguredPolicy>::price(1).unwrap());
+    let overrides = List::<crate::settings::Override>::price(256).unwrap() + 256 * (64 + 120);
+    // The rules' grant, note resource and requirement each hold a pattern
+    // with one boxed 32-byte segment and a separately owned 32-byte last part.
+    let rules = List::<authority::Rules>::price(1).unwrap()
+        + List::<authority::Grant>::price(1).unwrap()
+        + List::<authority::ResourceScope>::price(1).unwrap()
+        + List::<authority::Requirement>::price(1).unwrap()
+        + List::<authority::Executor>::price(2).unwrap()
+        + 3 * (16 + 32 + 32);
+    let workers = List::<crate::settings::WorkerSetting>::price(limits.fleet.configured_workers).unwrap()
+        + u64::from(limits.fleet.configured_workers) * u64::from(limits.fleet.worker_name_bytes);
+    let set = charter
+        + policies
+        + overrides
+        + rules
+        + 64 * CATALOGUE_ROW_BYTES
+        + workers
+        + template_list
+        + crate::settings::providers::set_bound().unwrap();
+    let review = 2 * set
+        + List::<ReviewItem>::price(128).unwrap()
+        + 128 * List::<u32>::price(255).unwrap()
+        + List::<crate::reads::RevisionItemHead>::price(128).unwrap()
+        + u64::try_from(size_of::<SettingsReview>()).unwrap();
+    inventory + review
 }
 
 #[test]
 fn inbox_context_memory_prices_every_reserved_container_and_complete_document_envelope() {
-    // Each template envelope carries the resource slice: 32 document lines,
-    // eight templates per line, and sixteen bytes per slice carrier. Each
-    // template also carries its 24-byte optional later choice.
-    // The closer adds sixteen bytes to each template carrier.
-    // Each template name adds a 16-byte carrier and up to 32 bytes of text.
-    const TEMPLATE_ENVELOPES: u64 =
-        989_184 + 32 * 8 * (16 + 24 + 16 + 16 + 32 + CHOICE_CARRIER_GROWTH + 64 * MODEL_EFFORT_GROWTH);
-
     let (mut core, limits) = fixture();
     waiting(
         &mut core,
@@ -1223,6 +1190,7 @@ fn inbox_context_memory_prices_every_reserved_container_and_complete_document_en
         + u64::from(tasks::MODELS) * List::<u32>::price(limits.accounts.accounts).unwrap();
     let previews = List::<(u32, tasks::LlmChoice)>::price(limits.templates).unwrap()
         + u64::from(limits.templates) * List::<tasks::ModelEffort>::price(tasks::MODELS).unwrap();
+    let template_list = template_list_bytes(&limits);
     assert_eq!(
         document_with_context_bound(&limits, &core.kinds),
         Some(
@@ -1231,11 +1199,8 @@ fn inbox_context_memory_prices_every_reserved_container_and_complete_document_en
                 + u64::from(limits.tasks.inbox_messages) * u64::from(UNREAD_HEAD_BYTES)
                 + delegates
                 + bound
-                + TEMPLATE_ENVELOPES
-                + u64::from(limits.documents.lines) * (offer + previews)
-                + settings_document_bytes(&limits)
-                + 2 * crate::settings::providers::set_bound().unwrap()
-                + 2 * u64::from(crate::settings::PROVIDERS) * u64::try_from(size_of::<SettingLine>()).unwrap()
+                + u64::from(limits.documents.lines) * (template_list + offer + previews)
+                + settings_document_bytes(&limits, template_list)
                 + List::<WorkerState>::price(limits.fleet.configured_workers).unwrap()
                 + u64::from(limits.fleet.configured_workers) * u64::from(limits.fleet.worker_name_bytes)
                 + u64::from(limits.people.words)

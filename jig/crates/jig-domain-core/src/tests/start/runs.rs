@@ -1,7 +1,7 @@
 //! Adoption fits and opening use the same state (domain/engine/restart.md, domain/engine/fleet.md).
 use crate::tests::new_core;
 use crate::{
-    CoreRecord, Event, RunProof, fleet, people,
+    CoreRecord, Event, PendingClaim, RunProof, fleet, people,
     start::{Continuation, LiveSet},
     tests::start::{
         Action, Core, Env, Failure, Key, Phase, Queue, Request, SweepInput, Time, Wall, config, step_phase, tasks,

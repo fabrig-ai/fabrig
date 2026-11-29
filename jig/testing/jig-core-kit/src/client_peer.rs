@@ -114,7 +114,8 @@ impl ClientPeer {
             | root::Delivery::LostRead { .. }
             | root::Delivery::Store(_)
             | root::Delivery::Connector(..)
-            | root::Delivery::Start(_)
+            | root::Delivery::Resume(_)
+            | root::Delivery::ConnectorLoad { .. }
             | root::Delivery::Procedure { .. } => false,
         }
     }
@@ -145,6 +146,8 @@ impl ClientPeer {
             | core::Now::DropAssignment { .. }
             | core::Now::BriefFailed { .. }
             | core::Now::PartBusy { .. }
+            | core::Now::RecipesMoved { .. }
+            | core::Now::ProjectChartersRefused { .. }
             | core::Now::RestoreRefused => false,
         }
     }

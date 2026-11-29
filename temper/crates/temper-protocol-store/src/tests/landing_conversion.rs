@@ -159,6 +159,7 @@ fn ready() -> State {
 }
 fn judgement(landing: u64, round: u16) -> Judgement {
     Judgement {
+        rule_paths: None,
         landing,
         round,
         pull: 1,

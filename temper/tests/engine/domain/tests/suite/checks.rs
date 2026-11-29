@@ -97,7 +97,10 @@ fn a_refused_store_rehearsal_reports_its_finding_without_an_opening() {
         image.applied,
     )
     .expect_err("the rehearsal refuses the half change");
-    assert!(finding.contains("start refused at Link: ForgeRow(ChangeCold(51))"), "{finding}");
+    assert!(
+        finding.contains("start refused at RestoreConnector { connector: 0 }: ForgeRow(ChangeCold(51))"),
+        "{finding}"
+    );
 }
 
 #[test]

@@ -21,6 +21,7 @@ pub(crate) fn refusal(value: p::Refusal, limits: &w::Limits) -> Result<w::Refusa
         // Only settings admission emits Full; a forge application carries no settings value.
         | p::Refusal::Full { .. }
         | p::Refusal::Judged { .. }
+        | p::Refusal::Recipe { .. }
         // Only an owner's RemoveProject emits LiveTasks; forge requests never carry that ask.
         | p::Refusal::LiveTasks { .. }
         // Only finishing an account sign-in emits SignInRedirect.

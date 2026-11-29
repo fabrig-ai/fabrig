@@ -2102,3 +2102,5 @@ fn fixed_value(name: &str) -> &'static [u8] {
     }
     panic!("missing fixed-rule value: {name}")
 }
+
+mod work;

@@ -17,7 +17,7 @@ the forge's, judged in the change's decision:
 | Kind | Scope | Numbers | Value |
 |---|---|---|---|
 | 4, a project's landing | each project | 1 | the members below |
-| 5, a project's gates | each project | 1 | `repositories`, each one of the project's repositories at most once: the repository (its forge and id); `gates`, its test gates, each a name, the workflow's file, its ignored paths, whether it blocks, and whether it reads the base (`base`, no when absent), and its `report`, if any: an artifact, its format and its fuzzy tests' name prefix (`landing-proof.md`, 2.3; `landing-search-by-test.md`, 2), each proving the trains into its main (`landing-proof.md`, 2.1); `tiers`, each a name, the workflow's file, its ignored paths, the artifact and its format, the branch it follows (`after-landing-runs.md`, section 1), its span and its description |
+| 5, a project's gates | each project | 1 | `repositories`, each one of the project's repositories at most once: the repository (its forge and id); `gates`, its test gates, each a name, the workflow's file, its ignored paths, whether it blocks, and whether it reads the base (`base`, no when absent), and its `report`, if any: an artifact and its format, and, each optional, a test name prefix (`fuzzy`) and the labels of the tests it matches and of the rest (`matched`, `rest`) (`landing-proof.md`, 2.3; `landing-search-by-test.md`, 2, *Its labels*), each proving the trains into its main (`landing-proof.md`, 2.1); `tiers`, each a name, the workflow's file, its ignored paths, the artifact and its format, the branch it follows (`after-landing-runs.md`, section 1), its span and its description |
 
 Kind 5 was a repository's gates, numbered by the repository's adoption
 packed in 32 bits beside its forge's number. A repository's id is the
@@ -34,7 +34,7 @@ Kind 4's members, each with its default and the section it serves:
 | `combine`: how a train combines its members (`landing-prepare.md`, 1.2), `merge` or `squash`, `main` for the trains into a repository's main and `other` for those into any other branch | `merge`; `squash` | `landing-prepare.md`, 1.2, and `landing-turn.md`, 1 |
 | `prepare`, `key`: paths in the home, or none; `home_revision`; `prepare_timeout` | temper's own prepare and key | `landing-prepare.md`, 1.3, `landing-proof.md`, 1.1 |
 | `merge_job`: a path in each repository it merges that holds no `.temper/hooks/`, or none; a repository with one runs its `merge` hook and ignores it (`../protocol/hooks.md`, 5) | none: a conflict goes to a resolution at once | `forge/change/repairs.md` and `forge/updates.md`, 1 |
-| `close_job`: a path in each repository a goal's branch is in that holds no `.temper/hooks/`, or none, as `merge_job`; `landing_attempts`, 1 to 255 | none; 3 | `forge/branches.md`, 2 |
+| `close_job`: a path in each repository a goal's branch is in that holds no `.temper/hooks/`, or none, as `merge_job`; `landing_attempts`, 1 to 255 | none; 3 | `forge/branches-closer.md`, 1 |
 | `check_timeout`: the delivery checks' wall bound in a run delegated for one of the project's changes, or none | none: the agent's own | `../protocol/configuration/engine.md`, `landing` |
 | `hook_timeout_max_seconds`: the ceiling on any of the project's hooks' time, whole seconds from 1 to 86,400, and its merge and close jobs' deadline | 3,600 | `../protocol/hooks.md`, 2.3 |
 | `flakes`: whether the project's checks can flake, `none` or `rerun N`, N from 0 to the deployment's `checkout.rerun_processes` | `rerun` at that figure | `forge/judgement.md`, 4 |
@@ -46,6 +46,7 @@ Kind 4's members, each with its default and the section it serves:
 | `findings`: on or off; `triager` and `chooser`, a task or a role; `tester_charter`; `areas`, each a repository and an area | off; the person's chat; the chat; none | `findings.md`, 2, 6, 8 |
 | `repairs`: `repair_goals`, `repair_attempts`, `repair_deadline` and `goal`, the repair goal's shape; refused without `wait: landed` | none; when set 2, 2, 24 hours, `goal` required | `red-repairs.md`, section 7 |
 | `questions_on_forge` | off | `forge/issues.md`, 1 |
+| `temper_dir_sign_off`: whether a change into a landing branch touching temper's method in `.temper/` also waits for one owner's approval on the forge; on is refused where no owner can sign | off | `forge/temper-dir.md`, 5 |
 
 - **What is built:** kind 4's `by`, `batch`, `combine`, `merge_job`,
   `close_job`, `landing_attempts`, `check_timeout`,

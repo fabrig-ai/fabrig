@@ -19,7 +19,7 @@ mod role;
 pub(crate) mod specification;
 pub(crate) mod talk;
 mod worker;
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FileEnd {
     Keep,
     Remove,
@@ -27,6 +27,17 @@ pub enum FileEnd {
     Service {
         party: u64,
     },
+    /// The terminal host creates a local file, or reports why it could not.
+    WriteNew {
+        file: Box<FileCopy>,
+    },
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileCopy {
+    pub name: Box<[u8]>,
+    pub into: Option<Box<[u8]>>,
+    pub bytes: Box<[u8]>,
+    pub json: bool,
 }
 #[derive(Debug)]
 pub struct Printed {
@@ -68,6 +79,7 @@ pub enum Out {
     Ready,
     Record { number: u32, record: skein_lib::Secret },
     Kept { line: Box<[u8]> },
+    WaitingForWays { call_number: u32, until: skein_lib::Time, line: Box<[u8]> },
     Progress { line: Box<[u8]> },
     Printed { number: u32, printed: Printed },
     DraftAmendment { called: Box<Called>, task: Box<jig_client::contract::Task> },
@@ -201,6 +213,7 @@ fn run(runner: &mut Runner, client: &Client, env: &Env<crate::jig::Limits>, call
         | rows::PROPOSAL_AT
         | rows::TASK_TEXT_AT
         | rows::TASK_NOTES_AT
+        | rows::TASK_RUNS_AT
         | rows::MILESTONE_LIST_AT
         | rows::MILESTONE_SHOW_AT
         | rows::ROLE_LIST_AT
@@ -243,6 +256,9 @@ fn run(runner: &mut Runner, client: &Client, env: &Env<crate::jig::Limits>, call
             acts::start(runner, client, env, called, out);
         }
         rows::TREE_AT => reads::start(runner, client, env, called, out),
+        _ if runner.parts.expect("host vocabulary").file_setting(&called.call).is_some() => {
+            reads::start(runner, client, env, called, out);
+        }
         _ => {
             let printed = render::failure(b"call not supported", called.json, 1);
             finish(called, printed, out);

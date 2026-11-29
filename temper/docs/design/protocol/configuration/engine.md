@@ -82,8 +82,10 @@ field. The landing rules were settings already, temper's kinds 1 and 2
   and its key holds the base's tree (`../../domain/landing-proof.md`, 1.1 and
   2.1). A gate's `report`, none when absent, names the artifact its
   failed run uploads and its format, read as a tier's, and `fuzzy`, when
-  present, the name prefix of its fuzzy tests, all others focused: the
-  failed tests a landing's repair names (`../../domain/landing-proof.md`, 2.3;
+  present, a test name prefix, which the member gives no labels (kind
+  5's `matched` and `rest`, `../../domain/landing-search-by-test.md`, 2,
+  *Its labels*): the failed tests a landing's repair names
+  (`../../domain/landing-proof.md`, 2.3;
   `../../domain/forge/change/repairs.md`, *A landing's repair*). Its
   artifact is bounded as a tier's (below), its `fuzzy` 1 to 64 bytes
   (2026-11-15). A tier's `branch` is the
@@ -174,7 +176,7 @@ field. The landing rules were settings already, temper's kinds 1 and 2
   `close_job`, a relative path of at most 4,096 bytes, without `..`, in
   each repository a goal's branch of the project is in, none when
   absent: the project's close command (`../tooling.md`, 4.2), and with it
-  the close step of each goal's closer (`../../domain/forge/branches.md`, 2),
+  the close step of each goal's closer (`../../domain/forge/branches-closer.md`, 1),
   where the job's checkout of the goal's branch's tip holds no
   `.temper/hooks/`, as `merge_job` (`../hooks.md`, 4.3 and 5). It
   is read as `merge_job` is, its errors named at
@@ -185,7 +187,7 @@ field. The landing rules were settings already, temper's kinds 1 and 2
   goal closer's changes for one step, its close step's or its land
   step's, may end cancelled or failed, each made again with no one's
   judgement, before the closer asks its goal
-  (`../../domain/forge/branches.md`, 2). A project with no landing
+  (`../../domain/forge/branches-closer.md`, 1). A project with no landing
   entry has 3. One past its bounds, 0 among them, refuses the start at
   its member, `application.landing.projects[i].landing_attempts`.
 - **The turn's project settings,** beside `by`:

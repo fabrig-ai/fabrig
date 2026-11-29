@@ -35,9 +35,9 @@ ActKey: ceilings encoded=18 decoded=0; at_most(3) encoded=18 decoded=0
 ActMakeProject: ceilings encoded=80 decoded=64; at_most(3) encoded=19 decoded=3
 ActRemoveAccount: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 ActRemoveProject: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
-Action: ceilings encoded=27044997 decoded=27063936; at_most(3) encoded=965 decoded=2205
+Action: ceilings encoded=27045589 decoded=27064768; at_most(3) encoded=1013 decoded=2343
 ActionAmend: ceilings encoded=2716936 decoded=2718784; at_most(3) encoded=299 decoded=195
-ActionBatch: ceilings encoded=27044996 decoded=27063936; at_most(3) encoded=964 decoded=2205
+ActionBatch: ceilings encoded=27045588 decoded=27064768; at_most(3) encoded=1012 decoded=2343
 ActionSettings: ceilings encoded=36 decoded=0; at_most(3) encoded=36 decoded=0
 AddressChange: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 Adoption: ceilings encoded=811019 decoded=811008; at_most(3) encoded=17 decoded=6
@@ -45,7 +45,7 @@ Again: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Amendment: ceilings encoded=2716920 decoded=2718784; at_most(3) encoded=283 decoded=195
 ApplicationScope: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 ApplicationSetting: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
-Ask: ceilings encoded=2782152713 decoded=2784567296; at_most(3) encoded=977 decoded=2208
+Ask: ceilings encoded=2782152713 decoded=2784567296; at_most(3) encoded=1025 decoded=2346
 AskAccountChange: ceilings encoded=155 decoded=256; at_most(3) encoded=38 decoded=48
 AskAccountSignIn: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 AskAccountSignOut: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
@@ -59,10 +59,10 @@ AskChangePolicy: ceilings encoded=1216588 decoded=1216512; at_most(3) encoded=11
 AskChangeSettings: ceilings encoded=552 decoded=512; at_most(3) encoded=52 decoded=12
 AskCompound: ceilings encoded=2782152712 decoded=2784567296; at_most(3) encoded=935 decoded=2145
 AskConclude: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
-AskCreate: ceilings encoded=27045000 decoded=27063936; at_most(3) encoded=968 decoded=2205
+AskCreate: ceilings encoded=27045592 decoded=27064768; at_most(3) encoded=1016 decoded=2343
 AskDecideEscalation: ceilings encoded=8217 decoded=8192; at_most(3) encoded=28 decoded=3
 AskDecideProposal: ceilings encoded=8220 decoded=8192; at_most(3) encoded=31 decoded=3
-AskDelegate: ceilings encoded=27045008 decoded=27063936; at_most(3) encoded=976 decoded=2205
+AskDelegate: ceilings encoded=27045600 decoded=27064768; at_most(3) encoded=1024 decoded=2343
 AskEditNote: ceilings encoded=1216553 decoded=1216512; at_most(3) encoded=56 decoded=15
 AskHandBackPerson: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 AskLift: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
@@ -73,7 +73,7 @@ AskMeasure: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
 AskMove: ceilings encoded=8208 decoded=8192; at_most(3) encoded=19 decoded=3
 AskMoveToNewest: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AskPauseWorker: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
-AskPropose: ceilings encoded=27053197 decoded=27072128; at_most(3) encoded=976 decoded=2208
+AskPropose: ceilings encoded=27053789 decoded=27072960; at_most(3) encoded=1024 decoded=2346
 AskRelease: ceilings encoded=22 decoded=0; at_most(3) encoded=22 decoded=0
 AskRemoveProject: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
 AskRename: ceilings encoded=72 decoded=64; at_most(3) encoded=11 decoded=3
@@ -92,6 +92,9 @@ BudgetAsAllowed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 CeilingDimension: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 CeilingHolder: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 CeilingRole: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
+CharterComposed: ceilings encoded=72 decoded=64; at_most(3) encoded=14 decoded=6
+CharterProject: ceilings encoded=36 decoded=32; at_most(3) encoded=7 decoded=3
+CharterRef: ceilings encoded=73 decoded=64; at_most(3) encoded=15 decoded=6
 Closer: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 Contract: ceilings encoded=405509 decoded=405504; at_most(3) encoded=9 decoded=3
 ContractChange: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
@@ -164,7 +167,7 @@ LoginExitKilled: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Malformed: ceilings encoded=34 decoded=0; at_most(3) encoded=34 decoded=0
 MalformedName: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 MalformedSettings: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
-Member: ceilings encoded=3380624 decoded=3382464; at_most(3) encoded=320 decoded=207
+Member: ceilings encoded=3380698 decoded=3382528; at_most(3) encoded=336 decoded=213
 ModelEffort: ceilings encoded=40 decoded=32; at_most(3) encoded=11 decoded=3
 ModelName: ceilings encoded=4100 decoded=4096; at_most(3) encoded=7 decoded=3
 ModelSet: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
@@ -293,6 +296,7 @@ RefusalLlm: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 RefusalMoved: ceilings encoded=19 decoded=0; at_most(3) encoded=19 decoded=0
 RefusalNotWellFormed: ceilings encoded=38 decoded=0; at_most(3) encoded=38 decoded=0
 RefusalQuestionAnswered: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
+RefusalRecipe: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 RefusalRole: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 RefusalSignInRedirect: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 RefusalStale: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
@@ -307,7 +311,7 @@ ResultsWake: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Retention: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Role: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 RolePolicy: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-Row: ceilings encoded=2782940086 decoded=2785357824; at_most(3) encoded=1093 decoded=2346
+Row: ceilings encoded=2782940086 decoded=2785357824; at_most(3) encoded=1141 decoded=2484
 Running: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ScopeProject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Seen: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
@@ -324,7 +328,7 @@ SettingRule: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 SignInRedirectWhy: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Spec: ceilings encoded=946189 decoded=946176; at_most(3) encoded=22 decoded=9
 StoredActed: ceilings encoded=1335984 decoded=1338368; at_most(3) encoded=124 decoded=87
-StoredAnswer: ceilings encoded=2782940083 decoded=2785357824; at_most(3) encoded=1090 decoded=2346
+StoredAnswer: ceilings encoded=2782940083 decoded=2785357824; at_most(3) encoded=1138 decoded=2484
 StoredDeleted: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 StoredDeletion: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
 StoredPerson: ceilings encoded=24598 decoded=24576; at_most(3) encoded=31 decoded=9
@@ -349,11 +353,11 @@ TemplateExecutorCharter: ceilings encoded=4 decoded=0; at_most(3) encoded=4 deco
 TemplateOverride: ceilings encoded=36 decoded=0; at_most(3) encoded=36 decoded=0
 Tracking: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 TrackingTracked: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-Value: ceilings encoded=2782940084 decoded=2785357824; at_most(3) encoded=1091 decoded=2346
+Value: ceilings encoded=2782940084 decoded=2785357824; at_most(3) encoded=1139 decoded=2484
 Verdict: ceilings encoded=405520 decoded=405504; at_most(3) encoded=19 decoded=3
 WakePolicy: ceilings encoded=43 decoded=0; at_most(3) encoded=43 decoded=0
 WakeRule: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
 WakeRuleBatch: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 WakeRulePaced: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 WorkerPauseMode: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-family: ceilings encoded=2782940086 decoded=2785357824; at_most(3) encoded=1093 decoded=2346
+family: ceilings encoded=2782940086 decoded=2785357824; at_most(3) encoded=1141 decoded=2484

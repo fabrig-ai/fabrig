@@ -455,6 +455,7 @@ fn partially_recorded_landing() -> (World, Trains, api::Commit, change::State) {
     let ready = second.change.state.clone();
     let change::State::Ready { head, ready_since } = ready else { panic!("member was ready") };
     let target = change::Judgement {
+        rule_paths: None,
         landing: LANDING,
         round,
         pull: waiting.pull,

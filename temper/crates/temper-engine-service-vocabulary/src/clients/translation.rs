@@ -64,10 +64,10 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         core::Event::Unwatch { watcher } => root::PartyInput::Unwatch { watcher },
         core::Event::Delivered { watcher } => root::PartyInput::Delivered { watcher },
         core::Event::StreamDelivered { watcher } => root::PartyInput::StreamDelivered { watcher },
-        core::Event::SettingsCommit { .. }
+        core::Event::MoveRecipes { .. }
+        | core::Event::ProjectCharters(_)
+        | core::Event::SettingsCommit { .. }
         | core::Event::SubscribeTopic { .. }
-        | core::Event::Fill { .. }
-        | core::Event::Census(..)
         | core::Event::Settling
         | core::Event::Stopping
         | core::Event::Waits { .. }
@@ -82,6 +82,7 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::RunCall { .. }
         | core::Event::RunInput { .. }
         | core::Event::RunText { .. }
+        | core::Event::RunGuides { .. }
         | core::Event::Tasks(..)
         | core::Event::StartRecurring { .. }
         | core::Event::ConnectorRepair { .. }
@@ -191,6 +192,7 @@ fn delivered(delivery: root::Delivery) -> Option<kit::Event> {
         | root::Delivery::MoveStanding { .. }
         | root::Delivery::FindingsOwned { .. }
         | root::Delivery::ForgeCommitted { .. }
+        | root::Delivery::TakeForgeAdoption { .. }
         | root::Delivery::ForgeCall { .. }
         | root::Delivery::Bound { .. }
         | root::Delivery::Procedure { .. }
@@ -208,7 +210,7 @@ fn delivered(delivery: root::Delivery) -> Option<kit::Event> {
         | root::Delivery::Refuse { .. }
         | root::Delivery::PartBusy { .. }
         | root::Delivery::TurnBusy { .. }
-        | root::Delivery::Start(_)
+        | root::Delivery::Resume(_)
         | root::Delivery::Load { .. } => None,
     }
 }

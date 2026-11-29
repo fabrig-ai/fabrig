@@ -25,10 +25,12 @@ fn refused_task_documents_reject_truncated_or_unknown_nested_tags() {
     let mut reader = Reader::new(&bytes);
     assert_eq!(w::Task::decode(&limits, &mut reader), Ok(record));
     assert_eq!(reader.remaining(), 0);
-    // Empty dependency facts and unread lists each carry a four-byte count after the wait.
-    let offset = bytes.len() - wait_bytes.len() - 8;
-    assert_eq!(&bytes[offset..offset + wait_bytes.len()], wait_bytes);
-    assert_eq!(&bytes[offset + wait_bytes.len()..], [0; 8]);
+    // After the wait: two empty list counts, zero work, and two absent recipe options.
+    let tail = [0; 4 + 4 + 8 + 1 + 1];
+    let offset = bytes.len() - wait_bytes.len() - tail.len();
+    let wait_end = offset + wait_bytes.len();
+    assert_eq!(&bytes[offset..wait_end], wait_bytes);
+    assert_eq!(&bytes[wait_end..], tail);
     for end in offset..bytes.len() {
         assert_eq!(
             w::Task::decode(&limits, &mut Reader::new(&bytes[..end])).expect_err("truncated refusal").reason,

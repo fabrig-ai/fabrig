@@ -89,6 +89,10 @@ pub(crate) fn print(answer: w::Outcome, json: bool, limits: &crate::root::Limits
         | w::Outcome::Link(_)
         | w::Outcome::ConnectRefused(_)
         | w::Outcome::Page(_)
+        | w::Outcome::Started(_)
+        | w::Outcome::WorkRefused(_)
+        | w::Outcome::Unread
+        | w::Outcome::WorkMoved(_)
         | w::Outcome::Accepted(_) => return render::failure(b"checkpoint answer decoding failed", json, 1),
     };
     if printed.stdout.len().max(printed.stderr.len()) > usize::try_from(limits.tools.text).expect("text bound fits") {

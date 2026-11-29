@@ -756,18 +756,21 @@ impl Protocol {
                     let key = key(&record);
                     self.stored.insert(key, record).expect("world store capacity");
                 }
+                top::Request::SaveTemperRevision { row, .. } => {
+                    let record = top::Stored::DotTemperRevision(row);
+                    self.stored.insert(key(&record), record).expect("world store capacity");
+                }
                 top::Request::Erase { key } => {
                     self.stored.remove(&key).expect("erased row exists");
                 }
                 top::Request::Call { call, repository, op } => {
                     calls.push((call, repository, op)).expect("bounded calls");
                 }
-                top::Request::RestartDone { stage } => {
-                    restart = match stage {
-                        top::RestartStage::Restored => Some(top::Event::CatchUp),
-                        top::RestartStage::ReadAfresh | top::RestartStage::Settled => None,
-                    };
-                    self.seen.push(top::Request::RestartDone { stage }).expect("world output capacity");
+                restored @ top::Request::Up(jig_domain_contract::Up::Lifecycle(
+                    jig_domain_contract::lifecycle::Up::Done { stage: top::RestartStage::Restored },
+                )) => {
+                    restart = Some(top::Event::CatchUp);
+                    self.seen.push(restored).expect("world output capacity");
                 }
                 other @ (top::Request::Settled { .. }
                 | top::Request::LoadHistory { .. }
@@ -1017,6 +1020,7 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::Tier(row) => top::Key::Tier { repository: row.repository, tier: row.tier.clone() },
         top::Stored::PersonBrief(row) => top::Key::PersonBrief { party: row.party, project: row.project },
         top::Stored::ProjectFacts(row) => top::Key::ProjectFacts { project: row.project },
+        top::Stored::DotTemperRevision(row) => top::Key::DotTemperRevision { project: row.project },
         top::Stored::Device(row) => top::Key::Device { party: row.party, number: row.number },
         top::Stored::LandedDraft(row) => top::Key::LandedDraft { repository: row.repository, path: row.path.clone() },
         top::Stored::Away(row) => top::Key::Away { party: row.party, project: row.project },

@@ -3,6 +3,9 @@ use super::*;
 pub fn task(limits: &Limits) -> Task {
     let rows = chip_facts(limits, chip_phase_owner_fields());
     Task {
+        work: 0,
+        recipe: None,
+        recipes: None,
         concluded: None,
         talk: None,
         session: None,

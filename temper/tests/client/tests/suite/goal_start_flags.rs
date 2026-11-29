@@ -12,7 +12,7 @@ fn call(front: &mut Joint, root: &mut Root, number: u32, words: &[&[u8]]) -> tem
     accounts::event(front, root, Event::Call { number, call, json, value: None });
     let printed = root.agent().printed(number).expect("call answered");
     temper_client_tools::jig::runner::Printed {
-        file: printed.file,
+        file: printed.file.clone(),
         status: printed.status,
         stdout: printed.stdout.clone(),
         stderr: printed.stderr.clone(),
@@ -32,6 +32,9 @@ fn gathering(front: &mut Joint) -> u64 {
     authority.delegation.depth = 1;
     authority.delegation.tasks = 2;
     let gathering = people::Member {
+        charter: None,
+        recipe: None,
+        recipes: None,
         executor: people::TaskExecutor::Procedure {
             connector: jig_client::shapes::RECURRING,
             code: jig_client::shapes::GATHERING,

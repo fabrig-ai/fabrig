@@ -1,6 +1,6 @@
 //! Stock template goals close without an agent's judgement after their work lands
 //! (temper/docs/design/protocol/configuration/stock.md;
-//! temper/docs/design/domain/forge/branches.md, 2; jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+//! temper/docs/design/domain/forge/branches-closer.md, 1; jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
 use super::close_change::{CLOSE_COUNTS, CLOSE_FAILURE, finish_with, refusal_with};
 use super::goal_branch::{branch_tip, stock_defaults};
 use super::goal_closer::{
@@ -137,7 +137,13 @@ fn closer_world_with_merge(
     world
 }
 
-fn hello_goal_worker(world: &mut World, channel: Token, position: u32, run_spend: u64, jobs: Box<[JobBound]>) {
+pub(super) fn hello_goal_worker(
+    world: &mut World,
+    channel: Token,
+    position: u32,
+    run_spend: u64,
+    jobs: Box<[JobBound]>,
+) {
     let model = stock::box_model();
     let mut event = protocol::hello_at(channel, position, WORKER_SLOTS, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
@@ -166,6 +172,30 @@ fn start_goal(
     room: Option<u32>,
     landing: &[u8],
 ) -> (World, engine::Assignment, Box<[u8]>, people::Authority) {
+    let ask = stock_goal_ask(&mut world, template, WORDS);
+    let c::Ask::Create { project, tasks } = ask else { panic!("goal creation") };
+    let mut member = member(tasks.as_slice().first().expect("one goal"));
+    let full = member.authority.clone();
+    if let Some(spend) = spend {
+        member.budget = people::Budget::AsAllowed { cap: Some(spend) };
+    }
+    if let Some(tasks) = room {
+        member.authority.delegation.tasks = tasks;
+    }
+    if !branch {
+        member.symbols = Box::new([]);
+    }
+    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch: Box::new([member]) });
+    world.until(Until::Ready);
+    let branch = if template == 4 && branch {
+        format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice()
+    } else {
+        landing.into()
+    };
+    (world, goal, branch, full)
+}
+
+pub(super) fn stock_goal_ask(world: &mut World, template: u32, words: &[u8]) -> c::Ask {
     let model = stock::box_model();
     let jig_domain_core::reads::Answer::Document(document) = world.party_read(jig_domain_core::reads::Read::Frame)
     else {
@@ -212,7 +242,7 @@ fn start_goal(
         1,
         template,
         jig_client::shapes::GoalDraft {
-            words: c::Text::new(WORDS.into(), me.words_bytes).expect("goal words fit"),
+            words: c::Text::new(words.into(), me.words_bytes).expect("goal words fit"),
             executor: c::Executor::Agent { charter },
             budget: 95_920,
             deadline: None,
@@ -221,31 +251,11 @@ fn start_goal(
         },
         c::Text::new(Box::new([]), me.words_bytes).expect("empty reason fits"),
     );
-    let jig_client::shapes::Judged::Create(c::Ask::Create { project, tasks }) = judged else {
-        panic!("goal offered: {judged:?}")
-    };
-    let mut member = member(tasks.as_slice().first().expect("one goal"));
-    let full = member.authority.clone();
-    if let Some(spend) = spend {
-        member.budget = people::Budget::AsAllowed { cap: Some(spend) };
-    }
-    if let Some(tasks) = room {
-        member.authority.delegation.tasks = tasks;
-    }
-    if !branch {
-        member.symbols = Box::new([]);
-    }
-    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch: Box::new([member]) });
-    world.until(Until::Ready);
-    let branch = if template == 4 && branch {
-        format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice()
-    } else {
-        landing.into()
-    };
-    (world, goal, branch, full)
+    let jig_client::shapes::Judged::Create(ask) = judged else { panic!("goal offered: {judged:?}") };
+    ask
 }
 
-fn goal_world(template: u32) -> (World, engine::Assignment, Box<[u8]>) {
+pub(crate) fn goal_world(template: u32) -> (World, engine::Assignment, Box<[u8]>) {
     goal_world_in(template, true)
 }
 
@@ -552,7 +562,7 @@ fn finish_catch_up(world: &mut World, task: u64, job: &host::JobAssignment, bran
     assert!(matches!(row(world, task).change.state, change::State::Landed { .. }));
 }
 
-/// temper/docs/design/domain/forge/branches.md, 2: the closer catches up once for the same request.
+/// temper/docs/design/domain/forge/branches-closer.md, 1: the closer catches up once for the same request.
 #[test]
 fn an_outdated_close_catches_up_from_main_and_closes_again() {
     let OutdatedStory { mut world, goal, branch, work, closer, close, main } = outdated_close_world(SINGLE_ATTEMPT);
@@ -600,7 +610,7 @@ fn assert_closer_hold(
     assert_hold_words(world, closer, words);
 }
 
-/// temper/docs/design/domain/forge/branches.md, 2: close again, but never catch up the same request again.
+/// temper/docs/design/domain/forge/branches-closer.md, 1: close again, but never catch up the same request again.
 #[test]
 fn a_close_outdated_again_after_its_catch_up_holds_naming_both() {
     use temper_engine_domain_forge_closer::Step;
@@ -631,7 +641,7 @@ fn a_close_outdated_again_after_its_catch_up_holds_naming_both() {
     world.close();
 }
 
-/// temper/docs/design/domain/forge/branches.md, 2: a failed catch-up needs a release even below the attempt bound.
+/// temper/docs/design/domain/forge/branches-closer.md, 1: a failed catch-up needs a release even below the attempt bound.
 #[test]
 fn a_catch_up_that_ends_without_landing_holds_the_closer_naming_both() {
     use temper_engine_domain_forge_closer::Step;

@@ -153,6 +153,10 @@ fn delegate(world: &mut World, run: &engine::Assignment, words: &[u8], tracked: 
     authority.delegation.depth = u32::from(tracked);
     authority.budget.spend = if tracked { GOAL_BUDGET } else { CHILD_BUDGET };
     let member = engine::Delegate {
+        recipe: None,
+        recipes: None,
+        charter: None,
+        charter_scope: tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
         tracked: if tracked { Some(1) } else { None },
         label: 0,
@@ -321,9 +325,11 @@ const REQUEST: &[u8] =
 fn agreed_goal() -> (World, engine::Assignment) {
     let (mut world, chat) = configured_chat(false, &defaults(), REQUEST);
     assert_eq!(world.env.limits.forge.issue_policy.body_bytes, u32::try_from(BODY_BYTES).expect("stock body"));
-    let engine::CallAnswer::Delegated(made) =
-        call(&mut world, &chat, engine::Tool::Goal { agree: true, words: REQUEST.into(), advisor: false })
-    else {
+    let engine::CallAnswer::Delegated(made) = call(
+        &mut world,
+        &chat,
+        engine::Tool::Goal { recipe: None, agree: true, words: REQUEST.into(), advisor: false },
+    ) else {
         panic!("goal delegated");
     };
     answer(&mut world, &chat, tasks::End::Parked);
@@ -369,6 +375,7 @@ fn an_advisor_is_titled_by_the_callers_first_line() {
         &mut world,
         &goal,
         engine::Tool::Goal {
+            recipe: None,
             agree: false,
             words: b"Inspect widget CSV export.\nRead the code and report a plan; change nothing.".as_slice().into(),
             advisor: true,

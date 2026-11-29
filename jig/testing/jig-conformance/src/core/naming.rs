@@ -27,6 +27,7 @@ pub fn naming(key: &core::Key, record: &core::Record) -> Option<r::Naming> {
             core::CoreKey::ProposalDecision { proposer, .. } => name.task = proposer_task(*proposer),
             core::CoreKey::Settings(key) => match key {
                 core::settings::Key::Proposal { proposer, .. } => name.task = proposer_task(*proposer),
+                core::settings::Key::ProjectCharters { project, .. } => name.project = Some(*project),
                 // Policy settings are deployment templates copied when a project is made.
                 core::settings::Key::Default(_)
                 | core::settings::Key::Changed(_)
@@ -37,7 +38,8 @@ pub fn naming(key: &core::Key, record: &core::Record) -> Option<r::Naming> {
             },
         },
         core::Key::Tasks(key) => match key {
-            tasks::Key::LiveCold(task)
+            tasks::Key::Work(task)
+            | tasks::Key::LiveCold(task)
             | tasks::Key::Live(task)
             | tasks::Key::Ended(task)
             | tasks::Key::Stub(task)
@@ -152,6 +154,7 @@ fn record_names(record: &core::Record, name: &mut r::Naming) {
             },
             tasks::Stored::Summary(_)
             | tasks::Stored::Retention(_)
+            | tasks::Stored::Work(_)
             | tasks::Stored::LiveCold { .. }
             | tasks::Stored::Update(_)
             | tasks::Stored::EndedByParty(_)

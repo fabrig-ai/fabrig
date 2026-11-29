@@ -236,7 +236,8 @@ impl Peers {
             | root::Delivery::System { .. }
             | root::Delivery::Store(_)
             | root::Delivery::Connector(..)
-            | root::Delivery::Start(_)
+            | root::Delivery::Resume(_)
+            | root::Delivery::ConnectorLoad { .. }
             | root::Delivery::Procedure { .. } => {}
         }
     }
@@ -625,6 +626,7 @@ fn party_refusal(why: people::Refusal) -> parties::Refusal {
         people::Refusal::Unknown => parties::Refusal::Unknown,
         people::Refusal::Account { .. }
         | people::Refusal::Provider
+        | people::Refusal::Recipe { .. }
         | people::Refusal::NotOffered
         | people::Refusal::NoEscalationHolder => parties::Refusal::NotOffered,
         people::Refusal::KeyConflict => parties::Refusal::KeyConflict,

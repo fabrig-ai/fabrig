@@ -43,6 +43,8 @@ fn current_stream(out: &[Request]) -> &Request {
                 | Now::DropAssignment { .. }
                 | Now::BriefFailed { .. }
                 | Now::PartBusy { .. }
+                | Now::RecipesMoved { .. }
+                | Now::ProjectChartersRefused { .. }
                 | Now::RestoreRefused => {}
             },
             Request::Write(..) | Request::Ask { .. } | Request::Held(..) | Request::ProjectMade { .. } => {}

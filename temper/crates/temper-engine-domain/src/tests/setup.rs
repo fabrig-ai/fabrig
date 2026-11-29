@@ -560,7 +560,10 @@ fn make_project_copies_policy_one_and_the_root_hears_it_only_after_commit() {
         crate::release(&mut domain, &env, &mut out);
         while let Some(request) = out.pop() {
             if let Request::ToChild(released) = request {
-                assert_eq!(released.0, Delivery::ProjectMade { project: 2 });
+                assert_eq!(
+                    temper_engine_domain_boundary::released_delivery(&released),
+                    &Delivery::ProjectMade { project: 2 }
+                );
                 assert!(!heard, "one notification");
                 heard = true;
                 crate::try_step(&mut domain, &env, Event::Released(released)).unwrap();

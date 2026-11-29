@@ -80,6 +80,7 @@ fn refused(why: &core::StepRefusal, task: u64, expected: tasks::Refusal) {
             task: Some(task),
             why: expected,
             blocked_by: None,
+            recipe: None,
             capacity: None,
         })
     );
@@ -163,6 +164,7 @@ fn an_agents_delegate_naming_a_job_is_refused() {
             task: None,
             why: tasks::Refusal::Executor,
             blocked_by: None,
+            recipe: None,
             capacity: None,
         })
     );
@@ -303,10 +305,11 @@ fn a_procedures_job_waits_for_a_worker_declaring_its_kind_and_its_result_reaches
     assert_eq!(
         document.run_wait,
         Some(documents::TaskRunWait::Refused(documents::TaskWaitRefused::Job {
-            worker: Some(short_worker),
             kind: 7,
-            why: documents::JobWhy::Short(fleet::JobShort::Kind),
-            figures: None,
+            refusal: fleet::JobRefusal {
+                worker: Some(short_worker),
+                short: Some(fleet::JobShortfall { why: fleet::JobShort::Kind, figures: None }),
+            },
         }))
     );
 

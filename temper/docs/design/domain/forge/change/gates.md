@@ -188,6 +188,10 @@ merge, kind 4, on a pattern of landing branches (jig's
 | 3, a gate | its number; `exact` or `clean` (1) | its verdict, at the head or, where `clean`, at a head the change's clean updates led through, approves | no such verdict yet, or one pending | such a verdict asks for changes | guarded |
 | 4, an approval | a role; how many people; `exact` or `clean` | that many distinct people holding the role in the project approved the pull request at the head, or where `clean` at a head its clean updates led through | fewer have; the reviews too many to read whole | one of them asked for changes at such a head, which a change repairs (1) | guarded |
 
+- **A change of a way's work** carries one more enforcing rule, its
+  work's own, covering it alone and judged with these requirements
+  wherever the covering rules are, its gates each of its own identity
+  (`../../ways/README.md`, 7). It only adds.
 - **The explicit choice to land without CI** is offered at GitHub
   adoption only when Actions is on, there is no workflow and the landing
   branch has no required checks (`../../../draft/github-app.md`, 6.3). Choosing it
@@ -405,6 +409,12 @@ merge, kind 4, on a pattern of landing branches (jig's
   refusal, by the rule's scope and number and the criterion's kind
   (a gate's number, an approval's role); its panel shows it (`panel.md`, 1), and
   its hold says it, in the forge's words.
+
+- **Temper's own check of `.temper/`,** and the owners' sign-off where a
+  project turns it on, are no rule's requirements: a change into a
+  landing branch touching temper's method waits for both whatever the
+  rules ask, and is made up to date for the check under the queue
+  whatever `requires` says (`../temper-dir.md`, 4 and 5).
 
 ## 3. The landing rules as settings
 

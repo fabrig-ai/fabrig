@@ -291,6 +291,7 @@ mod tests {
 
     #[test]
     fn the_default_sample_reports_the_storys_commits() {
+        // The settled story includes the project charter settings commit.
         // Seed 45 keeps commit 17, before the reply's turn at commit 18 and the terminal at commit 19.
         let (outcome, _, _) = story(CHAT_SEED, world::Phase::Story);
         assert_eq!(outcome.chats_answered, 1);

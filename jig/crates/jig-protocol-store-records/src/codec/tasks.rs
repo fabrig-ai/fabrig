@@ -19,6 +19,33 @@ use skein_lib::Reader;
 /// Fixed item sizes without any collection or byte payload (protocol/store/records.md, 1).
 #[cfg(test)]
 pub(crate) const EMPTY: wire::Limits = wire::Limits {
+    charter_project_value: 0,
+    charter_composed_way: 0,
+    charter_composed_recipe: 0,
+    recipe_project_value: 0,
+    recipe_template_resources: 0,
+    recipe_edge_recipe: 0,
+    recipe_name: 0,
+    recipe_delegates: 0,
+    recipe_gathers_some: 0,
+    recipe_parameters: 0,
+    recipes_name: 0,
+    recipes_source: 0,
+    recipes_parameters: 0,
+    recipes_recipes: 0,
+    recipe_count_recipe: 0,
+    work_stamp_recipe_some: 0,
+    work_stamp_counts: 0,
+    work_record_start: 0,
+    member_recipe_some: 0,
+    member_symbols: 0,
+    task_problem_recipe_some: 0,
+    guide_workspace: 0,
+    guide_commit: 0,
+    guide_path: 0,
+    run_sources_build: 0,
+    run_sources_source: 0,
+    run_sources_guides_some: 0,
     model_effort_speed_some: 0,
     question_relay_words: 0,
     question_answer_notice_words: 0,
@@ -98,6 +125,8 @@ pub(crate) const EMPTY: wire::Limits = wire::Limits {
     task_history_proposal_rows: 0,
     hot_history_proposal_rows: 0,
     task_history_instructions_some: 0,
+    task_history_scope_some: 0,
+    hot_history_scope_some: 0,
     live_cold_instructions_some: 0,
     task_history_refused: 0,
     hot_history_refused: 0,
@@ -155,6 +184,33 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         true,
     )?;
     let limits = wire::Limits {
+        charter_project_value: wire::CEILINGS.charter_project_value,
+        charter_composed_way: wire::CEILINGS.charter_composed_way,
+        charter_composed_recipe: wire::CEILINGS.charter_composed_recipe,
+        recipe_project_value: wire::CEILINGS.recipe_project_value,
+        recipe_template_resources: wire::CEILINGS.recipe_template_resources,
+        recipe_edge_recipe: wire::CEILINGS.recipe_edge_recipe,
+        recipe_name: wire::CEILINGS.recipe_name,
+        recipe_delegates: wire::CEILINGS.recipe_delegates,
+        recipe_gathers_some: wire::CEILINGS.recipe_gathers_some,
+        recipe_parameters: domain.parameters.min(wire::CEILINGS.recipe_parameters),
+        recipes_name: wire::CEILINGS.recipes_name,
+        recipes_source: wire::CEILINGS.recipes_source,
+        recipes_parameters: domain.parameters.min(wire::CEILINGS.recipes_parameters),
+        recipes_recipes: wire::CEILINGS.recipes_recipes,
+        recipe_count_recipe: wire::CEILINGS.recipe_count_recipe,
+        work_stamp_recipe_some: wire::CEILINGS.work_stamp_recipe_some,
+        work_stamp_counts: domain.tree_tasks.min(wire::CEILINGS.work_stamp_counts),
+        work_record_start: wire::CEILINGS.work_record_start,
+        member_recipe_some: wire::CEILINGS.member_recipe_some,
+        member_symbols: wire::CEILINGS.member_symbols,
+        task_problem_recipe_some: wire::CEILINGS.task_problem_recipe_some,
+        guide_workspace: wire::CEILINGS.guide_workspace,
+        guide_commit: wire::CEILINGS.guide_commit,
+        guide_path: wire::CEILINGS.guide_path,
+        run_sources_build: wire::CEILINGS.run_sources_build,
+        run_sources_source: wire::CEILINGS.run_sources_source,
+        run_sources_guides_some: wire::CEILINGS.run_sources_guides_some,
         model_effort_speed_some: wire::CEILINGS.model_effort_speed_some,
         question_relay_words: domain.message_bytes,
         question_answer_notice_words: wire::CEILINGS.question_answer_notice_words,
@@ -270,6 +326,8 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         task_history_proposal_rows: domain.inbox_messages,
         hot_history_proposal_rows: domain.inbox_messages,
         task_history_instructions_some: domain.message_bytes,
+        task_history_scope_some: jig_domain_people::settings::NAME_BYTES,
+        hot_history_scope_some: jig_domain_people::settings::NAME_BYTES,
         live_cold_instructions_some: domain.message_bytes,
         task_history_refused: domain.inbox_messages,
         hot_history_refused: domain.inbox_messages,
@@ -308,13 +366,14 @@ pub fn encode(
     let (models, moved) = models::encode(row, names)?;
     let context = &Context::new(limits, Some(&moved));
     let value = match row {
+        domain::Stored::Work(row) => wire::Value::Work(Box::new(mapped::work_record_to_record(row, context)?)),
         domain::Stored::PlacedHold(row) => wire::Value::PlacedHold(mapped::placed_hold_to_record(row)?),
         domain::Stored::Ledger(row) => wire::Value::Ledger(mapped::funding_record_to_record(row)),
         domain::Stored::ClosedLedger(row) => wire::Value::ClosedLedger(mapped::funding_record_to_record(row)),
         domain::Stored::Writer(row) => wire::Value::Writer(mapped::writer_slot_to_record(row, context)?),
         domain::Stored::Pool(row) => wire::Value::Pool(mapped::pool_slots_to_record(row, context)?),
         domain::Stored::History(row) => wire::Value::History(Box::new(mapped::history_to_record(row, context)?)),
-        domain::Stored::Attempt(row) => wire::Value::Attempt(mapped::attempt_row_to_record(row)),
+        domain::Stored::Attempt(row) => wire::Value::Attempt(mapped::attempt_row_to_record(row)?),
         domain::Stored::Hold(row) => wire::Value::Hold(mapped::hold_row_to_record(row, context)?),
         domain::Stored::PersonProposal(row) => {
             wire::Value::PersonProposal(mapped::person_proposal_to_record(row, context)?)
@@ -351,6 +410,7 @@ pub fn decode(
     let context = &Context::new(limits, None);
     let wire::Row { value, models: kept } = wire::Row::decode(limits, &mut Reader::new(bytes))?;
     let mut row = match value {
+        wire::Value::Work(row) => domain::Stored::Work(Box::new(mapped::work_record_to_domain(*row, context)?)),
         wire::Value::Summary(row) => domain::Stored::Summary(Box::new(summary::decode(*row)?)),
         wire::Value::Retention(row) => domain::Stored::Retention(mapped::retention_row_to_domain(row)),
         wire::Value::LiveHot(_) | wire::Value::LiveCold(_) => {
@@ -369,7 +429,7 @@ pub fn decode(
         wire::Value::Stub(row) => domain::Stored::Stub(mapped::stub_to_domain(row)),
         wire::Value::Ledger(value) => domain::Stored::Ledger(mapped::funding_record_to_domain(value)),
         wire::Value::History(value) => domain::Stored::History(mapped::history_to_domain(*value, context)?),
-        wire::Value::Attempt(row) => domain::Stored::Attempt(mapped::attempt_row_to_domain(row)),
+        wire::Value::Attempt(row) => domain::Stored::Attempt(mapped::attempt_row_to_domain(row)?),
         wire::Value::Hold(row) => domain::Stored::Hold(mapped::hold_row_to_domain(row, context)?),
         wire::Value::PersonProposal(value) => {
             domain::Stored::PersonProposal(Box::new(mapped::person_proposal_to_domain(value, context)?))
@@ -395,7 +455,8 @@ pub fn decode_cold(
     let wire::Row { value: part, models: kept } = wire::Row::decode(limits, &mut Reader::new(bytes))?;
     let cold = match part {
         wire::Value::LiveCold(cold) => cold,
-        wire::Value::Summary(_)
+        wire::Value::Work(_)
+        | wire::Value::Summary(_)
         | wire::Value::Retention(_)
         | wire::Value::Ledger(_)
         | wire::Value::ClosedLedger(_)
@@ -442,7 +503,8 @@ pub fn decode_live(
     let wire::Row { value: part, models: hot_names } = wire::Row::decode(limits, &mut Reader::new(hot))?;
     let hot = match part {
         wire::Value::LiveHot(hot) => hot,
-        wire::Value::Summary(_)
+        wire::Value::Work(_)
+        | wire::Value::Summary(_)
         | wire::Value::Retention(_)
         | wire::Value::Ledger(_)
         | wire::Value::ClosedLedger(_)
@@ -471,7 +533,8 @@ pub fn decode_live(
     let wire::Row { value: part, models: cold_names } = wire::Row::decode(limits, &mut Reader::new(cold))?;
     let cold = match part {
         wire::Value::LiveCold(cold) => cold,
-        wire::Value::Summary(_)
+        wire::Value::Work(_)
+        | wire::Value::Summary(_)
         | wire::Value::Retention(_)
         | wire::Value::Ledger(_)
         | wire::Value::ClosedLedger(_)
@@ -524,6 +587,7 @@ pub fn decode_live(
         | domain::Stored::Ledger(_)
         | domain::Stored::Writer(_)
         | domain::Stored::Pool(_)
+        | domain::Stored::Work(_)
         | domain::Stored::LiveCold { .. } => unreachable!("joined live task"),
     }
     Ok(row)
@@ -710,4 +774,11 @@ pub fn models_to_record(value: &domain::Models) -> wire::Models {
 #[must_use]
 pub fn models_to_domain(record: wire::Models) -> domain::Models {
     domain::Models::from_parts(record.bits, record.all)
+}
+
+pub fn contract_to_record(record: &domain::Contract, context: &Context) -> Result<wire::Contract, wire::Problem> {
+    value::contract(record, &context.limits)
+}
+pub fn contract_to_domain(record: wire::Contract, context: &Context) -> Result<domain::Contract, wire::Problem> {
+    value::read_contract(record, &context.limits)
 }

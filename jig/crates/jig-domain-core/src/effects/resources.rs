@@ -16,6 +16,7 @@ pub(crate) struct Batch {
     pub reply_to: ReplyTo,
     pub kind: Kind,
     pub members: Box<[tasks::New]>,
+    pub checked: Box<[tasks::Executor]>,
     pub deadline: Time,
 }
 
@@ -67,7 +68,7 @@ pub(crate) fn defer(
     env: &Env<Limits>,
     reply_to: ReplyTo,
     kind: Kind,
-    batch: Box<[tasks::New]>,
+    (batch, bindings): (Box<[tasks::New]>, &[Option<tasks::CharterBinding>]),
     out: &mut Queue<tasks::Request>,
     deadline: Option<Time>,
 ) -> Option<tasks::Event> {
@@ -117,7 +118,8 @@ pub(crate) fn defer(
         return None;
     }
     let deadline = deadline.unwrap_or(env.now.saturating_add(env.limits.tasks.hold_wait));
-    let batch = Batch { reply_to, kind, members: batch, deadline };
+    let checked = crate::settings::binding::executors(&batch, bindings);
+    let batch = Batch { reply_to, kind, members: batch, checked, deadline };
     let _flight = core.fly(crate::routing::flight::Flight::AwaitingResources(batch));
     None
 }
@@ -333,6 +335,35 @@ pub(crate) fn task_access(role: connector::ResourceRole) -> tasks::ResourceAcces
         connector::ResourceRole::Context => tasks::ResourceAccess::Context,
         connector::ResourceRole::Unavailable => tasks::ResourceAccess::Unavailable,
     }
+}
+
+pub(crate) fn hold_kind(hold: connector::HoldKind) -> tasks::HoldKind {
+    match hold {
+        connector::HoldKind::Shared => tasks::HoldKind::Shared,
+        connector::HoldKind::Exclusive { wait } => {
+            tasks::HoldKind::Exclusive { taken: if wait { tasks::Taken::Waits } else { tasks::Taken::Refuses } }
+        }
+        connector::HoldKind::Pooled { wait, .. } => {
+            tasks::HoldKind::Pooled { taken: if wait { tasks::Taken::Waits } else { tasks::Taken::Refuses } }
+        }
+    }
+}
+
+pub(crate) fn restore_report(
+    core: &mut Core,
+    env: &Env<Limits>,
+    project: u32,
+    name: tasks::Name,
+    role: connector::ResourceRole,
+    hold: connector::HoldKind,
+) {
+    let _restored = core.restore_resource_role(env, project, name.clone(), role);
+    // Cache the hold rule as report state. The core's restored pool rows,
+    // not a connector's loading report, supply the durable slot counts.
+    let mut out = Queue::uncapped();
+    let event = tasks::Event::Resource { name, hold: hold_kind(hold) };
+    crate::routing::step::step_tasks(core, env, event, &mut out);
+    assert!(out.is_empty(), "restored resource reports decide nothing");
 }
 
 impl Core {

@@ -109,6 +109,9 @@ fn gather(d: &mut Domain, run: &api::Run, report: Result<Answer, api::Error>) ->
                 assert_eq!(id, run.id);
                 report.clone()
             }
+            Op::Read(Read::Compare { before, after }) => {
+                Ok(Answer::Compare { before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) })
+            }
             Op::Read(_) | Op::Write(_) => panic!("unexpected gather {op:?}"),
         };
         for request in fixtures::answer(d, call, answer) {
@@ -223,7 +226,11 @@ fn a_second_red_reads_new_attempts_and_repairs_without_a_third_run() {
     assert_eq!(receipt.jobs[0].attempt, 3);
     assert_eq!(
         receipt.report,
-        ReceiptReport::Tests(Box::new([ReceiptTest { key: b"test a::t y".as_slice().into(), fuzzy: false }]))
+        ReceiptReport::Tests(ReceiptTests {
+            tests: Box::new([ReceiptTest { key: b"test a::t y".as_slice().into(), matched: false }]),
+            matched: None,
+            rest: None
+        })
     );
     assert_eq!(
         decision,
@@ -402,7 +409,7 @@ fn gate_flakes_match_each_test_at_the_bound_and_choose_each_finding_once() {
         tests
             .push(ReceiptTest {
                 key: skein_lib::bytes::concat(&[b"test binary ", skein_lib::Decimal::of(u64::from(number)).as_bytes()]),
-                fuzzy: false,
+                matched: false,
             })
             .unwrap();
     }

@@ -276,6 +276,20 @@ pub const ACTIVITY: Tool = Tool {
     area: 1,
     notes: b"A turn's conversation prints whole; read its supplied system text with task turn TASK TURN.\nEach part is cut at 64 KB with `read on with:`;\na turn past a page's bytes prints as its size and\n`read with: task turn TASK TURN`.\nWith `--limit`, the page keeps its last COUNT lines, and `read on\nwith:` repeats the read without the limit.\n",
 };
+pub const TASK_RUNS_AT: u8 = 125;
+pub const TASK_RUNS: Tool = Tool {
+    name: b"task runs",
+    line: b"Read a task's attempts and what their runs were told from",
+    prints: b"Each attempt, oldest first: when claimed, started and ended and how, its build, settings revision, project charter set and source or none, and guides or `guides: unreported`; then `read on with: task runs TASK --after CURSOR` or `no more`",
+    result: b"runs",
+    forms: &[&[
+        positional(b"task", b"TASK", Kind::Number, Required, b"The task's number"),
+        flag(b"after", b"CURSOR", Kind::Cursor, Optional, b"The cursor a page printed, to read on"),
+    ]],
+    keyed: Keyed::Never,
+    area: 1,
+    notes: b"Each guide names its repository, commit, path, bytes, whether whole and its SHA-256.\nPages follow task history; a page can have no attempts and still have a cursor.\n",
+};
 pub const TURN: Tool = Tool {
     name: b"task turn",
     line: b"Read one turn of a task's run, part by part",
@@ -368,6 +382,51 @@ pub const HELP: Tool = Tool {
     area: 1,
     notes: b"It takes no DIR. With --json, it prints the groups, a group's records\nor a tool's, as a JSON array, each record whole with every form.\n",
 };
+// Way starts share these flags (client/ctl/ways.md, 1).
+pub const WAY: super::table::Argument = flag(
+    b"way",
+    b"NAME",
+    Kind::Literal,
+    Optional,
+    b"An offered way, at most 32 bytes; without a way or template, use the project's default",
+);
+pub const CI: super::table::Argument = flag(
+    b"ci",
+    b"yes|no",
+    Kind::Word { set: &[b"yes", b"no"] },
+    Optional,
+    b"Require passing CI for the work's landings",
+);
+pub const UP_TO_DATE: super::table::Argument = flag(
+    b"up-to-date",
+    b"yes|no",
+    Kind::Word { set: &[b"yes", b"no"] },
+    Optional,
+    b"Require the landing to be up to date",
+);
+pub const APPROVAL: super::table::Argument = super::table::repeated(
+    b"approval",
+    b"ROLE:PEOPLE|none",
+    Kind::Literal,
+    4,
+    b"An approval by owner or a numbered role; repeat for different roles, or give none alone",
+);
+pub const WORK_BUDGET: super::table::Argument =
+    flag(b"budget", b"AMOUNT", Kind::Amount, Optional, b"The work's spend, as task show prints it; or --as-allowed");
+pub const WORK_ALLOWED: super::table::Argument =
+    switch(b"as-allowed", b"Take all your role allows instead of a named budget");
+pub const WORK_DEADLINE: super::table::Argument =
+    flag(b"deadline", b"TIME", Kind::Literal, Optional, b"UTC to the minute, as 2026-10-24T17:00Z");
+pub const WORK_NO_DEADLINE: super::table::Argument =
+    switch(b"no-deadline", b"Give the work no deadline; the alternative to --deadline");
+pub const WORK_PRIORITY: super::table::Argument = flag(
+    b"priority",
+    b"PRIORITY",
+    Kind::NumberRange { min: 0, max: 4_294_967_295 },
+    Optional,
+    b"Override the work's priority",
+);
+
 pub const CHAT_CREATE: Tool = Tool {
     name: b"chat start",
     line: b"Start a chat in a project",
@@ -380,7 +439,7 @@ pub const CHAT_CREATE: Tool = Tool {
             b"TEMPLATE",
             Kind::NameOrNumber { min: 0, max: u64::MAX },
             Optional,
-            b"A chat's template by name or number; the project's chat template when absent",
+            b"A chat template by name or number; the stock path without --template uses the project's chat template",
         ),
         positional(b"text", b"TEXT", Kind::Text, Required, b"The opening words"),
         super::table::Argument { line: b"A model the chat may use, as model list shows it", ..MODEL },
@@ -394,6 +453,15 @@ pub const CHAT_CREATE: Tool = Tool {
         ),
         SPEED,
         SUBAGENT_SPEED,
+        WAY,
+        WORK_BUDGET,
+        WORK_ALLOWED,
+        WORK_DEADLINE,
+        WORK_NO_DEADLINE,
+        WORK_PRIORITY,
+        CI,
+        UP_TO_DATE,
+        APPROVAL,
     ]],
     keyed: Keyed::Required,
     area: 1,
@@ -789,11 +857,11 @@ pub const RETRY: Tool = Tool {
 };
 
 /// Names are checked against the project's current me document before sending.
-const MODEL: super::table::Argument = flag(b"model", b"MODEL", Kind::Text, Optional, b"Configured model name");
-const EFFORT: super::table::Argument =
+pub const MODEL: super::table::Argument = flag(b"model", b"MODEL", Kind::Text, Optional, b"Configured model name");
+pub const EFFORT: super::table::Argument =
     flag(b"effort", b"EFFORT", Kind::Text, Optional, b"Effort offered by that model");
 
-const SPEED: super::table::Argument =
+pub const SPEED: super::table::Argument =
     flag(b"speed", b"SPEED", Kind::Text, Optional, b"The main model's speed; needs --model");
 const SUBAGENT_SPEED: super::table::Argument = super::table::repeated(
     b"sub-agent-speed",
@@ -949,6 +1017,39 @@ const SETTING_REVISION: super::table::Argument = flag(
     Optional,
     b"Its value at this revision; the newest when absent",
 );
+/// The project at slot 3 distinguishes this from application setting forms.
+pub const CHARTER_PREVIEW_PROJECT: usize = 3;
+pub const CHARTER_PREVIEW_REASON: u8 = 2;
+pub const CHARTER_PREVIEW: &[super::table::Argument] = &[
+    positional(
+        b"kind",
+        b"charter",
+        Kind::Word { set: &[b"charter"] },
+        Required,
+        b"A charter as a new project task would run by it",
+    ),
+    positional(
+        b"number",
+        b"NUMBER",
+        Kind::NameOrNumber { min: 0, max: 4_294_967_295 },
+        Required,
+        b"The charter's name or number",
+    ),
+    flag(
+        b"reason",
+        b"REASON",
+        Kind::Word { set: &settings_form::view::REASON_NAMES },
+        Optional,
+        b"Only parts read on this reason; every part when absent",
+    ),
+    flag(
+        b"project",
+        b"PROJECT",
+        Kind::Project { empty: false },
+        Required,
+        b"Preview for this project, at the newest revision",
+    ),
+];
 pub const SETTING: Tool = Tool {
     name: b"settings show",
     line: b"Read one setting's value whole",
@@ -990,10 +1091,11 @@ pub const SETTING: Tool = Tool {
             ),
             SETTING_REVISION,
         ],
+        CHARTER_PREVIEW,
     ],
     keyed: Keyed::Never,
     area: 1,
-    notes: b"The JSON value is what a settings file's `set` takes.\n",
+    notes: b"The JSON value is what a settings file's `set` takes.\nWith --project, preview a charter's instructions and parts by source.\n--json prints the whole read, regardless of --reason.\n--revision cannot be used with --project on a charter.\n",
 };
 pub const REVISION: Tool = Tool {
     name: b"revision show",
@@ -1357,7 +1459,7 @@ pub const GOAL_SHOW: Tool = Tool {
 /// Fill a project's offered goal template and submit a keyed request.
 pub const GOAL_START: Tool = Tool {
     name: b"goal start",
-    line: b"Start a goal from a project's template",
+    line: b"Start a goal in a way or from a project template",
     prints: b"`done: task N, goal`, or `proposed: PROPOSAL, to RECIPIENT` when another party must agree",
     result: b"goal_create",
     forms: &[&[
@@ -1367,7 +1469,7 @@ pub const GOAL_START: Tool = Tool {
             b"TEMPLATE",
             Kind::NameOrNumber { min: 1, max: 4_294_967_295 },
             Optional,
-            b"An offered template by name or number; stock goal template 2 when absent",
+            b"An offered template by name or number; the stock path without --template uses goal template 2",
         ),
         positional(
             b"text",
@@ -1425,6 +1527,10 @@ pub const GOAL_START: Tool = Tool {
         switch(b"no-deadline", b"Give the goal no deadline; the alternative to --deadline"),
         SPEED,
         SUBAGENT_SPEED,
+        WAY,
+        CI,
+        UP_TO_DATE,
+        APPROVAL,
     ]],
     keyed: Keyed::Required,
     area: 2,
@@ -1728,7 +1834,7 @@ pub const MILESTONE_LIST_AT: u8 = 103;
 pub const MILESTONE_SHOW_AT: u8 = 104;
 pub const MILESTONE_NEW: Tool = Tool {
     name: b"milestone new",
-    line: b"Make a milestone from project template 8",
+    line: b"Make a milestone in a way or from project template 8",
     prints: b"`done: task N, milestone`, or `proposed: PROPOSAL, to RECIPIENT`",
     result: b"milestone_create",
     forms: &[&[
@@ -1756,7 +1862,15 @@ pub const MILESTONE_NEW: Tool = Tool {
             b"The spend, as task show prints budgets; required for a given budget unless --as-allowed",
         ),
         switch(b"as-allowed", b"Take all you may give from your pool instead of a named budget: none is left for your next start while this milestone is live"),
-        flag(b"deadline", b"TIME", Kind::Literal, Optional, b"UTC to the minute, as 2026-10-24T17:00Z"),
+        WORK_DEADLINE,
+        WAY,
+        WORK_NO_DEADLINE,
+        MODEL,
+        EFFORT,
+        SPEED,
+        CI,
+        UP_TO_DATE,
+        APPROVAL,
     ]],
     keyed: Keyed::Required,
     area: 8,

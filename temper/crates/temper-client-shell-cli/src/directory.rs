@@ -8,6 +8,7 @@ use skein_io::{
 use skein_lib::{Duration, Env, Queue, Time, Token, Wall};
 use std::net::SocketAddr;
 use temper_client_tools::jig::FileEnd;
+pub(crate) mod copy;
 mod overlays;
 const OWNER: Token = Token::new(1);
 // The existing five slots plus the two amendment text parents.
@@ -15,6 +16,8 @@ pub(crate) const FILE_SLOTS: u32 = 7;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Stage {
     Overlay,
+    Copy,
+    CopyCheck,
     Start,
     Exists,
     Checked,
@@ -41,6 +44,9 @@ enum Stage {
 }
 pub(crate) struct Directory {
     sets: Option<overlays::Sets>,
+    copy: Option<copy::Writing>,
+    pub(crate) copy_written: Option<copy::Written>,
+    pub(crate) copy_checked: Option<file::Event>,
     pub(crate) loaded_sets: Option<skein_lib::List<settings_form::overlay::Directory>>,
     io: FileIo,
     limits: Limits,
@@ -108,6 +114,9 @@ impl Directory {
         }
         Self {
             sets: None,
+            copy: None,
+            copy_written: None,
+            copy_checked: None,
             loaded_sets: None,
             io,
             limits,
@@ -181,7 +190,7 @@ impl Directory {
             || (self.io.takes()
                 && (self.closing && self.io.open_files() > 0
                     || !self.closing
-                        && (self.root.is_some() || self.stage == Stage::Link)
+                        && (self.root.is_some() || matches!(self.stage, Stage::Link | Stage::CopyCheck | Stage::Copy))
                         && self.stage != Stage::Ready
                         && self.retry.is_none_or(|at| now >= at)))
     }
@@ -200,6 +209,15 @@ impl Directory {
         self.close();
     }
     fn answer(&mut self, now: Time, event: file::Event) {
+        if self.stage == Stage::Copy {
+            self.copy_answer(event);
+            return;
+        }
+        if self.stage == Stage::CopyCheck {
+            self.copy_checked = Some(event);
+            self.stage = Stage::Ready;
+            return;
+        }
         if self.stage == Stage::Overlay && !self.closing {
             self.sets_answer(event);
             return;
@@ -256,6 +274,7 @@ impl Directory {
         }
         if let file::Event::Refused { found, .. } = event {
             let part = match self.stage {
+                Stage::Copy | Stage::CopyCheck => unreachable!("copy answers have their own path"),
                 Stage::Overlay => "overlay",
                 Stage::Address | Stage::Store => "address",
                 Stage::PartyRead | Stage::PartyStore => "party",
@@ -336,6 +355,7 @@ impl Directory {
             (stage, event) => {
                 let words = answer_words(&event);
                 let message = match stage {
+                    Stage::Copy | Stage::CopyCheck => unreachable!("copy answers have their own path"),
                     Stage::KeyOpen | Stage::KeyStat | Stage::KeyRead | Stage::KeyClose => {
                         self.answer_key(event);
                         return;
@@ -448,6 +468,7 @@ impl Directory {
             self.stage = if self.class == Class::SignIn { Stage::Private } else { Stage::Exists };
         }
         let request = match self.stage {
+            Stage::Copy => self.copy_request(),
             Stage::Overlay => {
                 let Some(request) = self.sets_request() else { return };
                 request
@@ -513,7 +534,7 @@ impl Directory {
                 max: self.link_max + 1 - u32::try_from(self.key_bytes.len()).expect("key length"),
             },
             Stage::KeyClose => file::Request::Close { owner: OWNER, file: self.key.expect("key file") },
-            Stage::Link => file::Request::Load {
+            Stage::Link | Stage::CopyCheck => file::Request::Load {
                 owner: OWNER,
                 root: self.text_root.or(self.file_root).expect("FILE's parent"),
                 path: self.link_path.take().expect("link file"),
@@ -564,6 +585,7 @@ impl Directory {
         if let Some(file) = self
             .record
             .take()
+            .or_else(|| self.close_copy())
             .or_else(|| self.close_set())
             .or_else(|| self.key.take())
             .or_else(|| self.check.take())

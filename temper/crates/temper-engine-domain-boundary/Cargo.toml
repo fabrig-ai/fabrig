@@ -1,0 +1,40 @@
+[package]
+name = "temper-engine-domain-boundary"
+description = "The engine root's typed ports and journal barrier"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+jig-domain-accounts.workspace = true
+jig-domain-authority.workspace = true
+jig-domain-brief.workspace = true
+jig-domain-core.workspace = true
+jig-domain-fleet.workspace = true
+jig-domain-host.workspace = true
+jig-domain-hub-link.workspace = true
+jig-domain-link.workspace = true
+jig-domain-people.workspace = true
+jig-domain-tasks.workspace = true
+jig-domain-views.workspace = true
+skein-forge.workspace = true
+skein-lib.workspace = true
+skein-push.workspace = true
+temper-engine-domain-forge.workspace = true
+temper-engine-domain-limits.workspace = true
+temper-engine-domain-see.workspace = true
+temper-engine-domain-store.workspace = true
+temper-engine-domain-translate.workspace = true
+temper-engine-domain-trials.workspace = true
+temper-engine-domain-ways.workspace = true
+
+[dev-dependencies]
+temper-engine-step-kit.workspace = true
+
+[lints]
+workspace = true

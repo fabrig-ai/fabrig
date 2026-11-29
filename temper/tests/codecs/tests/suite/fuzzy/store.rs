@@ -619,6 +619,7 @@ fn verification_row(
         milestone: None,
         source: None,
         base_repair: false,
+        way_policy: None,
         producing_charter: 1,
         review_charter: 2,
         producing_llm: None,

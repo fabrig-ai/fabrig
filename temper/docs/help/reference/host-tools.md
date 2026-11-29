@@ -60,37 +60,39 @@ Offered where the run's charter names the delegate family and its authority hold
 
 ## decided
 
-Ask whether you may decide for your person. Carry on only if decided; otherwise the answer says how to ask.
+May you decide for your person? Act only if decided; else see how to ask.
 
 A write.
 Offered where the run's charter names the control family and its authority holds it.
 
-- `question`: text; required. Question, up to 400 bytes.
-- `options`: array; required. 2-6 options, each up to 120 bytes.
-- `took`: integer [0, 5]; required. Chosen index, from 0.
-- `why`: text; required. Why, up to 400 bytes.
-- `kind`: one of `wording|retry|implementation|tests|dependency|departure|money|irreversible|rules|other|findings`; required. Kind of choice.
-- `paths`: array. Up to 16 repository-relative paths, each 1-256 bytes, no leading /.
-- `under`: integer [1, 20]. Covering item in the project's classes.
+- `question`: text; required. Up to 400 bytes.
+- `options`: array; required. Up to 120 bytes each.
+- `took`: integer [0, 5]; required. Index from 0.
+- `why`: text; required. Up to 400 bytes.
+- `kind`: one of `wording|retry|implementation|tests|dependency|departure|money|irreversible|rules|other|findings`; required. Kind of decision.
+- `paths`: array. Repository-relative, each 1-256 bytes, no leading /.
+- `under`: integer [1, 20]. Project item for paths, work item for kind (project if no way); a matching path item wins.
 
 ## goal
 
-Have one goal tracked, only for work your person wants agreed first (set agree) or a survey that changes nothing. For a change to a repository, call change.
+Track one goal from a way, or only for work to agree first (set agree) or a read-only survey. For a repository change, call change.
 
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
 
-- `words`: text; required. The goal's complete brief.
-- `advisor`: boolean. Set by a goal alone, for a survey that changes nothing.
-- `agree`: boolean. Set by the person's chat when they want the work agreed first: the goal asks its plan before any change.
+- `recipe`: text. Delegated agent recipe in a way; omit if only one. Never for advisors.
+- `words`: text; required. Complete brief.
+- `advisor`: boolean. Only from a goal: survey, change nothing.
+- `agree`: boolean. Only from chat: ask the person to agree the plan before changes.
 
 ## change
 
-Have one change written on a branch of a repository of this project, opened as a pull request and merged once its checks pass; you hear its result.
+Write a change, open a pull request, check and merge it; hear what happened.
 
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
 
+- `recipe`: text. Delegated change recipe in a way; omit if only one.
 - `words`: text. Change's complete brief.
 - `repository`: text. owner/name; omit if sole writable.
 - `name`: text. A name for after.
@@ -101,6 +103,7 @@ Offered where the run's charter names the delegate family and its authority hold
 - `producer`: integer >=1. Producer charter; omit: forge default.
 - `llm`: object. producer/review:{main:{model,effort,speed},sub_agents:[{model,effort,speed}]}; speed by name or standard.
 - `changes`: array. Batch: put all options inside each item.
+  - `recipe`: text. Delegated change recipe in a way; omit if only one.
   - `words`: text; required. Change's complete brief.
   - `repository`: text. owner/name; omit if sole writable.
   - `name`: text. A name for after.

@@ -1,4 +1,4 @@
-//! Translate task-owned forge holdings without routing reports (domain/forge/branches.md, 1–2).
+//! Translate task-owned forge holdings without routing reports (domain/forge/branches.md, 1, and domain/forge/branches-closer.md, 1).
 use alloc::boxed::Box;
 use forge::routing::{branch_what, hub_name, include_repository, tree_branch, write_holding};
 use jig_domain_tasks as tasks;
@@ -98,6 +98,7 @@ impl Holdings<'_> {
             let mut chosen = None;
             let mut base = None;
             let mut requester_branch = false;
+            let mut way = false;
             for parameter in &spec.parameters {
                 match parameter {
                     tasks::Parameter::Resource { name: 1, connector, resource } if *connector == self.connector => {
@@ -106,6 +107,7 @@ impl Holdings<'_> {
                     tasks::Parameter::Bytes { name: 2, value } => base = Some(value),
                     tasks::Parameter::Bytes { name: 3, value } => chosen = Some(value.clone()),
                     tasks::Parameter::Number { name: 11, value: 1 } => requester_branch = true,
+                    tasks::Parameter::Bytes { name: forge::WAY_CHANGE, .. } => way = true,
                     tasks::Parameter::Number { .. }
                     | tasks::Parameter::Bytes { .. }
                     | tasks::Parameter::Resource { .. } => {}
@@ -115,7 +117,7 @@ impl Holdings<'_> {
             if let Some(base) = base {
                 self.check_landing_holder(&repository, base, parent)?;
             }
-            if requester_branch {
+            if requester_branch || (way && chosen.is_some()) {
                 return Ok(Box::new([]));
             }
             let branch = match chosen {

@@ -341,6 +341,7 @@ fn an_unproposable_part_renders_as_an_error_saying_no_proposal_could_be_accepted
         task: Some(1),
         why: jig_domain_tasks::Refusal::Unproposable,
         blocked_by: None,
+        recipe: None,
         capacity: None,
     });
     assert_eq!(

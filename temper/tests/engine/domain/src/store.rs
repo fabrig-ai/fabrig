@@ -243,11 +243,11 @@ impl Store {
     /// A crash reopens the same stores; a fork copies the setting, not the kept reads.
     #[must_use]
     pub fn with_read_keeping(limits: &engine::Limits, keep: bool) -> Store {
+        let (checked, application) = component_limits(limits);
         let shape = Shape {
             limits: *limits,
-            checked: component_limits(limits),
-            application: temper_protocol_store::application(&limits.forge, limits.tasks.spec_bytes)
-                .expect("checked family sizes"),
+            checked,
+            application,
             route_bounds: temper_protocol_store::bounds(&limits.forge, limits.tasks.spec_bytes).expect("family bounds"),
         };
         let mut stores = Stores {
@@ -497,7 +497,9 @@ impl Store {
     pub(crate) fn advance_engine_loads(&mut self, count: usize) -> Vec<engine::StoreInput> {
         let mut answers = Vec::new();
         for _ in 0..count {
-            let engine_store::Out::Load { load, range } = self.engine_loads.pop_front().expect("counted loads");
+            let engine_store::Out::Load { load, range } = self.engine_loads.pop_front().expect("counted loads") else {
+                unreachable!("start requests use the bounded page and switch adapter");
+            };
             if let engine_store::Range::Window { task, from } = range {
                 answers.extend(self.window(load, task, from).into_iter().map(engine::StoreInput::Engine));
             } else {
@@ -563,7 +565,7 @@ impl Store {
                     reply @ (engine::StoreInput::Checkpointed { .. }
                     | engine::StoreInput::CheckpointRefused { .. }
                     | engine::StoreInput::Switched
-                    | engine::StoreInput::Engine(engine_store::In::Loaded { .. })
+                    | engine::StoreInput::Engine(_)
                     | engine::StoreInput::PartLoaded { .. }) => {
                         panic!("load {range:?} after {after:?} did not return its page: {reply:?}");
                     }
@@ -613,6 +615,14 @@ impl Store {
                         return result;
                     }
                     engine::StoreInput::PartLoaded { .. } => panic!("core read received a part terminal"),
+                    engine::StoreInput::Engine(
+                        engine_store::In::Opened { .. }
+                        | engine_store::In::Switched
+                        | engine_store::In::Fill { .. }
+                        | engine_store::In::Census(..),
+                    ) => {
+                        unreachable!("start requests use the bounded page and switch adapter");
+                    }
                     // These read helpers do not consume the census (jig jig/docs/design/protocol/store/growth.md, 1.3).
                     engine::StoreInput::Census(..) | engine::StoreInput::Committed { .. } => continue,
                     engine::StoreInput::Checkpointed { .. }
@@ -960,7 +970,7 @@ pub fn widest() -> engine::Limits {
     limits.watermark = engine::default_watermark(&limits.journal);
     limits
 }
-fn component_limits(limits: &engine::Limits) -> protocol::Checked {
+fn component_limits(limits: &engine::Limits) -> (protocol::Checked, protocol::sizes::Application) {
     // These worlds keep the stock's store joins, including the box-allowance
     // stories. Derive that immutable profile once, not its client wire sizes
     // for every new store as well.
@@ -977,7 +987,8 @@ fn component_limits(limits: &engine::Limits) -> protocol::Checked {
         profile.store.page.rows = 8;
         profile
     });
-    temper_engine_service_vocabulary::store::limits(limits, &limits.forge, profile).expect("world sizes fit real store")
+    temper_engine_service_vocabulary::store::limits_with_application(limits, &limits.forge, profile)
+        .expect("world sizes fit real store")
 }
 
 /// The only mirrored row changed by a write-free restart's required start mark.

@@ -116,6 +116,25 @@ fn notify_leave(landing: &mut Landing) -> Option<Decision> {
     None
 }
 
+/// Leave the members held by the turn's candidate check, before any merge
+/// of that candidate is committed (domain/forge/temper-dir.md, 4).
+#[must_use]
+pub fn candidate_fault(mut landing: Landing, facts: &Facts, covered: &[bool]) -> Stepped {
+    assert_eq!(landing.members.len(), covered.len(), "one coverage fact per member");
+    for (member, covers) in landing.members.iter_mut().zip(covered) {
+        if *covers && active(member) {
+            mark_left(member, landing.task, crate::Leave::Held);
+        }
+    }
+    if landing.round.branch.is_empty() {
+        landing.phase = Phase::Preparing;
+    } else {
+        cascade(&mut landing, facts);
+    }
+    let decision = notify_leave(&mut landing).expect("a candidate fault holds a member");
+    done(landing, decision)
+}
+
 fn leaving(mut landing: Landing, facts: &Facts, member: u16, why: crate::Leave) -> Stepped {
     leave_at(&mut landing, usize::from(member), why);
     cascade(&mut landing, facts);
@@ -1121,6 +1140,23 @@ fn turn_readback(member: &Member, fresh: &crate::MemberFacts, pull: crate::Round
             })
 }
 
+fn turn_judgement(landing: &mut Landing, facts: &Facts, top: u16) -> Option<Decision> {
+    let mut waiting = None;
+    for (index, (member, fresh)) in landing.members.iter_mut().zip(&facts.members).enumerate() {
+        let member_number = position(index);
+        if active(member) && member_number <= top && fresh.judge_at_turn && fresh.judgement != Status::Passed {
+            if !member.judging {
+                member.judging = true;
+                return Some(Decision::Judge { member: member_number });
+            }
+            if waiting.is_none() {
+                waiting = Some(Decision::Wait { until: None, on: Awaited::Judgement { member: member_number } });
+            }
+        }
+    }
+    waiting
+}
+
 fn turn(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) -> Stepped {
     let top = top(&landing);
     if let Some(top) = top {
@@ -1145,6 +1181,12 @@ fn turn(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) -> Step
                 landing.round.ending = Some(crate::RoundEnd::Stale);
                 landing.round.changed = Some(0);
                 return done(landing, Decision::None);
+            }
+            if let Status::Unknown | Status::Failed = fresh.merge
+                && !facts.merge_refused
+                && let Some(decision) = turn_judgement(&mut landing, facts, top)
+            {
+                return done(landing, decision);
             }
             return match fresh.merge {
                 Status::Unknown

@@ -1,0 +1,74 @@
+//! A repository's `.temper/` at one commit (temper/docs/design/protocol/temper-dir.md, 2–8).
+#![cfg_attr(not(test), no_std)]
+#![forbid(unsafe_code)]
+extern crate alloc;
+
+use alloc::boxed::Box;
+use temper_protocol_ways::judgement::{FILE_BYTES, WAYS, WAYS_TOML};
+
+mod charter;
+mod judge;
+mod reading;
+mod way_judgement;
+
+pub use charter::{CharterRoom, DeploymentCharters};
+pub use reading::{MethodFile, Reading, Unread};
+pub use temper_protocol_ways::{
+    AgentCharter, Approval, CharterScope, Command, ComposedPart, ContractKind, DefaultRule, DefaultSet, Defaults, Edge,
+    Executor, Fault, Freshness, GateCharter, GateFrom, Into, Landing, Name, Questions, Recipe, ResolvedLanding,
+    StockWay, Wake, Way, WayChange, WayGate, WayRule, WaysToml, read_change, read_classes, read_landing, read_way,
+    read_ways_toml, stock_defaults, stock_ways, write_change, write_classes, write_landing,
+};
+
+const ROOT: &[u8] = b".temper";
+const CHARTERS: &[u8] = b".temper/charters";
+const HOOKS: &[u8] = b".temper/hooks";
+const DIRECTORIES: [&[u8]; 3] = [CHARTERS, HOOKS, WAYS];
+const METHOD: [&[u8]; 3] = [CHARTERS, WAYS, WAYS_TOML];
+const FILES: u32 = 64;
+const TOTAL_BYTES: u32 = 524_288;
+const READER: &[u8] = b"temper-engine";
+
+/// The repository's place in the project's method.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Home {
+    Here,
+    Elsewhere { name: Box<[u8]> },
+    None,
+}
+
+/// A tree's method and the first sixteen faults, with the count past them.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Verdict {
+    pub method: bool,
+    pub faults: Box<[Fault]>,
+    pub more: u32,
+}
+
+/// What the comparison shows of `.temper/`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Touch {
+    Method,
+    Temper,
+    None,
+    Unknown,
+}
+
+/// Classify the paths a comparison names; `whole` means none were omitted.
+#[must_use]
+pub fn touched(paths: &[Box<[u8]>], whole: bool) -> Touch {
+    let mut temper = false;
+    for path in paths {
+        if path.as_ref() == WAYS_TOML || path.starts_with(b".temper/ways/") || path.starts_with(b".temper/charters/") {
+            return Touch::Method;
+        }
+        temper |= path.starts_with(b".temper/");
+    }
+    if temper {
+        Touch::Temper
+    } else if whole {
+        Touch::None
+    } else {
+        Touch::Unknown
+    }
+}

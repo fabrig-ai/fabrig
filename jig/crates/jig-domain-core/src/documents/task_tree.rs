@@ -381,6 +381,16 @@ fn task_with_lineage(
     let authority = authority(limits, &crate::translate::tasks_authority(&row.authority))?;
     let projection = crate::runs::waits::read(core, limits, row);
     Ok(Task {
+        work: row.work,
+        recipe: row.recipe.clone(),
+        recipes: match if row.work != 0 && row.work == row.number { core.work(row.number) } else { None } {
+            Some(recipes) => Some(WorkRecipes {
+                name: recipes.name.clone(),
+                source: recipes.source.clone(),
+                revision: recipes.revision,
+            }),
+            None => None,
+        },
         tasks_left: match core.tasks.delegation(number) {
             Some(context) => context.tasks_left,
             None => 0,

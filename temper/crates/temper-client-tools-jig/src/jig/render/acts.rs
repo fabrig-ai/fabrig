@@ -318,6 +318,10 @@ pub fn refusal(why: &Refusal, book: &Phrasebook, out: &mut Text) {
             out.number(u64::from(*oldest));
             return;
         }
+        Refusal::Recipe { words } => {
+            out.put(words);
+            return;
+        }
         Refusal::Judged { at, setting, why } => {
             judged_refusal(*at, *setting, why, out);
             return;
@@ -424,6 +428,7 @@ fn plain_refusal(why: &Refusal, book: &Phrasebook, out: &mut Text) {
         Refusal::Forgotten { .. } | Refusal::Stale(_) | Refusal::Full(_) => {
             unreachable!("the tools do not request settings")
         }
+        Refusal::Recipe { words } => book.say(0, word.id(), &[Hole::Name(words.clone())]),
         Refusal::Judged { why, .. } => book.say(0, word.id(), &[Hole::Name(why.bytes().into())]),
         Refusal::Account { account, .. } => book.say(0, word.id(), &[Hole::Number(u64::from(*account))]),
         Refusal::QuestionAnswered { question, by } => {

@@ -1,0 +1,515 @@
+//! The same home before and after it lands its ways (temper/docs/design/domain/ways/README.md, 12).
+use super::approval_identity::{post_approval_read, settle};
+use super::goal_closer::{wait_ended, wait_landing};
+use super::goal_closes::{hello_goal_worker, stock_goal_ask};
+use super::goal_landing::{finish_run, status};
+use super::light_rules::change_row;
+use super::reviews::{next_assignment, producer_for};
+use super::*;
+use engine::Tool;
+use skein_forge::api::{Read, Write as ForgeWrite};
+use skein_lib::List;
+use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_engine_domain_forge_change::{State, Status};
+use temper_engine_service_vocabulary::{family, forges::Forges};
+use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
+use temper_protocol_temper_dir::{read_change, stock_ways};
+
+const PROJECT: u32 = 1;
+const OWNER: u64 = 7;
+const WRITER: u64 = 2;
+const STEPS: u32 = 1000;
+const MAIN: &[u8] = b"main";
+const REPO: &[u8] = b"org/repo";
+const HAND: &[u8] = b"hand-it-over";
+const MILESTONE: &[u8] = b"milestone";
+const HAND_PATH: &[u8] = b".temper/ways/hand-it-over.toml";
+const OFFER: &[u8] =
+    b"offer = ['hand-it-over', 'milestone']\n[default]\nchange = 'hand-it-over'\nmilestone = 'milestone'\n";
+const BUILD_WORDS: &[u8] = b"Build the examples as described in this project.";
+const REVIEW_WORDS: &[u8] = b"Review the examples against this project's requirements.";
+const GOAL_WORDS: &[u8] = b"Plan the examples and delegate the updates.";
+
+#[test]
+fn a_home_lands_its_ways_and_runs_work_by_them() {
+    let mut world = world();
+    let before = revision(&world);
+    assert!(!before.method);
+    let legacy = legacy_goal(&mut world);
+
+    let hand = stock_way(HAND);
+    let build = charter(b"implementer", BUILD_WORDS);
+    let review = charter(b"reviewer", REVIEW_WORDS);
+    let goal = charter(b"goal", GOAL_WORDS);
+    let installed = land_method(
+        &mut world,
+        &legacy,
+        101,
+        &[
+            (b".temper/ways.toml", OFFER),
+            (HAND_PATH, hand),
+            (b".temper/ways/milestone.toml", stock_way(MILESTONE)),
+            (b".temper/charters/implementer.md", &build),
+            (b".temper/charters/reviewer.md", &review),
+            (b".temper/charters/goal.md", &goal),
+        ],
+    );
+    assert!(installed.method && installed.number > before.number);
+    assert!(world.root.core().work(legacy.task).is_none(), "the legacy goal still has no way");
+
+    hand_it_over(&mut world, &legacy, hand, installed.number);
+    goal_landing::finish_goal(&mut world, &legacy);
+    milestone(&mut world);
+    world.close();
+}
+
+fn world() -> World {
+    let mut world = World::configured_stock_limits_with(
+        &goal_branch::stock_defaults(),
+        &stock::box_model(),
+        &temper_engine_domain_world::forge_routes::box_limits(),
+        StoryLimits {
+            settings_owner: Some(forge_top::user_key(1, OWNER)),
+            goal_closer: true,
+            landing_deployment: Some(Box::new([engine::LandingRule {
+                sets: Box::new([]),
+                connector: 1,
+                kind: 4,
+                enforce: true,
+                pattern: authority::Pattern {
+                    segments: [b"forge".as_slice(), b"forge.example", b"org", b"repo", b"branch"].map(Box::from).into(),
+                    last: authority::Last::Exact(MAIN.into()),
+                },
+                ci: false,
+                up_to_date: false,
+                gates: Box::new([engine::Gate { number: 1, blocking: true, freshness: engine::Freshness::Exact }]),
+                approvals: Box::new([]),
+            }])),
+            ..StoryLimits::default()
+        },
+    );
+    world.fake_env.limits.limits.files = 16;
+    world.fake_env.limits.limits.content_bytes = 2048;
+    fake::grant(&mut world.fake, REPO, OWNER, raw::Permission::Write);
+    world.adopt();
+    world.forge_reads = Some(Vec::new());
+    world.work_answers = Some(Vec::new());
+    let run_spend = world.root.core().authority.rules().maximum_run_spend;
+    hello_goal_worker(&mut world, Token::new(7), 0, run_spend, Box::new([]));
+    until(&mut world, "the initial home read", |world| {
+        world.root.project_temper_revision(PROJECT).filter(|row| row.number > 0).map(|_| ())
+    });
+    world
+}
+
+fn legacy_goal(world: &mut World) -> engine::Assignment {
+    let ask = stock_goal_ask(world, 2, b"Adopt the repository's ways");
+    let (ask, _) = crate::root_routes::open_chat::client_request_with_models(&ask, Box::new([]));
+    let goal = assigned_chat(world, 100, ask);
+    let row = live_task(world, goal.task);
+    assert_eq!((row.work, &row.recipe), (0, &None));
+    assert!(world.root.core().work(goal.task).is_none());
+    goal
+}
+
+fn stock_way(name: &[u8]) -> &'static [u8] {
+    stock_ways().iter().find(|way| way.name == name).expect("stock way").text
+}
+
+fn charter(settings: &[u8], words: &[u8]) -> Box<[u8]> {
+    skein_lib::bytes::concat(&[b"+++\nsettings = '", settings, b"'\n+++\n", words, b"\n"])
+}
+
+fn revision(world: &World) -> forge_top::DotTemperRevision {
+    world.root.project_temper_revision(PROJECT).expect("home revision").clone()
+}
+
+fn until<T>(world: &mut World, what: &str, observed: impl Fn(&World) -> Option<T>) -> T {
+    for _ in 0..STEPS {
+        if let Some(value) = observed(world) {
+            return value;
+        }
+        world.tick();
+    }
+    panic!("did not observe {what}; call errors: {:?}", world.call_errors);
+}
+
+fn application(world: &mut World, key: u8, request: w::Request) -> forge_top::WorkOutcome {
+    let tag = Token::new(u64::from(key));
+    let scope = if matches!(request, w::Request::MoveWork(_)) {
+        people::ApplicationScope::Deployment
+    } else {
+        people::ApplicationScope::Project(PROJECT)
+    };
+    let event = family::to_root(
+        &jig_protocol_config::Directories::working(),
+        jig_protocol_engine_clients::ToApplication::Request {
+            reply_to: ReplyTo::new(tag),
+            sign_in: world.signed_in.expect("owner signed in"),
+            key: [key; 16],
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            scope,
+            record: wire::requesting(&w::Requesting { request }),
+            digest: [key; 32],
+            carried: None,
+        },
+        &Forges::with_capacity(0),
+        None,
+        &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
+        None,
+        &w::CEILINGS,
+    )
+    .expect("client wire request");
+    world.send(event);
+    let answer = until(world, "a work answer", |world| {
+        world.work_answers.as_ref()?.iter().find_map(|(token, answer)| (*token == tag).then(|| answer.clone()))
+    });
+    let engine::ApplicationAnswer::Work(outcome) = answer else { panic!("work answer: {answer:?}") };
+    outcome
+}
+
+fn start_request(command: w::Command, budget: u64, words: &[u8]) -> w::StartWork {
+    w::StartWork {
+        project: PROJECT,
+        command,
+        way: None,
+        words: words.into(),
+        repository: None,
+        milestone: None,
+        budget: Some(w::WorkBudget::Amount(w::WorkBudgetAmount { amount: budget })),
+        deadline: None,
+        priority: None,
+        llm: None,
+        ci: None,
+        up_to_date: None,
+        approvals: None,
+        after: List::from_boxed(Box::new([])),
+    }
+}
+
+fn start(world: &mut World, key: u8, request: w::StartWork, expected: &[u8]) -> u64 {
+    let outcome = application(world, key, w::Request::StartWork(request));
+    let forge_top::WorkOutcome::Started { task, way, source, ignored } = outcome else { panic!("start: {outcome:?}") };
+    assert_eq!(way.as_ref(), expected);
+    assert!(source.starts_with(b"org/repo at ") && ignored.is_empty(), "{source:?}, {ignored:?}");
+    task
+}
+
+fn delegate_change(world: &mut World, goal: &engine::Assignment, call: u64, words: &[u8]) -> u64 {
+    let answer = world.scripted_call(
+        goal,
+        call,
+        Tool::Change { changes: Box::new([engine::ChangeCall::words(words.into(), Some(REPO.into()))]) },
+    );
+    let engine::CallAnswer::Delegated(made) = answer else { panic!("delegate change: {answer:?}") };
+    assert_eq!(made.len(), 1);
+    made[0].task
+}
+
+fn produce(
+    world: &mut World,
+    task: u64,
+    producer: &engine::Assignment,
+    files: &[(&[u8], &[u8])],
+    ci: raw::Check,
+) -> u64 {
+    let row = change_row(world, task);
+    let mut head = world.fake.branch(REPO, &row.base).expect("landing branch");
+    for (path, bytes) in files {
+        head = world.worker_commit(head, path, bytes);
+    }
+    world.run_push(producer, &row.branch, head, WRITER);
+    status(world, head, ci);
+    let tasks::Contract::Change { connector, kind, .. } = live_task(world, producer.task).contract else {
+        panic!("a producer delivers a change")
+    };
+    finish_run(
+        world,
+        producer,
+        tasks::TaskResult::Change {
+            connector,
+            kind,
+            resource: forge_top::tag(row.repository.forge, row.repository.repository),
+            title: tasks::ChangeTitle::new(row.title),
+            words: b"Pushed the update.".as_slice().into(),
+        },
+    );
+    head
+}
+
+fn reviewer(world: &mut World, task: u64, next: usize, expected: &[u8]) -> engine::Assignment {
+    let run = next_assignment(world, next);
+    assert_eq!(live_task(world, run.task).requester, tasks::Party::Task(task));
+    assert!(matches!(live_task(world, run.task).contract, tasks::Contract::Verdict { .. }));
+    assert_eq!(run.run.policy.instructions.as_ref(), expected);
+    run
+}
+
+fn approve(world: &mut World, run: &engine::Assignment) {
+    finish_run(
+        world,
+        run,
+        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
+    );
+}
+
+fn floor_words(world: &World) -> Box<[u8]> {
+    world.root.core().charter(4).expect("deployment reviewer").policy.instructions.clone()
+}
+
+fn landed(world: &mut World, task: u64) {
+    until(world, &format!("change T{task} landing"), |world| {
+        matches!(change_row(world, task).change.state, State::Landed { .. }).then_some(())
+    });
+}
+
+fn land_method(
+    world: &mut World,
+    goal: &engine::Assignment,
+    call: u64,
+    files: &[(&[u8], &[u8])],
+) -> forge_top::DotTemperRevision {
+    let old = revision(world).number;
+    let task = delegate_change(world, goal, call, b"Update the repository's ways");
+    let row = live_task(world, task);
+    assert_eq!((row.work, &row.recipe), (0, &None));
+    let producer = producer_for(world, task);
+    let at = world.assigned.len();
+    let reads = world.forge_reads.as_ref().expect("forge reads").len();
+    let writes = world.writes.len();
+    let head = produce(world, task, &producer, files, raw::Check::Passed);
+    let floor = floor_words(world);
+    let reviewer = reviewer(world, task, at, &floor);
+    let row = change_row(world, task);
+    assert!(row.way_policy.is_none());
+    assert_eq!(row.change.gates.iter().map(|gate| gate.number).collect::<Vec<_>>(), [1]);
+    approve(world, &reviewer);
+    landed(world, task);
+    let head = translate::commit(head);
+    assert!(
+        world.forge_reads.as_ref().expect("forge reads")[reads..].iter().any(|(_, read)| {
+            matches!(read, Read::File { path, head: at, .. } if *at == head && path.as_ref() == HAND_PATH)
+        }),
+        "the proposed head's way was read by the pre-landing check"
+    );
+    assert!(
+        world.writes[writes..].iter().any(|write| matches!(write, ForgeWrite::Merge { head: at, .. } if *at == head))
+    );
+    assert!(change_row(world, task).temper_dir_fault.is_none());
+    let tip = translate::commit(goal_branch::branch_tip(world, MAIN));
+    until(world, "the landed home revision", |world| {
+        world.root.project_temper_revision(PROJECT).filter(|row| row.number > old && row.commit == Some(tip)).cloned()
+    })
+}
+
+fn assert_recipe(world: &World, task: u64, root: u64, recipe: &[u8]) {
+    let row = live_task(world, task);
+    assert_eq!((row.work, row.recipe.as_deref()), (root, Some(recipe)));
+}
+
+fn change_parameter(world: &World, task: u64) -> &[u8] {
+    live_task(world, task)
+        .spec
+        .parameters
+        .iter()
+        .find_map(|parameter| match parameter {
+            tasks::Parameter::Bytes { name: 21, value } => Some(value.as_ref()),
+            _ => None,
+        })
+        .expect("way-change parameter 21")
+}
+
+fn hand_it_over(world: &mut World, legacy: &engine::Assignment, original: &[u8], installed: u64) {
+    let request = start_request(w::Command::Change, 95_000, b"Improve the first example");
+    let task = start(world, 102, request.clone(), HAND);
+    assert_recipe(world, task, task, b"change");
+    let old = world.root.core().work(task).expect("work record").clone();
+    assert_eq!(old.revision, installed);
+    let parameter = change_parameter(world, task).to_vec();
+    assert!(read_change(&parameter).expect("resolved change").landing.up_to_date);
+    let producer = producer_for(world, task);
+    assert_eq!(producer.run.policy.instructions.as_ref(), BUILD_WORDS);
+
+    let edited =
+        std::str::from_utf8(original).expect("stock way text").replace("up_to_date = true", "up_to_date = false");
+    let newest = land_method(world, legacy, 103, &[(HAND_PATH, edited.as_bytes())]);
+    assert_eq!(world.root.core().work(task), Some(&old));
+    let next = start(world, 104, w::StartWork { after: List::from_boxed(Box::new([task])), ..request }, HAND);
+    let new_record = world.root.core().work(next).expect("new work record").clone();
+    assert_eq!(new_record.revision, newest.number);
+    assert!(!read_change(change_parameter(world, next)).expect("new change").landing.up_to_date);
+    assert_eq!(
+        application(world, 105, w::Request::MoveWork(w::MoveWork { task })),
+        forge_top::WorkOutcome::Moved { revision: newest.number }
+    );
+    let moved = world.root.core().work(task).expect("moved work");
+    assert_eq!((moved.revision, &moved.source), (newest.number, &new_record.source));
+    assert_eq!(
+        moved.named(b"change").expect("moved recipe").parameters,
+        new_record.named(b"change").expect("new recipe").parameters
+    );
+    assert_eq!(change_parameter(world, task), parameter, "an existing change keeps its own parameters");
+    cancel_task(world, next);
+
+    let at = world.assigned.len();
+    let merges = world.merges;
+    let head = produce(world, task, &producer, &[(b"examples/first.md", b"A clear example.\n")], raw::Check::Pending);
+    until(world, "CI checking the produced head", |world| {
+        matches!(change_row(world, task).change.state, State::Checking { head: at } if at == translate::commit(head))
+            .then_some(())
+    });
+    assert_eq!(world.merges, merges, "the head has not passed CI");
+    status(world, head, raw::Check::Passed);
+    let first = next_assignment(world, at);
+    let first_words = first.run.policy.instructions.as_ref();
+    let floor = floor_words(world);
+    assert!(first_words == floor.as_ref() || first_words == REVIEW_WORDS);
+    assert_eq!(live_task(world, first.task).requester, tasks::Party::Task(task));
+    let row = change_row(world, task);
+    assert_eq!(row.change.gates.len(), 2);
+    assert!(row.change.gates.iter().any(|gate| gate.number == 1));
+    approve(world, &first);
+    let second = reviewer(world, task, at + 1, if first_words == REVIEW_WORDS { &floor } else { REVIEW_WORDS });
+    settle(world);
+    assert_eq!(world.merges, merges, "green CI and one of the two reviews are not enough");
+    approve(world, &second);
+    landed(world, task);
+    assert_eq!(world.merges, merges + 1);
+    let row = change_row(world, task);
+    assert_eq!(row.verdicts.iter().filter(|verdict| verdict.status == Status::Passed).count(), 2);
+    assert!(row.ci.is_some_and(|ci| ci.head == translate::commit(head) && ci.status == Status::Passed));
+}
+
+fn milestone(world: &mut World) {
+    // The project asks about tests; the milestone's classes allow the goal to decide.
+    super::decided::classes(
+        world,
+        Classes {
+            items: Box::new([Item { subject: Subject::Kind(Kind::Tests), words: Box::new([]), class: Class::Ask }]),
+            sets: Box::new([]),
+        },
+    );
+    let mut request = start_request(w::Command::Milestone, 200_000, b"Polish the examples");
+    request.approvals =
+        Some(List::from_boxed(Box::new([w::WorkApproval { role: 0, people: 1, freshness: w::WorkFreshness::Clean }])));
+    let gather = start(world, 106, request, MILESTONE);
+    let mut request = start_request(w::Command::Goal, 95_920, b"Polish the second example");
+    request.milestone = Some(gather);
+    let at = world.assigned.len();
+    let task = start(world, 107, request, MILESTONE);
+    assert_recipe(world, task, gather, b"goal");
+    assert_eq!(live_task(world, task).requester, tasks::Party::Task(gather));
+    let goal = next_assignment(world, at);
+    assert_eq!(goal.task, task);
+    assert_eq!(goal.run.policy.instructions.as_ref(), GOAL_WORDS);
+    let branch = format!("temper/{gather}/g{task}");
+
+    let answer = world.scripted_call(
+        &goal,
+        108,
+        Tool::Decided(forge_top::DecidedCall {
+            kind: Kind::Tests,
+            question: b"Which test should cover the example?".as_slice().into(),
+            options: Box::new([b"Focused".as_slice().into(), b"Broad".as_slice().into()]),
+            took: 0,
+            why: b"It covers the changed example.".as_slice().into(),
+            paths: Box::new([]),
+            under: 0,
+        }),
+    );
+    assert!(matches!(answer, engine::CallAnswer::Decided { took: Some(words), reach: Some(reach) }
+        if words.as_ref() == b"Focused" && reach.decided()));
+
+    let child = delegate_change(world, &goal, 109, b"Revise the example on the goal branch");
+    assert_recipe(world, child, gather, b"change");
+    assert_eq!(change_row(world, child).base.as_ref(), branch.as_bytes());
+    let child_rule = read_change(change_parameter(world, child)).expect("recipe for the child change");
+    assert!(child_rule.landing.approvals.is_empty(), "the override applies to base landings only");
+    let producer = producer_for(world, child);
+    produce(world, child, &producer, &[(b"examples/second.md", b"A second clear example.\n")], raw::Check::Passed);
+    landed(world, child);
+    let tip = goal_branch::branch_tip(world, branch.as_bytes());
+    status(world, tip, raw::Check::Passed);
+
+    assert_unreachable_recipe_refused(world, &goal);
+    land_goal_branch(world, &goal, branch.as_bytes());
+    // Retire the gathering too: this story ends after its last goal.
+    let _ = milestones::ask(
+        world,
+        111,
+        people::Ask::Cancel {
+            project: PROJECT,
+            task: gather,
+            reason: b"Milestone delivered".as_slice().into(),
+            grace: None,
+        },
+    );
+    wait_ended(world, gather);
+}
+
+fn land_goal_branch(world: &mut World, goal: &engine::Assignment, branch: &[u8]) {
+    let at = world.assigned.len();
+    finish_run(world, goal, tasks::TaskResult::Report { words: b"The second example is ready.".as_slice().into() });
+    let closer = until(world, "the goal's closer", |world| {
+        world.store.rows.values().find_map(|record| match record {
+            Record::Forge { row } => match row.as_ref() {
+                forge_top::Stored::Closer(row) if row.goal == goal.task => Some(row.task),
+                _ => None,
+            },
+            Record::Core(_) => None,
+        })
+    });
+    let landing = wait_landing(world, closer);
+    let row = change_row(world, landing);
+    assert_eq!((row.branch.as_ref(), row.base.as_ref()), (branch, MAIN));
+    assert_eq!(
+        row.way_policy.expect("the closer takes the goal recipe").landing.approvals.as_ref(),
+        &[forge_top::settings::RuleApproval { role: 0, people: 1, freshness: forge_top::JudgeFreshness::Clean }]
+    );
+    let floor = floor_words(world);
+    let reviewer = reviewer(world, landing, at, &floor);
+    let merges = world.merges;
+    approve(world, &reviewer);
+    settle(world);
+    assert_eq!(world.merges, merges, "a green head and floor approval still need the owner");
+    post_approval_read(world, landing, OWNER);
+    landed(world, landing);
+    assert_eq!(world.merges, merges + 1);
+    wait_ended(world, goal.task);
+    assert!(matches!(
+        goal_landing::ended(world, goal.task).expect("goal ended").phase,
+        tasks::Phase::Ended(tasks::Ending::Done(_))
+    ));
+}
+
+fn assert_unreachable_recipe_refused(world: &mut World, goal: &engine::Assignment) {
+    let allocated = world.root.deployment().tasks;
+    let completion = live_task(world, goal.task).turn + 1;
+    let errors = world.call_errors.len();
+    let event = world.protocol.call(
+        Token::new(7),
+        goal.task,
+        goal.attempt,
+        110,
+        engine::Call {
+            completion,
+            position: 1,
+            tool: Tool::Goal {
+                recipe: Some(b"build".as_slice().into()),
+                words: b"Start a nested goal".as_slice().into(),
+                advisor: false,
+                agree: false,
+            },
+        },
+    );
+    world.send(event);
+    let refusal = until(world, "an unreachable recipe's refusal", |world| {
+        world.call_errors.get(errors).map(|error| String::from_utf8(error.text.to_vec()).expect("refusal text"))
+    });
+    assert_eq!(world.root.deployment().tasks, allocated, "no delegation along the missing edge");
+    assert!(
+        refusal.contains("in way `milestone`") && refusal.contains("can start: none"),
+        "goal edge refusal: {refusal}"
+    );
+}

@@ -199,7 +199,7 @@ record LandingRepair
 record LandedBelow = c::Landed
 record LandingBelow by hand
 record LandingRepairAt
-enum Repair = c::Repair { gate tuple, review { commit = head } }
+enum Repair = c::Repair { gate tuple, review { commit = head }, temper_dir { commit = head } }
 record RepairValue stands for why
 record DelegateGate
 record MergeDelegate
@@ -218,6 +218,7 @@ record MergeChange
 record LandedChange
 record NoChange
 record Preparing
+record JudgedPaths = c::JudgedPaths
 record Judgement = c::Judgement
 record Judging
 enum ChangeLive by hand
@@ -296,7 +297,12 @@ record UnderPrefix
 record NamePast
 enum OpenRefusal = d::OpenRefusal { several tuple }
 record OpenRefused stands for reason
-enum ApplicationOutcome = d::ApplicationOutcome { adopted tuple, core_refused tuple, forge_refused tuple, make_refused tuple, follow tuple, open_refused tuple }
+record WorkStarted { ignored slice }
+record WorkRefused
+record WorkMoved
+enum WorkOutcome = d::WorkOutcome
+record WorkAnswer stands for outcome
+enum ApplicationOutcome = d::ApplicationOutcome { adopted tuple, core_refused tuple, forge_refused tuple, make_refused tuple, follow tuple, open_refused tuple, work tuple }
 record Application by hand
 record ForgeWriter = skein_forge_client::Writer
 record Binding by hand
@@ -388,7 +394,7 @@ record TierProbeBranch by hand
 record TierFlight = d::TierFlight { start via s::time, since via s::time, next via s::time, pending slice }
 record ReceiptJob = d::ReceiptJob
 record ReceiptTest = d::ReceiptTest
-record ReceiptTests stands for tests
+record ReceiptTests = d::ReceiptTests { tests slice }
 record ReceiptMany
 enum ReceiptReport by hand
 record Receipt by hand
@@ -577,7 +583,16 @@ record TaskRelease = d::TaskRelease { at via s::wall, measured = measure }
 record FindingsTopic
 enum Topic = d::Topic
 record ChangeSource = d::ChangeSource
-record ChangeCold = d::ChangeCold
+record WayDeployment stands for number
+record WayProject stands for name
+record WayComposed
+# The charter key travels with the judge selected at start.
+enum WayCharter = d::change_way::WayCharter { deployment tuple, project tuple }
+record WayRequirements = d::change_way::WayRequirements { approvals slice }
+record WayGate = d::change_way::WayGate
+record WayPathRule = d::change_way::WayPathRule { patterns slice, gates slice }
+record ChangeWay = d::change_way::ChangeWay { gates slice, rules slice }
+record ChangeCold = d::ChangeCold { way_policy boxed }
 record Regate = d::Regate
 record CloseRefused = c::CloseRefused
 enum CloseOutdated = c::CloseOutdated
@@ -666,5 +681,8 @@ enum WriteSender = wr::Sender
 enum WriteState = wr::WriteState
 record Written = wr::Written
 record Writes = wr::Writes { entries slice }
+record DotTemperFile = d::DotTemperFile
+record DotTemperRefusal = d::DotTemperRefusal
+record DotTemperRevision = d::DotTemperRevision { files slice }
 enum Value by hand
 record Row by hand

@@ -19,6 +19,9 @@ use super::*;
 const NO_TOOLS: u64 = 0;
 pub(super) fn member(words: &[u8]) -> Member {
     Member {
+        charter: None,
+        recipe: None,
+        recipes: None,
         symbols: Box::new([]),
         llm: None,
         deadline: Deadline::Named,

@@ -101,7 +101,7 @@ fn the_reference_settings_file_decodes() {
     };
     assert_eq!(goal.number, GOAL);
     assert_eq!(goal.executor, TemplateExecutor::Charter(COORDINATOR));
-    assert_eq!(goal.shown.bytes(), b"goal for a draft");
+    assert_eq!(goal.shown.bytes(), b"goal landed whole");
     assert_eq!(goal.tracked, Some(1));
     assert_eq!(goal.label, 2);
     assert_eq!(
@@ -172,7 +172,8 @@ fn the_reference_charters_fit_a_stock_worker_and_the_run_bound() {
         if number == COORDINATOR {
             let common = include_str!("../../../../docs/charters/stock/common.md").trim();
             let goal = include_str!("../../../../docs/charters/stock/goal.md").trim();
-            assert_eq!(charter.policy.instructions.as_ref(), format!("{common}\n\n{goal}").as_bytes());
+            let design = include_str!("../../../../docs/charters/stock/design.md").trim();
+            assert_eq!(charter.policy.instructions.as_ref(), format!("{common}\n\n{goal}\n\n{design}").as_bytes());
             assert_eq!(charter.parts.len(), 4);
             assert_eq!(charter.policy.model.name.as_ref(), b"claude-opus-5-5");
         }
@@ -530,6 +531,7 @@ fn the_stock_settings_document_decodes_in_every_client() {
     let stock = temper_service::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     assert_eq!(stock.rules.ceiling.delegation.kinds.len(), 21);
     let source = reads::SettingDocument {
+        project: None,
         overlay: None,
         setting: settings::Setting::Rules,
         revision: 1,

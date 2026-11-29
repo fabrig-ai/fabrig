@@ -6,7 +6,7 @@
 use super::*;
 use alloc::vec::Vec;
 use jig_domain_people as people;
-use skein_lib::Queue;
+use skein_lib::{Queue, Wall};
 
 fn fixture(role: Option<Role>, known: bool) -> (Domain, Env<Limits>) {
     let (mut domain, env) = crate::tests::resume_fixture::root();

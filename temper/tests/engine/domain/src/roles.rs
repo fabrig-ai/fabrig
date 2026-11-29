@@ -248,6 +248,7 @@ impl World {
                         tasks::Stored::Ended(_)
                         | tasks::Stored::Summary(_)
                         | tasks::Stored::Retention(_)
+                        | tasks::Stored::Work(_)
                         | tasks::Stored::LiveCold { .. }
                         | tasks::Stored::Stub(_)
                         | tasks::Stored::Ledger(_)
@@ -591,6 +592,12 @@ impl World {
                 engine::Request::Store(engine::StoreRequest::PartRead { waiter, range }) => {
                     let result = self.store.read(range);
                     self.queue(engine::Event::Store(engine::StoreInput::PartLoaded { waiter, result }), 0);
+                }
+                engine::Request::Store(engine::StoreRequest::Engine(
+                    engine_store::Out::Switch
+                    | engine_store::Out::Load { range: engine_store::Range::Start { .. }, .. },
+                )) => {
+                    unreachable!("start requests use the bounded page and switch adapter");
                 }
                 engine::Request::Store(engine::StoreRequest::Engine(engine_store::Out::Load {
                     load,

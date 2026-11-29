@@ -15,8 +15,9 @@ pub use task_values::{authority, task};
 const ME_ZERO_BYTES: u32 = 95;
 
 // The all-zero Task includes two absent option tags, a four-byte empty waits list prefix,
-// and a four-byte zero wait count.
-const TASK_ZERO_BYTES: u32 = 291;
+// and a four-byte zero wait count. Its work, recipe and recipes defaults add
+// an eight-byte zero and two absent option tags at the end.
+const TASK_ZERO_BYTES: u32 = 291 + 8 + 1 + 1;
 
 pub fn limits() -> Limits {
     limits_with_activity_bytes(CEILINGS.activity_page_rows)

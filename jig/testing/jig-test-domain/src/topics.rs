@@ -49,6 +49,7 @@ pub(super) fn described(
                     task: Some(key.task),
                     why: tasks::Refusal::Subscription,
                     blocked_by: None,
+                    recipe: None,
                     capacity: None,
                 }),
             }));
