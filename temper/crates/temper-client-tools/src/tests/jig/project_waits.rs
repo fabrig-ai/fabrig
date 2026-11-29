@@ -1,4 +1,5 @@
 use super::super::fixtures as f;
+use super::task_waits::{REFUSED_TRAIN_JSON, REFUSED_TRAIN_WORDS, refused_train_wait};
 use crate::jig::Printed;
 use jig_client::contract::{self as c, AtBound, EscalationHolder as Holder, WaitKind, WaitObject, waits::Bound};
 use skein_lib::{List, Wall, Writer};
@@ -119,6 +120,20 @@ fn project_waits_json_uses_page_time_and_has_no_continuation_after_the_last_row(
     row.wait.bound = Bound::At { at: NOW, then: AtBound::Overdue };
     let last = answer(&mut root, call, rows, None);
     assert!(last.stdout.ends_with(br#""overdue":true}],"read_on":null}"#), "{last:?}");
+}
+
+#[test]
+fn project_waits_names_a_refused_trains_retry_as_a_wall() {
+    const CHANGE: u64 = 51;
+    let mut chip = f::goal(CHANGE, c::WaitsOn::Nothing).chip;
+    chip.title = f::document_text(b"Small fix");
+    chip.details.details.project = PROJECT_NUMBER;
+    let rows = List::from_boxed(Box::new([c::WaitRow { chip, wait: refused_train_wait(CHANGE) }]));
+    let text = print(PROJECT, rows.clone(), None);
+    let expected = skein_lib::bytes::concat(&["\n51 Small fix · ".as_bytes(), REFUSED_TRAIN_WORDS.as_bytes(), b"\n"]);
+    assert!(f::has(&text, &expected), "{text:?}");
+    let json = print(&["waits", "--project", "2", "--json"], rows, None);
+    assert!(f::has(&json, REFUSED_TRAIN_JSON), "{json:?}");
 }
 
 #[test]

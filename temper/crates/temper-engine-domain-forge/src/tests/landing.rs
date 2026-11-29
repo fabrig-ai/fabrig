@@ -1609,16 +1609,21 @@ fn member_landing_with_gates(d: &mut Domain, gates: Box<[policy::GateProof]>) ->
 }
 
 fn ready_train_waiter(d: &mut Domain) -> Box<[Request]> {
+    outputs(d, Event::Change { row: train_waiter(TRAIN_WAITER) })
+}
+
+fn train_waiter(task: u64) -> ChangeRow {
     use temper_engine_domain_forge_change as change;
     let mut waiter = fixtures::opening_row();
-    waiter.task = TRAIN_WAITER;
-    waiter.change.task = TRAIN_WAITER;
+    waiter.task = task;
+    waiter.change.task = task;
+    waiter.change.way = change::Way::Turn;
     waiter.change.state = change::State::Ready { head: fixtures::HEAD, ready_since: env().wall };
     waiter.change.ready_since = Some(env().wall);
     waiter.pending = None;
     waiter.pull = Some(3);
     waiter.effect = change::EffectResult::None;
-    outputs(d, Event::Change { row: waiter })
+    waiter
 }
 
 const TRAIN_WAITER: u64 = 62;
@@ -1691,15 +1696,12 @@ fn a_ready_change_names_the_landing_make_jig_refused() {
     use jig_domain_core_vocabulary::waits::{ReportedBound, Unbounded};
     use temper_client_protocol_wire::waits as code;
     const REFUSED: u64 = 80;
+    let retry = advanced_wall(env().wall, LIMITS.queue_window);
     let mut d = active_train();
     ready_train_waiter(&mut d);
     let report = refuse_train_of_waiter(
         &mut d,
-        FormingRefusal::Jig {
-            number: REFUSED,
-            why: Box::from(b"Live".as_slice()),
-            retry: advanced_wall(env().wall, LIMITS.queue_window),
-        },
+        FormingRefusal::Jig { number: REFUSED, why: Box::from(b"Live".as_slice()), retry },
     );
     assert_eq!(
         wait_report(&report, TRAIN_WAITER),
@@ -1708,7 +1710,10 @@ fn a_ready_change_names_the_landing_make_jig_refused() {
                 code::CHANGE_READY,
                 env().wall,
                 ReportedBound::None(Unbounded::NoDeadline),
-                &[wait_thing(code::THING_LANDING_MAKE, REFUSED)],
+                &[
+                    wait_thing(code::THING_LANDING_MAKE, REFUSED),
+                    wait_thing(code::THING_TRAIN_RETRY, retry.as_nanos()),
+                ],
             )]
             .as_slice()
         )
@@ -1718,6 +1723,131 @@ fn a_ready_change_names_the_landing_make_jig_refused() {
 fn refuse_train_of_waiter(d: &mut Domain, cause: FormingRefusal) -> Box<[Request]> {
     let row = d.change(TRAIN_WAITER).expect("ready change");
     outputs(d, Event::TrainRefusal { repository: row.repository, branch: row.base.clone(), cause: Some(cause) })
+}
+
+fn project_landings(d: &Domain, project: u32, ended: bool) -> LandingsView {
+    let clock = env();
+    let Some(Document::Landings(view)) = d.document(
+        landings_subject(project, ended),
+        jig_domain_people::ApplicationScope::Project(project),
+        1,
+        clock.wall,
+        &clock.limits,
+    ) else {
+        panic!("project landings view")
+    };
+    view
+}
+
+#[test]
+fn a_projects_landings_list_shows_both_causes_and_clears_them() {
+    const MAKE: u64 = 67;
+    const FIRST_HOLDER: u64 = 70;
+    const FIRST_IN_STACK: u64 = TRAIN_WAITER + 1;
+    let mut d = active_train();
+    let repository = adopted();
+    let project = repository.project;
+    ready_train_waiter(&mut d);
+    let mut ahead = train_waiter(FIRST_IN_STACK);
+    ahead.priority = 0_i32;
+    outputs(&mut d, Event::Change { row: ahead });
+    for task in FIRST_HOLDER..FIRST_HOLDER + u64::from(LIMITS.landings) {
+        assert!(d.landing.remember(landing_row(task, policy::Phase::Preparing)).is_none());
+    }
+    let branch = b"main".as_slice();
+    let aside = b"release".as_slice();
+    let since = env().wall;
+    let retry = advanced_wall(since, LIMITS.queue_window);
+    let expected_mark =
+        Request::Marked { tasks: Box::new([landings_subject(project, false), landings_subject(project, true)]) };
+    let jig = FormingRefusal::Jig { number: MAKE, why: Box::from(b"Live".as_slice()), retry };
+    let refused = refuse_train_of_waiter(&mut d, jig);
+    assert!(refused.contains(&expected_mark), "a stored refusal marks both lists");
+    let mut out = Queue::uncapped();
+    train_refusal::replace(&mut d, &mut out, REPO, Box::from(aside), Some(FormingRefusal::Landings), retry);
+    let view = project_landings(&d, project, false);
+    assert_eq!(view.refused_more, 0);
+    assert_eq!(
+        view.refused.as_ref(),
+        &[
+            RefusedTrain {
+                train: LandingTrain {
+                    repository: REPO,
+                    owner: repository.owner.clone(),
+                    name: repository.name.clone(),
+                    branch: Box::from(branch)
+                },
+                since,
+                cause: RefusedTrainCause::Jig { make: MAKE, why: Box::from(b"Live".as_slice()), retry },
+                changes: Box::new([FIRST_IN_STACK, TRAIN_WAITER]),
+            },
+            RefusedTrain {
+                train: LandingTrain {
+                    repository: REPO,
+                    owner: repository.owner,
+                    name: repository.name,
+                    branch: Box::from(aside)
+                },
+                since: retry,
+                cause: RefusedTrainCause::Landings {
+                    landings: LIMITS.landings,
+                    holders: Box::new([FIRST_HOLDER, FIRST_HOLDER + 1, FIRST_HOLDER + 2])
+                },
+                changes: Box::new([]),
+            },
+        ],
+    );
+    assert_eq!(project_landings(&d, project, true).refused, view.refused);
+    assert!(project_landings(&d, project + 1, false).refused.is_empty());
+    let replaced = refuse_train_of_waiter(&mut d, FormingRefusal::Landings);
+    assert!(replaced.contains(&expected_mark), "a replaced refusal marks both lists");
+    for branch in [branch, aside] {
+        let cleared = outputs(&mut d, Event::TrainRefusal { repository: REPO, branch: Box::from(branch), cause: None });
+        assert!(cleared.contains(&expected_mark), "a cleared refusal marks both lists");
+    }
+    assert!(project_landings(&d, project, false).refused.is_empty());
+}
+
+#[test]
+fn the_landings_list_keeps_only_the_oldest_refusals() {
+    const ROWS: u8 = 18; // Two more than landing-forming.md, 3's panel.
+    const SHOWN: usize = 16;
+    const FIRST: u64 = TRAIN_WAITER;
+    const SHOWN_CHANGES: u64 = 8;
+    const WAITING: u64 = SHOWN_CHANGES + 1;
+    let mut limits = LIMITS;
+    limits.changes = u32::try_from(WAITING).unwrap();
+    let mut d = domain_with_limits(&limits);
+    let mut repo = adopted();
+    let mut refusals = skein_lib::List::with_capacity(u32::from(ROWS));
+    for branch in 0..ROWS {
+        refusals
+            .push(TrainRefusal {
+                branch: Box::new([b'a' + branch]),
+                since: Wall::from_nanos(u64::from(ROWS - branch)),
+                cause: FormingRefusal::Landings,
+            })
+            .unwrap();
+    }
+    repo.refusals = refusals.into_boxed();
+    let project = repo.project;
+    outputs(&mut d, Event::Restore { record: Stored::Repository(repo) });
+    for task in FIRST..FIRST + WAITING {
+        let mut waiter = train_waiter(task);
+        waiter.base = Box::from(b"r".as_slice());
+        d.changes.insert(task, waiter).unwrap();
+    }
+    let view = project_landings(&d, project, false);
+    assert_eq!(view.refused.len(), SHOWN);
+    assert_eq!(view.refused_more, 2);
+    for (row, branch) in view.refused.iter().zip((b'c'..=b'r').rev()) {
+        assert_eq!(row.train.branch.as_ref(), &[branch]);
+    }
+    let changes = &view.refused.first().unwrap().changes;
+    assert_eq!(u64::try_from(changes.len()).unwrap(), SHOWN_CHANGES);
+    for (change, expected) in changes.iter().zip(FIRST..FIRST + SHOWN_CHANGES) {
+        assert_eq!(*change, expected);
+    }
 }
 
 #[test]

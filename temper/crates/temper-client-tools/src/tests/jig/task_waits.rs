@@ -4,7 +4,8 @@ use jig_client::contract::{
 };
 use skein_lib::{List, Wall};
 use temper_client_protocol_wire::waits::{
-    CHANGE_CHECKING, CHANGE_READY, LANDING_ANCESTRY, THING_ENTRY, THING_PULL, THING_TASK,
+    CHANGE_CHECKING, CHANGE_READY, LANDING_ANCESTRY, THING_ENTRY, THING_LANDING_MAKE, THING_PULL, THING_TASK,
+    THING_TRAIN_RETRY,
 };
 
 pub(super) const DESCENDANT_JSON: &[u8] = br#""wait":{"task":44,"kind":"party","object":{"entry":{"kind":"question","number":3,"at":{"person":73}}},"since":1792854120000000000,"bound":{"at":1792882920000000000,"then":"pass_up"},"hears":{"person":73}}"#;
@@ -126,6 +127,42 @@ fn a_procedure_at_ready_names_its_step_and_pull() {
         "waits: 1\n  step at ready: pull request #2 · since 2026-10-24 15:02 UTC · holds at 2026-10-24 19:02 UTC\n",
     );
     assert!(f::has(&text, expected.as_bytes()), "{text:?}");
+}
+
+pub(super) const REFUSED_TRAIN_WORDS: &str = "step at ready: landing 40's make, refused by jig, next try at 2026-10-24 19:02 UTC · since 2026-10-24 15:02 UTC · no bound: no deadline";
+pub(super) const REFUSED_TRAIN_JSON: &[u8] =
+    br#""things":[{"what":10,"number":40,"owner":null},{"what":15,"number":1792868520000000000,"owner":null}]"#;
+
+pub(super) fn refused_train_wait(task: u64) -> c::Wait {
+    const MAKE: u64 = 40;
+    c::Wait {
+        task,
+        kind: Kind::Step,
+        object: Object::Procedure {
+            step: CHANGE_READY,
+            things: list([
+                c::Thing { what: THING_LANDING_MAKE, number: MAKE, owner: None },
+                c::Thing { what: THING_TRAIN_RETRY, number: SOONER.as_nanos(), owner: None },
+            ]),
+        },
+        since: f::QUESTION_SINCE,
+        bound: Bound::None(Unbounded::NoDeadline),
+        hears: None,
+    }
+}
+
+#[test]
+fn task_show_names_a_refused_trains_retry_without_a_bound() {
+    let mut task = f::goal(f::TASK, c::WaitsOn::Nothing);
+    let wait = refused_train_wait(f::TASK);
+    task.wait = Some(wait.clone());
+    task.waits = list([wait]);
+    task.wait_count = task.waits.len();
+    let text = read(task.clone(), false);
+    let expected = skein_lib::bytes::concat(&[b"\nwaits: 1\n  ", REFUSED_TRAIN_WORDS.as_bytes(), b"\n"]);
+    assert!(f::has(&text, &expected), "{text:?}");
+    let json = read(task, true);
+    assert!(f::has(&json, REFUSED_TRAIN_JSON), "{json:?}");
 }
 
 fn task_with_first_wait(kind: Kind, object: Object) -> c::Task {

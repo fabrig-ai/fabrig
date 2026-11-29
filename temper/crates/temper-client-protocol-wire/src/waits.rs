@@ -53,6 +53,8 @@ pub const THING_RULE: u32 = 7;
 pub const THING_FORGE: u32 = 8;
 pub const THING_LANDINGS: u32 = 9;
 pub const THING_LANDING_MAKE: u32 = 10;
+/// The refused train's retry, a wall in nanoseconds (domain/forge/waits.md, 3).
+pub const THING_TRAIN_RETRY: u32 = 15;
 /// A branch's write record, named by its entry capacity (domain/forge/writes.md, 6).
 pub const THING_WRITE_RECORD: u32 = 11;
 /// One admission order within that record.
@@ -116,10 +118,17 @@ pub const fn thing_name(code: u32) -> Option<&'static [u8]> {
         THING_FORGE => Some(b"forge"),
         THING_LANDINGS => Some(b"the forge's"),
         THING_LANDING_MAKE => Some(b"landing"),
+        THING_TRAIN_RETRY => Some(b"next try at"),
         THING_WRITE_RECORD => Some(b"branch write record, room for"),
         THING_WRITE_ENTRY => Some(b"branch write"),
         _ => None,
     }
+}
+
+/// Whether a procedure thing's number is a wall instant rather than a count.
+#[must_use]
+pub const fn thing_is_wall(code: u32) -> bool {
+    code == THING_TRAIN_RETRY
 }
 
 /// The words that follow a thing's number in a task's lines.

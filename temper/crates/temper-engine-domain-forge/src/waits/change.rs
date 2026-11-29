@@ -214,8 +214,9 @@ fn step_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32, observe
 fn forming_wait(d: &Domain, step: u32, since: Wall, cause: &crate::FormingRefusal, holders: &[u64]) -> Reported {
     let mut things = List::with_capacity(THINGS);
     match cause {
-        crate::FormingRefusal::Jig { number, .. } => {
+        crate::FormingRefusal::Jig { number, retry, .. } => {
             things.push(thing(code::THING_LANDING_MAKE, *number)).expect("one refused make");
+            things.push(thing(code::THING_TRAIN_RETRY, retry.as_nanos())).expect("one retry after the make");
             record(step, things, since, ReportedBound::None(Unbounded::NoDeadline))
         }
         crate::FormingRefusal::Landings => {
