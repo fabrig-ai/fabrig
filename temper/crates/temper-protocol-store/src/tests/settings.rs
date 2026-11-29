@@ -66,6 +66,8 @@ fn settings_round_trip_every_slot_edit_value_and_pattern_last_and_match_their_ke
                 check_timeout_ms: Some(60000),
                 hook_timeout_max_seconds: 1_800,
                 temper_dir_sign_off: true,
+                copy_idle_ask_seconds: 3_600,
+                live_copies_per_person: 1_024,
                 flakes: Some(d::Flakes::Rerun(3)),
                 gate_retries: 3,
                 gate_timeout_ms: 70000,

@@ -1,4 +1,5 @@
 //! Start and move work at the project's repository revision (temper/docs/design/domain/ways/README.md, 2, 4 and 9).
+mod copies;
 mod members;
 mod offers;
 pub(super) mod tool;
@@ -87,6 +88,9 @@ pub(crate) fn start(
     let origin = catalog.origin();
     let resolved = resolution(domain, env, decision, project, person, origin, &way, &call.values)?;
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
+    if copies::holds_copy(domain, recipe) {
+        copies::admit(domain, project, person)?;
+    }
     let member = members::fill(domain, requester, None, &resolved.recipes, recipe, &call)?;
     let description = description(&resolved.recipes, member.ignored);
     let mut delegate = member.delegate;

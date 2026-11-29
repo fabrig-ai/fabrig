@@ -226,6 +226,24 @@ fn change_start_passes_work_values_and_ordered_dependencies() {
 }
 
 #[test]
+fn chat_start_prints_the_copy_cap_as_an_ordinary_work_refusal() {
+    let mut root = root();
+    let call = root.submit(f::extended(f::CREATE_CHAT_CALL, &["--way", "pair"]).as_slice());
+    let work = start(&root, call);
+    assert_eq!(work.command, w::Command::Chat);
+    assert_eq!(work.way.as_deref(), Some(b"pair".as_slice()));
+    root.adoption_answer(
+        call,
+        w::Outcome::WorkRefused(w::WorkRefused {
+            words: b"you have 2 live copies in project 1, at most 2: tasks 12, 15".as_slice().into(),
+        }),
+    );
+    let answer = root.answer(call).unwrap();
+    assert_eq!(answer.status, 1);
+    assert_eq!(answer.stderr.as_ref(), b"temper ctl: you have 2 live copies in project 1, at most 2: tasks 12, 15\n");
+}
+
+#[test]
 fn start_refuses_contradictions_and_bad_flags_before_reads() {
     for (argv, flags, diagnostic) in [
         (GOAL, &["--way", NAME, "--template", "2"][..], "--way cannot be used with --template"),

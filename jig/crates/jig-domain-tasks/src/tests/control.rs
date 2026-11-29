@@ -126,6 +126,61 @@ fn a_deployment_releases_an_agents_connector_resource_account() {
 }
 
 #[test]
+fn releasing_an_idle_waited_hold_returns_to_park_without_activating() {
+    use crate::{Cause, End, Reasons};
+    let account = HoldSource::Account { connector: 1, entry: None, words: b"a connector's account".as_slice().into() };
+    for (why, source, after) in [
+        (Hold::Waited, account.clone(), Active::Idle),
+        (Hold::Waited, HoldSource::Wait { words: b"a wait's account".as_slice().into() }, Active::Idle),
+        (Hold::ResourceUnavailable, account, Active::Due),
+    ] {
+        let mut test = control_task(Executor::Agent { charter: 1 });
+        test.send(Event::Prepare { reply_to: to(), task: CONTROLLED });
+        test.send(Event::Claim {
+            sources: None,
+            fresh: None,
+            session_end: None,
+            offered: Reasons::ALL,
+            reasons: Reasons::FIRST,
+            account: None,
+            reply_to: to(),
+            task: CONTROLLED,
+            attempt: 1,
+            resumed: false,
+            budget: 10,
+            writes: Box::new([]),
+        });
+        test.send(Event::Activation {
+            reads_project: false,
+            reply_to: to(),
+            task: CONTROLLED,
+            attempt: 1,
+            end: End::Parked,
+            saved: None,
+            cause: Cause::Unpriced,
+        });
+        assert_eq!(test.domain.task(CONTROLLED).expect("controlled task live").phase, Phase::Active(Active::Idle));
+        test.send(Event::HoldFrom { task: CONTROLLED, why, source: Box::new(source) });
+        let out = test.send(Event::Release {
+            reply_to: to(),
+            by: Party::Person(PERSON),
+            operation: Release { task: CONTROLLED, again: None, message: None },
+        });
+        let Some(Request::Done { .. }) = out.last() else { panic!("{why:?}: {out:?}") };
+        assert_eq!(test.domain.task(CONTROLLED).expect("controlled task live").phase, Phase::Active(after), "{why:?}");
+        let mut activated = false;
+        for event in &out {
+            if let Request::Activate { context } = event
+                && context.task == CONTROLLED
+            {
+                activated = true;
+            }
+        }
+        assert_eq!(activated, after == Active::Due);
+    }
+}
+
+#[test]
 fn connector_resource_release_does_not_cross_project_placed_reason_or_source_guards() {
     for (project, placed, why, account) in [
         (PROJECT, true, Hold::ResourceUnavailable, true),

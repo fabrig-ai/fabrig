@@ -224,3 +224,166 @@ fn ordinary_chat_keeps_its_original_workspace() {
     park_chat(&mut world, &run);
     world.close();
 }
+
+const IDLE_SECONDS: u32 = 3_600;
+
+fn bounded_copies(copies: u16) -> World {
+    use forge_top::settings as forge_settings;
+    use jig_domain_core::settings;
+    use temper_engine_domain_world::kinds;
+    let owner = forge_top::user_key(1, 7_u64);
+    let mut world = adopted(unadopted().with_settings_owner(&owner));
+    let against = kinds::revision(&world.store.rows);
+    let item = kinds::item(
+        4,
+        PROJECT,
+        1,
+        &forge_settings::Value::Landing(forge_settings::ProjectLanding {
+            copy_idle_ask_seconds: IDLE_SECONDS,
+            live_copies_per_person: copies,
+            ..forge_settings::ProjectLanding::default()
+        }),
+    );
+    let items = Box::new([item]);
+    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
+        reply_to: ReplyTo::new(Token::new(192)),
+        sign_in: world.signed_in.expect("owner"),
+        key: [192; 16],
+        digest: [192; 32],
+        kinds: kinds::decoded(items.as_ref()),
+        change: Box::new(settings::Change { against, items, running: settings::Running::Stays }),
+    }));
+    world.until(Until::Ready);
+    assert_eq!(kinds::revision(&world.store.rows), against + 1);
+    world
+}
+
+fn pair_request() -> StartWork {
+    let mut request = call(Command::Chat, Some(b"pair"));
+    request.values.budget = None;
+    request
+}
+
+fn ordinary_start(world: &mut World, key: u8) -> u64 {
+    let before = world.root.tasks().view_tasks().len();
+    let ask = adoption_chat(world);
+    review_person(world, key, ask);
+    world.until(Until::Ready);
+    let live = world.root.tasks().view_tasks();
+    assert_eq!(live.len(), before + 1, "ordinary chat starts");
+    live.last().expect("new ordinary chat").number
+}
+
+#[test]
+fn copy_start_uses_the_live_per_person_cap_and_ignores_ordinary_chat() {
+    let mut world = bounded_copies(2);
+    host_stock(&mut world);
+    let ordinary = ordinary_start(&mut world, 193);
+    let (first, _, _) = started(start(&mut world, 194, pair_request()), b"pair");
+    let run = first_turn(&mut world, first);
+    reply(&mut world, &run, engine::Parts::none());
+    let mut waiting = pair_request();
+    waiting.after = Box::new([ordinary]);
+    let (second, _, _) = started(start(&mut world, 195, waiting), b"pair");
+    world.until(Until::Ready);
+    assert_eq!(live_task(&world, second).phase, tasks::Phase::Waiting);
+    assert!(world.root.forge().copy(second).is_none(), "the admitted recipe counts before its refs exist");
+    let before = world.root.tasks().view_tasks();
+    let writes = world.writes.len();
+    let response = start(&mut world, 196, pair_request());
+    assert_eq!(
+        response,
+        ApplicationAnswer::Work(WorkOutcome::Refused {
+            words: format!("you have 2 live copies in project 1, at most 2: tasks {first}, {second}")
+                .into_bytes()
+                .into_boxed_slice(),
+        })
+    );
+    assert_eq!(world.root.tasks().view_tasks(), before, "the refusal makes no task");
+    assert_eq!(world.writes.len(), writes, "the refusal makes no ref");
+    ordinary_start(&mut world, 197);
+    world.close();
+}
+
+fn jump(world: &mut World, seconds: u64) {
+    world.jump(skein_lib::Duration::from_secs(seconds));
+    world.until(Until::Ready);
+}
+
+fn ask_revision(world: &World, task: u64, since: Wall) -> u64 {
+    let row = live_task(world, task);
+    let tasks::Phase::Held {
+        why: tasks::Hold::Waited,
+        was: tasks::Was::Active(tasks::Active::Idle),
+        source: Some(source),
+    } = &row.phase
+    else {
+        panic!("idle copy not asked: {:?}, as of {:?}, idle since {since:?}", row.phase, world.env.wall)
+    };
+    let tasks::HoldSource::Account { words, entry: None, .. } = source.as_ref() else { panic!("account source") };
+    let minute = since.utc_second();
+    let minute = std::str::from_utf8(&minute[..16]).expect("UTC timestamp is ASCII");
+    assert_eq!(
+        words.as_ref(),
+        format!("Idle since {minute}Z: release it to keep it, or cancel it to close it.").as_bytes()
+    );
+    row.revisions.hold
+}
+
+#[test]
+fn an_idle_copy_asks_again_after_release_and_closes_only_on_cancel() {
+    let mut world = bounded_copies(16);
+    host_stock(&mut world);
+    let (task, _, _) = started(start(&mut world, 198, pair_request()), b"pair");
+    let run = first_turn(&mut world, task);
+    reply(&mut world, &run, engine::Parts::none());
+    let since = live_task(&world, task).phase_since;
+    assert!(copy(&world, task).asks.is_empty());
+    let hour = u64::from(IDLE_SECONDS);
+    jump(&mut world, hour / 2);
+    world.drain_cut();
+    world.restart_same();
+    world.sign_in();
+    assert_eq!(live_task(&world, task).phase_since, since);
+    assert!(copy(&world, task).asks.is_empty(), "it is not due after half the span");
+    jump(&mut world, hour);
+    let first = ask_revision(&world, task, since);
+    let row = live_task(&world, task);
+    assert!(
+        matches!(row.escalation, tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Person(holder), .. }
+        if row.requester == tasks::Party::Person(holder)),
+        "the first hold reaches its person: {:?}",
+        row.escalation
+    );
+    assert_eq!(copy(&world, task).asks.as_ref(), &[first]);
+    world.drain_cut();
+    world.restart_same();
+    world.sign_in();
+    jump(&mut world, hour + 1);
+    assert_eq!(ask_revision(&world, task, since), first);
+    assert_eq!(copy(&world, task).asks.as_ref(), &[first], "a held span is not asked twice");
+
+    let starts = world.assigned.len();
+    review_person(&mut world, 199, people::Ask::Release { project: PROJECT, task, revision: first, again: None });
+    world.until(Until::Ready);
+    let row = live_task(&world, task);
+    assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
+    let released = row.phase_since;
+    assert!(released > since);
+    assert_eq!(world.assigned.len(), starts, "release starts no turn");
+    jump(&mut world, hour / 2);
+    assert_eq!(copy(&world, task).asks.as_ref(), &[first], "half of the fresh idle span is not enough");
+    jump(&mut world, hour + 1);
+    let second = ask_revision(&world, task, released);
+    assert!(second > first);
+    assert_eq!(copy(&world, task).asks.as_ref(), &[first, second]);
+    for branch in [format!("temper/{task}/p{task}"), format!("temper/{task}/o{task}")] {
+        assert!(world.fake.branch(REPO_PATH, branch.as_bytes()).is_some(), "neither hold deletes a ref");
+    }
+    cancel_task(&mut world, task);
+    for branch in [format!("temper/{task}/p{task}"), format!("temper/{task}/o{task}")] {
+        assert_eq!(world.fake.branch(REPO_PATH, branch.as_bytes()), None);
+    }
+    assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::Copy(task))));
+    world.close();
+}

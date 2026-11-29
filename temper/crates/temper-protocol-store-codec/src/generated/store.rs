@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x0a, 0xfb, 0x26, 0x0d, 0x22, 0x8e, 0x6e, 0x46, 0xbb, 0x33, 0xcb, 0xc3, 0xe6, 0x6a, 0x9e, 0x23, 0xbf, 0x9e, 0xa2,
-    0x3f, 0x2d, 0x4e, 0x29, 0xfd, 0x60, 0xc8, 0x8a, 0x0e, 0x33, 0xa1, 0xa2, 0xb7,
+    0xb6, 0x85, 0x89, 0x36, 0xfd, 0xe2, 0x45, 0x35, 0xf2, 0x2d, 0x5d, 0x13, 0xde, 0xd8, 0xfd, 0xf4, 0xf6, 0xe1, 0xf3,
+    0x53, 0x67, 0xba, 0x5d, 0xb6, 0xe5, 0x9a, 0xdd, 0x5e, 0x52, 0x7d, 0x9d, 0x17,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4032,6 +4032,8 @@ pub mod paths {
     pub const PROJECT_LANDING_FLAKES: Path = Path::new("ProjectLanding.flakes");
     pub const PROJECT_LANDING_HOOK_TIMEOUT_MAX_SECONDS: Path = Path::new("ProjectLanding.hook_timeout_max_seconds");
     pub const PROJECT_LANDING_TEMPER_DIR_SIGN_OFF: Path = Path::new("ProjectLanding.temper_dir_sign_off");
+    pub const PROJECT_LANDING_COPY_IDLE_ASK_SECONDS: Path = Path::new("ProjectLanding.copy_idle_ask_seconds");
+    pub const PROJECT_LANDING_LIVE_COPIES_PER_PERSON: Path = Path::new("ProjectLanding.live_copies_per_person");
     pub const PROJECT_LANDING_TAIL: Path = Path::new("ProjectLanding (tail)");
     pub const SETTINGS_REPORT_FORMAT_TAG: Path = Path::new("SettingsReportFormat (tag)");
     pub const SETTINGS_GATE_REPORT_ARTIFACT: Path = Path::new("SettingsGateReport.artifact");
@@ -30484,6 +30486,8 @@ pub struct ProjectLanding {
     pub flakes: Option<SettingsFlakes>,
     pub hook_timeout_max_seconds: u32,
     pub temper_dir_sign_off: bool,
+    pub copy_idle_ask_seconds: u32,
+    pub live_copies_per_person: u16,
 }
 
 // Record: ProjectLanding.
@@ -30511,11 +30515,13 @@ impl ProjectLanding {
         skein_codec::bounds::Node::Option { item: 18 },
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 8, 10, 11, 12, 13, 14, 15, 17, 19, 20, 21] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 8, 10, 11, 12, 13, 14, 15, 17, 19, 20, 21, 22, 23] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 125;
+    pub const ENCODED_AT_ZERO: u64 = 131;
 }
 
 impl Record for ProjectLanding {
@@ -30557,6 +30563,8 @@ impl Record for ProjectLanding {
         field::write(field::Optional { item: field::Nested }, &self.flakes, limits, out, paths::PROJECT_LANDING_FLAKES)?;
         field::write(field::U32, &self.hook_timeout_max_seconds, limits, out, paths::PROJECT_LANDING_HOOK_TIMEOUT_MAX_SECONDS)?;
         field::write(field::Boolean, &self.temper_dir_sign_off, limits, out, paths::PROJECT_LANDING_TEMPER_DIR_SIGN_OFF)?;
+        field::write(field::U32, &self.copy_idle_ask_seconds, limits, out, paths::PROJECT_LANDING_COPY_IDLE_ASK_SECONDS)?;
+        field::write(field::U16, &self.live_copies_per_person, limits, out, paths::PROJECT_LANDING_LIVE_COPIES_PER_PERSON)?;
         Ok(())
     }
 
@@ -30579,6 +30587,8 @@ impl Record for ProjectLanding {
             flakes: field::read(field::Optional { item: field::Nested }, limits, reader, paths::PROJECT_LANDING_FLAKES)?,
             hook_timeout_max_seconds: field::read(field::U32, limits, reader, paths::PROJECT_LANDING_HOOK_TIMEOUT_MAX_SECONDS)?,
             temper_dir_sign_off: field::read(field::Boolean, limits, reader, paths::PROJECT_LANDING_TEMPER_DIR_SIGN_OFF)?,
+            copy_idle_ask_seconds: field::read(field::U32, limits, reader, paths::PROJECT_LANDING_COPY_IDLE_ASK_SECONDS)?,
+            live_copies_per_person: field::read(field::U16, limits, reader, paths::PROJECT_LANDING_LIVE_COPIES_PER_PERSON)?,
         })
     }
 }
@@ -43007,7 +43017,7 @@ impl SettingValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 126;
+    pub const ENCODED_AT_ZERO: u64 = 132;
 }
 
 impl Record for SettingValue {
@@ -43094,7 +43104,7 @@ impl SizedValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 130;
+    pub const ENCODED_AT_ZERO: u64 = 136;
 }
 
 impl Record for SizedValue {
@@ -43150,7 +43160,7 @@ impl SettingEdit {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 131;
+    pub const ENCODED_AT_ZERO: u64 = 137;
 }
 
 impl Record for SettingEdit {
@@ -43215,7 +43225,7 @@ impl SettingRow {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 152;
+    pub const ENCODED_AT_ZERO: u64 = 158;
 }
 
 impl Record for SettingRow {

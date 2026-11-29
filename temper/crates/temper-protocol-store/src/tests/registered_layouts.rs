@@ -137,6 +137,13 @@ fn a_landing_layout_without_hook_ceiling_defaults_to_an_hour() {
 fn a_landing_layout_without_temper_dir_sign_off_defaults_to_off() {
     landing_layout_defaults(" temper_dir_sign_off: bool = false");
 }
+#[test]
+fn a_landing_layout_without_copy_bounds_reads_the_defaults() {
+    let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
+    let landing = family.current.lines().find(|line| line.starts_with("record ProjectLanding {")).unwrap();
+    let (fields, _) = landing.split_once(" copy_idle_ask_seconds:").unwrap();
+    landing_layout_defaults(landing[fields.len()..].strip_suffix(" }").unwrap());
+}
 fn landing_layout_defaults(field: &str) {
     use super::fixtures;
     use crate::records;

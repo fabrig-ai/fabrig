@@ -39,6 +39,7 @@ pub(crate) use forge::routing::{
 pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE};
 use temper_engine_domain_translate::{Holdings, change_llm, in_subtree};
 mod closer_route;
+pub(crate) mod copy_idle;
 pub(crate) mod follow_route;
 pub(crate) use closer_route::{
     Pending as CloserStep, goal_report, made as closer_made, refused as closer_refused, resume_closer_step,

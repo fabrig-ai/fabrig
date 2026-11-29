@@ -2,9 +2,9 @@
 
 Kind: reference
 
-JSON types, bounds and effects for settings files and `settings show`.
+JSON settings: types, bounds, effects.
 
-`settings show KIND N`: read/edit/set whole. Refusals: shape/count/reference/rules/budget/grace/owner/linked/accounts. Spend: deployment model-price units. uN=unsigned 0..2^N-1; bool=true/false; t[N]/h[N]=text/lowercase hex <=N bytes; ns=nanoseconds; [N] T<=N entries. ? optional, ! required, |null nullable. A|B=alternatives; choice=described JSON strings. set=setting.kind; project-policy=policy. Setting names: lowercase letters/digits/-, letter first; stock keeps its name.
+`settings show KIND N`: read/edit/set whole. Refusals: shape/count/reference/rules/budget/grace/owner/linked/accounts. Spend: deployment model-price units. uN:unsigned 0..2^N-1, bool:true/false, t[N]/h[N]:text/lowercase hex <=N bytes, ns:nanoseconds, [N] T:<=N entries. ? optional, ! required, |null nullable, A|B alternatives, choice JSON strings below. set=setting.kind; project-policy=policy. Names: lowercase letters/digits/-, letter first; stock names stay.
 
 ## file
 `settings apply`/`settings propose` file.
@@ -12,7 +12,7 @@ JSON types, bounds and effects for settings files and `settings show`.
 - format:u64;? min 1, default 1.
 
 ## item
-A `setting` and exactly one `set`/`edit`/`overlay`/`remove`/`reset`.
+`setting` plus exactly one `set`/`edit`/`overlay`/`remove`/`reset`.
 - setting:setting;Target.
 - overlay:overlay;Charter overlay.
 - remove:bool;true: withdraw.
@@ -21,9 +21,9 @@ A `setting` and exactly one `set`/`edit`/`overlay`/`remove`/`reset`.
 - edit:choice;Named edit. `removed`: Withdraw even a default, except rules. `reset`: Erase change; use default.
 
 ## setting
-Kind and number, or project for project settings.
-- kind:`model|worker|provider|charter|template|policy|project-policy|rules|landing-rule|forge-charter|template-goal|follow|dependency|project-ways|project-questions|project-classes|charter-words|project-words|project-landing|project-gates|project-areas|project-triager|agents|welcome|limits|temper-limits`;setting's kind. `project-policy`: Project policy: `set` only, once per file alongside other settings. `project-landing`: Next start. `project-gates`: Next start.
-- number:u32;Number >=1; omit for rules/welcome/limit kinds and unnumbered project settings.
+Kind and number; project for project settings.
+- kind:`model|worker|provider|charter|template|policy|project-policy|rules|landing-rule|forge-charter|template-goal|follow|dependency|project-ways|project-questions|project-classes|charter-words|project-words|project-landing|project-gates|project-areas|project-triager|agents|welcome|limits|temper-limits`;setting's kind. `project-policy`: `set` only, once per file, with other settings.
+- number:u32;>=1; omit for rules/welcome/limit kinds and unnumbered project settings.
 - project:u32;! project settings/follow/dependency. Absent: charter-words/welcome/agents/limit kinds. Landing rule: >=1; absent: deployment-wide.
 
 ## charter
@@ -579,23 +579,25 @@ How work runs headline and lede; default: way's words.
 - lede:t[480];! 1-480 UTF-8 bytes, no controls.
 
 ## project-landing
-Landing at the next start.
+Landing: next start. Copy bounds: live.
 - by:choice;? `queue`: Default. `turn`: Prepare, prove, turn.
 - wait:choice;? `cleared`: Default. `landed`: Ends at landing.
 - combine:landing-combine-settings;? main merge, other squash.
-- batch:u16;? 1 to forge.landing_members; default 1.
+- batch:u16;? 1..forge.landing_members; default 1.
 - landing_attempts:u8;? min 1; default 3.
 - gate_retries:u8;? default 2.
 - tier_retries:u8;? default 2.
 - flakes:landing-flakes;? default rerun at checkout.rerun_processes.
-- check_timeout_ms:u64;? 1000 to 86400000; default none.
-- hook_timeout_max_seconds:u32;? 1 to 86400; default 3600.
-- temper_dir_sign_off:bool;? default false; true requires an eligible owner on every writable repository's forge.
-- gate_timeout_ms:u64;? 60000 to 86400000; default 3600000.
+- check_timeout_ms:u64;? 1000..86400000; default none.
+- hook_timeout_max_seconds:u32;? 1..86400; default 3600.
+- temper_dir_sign_off:bool;? true needs an eligible owner on each writable repo's forge; default false.
+- copy_idle_ask_seconds:u32;? 3600..31536000 s before idle copy asks to stay; default 259200.
+- live_copies_per_person:u16;? 1..1024 live copies/person/project; default 16.
+- gate_timeout_ms:u64;? 60000..86400000; default 3600000.
 - verification_bound_ms:u64;? default 7200000.
-- merge_job:t[4096];? relative, no NUL or .. segments; see merge command in configuration.
+- merge_job:t[4096];? relative, no NUL or .. segments; see configured merge command.
 - close_job:t[4096];? relative, no NUL or .. segments.
-- repairs:repairs;? default none; requires wait landed.
+- repairs:repairs;? default none; needs wait landed.
 
 ## landing-flakes
 String `none` or object `{"rerun": N}`.

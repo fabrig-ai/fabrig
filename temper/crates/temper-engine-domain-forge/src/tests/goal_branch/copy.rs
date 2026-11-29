@@ -382,3 +382,23 @@ fn a_copy_records_its_homes_unsuccessful_save_and_when_it_answered() {
     assert_eq!(row.saved, Some(CopySave { at: env().wall, outcome: CopyLanding::Moved }));
     assert_eq!(row.copy_head, TIP);
 }
+
+#[test]
+fn copy_idle_sweeps_at_most_hourly_and_keeps_the_latest_four_asks() {
+    use skein_lib::Wall;
+    const HOUR_NS: u64 = 3_600_000_000_000;
+    let mut d = fresh_with_home_read();
+    assert_eq!(d.copy_idle_deadline(), None);
+    holders(&mut d);
+    landing_tip(&mut d);
+    assert_eq!(d.copy_idle_deadline(), Some(Wall::EPOCH));
+    assert_eq!(d.copy_idle_candidate(Wall::EPOCH), Some(HOLDER));
+    assert_eq!(d.copy_idle_deadline(), Some(Wall::from_nanos(HOUR_NS)));
+    assert_eq!(d.copy_idle_candidate(Wall::from_nanos(HOUR_NS - 1)), None);
+    assert_eq!(d.copy_idle_candidate(Wall::from_nanos(HOUR_NS)), Some(HOLDER));
+    for revision in 1..=5 {
+        assert!(d.keep_copy_ask(HOLDER, revision).is_some());
+    }
+    assert_eq!(d.keep_copy_ask(HOLDER, 5), None);
+    assert_eq!(d.copy(HOLDER).unwrap().asks.as_ref(), &[2, 3, 4, 5]);
+}

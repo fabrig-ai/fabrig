@@ -18,6 +18,22 @@ pub(super) fn source(domain: &Domain, entry: Option<u64>, words: Box<[u8]>) -> t
     tasks::HoldSource::Account { connector: domain.config.forge_connector, entry, words }
 }
 
+pub(super) fn apply_from(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut crate::Decision,
+    task: u64,
+    why: tasks::Hold,
+    source: &tasks::HoldSource,
+) {
+    let requests = super::step_core(
+        domain,
+        env,
+        jig_domain_core::Event::Tasks(tasks::Event::HoldFrom { task, why, source: Box::new(source.clone()) }),
+    );
+    crate::route::route_engine_requests(domain, env, decision, requests);
+}
+
 pub(super) fn decision(domain: &Domain, env: &Env<Limits>, task: u64, words: Box<[u8]>) -> ProcedureStep {
     decision_as(domain, env, task, tasks::Hold::Procedure, words)
 }

@@ -8,7 +8,9 @@ use crate::{
 };
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
-use skein_lib::{List, Queue};
+use skein_lib::{Duration, List, Queue, Wall};
+
+const HOUR: Duration = Duration::from_secs(3_600);
 
 pub(super) fn is_copy(d: &Domain, name: &Name) -> bool {
     identity(d, name).is_some()
@@ -24,6 +26,54 @@ impl Domain {
     #[must_use]
     pub fn copy(&self, task: u64) -> Option<&CopyRecord> {
         self.copies.get(&task)
+    }
+
+    /// The forge's idle sweep participates while it has candidates or any kept copies.
+    #[must_use]
+    pub fn copy_idle_deadline(&self) -> Option<Wall> {
+        if !self.copy_idle_candidates.is_empty() {
+            Some(Wall::EPOCH)
+        } else if self.copies.is_empty() {
+            None
+        } else {
+            match self.copy_idle_at {
+                Some(at) => Some(Wall::from_nanos(at.as_nanos().checked_add(HOUR.as_nanos())?)),
+                None => Some(Wall::EPOCH),
+            }
+        }
+    }
+
+    /// Sweep at most once an hour. The root can judge these candidates across decisions.
+    pub fn copy_idle_candidate(&mut self, wall: Wall) -> Option<u64> {
+        if let Some(task) = self.copy_idle_candidates.pop() {
+            return Some(task);
+        }
+        if wall < self.copy_idle_deadline()? {
+            return None;
+        }
+        self.copy_idle_at = Some(wall);
+        for (&task, _) in &self.copies {
+            self.copy_idle_candidates.push(task);
+        }
+        self.copy_idle_candidates.pop()
+    }
+
+    /// The four newest asks. The caller persists this with the task's hold.
+    pub fn keep_copy_ask(&mut self, task: u64, revision: u64) -> Option<Stored> {
+        let row = self.copies.get_mut(&task)?;
+        if let Some(&last) = row.asks.last()
+            && last >= revision
+        {
+            return None;
+        }
+        let mut asks = List::with_capacity(4);
+        let skip = row.asks.len().saturating_sub(3);
+        for &old in row.asks.get(skip..).expect("last three asks") {
+            asks.push(old).expect("bounded ask history");
+        }
+        asks.push(revision).expect("room for the new ask");
+        row.asks = asks.into_boxed();
+        Some(Stored::Copy(row.clone()))
     }
 
     /// Neither a partly made pair nor a pair still being taken can start a run.

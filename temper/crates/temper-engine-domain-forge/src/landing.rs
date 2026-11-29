@@ -374,6 +374,18 @@ impl Domain {
     pub fn landing_held(&self) -> bool {
         self.landing.held
     }
+    /// The committed kind 4 fields that govern copies live; landing itself still takes its settings at restore.
+    #[must_use]
+    pub fn copy_bounds(&self, project: u32) -> (u32, u16) {
+        use crate::settings::{COPY_IDLE_ASK_SECONDS_DEFAULT, LIVE_COPIES_PER_PERSON_DEFAULT, Value};
+        if let Some(value) = self.setting(4, project, 1)
+            && let Value::Landing(landing) = &value.value
+        {
+            return (landing.copy_idle_ask_seconds, landing.live_copies_per_person);
+        }
+        (COPY_IDLE_ASK_SECONDS_DEFAULT, LIVE_COPIES_PER_PERSON_DEFAULT)
+    }
+
     /// The landing built at restore, never the current proposed or committed setting.
     #[must_use]
     pub fn landing_settings(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {

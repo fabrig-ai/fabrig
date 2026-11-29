@@ -1411,6 +1411,7 @@ pub(crate) fn fire_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Queu
             route_into(domain, env, &mut decision);
         }
         if !domain.engine.core().settling() {
+            forge_route::copy_idle::sweep(domain, env, &mut decision);
             let routed =
                 crate::engine::step(&mut domain.engine, env, engine::In::Core(jig_domain_core::Event::EffectDeadline));
             route_engine_requests(domain, env, &mut decision, routed);
