@@ -376,17 +376,17 @@ impl Domain {
                 {
                     continue;
                 }
-                if let Some((_, task)) = goal_branch(name, &repository.prefix)
-                    && task == seed.task
-                    && self.goal_checkout_waiting(name, seed.modify)
-                {
+                let goal = match goal_branch(name, &repository.prefix) {
+                    Some((_, task)) => task == seed.task,
+                    None => false,
+                };
+                if goal && self.goal_checkout_waiting(name, seed.modify) {
                     return None;
                 }
                 if hold.drift.is_some() {
                     continue;
                 }
-                if let Some((_, task)) = goal_branch(name, &repository.prefix)
-                    && task == seed.task
+                if goal
                     && let Some(head) = self.heads.get(name)
                     && head.owned
                 {
@@ -452,28 +452,19 @@ pub(crate) fn branch_starts_with(name: &crate::Name, prefix: &[u8]) -> bool {
         crate::What::Branch(parts) => parts,
         crate::What::Repository | crate::What::Pull(_) | crate::What::Issue(_) => return false,
     };
-    let mut at = 0_usize;
+    let mut rest = prefix;
     for (index, part) in parts.iter().enumerate() {
-        if index != 0 {
-            if at == prefix.len() {
-                return true;
-            }
-            if prefix.get(at) != Some(&b'/') {
-                return false;
-            }
-            at = at.checked_add(1).expect("prefix offset bounded by prefix length");
+        if index != 0 && !rest.is_empty() {
+            let Some(suffix) = rest.strip_prefix(b"/") else { return false };
+            rest = suffix;
         }
-        for byte in part {
-            if at == prefix.len() {
-                return true;
-            }
-            if prefix.get(at) != Some(byte) {
-                return false;
-            }
-            at = at.checked_add(1).expect("prefix offset bounded by prefix length");
+        if part.starts_with(rest) {
+            return true;
         }
+        let Some(suffix) = rest.strip_prefix(part.as_ref()) else { return false };
+        rest = suffix;
     }
-    at == prefix.len()
+    rest.is_empty()
 }
 
 /// The goal's own branch (temper/docs/design/domain/forge/branches.md, 1).
@@ -484,7 +475,11 @@ pub(crate) fn goal_branch(name: &crate::Name, prefix: &[u8]) -> Option<(u64, u64
 pub(crate) fn copy_branch(name: &crate::Name, prefix: &[u8]) -> Option<(u64, u64)> {
     let crate::What::Branch(parts) = &name.what else { return None };
     let [b'p' | b'o', ..] = parts.last()?.as_ref() else { return None };
-    crate::routing::copy_ref(prefix, &branch_bytes(name)?)
+    if let Some((root, leaf)) = branch_segments(parts, prefix) {
+        let [b'p' | b'o', task @ ..] = leaf else { return None };
+        return Some((crate::routing::task_number(root)?, crate::routing::task_number(task)?));
+    }
+    crate::routing::copy_ref(prefix, &joined_branch(parts, u32::MAX)?)
 }
 
 pub(crate) fn change_branch(name: &crate::Name, prefix: &[u8]) -> Option<(u64, u64)> {
@@ -496,7 +491,14 @@ pub(crate) fn run_branch(name: &crate::Name, prefix: &[u8]) -> Option<(u64, u64)
 }
 
 fn task_branch(name: &crate::Name, prefix: &[u8], letter: &[u8]) -> Option<(u64, u64)> {
-    let branch = branch_bytes(name)?;
+    let crate::What::Branch(parts) = &name.what else { return None };
+    if let Some((root, leaf)) = branch_segments(parts, prefix) {
+        return Some((crate::routing::task_number(root)?, crate::routing::task_number(leaf.strip_prefix(letter)?)?));
+    }
+    if !branch_starts_with(name, prefix) {
+        return None;
+    }
+    let branch = joined_branch(parts, u32::MAX)?;
     let own = branch.strip_prefix(prefix)?;
     let slash = skein_lib::bytes::find(own, b"/")?;
     let root = crate::routing::task_number(own.get(..slash)?)?;
@@ -504,11 +506,22 @@ fn task_branch(name: &crate::Name, prefix: &[u8], letter: &[u8]) -> Option<(u64,
     Some((root, crate::routing::task_number(task)?))
 }
 
+// The usual one-segment prefix leaves the two task numbers already split.
+// Other prefix shapes still use the joined spelling.
+fn branch_segments<'a>(parts: &'a [Box<[u8]>], prefix: &[u8]) -> Option<(&'a [u8], &'a [u8])> {
+    let [head, root, leaf] = parts else { return None };
+    if prefix.strip_suffix(b"/")? == head.as_ref() { Some((root, leaf)) } else { None }
+}
+
 pub(crate) fn branch_bytes(name: &crate::Name) -> Option<Box<[u8]>> {
     let parts = match &name.what {
         crate::What::Branch(parts) => parts,
         crate::What::Repository | crate::What::Pull(_) | crate::What::Issue(_) => return None,
     };
+    joined_branch(parts, u32::MAX)
+}
+
+pub(crate) fn joined_branch(parts: &[Box<[u8]>], limit: u32) -> Option<Box<[u8]>> {
     let mut length = 0_u32;
     for (index, part) in parts.iter().enumerate() {
         if index != 0 {
@@ -516,14 +529,15 @@ pub(crate) fn branch_bytes(name: &crate::Name) -> Option<Box<[u8]>> {
         }
         length = length.checked_add(u32::try_from(part.len()).ok()?)?;
     }
-    let mut branch = List::with_capacity(length);
+    if length > limit {
+        return None;
+    }
+    let mut branch = skein_lib::Writer::new(skein_lib::usize_of(length));
     for (index, part) in parts.iter().enumerate() {
         if index != 0 {
-            branch.push(b'/').ok()?;
+            branch.put(b"/").ok()?;
         }
-        for byte in part {
-            branch.push(*byte).ok()?;
-        }
+        branch.put(part).ok()?;
     }
-    Some(branch.into_boxed())
+    Some(branch.finish())
 }

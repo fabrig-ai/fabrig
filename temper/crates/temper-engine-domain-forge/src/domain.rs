@@ -3513,20 +3513,7 @@ pub(crate) fn to_client(name: &Name, l: &Limits) -> Option<skein_forge_client::R
         What::Repository => skein_forge_client::What::Repository,
         What::Pull(number) => skein_forge_client::What::Pull(*number),
         What::Issue(number) => skein_forge_client::What::Issue(*number),
-        What::Branch(parts) => {
-            let mut bytes = List::with_capacity(l.name_bytes);
-            for (index, part) in parts.iter().enumerate() {
-                if index > 0 && bytes.push(b'/').is_err() {
-                    return None;
-                }
-                for byte in part {
-                    if bytes.push(*byte).is_err() {
-                        return None;
-                    }
-                }
-            }
-            skein_forge_client::What::Branch(bytes.into_boxed())
-        }
+        What::Branch(parts) => skein_forge_client::What::Branch(crate::items::joined_branch(parts, l.name_bytes)?),
     };
     Some(skein_forge_client::Resource { repository, what })
 }
