@@ -81,7 +81,8 @@ the application's main (its shell)
 
 - **`jig-protocol-config`** is a crate of jig's, step code: functions from
   a parsed JSON value to jig's typed configuration and back to the
-  problems it found, each naming its path in the document. It reads no
+  problems it found, each naming its path in the document; it keeps the
+  first 32 problems and only counts the rest. It reads no
   file: it resolves each path member against the directories its caller
   gives, by joining their names (section 9). It yields jig's own plain
   values only, and links neither smith nor skein's LLM crates, so an

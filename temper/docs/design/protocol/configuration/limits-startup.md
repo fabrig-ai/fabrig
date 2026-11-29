@@ -132,7 +132,8 @@ This document holds the limits checked at startup, split from [`limits.md`](limi
     `temper-service`'s limits module that its io check takes in place
     of the sum of jig's engine's and worker's, and hold, under `standard`, a
     document with both listeners and a sign-in, as the owned example has (../setup/init.md,
-    4);
+    4). With no socket slot for an inherited listener, adoption returns
+    the descriptor to its caller;
   - the channel's (../channel.md, section 8): each of temper's largest
     parts within the ceiling jig's schema gives its field; the largest
     part the engine can send within what the worker's limits take; the

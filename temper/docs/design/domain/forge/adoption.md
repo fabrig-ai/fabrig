@@ -40,8 +40,10 @@
   12). A forge not connected refuses it first, as such (`adoption-connection.md`, 1); a managed
   or owned Forgejo's access is asked for before the reads (6). Its
   outcome is the adoption's: adopted, refused by the core with jig's
-  reasons, or refused by the forge with the connector's. The
-  connector keeps it under the people child's token, to give again when
+  reasons, or refused by the forge with the connector's. For a new
+  repository past `forge.repositories`, the forge replies to the core
+  with `TooLarge` and the bound's figure; an adoption already kept can
+  be replaced. The connector keeps it under the people child's token, to give again when
   the request is sent again, until its retention ends or it makes room
   for a newer request (section 13; jig's `domain/connectors-facts.md`, 1.5;
   `../../protocol/store.md`, section 2).
@@ -106,7 +108,8 @@
   observer (roles 1, 2 and 3 respectively, owner 0 reserved for the project
   owner). Re-adoption seeds people still without a role; it does not replace
   existing project roles. After that, roles are the core's: a permission that changes
-  on the forge changes no role.
+  on the forge changes no role. Gathering more than `forge.collaborators`
+  collaborators refuses the adoption `TooLarge`; nothing is adopted.
 - **Who a forge's user is: one lookup, by forge and user.** A user's number
   means nothing without its forge: GitHub's user 3 isn't Forgejo's, and anyone
   may post a review on a public repository's pull request. The root's

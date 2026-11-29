@@ -732,6 +732,8 @@ fn landings() -> Box<temper_engine_domain_forge::Document> {
             repositories: Box::new([]),
             landed: Box::new([HASH]),
         }]),
+        refused: Box::new([]),
+        refused_more: 0,
     }))
 }
 #[test]

@@ -104,6 +104,11 @@ fn text(content: &Content<'_>, out: &mut Text) {
                 out.put(refused);
                 out.put(b"\n");
             }
+            for ignored in &ways.ignored {
+                out.put(b"ignored: ways.toml: ");
+                out.put(ignored);
+                out.put(b"\n");
+            }
             for way in &ways.offered {
                 out.put(&way.name);
                 out.put(b"  ");
@@ -116,6 +121,11 @@ fn text(content: &Content<'_>, out: &mut Text) {
                     out.put(b"  default");
                 }
                 out.put(b"\n");
+                for ignored in &way.ignored {
+                    out.put(b"  ignored: ");
+                    out.put(ignored);
+                    out.put(b"\n");
+                }
             }
         }
         Content::Moved(revision) => {
@@ -145,12 +155,7 @@ fn encode(content: &Content<'_>, out: &mut Encoder) {
             out.string(&work.way);
             out.key(b"source");
             out.string(&work.source);
-            out.key(b"ignored");
-            out.array_start();
-            for ignored in &work.ignored {
-                out.string(ignored);
-            }
-            out.array_end();
+            ignored_json(work.ignored.as_slice(), out);
         }
         Content::Catalog(ways) => catalog_json(ways, out),
         Content::Moved(revision) => {
@@ -183,6 +188,7 @@ fn catalog_json(ways: &w::Ways, out: &mut Encoder) {
     }
     out.key(b"refused");
     optional(ways.refused.as_deref(), out);
+    ignored_json(ways.ignored.as_slice(), out);
     out.key(b"offered");
     out.array_start();
     for way in &ways.offered {
@@ -200,7 +206,16 @@ fn catalog_json(ways: &w::Ways, out: &mut Encoder) {
         optional(way.line.as_deref(), out);
         out.key(b"default");
         out.boolean(way.default);
+        ignored_json(way.ignored.as_slice(), out);
         out.object_end();
+    }
+    out.array_end();
+}
+fn ignored_json(lines: &[Box<[u8]>], out: &mut Encoder) {
+    out.key(b"ignored");
+    out.array_start();
+    for line in lines {
+        out.string(line);
     }
     out.array_end();
 }

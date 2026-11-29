@@ -491,10 +491,10 @@ clients' generator. Its requests go out as the client asks: `Http` to
 the fetcher, `Visit` to the held start's answer; its terminals end the
 sign-in: `Tokens` with the checked record, or `Failed`.
 
-- **Printed links wait for the binary in order.** `links.room() > 0`
-  is the service's predicate for passing a printed link to the binary.
-  That channel is an edge, bounded by `sign_in.pending`; a stalled
-  consumer holds the producer, drops no link and preserves FIFO order.
+- **Printed links and local link files wait for the binary in order.**
+  Each has its own FIFO bounded by `sign_in.pending`. The service passes
+  a link to the binary only while its queue has room; otherwise it keeps
+  the link until the consumer takes one, dropping nothing.
   The service world holds this with the binary's consumer stalled in
   `temper-service`,
   `tests::clients::a_stalled_link_consumer_drops_nothing_and_keeps_order`.
@@ -513,9 +513,10 @@ read, and the token is dropped with the record.
 client over skein-tls's client with the configured trust, or plaintext
 to a loopback address alone; the origin of each request's URL must be
 one of the configured endpoints', resolved at start, or the request
-fails before any socket. At most `sign_in.fetches` at once, each within
-the client's deadline and `sign_in.body_bytes`; its answer is the
-client's `HttpResponse`. A step machine of the clients' composition,
+fails before any socket. At most `sign_in.fetches` run at once; the rest
+wait for an active fetch to close within their sign-in's deadline. Each
+fetch is within the client's deadline and `sign_in.body_bytes`; its
+answer is the client's `HttpResponse`. A step machine of the clients' composition,
 its sockets tagged as the server's are.
 
 ## 7. The browser's sign-in page

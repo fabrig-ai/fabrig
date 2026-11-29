@@ -1,10 +1,12 @@
 //! Select from the project's last good home revision (domain/ways/README.md, 2 and 4).
 use super::{OfferedWorkWay, Refusal, WorkWays, WorkWaysState, bounded_text};
 use alloc::boxed::Box;
+use jig_domain_core::Core;
+use jig_domain_core_vocabulary::ProjectCharters;
 use jig_domain_tasks as tasks;
 use skein_lib::{Decimal, List, bytes};
 use temper_engine_domain_forge_vocabulary as forge;
-use temper_protocol_temper_dir::{self as method, Command, Way, WaysToml};
+use temper_protocol_temper_dir::{self as method, AgentCharter, Command, Recipe, Way, WaysToml};
 
 pub const WAYS_TOML: &[u8] = b".temper/ways.toml";
 const STOCK: &[u8] = concat!("stock at temper-engine ", env!("CARGO_PKG_VERSION")).as_bytes();
@@ -84,7 +86,12 @@ pub fn select(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>, comm
 }
 
 #[must_use]
-pub fn offerings(catalog: Result<Catalog<'_>, Refusal>, refused: Option<Box<[u8]>>, limit: usize) -> WorkWays {
+pub fn offerings(
+    catalog: Result<Catalog<'_>, Refusal>,
+    refused: Option<Box<[u8]>>,
+    limit: usize,
+    engine: &Core,
+) -> WorkWays {
     let catalog = match catalog {
         Ok(catalog) => catalog,
         Err(why) => return unread(refused, why, limit),
@@ -92,6 +99,10 @@ pub fn offerings(catalog: Result<Catalog<'_>, Refusal>, refused: Option<Box<[u8]
     let state = match &catalog {
         Catalog::Stock => WorkWaysState::Stock,
         Catalog::Own { row, source, .. } => WorkWaysState::Own { revision: row.number, source: source.clone() },
+    };
+    let charters = match &catalog {
+        Catalog::Stock => PreviewCharters::Stock,
+        Catalog::Own { row, .. } => PreviewCharters::Own(engine.project_charter_set(row.project, row.number)),
     };
     let names = names(&catalog);
     let mut recognized = List::with_capacity(4);
@@ -113,11 +124,89 @@ pub fn offerings(catalog: Result<Catalog<'_>, Refusal>, refused: Option<Box<[u8]
             },
             None => false,
         };
+        let ignored = ignored_recipes(engine, charters, &name, &way.tasks);
         offered
-            .push(OfferedWorkWay { name, command, headline: way.headline, line: way.line, default: marked })
+            .push(OfferedWorkWay { name, command, headline: way.headline, line: way.line, default: marked, ignored })
             .expect("one entry per offer");
     }
-    WorkWays { state, refused: refused_line(refused, limit), offered: offered.into_boxed() }
+    let ignored = match catalog {
+        Catalog::Own { ways, .. } => ignored_recipes(engine, charters, WAYS_TOML, &ways.tasks),
+        Catalog::Stock => Box::new([]),
+    };
+    WorkWays { state, refused: refused_line(refused, limit), offered: offered.into_boxed(), ignored }
+}
+
+#[derive(Clone, Copy)]
+enum PreviewCharters<'a> {
+    Stock,
+    Own(Option<&'a ProjectCharters>),
+}
+
+fn ignored_recipes(engine: &Core, charters: PreviewCharters<'_>, way: &[u8], recipes: &[Recipe]) -> Box<[Box<[u8]>]> {
+    const LINES: u32 = 8;
+    let mut lines = List::with_capacity(LINES);
+    for recipe in recipes {
+        let method::Executor::Agent { charter, llm: Some(llm), .. } = &recipe.executor else { continue };
+        let Some(name) = settings_name(charters, way, &recipe.name, charter) else { continue };
+        let Some(number) = engine.charter_named(name) else { continue };
+        let Some(settings) = engine.charter(number) else { continue };
+        let (_, parts) =
+            super::models::recipe_choice(&engine.tasks, &engine.settings.models, settings, tasks::Models::All, llm);
+        if !parts.is_empty() {
+            lines.push(ignored_line(&recipe.name, &parts)).expect("room for a recipe's ignored line");
+            if lines.len() == LINES {
+                break;
+            }
+        }
+    }
+    lines.into_boxed()
+}
+
+fn settings_name<'a>(
+    charters: PreviewCharters<'a>,
+    way: &[u8],
+    recipe: &[u8],
+    charter: &'a AgentCharter,
+) -> Option<&'a [u8]> {
+    match charters {
+        PreviewCharters::Stock => match charter {
+            AgentCharter::Named(name) => Some(name),
+            AgentCharter::Composed { .. } => None,
+        },
+        PreviewCharters::Own(set) => {
+            let set = set?;
+            match charter {
+                AgentCharter::Named(name) => {
+                    for charter in &set.charters {
+                        if charter.name == *name {
+                            return Some(&charter.settings);
+                        }
+                    }
+                    None
+                }
+                AgentCharter::Composed { .. } => Some(&set.composed_named(way, recipe)?.settings),
+            }
+        }
+    }
+}
+
+fn ignored_line(recipe: &[u8], parts: &[Box<[u8]>]) -> Box<[u8]> {
+    const LINE_BYTES: usize = 480;
+    const CUT: &[u8] = "…".as_bytes();
+    let mut pieces: List<&[u8]> = List::uncapped();
+    pieces.push(recipe).expect("the recipe name");
+    let mut separator = b": ";
+    for part in parts {
+        pieces.push(separator).expect("one separator per part");
+        pieces.push(part).expect("one text per part");
+        separator = b"; ";
+    }
+    let line = bytes::concat(pieces.as_slice());
+    if line.len() > LINE_BYTES {
+        bytes::concat(&[bytes::utf8_prefix(&line, LINE_BYTES.saturating_sub(CUT.len())), CUT])
+    } else {
+        line
+    }
 }
 
 fn unread(refused: Option<Box<[u8]>>, why: Refusal, limit: usize) -> WorkWays {
@@ -129,7 +218,12 @@ fn unread(refused: Option<Box<[u8]>>, why: Refusal, limit: usize) -> WorkWays {
     } else {
         refused
     };
-    WorkWays { state: WorkWaysState::Unread, refused: refused_line(refused, limit), offered: Box::new([]) }
+    WorkWays {
+        state: WorkWaysState::Unread,
+        refused: refused_line(refused, limit),
+        offered: Box::new([]),
+        ignored: Box::new([]),
+    }
 }
 
 #[expect(clippy::manual_map, reason = "step code bounds the optional refusal without a closure")]

@@ -103,6 +103,8 @@ fn read_answer(read: &Read, tracked: bool) -> Part {
                 project: 7,
                 turn: None,
                 landings: Box::new([]),
+                refused: Box::new([]),
+                refused_more: 0,
             },
         ))))
     } else {

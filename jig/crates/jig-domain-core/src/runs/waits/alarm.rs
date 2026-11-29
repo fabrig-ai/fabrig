@@ -182,6 +182,21 @@ pub(crate) fn refresh(core: &mut Core, env: &Env<Limits>) {
     }
 }
 
+/// A late quiet park must not use unread messages to wake before its bound alarm.
+pub(crate) fn quiet_news_due(core: &Core, event: &tasks::Event, wall: Wall) -> bool {
+    let tasks::Event::Activation { task, .. } = event else { return false };
+    let Some(wait) = core.tasks.quiet_wake(*task) else { return false };
+    let Some(row) = core.tasks.task(*task) else { return false };
+    if !row.delegates.is_empty() {
+        return false;
+    }
+    let since = core.wait_since(WaitKind::News, wait.since);
+    match own::news_bound(row, since, core.wait_limits.waits.news, wall) {
+        Bound::At { at, .. } => at <= wall,
+        Bound::None(_) => false,
+    }
+}
+
 pub(crate) fn fire(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
     let mut out = Queue::uncapped();
     if !core.start_opened() {
@@ -203,7 +218,14 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
             return out;
         }
     };
-    let source = Box::new(HoldSource::Wait { words: words::source(core.wait_limits.waits, &agenda) });
+    let quiet_wakes = match row.phase {
+        Phase::Active(Active::Idle) => match row.news_wait {
+            Some(wait) => wait.quiet_wakes,
+            None => 0,
+        },
+        Phase::Waiting | Phase::Active(_) | Phase::Held { .. } | Phase::Closing(_) | Phase::Ended(_) => 0,
+    };
+    let source = Box::new(HoldSource::Wait { words: words::source(core.wait_limits.waits, &agenda, quiet_wakes) });
     if let Some(attempt) = agenda.attempt {
         assert!(core.wait_alarms.parking.insert(task, Park { attempt, why, source }).is_ok(), "one park per task");
         out.push(Request::Held(Box::new(crate::Held::StopRun { task, attempt })));

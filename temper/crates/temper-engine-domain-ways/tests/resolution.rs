@@ -10,6 +10,8 @@
 mod fuzzy;
 #[path = "resolution/landing.rs"]
 mod landing;
+#[path = "resolution/recipe_choice.rs"]
+mod recipe_choice;
 
 use jig_domain_core_vocabulary::{GATHERING, RECURRING, settings::templates::Template};
 use jig_domain_tasks::{
@@ -18,12 +20,13 @@ use jig_domain_tasks::{
 };
 use skein_lib::Duration;
 use temper_engine_domain_ways::{
-    RECIPE_CHANGE, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues, resolve,
+    RECIPE_CHANGE, RECIPE_LLM, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues,
+    resolve,
 };
 use temper_protocol_reaches::{Class, Classes, Kind, Subject, Way as ReachWay};
 use temper_protocol_temper_dir::{
     Approval, CharterScope, Freshness, GateCharter, GateFrom, Into, Name, Questions, ResolvedLanding, Way, WayChange,
-    WayGate, read_change, read_classes, read_way, read_ways_toml, stock_ways, write_classes,
+    WayGate, read_change, read_classes, read_llm, read_way, read_ways_toml, stock_ways, write_classes, write_llm,
 };
 
 const FORGE: u16 = 27;
@@ -169,6 +172,44 @@ fn stock(name: &[u8]) -> Way {
 }
 
 #[test]
+fn agent_recipes_keep_bounded_models_text_off_the_template() {
+    let room = Room::new();
+    let file = format!(
+        r#"headline = "Choose the models"
+start = "goal"
+[tasks.goal]
+executor = {{ agent = "draft", model = "model-m", effort = "high", speed = "fast", sub_agents = [{{ model = "{}" }}, {{ model = "{}" }}] }}
+delegates = {{ plain = {{}} }}
+[tasks.plain]
+executor = {{ agent = "draft" }}
+"#,
+        "a".repeat(128),
+        "b".repeat(128),
+    );
+    let way = read_way(b"modeled", file.as_bytes()).expect("the way reads");
+    let mut input = Resolving { stock: false, charters: &[name(b"draft")], ..room.input(&way, &WorkValues::EMPTY) };
+    let resolved = resolve(&input).unwrap();
+    let goal = recipe(&resolved, b"goal");
+    assert_eq!(goal.template.llm, None);
+    assert!(recipe(&resolved, b"plain").parameters.is_empty());
+    assert_eq!(RECIPE_LLM, 2);
+    let models = text(&goal.parameters, RECIPE_LLM);
+    let named = read_llm(models).expect("the models text reads");
+    assert_eq!(named.model.as_deref(), Some(b"model-m".as_slice()));
+    assert_eq!(named.effort.as_deref(), Some(b"high".as_slice()));
+    assert_eq!(named.speed.as_deref(), Some(b"fast".as_slice()));
+    assert_eq!(named.sub_agents.len(), 2);
+    assert_eq!(models, write_llm(&named).as_ref());
+
+    let bound = u32::try_from(models.len()).unwrap();
+    assert!(models.len() > text(&resolved.recipes.parameters, WORK_CLASSES).len());
+    input.text_bytes = bound;
+    assert_eq!(resolve(&input), Ok(resolved));
+    input.text_bytes = bound - 1;
+    assert_eq!(resolve(&input), Err(Unresolved::TooLarge));
+}
+
+#[test]
 fn stock_ways_resolve_their_procedures_and_deployment_charters() {
     let room = Room::new();
     let hand = stock(b"hand-it-over");
@@ -185,10 +226,34 @@ fn stock_ways_resolve_their_procedures_and_deployment_charters() {
     }
     assert_eq!(recipe(&work, b"change").template.executor, RecipeExecutor::Procedure { connector: FORGE, code: 2 });
     assert_eq!(
+        text(&recipe(&work, b"change").parameters, RECIPE_CHANGE),
+        br#"into = "base"
+questions = "up"
+rules = []
+
+[producer]
+charter = "implementer"
+scope = "deployment"
+
+[landing]
+ci = true
+up_to_date = true
+approvals = []
+
+[[gates]]
+from = "way"
+name = "review"
+charter = "reviewer"
+scope = "deployment"
+freshness = "clean"
+"#,
+    );
+    assert_eq!(
         change(&work, b"change"),
         WayChange {
             into: Into::Base,
             producer: Some(charter(b"implementer", CharterScope::Deployment)),
+            producer_llm: None,
             questions: Questions::Up,
             landing: ResolvedLanding { ci: true, up_to_date: true, approvals: Box::default() },
             gates: Box::new([WayGate {
@@ -196,6 +261,7 @@ fn stock_ways_resolve_their_procedures_and_deployment_charters() {
                 name: name(b"review"),
                 charter: charter(b"reviewer", CharterScope::Deployment),
                 path_only: false,
+                llm: None,
                 advisory: false,
                 freshness: Freshness::Clean,
                 lens: None,
@@ -230,16 +296,56 @@ fn stock_ways_resolve_their_procedures_and_deployment_charters() {
     let goal = change(&work, b"goal");
     assert_eq!(goal.into, Into::Base);
     assert_eq!(goal.producer, None);
+    assert_eq!(goal.producer_llm, None);
     assert!(goal.landing.ci && goal.landing.up_to_date);
     assert!(goal.gates.is_empty());
     let held = change(&work, b"change");
     assert_eq!(held.into, Into::Parent);
+    assert_eq!(held.producer_llm, None);
     assert!(!held.landing.ci && !held.landing.up_to_date);
     assert!(held.gates.is_empty());
     assert_eq!(
         recipe(&work, b"build").template.executor,
         RecipeExecutor::Agent(RecipeCharter::Deployment(IMPLEMENTER))
     );
+}
+
+#[test]
+fn change_text_keeps_the_producer_and_gate_recipes_models_by_name() {
+    let room = Room::new();
+    let way = PROJECT
+        .replace("producer = \"build\"", "producer = \"build\"\ngates = [\"way-review\"]")
+        .replace("agent = { instructions = [\"draft\"] }", "agent = { instructions = [\"draft\"] }, model = \"builder\", effort = \"high\", speed = \"fast\", sub_agents = [{ model = \"helper\" }]")
+        .replace("agent = \"project-reviewer\"", "agent = \"project-reviewer\", model = \"lens\"");
+    let way = read_way(b"release", way.as_bytes()).unwrap();
+    let defaults = landing::DEFAULTS.replace(
+        "[tasks.paths]\nexecutor = { agent = \"project-reviewer\" }",
+        "[tasks.paths]\nexecutor = { agent = \"project-reviewer\", model = \"path-lens\", effort = \"low\" }",
+    );
+    let ways = read_ways_toml(defaults.as_bytes()).unwrap();
+    let work = resolve(&Resolving {
+        stock: false,
+        ways: Some(&ways),
+        charters: &project_charters(),
+        composed: &composed(),
+        ..room.input(&way, &WorkValues::EMPTY)
+    })
+    .unwrap();
+    let change = change(&work, b"change");
+    let models = read_llm;
+    assert_eq!(
+        change.producer_llm,
+        Some(
+            models(b"model = 'builder'\neffort = 'high'\nspeed = 'fast'\n[[sub_agents]]\nmodel = 'helper'\n").unwrap()
+        )
+    );
+    assert_eq!(change.gates[0].name.as_ref(), b"way-review");
+    assert_eq!(change.gates[0].llm, Some(models(b"model = 'lens'\n").unwrap()));
+    assert_eq!(change.gates[1].name.as_ref(), b"review");
+    assert_eq!(change.gates[1].llm, None);
+    assert_eq!(change.gates[2].name.as_ref(), b"paths");
+    assert_eq!(change.gates[2].from, GateFrom::Defaults);
+    assert_eq!(change.gates[2].llm, Some(models(b"model = 'path-lens'\neffort = 'low'\n").unwrap()));
 }
 
 #[test]

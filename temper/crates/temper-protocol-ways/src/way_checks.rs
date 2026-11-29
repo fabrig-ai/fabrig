@@ -30,6 +30,15 @@ pub(crate) fn agree(file: &mut File, way: &Way, tasks: Table) {
                 );
             }
         }
+        if let Executor::Agent { llm: Some(llm), .. } = &recipe.executor
+            && llm.later.is_some()
+            && (is_producer(&way.tasks, &recipe.name) || is_gate(&way.tasks, &recipe.name))
+        {
+            let executor = file.table_at(table, b"executor").expect("a model choice has an executor table");
+            if let Some(raw) = file.value(executor, b"later") {
+                crate::way_llm::refuse_later(file, raw);
+            }
+        }
         if recipe.priority.is_some()
             && !recipe.is_tracked()
             && let Executor::Agent { .. } | Executor::Person = recipe.executor

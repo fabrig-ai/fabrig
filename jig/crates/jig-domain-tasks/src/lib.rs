@@ -166,9 +166,9 @@ pub use batch::{bounded_batch, valid_authority, valid_contract, valid_spec};
 pub use boundary::{
     Accepted, Active, Added, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline,
     DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, FieldRule, Hold, HoldSource, Holding,
-    InvalidResult, JobSpec, KeptStart, Key, Message, MessageKind, Name, New, NewsClass, NoticeState, Parameter, Party,
-    PersonAddress, PersonAnswer, PersonOffer, PersonStallNotice, PersonWait, Phase, PoolSlots, Problem,
-    ProcedureDecision, ProcedureEnd, ProcedureInput, ProcedureMessage, QuestionAnswerer, QuestionCredit,
+    InvalidResult, JobSpec, KeptStart, Key, Message, MessageKind, Name, New, NewsClass, NewsWait, NoticeState,
+    Parameter, Party, PersonAddress, PersonAnswer, PersonOffer, PersonStallNotice, PersonWait, Phase, PoolSlots,
+    Problem, ProcedureDecision, ProcedureEnd, ProcedureInput, ProcedureMessage, QuestionAnswerer, QuestionCredit,
     QuestionNotice, QuestionOffer, QuestionRelay, RecurringOverlap, RecurringState, RecurringTemplate, Refusal,
     ReplyHint, Request, ResourceAccess, ResultField, ResultFollowups, ResultKind, ResultsWake, Revisions, RunContext,
     SavedResource, SettingsRevision, Spec, Stage, Status, Stored, Stub, Subscription, SubscriptionKind, SuspendWhy,
@@ -236,3 +236,9 @@ pub use jig_domain_contract::recipes::{
     CharterRef, InvalidRecipe, MoveRefusal, Name as RecipeName, Parameters, Recipe, RecipeCharter, RecipeCount,
     RecipeExecutor, RecipeFault, RecipeTemplate, Recipes, Symbol, TemplateBudget, TemplateDeadline,
 };
+
+/// A word from a task's own subscription timer (domain/tasks/messages.md, 4).
+#[must_use]
+pub fn own_timer(task: u64, word: &Word) -> bool {
+    word.from == Party::Task(task) && Reasons::of(&word.kind) == Reasons::TIMER
+}

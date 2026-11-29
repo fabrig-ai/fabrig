@@ -340,7 +340,12 @@ the application's part with the application's codecs.
   (`Limits::fetch`, `logs.md`, 4), the fill's high-water mark, the open files,
   the frames' largest bytes (a turn's, from the domain's limits), the
   queue of commits behind transcripts' syncs, the reads in flight and the
-  joins a page may make.
+  joins a page may make. At `Limits::reads` a party's read is answered
+  busy and an engine transcript window is answered `WindowFailed`;
+  startup sizes the room to cover the other transcript reads. At
+  `Limits::files`, a transcript write needing another open file waits
+  for the least recently touched one to close, under the file driver's
+  deadline.
 - **Three file drivers,** one for each store (skein's `data/kv.md`, section
   12) and one for transcripts, so a turn's sync never queues behind a
   store's write, nor a store's behind a turn's.

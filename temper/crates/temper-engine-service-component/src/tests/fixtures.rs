@@ -261,6 +261,7 @@ pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
         suspension: None,
         suspended: 0,
         restarted: false,
+        news_wait: None,
         settings: tasks::SettingsRevision { task: 1, run: None },
         charters: 0,
         scope: None,

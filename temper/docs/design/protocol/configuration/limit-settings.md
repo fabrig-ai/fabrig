@@ -442,8 +442,9 @@ this document says how settings lie over it.
   refused with `RefusalCause::Limit` naming it, and holds in these words.
 - **The held work goes on by itself.** The forge keeps each task it held
   on a limit, with the limit, what it needed and its hold's revision,
-  across a restart. It ends that hold, so the task's work retries as a
-  person's release would, when:
+  across a restart. The restore refuses more than `tasks.tasks` limit
+  holds, naming their table and its figure (section 3). The forge ends
+  that hold, so the task's work retries as a person's release would, when:
   - room frees on that limit (an entry leaves the outbox, a hold's row
     goes, a task's name goes), the oldest first, as many as now fit;
   - the limit rises at once (section 5), every one waiting on it;

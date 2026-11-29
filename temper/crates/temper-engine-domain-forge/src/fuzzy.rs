@@ -586,6 +586,7 @@ fn way_rules_never_weaken_a_floor_wait_or_refusal() {
             defaults: true,
             path_only: rng.chance(500),
             charter: WayCharter::Project(b"lens".as_slice().into()),
+            llm: None,
             blocking: rng.chance(500),
             freshness: if rng.chance(500) { GateFreshness::Exact } else { GateFreshness::Clean },
             lens: if rng.chance(500) { Some(b"data safety".as_slice().into()) } else { None },

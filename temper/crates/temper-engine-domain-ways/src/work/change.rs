@@ -9,25 +9,47 @@ use jig_domain_tasks as tasks;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_forge_vocabulary as forge;
 
+#[derive(Debug)]
+pub struct RecordedChange {
+    pub way: Box<ChangeWay>,
+    pub route: forge_change::Route,
+    pub producing_llm: Option<tasks::LlmChoice>,
+}
+
 #[must_use]
-pub fn read(core: &Core, task: u64, text: &[u8]) -> Option<(Box<ChangeWay>, forge_change::Route)> {
+pub fn read(
+    core: &Core,
+    context: &tasks::RunContext,
+    text: &[u8],
+    producing_llm: Option<tasks::LlmChoice>,
+) -> Option<RecordedChange> {
     let raw = dir::read_change(text).ok()?;
     let route = match raw.questions {
         dir::Questions::None => forge_change::Route::None,
         dir::Questions::Up => forge_change::Route::Up,
     };
     let producer = match raw.producer {
-        Some(producer) => Some(charter(core, task, producer)?),
+        Some(producer) => Some(charter(core, context.task, producer)?),
         None => None,
+    };
+    let producing_llm = match producing_llm {
+        Some(choice) => Some(choice),
+        None => match &producer {
+            Some(charter) => choice(core, context, charter, raw.producer_llm.as_ref()),
+            None => None,
+        },
     };
     let mut gates = List::with_capacity(u32::try_from(raw.gates.len()).ok()?);
     for gate in raw.gates {
+        let charter = charter(core, context.task, gate.charter)?;
+        let llm = choice(core, context, &charter, gate.llm.as_ref());
         gates
             .push(WayGate {
                 name: gate.name,
                 defaults: gate.from == dir::GateFrom::Defaults,
-                charter: charter(core, task, gate.charter)?,
+                charter,
                 path_only: gate.path_only,
+                llm,
                 blocking: !gate.advisory,
                 freshness: match gate.freshness {
                     dir::Freshness::Exact => forge_change::Freshness::Exact,
@@ -54,7 +76,41 @@ pub fn read(core: &Core, task: u64, text: &[u8]) -> Option<(Box<ChangeWay>, forg
         gates: gates.into_boxed(),
         rules: rules.into_boxed(),
     };
-    Some((Box::new(way), route))
+    Some(RecordedChange { way: Box::new(way), route, producing_llm })
+}
+
+fn choice(
+    core: &Core,
+    context: &tasks::RunContext,
+    charter: &WayCharter,
+    named: Option<&dir::WayLlm>,
+) -> Option<tasks::LlmChoice> {
+    let named = named?;
+    let number = match charter {
+        WayCharter::Deployment(number) => *number,
+        WayCharter::Project(_) | WayCharter::Composed { .. } => {
+            core.charter_named(settings(core, context, charter)?)?
+        }
+    };
+    let charter = core.charter(number)?;
+    super::models::recipe_choice(&core.tasks, &core.settings.models, charter, context.authority.models, named).0
+}
+
+fn settings<'a>(core: &'a Core, context: &tasks::RunContext, charter: &WayCharter) -> Option<&'a [u8]> {
+    let revision = core.tasks.work_charters(context.task).unwrap_or(core.project_charters(context.project));
+    let set = core.project_charter_set(context.project, revision)?;
+    match charter {
+        WayCharter::Deployment(_) => None,
+        WayCharter::Composed { way, recipe } => Some(&set.composed_named(way, recipe)?.settings),
+        WayCharter::Project(name) => {
+            for words in &set.charters {
+                if words.name == *name {
+                    return Some(&words.settings);
+                }
+            }
+            None
+        }
+    }
 }
 
 fn landing(ci: bool, up_to_date: bool, approvals: Box<[dir::Approval]>) -> WayRequirements {

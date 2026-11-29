@@ -343,15 +343,16 @@ pub(crate) fn tag_fleet(
                 }))
             }
             fleet::Request::Inbound { channel, run, attempt, message } => {
-                let deliver = match core.relaying.remove(&run.raw()) {
+                let (deliver, brings_news) = match core.relaying.remove(&run.raw()) {
                     Some(relay) => {
                         assert!(message.name.raw() == relay.message, "relay name identifies word");
-                        match core.proofs.get(&run.raw()) {
+                        let deliver = match core.proofs.get(&run.raw()) {
                             Some(proof) => proof.attempt == attempt.raw() && proof.offered == relay.previous,
                             None => false,
-                        }
+                        };
+                        (deliver, relay.brings_news)
                     }
-                    None => true,
+                    None => (true, true),
                 };
                 if !deliver {
                     out.push(Request::Now(Box::new(Now::Link(LinkNow::DropPayload { payload: message.words }))));
@@ -361,6 +362,9 @@ pub(crate) fn tag_fleet(
                     && let Some(proof) = core.proofs.get_mut(&run.raw())
                     && proof.attempt == attempt.raw()
                 {
+                    if brings_news {
+                        core.tasks.break_quiet_wake(run.raw(), attempt.raw());
+                    }
                     let mut outstanding = skein_lib::List::with_capacity(env.limits.tasks.run_inbox);
                     for &number in &proof.outstanding {
                         outstanding.push(number).expect("bounded outstanding offers");

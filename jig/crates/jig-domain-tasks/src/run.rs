@@ -449,11 +449,12 @@ pub(crate) struct Ended {
     pub(crate) end: End,
     pub(crate) saved: Option<Box<[SavedResource]>>,
     pub(crate) park: bool,
+    pub(crate) quiet_news_due: bool,
 }
 
 #[expect(clippy::too_many_lines, reason = "one terminal normalizes the result and settles its current attempt")]
 pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, ended: Ended, out: &mut Queue<Request>) {
-    let Ended { number, attempt, end, saved, park } = ended;
+    let Ended { number, attempt, end, saved, park, quiet_news_due } = ended;
     let (end, reason) = match end {
         End::RefusedWithReason { reason } => {
             let reason = preparation_reason(&reason);
@@ -785,6 +786,16 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         Some((why, source)) => Phase::Held { was: was(next), why, source },
         None => next,
     };
+    let mut defer_wake = false;
+    if terminal_parks && task.record.phase == Phase::Active(Active::Idle) {
+        task.record.news_wait = Some(match task.quiet_wake.take() {
+            Some(wait) if !park => {
+                defer_wake = quiet_news_due;
+                crate::NewsWait { since: wait.since, quiet_wakes: wait.quiet_wakes.saturating_add(1) }
+            }
+            Some(_) | None => crate::NewsWait { since: env.wall, quiet_wakes: 0 },
+        });
+    }
     if cancel_parked_delegates {
         crate::closing::cancel_delegates(domain, env, number, b"", out);
     }
@@ -796,21 +807,27 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     }
     crate::standing::after_run(domain, env, number, out);
     // The numbered reminder must precede any preparation caused by unread words.
-    if !park && (!parked || !kept.owes) {
+    if !park && !defer_wake && (!parked || !kept.owes) {
         crate::wake::after_run(domain, env, number, out);
     }
     let question = end_kind == crate::EndKind::Parked
         && !narrowed
         && !park
+        && !defer_wake
         && crate::stuck::park(domain, env, number, previous_tries, out);
-    let words =
-        end_kind == crate::EndKind::Parked && !narrowed && !park && !question && words_left_unrecorded(domain, number);
+    let words = end_kind == crate::EndKind::Parked
+        && !narrowed
+        && !park
+        && !defer_wake
+        && !question
+        && words_left_unrecorded(domain, number);
     if words {
         task_mut(domain, number).expect("idle words task").record.tries = previous_tries;
     }
     let nothing_awaited = end_kind == crate::EndKind::Parked
         && !narrowed
         && !park
+        && !defer_wake
         && nothing_awaited(domain, record(domain, number).expect("answered task live"));
     let closer = crate::closer::named(record(domain, number).expect("answered task live"));
     if nothing_awaited {

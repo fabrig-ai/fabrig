@@ -103,8 +103,9 @@ answers to a run's reads.
   4.4), and no root answers for room. At most `Limits::load_slots` of
   its loads are in flight, a window's later pages keeping the load its
   first page took. Parties' and runs' reads are admitted apart, under
-  the same figure, by the reads they hold, as their own room: neither
-  waits on the other's. With no load free:
+  the same figure (`core.load_slots`), by the reads they hold, as their
+  own room: a read that needs a flight at that bound is answered busy.
+  Neither waits on the other's room. With no work load free:
   - **an agent's activation** that would load its window stays due, with
     no try spent, and runs once a load frees; a window begun loads
     whole, whatever else holds the loads (`briefs.md`, 1.1);
@@ -112,12 +113,11 @@ answers to a run's reads.
     and the ended task an amendment, a batch or a decision reads) waits
     in the engine, in the order asked, and is sent once a load frees,
     before any load asked after it, held behind every commit made before
-    it is sent, so behind those made before the core asked. Its waiting
-    loads are bounded by the core's read flights, which the core keeps
-    within its own limit (`briefs.md`, 1.1, `results: no read flight is
-    free`). So a run's preparation never fails for a slot, however many
-    tasks a restart makes due together (`briefs.md`, 1.1, *A dependency's
-    result*);
+    it is sent, so behind those made before the core asked. These waits
+    are bounded by `tasks.tasks` result-read flights. A run's preparation
+    waits for a work load without spending a try, but if it cannot take a
+    result-read flight it backs off and retries (`briefs.md`, 1.1,
+    `results: no read flight is free`);
   - **any other record or proposal** a party's request or a run's call
     needs (an ended conversation and its read position, a decided
     escalation or proposal, a batch's inputs, a person's ended task) is

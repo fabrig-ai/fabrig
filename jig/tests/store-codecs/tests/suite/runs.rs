@@ -125,3 +125,34 @@ fn a_stored_run_beginning_without_fresh_reads_with_none() {
     assert!(!read.resumed);
     assert_eq!(read.fresh, None);
 }
+
+#[test]
+fn a_task_run_without_a_news_wait_reads_with_none() {
+    use jig_protocol_store::tasks_v13;
+
+    let text = super::values::TASKS;
+    let (before, field) = text.split_once("    news_wait:").expect("news wait field");
+    let (_, after) = field.split_once('\n').expect("end of the field");
+    let previous = format!("{before}{after}");
+    let old = skein_codec::schema::parse(previous.as_bytes()).expect("previous tasks schema");
+    let new = skein_codec::schema::parse(text.as_bytes()).expect("current tasks schema");
+    let plan = skein_codec::layout::Plan::derive(
+        &old,
+        old.root(b"TaskRun", None).expect("previous run"),
+        &[],
+        &new,
+        new.root(b"TaskRun", None).expect("current run"),
+        &[],
+    )
+    .expect("news wait defaults to none");
+    let fixed = skein_codegen::values(text);
+    let bytes = &fixed.fixed.iter().find(|value| value.name == "record_task_run_smallest.bin").expect("task run").bytes;
+    let (tag, previous_bytes) = bytes.split_last().expect("news wait option at the end");
+    assert_eq!(*tag, 0, "the smallest TaskRun has no news wait");
+    let mut out = Buffer::with_capacity(u32::try_from(bytes.len()).expect("record size"));
+    let mut work = skein_codec::layout::Workspace::new();
+    assert!(work.fit(&plan));
+    plan.convert(previous_bytes, &mut out, &mut work).expect("convert the old task run");
+    let decoded = tasks_v13::TaskRun::decode(&tasks_v13::CEILINGS, &mut Reader::new(out.as_slice())).expect("task run");
+    assert_eq!(decoded.news_wait, None);
+}
