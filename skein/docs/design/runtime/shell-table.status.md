@@ -3,7 +3,6 @@
 2026-11-29. Where the tree's code lags or departs from [shell-table.md](shell-table.md).
 
 - **Not yet:** 1.4: `Table::reach`, `Reached` and `Table::unknown`.
-- **Not yet:** 1.3: temper renders its five deployment binaries' environment documents with all five tables, and keeps a common page [in flight: change 24569].
 - **Departs:** 1.2: the page's `environment:` part, and a command page's, also list
   the host's variables a setting's `Fallback::Base` reads, after the
   twins and the table's variables, in the settings' order, so `HOME`
