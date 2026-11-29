@@ -437,18 +437,15 @@ processes, each a host of an `iterate` (a service, or a fake client):
     for the binary from its spawn, and opens one (`pidfd_open`) for each
     process it finds among its own children (`/proc/self/task/*/children`):
     when the binary exits, whenever one it holds exits, and at a short
-    period while any runs. It waits on each pidfd, never on any child, so
-    it takes no other part's children. The tree has settled once it has
-    reaped every one. Its counts are the kernel's count of reaped
-    children (`Usage`, runtime/kernel.md, 6.3), taken before the binary starts and
-    after the tree settles: CPU summed over the tree, and a peak that is
-    the largest one process reached, not the tree's at once, which only a
-    cgroup gives. The kernel's peak is the largest over every child the
-    test process ever reaped, so it is this tree's only where nothing
-    larger was reaped before: a test that measures by the walk starts one
-    binary per process. A process orphaned below a parent the kit does not
-    hold is reparented to the test process all the same, and the next
-    listing finds it.
+    period while any runs. An orphan below a parent the kit does not hold
+    still comes to the observer, and the next listing finds it. The shell
+    records each kernel `Spawn` process-wide by pidfd identity until reap.
+    The walk keeps its binary, its descendants and adopted orphans, not
+    another part's direct spawns, even those started after the binary.
+    It waits only by owned pidfd and settles when all are reaped. Its
+    counts come from each child's usage before reap, including what that
+    child reaped: the tree's total CPU and its largest single-process
+    peak. Only a cgroup gives the tree's peak at once.
   - **A process group, on macOS,** which has neither a cgroup nor a
     subreaper. The binary leads a process group of its own, as every
     child does (runtime/kernel.md, 6.2), and the group's ID is its pid. The kit
@@ -460,12 +457,12 @@ processes, each a host of an `iterate` (a service, or a fake client):
     member is `kill` of its negative ID with no signal (`ESRCH`: none);
     an ID is not given to another process while its group has a member,
     so the answer is this tree's. The tree has settled once the binary is
-    reaped and its group has no member. Its counts are the walk's: the
-    reaped children's `Usage` before the start and after the tree
-    settles, CPU over the binary and what it reaped, and the largest one
-    process's peak. It cannot see a descendant that leaves the group (a
-    session or a group of its own), nor name a member but the binary: a
-    test that needs either asks for macOS's walk (below) or stays Linux's
+    reaped and its group has no member. Its counts come from reaped
+    children's `Usage` (runtime/kernel.md, 6.3): the CPU change since
+    start and the largest single-process peak, including prior children.
+    It cannot see a descendant that leaves the group (a session or a
+    group of its own), nor name a member but the binary: a test that
+    needs either asks for macOS's walk (below) or stays Linux's
     (runtime/shell.md, 8), and the group's pid lists (`TreeStatus`) hold
     the binary's alone.
   - **A walk, on macOS,** where a test asks for it (`Containment::Walk`):

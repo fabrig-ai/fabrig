@@ -32,6 +32,18 @@ pub use crate::process::{
     make_subreaper, open_cgroup, open_pidfd, set_subreaper, start_binary_in_cgroup, subreaper, wait_cgroup_change,
 };
 
+/// Whether this pidfd names a direct child spawned by this process's shell.
+#[cfg(target_os = "linux")]
+pub fn spawned_here(pidfd: Fd) -> Result<bool, Error> {
+    crate::system::process::spawned_here(pidfd)
+}
+
+/// Counts an exited child and the descendants it reaped, without reaping it.
+#[cfg(target_os = "linux")]
+pub fn child_usage(pidfd: Fd) -> Result<Option<skein_io::kernel::Resources>, Error> {
+    crate::system::process::child_usage(pidfd)
+}
+
 /// CPU consumed by the calling thread, or `None` when its clock is unavailable
 /// (skein/docs/design/testing/service-tiers.md, 1).
 #[must_use]
