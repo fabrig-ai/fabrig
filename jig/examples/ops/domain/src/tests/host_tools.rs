@@ -1,62 +1,48 @@
 //! A typed host-tool reply shares its mutation's commit barrier.
-use super::{call_name, host_event, started_chat, take};
-use crate::{Domain, Event, Limits, Output, Store, step};
+use super::{CHANNEL, call_name, started_chat, take};
+use crate::{Event, Output, Store, step};
 use alloc::boxed::Box;
+use core::engine::host as port;
 use jig_domain_core as core;
 use jig_domain_link as host;
-use skein_lib::{Duration, Env, Queue, Wall};
+use skein_lib::{Duration, Queue, Token, Wall};
 
 #[test]
-fn the_worker_call_carries_its_charters_contract_to_decode() {
+fn an_answer_from_the_decoder_leaves_under_the_original_address() {
     let (mut domain, env, run) = started_chat();
+    let name = call_name(run.attempt.raw(), 1, 0);
+    let words = b"decode error for contract 3";
     step(
         &mut domain,
         &env,
-        host_event(host::LinkUp::Call {
-            run: run.run,
-            attempt: run.attempt,
-            contract: 3,
-            call: call_name(run.attempt.raw(), 1, 0),
-            tool: b"read".as_slice().into(),
-            writes: false,
-            input: b"{}".as_slice().into(),
-            deadline: Duration::from_secs(1),
-        }),
+        Event::Host {
+            channel: CHANNEL,
+            input: port::In::Call(Box::new(port::Call {
+                run: run.run,
+                attempt: run.attempt,
+                name: name.clone(),
+                tool: b"read".as_slice().into(),
+                writes: false,
+                deadline: Duration::from_secs(1),
+                decoded: port::Decoded::Answered(core::SettledAnswer::Host {
+                    error: true,
+                    body: words.as_slice().into(),
+                }),
+            })),
+        },
     );
-    let mut contract = None;
-    for output in take(&mut domain, &env) {
-        if let Output::Now(core::Now::Call { call, .. }) = output {
-            assert!(contract.replace(call.contract).is_none(), "one call handed out");
-        }
-    }
-    assert_eq!(contract, Some(3));
-}
-
-fn subscription_call(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    run: &host::RunAssignment,
-) -> (skein_lib::ReplyTo, core::CallKey) {
-    step(
-        domain,
-        env,
-        host_event(host::LinkUp::Call {
-            run: run.run,
-            attempt: run.attempt,
-            contract: 1,
-            call: call_name(run.attempt.raw(), 1, 0),
-            tool: b"subscribe".as_slice().into(),
-            writes: true,
-            input: br#"{"kind":"timer","at":10000000000}"#.as_slice().into(),
-            deadline: Duration::from_secs(10),
-        }),
-    );
-    for output in take(domain, env) {
-        if let Output::Now(core::Now::Call { to, run, attempt, .. }) = output {
-            return (to, core::CallKey { task: run.raw(), attempt: attempt.raw(), completion: 1, position: 0 });
-        }
-    }
-    panic!("the authenticated call leaves for decoding");
+    let out = take(&mut domain, &env);
+    let [
+        Output::Host {
+            channel: CHANNEL,
+            output: crate::HostOutput::Link(host::LinkDown::Relayed { run: task, attempt, call, answer }),
+        },
+    ] = out.as_ref()
+    else {
+        panic!("one reply, no decode hand-out: {out:?}")
+    };
+    assert_eq!((*task, *attempt, call), (run.run, run.attempt, &name));
+    assert_eq!(*answer, host::Relayed::Answer { error: true, text: words.as_slice().into() });
 }
 
 fn subscription_writes(mut writes: Queue<crate::Write>) {
@@ -92,7 +78,6 @@ fn subscription_answer(outputs: Box<[Output]>, key: core::CallKey) {
             }
             Output::Commit { .. }
             | Output::ConnectorLoad(_)
-            | Output::ReadResult { .. }
             | Output::CoreLoad(_)
             | Output::Store(_)
             | Output::Core(_)
@@ -116,17 +101,31 @@ fn subscription_answer(outputs: Box<[Output]>, key: core::CallKey) {
 #[test]
 fn a_tool_mutation_and_its_reply_part_share_one_commit() {
     let (mut domain, env, run) = started_chat();
-    let (to, key) = subscription_call(&mut domain, &env, &run);
+    let key = core::CallKey { task: run.run.raw(), attempt: run.attempt.raw(), completion: 1, position: 0 };
     step(
         &mut domain,
         &env,
-        Event::Core(core::Event::NamedAction {
-            to,
-            key,
-            action: core::NamedAction::Subscribe {
-                kind: jig_domain_tasks::SubscriptionKind::Timer { at: Wall::from_nanos(10_000_000_000), period: None },
-            },
-        }),
+        Event::Host {
+            channel: CHANNEL,
+            input: port::In::Call(Box::new(port::Call {
+                run: run.run,
+                attempt: run.attempt,
+                name: call_name(key.attempt, 1, 0),
+                tool: b"subscribe".as_slice().into(),
+                writes: true,
+                deadline: Duration::from_secs(10),
+                decoded: port::Decoded::Action {
+                    completion: 1,
+                    position: 0,
+                    action: core::NamedAction::Subscribe {
+                        kind: jig_domain_tasks::SubscriptionKind::Timer {
+                            at: Wall::from_nanos(10_000_000_000),
+                            period: None,
+                        },
+                    },
+                },
+            })),
+        },
     );
     let mut commit = None;
     for output in take(&mut domain, &env) {
@@ -139,4 +138,74 @@ fn a_tool_mutation_and_its_reply_part_share_one_commit() {
     }
     step(&mut domain, &env, Event::Store(Store::Committed { number: commit.unwrap(), fill: 0 }));
     subscription_answer(take(&mut domain, &env), key);
+}
+
+fn staged(run: &host::RunAssignment, attempt: Token, completion: u32) -> Event {
+    Event::StagedCall {
+        channel: CHANNEL,
+        call: Box::new(crate::StagedCall {
+            key: core::CallKey { task: run.run.raw(), attempt: attempt.raw(), completion, position: 0 },
+            name: call_name(attempt.raw(), completion, 0),
+            tool: b"effect_restart".as_slice().into(),
+            deadline: Duration::from_secs(30),
+            body: crate::CallBody::Effect {
+                effect: jig_ops_domain_infrastructure::Effect::Restart {
+                    service: jig_ops_domain_infrastructure::Service::new(
+                        b"prod".as_slice().into(),
+                        b"web".as_slice().into(),
+                    ),
+                    operation: 1,
+                },
+                proposal: None,
+            },
+        }),
+    }
+}
+
+#[test]
+fn a_staged_effect_is_forgotten_on_each_fence_or_moved_into_its_decision() {
+    let (mut domain, env, run) = started_chat();
+    step(&mut domain, &env, staged(&run, Token::new(run.attempt.raw() + 1), 1));
+    assert!(domain.staged_calls.is_empty(), "stale staging was disposed");
+    assert_eq!(domain.engine.core().fleet.calls(), 0);
+    let out = take(&mut domain, &env);
+    let [
+        Output::Host {
+            output:
+                crate::HostOutput::Link(host::LinkDown::Relayed {
+                    answer: host::Relayed::Answer { error: true, .. }, ..
+                }),
+            ..
+        },
+    ] = out.as_ref()
+    else {
+        panic!("one stale-call answer: {out:?}")
+    };
+
+    step(&mut domain, &env, staged(&run, run.attempt, 1));
+    assert!(domain.staged_calls.is_empty(), "take-up moved the request");
+    assert_eq!(domain.engine.core().fleet.calls(), 1);
+    let key = core::CallKey { task: run.run.raw(), attempt: run.attempt.raw(), completion: 1, position: 0 };
+    let core = domain.engine.core();
+    assert!(
+        core.call_pending(key) || core.call_parts.contains_key(&key),
+        "the effect entered the usual effect decision"
+    );
+
+    let calls = env.limits.core.fleet.calls;
+    for completion in 2..=calls {
+        let _to = jig_domain_fleet::admit_call(
+            &mut domain.engine.core_mut().fleet,
+            &env.limits.core.fleet,
+            CHANNEL.0,
+            (run.run, run.attempt),
+            &call_name(run.attempt.raw(), completion, 0),
+            true,
+            true,
+        )
+        .expect("fill the remaining fleet room");
+    }
+    step(&mut domain, &env, staged(&run, run.attempt, calls + 1));
+    assert!(domain.staged_calls.is_empty(), "busy staging was disposed");
+    assert_eq!(domain.engine.core().fleet.calls(), calls);
 }

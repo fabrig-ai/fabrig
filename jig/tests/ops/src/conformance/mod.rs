@@ -15,7 +15,7 @@ pub(crate) use scenarios::reads::point;
 pub(crate) mod store;
 mod systems;
 
-use crate::worker::{self, Worker};
+use crate::worker::Worker;
 use jig_conformance::referee as r;
 use jig_conformance::{Application, Clock, Input, Output, core::peers};
 use jig_domain_accounts as accounts;
@@ -139,7 +139,6 @@ pub struct Peers {
     scenario: Option<scenarios::State>,
     role_widened: bool,
     pub results: Vec<u64>,
-    pub read_results: Vec<Token>,
     delivered_results: std::collections::BTreeSet<u64>,
     pending_results: Vec<(u64, u64, u64)>,
     pub assignments: Vec<(u64, u64)>,
@@ -253,7 +252,6 @@ impl Application for Ops {
             scenario: config.scenario.map(scenarios::State::new),
             role_widened: false,
             results: Vec::new(),
-            read_results: Vec::new(),
             delivered_results: std::collections::BTreeSet::new(),
             pending_results: Vec::new(),
             assignments: Vec::new(),
@@ -369,7 +367,6 @@ impl Application for Ops {
                 | root::Output::IncidentAssociationRefused { .. }
                 | root::Output::Application { .. }
                 | root::Output::ConnectorLoad(_)
-                | root::Output::ReadResult { .. }
                 | root::Output::CoreLoad(_)
                 | root::Output::Store(_)
                 | root::Output::Core(_)
@@ -387,6 +384,17 @@ impl Application for Ops {
     fn inbound(peers: &mut Peers, store: &Store, clock: Clock, event: &mut root::Event) -> Result<(), r::Violation> {
         if let root::Event::Core(event) = event {
             peers.observer.inbound(|| observations::core_store(store), clock.now, event).map_err(finding)?;
+        }
+        if let root::Event::Host { input: core::engine::host::In::Call(call), .. } = event
+            && let core::engine::host::Decoded::Action { completion, position, action } = &call.decoded
+        {
+            let key = core::CallKey {
+                task: call.run.raw(),
+                attempt: call.attempt.raw(),
+                completion: *completion,
+                position: *position,
+            };
+            peers.observer.named_call(|| observations::core_store(store), clock.now, key, action).map_err(finding)?;
         }
         if let root::Event::Effect { key, proposal: Some(_), .. } = event {
             let observations = peers.observer.intents.propose(*key);
@@ -445,6 +453,7 @@ impl Application for Ops {
                 vec![Input::Event(root::Event::Released(child))]
             }
             root::Output::Host { channel, output } => {
+                peers.protocol.forget_relay(channel, &output);
                 if let root::HostOutput::Link(jig_domain_host::LinkDown::Assign { assignment }) = &output {
                     let task = assignment.assignment.run.raw();
                     let attempt = assignment.assignment.attempt.raw();
@@ -637,9 +646,6 @@ impl Application for Ops {
                 observations::fact(&mut peers.observed, &event);
                 vec![Input::Event(root::Event::Observability(obs::Event::System(event)))]
             }
-            root::Output::Now(core::Now::Call { to, run, attempt, call }) => {
-                vec![Input::Event(peers.protocol.decode(to, run, attempt, &call, Wall::from_nanos(clock.now)))]
-            }
             root::Output::Core(core::Held::CallAnswer { to, key, part }) => {
                 if peers.scenario.is_some() {
                     return Ok(Vec::new());
@@ -659,10 +665,6 @@ impl Application for Ops {
             root::Output::Now(core::Now::NoteBusy { to, key }) => vec![Input::Event(peers.protocol.busy(to, key))],
             root::Output::Now(core::Now::SettledCallRefused { to, key, name: _, tool }) => {
                 vec![Input::Event(peers.protocol.refused(to, key, tool))]
-            }
-            root::Output::ReadResult { channel, payload, outcome } => {
-                peers.read_results.push(payload);
-                vec![Input::Event(worker::read_result(channel, payload, crate::protocol::result(&outcome)))]
             }
             root::Output::Now(core::Now::Account(accounts::Request::Component(request))) => {
                 peers::account(request, Duration::from_secs(7200))

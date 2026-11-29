@@ -34,7 +34,7 @@ pub enum Verdict {
     Refused,
 }
 
-#[derive(PartialEq, Eq, Debug)]
+#[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     Reds,
     Results(CheckResults),
@@ -50,7 +50,7 @@ pub enum Ask {
     },
 }
 
-/// The route of an application ask already fenced by the fleet.
+/// The address of an application ask and its answer.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Asking {
     pub channel: Token,

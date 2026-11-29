@@ -166,7 +166,7 @@ fn a_busy_admitted_host_suppresses_until_it_drains() {
         run: super::RUN,
         attempt: super::ATTEMPT,
         answer: fleet::Answer::Busy,
-        payload: super::RUN,
+        terminal: jig_fleet_world::fixtures::terminal(fleet::Answer::Busy, super::RUN),
     });
     assert_eq!(
         f.refused(Kinds::Workers).expect("worker refusal stands").1,

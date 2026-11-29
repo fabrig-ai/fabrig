@@ -3454,11 +3454,11 @@ fn calls_under_backpressure_are_handed_back_and_decided_once_on_retry() {
     unavailable_call(&mut driver, &assignment, 82);
     assert_eq!(driver.returned, returned + 1);
     assert!(
-        matches!(driver.events.get(event_at), Some(engine::Event::Worker(engine::WorkerInput::Link {
-        channel, link: engine::Link::Up { up: host::LinkUp::Call { run, attempt, call, .. }, parts },
-    })) if *channel == Token::new(7) && run.raw() == assignment.task && attempt.raw() == assignment.attempt
-        && call.as_ref() == 82_u64.to_be_bytes() && *parts == engine::Parts::none()),
-        "the original call is handed back with its owner and parts"
+        matches!(driver.events.get(event_at), Some(engine::Event::Worker(engine::WorkerInput::Call { channel, call }))
+            if *channel == Token::new(7) && call.run.raw() == assignment.task && call.attempt.raw() == assignment.attempt
+            && call.name.as_ref() == 82_u64.to_be_bytes()
+            && matches!(&call.decoded, engine::CallInput::Tool(engine::Call { tool: engine::Tool::Unavailable, .. }))),
+        "the original call is handed back with its owner and decoded tool"
     );
     assert_eq!(driver.store.header().calls, 0);
     assert!(
@@ -5207,9 +5207,7 @@ fn rendered_call_answer(extra: u32) -> (Driver, Box<[u8]>) {
     bounds.call_answer_bytes = CONFIGURED_RENDERED_CALL_BYTES;
     let (mut driver, assignment) = Driver::configured_chat([config(91), config(91)], &bounds);
     driver.protocol.defer_render = true;
-    let to = typed_call(&mut driver, &assignment, RENDERED_CALL_NAME);
-    let body = engine::Call { completion: 2, position: 0, tool: engine::Tool::Unavailable };
-    driver.send(engine::Event::Worker(engine::WorkerInput::DecodedHostCall { to, body }));
+    typed_call(&mut driver, &assignment, RENDERED_CALL_NAME);
     for _ in 0..60 {
         driver.advance(true);
     }
@@ -5249,37 +5247,24 @@ fn a_rendered_call_answer_one_byte_past_its_configured_bound_is_busy() {
     assert_eq!((call.as_ref(), *error, text.as_ref()), (RENDERED_CALL_NAME, true, b"busy".as_slice()));
 }
 
-/// A hub call the world's protocol cannot decode by itself: the test decodes
-/// it, and gets the decode request's reply right back.
-fn typed_call(driver: &mut Driver, assignment: &engine::Assignment, name: &[u8]) -> ReplyTo {
-    let up = host::LinkUp::Call {
-        contract: 1,
-        run: Token::new(assignment.task),
-        attempt: Token::new(assignment.attempt),
-        call: name.into(),
-        tool: TYPED_TOOL.into(),
-        writes: false,
-        input: b"opaque-input".as_slice().into(),
-        deadline: Duration::from_secs(2),
-    };
-    driver.send(protocol::up(Token::new(7), up, engine::Parts::none()));
-    for _ in 0..20 {
-        driver.advance(true);
-        if !driver.host_requests.is_empty() {
-            break;
-        }
-    }
-    let engine::HostRequest::Decode { to, task, attempt, call } = *driver.host_requests.remove(0) else {
-        panic!("typed decode request")
-    };
-    assert_eq!((task, attempt), (assignment.task, assignment.attempt));
-    assert_eq!(
-        (call.name.as_ref(), call.tool.as_ref(), call.input.as_ref()),
-        (name, TYPED_TOOL, b"opaque-input".as_slice())
-    );
-    assert!(!call.writes);
-    assert_eq!(call.deadline, Duration::from_secs(2));
-    to
+/// Supply the protocol's typed result and its original envelope together.
+fn typed_call(driver: &mut Driver, assignment: &engine::Assignment, name: &[u8]) {
+    driver.send(engine::Event::Worker(engine::WorkerInput::Call {
+        channel: Token::new(7),
+        call: Box::new(engine::IncomingCall {
+            run: Token::new(assignment.task),
+            attempt: Token::new(assignment.attempt),
+            name: name.into(),
+            tool: TYPED_TOOL.into(),
+            writes: false,
+            deadline: Duration::from_secs(2),
+            decoded: engine::CallInput::Tool(engine::Call {
+                completion: 2,
+                position: 0,
+                tool: engine::Tool::Unavailable,
+            }),
+        }),
+    }));
 }
 
 /// The world's protocol renders the decided answer as opaque text, which the
@@ -5289,9 +5274,7 @@ fn typed_unavailable(
     assignment: &engine::Assignment,
     name: &[u8],
 ) -> jig_domain_core::SettledCall {
-    let to = typed_call(driver, assignment, name);
-    let body = engine::Call { completion: 2, position: 0, tool: engine::Tool::Unavailable };
-    driver.send(engine::Event::Worker(engine::WorkerInput::DecodedHostCall { to, body }));
+    typed_call(driver, assignment, name);
     driver.settle();
     let rendered = driver.protocol.answers.iter().filter(|(named, _)| named.as_ref() == name).collect::<Vec<_>>();
     assert_eq!(rendered.len(), 1, "one render after the decision");
@@ -5342,9 +5325,7 @@ fn a_typed_call_replay_uses_the_settled_record_without_rendering_again() {
     let saved = typed_unavailable(&mut driver, &assignment, b"replay");
     let (before, rows) = (driver.store.applied, driver.store.rows.clone());
     let (delivered, rendered) = (driver.delivered.len(), driver.protocol.answers.len());
-    let to = typed_call(&mut driver, &assignment, b"replay");
-    let body = engine::Call { completion: 2, position: 0, tool: engine::Tool::Unavailable };
-    driver.send(engine::Event::Worker(engine::WorkerInput::DecodedHostCall { to, body }));
+    typed_call(&mut driver, &assignment, b"replay");
     driver.settle();
     assert_eq!(driver.store.applied, before);
     assert_eq!(driver.store.rows, rows);

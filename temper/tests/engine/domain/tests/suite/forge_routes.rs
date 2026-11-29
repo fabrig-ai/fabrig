@@ -3697,17 +3697,10 @@ fn pending_issue_effect_in(mut world: World, budget: Option<u64>) -> (World, eng
     (world, assignment)
 }
 
-/// Step the protocol layer's decode of the call just sent, before any other input.
+/// Collect the decision for the call just sent, before any other input.
 fn decoded(world: &mut World) {
     temper_engine_domain_world::poll(&mut world.root, &world.env, &mut world.out);
     world.collect();
-    assert!(
-        world
-            .immediate
-            .iter()
-            .any(|event| matches!(event, engine::Event::Worker(engine::WorkerInput::DecodedHostCall { .. }))),
-        "the root asked to decode the call"
-    );
     world.flush();
 }
 

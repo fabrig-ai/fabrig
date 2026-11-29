@@ -30,9 +30,8 @@ use crate::{
         effect::note::route_notes,
         party::people::{route_people, sign_in},
         run::{
-            calls::{named_action, route_named_answer, route_refused_payload},
+            calls::{named_action, route_named_answer},
             delegation::{delegate, route_period, route_start_recurring},
-            payloads::{route_answer_payload, route_turn_payload},
             preparation::{plan_brief, route_activate, route_preparation_failed, start_brief, workspace_ready},
         },
         task::{route_connector_repair, route_person_task, route_tasks, tag_task_outputs},
@@ -51,8 +50,6 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
-
-use crate::routing::run::turns::route_accepted_turn;
 
 /// Only a widening replaces the funder (jig/docs/design/domain/authority-budgets.md, 1).
 pub(crate) fn amendment_funder(
@@ -419,7 +416,7 @@ pub(crate) fn step_connector(
     decide(core, env, Work::Connector(connector, up))
 }
 
-fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Request> {
+pub(crate) fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Request> {
     let oldest = core.current.oldest;
     core.run_now = env.now;
     core.run_wall = env.wall;
@@ -566,6 +563,9 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
         {
             stopping::empty()
         }
+        Work::Answer { run, attempt, worker, terminal } => {
+            run::payloads::route_answer(core, &env.limits, work, run, attempt, *terminal, worker)
+        }
         Work::Event(event) => step_one(core, env, event, work),
         Work::Activate(context) => route_activate(core, env, work, context),
         Work::Connector(connector, up) => connectors::step(core, env, work, connector, up),
@@ -668,9 +668,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             )
         }
         Event::ApplicationPart { request, ask } => application_routes::part(core, env, work, request, *ask),
-        Event::SettledCall { to, key, name, call } => {
-            crate::runs::conversation::settle(core, &env.limits, to, key, name, call)
-        }
         Event::EffectStart { owner, connector, origin } => crate::effects::start(core, env, owner, connector, origin),
         Event::SubscribeTopic { to, key, connector, topic, resources } => {
             effect::topics::subscribe(core, env, work, to, key, (connector, topic), &resources)
@@ -743,56 +740,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             let mut out = route_fleet(core, env, work, event);
             crate::admission::deletion::advance(core, env, &mut out);
             out
-        }
-        Event::PartPayload { record } => core.keep_part(record),
-        Event::TurnPayload { run, attempt, turn, body, read, cumulative, refused } => {
-            route_turn_payload(core, work, run, attempt, crate::TurnProof { turn, cumulative, read }, body, refused)
-        }
-        Event::AnswerPayload {
-            run,
-            attempt,
-            payload,
-            cumulative,
-            end,
-            saved,
-            invalid_saved,
-            unusable_history,
-            untooled,
-            read,
-            refused,
-        } => route_answer_payload(
-            core,
-            &env.limits.tasks,
-            work,
-            run,
-            attempt,
-            run::payloads::Answer {
-                payload,
-                cumulative,
-                end,
-                saved,
-                invalid_saved,
-                unusable_history,
-                untooled,
-                read,
-                refused,
-            },
-        ),
-        Event::AcceptedTurn { task, attempt, turn, accepted, cumulative, read, transcript, opens_window } => {
-            let record = crate::TurnRecord {
-                task,
-                attempt,
-                turn,
-                spent: cumulative,
-                read,
-                transcript,
-                opens_window,
-                at: env.wall,
-            };
-            route_accepted_turn(core, env, accepted, record)
-        }
-        Event::RefusedPayload { request, problem, payload } => {
-            route_refused_payload(core, work, request, problem, payload)
         }
         Event::NamedAnswer { to, key, part } => route_named_answer(core, to, key, part),
         Event::NamedAction { to, key, action } => named_action(core, env, work, to, key, action),

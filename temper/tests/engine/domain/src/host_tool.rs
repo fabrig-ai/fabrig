@@ -1,6 +1,6 @@
 //! Scripted host calls through the root and smith's decoder and renderer
 //! (temper/docs/design/testing/checks.md, 4).
-use crate::{direct::Driver, protocol};
+use crate::direct::Driver;
 use jig_domain_core as core;
 use skein_lib::{Duration, ReplyTo, Token};
 use temper_engine_domain::{self as engine, Delivery, Event};
@@ -26,13 +26,30 @@ pub fn host_tool(
     name.put(&completion.to_be_bytes()).expect("completion");
     name.put(&0_u32.to_be_bytes()).expect("position");
     let name = name.finish();
-    let (to, decoded) = decode(driver, run, completion, tool, input, &name);
-    let (to, answer) = match decoded {
-        temper_engine_smith::Decoded::Answered(answer) => (to, answer),
-        temper_engine_smith::Decoded::Call(body) => match render(driver, to, body, &name, tool, run.task) {
-            HostReply::Render { to, answer } => (to, answer),
-            HostReply::Sent { body, error } => return (body, error),
-        },
+    driver.protocol.defer_render = true;
+    let decoded = decode(driver, run, completion, tool, input);
+    let decoded = match decoded {
+        temper_engine_smith::Decoded::Call(body) => engine::CallInput::Tool(body),
+        temper_engine_smith::Decoded::Answered(answer) => {
+            let (body, error) = answer.into_parts();
+            engine::CallInput::Answered(core::SettledAnswer::Host { error, body })
+        }
+    };
+    driver.send(Event::Worker(engine::WorkerInput::Call {
+        channel: Token::new(7),
+        call: Box::new(engine::IncomingCall {
+            run: Token::new(run.task),
+            attempt: Token::new(run.attempt),
+            name: name.clone(),
+            tool: tool.into(),
+            writes: tool != b"settings" && !tool.starts_with(b"read_"),
+            deadline: Duration::from_secs(10),
+            decoded,
+        }),
+    }));
+    let (to, answer) = match render(driver, delivered, &name, tool, run.task) {
+        HostReply::Render { to, answer } => (to, answer),
+        HostReply::Sent { body, error } => return (body, error),
     };
     let (body, error) = answer.into_parts();
     driver.send(Event::Worker(engine::WorkerInput::RenderedHostCall {
@@ -60,9 +77,7 @@ pub fn host_tool(
     panic!("settings tool answer reached the run");
 }
 
-fn render(driver: &mut Driver, to: ReplyTo, body: engine::Call, name: &[u8], tool: &[u8], task: u64) -> HostReply {
-    let delivered = driver.delivered.len();
-    driver.send(Event::Worker(engine::WorkerInput::DecodedHostCall { to, body }));
+fn render(driver: &mut Driver, delivered: usize, name: &[u8], tool: &[u8], task: u64) -> HostReply {
     for _ in 0..STEPS {
         driver.advance(true);
         if let Some((body, error)) = relayed(driver, name, delivered) {
@@ -137,48 +152,22 @@ fn relayed(driver: &Driver, name: &[u8], delivered: usize) -> Option<(Box<[u8]>,
 }
 
 fn decode(
-    driver: &mut Driver,
+    driver: &Driver,
     run: &engine::Assignment,
     completion: u32,
     tool: &[u8],
-    input: &[u8],
-    name: &[u8],
-) -> (ReplyTo, temper_engine_smith::Decoded) {
-    driver.protocol.defer_render = true;
-    driver.send(protocol::up(
-        Token::new(7),
-        jig_domain_host::LinkUp::Call {
-            contract: 1,
-            run: Token::new(run.task),
-            attempt: Token::new(run.attempt),
-            call: name.into(),
-            tool: tool.into(),
-            writes: tool != b"settings" && !tool.starts_with(b"read_"),
-            input: input.into(),
-            deadline: Duration::from_secs(10),
-        },
-        engine::Parts::none(),
-    ));
-    for _ in 0..STEPS {
-        driver.advance(true);
-        if !driver.host_requests.is_empty() {
-            break;
-        }
-    }
-    let request = driver.host_requests.pop().expect("host decoder called");
-    let engine::HostRequest::Decode { to, call, .. } = *request else { panic!("decode") };
-    assert_eq!(call.name.as_ref(), name);
-    let input = smith_domain_run::HostInput::attested(call.input).expect("host input");
-    let decoded = temper_engine_smith::call_in(
+    bytes: &[u8],
+) -> temper_engine_smith::Decoded {
+    let input = smith_domain_run::HostInput::attested(bytes.into()).expect("host input");
+    temper_engine_smith::call_in(
         smith_domain_run::CallName { activation: run.attempt, completion, position: 0 },
-        &call.tool,
+        tool,
         &input,
         driver.root.models(),
         &driver.root.catalogue(),
         &driver.root.repository_identities(run.task),
     )
-    .expect("valid host call");
-    (to, decoded)
+    .expect("valid host call")
 }
 
 fn settings_delivery(driver: &mut Driver) -> Option<(ReplyTo, smith_domain_run::HostAnswer)> {

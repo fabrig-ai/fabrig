@@ -17,6 +17,7 @@ pub const CONTRACT_TEXT_MAX: u32 = 1024;
 pub const CONTRACT_CHECKS_MUST_PASS: bool = true;
 /// Every run can wait (jig/docs/design/domain/hosts/charters.md, 4).
 pub const WAIT_GRANTED: bool = true;
+pub(super) const NO_CHANGE: &[u8] = b"no_change";
 
 /// Build the charter translated by [`crate::charter`]. Sources are the
 /// core's retained main and alternative bindings in `run.sources`.
@@ -130,7 +131,7 @@ fn contract(value: tasks::Contract) -> Option<Contract> {
             verdicts: verdict_rules(
                 choices,
                 Some(VerdictRule {
-                    name: Box::from(&b"no_change"[..]),
+                    name: NO_CHANGE.into(),
                     text_max: words.min(CONTRACT_TEXT_MAX),
                     fields: Box::new([]),
                     items: Items { min: 0, max: 0, kinds: Box::new([]) },

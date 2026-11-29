@@ -656,13 +656,13 @@ fn the_roots_facts_are_drained_and_counted_after_each_step() {
             },
         },
     };
-    service.engine.as_mut().expect("engine").step(root::Event::Worker(root::WorkerInput::Link {
-        channel: Token::new(7),
-        link: root::Link::Up {
-            up,
-            parts: root::Parts { copy: None, saved: None, pushed: Box::new([]), preparation: Some(preparation) },
-        },
-    }));
+    step_worker(
+        &mut service,
+        root::Event::Worker(root::WorkerInput::Link {
+            channel: Token::new(7),
+            link: root::Link::Up { up, parts: root::Parts { preparation: Some(preparation), ..root::Parts::none() } },
+        }),
+    );
     fixtures::settle_root(&mut service, &mut skein_lib::Queue::uncapped());
     assert_eq!(service.engine.as_ref().expect("engine").facts, 1);
     assert_eq!(service.engine.as_mut().expect("engine").domain.pop_fact(), None);
@@ -719,13 +719,13 @@ fn a_worker_assignment_uses_the_services_configured_forges() {
             assignment,
         })),
     );
-    let Some(root::Event::Worker(root::WorkerInput::Link {
-        channel,
-        link: root::Link::Up { up: host::LinkUp::Answer { run, attempt, answer }, parts },
-    })) = service.engine.as_mut().expect("engine").events.pop()
+    let Some(root::Event::Worker(root::WorkerInput::Link { channel, link: root::Link::Ended { ended, parts } })) =
+        service.engine.as_mut().expect("engine").events.pop()
     else {
         panic!("worker assignment refused through its root input")
     };
+    let core::engine::host::Ended { run, attempt, answer, .. } = *ended;
+    let core::engine::host::Answer::Run(answer) = answer else { panic!("run start refusal") };
     assert_eq!(channel, Token::new(8));
     assert_eq!((run, attempt), (Token::new(7), Token::new(2)));
     assert_eq!(
@@ -844,6 +844,12 @@ fn a_first_attempt_requests_saves_from_its_charters_resume_policy() {
     }
 }
 
+fn step_worker(service: &mut crate::Service, event: temper_engine_domain::Event) {
+    let engine = service.engine.as_mut().expect("engine");
+    let event = engine.worker_arrival(event);
+    engine.step(event);
+}
+
 fn refused_read_call(service: &mut crate::Service, run: &temper_engine_domain::Assignment) {
     use temper_engine_domain as root;
     let name = jig_protocol_charter::call_name(&jig_protocol_charter::CallKey {
@@ -851,22 +857,25 @@ fn refused_read_call(service: &mut crate::Service, run: &temper_engine_domain::A
         completion: 0,
         position: 1,
     });
-    service.engine.as_mut().unwrap().step(root::Event::Worker(root::WorkerInput::Link {
-        channel: Token::new(7),
-        link: root::Link::Up {
-            up: host::LinkUp::Call {
-                contract: 1,
-                run: Token::new(run.task),
-                attempt: Token::new(run.attempt),
-                call: name,
-                tool: b"read_branch".as_slice().into(),
-                writes: false,
-                input: br#"{"repository":"acme/shop","branch":"main"}"#.as_slice().into(),
-                deadline: skein_lib::Duration::from_secs(10),
+    step_worker(
+        service,
+        root::Event::Worker(root::WorkerInput::Link {
+            channel: Token::new(7),
+            link: root::Link::Up {
+                up: host::LinkUp::Call {
+                    contract: 1,
+                    run: Token::new(run.task),
+                    attempt: Token::new(run.attempt),
+                    call: name,
+                    tool: b"read_branch".as_slice().into(),
+                    writes: false,
+                    input: br#"{"repository":"acme/shop","branch":"main"}"#.as_slice().into(),
+                    deadline: skein_lib::Duration::from_secs(10),
+                },
+                parts: root::Parts::none(),
             },
-            parts: root::Parts::none(),
-        },
-    }));
+        }),
+    );
 }
 
 fn advance_refusal(service: &mut crate::Service) {
@@ -1192,8 +1201,9 @@ fn job_answer_evidence_reaches_operator_once() {
                         service.notes().push(crate::Note::ForgeLacking { number: 1, names: Box::new([]) });
                     }
                 }
-                service.engine.as_mut().unwrap().step(temper_engine_domain::Event::Worker(
-                    temper_engine_domain::WorkerInput::Link {
+                step_worker(
+                    &mut service,
+                    temper_engine_domain::Event::Worker(temper_engine_domain::WorkerInput::Link {
                         channel: Token::new(7),
                         link: temper_engine_domain::Link::Up {
                             up: host::LinkUp::JobAnswer {
@@ -1203,8 +1213,8 @@ fn job_answer_evidence_reaches_operator_once() {
                             },
                             parts: temper_engine_domain::Parts::none(),
                         },
-                    },
-                ));
+                    }),
+                );
                 advance_refusal(&mut service);
                 if full {
                     while let Some(note) = service.notes().pop() {
@@ -1258,7 +1268,7 @@ fn check_answer_diagnostic(ending: host::Ending, spent: u64, full: bool) {
             }
         }
         let event = diagnostic_answer(&run, ending.clone(), spent);
-        service.engine.as_mut().unwrap().step(event);
+        step_worker(&mut service, event);
         if full {
             advance_refusal(&mut service);
             while let Some(note) = service.notes().pop() {

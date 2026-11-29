@@ -1,6 +1,7 @@
 # routing: status
 
-2026-11-10. Where the tree's code lags or departs from [routing.md](routing.md).
+2026-11-29. Where the tree's code lags or departs from [routing.md](routing.md).
+
 
 - **Not yet:** 1 and 3: a party's read of the forge's is answered
   unknown: the forge makes its documents for watches and a run's read as

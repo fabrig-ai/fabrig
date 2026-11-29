@@ -36,18 +36,16 @@ fn operation(operation: &people::Operation) -> Vec<r::Observed> {
     Vec::new()
 }
 
-pub(super) fn run(event: &core::Event) -> Vec<r::Observed> {
-    if let core::Event::NamedAction { action, .. } = event {
-        if let core::NamedAction::Amend { target, revision, amendment, .. } = action {
-            let mut observed = spec(*target, *revision, run_priority(amendment));
-            observed.extend(amendment.release.map(|r| named(*target, r::Revision::Hold(r))));
-            return observed;
-        }
-        if let core::NamedAction::Release { target, revision, .. }
-        | core::NamedAction::DecideEscalation { task: target, revision, .. } = action
-        {
-            return vec![named(*target, r::Revision::Hold(*revision))];
-        }
+pub(super) fn run(action: &core::NamedAction) -> Vec<r::Observed> {
+    if let core::NamedAction::Amend { target, revision, amendment, .. } = action {
+        let mut observed = spec(*target, *revision, run_priority(amendment));
+        observed.extend(amendment.release.map(|r| named(*target, r::Revision::Hold(r))));
+        return observed;
+    }
+    if let core::NamedAction::Release { target, revision, .. }
+    | core::NamedAction::DecideEscalation { task: target, revision, .. } = action
+    {
+        return vec![named(*target, r::Revision::Hold(*revision))];
     }
     Vec::new()
 }
@@ -121,12 +119,8 @@ pub(super) fn placed_party(store: &super::super::Store<'_>, ask: &people::Ask) -
     }
     Vec::new()
 }
-pub(super) fn placed_run(store: &super::super::Store<'_>, event: &core::Event) -> Vec<r::Observed> {
-    if let core::Event::NamedAction {
-        action: core::NamedAction::DecideProposal { proposer, proposal, choice: core::ProposalChoice::Accept },
-        ..
-    } = event
-    {
+pub(super) fn placed_run(store: &super::super::Store<'_>, action: &core::NamedAction) -> Vec<r::Observed> {
+    if let core::NamedAction::DecideProposal { proposer, proposal, choice: core::ProposalChoice::Accept } = action {
         proposal_names(store, *proposer, *proposal)
     } else {
         Vec::new()

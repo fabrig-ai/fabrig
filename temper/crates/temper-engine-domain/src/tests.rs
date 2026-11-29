@@ -29,7 +29,7 @@ mod checkpoints;
 mod dismiss;
 mod documents;
 mod forge_route;
-mod guides;
+pub(crate) mod guides;
 mod history;
 mod looked;
 mod project_charters;

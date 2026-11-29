@@ -972,36 +972,27 @@ fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
         },
         &mut out,
     );
-    let receipt = domain.fresh_part();
-    let payload = Token::new(37);
-    domain
-        .answer_parts
-        .insert(
-            receipt,
-            crate::Parts {
-                copy: None,
-                saved: None,
-                pushed: Box::new([forge::Pushed { tag: forge::tag(3, 1), commit: SHA1, checked: true }]),
-                preparation: None,
-            },
-        )
-        .unwrap();
-    crate::link::now(
-        &mut domain,
-        port::Channel(Token::new(7)),
-        port::Down::Answer {
-            run: Token::new(41),
-            attempt: Token::new(1),
-            payload,
-            receipt: Some(receipt),
-            ending: port::Ending::Run(Box::new(host::Ending::Parked { work: host::Work { left: None, saved: None } })),
-            end: Some(jig_domain_tasks::End::Parked),
+    let link = domain.decode_answer(
+        Token::new(41),
+        Token::new(1),
+        port::Answer::Run(Box::new(host::RunAnswer {
+            read: None,
+            refused: Box::new([]),
+            turns: 0,
+            spent: 0,
+            ending: host::Ending::Parked { work: host::Work { left: None, saved: None } },
+        })),
+        crate::Parts {
+            pushed: Box::new([forge::Pushed { tag: forge::tag(3, 1), commit: SHA1, checked: true }]),
+            ..crate::Parts::none()
         },
     );
-    let Some(Work::Engine(In::Host(_, port::In::Answer { end, .. }), None)) = domain.work.pop() else {
+    let In::Host(_, port::In::Ended(ended)) = crate::link::receive(&mut domain, Token::new(7), link) else {
         panic!("parked answer")
     };
-    assert_eq!(end, jig_domain_tasks::End::Parked);
+    let (_, part) = ended.part.expect("pushed heads wait for Left");
+    assert!(crate::link::left(&mut domain, 41, 1, part).is_none());
+    assert!(domain.answer_parts.is_empty());
     // The core's terminal acknowledgement asks Lost for parked and ended answers alike.
     let connector = domain.config.forge_connector;
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);

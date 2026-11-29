@@ -11,8 +11,8 @@ pub(crate) struct Answer {
     outcome: JobOutcome,
 }
 
-pub(crate) fn answer(task: u64, attempt: u64, ending: &jig_domain_core::engine::host::Ending) -> Option<Answer> {
-    let jig_domain_core::engine::host::Ending::Job(ending) = ending else { return None };
+pub(crate) fn answer(task: u64, attempt: u64, ending: &jig_domain_core::engine::host::Answer) -> Option<Answer> {
+    let jig_domain_core::engine::host::Answer::Job(ending) = ending else { return None };
     let host::JobEnding::Failed { failure, .. } = ending.as_ref() else { return None };
     let outcome = match failure {
         host::JobFailure::Unprepared(_) => JobOutcome::Failed { class: JobFailure::Unprepared },

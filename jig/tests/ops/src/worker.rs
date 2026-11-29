@@ -1,5 +1,5 @@
 //! The worlds' own worker, on a value-level channel (jig/docs/design/examples.md, 4 and 10).
-use jig_domain_core::engine::host::{Channel, In};
+use jig_domain_core::engine::host::{Answer, Channel, Ended, In};
 use jig_domain_host as host;
 use jig_ops_domain::{self as root, HostOutput};
 use skein_lib::{Duration, Env, Queue, Time, Token, Wall};
@@ -169,7 +169,7 @@ impl Worker {
                     continue;
                 }
                 host::Request::Up(value) => {
-                    out.push(Output::Link(In::Up(value)));
+                    out.push(Output::Link(arrival(value)));
                     continue;
                 }
                 host::Request::Hello { hello } => {
@@ -213,9 +213,30 @@ pub(crate) fn input(input: In) -> root::Event {
 }
 
 pub(crate) fn up_event(up: host::LinkUp) -> root::Event {
-    input(In::Up(up))
+    input(arrival(up))
 }
 
-pub(crate) fn read_result(channel: Channel, payload: Token, end: jig_domain_tasks::End) -> root::Event {
-    root::Event::Host { channel, input: In::Answer { payload, end, saved: None, invalid_saved: false } }
+fn arrival(up: host::LinkUp) -> In {
+    let (run, attempt, answer, end) = match up {
+        host::LinkUp::Answer { run, attempt, answer } => {
+            let end = if let host::Ending::Ended { outcome, .. } = &answer.ending {
+                Some(crate::protocol::result(outcome))
+            } else {
+                None
+            };
+            (run, attempt, Answer::Run(Box::new(answer)), end)
+        }
+        host::LinkUp::JobAnswer { run, attempt, answer } => (run, attempt, Answer::Job(Box::new(answer)), None),
+        other => return In::Up(other),
+    };
+    In::Ended(Box::new(Ended {
+        run,
+        attempt,
+        answer,
+        end,
+        saved: None,
+        invalid_saved: false,
+        invalid: false,
+        part: None,
+    }))
 }

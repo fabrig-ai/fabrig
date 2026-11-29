@@ -1,4 +1,5 @@
 use super::fixtures;
+use jig_domain_core::{self as core, settings};
 use jig_protocol_config::{Path, Segment, What};
 
 #[test]
@@ -25,6 +26,135 @@ fn a_template_grace_past_the_tasks_limit_refuses_the_service_start() {
     let document = fixtures::with(&fixtures::engine_document(), br#""grace_ms": 5000"#, br#""grace_ms": 600001"#);
     let found = crate::named(&document).expect_err("template grace");
     assert_eq!(found.problems.get(0).expect("problem").what, What::Grace { template: 1 });
+}
+
+#[test]
+fn starts_only_with_room_for_the_encoded_charter() {
+    const MEMBER: &[u8] = b"hub.charter_bytes";
+    let stock = fixtures::engine_document();
+    let start = |document| crate::startup(document, &fixtures::files(document), None, &fixtures::seeds(), None, None);
+    let mut service = start(&stock).expect("stock startup");
+    let engine = fixtures::engine(&mut service);
+    let charter = engine.domain.settings().charter(1).expect("stock charter");
+    let catalogue = settings::catalogue::entries(engine.domain.settings());
+    let bound = engine.charter_room.encoded_bound(charter, &catalogue).expect("stock charter bound");
+    let exact = with_charter_room(&stock, bound);
+    start(&exact).expect("the bound fits exactly");
+    let room = bound - 1;
+    let short = with_charter_room(&stock, room);
+    let refused = start(&short).err().expect("the hub has one byte too little");
+    let found = refused.problems.get(0).expect("charter room diagnostic");
+    assert_eq!(found.path, Path::root().member(b"engine").member(b"charters").child(Segment::Index(0)));
+    assert_eq!(
+        found.what,
+        What::Capacity { member: MEMBER, configured: u32::try_from(room).unwrap(), requires: MEMBER, required: bound }
+    );
+}
+
+fn with_charter_room(document: &[u8], room: u64) -> Box<[u8]> {
+    let override_room =
+        fixtures::join(&[br#""overrides": {"hub.charter_bytes":"#, skein_lib::Decimal::of(room).as_bytes(), b","]);
+    fixtures::with(document, br#""overrides": {"#, &override_room)
+}
+
+fn exact_charter_room() -> (Box<[u8]>, u64) {
+    let stock = fixtures::engine_document();
+    let mut service = fixtures::started(&stock);
+    let engine = fixtures::engine(&mut service);
+    let current = engine.domain.settings();
+    let bound =
+        engine.charter_room.encoded_bound(current.charter(1).unwrap(), &settings::catalogue::entries(current)).unwrap();
+    (with_charter_room(&stock, bound), bound)
+}
+
+fn charter_overlay(short: bool) -> settings::Value {
+    let mut overlay = settings::Overlay::empty();
+    overlay.waiting = Some(skein_lib::Duration::from_secs(2));
+    if !short {
+        overlay.instructions = b"extra".as_slice().into();
+    }
+    settings::Value::Overlay(Box::new(overlay))
+}
+
+#[test]
+fn a_charter_change_fits_before_it_can_apply() {
+    use jig_domain_people as people;
+    let (document, room) = exact_charter_room();
+    let mut driven = fixtures::Driven::started(&document);
+    let setting = settings::Setting::Charter(1);
+    for (key, short) in [(1_u8, true), (2, false)] {
+        let against = fixtures::engine(&mut driven.service).domain.settings().newest();
+        driven.party(core::Event::ChangeSettings {
+            sign_in: driven.sign_in.raw(),
+            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::from(key))),
+            key: [key; 16],
+            digest: [key; 32],
+            change: Box::new(settings::Change {
+                against,
+                running: settings::Running::Stays,
+                items: Box::new([settings::Item { setting, edit: settings::Edit::Set(charter_overlay(short)) }]),
+            }),
+        });
+        driven.commit_all();
+        let current = fixtures::engine(&mut driven.service).domain.settings();
+        if short {
+            assert!(current.changed(setting), "fitting charter applied: {:?}", driven.reply);
+            assert!(current.newest() > against);
+        } else {
+            let why = jig_protocol_charter::Unfit { charter: 1, bound: Some(room + 7), room }.words();
+            assert_eq!(driven.reply, Some(people::Reply::Refused(people::Refusal::Judged { at: 0, setting, why })));
+            assert_eq!(current.newest(), against);
+        }
+    }
+}
+
+#[test]
+fn a_restored_charter_fits_before_the_start_leaves_load_core() {
+    use crate::{End, Stop};
+    use core::start::{Failure, Phase};
+    use jig_protocol_store::{Event as StoreEvent, Row, restore::Item};
+    let (document, _) = exact_charter_room();
+    for short in [true, false] {
+        let mut service = fixtures::started(&document);
+        fixtures::turn(&mut service);
+        let engine = fixtures::engine(&mut service);
+        let Some(StoreEvent::Page { owner, .. }) = engine.store.host.above.pop() else { panic!("LoadCore page") };
+        let setting = settings::Setting::Charter(1);
+        let settings = jig_test_domain::initial_settings_current(engine.domain.settings());
+        let mut items = skein_lib::List::with_capacity(u32::try_from(settings.len() + 1).unwrap());
+        for row in settings {
+            items.push(Item::Row(Row::Jig(row))).unwrap();
+        }
+        let changed = settings::Record::Changed {
+            setting,
+            changed: settings::Changed { value: Some(charter_overlay(short)), revision: 1 },
+        };
+        items.push(Item::Row(Row::Jig(core::Record::Core(core::CoreRecord::Settings(changed))))).unwrap();
+        engine.store.host.above.push(StoreEvent::Page { owner, items: items.into_boxed(), next: None });
+        for _ in 0..64_u32 {
+            fixtures::turn(&mut service);
+            if service.end().is_some() || fixtures::engine(&mut service).domain.ready() {
+                break;
+            }
+        }
+        if short {
+            assert!(service.end().is_none(), "fitting restore: {:?}", service.end());
+            let domain = &fixtures::engine(&mut service).domain;
+            assert!(domain.ready());
+            assert!(domain.settings().changed(setting));
+        } else {
+            assert_eq!(
+                service.end(),
+                Some(&End::Stopped(Stop::StartCore {
+                    phase: Some(Phase::LoadCore),
+                    failure: Failure::Settings {
+                        failure: settings::Failure { setting, fault: settings::Fault::Shape, detail: None },
+                        changed: true,
+                    },
+                }))
+            );
+        }
+    }
 }
 
 #[test]
@@ -121,7 +251,7 @@ fn the_server_listens_where_the_application_member_says() {
         &mut engine.accounts,
     );
     let Some(skein_io::Request::Listen { addr, .. }) = clients.io.pop() else { panic!("listener requested") };
-    assert_eq!(addr, skein_io::Addr::Ip(core::net::SocketAddr::new(core::net::IpAddr::from([127, 0, 0, 1]), PORT)));
+    assert_eq!(addr, skein_io::Addr::Ip(::core::net::SocketAddr::new(::core::net::IpAddr::from([127, 0, 0, 1]), PORT)));
 }
 
 #[test]

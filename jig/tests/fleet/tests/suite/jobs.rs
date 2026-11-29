@@ -1,5 +1,5 @@
 //! Job hosts in the fleet's scripted world (jig/docs/design/domain/engine/executors.md, 5).
-use jig_domain_fleet::{Answer, Call, Domain, Event, HelloRefusal, Limits, Message, Refusal, Request, Undelivered};
+use jig_domain_fleet::{Answer, Domain, Event, HelloRefusal, Limits, Refusal, Request, Undelivered};
 use jig_domain_link::{Form, Grant, Hello, Hosting, JobBound, JobKind, Phase};
 use jig_fleet_world::{Settings, World, fixtures};
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
@@ -203,35 +203,18 @@ fn a_worker_never_gets_a_message_or_relay_for_a_job() {
     worker(&mut h, C1, Box::new([JOB]));
     h.step(job(R1, A1, JOB, false));
     h.settle();
-    let message = Message { name: Token::new(1), sender: Token::new(2), words: payload(3) };
+    let message = jig_fleet_world::fixtures::message(1);
     assert_eq!(
-        h.step(Event::Inbound { run: R1, attempt: A1, message }),
+        h.step(Event::Inbound { run: R1, attempt: A1, message: message.clone() }),
         &[Request::Undelivered { run: R1, attempt: A1, message, undelivered: Undelivered::Gone }]
     );
-    let call = Call {
-        contract: 1,
-        name: Box::new([]),
-        tool: Box::new([]),
-        writes: false,
-        input: Box::new([]),
-        deadline: Duration::ZERO,
-    };
     assert_eq!(
-        h.step(Event::Relay { channel: C1, run: R1, attempt: A1, call }),
-        &[Request::DropCall {
-            call: Call {
-                contract: 1,
-                name: Box::new([]),
-                tool: Box::new([]),
-                writes: false,
-                input: Box::new([]),
-                deadline: Duration::ZERO
-            }
-        }]
+        jig_domain_fleet::admit_call(&mut h.domain, &LIMITS, C1, (R1, A1), b"call", false, true),
+        Err(jig_domain_fleet::CallRefused::Unavailable),
     );
     assert_eq!(
-        h.step(Event::Turn { channel: C1, run: R1, attempt: A1, turn: 1, body: payload(4) }),
-        &[Request::Drop { payload: payload(4) }]
+        h.step(Event::Turn { channel: C1, run: R1, attempt: A1, turn: jig_fleet_world::fixtures::turn(1, 4) }),
+        []
     );
     assert_eq!(
         h.step(Event::Grant {
@@ -269,13 +252,19 @@ fn an_engine_restart_adopts_a_job_its_worker_still_hosts() {
         }
         assert_eq!(h.at(11).len(), 0);
         assert_eq!(
-            h.step(Event::Answer { channel: C1, run: R1, attempt: A1, answer: Answer::Ended, payload: payload(5) }),
+            h.step(Event::Answer {
+                channel: C1,
+                run: R1,
+                attempt: A1,
+                answer: Answer::Ended,
+                terminal: jig_fleet_world::fixtures::terminal(Answer::Ended, payload(5))
+            }),
             &[Request::Answered {
                 to: to(A1),
                 run: R1,
                 attempt: A1,
                 answer: Answer::Ended,
-                payload: payload(5),
+                terminal: jig_fleet_world::fixtures::terminal(Answer::Ended, payload(5)),
                 worker: Some(0)
             }]
         );

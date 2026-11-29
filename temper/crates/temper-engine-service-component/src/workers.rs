@@ -389,6 +389,10 @@ impl Workers {
             kit::host::Output::Up { channel, up: host::LinkUp::Guides { run, attempt, bytes }, parts: _ } => {
                 self.received_guides(channel, run, attempt, &bytes, events);
             }
+            kit::host::Output::Up { channel, up: host::LinkUp::Ask { run, attempt, number, bytes }, parts: _ } => {
+                let asking = root::wire::Asking { channel, run, attempt, number };
+                events.push(root::Event::Worker(crate::translate::incoming_ask(asking, &bytes, &self.encoding.limits)));
+            }
             kit::host::Output::Up { channel, up, parts } => self.received(channel, up, &parts, events),
             kit::host::Output::Lost { channel } => {
                 events.push(root::Event::Worker(root::WorkerInput::Link { channel, link: root::Link::Lost }));

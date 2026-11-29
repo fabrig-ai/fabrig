@@ -93,25 +93,23 @@ fn a_shutdown_resumes_on_its_worker_or_elsewhere_at_the_window_end() {
         });
         worker(&mut world, 0, FIRST);
         world.send(root::Event::Link { channel: SECOND, link: root::link::Event::Up(host::LinkUp::Draining) });
-        world.send(root::Event::Link {
-            channel: SECOND,
-            link: root::link::Event::Up(host::LinkUp::Answer {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                answer: host::RunAnswer {
-                    turns: 1,
-                    spent: 3,
-                    read: None,
-                    refused: Box::new([]),
-                    ending: host::Ending::Failed {
-                        failure: host::Failure::Cancelled(host::Reason::Shutdown),
-                        detail: Box::new([]),
-                        work: host::Work { left: None, saved: None },
-                        model: None,
-                    },
+        world.answer_run(
+            SECOND,
+            Token::new(task),
+            Token::new(attempt),
+            host::RunAnswer {
+                turns: 1,
+                spent: 3,
+                read: None,
+                refused: Box::new([]),
+                ending: host::Ending::Failed {
+                    failure: host::Failure::Cancelled(host::Reason::Shutdown),
+                    detail: Box::new([]),
+                    work: host::Work { left: None, saved: None },
+                    model: None,
                 },
-            }),
-        });
+            },
+        );
         assert_eq!(world.assignments.len(), 1, "the free first worker cannot steal the suspended task");
         let suspension = world.domain.core().tasks.suspension(task).expect("worker shutdown suspends");
         assert_eq!(suspension.worker, 2);

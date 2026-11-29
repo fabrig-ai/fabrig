@@ -140,7 +140,10 @@ impl World {
                 self.projections.push((self.commits.len(), connector, *feed));
             }
 
-            root::Delivery::CallBusy { name, .. } => self.busy_calls.push(name),
+            root::Delivery::CallBusy { channel, task, attempt, name } => {
+                self.protocol.forget_relay(channel, task, attempt, &name);
+                self.busy_calls.push(name);
+            }
             root::Delivery::Host { down: core::engine::host::Down::TurnBusy { run, attempt, turn }, .. } => {
                 self.busy_turns.push((run.raw(), attempt.raw(), turn));
             }
@@ -153,7 +156,10 @@ impl World {
             }) => {
                 self.stop_deliveries.push(notice);
             }
-            root::Delivery::CallAnswer { name, call, .. } => self.host_answers.push((name, call)),
+            root::Delivery::CallAnswer { channel, task, attempt, name, call, .. } => {
+                self.protocol.forget_relay(channel, task, attempt, &name);
+                self.host_answers.push((name, call));
+            }
             root::Delivery::Message { task, attempt, word, .. } => {
                 self.inbound_runs.push((task, attempt, word.number));
                 self.inbound.push(word);

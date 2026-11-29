@@ -30,9 +30,9 @@ use temper_engine_domain_forge as forge;
 pub(crate) enum Work {
     PartsLoaded { waiter: Token, result: engine_store::Answer },
     PartsFailed { waiter: Token },
-    CheckResults { task: u64, attempt: u64, results: crate::wire::CheckResults },
+    WorkerAsk { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },
     EngineResume(jig_domain_core::engine::Resume),
-    Engine(jig_domain_core::engine::In, Option<forge_route::job_history::Answer>),
+    Engine(jig_domain_core::engine::In),
     Decoded { to: ReplyTo, body: Call },
     ForgeRead { reply: ReplyTo, sign_in: u64, scope: people::ApplicationScope, query: ForgeRead },
     Core(jig_domain_core::Event),
@@ -110,3 +110,5 @@ pub(crate) struct GoalWords {
     pub(crate) position: u64,
     pub(crate) person_words: Box<[u8]>,
 }
+
+pub use temper_engine_domain_boundary::{CallInput, IncomingCall};

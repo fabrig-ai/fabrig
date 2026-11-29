@@ -296,7 +296,6 @@ impl Application for OpsApplication {
             | root::Output::Application { .. }
             | root::Output::Commit { .. }
             | root::Output::ConnectorLoad(_)
-            | root::Output::ReadResult { .. }
             | root::Output::CoreLoad(_)
             | root::Output::Store(_)
             | root::Output::Core(_)
@@ -338,11 +337,9 @@ impl Application for OpsApplication {
                 | core::Held::PublicRead { .. }
                 | core::Held::PublicWait { .. }
                 | core::Held::Applied { .. }
-                | core::Held::SettledCall { .. }
                 | core::Held::Claimed(_)
                 | core::Held::Assign { .. }
                 | core::Held::Grant { .. }
-                | core::Held::Relayed { .. }
                 | core::Held::Inbound { .. }
                 | core::Held::Relay { .. }
                 | core::Held::CallAnswer { .. }
@@ -381,8 +378,6 @@ impl Application for OpsApplication {
                 | core::Now::SettingsAnswer { .. }
                 | core::Now::PersonAnswer { .. }
                 | core::Now::SettledCallRefused { .. }
-                | core::Now::Ask { .. }
-                | core::Now::Call { .. }
                 | core::Now::Account(_)
                 | core::Now::NotesIndexed { .. }
                 | core::Now::NotesRecalled { .. }
@@ -399,7 +394,6 @@ impl Application for OpsApplication {
             | root::Output::IncidentAssociationRefused { .. }
             | root::Output::Commit { .. }
             | root::Output::ConnectorLoad(_)
-            | root::Output::ReadResult { .. }
             | root::Output::CoreLoad(_)
             | root::Output::Store(_)
             | root::Output::Observability(_)

@@ -59,6 +59,14 @@ impl Config {
 #[expect(clippy::large_enum_variant, reason = "the test driver retains native events directly for the harness trace")]
 pub enum Event {
     Root(engine::Event),
+    RunAnswer {
+        channel: Token,
+        run: Token,
+        attempt: Token,
+        answer: Box<host::RunAnswer>,
+        end: tasks::End,
+        parts: engine::Parts,
+    },
     Fire,
 }
 impl std::fmt::Debug for Event {
@@ -77,6 +85,15 @@ impl std::fmt::Debug for Event {
                     f.debug_tuple("Root").field(event).finish()
                 }
             }
+            Self::RunAnswer { channel, run, attempt, answer, end, parts } => f
+                .debug_struct("RunAnswer")
+                .field("channel", channel)
+                .field("run", run)
+                .field("attempt", attempt)
+                .field("answer", answer)
+                .field("end", end)
+                .field("parts", parts)
+                .finish(),
             Self::Fire => f.write_str("Fire"),
         }
     }
@@ -391,6 +408,16 @@ impl Application for Temper {
         domain.probed = matches!(input, Input::Event(Event::Fire));
         let event = match input {
             Input::Event(Event::Root(event)) => event,
+            Input::Event(Event::RunAnswer { channel, run, attempt, answer, end, parts }) => {
+                use jig_domain_core::engine::host::Answer;
+                let mut link = domain.root.decode_answer(run, attempt, Answer::Run(answer), parts);
+                if let engine::Link::Ended { ended, .. } = &mut link
+                    && !ended.invalid
+                {
+                    ended.end = Some(end);
+                }
+                engine::Event::Worker(engine::WorkerInput::Link { channel, link })
+            }
             Input::Event(Event::Fire) => {
                 engine::fire(&mut domain.root, &environment);
                 return;
@@ -431,6 +458,23 @@ impl Application for Temper {
         outputs
     }
     fn inbound(peers: &mut Peers, _: &Store, _: Clock, input: &mut Event) -> Result<(), r::Violation> {
+        if let Event::Root(engine::Event::Worker(engine::WorkerInput::Link { channel, link })) = input
+            && matches!(link, engine::Link::Up { up: host::LinkUp::Answer { .. }, .. })
+        {
+            let engine::Link::Up { up: host::LinkUp::Answer { run, attempt, answer }, parts } =
+                std::mem::replace(link, engine::Link::Lost)
+            else {
+                unreachable!("worker answer")
+            };
+            peers.observed.push(r::Observed::Completion {
+                task: run.raw(),
+                attempt: attempt.raw(),
+                cumulative: answer.spent,
+            });
+            let end = peers.protocol.take_end(&answer).expect("the worker stand wrote the outcome");
+            *input = Event::RunAnswer { channel: *channel, run, attempt, answer: Box::new(answer), end, parts };
+            return Ok(());
+        }
         let Event::Root(input) = input else { return Ok(()) };
         match input {
             engine::Event::Party(engine::PartyInput::Ask { models: _, reply_to, sign_in, key, ask }) => {
@@ -448,14 +492,6 @@ impl Application for Temper {
                 task: run.raw(),
                 attempt: attempt.raw(),
                 cumulative: turn.spent,
-            }),
-            engine::Event::Worker(engine::WorkerInput::Link {
-                link: engine::Link::Up { up: host::LinkUp::Answer { run, attempt, answer }, .. },
-                ..
-            }) => peers.observed.push(r::Observed::Completion {
-                task: run.raw(),
-                attempt: attempt.raw(),
-                cumulative: answer.spent,
             }),
             _ => {}
         }

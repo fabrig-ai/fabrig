@@ -95,19 +95,15 @@ impl Peers {
             }),
             workers::Call::Opaque { name, tool, input, writes } => {
                 self.opaque.insert((key.task, key.attempt, name.clone()), (channel, number));
-                root::Event::Link {
-                    channel: Token::new(channel),
-                    link: root::link::Event::Up(jig_domain_link::LinkUp::Call {
-                        run: Token::new(key.task),
-                        attempt: Token::new(key.attempt),
-                        contract: 1,
-                        call: name,
-                        tool,
-                        input,
-                        writes,
-                        deadline: Duration::from_secs(1),
-                    }),
-                }
+                self.call_hosts.remove(&key);
+                self.protocol.arrival(
+                    Token::new(channel),
+                    Token::new(key.task),
+                    Token::new(key.attempt),
+                    crate::protocol::ObservedCall { name, tool, input, writes },
+                    Some(number),
+                    Duration::from_secs(1),
+                )
             }
             workers::Call::ProposeGoal { words, budget, priority } => root::Event::Core(core::Event::NamedAction {
                 to,

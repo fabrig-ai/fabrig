@@ -93,15 +93,21 @@ pub fn answer(answer: engine::wire::Answer, limits: &v1::Limits) -> Result<Box<[
     value.encode(limits)
 }
 
+/// Read an application ask before its entrance to the engine root.
+#[must_use]
+pub fn incoming_ask(asking: engine::wire::Asking, bytes: &[u8], limits: &v1::Limits) -> engine::WorkerInput {
+    let Some(ask) = ask(bytes, limits) else { return engine::WorkerInput::Ask { asking, decoded: None } };
+    engine::WorkerInput::Ask { asking, decoded: Some(Box::new(ask)) }
+}
+
 /// Return a typed application answer through the fleet's ask fence.
 #[must_use]
 pub fn asked(asking: engine::wire::Asking, value: engine::wire::Answer, limits: &v1::Limits) -> engine::WorkerInput {
-    let engine::wire::Asking { channel, run, attempt, number } = asking;
     let answer = match answer(value, limits) {
         Ok(bytes) => jig_domain_link::AskAnswer::Bytes(bytes),
         Err(_) => jig_domain_link::AskAnswer::Refused,
     };
-    engine::WorkerInput::Asked { channel, run, attempt, number, answer }
+    engine::WorkerInput::Asked { asking, answer }
 }
 
 /// A workspace's remotes and programs, made from each configured forge.

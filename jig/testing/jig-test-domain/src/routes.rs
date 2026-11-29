@@ -5,10 +5,7 @@
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
-use jig_domain_core::engine::{
-    self, In, Out, Peer, application,
-    host::{Down, Hosting},
-};
+use jig_domain_core::engine::{self, In, Out, Peer, application, host::Hosting};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
@@ -35,10 +32,6 @@ pub(super) fn step_engine(
     input: In,
     work: &mut Queue<Work>,
 ) {
-    if let Some(channel) = crate::link::forged_ending(&input) {
-        hold(decision, Delivery::Host { channel, down: Down::Refuse { hello: None } });
-        return;
-    }
     // The connector keeps its document under the construction token, not the party's watcher.
     let document = if let In::Connector(number, jig::Up::Parts(jig::parts::Up::Made { watcher, .. })) = &input
         && let Some(document) = crate::numbered(domain, number.0).take_document(*watcher)
@@ -90,9 +83,6 @@ fn route_engine_outputs(
                 application::Out::Numbered { commits } => domain.decision_numbering = Some(commits),
                 application::Out::Refused { phase, failure } => domain.start_failure = Some((phase, failure)),
             },
-            Out::Now(Peer::Host(channel, Down::Answer { payload, ending, end, .. })) => {
-                crate::link::answer(domain, channel, payload, ending, end, work);
-            }
             Out::Now(Peer::Host(channel, down)) => {
                 domain.journal.now(crate::link::delivery(channel, down, false)).expect("uncapped host delivery door");
             }
@@ -100,6 +90,12 @@ fn route_engine_outputs(
             Out::Held(Peer::Resume(resume)) => hold(decision, Delivery::Resume(resume)),
             Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
                 unreachable!("engine peers use their declared durability class")
+            }
+            Out::Ask(
+                jig::Connector(0),
+                jig::Ask::Requests(ask @ (jig::requests::Ask::Call { .. } | jig::requests::Ask::Drop { .. })),
+            ) => {
+                domain.now.push(crate::Request::Staged(ask));
             }
             Out::Ask(connector, ask) => match connector.0 {
                 1 => work.push(Work::Connector { number: 1, event: connector::Event::Ask(ask) }),
@@ -156,8 +152,6 @@ fn route_held(domain: &mut Domain, decision: &mut Decision<Write, Delivery>, hel
     } else if let core::Held::Claimed(claimed) = held {
         let assembled = crate::assemble::assemble(domain, *claimed);
         hold(decision, Delivery::Hosting(Hosting::Assembled(assembled)));
-    } else if let core::Held::SettledCall { to, call, .. } = held {
-        hold(decision, Delivery::Hosting(Hosting::Answered { to, answer: Some(call) }));
     } else {
         if let core::Held::Store(_) = held {
             unreachable!("loads cross the store port");
@@ -186,15 +180,6 @@ fn route_core_ask(domain: &mut Domain, ask: core::Ask) {
 
 fn route_now(domain: &mut Domain, now: core::Now, work: &mut Queue<Work>) {
     match now {
-        core::Now::Ask { channel, run, attempt, number, bytes } => {
-            work.push(Work::Core(core::Event::Fleet(jig_domain_fleet::Event::Asked {
-                channel,
-                run,
-                attempt,
-                number,
-                answer: jig_domain_link::AskAnswer::Bytes(bytes),
-            })));
-        }
         core::Now::NoteBusy { to, .. } => crate::stopping::call(to, work),
         core::Now::RequestRefused { .. } | core::Now::DropAssignment { .. } | core::Now::RestoreRefused => {}
         core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("work belongs to the hosts' port"),
@@ -203,7 +188,6 @@ fn route_now(domain: &mut Domain, now: core::Now, work: &mut Queue<Work>) {
         }
 
         other @ (core::Now::SettledCallRefused { .. }
-        | core::Now::Call { .. }
         | core::Now::EffectAnswer { .. }
         | core::Now::TaskRead { .. }
         | core::Now::ProposalRead { .. }

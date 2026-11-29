@@ -35,13 +35,14 @@
   each phase as it begins and the opening as none. Decided by the goal's
   designer, 2026-11-28.
 - **Design departs:** 2.7: the hosts' port carries the link's own values
-  (`jig-domain-link`'s `LinkUp` and `LinkDown`), where the draft's 5.2 has
-  a `host::In` and `host::Down` of the core's own vocabulary, decoded as
-  they come. Why: until the protocol layer decodes turns, answers and
-  calls at its edge (the draft's 8, its own milestone), a type of the
+  (`jig-domain-link`'s `LinkUp` and `LinkDown`) for all a host says but
+  its calls, asks and answers, where the draft's 5.2 has a `host::In` and
+  `host::Down` of the core's own vocabulary. Why: a hello, a turn, a part
+  and a notice cross as the channel decodes them, and a type of the
   engine's own would copy the link's field for field, a second type
-  adding no meaning; the decoding gives the engine its own where it adds
-  one (3). Decided by the goal's designer, 2026-11-29.
+  adding no meaning; a call, an ask and an answer have their own, where
+  decoding at the edge gives them one (`decoding.md`). Decided by goal
+  19169's designer and narrowed by goal 19170's, 2026-11-29.
 - **Design departs:** 2.7: a claimed run is put together at its claim and
   given back, `In::Hosting`, where the draft's 10 and 11 have the engine
   hold the host's assignment and the root put its parts together as it
@@ -49,14 +50,8 @@
   workspace's connector knows (temper's forge) and the contract's
   workspace plan does not carry; the move waits for the plan to name it
   (3). Decided by the goal's designer, 2026-11-29.
-- **Design departs:** 2.7: a fenced run's answer is handed to the root
-  and read back with the application's parts (`Peer::Host`'s and
-  `In::Host`'s `Answer`), an answer the root keeps parts beside crossing
-  with the root's receipt, answered once (`host::In::Receipted`,
-  `Down::Dropped`), and the root's own hand-backs cross as
-  `In::Hosting`, neither in the draft's 4.2. Why: an application judges a
-  run's end and what it saved by its own parts (temper's forge, its
-  review policy and saved work), which the engine cannot read, and a
-  claimed run put together and a relayed call's answer come from no
-  link; both go with decoding at the edge (3). Decided by the goal's
-  designer, 2026-11-29.
+- **Design departs:** 2.7: what a root gives back crosses as
+  `In::Hosting` (a claimed run put together, a call's answer, a recorded
+  call's rendered bytes, an ask's answer), which the draft's 4.2 does not
+  have. Why: none comes from a link, and each finishes work the hosts'
+  port admitted. Decided by goal 19169's designer, 2026-11-29.

@@ -18,6 +18,14 @@ fn fixture() -> (Domain, Env<Limits>) {
 }
 
 fn fixture_with_commits(commits: u32) -> (Domain, Env<Limits>) {
+    let (config, limits) = fixture_configuration(commits);
+    (
+        Domain::new(config, &limits).expect("fixture core configuration"),
+        Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
+    )
+}
+
+pub(crate) fn fixture_configuration(commits: u32) -> (Config, Limits) {
     let mut core_limits = jig_test_profile::limits().core;
     core_limits.fleet.engine_slots = 1;
     core_limits.tasks.hold_kinds = 3;
@@ -52,10 +60,7 @@ fn fixture_with_commits(commits: u32) -> (Domain, Env<Limits>) {
     config.core.own_worker = Some(1);
     config.core.defaults.workers[0].digest = None;
     config.core.defaults.charters[0].hosts = jig_domain_fleet::Kinds::Engine;
-    (
-        Domain::new(config, &limits).expect("fixture core configuration"),
-        Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
-    )
+    (config, limits)
 }
 
 fn take(domain: &mut Domain, env: &Env<Limits>) -> Box<[Output]> {
@@ -313,7 +318,6 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
                 }
             }
             Output::ConnectorLoad(_)
-            | Output::ReadResult { .. }
             | Output::CoreLoad(_)
             | Output::Store(_)
             | Output::Core(_)
@@ -382,8 +386,7 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
                 Output::Commit { number, .. } => {
                     step(&mut domain, &env, Event::Store(Store::Committed { number, fill: 0 }));
                 }
-                other @ (Output::ReadResult { .. }
-                | Output::CoreLoad(_)
+                other @ (Output::CoreLoad(_)
                 | Output::Store(_)
                 | Output::Core(_)
                 | Output::Now(_)
@@ -470,8 +473,7 @@ fn settle_with_core_rows(
                     });
                     step(domain, env, Event::Store(Store::Engine(core::engine::store::In::Loaded { load, result })));
                 }
-                other @ (Output::ReadResult { .. }
-                | Output::CoreLoad(_)
+                other @ (Output::CoreLoad(_)
                 | Output::Store(_)
                 | Output::Core(_)
                 | Output::Now(_)
@@ -494,7 +496,21 @@ fn settle_with_core_rows(
 const CHANNEL: port::Channel = port::Channel(Token::new(7));
 
 fn host_event(up: host::LinkUp) -> Event {
-    Event::Host { channel: CHANNEL, input: port::In::Up(up) }
+    #[expect(clippy::wildcard_enum_match_arm, reason = "this fixture decodes only run answers")]
+    let input = match up {
+        host::LinkUp::Answer { run, attempt, answer } => port::In::Ended(Box::new(port::Ended {
+            run,
+            attempt,
+            answer: port::Answer::Run(Box::new(answer)),
+            end: None,
+            saved: None,
+            invalid_saved: false,
+            invalid: false,
+            part: None,
+        })),
+        other => port::In::Up(other),
+    };
+    Event::Host { channel: CHANNEL, input }
 }
 
 fn started_chat() -> (Domain, Env<Limits>, host::RunAssignment) {
@@ -531,7 +547,7 @@ fn worker_hello() -> Event {
 
 fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     use jig_domain_people as people;
-    let (mut domain, mut env) = fixture();
+    let (mut domain, env) = fixture();
     step(&mut domain, &env, Event::Restart { pending: false });
     let records = jig_test_profile::fixtures::account_rows(&jig_test_profile::config(17).core.settings.llm_providers);
     let mut items = List::with_capacity(u32::try_from(records.len()).expect("fixture row count"));
@@ -578,7 +594,6 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
             }) => sign_in = Some(session),
             Output::Commit { .. }
             | Output::ConnectorLoad(_)
-            | Output::ReadResult { .. }
             | Output::CoreLoad(_)
             | Output::Store(_)
             | Output::Core(_)
@@ -598,7 +613,7 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     }
     let sign_in = sign_in.expect("signed in");
     if unencodable {
-        env.limits.charter.section_body = 1;
+        domain.charter_endpoints = Box::new([]);
     }
     step(
         &mut domain,
@@ -632,30 +647,11 @@ fn a_committed_chat_assignment_leaves_with_its_encoded_charter() {
 #[test]
 fn an_unencodable_charter_ends_the_claimed_attempt_as_invalid() {
     let (mut domain, env, outputs) = chat_attempt(true);
-    let mut read = None;
     for output in outputs {
         if let Output::Host { output: crate::HostOutput::Link(host::LinkDown::Assign { .. }), .. } = output {
             panic!("an unencodable charter never reaches an agent");
         }
-        if let Output::ReadResult { channel, payload, outcome } = output {
-            assert!(jig_protocol_charter::result(&outcome).is_err(), "the attempt has no encoded result");
-            assert!(read.replace((channel, payload)).is_none(), "one fenced terminal to read");
-        }
     }
-    let (channel, payload) = read.expect("fenced terminal from an unencodable assignment");
-    step(
-        &mut domain,
-        &env,
-        Event::Host {
-            channel,
-            input: port::In::Answer {
-                payload,
-                end: jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid),
-                saved: None,
-                invalid_saved: false,
-            },
-        },
-    );
     settle(&mut domain, &env);
     let row = domain.engine.core().tasks.task(1).expect("claimed chat");
     assert!(row.attempt > 0, "a charter encoding error does not refuse the preparation");
@@ -770,7 +766,6 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
             }
             Output::Commit { .. }
             | Output::ConnectorLoad(_)
-            | Output::ReadResult { .. }
             | Output::CoreLoad(_)
             | Output::Store(_)
             | Output::Core(_)

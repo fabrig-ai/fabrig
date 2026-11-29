@@ -3,9 +3,8 @@
 
 pub use jig_domain_core_vocabulary::runs::conversation::*;
 
-use crate::{CallKey, CallPart, CallRecord, Core, CoreRecord, Held, Limits, Now, Record, Request, Write};
+use crate::{CallKey, CallPart, CallRecord, Core, Limits};
 use alloc::boxed::Box;
-use skein_lib::{Queue, ReplyTo};
 
 impl Core {
     /// The root wraps this whole core decision, including settled host evidence.
@@ -55,34 +54,23 @@ impl Core {
     }
 }
 
+/// Keep the first rendered bytes and return the row only if it changed.
 pub(crate) fn settle(
     core: &mut Core,
     limits: &Limits,
-    to: ReplyTo,
     key: CallKey,
-    name: Box<[u8]>,
     mut call: SettledCall,
-) -> Queue<Request> {
-    let mut out = Queue::uncapped();
+) -> Result<(SettledCall, Option<CallRecord>), Box<[u8]>> {
     if !call.valid(limits) || !core.call_parts.contains_key(&key) {
-        out.push(Request::Now(Box::new(Now::SettledCallRefused { to, key, name, tool: call.tool })));
-    } else {
-        let settled = match core.call_settled.get(&key) {
-            Some(old) => old.clone(),
-            None => {
-                let Some(serial) = crate::fresh(&mut core.counters, crate::Family::Call) else {
-                    out.push(Request::Now(Box::new(Now::SettledCallRefused { to, key, name, tool: call.tool })));
-                    return out;
-                };
-                call.serial = serial;
-                assert!(core.call_settled.insert(key, call.clone()).is_ok(), "settled calls fit their retained names");
-                out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Call(
-                    core.call_record(key).expect("settled named call"),
-                )))));
-                call
-            }
-        };
-        out.push(Request::Held(Box::new(Held::SettledCall { to, key, call: settled })));
+        return Err(call.tool);
     }
-    out
+    if let Some(old) = core.call_settled.get(&key) {
+        return Ok((old.clone(), None));
+    }
+    let Some(serial) = crate::fresh(&mut core.counters, crate::Family::Call) else {
+        return Err(call.tool);
+    };
+    call.serial = serial;
+    assert!(core.call_settled.insert(key, call.clone()).is_ok(), "settled calls fit their retained names");
+    Ok((call, Some(core.call_record(key).expect("settled named call"))))
 }

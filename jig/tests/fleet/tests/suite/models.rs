@@ -184,7 +184,13 @@ fn a_busy_refusal_keeps_the_runs_model_requirements() {
     fleet.start(MODEL_CHARTER);
     fleet.settle();
     fleet.hello(SECOND, &[b"main"]);
-    fleet.send(Event::Answer { channel: FIRST, run: RUN, attempt: ATTEMPT, answer: Answer::Busy, payload: RUN });
+    fleet.send(Event::Answer {
+        channel: FIRST,
+        run: RUN,
+        attempt: ATTEMPT,
+        answer: Answer::Busy,
+        terminal: jig_fleet_world::fixtures::terminal(Answer::Busy, RUN),
+    });
     assert_eq!(fleet.settle().len(), 0);
     assert_eq!(fleet.domain.waiting(), 1);
     fleet.hello(SUITABLE, &[b"main", b"alternative"]);
