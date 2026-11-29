@@ -55,7 +55,6 @@ those words and 1,024. The outcome still holds all fields and framing
 together; a field's bound alone does not promise that the whole fits.
 `README.md`, section 10 defers the general message-rendering allowance.
 
-- **Not yet:** 1, 3, 4: no engine root composing the hub: `ops`'s root holds one on channel 0 [in flight: change 23632]
 - **Not yet:** 3, 4, 5.2, 9: `smith-inline-agent` as a hub's agent
   capability, and the engine's own slots' worker root, the hub and
   `smith-inline-agent` with no workspace, run by a service in the

@@ -2,10 +2,6 @@
 
 2026-11-29. Where jig's code lags or departs from [root.md](root.md).
 
-- **Not yet:** 5, 7: the test root on the engine's hosts' port [in flight: change 23627]
-- **Not yet:** 5, 7: temper's root on the engine's hosts' port [in flight: change 23631]
-- **Not yet:** 1, 2, 5, 12: `ops`'s root without its hub and its hub link, on the engine's hosts' port [in flight: change 23632]
-- **Not yet:** 2, 5, 12: all host traffic goes by the engine's hosts' port alone [in flight: change 23633]
 
 - **Departs:** 3, 5, 11: the test root is not in `ops`'s shape: its
   `Domain` keeps `now`, `store_answers`, `busy` and `public_reads` beside

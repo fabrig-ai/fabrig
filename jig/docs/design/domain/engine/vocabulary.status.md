@@ -2,10 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
-- **Not yet:** 2.1, 2.2, 2.7: the hosts' port in the engine, `In::Host`, `In::Hosting` and `Peer::Host`, with the claimed runs, payloads, call routes and links the engine keeps, and the test root on it [in flight: change 23627]
-- **Not yet:** 2.7: temper's root on the hosts' port [in flight: change 23631]
-- **Not yet:** 2.7: `ops`'s root on the hosts' port, its hub gone [in flight: change 23632]
-- **Not yet:** 2.7: the hosts' port always active, with the engine's hosts' module alone consuming the core's queued host work [in flight: change 23633]
 
 - **Departs:**
   1.2: the optional-answer facts departure remains `jig/docs/design/client/domain/contract/answers.status.md`, 1.

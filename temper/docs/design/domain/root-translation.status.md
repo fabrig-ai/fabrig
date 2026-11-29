@@ -2,7 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [root-translation.md](root-translation.md).
 
-- **Not yet:** 1: temper's hosts by the engine's hosts' port, with no hub link [in flight: change 23631]
 
 `root-translation.md`, section 2.1 has no known gap in assigning an asking charter no home,
 explicit, saved-work or context repository. Its run therefore has no
