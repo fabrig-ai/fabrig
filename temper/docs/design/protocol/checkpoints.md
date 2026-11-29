@@ -198,7 +198,9 @@ enum CheckpointWhy { NotOwner, InProgress, Unavailable, Files, Unrecognized { pa
   keeps the admitted request until the store's terminal returns as
   `StoreInput::Checkpointed` or `StoreInput::CheckpointRefused`, and
   answers it then, finishing the application, as `Reachable`'s answer
-  waits for its forge (`domain/root.md`).
+  waits for its forge (`../domain/root.md`). The root keeps one ask or
+  answer per admitted key in tables sized by `people.requests`; a new
+  answer in a full table replaces the lowest-token answer.
 - **`draw`** is drawn where the engine's service routes the request to
   the store, from the service's randomness, never from the commit or the
   clock.

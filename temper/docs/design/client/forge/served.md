@@ -111,7 +111,9 @@ manifest from it (`../../protocol/forge/README.md`, the setup's host).
   setup's host for one connect or one install, is good once, for its
   life (`setup.state_life_ms`), for that forge alone. The host keeps at
   most `setup.states` of them, in memory, so a restart forgets them
-  (`../../protocol/forge/README.md`, the setup's host).
+  (`../../protocol/forge/README.md`, the setup's host). The routing keeps
+  manifest pages and return addresses in separate `setup.states` queues,
+  each dropping its oldest entry to make room.
 - **Where GitHub's way can't go on,** the route answers a short page
   of its own, temper's mark above one column, as a Google sign-in's
   endings are drawn (`../../protocol/sign-in.md`, 4.3): its level-1
@@ -130,6 +132,8 @@ manifest from it (`../../protocol/forge/README.md`, the setup's host).
     temper.", then "You can close this tab.". So is a run that stops
     otherwise: `Convert`'s `Stop`, whatever its failure, an `Install`
     that stops, and `Accept`'s `Stop`.
+  - *Busy at the route:* a call past the `server.connections` room for
+    queued GitHub setup calls is answered `503`: "temper is busy; try again."
   - *A request:* GitHub's visit with `setup_action=request` and no
     installation, after a member of an organization who is not its
     owner asked for the App there. Nothing is accepted: the routing
@@ -154,7 +158,10 @@ manifest from it (`../../protocol/forge/README.md`, the setup's host).
   `back`, at most `setup.states` of them, and starts its `Accept` once
   the forge's run ends. One held past the state's life
   (`setup.state_life_ms`), or with no room to hold it, is answered `410`
-  as ended.
+  as ended. An `Install` that meets only the engine's own run on its
+  forge can wait in a separate `forge.forges` queue: it starts when the
+  forge is free, or ends `setup host: busy` if still blocked at the
+  state's life. With no room to hold it, it is refused `setup host: busy`.
 - **Each way's end reaches the forge's row** (the look request
   `github-new-tab`): the tab no longer comes back, and temper's page
   waits on the `forges` watch (`deployment.md`, *GitHub's way, in a new
