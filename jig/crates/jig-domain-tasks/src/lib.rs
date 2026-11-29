@@ -162,7 +162,7 @@ pub use activity::{
     ActivityLine, DecidedProposal, EndKind, Fresh, Line, NOW_LINE, STOOD_WORDS, Why, line_bytes_limit,
     lines_per_decision,
 };
-pub use batch::{bounded_batch, valid_authority, valid_contract, valid_spec};
+pub use batch::{MakeOrigin, bounded_batch, valid_authority, valid_contract, valid_spec};
 pub use boundary::{
     Accepted, Active, Added, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline,
     DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, FieldRule, Hold, HoldSource, Holding,

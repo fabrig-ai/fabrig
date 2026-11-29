@@ -38,6 +38,7 @@ mod admission;
 mod admission_support;
 #[path = "../support/amendment_funding.rs"]
 mod amendment_funding;
+mod application_delegates;
 mod application_documents;
 mod application_settings;
 use jig_core_world::test_support::bundle;

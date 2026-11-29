@@ -208,6 +208,7 @@ impl Flight {
                 "awaiting resources",
                 match &batch.kind {
                     Batch::Creation { creator: jig_domain_tasks::Party::Task(task), .. }
+                    | Batch::ApplicationDelegate { task }
                     | Batch::Result { proposer: task, .. } => Some(*task),
                     Batch::Creation { .. } => None,
                 },
@@ -295,6 +296,7 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
         | tasks::Event::RecordWords { reply_to, .. }
         | tasks::Event::Turn { reply_to, .. }
         | tasks::Event::Make { reply_to, .. }
+        | tasks::Event::MakeApplicationDelegate { reply_to, .. }
         | tasks::Event::MakeResultFollowups { reply_to, .. }
         | tasks::Event::Prepare { reply_to, .. }
         | tasks::Event::Claim { reply_to, .. }

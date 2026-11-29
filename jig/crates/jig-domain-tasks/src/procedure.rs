@@ -59,7 +59,15 @@ pub(crate) fn stepped(
     let numbers = if decision.batch.is_empty() {
         None
     } else {
-        Some(make_admitted(domain, env, Party::Task(number), None, decision.batch, bindings, out))
+        Some(make_admitted(
+            domain,
+            env,
+            Party::Task(number),
+            crate::MakeOrigin::Ordinary(None),
+            decision.batch,
+            bindings,
+            out,
+        ))
     };
     for plan in checked.plans {
         crate::compound::apply(domain, env, Party::Task(number), plan, out);

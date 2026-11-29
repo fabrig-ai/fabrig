@@ -12,6 +12,32 @@ use crate::{
 };
 use skein_lib::bytes::is_utf8;
 
+/// Who asked for a Make, independent of who executes the new task.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum MakeOrigin {
+    Ordinary(Option<u64>),
+    ApplicationDelegate,
+}
+
+impl MakeOrigin {
+    #[must_use]
+    pub const fn party(self) -> Option<u64> {
+        match self {
+            Self::Ordinary(party) => party,
+            Self::ApplicationDelegate => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn recipe_origin(self) -> RecipeOrigin {
+        match self {
+            Self::Ordinary(Some(_)) => RecipeOrigin::Party,
+            Self::Ordinary(None) => RecipeOrigin::Delegate,
+            Self::ApplicationDelegate => RecipeOrigin::Procedure,
+        }
+    }
+}
+
 impl Domain {
     /// Read-only admission shared with Make (jig/docs/design/domain/authority.md, 6.3).
     #[expect(clippy::result_large_err, reason = "preserve the making's exact problem")]
@@ -24,7 +50,7 @@ impl Domain {
         places: &[crate::DependencyPlace],
         reads_project: bool,
     ) -> Result<(), Problem> {
-        self.check_make_with_charters(limits, creator, maker, batch, places, reads_project, &[])
+        self.check_make_with_charters(limits, creator, MakeOrigin::Ordinary(maker), batch, places, reads_project, &[])
     }
 
     /// Check a batch against the executors resolved at its current admission.
@@ -33,7 +59,7 @@ impl Domain {
         &self,
         limits: &Limits,
         creator: Party,
-        maker: Option<u64>,
+        origin: MakeOrigin,
         batch: &[New],
         places: &[crate::DependencyPlace],
         reads_project: bool,
@@ -49,17 +75,13 @@ impl Domain {
             batch,
             None,
             None,
-            maker,
+            origin.party(),
             places,
             reads_project,
             bindings,
-            recipe_origin(maker),
+            origin.recipe_origin(),
         )
     }
-}
-
-fn recipe_origin(maker: Option<u64>) -> RecipeOrigin {
-    if maker.is_some() { RecipeOrigin::Party } else { RecipeOrigin::Delegate }
 }
 
 fn problem(task: Option<u64>, why: Refusal) -> Problem {

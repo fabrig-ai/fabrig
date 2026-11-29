@@ -156,7 +156,15 @@ pub(crate) fn make(domain: &mut Domain, env: &Env<Limits>, task: u64, number: u6
         return;
     }
     task_mut(domain, task).expect("closer's requester live").record.closer = Some(number);
-    let _made = crate::domain::make_admitted(domain, env, Party::Task(task), None, batch, &[], out);
+    let _made = crate::domain::make_admitted(
+        domain,
+        env,
+        Party::Task(task),
+        crate::MakeOrigin::Ordinary(None),
+        batch,
+        &[],
+        out,
+    );
     publish(domain, env, task, out);
 }
 

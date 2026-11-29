@@ -324,7 +324,7 @@ pub(crate) fn activation(
                 domain,
                 environment,
                 crate::Party::Task(number),
-                None,
+                crate::MakeOrigin::Ordinary(None),
                 batch.clone(),
                 bindings,
                 out,
