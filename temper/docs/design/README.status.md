@@ -12,6 +12,7 @@ The first milestone (section 2), including the stock chat's instructions to
 delegate repository changes, stands in the code, and section 9 names the crates
 there are.
 
+- **Not yet:** 6: `cli/` still holds the reference documents beside `cli/README.md`, where its line has them in the tables' crates [in flight: change 24569].
 - **Not yet:** 6: the client's documents by surface. All of them are in
   `client/` itself: `client/web/README.md`, `client/web/journeys.md` with its journeys'
   prints, `mockups/` and `greenfield/` are the browser's, for
