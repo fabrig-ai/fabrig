@@ -254,9 +254,9 @@ pub(crate) fn route_tasks(
     event: tasks::Event,
 ) -> Queue<Request> {
     if let tasks::Event::Claim { task, attempt, .. } = &event
-        && !super::run::preparation::claim_fits(core, *task, *attempt)
+        && !super::run::claim::fits(core, *task, *attempt)
     {
-        return super::run::preparation::route_claim_refused(core, work, *task);
+        return super::run::claim::refused(core, work, *task);
     }
     route_batch(core, env, work, event, None)
 }
@@ -614,7 +614,7 @@ fn tag_tasks(
         tasks::Request::Timer { task, subscription } => notices::timer(core, env, task, subscription, pending),
         tasks::Request::Close { task, ending } => lifecycle::close(core, env, task, ending, pending, out),
         tasks::Request::Release { task, ending } => lifecycle::release(core, env, task, ending, pending, out),
-        tasks::Request::Activate { context } => lifecycle::activate(core, context, out),
+        tasks::Request::Activate { context } => lifecycle::activate(core, context.task),
     }
 }
 

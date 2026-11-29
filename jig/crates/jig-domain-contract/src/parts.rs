@@ -12,7 +12,7 @@ pub use lines::{
 
 use crate::ops::party::Proposer;
 use crate::requests::ApplicationScope;
-use crate::{effects, ops};
+use crate::{effects, ops, resources};
 
 /// Connector-owned value's kind, carried only as a reference.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -144,8 +144,7 @@ pub struct PartsAsk {
     pub rows: List<TaskLine>,
 }
 
-/// The context of a run's brief, shared with each connector that plans sections
-/// (jig/docs/design/domain/engine/briefs.md, 1.4).
+/// The context of a run's brief and workspace (jig/docs/design/domain/engine/preparation.md, 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Preparation {
     pub task: u64,
@@ -153,6 +152,10 @@ pub struct Preparation {
     /// A task requester is the task's parent.
     pub requester: ops::Party,
     pub root: u64,
+    pub attempt: u64,
+    pub executor: ops::Executor,
+    pub spec: ops::Spec,
+    pub saved: Box<[resources::SavedResource]>,
     /// The charter's documents with slots, in charter order.
     pub documents: Box<[Document]>,
     /// The core's sections, in brief order.
@@ -160,6 +163,35 @@ pub struct Preparation {
     /// Slots left beside the core's and documents' sections.
     pub slots: u32,
     pub budget: u32,
+}
+
+/// The workspace a connector plans, held until taken or dropped.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum Workspace {
+    None,
+    Items(Items),
+    Unprepared,
+}
+
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct Items {
+    /// Unique among the parts the connector holds for this task.
+    pub token: Token,
+    /// Most bytes handed over for the assignment.
+    pub size: u32,
+    pub writes: Box<[effects::Write]>,
+    pub holds: Box<[resources::Name]>,
+    pub credentials: Box<[u32]>,
+    /// Number of workspace directories eligible to supply a guide.
+    pub guide_limit: u32,
+}
+
+/// A workspace kept at its connector.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct PartRef {
+    pub connector: u16,
+    pub part: Token,
+    pub size: u32,
 }
 
 /// One core section's claim on the brief budget.
@@ -186,7 +218,7 @@ pub struct Document {
 /// A section a connector offers to hold for the brief.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Section {
-    /// Unique among the sections this connector holds.
+    /// Unique among the parts this connector holds for this task.
     pub token: Token,
     /// The connector's section kind, carried through to the assignment.
     pub kind: u16,
@@ -253,7 +285,7 @@ pub enum Ask {
     Lines(PartsAsk),
     /// Judgement: make a public document, answered by `Up::Public`.
     Public { reply: ReplyTo, kind: u16, version: u16, project: u32, task: Option<u64>, public: Box<[u64]> },
-    /// Plan this connector's sections, answered by `Up::Planned`.
+    /// Plan this connector's sections and workspace, answered by `Up::Planned`.
     Plan(Box<Preparation>),
     /// Forget a plan still being made; no answer.
     Abandon { task: u64 },
@@ -261,8 +293,12 @@ pub enum Ask {
     Gather { task: u64, section: Token, budget: u32, deadline: Time },
     /// Cut a held section, answered by `Up::Sized` or `Up::Failed`.
     Cut { task: u64, section: Token, size: u32 },
-    /// Release a section, planned or held; no answer.
-    Drop { task: u64, section: Token },
+    /// Judgement: take what the workspace holds, answered by `Up::Claim`.
+    Claim { task: u64, attempt: u64, part: Token },
+    /// Notification: record the claimed attempt as writer of the workspace.
+    Claimed { task: u64, attempt: u64, part: Token },
+    /// Release a section or workspace, planned or held; no answer.
+    Drop { task: u64, part: Token },
 }
 
 /// A parts connector's answers and change marks.
@@ -290,6 +326,13 @@ pub enum Up {
     Planned {
         task: u64,
         sections: Box<[Section]>,
+        workspace: Workspace,
+    },
+    Claim {
+        task: u64,
+        attempt: u64,
+        part: Token,
+        taken: bool,
     },
     /// A section has been gathered or cut and is held at this size.
     Sized {

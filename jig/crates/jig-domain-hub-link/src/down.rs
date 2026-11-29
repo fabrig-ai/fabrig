@@ -70,6 +70,7 @@ pub fn down(link: &mut Link, value: core::Held) -> Result<(Token, host::LinkDown
         | core::Held::Delivery { .. }
         | core::Held::WatchEnded { .. }
         | core::Held::SettledCall { .. }
+        | core::Held::Claimed(_)
         | core::Held::Assign { .. }
         | core::Held::SourceSignedOut { .. }
         | core::Held::Relayed { .. }

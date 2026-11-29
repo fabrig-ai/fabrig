@@ -883,6 +883,10 @@ pub(super) fn prepare_workspace(
     }
     // Start from the request's immutable commit. Its members supply the writable prefixes.
     let item = domain.forge.prepare_item(provider, branches.as_slice().first()?.clone(), request.from, task)?;
+    let mut size = item.bytes;
+    for branch in &branches {
+        size = size.checked_add(skein_lib::len_u64(branch.len()))?;
+    }
     let mut checkout = super::workspace_repository(item, None, Box::new([]))?;
     checkout.prefixes = branches.into_boxed();
     checkout.save = None;
@@ -896,24 +900,12 @@ pub(super) fn prepare_workspace(
     for member in &request.members {
         let what = super::branch_what(&member.prefix, env.limits.forge.name_bytes)?;
         let name = forge::Name { forge: provider.forge, repository: provider.repository, what };
-        writes
-            .push(authority::Write {
-                held: authority::Writer::Ancestor,
-                effect: authority::Effect {
-                    connector: domain.config.forge_connector,
-                    kind: 2,
-                    name: resource_name(repository, &name.what, env.limits.authority.segments)?,
-                    state: [0; 32],
-                    price: None,
-                    access: effect_access(repository, &name.what, 2),
-                    additional: Box::new([]),
-                    guards: Box::new([]),
-                },
-            })
-            .ok()?;
+        let effect = super::workspace_effect(domain, &env.limits, repository, &name.what)?;
+        writes.push(authority::Write { held: authority::Writer::Ancestor, effect }).ok()?;
         names.push(name).ok()?;
     }
     Some(super::RunWorkspace {
+        size: u32::try_from(size).ok()?,
         workspace,
         workstream: task,
         writes: writes.into_boxed(),

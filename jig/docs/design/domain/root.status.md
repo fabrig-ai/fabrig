@@ -6,8 +6,8 @@
 - **Departs:** 3, 5, 11: the test root is not in `ops`'s shape: its
   `Domain` keeps `now`, `store_answers`, `busy` and `public_reads` beside
   the journal between steps, its `release` steps released callbacks
-  before draining `now`, and its
-  `Now::RunPrepared`, `Now::RelayBusy`, `Now::DropCall` and held fleet
+  before draining `now`, its restart puts loads in `now`, and its
+  `Now::RelayBusy`, `Now::DropCall` and held fleet
   events run otherwise than `ops`'s. Aligning them moves when an event
   runs, and what it keeps is the user's to decide, and they deferred it on
   2026-11-06 (section 14; the code's side is

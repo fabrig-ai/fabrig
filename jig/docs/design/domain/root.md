@@ -187,26 +187,24 @@ iterate, after the step:
   to defer watch finishing. Accepting a decision or hearing `Committed`
   does not itself discharge finishing. Work a child holds awaiting its
   next input is not actionable finishing. Before omitting a closure, the
-  root also checks its own work, connectors, fleet, due activations and
-  timers at the supplied clocks. A due timer, including one refused
+  root also checks its own work, connectors, fleet and the engine's
+  timers at the supplied clocks, a due activation among them. A due timer, including one refused
   admission, forbids omission. `quiescent` includes this same finishing
   derivation and its broader idle fences; false does not promise
   that finishing can advance (engine/restart.md, 5 and engine/views.md; people/README.md, 3).
-- **A task that comes due asks its root once.** In the decision that
-  makes a task due, the core asks its root with `Now::Activate`, so an
-  activation runs in that decision. The root answers with
-  `Event::Activate`: `ready`, whether it can carry an activation, read
-  in the step that runs the activation. The core goes on with an
-  admitted agent in that step, loading the transcript window it names
+- **A task that comes due waits for the engine's timer.** The engine
+  keeps it in its due set and activates the next one when the root fires
+  `Timer::Activate`, which is due while the engine could start one now;
+  the root fires it as any timer, under its `Admit`, so that a root
+  holding new work back starts none, and it answers no readiness
+  (engine/preparation.md, 2). A restart's due tasks wait the same way
+  (`jig/docs/design/rails.md`, 1.4). The engine goes on with an
+  admitted agent in that decision, loading the transcript window it names
   through the store's port when a load is free (engine/vocabulary.md,
-  2.4; engine/decisions.md, 1.3), plans and gathers its brief with its
-  connectors (engine/briefs.md, 1.4), and hands its root a step of a run's
-  preparation only where a root does real work: the workspace
-  (`Now::WorkspaceRequest`). A task the root is not ready for, and an
-  admitted agent with a window to load while no load is free, wait in
-  the core's due set; the root takes the next with `take_due` when it
-  has room to carry it, as it takes a restart's
-  (`jig/docs/design/rails.md`, 1.4).
+  2.4; engine/decisions.md, 1.3), and plans and gathers its brief and its
+  workspace with its connectors (engine/briefs.md, 1.4;
+  engine/preparation.md, 3); the root takes no step of a run's
+  preparation.
 - **Released outputs addressed to a child** (the core's resumption after
   a claim commits, a connector's entry to make) are fed back to it as
   events by `iterate`, each as one more step of this shape.
@@ -405,16 +403,19 @@ It inspects nothing it holds. What jig asks of it:
 
 What leaves the engine is often made of parts that different children
 own (model.md, section 5). The root puts each together in the step it is
-decided:
+decided, in one function, `assemble`, through which every output that
+names a connector's parts goes on its way into the journal:
 
-- **An assignment:** the core's part, the prepared run (the run, its
-  attempt, its charter, its brief's sections in order with the core's
-  text, its transcript's current window, its calls, the start's
-  messages), names the connectors' sections and workspace items by
-  connector and token; the root asks each connector to hand over what it
-  keeps under those tokens, a section no longer held going in as missing
-  (engine/briefs.md, 1.4), and wraps the whole in the application's
-  assignment, which the journal holds until the claim commits.
+- **An assignment:** the core's part, the claimed run (`Held::Claimed`:
+  the run, its attempt, its charter, its brief's sections in order with
+  the core's text, its transcript's current window, its settled calls,
+  the start's messages, or a job's spec and bounds), names the
+  connectors' sections and workspaces by connector and token; `assemble`
+  asks each connector to hand over what it keeps under those tokens, a
+  section no longer held going in as missing (engine/briefs.md, 1.4), and
+  wraps the whole in the application's assignment, which the root's hub
+  link keeps and starts on the fleet, its start held until the claim
+  commits (engine/preparation.md, 5).
 - **A call's answer:** the core's part (status, the effect's key, why it
   was refused) and, for an effect made, the connector's part (what it
   made), kept under the call's key; the root asks again when the call is
@@ -546,7 +547,7 @@ commented as such. Its crate has one module per part of this document:
 ├── admission.rs    its events' classes, try_step and the watermark (section 3)
 ├── link.rs         the hub's link and its host, by the journal (section 5)
 ├── translate.rs    the small total functions (section 6)
-├── assemble.rs     outputs put together from their owners' parts (section 7)
+├── assemble.rs     `assemble`: outputs put together from their owners' parts (section 7)
 ├── client_documents.rs  a party's documents, by the connector that makes them (section 5)
 ├── steps.rs        a procedure's step outcomes, to the connector it names (section 5)
 ├── limits.rs       the children's limits, and their sum (section 10)
@@ -577,21 +578,13 @@ application's.
   wrapping, which have one shape, are best copied and filled by agents
   (section 12), or generated from a short description, which the subset's
   rules on macros would confine to a build step.
-- **The fixed answer `ops` keeps.** `ops`'s answer to
-  `Now::WorkspaceRequest` is fixed, and the value stays, since temper's
-  does real work there (engine/executors.md, 1; `root.md`, section 7).
-  Default: the step stays in the roots until a run's workspace is
-  planned with its brief (engine/briefs.md, 3). A brief's plan is the
-  engine's (engine/briefs.md, 1.4), its gather time a core limit
-  (`brief.gather`).
 - **What a root keeps beside the journal.** Section 11 leaves a root
   nothing between steps but its children and the journal, and `ops`,
   with no store answers to queue and no public reads, keeps nothing
   more. The test root keeps both, with its immediate requests and its
   busy deliveries, and from them follow its order of release and
   backlog, where restart's loads wait (section 8), and when
-  `Now::RunPrepared`, `Now::RelayBusy`, `Now::DropCall` and the fleet's
-  held events run. Whether the one shape gains a place for them is the
+  `Now::RelayBusy`, `Now::DropCall` and the fleet's held events run. Whether the one shape gains a place for them is the
   user's, and aligning the two roots follows it
   (`jig/docs/development/debt/D004-ops-root-jig-wiring.md`). Default: the
   test root keeps its own order.

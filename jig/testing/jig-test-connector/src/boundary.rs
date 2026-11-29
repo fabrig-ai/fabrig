@@ -572,6 +572,10 @@ pub enum SystemEvent {
 #[derive(Debug)]
 pub enum Event {
     Ask(jig_domain_contract::Ask),
+    ReleasePlan {
+        task: u64,
+        attempt: u64,
+    },
     Released(jig_domain_contract::Released),
     StageEffect {
         owner: Token,

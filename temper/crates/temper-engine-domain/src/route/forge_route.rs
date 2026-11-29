@@ -50,7 +50,7 @@ mod tier_route;
 pub(crate) use tier_route::start_tier_step;
 use tier_route::{describe_tier_effect, start_tier_run, tier_decision};
 
-pub(super) mod job_history;
+pub(crate) mod job_history;
 mod landing_route;
 pub(crate) use landing_route::Unavailable as LandingUnavailable;
 #[cfg(test)]
@@ -614,6 +614,7 @@ pub(crate) fn holdings_scope<'a>(domain: &'a Domain, env: &'a Env<Limits>) -> Ho
 
 #[derive(Hash, Debug)]
 pub(crate) struct RunWorkspace {
+    pub size: u32,
     pub workspace: ForgeWorkspace,
     /// The task holding the workspace: this one, or the change whose branch it inherits.
     pub workstream: u64,
@@ -877,7 +878,6 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             | Work::Forge(_)
             | Work::ProjectGoal(_)
             | Work::AgreedGoal(_)
-            | Work::Activate { .. }
             | Work::CloserReportReady { .. }
             | Work::ChangeFromLoaded { .. }
             | Work::ForgeSettings(_)
@@ -1131,12 +1131,9 @@ pub(crate) fn run_workspace(
     domain: &Domain,
     env: &Env<Limits>,
     context: &tasks::RunContext,
-    root: Option<u64>,
+    root: u64,
 ) -> Option<RunWorkspace> {
-    if context.executor == (tasks::Executor::Agent { charter: super::trials::TRIAL_CHARTER }) {
-        return Some(status_route::workspace(domain, context));
-    }
-    if context.executor == (tasks::Executor::Agent { charter: STATUS_CHARTER }) {
+    if let tasks::Executor::Agent { charter: super::trials::TRIAL_CHARTER | STATUS_CHARTER } = context.executor {
         return Some(status_route::workspace(domain, context));
     }
     if context.executor == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
@@ -1144,10 +1141,6 @@ pub(crate) fn run_workspace(
     {
         return landing_route::prepare_workspace(domain, env, parent, context.project);
     }
-    let root = match root {
-        Some(root) => root,
-        None => domain.engine.core().tasks.root(context.task)?,
-    };
     let modify = match context.executor {
         tasks::Executor::Agent { charter } => match domain.engine.core().charter(charter) {
             Some(charter) => {
@@ -1271,31 +1264,21 @@ pub(crate) fn run_workspace(
                 repository: repository.provider.repository,
                 what: branch_what(branch, env.limits.forge.name_bytes)?,
             };
-            let held = match holder {
-                Some(owner) => {
-                    if domain.engine.core().tasks.holder(&hub_name(
-                        domain.config.forge_connector,
-                        &name,
-                        &env.limits.tasks,
-                    )?) != Some(owner)
-                    {
-                        return None;
-                    }
+            let held = if holder.is_none()
+                && !item.delivers
+                && unheld_run_branch(domain, &env.limits, root, context.task, repository)?
+            {
+                push = None;
+                None
+            } else {
+                let owner = holder.unwrap_or(context.task);
+                let resource = hub_name(domain.config.forge_connector, &name, &env.limits.tasks)?;
+                if domain.engine.core().tasks.holder(&resource) != Some(owner) {
+                    return None;
+                }
+                if holder.is_some() {
                     Some(authority::Writer::Ancestor)
-                }
-                None if !item.delivers && unheld_run_branch(domain, &env.limits, root, context.task, repository)? => {
-                    push = None;
-                    None
-                }
-                None => {
-                    if domain.engine.core().tasks.holder(&hub_name(
-                        domain.config.forge_connector,
-                        &name,
-                        &env.limits.tasks,
-                    )?) != Some(context.task)
-                    {
-                        return None;
-                    }
+                } else {
                     if let Some(existing) = domain.forge.hold(&name) {
                         if existing.task != context.task {
                             return None;
@@ -1307,21 +1290,8 @@ pub(crate) fn run_workspace(
                 }
             };
             if let Some(held) = held {
-                writes
-                    .push(authority::Write {
-                        effect: authority::Effect {
-                            connector: domain.config.forge_connector,
-                            kind: 2,
-                            name: resource_name(repository, &name.what, env.limits.authority.segments)?,
-                            state: [0; 32],
-                            price: None,
-                            access: effect_access(repository, &name.what, 2),
-                            additional: Box::new([]),
-                            guards: Box::new([]),
-                        },
-                        held,
-                    })
-                    .ok()?;
+                let effect = workspace_effect(domain, &env.limits, repository, &name.what)?;
+                writes.push(authority::Write { effect, held }).ok()?;
                 if item.landing.as_ref() == push.as_ref() {
                     designs.push(name).ok()?;
                 } else {
@@ -1332,6 +1302,7 @@ pub(crate) fn run_workspace(
         repositories.push(workspace_repository(item, push, save)?).ok()?;
     }
     Some(RunWorkspace {
+        size: u32::try_from(workspace_bytes).ok()?,
         workspace: ForgeWorkspace {
             rerun: rerun_bound(domain, context.project),
             hook_timeout_max_seconds: hook_timeout_max_seconds(domain, context.project),
@@ -1342,6 +1313,24 @@ pub(crate) fn run_workspace(
         names: names.into_boxed(),
         designs: designs.into_boxed(),
         own_holds: own_holds.into_boxed(),
+    })
+}
+
+fn workspace_effect(
+    domain: &Domain,
+    limits: &Limits,
+    repository: &forge::Repository,
+    what: &forge::What,
+) -> Option<authority::Effect> {
+    Some(authority::Effect {
+        connector: domain.config.forge_connector,
+        kind: 2,
+        name: resource_name(repository, what, limits.authority.segments)?,
+        state: [0; 32],
+        price: None,
+        access: effect_access(repository, what, 2),
+        additional: Box::new([]),
+        guards: Box::new([]),
     })
 }
 
@@ -1364,6 +1353,57 @@ fn rerun_bound(domain: &Domain, project: u32) -> Option<u32> {
 
 /// Reconstruct the connector's provisional writer projection from the
 /// assignment only after the hub has durably admitted its writer slots.
+/// Take the forge names and holds in the same decision as the engine's claim.
+pub(super) fn claim_workspace(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    task: u64,
+    part: Token,
+) -> bool {
+    let Some(workspace) = domain.run_workspaces.get(&(task, part)) else { return false };
+    if workspace.names.is_empty() && workspace.designs.is_empty() {
+        return true;
+    }
+    let Some(resources) = claim_names(domain, &env.limits, task, &workspace.names, &workspace.designs) else {
+        return false;
+    };
+    let own_holds = workspace.own_holds.clone();
+    let mut out = Queue::uncapped();
+    let forge_env = super::environment_forge(env);
+    forge::step(&mut domain.forge, &forge_env, forge::Event::Names { task, resources }, &mut out);
+    for resource in own_holds {
+        forge::step(
+            &mut domain.forge,
+            &forge_env,
+            forge::Event::Hold { entry: 0, task, resource, from: None },
+            &mut out,
+        );
+    }
+    if super::refuse_forge_fit(domain) {
+        return false;
+    }
+    let mut claim = ClaimJudgement { task, taken: true };
+    outputs_judging(domain, env, decision, &mut out, Some(&mut claim));
+    claim.taken
+}
+
+pub(super) fn workspace_claimed(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    task: u64,
+    attempt: u64,
+    part: Token,
+) {
+    let workspace = &domain.run_workspaces.get(&(task, part)).expect("claimed forge workspace").workspace;
+    let (writes, designs, holders) =
+        claimed_writes(domain, env, task, workspace).expect("the claim retains its bounded forge writes");
+    if !writes.is_empty() || !designs.is_empty() {
+        super::forge_event(domain, env, decision, forge::Event::Claim { task, attempt, writes, designs, holders });
+    }
+}
+
 #[expect(clippy::type_complexity, reason = "the connector claim carries paired bounded names and ancestor holders")]
 pub(crate) fn claimed_writes(
     domain: &Domain,
@@ -1642,6 +1682,12 @@ pub(crate) fn revision_saved(
     landing_route::cohort_saved(domain, env, task, &mut out);
     landing_route::lifecycle_saved(domain, task);
     outputs(domain, env, decision, &mut out);
+    if task.phase == tasks::Phase::Active(tasks::Active::Due)
+        && task.executor == (tasks::Executor::Procedure { connector: domain.config.forge_connector, code: CHANGE_CODE })
+        && delegate_record::release_reason(task.due_reason)
+    {
+        let _released = delegate_record::release(domain, env, decision, task.number);
+    }
 }
 
 pub(super) fn task_hold(connector: u16, row: &tasks::TaskRecord) -> Option<forge::TaskHold> {
@@ -4532,12 +4578,27 @@ fn change_decision_from_read(
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "one exhaustive connector output translation")]
 pub(crate) fn outputs(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
     out: &mut Queue<forge::Request>,
+) {
+    outputs_judging(domain, env, decision, out, None);
+}
+
+struct ClaimJudgement {
+    task: u64,
+    taken: bool,
+}
+
+#[expect(clippy::too_many_lines, reason = "one exhaustive connector output translation")]
+fn outputs_judging(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    out: &mut Queue<forge::Request>,
+    mut claim: Option<&mut ClaimJudgement>,
 ) {
     while let Some(request) = out.pop() {
         if let forge::Request::ChangeDecision { task, .. } | forge::Request::ReplayJudgement { task, .. } = &request {
@@ -4957,13 +5018,13 @@ pub(crate) fn outputs(
                 }
             }
             forge::Request::Taken { task, resource, by } => {
-                if admission_refused(domain, task) {
+                if admission_refused(domain, task, &mut claim) {
                     let words = holds::taken_words(domain, &resource, by);
                     holds::hold_as(domain, task, tasks::Hold::HoldsWaited, &words);
                 }
             }
             forge::Request::Refused { task } => {
-                if admission_refused(domain, task) {
+                if admission_refused(domain, task, &mut claim) {
                     holds::hold_as(
                         domain,
                         task,
@@ -4973,7 +5034,7 @@ pub(crate) fn outputs(
                 }
             }
             forge::Request::ResourceRefused { task, operation, resource, cause } => {
-                if admission_refused(domain, task) {
+                if admission_refused(domain, task, &mut claim) {
                     let words = holds::refused_words(domain, Some(task), operation, resource.as_ref(), cause);
                     match cause {
                         forge::RefusalCause::Limit { member, .. } => {
@@ -4998,7 +5059,7 @@ pub(crate) fn outputs(
                 );
                 super::diagnostics::emit(domain, crate::Fact::HeadRefused { task, words: words.clone() });
                 if let Some(task) = task
-                    && admission_refused(domain, task)
+                    && admission_refused(domain, task, &mut claim)
                 {
                     limit_holds::hold(
                         domain,
@@ -5462,7 +5523,7 @@ pub(crate) fn outputs(
         }
     }
     limit_holds::room_freed(domain, &env.limits.forge);
-    if !domain.run_workspaces.is_empty() {
+    if !domain.waiting_workspaces.is_empty() {
         super::now::resume_workspaces(domain, env);
     }
 }
@@ -5502,9 +5563,11 @@ pub(crate) enum EffectFlight {
     },
 }
 
-fn admission_refused(domain: &mut Domain, task: u64) -> bool {
-    if domain.engine.core().claiming.contains_key(&task) {
-        domain.work.push(Work::Core(jig_domain_core::Event::ClaimRefused { task }));
+fn admission_refused(domain: &mut Domain, task: u64, claim: &mut Option<&mut ClaimJudgement>) -> bool {
+    if let Some(claim) = claim
+        && claim.task == task
+    {
+        claim.taken = false;
         return false;
     }
     let mut failed = None;

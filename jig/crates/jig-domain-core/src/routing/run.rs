@@ -2,6 +2,7 @@
 
 pub(crate) mod briefs;
 pub(crate) mod calls;
+pub(crate) mod claim;
 pub(crate) mod controls;
 pub(crate) mod delegation;
 pub(crate) mod jobs;
