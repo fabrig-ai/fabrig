@@ -5,6 +5,7 @@ use temper_engine_domain_forge_change::{State, Status};
 use temper_protocol_ways::{AgentCharter, Executor, GalleryEntry, GalleryKind, gallery};
 
 mod hand_it_over;
+mod reviews;
 mod rules;
 mod triage;
 
@@ -59,6 +60,11 @@ pub(crate) fn gallery_world_with_owners(name: &[u8], owners: u32) -> World {
         }
         _ => panic!("gallery worlds take one or two owners"),
     }
+    // A non-stock way is taken as `way copy` writes it in an empty directory (temper/docs/design/client/ctl/ways.md, 3).
+    let offer = (entry.kind == GalleryKind::Way
+        && !matches!(name, b"hand-it-over" | b"milestone")
+        && !entry.files.iter().any(|file| file.path == WAYS))
+    .then(|| [b"offer = [\"".as_slice(), name, b"\"]\n"].concat());
     let charters = stock_charters(entry, &defaults.charters);
     let files: Vec<_> = entry
         .files
@@ -66,6 +72,7 @@ pub(crate) fn gallery_world_with_owners(name: &[u8], owners: u32) -> World {
         .filter(|file| file.path.starts_with(b".temper/"))
         .map(|file| (file.path, file.text))
         .chain(charters.iter().map(|(path, text)| (path.as_slice(), text.as_ref())))
+        .chain(offer.as_deref().map(|bytes| (WAYS, bytes)))
         .collect();
     if let Some(bytes) = files.iter().map(|(_, text)| text.len()).max() {
         world.fake_env.limits.limits.content_bytes = u32::try_from(bytes).expect("gallery file size");
@@ -364,12 +371,26 @@ fn every_built_gallery_entry_reads_good() {
                 "{file:?}"
             );
         }
+        let copied = match entry.name {
+            b"second-opinion" => Some(b"offer = [\"second-opinion\"]\n".as_slice()),
+            b"careful-newcomer" => Some(b"offer = [\"careful-newcomer\"]\n".as_slice()),
+            b"owner-approved-milestone" => Some(b"offer = [\"owner-approved-milestone\"]\n".as_slice()),
+            _ => None,
+        };
+        if let Some(bytes) = copied {
+            let offer = good.files.iter().find(|file| file.path.as_ref() == WAYS);
+            assert_eq!(offer.map(|file| file.bytes.as_ref()), Some(bytes), "{:?}", entry.name);
+        }
         let revision = good.number;
         let ways = work::ways(&mut world);
         let names: Vec<_> = ways.offered.iter().map(|way| way.name.as_ref()).collect();
         assert!(ways.refused.is_none(), "{ways:?}");
-        assert_eq!(names, [b"hand-it-over".as_slice(), b"milestone"]);
-        if entry.files.iter().any(|file| file.path == WAYS) {
+        if copied.is_some() {
+            assert_eq!(names, [entry.name]);
+        } else {
+            assert_eq!(names, [b"hand-it-over".as_slice(), b"milestone"]);
+        }
+        if copied.is_some() || entry.files.iter().any(|file| file.path == WAYS) {
             assert!(matches!(ways.state, engine::WorkWaysState::Own { revision: read, .. } if read == revision));
         } else {
             assert_eq!(ways.state, engine::WorkWaysState::Stock);
