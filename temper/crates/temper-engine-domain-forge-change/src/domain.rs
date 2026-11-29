@@ -1525,7 +1525,7 @@ fn checking(
 
 fn wait_for_ci(mut change: Change, head: [u8; 32], facts: &Facts, now: Wall, limits: &Limits) -> Stepped {
     if let Some(reading) = facts.execution {
-        let clock = crate::Clock::observe(change.clock, change.since, head, reading, now);
+        let clock = crate::Clock::observe(change.clock, change.since, head, reading, now, facts.execution_outage);
         change.clock = Some(clock);
         checking_clock(change, clock, facts, now, limits)
     } else {

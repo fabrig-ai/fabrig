@@ -336,6 +336,8 @@ impl World {
             }
             Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::Job { .. }
             | Request::CancelRelay { .. }
             | Request::EncodeGuides { .. }
@@ -454,7 +456,8 @@ impl World {
             | Op::Clone { .. }
             | Op::Create { .. }
             | Op::CheckOut { .. }
-            | Op::Counts { .. } => Done::Succeeded,
+            | Op::Counts { .. }
+            | Op::Contents { .. } => Done::Succeeded,
             Op::Fetch { want, .. } => {
                 let commit = match want {
                     Want::Branch { branch } => {

@@ -46,6 +46,7 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::DiffPaths { .. }
+            | Op::Contents { .. }
             | Op::Merge { .. }
             | Op::ProjectHead { .. }
             | Op::Commit { .. }
@@ -69,6 +70,8 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Request::Pushed { .. }
             | Request::Saved { .. }
             | Request::Released { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::Cancel { .. }) => panic!("prepare survives optional IO failure: {other:?}"),
         }
     }

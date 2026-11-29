@@ -40,6 +40,7 @@ impl Access {
                 | git::Op::Message { .. }
                 | git::Op::Brings { .. }
                 | git::Op::DiffPaths { .. }
+                | git::Op::Contents { .. }
                 | git::Op::Tracked { .. }
                 | git::Op::Merge { .. }
                 | git::Op::ProjectHead { .. }
@@ -70,6 +71,8 @@ impl Access {
             | Command::Clean
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
+            | Command::Contents(_)
+            | Command::TreeMerge(_)
             | Command::Unmerged
             | Command::UpdateIndex { .. }
             | Command::Add

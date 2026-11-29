@@ -337,6 +337,13 @@ fn charter_faults_follow_format_lines_settings_room_count_and_home() {
 }
 
 #[test]
+fn accepts_pre_merge_hook_times_in_format_one() {
+    const CONFIG_WITH_PRE_MERGE: &[u8] = b"format = 1\n[pre-merge]\ntimeout_seconds = 300\n";
+    let (reading, _) = tree(&[At::Listing(HOOKS), At::File(CONFIG, CONFIG_WITH_PRE_MERGE)]).read(FILE_BYTES);
+    assert_eq!(reading.judge(Home::Here, &deployment()), Verdict { method: false, faults: Box::new([]), more: 0 });
+}
+
+#[test]
 fn method_means_any_listed_method_entry_not_hooks() {
     use At::{Entry, File, Listing};
     let cases: &[(&[At<'_>], bool)] = &[

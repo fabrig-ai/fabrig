@@ -74,8 +74,15 @@ struct World {
 
 impl World {
     fn run_git(&self, directory: &str, args: &[&str]) -> Vec<u8> {
+        self.run_git_at_index(directory, args, None)
+    }
+
+    fn run_git_at_index(&self, directory: &str, args: &[&str], index: Option<&Path>) -> Vec<u8> {
         let mut command = Command::new("/usr/bin/git");
         command.current_dir(self.root.join(directory)).env_clear();
+        if let Some(index) = index {
+            command.env("GIT_INDEX_FILE", index);
+        }
         let kind = if args.first() == Some(&"push") { git::Kind::Push } else { git::Kind::Commit };
         for entry in
             invocation::environment(self.root.join("home").as_os_str().as_bytes(), Some(kind), Some(&self.identity))
@@ -723,6 +730,13 @@ fn a_design_delivery_reaches_its_landing_branch_through_real_git() {
 }
 
 fn view_fixture(name: &str) -> (skein_scratch::Scratch, skein_throwaway_forgejo::Instance, World, Box<[u8]>) {
+    view_fixture_with(name, Init::Readme)
+}
+
+fn view_fixture_with(
+    name: &str,
+    init: Init,
+) -> (skein_scratch::Scratch, skein_throwaway_forgejo::Instance, World, Box<[u8]>) {
     let binary = temper_test_env::value(&temper_test_env::FORGEJO).expect("pinned Forgejo");
     let forgejo = Forgejo::from_path(std::path::Path::new(&binary)).expect("Forgejo");
     let scratch = skein_scratch::Scratch::new_in(&skein_scratch::paths::target_tmp(), name);
@@ -730,7 +744,7 @@ fn view_fixture(name: &str) -> (skein_scratch::Scratch, skein_throwaway_forgejo:
     settings.actions = false;
     let mut instance = forgejo.start(&scratch.path().join("forge"), &settings).expect("started");
     let writer = instance.admin().clone();
-    let repository = instance.create_repository(&writer, "specimen", Init::Readme).expect("repository");
+    let repository = instance.create_repository(&writer, "specimen", init).expect("repository");
     let root = scratch.path().join("worker");
     fs::create_dir_all(&root).expect("worker root");
     let world = World {
@@ -1132,6 +1146,160 @@ fn a_merge_delivery_pages_past_the_bound_after_the_run_stages_two_files() {
     assert!(!git_directory.join("temper-scan").exists(), "no scan copy remains");
     let hold = world.hold.take().expect("held");
     assert!(matches!(world.finish(checkout::Event::Release { hold }), checkout::Request::Released { .. }));
+    world.git.borrow_mut().close();
+    instance.stop().expect("stopped");
+}
+
+// temper/docs/design/protocol/git-operations.md, 1.6 and 1.15.
+const MOVED: &str = "## Section\nold text\n";
+const HEAD_EDIT: &str = "## Section\nhead edit\n";
+const BASE_EDIT: &str = "## Section\nbase edit\n";
+
+struct MovedSection {
+    at: git::Place,
+    directory: String,
+    head: git::Commit,
+    theirs: git::Commit,
+    ancestor: String,
+    remote: Box<[u8]>,
+}
+
+fn seed_moved_section(world: &mut World, remote: Box<[u8]>, moved: &str) -> MovedSection {
+    let seed = world.root.join("seed");
+    fs::create_dir(&seed).expect("seed directory");
+    world.run_git("seed", &["init", "--initial-branch=main"]);
+    fs::write(seed.join("a.md"), format!("# A\n\n{MOVED}")).expect("original section");
+    fs::write(seed.join("base-only.md"), "unchanged at the head\n").expect("unrelated file");
+    world.run_git("seed", &["add", "--all"]);
+    world.run_git("seed", &["commit", "-m", "Before the move"]);
+    let ancestor = String::from_utf8(world.run_git("seed", &["rev-parse", "HEAD"])).expect("ancestor id");
+    world.run_git("seed", &["checkout", "-b", "topic"]);
+    fs::write(seed.join("a.md"), format!("# A\n\n{HEAD_EDIT}")).expect("head's edit");
+    world.run_git("seed", &["commit", "-am", "Edit the section"]);
+    let url = std::str::from_utf8(&remote).expect("remote URL");
+    world.run_git("seed", &["push", url, "topic"]);
+    world.run_git("seed", &["checkout", "main"]);
+    fs::write(seed.join("a.md"), "# A\n").expect("section removed");
+    fs::write(seed.join("b.md"), moved).expect("section moved");
+    fs::write(seed.join("base-only.md"), "changed on the base\n").expect("base-only edit");
+    world.run_git("seed", &["add", "--all"]);
+    world.run_git("seed", &["commit", "-m", "Move the section"]);
+    world.run_git("seed", &["push", url, "main"]);
+
+    let (workspace, conflicts) =
+        world.prepare_view(checkout::Start::Branch { branch: b"topic".as_slice().into() }, b"topic", &remote);
+    assert!(conflicts.is_empty());
+    let at = git::Place { workspace, repository: b"specimen".as_slice().into(), git: None };
+    let directory = format!("workspaces/{}/specimen", workspace.raw());
+    let head = invocation::object(world.run_git(&directory, &["rev-parse", "HEAD"]).trim_ascii()).expect("head");
+    let git::Done::Fetched { commit: theirs } = world.perform(git::Op::Fetch {
+        at: at.clone(),
+        store: store_token(&remote),
+        remote: remote.clone(),
+        want: git::Want::Branch { branch: b"main".as_slice().into() },
+        into: git::Into::Fetched,
+        identity: 1,
+        account: None,
+    }) else {
+        panic!("base fetched")
+    };
+    MovedSection { at, directory, head, theirs, ancestor, remote }
+}
+
+fn id_string(commit: git::Commit) -> String {
+    String::from_utf8(invocation::hex(commit).into_vec()).expect("object id")
+}
+
+fn move_section_in_index(world: &World, directory: &str, original: &str, moved: &str) -> git::Commit {
+    // Like the hook, write objects in the view without changing its index or work tree.
+    let index = world.root.join("hook-index");
+    let scratch = world.root.join("hook-file");
+    world.run_git_at_index(directory, &["read-tree", original], Some(&index));
+    for (path, text) in [("a.md", "# A\n"), ("b.md", moved)] {
+        fs::write(&scratch, text).expect("hook scratch file");
+        let blob = world.inspect(directory, &["hash-object", "-w", scratch.to_str().expect("fixture path")]);
+        let entry = format!("100644,{},{}", blob.trim_end(), path);
+        world.run_git_at_index(directory, &["update-index", "--add", "--cacheinfo", &entry], Some(&index));
+    }
+    let tree = world.run_git_at_index(directory, &["write-tree"], Some(&index));
+    fs::remove_file(index).expect("discard hook index");
+    fs::remove_file(scratch).expect("discard hook scratch file");
+    invocation::object(tree.trim_ascii()).expect("hook tree")
+}
+
+fn fetch_contents(world: &World, section: &MovedSection) {
+    assert_eq!(
+        world.perform(git::Op::Contents { at: section.at.clone(), theirs: section.theirs, identity: 1, account: None }),
+        git::Done::Succeeded
+    );
+}
+
+fn merge_supplied_trees(world: &World, section: &MovedSection) -> git::Done {
+    let directory = &section.directory;
+    let head = move_section_in_index(world, directory, "HEAD", HEAD_EDIT);
+    let base = move_section_in_index(world, directory, section.ancestor.trim_end(), MOVED);
+    let their_tree = world.run_git(directory, &["rev-parse", &format!("{}^{{tree}}", id_string(section.theirs))]);
+    let trees =
+        git::Trees { head, theirs: invocation::object(their_tree.trim_ascii()).expect("base branch tree"), base };
+    world.perform(git::Op::Merge {
+        at: section.at.clone(),
+        theirs: section.theirs,
+        trees: Some(trees),
+        identity: 1,
+        account: None,
+    })
+}
+
+fn assert_real_merge_parents(world: &World, section: &MovedSection) {
+    let refs = world.inspect(&section.directory, &["rev-parse", "HEAD", "MERGE_HEAD"]);
+    assert_eq!(refs.lines().collect::<Vec<_>>(), [id_string(section.head), id_string(section.theirs)]);
+}
+
+#[test]
+fn supplied_trees_deliver_the_edit_in_its_new_file_with_real_parents() {
+    let (_scratch, instance, mut world, remote) = view_fixture_with("tree-merge", Init::Empty);
+    let section = seed_moved_section(&mut world, remote, MOVED);
+    let base = id_string(section.theirs);
+    let root = format!("{base}^{{tree}}");
+    let list = ["rev-list", "--objects", "--no-object-names", "--missing=print", root.as_str()];
+    assert!(world.inspect(&section.directory, &list).lines().any(|line| line.starts_with('?')), "blob-less view");
+    let view = world.root.join(&section.directory).join(".git");
+    let before = directory_bytes(&view);
+    fetch_contents(&world, &section);
+    assert_eq!(directory_bytes(&view), before, "Contents writes no view");
+    assert_eq!(world.inspect(&section.directory, &["remote"]), "", "plain git has no remote");
+    for (file, text) in [("a.md", "# A\n"), ("b.md", MOVED), ("base-only.md", "changed on the base\n")] {
+        assert_eq!(world.inspect(&section.directory, &["cat-file", "-p", &format!("{base}:{file}")]), text);
+    }
+    assert_eq!(merge_supplied_trees(&world, &section), git::Done::Merged);
+    assert_real_merge_parents(&world, &section);
+    assert_eq!(fs::read_to_string(world.root.join(&section.directory).join("b.md")).expect("merged file"), HEAD_EDIT);
+    let delivered = world.push_view();
+    assert_eq!(world.topic_head(section.at.workspace, &section.remote), delivered);
+    let head = id_string(delivered);
+    let parents = world.inspect(&section.directory, &["show", "--no-patch", "--format=%P", &head]);
+    assert_eq!(parents.trim_end(), format!("{} {base}", id_string(section.head)));
+    assert_eq!(world.inspect(&section.directory, &["show", &format!("{head}:b.md")]), HEAD_EDIT);
+    world.release();
+    world.git.borrow_mut().close();
+    instance.stop().expect("stopped");
+}
+
+#[test]
+fn supplied_trees_leave_the_moved_path_conflicted_in_the_view() {
+    let (_scratch, instance, mut world, remote) = view_fixture_with("tree-conflict", Init::Empty);
+    let section = seed_moved_section(&mut world, remote, BASE_EDIT);
+    fetch_contents(&world, &section);
+    assert_eq!(
+        merge_supplied_trees(&world, &section),
+        git::Done::Conflicted { files: Box::new([b"b.md".as_slice().into()]), cut: false }
+    );
+    assert_real_merge_parents(&world, &section);
+    assert_eq!(world.inspect(&section.directory, &["diff-files", "--name-only", "--diff-filter=U"]), "b.md\n");
+    assert_eq!(world.inspect(&section.directory, &["show", ":1:b.md"]), MOVED);
+    assert_eq!(world.inspect(&section.directory, &["show", ":2:b.md"]), HEAD_EDIT);
+    assert_eq!(world.inspect(&section.directory, &["show", ":3:b.md"]), BASE_EDIT);
+    world.release();
     world.git.borrow_mut().close();
     instance.stop().expect("stopped");
 }

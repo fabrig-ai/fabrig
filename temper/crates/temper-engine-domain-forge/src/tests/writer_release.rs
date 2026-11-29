@@ -304,7 +304,7 @@ fn an_ending_writer_waits_for_its_foreign_hold_to_let_go() {
 }
 
 #[test]
-fn a_release_waiting_for_its_writer_reread_fails_at_its_step_figure() {
+fn a_release_waiting_for_its_writer_reread_rides_the_outage() {
     use skein_forge::api::Error;
     const BRANCH: &[u8] = b"temper/1/c3";
     const ATTEMPT: u64 = 1;
@@ -329,15 +329,28 @@ fn a_release_waiting_for_its_writer_reread_fails_at_its_step_figure() {
         },
     );
     outputs(&mut d, Event::Lost { task: DELEGATE, attempt: ATTEMPT });
+    let start = env();
     let (call, _) = fixtures::next_call(&mut d);
+    let probe = fixtures::outage_probe(&mut d, &start);
     outputs(
         &mut d,
         Event::Release { task: DELEGATE, root: HOLDER, ending: ReleaseEnding::Done, reason: None, entry: ENTRY },
     );
-    let mut clock = env();
-    clock.limits.client.read_attempts = 1;
-    fixtures::answer_at(&mut d, &clock, call, Err(Error::Unavailable));
-    let failed = fire_at(&mut d, &clock, advanced_wall(clock.wall, clock.limits.waits.step));
+    let counted = Duration::from_secs(1);
+    let mut away = outbox_room::later(&start, counted);
+    away.limits.client.read_attempts = 1;
+    fixtures::answer_at(&mut d, &away, call, Err(Error::Unavailable));
+    let original = advanced_wall(start.wall, start.limits.waits.step);
+    let during = fire_at(&mut d, &away, original);
+    assert!(!release_failed(&during, DELEGATE), "{during:?}");
+
+    let gap = start.limits.waits.step.saturating_add(counted);
+    let back = outbox_room::later(&away, gap);
+    fixtures::answer_at(&mut d, &back, probe, Err(Error::Missing));
+    let at = advanced_wall(original, gap);
+    let before = fire_at(&mut d, &back, Wall::from_nanos(at.as_nanos().saturating_sub(1)));
+    assert!(!release_failed(&before, DELEGATE), "{before:?}");
+    let failed = fire_at(&mut d, &back, at);
     let expected = Request::ReleaseFailed { task: DELEGATE, entry: None, words: b"no progress at release for 30 minutes: waiting for a writer's reread of branch temper/1/c3; the last answer: forge unavailable".as_slice().into() };
     assert!(failed.contains(&expected), "{failed:?}");
     assert_eq!(

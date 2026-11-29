@@ -44,7 +44,7 @@ pub fn adopted_domain() -> Domain {
 }
 
 pub fn connect(d: &mut Domain) {
-    outputs(d, Event::Connection { forge: 1, state: Connection::Connected { id: 7, login: b"bot".as_slice().into() } });
+    connection_at(d, &env(), connected());
 }
 pub fn adoption() -> Adoption {
     Adoption {
@@ -304,6 +304,33 @@ pub fn next_at(d: &mut Domain, env: &Env<Limits>) -> (Token, skein_forge::api::O
     panic!("one forge call at {:?}", env.now)
 }
 
+/// A separate read whose answer can end an outage without advancing the waiting procedure.
+pub fn outage_probe(d: &mut Domain, clock: &Env<Limits>) -> Token {
+    use skein_forge::api::{Op, Read};
+    const PROBE: Token = Token::new(17);
+    let read = Read::Branch { branch: b"outage-probe".as_slice().into() };
+    let event = Event::Client(skein_forge_client::Event::Read { owner: PROBE, repository: REPO, read: read.clone() });
+    step(d, clock, event, &mut Queue::uncapped());
+    for _ in 0..clock.limits.client.calls {
+        let (call, op) = next_at(d, clock);
+        if op == Op::Read(read.clone()) {
+            return call;
+        }
+    }
+    panic!("an independent forge read should be admitted");
+}
+
+pub fn away_and_back(d: &mut Domain, clock: &mut Env<Limits>, elapsed: Duration) {
+    use skein_forge::api::{Answer, Error};
+    let lost = outage_probe(d, clock);
+    answer_at(d, clock, lost, Err(Error::Unavailable));
+    assert_eq!(d.inspection_outage(REPO.forge), Some(clock.wall));
+    advance(d, clock, elapsed);
+    let found = outage_probe(d, clock);
+    answer_at(d, clock, found, Ok(Answer::Commit(BASE)));
+    assert_eq!(d.inspection_outage(REPO.forge), None);
+}
+
 pub fn answer_at(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -319,6 +346,16 @@ pub fn answer_at(
     );
     d.reclaim();
     out
+}
+
+pub fn connection_at(d: &mut Domain, clock: &Env<Limits>, state: Connection) -> Box<[Request]> {
+    let mut out = Queue::uncapped();
+    step(d, clock, Event::Connection { forge: REPO.forge, state }, &mut out);
+    collected(out)
+}
+
+pub fn connected() -> Connection {
+    Connection::Connected { id: 7, login: b"bot".as_slice().into() }
 }
 
 /// Finish the background revision reads before scripting a scenario's own calls.

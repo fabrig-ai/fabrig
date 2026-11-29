@@ -130,7 +130,8 @@ fn git(h: &mut Harness, initial: Box<[Request]>, stale: bool) -> Box<[Request]> 
                 | Op::Make { .. }
                 | Op::Clone { .. }
                 | Op::Create { .. }
-                | Op::CheckOut { .. } => Done::Succeeded,
+                | Op::CheckOut { .. }
+                | Op::Contents { .. } => Done::Succeeded,
                 Op::Merge { .. } => Done::Merged,
             };
             for request in h.step(Event::Done { owner: *owner, done }) {

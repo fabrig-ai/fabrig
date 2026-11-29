@@ -79,6 +79,7 @@ pub(crate) fn identity(op: &git::Op) -> Option<u32> {
     match op {
         git::Op::Store { identity, .. }
         | git::Op::CheckOut { identity, .. }
+        | git::Op::Contents { identity, .. }
         | git::Op::Merge { identity, .. }
         | git::Op::Replay { identity, .. }
         | git::Op::Fetch { identity, .. }
@@ -119,6 +120,7 @@ pub(crate) fn pick(
     let (repository_name, account) = match op {
         git::Op::Store { remote, account, .. } => (remote.as_ref(), account),
         git::Op::CheckOut { at, account, .. }
+        | git::Op::Contents { at, account, .. }
         | git::Op::Merge { at, account, .. }
         | git::Op::Replay { at, account, .. }
         | git::Op::Fetch { at, account, .. }

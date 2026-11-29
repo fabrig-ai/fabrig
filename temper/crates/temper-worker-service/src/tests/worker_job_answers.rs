@@ -1,4 +1,7 @@
 //! Job answers through the root and service link (temper/docs/design/domain/worker/jobs.md).
+#[path = "worker_job_answers/pre_merge.rs"]
+mod pre_merge;
+
 use super::fixtures;
 use crate::Worker;
 use jig_domain_host as hub;
@@ -85,7 +88,8 @@ fn merge_git(op: root::checkout::git::Op) -> root::checkout::git::Done {
         | Op::Make { .. }
         | Op::Clone { .. }
         | Op::Create { .. }
-        | Op::CheckOut { .. } => Done::Succeeded,
+        | Op::CheckOut { .. }
+        | Op::Contents { .. } => Done::Succeeded,
     }
 }
 
@@ -139,6 +143,10 @@ fn merge_step_script(worker: &mut Worker, event: root::Event, fault: GitFault) -
                     _ => merge_git(op),
                 };
                 root::step(&mut worker.root, &worker.env, root::Event::Done { owner, done }, &mut out);
+            }
+            root::Request::PreMerge { job, op: root::checkout::PreMerge::Check { .. } } => {
+                let event = root::Event::PreMerge { hold: job.hold, answer: root::checkout::PreMergeAnswer::Absent };
+                root::step(&mut worker.root, &worker.env, event, &mut out);
             }
             root::Request::Job { owner, op } => jobs.push((owner, op)).expect("one job operation at a time"),
             other => worker.route(other),

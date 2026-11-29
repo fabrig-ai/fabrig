@@ -353,64 +353,179 @@ fn a_follow_changes_saved_row_and_restored_row_keep_its_landings() {
 
 #[test]
 fn a_ci_outage_excludes_unanswered_time_but_keeps_prior_stall_time() {
-    use skein_forge::api::{Answer, Error};
+    use skein_forge::api::{Answer, Ci, Error};
+    use temper_engine_domain_forge_change::{Cause, Decision, State};
+    // Ten minutes of running spend half the stall. The outage alone lasts longer than the stall.
+    const COUNTED: Duration = Duration::from_secs(10 * 60);
+    const STALL: Duration = Duration::from_secs(20 * 60);
+    const OUTAGE: Duration = Duration::from_secs(30 * 60);
+    let mut clock = fixtures::gather_clock();
+    clock.limits.change_policy.stall = STALL;
+    let mut d = waits::started();
+    let mut row = waits::opened(State::Checking { head: fixtures::HEAD });
+    row.change.since = clock.wall;
+    let moved_since = fixtures::wall_after(&clock, OUTAGE);
+    outputs(&mut d, Event::Change { row });
+    running_ci(&mut d, &clock);
+    fixtures::advance(&mut d, &mut clock, COUNTED);
+    running_ci(&mut d, &clock);
+
+    step(&mut d, &clock, fixtures::change_step(), &mut Queue::uncapped());
+    for commit in [fixtures::HEAD, fixtures::BASE] {
+        let (call, _) = fixtures::next_at(&mut d, &clock);
+        fixtures::answer_ordinary_at(&mut d, &clock, call, Ok(Answer::Commit(commit)));
+    }
+    let (call, pull_read) = fixtures::next_at(&mut d, &clock);
+    fixtures::answer_ordinary_at(&mut d, &clock, call, Err(Error::Unavailable));
+    fixtures::advance(&mut d, &mut clock, OUTAGE);
+    let (retry, op) = fixtures::next_at(&mut d, &clock);
+    assert_eq!(op, pull_read);
+    let mut pull = fixtures::open_pull();
+    pull.ci = Ci::Pending;
+    fixtures::answer_ordinary_at(&mut d, &clock, retry, Ok(Answer::Pull(pull)));
+
+    let next_read = fixtures::wall_after(&clock, clock.limits.client.poll_max);
+    assert_eq!(answer_running_ci(&mut d, &clock), Decision::Wait { until: Some(next_read) });
+    let change = &d.change(fixtures::CHANGE).expect("checking").change;
+    let execution = change.clock.expect("running CI");
+    assert_eq!(change.since, moved_since);
+    assert_eq!(execution.since, moved_since);
+    assert_eq!(execution.ran, COUNTED);
+
+    fixtures::advance(&mut d, &mut clock, COUNTED);
+    assert_eq!(running_ci(&mut d, &clock), Decision::Hold(Cause::Stalled));
+}
+
+fn running_ci(d: &mut Domain, clock: &Env<Limits>) -> temper_engine_domain_forge_change::Decision {
+    step(d, clock, fixtures::change_step(), &mut Queue::uncapped());
+    answer_running_ci(d, clock)
+}
+
+fn answer_running_ci(d: &mut Domain, clock: &Env<Limits>) -> temper_engine_domain_forge_change::Decision {
+    let out = waits::answer_gather(d, clock, Some(skein_forge::api::RunState::Running));
+    for request in &out {
+        if let Request::ChangeDecision { task: fixtures::CHANGE, decision, .. } = request {
+            return *decision;
+        }
+    }
+    panic!("the CI gather should decide: {out:?}");
+}
+
+fn unadvanced_change(clock: &Env<Limits>) -> Domain {
     use temper_engine_domain_forge_change as c;
-    let mut d = fixtures::connected_domain();
-    let mut env = env();
-    env.limits.client.read_attempts = 1;
-    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    let mut d = fixtures::adopted_domain();
     let mut row = fixtures::opening_row();
     row.pending = None;
     row.effect = c::EffectResult::None;
     row.pull = Some(1);
-    row.change.state = c::State::Checking { head: fixtures::HEAD };
-    row.change.since = Wall::from_nanos(env.wall.as_nanos() - Duration::from_secs(10).as_nanos());
-    outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
-    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
-    outputs(&mut d, Event::CatchUp);
+    row.title = Box::new([]);
+    row.change.state = c::State::Producing { requested: true };
+    row.change.since = clock.wall;
+    outputs(&mut d, Event::Change { row });
+    fixtures::settle_home_reads(&mut d, clock, fixtures::BASE);
+    d
+}
 
-    fixtures::step_change(&mut d);
-    let mut pull = fixtures::open_pull();
-    pull.ci = skein_forge::api::Ci::Pending;
-    for answer in [Answer::Commit(fixtures::HEAD), Answer::Commit(fixtures::BASE)] {
-        fixtures::answer_next(&mut d, Ok(answer));
-    }
-    let (call, checks) = fixtures::next_at(&mut d, &env);
-    fixtures::answer_ordinary_at(&mut d, &env, call, Err(Error::Unavailable));
-    fixtures::advance(&mut d, &mut env, Duration::from_secs(100));
-    let (again, op) = fixtures::next_at(&mut d, &env);
-    assert_eq!(op, checks);
-    fixtures::answer_ordinary_at(&mut d, &env, again, Ok(Answer::Pull(pull)));
-    let since = d.change(fixtures::CHANGE).expect("checking").change.since;
-    assert_eq!(
-        env.wall.as_nanos() - since.as_nanos(),
-        Duration::from_secs(10).as_nanos(),
-        "only ten answered seconds count"
-    );
+fn decide_without_a_title(d: &mut Domain, clock: &Env<Limits>) -> temper_engine_domain_forge_change::Decision {
+    use skein_forge::api::Answer;
     let mut out = Queue::uncapped();
-    // The pull and checks agree that CI is pending.
+    step(d, clock, fixtures::change_step(), &mut out);
     for answer in [
-        fixtures::checks(skein_forge::api::Check::Pending),
+        Answer::Commit(fixtures::HEAD),
+        Answer::Commit(fixtures::BASE),
+        Answer::Pull(fixtures::open_pull()),
         fixtures::checks(skein_forge::api::Check::Passed),
         Answer::Commits { commits: Box::new([]), more: false },
         Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
     ] {
-        let (call, _) = fixtures::next_at(&mut d, &env);
-        out = fixtures::answer_ordinary_at(&mut d, &env, call, Ok(answer));
+        let (call, _) = fixtures::next_at(d, clock);
+        out = fixtures::answer_ordinary_at(d, clock, call, Ok(answer));
     }
-    let until = Wall::from_nanos(env.wall.as_nanos() + env.limits.client.poll_max.as_nanos());
-    let mut waiting = false;
     for request in &out {
-        assert!(
-            !matches!(request, Request::ChangeDecision { decision: c::Decision::Hold(c::Cause::Stalled), .. }),
-            "{out:?}"
-        );
-        if let Request::ChangeDecision { decision: c::Decision::Wait { until: Some(deadline) }, .. } = request {
-            waiting |= *deadline == until;
+        if let Request::ChangeDecision { task: fixtures::CHANGE, decision, .. } = request {
+            return *decision;
         }
     }
-    assert!(waiting, "execution starts with this reading and polls within poll_max: {out:?}");
-    assert_eq!(d.change(fixtures::CHANGE).expect("still waiting").change.since, since);
+    panic!("the gather should decide: {out:?}");
+}
+
+#[test]
+fn an_away_wait_keeps_the_stall_time_already_counted() {
+    use temper_engine_domain_forge_change::{Cause, Decision};
+    let mut clock = fixtures::gather_clock();
+    let mut d = unadvanced_change(&clock);
+    let counted = Duration::from_secs(10);
+    fixtures::advance(&mut d, &mut clock, counted);
+    fixtures::away_and_back(&mut d, &mut clock, Duration::from_secs(100));
+    let remaining = clock.limits.change_policy.stall.as_nanos() - counted.as_nanos();
+    let bound = Wall::from_nanos(clock.wall.as_nanos() + remaining);
+    fixtures::advance(&mut d, &mut clock, Duration::from_nanos(remaining - 1));
+    assert_eq!(decide_without_a_title(&mut d, &clock), Decision::Wait { until: Some(bound) });
+    fixtures::advance(&mut d, &mut clock, Duration::from_nanos(1));
+    assert_eq!(decide_without_a_title(&mut d, &clock), Decision::Hold(Cause::Stalled));
+}
+
+#[test]
+fn a_blinking_forge_still_bounds_a_stall() {
+    use temper_engine_domain_forge_change::{Cause, Decision};
+    let mut clock = fixtures::gather_clock();
+    let stall = Duration::from_secs(12 * 60);
+    clock.limits.change_policy.stall = stall;
+    let mut d = unadvanced_change(&clock);
+    let started = clock.wall;
+    for _ in 0_u32..3 {
+        let Decision::Wait { .. } = decide_without_a_title(&mut d, &clock) else {
+            panic!("the stall is still counting through the blinks");
+        };
+        fixtures::advance(&mut d, &mut clock, Duration::from_secs(60));
+        fixtures::away_and_back(&mut d, &mut clock, Duration::from_secs(60));
+        fixtures::advance(&mut d, &mut clock, Duration::from_secs(3 * 60));
+    }
+    assert_eq!(clock.wall, Wall::from_nanos(started.as_nanos() + stall.as_nanos() * 5 / 4));
+    assert_eq!(decide_without_a_title(&mut d, &clock), Decision::Hold(Cause::Stalled));
+}
+
+#[test]
+fn taking_keeps_its_stall_through_an_away_forge() {
+    use skein_forge::api::{Answer, Error, Op, Read};
+    use temper_engine_domain_forge_change::{Cause, State};
+    let mut clock = fixtures::gather_clock();
+    let mut d = fixtures::adopted_domain();
+    let mut row = fixtures::opening_row();
+    let branch = b"pushed".as_slice();
+    row.opened_source = Some(ChangeSource { branch: branch.into(), at: None, finish: None });
+    row.change.state = State::Taking { requested: false };
+    row.change.since = clock.wall;
+    row.pending = None;
+    outputs(&mut d, Event::Change { row });
+    fixtures::settle_home_reads(&mut d, &clock, fixtures::BASE);
+    let mut out = Queue::uncapped();
+    step(&mut d, &clock, fixtures::change_step(), &mut out);
+    let (call, op) = fixtures::next_at(&mut d, &clock);
+    assert_eq!(op, Op::Read(Read::Branch { branch: branch.into() }));
+    let counted = Duration::from_secs(10);
+    fixtures::advance(&mut d, &mut clock, counted);
+    let lost = collected(fixtures::answer_at(&mut d, &clock, call, Err(Error::Unavailable)));
+    let behind = step_wait(
+        temper_client_protocol_wire::waits::CHANGE_TAKING,
+        clock.wall,
+        ReportedBound::None(jig_domain_core_vocabulary::waits::Unbounded::Outage),
+        &[wait_thing(temper_client_protocol_wire::waits::THING_FORGE, 1)],
+    );
+    assert_eq!(wait_report(&lost, fixtures::CHANGE), Some([behind].as_slice()));
+    let gap = Duration::from_secs(100);
+    fixtures::advance(&mut d, &mut clock, gap);
+    assert!(matches!(d.change(fixtures::CHANGE).unwrap().change.state, State::Taking { .. }));
+    let probe = fixtures::outage_probe(&mut d, &clock);
+    fixtures::answer_at(&mut d, &clock, probe, Ok(Answer::Commit(fixtures::BASE)));
+    let remaining = clock.limits.change_policy.stall.as_nanos() - counted.as_nanos();
+    fixtures::advance(&mut d, &mut clock, Duration::from_nanos(remaining - 1));
+    assert!(matches!(d.change(fixtures::CHANGE).unwrap().change.state, State::Taking { .. }));
+    fixtures::advance(&mut d, &mut clock, Duration::from_nanos(1));
+    assert!(matches!(
+        d.change(fixtures::CHANGE).unwrap().change.state,
+        State::Held { hold: temper_engine_domain_forge_change::Hold { cause: Cause::Stalled, .. }, .. }
+    ));
 }
 
 #[test]

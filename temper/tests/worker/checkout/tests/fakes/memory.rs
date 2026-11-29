@@ -144,6 +144,7 @@ impl Fill {
                 | Request::Saved { outcome: Outcome::Refused { refusal }, .. } => Asked::Refused { refusal },
                 Request::Released { .. } => Asked::Released,
                 Request::Cancel { .. } => Asked::Cancel,
+                Request::PreMerge { .. } | Request::PreMergeNote { .. } => panic!("ordinary prepares do not run hooks"),
             });
         }
         self.meter.check(measured, self.heap_ceiling, &self.env.limits);

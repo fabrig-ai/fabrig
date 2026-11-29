@@ -114,6 +114,7 @@ fn offer(h: &mut Harness, event: Event) -> Request {
             | Op::FinishHook { .. }
             | Op::Merge { .. }
             | Op::Commit { .. }
+            | Op::Contents { .. }
             | Op::Push { .. }) => panic!("unexpected git before finish: {other:?}"),
         };
         for next in h.step(Event::Done { owner, done }) {

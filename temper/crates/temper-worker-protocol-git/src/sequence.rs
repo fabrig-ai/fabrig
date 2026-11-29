@@ -1,7 +1,9 @@
 //! Fixed git sequences and the run's disposable view (protocol/git-operations.md, section 1).
 use crate::{
+    contents,
     invocation::{self, Command, Source},
     output::{self, Status},
+    tree_merge,
 };
 use alloc::boxed::Box;
 use temper_worker_domain_checkout::{self as checkout, git};
@@ -27,6 +29,7 @@ pub enum Next {
     InitView { done: Box<git::Done>, format: Option<invocation::Format> },
     RemakeView { done: Box<git::Done>, format: Option<invocation::Format> },
     Scan { files: Box<[Box<[u8]>]>, cut: bool },
+    WriteMergeHead { merging: git::Commit, format: invocation::Format, conflict: bool },
     End(git::Done),
 }
 /// The first step depends only on the operation.
@@ -67,7 +70,9 @@ pub fn first(op: &git::Op) -> Next {
         git::Op::PushLeased { remote, commit, branch, expected, .. } => {
             Command::Push { remote: remote.clone(), commit: *commit, branch: branch.clone(), expected: Some(*expected) }
         }
-        git::Op::Merge { theirs, .. } => Command::Merge { theirs: *theirs },
+        git::Op::Merge { theirs, trees: None, .. } => Command::Merge { theirs: *theirs },
+        git::Op::Merge { trees: Some(_), .. } => Command::TreeMerge(tree_merge::Step::Head),
+        git::Op::Contents { theirs, .. } => Command::Contents(contents::Step::Bases { theirs: *theirs }),
         git::Op::ProjectHead { base, .. } => Command::Project(crate::projection::Step::Base { commit: *base }),
         git::Op::Commit { snapshot: Some(_), .. } => Command::SnapshotHead,
         git::Op::Commit { merging, snapshot: None, .. } => {
@@ -114,6 +119,8 @@ pub fn after(
     }
     match ran {
         Command::Project(step) => return crate::projection::after(op, step, code, stdout, tail, cut),
+        Command::Contents(step) => return contents::after(step, code, stdout, tail, cut),
+        Command::TreeMerge(step) => return tree_merge::after(op, *step, code, stdout, tail, cut),
         Command::CountObjects { store } => {
             if code == 0
                 && let Some(packs) = output::packs(stdout)
@@ -170,6 +177,7 @@ pub fn after(
             | git::Op::Message { .. }
             | git::Op::Brings { .. }
             | git::Op::IsAncestor { .. }
+            | git::Op::Contents { .. }
             | git::Op::Merge { .. }
             | git::Op::Commit { .. }
             | git::Op::ProjectHead { .. }
@@ -303,6 +311,7 @@ pub fn after(
             | git::Op::Message { .. }
             | git::Op::Brings { .. }
             | git::Op::IsAncestor { .. }
+            | git::Op::Contents { .. }
             | git::Op::Merge { .. }
             | git::Op::ProjectHead { .. }
             | git::Op::Push { .. }
@@ -369,6 +378,7 @@ pub fn after(
             | git::Op::Counts { .. }
             | git::Op::Create { .. }
             | git::Op::CheckOut { .. }
+            | git::Op::Contents { .. }
             | git::Op::Replay { .. }
             | git::Op::FinishHook { .. }
             | git::Op::Merge { .. }
@@ -506,7 +516,8 @@ fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<
             }
             Some(Next::Scan { files, cut })
         }
-        git::Op::Store { .. }
+        git::Op::Contents { .. }
+        | git::Op::Store { .. }
         | git::Op::Keep { .. }
         | git::Op::Make { .. }
         | git::Op::Clone { .. }
@@ -557,6 +568,7 @@ fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
+        | git::Op::Contents { .. }
         | git::Op::Merge { .. }
         | git::Op::ProjectHead { .. }
         | git::Op::Push { .. }
@@ -587,6 +599,8 @@ fn remote(command: &Command) -> bool {
         | Command::MergeHistory { .. } => true,
         Command::Copy(command) => command.may_fetch(),
         Command::Reds(_)
+        | Command::Contents(_)
+        | Command::TreeMerge(_)
         | Command::CountObjects { .. }
         | Command::Repack { .. }
         | Command::Format
@@ -659,7 +673,8 @@ pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
         | git::Op::Merge { at, .. }
         | git::Op::Commit { at, .. }
         | git::Op::Reset { at, .. } => Some(at),
-        git::Op::Pack { .. }
+        git::Op::Contents { .. }
+        | git::Op::Pack { .. }
         | git::Op::Keep { .. }
         | git::Op::Make { .. }
         | git::Op::Store { .. }
@@ -727,6 +742,8 @@ pub(crate) fn after_view(
         }
         Command::Clone { .. } if code == 0 => return Next::View { done: Box::new(done.clone()), retry: true },
         Command::Reds(_)
+        | Command::Contents(_)
+        | Command::TreeMerge(_)
         | Command::CountObjects { .. }
         | Command::Repack { .. }
         | Command::Format

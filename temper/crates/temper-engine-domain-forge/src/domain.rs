@@ -3,6 +3,7 @@
 //! writes.
 //! A requester's confirmed branch moves become its change's new head
 //! (temper/docs/design/domain/forge/change/drift.md, 1).
+mod fresh_change;
 mod taking;
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
@@ -379,7 +380,7 @@ pub struct Domain {
     release_reads: Map<u64, release_reads::Clock>,
     waiting_release_outcomes: Map<u64, (skein_forge_client::Outcome, Option<crate::EffectAccount>)>,
     /// Restored procedures and entries awaiting their restart observations (forge/catching-up.md, 4).
-    fresh_waits: Map<u64, Box<[skein_forge::api::Repository]>>,
+    pub(crate) fresh_waits: Map<u64, Box<[skein_forge::api::Repository]>>,
     fresh_steps: Map<u64, FreshStep>,
     entry_looks: Set<u64>,
     pub(crate) fresh_branches: Set<Name>,
@@ -398,7 +399,7 @@ pub struct Domain {
     pub(crate) stall_words: Map<u64, crate::stall::Report>,
     pub(crate) read_sessions: Map<u64, read_session::Session>,
     // Volatile, bounded by changes (temper/docs/design/domain/forge/adoption-connection.md, 1).
-    change_connections: Option<Box<Map<u64, skein_lib::Wall>>>,
+    change_connections: Option<Box<Map<u64, connection_wait::Wait>>>,
     start_conflicts: Map<u64, skein_forge::api::Commit>,
     // Volatile input for the next change step, never restored (domain/forge/change/gates.md, 1).
     review_requests: Map<u64, skein_forge::api::Commit>,
@@ -443,8 +444,11 @@ pub struct Domain {
     restore_phase: RestorePhase,
     pub(crate) reconciliation: crate::reconcile::Reconciliation,
     pub(crate) restore_started: Option<skein_lib::Wall>,
+    pub(crate) restore_now: Option<skein_lib::Time>,
+    fresh_step_figure: Duration,
     restore_fit: Option<Box<RestoreFit>>,
     outage: Option<Box<outage::State>>,
+    outages: Map<u16, outage::Record>,
     pub(crate) client: skein_forge_client::Domain,
     client_out: Queue<skein_forge_client::Request>,
     // A refused brief read waits for the next client reclamation.
@@ -539,20 +543,12 @@ impl Domain {
             None => crate::Connection::NotConnected,
         }
     }
-    pub(crate) fn change_access_lost(&self, row: &ChangeRow) -> bool {
-        if !self.repositories.contains_key(&row.repository) {
-            return true;
-        }
-        if let crate::Connection::Connected { .. } = self.connection(row.repository.forge) {
-            if connection_wait::contains(self, row.task) {
-                return true;
-            }
-            if let Some(owner) = step_owner(self, row.task) {
-                return outage::exempts_change(self, row.task, owner);
-            }
-            return false;
-        }
-        true
+    fn change_outage(&self, row: &ChangeRow) -> bool {
+        outage::since(self, row.repository.forge).is_some() || connection_wait::contains(self, row.task)
+    }
+
+    fn change_due_active(&self, task: u64) -> bool {
+        if let Some(row) = self.changes.get(&task) { !self.change_outage(row) } else { true }
     }
 
     pub(crate) fn change_landing_withheld(&self, row: &ChangeRow) -> bool {
@@ -1056,7 +1052,7 @@ impl Domain {
     /// A call ended without an entry; offer its room to the line's first waiter.
     pub fn unreserve_call(&mut self, env: &Env<Limits>, owner: Token, task: u64, out: &mut Queue<Request>) {
         self.take_call_room(owner, task);
-        crate::room::ask(self, env, out);
+        crate::room::finish_step(self, env, out);
     }
 
     /// The highest candidate still held by a change gathering or waiting for fresh facts.
@@ -1149,6 +1145,7 @@ impl Domain {
         }
         Ok(Domain {
             outage: None,
+            outages: Map::with_capacity(l.forges),
             machine: None,
             retire_pending: false,
             releasing: release::State::new(l),
@@ -1319,6 +1316,8 @@ impl Domain {
             restore_phase: RestorePhase::Cold,
             reconciliation: crate::reconcile::Reconciliation::new(l),
             restore_started: None,
+            restore_now: None,
+            fresh_step_figure: l.waits.step,
             restore_fit: None,
             client: skein_forge_client::Domain::configured(
                 &l.client,
@@ -1483,6 +1482,7 @@ impl Domain {
         }
         let mut next = read_session::deadline(self);
         for at in &[
+            fresh_change::deadline(self),
             crate::history::sweep::deadline(self),
             crate::findings::judging::deadline(self),
             self.room.deadline,
@@ -1504,7 +1504,15 @@ impl Domain {
                 });
             }
         }
-        for deadlines in [&self.change_due, &self.landing.due, &self.tier_ops.due] {
+        for (task, deadline) in &self.change_due {
+            if self.change_due_active(*task) {
+                next = Some(match next {
+                    Some(previous) => previous.min(*deadline),
+                    None => *deadline,
+                });
+            }
+        }
+        for deadlines in [&self.landing.due, &self.tier_ops.due] {
             for (_, deadline) in deadlines {
                 next = Some(match next {
                     Some(previous) => previous.min(*deadline),
@@ -2247,7 +2255,6 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::Connection { forge, state } => {
             let was_connected = !connection_wait::disconnected(&d.connection(forge));
-            let connected = !connection_wait::disconnected(&state);
             if d.forge_ended(forge) {
                 return;
             }
@@ -2297,11 +2304,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 | crate::Connection::Connected { .. }
                 | crate::Connection::Stopped { .. } => None,
             };
+            outage::connection(d, env, forge, &state, was_connected, out);
             d.connections.insert(forge, (state, failed)).expect("configured forge connections");
-            if was_connected != connected {
-                read_session::connection(d, env, forge, connected, out);
-                crate::landing::read_connection(d, env, forge, connected);
-            }
             match d.connection(forge) {
                 crate::Connection::Connected { .. } => connection_wait::connected(d, env, forge, out),
                 crate::Connection::NotConnected
@@ -2880,7 +2884,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         d.retire_pending = false;
         retire_ended(d, env, out);
     }
-    crate::room::ask(d, env, out);
+    crate::room::finish_step(d, env, out);
 }
 
 /// Drive one child call after prior saves have committed.
@@ -2912,10 +2916,10 @@ fn drive(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::follows::resume(d, env, out);
     crate::playground::expire(d, env.now, out);
     brief::expire(d, env.now, out);
-    crate::room::ask(d, env, out);
+    crate::room::finish_step(d, env, out);
     let before = out.len();
     if handoff_one(d, env, out) || env.now.as_nanos() == u64::MAX {
-        crate::room::ask(d, env, out);
+        crate::room::finish_step(d, env, out);
     }
     if out.len() != before {
         // An admission refusal already spent this step's child output burst.
@@ -2932,7 +2936,7 @@ fn drive(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let child_env = child_env(env);
     skein_forge_client::resume(&mut d.client, &child_env, &mut d.client_out);
     drain(d, env, out);
-    crate::room::ask(d, env, out);
+    crate::room::finish_step(d, env, out);
     if out.room() > 0
         && let Some((task, wake)) = d.procedure_wakes.iter().next()
     {
@@ -3007,9 +3011,10 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
             d.projection_waits.insert(*goal).expect("one wait per issue");
         }
     }
+    fresh_change::fire(d, env, out);
     let mut changes = List::with_capacity(env.limits.changes);
     for (task, when) in &d.change_due {
-        if *when <= env.wall && changes.room() > 0 {
+        if *when <= env.wall && changes.room() > 0 && d.change_due_active(*task) {
             changes.push(*task).expect("bounded ready change");
         }
     }
@@ -3033,9 +3038,9 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let child_env = child_env(env);
     skein_forge_client::fire(&mut d.client, &child_env, &mut d.client_out);
     drain(d, env, out);
-    crate::room::ask(d, env, out);
+    crate::room::finish_step(d, env, out);
     if crate::room::fire(d, env, out) {
-        crate::room::ask(d, env, out);
+        crate::room::finish_step(d, env, out);
     }
 }
 
@@ -3058,7 +3063,7 @@ pub(crate) fn child(d: &mut Domain, env: &Env<Limits>, event: skein_forge_client
     if let skein_forge_client::Event::Fence { resource } = &event {
         writes::kept::fence(d, env, resource);
     }
-    outage::track(d, env, &event);
+    outage::track(d, env, &event, out);
     client_step(d, env, event, out);
     outage::refresh(d, env, out);
 }
@@ -3170,6 +3175,12 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                     continue;
                 };
                 kept.check_owner(entry, task);
+                if let skein_forge_client::Outcome::Failed(
+                    skein_forge::api::Error::Unavailable | skein_forge::api::Error::Timeout,
+                ) = outcome
+                {
+                    outage::away(d, env, kept.entry.repository.forge);
+                }
                 let looked = outcome != skein_forge_client::Outcome::Queued && d.entry_looks.remove(&entry);
                 // The landing owns merge readback and round cleanup; neither creates a root effect hold.
                 let mut landing_merge = false;
@@ -3292,8 +3303,7 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                 if let Some(read) = d.lost.get_mut(&owner) {
                     read.last_answer = result.as_ref().err().copied();
                 }
-                if outage::read_ended(d, env, owner, &result, out) {
-                    crate::landing::read_unavailable(d, owner);
+                if outage::read_ended(d, env, owner, &result) {
                     if let Err(error) = result {
                         crate::closer::selection_unavailable(d, owner, error);
                     }
@@ -5582,9 +5592,13 @@ fn step_verified(
         d.fresh_steps
             .insert(task, FreshStep::Verified { merge, heard: Box::new(heard) })
             .expect("one parked step per change");
+        crate::waits::changed(d, task);
         return;
     }
     let mut row = d.changes.get(&task).expect("known landed change").clone();
+    if !heard.cancelled && park_change_for_outage(d, env, &row, out) {
+        return;
+    }
     let pending = PendingStep {
         task,
         entry: 0,
@@ -5715,6 +5729,10 @@ fn step_read(
         }
         return;
     }
+    if result == Err(skein_forge::api::Error::NotConnected) {
+        connection_wait::wait(d, env, pending.task, out);
+        return;
+    }
     if (pending.stage == StepStage::TemperDir
         || (pending.stage == StepStage::TemperProbe && !pending.temper_dir.probing_goal()))
         && result == Err(skein_forge::api::Error::Busy)
@@ -5774,10 +5792,6 @@ fn step_read(
     if pending.stage != StepStage::Paths && result == Err(skein_forge::api::Error::Busy) {
         pending.retry_at = Some(env.now.saturating_add(Duration::from_secs(1)));
         d.steps.insert(owner, pending).expect("capacity retry keeps the gather");
-        return;
-    }
-    if result == Err(skein_forge::api::Error::NotConnected) {
-        connection_wait::wait(d, env, pending.task, out);
         return;
     }
     if let StepStage::PreparedSource
@@ -6621,6 +6635,82 @@ fn finish_step(d: &mut Domain, env: &Env<Limits>, pending: PendingStep, out: &mu
     }
 }
 
+/// A retry can reach policy without an answered forge read. Do not judge
+/// a bounded wait on those facts while its forge is down.
+fn park_change_for_outage(d: &Domain, env: &Env<Limits>, row: &ChangeRow, out: &mut Queue<Request>) -> bool {
+    if !d.change_outage(row) || crate::waits::timed_change(d, env, row).is_none() {
+        return false;
+    }
+    emit(
+        out,
+        Request::ChangeDecision {
+            task: row.task,
+            decision: change::Decision::Wait { until: None },
+            entry: None,
+            evidence: None,
+            close_at: None,
+            close_refusal: None,
+        },
+    );
+    true
+}
+
+fn resume_changes_after_outage(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    forge: u16,
+    start: skein_lib::Wall,
+    out: &mut Queue<Request>,
+) {
+    let mut tasks = List::with_capacity(env.limits.changes);
+    for (task, row) in &d.changes {
+        if row.repository.forge == forge {
+            tasks.push(*task).expect("bounded changes");
+        }
+    }
+    for task in tasks.into_boxed() {
+        connection_wait::recorded(d, task);
+        resume_change_after_outage(d, env, task, start, out);
+    }
+}
+
+fn resume_change_after_outage(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    start: skein_lib::Wall,
+    out: &mut Queue<Request>,
+) {
+    let Some(row) = d.changes.get(&task) else { return };
+    let timed = crate::waits::timed_change(d, env, row);
+    let prior = row.change.since;
+    let prior_behind = row.behind_wait;
+    let elapsed = outage::gap(prior, start, env.wall);
+    if timed.is_some() && elapsed > Duration::ZERO {
+        let moved = crate::waits::step_bound(prior, elapsed);
+        let row = d.changes.get_mut(&task).expect("known change");
+        row.change.since = moved;
+        // The outage moves the origin of the same wait; it does not start a new one.
+        if let Some(clock) = &mut row.change.clock
+            && clock.since == prior
+        {
+            clock.since = moved;
+        }
+        if let change::State::Landed { since, .. } = &mut row.change.state {
+            *since = crate::waits::step_bound(*since, outage::gap(*since, start, env.wall));
+        }
+        crate::waits::move_stall(d, task, prior, moved);
+        if let Some(until) = d.change_due.get_mut(&task) {
+            *until = crate::waits::step_bound(*until, elapsed);
+        }
+    }
+    read_session::ride_outage(d, task, start, env.wall);
+    let row = d.changes.get(&task).expect("known change");
+    if row.change.since != prior || row.behind_wait != prior_behind {
+        save_change_parts(d, out, row.clone());
+    }
+}
+
 fn waits_for_dependencies(row: &ChangeRow, pending: &PendingStep) -> bool {
     if let change::State::Producing { .. } = row.change.state { !pending.pending.is_empty() } else { false }
 }
@@ -6701,17 +6791,36 @@ fn hold_read_session(
     pending: Option<&PendingStep>,
     out: &mut Queue<Request>,
 ) {
-    if wait_fresh(d, task, &[]) {
+    let Some(row) = d.changes.get(&task) else { return };
+    if wait_fresh(d, task, &[row.repository]) {
         return;
     }
+    hold_change_wait(d, env, task, pending, None, out);
+}
+
+fn hold_change_wait(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    pending: Option<&PendingStep>,
+    words: Option<Box<[u8]>>,
+    out: &mut Queue<Request>,
+) {
     let Some(mut row) = d.changes.get(&task).cloned() else { return };
+    if d.change_outage(&row) {
+        return;
+    }
     d.merge_withheld.remove(&task);
     let before = crate::panel::ready(&row);
     let prior = row.change.clone();
     let owned = row.change.owns_turn;
     row.change.owns_turn = false;
     let was = if let change::State::Held { was, .. } = row.change.state { was } else { Box::new(row.change.state) };
-    row.change.state = change::State::Held { was, hold: change::Hold::new(change::Cause::Stalled, env.wall) };
+    let mut hold = change::Hold::new(change::Cause::Stalled, env.wall);
+    if let Some(words) = words {
+        hold.words = words;
+    }
+    row.change.state = change::State::Held { was, hold };
     row.change.released = None;
     let evidence = match pending {
         Some(pending) => step_evidence(d, &row, pending, prior),
@@ -6934,11 +7043,15 @@ fn change_standing(d: &Domain, env: &Env<Limits>, row: &ChangeRow, pending: &Pen
 #[expect(clippy::too_many_lines, reason = "one coherent snapshot records a green repair ending before stepping onward")]
 fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out: &mut Queue<Request>) {
     if !repository_reads::change_fresh(d, pending.task) {
+        crate::waits::changed(d, pending.task);
         d.fresh_steps.insert(pending.task, FreshStep::Gather(Box::new(pending))).expect("one parked step per change");
         return;
     }
     pending.progress = List::uncapped();
     let Some(mut row) = titled_change(d, env, &pending, out) else { return };
+    if !pending.heard.cancelled && park_change_for_outage(d, env, &row, out) {
+        return;
+    }
     if row.source.is_some()
         && let Some(pull) = &pending.pull
         && pull.merged.is_some()
@@ -7823,6 +7936,7 @@ fn change_facts(
             Some(gather) => Some(gather.reading()),
             None => None,
         },
+        execution_outage: outage::execution_gap(d, row.repository.forge, row.change.clock, env.wall),
         base_ci: change::Ci {
             head: base_tip,
             status: if !has_ci || !requires.ci || row.base_repair { change::Status::Passed } else { pending.base_ci },
@@ -11267,6 +11381,7 @@ fn clear_merge_reviews(
 #[expect(clippy::too_many_lines, reason = "one exhaustive durable row restoration dispatcher")]
 pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
     let started = d.restore_started.expect("restore_begin precedes every restored row");
+    d.restore_now.get_or_insert(env.now);
     if d.restore_fit.is_some() {
         return;
     }
@@ -11839,7 +11954,6 @@ fn read_afresh_complete(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Reque
         d.restart_fresh = None;
         writes::readback::restart(d, out);
         emit(out, Request::Up(jig::Up::Lifecycle(jig::lifecycle::Up::Done { stage: RestartStage::ReadAfresh })));
-        read_session::fresh(d, env);
         crate::temper_revision::restart(d, env);
     }
     if d.restart_reads_started {
@@ -11951,6 +12065,9 @@ pub(crate) fn wait_fresh(d: &mut Domain, task: u64, repositories: &[skein_forge:
         return false;
     }
     d.fresh_waits.insert(task, waiting.into_boxed()).expect("one restart waiter per procedure");
+    if d.changes.contains_key(&task) {
+        crate::waits::changed(d, task);
+    }
     true
 }
 

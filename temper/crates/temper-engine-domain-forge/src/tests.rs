@@ -47,6 +47,7 @@ mod link;
 mod make;
 mod making;
 mod milestones;
+mod outage_record;
 mod outbox_room;
 mod panel;
 mod playground;

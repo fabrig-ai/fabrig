@@ -1,5 +1,5 @@
 //! One first-come-first-served outbox line (domain/forge/room.md, 2–4).
-use crate::domain::writes;
+use crate::domain::{outage, writes};
 use crate::{Domain, Limits, Name, Request};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::waits::{AtBound, Reported, ReportedBound, Thing, Unbounded, WaitKind, WaitObject};
@@ -107,13 +107,19 @@ pub(crate) fn holders(d: &Domain) -> Holders {
 }
 
 impl Holders {
-    fn bound(&self, since: Wall, figure: Duration) -> Option<ReportedBound> {
+    fn bound(&self, d: &Domain, waiter: Waiter, since: Wall, figure: Duration) -> Option<ReportedBound> {
         if let Some(task) = self.behind {
             return Some(ReportedBound::None(Unbounded::Behind(task)));
         }
         let origin = since.max(self.latest_end?);
-        let at = Wall::from_nanos(origin.as_nanos().saturating_add(figure.as_nanos()));
-        Some(ReportedBound::At { at, then: AtBound::Hold })
+        let at = match waiter_forge(d, waiter) {
+            Some(forge) => outage::wall_bound(d, forge, origin, figure),
+            None => Some(crate::waits::step_bound(origin, figure)),
+        };
+        Some(match at {
+            Some(at) => ReportedBound::At { at, then: AtBound::Hold },
+            None => ReportedBound::None(Unbounded::Outage),
+        })
     }
 
     fn oldest_words(&self) -> Option<(u64, Box<[u8]>)> {
@@ -364,6 +370,34 @@ fn waiting_holders(d: &Domain, waiter: Waiter, since: Wall) -> Holders {
     }
 }
 
+fn waiter_forge(d: &Domain, waiter: Waiter) -> Option<u16> {
+    if let Some(name) = d.room.write_blocks.get(&waiter) {
+        return Some(name.forge);
+    }
+    match waiter {
+        Waiter::Change(task) => Some(d.changes.get(&task)?.repository.forge),
+        Waiter::Landing(task) => {
+            let row = d.landing.rows.get(&task)?;
+            let member = row.landing.members.get(usize::from(crate::landing::round_effect_top(row)))?;
+            Some(member.repository.forge)
+        }
+        Waiter::Making(owner) => Some(d.makings.get(&owner)?.name.forge),
+        Waiter::Release(task) => {
+            if d.releases.get(&task)?.close_pull.is_some() {
+                return Some(d.changes.get(&task)?.repository.forge);
+            }
+            // Branch cleanup reaches the line only after it drops any holds
+            // that precede the branch it wants to delete.
+            for (name, hold) in &d.holds {
+                if hold.task == task && !d.forge_ended(name.forge) {
+                    return Some(name.forge);
+                }
+            }
+            None
+        }
+    }
+}
+
 fn blocked_since(d: &Domain, limits: &Limits, waiter: Waiter) -> Option<Wall> {
     if asked(d, waiter) || (free(d, limits) != 0 && write_block(d, waiter).is_none()) {
         return None;
@@ -377,7 +411,7 @@ fn blocked_since(d: &Domain, limits: &Limits, waiter: Waiter) -> Option<Wall> {
 /// The room wait's bound, shared by wait reports, holds and inspection.
 pub(crate) fn bound(d: &Domain, limits: &Limits, waiter: Waiter) -> Option<ReportedBound> {
     let since = blocked_since(d, limits, waiter)?;
-    waiting_holders(d, waiter, since).bound(since, limits.waits.room)
+    waiting_holders(d, waiter, since).bound(d, waiter, since, limits.waits.room)
 }
 
 /// Recheck the deadline on the landing's admitted step, after any freeing of room.
@@ -385,7 +419,7 @@ pub(crate) fn expired_landing(d: &Domain, env: &Env<Limits>, task: u64) -> Optio
     let waiter = Waiter::Landing(task);
     let since = blocked_since(d, &env.limits, waiter)?;
     let holders = waiting_holders(d, waiter, since);
-    if let Some(ReportedBound::At { at, .. }) = holders.bound(since, env.limits.waits.room)
+    if let Some(ReportedBound::At { at, .. }) = holders.bound(d, waiter, since, env.limits.waits.room)
         && at <= env.wall
     {
         if let Some(name) = write_block(d, waiter) {
@@ -408,7 +442,7 @@ pub(crate) fn waited(d: &Domain, limits: &Limits, task: u64, step: u32) -> Optio
     }
     let (waiter, since) = since?;
     let holders = waiting_holders(d, waiter, since);
-    let bound = holders.bound(since, limits.waits.room)?;
+    let bound = holders.bound(d, waiter, since, limits.waits.room)?;
     let mut things = List::with_capacity(u32::try_from(NAMED_ENTRIES).expect("wait object bound"));
     for entry in holders.entries.into_iter().flatten() {
         things.push(entry).expect("at most four entries");
@@ -492,7 +526,10 @@ pub(crate) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
     } {
         return false;
     }
-    let (_, waiter) = next(d, &env.limits).expect("armed room wait");
+    let Some((at, waiter)) = next(d, &env.limits) else { return false };
+    if at > env.wall {
+        return false;
+    }
     if let Waiter::Landing(task) = waiter {
         // The core must make a step due before a landing can commit its hold.
         d.room.passed.insert(waiter).expect("one expiry per waiter");
@@ -799,7 +836,6 @@ pub(crate) fn ask(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         crate::domain::full::update(d, env, out);
     }
     if !d.room.ready || d.stopping {
-        crate::waits::flush(d, env, out);
         return;
     }
     let mut admitted = false;
@@ -826,5 +862,12 @@ pub(crate) fn ask(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     if admitted || saturated {
         crate::domain::full::update(d, env, out);
     }
-    crate::waits::flush(d, env, out);
+}
+
+/// Settle admission first, then publish waits from the resulting step state.
+pub(crate) fn finish_step(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    ask(d, env, out);
+    if d.room.ready {
+        crate::waits::flush(d, env, out);
+    }
 }

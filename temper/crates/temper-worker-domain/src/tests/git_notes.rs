@@ -37,6 +37,7 @@ fn prepare_done(op: &Op) -> Done {
         | Op::Message { .. }
         | Op::Brings { .. }
         | Op::DiffPaths { .. }
+        | Op::Contents { .. }
         | Op::Merge { .. }
         | Op::ProjectHead { .. }
         | Op::Replay { .. }
@@ -128,6 +129,8 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             | Request::Process(_)
             | Request::Encode { .. }
             | Request::Fact { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::CancelIo { .. } => panic!("unexpected prepare request: {request:?}"),
         }
     }
@@ -206,7 +209,7 @@ fn a_prepared_hold_notes_counts_fetch_and_check_out_before_forwarding_io() {
         (Op::Pack { at: at.clone(), store: Some(Token::new(0)) }, None),
         (Op::Pack { at: at.clone(), store: None }, None),
         (Op::Point { at: at.clone(), into: Into::Landing, commit: COMMIT }, None),
-        (Op::Merge { at: at.clone(), theirs: COMMIT, identity: 0, account: None }, None),
+        (Op::Merge { at: at.clone(), theirs: COMMIT, trees: None, identity: 0, account: None }, None),
         (
             Op::Push {
                 rewind: false,

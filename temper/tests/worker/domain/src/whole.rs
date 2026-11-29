@@ -305,6 +305,8 @@ impl World {
             Request::EncodeGuides { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::Job { .. }
             | Request::CancelRelay { .. } => {
                 panic!("unscripted request")

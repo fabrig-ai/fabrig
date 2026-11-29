@@ -109,6 +109,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
                 host_step(domain, env, host::Event::Agent(host::FromAgent::Activity { owner, activity }));
             }
         }
+        Event::PreMerge { hold, answer } => checkout_step(domain, env, checkout::Event::PreMerge { hold, answer }),
         Event::Done { owner, done } => {
             if let Some(job) = jobs::finish::git_owner(domain, owner) {
                 jobs::finish::git_done(domain, env, job, done, out);
@@ -431,6 +432,7 @@ fn note_git(domain: &Domain, hold: Token, op: &checkout::git::Op, out: &mut Queu
         | Op::Message { .. }
         | Op::Brings { .. }
         | Op::DiffPaths { .. }
+        | Op::Contents { .. }
         | Op::Tracked { .. }
         | Op::Merge { .. }
         | Op::ProjectHead { .. }
@@ -474,6 +476,8 @@ fn from_checkout(domain: &mut Domain, env: &Env<Limits>, request: checkout::Requ
             note_git(domain, owner, &op, out);
             out.push(Request::Io { owner, op, deadline });
         }
+        checkout::Request::PreMerge { client, hold, op } => jobs::pre_merge(domain, client, hold, op, out),
+        checkout::Request::PreMergeNote { client, note } => jobs::pre_merge_note(domain, client, note, out),
         checkout::Request::Cancel { owner } => out.push(Request::CancelIo { owner }),
     }
 }

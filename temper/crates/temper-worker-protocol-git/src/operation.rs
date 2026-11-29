@@ -3,10 +3,12 @@
 use crate::{
     Identity, Limits, Outputs, Settings, Version,
     capped::Capped,
+    contents::{self, Step as Contents},
     invocation::{self, Command},
     output,
     ring::ByteRing,
     sequence::{self, Next},
+    tree_merge::Step as Tree,
 };
 use alloc::boxed::Box;
 use skein_io::{self as io, kernel};
@@ -59,6 +61,7 @@ struct Child {
     closing: bool,
     stdout: Capped,
     tree_paths: Option<Box<crate::tree_paths::Stream>>,
+    missing: Option<Box<contents::Listing>>,
     stderr: ByteRing,
     dropped: u64,
     message: Box<[u8]>,
@@ -141,9 +144,22 @@ impl Operation {
         };
         let kind = self.environment_kind(kind);
         let mut credentials = true;
-        if let Command::UpdateRef { .. } | Command::UpdateCounts { .. } | Command::DeleteCounts = self.command {
+        if let Command::UpdateRef { .. }
+        | Command::UpdateCounts { .. }
+        | Command::DeleteCounts
+        | Command::Contents(Contents::Bases { .. } | Contents::Missing { .. })
+        | Command::TreeMerge(
+            Tree::Head | Tree::Types { .. } | Tree::Import { .. } | Tree::Connected { .. } | Tree::Restore { .. },
+        ) = self.command
+        {
             credentials = false;
         }
+        let run_objects = if let Command::TreeMerge(Tree::Types { .. } | Tree::Import { .. }) = self.command {
+            let Some(git::Op::Merge { at, .. }) = &self.op else { unreachable!("supplied tree merge") };
+            Some(at)
+        } else {
+            None
+        };
         let mut pipes = skein_lib::List::with_capacity(3);
         if self.has_input() {
             pipes.push(kernel::Pipe { child: 0, way: kernel::Way::In, parent: None }).expect("three pipes");
@@ -166,7 +182,7 @@ impl Operation {
                         Some(op) => invocation::arguments_for(op, &self.command),
                         None => invocation::arguments(&self.command),
                     },
-                    env: self.spawn_environment(settings, kind, credentials),
+                    env: self.spawn_environment(settings, kind, credentials, run_objects),
                     root: settings.root,
                     dir: directory,
                     pipes: pipes.into_boxed(),
@@ -174,13 +190,20 @@ impl Operation {
             },
         );
     }
-    fn spawn_environment(&self, settings: &Settings, kind: Option<git::Kind>, credentials: bool) -> Box<[Box<[u8]>]> {
+    fn spawn_environment(
+        &self,
+        settings: &Settings,
+        kind: Option<git::Kind>,
+        credentials: bool,
+        run_objects: Option<&git::Place>,
+    ) -> Box<[Box<[u8]>]> {
         let env = invocation::environment_for(
             &settings.home,
             kind,
             self.identity.as_ref(),
             credentials,
             self.scan_index.as_deref(),
+            run_objects,
         );
         if let Some(git::Op::Tracked { at, .. }) = &self.op
             && let Command::Tracked { staged: None, .. } = self.command
@@ -240,6 +263,7 @@ impl Operation {
         }
         match self.command {
             Command::SnapshotFetch { .. } => Some(git::Kind::Fetch),
+            Command::TreeMerge(Tree::Commit { .. }) => Some(git::Kind::Commit),
             Command::Clean | Command::Project(_) | Command::Copy(crate::copies::Command::Clean) => None,
             Command::Unmerged if kind == Some(git::Kind::Merge) => None,
             Command::Reds(_)
@@ -265,6 +289,16 @@ impl Operation {
             | Command::Copy(..)
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
+            | Command::TreeMerge(
+                Tree::Head
+                | Tree::Types { .. }
+                | Tree::Import { .. }
+                | Tree::Connected { .. }
+                | Tree::Checkout { .. }
+                | Tree::Merge { .. }
+                | Tree::Restore { .. },
+            )
+            | Command::Contents(_)
             | Command::Unmerged
             | Command::UpdateIndex { .. }
             | Command::Add
@@ -285,7 +319,9 @@ impl Operation {
         match self.command {
             Command::CommitTree { .. }
             | Command::UpdateIndex { .. }
-            | Command::Project(crate::projection::Step::Make { .. }) => true,
+            | Command::Project(crate::projection::Step::Make { .. })
+            | Command::Contents(Contents::Fetch { .. })
+            | Command::TreeMerge(Tree::Types { .. } | Tree::Import { .. } | Tree::Restore { .. }) => true,
             Command::Project(
                 crate::projection::Step::Base { .. }
                 | crate::projection::Step::Source { .. }
@@ -327,6 +363,10 @@ impl Operation {
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
             | Command::BringsList { .. }
+            | Command::TreeMerge(
+                Tree::Head | Tree::Connected { .. } | Tree::Commit { .. } | Tree::Checkout { .. } | Tree::Merge { .. },
+            )
+            | Command::Contents(Contents::Bases { .. } | Contents::Missing { .. })
             | Command::IsAncestor { .. }
             | Command::Push { .. } => false,
         }
@@ -335,6 +375,19 @@ impl Operation {
         match &self.command {
             Command::UpdateIndex { paths } => paths.clone(),
             Command::Project(crate::projection::Step::Make { entries }) => entries.clone(),
+            Command::Contents(Contents::Fetch { input, .. }) => input.clone(),
+            Command::TreeMerge(Tree::Types { trees, real } | Tree::Import { trees, real }) => invocation::joined(&[
+                &invocation::hex_at(trees.base, real.format),
+                b"\n",
+                &invocation::hex_at(trees.head, real.format),
+                b"\n",
+                &invocation::hex_at(trees.theirs, real.format),
+                b"\n",
+            ]),
+            Command::TreeMerge(Tree::Restore { real, .. }) => {
+                let id = invocation::hex_at(real.commit, real.format);
+                invocation::joined(&[b"option no-deref\nupdate HEAD ", &id, b"\nupdate ORIG_HEAD ", &id, b"\n"])
+            }
             Command::Reds(_)
             | Command::SnapshotHead
             | Command::SnapshotMerge { .. }
@@ -372,6 +425,10 @@ impl Operation {
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
             | Command::BringsList { .. }
+            | Command::TreeMerge(
+                Tree::Head | Tree::Connected { .. } | Tree::Commit { .. } | Tree::Checkout { .. } | Tree::Merge { .. },
+            )
+            | Command::Contents(Contents::Bases { .. } | Contents::Missing { .. })
             | Command::IsAncestor { .. }
             | Command::Push { .. } => match &self.op {
                 Some(git::Op::Commit { title, body, .. }) if self.has_input() => invocation::message(title, body),
@@ -398,6 +455,7 @@ impl Operation {
                     | git::Op::Message { .. }
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
+                    | git::Op::Contents { .. }
                     | git::Op::Merge { .. }
                     | git::Op::Commit { .. }
                     | git::Op::Push { .. }
@@ -444,7 +502,8 @@ impl Operation {
                 | Next::RemakeView { .. }
                 | Next::InitView { .. }
                 | Next::Alternates { .. }
-                | Next::Scan { .. } => {}
+                | Next::Scan { .. }
+                | Next::WriteMergeHead { .. } => {}
             }
         }
         if self.stop.is_none() {
@@ -468,6 +527,12 @@ impl Operation {
         let tail = child.stderr.tail();
         if let Some(fault) = self.stop {
             return sequence::failed(fault, &tail, child.stderr.dropped());
+        }
+        if let Command::Contents(Contents::Missing { roots, .. }) = &self.command
+            && child.exited == Some(kernel::Exit::Code(0))
+        {
+            let listing = child.missing.as_ref().expect("missing objects consume stdout as a stream");
+            return listing.finish(roots, &tail, child.stderr.dropped());
         }
         let stdout = child.stdout.as_bytes();
         if let Some(paths) = &child.tree_paths
@@ -500,6 +565,7 @@ impl Operation {
                         | git::Op::Counts { .. }
                         | git::Op::Create { .. }
                         | git::Op::CheckOut { .. }
+                        | git::Op::Contents { .. }
                         | git::Op::FinishHook { .. }
                         | git::Op::DiffPaths { .. }
                         | git::Op::Tracked { .. }
@@ -526,7 +592,10 @@ impl Operation {
                 // The raw message need not end with a newline.
                 false
             }
-            Command::Merge { .. } | Command::MergeHistory { .. } => false,
+            Command::Merge { .. }
+            | Command::MergeHistory { .. }
+            | Command::TreeMerge(Tree::Merge { .. })
+            | Command::Contents(Contents::Missing { .. } | Contents::Fetch { .. }) => false,
             Command::Reds(_)
             | Command::SnapshotHead
             | Command::SnapshotMerge { .. }
@@ -570,6 +639,16 @@ impl Operation {
             | Command::Project(_)
             | Command::MergeBases { .. }
             | Command::BringsList { .. }
+            | Command::TreeMerge(
+                Tree::Head
+                | Tree::Types { .. }
+                | Tree::Import { .. }
+                | Tree::Connected { .. }
+                | Tree::Commit { .. }
+                | Tree::Checkout { .. }
+                | Tree::Restore { .. },
+            )
+            | Command::Contents(Contents::Bases { .. })
             | Command::IsAncestor { .. }
             | Command::Push { .. } => {
                 if child.dropped == 0 {
@@ -640,6 +719,8 @@ impl Operation {
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
             | Command::BringsList { .. }
+            | Command::TreeMerge(_)
+            | Command::Contents(_)
             | Command::IsAncestor { .. }
             | Command::Push { .. } => b'\n',
         }
@@ -692,6 +773,11 @@ impl Operation {
                     tree_paths: match &self.op {
                         Some(op) => crate::tree_paths::Stream::for_command(&self.command, op, checkout.path_bytes),
                         None => None,
+                    },
+                    missing: if let Command::Contents(Contents::Missing { previous, .. }) = self.command {
+                        Some(Box::new(contents::Listing::new(previous)))
+                    } else {
+                        None
                     },
                     stderr: ByteRing::new(capture.stderr),
                     dropped: 0,
@@ -768,6 +854,8 @@ impl Operation {
                             if i == 1 {
                                 if let Some(paths) = &mut child.tree_paths {
                                     paths.feed(&bytes);
+                                } else if let Some(listing) = &mut child.missing {
+                                    listing.feed(&bytes);
                                 } else {
                                     let kept = if child.dropped == 0 {
                                         bytes.len().min(skein_lib::usize_of(child.stdout.room()))

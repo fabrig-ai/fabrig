@@ -109,6 +109,7 @@ pub(in crate::codec) fn wire_wait_bound(value: c::waits::Bound) -> w::WaitBound 
                 c::Unbounded::Standing => w::Unbounded::Standing,
                 c::Unbounded::Behind(task) => w::Unbounded::Behind(w::UnboundedBehind { task }),
                 c::Unbounded::OperatorHold => w::Unbounded::OperatorHold,
+                c::Unbounded::Outage => w::Unbounded::Outage,
             },
         }),
     }

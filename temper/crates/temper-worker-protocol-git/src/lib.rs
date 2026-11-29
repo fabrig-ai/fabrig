@@ -7,6 +7,7 @@ extern crate alloc;
 mod boundary;
 pub mod capped;
 mod component;
+pub mod contents;
 mod copies;
 mod files;
 pub mod invocation;
@@ -23,6 +24,7 @@ mod store_lock;
 pub mod testing;
 #[cfg(test)]
 mod tests;
+pub mod tree_merge;
 mod tree_paths;
 
 pub use boundary::{Event, Identity, Outputs, Request, Settings, Unusable, Version};

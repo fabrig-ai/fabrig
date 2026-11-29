@@ -11,7 +11,7 @@ mod reds;
 mod results;
 mod sweep;
 mod view;
-use objects::{Alternates, Look, Make, Store};
+use objects::{Look, Make, Store, WriteFile};
 pub(crate) use sweep::SetAside;
 use sweep::Sweep;
 
@@ -68,7 +68,7 @@ pub(crate) enum Phase {
     Make(Make),
     Look(Look),
     Store(Store),
-    Alternates(Alternates),
+    WriteFile(WriteFile),
     View(view::View),
     Scan(Scan),
     Index(index::File),
@@ -177,7 +177,21 @@ impl Task {
         Task {
             word: Some(b"alternates"),
             pending: Token::new(0),
-            phase: Phase::Alternates(Alternates::new(at, store, remote, format)),
+            phase: Phase::WriteFile(WriteFile::alternates(at, store, remote, format)),
+        }
+    }
+    pub fn merge_head(at: &git::Place, merging: git::Commit, format: invocation::Format, conflict: bool) -> Task {
+        let path = invocation::joined(&[&invocation::git_dir(at), b"/MERGE_HEAD"]);
+        let bytes = invocation::joined(&[&invocation::hex_at(merging, format), b"\n"]);
+        let next = if conflict {
+            Next::Run(invocation::Command::MergeHistory { theirs: merging })
+        } else {
+            Next::End(git::Done::Merged)
+        };
+        Task {
+            word: Some(b"merge-head"),
+            pending: Token::new(0),
+            phase: Phase::WriteFile(WriteFile::replace(path, bytes, next)),
         }
     }
     pub fn view(
@@ -237,7 +251,7 @@ impl Task {
             | Phase::Make(_)
             | Phase::Look(_)
             | Phase::Store(_)
-            | Phase::Alternates(_)
+            | Phase::WriteFile(_)
             | Phase::View(_)
             | Phase::Scan(_)
             | Phase::Index(_)
@@ -257,7 +271,7 @@ impl Task {
             Phase::Make(make) => make.first(dirs),
             Phase::Look(look) => look.first(settings),
             Phase::Store(store) => store.first(dirs),
-            Phase::Alternates(alternates) => alternates.first(settings),
+            Phase::WriteFile(file) => file.first(settings),
             Phase::View(view) => view.first(dirs, settings, limits),
             Phase::Scan(scan) => scan.next(settings),
             Phase::Index(file) => file.first(settings),
@@ -341,7 +355,7 @@ impl Task {
             Phase::Make(make) => make.complete(complete.result, dirs, settings, stop),
             Phase::Look(look) => look.complete(complete.result, stop),
             Phase::Store(store) => store.complete(complete.result, dirs, stop),
-            Phase::Alternates(alternates) => alternates.complete(complete.result, stop),
+            Phase::WriteFile(file) => file.complete(complete.result, stop),
             Phase::View(view) => view.complete(complete, dirs, settings, limits, stop),
             Phase::Scan(scan) => scan.complete(complete, settings, limits, stop),
             Phase::Index(file) => file.complete(complete, settings, limits, stop),

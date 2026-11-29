@@ -581,6 +581,8 @@ pub struct Facts {
     pub ci: Ci,
     /// Pending CI's execution reading (domain/forge/change/stalls.md, 2).
     pub execution: Option<crate::Reading>,
+    /// Outage time between the clock's last reading and this one.
+    pub execution_outage: Duration,
     pub base_ci: Ci,
     pub base_tip: Commit,
     /// The base branch's tip as the step read it; `base_tip` is a preparation's pin while preparing.

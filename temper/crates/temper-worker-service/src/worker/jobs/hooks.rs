@@ -301,6 +301,7 @@ impl Check {
                         Ok(Done::Count(0)) => match times(bytes.as_slice()) {
                             Ok(value) => Outcome::Hook(match moment(&self.spawn) {
                                 b"merge" => value.merge,
+                                b"pre-merge" => value.pre_merge,
                                 b"close" => value.close,
                                 b"deliver" => value.deliver,
                                 b"finish" => value.finish,

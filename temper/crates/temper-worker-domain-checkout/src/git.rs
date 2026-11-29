@@ -54,6 +54,14 @@ pub struct Place {
     pub git: Option<Box<[u8]>>,
 }
 
+/// Object ids of the trees supplied for a merge (protocol/git-operations.md, 1.6).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Trees {
+    pub head: Commit,
+    pub theirs: Commit,
+    pub base: Commit,
+}
+
 /// An operation, asked of io. Each ends in the terminals its documentation
 /// names, in [`Done::Succeeded`] if it names none, or in [`Done::Failed`].
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -124,8 +132,12 @@ pub enum Op {
     /// The work tree and the run's index are inspected separately. Ends in Paths.
     Tracked { at: Place, commit: Commit },
     /// Merge fetched `theirs` into the checked-out commit, without committing;
-    /// leave conflict markers and merge state on disk. Ends Merged/Conflicted.
-    Merge { at: Place, theirs: Commit, identity: u32, account: Option<u64> },
+    /// leave conflict markers and merge state on disk. With given trees, merge
+    /// those trees and leave the same parents. Ends Merged/Conflicted.
+    Merge { at: Place, theirs: Commit, trees: Option<Trees>, identity: u32, account: Option<u64> },
+    /// Fetch the missing contents of their tree and the merge bases' trees,
+    /// without changing the checkout (protocol/git-operations.md, 1.15).
+    Contents { at: Place, theirs: Commit, identity: u32, account: Option<u64> },
     /// Commit the working tree exactly as it is, on `parent`, with the message `title` and `body`,
     /// authored as `identity`. Ends in `Committed`, or in `Unchanged` if the tree is `parent`'s and
     /// `merging` is None and `always` is false. With a second parent it always records both parents; before doing so io
@@ -396,6 +408,7 @@ pub enum Kind {
     Replay,
     FinishHook,
     Merge,
+    Contents,
     IsAncestor,
     Message,
     Brings,
@@ -424,6 +437,7 @@ impl Op {
             Op::Replay { .. } => Kind::Replay,
             Op::FinishHook { .. } => Kind::FinishHook,
             Op::Merge { .. } => Kind::Merge,
+            Op::Contents { .. } => Kind::Contents,
             Op::IsAncestor { .. } => Kind::IsAncestor,
             Op::Message { .. } => Kind::Message,
             Op::Brings { .. } => Kind::Brings,
@@ -445,7 +459,8 @@ impl Op {
             | Op::PushLeased { .. }
             | Op::CheckOut { .. }
             | Op::Replay { .. }
-            | Op::Merge { .. } => true,
+            | Op::Merge { .. }
+            | Op::Contents { .. } => true,
             Op::Commit { snapshot, .. } => snapshot.is_some(),
             Op::Reds { .. }
             | Op::Reset { .. }

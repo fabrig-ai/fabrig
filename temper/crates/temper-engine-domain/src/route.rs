@@ -374,7 +374,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             domain.start_wall = Some(env.wall);
             domain.start_pending = pending;
             // A setup host may hand the forge a kept record before its store walk.
-            domain.forge.restore_begin(env.wall);
+            domain.forge.restore_begin_at(&environment_forge(env));
             domain.work.push(Work::EngineStore(store::In::Opened { pending }));
             while let Some(Event::Store(crate::StoreInput::Census(_))) = domain.store_answers.iter().next() {
                 let Some(Event::Store(crate::StoreInput::Census(census))) = domain.store_answers.pop() else {
@@ -646,6 +646,14 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 kinds::read(domain, env, decision, reply, sign_in, scope, query);
             }
             Work::Core(event) => {
+                // Connector records can outlive their tasks (including during reconciliation).
+                // Only a live core task can own a wait report.
+                if let core::Event::Waits { task, .. } = &event {
+                    let Some(row) = domain.tasks().task(*task) else { continue };
+                    if let tasks::Phase::Ended(_) = row.phase {
+                        continue;
+                    }
+                }
                 let period = if let core::Event::Period { project, .. } = &event { Some(*project) } else { None };
                 let routed = forge_route::step_core(domain, env, event);
                 route_engine_requests(domain, env, decision, routed);
@@ -908,7 +916,7 @@ fn prepare_wait_catch_up(domain: &mut Domain) {
         }
         if let tasks::Executor::Procedure {
             connector,
-            code: forge_route::CHANGE_CODE | forge_route::LANDING_CODE | forge_route::GOAL_CLOSER_CODE,
+            code: code @ (forge_route::CHANGE_CODE | forge_route::LANDING_CODE | forge_route::GOAL_CLOSER_CODE),
         } = task.executor
             && connector == domain.config.forge_connector
         {
@@ -919,6 +927,9 @@ fn prepare_wait_catch_up(domain: &mut Domain) {
                 | tasks::Phase::Closing(_)
                 | tasks::Phase::Held { .. } => {
                     live.push(task.number).expect("live procedure is among live tasks");
+                    if code == forge_route::GOAL_CLOSER_CODE {
+                        domain.forge.bind_closer_project(task.number, task.project);
+                    }
                 }
             }
         }

@@ -186,6 +186,7 @@ fn no_bound(reason: c::Unbounded, out: &mut Text) {
             task_text(task, out);
         }
         c::Unbounded::OperatorHold => out.put(b"an operator's hold"),
+        c::Unbounded::Outage => out.put(b"behind an outage"),
     }
 }
 fn holder(value: c::EscalationHolder, me: Option<&Me>, out: &mut Text) {
@@ -374,6 +375,7 @@ fn encode_unbounded(value: c::Unbounded, out: &mut Encoder) {
         c::Unbounded::NoDeadline => out.string(b"no_deadline"),
         c::Unbounded::Standing => out.string(b"standing"),
         c::Unbounded::OperatorHold => out.string(b"operator_hold"),
+        c::Unbounded::Outage => out.string(b"outage"),
         c::Unbounded::Behind(task) => {
             out.object_start();
             out.key(b"behind");

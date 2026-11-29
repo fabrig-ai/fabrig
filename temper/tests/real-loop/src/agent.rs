@@ -14,6 +14,7 @@ pub(crate) type Factory = fn(&Spawn, &Inherited) -> Proc;
 /// Keeps the shipped agent's owners alive, but may stop driving it at cancel.
 pub(crate) struct Hosted {
     agent: skein_world::PipeHost<smith_agent_shell::Agent>,
+    pub(crate) adopted: Option<Fd>,
     freeze_on_cancel: bool,
     frozen: bool,
 }
@@ -76,7 +77,12 @@ fn hosted(spawn: &Spawn, inherited: &Inherited, freeze_on_cancel: bool) -> Proc 
     };
     let (errors, capture) = smith_agent_process_world::AgentErrors::pipe(pipe(inherited, 2));
     let agent = start(configuration, inherited, relay, directory, Box::new(errors)).expect("hosted shipped agent");
-    Proc::new(Kind::Agent(Box::new(Hosted { freeze_on_cancel, frozen: false, agent: capture.host(agent) })))
+    Proc::new(Kind::Agent(Box::new(Hosted {
+        freeze_on_cancel,
+        frozen: false,
+        agent: capture.host(agent),
+        adopted: directory,
+    })))
 }
 
 fn pipe(inherited: &Inherited, number: u32) -> Fd {

@@ -91,6 +91,12 @@ pub enum Note {
         ending: crate::WorkerJobEnding,
         why: Box<[u8]>,
     },
+    PreMerge {
+        run: u64,
+        attempt: u64,
+        text: Box<[u8]>,
+        stderr: Box<[u8]>,
+    },
     JobTimeCut {
         run: u64,
         attempt: u64,

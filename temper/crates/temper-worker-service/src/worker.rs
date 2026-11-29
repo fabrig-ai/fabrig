@@ -1050,6 +1050,10 @@ impl Worker {
             root::Request::CancelIo { owner } => {
                 self.git_request(temper_worker_protocol_git::Request::CancelIo { owner });
             }
+            root::Request::PreMerge { job, op } => self.pre_merge_request(job, op),
+            root::Request::PreMergeNote { run, attempt, text, stderr } => {
+                self.pre_merge_note(run, attempt, text, stderr);
+            }
             root::Request::Job { owner, op } => {
                 self.job_request(owner, op);
             }

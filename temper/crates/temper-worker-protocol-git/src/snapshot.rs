@@ -29,6 +29,7 @@ pub(crate) fn enabled(op: &git::Op) -> bool {
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
+        | git::Op::Contents { .. }
         | git::Op::Merge { .. }
         | git::Op::ProjectHead { .. }
         | git::Op::Push { .. }
@@ -44,6 +45,7 @@ fn refused(message: &[u8]) -> Next {
     sequence::failed(git::Fault::Refused, message, 0)
 }
 
+#[expect(clippy::too_many_lines, reason = "the snapshot sequence exhaustively excludes other git commands")]
 pub(crate) fn after(op: &git::Op, command: &Command, code: u8, stdout: &[u8]) -> Option<Next> {
     match command {
         Command::SnapshotHead if code == 0 => {
@@ -128,6 +130,8 @@ pub(crate) fn after(op: &git::Op, command: &Command, code: u8, stdout: &[u8]) ->
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
+        | Command::Contents(_)
+        | Command::TreeMerge(_)
         | Command::Unmerged
         | Command::UpdateIndex { .. }
         | Command::Add
@@ -170,6 +174,7 @@ fn parameters(op: &git::Op) -> (&git::Commit, &Option<git::Commit>, &git::Snapsh
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
+        | git::Op::Contents { .. }
         | git::Op::Merge { .. }
         | git::Op::ProjectHead { .. }
         | git::Op::Push { .. }

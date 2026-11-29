@@ -61,6 +61,7 @@ pub(super) struct World {
     pub(super) forge: Forge,
     pub(super) message_reads: Vec<git::Commit>,
     pub(super) cut_message: bool,
+    pub(super) pre_merge_trees: Option<git::Trees>,
     pub(super) workspace: Option<Token>,
     held_push: Option<(Token, git::Op)>,
     pub(super) report: Report,
@@ -105,6 +106,7 @@ impl World {
             forge,
             message_reads: Vec::new(),
             cut_message: false,
+            pre_merge_trees: None,
             workspace: None,
             held_push: None,
             stops: 0,
@@ -148,6 +150,25 @@ impl World {
         Err("the job story did not settle".into())
     }
 
+    fn pre_merge_answer(
+        &self,
+        op: temper_worker_domain::checkout::PreMerge,
+    ) -> temper_worker_domain::checkout::PreMergeAnswer {
+        use temper_worker_domain::checkout::{PreMerge, PreMergeAnswer, PreMergeNote};
+        match op {
+            PreMerge::Check { at } => {
+                let path = [translate::path(&at).as_slice(), b"/.temper/hooks/pre-merge"].concat();
+                if self.disk.exists(&path) { PreMergeAnswer::Found { seconds: None } } else { PreMergeAnswer::Absent }
+            }
+            PreMerge::Run { .. } => PreMergeAnswer::Ran {
+                trees: Some(self.pre_merge_trees.expect("a fake hook has three staged trees")),
+                note: PreMergeNote::Said { text: b"replayed the split".as_slice().into(), stderr: Box::new([]) },
+            },
+            PreMerge::Stop => panic!("this fake hook runs to completion"),
+        }
+    }
+
+    #[expect(clippy::too_many_lines, reason = "the fake job driver checks each checkout request before answering")]
     fn take(&mut self, request: Request) {
         match request {
             Request::Hello(hello) => self.report.kinds = hello.jobs,
@@ -205,6 +226,7 @@ impl World {
                     | git::Op::PushLeased { .. }
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
+                    | git::Op::Contents { .. }
                     | git::Op::Merge { .. } => {}
                 }
                 let done = translate::perform(&mut self.forge, &mut self.disk, op);
@@ -214,8 +236,13 @@ impl World {
                 };
                 self.owed.push_back(Event::Done { owner, done });
             }
+            Request::PreMerge { job, op } => {
+                let answer = self.pre_merge_answer(op);
+                self.owed.push_back(Event::PreMerge { hold: job.hold, answer });
+            }
             Request::Job { owner, op } => self.operations.push_back((owner, op)),
-            Request::Paused { .. }
+            Request::PreMergeNote { .. }
+            | Request::Paused { .. }
             | Request::Git { .. }
             | Request::AgentSignalled { .. }
             | Request::AgentStopped { .. }

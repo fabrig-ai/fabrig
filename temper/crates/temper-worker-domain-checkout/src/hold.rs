@@ -144,6 +144,7 @@ mod design;
 mod detail;
 mod head;
 mod offer;
+pub(crate) mod pre_merge;
 mod replay;
 
 mod reds;
@@ -267,6 +268,7 @@ struct Holding {
     /// What this prepare fetched, never a previous hold's observations.
     fetched: List<Fetched>,
     candidate: Option<Box<candidate::Stack>>,
+    pre_merge: pre_merge::Mode,
 }
 
 /// The operation's own clock, separate from the prepare and its permit wait.
@@ -464,6 +466,10 @@ enum PrepareStep {
         ours: Commit,
         base: Commit,
     },
+    PreMerge {
+        repository: u32,
+        phase: pre_merge::Phase,
+    },
     /// A producer's merge start asks whether its branch holds the base (domain/worker/checkouts.md).
     CompareBase {
         repository: u32,
@@ -478,6 +484,7 @@ enum PrepareStep {
         repository: u32,
         theirs: Commit,
         head: Option<u32>,
+        trees: Option<crate::git::Trees>,
     },
     CommitHead {
         repository: u32,
@@ -606,7 +613,14 @@ enum Next {
 // ([`conclude`]).
 
 #[expect(clippy::manual_map, reason = "the step subset boxes the optional recovery mark without a closure")]
-pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, client: Token, spec: Spec, out: &mut Queue<Request>) {
+pub(crate) fn prepare(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    client: Token,
+    spec: Spec,
+    pre_merge: bool,
+    out: &mut Queue<Request>,
+) {
     let mark = out.len();
     if !fits(&spec, &env.limits) {
         refuse_prepare(&mut domain.facts, client, Refusal::Invalid, out);
@@ -650,6 +664,7 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, client: Token, spe
         replayed,
         fetched: List::uncapped(),
         candidate,
+        pre_merge: if pre_merge { pre_merge::Mode::Enabled } else { pre_merge::Mode::Disabled },
     };
     let hold = Hold {
         holding,
@@ -948,6 +963,16 @@ fn ask(domain: &mut Domain, env: &Env<Limits>, hold: Token, now: Asked, out: &mu
                 Asked::Nothing => unreachable!("a client asks to abort or to release"),
             }
         }
+        State::Preparing { step: step @ PrepareStep::PreMerge { phase, .. }, asked, timing } if phase.external() => {
+            if asked == Asked::Nothing {
+                out.push(Request::PreMerge {
+                    client: hold.holding.client,
+                    hold: id.token(),
+                    op: crate::PreMerge::Stop,
+                });
+            }
+            State::Preparing { step, asked: outranking(asked, now), timing }
+        }
         State::Preparing {
             step: step @ PrepareStep::Replay { step: replay::Step::Push { .. }, .. },
             asked,
@@ -1056,7 +1081,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
     let previous = if hold.marked { Some(held_tips(&hold.holding)) } else { None };
     let told = ending(&done);
     domain.facts.push(Fact::Ended { client: hold.holding.client, done: told });
-    if !optional(&hold.state) && damages(&done) {
+    if !optional(&hold.state) && !pre_merge::retrying(&hold.state, &done) && damages(&done) {
         domain.cache.spoil(hold.holding.workspace);
     }
     let was_active = active(&hold.state) || hold.holding.recovering;
@@ -1085,6 +1110,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
         }
 
         State::Preparing { step, asked, timing } => {
+            pre_merge::merged(holding, step, &done, asked, out);
             let detail = detail::preparation_detail(holding, step, &done, timing, env.now);
             store_succeeded = done == Done::Succeeded;
             let next = prepared(holding, &mut domain.cache, step, done, &env.limits);
@@ -1119,6 +1145,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
                 | PrepareStep::FetchBase { .. }
                 | PrepareStep::PointBase { .. }
                 | PrepareStep::CheckOutMerge { .. }
+                | PrepareStep::PreMerge { .. }
                 | PrepareStep::CompareBase { .. }
                 | PrepareStep::CompareHead { .. }
                 | PrepareStep::Merge { .. }
@@ -1286,6 +1313,8 @@ fn sent(facts: &mut Facts, cache: &mut Cache, holding: &Holding, out: &Queue<Req
             | Request::WithdrawAdmission { .. }
             | Request::Held { .. }
             | Request::Results { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::ResultsEnd { .. } => continue,
             Request::Prepared { client, prepared } => {
                 Fact::Prepared { client: *client, prepared: preparation(prepared) }
@@ -1951,6 +1980,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
                 unreachable!("io ends a checkout with its own terminals")
             }
         },
+        PrepareStep::PreMerge { repository, phase } => pre_merge::git_done(holding, repository, phase, done),
         merge @ (PrepareStep::FetchBase { .. }
         | PrepareStep::PointBase { .. }
         | PrepareStep::CheckOutMerge { .. }
@@ -2031,7 +2061,12 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Merged
             | Done::Conflicted { .. } => unreachable!("io ends a checkout with its own terminals"),
         },
-        PrepareStep::Merge { repository, theirs, head } => match done {
+        PrepareStep::Merge { repository, theirs, head, trees } => match done {
+            Done::Failed { fault: Fault::Broken } | Done::FailedWithOutput { fault: Fault::Broken, .. }
+                if trees.is_some() =>
+            {
+                pre_merge::recheck(repository, None)
+            }
             Done::Merged => match head {
                 Some(head) => Next::Step(PrepareStep::CommitHead { repository, head }),
                 None if nth(holding, repository).landing.is_some() => {
@@ -2100,6 +2135,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
                 repository,
                 theirs: merged_head(holding, repository, head),
                 head: Some(head),
+                trees: None,
             }),
             Done::Failed { .. } | Done::FailedWithOutput { .. } => Next::Failed(Failure::Transient),
             Done::Succeeded
@@ -2234,6 +2270,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
         | PrepareStep::Counts { .. }
         | PrepareStep::PinReplaced { .. }
         | PrepareStep::CheckOut { .. }
+        | PrepareStep::PreMerge { .. }
         | PrepareStep::FetchPush { .. } => unreachable!("merge preparation has only its own steps"),
     }
 }
@@ -2316,6 +2353,7 @@ fn remember_fetch(holding: &mut Holding, step: PrepareStep, commit: Commit) {
         | PrepareStep::PointLanding { .. }
         | PrepareStep::PointBase { .. }
         | PrepareStep::CheckOutMerge { .. }
+        | PrepareStep::PreMerge { .. }
         | PrepareStep::CompareBase { .. }
         | PrepareStep::CompareHead { .. }
         | PrepareStep::Merge { .. }
@@ -2522,7 +2560,8 @@ fn begin_merge(holding: &mut Holding, repository: u32, ours: Commit, merging: Op
     holding.tips.push(tips).expect("room for each repository's tips");
     match merging {
         None => Next::Step(PrepareStep::CompareHead { repository, head: 0 }),
-        Some(theirs) => Next::Step(PrepareStep::Merge { repository, theirs, head: None }),
+        Some(_) if holding.pre_merge.enabled() => pre_merge::check(repository),
+        Some(theirs) => Next::Step(PrepareStep::Merge { repository, theirs, head: None, trees: None }),
     }
 }
 
@@ -2858,9 +2897,18 @@ fn prepare_step(
             ancestor: merged_head(holding, repository, head),
             commit: tips(holding, repository).head,
         },
-        PrepareStep::Merge { repository, theirs, .. } => Op::Merge {
+        PrepareStep::PreMerge { repository, phase } => {
+            if phase.external() {
+                let timing = Timing { started: env.now, timeout: Duration::from_secs(0) };
+                pre_merge::ask(holding, id.token(), repository, phase, out);
+                return State::Preparing { step, asked: Asked::Nothing, timing };
+            }
+            pre_merge::git_op(holding, repository, phase)
+        }
+        PrepareStep::Merge { repository, theirs, trees, .. } => Op::Merge {
             at: place(workspace, nth(holding, repository)),
             theirs,
+            trees,
             identity: nth(holding, repository).identity,
             account: nth(holding, repository).account,
         },
@@ -3973,6 +4021,8 @@ fn schedule(hold: &mut Hold, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Re
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
             | Request::Results { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::ResultsEnd { .. }) => produced.push(other),
         }
     }
@@ -4180,6 +4230,9 @@ fn restore_tips(holding: &mut Holding) {
 }
 
 fn matches_kept(holding: &Holding) -> bool {
+    if holding.pre_merge.enabled() {
+        return false;
+    }
     let Some(mark) = &holding.kept else {
         return false;
     };
