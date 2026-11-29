@@ -3,29 +3,10 @@
 //! Exceptions name one record file or the library target, never source-reading
 //! failures. An exception that covers no finding fails the check too.
 
-use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Command;
 
-use fabrig_boundary::{Package, has_test_code, packages, record_source};
+use fabrig_boundary::generated_tests::{Exception, library, scan};
 use skein_scratch::Scratch;
-
-struct Exception {
-    package: &'static str,
-    what: &'static str,
-    reason: &'static str,
-    until: &'static str,
-}
-
-const fn library(package: &'static str, reason: &'static str) -> Exception {
-    Exception {
-        package,
-        what: "library target",
-        reason,
-        until: "its library's tests needing private items move or use public items alone",
-    }
-}
 
 const fn older(package: &'static str, file: &'static str) -> Exception {
     Exception {
@@ -36,138 +17,8 @@ const fn older(package: &'static str, file: &'static str) -> Exception {
     }
 }
 
-const EXCEPTIONS: &[Exception] = &[
-    library("jig-client-protocol-wire", "private wire and public-message helpers have library tests"),
-    library("jig-protocol-worker-wire", "private wire, translation and spoken helpers have library tests"),
-    library("temper-client-protocol-wire", "private wire and public-message helpers have library tests"),
-    library("temper-protocol-worker-wire", "private wire and record helpers have library tests"),
-    library("smith-charter", "private record helpers have library tests"),
-    library("smith-channel", "private kind and record helpers have library tests"),
-    library("smith-transcript", "private record helpers have library tests"),
-];
-
-#[derive(Default)]
-struct Check {
-    rules: BTreeMap<(String, String), Vec<String>>,
-    failures: Vec<String>,
-}
-
-impl Check {
-    fn finding(&mut self, package: &Package, what: &str, message: String) {
-        self.rules.entry((package.name.clone(), what.to_owned())).or_default().push(message);
-    }
-
-    fn unreadable(&mut self, package: &Package, file: &Path, why: &std::io::Error) {
-        self.failures.push(format!("{}: {}: {why}", package.name, file.display()));
-    }
-
-    fn finish(mut self, exceptions: &[Exception]) -> Vec<String> {
-        for exception in exceptions {
-            if self.rules.remove(&(exception.package.to_owned(), exception.what.to_owned())).is_none() {
-                self.failures.push(format!(
-                    "{}: {} ({}; until {}): remove it: the check's exceptions only shrink",
-                    exception.package, exception.what, exception.reason, exception.until
-                ));
-            }
-        }
-        self.failures.extend(self.rules.into_values().flatten());
-        self.failures
-    }
-}
-
-/// An absent directory is empty; any other failure, including a dangling
-/// symlink or a file in place of the directory, must not hide record code.
-fn directory(package: &Package, relative: &str, check: &mut Check) -> Vec<PathBuf> {
-    let path = package.directory.join(relative);
-    match fs::symlink_metadata(&path) {
-        Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
-        Err(why) => {
-            check.unreadable(package, &path, &why);
-            return Vec::new();
-        }
-        Ok(_) => (),
-    }
-    let mut files = Vec::new();
-    match fs::read_dir(&path) {
-        Ok(entries) => {
-            for entry in entries {
-                match entry {
-                    Ok(entry) => files.push(entry.path()),
-                    Err(why) => check.unreadable(package, &path, &why),
-                }
-            }
-        }
-        Err(why) => check.unreadable(package, &path, &why),
-    }
-    files.sort();
-    files
-}
-
-fn inspect(package: &Package, check: &mut Check) {
-    let mut has_records = false;
-    for file in directory(package, "src/generated", check) {
-        match record_source(&file) {
-            Ok(Some(source)) => {
-                has_records = true;
-                let name = file.file_name().expect("record filename");
-                let relative = format!("src/generated/{}", name.to_string_lossy());
-                if has_test_code(&source) {
-                    check.finding(
-                        package,
-                        &relative,
-                        format!("{}: {relative}: test module in generated record code", package.name),
-                    );
-                }
-            }
-            Ok(None) => (),
-            Err(why) => check.unreadable(package, &file, &why),
-        }
-    }
-    if !has_records {
-        return;
-    }
-    if package.targets.iter().any(|target| {
-        target.test
-            && target
-                .kinds
-                .iter()
-                .any(|kind| ["lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"].contains(&kind.as_str()))
-    }) {
-        check.finding(
-            package,
-            "library target",
-            format!("{}: library test target builds generated record code", package.name),
-        );
-    }
-}
-
-fn scan(metadata: &str) -> Result<Check, String> {
-    let mut check = Check::default();
-    for package in packages(metadata)? {
-        inspect(&package, &mut check);
-    }
-    Ok(check)
-}
-
 fn findings(metadata: &str, exceptions: &[Exception]) -> Result<Vec<String>, String> {
     Ok(scan(metadata)?.finish(exceptions))
-}
-
-#[test]
-fn workspace_generated_tests_compile_apart() {
-    let output = Command::new("cargo")
-        .args(["metadata", "--no-deps", "--format-version", "1", "--locked"])
-        .current_dir(skein_scratch::paths::workspace())
-        .output()
-        .expect("cargo metadata starts");
-    assert!(output.status.success(), "cargo metadata: {}\n{}", output.status, String::from_utf8_lossy(&output.stderr));
-    let metadata = String::from_utf8(output.stdout).expect("cargo metadata is UTF-8");
-    let check = scan(&metadata).expect("workspace metadata reads");
-    for finding in check.failures.iter().chain(check.rules.values().flatten()) {
-        eprintln!("{finding}");
-    }
-    let failures = check.finish(EXCEPTIONS);
-    assert!(failures.is_empty(), "Generated-test findings:\n{}", failures.join("\n"));
 }
 
 fn scratch(files: &[(&str, &str)]) -> Scratch {
