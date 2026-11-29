@@ -41,7 +41,8 @@ fn opened() -> (Domain, Token) {
     let mut family = None;
     while let Some(request) = out.pop() {
         if let Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: Watchable::Family { .. } } },
+            request:
+                jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: Watchable::Family { .. }, .. } },
         } = request
         {
             assert!(family.is_none());
@@ -62,6 +63,7 @@ fn deliver(root: &mut Domain, watch: Token, panel: &w::ChangePanel) {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::change_panel(panel),
             },
+            digest: [0; 32],
         },
     );
 }

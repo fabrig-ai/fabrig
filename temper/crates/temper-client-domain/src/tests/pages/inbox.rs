@@ -503,6 +503,7 @@ fn the_inbox_at_a_filtered_path_reads_that_filter() {
                         jig_client::Down::Open {
                             watch: token,
                             subject: jig_client::Watchable::Jig(contract::Subject::Inbox { .. }),
+                            ..
                         },
                 },
         } = request
@@ -1058,6 +1059,7 @@ fn the_rail_counts_a_settings_proposal_in_each_project_it_shows_in() {
                         jig_client::Down::Open {
                             watch: token,
                             subject: jig_client::Watchable::Jig(contract::Subject::Inbox { .. }),
+                            ..
                         },
                 },
         } = request

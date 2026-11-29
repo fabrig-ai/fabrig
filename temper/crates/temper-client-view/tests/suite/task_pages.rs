@@ -179,7 +179,7 @@ mod tests {
         let mut tree_watch = None;
         let me_watch = Token::new(0);
         for request in &requests {
-            if let jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject) } = request {
+            if let jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject), .. } = request {
                 match subject {
                     c::Subject::Task { task: TASK } => task_watch = Some(*watch),
                     c::Subject::Tree { .. } => tree_watch = Some(*watch),

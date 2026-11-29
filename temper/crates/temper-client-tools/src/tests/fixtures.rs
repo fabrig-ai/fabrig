@@ -730,7 +730,7 @@ impl Harness {
                     }
                 }
                 root::Request::Unlinked {
-                    request: client::UnlinkedRequest::Down { down: client::Down::Open { watch, subject } },
+                    request: client::UnlinkedRequest::Down { down: client::Down::Open { watch, subject, .. } },
                 } => {
                     self.watches.insert(watch, subject);
                 }

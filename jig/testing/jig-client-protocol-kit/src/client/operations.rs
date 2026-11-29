@@ -120,6 +120,15 @@ impl Story {
         holder: bool,
         edit: impl FnOnce(&mut jig_test_domain::Config, &mut jig_test_domain::Limits),
     ) -> Self {
+        Self::live_batch_serving(seed, holder, None, edit)
+    }
+
+    fn live_batch_serving(
+        seed: u64,
+        holder: bool,
+        additional: Option<jig_protocol_engine_clients::Served>,
+        edit: impl FnOnce(&mut jig_test_domain::Config, &mut jig_test_domain::Limits),
+    ) -> Self {
         let mut limits = crate::fixtures::owner_limits();
         limits.core.people.sign_ins = 3;
         limits.core.tasks.batch = 2;
@@ -134,6 +143,15 @@ impl Story {
             config.core.seed_projects[0].policy.policy = policy;
         }
         let mut story = Self::configured(seed, &limits, config);
+        if let Some(owner) = additional {
+            story.engine.env.limits.families = 3;
+            let mut settings = crate::fixtures::settings(story.engine.limits.core.documents.rows);
+            settings.served.raise(3);
+            settings.served.push(owner).expect("extra owner fits the test deployment");
+            story.engine.component =
+                jig_protocol_engine_clients::Component::new(settings, &story.engine.env, &mut story.engine.out)
+                    .expect("test deployment serves the part owner");
+        }
         story.sign_in();
         assert!(
             story.run_until(|s| s.client.link().state == jig_client::Link::Live, RUNNING_WAIT),
@@ -143,6 +161,41 @@ impl Story {
         );
         story
     }
+    /// A two-root world whose test connector hands its part asks to the story.
+    #[must_use]
+    pub fn live_batch_parts(seed: u64) -> Self {
+        let owner = jig_protocol_engine_clients::Served { family: Some(7), version: 12, layout: [7; 32] };
+        let mut story = Self::live_batch_serving(seed, true, Some(owner), |config, _| {
+            config.core.parts = jig_test_domain::parts::kinds();
+        });
+        story.engine.driver.world.domain.script_parts();
+        story
+    }
+
+    pub fn part_ask(&mut self, within: Duration) -> Option<(u16, jig_domain_core::PartsAsk)> {
+        let mut ask = None;
+        self.run_until_step(
+            |story| {
+                ask = story.engine.driver.world.domain.take_parts();
+                ask.is_some()
+            },
+            within,
+        );
+        ask
+    }
+
+    pub fn answer_parts(
+        &mut self,
+        connector: u16,
+        token: skein_lib::Token,
+        parts: skein_lib::List<jig_domain_core::MadePart>,
+    ) {
+        self.engine.driver.world.send(jig_test_domain::Event::connector_up(
+            connector,
+            jig_domain_contract::Up::Parts(jig_domain_contract::parts::Up::Lines { token, parts }),
+        ));
+    }
+
     /// A signed-in member may propose a widening that the owner's larger per-task budget covers.
     #[must_use]
     pub fn live_amendment_proposal(seed: u64) -> Self {

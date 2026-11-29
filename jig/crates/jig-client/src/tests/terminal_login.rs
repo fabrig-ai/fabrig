@@ -35,7 +35,11 @@ fn a_terminal_watch_opens_delivers_and_closes() {
         wire.write(&jig_client_protocol_wire::CEILINGS, &mut out).unwrap();
         let document =
             w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: out.finish() };
-        client.stream(fixtures::event(&w::StreamEvent::Delivery(w::Delivery { watch: opening.watch, document })));
+        client.stream(fixtures::event(&w::StreamEvent::Delivery(w::Delivery {
+            watch: opening.watch,
+            document,
+            digest: [0; 32],
+        })));
         let document = client.machine.document(TASK).unwrap();
         assert_eq!(document.state, State::Live);
         assert_eq!(

@@ -243,7 +243,7 @@ fn family_watch(rows: &[Request]) -> Token {
             Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { .. } },
+                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { .. }, .. },
                     },
             } => Some(*watch),
             _ => None,

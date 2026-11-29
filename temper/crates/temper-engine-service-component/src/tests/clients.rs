@@ -879,7 +879,7 @@ fn a_non_frame_watch_is_refused_busy_while_starting() {
     let mut record = Writer::new(usize::try_from(subject.measure(limits).unwrap()).unwrap());
     subject.write(limits, &mut record).unwrap();
     let subject = wire::Owned { owner: wire::Owner::Jig, version: wire::VERSION, record: record.finish() };
-    let open = wire::Open { stream: hello.stream, watch: 1, subject };
+    let open = wire::Open { stream: hello.stream, watch: 1, subject, holds: None };
     let mut body = Writer::new(usize::try_from(open.measure(limits).unwrap()).unwrap());
     open.write(limits, &mut body).unwrap();
     let fields = skein_lib::bytes::concat(&[&cookie, b"Content-Type: application/octet-stream\r\n"]);

@@ -26,8 +26,9 @@ fn up(root: &mut Domain, up: Up) -> Queue<Request> {
 fn opening(out: &mut Queue<Request>) -> Option<Token> {
     let mut found = None;
     while let Some(request) = out.pop() {
-        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } } } =
-            request
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+        } = request
             && subject == away::watch(&f::limits().forge).unwrap()
         {
             assert!(found.is_none(), "one Away watch");
@@ -69,7 +70,7 @@ fn row_record(values: &[AwayRow]) -> Family {
 }
 
 fn deliver(root: &mut Domain, watch: Token, projects: &[u32]) -> Queue<Request> {
-    up(root, Up::FamilyDelivered { watch, record: record(projects) })
+    up(root, Up::FamilyDelivered { watch, record: record(projects), digest: [0; 32] })
 }
 fn closes(out: &mut Queue<Request>, expected: Token) -> u32 {
     let mut count = 0_u32;
@@ -121,7 +122,7 @@ fn rows_are_delivered_by_project() {
     assert_eq!(root.forge().away(WHAT.project), None);
     let shown = forge::shown(root.forge());
     let row = AwayRow { since: minute(3), until: Some(minute(500)), landed: 42, off: Some(minute(6)), ..WHAT };
-    up(&mut root, Up::FamilyDelivered { watch, record: row_record(&[row, OTHER]) });
+    up(&mut root, Up::FamilyDelivered { watch, record: row_record(&[row, OTHER]), digest: [0; 32] });
     assert_eq!(root.forge().away(WHAT.project), Some(row));
     assert_eq!(root.forge().away(OTHER.project), Some(OTHER));
     assert_eq!(root.forge().away(99), None);
@@ -149,7 +150,7 @@ fn an_undecodable_document_ends_the_facts() {
     ] {
         let (mut root, watch, frame) = opened();
         deliver(&mut root, watch, &[f::PROJECT]);
-        let mut out = up(&mut root, Up::FamilyDelivered { watch, record: bad });
+        let mut out = up(&mut root, Up::FamilyDelivered { watch, record: bad, digest: [0; 32] });
         assert_eq!(root.forge().away(WHAT.project), None);
         assert_eq!(closes(&mut out, watch), 1);
         f::confirm(&mut root, frame, f::PARTY, &mut out);
@@ -181,7 +182,7 @@ fn a_refused_watch_stays_refused() {
         let mut next = None;
         while let Some(request) = signed_in.pop() {
             if let Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
             } = request
                 && subject == away::watch(&f::limits().forge).unwrap()
             {
@@ -254,7 +255,7 @@ fn next_eight_reads_the_zone() {
 }
 fn ready(rows: &[AwayRow]) -> Domain {
     let (mut root, watch, _) = opened();
-    up(&mut root, Up::FamilyDelivered { watch, record: row_record(rows) });
+    up(&mut root, Up::FamilyDelivered { watch, record: row_record(rows), digest: [0; 32] });
     root
 }
 fn act(root: &mut Domain, act: A, wall: Wall) -> Queue<Request> {
@@ -421,7 +422,7 @@ fn shown_by_classes_or_an_on_row() {
         for request in &out {
             if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
                 match down {
-                    Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { window: 1, .. }) } => {
+                    Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { window: 1, .. }), .. } => {
                         goals_watch = Some(*watch);
                     }
                     Down::Read { read, what: jig_client::Readable::Family { record, .. } } => {
@@ -530,7 +531,7 @@ fn three_projects(rows: &[AwayRow]) -> Domain {
         me.projects.push(member).unwrap();
     }
     up(&mut root, Up::Watched { watch: frame, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) });
-    up(&mut root, Up::FamilyDelivered { watch, record: row_record(rows) });
+    up(&mut root, Up::FamilyDelivered { watch, record: row_record(rows), digest: [0; 32] });
     root
 }
 fn sends(out: &Queue<Request>) -> List<w::SetAway> {

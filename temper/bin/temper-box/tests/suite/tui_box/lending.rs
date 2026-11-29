@@ -318,7 +318,7 @@ fn terminal(watch: u64) -> Vec<u8> {
     value.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("terminal document");
     let document =
         w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: writer.finish() };
-    sse(&w::StreamEvent::Delivery(w::Delivery { watch, document }))
+    sse(&w::StreamEvent::Delivery(w::Delivery { watch, document, digest: [0; 32] }))
 }
 fn sse(event: &w::StreamEvent) -> Vec<u8> {
     use skein_lib::base64::{self, Alphabet};

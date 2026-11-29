@@ -69,7 +69,7 @@ fn deliver_forges(host: &mut Host, forges: &temper_client_protocol_wire::v1::For
             Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { .. } },
+                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { .. }, .. },
                     },
             } => Some(*watch),
             Request::Client { .. }
@@ -95,6 +95,7 @@ fn deliver_forges(host: &mut Host, forges: &temper_client_protocol_wire::v1::For
                 version: temper_client_protocol_wire::CLIENT_VERSION,
                 bytes: temper_client_protocol_wire::forges(forges),
             },
+            digest: [0; 32],
         },
     });
 }
@@ -446,6 +447,7 @@ fn the_first_task_activity_answer_survives_transport_sign_in() {
         &w::StreamEvent::Delivery(w::Delivery {
             watch,
             document: owned(document.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")),
+            digest: [0; 32],
         }),
     );
     let event =
@@ -465,6 +467,7 @@ fn the_first_task_activity_answer_survives_transport_sign_in() {
         &w::StreamEvent::Delivery(w::Delivery {
             watch: me,
             document: owned(document.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")),
+            digest: [0; 32],
         }),
     );
     build(&mut host);
@@ -951,6 +954,7 @@ fn a_fresh_load_of_a_playgrounds_chats_stays_live() {
     let delivered = w::StreamEvent::Delivery(w::Delivery {
         watch,
         document: owned(document.encode(&w::CEILINGS).expect("chat list")),
+        digest: [0; 32],
     });
     fresh_chats_report(&mut host, Report::Heard(Heard::Piece { bytes: stream_bytes(&delivered) }), true);
     assert!(

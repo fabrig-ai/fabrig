@@ -825,7 +825,11 @@ fn a_persons_joint_inbox_is_the_components_document_for_the_same_core_state() {
             client,
             now,
             wall,
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { window: 2 }) },
+            jig_client::Down::Open {
+                watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Inbox { window: 2 }),
+                holds: None,
+            },
         )
         .expect("inbox reaches the clients component");
     let inbox = front

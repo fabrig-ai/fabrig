@@ -11,6 +11,7 @@ pub(crate) struct Opening {
     pub(crate) owner: w::Owner,
     pub(crate) version: u32,
     pub(crate) subject: Option<w::Owned>,
+    pub(crate) holds: Option<[u8; 32]>,
     pub(crate) live: bool,
     pub(crate) admitted: bool,
     pub(crate) closing: bool,
@@ -52,28 +53,45 @@ impl Watches {
             }
         }
     }
-    pub(crate) fn delivery(
-        &mut self,
-        value: w::Delivery,
-        limits: &Limits,
-        out: &mut Queue<Request>,
-    ) -> Result<(), crate::Undecodable> {
-        let Some(watch) = self.named(value.watch) else { return Ok(()) };
-        let opening = self.0.get(&watch).expect("named watch");
+    pub(crate) fn unchanged(&mut self, name: u64, out: &mut Queue<Request>) -> Result<(), crate::Undecodable> {
+        let Some(watch) = self.named(name) else { return Ok(()) };
+        let opening = self.0.get_mut(&watch).expect("named watch");
         if opening.closing {
             return Ok(());
         }
-        let record = value.document;
+        if opening.subject.is_some() || opening.holds.take().is_none() {
+            return Err(crate::Undecodable::Malformed);
+        }
+        self.opened(watch, out);
+        out.push(Request::Watch { watch, event: WatchEvent::Unchanged });
+        Ok(())
+    }
+    pub(crate) fn delivery(
+        &mut self,
+        name: u64,
+        record: w::Owned,
+        digest: Option<[u8; 32]>,
+        limits: &Limits,
+        out: &mut Queue<Request>,
+    ) -> Result<(), crate::Undecodable> {
+        let Some(watch) = self.named(name) else { return Ok(()) };
+        let opening = self.0.get_mut(&watch).expect("named watch");
+        if opening.closing {
+            return Ok(());
+        }
         if record.owner != opening.owner || record.version != opening.version {
             return Err(crate::Undecodable::Version);
         }
+        opening.holds = None;
         match &record.owner {
             w::Owner::Family(owner) => {
                 let family = owner.number;
+                let Some(digest) = digest else { return Err(crate::Undecodable::Malformed) };
                 self.opened(watch, out);
                 out.push(Request::FamilyDelivery {
                     watch,
                     record: Family { family, version: record.version, bytes: record.record },
+                    digest,
                 });
                 Ok(())
             }
@@ -83,7 +101,11 @@ impl Watches {
                     crate::translate::queries::check_rows(&tasks.rows, &opening.parts)?;
                 }
                 self.opened(watch, out);
-                out.push(Request::Watch { watch, event: WatchEvent::Delivered(value) });
+                let event = match digest {
+                    Some(digest) => WatchEvent::Document { value, digest },
+                    None => WatchEvent::Delivered(value),
+                };
+                out.push(Request::Watch { watch, event });
                 Ok(())
             }
         }

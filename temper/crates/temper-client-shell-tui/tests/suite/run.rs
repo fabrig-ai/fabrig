@@ -2184,7 +2184,7 @@ fn delivery_event(watch: u64, value: &jig_client_protocol_wire::DeliveryValue) -
 
 fn owned_delivery_event(watch: u64, document: jig_client_protocol_wire::Owned) -> Box<[u8]> {
     use jig_client_protocol_wire as w;
-    sse(&w::StreamEvent::Delivery(w::Delivery { watch, document }))
+    sse(&w::StreamEvent::Delivery(w::Delivery { watch, document, digest: [0; 32] }))
 }
 
 fn sse(event: &jig_client_protocol_wire::StreamEvent) -> Box<[u8]> {

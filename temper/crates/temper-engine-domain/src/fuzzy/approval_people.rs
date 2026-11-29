@@ -239,7 +239,7 @@ fn client_fixture(me: u64, env: &Env<client::Limits>) -> client::Domain {
         let client::Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject) },
+                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject), .. },
                 },
         } = request
         else {

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x49, 0xb1, 0x77, 0xe0, 0x1c, 0x3f, 0xf2, 0xfa, 0xf2, 0x5f, 0x6d, 0x93, 0xf5, 0xde, 0x83, 0x9f, 0x37, 0xee, 0xf1,
-    0x8b, 0x00, 0xee, 0x24, 0x9f, 0x11, 0xdf, 0x85, 0xe5, 0x95, 0x12, 0x69, 0x78,
+    0x9b, 0x95, 0x1b, 0xe0, 0x37, 0x5b, 0x57, 0x11, 0x00, 0x20, 0x8d, 0xa7, 0x43, 0xf8, 0x78, 0x84, 0xc1, 0x3f, 0xc8,
+    0xda, 0x87, 0x39, 0x25, 0x97, 0xdb, 0xb9, 0x62, 0x62, 0x1d, 0x37, 0x9e, 0xbe,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -5367,9 +5367,12 @@ pub mod paths {
     pub const TASK_CAPACITY_REFUSAL_TAIL: Path = Path::new("TaskCapacityRefusal (tail)");
     pub const WATCH_END_TAG: Path = Path::new("WatchEnd (tag)");
     pub const WATCH_REFUSAL_TAG: Path = Path::new("WatchRefusal (tag)");
+    pub const DIGEST_BYTES: Path = Path::new("Digest.bytes");
+    pub const DIGEST_TAIL: Path = Path::new("Digest (tail)");
     pub const OPEN_STREAM: Path = Path::new("Open.stream");
     pub const OPEN_WATCH: Path = Path::new("Open.watch");
     pub const OPEN_SUBJECT: Path = Path::new("Open.subject");
+    pub const OPEN_HOLDS: Path = Path::new("Open.holds");
     pub const OPEN_TAIL: Path = Path::new("Open (tail)");
     pub const OPEN_ANSWER_REFUSED_WHY: Path = Path::new("OpenAnswerRefused.why");
     pub const OPEN_ANSWER_REFUSED_TAIL: Path = Path::new("OpenAnswerRefused (tail)");
@@ -5392,6 +5395,7 @@ pub mod paths {
     pub const HELLO_TAIL: Path = Path::new("Hello (tail)");
     pub const DELIVERY_WATCH: Path = Path::new("Delivery.watch");
     pub const DELIVERY_DOCUMENT: Path = Path::new("Delivery.document");
+    pub const DELIVERY_DIGEST: Path = Path::new("Delivery.digest");
     pub const DELIVERY_TAIL: Path = Path::new("Delivery (tail)");
     pub const LAYOUT_OWNER: Path = Path::new("Layout.owner");
     pub const LAYOUT_LAYOUT: Path = Path::new("Layout.layout");
@@ -5406,6 +5410,8 @@ pub mod paths {
     pub const STREAM_TEXT_WATCH: Path = Path::new("StreamText.watch");
     pub const STREAM_TEXT_VALUE: Path = Path::new("StreamText.value");
     pub const STREAM_TEXT_TAIL: Path = Path::new("StreamText (tail)");
+    pub const UNCHANGED_WATCH: Path = Path::new("Unchanged.watch");
+    pub const UNCHANGED_TAIL: Path = Path::new("Unchanged (tail)");
     pub const STREAM_EVENT_TAG: Path = Path::new("StreamEvent (tag)");
     pub const ACCOUNT_STATE_LATER_UNTIL: Path = Path::new("AccountStateLater.until");
     pub const ACCOUNT_STATE_LATER_TAIL: Path = Path::new("AccountStateLater (tail)");
@@ -60371,12 +60377,63 @@ impl Record for WatchRefusal {
     }
 }
 
+// Type: Digest.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Digest {
+    pub bytes: [u8; 32],
+}
+
+// Record: Digest.
+impl Digest {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 32;
+}
+
+impl Record for Digest {
+    type Limits = Limits;
+    const TAIL: Path = paths::DIGEST_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Digest")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Digest")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Fixed::<32>, &self.bytes, limits, out, paths::DIGEST_BYTES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            bytes: field::read(field::Fixed::<32>, limits, reader, paths::DIGEST_BYTES)?,
+        })
+    }
+}
+
 // Type: Open.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Open {
     pub stream: [u8; 16],
     pub watch: u64,
     pub subject: Owned,
+    pub holds: Option<Digest>,
 }
 
 // Record: Open.
@@ -60385,11 +60442,13 @@ impl Open {
         skein_codec::bounds::Node::Scalar(16),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("Owned"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+        skein_codec::bounds::Node::Named("Digest"),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 35;
+    pub const ENCODED_AT_ZERO: u64 = 68;
 }
 
 impl Record for Open {
@@ -60417,6 +60476,7 @@ impl Record for Open {
         field::write(field::Fixed::<16>, &self.stream, limits, out, paths::OPEN_STREAM)?;
         field::write(field::U64, &self.watch, limits, out, paths::OPEN_WATCH)?;
         field::write(field::Nested, &self.subject, limits, out, paths::OPEN_SUBJECT)?;
+        field::write(field::Optional { item: field::Nested }, &self.holds, limits, out, paths::OPEN_HOLDS)?;
         Ok(())
     }
 
@@ -60425,6 +60485,7 @@ impl Record for Open {
             stream: field::read(field::Fixed::<16>, limits, reader, paths::OPEN_STREAM)?,
             watch: field::read(field::U64, limits, reader, paths::OPEN_WATCH)?,
             subject: field::read(field::Nested, limits, reader, paths::OPEN_SUBJECT)?,
+            holds: field::read(field::Optional { item: field::Nested }, limits, reader, paths::OPEN_HOLDS)?,
         })
     }
 }
@@ -60669,7 +60730,7 @@ impl Member {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 36;
+    pub const ENCODED_AT_ZERO: u64 = 69;
 }
 
 impl Record for Member {
@@ -60932,6 +60993,7 @@ impl Record for Hello {
 pub struct Delivery {
     pub watch: u64,
     pub document: Owned,
+    pub digest: [u8; 32],
 }
 
 // Record: Delivery.
@@ -60939,11 +61001,12 @@ impl Delivery {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("Owned"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 19;
+    pub const ENCODED_AT_ZERO: u64 = 51;
 }
 
 impl Record for Delivery {
@@ -60970,6 +61033,7 @@ impl Record for Delivery {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.watch, limits, out, paths::DELIVERY_WATCH)?;
         field::write(field::Nested, &self.document, limits, out, paths::DELIVERY_DOCUMENT)?;
+        field::write(field::Fixed::<32>, &self.digest, limits, out, paths::DELIVERY_DIGEST)?;
         Ok(())
     }
 
@@ -60977,6 +61041,7 @@ impl Record for Delivery {
         Ok(Self {
             watch: field::read(field::U64, limits, reader, paths::DELIVERY_WATCH)?,
             document: field::read(field::Nested, limits, reader, paths::DELIVERY_DOCUMENT)?,
+            digest: field::read(field::Fixed::<32>, limits, reader, paths::DELIVERY_DIGEST)?,
         })
     }
 }
@@ -61202,6 +61267,56 @@ impl Record for StreamText {
     }
 }
 
+// Type: Unchanged.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Unchanged {
+    pub watch: u64,
+}
+
+// Record: Unchanged.
+impl Unchanged {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for Unchanged {
+    type Limits = Limits;
+    const TAIL: Path = paths::UNCHANGED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Unchanged")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Unchanged")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.watch, limits, out, paths::UNCHANGED_WATCH)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            watch: field::read(field::U64, limits, reader, paths::UNCHANGED_WATCH)?,
+        })
+    }
+}
+
 // Type: StreamEvent.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum StreamEvent {
@@ -61210,6 +61325,7 @@ pub enum StreamEvent {
     Text(StreamText),
     Ended(WatchEnded),
     Opened(Opened),
+    Unchanged(Unchanged),
 }
 
 // Record: StreamEvent.
@@ -61220,7 +61336,8 @@ impl StreamEvent {
         skein_codec::bounds::Node::Named("StreamText"),
         skein_codec::bounds::Node::Named("WatchEnded"),
         skein_codec::bounds::Node::Named("Opened"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+        skein_codec::bounds::Node::Named("Unchanged"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -61255,6 +61372,7 @@ impl Record for StreamEvent {
             Self::Text(value) => { field::put(out, &[2], paths::STREAM_EVENT_TAG)?; value.write(limits, out) },
             Self::Ended(value) => { field::put(out, &[3], paths::STREAM_EVENT_TAG)?; value.write(limits, out) },
             Self::Opened(value) => { field::put(out, &[4], paths::STREAM_EVENT_TAG)?; value.write(limits, out) },
+            Self::Unchanged(value) => { field::put(out, &[5], paths::STREAM_EVENT_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -61266,7 +61384,8 @@ impl Record for StreamEvent {
             2 => Ok(Self::Text(StreamText::read(limits, reader)?)),
             3 => Ok(Self::Ended(WatchEnded::read(limits, reader)?)),
             4 => Ok(Self::Opened(Opened::read(limits, reader)?)),
-            5..=u8::MAX => Err(Problem { path: paths::STREAM_EVENT_TAG, reason: skein_codec::Reason::Tag }),
+            5 => Ok(Self::Unchanged(Unchanged::read(limits, reader)?)),
+            6..=u8::MAX => Err(Problem { path: paths::STREAM_EVENT_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -74905,6 +75024,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Dependency", nodes: Dependency::SHAPE },
     skein_codec::bounds::Declaration { name: "DependencyAdded", nodes: DependencyAdded::SHAPE },
     skein_codec::bounds::Declaration { name: "Deployment", nodes: Deployment::SHAPE },
+    skein_codec::bounds::Declaration { name: "Digest", nodes: Digest::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentOutcome", nodes: DocumentOutcome::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentSpecification", nodes: DocumentSpecification::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentText", nodes: DocumentText::SHAPE },
@@ -75726,6 +75846,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "TurnTooLarge", nodes: TurnTooLarge::SHAPE },
     skein_codec::bounds::Declaration { name: "Unbounded", nodes: Unbounded::SHAPE },
     skein_codec::bounds::Declaration { name: "UnboundedBehind", nodes: UnboundedBehind::SHAPE },
+    skein_codec::bounds::Declaration { name: "Unchanged", nodes: Unchanged::SHAPE },
     skein_codec::bounds::Declaration { name: "UnreadWords", nodes: UnreadWords::SHAPE },
     skein_codec::bounds::Declaration { name: "VerdictChoice", nodes: VerdictChoice::SHAPE },
     skein_codec::bounds::Declaration { name: "Wait", nodes: Wait::SHAPE },

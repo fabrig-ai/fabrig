@@ -422,14 +422,14 @@ fn root_at_with_classes_from(
     for _ in 0..out.len() {
         let request = out.pop();
         if let Some(Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject } },
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
         }) = request.as_ref()
             && Some(subject.clone()) == forge::dismissed::watch(&limits.forge)
         {
             dismissed_watch = Some(*watch);
         }
         if let Some(Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject } },
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
         }) = request.as_ref()
             && Some(subject.clone()) == forge::away::watch(&limits.forge)
         {
@@ -441,7 +441,7 @@ fn root_at_with_classes_from(
         if let Some(Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Open { watch: token, subject: jig_client::Watchable::Jig(subject) },
+                    down: jig_client::Down::Open { watch: token, subject: jig_client::Watchable::Jig(subject), .. },
                 },
         }) = request.as_ref()
         {
@@ -484,7 +484,7 @@ fn root_at_with_classes_from(
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(Subject::Accounts) },
+                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(Subject::Accounts), .. },
                 },
         } = &request
         {
@@ -493,28 +493,29 @@ fn root_at_with_classes_from(
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(Subject::Inbox { .. }) },
+                    down:
+                        jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(Subject::Inbox { .. }), .. },
                 },
         } = &request
         {
             needs_watch = Some(*watch);
         }
         if let Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject } },
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
         } = &request
             && Some(subject.clone()) == forge::forges::watch(&limits.forge)
         {
             forges = Some(*watch);
         }
         if let Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject } },
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
         } = &request
             && Some(subject.clone()) == forge::dismissed::watch(&limits.forge)
         {
             dismissed_watch = Some(*watch);
         }
         if let Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject } },
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
         } = &request
             && Some(subject.clone()) == forge::away::watch(&limits.forge)
         {
@@ -538,6 +539,7 @@ fn root_at_with_classes_from(
                             version: wire::CLIENT_VERSION,
                             bytes: wire::dismissals(&w::Dismissals { dismissed }),
                         },
+                        digest: [0; 32],
                     },
                 },
             },
@@ -564,6 +566,7 @@ fn root_at_with_classes_from(
                                 linked: false,
                             }),
                         },
+                        digest: [0; 32],
                     },
                 },
             },
@@ -577,7 +580,7 @@ fn root_at_with_classes_from(
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(Subject::Settings) },
+                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(Subject::Settings), .. },
                 },
         } = &request
         {
@@ -954,7 +957,7 @@ fn inbox_read_at(
     let mut document = document;
     while let Some(request) = out.pop() {
         if let temper_client_domain::Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject } },
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
         } = &request
             && Some(subject) == forge::decided::watch(PROJECT, &env.limits.forge).as_ref()
         {
@@ -976,6 +979,7 @@ fn inbox_read_at(
                                 version: wire::CLIENT_VERSION,
                                 bytes: wire::decisions(&document),
                             },
+                            digest: [0; 32],
                         },
                     },
                 },
@@ -1818,6 +1822,7 @@ pub fn away_frame(until: Option<Wall>, off: Option<Wall>) -> (temper_client_doma
                         version: wire::CLIENT_VERSION,
                         bytes: wire::aways(&w::Aways { rows: List::from_boxed(Box::new([row])) }),
                     },
+                    digest: [0; 32],
                 },
             },
         },
@@ -1888,15 +1893,15 @@ impl ReadPage {
         while let Some(request) = page.out.pop() {
             let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
             match down {
-                Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }) } => {
+                Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
                     page.inbox = Some(watch);
                     page.up(Up::Watched { watch, event: c::WatchEvent::Opened });
                 }
-                Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { .. }) } => {
+                Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { .. }), .. } => {
                     page.chats = Some(watch);
                     page.up(Up::Watched { watch, event: c::WatchEvent::Opened });
                 }
-                Down::Open { watch, subject }
+                Down::Open { watch, subject, .. }
                     if Some(subject.clone()) == forge::forges::watch(&domain_limits().forge) =>
                 {
                     let rows = List::with_capacity(0);
@@ -1911,6 +1916,7 @@ impl ReadPage {
                                 linked: false,
                             }),
                         },
+                        digest: [0; 32],
                     });
                 }
                 Down::Read { read, what: Readable::Jig(what) } => {
@@ -2048,7 +2054,11 @@ pub fn answer_empty_chats(root: &mut temper_client_domain::Domain) {
                 request:
                     jig_client::UnlinkedRequest::Down {
                         down:
-                            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { .. }) },
+                            jig_client::Down::Open {
+                                watch,
+                                subject: jig_client::Watchable::Jig(c::Subject::Tasks { .. }),
+                                ..
+                            },
                     },
             } => jig_client::Up::Watched {
                 watch,

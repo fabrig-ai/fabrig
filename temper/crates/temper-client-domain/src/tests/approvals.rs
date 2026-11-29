@@ -45,8 +45,9 @@ pub(super) fn opening(out: &Queue<Request>) -> Option<Token> {
     let expected = approvals::watch(&f::limits().forge).unwrap();
     let mut found = None;
     for request in out {
-        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } } } =
-            request
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+        } = request
             && *subject == expected
         {
             assert!(found.is_none(), "one approvals watch");
@@ -70,7 +71,11 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, rows: &[w::ApprovalRow], 
 fn bytes(root: &mut Domain, watch: Token, bytes: Box<[u8]>) -> Queue<Request> {
     up(
         root,
-        Up::FamilyDelivered { watch, record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes } },
+        Up::FamilyDelivered {
+            watch,
+            record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+            digest: [0; 32],
+        },
     )
 }
 fn link(root: &mut Domain, link: Link) -> Queue<Request> {

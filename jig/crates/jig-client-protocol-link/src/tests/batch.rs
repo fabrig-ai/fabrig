@@ -175,7 +175,11 @@ fn cancelling_a_held_read_keeps_later_reads_openings_and_closings_in_asked_order
     h.link.settle(&mut h.out);
     let Some(Request::Exchange { exchange: blocker, .. }) = h.out.pop() else { panic!("blocker") };
     gather(&mut h, 1);
-    h.link.step(Time::ZERO, Event::Open { watch: Token::new(90), subject: fixtures::family_subject() }, &mut h.out);
+    h.link.step(
+        Time::ZERO,
+        Event::Open { watch: Token::new(90), subject: fixtures::family_subject(), holds: None },
+        &mut h.out,
+    );
     h.link.step(Time::ZERO, Event::Close { watch: fixtures::WATCH }, &mut h.out);
     gather(&mut h, 3);
     h.link.cancel_read(Token::new(1));
@@ -206,7 +210,11 @@ fn three_reads_and_an_opening_leave_as_one_ordered_batch() {
     for n in 1..=3 {
         gather(&mut h, n);
     }
-    h.link.step(Time::ZERO, Event::Open { watch: Token::new(90), subject: fixtures::family_subject() }, &mut h.out);
+    h.link.step(
+        Time::ZERO,
+        Event::Open { watch: Token::new(90), subject: fixtures::family_subject(), holds: None },
+        &mut h.out,
+    );
     assert_eq!(h.exchanges(), 0);
     h.link.settle(&mut h.out);
     let (_, b) = batch(&h);
@@ -434,7 +442,7 @@ fn an_unanswered_opening_or_closing_drops_only_its_stream_not_answered_reads() {
             if closing {
                 Event::Close { watch }
             } else {
-                Event::Open { watch, subject: fixtures::application_subject() }
+                Event::Open { watch, subject: fixtures::application_subject(), holds: None }
             },
             &mut h.out,
         );
@@ -458,7 +466,7 @@ fn a_batched_opening_refused_or_not_served_is_that_watchs_alone() {
         let mut h = fixtures::Harness::admitted_stream();
         gather(&mut h, 1);
         let watch = Token::new(90);
-        h.link.step(Time::ZERO, Event::Open { watch, subject: fixtures::family_subject() }, &mut h.out);
+        h.link.step(Time::ZERO, Event::Open { watch, subject: fixtures::family_subject(), holds: None }, &mut h.out);
         h.link.settle(&mut h.out);
         let (exchange, _) = batch(&h);
         h.clear();

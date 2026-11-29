@@ -404,16 +404,18 @@ impl GoalCase {
         while let Some(request) = out.pop() {
             let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
             let up = match down {
-                Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: 9 }) } => {
+                Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: 9 }), .. } => {
                     Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task.clone()))) }
                 }
-                Down::Open { watch, subject: Watchable::Jig(c::Subject::Chips { .. }) } if self.linked => Up::Watched {
-                    watch,
-                    event: c::WatchEvent::Delivered(c::Delivery::Chips(List::from_boxed(Box::new([goal_chip(
-                        task.chip.clone(),
-                    )])))),
-                },
-                Down::Open { watch, subject: Watchable::Family { record, .. } } => {
+                Down::Open { watch, subject: Watchable::Jig(c::Subject::Chips { .. }), .. } if self.linked => {
+                    Up::Watched {
+                        watch,
+                        event: c::WatchEvent::Delivered(c::Delivery::Chips(List::from_boxed(Box::new([goal_chip(
+                            task.chip.clone(),
+                        )])))),
+                    }
+                }
+                Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                     let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
                         w::Watch::Forges => wire::forges(&w::Forges {
                             forges: goal_forges(self.repository),
@@ -447,6 +449,7 @@ impl GoalCase {
                     Up::FamilyDelivered {
                         watch,
                         record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                        digest: [0; 32],
                     }
                 }
                 Down::Read { read, what: Readable::Family { record, .. } } if ways_read(&record.bytes) => {

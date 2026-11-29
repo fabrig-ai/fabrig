@@ -7,12 +7,15 @@ use jig_domain_core_vocabulary::documents;
 use jig_domain_people::ApplicationScope;
 use skein_lib::List;
 pub(crate) fn serves(settings: &Settings, family: Option<u16>, version: u32) -> bool {
+    layout(settings, family, version).is_some()
+}
+pub(crate) fn layout(settings: &Settings, family: Option<u16>, version: u32) -> Option<&[u8; 32]> {
     for owner in &settings.served {
         if owner.family == family && owner.version == version {
-            return true;
+            return Some(&owner.layout);
         }
     }
-    false
+    None
 }
 pub(crate) fn not_served(settings: &Settings, owner: w::Owner) -> w::NotServed {
     w::NotServed { owner, served: wire_ranges(settings) }

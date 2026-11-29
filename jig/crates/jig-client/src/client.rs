@@ -746,18 +746,21 @@ impl Client {
             link::Request::Watch { watch, event } => {
                 if watch == Token::new(0) {
                     match &event {
-                        domain::contract::WatchEvent::Delivered(_) => {
+                        domain::contract::WatchEvent::Delivered(_) | domain::contract::WatchEvent::Document { .. } => {
                             self.stream_span = None;
                             self.stream_until = None;
                         }
                         domain::contract::WatchEvent::Alive
                         | domain::contract::WatchEvent::Behind
-                        | domain::contract::WatchEvent::Opened => {}
+                        | domain::contract::WatchEvent::Opened
+                        | domain::contract::WatchEvent::Unchanged => {}
                     }
                 }
                 self.up(env, Up::Watched { watch, event });
             }
-            link::Request::FamilyDelivery { watch, record } => self.up(env, Up::FamilyDelivered { watch, record }),
+            link::Request::FamilyDelivery { watch, record, digest } => {
+                self.up(env, Up::FamilyDelivered { watch, record, digest });
+            }
             link::Request::Ended { watch, end } => self.up(env, Up::WatchEnded { watch, end }),
             link::Request::Read { read, result } => {
                 self.submitted_reads.remove(&read);
@@ -810,7 +813,7 @@ fn down_event(down: Down) -> link::Event {
         Down::Save { record } => link::Event::Save { record },
         Down::Erase { key } => link::Event::Erase { key },
         Down::Send { attempt, key, request, value } => link::Event::Send { attempt, key, ask: request, value },
-        Down::Open { watch, subject } => link::Event::Open { watch, subject },
+        Down::Open { watch, subject, holds } => link::Event::Open { watch, subject, holds },
         Down::Continue { watch, subject } => link::Event::Continue { watch, subject },
         Down::Close { watch } => link::Event::Close { watch },
         Down::Read { read, what } => link::Event::Read { read, what },

@@ -60,7 +60,7 @@ impl World {
                 continue;
             };
             match down {
-                Down::Open { watch, subject } => {
+                Down::Open { watch, subject, .. } => {
                     self.watches.push((*watch, subject.clone()));
                     self.pending.push(Up::Watched { watch: *watch, event: c::WatchEvent::Opened });
                     if let Watchable::Jig(c::Subject::Tasks { .. }) = subject {
@@ -141,6 +141,7 @@ impl World {
             self.up(Up::FamilyDelivered {
                 watch,
                 record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                digest: [0; 32],
             });
         }
     }

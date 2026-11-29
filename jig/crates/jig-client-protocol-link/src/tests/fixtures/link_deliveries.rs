@@ -10,7 +10,7 @@ pub fn encoded_delivery(value: &w::DeliveryValue) -> Box<[u8]> {
 pub fn jig_delivery(value: &w::DeliveryValue, name: u64) -> Box<[u8]> {
     let document =
         w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: encoded_delivery(value) };
-    event_bytes(&w::StreamEvent::Delivery(w::Delivery { watch: name, document }))
+    event_bytes(&w::StreamEvent::Delivery(w::Delivery { watch: name, document, digest: [0; 32] }))
 }
 pub fn run_event(name: u64) -> Box<[u8]> {
     event_bytes(&w::StreamEvent::Text(w::StreamText { watch: name, value: text_record() }))
@@ -75,7 +75,10 @@ impl Harness {
     pub fn delivered(&self) -> Option<&c::Delivery> {
         for request in &self.out {
             match request {
-                Request::Watch { watch, event: c::WatchEvent::Delivered(value) } if *watch == WATCH => {
+                Request::Watch {
+                    watch,
+                    event: c::WatchEvent::Document { value, .. } | c::WatchEvent::Delivered(value),
+                } if *watch == WATCH => {
                     return Some(value);
                 }
                 Request::Exchange { .. }

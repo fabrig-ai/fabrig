@@ -13,6 +13,7 @@ mod referee;
 mod settings;
 mod shared;
 mod turn_read;
+mod watch_digest;
 
 mod fuzzy {
     mod client;

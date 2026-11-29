@@ -131,6 +131,7 @@ fn deliver_findings(
                     version: wire::CLIENT_VERSION,
                     bytes: wire::findings(&document),
                 },
+                digest: [0; 32],
             },
         },
         &mut Queue::uncapped(),

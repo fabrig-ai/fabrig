@@ -712,16 +712,16 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
                 continue;
             };
             let up = match down {
-                jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { .. }) } => {
-                    jig_client::Up::Watched {
-                        watch,
-                        event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
-                            ended_mark: 0,
-                            rows: List::with_capacity(0),
-                            more: false,
-                        }))),
-                    }
-                }
+                jig_client::Down::Open {
+                    watch, subject: jig_client::Watchable::Jig(c::Subject::Tasks { .. }), ..
+                } => jig_client::Up::Watched {
+                    watch,
+                    event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                        ended_mark: 0,
+                        rows: List::with_capacity(0),
+                        more: false,
+                    }))),
+                },
                 jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { .. }) } => {
                     jig_client::Up::ReadDone {
                         read,

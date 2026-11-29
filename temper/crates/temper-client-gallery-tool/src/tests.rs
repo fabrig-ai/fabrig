@@ -900,7 +900,7 @@ fn finding_home(root: &mut temper_client_domain::Domain) {
     );
     while let Some(request) = out.pop() {
         match crate::driver::down(request) {
-            Some(Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }) }) => {
+            Some(Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. }) => {
                 crate::driver::deliver(
                     root,
                     watch,

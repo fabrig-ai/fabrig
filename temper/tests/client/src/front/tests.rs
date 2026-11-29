@@ -311,6 +311,7 @@ fn the_joint_world_delivers_the_components_owner_documents() {
                     down: jig_client::Down::Open {
                         watch: Token::new(number),
                         subject: jig_client::Watchable::Jig(subject),
+                        holds: None,
                     },
                 },
             },

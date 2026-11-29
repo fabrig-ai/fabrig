@@ -72,7 +72,11 @@ fn a_first_forges_delivery_with_the_playground_draws_it_without_reconnecting() {
     assert!(text(&mut host).contains("Welcome. Set temper up"));
 
     // The stream can coalesce away the empty forges document before this first delivery.
-    let event = w::StreamEvent::Delivery(w::Delivery { watch, document: goal::family(goal::forges(f::Mode::Fake)) });
+    let event = w::StreamEvent::Delivery(w::Delivery {
+        watch,
+        document: goal::family(goal::forges(f::Mode::Fake)),
+        digest: [0; 32],
+    });
     let duties = host.report(Report::Heard(jig_client::Event::Streamed {
         message: jig_client::Streamed::Record(stream_bytes(&event)),
     }));

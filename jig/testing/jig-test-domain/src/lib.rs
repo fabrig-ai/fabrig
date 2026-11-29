@@ -389,6 +389,11 @@ impl Domain {
         Some(In::Connector(Connector(number), jig::Up::Resources(up)))
     }
 
+    #[must_use]
+    pub fn remark_first(&self) -> Event {
+        Event::connector_up(1, jig::Up::Requests(jig::requests::Up::Marked { subjects: self.first.document_names() }))
+    }
+
     /// Hold the test connector's per-answer part asks until the world answers.
     pub fn script_parts(&mut self) {
         self.first.script_parts();

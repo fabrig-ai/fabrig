@@ -33,7 +33,7 @@ fn task_page(root: &mut Domain, task: u64) -> Token {
     let mut found = None;
     while let Some(request) = out.pop() {
         if let Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
         } = request
         {
             if subject == Watchable::Jig(c::Subject::Task { task }) {
@@ -66,7 +66,7 @@ fn family_open(out: &mut Queue<Request>, task: u64) -> Option<Token> {
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: Watchable::Family { scope, window, record } },
+                    down: Down::Open { watch, subject: Watchable::Family { scope, window, record }, .. },
                 },
         } = request
         {
@@ -105,6 +105,7 @@ fn deliver(root: &mut Domain, watch: Token, panel: &w::ChangePanel) -> Queue<Req
                 version: wire::CLIENT_VERSION,
                 bytes: wire::change_panel(panel),
             },
+            digest: [0; 32],
         },
     )
 }
@@ -172,7 +173,7 @@ fn another_tasks_page_closes_the_old_panel_and_watches_its_own_subject() {
                 closed.push(watch).unwrap();
             }
             Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
             } => {
                 if subject == Watchable::Jig(c::Subject::Task { task: NEXT }) {
                     task = Some(watch);
@@ -238,8 +239,10 @@ fn invalid_records_end_unknown_and_unwatch_once() {
         ("other task", wire::FORGE, wire::CLIENT_VERSION, wire::change_panel(&p::panel(NEXT, w::Step::Opening))),
     ] {
         let (mut root, task_watch, watch, mut task) = change_opened();
-        let out =
-            &mut up(&mut root, Up::FamilyDelivered { watch, record: jig_client::Family { family, version, bytes } });
+        let out = &mut up(
+            &mut root,
+            Up::FamilyDelivered { watch, record: jig_client::Family { family, version, bytes }, digest: [0; 32] },
+        );
         assert_eq!(closes(out).as_slice(), &[watch], "{row}");
         assert_eq!(root.forge().panel().unwrap().state, State::Unknown, "{row}");
         assert_eq!(root.forge().panel().unwrap().handle, None);
@@ -356,6 +359,7 @@ fn a_panel_falling_behind_before_its_first_record_retries_and_shows_the_landed_c
                     version: wire::CLIENT_VERSION,
                     bytes: wire::change_panel(&landed),
                 },
+                digest: [0; 32],
             },
         ] {
             crate::step(&mut root, &env, Event::Client { event: jig_client::Event::Up { up } }, &mut out);
@@ -540,7 +544,7 @@ fn an_ended_panel_reopens_only_for_its_live_change_task_or_change_result() {
                     if let Request::Unlinked {
                         request:
                             jig_client::UnlinkedRequest::Down {
-                                down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: NEXT }) },
+                                down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: NEXT }), .. },
                             },
                     } = request
                     {

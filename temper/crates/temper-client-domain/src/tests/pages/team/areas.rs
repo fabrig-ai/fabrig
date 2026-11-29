@@ -105,6 +105,7 @@ pub(super) fn send(f: &mut Reads, areas: team::Areas) {
                     version: wire::CLIENT_VERSION,
                     bytes: wire::findings(&document),
                 },
+                digest: [0; 32],
             },
         },
     );

@@ -2986,7 +2986,7 @@ fn home_domain(name: &str) -> Domain {
         let Some(request) = out.pop() else { break };
         let Some(request) = down(request) else { continue };
         match request {
-            Down::Open { watch, subject: Watchable::Jig(subject) } => {
+            Down::Open { watch, subject: Watchable::Jig(subject), .. } => {
                 let value = match subject {
                     c::Subject::Accounts => c::Delivery::Accounts(Box::new(accounts.clone())),
                     c::Subject::Settings => {
@@ -3049,7 +3049,7 @@ fn home_domain(name: &str) -> Domain {
                 };
                 deliver(&mut root, watch, value, &mut out);
             }
-            Down::Open { watch, subject: Watchable::Family { record, .. } } => {
+            Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                 let rows = home_forges(name, in_project);
                 let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).expect("Home watch").watch {
                     w::Watch::Dismissed => {
@@ -3134,6 +3134,7 @@ fn home_domain(name: &str) -> Domain {
                                     version: wire::CLIENT_VERSION,
                                     bytes,
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },

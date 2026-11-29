@@ -272,7 +272,7 @@ impl Across {
         crate::step(&mut self.root, &f::env(&self.limits), event, &mut out);
         for request in &out {
             if let Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
             } = request
             {
                 self.opened.push((*watch, subject.clone())).unwrap();
@@ -329,6 +329,7 @@ impl Across {
         self.up(Up::FamilyDelivered {
             watch,
             record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+            digest: [0; 32],
         })
     }
     pub(super) fn ack(&mut self) {

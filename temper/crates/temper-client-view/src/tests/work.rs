@@ -111,7 +111,7 @@ impl Fixture {
         fixture.go(Address::Work { project: f::PROJECT, filter: WorkFilter::All });
         for request in &fixture.out {
             if let Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
             } = request
             {
                 match subject {
@@ -272,25 +272,16 @@ impl Fixture {
             landed,
             landed_more: 0,
         };
-        self.up(Up::FamilyDelivered {
-            watch: self.changes,
-            record: jig_client::Family {
-                family: wire::FORGE,
-                version: wire::CLIENT_VERSION,
-                bytes: wire::changes_panel(&panel),
-            },
-        });
+        self.family(self.changes, wire::changes_panel(&panel));
     }
     fn drafts(&mut self, rows: &[w::LandedDraft]) {
         let panel = w::DraftsPanel { project: f::PROJECT, drafts: list(rows) };
-        self.up(Up::FamilyDelivered {
-            watch: self.drafts,
-            record: jig_client::Family {
-                family: wire::FORGE,
-                version: wire::CLIENT_VERSION,
-                bytes: wire::drafts_panel(&panel),
-            },
-        });
+        self.family(self.drafts, wire::drafts_panel(&panel));
+    }
+    fn family(&mut self, watch: Token, bytes: Box<[u8]>) {
+        let digest = skein_lib::sha256::digest(&bytes);
+        let record = jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes };
+        self.up(Up::FamilyDelivered { watch, record, digest });
     }
     fn tree(&self, words: &Words) -> (Tree, Bindings) {
         let mut b = Builder::new(&f::tree_limits());

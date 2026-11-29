@@ -132,23 +132,15 @@ pub(crate) fn packet(value: &w::StreamEvent) -> Box<[u8]> {
     record.finish()
 }
 
-pub(crate) fn document_packet(
+pub(crate) fn prepared(
     document: &d::Document,
-    rows: u32,
-    watch: u64,
-    version: u32,
+    watch: &crate::stream::Watch,
     models: &[crate::Model],
-    slots: &List<super::parts::Slot>,
     limits: &w::Limits,
-) -> Result<w::StreamEvent, w::Problem> {
-    let value = delivery(document, rows, models, slots, limits)?;
-    let document = owned(value, version, limits)?;
-    Ok(w::StreamEvent::Delivery(w::Delivery { watch, document }))
-}
-pub(crate) fn application_packet(family: u16, version: u32, record: Box<[u8]>, watch: u64) -> w::StreamEvent {
-    let family = w::Family { number: family };
-    let document = w::Owned { owner: w::Owner::Family(family), version, record };
-    w::StreamEvent::Delivery(w::Delivery { watch, document })
+) -> Result<crate::digest::Prepared, w::Problem> {
+    let value = delivery(document, watch.rows, models, &watch.parts, limits)?;
+    let document = owned(value, watch.version, limits)?;
+    Ok(watch.digest.whole(document))
 }
 pub(crate) fn text_packet(writing: &views::Writing, watch: u64) -> Result<w::StreamEvent, w::Problem> {
     let value = live::writing(writing)?;

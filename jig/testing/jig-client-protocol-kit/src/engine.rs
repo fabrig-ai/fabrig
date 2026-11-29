@@ -355,6 +355,7 @@ impl Engine {
                     }));
                 }
                 root::Delivery::ApplicationDocument { watcher, number, document } => {
+                    *self.offered.entry(watcher).or_default() += 1;
                     self.event(Event::Application(clients::FromApplication::Delivery {
                         watcher,
                         family: number,

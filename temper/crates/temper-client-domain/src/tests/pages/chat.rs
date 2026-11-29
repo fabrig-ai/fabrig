@@ -230,7 +230,7 @@ fn open_run(f: &mut f::Fixture) -> skein_lib::Token {
     }
     while let Some(request) = emitted.pop() {
         if let jig_client::UnlinkedRequest::Down {
-            down: jig_client::Down::Open { watch, subject: Watchable::Jig(c::Subject::Run { .. }) },
+            down: jig_client::Down::Open { watch, subject: Watchable::Jig(c::Subject::Run { .. }), .. },
         } = request
         {
             return watch;
@@ -612,7 +612,7 @@ fn chat_with_loaded_turn() -> (crate::Domain, Queue<crate::Request>) {
         if let crate::Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Task { .. }) },
+                    down: jig_client::Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Task { .. }), .. },
                 },
         } = request
         {
@@ -947,7 +947,10 @@ fn a_chat_watches_each_delegated_task_as_its_call_arrives() {
     let mut watch = None;
     while let Some(request) = emitted.pop() {
         if let jig_client::UnlinkedRequest::Down {
-            down: jig_client::Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Task { task: DELEGATED }) },
+            down:
+                jig_client::Down::Open {
+                    watch: token, subject: Watchable::Jig(c::Subject::Task { task: DELEGATED }), ..
+                },
         } = request
         {
             watch = Some(token);
@@ -3488,7 +3491,7 @@ fn settings_watch(client: &mut jig_client::Client) -> skein_lib::Token {
     );
     while let Some(request) = out.pop() {
         if let jig_client::UnlinkedRequest::Down {
-            down: jig_client::Down::Open { watch, subject: Watchable::Jig(c::Subject::Settings) },
+            down: jig_client::Down::Open { watch, subject: Watchable::Jig(c::Subject::Settings), .. },
         } = request
         {
             return watch;

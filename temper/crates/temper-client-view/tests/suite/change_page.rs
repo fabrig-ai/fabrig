@@ -174,7 +174,7 @@ mod tests {
         let mut task_watch = None;
         let mut tree_watch = None;
         for request in &requests {
-            if let jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject) } = request {
+            if let jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject), .. } = request {
                 match subject {
                     c::Subject::Task { task: TASK } => task_watch = Some(*watch),
                     c::Subject::Tree { .. } => tree_watch = Some(*watch),
@@ -194,7 +194,8 @@ mod tests {
     // A signed-in client also watches the deployment's forges (client/forge/README.md); the
     // change panel's watch is the family open whose record is a change watch.
     fn change_open(request: &jig_client::Down) -> Option<Token> {
-        let jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } } = request else {
+        let jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. } = request
+        else {
             return None;
         };
         let watching = wire::decode_watching(&record.bytes, &w::CEILINGS)?;
@@ -265,6 +266,7 @@ mod tests {
                     version: wire::CLIENT_VERSION,
                     bytes: wire::change_panel(&panel),
                 },
+                digest: [0; 32],
             },
         ));
         (root, watch)
@@ -607,6 +609,7 @@ mod tests {
                         version: wire::CLIENT_VERSION,
                         bytes: wire::change_panel(&panel),
                     },
+                    digest: [0; 32],
                 },
             ));
             let mut view = view(&root);
@@ -687,6 +690,7 @@ mod tests {
                     version: wire::CLIENT_VERSION,
                     bytes: wire::change_panel(&panel),
                 },
+                digest: [0; 32],
             },
         ));
         let mut page = empty_page();

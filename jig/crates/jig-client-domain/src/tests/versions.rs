@@ -31,8 +31,11 @@ fn a_family_document_past_the_bytes_limit_ends_its_handle() {
     client.step(Event::Watch { handle: TASK, subject: subject.clone() });
     let watch = client.name(subject);
     client.downs();
-    let delivery =
-        Up::FamilyDelivered { watch, record: Family { family: 1, version: 1, bytes: Box::new([7; TOO_MANY]) } };
+    let delivery = Up::FamilyDelivered {
+        watch,
+        record: Family { family: 1, version: 1, bytes: Box::new([7; TOO_MANY]) },
+        digest: [0; 32],
+    };
     client.step(Event::Up { up: delivery.clone() });
     assert_eq!(client.told().as_ref(), &[Told::Ended { handle: TASK, why: Why::Limit }]);
     assert_eq!(client.downs().as_ref(), &[Down::Close { watch }]);

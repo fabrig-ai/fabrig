@@ -428,7 +428,7 @@ fn ctl_list(world: &mut World) -> String {
         if let root::Request::Unlinked {
             request:
                 client::UnlinkedRequest::Down {
-                    down: client::Down::Open { watch: token, subject: client::Watchable::Family { .. } },
+                    down: client::Down::Open { watch: token, subject: client::Watchable::Family { .. }, .. },
                 },
         } = request
         {
@@ -452,6 +452,7 @@ fn ctl_list(world: &mut World) -> String {
                 version: temper_client_protocol_wire::CLIENT_VERSION,
                 bytes,
             },
+            digest: [0; 32],
         },
     };
     root::step(&mut root, &env, root::Event::Client { event }, &mut out);

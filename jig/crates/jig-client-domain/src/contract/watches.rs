@@ -136,8 +136,12 @@ pub struct WritingCall {
 pub enum WatchEvent {
     /// Admitted, awaiting a delivery.
     Opened,
-    /// The subject current value.
+    /// The first `me` in the hello, or a run's streamed text.
     Delivered(Delivery),
+    /// A whole document and the digest to name when reopening its watch.
+    Document { value: Delivery, digest: [u8; 32] },
+    /// A reopened watch's document is the one already held.
+    Unchanged,
     /// The heartbeat.
     Alive,
     /// The client is reopening this handle; its held document may be old.

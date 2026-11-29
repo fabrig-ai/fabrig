@@ -247,7 +247,8 @@ fn parts(event: w::StreamEvent) -> w::StreamText {
         w::StreamEvent::Hello(_)
         | w::StreamEvent::Opened(_)
         | w::StreamEvent::Delivery(_)
-        | w::StreamEvent::Ended(_) => {
+        | w::StreamEvent::Ended(_)
+        | w::StreamEvent::Unchanged(_) => {
             unreachable!("text fixture")
         }
     }

@@ -1672,6 +1672,7 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
                         jig_client::Down::Open {
                             watch,
                             subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                            ..
                         },
                 },
         } = request
@@ -3543,7 +3544,9 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool, a
     for request in &opening {
         if let d::Request::Unlinked {
             request:
-                jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: Watchable::Family { record, .. } } },
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: Watchable::Family { record, .. }, .. },
+                },
         } = request
             && let Some(watching) = wire::decode_watching(&record.bytes, &w::CEILINGS)
             && let w::Watch::Findings(subject) = &watching.watch
@@ -3598,6 +3601,7 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool, a
                                 version: wire::CLIENT_VERSION,
                                 bytes: wire::findings(&document),
                             },
+                            digest: [0; 32],
                         },
                     },
                 },

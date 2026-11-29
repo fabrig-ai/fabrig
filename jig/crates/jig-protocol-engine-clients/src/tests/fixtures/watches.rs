@@ -11,7 +11,7 @@ impl Exchange {
         self.component.streams.first().expect("stream opened").1.name
     }
     pub fn open_record(&mut self, stream: [u8; 16], name: u64, subject: w::Owned) -> Token {
-        let value = w::Open { stream, watch: name, subject };
+        let value = w::Open { stream, watch: name, subject, holds: None };
         let mut bytes = Writer::new(skein_lib::length::usize_of(
             value.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"),
         ));

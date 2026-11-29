@@ -41,7 +41,7 @@ fn opened(role: bool) -> (d::Domain, Token, Option<Token>) {
         },
     );
     let watch = out.iter().find_map(|r| match r {
-        d::Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Open { watch, subject } } }
+        d::Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } } }
             if *subject == Watchable::Jig(c::Subject::Deployment) =>
         {
             Some(*watch)

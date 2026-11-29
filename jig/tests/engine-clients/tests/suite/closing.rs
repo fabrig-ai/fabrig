@@ -127,7 +127,7 @@ fn after_stop_a_new_watch_is_ended_as_stopping() {
     let stream = peer.open_stream();
     let lim = fixtures::limits().wire;
     let owned = w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: Box::new([0]) };
-    let open = w::Open { stream, watch: 1, subject: owned };
+    let open = w::Open { stream, watch: 1, subject: owned, holds: None };
     let mut bytes = Writer::new(skein_lib::length::usize_of(
         open.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"),
     ));

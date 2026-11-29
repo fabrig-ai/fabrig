@@ -164,7 +164,7 @@ fn up(root: &mut crate::Domain, up: Up) -> Queue<Request> {
 }
 fn watch(mut out: Queue<Request>) -> Option<Token> {
     while let Some(request) = out.pop() {
-        if let Request::Unlinked { request: client::UnlinkedRequest::Down { down: Down::Open { watch, subject } } } =
+        if let Request::Unlinked { request: client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } } } =
             request
             && subject == forges::watch(&f::limits().forge).unwrap()
         {
@@ -207,8 +207,9 @@ fn a_refused_forges_watch_is_kept_until_the_next_sign_in() {
     let me = Token::new(0);
     let mut reopened = None;
     while let Some(request) = out.pop() {
-        if let Request::Unlinked { request: client::UnlinkedRequest::Down { down: Down::Open { watch, subject } } } =
-            request
+        if let Request::Unlinked {
+            request: client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+        } = request
         {
             match subject {
                 client::Watchable::Family { .. } => reopened = Some(watch),
@@ -519,6 +520,7 @@ fn deliver_first_record(
                 version: wire::CLIENT_VERSION,
                 bytes: wire::forges(&w::Forges { forges: rows, full: List::with_capacity(0), linked: false }),
             },
+            digest: [0; 32],
         },
     )
 }
@@ -785,6 +787,7 @@ fn deliver_picker(root: &mut crate::Domain, watch: Token, changed: bool) -> Queu
                 version: wire::CLIENT_VERSION,
                 bytes: wire::forges(&w::Forges { forges: rows, full: List::with_capacity(0), linked: false }),
             },
+            digest: [0; 32],
         },
     )
 }
@@ -1195,6 +1198,7 @@ fn go_on_uses_a_kept_github_and_its_recorded_app_way() {
                     version: wire::CLIENT_VERSION,
                     bytes: wire::forges(&w::Forges { forges: rows, full: List::with_capacity(0), linked: false }),
                 },
+                digest: [0; 32],
             },
         );
         let (_, _, request) = sent(f::form_act(&mut root, forge::Act::Forges(forges::Act::GoOn { forge: 9 })));
@@ -1363,7 +1367,7 @@ fn set_up_again_keeps_copies_or_nothing_from_the_row_and_last_ask() {
             version: wire::CLIENT_VERSION,
             bytes: wire::forges(&w::Forges { forges, full: List::with_capacity(0), linked: false }),
         };
-        up(&mut root, Up::FamilyDelivered { watch, record });
+        up(&mut root, Up::FamilyDelivered { watch, record, digest: [0; 32] });
         for _attempt in 0_u32..2 {
             let (attempt, _, w::Request::SetUp(request)) = sent(setup(&mut root)) else { panic!("setup retry") };
             assert_eq!(&request.first, &expected);

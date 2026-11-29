@@ -62,7 +62,7 @@ impl Drawing {
         let (mut follows_watch, mut ways_watch, mut roles_watch) = (None, None, None);
         for request in &out {
             if let Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
             } = request
             {
                 match subject {
@@ -147,6 +147,7 @@ impl Drawing {
                     Up::FamilyDelivered {
                         watch,
                         record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                        digest: [0; 32],
                     },
                 );
             } else {

@@ -14,6 +14,12 @@ use skein_lib::Reader;
 use skein_lib::{Duration, List, Queue, Time, stream::Down};
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
+
+#[derive(Default, Eq, PartialEq, Debug)]
+pub struct WatchRecords {
+    pub whole: u32,
+    pub unchanged: u32,
+}
 const DEPLOYMENT_READY: Duration = Duration::from_secs(1);
 const DEPLOYMENT: u32 = 0;
 const SECOND_CLIENT: ClientId = ClientId(1);
@@ -107,6 +113,7 @@ pub struct Front {
     seed: u64,
     exchanges: u64,
     largest_saved_record: usize,
+    watch_records: Option<WatchRecords>,
 }
 impl Front {
     fn new(seed: u64) -> Self {
@@ -133,9 +140,23 @@ impl Front {
             seed,
             exchanges: 0,
             largest_saved_record: 0,
+            watch_records: None,
         }
     }
     fn event(&mut self, now: Time, event: Event) {
+        if let Some(records) = &mut self.watch_records
+            && let Event::Streamed { message: client::Streamed::Record(bytes) } = &event
+        {
+            match w::StreamEvent::decode(&w::CEILINGS, &mut Reader::new(bytes)).expect("observed watch record") {
+                w::StreamEvent::Unchanged(_) => records.unchanged += 1,
+                w::StreamEvent::Delivery(delivery) if delivery.watch != 0 => records.whole += 1,
+                w::StreamEvent::Hello(_)
+                | w::StreamEvent::Opened(_)
+                | w::StreamEvent::Delivery(_)
+                | w::StreamEvent::Text(_)
+                | w::StreamEvent::Ended(_) => {}
+            }
+        }
         if let Event::Carry { value: Some(value), .. } = &event {
             self.referee.carry(value.expose());
         }
@@ -256,6 +277,17 @@ impl Front {
     #[must_use]
     pub fn kept(&self, key: Key) -> bool {
         self.told.iter().any(|t| matches!(t, Told::Kept { key: held, .. } if *held == key))
+    }
+    pub fn observe_watch_records(&mut self) {
+        self.watch_records = Some(WatchRecords::default());
+    }
+    #[must_use]
+    pub fn watch_records(&self) -> &WatchRecords {
+        self.watch_records.as_ref().expect("watch record observation enabled")
+    }
+    #[must_use]
+    pub fn changed(&self, handle: Handle) -> usize {
+        self.told.iter().filter(|told| **told == Told::Changed { handle }).count()
     }
     #[must_use]
     pub fn told_links(&self) -> Vec<Link> {
@@ -411,6 +443,19 @@ impl Story {
     }
     pub fn cut_stream(&mut self) {
         self.net.cut_stream(CLIENT);
+    }
+    pub fn remark_first(&mut self) {
+        let mark = self.engine.driver.world.domain.remark_first();
+        self.engine.driver.world.send(mark);
+    }
+    #[must_use]
+    pub fn offered_documents(&self) -> u64 {
+        self.engine.offered.values().sum()
+    }
+    pub fn set_roles(&mut self, project: u32, holdings: Box<[jig_domain_people::Holding]>) {
+        self.engine.driver.world.send(jig_test_domain::Event::Core(jig_domain_core::Event::People(
+            jig_domain_people::Event::Roles { project, holdings },
+        )));
     }
     pub fn refuse_next_save(&mut self) {
         self.front.refuse_save = true;
@@ -599,6 +644,9 @@ impl Story {
         !self.engine.offered.is_empty() && self.engine.offered == self.engine.taken
     }
     pub fn run_until(&mut self, done: impl Fn(&Self) -> bool, within: Duration) -> bool {
+        self.run_until_step(|story| done(story), within)
+    }
+    fn run_until_step(&mut self, mut done: impl FnMut(&mut Self) -> bool, within: Duration) -> bool {
         let end = self.now.saturating_add(within);
         for _ in 0..100_000 {
             self.advance();

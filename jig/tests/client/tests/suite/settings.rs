@@ -25,7 +25,7 @@ impl Story {
                     match request {
                         client::UnlinkedRequest::Told { told } => self.told.push(told),
                         client::UnlinkedRequest::Down { down } => match down {
-                            client::Down::Open { watch, subject: client::Watchable::Jig(subject) } => {
+                            client::Down::Open { watch, subject: client::Watchable::Jig(subject), .. } => {
                                 self.engine
                                     .open(self.now, SIGN_IN, watch, subject)
                                     .expect("valid public story fixture");
@@ -59,7 +59,9 @@ impl Story {
                 let up = match up {
                     peer::Up::Watch { token, event } => {
                         match &event {
-                            c::WatchEvent::Delivered(_) => self.engine.taken(token),
+                            c::WatchEvent::Delivered(_) | c::WatchEvent::Document { .. } | c::WatchEvent::Unchanged => {
+                                self.engine.taken(token)
+                            }
                             c::WatchEvent::Opened | c::WatchEvent::Alive | c::WatchEvent::Behind => {}
                         }
                         client::Up::Watched { watch: token, event }

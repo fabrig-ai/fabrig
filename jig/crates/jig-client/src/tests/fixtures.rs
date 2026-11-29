@@ -103,7 +103,7 @@ pub fn frame(watch: u64) -> Box<[u8]> {
     value.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).unwrap();
     let document =
         w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: bytes.finish() };
-    event(&w::StreamEvent::Delivery(w::Delivery { watch, document }))
+    event(&w::StreamEvent::Delivery(w::Delivery { watch, document, digest: [0; 32] }))
 }
 pub struct Client {
     pub machine: crate::Client,

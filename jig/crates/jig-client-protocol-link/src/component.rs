@@ -148,10 +148,10 @@ impl Link {
             Event::Erase { key } => self.erase(key, out),
             Event::Stored => self.written(),
             Event::NotStored => self.write_failed(out),
-            Event::Open { watch, subject } => self.open(watch, subject, out),
+            Event::Open { watch, subject, holds } => self.open(watch, subject, holds, out),
             Event::Continue { watch, subject } => {
                 self.forget(watch, out);
-                self.open(watch, Watchable::Jig(subject), out);
+                self.open(watch, Watchable::Jig(subject), None, out);
             }
             Event::Close { watch } => self.close(watch, out),
             Event::Streamed { message } => self.streamed(now, message, out),
@@ -559,7 +559,7 @@ impl Link {
         self.next = next;
         Some(token)
     }
-    fn open(&mut self, watch: Token, subject: Watchable, out: &mut Queue<Request>) {
+    fn open(&mut self, watch: Token, subject: Watchable, holds: Option<[u8; 32]>, out: &mut Queue<Request>) {
         if self.watches.0.contains_key(&watch) {
             return;
         }
@@ -590,6 +590,7 @@ impl Link {
             owner: subject.owner.clone(),
             version: subject.version,
             subject: Some(subject),
+            holds,
             live: false,
             admitted: false,
             closing: false,
@@ -619,6 +620,7 @@ impl Link {
                     owner: w::Owner::Jig,
                     version: wire::VERSION,
                     subject: None,
+                    holds: None,
                     live: false,
                     admitted: true,
                     closing: false,
@@ -657,7 +659,11 @@ impl Link {
         let opening = self.watches.0.get_mut(&watch).expect("pending opening");
         let Some(subject) = opening.subject.take() else { return };
         opening.held = None;
-        let record = w::Open { stream, watch: opening.name, subject };
+        let holds = match opening.holds {
+            Some(bytes) => Some(w::Digest { bytes }),
+            None => None,
+        };
+        let record = w::Open { stream, watch: opening.name, subject, holds };
         let attempt = Attempt {
             parts: List::with_capacity(0),
             held: None,
@@ -942,7 +948,7 @@ impl Link {
                 return Err(StreamRefusal::Record(crate::Undecodable::Malformed));
             }
             self.hello(&head.hello, layouts, jig, out)?;
-            if let Err(why) = self.watches.delivery(w::Delivery { watch: 0, document }, &self.limits, out) {
+            if let Err(why) = self.watches.delivery(0, document, None, &self.limits, out) {
                 return Err(StreamRefusal::Record(why));
             }
             self.watches.alive(out);
@@ -973,7 +979,17 @@ impl Link {
                 if stream.name.is_none() {
                     return Err(StreamRefusal::Order);
                 }
-                if let Err(why) = self.watches.delivery(value, &self.limits, out) {
+                if let Err(why) =
+                    self.watches.delivery(value.watch, value.document, Some(value.digest), &self.limits, out)
+                {
+                    return Err(StreamRefusal::Record(why));
+                }
+            }
+            w::StreamEvent::Unchanged(value) => {
+                if stream.name.is_none() {
+                    return Err(StreamRefusal::Order);
+                }
+                if let Err(why) = self.watches.unchanged(value.watch, out) {
                     return Err(StreamRefusal::Record(why));
                 }
             }

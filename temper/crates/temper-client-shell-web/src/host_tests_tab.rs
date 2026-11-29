@@ -67,6 +67,7 @@ fn linked_at(path: &[u8], records: Vec<skein_ui_web::store::Record>) -> Host {
         &w::StreamEvent::Delivery(w::Delivery {
             watch,
             document: owned(value.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")),
+            digest: [0; 32],
         }),
     );
     admit_watches(&mut host);

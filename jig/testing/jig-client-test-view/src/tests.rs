@@ -776,22 +776,23 @@ fn a_slot_of_a_number_no_owner_has_is_unshowable() {
 fn family_with_plan(second: Option<u64>) -> Domain {
     let mut root = ready();
     let rows = family_document_with_second(&mut root, 0, second);
-    let watch =
-        rows.iter()
-            .find_map(|row| match row {
-                Request::Unlinked {
-                    request:
-                        jig_client::UnlinkedRequest::Down {
-                            down:
-                                jig_client::Down::Open {
-                                    watch,
-                                    subject: jig_client::Watchable::Jig(Subject::Task { task: 9 }),
-                                },
-                        },
-                } => Some(*watch),
-                _ => None,
-            })
-            .unwrap();
+    let watch = rows
+        .iter()
+        .find_map(|row| match row {
+            Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
+                        down:
+                            jig_client::Down::Open {
+                                watch,
+                                subject: jig_client::Watchable::Jig(Subject::Task { task: 9 }),
+                                ..
+                            },
+                    },
+            } => Some(*watch),
+            _ => None,
+        })
+        .unwrap();
     let mut document = task();
     document.context.as_mut().unwrap().impact.tasks.waiting = 1;
     drive(

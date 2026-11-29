@@ -4,7 +4,7 @@ use crate::generated::client as mapped;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary::documents::{self as d, WaitsOn};
 use jig_domain_tasks as t;
-use skein_lib::{List, Writer};
+use skein_lib::List;
 
 pub(super) fn query(value: w::TaskQuery) -> Option<d::TaskQuery> {
     let requester = match value.requester {
@@ -82,12 +82,38 @@ pub(crate) fn lines(
     slots: &List<super::parts::Slot>,
     limits: &w::Limits,
 ) -> Result<w::Tasks, w::Problem> {
+    encode_lines(value, slots, limits, None)
+}
+
+pub(crate) fn digested_lines(
+    value: &d::Lines,
+    slots: &List<super::parts::Slot>,
+    limits: &w::Limits,
+    version: u32,
+    state: &crate::digest::State,
+) -> Result<crate::digest::Prepared, w::Problem> {
+    let mut parts = crate::digest::Parts::new(value.lines.len(), slots.len());
+    let tasks = encode_lines(value, slots, limits, Some((state, &mut parts)))?;
+    let made = parts.finish(state, &tasks, limits)?;
+    let document = super::watches::owned(w::DeliveryValue::Tasks(tasks), version, limits)?;
+    Ok(crate::digest::Prepared { document, made })
+}
+
+fn encode_lines(
+    value: &d::Lines,
+    slots: &List<super::parts::Slot>,
+    limits: &w::Limits,
+    mut digest: Option<(&crate::digest::State, &mut crate::digest::Parts)>,
+) -> Result<w::Tasks, w::Problem> {
     let mut rows = List::with_capacity(value.lines.len());
-    for row in &value.lines {
-        let row = line_parts(row, slots, limits)?;
-        let mut writer = Writer::new(skein_lib::length::usize_of(row.measure(limits)?));
-        row.write(limits, &mut writer).expect("measured task line");
-        rows.push(writer.finish()).expect("same line count");
+    for line in &value.lines {
+        let row = line_parts(line, slots, limits)?;
+        let encoded = if let Some((state, parts)) = &mut digest {
+            parts.row(state, line.chip.number, row, limits)?
+        } else {
+            row.encode(limits)?
+        };
+        rows.push(encoded).expect("same line count");
     }
     let rows = super::pieces(&rows, limits.tasks_rows, w::paths::TASKS_ROWS)?;
     Ok(w::Tasks { ended_mark: value.ended_mark, rows, more: value.next.is_some() })

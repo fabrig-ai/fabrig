@@ -881,7 +881,11 @@ mod tests {
     fn frame(watch: Token) -> Request {
         Request::Unlinked {
             request: jig_client::UnlinkedRequest::Down {
-                down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(client::Subject::Me) },
+                down: jig_client::Down::Open {
+                    watch,
+                    subject: jig_client::Watchable::Jig(client::Subject::Me),
+                    holds: None,
+                },
             },
         }
     }
@@ -1243,6 +1247,7 @@ mod tests {
                                 turn: None,
                                 offset: 0,
                             }),
+                            holds: None,
                         },
                     },
                 },
@@ -1617,6 +1622,7 @@ mod tests {
                 down: jig_client::Down::Open {
                     watch: native,
                     subject: jig_client::Watchable::Jig(client::Subject::Me),
+                    holds: None,
                 },
             },
         };

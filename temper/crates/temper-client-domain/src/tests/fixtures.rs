@@ -206,7 +206,11 @@ pub fn accounts_watch(out: &Queue<Request>) -> Token {
             request:
                 jig_client::UnlinkedRequest::Down {
                     down:
-                        jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(contract::Subject::Accounts) },
+                        jig_client::Down::Open {
+                            watch,
+                            subject: jig_client::Watchable::Jig(contract::Subject::Accounts),
+                            ..
+                        },
                 },
         } = request
         {
@@ -305,6 +309,7 @@ pub fn inbox_home_with_limits(filter: crate::address::Filter, limits: &Limits) -
                         jig_client::Down::Open {
                             watch: token,
                             subject: jig_client::Watchable::Jig(contract::Subject::Inbox { .. }),
+                            ..
                         },
                 },
         } = request

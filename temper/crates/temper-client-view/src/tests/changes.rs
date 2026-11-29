@@ -105,8 +105,9 @@ fn opened() -> (Domain, Token) {
     let (mut root, _, _) = f::root_at(Address::Settings { project: f::PROJECT }, &f::domain_limits());
     let out = event(&mut root, Event::Went { place: Place::Address(Address::Changes { project: f::PROJECT }) });
     for request in &out {
-        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } } } =
-            request
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+        } = request
             && Some(subject.clone())
                 == temper_client_domain::forge::changes::watch(f::PROJECT, &f::domain_limits().forge)
         {
@@ -127,6 +128,7 @@ fn show(root: &mut Domain, watch: Token, panel: &w::ChangesPanel) -> Queue<Reque
                 version: wire::CLIENT_VERSION,
                 bytes: wire::changes_panel(panel),
             },
+            digest: [0; 32],
         },
     )
 }

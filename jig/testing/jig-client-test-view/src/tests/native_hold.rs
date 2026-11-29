@@ -142,7 +142,9 @@ fn load(root: &mut Domain, task: Task) -> Vec<Request> {
                 request:
                     jig_client::UnlinkedRequest::Down {
                         down:
-                            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(Subject::Task { .. }) },
+                            jig_client::Down::Open {
+                                watch, subject: jig_client::Watchable::Jig(Subject::Task { .. }), ..
+                            },
                     },
             } => Some(*watch),
             _ => None,

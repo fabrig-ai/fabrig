@@ -113,6 +113,16 @@ impl Domain {
         self.port.documents.remove(&watcher)
     }
 
+    /// A test can remark the subjects without changing their documents.
+    #[must_use]
+    pub fn document_names(&self) -> List<Token> {
+        let mut names = List::with_capacity(self.client_subjects.len());
+        for (name, _) in &self.client_subjects {
+            names.push(*name).expect("one slot per prepared subject");
+        }
+        names
+    }
+
     pub fn script_brief_failure(&mut self, failure: Option<parts::Failure>) {
         self.port.brief_failure = failure;
     }

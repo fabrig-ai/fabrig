@@ -75,7 +75,7 @@ pub fn part_delivery(name: u64, parts: List<w::RowPart>) -> Box<[u8]> {
     );
     value.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).unwrap();
     let document = w::Owned { owner: w::Owner::Jig, version: w::VERSION, record: bytes.finish() };
-    event_bytes(&w::StreamEvent::Delivery(w::Delivery { watch: name, document }))
+    event_bytes(&w::StreamEvent::Delivery(w::Delivery { watch: name, document, digest: [0; 32] }))
 }
 
 pub fn malformed_row_parts() -> [(List<w::RowPart>, u32); 5] {
