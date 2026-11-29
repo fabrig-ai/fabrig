@@ -13,7 +13,7 @@
 
 ```rust
 // jig_domain_contract::ops, beside its other values
-pub struct Act { pub by: Actor, pub scope: crate::requests::ApplicationScope, pub ops: List<Op> }
+pub struct Act { pub by: Actor, pub scope: crate::requests::ApplicationScope, pub ops: List<Op>, pub compound: bool }
 
 pub enum Actor {
     /// Added by the deployment's change.
@@ -28,6 +28,7 @@ pub enum Actor {
 - `ops::Act` is this act; today's deployment act, `ops::party::Act`, goes once its operations are `Op`s, its uses taking `Act` with `Actor::Deployment`. `reply` is `None` for a connector's act, answered by `Released::Answered` under its key, and the application's reply for one the application makes.
 - **Scope, by operation:** the project today's ask or act names; `Deployment` for an operation today's people admit in the deployment's scope (settings, a restore, moving to the newest, making a project, reissuing a service, pausing a worker, the deployment's key and account removal); `Own` for a party's own (seen, lift, its accounts' sign-in, sign-out and change). An application's request takes its request's scope. A run's act is in its task's project.
 - **Shape:** a party's act holds one operation, or several of `Cancel`, `Move`, `Amend`, `Release`, `Message` (words) and `Stop` in a project, within `people.operations`, as `p::Ask::Compound` today; every other act holds one. Every other shape is refused as a compound past its operations is.
+- **`compound`** is `true` for a party's compound, `p::Ask::Compound` today, one operation's included, and `false` for every other act; `Act::one` makes it `false`. It is part of what makes two acts equal under a key, so a compound of one and the same operation alone stay two requests, and it says how the act is answered and refused: a compound's outcomes in order and its refusal at a place, `at: 0` for a compound of one; an act that isn't one, none (operations.md, 1 and 5). An act with `compound` `false` and other than one operation, or `true` from any actor but a party, is refused as a compound past its operations is. Build every act that isn't a compound with `Act::one`, so that the field reaches no other change's literal. Decided 2026-11-29, answering the party's change: today's client may send a compound of one, kept apart on the wire and in the retained record, which an operation count can't say.
 
 ## 3. The operations
 
