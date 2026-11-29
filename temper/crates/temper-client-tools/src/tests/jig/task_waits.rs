@@ -319,7 +319,7 @@ fn object_cases() -> [ObjectCase; KINDS] {
                 ]),
             },
             "step 5: thing 77 51, forge 52 of task 34, forge 1's fresh reads",
-            r#""procedure":{"step":5,"things":[{"what":77,"number":51,"owner":null},{"what":8,"number":52,"owner":34},{"what":13,"number":1,"owner":null}]}"#,
+            r#""procedure":{"step":5,"things":[{"what":77,"number":51,"owner":null},{"what":8,"number":52,"owner":34},{"what":16,"number":1,"owner":null}]}"#,
             UNHEARD,
         ),
         (
