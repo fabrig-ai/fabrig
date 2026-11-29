@@ -1,21 +1,46 @@
-use jig_boundary::manifest::manifests;
+//! The box reads its own manifest (temper/docs/design/draft/own-files.md, 3.7).
+
 use skein_lib::List;
-#[test]
-fn the_box_depends_on_no_temper_crate_but_the_setup() {
-    let root = std::path::Path::new("../..").canonicalize().expect("temper's root");
-    let mut found = false;
-    for manifest in &manifests(&root) {
-        if manifest.name.as_deref() == Some("temper-box-machine") {
-            found = true;
-            for dependency in &manifest.dependencies {
-                if dependency.starts_with("temper-") {
-                    assert_eq!(dependency, "temper-forge-setup", "no other temper crate");
-                }
+
+fn check_dependencies(manifest: &toml::Table) {
+    if let Some(dependencies) = manifest.get("dependencies")
+        && let Some(dependencies) = dependencies.as_table()
+    {
+        for (key, dependency) in dependencies {
+            let name = if let Some(package) = dependency.get("package") {
+                package.as_str().expect("the dependency's package name is a string")
+            } else {
+                key
+            };
+            if name.starts_with("temper-") {
+                assert_eq!(name, "temper-forge-setup", "no other temper crate");
             }
         }
     }
-    assert!(found, "temper-box-machine's manifest is found");
 }
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the boundary test locates its package's own manifest")]
+fn the_box_depends_on_no_temper_crate_but_the_setup() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    let source = std::fs::read_to_string(path).expect("read the box's manifest");
+    let manifest: toml::Table = toml::from_str(&source).expect("parse the box's manifest");
+    let package = manifest.get("package").expect("the box's manifest has a package table");
+    let name = package.get("name").expect("the box's manifest has a package name");
+    assert_eq!(name.as_str(), Some("temper-box-machine"), "the box's package name");
+
+    check_dependencies(&manifest);
+    if let Some(targets) = manifest.get("target")
+        && let Some(targets) = targets.as_table()
+    {
+        for target in targets.values() {
+            if let Some(target) = target.as_table() {
+                check_dependencies(target);
+            }
+        }
+    }
+}
+
 fn allowed(path: &str) -> bool {
     let Some(path) = path.trim_start().strip_prefix("::") else {
         return false;
