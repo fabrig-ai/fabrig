@@ -1,0 +1,69 @@
+/* What the client has no class for yet: Home's compact lines and Work's attention. */
+
+/* A compact Home: sections closer together. */
+#app > .temper-home.mock-compact { gap: 40px; }
+@media (max-width: 760px) { #app > .temper-home.mock-compact { gap: 28px; } }
+
+/* A section's head, as Home's Needs you head draws it. */
+#app > .temper-home .mock-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--gf-line); }
+#app > .temper-home .mock-head > h2 { margin: 0; font: 600 13px/1.6 var(--gf-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--gf-muted); }
+#app > .temper-home .mock-head > h2.mock-signal { color: var(--gf-signal); }
+#app > .temper-home .mock-head > a { font-size: 13.5px; color: var(--gf-ink); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
+
+/* One line a need. */
+.mock-lines { margin: 0; padding: 0; list-style: none; }
+.mock-lines > li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--gf-line); }
+.mock-lines .mock-kind { flex: none; width: 74px; font: 11.5px/1.5 var(--gf-mono); color: var(--gf-faint); }
+.mock-lines .mock-q { flex: 1; min-width: 0; color: var(--gf-ink); text-decoration: none; font-size: 15px; line-height: 1.45; }
+.mock-lines .mock-q:hover { text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
+.mock-lines .mock-age { flex: none; font: 11.5px/1.5 var(--gf-mono); color: var(--gf-faint); }
+.mock-lines button, .mock-lines .mock-go { flex: none; min-height: 32px; padding: 0 12px; border-radius: 8px; font: 500 13px/1 var(--gf-sans); }
+.mock-lines button { border: 1px solid var(--gf-ink); background: var(--gf-ink); color: var(--gf-paper); cursor: pointer; }
+.mock-lines .mock-go { display: inline-flex; align-items: center; border: 1px solid var(--gf-line-2); color: var(--gf-ink); text-decoration: none; }
+@media (max-width: 760px) {
+  .mock-lines > li { flex-wrap: wrap; gap: 4px 10px; padding: 10px 0; }
+  .mock-lines .mock-q { order: 1; flex-basis: 100%; }
+  .mock-lines .mock-age { order: 2; }
+  .mock-lines button, .mock-lines .mock-go { order: 3; margin-left: auto; min-height: 40px; }
+}
+
+/* The most urgent need, drawn whole, then the rest as lines. */
+#app > .temper-home .mock-first { margin-bottom: 4px; }
+
+/* One line a piece of work: mark, name, strip, count and state; a reason under what needs attention. */
+.mock-glance { margin: 0; padding: 0; list-style: none; }
+.mock-glance > li { border-bottom: 1px solid var(--gf-line); }
+.mock-glance > li > a { display: grid; grid-template-columns: 18px minmax(0, 1fr) 150px 52px 84px; align-items: center; column-gap: 12px; padding: 9px 0; color: var(--gf-ink); text-decoration: none; }
+.mock-glance > li > a:hover .mock-name { text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
+.mock-glance .mock-mark { font: 13px/1 var(--gf-mono); color: var(--gf-faint); text-align: center; }
+.mock-glance .mock-name { font-size: 15px; line-height: 1.4; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mock-glance .mock-name > small { margin-left: 8px; font: 11.5px/1 var(--gf-mono); color: var(--gf-good); white-space: nowrap; }
+.mock-glance .temper-ms-strip { margin: 0; }
+.mock-glance .temper-ms-strip > span { gap: 0; }
+.mock-glance .temper-ms-strip > span::before { height: 5px; }
+.mock-glance .mock-count { font: 12px/1 var(--gf-mono); color: var(--gf-muted); text-align: right; }
+.mock-glance .mock-state { font: 12px/1 var(--gf-mono); color: var(--gf-faint); }
+.mock-glance .mock-state.mock-running { color: var(--gf-goal-running); }
+.mock-glance .mock-why { grid-column: 2 / -1; margin-top: 3px; font-size: 13.5px; line-height: 1.45; color: var(--gf-signal); }
+.mock-glance .mock-attn .mock-mark { color: var(--gf-signal); font-weight: 600; }
+.mock-glance .mock-ended .mock-name { color: var(--gf-muted); }
+.mock-glance .mock-ended .mock-mark { color: var(--gf-good); }
+@media (max-width: 760px) {
+  .mock-glance > li > a { grid-template-columns: 16px minmax(0, 1fr) auto auto; row-gap: 6px; column-gap: 8px; padding: 10px 0; }
+  .mock-glance .temper-ms-strip { grid-column: 2 / -1; grid-row: 2; }
+  .mock-glance .mock-why { grid-row: 3; }
+}
+
+/* Decided for you in one line each. */
+.mock-decided { margin: 0; padding: 0; list-style: none; }
+.mock-decided > li { display: flex; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--gf-line); font-size: 14.5px; line-height: 1.45; }
+.mock-decided .mock-when { flex: none; width: 74px; font: 11.5px/1.5 var(--gf-mono); color: var(--gf-faint); }
+.mock-decided .mock-took { flex: 1; min-width: 0; }
+.mock-decided .mock-took > span { color: var(--gf-muted); }
+.mock-decided button { flex: none; border: 0; background: none; padding: 0; font: 13px/1.5 var(--gf-sans); color: var(--gf-ink); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; cursor: pointer; }
+
+/* Work: a card's quiet facts on its from line. */
+.mock-quiet { color: var(--gf-faint); }
+/* Work: a card that needs attention says why first, in the signal's colour. */
+#app .temper-work-card.mock-attn-card { border-color: var(--gf-signal-line); }
+#app .mock-attn-line { margin: 0; font-size: 14px; line-height: 1.45; font-weight: 500; color: var(--gf-signal); }
