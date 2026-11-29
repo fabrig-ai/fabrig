@@ -1,7 +1,7 @@
 //! Owned process trees' scheduler snapshots (skein/docs/foundation/testing-strategy.md, 2.10).
 
 use alloc::borrow::Cow;
-use alloc::collections::{BTreeSet, VecDeque};
+use alloc::collections::{BTreeMap, VecDeque};
 use core::fmt::Write;
 use std::fs::{self, File};
 use std::io::Read;
@@ -12,11 +12,18 @@ mod files;
 pub(super) use files::SampleFiles;
 use files::{TaskFiles, TaskIdentity, read_fresh};
 
-use super::{Duration, Sched, parse_schedstat, sched_elapsed};
+use super::{Duration, Sched, Time, parse_schedstat, sched_elapsed};
 
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Identity {
+    pub start: u64,
+    pub launched: Option<Time>,
+}
+
+#[derive(Debug, Default)]
 pub(super) struct Processes {
     roots: Vec<(u32, u64)>,
+    members: BTreeMap<u32, Identity>,
     threads: Vec<Thread>,
 }
 
@@ -25,8 +32,10 @@ struct Thread {
     pid: u32,
     process_start: u64,
     tid: u32,
+    inode: u64,
+    launched: Option<Time>,
+    start: Option<u64>,
     sched: Sched,
-    born_after_arm: bool,
 }
 
 /// Both values use Linux's boot clock, including suspended time.
@@ -57,7 +66,7 @@ impl Boot {
         Some(Self { upper_nanos, ticks })
     }
 
-    fn includes(self, start: u64) -> bool {
+    pub(super) fn includes(self, start: u64) -> bool {
         start
             .checked_mul(1_000_000_000)
             .and_then(|nanos| nanos.checked_div(self.ticks))
@@ -91,6 +100,8 @@ enum Edge {
 pub(super) enum Proc {
     Live,
     #[cfg(test)]
+    LiveWithWait(u64),
+    #[cfg(test)]
     Text(&'static [(&'static str, &'static str)]),
     #[cfg(all(test, target_os = "linux"))]
     Directory(std::path::PathBuf),
@@ -107,6 +118,8 @@ impl Proc {
         match self {
             Self::Live => Cow::Borrowed(Path::new(path)),
             #[cfg(test)]
+            Self::LiveWithWait(_) => Cow::Borrowed(Path::new(path)),
+            #[cfg(test)]
             Self::Text(_) => Cow::Borrowed(Path::new(path)),
             #[cfg(all(test, target_os = "linux"))]
             Self::Directory(root) => Cow::Owned(root.join(path.trim_start_matches('/'))),
@@ -121,6 +134,13 @@ impl Proc {
 
     fn read<'a>(&self, path: &str, text: &'a mut String) -> Option<&'a str> {
         text.clear();
+        #[cfg(test)]
+        if let Self::LiveWithWait(wait) = self
+            && path.ends_with("/schedstat")
+        {
+            write!(text, "1 {wait} 1").expect("String formatting");
+            return Some(text);
+        }
         match self {
             #[cfg(test)]
             Self::Text(files) => {
@@ -128,6 +148,8 @@ impl Proc {
                 let (_, source) = files.iter().find(|(name, _)| *name == path)?;
                 text.push_str(source);
             }
+            #[cfg(test)]
+            Self::LiveWithWait(_) => return Self::Live.read(path, text),
             Self::Live => {
                 // Proc exposes these records with a size of zero. Use streaming
                 // reads without File::read_to_string's metadata lookup.
@@ -216,19 +238,19 @@ impl Proc {
 
     fn snapshot(
         &self,
-        mut pending: VecDeque<(u32, Edge)>,
-        boot: Option<Boot>,
+        mut pending: VecDeque<(u32, Edge, Option<Time>)>,
+        read_birth: bool,
         mut files: Option<&mut SampleFiles>,
     ) -> Processes {
         let mut path = String::from("/proc/self");
         let mut text = String::new();
         let owner = self.owner(&mut path, &mut text);
         let mut tasks = Vec::new();
-        let mut seen = BTreeSet::new();
+        let mut seen = BTreeMap::new();
         let mut roots = Vec::new();
         let mut threads = Vec::new();
-        while let Some((pid, edge)) = pending.pop_front() {
-            if seen.contains(&pid) {
+        while let Some((pid, edge, launched)) = pending.pop_front() {
+            if seen.contains_key(&pid) {
                 continue;
             }
             path.truncate("/proc/".len());
@@ -250,7 +272,6 @@ impl Proc {
             let base = path.len();
             let first_thread = threads.len();
             let first_child = pending.len();
-            let process_born = boot.is_some_and(|boot| boot.includes(process_start));
             for &Task { tid, inode } in &tasks {
                 write!(&mut path, "/{tid}").expect("String formatting");
                 let mut task_files = files
@@ -258,10 +279,8 @@ impl Proc {
                     .filter(|_| inode != 0)
                     .and_then(|files| files.task(tid, TaskIdentity { pid, process_start, inode }));
                 let filling = task_files.as_deref().is_some_and(TaskFiles::filling);
-                // Thread birth is needed only at expiry and only if the process's
-                // birth cannot already prove it. The leader has its process's birth.
-                let thread_start =
-                    if boot.is_some() && !process_born && tid != pid { self.stat(&mut path, &mut text) } else { None };
+                // Only ending samples need birth ticks for threads without a baseline.
+                let thread_start = if read_birth && tid != pid { self.stat(&mut path, &mut text) } else { None };
                 let sched = match &mut task_files {
                     Some(files) => self.task_file(&mut path, "/schedstat", &mut text, files.schedstat()),
                     None => self.file(&mut path, "/schedstat", &mut text),
@@ -269,9 +288,15 @@ impl Proc {
                 if let Some(sched) = sched.and_then(parse_schedstat)
                     && (thread_start.is_none() || self.stat(&mut path, &mut text) == thread_start)
                 {
-                    let born_after_arm =
-                        process_born || boot.zip(thread_start).is_some_and(|(boot, (_, start))| boot.includes(start));
-                    threads.push(Thread { pid, process_start, tid, sched, born_after_arm });
+                    threads.push(Thread {
+                        pid,
+                        process_start,
+                        tid,
+                        inode,
+                        launched,
+                        start: thread_start.map(|(_, start)| start),
+                        sched,
+                    });
                 }
                 let children = match &mut task_files {
                     Some(files) => self.task_file(&mut path, "/children", &mut text, files.children()),
@@ -279,7 +304,9 @@ impl Proc {
                 };
                 if let Some(children) = children {
                     pending.extend(
-                        children.split_whitespace().filter_map(|child| Some((child.parse().ok()?, Edge::Child(pid)))),
+                        children
+                            .split_whitespace()
+                            .filter_map(|child| Some((child.parse().ok()?, Edge::Child(pid), launched))),
                     );
                 }
                 // Open record descriptors pin their containing proc directory.
@@ -296,7 +323,7 @@ impl Proc {
             path.truncate(process_path);
             // A reused PID cannot lend the previous process its samples or children.
             if self.stat(&mut path, &mut text) == Some((ppid, process_start)) {
-                seen.insert(pid);
+                seen.insert(pid, Identity { start: process_start, launched });
             } else {
                 threads.truncate(first_thread);
                 pending.truncate(first_child);
@@ -307,7 +334,7 @@ impl Proc {
         }
         roots.sort_unstable();
         roots.dedup();
-        Processes { roots, threads }
+        Processes { roots, members: seen, threads }
     }
 }
 
@@ -326,7 +353,7 @@ impl Processes {
     }
 
     pub(super) fn arm_with(pids: &[u32], proc: &Proc, files: Option<&mut SampleFiles>) -> Self {
-        proc.snapshot(pids.iter().map(|&pid| (pid, Edge::Root(None))).collect(), None, files)
+        proc.snapshot(pids.iter().map(|&pid| (pid, Edge::Root(None), None)).collect(), false, files)
     }
 
     pub(super) fn has_root(&self, pid: u32) -> bool {
@@ -338,10 +365,36 @@ impl Processes {
     }
 
     pub(super) fn waited(&self, proc: &Proc, boot: Option<Boot>) -> Option<Duration> {
-        let roots = self.roots.iter().map(|&(pid, start)| (pid, Edge::Root(Some(start)))).collect();
+        let roots = self.roots.iter().map(|&(pid, start)| (pid, Identity { start, launched: None }));
+        let end = Self::sample(roots, proc, boot.is_some(), None);
+        self.waited_to(&end, boot, None)
+    }
+
+    pub(super) fn sample(
+        roots: impl Iterator<Item = (u32, Identity)>,
+        proc: &Proc,
+        read_birth: bool,
+        files: Option<&mut SampleFiles>,
+    ) -> Self {
+        proc.snapshot(
+            roots.map(|(pid, identity)| (pid, Edge::Root(Some(identity.start)), identity.launched)).collect(),
+            read_birth,
+            files,
+        )
+    }
+
+    pub(super) fn members(&self) -> &BTreeMap<u32, Identity> {
+        &self.members
+    }
+
+    pub(super) fn waited_to(&self, end: &Self, boot: Option<Boot>, armed: Option<Time>) -> Option<Duration> {
         let mut largest = None;
-        for thread in proc.snapshot(roots, boot, None).threads {
-            let delta = if thread.born_after_arm {
+        for thread in &end.threads {
+            let born_after_arm = thread.launched.zip(armed).is_some_and(|(launch, arm)| launch >= arm)
+                || boot.is_some_and(|boot| {
+                    boot.includes(thread.process_start) || thread.start.is_some_and(|start| boot.includes(start))
+                });
+            let delta = if born_after_arm {
                 Some(thread.sched)
             } else {
                 let start = self
@@ -351,6 +404,7 @@ impl Processes {
                         start.pid == thread.pid
                             && start.process_start == thread.process_start
                             && start.tid == thread.tid
+                            && start.inode == thread.inode
                     })
                     .map(|start| start.sched);
                 sched_elapsed(start, Some(thread.sched))

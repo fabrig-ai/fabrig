@@ -251,7 +251,7 @@ fn try_run_with_agent(
         sign_in.then(|| std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("issuer port"));
     let issuer = reservation.as_ref().map(|listener| listener.local_addr().expect("issuer address"));
     let mut world = World::new_controlled_checked(|controls| Judge {
-        checks: diagnostics::Judge::new(crate::patience::Patience::new(patience)),
+        checks: diagnostics::Judge::new(crate::patience::Patience::in_world(patience, controls.clone())),
         controls,
         workers: Vec::new(),
         lifecycle: Lifecycle::default(),
@@ -388,7 +388,7 @@ fn try_run_forge(
     let patience = crate::PATIENCE;
     let state = std::rc::Rc::new(std::cell::RefCell::new(None));
     let mut world = World::new_controlled(|controls| Judge {
-        checks: diagnostics::Judge::new(crate::patience::Patience::new(patience)),
+        checks: diagnostics::Judge::new(crate::patience::Patience::in_world(patience, controls.clone())),
         controls,
         workers: Vec::new(),
         lifecycle: Lifecycle::default(),
@@ -443,12 +443,14 @@ fn host<R: Referee<Proc>>(
     agent: agent::Factory,
 ) {
     let root = skein_shell::open_root(path).expect("caller launch root");
+    let controls = world.controls();
     world.spawn_with_fds(vec![root], || {
-        Proc::new(Kind::Caller(Box::new(if direct_key {
+        let caller = if direct_key {
             Caller::new(steps(), path.into(), root)
         } else {
             Caller::provisioned(steps(), path.into(), root)
-        })))
+        };
+        Proc::new(Kind::Caller(Box::new(caller.in_world(controls))))
     });
     let limits = temper_client_shell_cli::limits::native();
     world.host_roots(
@@ -950,6 +952,9 @@ impl Referee<Proc> for Judge {
     fn overdue(&self, _now: Time) -> Option<String> {
         self.checks.overdue(self.failure.as_ref())
     }
+    fn starved(&mut self) -> Option<skein_world::Starved> {
+        self.checks.patience.take_starved()
+    }
     fn passed(&self) -> bool {
         self.lifecycle.passed(self.failure.is_some() || self.checks.finding.is_some())
     }
@@ -1071,7 +1076,7 @@ pub fn cluster_judge(
 ) -> Judge {
     warm_runtime();
     Judge {
-        checks: diagnostics::Judge::new(crate::patience::Patience::new(patience)),
+        checks: diagnostics::Judge::new(crate::patience::Patience::in_world(patience, controls.clone())),
         controls,
         workers: workers.to_vec(),
         lifecycle: Lifecycle::default(),

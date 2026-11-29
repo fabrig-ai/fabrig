@@ -1,4 +1,4 @@
-//! Contracts: smith/docs/design/domain/session.md, 10;
+//! Contracts: smith/docs/design/domain/session-world.md;
 //! skein/docs/foundation/testing-strategy.md, 2.2.
 
 //! Smith application argument menu, separate from Skein's provider-neutral fake.

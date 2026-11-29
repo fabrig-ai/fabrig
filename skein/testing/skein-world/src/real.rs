@@ -417,6 +417,24 @@ impl<P: Host, R: Referee<P>> World<P, R> {
         self.try_run(clock, patience).unwrap_or_else(|why| crate::fail(&why))
     }
 
+    /// Admits a shipped binary and accounts for its owned tree during real waits.
+    pub fn spawn_binary<F: FnOnce(crate::end_to_end::Binary) -> P>(
+        &mut self,
+        binary: crate::end_to_end::Binary,
+        wrap: F,
+    ) -> usize {
+        if let Some(handle) = binary.leader_handle() {
+            self.controls.owned.admit(handle, binary.keeper().and_then(crate::tree::Tree::cpu_pressure), None);
+        }
+        self.spawn_with_fds(binary.descriptors(), || wrap(binary))
+    }
+
+    /// Access to this world's signals and owned process accounting.
+    #[must_use]
+    pub fn controls(&self) -> Controls {
+        self.controls.clone()
+    }
+
     /// Runs until settled, returning the first finding after forced cleanup.
     pub fn try_run(self, clock: &Clock, patience: Duration) -> Result<Outcome<P>, String> {
         assert!(!self.procs.is_empty(), "a real loop runs at least one process");
@@ -475,6 +493,8 @@ impl<P: Host, R: Referee<P>> World<P, R> {
             placeholders: BTreeMap::new(),
             unhosted: None,
             waiting_children: BTreeMap::new(),
+            reap_after_sample: BTreeSet::new(),
+            spawn_started: BTreeMap::new(),
             housekeeping: BTreeMap::new(),
             cleanup: VecDeque::new(),
             killed: Vec::new(),
@@ -574,6 +594,8 @@ struct Running<P, R> {
     placeholders: BTreeMap<Fd, usize>,
     unhosted: Option<String>,
     waiting_children: BTreeMap<Token, usize>,
+    reap_after_sample: BTreeSet<Token>,
+    spawn_started: BTreeMap<Token, Time>,
     housekeeping: BTreeMap<Token, usize>,
     cleanup: VecDeque<(usize, Op)>,
     killed: Vec<Killed>,
@@ -774,7 +796,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
 
     fn run(mut self, kernel: &mut Kernel, clock: &Clock, patience: Duration) -> Result<Outcome<P>, String> {
         let _findings = crate::end_to_end::FindingScope::enter();
-        let mut deadline = Deadline::arm("the real loop", patience);
+        let deadline = self.world.controls.arm_deadline("the real loop", patience);
         let start = deadline.start();
         self.world.controls.sched_start.set(deadline.thread_start());
         if let Some(heap) = &self.world.heap
@@ -791,17 +813,15 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                 self.forced_cleanup(kernel);
                 return Err(why);
             }
-            if self.begin_iteration(now, deadline.until()) {
+            let due = self.begin_iteration(now, deadline.until());
+            if due && patience == Duration::ZERO {
                 let iterations = self.iterations;
                 return Err(self.deadline_reached(kernel, &deadline, iterations, now, last_word));
             }
-            self.world.referee.act(now, &mut self.world.procs);
-            if let Some(starved) = self.world.referee.starved() {
-                self.forced_cleanup(kernel);
-                starved.pass();
-            }
-            self.signals();
             self.reap(kernel);
+            self.world.controls.owned.sample_due(now);
+            self.world.referee.act(now, &mut self.world.procs);
+            self.signals();
             match self.drive(now, wall) {
                 Ok(Some(starved)) => {
                     self.forced_cleanup(kernel);
@@ -813,7 +833,6 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                     return Err(why);
                 }
             }
-            self.world.referee.watch_deadline(&self.world.procs, &mut deadline);
             if last_word.is_none() && self.world.referee.passed() {
                 last_word = Some(self.world.referee.last_word().at(now));
             }
@@ -827,10 +846,9 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
             self.settle_root_signals();
             self.submit_cleanup(kernel.room());
             self.ring.enter(kernel, Wait::No);
-            if self.work_pending(now) || self.ring.has_ready() || !self.world.controls.pending.borrow().is_empty() {
-                continue;
-            }
-            if self.settled(kernel.in_flight()) {
+            let ready =
+                self.work_pending(now) || self.ring.has_ready() || !self.world.controls.pending.borrow().is_empty();
+            if !ready && self.settled(kernel.in_flight()) {
                 if let Some(finding) = self.descriptor_finding() {
                     self.forced_cleanup(kernel);
                     return Err(finding);
@@ -844,6 +862,13 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                     start,
                     end: now,
                 });
+            }
+            if due {
+                let iterations = self.iterations;
+                return Err(self.deadline_reached(kernel, &deadline, iterations, now, last_word));
+            }
+            if ready {
+                continue;
             }
             if let Some(why) = self.world.referee.overdue(now) {
                 return Err(self.referee_deadline_reached(kernel, &deadline, now, &why));
@@ -905,20 +930,14 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
             }
             if ran {
                 self.world.referee.watch(now, &self.world.procs)?;
-                if let Some(starved) = self.world.referee.starved() {
-                    return Ok(Some(starved));
-                }
                 observed = true;
             }
         }
         if !observed {
             // Even a pass with only retained exits observes what act did.
             self.world.referee.watch(now, &self.world.procs)?;
-            if let Some(starved) = self.world.referee.starved() {
-                return Ok(Some(starved));
-            }
         }
-        Ok(None)
+        Ok(self.world.referee.starved())
     }
 
     fn descriptor_finding(&self) -> Option<String> {
@@ -940,7 +959,8 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
         // End owned trees before reporting a verdict, including when the verdict
         // aborts. Observers retain descriptors still named by pending records.
         let hosted_only = self.world.adopted.is_some();
-        let mut descriptors = BTreeSet::new();
+        let mut children = self.world.controls.owned.spawned();
+        let mut descriptors = children.clone();
         if hosted_only {
             descriptors.extend(self.world.signals.iter().filter_map(|(host, source)| {
                 let process = self.processes.get(*host).expect("a signal has an owner");
@@ -995,7 +1015,6 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
         if hosted_only {
             collect_owned(&self.processes, &self.cleanup, &mut descriptors);
         } else {
-            let mut children = BTreeSet::new();
             for complete in abandoned {
                 if let Op::Wait { pidfd, .. } | Op::Signal { pidfd, .. } = &complete.kind
                     && !self.placeholders.contains_key(pidfd)
@@ -1016,9 +1035,9 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                     }
                 }
             }
-            for child in children {
-                skein_shell::keeper::abandon_binary(Some(child), &[]);
-            }
+        }
+        for child in children {
+            skein_shell::keeper::abandon_binary(Some(child), &[]);
         }
         for descriptor in descriptors {
             skein_shell::keeper::close_keeper_fd(descriptor);
@@ -1044,7 +1063,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
         self.living_hosts
             .iter()
             .map(|host| self.proc(*host).next_deadline())
-            .chain([self.world.referee.next_deadline()])
+            .chain([self.world.referee.next_deadline(), self.world.controls.owned.next_sample()])
             .flatten()
             .fold(patience, Time::min)
     }
@@ -1110,7 +1129,26 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
     }
 
     fn accept_reaped(&mut self) {
-        while let Some(complete) = self.ring.arrived.pop() {
+        while let Some(mut complete) = self.ring.arrived.pop() {
+            let owned = &self.world.controls.owned;
+            if matches!(complete.kind, Op::Spawn { .. })
+                && let Some(launched) = self.spawn_started.remove(&complete.op)
+                && let Ok(Done::Spawned { pidfd, .. }) = &complete.result
+            {
+                owned.admit(*pidfd, None, Some(launched));
+            }
+            if let Op::Wait { pidfd, reap } = &mut complete.kind {
+                if owned.watches(*pidfd) && matches!(complete.result, Ok(Done::Exit(_))) {
+                    owned.sample();
+                }
+                if self.reap_after_sample.remove(&complete.op) {
+                    *reap = true;
+                    if matches!(complete.result, Ok(Done::Exit(_))) {
+                        complete.result = skein_shell::keeper::poll_child(*pidfd, true)
+                            .and_then(|exit| exit.map(Done::Exit).ok_or(Error::NotFound));
+                    }
+                }
+            }
             if let Some(host) = self.housekeeping.remove(&complete.op) {
                 let process = self.processes.get_mut(host).expect("cleanup names a process");
                 process.cleanup = process.cleanup.checked_sub(1).expect("cleanup was in flight");
@@ -1131,7 +1169,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
         self.answer(Complete { op: record.op, kind: record.kind, result });
     }
 
-    #[expect(clippy::too_many_lines, reason = "classify the kernel records at the hosted process boundary")]
+    #[expect(clippy::too_many_lines, reason = "classify kernel records at the hosted and native process boundaries")]
     fn submit(&mut self, mut record: Submit, now: Time) {
         assert!(record.kind.is_valid(), "only valid records cross the kernel boundary");
         let host = self.ring.bindings.get(&record.op).expect("a registered operation").host;
@@ -1142,8 +1180,11 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                     self.synthetic(record, result);
                     return;
                 }
+                if cfg!(target_os = "linux") {
+                    self.spawn_started.insert(record.op, Clock::new().now().now);
+                }
             }
-            Op::Wait { pidfd, .. } => {
+            Op::Wait { pidfd, reap } => {
                 if let Some(child) = self.hosted_child(host, *pidfd).and_then(|child| self.children.get_mut(&child)) {
                     match child.exit {
                         Some(exit) => self.synthetic(record, Ok(Done::Exit(exit))),
@@ -1157,6 +1198,11 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                 if self.world.adopted.is_some() {
                     self.synthetic(record, Err(Error::Other(9)));
                     return;
+                }
+                if *reap && self.world.controls.owned.watches(*pidfd) {
+                    // Observe the zombie before Linux removes its schedstat.
+                    self.reap_after_sample.insert(record.op);
+                    *reap = false;
                 }
             }
             Op::Signal { pidfd, signal, reason, .. } => {
@@ -1193,6 +1239,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                 }
             }
             Op::Close { fd } => {
+                self.world.controls.owned.forget(*fd);
                 if let Some(host) = self.placeholders.remove(fd) {
                     let child = self.children.get_mut(&host).expect("registered placeholder");
                     assert!(child.placeholder_open, "a placeholder closes once");
@@ -1538,6 +1585,9 @@ fn check_policy_wake(deadlines: &mut Vec<(usize, Time)>, now: Time) -> Option<St
 }
 
 #[cfg(test)]
+mod owned_tests;
+
+#[cfg(test)]
 mod tests {
     use super::{Child, Process, Running, Sched, World, deadline_diagnostic, referee_diagnostic};
     use crate::{Figures, Host, HostedProgram, Referee, ring::State};
@@ -1766,6 +1816,8 @@ mod tests {
             placeholders: BTreeMap::new(),
             unhosted: None,
             waiting_children: BTreeMap::new(),
+            reap_after_sample: BTreeSet::new(),
+            spawn_started: BTreeMap::new(),
             housekeeping: BTreeMap::new(),
             cleanup: VecDeque::new(),
             killed: Vec::new(),
