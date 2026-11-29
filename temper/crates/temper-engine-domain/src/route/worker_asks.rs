@@ -1,4 +1,4 @@
-//! Take up application asks after the fleet fences them (jig/docs/design/domain/engine/contracts.md, 5).
+//! Take up application asks after the fleet fences them (jig/docs/design/domain/engine/decoding.md, 4).
 use super::{Decision, Delivery, Domain, Env, Limits, Work, forge_route};
 use crate::HostDelivery;
 use crate::wire::{self, Answer, Ask, Asking};
