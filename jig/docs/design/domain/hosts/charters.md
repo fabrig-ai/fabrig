@@ -20,7 +20,7 @@ A Finite run takes `deliver` in one of two ways; an Open run never does (4):
 
 Every other run has no `deliver`: a verdict's run, and a report's run whose policy withholds `modify` or whose root doesn't say its workspace delivers.
 
-A run granted `deliver` by a change among its outcomes is also granted smith's `save` (smith's `domain/run-delivery.md`, 1.5), so that it can keep its work in progress, unchecked, before it asks a question; a run whose `deliver` its root's `delivers` gave, and every other, is not. Like `deliver`, it is jig's decision, in `charter`.
+A run granted `deliver` by a change among its outcomes is also granted smith's `save` (smith's `domain/run-delivery.md`, 1.5), so that it can keep its work in progress, unchecked, before it asks a question; so is a Finite run in conversation whose `deliver` its root's `delivers` gave, a copy's holder (temper's `temper/docs/design/domain/copies/README.md`, 3); any other run whose `deliver` its root's `delivers` gave, and every other, is not. Like `deliver`, it is jig's decision, in `charter`.
 
 Its `hosted` puts a run's whole hand-over together from the assignment the engine hands its protocol layer (the core's `Assignment`, `../engine/vocabulary.md`, 2.7), and so reads the brief's placed parts: the brief's sections with their titles, the charter, the start's messages with their senders and words, and the answered calls by their names. What a root gives it is its own: its tools, its endpoints, its deployment and its bounds. A place in the brief that an application offers no section for refuses the assignment. Its `message` puts together, the same way, a task's message to a run under way, with its sender and words. So a root that calls them renders no words, titles or a call's name, and the hub receives the same assignment from each. An application with a tool vocabulary of its own, as temper is (`temper/docs/design/protocol/components.md`), puts its hand-over together itself. An application that calls them checks, at its start and wherever its charters' settings are applied, that each charter it may assemble, its fixed parts under its policy with its brief's budget, fits the room its hosts give a charter, so an assembled charter always encodes (`../engine/decoding.md`, 8).
 
@@ -38,7 +38,7 @@ Its `hosted` puts a run's whole hand-over together from the assignment the engin
   | the engine's tools (../engine/executors-tools.md, 1) | host tools, each declared with its schema, its description and whether it writes |
   | each connector's reads, and the effects and topics it offers to agents | host tools, declared by the application; its effects through the engine's `effect`, its topics through `subscribe` |
   | waiting, by its wake policy | smith's `wait` |
-  | a delivery, by its result contract or by its policy and workspace, as above | smith's `deliver`, when the run has a workspace that delivers; and smith's `save`, with a change among its outcomes |
+  | a delivery, by its result contract or by its policy and workspace, as above | smith's `deliver`, when the run has a workspace that delivers; and smith's `save`, with a change among its outcomes or in conversation, as above |
 
   Each host tool's schema and description are written once, with the
   function that decodes its calls and the one that renders its answers;

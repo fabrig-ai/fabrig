@@ -25,3 +25,4 @@
   the request keeps behaviour unchanged; `inbox_sender` starts from
   `Party::sender` (the code's side is
   `jig/docs/development/debt/D004-ops-root-jig-wiring.md`).
+- **Not yet:** 4: a run of a conversation ended by its result that finishes parks it [in flight: change 24473].

@@ -1,26 +1,20 @@
 # The gallery's files
 
-Draft, 2026-11-27, part of [ways.md](ways.md): each entry of the gallery ([ways-recipes.md](ways-recipes.md), section 5) as the whole files a project would hold, written by [ways-recipes.md](ways-recipes.md), sections 1 to 3, [ways.md](ways.md), 5.3, and [ways-temper-dir.md](ways-temper-dir.md), so that each is checked against the format before it is built, and built as a fixture and a world test (`ways.execution.md`, W9). Each way's charters are files of the project's in `.temper/charters/`, written whole from the stock's when the way is picked ([ways-charters.md](ways-charters.md), section 2): `implementer`, `reviewer`, `goal`, `pair` and the ones an entry names. A model an entry names must be one the deployment's catalogue holds and the charter's `settings` charter offers, or it is ignored ([ways-recipes.md](ways-recipes.md), section 2); the fixtures set both. An entry's "no review" holds where the floor asks none: a project whose floor still has today's rule 1, with its gate, keeps that review whatever a way says ([ways.md](ways.md), 5.5).
+Draft, 2026-11-27, part of [ways.md](ways.md): each entry of the gallery ([ways-recipes.md](ways-recipes.md), section 5) as the whole files a project would hold, written by [ways-recipes.md](ways-recipes.md), sections 1 to 3, [ways.md](ways.md), 5.3, and [ways-temper-dir.md](ways-temper-dir.md), so that each is checked against the format before it is built, and built as a fixture and a world test (`ways.execution.md`, W9). Each way's charters are files of the project's in `.temper/charters/`, written whole from the stock's when the way is picked ([ways-charters.md](ways-charters.md), section 2): `implementer`, `reviewer`, `goal` and the ones an entry names. A model an entry names must be one the deployment's catalogue holds and the charter's `settings` charter offers, or it is ignored ([ways-recipes.md](ways-recipes.md), section 2); the fixtures set both. An entry's "no review" holds where the floor asks none: a project whose floor still has today's rule 1, with its gate, keeps that review whatever a way says ([ways.md](ways.md), 5.5).
 
 ## 1. The stock three
 
-### 1.1 Pair
+### 1.1 Land
 
-You and one agent in its own copy, saved as it goes; when it delivers checked work, "Land this" opens its change, by code. No review: you're there, and the agent can open a sub-agent for a review in place when you ask. Needs [pair.md](pair.md)'s goal, released by W9 once it lands; its model choice is W6's. It adds no gate: a floor's review still holds.
+Land this, the chat's landing exit ([one-door.md](one-door.md), 7), in Pair's place: what you and your chat made in its copy, offered when it delivers checked work, lands by code when you accept it. No review: you were there, and the chat can open a sub-agent for a review in place when you ask. It adds no gate: a floor's review still holds. The chat itself is no way: its recipe is `ways.toml`'s `[chat]`, and its model choice is the chat's charter's.
 
 ```toml
-# .temper/ways/pair.toml
+# .temper/ways/land.toml
 format = 1
-headline = "You and one agent, in its own copy"
-line = "You work with one agent in its own copy, saved as it goes; when it delivers, you say Land this."
-start = "pair"
-
-[tasks.pair]
-executor = { agent = "pair", model = "claude-opus-5-5", effort = "high" }
-contract = "report"
-conversation = true
-holds = ["copy"]
-offers = "land"
+headline = "Land what you and the agent made"
+line = "The change you made together, checked by CI, lands in main."
+start = "land"
+takes = ["diff"]
 
 [tasks.land]
 executor = "change"

@@ -1,6 +1,6 @@
 # A way's recipes
 
-Split from [ways.md](ways.md), its section 3, on 2026-11-27, and part of that draft: how a way is written, as task recipes in jig's terms, with its changes and landing, the stock three as compositions, and the gallery. Its status is its own, and its execution is [ways.execution.md](ways.execution.md)'s.
+Split from [ways.md](ways.md), its section 3, on 2026-11-27, and part of that draft: how a way is written, as task recipes in jig's terms, with its changes and landing, the stock three as compositions, and the gallery. Its status is its own, and its execution is [ways.execution.md](ways.execution.md)'s. On 2026-11-29 [one-door.md](one-door.md) made the pair the chat, whose recipe is `[chat]` in `ways.toml` and whose exits are ways that say what they take (its sections 4.2 and 7), folded in here.
 
 ## 1. What a way's file holds
 
@@ -10,6 +10,7 @@ Split from [ways.md](ways.md), its section 3, on 2026-11-27, and part of that dr
 | `format` | the file's format (`ways-temper-dir.md`, 8) |
 | `headline`, `line` | its words: a heading of at most 120 bytes, required, and a sentence, optional |
 | `start` | the task a person, a script or a standing role starts with this way, by its name among `tasks` |
+| `takes` | what its start reads from a chat's offer: `diff`, `branch`, `words` or `documents` ([one-door.md](one-door.md), 4.2); a way with `takes` is one of the chat's exits, landing or delegate by its recipe, and one without is started directly alone |
 | `[tasks.NAME]` | each kind of task the way's work is made of (2), named by the project |
 | `[reaches]` | what reaches its requester, written out (3) |
 
@@ -34,10 +35,9 @@ Split from [ways.md](ways.md), its section 3, on 2026-11-27, and part of that dr
 | `contract` | an agent, a person | what counts as done: `report`, `verdict` or `change` | an agent's `report`, a person's `verdict` |
 | `labels` | a verdict | its closed list | `approve`, `request-changes` |
 | `lens`, `advisory`, `freshness` | an agent judging as a gate (3) | what it judges by; whether its verdict only advises; `exact` or `clean` | none; blocking; `clean` |
-| `holds` | an agent, a gathering | `branch`, a branch of its own; `copy`, an agent's alone: a copy and an offer ref of its own and a warm checkout, which never land ([pair.md](pair.md), 3.1) | none |
+| `holds` | an agent, a gathering | `branch`, a branch of its own; `copy`, the chat's alone, in `[chat]`: a copy and an offer ref of its own and a warm checkout, which never land ([pair.md](pair.md), 3.1; [one-door.md](one-door.md), 7) | none |
 | `conversation` | an agent | whether its requester talks with it | `false` |
 | `delegates` | an agent | which of the way's tasks it may start, each with `at_most` | none; `at_most` left out is the policy's task bound |
-| `offers` | an agent holding a copy | the change recipe its offers open: an edge only its requester crosses, by "Land this", making a change rooted at them, not the agent's delegate ([pair.md](pair.md), 3.5) | none |
 | `wakes` | an agent | when it runs: `results`, `questions`, `news`, `words`, `timers` | the charter's wake policy |
 | `budget`, `deadline`, `priority`, `tracked` | every task | its spend asked for, a span from its start in whole seconds, its place in its queue, and whether it is tracked | the template's |
 | `lands`, `into`, `landing`, `gates`, `share`, `catch_up` | a task holding a branch | how its branch lands (3) | `"whole"`, `"base"`, the defaults (`ways.md`, 5.3), `"when-needed"` |
@@ -45,7 +45,7 @@ Split from [ways.md](ways.md), its section 3, on 2026-11-27, and part of that dr
 | `into`, `producer`, `gates`, `landing`, `questions`, `share` | a change | 3 | 3 |
 
 - **Left out, false, empty:** a member left out takes the layer below it (`ways.md`, section 5). `false`, `[]` and `0` are values, the way's own.
-- **Derived, not written:** what jig needs that a recipe implies. A task holding a branch is tracked and ended by its closer, as a goal's template is today (`../domain/forge/branches.md`, section 1, and `../domain/forge/branches-closer.md`, section 1); one holding a copy has no closer, and is ended by its result or its requester; one in a conversation is listed; a gathering is ended by its requester; a contract's bounds are the stock's for its kind (jig's `domain/tasks/README.md`, section 3). The landing check refuses a recipe whose members contradict: a `copy` on a gathering, `offers` without a `copy`, `lands` without a branch, `gathers` on an agent.
+- **Derived, not written:** what jig needs that a recipe implies. A task holding a branch is tracked and ended by its closer, as a goal's template is today (`../domain/forge/branches.md`, section 1, and `../domain/forge/branches-closer.md`, section 1); the chat, holding a copy, has no closer, and is ended by its person's close ([one-door.md](one-door.md), 3.1); one in a conversation is listed; a gathering is ended by its requester; a contract's bounds are the stock's for its kind (jig's `domain/tasks/README.md`, section 3). The landing check refuses a recipe whose members contradict: a `copy` outside `[chat]`, `lands` without a branch, `gathers` on an agent, a `takes` its start can't take.
 - **An agent's charter** is a charter's name (`ways.md`, section 9), or one composed in place, as jig holds a charter: `agent = { instructions = ["common", "lead"], parts = [{ on = ["first"], file = "designer" }, { on = ["question", "result"], file = "coordinator" }] }`, each file a charter file of the project's (`ways-charters.md`, 2). It runs by the settings `settings` names, else those of its first file's `settings`. The stock goal charter's designer and coordinator are its parts so: one agent, its first run and its later wakes.
 - **Its model** is the catalogue's, by name, with an effort and a speed (`archive/model-speeds.md`); one the deployment doesn't hold, or that its `settings` charter doesn't offer, is ignored, and the preview says so (`ways-charters.md`, 4), so that a way runs on any deployment.
 - **Resolved as templates:** the engine makes each of a way's tasks a template of the project's own, at its repository revision (`ways-temper-dir.md`, 5), whose executor, contract, budget, deadline, tracking, flags, model choice and resources are the recipe's (jig's `protocol/configuration-templates.md`, section 1). Work started in the way is made from those templates.
@@ -53,14 +53,14 @@ Split from [ways.md](ways.md), its section 3, on 2026-11-27, and part of that dr
 - **A procedure's own children aren't edges:** a change's producer, gates, repairs, resolutions and catch-ups, and a closer's close change, are the procedure's, made as today and counted toward the task and depth bounds as today. The way's bound of 4 deep (1) counts its own tasks alone.
 - **Which revision a piece of work reads** (the review's fourth finding): the repository revision it started with, for its recipes and its charters, in every task it starts. An amendment moves it to the newest, as jig moves a task to a newer settings revision (jig's `domain/engine/settings.md`, section 4), refused where the newest lacks a recipe or a charter the work uses. Authority is checked live at every start.
 - **What a run can start** is what its tools can: an agent starts a change with `change` and another of the way's tasks with `goal` where its charter grants that tool (`../domain/agent/tools.md`); a change's procedure starts its producer and gates itself.
-- **What isn't a way's:** a start that changes no repository is no way's and keeps its template: a chat with no copy of its own, Ask temper, a design session, a standing role.
+- **What isn't a way's:** a start that changes no repository is no way's and keeps its template: Ask temper and a standing role. Nor is the chat: its recipe is `[chat]`, and its exits are the project's ways ([one-door.md](one-door.md), 7); a design session is a chat.
 
 ## 3. Changes, landing and what reaches
 
 A task with `executor = "change"` is temper's change procedure, code and no agent:
 
 - `into`: `"parent"`, the branch its requester holds, or `"base"`, the repository's landing branch.
-- `producer`: which of the way's tasks writes it, an agent with `contract = "change"`; or `"handed"`, a head its requester hands in, as a pair's "Land this" hands in its offer ([pair.md](pair.md), 3.5; `../domain/forge/change/opened.md`).
+- `producer`: which of the way's tasks writes it, an agent with `contract = "change"`; or `"handed"`, a head its requester hands in, the start of a landing exit, which a chat's accepted offer hands in ([one-door.md](one-door.md), 4.2 and 4.3; `../domain/forge/change/opened.md`).
 - `gates`: which of the way's tasks judge it, each an agent recipe with `contract = "verdict"` and its `lens`, `advisory` and `freshness` (2). `[]` is none.
 - `landing`: `ci` and `up_to_date`, booleans, and `approvals`, a list of `{ role, people, freshness }`, `role` a project role by its name in the project's policy, `owner` the stock's role 0, as a landing rule's own fields without the pattern and path sets that say which changes a rule covers (`../protocol/configuration/settings-kinds.md`, section 1). With `gates`, it makes the work's own rule (`ways.md`, 5.4). An approval is checked as a landing rule's is when it's set: a way or a piece of work asking more people of a role than can sign on the forge, or an enforcing approval on a playground, is refused at its start or amendment, never left to wait for ever (`../protocol/configuration/settings-kinds.md`, section 1).
 - `questions`: `up` or `none`, how its producer's questions travel.
@@ -80,6 +80,7 @@ A task holding a branch lands it whole, by temper's closer, as a goal's branch l
 ```toml
 # hand-it-over: you describe it, an agent writes it, another reviews it, and code lands it
 start = "change"
+takes = ["words", "documents"]     # from a chat's offer: its title and body, and its draft
 [tasks.change]
 executor = "change"
 into = "base"
@@ -95,26 +96,24 @@ contract = "verdict"
 ```
 
 ```toml
-# pair: you and one agent in its own copy; "Land this" hands its delivery in, by code
-start = "pair"
-[tasks.pair]
-executor = { agent = "pair" }
-contract = "report"
-conversation = true
-holds = ["copy"]
-offers = "land"
+# land: Land this, the chat's landing exit; what you and the agent made lands, by code
+start = "land"
+takes = ["diff"]
 [tasks.land]
 executor = "change"
 into = "base"
 producer = "handed"
-gates = []                           # no review: you're there
+gates = []                           # no review: you were there
 landing = { ci = true, up_to_date = true }
 [reaches]                            # present and empty: everything asks, even when you're away
 ```
 
+The chat itself is no way: its recipe is `ways.toml`'s `[chat]`, the stock's `executor = { agent = "chat" }`, `holds = ["copy"]` and `conversation = true` ([one-door.md](one-door.md), 7).
+
 ```toml
 # milestone: design first; each goal is built on its own branch, and lands when it's done
 start = "milestone"
+takes = ["words", "documents"]
 [tasks.milestone]
 executor = "gathering"
 gathers = "goal"
@@ -137,7 +136,8 @@ executor = { agent = "implementer" }
 contract = "change"
 ```
 
-- **Their `[reaches]`:** Pair's table is present and empty, so every decision asks even when away, as You approve's table does today. Hand it over's and Milestone's write out today's Agents review and Draft first table (`../domain/forge/attention.md`, section 6): `wording`, `retry` and `tests` at `decide`, the rest at `ask`, and `findings` narrowed to `decide` for "a repair goal for a routine red after landing".
+- **Their `takes`:** `land` takes `diff`; Hand it over and Milestone take `words` and `documents`, so a chat hands its words and its draft on to them ([one-door.md](one-door.md), 4.2).
+- **Their `[reaches]`:** `land`'s table is present and empty, so every decision asks even when away, as You approve's table does today. Hand it over's and Milestone's write out today's Agents review and Draft first table (`../domain/forge/attention.md`, section 6): `wording`, `retry` and `tests` at `decide`, the rest at `ask`, and `findings` narrowed to `decide` for "a repair goal for a routine red after landing".
 - **You approve becomes a value,** an approval with one owner in a change's `landing`, which any layer sets (`ways.md`, section 5), rather than a way of its own. Agents review becomes Hand it over, and Draft first becomes Milestone, with the same landing.
 - **A goal alone is a milestone of one,** started the same way, or a way whose `start` is its `goal` task.
 - **Offered only without `ways.toml`** (`ways-temper-dir.md`, 1): a repository with its own ways runs them alone, so a stock way's name is free for a project's own file.
@@ -151,7 +151,7 @@ contract = "change"
 
   | Entry | What it shows | Needs |
   |---|---|---|
-  | `pair` | you and one agent in its own copy, "Land this" by code, no review since you're there; one in place, by the agent's own sub-agent, if you ask | [pair.md](pair.md) |
+  | `land` | what you and your chat made lands by code when you accept it, no review since you were there; one in place, by the agent's own sub-agent, if you ask; it takes `diff` | [pair.md](pair.md), [one-door.md](one-door.md) |
   | `hand-it-over` | you describe it, an agent builds it, review and CI land it | this draft |
   | `owner-approved-milestone` | design first, goals on their own branches, each landing on an owner's approval; one milestone stricter | this draft |
   | `docs-fast-lane` | a `ways.toml` default across ways: a change touching only documentation skips CI, any other waits for it | a default rule `unless_only` a set (`ways.md`, 5.3), which path sets can't say today |
