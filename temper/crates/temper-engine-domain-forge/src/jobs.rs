@@ -69,6 +69,32 @@ pub fn close(repository: &[u8], fallback: Option<&[u8]>, request: &[u8], bound: 
     encode(&find_hook(repository, CLOSE_HOOK, fallback, bytes::copy_of(request), true), bound)
 }
 
+/// The commandless head job (temper/docs/design/domain/worker/jobs.md, 2).
+#[must_use]
+pub fn head(goal: u64, source: &Commit, base: &Commit, bound: u32) -> Option<Box<[u8]>> {
+    let request = bytes::concat(&[
+        b"{\"version\": 1, \"goal\": ",
+        &crate::routing::decimal(goal),
+        b", \"source\": \"",
+        &crate::commit_text(source),
+        b"\", \"base\": \"",
+        &crate::commit_text(base),
+        b"\"}",
+    ]);
+    encode(
+        &v1::JobSpec {
+            command: Box::new([]),
+            request,
+            refusal: false,
+            result: DEFAULT_JOB_RESULT_BYTES,
+            outdated: false,
+            find: false,
+            fallback: Box::new([]),
+        },
+        bound,
+    )
+}
+
 fn encode(spec: &v1::JobSpec, bound: u32) -> Option<Box<[u8]>> {
     if !fits(spec, bound) {
         return None;

@@ -30,6 +30,7 @@ pub(super) fn new(repositories: &[Repository]) -> Option<Box<Stack>> {
         })),
         Start::Base { .. }
         | Start::Branch { .. }
+        | Start::Head { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
@@ -224,7 +225,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
         };
     }
     if step == Step::SameTree
-        && let Done::Paths { files } = &done
+        && let Done::Paths { files, .. } = &done
     {
         return if files.is_empty() {
             next(repository, Step::Parent)

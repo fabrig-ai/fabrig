@@ -329,7 +329,8 @@ fn handed(finish: bool) -> (World, Commit, Commit) {
     let head = translate::commit(world.branch(OFFER));
     let mut row = changes::change_row();
     row.branch = OWN.into();
-    row.source = Some(top::ChangeSource { branch: OFFER.into(), at: Some(head), finish: finish.then_some(base) });
+    row.opened_source =
+        Some(top::ChangeSource { branch: OFFER.into(), at: Some(head), finish: finish.then_some(base) });
     row.kept = Some(head);
     row.change.state = change::State::Taking { requested: false };
     row.change.since = world.wall();
@@ -381,7 +382,7 @@ fn the_finish_check_keeps_the_commit_and_base_and_only_pass_makes_the_branch() {
     world.push_file(b"main", b"new", b"new landing tip");
     let row = world.change(TASK);
     assert_eq!(row.kept, Some(head));
-    assert_eq!(row.source.as_ref().unwrap().finish, Some(base));
+    assert_eq!(row.opened_source.as_ref().unwrap().finish, Some(base));
     assert_eq!(step(&mut world, 2), change::Decision::Wait { until: None });
     assert!(!world.has_branch(OWN));
     let pass = worker::FinishAnswer::Passed(worker::Pushed { commit: None }).encode(&worker::CEILINGS).unwrap();

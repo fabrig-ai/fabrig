@@ -947,10 +947,13 @@ pub(crate) fn gather(
             }
             None
         }
-        BriefSource::Home { repository, design } => Some(match domain.repository(repository) {
+        BriefSource::Home { repository, design, project_dot_goal } => Some(match domain.repository(repository) {
             Some(_) if parts > 0 && design => {
                 let mut words = BriefWords::with_capacity(bytes.min(HOME_SECTION_BYTES), false);
                 append(&mut words, b"deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.");
+                if project_dot_goal {
+                    append(&mut words, b"\nThis goal holds no .goal/: its base held one as the goal began, so .goal/ is the project's, ordinary content.");
+                }
                 brief_part(&words, 1, bytes)
             }
             Some(home) if parts > 0 => home_access_reason(&home.owner, &home.name, bytes),
@@ -1296,7 +1299,7 @@ pub(crate) fn retry(domain: &mut Domain, out: &mut Queue<Request>) {
     let event = match waiter {
         Waiter::Brief(owner) => ask(domain, owner),
         Waiter::Document(owner) => crate::brief_document::ask(domain, owner),
-        Waiter::Making(_) | Waiter::Lost(_) | Waiter::Landing(_) => return,
+        Waiter::Making(_) | Waiter::Lost(_) | Waiter::Landing(_) | Waiter::Closer(_) => return,
     };
     domain.read_line.leave(waiter);
     if let Some(event) = event {

@@ -139,8 +139,8 @@ fn the_stock_holds_a_goals_note_scope_and_an_observer_none() {
 fn configure_reference_authority_allows_coordinator_tools() {
     use jig_domain_authority::{Answer, Call, NoteScope, Scopes};
     // The reference removes two charters from stock; the role also omits the other two roles.
-    const REFERENCE_CEILING_EXECUTORS: usize = 21;
-    const REFERENCE_ROLE_EXECUTORS: usize = 19;
+    const REFERENCE_CEILING_EXECUTORS: usize = 22;
+    const REFERENCE_ROLE_EXECUTORS: usize = 20;
     let engine = engine(&generated());
     let stock = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let policy = stock.policies.get(&1).unwrap().policy.clone();
@@ -213,6 +213,7 @@ fn assert_reference_authority(old: &jig_domain_authority::Authority, new: &jig_d
         Executor::Procedure(6),
         Executor::Job(4),
         Executor::Job(temper_engine_domain_forge::FINISH_KIND),
+        Executor::Job(temper_engine_domain_forge::HEAD_KIND),
         Executor::Role(0),
     ] {
         assert!(new.delegation.kinds.contains(&executor));
@@ -2563,7 +2564,7 @@ fn the_stock_has_no_foreman() {
 fn the_stock_ceiling_needs_both_executor_limits() {
     use jig_domain_core::settings::Setting;
     // The stock ceiling includes twelve charters, four procedures, four jobs and three roles.
-    const STOCK_EXECUTORS: u64 = 23;
+    const STOCK_EXECUTORS: u64 = 24;
     const TOO_FEW_EXECUTORS: u64 = STOCK_EXECUTORS - 1;
     let engine = engine(&generated());
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);

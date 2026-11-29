@@ -206,6 +206,7 @@ layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", 
 "temper-engine-domain-boundary::journal" = "step" # Root journal decisions through public ports.
 "temper-engine-domain-ways::resolution" = "step" # Work recipe resolution on built values.
 "temper-engine-domain-ways::suite" = "step"
+"temper-engine-domain-forge-closer::step" = "step" # Scripted facts drive the closer policy without a world.
 "temper-engine-domain-world::suite" = "domain"
 "temper-engine-forge-world::suite" = "domain"
 "temper-engine-inspect::landing_liveness" = "domain" # Landing liveness counterexamples on the forge's domain world.

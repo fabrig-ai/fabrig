@@ -229,6 +229,36 @@ fn a_design_delivery_refuses_non_markdown_additions_and_deletions() {
 }
 
 #[test]
+fn a_design_delivery_pushes_a_goal_plan_up_to_its_bounds() {
+    temper_worker_checkout_world::merges::design_takes_goal_plans();
+}
+
+#[test]
+fn a_design_delivery_refuses_a_goal_plan_symlink() {
+    temper_worker_checkout_world::merges::design_refuses_a_goal_link();
+}
+
+#[test]
+fn a_design_delivery_refuses_the_first_out_of_bounds_goal_plan_entry() {
+    temper_worker_checkout_world::merges::design_refuses_out_of_bounds_goal_entries();
+}
+
+#[test]
+fn a_design_delivery_takes_untouched_and_delete_only_goal_plans() {
+    temper_worker_checkout_world::merges::design_takes_untouched_and_delete_only_goal_plans();
+}
+
+#[test]
+fn an_ordinary_delivery_can_push_an_out_of_bounds_goal_plan() {
+    temper_worker_checkout_world::merges::ordinary_delivery_does_not_bound_goal_plans();
+}
+
+#[test]
+fn a_design_delivery_checks_the_merged_goal_plan_and_leaves_the_run_going() {
+    temper_worker_checkout_world::merges::design_checks_the_merged_goal_plan();
+}
+
+#[test]
 fn a_design_delivery_retries_a_leased_push_up_to_three_times() {
     temper_worker_checkout_world::merges::design_moving_again(2);
 }
@@ -254,7 +284,7 @@ fn a_changed_tree_lists_the_deleted_non_markdown_name_even_when_renamed_to_markd
     let command = Command::DiffPaths { before: translate::commit(scenario.base), after: commit };
     let answer = hosted::apply(&mut scenario, &command);
     assert_eq!(answer.exit, 0);
-    let expected = [deleted.as_slice(), b"\0renamed.md\0"].concat();
+    let expected = [b"D\0".as_slice(), deleted.as_slice(), b"\0A\0renamed.md\0"].concat();
     assert_eq!(answer.stdout, expected, "no rename detection: deletion is listed in git order");
 }
 

@@ -239,7 +239,7 @@ impl Remade {
     reason = "one story follows a remade landing through predecessor news, stop, release, restart and push"
 )]
 fn a_remade_goal_landing_ignores_its_ended_predecessors_news() {
-    let (mut world, goal, branch) = running_goal();
+    let (mut world, goal, branch) = super::goal_landing::running_project_goal();
     let head = land_into_goal(&mut world, &goal, &branch, 94, b"plan");
     status(&mut world, head, raw::Check::Pending);
     quiet(&mut world);
