@@ -294,6 +294,35 @@ fn a_program_sign_out_counts_its_retained_worker_failures() {
 }
 
 #[test]
+fn a_retained_compound_counts_each_operation_and_its_payload() {
+    use jig_domain_contract::ops::Op;
+    use jig_domain_people as people;
+    let reasons = [b"obsolete".as_slice(), b"duplicate task".as_slice()];
+    for reasons in [&reasons[..1], &reasons[..]] {
+        let operations = u32::try_from(reasons.len()).unwrap();
+        let mut ops = List::with_capacity(operations);
+        let mut expected = 0;
+        for (index, reason) in reasons.iter().enumerate() {
+            ops.push(Op::Cancel { task: u64::try_from(index).unwrap() + 1, reason: (*reason).into(), grace: None })
+                .unwrap();
+            expected += size_of::<Op>() + reason.len();
+        }
+        let row = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
+            key: people::RequestKey { person: 1, key: [1; 16] },
+            intent: Box::new(people::PartyIntent { scope: people::ApplicationScope::Project(1), ops, compound: true }),
+            models: Box::new([]),
+            outcome: people::Outcome::Compound { project: 1, operations, first_message: 0 },
+            at: Wall::EPOCH,
+        }));
+        assert_eq!(
+            temper_engine_domain_store::record_bytes(&row),
+            Some(skein_lib::len_u64(expected)),
+            "compound of {operations}"
+        );
+    }
+}
+
+#[test]
 fn held_assignment_checks_owned_bytes_and_section_backing_before_acceptance() {
     let limits =
         Limits { commits: 1, held: 1, writes: 1, deliveries: 1, transcript_bytes: 4, result_bytes: 4, run_bytes: 512 };

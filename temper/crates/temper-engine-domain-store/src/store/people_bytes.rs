@@ -12,9 +12,12 @@ pub(super) fn batch(batch: &[people::Member]) -> Option<u64> {
 }
 
 pub(super) fn intent(intent: &people::PartyIntent) -> Option<u64> {
-    let mut bytes = u64::from(intent.ops.len())
-        .checked_mul(u64::try_from(size_of::<Op>()).ok()?)?
-        .checked_add(u64::try_from(size_of::<people::PartyIntent>()).ok()?)?;
+    // Only a compound charges for the operation slots, even when it has one operation.
+    let mut bytes = if intent.compound {
+        u64::from(intent.ops.len()).checked_mul(u64::try_from(size_of::<Op>()).ok()?)?
+    } else {
+        0
+    };
     for op in &intent.ops {
         bytes = bytes.checked_add(operation(op)?)?;
     }
