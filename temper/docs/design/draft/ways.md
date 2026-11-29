@@ -106,7 +106,7 @@ From a read-only survey of main at `de275134b0`, 2026-11-26:
 | how questions travel | — | kind 6 | a change's `questions` | a change's `questions` |
 | the charter each agent runs by | a floor's review: kind 3's reviewer (5.4) | kind 3's producer and reviewer, and the templates' charters | a task's `executor.agent` | a change's producer |
 | models, efforts, speeds | the catalogue, and the policy's models | the charter's and the template's choices | a task's `executor` | a start's `--model`, `--effort` and `--speed`, a change's choices |
-| priority, deadline | the template's and the policy's bounds | the template's | a task's `priority`, `deadline` | a start's `--priority`, `--deadline` |
+| priority, deadline | a deadline no later than the parent's and the role's, the project's and the deployment's ceilings, one past them refused, naming the way, the task, the deadline asked, the bound and the remedy; a priority only where the task is tracked | the template's, its policy's override first: a default, never a limit | a task's `priority`, `deadline` | a start's `--priority`, `--deadline`, judged as the way's are |
 | what a task may start | the policy's delegation | the template's | a task's `delegates` | — |
 | when a task wakes | — | the charter's wake policy | a task's `wakes` | an amendment's |
 | sharing a landing | the project's `by` and `batch` | the project's `combine` | a change's `share` | — |
@@ -114,6 +114,8 @@ From a read-only survey of main at `de275134b0`, 2026-11-26:
 | budget | the policy's ceilings | the template's budget | a task's `budget` | a start's `--budget` |
 
 Each row already has its default and, mostly, its per-work choice. A way adds the middle layer, and the work gains the landing rows.
+
+A deadline past its bound is refused, never cut to it, and the project's template gives a deadline and a priority by default without bounding either (the milestone's owner, 2026-11-29).
 
 ### 5.3 The defaults, in `ways.toml`
 

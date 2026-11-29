@@ -25,7 +25,25 @@ fn judged_way_records_resolve_twice_and_round_trip() {
         let question_word = if questions == Questions::Up { "up" } else { "none" };
         let class = if rng.chance(500) { "ask" } else { "decide" };
         let gates = if path_only { "[]" } else { "[\"review\"]" };
-        let way_text = PROJECT.replace("[tasks.change]", &format!("[tasks.change]\nquestions = \"{question_word}\""));
+        let unless_only = rng.chance(500);
+        let rule_member = if unless_only { "unless_only = true" } else { "" };
+        let default_members = rng.chance(500);
+        let default_gate = default_members
+            .then(|| format!("advisory = true\nfreshness = \"{freshness_word}\"\nlens = \"Default review {seed}\"\n"));
+        let default_gate = default_gate.as_deref().unwrap_or_default();
+        let way_members = rng.chance(500);
+        let mut way_text =
+            PROJECT.replace("[tasks.change]", &format!("[tasks.change]\nquestions = \"{question_word}\""));
+        if way_members {
+            way_text = way_text.replace("[tasks.goal]", "[tasks.goal]\ngates = [\"way-review\"]");
+            way_text =
+                format!("{way_text}advisory = true\nfreshness = \"{freshness_word}\"\nlens = \"Way review {seed}\"\n");
+        }
+        let priority = rng.chance(500).then(|| u32::try_from(rng.below(1_u64 << 32)).unwrap());
+        if let Some(priority) = priority {
+            way_text =
+                way_text.replace("holds = [\"branch\"]", &format!("holds = [\"branch\"]\npriority = {priority}"));
+        }
         let reaches = format!(
             "[reaches]\nwording = \"{class}\"\n[[reaches.narrow]]\nkind = \"findings\"\nwords = \"repair {seed}\"\nclass = \"decide\"\n"
         );
@@ -40,6 +58,7 @@ name = "focus"
 patterns = ["{pattern}"]
 [[defaults.rules]]
 sets = ["focus"]
+{rule_member}
 ci = {rule_ci}
 up_to_date = {rule_up_to_date}
 approvals = [{{ role = {role}, people = 1, freshness = "{freshness_word}" }}]
@@ -47,7 +66,7 @@ gates = ["review"]
 [tasks.review]
 executor = {{ agent = "project-reviewer" }}
 contract = "verdict"
-"#
+{default_gate}"#
         );
         let defaults = read_ways_toml(defaults.as_bytes()).expect("seed generates judged defaults");
         let values = WorkValues { ci: explicit_ci, up_to_date: explicit_up_to_date, ..WorkValues::EMPTY };
@@ -60,6 +79,7 @@ contract = "verdict"
         };
         let work = resolve(&input).expect("judged way with its charters resolves");
         assert_eq!(resolve(&input), Ok(work.clone()), "seed {seed}");
+        assert_eq!(recipe(&work, b"goal").template.tracked, priority.or(room.shapes[2].tracked), "seed {seed}");
         let classes = text(&work.recipes.parameters, WORK_CLASSES);
         let expected_classes = way.reaches.as_ref().unwrap();
         assert_eq!(read_classes(classes).as_ref(), Ok(expected_classes), "seed {seed}");
@@ -69,6 +89,32 @@ contract = "verdict"
             (b"change".as_slice(), Into::Parent, Some(charter(b"build", CharterScope::Composed))),
         ] {
             let bytes = text(&recipe(&work, row).parameters, RECIPE_CHANGE);
+            let replaces_default = way_members && into == Into::Base;
+            let default = WayGate {
+                from: GateFrom::Defaults,
+                name: name(b"review"),
+                charter: charter(b"project-reviewer", CharterScope::Project),
+                path_only: path_only || replaces_default,
+                advisory: default_members,
+                freshness: if default_members { freshness } else { Freshness::Clean },
+                lens: default_members.then(|| format!("Default review {seed}").into_bytes().into()),
+            };
+            let gates = if replaces_default {
+                vec![
+                    WayGate {
+                        from: GateFrom::Way,
+                        name: name(b"way-review"),
+                        charter: charter(b"project-reviewer", CharterScope::Project),
+                        path_only: false,
+                        advisory: true,
+                        freshness,
+                        lens: Some(format!("Way review {seed}").into_bytes().into()),
+                    },
+                    default,
+                ]
+            } else {
+                vec![default]
+            };
             let expected = WayChange {
                 into,
                 producer,
@@ -78,14 +124,10 @@ contract = "verdict"
                     up_to_date: into == Into::Base && explicit_up_to_date.unwrap_or(true),
                     approvals: Box::default(),
                 },
-                gates: Box::new([WayGate {
-                    from: GateFrom::Defaults,
-                    name: name(b"review"),
-                    charter: charter(b"project-reviewer", CharterScope::Project),
-                    path_only,
-                }]),
+                gates: gates.into_boxed_slice(),
                 rules: Box::new([WayRule {
                     patterns: Box::new([name(pattern.as_bytes())]),
+                    unless_only,
                     ci: rule_ci,
                     up_to_date: rule_up_to_date,
                     approvals: Box::new([approval]),

@@ -155,15 +155,20 @@ fn read_rule(
             check_gates(file, table, b"gates", gates, recipes);
         }
     }
-    Some(DefaultRule { sets: names?, ci: fields.ci, up_to_date: fields.up_to_date, approvals: fields.approvals, gates })
+    let unless_only = file.boolean(table, b"unless_only");
+    Some(DefaultRule {
+        sets: names?,
+        unless_only,
+        ci: fields.ci,
+        up_to_date: fields.up_to_date,
+        approvals: fields.approvals,
+        gates,
+    })
 }
 
 fn rule_keys(file: &mut File, table: Table, at: u32) {
     const ADDS: &[&[u8]] = &[b"ci", b"up_to_date", b"gates", b"approvals"];
     file.keys(table, &[b"sets", b"ci", b"up_to_date", b"gates", b"approvals", b"unless_only"]);
-    if let Some(raw) = file.value(table, b"unless_only") {
-        file.bad(raw, b"unless_only", b"this temper-engine reads no `unless_only` in a path rule");
-    }
     for key in ADDS {
         if file.value(table, key).is_some() {
             return;
