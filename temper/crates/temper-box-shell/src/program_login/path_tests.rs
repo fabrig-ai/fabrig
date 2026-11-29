@@ -53,7 +53,7 @@ fn configuration(text: &[u8]) -> Result<Read, String> {
     .map_err(|why| why.to_string())
 }
 
-fn run_login(disk: &Disk, text: &[u8], name: &str) -> (String, Vec<Call>) {
+fn run_login(disk: &Disk, text: &[u8], name: &str, expected_programs: &str) -> (String, Vec<Call>) {
     let directories = crate::tests::configuration::directories(Path::new(ROOT));
     let calls = RefCell::new(Vec::new());
     let record = |call| calls.borrow_mut().push(call);
@@ -84,10 +84,10 @@ fn run_login(disk: &Disk, text: &[u8], name: &str) -> (String, Vec<Call>) {
                     record(Call::CurrentExe);
                     Ok("/fixture/bin/temper-box".into())
                 },
-                |part, name, environment, agent| {
+                |part, programs, name, environment, agent| {
                     assert_eq!(agent, Path::new("/fixture/bin/temper-box"));
-                    from_machine_with(part, &directories, name, environment, executable, |programs, program, name| {
-                        assert_eq!(programs, Path::new(PROGRAMS));
+                    from_machine_with(part, programs, name, environment, executable, |programs, program, name| {
+                        assert_eq!(programs, Path::new(expected_programs));
                         assert_eq!(program, Path::new(CLAUDE), "PATH supplies Claude without placing a launcher");
                         prepare_with(
                             programs,
@@ -150,7 +150,7 @@ fn invalid_login_input_refuses_before_preparing_programs() {
         ("bad-name", valid.as_ref(), "../escape", "source name must be 1 to 32 of a-z, 0-9 and -"),
     ] {
         let disk = disk(vec![]);
-        let (why, calls) = run_login(&disk, text, name);
+        let (why, calls) = run_login(&disk, text, name, PROGRAMS);
         one_refusal(&why, row);
         assert!(why.contains(message), "{row}: {why}");
         no_make_or_exec(&calls);
@@ -168,38 +168,47 @@ fn invalid_login_input_refuses_before_preparing_programs() {
 
 #[test]
 fn login_refuses_either_unsafe_directory_name_before_making_anything() {
-    let valid = temper_config_shell::render(&file(), Shape::Standalone);
+    const LENT: &str = "/fixture/lent-logins";
+    const LENT_SOURCE: &str = "/fixture/lent-logins/source";
+    const OTHER_USER: u32 = USER + 1;
+    let owner = format!("owned by user {OTHER_USER}");
+    let mut file = file();
+    file.programs.directory = Some(LENT.into());
+    let valid = temper_config_shell::render(&file, Shape::Standalone);
     for (row, item, reason) in [
-        ("program-link", Item::link(b"programs", b"missing"), "symbolic link"),
-        ("program-mode", Item::directory(b"programs").mode(0o750), "nonprivate mode bits 0o50"),
-        ("program-file", Item::file(b"programs", b"file"), "not a directory"),
-        ("source-link", Item::link(b"programs/source", b"../peer"), "symbolic link"),
-        ("source-mode", Item::directory(b"programs/source").mode(0o750), "nonprivate mode bits 0o50"),
-        ("source-file", Item::file(b"programs/source", b"file"), "not a directory"),
-        ("source-dangling", Item::link(b"programs/source", b"../missing"), "symbolic link"),
+        ("program-owner", Item::directory(b"lent-logins").mode(0o700).owner(OTHER_USER), owner.as_str()),
+        ("source-owner", Item::directory(b"lent-logins/source").mode(0o700).owner(OTHER_USER), owner.as_str()),
+        ("program-link", Item::link(b"lent-logins", b"missing"), "symbolic link"),
+        ("program-mode", Item::directory(b"lent-logins").mode(0o750), "nonprivate mode bits 0o50"),
+        ("program-file", Item::file(b"lent-logins", b"file"), "not a directory"),
+        ("source-link", Item::link(b"lent-logins/source", b"../peer"), "symbolic link"),
+        ("source-mode", Item::directory(b"lent-logins/source").mode(0o750), "nonprivate mode bits 0o50"),
+        ("source-file", Item::file(b"lent-logins/source", b"file"), "not a directory"),
+        ("source-dangling", Item::link(b"lent-logins/source", b"../missing"), "symbolic link"),
     ] {
         let source = row.starts_with("source-");
         let mut items = Vec::new();
         if source {
-            items.push(Item::directory(b"programs").mode(0o700));
+            items.push(Item::directory(b"lent-logins").mode(0o700));
         }
         if row == "source-link" {
             items.push(Item::directory(b"peer").mode(0o700));
         }
         items.push(item);
         let disk = disk(items);
-        let target = if source { SOURCE } else { PROGRAMS };
-        let (why, calls) = run_login(&disk, valid.as_ref(), "source");
+        let target = if source { LENT_SOURCE } else { LENT };
+        let (why, calls) = run_login(&disk, valid.as_ref(), "source", LENT);
         one_refusal(&why, row);
         assert!(why.ends_with(&format!("programs.claude_code.directory: {target}: {reason}\n")), "{row}: {why}");
         no_make_or_exec(&calls);
-        let mut expected = vec![Call::Inspect(PROGRAMS.into())];
+        let mut expected = vec![Call::Inspect(LENT.into())];
         if source {
-            expected.push(Call::Inspect(SOURCE.into()));
+            expected.push(Call::Inspect(LENT_SOURCE.into()));
         } else {
-            assert!(disk.stat(Path::new(SOURCE)).is_err(), "missing source stays absent");
+            assert!(disk.stat(Path::new(LENT_SOURCE)).is_err(), "missing source stays absent");
         }
         assert_eq!(&calls[5..], expected);
+        disk.assert_absent(Path::new(PROGRAMS));
         disk.assert_absent(Path::new("/fixture/missing"));
         no_deployment_resources(&disk);
     }
@@ -211,7 +220,7 @@ fn login_prepares_and_rechecks_private_directories_before_exec() {
     for present in [false, true] {
         let items = if present { vec![Item::directory(b"programs").mode(0o700)] } else { vec![] };
         let disk = disk(items);
-        let (why, calls) = run_login(&disk, valid.as_ref(), "source");
+        let (why, calls) = run_login(&disk, valid.as_ref(), "source", PROGRAMS);
         assert_eq!(why, format!("{PREFIX}exec: {}\n", io::Error::from(io::ErrorKind::NotFound)));
         let mut expected = vec![
             Call::Read,

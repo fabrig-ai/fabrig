@@ -2,7 +2,7 @@ use super::*;
 use std::ffi::{OsStr, OsString};
 use std::os::unix::{
     ffi::{OsStrExt, OsStringExt},
-    fs::PermissionsExt,
+    fs::{DirBuilderExt, PermissionsExt},
 };
 
 #[test]
@@ -13,10 +13,15 @@ fn smiths_terminal_login_command_preserves_its_configured_process_contract() {
     let executable = directory.join("claude");
     std::fs::write(&executable, b"#!/bin/sh\nexit 1\n").expect("backend");
     std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).expect("executable backend");
-    let programs = directory.join("programs");
+    let programs = directory.join("lent-logins");
     let source = programs.join("source");
-    let deployment =
-        temper_config_shell::render(&crate::tests::configuration::file(), temper_config_shell::Shape::Standalone);
+    let sibling = programs.join("other");
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&sibling).expect("private sibling login");
+    let entry = sibling.join("kept");
+    std::fs::write(&entry, b"unchanged").expect("sibling entry");
+    let mut file = crate::tests::configuration::file();
+    file.programs.directory = Some(programs);
+    let deployment = temper_config_shell::render(&file, temper_config_shell::Shape::Standalone);
     std::fs::write(directory.join(temper_config_shell::FILE), deployment).expect("configuration");
     let benign = OsString::from_vec(b"value-\xff".to_vec());
     let search = OsString::from(format!("{}:/bin", directory.display()));
@@ -53,6 +58,11 @@ fn smiths_terminal_login_command_preserves_its_configured_process_contract() {
     ] {
         assert_eq!(environment[OsStr::new(name)], value);
     }
+    assert!(source.is_dir());
+    assert!(!directory.join("programs").exists());
+    let entries: Vec<_> =
+        std::fs::read_dir(sibling).expect("sibling login").map(|item| item.expect("entry").path()).collect();
+    assert_eq!(entries, [entry]);
     std::fs::remove_dir_all(directory).expect("remove command scratch");
 }
 

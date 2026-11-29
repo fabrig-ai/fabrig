@@ -43,6 +43,9 @@ fn file(seed: &mut Seed, shape: Shape) -> File {
         if seed.yes() {
             f.programs.claude = Some("/tools/claude".into());
         }
+        if seed.yes() {
+            f.programs.directory = Some(format!("/logins/{}", seed.text(12)).into());
+        }
         if shape == Shape::Standalone {
             if seed.yes() {
                 f.programs.forgejo = Some("/tools/forgejo".into());

@@ -47,7 +47,10 @@ fn source_names_refuse_values_outside_smiths_alphabet_or_length() {
 #[test]
 fn a_worker_alone_login_reads_only_its_worker_part() {
     let directory = Path::new(ROOT);
-    let (_, input) = crate::tests::worker_document(directory);
+    let (_, mut input) = crate::tests::worker_document(directory);
+    let programs = directory.join("lent/logins");
+    let source = programs.join("source");
+    input.programs.directory = Some(programs);
     let program = directory.join("claude");
     let disk = Disk::new(&[
         Item::file(
@@ -55,10 +58,15 @@ fn a_worker_alone_login_reads_only_its_worker_part() {
             &temper_config_shell::render(&input, temper_config_shell::Shape::WorkerAlone),
         ),
         Item::file(b"claude", b"claude").mode(0o700),
+        Item::directory(b"lent"),
     ]);
     let command = disk.login().expect("worker-alone fixture");
     assert_eq!(command.get_program(), program.as_os_str());
     assert_eq!(command.get_args().collect::<Vec<_>>(), ["auth", "login"]);
+    let environment: Vec<_> = command.get_envs().collect();
+    assert!(environment.contains(&(OsStr::new("CLAUDE_CONFIG_DIR"), Some(source.as_os_str()))));
+    assert!(disk.metadata(&source).is_ok());
+    assert_eq!(disk.metadata(&directory.join("programs")), Err(Refusal::NotFound));
     assert_eq!(disk.metadata(&directory.join("state")), Err(Refusal::NotFound));
     assert_eq!(
         disk.metadata(&directory.join("secrets/worker.secret")),
@@ -81,13 +89,21 @@ fn login_selects_and_places_only_the_fetched_launcher() {
     .expect("worker fixture");
     let bin = directory.join("program-bin");
     let on_path = bin.join("claude");
-    let launcher = directory.join("claude-code/claude");
+    let parent = directory.join("lent");
+    let logins = parent.join("logins");
+    let launcher = parent.join("claude-code/claude");
+    let document = serde_json::json!({"programs":{"claude_code":{"path":"fetched", "directory": logins}}});
+    let substituted = temper_launcher::substituted(&serde_json::to_vec(&document).expect("agent JSON"))
+        .expect("valid fetched launcher")
+        .expect("substituted launcher");
+    let agent: serde_json::Value = serde_json::from_slice(&substituted).expect("substituted JSON");
+    assert_eq!(agent["programs"]["claude_code"]["path"], serde_json::json!(launcher));
     let binary = directory.join("temper-box");
     let mut placements = Vec::new();
     for (found_on_path, selected) in [(true, &on_path), (false, &launcher)] {
         let command = from_machine_with(
             &part,
-            &directories,
+            &logins,
             "source",
             vec![("PATH".into(), bin.as_os_str().into())],
             |candidate| {
@@ -95,7 +111,7 @@ fn login_selects_and_places_only_the_fetched_launcher() {
                 found_on_path
             },
             |programs, program, name| {
-                assert_eq!(programs, directory.join("programs"));
+                assert_eq!(programs, logins);
                 place_launcher_with(
                     programs,
                     program,
@@ -135,7 +151,7 @@ fn login_selects_and_places_only_the_fetched_launcher() {
             assert_eq!(stdout, b"");
             assert!(!String::from_utf8_lossy(stderr).contains("fetching"));
         } else {
-            assert_eq!(placements, [(directory.join("claude-code"), directory.to_path_buf(), binary.clone())]);
+            assert_eq!(placements, [(parent.join("claude-code"), directory.to_path_buf(), binary.clone())]);
         }
     }
 }

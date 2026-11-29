@@ -43,7 +43,7 @@ pub(crate) fn alone_with_programs(
         .into_owned()
     })?;
     let figures = crate::fetch::take(fetch, directories, environment)?;
-    from_figures(part, figures, &files, directories, owned, environment)
+    from_figures_with_programs(part, figures, &files, directories, owned, environment, programs)
 }
 /// Resolve this worker's machine inputs before asking its engine for figures.
 pub(crate) fn part(
@@ -78,12 +78,32 @@ pub(crate) fn part_with(
 
 /// Construct from figures fetched on the shell's or a world's ring.
 pub fn from_figures(
+    part: service::startup::WorkerPart,
+    figures: jig_protocol_worker_wire::Figures,
+    files: &service::settings::Files,
+    directories: &Directories,
+    owned: &mut Vec<skein_io::kernel::Fd>,
+    environment: &[EnvironmentEntry],
+) -> Result<service::worker_alone::Service, String> {
+    from_figures_with_programs(
+        part,
+        figures,
+        files,
+        directories,
+        owned,
+        environment,
+        &temper_config_shell::Programs::default(),
+    )
+}
+
+fn from_figures_with_programs(
     mut part: service::startup::WorkerPart,
     figures: jig_protocol_worker_wire::Figures,
     files: &service::settings::Files,
     directories: &Directories,
     owned: &mut Vec<skein_io::kernel::Fd>,
     environment: &[EnvironmentEntry],
+    programs: &temper_config_shell::Programs,
 ) -> Result<service::worker_alone::Service, String> {
     let unknown = service::figures::apply(&mut part, figures)
         .map_err(|why| String::from_utf8_lossy(&service::startup::lines(&why)).into_owned())?;
@@ -92,7 +112,7 @@ pub fn from_figures(
     for name in &unknown {
         eprintln!("the engine's figures: unknown limit {}; skipped", String::from_utf8_lossy(name));
     }
-    let bytes = configuration(&part, directories, environment)?;
+    let bytes = configuration_with(&part, directories, programs, || find_claude(environment))?;
     let agent::Prepared { agent, bytes, environment: command_environment } =
         agent::prepare_bytes(bytes).map_err(|why| format!("the engine's figures: {why}"))?;
     let user = skein_shell::effective_user();
@@ -115,24 +135,17 @@ pub fn from_figures(
     Ok(service)
 }
 
-pub(crate) fn configuration(
-    part: &service::startup::WorkerPart,
-    directories: &Directories,
-    environment: &[EnvironmentEntry],
-) -> Result<Box<[u8]>, String> {
-    configuration_with(part, directories, || find_claude(environment))
-}
-
 pub(crate) fn configuration_with(
     part: &service::startup::WorkerPart,
     directories: &Directories,
+    programs: &temper_config_shell::Programs,
     find_claude: impl FnOnce() -> Option<std::path::PathBuf>,
 ) -> Result<Box<[u8]>, String> {
     let claude = part.claude.as_deref().map(path).map(Path::to_path_buf).or_else(find_claude);
-    agent::figures::configuration(
+    agent::figures::configuration_in(
         part.figures.as_ref().expect("applied figures"),
         claude.as_deref(),
-        path(&directories.data),
+        &programs.directory_in(path(&directories.data)),
         &part.environment,
     )
 }
