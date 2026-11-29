@@ -153,7 +153,7 @@ fn keeps_a_gallery_charter_file_already_in_the_checkout() {
 fn names_only_the_built_ways_when_an_unknown_name_is_refused() {
     refused_from_gallery(
         b"fast",
-        b"temper ctl: the gallery has no way named fast; its ways: hand-it-over, milestone, owner-approved-milestone, second-opinion, careful-newcomer\n",
+        b"temper ctl: the gallery has no way named fast; its ways: hand-it-over, milestone, owner-approved-milestone, second-opinion, hotfix, night-batch, careful-newcomer\n",
     );
 }
 
@@ -171,8 +171,8 @@ fn names_the_kind_when_an_entry_is_not_a_way() {
 #[test]
 fn names_what_a_held_way_needs() {
     refused_from_gallery(
-        b"hotfix",
-        b"temper ctl: way hotfix isn't in this build: it needs a change's own place in its queue\n",
+        b"one-landing-milestone",
+        b"temper ctl: way one-landing-milestone isn't in this build: it needs a milestone holding a branch of its own, caught up after each landing\n",
     );
 }
 

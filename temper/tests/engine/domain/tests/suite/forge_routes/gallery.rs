@@ -444,6 +444,8 @@ fn every_built_gallery_entry_reads_good() {
         }
         let copied = match entry.name {
             b"second-opinion" => Some(b"offer = [\"second-opinion\"]\n".as_slice()),
+            b"hotfix" => Some(b"offer = [\"hotfix\"]\n".as_slice()),
+            b"night-batch" => Some(b"offer = [\"night-batch\"]\n".as_slice()),
             b"careful-newcomer" => Some(b"offer = [\"careful-newcomer\"]\n".as_slice()),
             b"owner-approved-milestone" => Some(b"offer = [\"owner-approved-milestone\"]\n".as_slice()),
             _ => None,
