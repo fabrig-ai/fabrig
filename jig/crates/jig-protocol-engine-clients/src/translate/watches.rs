@@ -17,7 +17,9 @@ pub(crate) fn watch(watcher: Token, sign_in: u64, value: w::Subject, rows: u32) 
     }
     let (subject, rows) = match value {
         w::Subject::Me => (d::Watched::Frame, rows),
-        w::Subject::Inbox(value) => (d::Watched::Inbox { project: value.project }, value.window),
+        w::Subject::Inbox(value) => {
+            (d::Watched::Inbox { project: value.project, parts: super::parts::asks(value.parts) }, value.window)
+        }
         w::Subject::Task(value) => (d::Watched::Task { task: value.task }, rows),
         w::Subject::Tree(value) => (d::Watched::Tree { task: value.task }, value.window),
         w::Subject::Chips(value) => (d::Watched::Chips { tasks: value.tasks }, rows),
@@ -138,6 +140,30 @@ pub(crate) fn prepared(
     models: &[crate::Model],
     limits: &w::Limits,
 ) -> Result<crate::digest::Prepared, w::Problem> {
+    if !watch.parts.is_empty() {
+        match document {
+            d::Document::Lines(lines) => {
+                return super::queries::digested_lines(lines, &watch.parts, limits, watch.version, &watch.digest);
+            }
+            d::Document::Inbox(inbox) => return inbox::digested(inbox, watch, models, limits),
+            d::Document::Frame(_)
+            | d::Document::Chips(_)
+            | d::Document::Run(_)
+            | d::Document::Task(_)
+            | d::Document::Tree(_)
+            | d::Document::Proposal(_)
+            | d::Document::Escalation(_)
+            | d::Document::Question(_)
+            | d::Document::PersonTask(_)
+            | d::Document::Result(_)
+            | d::Document::Note(_)
+            | d::Document::Accounts(_)
+            | d::Document::Terminal { .. }
+            | d::Document::Project(_)
+            | d::Document::Deployment(_)
+            | d::Document::Settings(_) => (),
+        }
+    }
     let value = delivery(document, watch.rows, models, &watch.parts, limits)?;
     let document = owned(value, watch.version, limits)?;
     Ok(watch.digest.whole(document))

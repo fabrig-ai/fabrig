@@ -27,6 +27,7 @@ pub enum Subject {
     Inbox {
         window: u32,
         project: Option<u32>,
+        parts: List<super::PartAsk>,
     },
     /// Filtered live tasks in one project.
     Tasks {

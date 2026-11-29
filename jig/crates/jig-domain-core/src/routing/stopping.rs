@@ -289,7 +289,7 @@ impl Core {
         self.counters.dirty()
             || (self.draining == Some(true) && self.watch_flights() == 0)
             || !self.changed_views.is_empty()
-            || !self.part_retries.is_empty()
+            || !self.watch_part_marks.is_empty()
             || projections::owed(self)
             || routing::view::marks::retention_owed(self)
             || routing::view::marks::endings_owed(self)

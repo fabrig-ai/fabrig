@@ -444,13 +444,7 @@ impl Component {
             return;
         }
         let limits = &env.limits.wire;
-        let value = if let core::documents::Document::Lines(lines) = document
-            && !watch.parts.is_empty()
-        {
-            crate::translate::queries::digested_lines(lines, &watch.parts, limits, watch.version, &watch.digest)
-        } else {
-            translate::prepared(document, watch, &self.settings.models, limits)
-        };
+        let value = translate::prepared(document, watch, &self.settings.models, limits);
         self.queue_delivery(env, owner, watcher, value, out);
     }
     pub(super) fn application_delivery(

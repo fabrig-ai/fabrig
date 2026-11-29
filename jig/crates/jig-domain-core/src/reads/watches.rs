@@ -151,6 +151,7 @@ pub(crate) struct WatchBinding {
     /// The requested bounded window.
     pub(crate) window: documents::Window,
     pub(crate) inbox_tasks: skein_lib::List<u64>,
+    pub(crate) inbox_needs: skein_lib::List<u64>,
     pub(crate) parts: super::parts::retry::Wait,
 }
 

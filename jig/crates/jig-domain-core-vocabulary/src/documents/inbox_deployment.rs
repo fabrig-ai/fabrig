@@ -37,6 +37,7 @@ pub struct InboxEntry {
     pub cursor: Cursor,
     pub projects: List<u32>,
     pub card: Option<Card>,
+    pub parts: List<super::RowPart>,
 }
 impl InboxEntry {
     #[must_use]
@@ -68,6 +69,10 @@ pub struct Inbox {
 /// and at most one card.
 #[must_use]
 pub fn inbox_row_bytes(limits: &crate::Limits) -> Option<u64> {
+    inbox_row_with_parts(limits, 0)
+}
+
+fn inbox_row_with_parts(limits: &crate::Limits, extra_part_bytes: u64) -> Option<u64> {
     let documents = &limits.documents;
     let lines = u64::from(documents.lines);
     let text = u64::from(documents.text_bytes);
@@ -90,13 +95,20 @@ pub fn inbox_row_bytes(limits: &crate::Limits) -> Option<u64> {
     // A TaskLine with no parts: fixed fields, dependencies, and a possible
     // resource wait. Its other wait variants fit within the fixed room.
     let reply = 384_u64.checked_add(lines.checked_mul(8)?)?.checked_add(path)?.checked_add(chip)?;
+    // The row part count plus four NotServed parts (owner and at most
+    // sixteen served ranges). The component may restore these after the core.
+    let not_served = 4_u64.checked_add(4_u64.checked_mul(INBOX_NOT_SERVED_BYTES)?)?;
     240_u64
+        .checked_add(not_served)?
         .checked_add(chip)?
-        .checked_add(documents.card_bytes.max(reply))?
+        .checked_add(documents.card_bytes.checked_add(extra_part_bytes)?.max(reply))?
         // Selection cursor, both piece lengths and roots (self and lineage).
         .checked_add(48)?
         .checked_add(u64::from(limits.tasks.depth).checked_add(1)?.checked_mul(8)?)
 }
+
+/// One `RowPart::NotServed`, including the maximum list of served owners.
+pub const INBOX_NOT_SERVED_BYTES: u64 = 1 + 3 + 4 + 16 * (3 + 4 + 4);
 
 /// Inbox's fixed fields, maximum continuation cursor, and `DeliveryValue` tag.
 pub const INBOX_HEADER_BYTES: u64 = 77;
@@ -104,6 +116,12 @@ pub const INBOX_HEADER_BYTES: u64 = 77;
 /// Admission window (client/domain/contract/cards.md, 3).
 #[must_use]
 pub fn inbox_rows(limits: &crate::Limits) -> Option<u32> {
+    inbox_rows_with_parts(limits, 0)
+}
+
+/// Clamp accounting for the room served parts need beyond the reserved slots.
+#[must_use]
+pub fn inbox_rows_with_parts(limits: &crate::Limits, extra_part_bytes: u64) -> Option<u32> {
     let documents = &limits.documents;
     if documents.card_bytes == 0 || documents.rows == 0 {
         return None;
@@ -111,7 +129,7 @@ pub fn inbox_rows(limits: &crate::Limits) -> Option<u32> {
     let rows = documents
         .inbox_bytes
         .checked_sub(INBOX_HEADER_BYTES)?
-        .checked_div(inbox_row_bytes(limits)?)?
+        .checked_div(inbox_row_with_parts(limits, extra_part_bytes)?)?
         .min(u64::from(documents.rows));
     if rows == 0 { None } else { u32::try_from(rows).ok() }
 }

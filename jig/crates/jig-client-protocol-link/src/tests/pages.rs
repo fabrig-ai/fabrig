@@ -682,3 +682,42 @@ fn a_v28_task_page_has_empty_parts_and_zero_ended_mark() {
     assert_eq!(rows.len(), 1);
     assert!(rows.get(0).unwrap().parts.is_empty());
 }
+
+#[test]
+fn a_need_missing_parts_or_an_update_with_parts_makes_the_inbox_delivery_malformed() {
+    use skein_lib::List;
+    let asks = List::from_boxed(Box::new([c::PartAsk { owner: 7, kind: 1, version: 12 }]));
+    let mut need = fixtures::inbox_row();
+    need.parts = List::from_boxed(Box::new([w::RowPart::Nothing]));
+    let mut update = fixtures::inbox_row();
+    update.object = w::InboxObject::Result(w::InboxObjectResult { position: 3 });
+    let mut bad_update = update.clone();
+    bad_update.parts = need.parts.clone();
+    for (need, update) in [(fixtures::inbox_row(), update), (need, bad_update)] {
+        let mut h = fixtures::Harness::streaming(Watchable::Jig(c::Subject::Inbox {
+            window: 2,
+            project: Some(7),
+            parts: asks.clone(),
+        }));
+        let (_, name) = h.opening();
+        h.clear();
+        let inbox = w::Inbox { needs: inbox_piece(&need), updates: inbox_piece(&update), ..fixtures::inbox_record() };
+        let record = w::DeliveryValue::Inbox(inbox).encode(&w::CEILINGS).unwrap();
+        let document = w::Owned { owner: w::Owner::Jig, version: w::VERSION, record };
+        h.stream_record(&fixtures::event_bytes(&w::StreamEvent::Delivery(w::Delivery {
+            watch: name,
+            document,
+            digest: [1; 32],
+        })));
+        assert!(h.has(&Request::Fact { fact: Fact::UndecodableEvent }));
+        assert!(h.has(&Request::CloseStream));
+        assert!(h.delivered().is_none());
+    }
+}
+
+fn inbox_piece(row: &w::InboxEntry) -> Box<[u8]> {
+    let bytes = row.encode(&w::CEILINGS).unwrap();
+    let mut piece = skein_lib::Writer::new(bytes.len().checked_add(4).unwrap());
+    skein_codec::piece::write(&mut piece, &bytes).unwrap();
+    piece.finish()
+}

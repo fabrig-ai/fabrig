@@ -403,7 +403,7 @@ fn ending(core: &Core, watcher: Token, binding: &crate::WatchBinding, env: &Env<
 
 pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
     let reconcile_runs = retention_owed(core);
-    if core.changed_views.is_empty() && core.part_retries.is_empty() && !reconcile_runs {
+    if core.changed_views.is_empty() && core.watch_part_marks.is_empty() && !reconcile_runs {
         return end_invalid(core, env);
     }
     let mut out = Queue::uncapped();
@@ -431,7 +431,7 @@ pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Reques
         }
     }
     let changed = core::mem::replace(&mut core.changed_views, Set::with_capacity(env.limits.views.watchers));
-    let retries = core::mem::replace(&mut core.part_retries, Set::with_capacity(env.limits.views.watchers));
+    let retries = core::mem::replace(&mut core.watch_part_marks, Set::with_capacity(env.limits.views.watchers));
     for watcher in &retries {
         let Some(binding) = core.watch_binding(*watcher) else { continue };
         // The subject's mark already covers this watch.
@@ -492,6 +492,11 @@ fn inbox_visibility(core: &Core, party: u64, project: u32) -> Option<views::End>
     } else {
         Some(views::End::NotAllowed)
     }
+}
+
+pub(crate) fn watch_visibility(core: &Core, watcher: Token) -> Option<views::End> {
+    let binding = core.watch_binding(watcher)?;
+    visibility_end(core, watcher, binding)
 }
 
 fn visibility_end(core: &Core, watcher: Token, binding: &crate::WatchBinding) -> Option<views::End> {

@@ -14,13 +14,7 @@ pub(super) fn query(value: w::TaskQuery) -> Option<d::TaskQuery> {
         Some(w::Requester::Deployment(_)) => return None,
     };
     Some(d::TaskQuery {
-        parts: {
-            let mut parts = List::with_capacity(value.parts.len());
-            for ask in value.parts.into_boxed() {
-                parts.push(mapped::part_ask_to_domain(ask)).expect("bounded parts");
-            }
-            parts
-        },
+        parts: super::parts::asks(value.parts),
         project: value.project,
         requester,
         root: value.root,
@@ -93,9 +87,14 @@ pub(crate) fn digested_lines(
     state: &crate::digest::State,
 ) -> Result<crate::digest::Prepared, w::Problem> {
     let mut parts = crate::digest::Parts::new(value.lines.len(), slots.len());
-    let tasks = encode_lines(value, slots, limits, Some((state, &mut parts)))?;
-    let made = parts.finish(state, &tasks, limits)?;
-    let document = super::watches::owned(w::DeliveryValue::Tasks(tasks), version, limits)?;
+    let mut tasks = encode_lines(value, slots, limits, Some((state, &mut parts)))?;
+    let bare_rows = super::pieces(parts.bare(), limits.tasks_rows, w::paths::TASKS_ROWS)?;
+    let rows = core::mem::replace(&mut tasks.rows, bare_rows);
+    let mut value = w::DeliveryValue::Tasks(tasks);
+    let made = parts.finish(state, &value, limits)?;
+    let w::DeliveryValue::Tasks(tasks) = &mut value else { unreachable!("tasks digest") };
+    tasks.rows = rows;
+    let document = super::watches::owned(value, version, limits)?;
     Ok(crate::digest::Prepared { document, made })
 }
 
@@ -109,7 +108,7 @@ fn encode_lines(
     for line in &value.lines {
         let row = line_parts(line, slots, limits)?;
         let encoded = if let Some((state, parts)) = &mut digest {
-            parts.row(state, line.chip.number, row, limits)?
+            parts.task_row(state, line.chip.number, row, limits)?
         } else {
             row.encode(limits)?
         };

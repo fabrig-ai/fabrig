@@ -1,5 +1,4 @@
 //! Whole-document and held part digests (jig/docs/design/protocol/client/README.md, 5).
-use crate::translate;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::{self as w, Record as _};
 use skein_lib::{
@@ -7,9 +6,14 @@ use skein_lib::{
     sha256::{self, Sha256},
 };
 
-// A watch's part asks are fixed, so its kind (including owner and version)
-// is identified by its slot in the query's order.
-type PartKey = (u64, u32);
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+enum Row {
+    Task(u64),
+    Need(jig_domain_core_vocabulary::documents::Cursor),
+}
+
+// A watch's asks are fixed: the slot identifies the owner, kind and version.
+type PartKey = (Row, u32);
 
 #[derive(Debug)]
 pub(crate) struct State {
@@ -116,7 +120,7 @@ impl Parts {
         }
     }
 
-    pub(crate) fn row(
+    pub(crate) fn task_row(
         &mut self,
         state: &State,
         task: u64,
@@ -125,9 +129,35 @@ impl Parts {
     ) -> Result<Box<[u8]>, w::Problem> {
         let encoded = row.encode(limits)?;
         let parts = core::mem::replace(&mut row.parts, List::with_capacity(0));
+        self.parts(state, Row::Task(task), &parts, limits)?;
+        self.bare.push(row.encode(limits)?).expect("one bare row per delivered row");
+        Ok(encoded)
+    }
+
+    pub(crate) fn need_row(
+        &mut self,
+        state: &State,
+        cursor: jig_domain_core_vocabulary::documents::Cursor,
+        mut row: w::InboxEntry,
+        limits: &w::Limits,
+    ) -> Result<Box<[u8]>, w::Problem> {
+        let encoded = row.encode(limits)?;
+        let parts = core::mem::replace(&mut row.parts, List::with_capacity(0));
+        self.parts(state, Row::Need(cursor), &parts, limits)?;
+        self.bare.push(row.encode(limits)?).expect("one bare row per delivered row");
+        Ok(encoded)
+    }
+
+    fn parts(
+        &mut self,
+        state: &State,
+        row: Row,
+        parts: &List<w::RowPart>,
+        limits: &w::Limits,
+    ) -> Result<(), w::Problem> {
         for index in 0..parts.len() {
             let part = parts.get(index).expect("part in row");
-            let key = (task, index);
+            let key = (row, index);
             let busy = match part {
                 w::RowPart::Failed(value) => value.why == w::PartFailure::Busy,
                 w::RowPart::Value(_) | w::RowPart::NotServed(_) | w::RowPart::Unknown | w::RowPart::Nothing => false,
@@ -146,13 +176,14 @@ impl Parts {
             };
             self.ordered.push(effective).expect("part order bounded by the document");
         }
-        self.bare.push(row.encode(limits)?).expect("one bare row per delivered row");
-        Ok(encoded)
+        Ok(())
     }
 
-    pub(crate) fn finish(self, state: &State, tasks: &w::Tasks, limits: &w::Limits) -> Result<Made, w::Problem> {
-        let rows = translate::pieces(&self.bare, limits.tasks_rows, w::paths::TASKS_ROWS)?;
-        let bare = w::DeliveryValue::Tasks(w::Tasks { rows, more: tasks.more, ended_mark: tasks.ended_mark });
+    pub(crate) fn bare(&self) -> &List<Box<[u8]>> {
+        &self.bare
+    }
+
+    pub(crate) fn finish(self, state: &State, bare: &w::DeliveryValue, limits: &w::Limits) -> Result<Made, w::Problem> {
         let record = bare.encode(limits)?;
         let mut hash = state.prefix.clone();
         hash.update(&record);

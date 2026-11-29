@@ -183,6 +183,7 @@ impl World {
             &Watchable::Jig(c::Subject::Inbox {
                 window: self.root.pages().inbox().expect("Home or Needs you owns an inbox").window,
                 project: None,
+                parts: List::with_capacity(0),
             }),
             c::Delivery::Inbox(Box::new(c::Inbox {
                 party: 1,
@@ -1143,6 +1144,7 @@ fn entry(task: u64, project: u32) -> c::InboxEntry {
         _ => unreachable!("four card kinds"),
     };
     c::InboxEntry {
+        parts: List::with_capacity(0),
         card: None,
         task: c::TaskLink::Stored { number: task, status: None },
         object,

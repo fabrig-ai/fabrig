@@ -936,7 +936,11 @@ fn an_inbox_reads_and_watches_the_questions_current_party_wait() {
 
     let sign_in = world.sign_in.expect("person signed in");
     world.watches = Some(jig_core_world::watches::Parties::new(SEED, world.store.applied, true, sign_in));
-    jig_core_world::watches::open(&mut world, 4, documents::Watched::Inbox { project: None });
+    jig_core_world::watches::open(
+        &mut world,
+        4,
+        documents::Watched::Inbox { project: None, parts: skein_lib::List::with_capacity(0) },
+    );
     let documents::Document::Inbox(inbox) = jig_core_world::watches::latest(&world, 4) else { panic!("inbox watch") };
     let object = documents::InboxObject::Question { message };
     let watched: Vec<_> = inbox.needs.as_slice().iter().filter(|row| row.object == object).cloned().collect();
@@ -961,7 +965,7 @@ fn project_inbox(world: &mut jig_core_world::world::World) -> documents::Inbox {
         world.domain.core_mut(),
         &env.limits.core,
         1,
-        &documents::Subject::Inbox { party: 1, project: Some(1) },
+        &documents::Subject::Inbox { party: 1, project: Some(1), parts: skein_lib::List::with_capacity(0) },
         &documents::Window { rows: env.limits.core.documents.rows, after: None },
         env.wall,
     )

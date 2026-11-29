@@ -79,7 +79,7 @@ fn proposal_inbox(world: &mut World) -> documents::Inbox {
         world.domain.core_mut(),
         &env.limits.core,
         OWNER,
-        &documents::Subject::Inbox { party: OWNER, project: None },
+        &documents::Subject::Inbox { party: OWNER, project: None, parts: skein_lib::List::with_capacity(0) },
         &documents::Window { rows: 32, after: None },
         env.wall,
     )
@@ -106,7 +106,11 @@ fn assert_proposal_projects(world: &mut World, signed: u64, proposer: people::Pr
             world.domain.core_mut(),
             &env.limits.core,
             OWNER,
-            &documents::Subject::Inbox { party: OWNER, project: Some(project) },
+            &documents::Subject::Inbox {
+                party: OWNER,
+                project: Some(project),
+                parts: skein_lib::List::with_capacity(0),
+            },
             &documents::Window { rows: 1, after: None },
             env.wall,
         )

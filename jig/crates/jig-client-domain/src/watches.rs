@@ -1,7 +1,7 @@
 //! One engine watch per subject, held through its closing terminal.
 use crate::{
     Domain, Latest, Limits, Request, State, Told, Up, Watchable, Why,
-    contract::{Delivery, PartFailure, RowPart, Tasks, WatchEnd, WatchEvent},
+    contract::{Delivery, Inbox, PartFailure, RowPart, Tasks, WatchEnd, WatchEvent},
     domain::tell,
 };
 use alloc::boxed::Box;
@@ -163,6 +163,10 @@ impl Domain {
                 keep_parts(&mut tasks, w.latest.take());
                 (Latest::Jig(Delivery::Tasks(tasks)), false)
             }
+            Latest::Jig(Delivery::Inbox(mut inbox)) => {
+                keep_need_parts(&mut inbox, w.latest.take());
+                (Latest::Jig(Delivery::Inbox(inbox)), false)
+            }
             latest @ (Latest::Jig(_) | Latest::Family(_)) => (latest, false),
         };
         w.latest = Some(Held { value: latest, digest });
@@ -303,10 +307,28 @@ fn keep_parts(tasks: &mut Tasks, held: Option<Held>) {
     // Both documents have the same query, including the order of its part kinds.
     for row in tasks.rows.iter_mut() {
         let Some(held) = parts.remove(&row.chip.task) else { continue };
-        for (part, previous) in row.parts.iter_mut().zip(held.into_boxed()) {
-            if busy(part) && !busy(&previous) {
-                *part = previous;
-            }
+        keep_busy(&mut row.parts, held);
+    }
+}
+
+fn keep_need_parts(inbox: &mut Inbox, held: Option<Held>) {
+    let Some(Held { value: Latest::Jig(Delivery::Inbox(previous)), .. }) = held else { return };
+    let mut parts = Map::with_capacity(previous.needs.len());
+    for row in previous.needs.into_boxed() {
+        if !row.parts.is_empty() {
+            parts.insert(row.cursor, row.parts).expect("one entry per held need");
+        }
+    }
+    for row in inbox.needs.iter_mut() {
+        let Some(held) = parts.remove(&row.cursor) else { continue };
+        keep_busy(&mut row.parts, held);
+    }
+}
+
+fn keep_busy(parts: &mut skein_lib::List<RowPart>, held: skein_lib::List<RowPart>) {
+    for (part, previous) in parts.iter_mut().zip(held.into_boxed()) {
+        if busy(part) && !busy(&previous) {
+            *part = previous;
         }
     }
 }

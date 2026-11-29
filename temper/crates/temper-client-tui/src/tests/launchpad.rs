@@ -471,6 +471,7 @@ fn entries() -> List<c::InboxEntry> {
     {
         entries
             .push(c::InboxEntry {
+                parts: List::with_capacity(0),
                 card: None,
                 reply: None,
                 task: c::TaskLink::Stored { number, status: None },

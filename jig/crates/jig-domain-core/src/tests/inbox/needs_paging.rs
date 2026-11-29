@@ -143,7 +143,7 @@ fn document(core: &Core, limits: &Limits) -> Inbox {
         core,
         limits,
         1,
-        &Subject::Inbox { party: 1, project: None },
+        &Subject::Inbox { party: 1, project: None, parts: List::with_capacity(0) },
         &Window { rows: limits.documents.rows, after: None },
         Wall::EPOCH,
     )

@@ -39,7 +39,8 @@ pub use deployment::{
     Deployment, HelloRefusalLine, Host, HostRun, ProjectCapacity, RunLocation, StoreCensus, StoreFill, WorkerState,
 };
 pub use inbox_deployment::{
-    Card, INBOX_HEADER_BYTES, Inbox, InboxEntry, InboxObject, inbox_row_bytes, inbox_rows, inbox_task_capacity,
+    Card, INBOX_HEADER_BYTES, INBOX_NOT_SERVED_BYTES, Inbox, InboxEntry, InboxObject, inbox_row_bytes, inbox_rows,
+    inbox_rows_with_parts, inbox_task_capacity,
 };
 pub use inbox_selection::{InboxSelection, inbox_selection_bound};
 pub use jig_domain_accounts::Use;
@@ -133,6 +134,7 @@ pub enum Subject {
     Inbox {
         party: u64,
         project: Option<u32>,
+        parts: List<PartAsk>,
     },
     /// The party's accounts.
     Accounts {
@@ -312,7 +314,7 @@ pub enum Watched {
     Task { task: u64 },
     Tree { task: u64 },
     Chips { tasks: List<u64> },
-    Inbox { project: Option<u32> },
+    Inbox { project: Option<u32>, parts: List<PartAsk> },
     Accounts,
     Terminal { terminal: u64 },
     Query { query: TaskQuery },

@@ -303,6 +303,7 @@ impl Session {
                 subject: jig_client::Watchable::Jig(contract::Subject::Inbox {
                     window: limits.client.domain.rows,
                     project: None,
+                    parts: List::with_capacity(0),
                 }),
             }));
         } else if !showing && self.watching {

@@ -364,6 +364,7 @@ pub(super) fn inbox(
             }
         };
         let entry = InboxEntry {
+            parts: List::with_capacity(0),
             card: card(core, limits, party, *cursor, watch),
             reply,
             task: link,

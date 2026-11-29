@@ -220,7 +220,7 @@ fn inbox_across_projects_stories() {
     world.sign_in = Some(first_sign_in);
     world.watches = Some(Parties::new(788, world.store.applied, true, first_sign_in));
     open(&mut world, 1, Watched::Frame);
-    open(&mut world, 4, Watched::Inbox { project: None });
+    open(&mut world, 4, Watched::Inbox { project: None, parts: skein_lib::List::with_capacity(0) });
     super::ask(
         &mut world,
         94,
@@ -289,7 +289,7 @@ fn inbox_across_projects_stories() {
 
 fn assert_scope_refused(world: &mut jig_core_world::world::World) {
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::routed());
-    open(world, 8, Watched::Inbox { project: Some(2) });
+    open(world, 8, Watched::Inbox { project: Some(2), parts: skein_lib::List::with_capacity(0) });
     let peer = world.client_peer.take().expect("watch caller");
     assert!(peer.delivered.is_empty());
     assert!(
@@ -319,7 +319,7 @@ fn scoped_inbox(world: &mut jig_core_world::world::World, sign_in: u64, addition
     world.send(root::Event::Core(core::Event::Watch {
         watcher: Token::new(5),
         sign_in,
-        subject: Watched::Inbox { project: Some(project) },
+        subject: Watched::Inbox { project: Some(project), parts: skein_lib::List::with_capacity(0) },
         window: core::documents::Window { rows: 2, after: None },
     }));
     let Document::Inbox(inbox) = latest(world, 5) else { panic!("project inbox") };

@@ -570,7 +570,7 @@ pub fn world(seed: u64, automatic: bool) -> crate::world::World {
         (1, core::documents::Watched::Frame),
         (2, core::documents::Watched::Task { task }),
         (3, core::documents::Watched::Tree { task }),
-        (4, core::documents::Watched::Inbox { project: None }),
+        (4, core::documents::Watched::Inbox { project: None, parts: skein_lib::List::with_capacity(0) }),
     ] {
         open(&mut world, watcher, subject);
     }
@@ -628,7 +628,7 @@ pub(crate) fn named_subject(value: &core::documents::Watched, party: u64) -> Sub
         W::Task { task } => Subject::Task { task: *task },
         W::Tree { task } => Subject::Tree { task: *task },
         W::Chips { tasks } => Subject::Chips { tasks: tasks.clone() },
-        W::Inbox { project } => Subject::Inbox { party, project: *project },
+        W::Inbox { project, parts } => Subject::Inbox { party, project: *project, parts: parts.clone() },
         W::Accounts | W::Terminal { .. } => {
             unreachable!("Parties open no accounts watch; the accounts story uses the client peer")
         }

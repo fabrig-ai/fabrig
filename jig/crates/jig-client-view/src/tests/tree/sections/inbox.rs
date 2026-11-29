@@ -46,6 +46,7 @@ fn words(selected: bool) -> Words {
 }
 fn row(object: InboxObject) -> InboxEntry {
     InboxEntry {
+        parts: List::with_capacity(0),
         card: None,
         projects: List::with_capacity(0),
         reply: None,

@@ -754,6 +754,7 @@ fn reply_counts_and_source_cut_survive_both_inbox_documents() {
             let mut updates = List::with_capacity(1);
             updates
                 .push(contract::InboxEntry {
+                    parts: List::with_capacity(0),
                     card: None,
                     projects: List::with_capacity(0),
                     reply: Some(Box::new(line.clone())),

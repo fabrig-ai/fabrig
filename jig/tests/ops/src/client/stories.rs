@@ -585,6 +585,7 @@ fn inbox_entry(
         ObjectKey::Note { .. } => unreachable!("notes have no inbox row"),
     };
     let row = InboxEntry {
+        parts: skein_lib::List::with_capacity(0),
         card: None,
         projects: skein_lib::List::with_capacity(0),
         reply,

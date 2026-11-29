@@ -113,6 +113,7 @@ pub fn inbox_row() -> w::InboxEntry {
     let cursor = inbox_cursor();
     let task = w::TaskLink::Stored(w::TaskLinkStored { number: 41, status: None });
     w::InboxEntry {
+        parts: List::with_capacity(0),
         card: None,
         projects: List::with_capacity(0),
         reply: None,
@@ -131,6 +132,7 @@ pub fn inbox_cursor() -> w::InboxCursor {
 }
 pub fn inbox_row_expected() -> c::InboxEntry {
     c::InboxEntry {
+        parts: List::with_capacity(0),
         card: None,
         projects: List::with_capacity(0),
         reply: None,

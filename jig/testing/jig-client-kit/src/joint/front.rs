@@ -827,7 +827,11 @@ fn a_persons_joint_inbox_is_the_components_document_for_the_same_core_state() {
             wall,
             jig_client::Down::Open {
                 watch,
-                subject: jig_client::Watchable::Jig(c::Subject::Inbox { window: 2, project: None }),
+                subject: jig_client::Watchable::Jig(c::Subject::Inbox {
+                    window: 2,
+                    project: None,
+                    parts: skein_lib::List::with_capacity(0),
+                }),
                 holds: None,
             },
         )

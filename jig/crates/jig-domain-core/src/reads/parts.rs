@@ -33,21 +33,37 @@ struct Slot {
 pub(super) struct Making {
     waiting: Map<u16, List<Slot>>,
     next: Option<documents::Cursor>,
+    inbox: Option<InboxMaking>,
 }
 
-fn prepare(core: &Core, query: &documents::TaskQuery, page: &mut TaskPage) -> Making {
-    let mut waiting: Map<u16, List<Slot>> = Map::with_capacity(query.parts.len());
-    for (at, ask) in query.parts.iter().enumerate() {
-        let mut declared = None;
-        for kind in &core.part_kinds {
-            if (kind.owner, kind.kind) == (ask.owner, ask.kind) {
-                declared = Some(*kind);
-                break;
-            }
+#[derive(Hash, Debug)]
+struct InboxMaking {
+    document: Box<documents::Inbox>,
+    live_slots: List<u32>,
+}
+
+fn prepare(core: &Core, asks: &List<PartAsk>, page: &mut TaskPage) -> Making {
+    initialize(&mut page.live, asks.len());
+    let has_ended = match &mut page.ended {
+        EndedGroup::Rows { rows, .. } => {
+            initialize(rows, asks.len());
+            !rows.is_empty()
         }
-        if let Some(kind) = declared {
+        EndedGroup::None => false,
+    };
+    let waiting = plan(core, asks, has_ended || !page.live.is_empty());
+    Making { waiting, next: None, inbox: None }
+}
+
+fn plan(core: &Core, asks: &List<PartAsk>, has_rows: bool) -> Map<u16, List<Slot>> {
+    let mut waiting: Map<u16, List<Slot>> = Map::with_capacity(asks.len());
+    if !has_rows {
+        return waiting;
+    }
+    for (at, ask) in asks.iter().enumerate() {
+        if let Some(kind) = declared(core, ask) {
             if !waiting.contains_key(&kind.connector) {
-                waiting.insert(kind.connector, List::with_capacity(query.parts.len())).expect("one ask per connector");
+                waiting.insert(kind.connector, List::with_capacity(asks.len())).expect("one ask per connector");
             }
             waiting
                 .get_mut(&kind.connector)
@@ -56,28 +72,30 @@ fn prepare(core: &Core, query: &documents::TaskQuery, page: &mut TaskPage) -> Ma
                 .expect("query kind slots");
         }
     }
-    initialize(&mut page.live, query.parts.len());
-    if let EndedGroup::Rows { rows, .. } = &mut page.ended {
-        initialize(rows, query.parts.len());
-    }
-    if page.live.is_empty()
-        && match &page.ended {
-            EndedGroup::Rows { rows, .. } => rows.is_empty(),
-            EndedGroup::None => true,
+    waiting
+}
+
+fn declared(core: &Core, ask: &PartAsk) -> Option<documents::parts::PartKind> {
+    for kind in &core.part_kinds {
+        if (kind.owner, kind.kind) == (ask.owner, ask.kind) {
+            return Some(*kind);
         }
-    {
-        waiting = Map::with_capacity(query.parts.len());
     }
-    Making { waiting, next: None }
+    None
 }
 
 fn initialize(rows: &mut List<documents::TaskLine>, kinds: u32) {
     for row in rows.iter_mut() {
-        row.parts = List::with_capacity(kinds);
-        for _ in 0..kinds {
-            row.parts.push(RowPart::Unknown).expect("one slot per query part");
-        }
+        row.parts = slots(kinds, RowPart::Unknown);
     }
+}
+
+fn slots(kinds: u32, value: RowPart) -> List<RowPart> {
+    let mut parts = List::with_capacity(kinds);
+    for _ in 0..kinds {
+        parts.push(value.clone()).expect("one slot per requested part");
+    }
+    parts
 }
 
 fn emit(core: &Core, name: Token) -> Queue<Request> {
@@ -120,7 +138,7 @@ pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, mut page: 
     let Scope::Tasks { query } = &core.loads.read(name).expect("task read").range.scope else {
         unreachable!("task query")
     };
-    let making = prepare(core, query, &mut page);
+    let making = prepare(core, &query.parts, &mut page);
     let ready = making.waiting.is_empty();
     let pending = core.loads.read_mut(name).expect("task read");
     pending.tasks = Some(page);
@@ -139,7 +157,7 @@ pub(super) fn read(
     mut page: Box<TaskPage>,
     continuing: bool,
 ) -> Queue<Request> {
-    let making = prepare(core, &query, &mut page);
+    let making = prepare(core, &query.parts, &mut page);
     if making.waiting.is_empty() {
         return super::answer(destination, Answer::Tasks(page));
     }
@@ -173,13 +191,99 @@ fn range(env: &Env<Limits>, party: u64, query: documents::TaskQuery) -> Range {
 
 pub(crate) fn watch(core: &mut Core, env: &Env<Limits>, watcher: Token, lines: documents::Lines) -> Queue<Request> {
     let documents::Lines { query, lines, next, ended_mark } = lines;
-    let _marked = core.part_retries.remove(&watcher);
+    let mut page = Box::new(TaskPage { live: lines, live_next: None, ended: EndedGroup::None, ended_mark });
+    let mut making = prepare(core, &query.parts, &mut page);
+    making.next = next;
+    watch_page(core, env, watcher, Scope::Tasks { query }, page, making)
+}
+
+pub(crate) fn inbox_rows(core: &Core, limits: &Limits, asks: &List<PartAsk>) -> Option<u32> {
+    if asks.len() > 4 {
+        return None;
+    }
+    let mut extra = 0_u64;
+    for ask in asks {
+        if let Some(kind) = declared(core, ask) {
+            extra = extra.checked_add(extra_inbox_bytes(kind.bytes))?;
+        }
+    }
+    documents::inbox_rows_with_parts(limits, extra)
+}
+
+pub(crate) fn inbox_fits(limits: &Limits, kinds: &[documents::parts::PartKind]) -> bool {
+    let mut largest = 0;
+    for kind in kinds {
+        largest = largest.max(extra_inbox_bytes(kind.bytes));
+    }
+    // An ask may name the same kind more than once.
+    documents::inbox_rows_with_parts(limits, largest.checked_mul(4).expect("four u32 part bounds fit u64")).is_some()
+}
+
+fn extra_inbox_bytes(bytes: u32) -> u64 {
+    // RowPart::Value, a family owner, version, and byte length.
+    let size = 12_u64.saturating_add(u64::from(bytes));
+    size.saturating_sub(documents::INBOX_NOT_SERVED_BYTES)
+}
+
+pub(crate) fn inbox(
+    core: &mut Core,
+    env: &Env<Limits>,
+    watcher: Token,
+    mut document: documents::Inbox,
+) -> Queue<Request> {
+    let binding = core.watch_binding(watcher).expect("making inbox watch");
+    let subject = &core.view_names.get(binding.subject).expect("bound inbox subject").subject;
+    let documents::Subject::Inbox { project, parts, .. } = subject else { unreachable!("inbox subject") };
+    let filter = super::Filter { project: *project, goal: None };
+    let mut live = List::with_capacity(document.needs.len());
+    let mut live_slots = List::with_capacity(document.needs.len());
+    let mut need_tasks = List::with_capacity(document.needs.len());
+    for (index, need) in document.needs.iter_mut().enumerate() {
+        let chip = match &need.task {
+            documents::TaskLink::Live(chip) => chip,
+            documents::TaskLink::Retained { .. } | documents::TaskLink::Stored { .. } => {
+                need.parts = slots(parts.len(), RowPart::Nothing);
+                continue;
+            }
+        };
+        let task = core.tasks.task(chip.number).expect("live inbox link");
+        need_tasks.push(task.number).expect("one task per need");
+        if let Ok(mut line) = documents::task_line(core, &env.limits, binding.party, task, None) {
+            line.parts = slots(parts.len(), RowPart::Unknown);
+            live.push(line).expect("one line per need");
+            live_slots.push(u32::try_from(index).expect("bounded inbox needs")).expect("one slot per live line");
+        } else {
+            need.parts = slots(parts.len(), RowPart::Unknown);
+            for (index, ask) in parts.iter().enumerate() {
+                if declared(core, ask).is_some() {
+                    let index = u32::try_from(index).expect("bounded inbox parts");
+                    *need.parts.get_mut(index).expect("one slot per part") = RowPart::Failed(PartFailure::Unreadable);
+                }
+            }
+        }
+    }
+    let making = Making {
+        waiting: plan(core, parts, !live.is_empty()),
+        next: None,
+        inbox: Some(InboxMaking { document: Box::new(document), live_slots }),
+    };
+    core.watch_binding_mut(watcher).expect("making inbox watch").inbox_needs = need_tasks;
+    let page = Box::new(TaskPage { live, live_next: None, ended: EndedGroup::None, ended_mark: 0 });
+    watch_page(core, env, watcher, Scope::Inbox { group: super::Group::Needs, filter }, page, making)
+}
+
+fn watch_page(
+    core: &mut Core,
+    env: &Env<Limits>,
+    watcher: Token,
+    scope: Scope,
+    mut page: Box<TaskPage>,
+    making: Making,
+) -> Queue<Request> {
+    let _marked = core.watch_part_marks.remove(&watcher);
     let binding = core.watch_binding_mut(watcher).expect("making watch");
     binding.parts = retry::Wait::None;
     let (party, sign_in) = (binding.party, binding.sign_in);
-    let mut page = Box::new(TaskPage { live: lines, live_next: None, ended: EndedGroup::None, ended_mark });
-    let mut making = prepare(core, &query, &mut page);
-    making.next = next;
     if making.waiting.is_empty() || core.loads.reads() >= env.limits.load_slots {
         if !making.waiting.is_empty() {
             retry::slots(core, watcher, env.limits.load_slots);
@@ -187,16 +291,12 @@ pub(crate) fn watch(core: &mut Core, env: &Env<Limits>, watcher: Token, lines: d
         for row in page.live.iter_mut() {
             for (_, slots) in &making.waiting {
                 for slot in slots {
-                    *row.parts.get_mut(slot.at).expect("query slot") = RowPart::Failed(PartFailure::Busy);
+                    *row.parts.get_mut(slot.at).expect("requested slot") = RowPart::Failed(PartFailure::Busy);
                 }
             }
         }
-        return crate::routing::view::routes::query_made(
-            core,
-            env,
-            watcher,
-            Ok(documents::Document::Lines(documents::Lines { query, lines: page.live, next, ended_mark })),
-        );
+        let document = watch_document(scope, page, making);
+        return crate::routing::view::routes::parts_made(core, env, watcher, Ok(document));
     }
     let name = core
         .loads
@@ -204,12 +304,35 @@ pub(crate) fn watch(core: &mut Core, env: &Env<Limits>, watcher: Token, lines: d
             destination: Destination::Watch(watcher),
             sign_in,
             party,
-            range: range(env, party, query),
+            range: Range {
+                scope,
+                party,
+                after: None,
+                backwards: false,
+                rows: env.limits.documents.rows,
+                bytes: env.limits.load_bytes,
+            },
             tasks: Some(page),
             parts: Some(making),
         })
         .expect("admitted watch part load slot");
     emit(core, name)
+}
+
+fn watch_document(scope: Scope, page: Box<TaskPage>, making: Making) -> documents::Document {
+    if let Some(mut inbox) = making.inbox {
+        for (index, line) in inbox.live_slots.into_boxed().into_iter().zip(page.live.into_boxed()) {
+            inbox.document.needs.get_mut(index).expect("live need slot").parts = line.parts;
+        }
+        return documents::Document::Inbox(*inbox.document);
+    }
+    let Scope::Tasks { query } = scope else { unreachable!("task query watch") };
+    documents::Document::Lines(documents::Lines {
+        query,
+        lines: page.live,
+        next: making.next,
+        ended_mark: page.ended_mark,
+    })
 }
 
 pub(crate) fn answered(
@@ -298,25 +421,20 @@ fn finish(core: &mut Core, env: &Env<Limits>, name: Token) -> Queue<Request> {
     let making = pending.parts.take().expect("completed parts");
     let sign_in = pending.sign_in;
     let party = pending.party;
-    let Scope::Tasks { query } = &pending.range.scope else { unreachable!("parts of task queries") };
-    let query = query.clone();
+    let scope = pending.range.scope.clone();
     core.loads.retire(name);
-    let allowed = documents::task_query::admission(core, party, &query).is_ok();
     if let Destination::Watch(watcher) = destination {
         let document = if core.people.person(sign_in, env.now, env.wall) != Some(party) {
             Err(jig_domain_views::End::SignedOut)
-        } else if !allowed {
-            Err(jig_domain_views::End::NotAllowed)
+        } else if let Some(why) = crate::routing::view::marks::watch_visibility(core, watcher) {
+            Err(why)
         } else {
-            Ok(documents::Document::Lines(documents::Lines {
-                query,
-                lines: page.live,
-                next: making.next,
-                ended_mark: page.ended_mark,
-            }))
+            Ok(watch_document(scope, page, making))
         };
-        return crate::routing::view::routes::query_made(core, env, watcher, document);
+        return crate::routing::view::routes::parts_made(core, env, watcher, document);
     }
+    let Scope::Tasks { query } = &scope else { unreachable!("parts of task query reads") };
+    let allowed = documents::task_query::admission(core, party, query).is_ok();
     if let Destination::Person { key, .. } = &destination
         && !core.current_proof(key.task, key.attempt)
     {

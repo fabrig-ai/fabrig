@@ -20,7 +20,7 @@ fn a_person_task_inbox_card_follows_its_specification_and_continues_its_words() 
     let child = member(&world, tasks::Executor::Person(tasks::PersonAddress::Role(0)), b"first report");
     let task = delegate(&mut world, parent, 1, child);
     world.watches = Some(watches::Parties::new(SEED, world.store.applied, true, world.sign_in.expect("signed in")));
-    watches::open(&mut world, 6, Watched::Inbox { project: Some(1) });
+    watches::open(&mut world, 6, Watched::Inbox { project: Some(1), parts: skein_lib::List::with_capacity(0) });
     let Document::Inbox(first) = watches::latest(&world, 6) else { panic!("inbox") };
     let Some(Card::PersonTask(first)) = &first.needs.get(0).expect("person task").card else { panic!("person card") };
     assert_eq!(first.spec.words.bytes.as_ref(), b"first report");

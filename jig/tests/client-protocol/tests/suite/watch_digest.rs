@@ -207,3 +207,110 @@ fn a_busy_part_is_compared_and_kept_by_row_when_the_order_changes() {
     assert_ne!(now.rows.get(0).expect("top row").chip.task, held.rows.get(0).expect("former top row").chip.task);
     assert_eq!(now.rows.iter().find(|r| r.chip.task == FIRST).expect("first row still visible").parts, parts);
 }
+
+fn inbox_story(parts: Box<[c::PartAsk]>) -> Story {
+    let mut story = Story::live_person_parts(fixtures::SEED);
+    let mut tasks = fixtures::person_tasks();
+    for task in tasks.iter_mut() {
+        task.executor = c::Executor::Person(c::PersonAddress::Party(fixtures::FIRST_OWNER));
+        task.contract = c::NewContract::Report { words: 32 };
+        task.dependencies.truncate(0);
+    }
+    story.send(CREATE, Ask::Jig(Box::new(c::Ask::Create { project: fixtures::PROJECT, tasks })));
+    assert!(story.run_until(|s| !s.answered(CREATE).is_empty(), WAIT));
+    story.observe_watch_records();
+    story.watch(
+        WATCH,
+        Watchable::Jig(c::Subject::Inbox {
+            project: Some(fixtures::PROJECT),
+            window: 3,
+            parts: skein_lib::List::from_boxed(parts),
+        }),
+    );
+    story
+}
+
+fn inbox(story: &Story) -> &c::Inbox {
+    let Some(Latest::Jig(c::Delivery::Inbox(inbox))) = story.client.document(WATCH).expect("inbox watch").latest else {
+        panic!("inbox document")
+    };
+    inbox
+}
+
+fn need_task(row: &c::InboxEntry) -> &c::PersonTask {
+    let Some(c::Card::PersonTask(task)) = &row.card else { panic!("person task card") };
+    task
+}
+
+#[test]
+fn project_inbox_needs_receive_served_unserved_and_unknown_parts_in_order() {
+    let mut story = inbox_story(Box::new([
+        c::PartAsk { owner: 65500, kind: 1, version: 12 },
+        c::PartAsk { owner: 7, kind: 1, version: 12 },
+        c::PartAsk { owner: 7, kind: 99, version: 12 },
+        c::PartAsk { owner: 7, kind: 1, version: 13 },
+    ]));
+    first_parts(&mut story);
+    let doc = inbox(&story);
+    assert_eq!(doc.needs.len(), 2);
+    for row in &doc.needs {
+        let [
+            c::RowPart::NotServed(owner),
+            c::RowPart::Value(value),
+            c::RowPart::Unknown,
+            c::RowPart::NotServed(version),
+        ] = row.parts.as_slice()
+        else {
+            panic!("the four parts in request order: {:?}", row.parts)
+        };
+        assert_eq!(owner.owner, c::Owner::Family(65500));
+        assert_eq!(version.owner, c::Owner::Family(7));
+        assert_eq!((value.family, value.version), (7, 12));
+        assert_eq!(value.bytes.as_ref(), &need_task(row).task.task.to_le_bytes());
+    }
+}
+
+#[test]
+fn an_equal_busy_inbox_making_is_not_sent_and_a_changed_one_keeps_the_part_by_cursor() {
+    let mut story = inbox_story(Box::new([c::PartAsk { owner: 7, kind: 1, version: 12 }]));
+    first_parts(&mut story);
+    assert!(story.run_until(Story::deliveries_taken, WAIT));
+    let held = inbox(&story).clone();
+    let [first, second] = held.needs.as_slice() else { panic!("two person needs") };
+    let kept_task = need_task(second).task.task;
+    story.mark_parts(1, kept_task);
+    let (connector, equal) = story.part_ask(WAIT).expect("parts marked without any row change");
+
+    let removed = need_task(first);
+    story.send(
+        CHANGE,
+        Ask::Jig(Box::new(c::Ask::Answer {
+            project: fixtures::PROJECT,
+            on: c::AnswerOn::Person {
+                task: removed.task.task,
+                revision: removed.revision,
+                answer: c::PersonAnswer::Words(c::Text::new(Box::from(b"done".as_slice()), 32).unwrap()),
+            },
+        })),
+    );
+    assert!(story.run_until(|s| !s.answered(CHANGE).is_empty(), WAIT));
+    answer_busy_need(&mut story, connector, &equal, kept_task);
+    let (connector, changed) = story.part_ask(WAIT).expect("changed watch made after the equal delivery");
+    assert_eq!(story.watch_records(), &WatchRecords { whole: 1, unchanged: 0 });
+    assert_eq!(changed.rows.len(), 1, "the first need has left the window");
+    answer_busy_need(&mut story, connector, &changed, kept_task);
+    assert!(story.run_until(|s| s.watch_records().whole == 2 && inbox(s).needs.len() == 1, WAIT));
+    let need = inbox(&story).needs.get(0).unwrap();
+    assert_eq!(need.cursor, second.cursor, "the held row moved to the first slot");
+    assert_eq!(need.parts, second.parts);
+}
+
+fn answer_busy_need(story: &mut Story, connector: u16, ask: &jig_domain_core::PartsAsk, task: u64) {
+    let mut answer = jig_test_domain::parts::make(ask);
+    for (row, part) in ask.rows.iter().zip(answer.iter_mut()) {
+        if row.chip.number == task {
+            *part = jig_domain_core::MadePart::Failed(jig_domain_core::PartFailure::Busy);
+        }
+    }
+    story.answer_parts(connector, ask.token, answer);
+}

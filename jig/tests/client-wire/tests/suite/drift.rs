@@ -19,7 +19,7 @@ fn the_outage_reason_round_trips_as_the_fifth_tag() {
 }
 
 #[test]
-fn the_previous_inbox_entry_layout_defaults_the_bound_and_card_to_none() {
+fn the_previous_inbox_entry_layout_defaults_the_bound_card_and_parts() {
     use jig_client_protocol_wire as w;
     use skein_lib::{Buffer, Reader};
 
@@ -37,9 +37,8 @@ fn the_previous_inbox_entry_layout_defaults_the_bound_and_card_to_none() {
     let records = jig_client_test_records::selected_inbox_pages();
     let mut updates = Reader::new(&records[1].rows);
     let bytes = skein_codec::piece::split(&mut updates).unwrap().unwrap();
-    let (options, prior) = bytes.split_at(bytes.len() - 2);
-    assert_eq!(prior, &[0, 0], "previous entries lack both final options");
-    let prior = options;
+    let (prior, defaults) = bytes.split_at(bytes.len() - 6);
+    assert_eq!(defaults, &[0; 6], "two absent options and an empty parts list");
     let mut output = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
     let mut work = skein_codec::layout::Workspace::new();
     assert!(work.fit(&plan));
@@ -48,6 +47,7 @@ fn the_previous_inbox_entry_layout_defaults_the_bound_and_card_to_none() {
     let entry = w::InboxEntry::decode(&w::CEILINGS, &mut Reader::new(output.as_slice())).unwrap();
     assert_eq!(entry.bound, None);
     assert_eq!(entry.card, None);
+    assert!(entry.parts.is_empty());
 }
 
 #[test]

@@ -180,7 +180,7 @@ fn subject(read: &Read, party: u64) -> Option<Subject> {
         Read::Result { task } => Some(Subject::Result { task: *task }),
         Read::Project { project } => Some(Subject::Project { project: *project }),
         Read::Deployment => Some(Subject::Deployment),
-        Read::Inbox { .. } => Some(Subject::Inbox { party, project: None }),
+        Read::Inbox { .. } => Some(Subject::Inbox { party, project: None, parts: List::with_capacity(0) }),
         Read::Tasks { query, .. } => Some(Subject::Query { query: query.clone() }),
         Read::TaskText { .. }
         | Read::Waits { .. }

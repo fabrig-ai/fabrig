@@ -460,6 +460,7 @@ fn root(input: &Input) -> Domain {
                 read,
                 result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(Box::new(c::InboxPage {
                     rows: List::from_boxed(Box::new([c::InboxEntry {
+                        parts: List::with_capacity(0),
                         card: None,
                         reply: None,
                         task: c::TaskLink::Stored { number: TASK, status: None },

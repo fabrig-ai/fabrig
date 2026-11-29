@@ -211,6 +211,27 @@ pub(crate) fn setting_policy_to_domain(
     super::settings::restore_setting_policy(&value, limits)
 }
 
+pub(crate) fn row_part_to_domain(record: w::RowPart) -> Result<c::RowPart, w::Problem> {
+    Ok(match record {
+        w::RowPart::Value(value) => {
+            let w::Owner::Family(owner) = value.owner else {
+                return Err(super::piece_problem(skein_codec::Reason::Tag));
+            };
+            c::RowPart::Value(jig_client_domain::Family {
+                family: owner.number,
+                version: value.version,
+                bytes: value.record,
+            })
+        }
+        w::RowPart::NotServed(why) => {
+            c::RowPart::NotServed(c::NotServed { owner: crate::generated::client::owner_to_domain(why.owner) })
+        }
+        w::RowPart::Unknown => c::RowPart::Unknown,
+        w::RowPart::Nothing => c::RowPart::Nothing,
+        w::RowPart::Failed(why) => c::RowPart::Failed(crate::generated::client::part_failure_to_domain(why.why)),
+    })
+}
+
 pub(crate) fn card_to_domain(record: w::Card, limits: &Limits) -> Result<c::Card, w::Problem> {
     use super::pages;
     Ok(match record {

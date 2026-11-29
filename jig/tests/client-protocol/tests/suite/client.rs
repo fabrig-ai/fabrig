@@ -21,7 +21,7 @@ use jig_client_protocol_world::{
     client::{Referee, Story},
     fixtures::{self, PROJECT as PROJECT_NUMBER},
 };
-use skein_lib::Duration;
+use skein_lib::{Duration, List};
 const ME: Handle = Handle { asker: Asker::JIG, number: 1 };
 const PROJECT_PAGE: Handle = Handle { asker: Asker::JIG, number: 2 };
 const INBOX: Handle = Handle { asker: Asker::JIG, number: 3 };
@@ -55,7 +55,10 @@ fn a_client_reads_the_project_me_names_by_its_handle() {
 fn a_dropped_stream_makes_each_handle_behind_then_live_with_me() {
     let mut story = Story::live(fixtures::SEED);
     story.watch(ME, Watchable::Jig(contract::Subject::Me));
-    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2, project: None }));
+    story.watch(
+        INBOX,
+        Watchable::Jig(contract::Subject::Inbox { window: 2, project: None, parts: List::with_capacity(0) }),
+    );
     assert!(
         story.run_until(
             |s| s.client.document(INBOX).expect("watched handle").state == State::Live,
@@ -76,7 +79,10 @@ fn a_dropped_stream_makes_each_handle_behind_then_live_with_me() {
 #[test]
 fn each_delivery_the_client_took_reaches_the_core_as_taken() {
     let mut story = Story::live(fixtures::SEED);
-    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2, project: None }));
+    story.watch(
+        INBOX,
+        Watchable::Jig(contract::Subject::Inbox { window: 2, project: None, parts: List::with_capacity(0) }),
+    );
     assert!(
         story.run_until(
             |s| s.client.document(INBOX).expect("watched handle").state == State::Live,
@@ -290,7 +296,10 @@ fn an_engine_outside_jig_s_version_leaves_the_client_out_of_date_sending_nothing
     let exchanges = story.exchanges();
     story.send(STOP, stop(STOP_TASK));
     story.read(PROJECT_PAGE, Readable::Jig(contract::Read::Project { project: PROJECT_NUMBER }));
-    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2, project: None }));
+    story.watch(
+        INBOX,
+        Watchable::Jig(contract::Subject::Inbox { window: 2, project: None, parts: List::with_capacity(0) }),
+    );
     assert!(story.run_until(|_| true, Duration::from_secs(1)));
     assert_eq!(story.exchanges(), exchanges);
     assert_eq!(story.made(fixtures::FIRST_OWNER), 0);
@@ -316,7 +325,10 @@ fn the_previous_jig_layout_leaves_the_client_out_of_date_naming_jig() {
     let exchanges = story.exchanges();
     story.send(STOP, stop(STOP_TASK));
     story.read(PROJECT_PAGE, Readable::Jig(contract::Read::Project { project: PROJECT_NUMBER }));
-    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2, project: None }));
+    story.watch(
+        INBOX,
+        Watchable::Jig(contract::Subject::Inbox { window: 2, project: None, parts: List::with_capacity(0) }),
+    );
     assert!(story.run_until(|_| true, Duration::from_secs(1)));
     assert_eq!(story.exchanges(), exchanges);
     assert_eq!(story.made(fixtures::FIRST_OWNER), 0);
@@ -564,7 +576,10 @@ fn a_left_off_proposal_is_read_whole_with_another_read() {
         "proposal reply: {:?}",
         story.answered(PROPOSE)
     );
-    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2, project: Some(1) }));
+    story.watch(
+        INBOX,
+        Watchable::Jig(contract::Subject::Inbox { window: 2, project: Some(1), parts: List::with_capacity(0) }),
+    );
     assert!(story.run_until(|s| s.client.document(INBOX).expect("watched inbox").state == State::Live, PROOF_WAIT));
     let Some(Latest::Jig(contract::Delivery::Inbox(inbox))) = story.client.document(INBOX).expect("inbox").latest
     else {
@@ -615,7 +630,10 @@ fn a_party_proposes_a_batch_and_withdraws_it_before_it_is_decided() {
         ))))]
     );
     let key = contract::ProposalKey { proposer: contract::Proposer::Party(fixtures::FIRST_OWNER), number: 1 };
-    story.watch(INBOX, Watchable::Jig(contract::Subject::Inbox { window: 2, project: Some(1) }));
+    story.watch(
+        INBOX,
+        Watchable::Jig(contract::Subject::Inbox { window: 2, project: Some(1), parts: List::with_capacity(0) }),
+    );
     assert!(story.run_until(|s| s.client.document(INBOX).expect("watched inbox").state == State::Live, PROOF_WAIT));
     story.read(PROPOSAL, Readable::Jig(contract::Read::Proposal { proposal: key }));
     assert!(story.run_until(|s| !s.pages(PROPOSAL).is_empty(), PROOF_WAIT));

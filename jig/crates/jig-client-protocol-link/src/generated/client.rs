@@ -4539,7 +4539,7 @@ pub fn funding_offer_to_domain(record: jig_client_protocol_wire::v44::FundingOff
 }
 
 pub fn inbox_entry_to_domain(record: jig_client_protocol_wire::v44::InboxEntry, context: &crate::Limits) -> Result<jig_client_domain::contract::InboxEntry, jig_client_protocol_wire::v44::Problem> {
-    let jig_client_protocol_wire::v44::InboxEntry { reply: field_000000, task: field_000001, project: field_000002, object: field_000003, activity: field_000004, at: field_000005, unread: field_000006, cursor: field_000007, projects: field_000008, bound: field_000009, card: field_000010 } = record;
+    let jig_client_protocol_wire::v44::InboxEntry { reply: field_000000, task: field_000001, project: field_000002, object: field_000003, activity: field_000004, at: field_000005, unread: field_000006, cursor: field_000007, projects: field_000008, bound: field_000009, card: field_000010, parts: field_000011 } = record;
     Ok(jig_client_domain::contract::InboxEntry {
         reply: match field_000000 {
             Some(item) => {
@@ -4593,6 +4593,16 @@ pub fn inbox_entry_to_domain(record: jig_client_protocol_wire::v44::InboxEntry, 
                 Some(converted)
             }
             None => None,
+        },
+        parts: {
+            let source = field_000011;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = crate::translate::client::row_part_to_domain(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
         }
     })
 }
@@ -4748,7 +4758,7 @@ pub fn subject_to_record(value: &jig_client_domain::contract::Subject) -> jig_cl
         jig_client_domain::contract::Subject::Chips { tasks: field_000000 } => jig_client_protocol_wire::v44::Subject::Chips(jig_client_protocol_wire::v44::SubjectChips {
             tasks: field_000000.clone()
         }),
-        jig_client_domain::contract::Subject::Inbox { window: field_000000, project: field_000001 } => jig_client_protocol_wire::v44::Subject::Inbox(jig_client_protocol_wire::v44::SubjectInbox {
+        jig_client_domain::contract::Subject::Inbox { window: field_000000, project: field_000001, parts: field_000002 } => jig_client_protocol_wire::v44::Subject::Inbox(jig_client_protocol_wire::v44::SubjectInbox {
             window: *field_000000,
             project: match field_000001 {
                 Some(item) => {
@@ -4756,6 +4766,16 @@ pub fn subject_to_record(value: &jig_client_domain::contract::Subject) -> jig_cl
                     Some(converted)
                 }
                 None => None,
+            },
+            parts: {
+                let source = field_000002;
+                let count = source.len();
+                let mut translated = skein_lib::List::with_capacity(count);
+                for item in source {
+                    let converted = part_ask_to_record(item);
+                    assert!(translated.push(converted).is_ok(), "one output per source item");
+                }
+                translated
             }
         }),
         jig_client_domain::contract::Subject::Tasks { query: field_000000, window: field_000001 } => jig_client_protocol_wire::v44::Subject::Tasks(jig_client_protocol_wire::v44::SubjectTasks {

@@ -197,7 +197,11 @@ impl Inbox {
             out,
             jig_client::Event::Watch {
                 handle: inbox.entries,
-                subject: Watchable::Jig(contract::Subject::Inbox { window: inbox.window, project: None }),
+                subject: Watchable::Jig(contract::Subject::Inbox {
+                    window: inbox.window,
+                    project: None,
+                    parts: List::with_capacity(0),
+                }),
             },
         );
         inbox

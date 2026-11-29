@@ -349,7 +349,7 @@ fn scenario_watch_subjects_coalescing_and_lifecycle() {
         Subject::Task { task: 8 },
         Subject::Tree { task: 8, window: 1 },
         Subject::Chips { tasks: list(vec![8]) },
-        Subject::Inbox { window: 1, project: None },
+        Subject::Inbox { window: 1, project: None, parts: List::with_capacity(0) },
         Subject::Tasks { query: query(PROJECT), window: 1 },
         Subject::Run { task: 8, turn: None, offset: 0 },
         Subject::Deployment,
@@ -792,7 +792,12 @@ fn inbox_group_cursors_keep_exact_filters_and_whole_query_order() {
     engine.read(Time::ZERO, REQUESTER_SIGN_IN, Token::new(5), wrong).expect("typed read fits");
     assert!(matches!(engine.poll(Time::ZERO)[0], Up::Read { terminal: ReadResult::None(ReadNone::Gone), .. }));
     engine
-        .open(Time::ZERO, REQUESTER_SIGN_IN, Token::new(6), Subject::Inbox { window: 1, project: None })
+        .open(
+            Time::ZERO,
+            REQUESTER_SIGN_IN,
+            Token::new(6),
+            Subject::Inbox { window: 1, project: None, parts: List::with_capacity(0) },
+        )
         .expect("typed watch fits");
     let up = engine.poll(Time::ZERO);
     let Up::Watch { event: WatchEvent::Delivered(Delivery::Inbox(value)), .. } = &up[1] else {
@@ -1091,6 +1096,7 @@ fn inbox_entry(
         ObjectKey::Note { .. } => unreachable!("notes have no inbox row"),
     };
     let row = InboxEntry {
+        parts: List::with_capacity(0),
         card: None,
         projects: skein_lib::List::with_capacity(0),
         reply,

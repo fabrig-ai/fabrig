@@ -162,8 +162,23 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                         append_stream(crate::reads::parts::watch(core, env, watcher, lines), &mut out);
                         continue;
                     }
+                    Ok(documents::Document::Inbox(inbox)) => {
+                        let binding = core.watch_binding_mut(watcher).expect("bound inbox watch");
+                        binding.inbox_tasks = documents::inbox_tasks(&inbox, &env.limits);
+                        let name = binding.subject;
+                        let subject = &core.view_names.get(name).expect("bound inbox subject").subject;
+                        let Subject::Inbox { parts, .. } = subject else { unreachable!("inbox document") };
+                        if !parts.is_empty() {
+                            append_stream(crate::reads::parts::inbox(core, env, watcher, inbox), &mut out);
+                            continue;
+                        }
+                        let previous = documents
+                            .insert(watcher, documents::Document::Inbox(inbox))
+                            .expect("bounded construction scratch");
+                        assert!(previous.is_none(), "one construction per watcher");
+                        views::Made::Ready
+                    }
                     Ok(document) => {
-                        remember_inbox_tasks(core, &env.limits, watcher, &document);
                         let previous = documents.insert(watcher, document).expect("bounded construction scratch");
                         assert!(previous.is_none(), "one construction per watcher");
                         views::Made::Ready
@@ -243,13 +258,6 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
         }
     }
     out
-}
-
-fn remember_inbox_tasks(core: &mut Core, limits: &Limits, watcher: Token, document: &documents::Document) {
-    if let documents::Document::Inbox(inbox) = document {
-        let binding = core.watch_binding_mut(watcher).expect("bound inbox watch");
-        binding.inbox_tasks = documents::inbox_tasks(inbox, limits);
-    }
 }
 
 fn refused(watcher: Token, why: WatchRefusal) -> Queue<Request> {
@@ -351,8 +359,8 @@ fn open_follow(
         return refused(watcher, WatchRefusal::Busy);
     }
     let subject = named_subject(subject, party);
-    let rows = if let Subject::Inbox { .. } = subject {
-        let Some(rows) = documents::inbox_rows(&env.limits) else {
+    let rows = if let Subject::Inbox { parts, .. } = &subject {
+        let Some(rows) = crate::reads::parts::inbox_rows(core, &env.limits, parts) else {
             return refused_subject(watcher, &subject, WatchRefusal::Unknown);
         };
         window.rows.clamp(1, rows)
@@ -406,6 +414,7 @@ fn open_follow(
             subject: name,
             window,
             inbox_tasks: List::with_capacity(0),
+            inbox_needs: List::with_capacity(0),
             parts: crate::reads::parts::retry::Wait::None,
         },
     });
@@ -456,7 +465,7 @@ fn named_subject(subject: Watched, party: u64) -> Subject {
         Watched::Task { task } => Subject::Task { task },
         Watched::Tree { task } => Subject::Tree { task },
         Watched::Chips { tasks } => Subject::Chips { tasks },
-        Watched::Inbox { project } => Subject::Inbox { party, project },
+        Watched::Inbox { project, parts } => Subject::Inbox { party, project, parts },
         Watched::Accounts => Subject::Accounts { party },
         Watched::Terminal { terminal } => Subject::Terminal { party, terminal },
         Watched::Query { query } => Subject::Query { query },
@@ -507,7 +516,7 @@ fn withdraw_terminal(core: &mut Core, watcher: Token) {
     }
 }
 fn forget_watch(core: &mut Core, watcher: Token) {
-    let _marked = core.part_retries.remove(&watcher);
+    let _marked = core.watch_part_marks.remove(&watcher);
     withdraw_terminal(core, watcher);
     let Some(crate::routing::flight::Flight::Watch { binding, .. }) =
         core.land_kind(watcher, crate::routing::flight::Kind::Watch)
@@ -772,7 +781,7 @@ pub(crate) fn retained_made(
 }
 
 /// Finish a query construction after its connectors answered; the child may have closed meanwhile.
-pub(crate) fn query_made(
+pub(crate) fn parts_made(
     core: &mut Core,
     env: &Env<Limits>,
     watcher: Token,
@@ -790,8 +799,8 @@ pub(crate) fn query_made(
     while let Some(request) = child.pop() {
         if let views::Request::Deliver { watcher } = request {
             out.push(Request::Held(Box::new(Held::Delivery {
-                watcher: core.watcher(watcher).expect("bound query watcher"),
-                document: Box::new(document.take().expect("ready query document")),
+                watcher: core.watcher(watcher).expect("bound parts watcher"),
+                document: Box::new(document.take().expect("ready parts document")),
             })));
         } else {
             rest.push(request);

@@ -2489,6 +2489,7 @@ fn goal_inbox(
         let at = Some(offset(w, -18));
         let cursor = c::InboxCursor::Inbox { task: 3, object, at };
         rows.push(c::InboxEntry {
+            parts: List::with_capacity(0),
             card: None,
             projects: List::with_capacity(0),
             reply: None,
@@ -2520,6 +2521,7 @@ fn goal_inbox(
             };
             let cursor = c::InboxCursor::Inbox { task: f.number, object, at: Some(offset(w, f.at)) };
             rows.push(c::InboxEntry {
+                parts: List::with_capacity(0),
                 card: None,
                 projects: List::with_capacity(0),
                 reply: None,
@@ -2879,6 +2881,7 @@ impl GoalPage {
                     let cursor = c::InboxCursor::Inbox { task, object, at: Some(goal_wall(w, -40)) };
                     let chip = if task == self.facts.number { self.document(w).chip } else { self.delegate(w, 1).chip };
                     rows.push(c::InboxEntry {
+                        parts: List::with_capacity(0),
                         card: None,
                         projects: List::with_capacity(0),
                         reply: None,
@@ -4463,6 +4466,7 @@ fn inbox_window(w: World, window: u32) -> c::Inbox {
         let cursor = c::InboxCursor::Inbox { task, object, at: row.at };
         let reply = if row.group() == c::InboxGroup::Replies { Some(Box::new(reply_line(w, task))) } else { None };
         let entry = c::InboxEntry {
+            parts: List::with_capacity(0),
             card: None,
             projects: List::with_capacity(0),
             reply,

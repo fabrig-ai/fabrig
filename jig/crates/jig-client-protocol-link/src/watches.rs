@@ -1,7 +1,7 @@
 //! Fresh wire names and one terminal per watch (protocol/client/README.md, 5).
 use crate::{Limits, Request};
 use jig_client_domain::Family;
-use jig_client_domain::contract::{WatchEnd, WatchEvent};
+use jig_client_domain::contract::{Delivery, WatchEnd, WatchEvent};
 use jig_client_protocol_wire as w;
 use skein_lib::{Map, Queue, Token};
 #[derive(Debug)]
@@ -97,9 +97,7 @@ impl Watches {
             }
             w::Owner::Jig => {
                 let value = crate::translate::watches::delivery(&record.record, limits)?;
-                if let jig_client_domain::contract::Delivery::Tasks(tasks) = &value {
-                    crate::translate::queries::check_rows(&tasks.rows, &opening.parts)?;
-                }
+                check_delivery(&value, &opening.parts)?;
                 self.opened(watch, out);
                 let event = match digest {
                     Some(digest) => WatchEvent::Document { value, digest },
@@ -109,5 +107,38 @@ impl Watches {
                 Ok(())
             }
         }
+    }
+}
+
+fn check_delivery(
+    value: &Delivery,
+    asks: &skein_lib::List<jig_client_domain::contract::PartAsk>,
+) -> Result<(), crate::Undecodable> {
+    use crate::translate::queries::{check_parts, check_rows};
+    match value {
+        Delivery::Tasks(tasks) => check_rows(&tasks.rows, asks),
+        Delivery::Inbox(inbox) => {
+            for row in &inbox.needs {
+                check_parts(&row.parts, asks)?;
+            }
+            for row in &inbox.updates {
+                if !row.parts.is_empty() {
+                    return Err(crate::Undecodable::Malformed);
+                }
+            }
+            Ok(())
+        }
+        Delivery::Settings(_)
+        | Delivery::Project(_)
+        | Delivery::Me(_)
+        | Delivery::Task(_)
+        | Delivery::Proposal(_)
+        | Delivery::Tree(_)
+        | Delivery::Chips(_)
+        | Delivery::Run(_)
+        | Delivery::RunState(_)
+        | Delivery::Deployment(_)
+        | Delivery::Accounts(_)
+        | Delivery::Terminal(_) => Ok(()),
     }
 }

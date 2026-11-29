@@ -40,7 +40,7 @@ fn rows() -> Box<[Row]> {
         Row { subject: Subject::Tree { task: TASK }, shape: Shape::Retained(TASK), marks: no },
         Row { subject: Subject::Chips { tasks: chips }, shape: Shape::Chips, marks: no },
         Row {
-            subject: Subject::Inbox { party: PARTY, project: None },
+            subject: Subject::Inbox { party: PARTY, project: None, parts: List::with_capacity(0) },
             shape: Shape::Other,
             marks: [true, false, false, false, false, false, false, false],
         },
@@ -112,6 +112,7 @@ fn watched(subject: Subject) -> (Core, Token) {
             subject: name,
             window: window(),
             inbox_tasks: List::with_capacity(0),
+            inbox_needs: List::with_capacity(0),
             parts: crate::reads::parts::retry::Wait::None,
         },
     });

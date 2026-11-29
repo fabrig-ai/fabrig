@@ -43,6 +43,7 @@ fn inbox_watch(fixture: &Across) -> Token {
     fixture.watch(Watchable::Jig(c::Subject::Inbox {
         window: fixture.root.pages().inbox().expect("Home inbox").window,
         project: None,
+        parts: List::with_capacity(0),
     }))
 }
 fn inbox(fixture: &mut Across, projects: &[u32]) -> Queue<Request> {

@@ -65,7 +65,7 @@ pub struct Window {
 }
 
 /// Continuation position in a subject's stable numbered list.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Cursor {
     /// A task or goal number in the subject's ordered list.
     Number { number: u64 },

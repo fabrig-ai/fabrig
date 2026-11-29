@@ -189,7 +189,9 @@ fn chip_changes_refresh_inline_inbox_and_named_documents() {
     );
     let mut numbers = List::with_capacity(1);
     numbers.push(2).unwrap();
-    for (watcher, subject) in [(30, Watched::Inbox { project: None }), (31, Watched::Chips { tasks: numbers })] {
+    for (watcher, subject) in
+        [(30, Watched::Inbox { project: None, parts: List::with_capacity(0) }), (31, Watched::Chips { tasks: numbers })]
+    {
         watch_outputs(
             &mut core,
             &limits,

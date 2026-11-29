@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x7d, 0xab, 0x90, 0xcb, 0x13, 0x9d, 0x9e, 0xf7, 0x4f, 0x0d, 0x00, 0x6a, 0x5d, 0xfc, 0xbe, 0x12, 0x80, 0x52, 0x1e,
-    0x19, 0x40, 0x6c, 0xb7, 0x69, 0x6c, 0x2f, 0x4f, 0x2a, 0xe0, 0x60, 0xfb, 0xc8,
+    0x6c, 0xa0, 0x09, 0x11, 0x31, 0xba, 0xff, 0x72, 0x9f, 0x77, 0x62, 0x5d, 0xc6, 0x9a, 0x90, 0xfb, 0xf6, 0x78, 0xd2,
+    0x08, 0xe8, 0xbf, 0x4a, 0xc9, 0x2c, 0x19, 0x21, 0x58, 0x38, 0x70, 0xad, 0x95,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -260,6 +260,7 @@ pub struct Limits {
     pub person_task_results: u32,
     pub person_task_acts: u32,
     pub inbox_entry_projects: u32,
+    pub inbox_entry_parts: u32,
     pub inbox_page_selection_some: u32,
     pub inbox_page_rows: u32,
     pub recurring_batch: u32,
@@ -289,6 +290,7 @@ pub struct Limits {
     pub tree_rows: u32,
     pub tree_folded: u32,
     pub subject_chips_tasks: u32,
+    pub subject_inbox_parts: u32,
     pub census_keyspace_prefix: u32,
     pub census_keyspace_name: u32,
     pub census_keyspace_heads: u32,
@@ -683,6 +685,7 @@ pub const CEILINGS: Limits = Limits {
     person_task_results: 16_777_216,
     person_task_acts: 16_777_216,
     inbox_entry_projects: 32,
+    inbox_entry_parts: 4,
     inbox_page_selection_some: 16_777_216,
     inbox_page_rows: 16_777_216,
     recurring_batch: 16_777_216,
@@ -712,6 +715,7 @@ pub const CEILINGS: Limits = Limits {
     tree_rows: 16_777_216,
     tree_folded: 32,
     subject_chips_tasks: 32,
+    subject_inbox_parts: 4,
     census_keyspace_prefix: 8,
     census_keyspace_name: 48,
     census_keyspace_heads: 8,
@@ -1106,6 +1110,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "person_task_results",
     "person_task_acts",
     "inbox_entry_projects",
+    "inbox_entry_parts",
     "inbox_page_selection_some",
     "inbox_page_rows",
     "recurring_batch",
@@ -1135,6 +1140,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "tree_rows",
     "tree_folded",
     "subject_chips_tasks",
+    "subject_inbox_parts",
     "census_keyspace_prefix",
     "census_keyspace_name",
     "census_keyspace_heads",
@@ -1533,6 +1539,7 @@ impl Limits {
             self.person_task_results,
             self.person_task_acts,
             self.inbox_entry_projects,
+            self.inbox_entry_parts,
             self.inbox_page_selection_some,
             self.inbox_page_rows,
             self.recurring_batch,
@@ -1562,6 +1569,7 @@ impl Limits {
             self.tree_rows,
             self.tree_folded,
             self.subject_chips_tasks,
+            self.subject_inbox_parts,
             self.census_keyspace_prefix,
             self.census_keyspace_name,
             self.census_keyspace_heads,
@@ -1961,6 +1969,7 @@ impl Limits {
             person_task_results: self.person_task_results.min(most),
             person_task_acts: self.person_task_acts.min(most),
             inbox_entry_projects: self.inbox_entry_projects.min(most),
+            inbox_entry_parts: self.inbox_entry_parts.min(most),
             inbox_page_selection_some: self.inbox_page_selection_some.min(most),
             inbox_page_rows: self.inbox_page_rows.min(most),
             recurring_batch: self.recurring_batch.min(most),
@@ -1990,6 +1999,7 @@ impl Limits {
             tree_rows: self.tree_rows.min(most),
             tree_folded: self.tree_folded.min(most),
             subject_chips_tasks: self.subject_chips_tasks.min(most),
+            subject_inbox_parts: self.subject_inbox_parts.min(most),
             census_keyspace_prefix: self.census_keyspace_prefix.min(most),
             census_keyspace_name: self.census_keyspace_name.min(most),
             census_keyspace_heads: self.census_keyspace_heads.min(most),
@@ -2386,6 +2396,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::PERSON_TASK_RESULTS,
     paths::PERSON_TASK_ACTS,
     paths::INBOX_ENTRY_PROJECTS,
+    paths::INBOX_ENTRY_PARTS,
     paths::INBOX_PAGE_SELECTION,
     paths::INBOX_PAGE_ROWS,
     paths::RECURRING_BATCH,
@@ -2415,6 +2426,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TREE_ROWS,
     paths::TREE_FOLDED,
     paths::SUBJECT_CHIPS_TASKS,
+    paths::SUBJECT_INBOX_PARTS,
     paths::CENSUS_KEYSPACE_PREFIX,
     paths::CENSUS_KEYSPACE_NAME,
     paths::CENSUS_KEYSPACE_HEADS,
@@ -4938,6 +4950,7 @@ pub mod paths {
     pub const INBOX_ENTRY_PROJECTS: Path = Path::new("InboxEntry.projects");
     pub const INBOX_ENTRY_BOUND: Path = Path::new("InboxEntry.bound");
     pub const INBOX_ENTRY_CARD: Path = Path::new("InboxEntry.card");
+    pub const INBOX_ENTRY_PARTS: Path = Path::new("InboxEntry.parts");
     pub const INBOX_ENTRY_TAIL: Path = Path::new("InboxEntry (tail)");
     pub const INBOX_PAGE_SELECTION: Path = Path::new("InboxPage.selection");
     pub const INBOX_PAGE_CUT: Path = Path::new("InboxPage.cut");
@@ -5119,6 +5132,7 @@ pub mod paths {
     pub const SUBJECT_CHIPS_TAIL: Path = Path::new("SubjectChips (tail)");
     pub const SUBJECT_INBOX_WINDOW: Path = Path::new("SubjectInbox.window");
     pub const SUBJECT_INBOX_PROJECT: Path = Path::new("SubjectInbox.project");
+    pub const SUBJECT_INBOX_PARTS: Path = Path::new("SubjectInbox.parts");
     pub const SUBJECT_INBOX_TAIL: Path = Path::new("SubjectInbox (tail)");
     pub const SUBJECT_TASKS_QUERY: Path = Path::new("SubjectTasks.query");
     pub const SUBJECT_TASKS_WINDOW: Path = Path::new("SubjectTasks.window");
@@ -52340,6 +52354,7 @@ pub struct InboxEntry {
     pub projects: List<u32>,
     pub bound: Option<WaitBound>,
     pub card: Option<Card>,
+    pub parts: List<RowPart>,
 }
 
 // Record: InboxEntry.
@@ -52364,11 +52379,13 @@ impl InboxEntry {
         skein_codec::bounds::Node::Option { item: 15 },
         skein_codec::bounds::Node::Named("Card"),
         skein_codec::bounds::Node::Option { item: 17 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 5, 7, 9, 11, 12, 14, 16, 18] },
+        skein_codec::bounds::Node::Named("RowPart"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, inbox_entry_parts), item: 19, size: size_of::<RowPart>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 5, 7, 9, 11, 12, 14, 16, 18, 20] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1548;
+    pub const ENCODED_AT_ZERO: u64 = 1552;
 }
 
 impl Record for InboxEntry {
@@ -52404,6 +52421,7 @@ impl Record for InboxEntry {
         field::write(field::Sequence { limit: limits.inbox_entry_projects.min(CEILINGS.inbox_entry_projects), minimum: 4, item: field::U32 }, &self.projects, limits, out, paths::INBOX_ENTRY_PROJECTS)?;
         field::write(field::Optional { item: field::Nested }, &self.bound, limits, out, paths::INBOX_ENTRY_BOUND)?;
         field::write(field::Optional { item: field::Nested }, &self.card, limits, out, paths::INBOX_ENTRY_CARD)?;
+        field::write(field::Sequence { limit: limits.inbox_entry_parts.min(CEILINGS.inbox_entry_parts), minimum: 1, item: field::Nested }, &self.parts, limits, out, paths::INBOX_ENTRY_PARTS)?;
         Ok(())
     }
 
@@ -52420,6 +52438,7 @@ impl Record for InboxEntry {
             projects: field::read(field::Sequence { limit: limits.inbox_entry_projects.min(CEILINGS.inbox_entry_projects), minimum: 4, item: field::U32 }, limits, reader, paths::INBOX_ENTRY_PROJECTS)?,
             bound: field::read(field::Optional { item: field::Nested }, limits, reader, paths::INBOX_ENTRY_BOUND)?,
             card: field::read(field::Optional { item: field::Nested }, limits, reader, paths::INBOX_ENTRY_CARD)?,
+            parts: field::read(field::Sequence { limit: limits.inbox_entry_parts.min(CEILINGS.inbox_entry_parts), minimum: 1, item: field::Nested }, limits, reader, paths::INBOX_ENTRY_PARTS)?,
         })
     }
 }
@@ -54869,6 +54888,7 @@ impl Record for SubjectChips {
 pub struct SubjectInbox {
     pub window: u32,
     pub project: Option<u32>,
+    pub parts: List<PartAsk>,
 }
 
 // Record: SubjectInbox.
@@ -54877,11 +54897,13 @@ impl SubjectInbox {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+        skein_codec::bounds::Node::Named("PartAsk"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, subject_inbox_parts), item: 3, size: size_of::<PartAsk>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 13;
 }
 
 impl Record for SubjectInbox {
@@ -54908,6 +54930,7 @@ impl Record for SubjectInbox {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U32, &self.window, limits, out, paths::SUBJECT_INBOX_WINDOW)?;
         field::write(field::Optional { item: field::U32 }, &self.project, limits, out, paths::SUBJECT_INBOX_PROJECT)?;
+        field::write(field::Sequence { limit: limits.subject_inbox_parts.min(CEILINGS.subject_inbox_parts), minimum: 10, item: field::Nested }, &self.parts, limits, out, paths::SUBJECT_INBOX_PARTS)?;
         Ok(())
     }
 
@@ -54915,6 +54938,7 @@ impl Record for SubjectInbox {
         Ok(Self {
             window: field::read(field::U32, limits, reader, paths::SUBJECT_INBOX_WINDOW)?,
             project: field::read(field::Optional { item: field::U32 }, limits, reader, paths::SUBJECT_INBOX_PROJECT)?,
+            parts: field::read(field::Sequence { limit: limits.subject_inbox_parts.min(CEILINGS.subject_inbox_parts), minimum: 10, item: field::Nested }, limits, reader, paths::SUBJECT_INBOX_PARTS)?,
         })
     }
 }
@@ -76232,6 +76256,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.person_task_results,
     CEILINGS.person_task_acts,
     CEILINGS.inbox_entry_projects,
+    CEILINGS.inbox_entry_parts,
     CEILINGS.inbox_page_selection_some,
     CEILINGS.inbox_page_rows,
     CEILINGS.recurring_batch,
@@ -76261,6 +76286,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.tree_rows,
     CEILINGS.tree_folded,
     CEILINGS.subject_chips_tasks,
+    CEILINGS.subject_inbox_parts,
     CEILINGS.census_keyspace_prefix,
     CEILINGS.census_keyspace_name,
     CEILINGS.census_keyspace_heads,

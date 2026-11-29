@@ -570,6 +570,7 @@ impl Link {
         }
         let parts = match &subject {
             Watchable::Jig(jig_client_domain::contract::Subject::Tasks { query, .. }) => query.parts.clone(),
+            Watchable::Jig(jig_client_domain::contract::Subject::Inbox { parts, .. }) => parts.clone(),
             Watchable::Jig(_) | Watchable::Family { .. } => List::with_capacity(0),
         };
         let Ok(subject) = translate::watches::owned(subject, self.limits.wire()) else {

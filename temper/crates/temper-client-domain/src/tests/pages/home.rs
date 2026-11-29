@@ -78,8 +78,14 @@ fn fixture_with_limits(frame: c::Me, limits: crate::Limits) -> Fixture {
     let forges = opened(&out, &forge::forges::watch(&f::limits().forge).unwrap()).unwrap();
     let settings = opened(&out, &Watchable::Jig(c::Subject::Settings)).unwrap();
     let away = opened(&out, &forge::away::watch(&f::limits().forge).unwrap()).unwrap();
-    let standing =
-        opened(&out, &Watchable::Jig(c::Subject::Inbox { window: f::limits().client.domain.rows, project: None }));
+    let standing = opened(
+        &out,
+        &Watchable::Jig(c::Subject::Inbox {
+            window: f::limits().client.domain.rows,
+            project: None,
+            parts: List::with_capacity(0),
+        }),
+    );
     let mut out = Queue::uncapped();
     crate::step(
         &mut root,
@@ -91,7 +97,11 @@ fn fixture_with_limits(frame: c::Me, limits: crate::Limits) -> Fixture {
     let decided = opened(&out, &forge::decided::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
     let inbox = opened(
         &out,
-        &Watchable::Jig(c::Subject::Inbox { window: root.pages().inbox().unwrap().window, project: None }),
+        &Watchable::Jig(c::Subject::Inbox {
+            window: root.pages().inbox().unwrap().window,
+            project: None,
+            parts: List::with_capacity(0),
+        }),
     )
     .or(standing)
     .unwrap();
@@ -1988,7 +1998,11 @@ fn home_watches_decided_while_open() {
         if let Some(project) = shown {
             let watch = opened(
                 &out,
-                &Watchable::Jig(c::Subject::Inbox { window: f.root.pages().inbox().unwrap().window, project: None }),
+                &Watchable::Jig(c::Subject::Inbox {
+                    window: f.root.pages().inbox().unwrap().window,
+                    project: None,
+                    parts: List::with_capacity(0),
+                }),
             )
             .unwrap_or(f.inbox);
             let mut rows = List::with_capacity(1);

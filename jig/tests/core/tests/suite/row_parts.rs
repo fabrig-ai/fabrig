@@ -14,6 +14,8 @@ use jig_domain_tasks as tasks;
 use jig_test_domain as root;
 use skein_lib::{List, ReplyTo, Token};
 
+mod inbox;
+
 pub(super) fn world(seed: u64) -> World {
     configured_world(seed, root::parts::kinds())
 }

@@ -14,7 +14,7 @@ pub enum InboxObject {
     Reply { message: u64 },
     Result { position: u64 },
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum InboxCursor {
     Number { number: u64 },
     Inbox { task: u64, object: InboxObject, at: Option<Wall> },
@@ -43,6 +43,7 @@ pub struct InboxEntry {
     pub cursor: InboxCursor,
     pub projects: List<u32>,
     pub card: Option<Card>,
+    pub parts: List<super::RowPart>,
 }
 /// Parallel owner selection facts; roots are self followed by the exact supplied
 /// bounded ancestry. A row cursor associates context, never replaces row identity.

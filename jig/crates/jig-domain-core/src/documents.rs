@@ -115,7 +115,7 @@ pub fn make(
             Ok(Document::Tree(tree))
         }
         Subject::Query { query } => Ok(Document::Lines(lines(core, limits, party, query, window)?)),
-        Subject::Inbox { party: owner, project } => {
+        Subject::Inbox { party: owner, project, .. } => {
             if *owner != party {
                 return Err(Missing::NotAllowed);
             }

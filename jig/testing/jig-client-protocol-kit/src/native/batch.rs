@@ -65,7 +65,11 @@ impl Client {
             now,
             Event::Watch {
                 handle: WATCH,
-                subject: c::Watchable::Jig(c::contract::Subject::Inbox { window: 2, project: None }),
+                subject: c::Watchable::Jig(c::contract::Subject::Inbox {
+                    window: 2,
+                    project: None,
+                    parts: List::with_capacity(0),
+                }),
             },
         );
     }

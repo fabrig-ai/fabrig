@@ -176,13 +176,33 @@ impl Story {
     /// A two-root world whose test connector hands its part asks to the story.
     #[must_use]
     pub fn live_batch_parts(seed: u64) -> Self {
+        Self::live_parts(seed, crate::fixtures::batch_config(seed))
+    }
+
+    /// The parts fixture also admits person tasks in the project's inbox.
+    #[must_use]
+    pub fn live_person_parts(seed: u64) -> Self {
+        Self::live_parts(seed, crate::fixtures::person_batch_config(seed))
+    }
+
+    fn live_parts(seed: u64, mut config: jig_test_domain::Config) -> Self {
+        config.core.parts = jig_test_domain::parts::kinds();
         let owner = jig_protocol_engine_clients::Served { family: Some(7), version: 12, layout: [7; 32] };
         let mut story =
-            Self::live_batch_serving(seed, true, crate::fixtures::domain_limits(), Some(owner), |config, _| {
-                config.core.parts = jig_test_domain::parts::kinds()
+            Self::live_batch_serving(seed, true, crate::fixtures::domain_limits(), Some(owner), |current, _| {
+                *current = config;
             });
         story.engine.driver.world.domain.script_parts();
         story
+    }
+
+    pub fn mark_parts(&mut self, connector: u16, task: u64) {
+        self.engine.driver.world.send(jig_test_domain::Event::connector_up(
+            connector,
+            jig_domain_contract::Up::Parts(jig_domain_contract::parts::Up::Marked {
+                tasks: skein_lib::List::from_boxed(Box::new([task])),
+            }),
+        ));
     }
 
     pub fn part_ask(&mut self, within: Duration) -> Option<(u16, jig_domain_core::PartsAsk)> {

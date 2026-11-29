@@ -44,6 +44,7 @@ pub enum StartProblem {
     EffectKind { connector: Connector, kind: u16 },
     Undeclared { connector: Connector },
     HoldKinds { limit: u32 },
+    InboxBytes { limit: u64 },
 }
 
 impl Declaration {

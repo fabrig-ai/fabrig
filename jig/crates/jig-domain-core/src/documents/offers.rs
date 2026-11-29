@@ -142,9 +142,14 @@ pub(super) fn subject(
             list(core, limits, party, subject, kinds, decision)
         }
         Subject::Question { .. } => list(core, limits, party, subject, &[Act::Answer], decision),
-        Subject::Result { .. } => {
-            list(core, limits, party, &Subject::Inbox { party, project: None }, &[Act::Seen], decision)
-        }
+        Subject::Result { .. } => list(
+            core,
+            limits,
+            party,
+            &Subject::Inbox { party, project: None, parts: List::with_capacity(0) },
+            &[Act::Seen],
+            decision,
+        ),
         Subject::Frame { .. }
         | Subject::Task { .. }
         | Subject::Tree { .. }

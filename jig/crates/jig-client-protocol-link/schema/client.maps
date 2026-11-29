@@ -8,6 +8,7 @@ context crate::Limits
 direction to domain
 # Additional client translation leaves.
 refuses s::text_to_domain
+refuses h::row_part_to_domain
 refuses h::card_to_domain
 with context h::card_to_domain
 refuses h::charter_words_to_domain
