@@ -6009,6 +6009,7 @@ dependencies = [
  "temper-limits-fixtures",
  "temper-playground",
  "temper-protocol-store",
+ "temper-protocol-ways",
  "temper-service",
  "temper-service-core",
  "temper-service-shell",
@@ -7226,6 +7227,7 @@ dependencies = [
  "temper-protocol-reaches",
  "temper-protocol-store",
  "temper-protocol-temper-dir",
+ "temper-protocol-ways",
  "temper-protocol-worker-wire",
  "temper-service-core",
  "temper-worker-checkout-world",
@@ -8365,6 +8367,7 @@ dependencies = [
  "skein-lib",
  "skein-toml",
  "temper-protocol-reaches",
+ "temper-settings-form",
 ]
 
 [[package]]

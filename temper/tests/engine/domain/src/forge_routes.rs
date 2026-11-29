@@ -381,6 +381,8 @@ pub struct StoryLimits {
     pub forge_commits: Option<u32>,
     /// Files accumulated by the workload's disjoint edits on main.
     pub forge_files: Option<u32>,
+    /// Collaborators admitted by the fake repository at setup.
+    pub forge_users: Option<u32>,
     /// A complete CI diagnostic and its metadata may exceed the tiny client's answer.
     pub forge_answer_bytes: Option<u32>,
     /// The peer's pull bodies may exceed the issue-projection bound in landing stories.
@@ -1734,6 +1736,9 @@ impl World {
         }
         if let Some(files) = timing.forge_files {
             fake_config.limits.files = files;
+        }
+        if let Some(users) = timing.forge_users {
+            fake_config.limits.users = users;
         }
         if let Some(branches) = timing.forge_branches {
             fake_config.limits.branches = branches;

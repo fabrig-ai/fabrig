@@ -762,7 +762,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
 
     fn run(mut self, kernel: &mut Kernel, clock: &Clock, patience: Duration) -> Result<Outcome<P>, String> {
         let _findings = crate::end_to_end::FindingScope::enter();
-        let deadline = Deadline::arm("the real loop", patience);
+        let mut deadline = Deadline::arm("the real loop", patience);
         let start = deadline.start();
         self.world.controls.sched_start.set(deadline.thread_start());
         if let Some(heap) = &self.world.heap
@@ -801,6 +801,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                     return Err(why);
                 }
             }
+            self.world.referee.watch_deadline(&self.world.procs, &mut deadline);
             if last_word.is_none() && self.world.referee.passed() {
                 last_word = Some(self.world.referee.last_word().at(now));
             }

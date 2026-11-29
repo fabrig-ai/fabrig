@@ -51,7 +51,10 @@ pub const GROUPS: &[Group] = &[
     Group { name: b"model", line: b"Models: read those your party may use" },
     Group { name: b"settings", line: b"The settings: read them, change them, or propose a change to their owners" },
     Group { name: b"charter", line: b"Charters: copy a deployment charter's words into a project file" },
-    Group { name: b"way", line: b"Ways: list a project's ways, copy a stock way, or move work to the newest revision" },
+    Group {
+        name: b"way",
+        line: b"Ways: list a project's ways, copy a gallery way, or move work to the newest revision",
+    },
     Group { name: b"revision", line: b"Settings revisions: read one or the history, move running work to the newest" },
     Group { name: b"party", line: b"Parties: make a service and reissue its credential" },
     Group { name: b"project", line: b"Projects: make or delete one, read periods and pools, set spend and visibility" },
@@ -198,11 +201,11 @@ pub const TOOLS: &[&Tool] = &[
 pub const WAY_COPY_AT: u8 = 126;
 const WAY_COPY: Tool = Tool {
     name: b"way copy",
-    line: b"Copy a stock way and its missing charters into a project",
+    line: b"Copy a way of temper's gallery and its missing charters into a project",
     prints: b"Each path written and its length in bytes",
     result: b"way_files",
     forms: &[&[
-        positional(b"name", b"NAME", Kind::Literal, Occurs::Required, b"The stock way's name"),
+        positional(b"name", b"NAME", Kind::Literal, Occurs::Required, b"The way's name in the gallery"),
         flag(b"into", b"DIR", Kind::Literal, Occurs::Optional, b"The destination directory; the working directory when absent"),
     ]],
     keyed: Keyed::Never,

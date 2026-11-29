@@ -6,6 +6,8 @@
     reason = "ordinary test code builds named fixtures and checks records"
 )]
 
+#[path = "resolution/derivation.rs"]
+mod derivation;
 #[path = "resolution/fuzzy.rs"]
 mod fuzzy;
 #[path = "resolution/landing.rs"]

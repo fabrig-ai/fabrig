@@ -5,6 +5,7 @@ use temper_protocol_temper_dir::{
 };
 
 mod faults;
+mod gallery;
 mod models;
 
 const WAY: &str = ".temper/ways/fast.toml";
@@ -84,14 +85,21 @@ fn format_one_ways_can_add_the_stock_pair() {
     check_stock(&pair, b"pair");
 }
 
-fn judge_ways(reading: &Reading, pair: bool) {
+fn stock_deployment() -> DeploymentCharters {
     let mut deployment = deployment();
     let mut offered = deployment.offered.into_vec();
     offered.push(CharterRoom { name: b"goal".as_slice().into(), bytes: Some(1024), parts: 1 });
-    if pair {
-        offered.push(CharterRoom { name: b"pair".as_slice().into(), bytes: Some(1024), parts: 1 });
-    }
     deployment.offered = offered.into();
+    deployment
+}
+
+fn judge_ways(reading: &Reading, pair: bool) {
+    let mut deployment = stock_deployment();
+    if pair {
+        let mut offered = deployment.offered.into_vec();
+        offered.push(CharterRoom { name: b"pair".as_slice().into(), bytes: Some(1024), parts: 1 });
+        deployment.offered = offered.into();
+    }
     assert_eq!(reading.judge(Home::Here, &deployment), Verdict { method: true, faults: Box::new([]), more: 0 });
 }
 

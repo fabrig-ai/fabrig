@@ -3300,6 +3300,18 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "find the changed fixture stop in the domain and wire paths")]
+fn a_recipe_stop_encodes_without_a_client_capability() {
+    let (mut path, _) = ways_path();
+    let producer = path.stops.iter_mut().find(|stop| stop.step == ways::Step::Produce).expect("producer stop");
+    producer.opens = ways::Opens::Recipe(b"change".as_slice().into());
+    let record = family::ways_panel(ways_document(&path), &w::CEILINGS).unwrap();
+    let panel = wire::decode_ways_panel(&record, &w::CEILINGS).unwrap();
+    let producer = panel.own.stops.iter().find(|stop| stop.step == w::PathStep::Produce).expect("producer stop");
+    assert_eq!(producer.opens, w::Opens::Nothing);
+}
+
+#[test]
 #[expect(clippy::too_many_lines, reason = "one mapping table checks the paths, role cards and setting items together")]
 fn ways_and_view_answers_preserve_paths_cards_and_items() {
     let (path, expected) = ways_path();

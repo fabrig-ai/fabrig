@@ -13,8 +13,8 @@ use temper_protocol_temper_dir::{
 };
 
 // Forge procedure, closer and holding symbol also used by the root's change and goal builders.
-const CHANGE_CODE: u32 = 2;
-const GOAL_CLOSER_CODE: u32 = 6;
+pub(crate) const CHANGE_CODE: u32 = 2;
+pub(crate) const GOAL_CLOSER_CODE: u32 = 6;
 
 pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeTemplate, Unresolved> {
     let conversation = row.conversation.unwrap_or(false);

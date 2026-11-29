@@ -3,19 +3,22 @@
 `citations.py` checks the citations the design relies on (AGENTS.md, 6): Markdown links and
 `x.md` paths, sections ("`x.md`, 5.3", "section N.N") against the cited document's numbered
 headings, and a status file's labels ("**Not yet:** 3.2:") against its document. It also holds
-design documents under the size limit and each tree's `STATUS.md` to its fixed page.
-`status.py`, beside it, rolls up the status files and prints that page (below).
+design documents under the size limit and the 48 KB mark, and each tree's `STATUS.md` to its
+fixed page. `status.py`, beside it, rolls up the status files and prints that page (below).
 
 ```sh
-python3 -I -B tools/citations/citations.py --base origin/main   # the gate: nothing new broken
+python3 -I -B tools/citations/citations.py --base origin/main   # a branch: nothing new broken
 python3 -I -B tools/citations/citations.py --all                # every broken citation
+python3 -I -B tools/citations/citations.py --all --mark-base BASE   # and the mark since BASE
 python3 -I -B tools/citations/test_citations.py
 ```
 
-- **The gate** (`--base`) fails when HEAD has a broken citation that the base lacks, counted per
-  file and target with renames mapped. Removing or renumbering a section that another file cites
-  fails too, at the citing file: whoever removes or moves a section fixes its citations.
-- **The full run** (`--all`) lists every broken citation; the count is to stay at zero.
+- **A branch's check** (`--base`) fails when HEAD has a broken citation that the base lacks,
+  counted per file and target with renames mapped. Removing or renumbering a section that
+  another file cites fails too, at the citing file: whoever removes or moves a section fixes its
+  citations.
+- **The full run** (`--all`) lists every broken citation; the count is to stay at zero. The
+  landing's gate and the delivery check run it.
 - Both read committed trees through `git archive`: commit before checking.
 - **What is read:** every tree's `docs/`, the root `DESIGN.md`, Markdown under `tools/`, every
   `AGENTS.md` and `CLAUDE.md`, and the comments of `.rs .py .sh .toml .js` files.
@@ -54,11 +57,34 @@ python3 -I -B tools/citations/test_citations.py
   "this" are skipped regardless of case. A status file that says "By step" before its first
   numbered label has step labels: its labels are left unchecked, while its citations are checked.
 - **The size limit:** in the trees `sized.txt` lists, a Markdown file under `docs/design/` over
-  64 KiB (`LIMIT`) fails `--all`, and fails the gate when it crossed the limit or grew while
+  64 KiB (`LIMIT`) fails `--all`, and fails `--base` when it crossed the limit or grew while
   over it, renames mapped (`DESIGN.md`, 5). A tree is listed once its layout keeps every file
   under the limit. Its line reads `PATH: size N bytes, over the 65,536-byte limit: split it
-  along its concepts, each piece under 40 KB (DESIGN.md, 5); don't cut text to fit`. Nothing
-  fails at the 48 KB mark or at an opening past 8 KB: `status.py` lists those files.
+  along its concepts, each piece under 40 KB (DESIGN.md, 5); don't cut text to fit`.
+- **The mark:** where the check has a base, `--base`'s or `--mark-base`'s, the same files also
+  fail when they cross the 48 KiB mark (`MARK`, 49,152 bytes): at or under it at the base and
+  over it at the head, the base's sizes mapped through renames as the limit's are, a file the
+  base lacks counting as at or under it. Held to the limit alone, for now, so that no work in
+  flight is refused for what it didn't do: a file already over the mark at the base, anything
+  under a tree's `docs/design/draft/`, and status, notes and execution files (`*.status.md`,
+  `*.notes.md`, `*.execution.md`). A file the limit fails gets the limit's line alone. The
+  mark's line reads `PATH: size N bytes, past the 49,152-byte mark, at or under it at BASE:
+  split it along its concepts with tools/citations/move.py, each piece under 40 KB, or put a
+  new concept in a document of its own (DESIGN.md, 5); don't cut text to fit. A split is a
+  design edit, so an agent that may not edit design asks the goal's designer or coordinator
+  for it`, BASE as given. `--mark-base` goes with `--all` alone, and with `--base` it is a
+  usage error. `tools/pre-pr` gives it the check's base, at a change's delivery and at the
+  goal's close (`tools/pre-pr/design.md`, 4, check 5). With `--all --mark-base`, the checker
+  reads the base's trees, not its archive. It reads base sizes only for changed files the mark
+  could refuse at the head, looking for renames only if a candidate's path is absent. It fetches
+  nothing. If a base size can't be read, as when a blob-less checkout lacks the base blob, the
+  file is held to the limit alone, with the warning
+  `citations: <path>: its size at <base> isn't in this checkout; held to the limit alone`.
+  The landing's gate (`.forgejo/scripts/gate_scope.py`) runs `--all` with no base, and so holds
+  the limit alone, as does any check run without one. A merge whose two sides add up past the
+  mark fails when checked with a readable base size: at the merge's own delivery, against the
+  branch's head before it, or at the goal's close. Nothing fails at an opening past 8 KB, nor
+  at the mark with no base: `status.py` lists those files.
 - **The fixed page:** in the trees `sized.txt` lists, a tree's `docs/design/STATUS.md` whose
   text isn't, byte for byte, the page `status.py --page TREE` prints fails `--all`, and fails
   the gate whatever the base's page holds, with the line `PATH: STATUS.md is a fixed page

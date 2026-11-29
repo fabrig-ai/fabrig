@@ -27,7 +27,7 @@ pub(super) fn read(
     if let Some(offer) = &mut view.offer
         && let Some(text) = super::land_offer::offer_change_text(domain, holder)
         && let Some(context) = domain.tasks().run_context(task)
-        && let Some(recorded) = change::read(core, &context, text, None)
+        && let Some(recorded) = change::read(core, &context, text, None, domain.forge.charters().review)
     {
         offer.waits = Some(landing_waits(&recorded.way.landing));
     }

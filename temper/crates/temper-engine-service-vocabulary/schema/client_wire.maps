@@ -198,7 +198,7 @@ record OpensCharter stands for charter
 record OpensRule
 record OpensGate
 record OpensTier stands for name
-enum Opens = ways::Opens { charter tuple, tier tuple }
+enum Opens by hand
 record Fact = ways::Fact
 record Card = ways::Card { facts slice }
 record Stop = ways::Stop

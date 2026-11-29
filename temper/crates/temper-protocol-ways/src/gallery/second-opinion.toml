@@ -1,0 +1,24 @@
+format = 1
+headline = "Two reviews: the usual one and one for data safety"
+start = "change"
+
+[tasks.change]
+executor = "change"
+into = "base"
+producer = "build"
+gates = ["review", "safety"]
+landing = { ci = true, up_to_date = true }
+
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+
+[tasks.review]
+executor = { agent = "reviewer" }
+contract = "verdict"
+
+[tasks.safety]
+executor = { agent = "data-safety-reviewer", model = "claude-opus-5-5", effort = "xhigh" }
+contract = "verdict"
+lens = "data safety"
+freshness = "exact"

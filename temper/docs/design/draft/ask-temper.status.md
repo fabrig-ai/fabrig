@@ -90,4 +90,12 @@ of it follows landing with the walk.
   `[project]` as a place for the project's number, and `settings
   landing-rule 1` read the deployment's rule with no word of the project's.
   Decided on the user's request of 2026-11-16.
+- **Design departs:** 8: `../domain/agent/ask-temper.md`: `ask.txt`'s
+  *Configuring* holds a line on a project's own ways, which section 8's
+  text lacks: files of its repository's `.temper/`, the pages `way-file`
+  and `way-gallery` that `see help` reads, and a way proposed as its
+  files whole in the document, from `ways-recipes.md`, 5, which has Ask
+  temper know every primitive of a way and propose any that is possible.
+  Goal 21403's designer decided, 2026-11-29; the line is the user's to
+  review, with Ask temper's walk after landing.
 - **Open:** 12.

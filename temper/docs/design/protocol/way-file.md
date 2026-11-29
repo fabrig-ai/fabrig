@@ -370,6 +370,27 @@ each a whole line from its first byte:
   design adds is a fault to a build before it, which refuses the role's
   starts naming the line.
 
+### 7.3 Its names
+
+- **One table of the names the reader takes,** from
+  `../draft/ways-recipes.md`, 5: for each place, a way's file, a recipe,
+  an agent's executor and its sub-agents and `later`, a change, a
+  branch, a `landing` and its approvals, `[reaches]` and its narrow
+  items, `ways.toml`, its `[default]`, `[defaults]`, a default set and
+  rule and `[tasks]`, and a role's grant's lines and values (7.2), a row
+  a name: the executors it is for, its values and bound, what leaving it
+  out means, a line on what it does, and who else sets the value, by the
+  layers (`../domain/ways/README.md`, 3), its text documentation
+  (`documentation.md`, 2.3).
+- **The reader takes a name only through it:** wherever it refuses an
+  unknown key or value, it refuses one the table lacks for that place, in
+  the same words, so a name the reader takes is a row. Every fault, its
+  words and its order stay as 9 gives them. A member 3.2 names as a
+  later build's keeps its own refusal and is no row until a build reads
+  it.
+- **Rendered** as the reference page `way-file` (`documentation.md`, 8),
+  from which Ask temper proposes a way (`way-gallery.md`, 3).
+
 ## 8. The stock ways
 
 - **Files in temper's build,** `hand-it-over.toml`, `milestone.toml` and
@@ -391,6 +412,7 @@ each a whole line from its first byte:
   `reviewer`, `goal` and `pair` (`configuration/stock.md`, 2).
 - **Judged in the build's tests,** against the stock's charters, with no
   fault; `way copy` writes them (`../client/ctl/ways.md`).
+- **The gallery's first entries** (`way-gallery.md`, 2), one text each.
 
 ## 9. What the judgement adds
 
@@ -439,6 +461,9 @@ Focused, with fuzzy where it says, in the reader's crate.
 - **A role's grant** (7.2): each fault, its words and line; the lines
   found among other words; fuzzy, any grant within the bounds written
   and read back to the same values.
+- **The names** (7.3): every row's name read in its place with no fault
+  of an unknown name; the page `way-file` equal to the table's
+  rendering, within the reference bound.
 - **Models** (3.1): each key read as written and left out, in an
   executor, a sub-agent and `later`; each form's fault (bytes, a colon
   in a speed, a ninth sub-agent, a model twice among them, `later`

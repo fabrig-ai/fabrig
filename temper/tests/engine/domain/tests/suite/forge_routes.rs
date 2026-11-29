@@ -49,6 +49,7 @@ fn cancel_task(world: &mut World, task: u64) {
 /// Approval-rule stories shared with the change-panel regression.
 #[path = "forge_routes/approval_identity.rs"]
 pub(super) mod approval_identity;
+mod gallery;
 mod rules_by_path;
 mod temper_dir;
 mod ways;

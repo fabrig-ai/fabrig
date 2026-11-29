@@ -273,6 +273,7 @@ forge, temper adds:
   - `protocol/git-operations.md`: the checkout's git operations.
   - `protocol/temper-dir.md`: what temper reads of a repository's `.temper/` and the judgement it makes of it.
   - `protocol/way-file.md`: a way's file, `ways.toml`'s defaults, the stock ways' files and the texts a work's record keeps.
+  - `protocol/way-gallery.md`: the gallery of ways temper ships, its reference pages for Ask temper, and its tests.
   - `protocol/configuration/settings-kinds.md`: the settings kinds and their values.
   - `protocol/configuration/settings-output.md`: output-derived bounds for larger models.
   - `protocol/configuration/worker.md`: the worker and agent configuration.

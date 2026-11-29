@@ -269,7 +269,8 @@ as well, every time.
   work moves (9).
 - **A floor's review** is the deployment's reviewer, always
   (`../agent/project-charters.md`, 5); **a way's gate** runs its
-  recipe's charter from the work's set (7).
+  recipe's charter from the work's set, but one whose charter is the
+  deployment's reviewer word for word, which is the floor's review (7).
 
 ## 6. The record, and what the work starts
 
@@ -366,7 +367,20 @@ as well, every time.
   whose judge is a
   floor gate's, kind 3's reviewer at the deployment's words, is that
   gate: one review, counted for both, so Hand it over in a project
-  without `ways.toml` reviews once. It blocks where either counts it
+  without `ways.toml` reviews once. **Its judge is the floor's** where
+  the gate names the deployment's reviewer, or names a project charter
+  whose `settings` name the deployment's reviewer and whose instructions
+  and parts, in the work's set (5), are byte for byte the deployment
+  reviewer's at the deployment's revision when the change records its
+  rule (2026-11-29): copying the stock's `reviewer` into
+  `.temper/charters/` so a way may name it buys no second review. The
+  review still runs kind 3's reviewer, the deployment's charter
+  (`../../draft/ways.md`, 5.4). Words that differ in any byte, a
+  project's own edit or a later release's change to the stock's, are a
+  reviewer of its own, and both run. **The reviews' words say which
+  applied:** the floor's review names the way's gate it judges too, and
+  a way's gate reviewing apart says why: its lens, its own model, or its
+  charter not the deployment's reviewer word for word. It blocks where either counts it
   blocking, and is asked again at a clean update's head where a
   blocking count of it is `exact`; each count judges the one verdict by
   its own freshness. A gate with a lens or its own model choice is a
@@ -391,6 +405,12 @@ as well, every time.
   place of the project's (`../forge/attention.md`, 5 and 6): the
   path sets' classes, the fixed waits and Always ask still apply, the
   strictest winning.
+- **A change's builder** is judged for the change's person requester
+  where the change is work of a way of the project's own `ways.toml`
+  (`../forge/attention.md`, 5): a stock way's change, and a project
+  without the file, ask as before (the requester, 2026-11-29).
+- **The classes alone:** who holds a work's escalations, its progress
+  cadence and its push stay later (`../../draft/ways.md`, 14).
 - **`decided`'s `under`** keeps each table's numbering: it names a path
   set's item by its number in the project's classes, as `settings
   project-classes` shows it, and a kind's item by its number in the

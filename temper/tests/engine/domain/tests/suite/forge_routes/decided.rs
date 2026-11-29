@@ -39,7 +39,7 @@ fn start_as(tracked: bool, conversation: bool, ended_by: people::EndedBy, words:
     (world, run)
 }
 
-fn away(world: &mut World, on: bool, until: Option<Wall>) {
+pub(super) fn away(world: &mut World, on: bool, until: Option<Wall>) {
     world.send(engine::Event::Forge(Box::new(forge_top::Event::SetAway {
         request: Token::new(301),
         token: Token::new(302),
@@ -51,7 +51,7 @@ fn away(world: &mut World, on: bool, until: Option<Wall>) {
     world.until(Until::Ready);
 }
 
-fn tool(kind: temper_protocol_reaches::Kind) -> engine::Tool {
+pub(super) fn tool(kind: temper_protocol_reaches::Kind) -> engine::Tool {
     engine::Tool::Decided(forge_top::DecidedCall {
         question: Box::from(b"Which implementation?".as_slice()),
         options: Box::new([Box::from(b"Small".as_slice()), Box::from(b"Broad".as_slice())]),
@@ -63,7 +63,7 @@ fn tool(kind: temper_protocol_reaches::Kind) -> engine::Tool {
     })
 }
 
-fn rows(world: &World) -> Vec<forge_top::Decided> {
+pub(super) fn rows(world: &World) -> Vec<forge_top::Decided> {
     world
         .store
         .rows
@@ -78,7 +78,7 @@ fn rows(world: &World) -> Vec<forge_top::Decided> {
         .collect()
 }
 
-fn reach(
+pub(super) fn reach(
     kind: temper_protocol_reaches::Kind,
     class: temper_protocol_reaches::Class,
     away: bool,
