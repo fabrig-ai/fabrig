@@ -26,7 +26,7 @@ impl Core {
 
 /// Settle each agent claim on a host in this process as interrupted, then
 /// refuse what would commit (jig/docs/design/domain/engine/restart.md, 5).
-pub(crate) fn start(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
+pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<super::Work>) -> Queue<Request> {
     let mut claims = List::with_capacity(core.proofs.len());
     for (&task, proof) in &core.proofs {
         if !core.start_opened()
@@ -46,10 +46,8 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
         }
     }
     let mut out = Queue::uncapped();
-    let mut work = Queue::uncapped();
     for &(run, attempt) in &claims {
-        let mut forgotten =
-            super::children::route_fleet(core, env, &mut work, fleet::Event::Interrupt { run, attempt });
+        let mut forgotten = super::children::route_fleet(core, env, work, fleet::Event::Interrupt { run, attempt });
         for _ in 0..forgotten.len() {
             out.push(forgotten.pop().expect("interrupted fleet output count"));
         }
@@ -82,8 +80,13 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
     }
     core.stopping = true;
     crate::start::port::stop(core);
-    crate::loads::discard_waiting_points(core);
-    core.loads.cancel_notes_retry();
+    if let Some(owner) = crate::loads::discard_waiting(core) {
+        let event = jig_domain_notes::Event::LoadFailed { owner };
+        let mut notes = super::effect::note::route_notes(core, env, work, event);
+        for _ in 0..notes.len() {
+            out.push(notes.pop().expect("notes stop outputs"));
+        }
+    }
     core.draining = Some(true);
     if !core.start_opened() {
         drained(core, &mut out);
