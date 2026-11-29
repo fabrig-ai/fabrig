@@ -378,10 +378,9 @@ forge, temper adds:
   - `client/tui/pages/design-session.md`: the draft pane, reply choices and starting a goal.
 - **`cli/`:** temper's command lines: each binary's package, crate,
   table, help, exits and environment, and the test set its tests read
-  (`cli/README.md`), and the reference documents generated from the
-  tables beside it, each binary's `<binary>-args.md` and
-  `<binary>-env.md`, the tree's common environment document and the
-  test set's `test-env`.
+  (`cli/README.md`). The reference documents generated from the tables,
+  each binary's `<binary>-args.md` and `<binary>-env.md` and the test
+  set's `test-env`, are in the tables' crates (`cli/README.md`, 9).
 - **`playground.md`:** the box's playground run whole in a visitor's
   browser: the world's composition, its stories as data, the page and
   its frame, how it is served, bounded and tested.

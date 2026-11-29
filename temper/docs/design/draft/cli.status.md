@@ -1,12 +1,13 @@
 # cli: status
 
-2026-11-25. Where the design lags or departs from [cli.md](cli.md).
+2026-11-29. Where the design lags or departs from [cli.md](cli.md).
 
 - **Design lags:**
   - 5: `../release.md`, sections 1, 2 and 5, give a release one file, the whole product, saved as `temper`.
 - **Design departs:**
   - 3.5: `skein/docs/foundation/cli.md`, 6, also disallows `skein_shell::arguments` and `skein_shell::environment` outside a binary's capture, since they read the process's for any caller. fabrig/ui's reading, 2026-11-09, in C1's cut.
   - 3.6: `skein/docs/foundation/cli.md`, 7's example wraps the help's long lines at 80 columns, as 3.6's rule asks, where the draft's example runs past it. fabrig/ui's reading, 2026-11-09, in C1's cut.
+  - 3.7: the reference documents are in each table's crate, under `reference/`, not under each tree's `docs/design/cli/`, so that a package reads only its own files; and no tree keeps a common environment page: each binary's environment document lists every variable it reads or sets, those other binaries read too among them (`skein/docs/foundation/cli.md`, 8). The place is the user's choice, 2026-11-29 (`own-files.md`, 3.5); the page's end is the smaller of `own-files.md`, 10's two ways, which the user asked for, taken by that milestone's references goal, 2026-11-29.
   - 4.1: `temper` has an internal command the draft's table doesn't list, `internal fetch-box`: `temper box` runs the finding and the download of `temper-box` in a child of its own executable, its lines on a pipe, so the TUI draws while it runs and nothing of the fetch shares the TUI's loop (`../client/box-binary.md`, 4). C3's designer's reading, 2026-11-11.
   - 5: `temper box` hands the box five descriptors, not two: beside the link's and the lines' pipes, fd 0 a pipe `temper` holds, whose end stops the box, so that `temper`'s quit and its death stop it on Linux and macOS alike with no parent-death signal, and fds 1 and 2 two pipes `temper` reads into one tail for what the box says before its log is open (`../protocol/setup/box-front.md`, 1). The box runs in a process group of its own, as skein's spawn makes every child's, so it stops by its life pipe alone, not by a signal to `temper`'s group (`../client/tui/box.md`, *The box's start*). C3's designer's reading, 2026-11-11; the two pipes and the own group C3's coordinator's, 2026-11-11, since skein's spawn hands no descriptor twice and spawns no child in its parent's group.
   - 5: `temper box` with `--echo steps` runs the box in its own place in a terminal too, since the steps' echo is the terminal's (`../client/box-binary.md`, 5). C3's designer's reading, 2026-11-11.
