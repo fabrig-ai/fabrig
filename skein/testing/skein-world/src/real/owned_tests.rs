@@ -118,26 +118,37 @@ fn spawn(root: Fd) -> Submit {
 }
 
 #[test]
-#[expect(clippy::disallowed_methods, reason = "isolate and check the counted-pass exit of this test")]
+#[ignore = "selected by the owned-child deadline regression to check the process exit"]
+fn reaped_starved_child_story() {
+    let mut world = World::new_controlled(|controls| {
+        controls.owned.test_wait(WAITED);
+        Judge { controls, deadline: None, reaped: false, starved: None }
+    });
+    let root = skein_shell::open_root(std::path::Path::new("/")).expect("fixture root");
+    world.spawn_with_fds(vec![root], || {
+        let mut output = Queue::with_capacity(2);
+        output.push(spawn(root));
+        Child { root, input: Queue::with_capacity(2), output, pid: None, reaped: false }
+    });
+    let _outcome = world.run(&Clock::new(), Duration::from_secs(2));
+    crate::fail("the starved verdict must end the test process");
+}
+
+#[test]
 fn a_reaped_starved_child_passes_the_real_referee_deadline() {
-    const CHILD: &str = "SKEIN_OWNED_WAIT_CHILD";
-    if std::env::var_os(CHILD).is_some() {
-        let mut world = World::new_controlled(|controls| {
-            controls.owned.test_wait(WAITED);
-            Judge { controls, deadline: None, reaped: false, starved: None }
-        });
-        let root = skein_shell::open_root(std::path::Path::new("/")).expect("fixture root");
-        world.spawn_with_fds(vec![root], || {
-            let mut output = Queue::with_capacity(2);
-            output.push(spawn(root));
-            Child { root, input: Queue::with_capacity(2), output, pid: None, reaped: false }
-        });
-        let _outcome = world.run(&Clock::new(), Duration::from_secs(2));
-        crate::fail("the starved verdict must end the test process");
+    let mut command = std::process::Command::new(std::env::current_exe().expect("test binary"));
+    if cfg!(panic = "abort") {
+        // The verdict exits the subprocess directly, without returning to libtest.
+        command.args(["-Z", "unstable-options", "--force-run-in-process"]);
     }
-    let result = std::process::Command::new(std::env::current_exe().expect("test binary"))
-        .args(["--exact", "real::owned_tests::a_reaped_starved_child_passes_the_real_referee_deadline", "--nocapture"])
-        .env(CHILD, "1")
+    let result = command
+        .args([
+            "--exact",
+            "--ignored",
+            "--nocapture",
+            "--test-threads=1",
+            "real::owned_tests::reaped_starved_child_story",
+        ])
         .env("TIERS_ONE_PROCESS", "1")
         .output()
         .expect("isolated real-loop test");
