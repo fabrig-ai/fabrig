@@ -1,4 +1,4 @@
-//! A chat's Exits section (temper/docs/design/domain/copies/contracts.md, 6).
+//! A chat's Exits section (temper/docs/design/domain/copies/README.md, 4).
 use super::{BriefWords, append, bounds, brief_part};
 use crate::{BriefRead, Domain};
 use alloc::boxed::Box;

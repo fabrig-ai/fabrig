@@ -1,4 +1,4 @@
-//! Exits in the chat's assigned brief (temper/docs/design/domain/copies/contracts.md, 6).
+//! Exits in the chat's assigned brief (temper/docs/design/domain/copies/README.md, 4).
 use super::*;
 
 const STOCK: &[u8] = b"- `land`, a landing exit: Land what you and the agent made. The change you made together, checked by CI, lands in main. Deliver with way `land`.";
