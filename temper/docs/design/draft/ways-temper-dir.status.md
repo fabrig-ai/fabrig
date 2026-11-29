@@ -1,9 +1,9 @@
 # ways-temper-dir: status
 
-2026-11-28. Where the design lags or departs from [ways-temper-dir.md](ways-temper-dir.md).
+2026-11-29. Where the design lags or departs from [ways-temper-dir.md](ways-temper-dir.md).
 
 - **Design lags:**
-  - 2: `temper ctl way copy` copies a stock way alone; the gallery's entries are W9's (`../client/ctl/ways.md`, 3).
+  - 2: no page picks an entry of the gallery (W10, W14); `temper ctl way copy` copies the gallery's ways this build holds, and a default or the floor's settings is written or proposed by hand (`../client/ctl/ways.md`, 3; `../protocol/way-gallery.md`, 1).
   - 4: the hooks' lags are [hooks.status.md](hooks.status.md)'s.
   - 7: `../domain/forge/adoption.md`: a project's creation and adoption write nothing into its repository.
 - **Design departs:**
