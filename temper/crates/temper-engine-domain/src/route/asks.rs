@@ -273,6 +273,12 @@ pub(super) fn connector_ask(
                 }));
             }
         }
+        Ask::Resources(resources::Ask::Left { .. }) => unreachable!("answer parts join their terminal writes"),
+        Ask::Resources(resources::Ask::Forget { part }) => {
+            if connector == domain.config.forge_connector {
+                crate::link::forget(domain, part);
+            }
+        }
         ask @ Ask::Resources(resources::Ask::Lost { task, attempt, .. }) => {
             if connector == domain.config.forge_connector {
                 forge_route::push_admission::forget(domain, task, attempt);

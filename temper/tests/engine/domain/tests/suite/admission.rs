@@ -21,15 +21,20 @@ fn completions_are_taken_at_the_watermark_and_new_work_waits() {
     driver.settle();
     driver.fill_to_watermark();
     let returned = driver.returned;
+    let answer = driver.protocol.answer(
+        Token::new(7),
+        run.task,
+        9999,
+        0,
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+            cancel_delegates: false,
+        },
+        engine::Parts::none(),
+    );
     for event in [
         protocol::turn(Token::new(7), run.task, run.attempt, 1, 3, None, b"turn"),
-        engine::Event::Worker(engine::WorkerInput::ResultRead {
-            payload: Token::new(9999),
-            end: tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
-                cancel_delegates: false,
-            },
-        }),
+        answer,
         protocol::lost(Token::new(9999)),
         engine::Event::Party(engine::PartyInput::Delivered { watcher }),
     ] {

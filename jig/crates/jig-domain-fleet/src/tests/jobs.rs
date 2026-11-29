@@ -36,12 +36,12 @@ fn a_busy_job_is_placed_again_and_its_answer_is_acknowledged() {
     h.step(job(R1, A1, JOB, false));
     assert!(h.settle().contains(&Request::AssignJob { channel: C1, run: R1, attempt: A1 }));
     assert_eq!(
-        &*h.step(Event::Answer { channel: C1, run: R1, attempt: A1, answer: Answer::Busy, payload: payload(1) }),
-        &[Request::Drop { payload: payload(1) }]
+        &*h.step(Event::Answer { channel: C1, run: R1, attempt: A1, answer: Answer::Busy, terminal: terminal(1) }),
+        &[Request::Drop { part: Some(test_part(1)) }]
     );
     assert!(h.settle().contains(&Request::AssignJob { channel: C2, run: R1, attempt: A1 }));
     let result =
-        h.step(Event::Answer { channel: C2, run: R1, attempt: A1, answer: Answer::Ended, payload: payload(2) });
+        h.step(Event::Answer { channel: C2, run: R1, attempt: A1, answer: Answer::Ended, terminal: terminal(2) });
     assert_eq!(
         &*result,
         &[Request::Answered {
@@ -49,7 +49,7 @@ fn a_busy_job_is_placed_again_and_its_answer_is_acknowledged() {
             run: R1,
             attempt: A1,
             answer: Answer::Ended,
-            payload: payload(2),
+            terminal: terminal(2),
             worker: Some(1)
         }]
     );
@@ -132,7 +132,7 @@ fn a_disk_pause_and_crossed_busy_recover_the_same_job_attempt() {
         let assignment = Request::AssignJob { channel: C1, run: R1, attempt: A1 };
         assert!(h.settle().contains(&assignment));
         h.step(Event::Paused { channel: C1, state: PauseState::Paused });
-        h.step(Event::Answer { channel: C1, run: R1, attempt: A1, answer: Answer::Busy, payload: payload(1) });
+        h.step(Event::Answer { channel: C1, run: R1, attempt: A1, answer: Answer::Busy, terminal: terminal(1) });
         assert!(h.settle().is_empty());
         if drained {
             h.step(Event::Paused { channel: C1, state: PauseState::Drained });

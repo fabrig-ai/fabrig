@@ -10,16 +10,13 @@ use alloc::boxed::Box;
 use jig_domain_contract::{Ask, requests};
 use jig_domain_fleet as fleet;
 use jig_domain_link as wire;
-use payload::Payload;
 use skein_lib::{Map, Queue, ReplyTo, Token};
 
 pub(super) mod calls;
 mod down;
-mod payload;
+mod incoming;
 
 pub(super) const RESUME_START: u64 = 1_u64 << 63_u32;
-// A task refusal can name a root continuation or a host payload.
-const PAYLOAD_NAMESPACE: u8 = 15;
 
 /// The host-side configuration and the port's volatile state.
 #[derive(Hash, Debug)]
@@ -42,9 +39,6 @@ impl State {
 pub(super) struct Link {
     runs: Map<u64, Box<Assignment>>,
     jobs: Map<u64, Box<Job>>,
-    payloads: Map<Token, Payload>,
-    receipts: Map<Token, Map<Token, Token>>,
-    next_payload: u64,
     bytes: u64,
     pieces_dropped: u64,
     channels: Map<Token, ()>,
@@ -63,10 +57,6 @@ impl Link {
         Self {
             runs: Map::with_capacity(limits.tasks.tasks),
             jobs: Map::with_capacity(limits.tasks.tasks),
-            // Terminals complete admitted work; the fleet limits new turns and parts.
-            payloads: Map::uncapped(),
-            receipts: Map::uncapped(),
-            next_payload: 1,
             bytes: 0,
             pieces_dropped: 0,
             channels: Map::uncapped(),
@@ -84,56 +74,12 @@ impl Link {
         self.channels.contains_key(&channel)
     }
 
-    fn retain(&mut self, value: Payload) -> Token {
-        let token = Token::tagged(PAYLOAD_NAMESPACE, self.next_payload).expect("host payload names");
-        self.next_payload = self.next_payload.checked_add(1).expect("host payload names");
-        self.bytes = self.bytes.checked_add(value.bytes()).expect("retained host bytes fit u64");
-        assert!(self.payloads.insert(token, value).expect("uncapped host payloads").is_none(), "fresh payload name");
-        token
-    }
-
     fn release_bytes(&mut self, bytes: u64) {
         self.bytes = self.bytes.checked_sub(bytes).expect("released bytes were retained");
     }
 
-    fn take(&mut self, token: Token) -> Option<Payload> {
-        let payload = self.payloads.remove(&token)?;
-        self.release_bytes(payload.bytes());
-        Some(payload)
-    }
-
-    fn keep_receipt(&mut self, channel: Token, payload: Token, receipt: Token) {
-        if !self.receipts.contains_key(&channel) {
-            self.receipts.insert(channel, Map::uncapped()).expect("uncapped receipt channels");
-        }
-        let receipts = self.receipts.get_mut(&channel).expect("receipt channel");
-        receipts.insert(payload, receipt).expect("one receipt per answer");
-    }
-
-    fn take_receipt(&mut self, channel: Token, payload: Token) -> Option<Token> {
-        let receipts = self.receipts.get_mut(&channel)?;
-        let receipt = receipts.remove(&payload);
-        if receipts.is_empty() {
-            self.receipts.remove(&channel);
-        }
-        receipt
-    }
-
-    fn drop_receipt(&mut self, channel: Token, payload: Token, out: &mut Queue<Out>) {
-        if let Some(receipt) = self.take_receipt(channel, payload) {
-            dropped(channel, receipt, out);
-        }
-    }
-
-    fn disconnect(&mut self, channel: Token, out: &mut Queue<Out>) {
+    fn disconnect(&mut self, channel: Token) {
         self.channels.remove(&channel);
-        if let Some(receipts) = self.receipts.remove(&channel) {
-            // A retained fleet answer can still be adopted, but the application
-            // no longer owes any parts for this link.
-            for (_, &receipt) in &receipts {
-                dropped(channel, receipt, out);
-            }
-        }
     }
 
     fn hold(&mut self, event: fleet::Event, out: &mut Queue<Out>) {
@@ -167,29 +113,20 @@ impl Link {
     }
 }
 
-fn dropped(channel: Token, receipt: Token, out: &mut Queue<Out>) {
-    out.push(Out::Now(Peer::Host(Channel(channel), Down::Dropped { receipt })));
-}
-
-pub(super) fn input(link: &mut Link, Channel(channel): Channel, input: In, out: &mut Queue<Out>) -> Option<Event> {
+pub(super) fn input(link: &mut Link, Channel(channel): Channel, input: In) -> Option<Event> {
     let event = match input {
         In::Hello { worker, hello } => {
             link.channels.insert(channel, ()).expect("uncapped links");
             fleet::Event::Hello { channel, worker, hello }
         }
         In::Lost => {
-            link.disconnect(channel, out);
+            link.disconnect(channel);
             fleet::Event::Lost { channel }
         }
         In::Mismatch => fleet::Event::Mismatch { channel },
         In::Call(_) | In::Ask(_) => unreachable!("decoded calls and asks use their own ports"),
-        In::Up(up) => return payload::up(link, channel, up, None, out),
-        In::Receipted { up, receipt, invalid } => {
-            return payload::up(link, channel, up, Some(payload::Receipt { receipt, invalid }), out);
-        }
-        In::Answer { payload, end, saved, invalid_saved } => {
-            return payload::result(link, channel, payload, end, saved, invalid_saved);
-        }
+        In::Up(up) => return incoming::up(link, channel, up),
+        In::Ended(ended) => incoming::ended(channel, *ended),
     };
     Some(Event::Fleet(event))
 }

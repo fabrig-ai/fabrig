@@ -8,6 +8,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
+use jig_domain_contract::{self as contract, resources};
 use jig_domain_fleet as fleet;
 use jig_domain_link::GrantTable;
 use jig_domain_people as people;
@@ -149,7 +150,10 @@ pub(crate) fn tag_fleet(
             fleet::Request::TurnBusy { channel, run, attempt, turn } => {
                 Request::Held(Box::new(Held::TurnBusy { channel, run, attempt, turn }))
             }
-            fleet::Request::Drop { payload } => Request::Now(Box::new(Now::Host(HostWork::DropPayload { payload }))),
+            fleet::Request::Drop { part } => {
+                forget_answer_part(part, &mut out);
+                continue;
+            }
             fleet::Request::Listed { run, attempt } => {
                 let claimed = match core.proofs.get(&run.raw()) {
                     Some(proof) => proof.attempt == attempt.raw() && proof.terminal.is_none(),
@@ -459,10 +463,11 @@ pub(crate) fn tag_fleet(
                 }
                 continue;
             }
-            fleet::Request::Answered { payload, .. } if core.stopping => {
-                Request::Now(Box::new(Now::Host(HostWork::DropPayload { payload })))
+            fleet::Request::Answered { terminal, .. } if core.stopping => {
+                forget_answer_part(terminal.part, &mut out);
+                continue;
             }
-            fleet::Request::Answered { run, attempt, payload, to, answer, worker } => {
+            fleet::Request::Answered { run, attempt, terminal, to, answer, worker } => {
                 let _answered = to.into_token();
                 let _: Option<u64> = core.unreported_restored.remove(&run.raw());
                 assert!(core.current_proof(run.raw(), attempt.raw()), "current answer has reserved proof");
@@ -474,19 +479,23 @@ pub(crate) fn tag_fleet(
                         append_account(core, env, run_failed(env.now, turned), &mut out);
                     }
                 }
-                Request::Now(Box::new(Now::Host(HostWork::AnswerPayload {
-                    run,
-                    attempt,
-                    payload,
-                    worker,
-                    window: env.limits.fleet.restart_wait,
-                })))
+                work.push(Work::Answer { run, attempt, worker, terminal });
+                continue;
             }
         };
         out.push(request);
     }
     assert!(pending.is_empty(), "fleet_routes_drained");
     out
+}
+
+pub(crate) fn forget_answer_part(part: Option<(contract::Connector, Token)>, out: &mut Queue<Request>) {
+    if let Some((connector, part)) = part {
+        out.push(crate::vocabulary::connector_ask(
+            connector.0,
+            contract::Ask::Resources(resources::Ask::Forget { part }),
+        ));
+    }
 }
 
 /// A worker's limit reset, a span from its notice, as a time on the

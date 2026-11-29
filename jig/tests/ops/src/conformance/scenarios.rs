@@ -802,7 +802,6 @@ pub(super) fn delivered(peers: &mut Peers, store: &Store, output: &root::Output)
         | root::Output::Now(_)
         | root::Output::Observability(_)
         | root::Output::Infrastructure(_)
-        | root::Output::ReadResult { .. }
         | root::Output::Read { .. }
         | root::Output::Host { .. }
         | root::Output::ToChild(_)

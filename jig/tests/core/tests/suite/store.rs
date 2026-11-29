@@ -314,7 +314,6 @@ fn submit_delayed_turn(world: &mut World, task: u64, attempt: u64) {
             }
             other @ (root::Request::Deliver(_)
             | root::Request::Staged(_)
-            | root::Request::ReadResult { .. }
             | root::Request::Now(_)
             | root::Request::Busy { .. }
             | root::Request::Stop) => panic!("nothing leaves before the turn commit: {other:?}"),

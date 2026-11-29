@@ -780,28 +780,6 @@ pub enum Event {
     People(people::Event),
     /// Host, run or attempt.
     Fleet(fleet::Event),
-    /// Contents of a fenced host answer payload.
-    AnswerPayload {
-        run: Token,
-        attempt: Token,
-        payload: Token,
-        cumulative: u64,
-        end: tasks::End,
-        saved: Option<Box<[tasks::SavedResource]>>,
-        invalid_saved: bool,
-        /// Unusable resume history retains its own typed reason (jig/docs/design/domain/hosts/hub.md, 3).
-        unusable_history: bool,
-        /// The program started without its tools; the core authenticates its bound source and place.
-        untooled: bool,
-        read: Option<u64>,
-        refused: Box<[u64]>,
-    },
-    /// Fenced host answer for a refused task request.
-    RefusedPayload {
-        request: Token,
-        problem: tasks::Problem,
-        payload: Option<PayloadRefusal>,
-    },
     /// One root-translated named-call answer that needs a durable core decision.
     NamedAnswer {
         to: ReplyTo,
@@ -844,13 +822,6 @@ pub enum Event {
         read: Token,
     },
 }
-/// Connector-free shape of a retained host payload after refusal.
-#[derive(Hash, Debug)]
-pub enum PayloadRefusal {
-    /// One rejected host answer.
-    Answer { task: u64, attempt: u64 },
-}
-
 /// Connector-free work a named host call asks the core to route.
 #[derive(Hash, Debug)]
 pub enum NamedAction {
@@ -1091,8 +1062,6 @@ impl Event {
             | Self::RunGuides { .. }
             | Self::ConnectorRepair { .. }
             | Self::PersonTask { .. }
-            | Self::AnswerPayload { .. }
-            | Self::RefusedPayload { .. }
             | Self::NamedAnswer { .. }
             | Self::Delegate { .. }
             | Self::ProcedureStep { .. } => false,

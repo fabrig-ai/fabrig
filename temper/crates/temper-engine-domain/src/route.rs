@@ -402,16 +402,13 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         }
         Event::Worker(crate::WorkerInput::Link { channel, link }) => {
             let input = crate::link::receive(domain, channel, link);
-            domain.work.push(Work::Engine(input, None));
+            domain.work.push(Work::Engine(input));
         }
         Event::Worker(crate::WorkerInput::Call { channel, call }) => host_route::arrival(domain, channel, *call),
         Event::Worker(crate::WorkerInput::DecodedSettingsNote { to, body }) => {
             domain.work.push(Work::Decoded { to, body });
         }
         Event::Worker(crate::WorkerInput::RenderedHostCall { to, answer }) => host_route::rendered(domain, to, answer),
-        Event::Worker(crate::WorkerInput::ResultRead { payload, end }) => {
-            crate::link::result_read(domain, payload, end);
-        }
     }
     let decision = route(domain, env);
     close(domain, env, decision, out);
@@ -467,23 +464,16 @@ pub(crate) fn route_engine_requests(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    outputs: Queue<Out>,
-) {
-    route_engine_with_job(domain, env, decision, outputs, None);
-}
-
-fn route_engine_with_job(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
     mut outputs: Queue<Out>,
-    job_answer: Option<forge_route::job_history::Answer>,
 ) {
+    let mut job_answer = None;
     forge_route::limit_holds::reconcile(domain, env, decision);
     standing::saved(domain, env, decision, &outputs);
     let note_projects = parts::note_projects(&outputs);
     for _ in 0..outputs.len() {
-        let Some(request) = engine_output(domain, env, decision, outputs.pop().expect("engine output count")) else {
+        let Some(request) =
+            engine_output(domain, env, decision, outputs.pop().expect("engine output count"), &mut job_answer)
+        else {
             if domain.start_stop.is_some() {
                 return;
             }
@@ -574,6 +564,7 @@ fn engine_output(
     env: &Env<Limits>,
     decision: &mut Decision,
     output: Out,
+    job_answer: &mut Option<forge_route::job_history::Answer>,
 ) -> Option<core::Request> {
     match output {
         Out::Core(request) => return Some(request),
@@ -589,6 +580,16 @@ fn engine_output(
         }
         Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
             unreachable!("engine port marks determine their delivery")
+        }
+        Out::Ask(
+            connector,
+            jig_domain_contract::Ask::Resources(jig_domain_contract::resources::Ask::Left { task, attempt, part }),
+        ) => {
+            if connector.0 == domain.config.forge_connector
+                && let Some(answer) = crate::link::left(domain, task, attempt, part)
+            {
+                assert!(job_answer.replace(answer).is_none(), "one job answer in its decision");
+            }
         }
         Out::Ask(connector, ask) => asks::connector_ask(domain, env, decision, connector, ask),
         Out::Held(Peer::Connector(connector, released)) => {
@@ -633,9 +634,9 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 let routed = forge_route::step_engine(domain, env, In::Resume(resume));
                 route_engine_requests(domain, env, decision, routed);
             }
-            Work::Engine(input, job) => {
+            Work::Engine(input) => {
                 let routed = forge_route::step_engine(domain, env, input);
-                route_engine_with_job(domain, env, decision, routed, job);
+                route_engine_requests(domain, env, decision, routed);
             }
             Work::WorkerAsk { asking, decoded } => worker_asks::arrival(domain, env, decision, asking, decoded),
             Work::Decoded { to, body } => host_route::decoded_note(domain, env, decision, to, body),

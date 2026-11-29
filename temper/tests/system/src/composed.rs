@@ -1238,9 +1238,7 @@ impl World {
                 self.root_events.push_back(engine::Event::Party(engine::PartyInput::StreamDelivered { watcher }));
             }
             engine::Request::Stop => panic!("engine stopped: {:?}", self.root.start_stop()),
-            other @ (engine::Request::Worker(
-                engine::WorkerRequest::Host(_) | engine::WorkerRequest::ReadResult { .. },
-            )
+            other @ (engine::Request::Worker(engine::WorkerRequest::Host(_))
             | engine::Request::Party(
                 engine::PartyRequest::SignInRefused { .. } | engine::PartyRequest::WatchRefused { .. },
             )
@@ -1358,18 +1356,6 @@ impl World {
                     panic!("unscripted delivery answer: {other:?}")
                 }
             },
-            engine::Request::Worker(engine::WorkerRequest::ReadResult { payload, outcome }) => {
-                engine::WorkerInput::ResultRead {
-                    payload,
-                    end: match self.root.change_resource(payload) {
-                        Some((connector, kind, resource)) => link::end_with(
-                            &outcome,
-                            Some(temper_engine_smith::ChangeResource { connector, kind, resource }),
-                        ),
-                        None => link::end(&outcome),
-                    },
-                }
-            }
             other @ (engine::Request::Store(_)
             | engine::Request::Worker(_)
             | engine::Request::Party(_)
@@ -2060,6 +2046,12 @@ impl World {
                 self.absence.outbound.push_back(link);
                 return;
             }
+            let link = match link {
+                engine::Link::Up { up: up @ (host::LinkUp::Answer { .. } | host::LinkUp::JobAnswer { .. }), parts } => {
+                    temper_engine_service_vocabulary::tools::answer(&self.root, up, parts)
+                }
+                other => other,
+            };
             let channel = self.lanes[at].channel;
             if let engine::Link::Up {
                 up: host::LinkUp::Call { run, attempt, call, tool, input, writes, deadline, contract: _ },

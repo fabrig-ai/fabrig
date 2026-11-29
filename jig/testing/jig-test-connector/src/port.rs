@@ -478,6 +478,7 @@ fn resource_ask(
         resources::Ask::Hold { .. } | resources::Ask::RepairRefused { .. } | resources::Ask::DelegateRefused { .. } => {
             return;
         }
+        resources::Ask::Left { .. } | resources::Ask::Forget { .. } => return,
         resources::Ask::Lost { task, attempt, resources } => {
             for resource in resources {
                 let call = SystemRequest::ReadFact { resource: path(resource.path.clone()), observed: env.wall };

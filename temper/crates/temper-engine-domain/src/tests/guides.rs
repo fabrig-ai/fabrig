@@ -124,48 +124,15 @@ fn guides() -> Box<[tasks::Guide]> {
 }
 
 fn result(root: &mut Domain, env: &Env<Limits>, task: u64) -> Option<tasks::AttemptRow> {
-    crate::try_step(
-        root,
-        env,
-        Event::Worker(WorkerInput::Link {
-            channel: CHANNEL,
-            link: crate::Link::Up {
-                up: host::LinkUp::Answer {
-                    run: Token::new(task),
-                    attempt: Token::new(ATTEMPT),
-                    answer: host::RunAnswer {
-                        read: None,
-                        refused: Box::new([]),
-                        turns: 0,
-                        spent: 0,
-                        ending: host::Ending::Ended {
-                            outcome: Box::new([]),
-                            work: host::Work { left: None, saved: None },
-                        },
-                    },
-                },
-                parts: Parts::none(),
-            },
-        }),
-    )
-    .unwrap();
-    let mut out = Queue::uncapped();
-    for _ in 0_u32..2 {
-        crate::release(root, env, &mut out);
-    }
-    let mut read = None;
-    for request in out.into_boxed() {
-        if let Request::Worker(crate::WorkerRequest::ReadResult { payload, outcome }) = request {
-            assert!(outcome.is_empty());
-            assert!(read.replace(payload).is_none());
-        } else if let Request::Store(StoreRequest::Commit { number, .. }) = request {
-            crate::try_step(root, env, Event::Store(crate::StoreInput::Committed { number, fill: 0 })).unwrap();
-        } else {
-            panic!("unexpected result read output: {request:?}");
-        }
-    }
-    let payload = read.expect("the answer is fenced before the result read");
-    crate::try_step(root, env, Event::Worker(WorkerInput::ResultRead { payload, end: tasks::End::Parked })).unwrap();
+    let answer = jig_domain_core::engine::host::Answer::Run(Box::new(host::RunAnswer {
+        read: None,
+        refused: Box::new([]),
+        turns: 0,
+        spent: 0,
+        ending: host::Ending::Parked { work: host::Work { left: None, saved: None } },
+    }));
+    let link = root.decode_answer(Token::new(task), Token::new(ATTEMPT), answer, Parts::none());
+    crate::try_step(root, env, Event::Worker(WorkerInput::Link { channel: CHANNEL, link })).unwrap();
     attempt_write(root, env)
 }
 

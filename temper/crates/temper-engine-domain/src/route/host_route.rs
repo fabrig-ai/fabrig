@@ -202,13 +202,10 @@ pub(crate) fn arrival(domain: &mut Domain, channel: Token, call: IncomingCall) {
             (name, tool, host::Decoded::Staged { owner, connector, completion, position })
         }
     };
-    domain.work.push(Work::Engine(
-        In::Host(
-            Channel(channel),
-            host::In::Call(Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded })),
-        ),
-        None,
-    ));
+    domain.work.push(Work::Engine(In::Host(
+        Channel(channel),
+        host::In::Call(Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded })),
+    )));
 }
 
 pub(crate) fn decoded_note(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, to: ReplyTo, body: Call) {
@@ -597,7 +594,7 @@ pub(crate) fn rendered(domain: &mut Domain, to: ReplyTo, answer: SettledAnswer) 
         };
     }
     if fits && recorded {
-        domain.work.push(Work::Engine(In::Hosting(Hosting::Rendered { to, key, call }), None));
+        domain.work.push(Work::Engine(In::Hosting(Hosting::Rendered { to, key, call })));
     } else {
         answered(domain, to, Some(call));
     }
@@ -724,7 +721,7 @@ fn change_refusal(domain: &Domain, render: &FlightRender, key: CallKey, answer: 
 }
 
 pub(crate) fn answered(domain: &mut Domain, to: ReplyTo, answer: Option<SettledCall>) {
-    domain.work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer }), None));
+    domain.work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer })));
 }
 
 fn hold_answer(limits: &Limits, decision: &mut Decision, to: ReplyTo, call: SettledCall) {

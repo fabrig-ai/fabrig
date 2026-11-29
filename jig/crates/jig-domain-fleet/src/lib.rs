@@ -79,8 +79,8 @@ mod usage;
 pub use untooled::Untooled;
 
 pub use boundary::{
-    Answer, Assignment, AttemptState, AttemptView, Event, GrantName, HostKind, HostView, Kinds, Message, Placement,
-    PlacementConstraint, Refusal, Request, Turned, Undelivered, Withdrawal,
+    Answer, Assignment, AttemptState, AttemptView, Event, GrantName, HostKind, HostView, Kinds, Message, Outcome,
+    Placement, PlacementConstraint, Refusal, Request, Terminal, Turned, Undelivered, Withdrawal,
 };
 pub use call::{CallRefused, CallRoute, admit_call, answer_call, pending_call_name};
 pub use channel::{JobRefusal, JobShort, JobShortfall, job_short};

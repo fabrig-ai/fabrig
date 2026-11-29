@@ -15,7 +15,7 @@ pub(crate) use scenarios::reads::point;
 pub(crate) mod store;
 mod systems;
 
-use crate::worker::{self, Worker};
+use crate::worker::Worker;
 use jig_conformance::referee as r;
 use jig_conformance::{Application, Clock, Input, Output, core::peers};
 use jig_domain_accounts as accounts;
@@ -139,7 +139,6 @@ pub struct Peers {
     scenario: Option<scenarios::State>,
     role_widened: bool,
     pub results: Vec<u64>,
-    pub read_results: Vec<Token>,
     delivered_results: std::collections::BTreeSet<u64>,
     pending_results: Vec<(u64, u64, u64)>,
     pub assignments: Vec<(u64, u64)>,
@@ -253,7 +252,6 @@ impl Application for Ops {
             scenario: config.scenario.map(scenarios::State::new),
             role_widened: false,
             results: Vec::new(),
-            read_results: Vec::new(),
             delivered_results: std::collections::BTreeSet::new(),
             pending_results: Vec::new(),
             assignments: Vec::new(),
@@ -369,7 +367,6 @@ impl Application for Ops {
                 | root::Output::IncidentAssociationRefused { .. }
                 | root::Output::Application { .. }
                 | root::Output::ConnectorLoad(_)
-                | root::Output::ReadResult { .. }
                 | root::Output::CoreLoad(_)
                 | root::Output::Store(_)
                 | root::Output::Core(_)
@@ -657,10 +654,6 @@ impl Application for Ops {
             root::Output::Now(core::Now::NoteBusy { to, key }) => vec![Input::Event(peers.protocol.busy(to, key))],
             root::Output::Now(core::Now::SettledCallRefused { to, key, name: _, tool }) => {
                 vec![Input::Event(peers.protocol.refused(to, key, tool))]
-            }
-            root::Output::ReadResult { channel, payload, outcome } => {
-                peers.read_results.push(payload);
-                vec![Input::Event(worker::read_result(channel, payload, crate::protocol::result(&outcome)))]
             }
             root::Output::Now(core::Now::Account(accounts::Request::Component(request))) => {
                 peers::account(request, Duration::from_secs(7200))

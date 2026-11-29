@@ -303,7 +303,7 @@ fn busy() -> fleet::Event {
         run: Token::new(90),
         attempt: Token::new(92),
         answer: fleet::Answer::Busy,
-        payload: Token::new(93),
+        terminal: terminal_fixture(fleet::Outcome::End(tasks::End::Parked)),
     }
 }
 

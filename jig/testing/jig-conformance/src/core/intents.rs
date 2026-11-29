@@ -92,9 +92,6 @@ impl Intents {
         {
             return self.propose(*key);
         }
-        if let core::Event::AnswerPayload { run, attempt, end, .. } = event {
-            return self.terminal(run.raw(), attempt.raw(), end);
-        }
         Vec::new()
     }
 

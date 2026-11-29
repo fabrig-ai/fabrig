@@ -50,5 +50,5 @@ pub(super) fn take_up(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
 
 pub(super) fn answered(domain: &mut Domain, Asking { channel, run, attempt, number }: Asking, answer: AskAnswer) {
     let hosting = host::Hosting::Asked { channel: host::Channel(channel), run, attempt, number, answer };
-    domain.work.push(Work::Engine(In::Hosting(hosting), None));
+    domain.work.push(Work::Engine(In::Hosting(hosting)));
 }

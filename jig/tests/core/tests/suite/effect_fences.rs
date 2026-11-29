@@ -232,23 +232,8 @@ fn every_connector_must_acknowledge_closure_and_duplicates_cannot_replace_a_miss
             },
         }),
     );
-    let mut requests = core::step(
-        core.core_mut(),
-        &env,
-        core::Event::AnswerPayload {
-            read: None,
-            refused: Box::new([]),
-            run: Token::new(key.task),
-            attempt: Token::new(key.attempt),
-            payload: Token::new(9941),
-            cumulative: 0,
-            end: tasks::End::Parked,
-            saved: None,
-            invalid_saved: false,
-            unusable_history: false,
-            untooled: false,
-        },
-    );
+    place_answering_attempt(&mut core, &env, key);
+    let mut requests = deliver_answer(&mut core, &env, key, tasks::End::Parked);
     let mut closing = Vec::new();
     while let Some(request) = requests.pop() {
         if let core::Request::Ask {
@@ -296,24 +281,14 @@ fn a_conflicting_late_terminal_cannot_replace_an_already_committed_answer() {
     let key = world.call_key(1);
     world.park_for_message(0);
     let (mut core, env) = recovered(&world, 131, false);
-    let mut outputs = core::step(
-        core.core_mut(),
+    place_answering_attempt(&mut core, &env, key);
+    let mut outputs = deliver_answer(
+        &mut core,
         &env,
-        core::Event::AnswerPayload {
-            read: None,
-            refused: Box::new([]),
-            run: Token::new(key.task),
-            attempt: Token::new(key.attempt),
-            payload: Token::new(9920),
-            cumulative: 0,
-            end: tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: b"different late answer".as_slice().into() },
-                cancel_delegates: false,
-            },
-            saved: None,
-            invalid_saved: false,
-            unusable_history: false,
-            untooled: false,
+        key,
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { words: b"different late answer".as_slice().into() },
+            cancel_delegates: false,
         },
     );
     for _ in 0..outputs.len() {
@@ -328,21 +303,7 @@ fn a_conflicting_late_terminal_cannot_replace_an_already_committed_answer() {
         tasks::End::Parked
     );
     core.core_mut().remember_unpriced_terminal(Token::new(key.task), Token::new(key.attempt), tasks::End::Refused);
-    let mut requests = core::step(
-        core.core_mut(),
-        &env,
-        core::Event::RefusedPayload {
-            request: Token::new(9921),
-            problem: tasks::Problem {
-                task: Some(key.task),
-                why: tasks::Refusal::State,
-                blocked_by: None,
-                recipe: None,
-                capacity: None,
-            },
-            payload: Some(core::PayloadRefusal::Answer { task: key.task, attempt: key.attempt }),
-        },
-    );
+    let mut requests = deliver_answer(&mut core, &env, key, tasks::End::Failed(tasks::Class::Invalid));
     for _ in 0..requests.len() {
         assert!(!matches!(requests.pop().expect("request count"), core::Request::Write(_)));
     }
@@ -350,6 +311,79 @@ fn a_conflicting_late_terminal_cannot_replace_an_already_committed_answer() {
         core.core().proofs.get(&key.task).expect("retained proof").terminal.as_ref().expect("canonical terminal").end,
         tasks::End::Parked
     );
+}
+
+const ANSWERING: Token = Token::new(7);
+
+fn place_answering_attempt(engine: &mut core::engine::Engine, env: &Env<core::Limits>, key: core::CallKey) {
+    use jig_domain_fleet as fleet;
+    use jig_domain_link as link;
+    use skein_lib::Duration;
+    let run = Token::new(key.task);
+    let attempt = Token::new(key.attempt);
+    let env = env.with(env.limits.fleet);
+    for event in [
+        fleet::Event::Hello {
+            channel: ANSWERING,
+            worker: 0,
+            hello: link::Hello {
+                fresh: false,
+                reads_usage: false,
+                jobs: Box::new([]),
+                bounds: jig_test_profile::fixtures::bounds(),
+                slots: 1,
+                stop_bound: Duration::ZERO,
+                workstreams: Box::new([]),
+                hosting: Box::new([link::Hosting { run, attempt, phase: link::Phase::Active }]),
+            },
+        },
+        fleet::Event::Adopt {
+            reply_to: ReplyTo::new(run),
+            run,
+            attempt,
+            worker: Some(0),
+            kept: 0,
+            kept_part: 0,
+            kind: fleet::HostKind::Worker,
+            worked: false,
+            holds: Box::new([]),
+            grants: Box::new([]),
+        },
+    ] {
+        fleet::step(&mut engine.core_mut().fleet, &env, event, &mut Queue::uncapped());
+    }
+    assert!(engine.core().fleet.owns_attempt(ANSWERING, run, attempt));
+}
+
+fn deliver_answer(
+    engine: &mut core::engine::Engine,
+    env: &Env<core::Limits>,
+    key: core::CallKey,
+    end: tasks::End,
+) -> Queue<core::Request> {
+    use jig_domain_fleet as fleet;
+    core::step(
+        engine.core_mut(),
+        env,
+        core::Event::Fleet(fleet::Event::Answer {
+            channel: ANSWERING,
+            run: Token::new(key.task),
+            attempt: Token::new(key.attempt),
+            answer: fleet::Answer::Ended,
+            terminal: Box::new(fleet::Terminal {
+                outcome: fleet::Outcome::End(end),
+                cumulative: 0,
+                read: None,
+                refused: Box::new([]),
+                saved: None,
+                invalid_saved: false,
+                unusable_history: false,
+                untooled: false,
+                part: None,
+                bytes: 0,
+            }),
+        }),
+    )
 }
 
 fn late_busy_or_refused_descriptions_cannot_answer_a_cancelled_run() {

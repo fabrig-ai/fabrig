@@ -361,7 +361,7 @@ fn a_service_returning_to_its_baseline_cancels_deferred_drift() {
 }
 
 #[test]
-fn a_result_read_finishes_its_admitted_run_under_pressure() {
+fn a_decoded_answer_finishes_its_admitted_run_under_pressure() {
     let mut driver = pressured_chat();
     let returned = driver.returned;
     driver.send_agent(host::FromAgent::Finished {
@@ -372,18 +372,6 @@ fn a_result_read_finishes_its_admitted_run_under_pressure() {
         finish: host::Finish::Ended { outcome: b"result".as_slice().into() },
     });
     driver.send_agent(host::FromAgent::Gone { owner: driver.owner, detail: Box::new([]) });
-    let (channel, payload) = driver
-        .released
-        .iter()
-        .find_map(|output| {
-            if let root::Output::ReadResult { channel, payload, .. } = output {
-                Some((*channel, *payload))
-            } else {
-                None
-            }
-        })
-        .expect("the admitted run's fenced result needs reading");
-    driver.read_result(channel, payload, tasks::End::Parked);
     assert_eq!(driver.returned, returned);
     assert!(driver.notices.is_empty(), "the terminal acknowledgement waits for its commit");
     driver.settle();

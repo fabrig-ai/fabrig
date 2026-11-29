@@ -1,15 +1,10 @@
 //! Task acknowledgements, holdings, and keyed terminals
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
-use crate::host_work::HostWork;
 use crate::vocabulary::connector_ask;
 use crate::{
-    CallPart, Core, CoreRecord, Held, Key, Limits, Now, PersonTaskRoute, Record, Request, SentRoute, Write,
-    routing::{
-        children::append_people,
-        flight::{Flight, Internal},
-        run::calls::call_decision,
-    },
+    CallPart, Core, CoreRecord, Held, Key, Limits, PersonTaskRoute, Record, Request, SentRoute, Write,
+    routing::{children::append_people, flight::Flight, run::calls::call_decision},
 };
 use alloc::boxed::Box;
 use jig_domain_contract as contract;
@@ -145,10 +140,7 @@ pub(crate) fn acknowledged(
     out: &mut Queue<Request>,
 ) {
     let token = reply_to.into_token();
-    match core.land_task(token) {
-        Some(Flight::Internal(Internal::Acknowledge)) => {}
-        Some(_) | None => out.push(Request::Now(Box::new(Now::Host(HostWork::DropPayload { payload: token })))),
-    }
+    let _flight = core.land_task(token);
     if let Some(proof) = core.proofs.get_mut(&task) {
         if let Some(terminal) = &mut proof.terminal {
             if parked {

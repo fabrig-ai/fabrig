@@ -173,10 +173,6 @@ impl Driver {
         self.protocol.arrival(self.worker.call(self.env.now, report))
     }
 
-    pub fn read_result(&mut self, channel: core::engine::host::Channel, payload: Token, end: jig_domain_tasks::End) {
-        self.send(worker::read_result(channel, payload, end));
-    }
-
     /// Root continuations and host deliveries are both drained by the next iteration.
     #[must_use]
     pub fn callbacks_empty(&self) -> bool {
@@ -273,7 +269,6 @@ impl Driver {
                 | root::Output::Now(_)
                 | root::Output::Observability(_)
                 | root::Output::Infrastructure(_)
-                | root::Output::ReadResult { .. }
                 | root::Output::Read { .. }
                 | root::Output::ProjectMade { .. }
                 | root::Output::Stop) => self.released.push(other),

@@ -222,10 +222,37 @@ fn rendered(to: ReplyTo, answer: smith_domain_run::HostAnswer) -> engine::Event 
         answer: core::SettledAnswer::Host { error, body },
     })
 }
-/// Translate a declared task outcome into the component's result-read terminal.
+/// Read an answer as it arrives, including temper's view of its parts and review state.
 #[must_use]
-pub fn result(payload: Token, outcome: &[u8], change: Option<temper_engine_smith::ChangeResource>) -> engine::Event {
-    let end = match smith_protocol_translate::decode_declared(outcome, &smith_charter::CEILINGS) {
+pub fn answer(domain: &engine::Domain, up: host::LinkUp, parts: engine::Parts) -> engine::Link {
+    use core::engine::host::Answer;
+    #[expect(clippy::wildcard_enum_match_arm, reason = "other link records are not answers")]
+    let (run, attempt, answer) = match up {
+        host::LinkUp::Answer { run, attempt, answer } => (run, attempt, Answer::Run(Box::new(answer))),
+        host::LinkUp::JobAnswer { run, attempt, answer } => (run, attempt, Answer::Job(Box::new(answer))),
+        up => return engine::Link::Up { up, parts },
+    };
+    let mut link = domain.decode_answer(run, attempt, answer, parts);
+    if let engine::Link::Ended { ended, parts } = &mut link
+        && !ended.invalid
+        && let Answer::Run(answer) = &ended.answer
+        && let host::Ending::Ended { outcome, .. } = &answer.ending
+    {
+        let change = match domain.change_resource(run.raw(), attempt.raw(), parts) {
+            Some((connector, kind, resource)) => {
+                Some(temper_engine_smith::ChangeResource { connector, kind, resource })
+            }
+            None => None,
+        };
+        ended.end = Some(result(outcome, change));
+    }
+    link
+}
+
+/// Decode a finished run's declared outcome into its task end.
+#[must_use]
+pub fn result(outcome: &[u8], change: Option<temper_engine_smith::ChangeResource>) -> tasks::End {
+    match smith_protocol_translate::decode_declared(outcome, &smith_charter::CEILINGS) {
         Ok(outcome) => {
             let spent = run::Spend {
                 turns: 0,
@@ -242,8 +269,7 @@ pub fn result(payload: Token, outcome: &[u8], change: Option<temper_engine_smith
             }
         }
         Err(_) => tasks::End::Failed(tasks::Class::Invalid),
-    };
-    engine::Event::Worker(engine::WorkerInput::ResultRead { payload, end })
+    }
 }
 /// The hub carries a settled workspace delivery as host text.
 #[must_use]

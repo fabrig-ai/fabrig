@@ -209,8 +209,7 @@ fn worker_completes(worker: &WorkerInput) -> bool {
         | WorkerInput::Opened { .. }
         | WorkerInput::DecodedSettingsNote { .. }
         | WorkerInput::RenderedHostCall { .. }
-        | WorkerInput::ResultRead { .. }
-        | WorkerInput::Link { link: Link::Hello { .. } | Link::Lost | Link::Mismatch, .. } => true,
+        | WorkerInput::Link { link: Link::Hello { .. } | Link::Lost | Link::Mismatch | Link::Ended { .. }, .. } => true,
         WorkerInput::Link { link: Link::Up { up, .. }, .. } => !up.new_work(),
     }
 }

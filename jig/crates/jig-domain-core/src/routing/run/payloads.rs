@@ -1,38 +1,48 @@
 //! Turn and answer admission fences (domain/engine/executors-transcripts.md, 1, and domain/engine/executors.md, 4).
-use crate::host_work::HostWork;
-use crate::{Core, Event, Limits, Now, Request, TurnRecord, routing::Work};
+use crate::{Core, Event, Limits, Request, TurnRecord, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
 
-pub(crate) struct Answer {
-    pub payload: Token,
-    pub cumulative: u64,
-    pub end: tasks::End,
-    pub saved: Option<Box<[tasks::SavedResource]>>,
-    pub invalid_saved: bool,
-    pub unusable_history: bool,
-    pub untooled: bool,
-    pub read: Option<u64>,
-    pub refused: Box<[u64]>,
-}
-
+#[expect(clippy::too_many_lines, reason = "a fenced terminal routes its summary, saved state and end together")]
 /// An account terminal whose source is usable again takes a refusal pause (jig/docs/design/domain/tasks/lifecycle-holds.md, 1).
-pub(crate) fn route_answer_payload(
+pub(crate) fn route_answer(
     core: &mut Core,
-    limits: &tasks::Limits,
+    limits: &Limits,
     work: &mut Queue<Work>,
     run: Token,
     attempt: Token,
-    answer: Answer,
+    answer: jig_domain_fleet::Terminal,
+    worker: Option<u32>,
 ) -> Queue<Request> {
-    let Answer { payload, cumulative, end, saved, invalid_saved, unusable_history, untooled, read, refused } = answer;
-    let refused = refused.as_ref();
+    let mut out = Queue::uncapped();
     if !core.current_proof(run.raw(), attempt.raw()) {
-        let mut out = Queue::uncapped();
-        out.push(Request::Now(Box::new(Now::Host(HostWork::DropPayload { payload }))));
+        crate::routing::children::forget_answer_part(answer.part, &mut out);
         return out;
     }
+    if let Some((connector, part)) = answer.part {
+        out.push(crate::vocabulary::connector_ask(
+            connector.0,
+            jig_domain_contract::Ask::Resources(jig_domain_contract::resources::Ask::Left {
+                task: run.raw(),
+                attempt: attempt.raw(),
+                part,
+            }),
+        ));
+    }
+    let jig_domain_fleet::Terminal {
+        outcome,
+        cumulative,
+        saved,
+        invalid_saved,
+        unusable_history,
+        untooled,
+        read,
+        refused,
+        ..
+    } = answer;
+    let end = answer_end(outcome, worker, limits.fleet.restart_wait);
+    let refused = refused.as_ref();
     let (cumulative, end, saved) = match core.committed_terminal(run.raw(), attempt.raw()) {
         Some(terminal) => (terminal.cumulative, terminal.end, None),
         None => {
@@ -45,7 +55,7 @@ pub(crate) fn route_answer_payload(
             for number in refused {
                 invalid |= *number == 0 || Some(*number) > proof.offered;
             }
-            if invalid_saved || invalid || past_batch_bytes(limits, &end) {
+            if invalid_saved || invalid || past_batch_bytes(&limits.tasks, &end) {
                 (cumulative, tasks::End::Failed(tasks::Class::Invalid), None)
             } else {
                 if !refused.is_empty() {
@@ -112,16 +122,31 @@ pub(crate) fn route_answer_payload(
     let proof = core.proofs.get_mut(&run.raw()).expect("terminal proof pre-reserved");
     proof.terminal =
         Some(crate::TerminalRecord { task: run.raw(), attempt: attempt.raw(), cumulative, end: end.clone() });
+    let token = core.internal(crate::routing::flight::Internal::Answer { task: run.raw(), attempt: attempt.raw() });
     work.push(Work::Event(Event::Tasks(tasks::Event::Activation {
         reads_project: false,
-        reply_to: ReplyTo::new(payload),
+        reply_to: ReplyTo::new(token),
         task: run.raw(),
         attempt: attempt.raw(),
         cause: tasks::Cause::Priced { cumulative },
         end,
         saved,
     })));
-    Queue::uncapped()
+    out
+}
+
+fn answer_end(outcome: jig_domain_fleet::Outcome, worker: Option<u32>, window: skein_lib::Duration) -> tasks::End {
+    match outcome {
+        jig_domain_fleet::Outcome::End(end) => end,
+        jig_domain_fleet::Outcome::Stopped => match worker {
+            Some(position) => tasks::End::Suspended(tasks::Suspended {
+                worker: position.checked_add(1).expect("configured worker number fits"),
+                why: tasks::SuspendWhy::Stopped,
+                window,
+            }),
+            None => tasks::End::Recheck,
+        },
+    }
 }
 
 /// Fixed words and a u32 account number fit within `REASON_BYTES` (domain/tasks/lifecycle-holds.md, 1).

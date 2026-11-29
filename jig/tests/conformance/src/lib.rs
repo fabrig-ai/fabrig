@@ -554,7 +554,7 @@ impl Application for Testing {
                 }
 
                 root::Request::Deliver(delivery) => Output::Deliver(Delivery::Held(delivery)),
-                root::Request::ReadResult { .. } => panic!("scripted results are already typed"),
+
                 root::Request::Staged(ask) => Output::Deliver(Delivery::Staged(ask)),
                 root::Request::Now(now) => Output::Deliver(Delivery::Now(now)),
                 root::Request::Busy { event } => Output::Deliver(Delivery::Busy(event)),

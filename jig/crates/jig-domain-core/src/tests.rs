@@ -4178,16 +4178,71 @@ fn verdict_documents_preserve_machine_field_rules_and_values_whole() {
     assert_eq!(result_from_row(&core, &smaller, 1, &row, Wall::EPOCH), Err(Missing::TooLarge));
 }
 
+fn terminal_fixture(outcome: jig_domain_fleet::Outcome) -> Box<jig_domain_fleet::Terminal> {
+    Box::new(jig_domain_fleet::Terminal {
+        outcome,
+        cumulative: 0,
+        saved: None,
+        invalid_saved: false,
+        unusable_history: false,
+        untooled: false,
+        read: None,
+        refused: Box::new([]),
+        part: None,
+        bytes: 0,
+    })
+}
+
+/// The decoded terminal at the core route, for tests of that route without the fleet.
+struct FencedAnswer {
+    run: Token,
+    attempt: Token,
+    cumulative: u64,
+    end: tasks::End,
+    saved: Option<Box<[tasks::SavedResource]>>,
+    invalid_saved: bool,
+    unusable_history: bool,
+    untooled: bool,
+    read: Option<u64>,
+    refused: Box<[u64]>,
+}
+
+fn step_answer(core: &mut Core, env: &Env<Limits>, answer: FencedAnswer) -> Queue<Request> {
+    let FencedAnswer { run, attempt, cumulative, end, saved, invalid_saved, unusable_history, untooled, read, refused } =
+        answer;
+    core.start_input();
+    crate::routing::decide(
+        core,
+        env,
+        Work::Answer {
+            run,
+            attempt,
+            worker: None,
+            terminal: Box::new(jig_domain_fleet::Terminal {
+                outcome: jig_domain_fleet::Outcome::End(end),
+                cumulative,
+                read,
+                refused,
+                saved,
+                invalid_saved,
+                unusable_history,
+                untooled,
+                part: None,
+                bytes: 0,
+            }),
+        },
+    )
+}
+
 #[test]
-fn an_answer_payload_for_a_replaced_attempt_is_dropped() {
+fn a_fenced_answer_for_a_replaced_proof_decides_nothing() {
     let (mut core, limits) = watch_core();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    let event = Event::AnswerPayload {
+    let event = FencedAnswer {
         read: None,
         refused: Box::new([]),
         run: Token::new(1),
         attempt: Token::new(6),
-        payload: Token::new(91),
         cumulative: 0,
         end: tasks::End::Parked,
         saved: None,
@@ -4195,10 +4250,7 @@ fn an_answer_payload_for_a_replaced_attempt_is_dropped() {
         unusable_history: false,
         untooled: false,
     };
-    let mut out = step(&mut core, &env, event);
-    let Request::Now(answer) = out.pop().unwrap() else { panic!("payload drop") };
-    let Now::Host(host_work::HostWork::DropPayload { payload }) = *answer else { panic!("drop stale answer") };
-    assert_eq!(payload, Token::new(91));
+    assert!(step_answer(&mut core, &env, event).is_empty());
     assert!(core.current_proof(1, 7), "the replacement proof remains current");
 }
 

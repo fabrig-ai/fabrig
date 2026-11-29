@@ -629,7 +629,7 @@ impl World {
                             self.delivered(delivery)?;
                         }
                     }
-                    root::Request::ReadResult { .. } => panic!("scripted results are already typed"),
+
                     root::Request::Now(now) if self.manual => self.released.push(root::Request::Now(now)),
                     root::Request::Staged(ask) => {
                         let protocol = self.peers.as_mut().map_or(&mut self.protocol, |peer| &mut peer.protocol);

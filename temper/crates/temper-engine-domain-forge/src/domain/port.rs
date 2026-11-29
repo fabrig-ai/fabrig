@@ -79,6 +79,7 @@ fn resource(d: &mut Domain, env: &Env<Limits>, ask: resources::Ask, out: &mut Qu
                 super::hold(d, env, entry, task, name, from, out);
             }
         }
+        resources::Ask::Left { .. } | resources::Ask::Forget { .. } => {}
         resources::Ask::Lost { task, attempt, .. } => super::lost(d, env, task, attempt, out),
         resources::Ask::Holdings { .. }
         | resources::Ask::DelegateHoldings { .. }

@@ -244,6 +244,22 @@ impl Engine {
     }
 
     pub(crate) fn worker_arrival(&self, event: root::Event) -> root::Event {
+        let event = if let root::Event::Worker(root::WorkerInput::Link {
+            channel,
+            link:
+                root::Link::Up {
+                    up: up @ (jig_domain_host::LinkUp::Answer { .. } | jig_domain_host::LinkUp::JobAnswer { .. }),
+                    parts,
+                },
+        }) = event
+        {
+            return root::Event::Worker(root::WorkerInput::Link {
+                channel,
+                link: crate::tools::answer(&self.domain, up, parts),
+            });
+        } else {
+            event
+        };
         let root::Event::Worker(root::WorkerInput::Link {
             channel,
             link:

@@ -74,14 +74,20 @@ fn a_full_fleet_takes_other_records_and_answers_turns_and_parts_busy() {
             },
         },
     ] {
-        crate::try_step(
-            &mut domain,
-            &env,
-            Event::Worker(WorkerInput::Link { channel, link: Link::Up { up, parts: Parts::none() } }),
-        )
-        .expect("fleet turn room does not pace these records");
+        let link = if let host::LinkUp::Answer { run, attempt, answer } = up {
+            domain.decode_answer(
+                run,
+                attempt,
+                jig_domain_core::engine::host::Answer::Run(Box::new(answer)),
+                Parts::none(),
+            )
+        } else {
+            Link::Up { up, parts: Parts::none() }
+        };
+        crate::try_step(&mut domain, &env, Event::Worker(WorkerInput::Link { channel, link }))
+            .expect("fleet turn room does not pace these records");
     }
-    assert!(domain.answer_parts.is_empty(), "the engine drops the stale answer's receipt");
+    assert!(domain.answer_parts.is_empty(), "the engine forgets the stale answer's part");
     for input in [
         WorkerInput::DecodedSettingsNote {
             to: ReplyTo::new(Token::new(8)),

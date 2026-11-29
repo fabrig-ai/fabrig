@@ -744,11 +744,7 @@ pub fn resume(journal: &mut Journal, out: &mut Queue<Output>) {
             crate::Output::Forge { call, repository, op } => {
                 out.push(Output::Deliver(Delivery::ForgeCall { call, repository, op }));
             }
-            request @ (crate::Output::Worker(
-                crate::WorkerRequest::Settings(_)
-                | crate::WorkerRequest::Host(_)
-                | crate::WorkerRequest::ReadResult { .. },
-            )
+            request @ (crate::Output::Worker(crate::WorkerRequest::Settings(_) | crate::WorkerRequest::Host(_))
             | crate::Output::Party(
                 crate::PartyRequest::Catalogue { .. }
                 | crate::PartyRequest::SignInRefused { .. }

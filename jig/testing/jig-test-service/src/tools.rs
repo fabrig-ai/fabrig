@@ -45,13 +45,23 @@ impl Tools {
                 let decoded = self.decode(channel, (run, attempt), &name, &tool, &input);
                 host::In::Call(Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded }))
             }
+            LinkUp::Answer { run, attempt, answer } => {
+                let end = if let jig_domain_link::Ending::Ended { outcome, .. } = &answer.ending {
+                    Some(result(outcome))
+                } else {
+                    None
+                };
+                ended(run, attempt, host::Answer::Run(Box::new(answer)), end)
+            }
+            LinkUp::JobAnswer { run, attempt, answer } => {
+                ended(run, attempt, host::Answer::Job(Box::new(answer)), None)
+            }
             up @ (LinkUp::Guides { .. }
             | LinkUp::Paused { .. }
             | LinkUp::Draining
             | LinkUp::Usage { .. }
             | LinkUp::UsageRead { .. }
             | LinkUp::ListRead { .. }
-            | LinkUp::JobAnswer { .. }
             | LinkUp::Piece { .. }
             | LinkUp::Logins { .. }
             | LinkUp::SignedOut { .. }
@@ -60,8 +70,7 @@ impl Tools {
             | LinkUp::Limited { .. }
             | LinkUp::AccountRefused { .. }
             | LinkUp::Part { .. }
-            | LinkUp::Turn { .. }
-            | LinkUp::Answer { .. }) => host::In::Up(up),
+            | LinkUp::Turn { .. }) => host::In::Up(up),
         }
     }
     fn decode(
@@ -183,8 +192,20 @@ fn invalid(tool: &[u8], field: &'static [u8], why: kit::Why) -> host::Decoded {
     let rendered = kit::problem(tool, &kit::Problem { field, why });
     host::Decoded::Answered(core::SettledAnswer::Host { error: rendered.error, body: rendered.text })
 }
-pub(super) fn result(channel: Token, payload: Token, bytes: &[u8]) -> root::Event {
-    let end = match jig_protocol_charter::result(bytes) {
+fn ended(run: Token, attempt: Token, answer: host::Answer, end: Option<tasks::End>) -> host::In {
+    host::In::Ended(Box::new(host::Ended {
+        run,
+        attempt,
+        answer,
+        end,
+        saved: None,
+        invalid_saved: false,
+        invalid: false,
+        part: None,
+    }))
+}
+fn result(bytes: &[u8]) -> tasks::End {
+    match jig_protocol_charter::result(bytes) {
         Ok(jig_protocol_charter::RunResult::Report { words }) => {
             tasks::End::Finished { result: tasks::TaskResult::Report { words }, cancel_delegates: false }
         }
@@ -193,8 +214,7 @@ pub(super) fn result(channel: Token, payload: Token, bytes: &[u8]) -> root::Even
         }
         Ok(jig_protocol_charter::RunResult::Verdict { label, fields, words }) => verdict(label, fields, words),
         Err(_) => tasks::End::Failed(tasks::Class::Invalid),
-    };
-    root::Event::Link { channel, link: root::link::Event::Answer { payload, end, saved: None, invalid_saved: false } }
+    }
 }
 fn verdict(label: Box<[u8]>, fields: Box<[jig_protocol_charter::Field]>, words: Box<[u8]>) -> tasks::End {
     let Some(code) = number(&label) else {

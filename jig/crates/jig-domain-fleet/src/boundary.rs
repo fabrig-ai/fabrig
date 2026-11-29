@@ -339,7 +339,7 @@ pub enum Event {
         run: Token,
         attempt: Token,
         answer: Answer,
-        payload: Token,
+        terminal: Box<Terminal>,
     },
     /// From the current worker: an opaque saved part numbered from one.
     /// A duplicate before commitment is dropped unacknowledged.
@@ -606,7 +606,7 @@ pub enum Request {
         run: Token,
         attempt: Token,
         answer: Answer,
-        payload: Token,
+        terminal: Box<Terminal>,
         /// Answering channel's worker position; none for an engine host.
         worker: Option<u32>,
     },
@@ -658,12 +658,33 @@ pub enum Request {
         message: Message,
         undelivered: Undelivered,
     },
-    /// To the parent: forget `payload`, which goes no further: it was for an
-    /// attempt fenced off or gone, a duplicate, or a call the fleet had no
-    /// room for.
+    /// To the parent: the answer was dropped; forget its application part.
     Drop {
-        payload: Token,
+        part: Option<(jig_domain_contract::Connector, Token)>,
     },
+}
+
+/// The answer's values the fleet carries through the fence and holds for adoption.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct Terminal {
+    pub outcome: Outcome,
+    pub cumulative: u64,
+    pub read: Option<u64>,
+    pub refused: Box<[u64]>,
+    pub saved: Option<Box<[jig_domain_contract::resources::SavedResource]>>,
+    pub invalid_saved: bool,
+    pub unusable_history: bool,
+    pub untooled: bool,
+    pub part: Option<(jig_domain_contract::Connector, Token)>,
+    /// Owned bytes in the decoded value (not those held by the connector).
+    pub bytes: u64,
+}
+
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum Outcome {
+    End(jig_domain_contract::ops::End),
+    /// The default reading of shutdown needs the answering worker's position.
+    Stopped,
 }
 
 /// How a run's attempt was answered (jig/docs/design/domain/hosts/README.md, section 2, and jig/docs/design/domain/hosts/hub.md, section 2

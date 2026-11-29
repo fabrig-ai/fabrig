@@ -400,7 +400,6 @@ pub(super) fn drive(domain: &mut Domain, env: &Env<Limits>, rows: &mut Map<Key, 
                 | Output::Now(_)
                 | Output::Observability(_)
                 | Output::Infrastructure(_)
-                | Output::ReadResult { .. }
                 | Output::Read { .. }
                 | Output::Host { .. }
                 | Output::Stop) => panic!("an empty start only loads and commits: {other:?}"),

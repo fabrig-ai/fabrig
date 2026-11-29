@@ -54,6 +54,25 @@ const fn to(attempt: Token) -> ReplyTo {
     ReplyTo::new(attempt)
 }
 
+fn terminal(raw: u64) -> Box<crate::Terminal> {
+    Box::new(crate::Terminal {
+        outcome: crate::Outcome::End(jig_domain_contract::ops::End::Parked),
+        cumulative: raw,
+        read: None,
+        refused: Box::new([]),
+        saved: None,
+        invalid_saved: false,
+        unusable_history: false,
+        untooled: false,
+        part: Some(test_part(raw)),
+        bytes: 0,
+    })
+}
+
+const fn test_part(raw: u64) -> (jig_domain_contract::Connector, Token) {
+    (jig_domain_contract::Connector(1), payload(raw))
+}
+
 /// A payload of the parent's.
 const fn payload(raw: u64) -> Token {
     Token::new(raw.checked_add(1000).unwrap())
@@ -241,7 +260,7 @@ impl Harness {
     }
 
     fn answer(&mut self, channel: Token, run: Token, attempt: Token, answer: Answer, raw: u64) -> Box<[Request]> {
-        self.step(Event::Answer { channel, run, attempt, answer, payload: payload(raw) })
+        self.step(Event::Answer { channel, run, attempt, answer, terminal: terminal(raw) })
     }
 
     /// The parent's answer to an `Answered`: durable, or not wanted.
@@ -273,7 +292,7 @@ fn answered(channel: Token, attempt: Token, run: Token, answer: Answer, raw: u64
         run,
         attempt,
         answer,
-        payload: payload(raw),
+        terminal: terminal(raw),
         worker: Some(u32::try_from(channel.raw()).unwrap().checked_rem(LIMITS.configured_workers).unwrap()),
     }
 }
@@ -366,7 +385,7 @@ fn listed(run: Token, attempt: Token) -> Request {
 }
 
 fn drop(raw: u64) -> Request {
-    Request::Drop { payload: payload(raw) }
+    Request::Drop { part: Some(test_part(raw)) }
 }
 
 // Placement.
@@ -1757,7 +1776,7 @@ fn an_untranslated_task_avoids_only_its_channel_until_loss_for_runs_and_jobs() {
                 run: R1,
                 attempt: A1,
                 answer: Answer::Untranslated,
-                payload: payload(1),
+                terminal: terminal(1),
                 worker: Some(1),
             }]
         );

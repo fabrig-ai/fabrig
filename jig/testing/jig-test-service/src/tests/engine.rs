@@ -557,19 +557,41 @@ fn the_workers_listener_opens_before_the_restart() {
 #[test]
 fn a_result_that_does_not_decode_fails_its_attempt_as_invalid() {
     for bytes in [b"".as_slice(), b"broken", &[0, 2]] {
-        let channel = skein_lib::Token::new(8);
-        let event = crate::tools::result(channel, skein_lib::Token::new(7), bytes);
-        let jig_test_domain::Event::Link {
-            channel: to,
-            link: jig_test_domain::link::Event::Answer { payload, end, .. },
-        } = event
-        else {
-            panic!("result read");
-        };
-        assert_eq!(to, channel);
-        assert_eq!(payload, skein_lib::Token::new(7));
-        assert_eq!(end, jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid));
+        let ended = wire_answer(bytes, None);
+        assert_eq!(ended.end, Some(jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid)));
     }
+}
+
+#[test]
+fn a_worker_cannot_claim_the_scripted_result_marker() {
+    let ended = wire_answer(b"not a declared result", Some(skein_lib::Token::new(u64::MAX)));
+    assert_eq!(ended.end, Some(jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid)));
+}
+
+fn wire_answer(bytes: &[u8], left: Option<skein_lib::Token>) -> Box<jig_domain_core::engine::host::Ended> {
+    use jig_domain_core::engine::host::In;
+    use jig_domain_host as host;
+    use skein_lib::Token;
+    let config = fixtures::config();
+    let mut tools = tools(&config);
+    let In::Ended(ended) = tools.arrival(
+        Token::new(8),
+        host::LinkUp::Answer {
+            run: Token::new(7),
+            attempt: Token::new(9),
+            answer: host::RunAnswer {
+                read: None,
+                refused: Box::new([]),
+                turns: 0,
+                spent: 0,
+                ending: host::Ending::Ended { outcome: bytes.into(), work: host::Work { left, saved: None } },
+            },
+        },
+    ) else {
+        panic!("answer decoded at arrival")
+    };
+    assert_eq!((ended.run, ended.attempt), (Token::new(7), Token::new(9)));
+    ended
 }
 #[test]
 fn a_provider_registration_without_runtime_is_refused() {

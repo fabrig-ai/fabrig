@@ -296,7 +296,6 @@ impl Application for OpsApplication {
             | root::Output::Application { .. }
             | root::Output::Commit { .. }
             | root::Output::ConnectorLoad(_)
-            | root::Output::ReadResult { .. }
             | root::Output::CoreLoad(_)
             | root::Output::Store(_)
             | root::Output::Core(_)
@@ -395,7 +394,6 @@ impl Application for OpsApplication {
             | root::Output::IncidentAssociationRefused { .. }
             | root::Output::Commit { .. }
             | root::Output::ConnectorLoad(_)
-            | root::Output::ReadResult { .. }
             | root::Output::CoreLoad(_)
             | root::Output::Store(_)
             | root::Output::Observability(_)

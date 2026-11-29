@@ -5,10 +5,7 @@
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
-use jig_domain_core::engine::{
-    self, In, Out, Peer, application,
-    host::{Down, Hosting},
-};
+use jig_domain_core::engine::{self, In, Out, Peer, application, host::Hosting};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
@@ -35,10 +32,6 @@ pub(super) fn step_engine(
     input: In,
     work: &mut Queue<Work>,
 ) {
-    if let Some(channel) = crate::link::forged_ending(&input) {
-        hold(decision, Delivery::Host { channel, down: Down::Refuse { hello: None } });
-        return;
-    }
     // The connector keeps its document under the construction token, not the party's watcher.
     let document = if let In::Connector(number, jig::Up::Parts(jig::parts::Up::Made { watcher, .. })) = &input
         && let Some(document) = crate::numbered(domain, number.0).take_document(*watcher)
@@ -90,9 +83,6 @@ fn route_engine_outputs(
                 application::Out::Numbered { commits } => domain.decision_numbering = Some(commits),
                 application::Out::Refused { phase, failure } => domain.start_failure = Some((phase, failure)),
             },
-            Out::Now(Peer::Host(channel, Down::Answer { payload, ending, end, .. })) => {
-                crate::link::answer(domain, channel, payload, ending, end, work);
-            }
             Out::Now(Peer::Host(channel, down)) => {
                 domain.journal.now(crate::link::delivery(channel, down, false)).expect("uncapped host delivery door");
             }

@@ -286,6 +286,8 @@ fn resources(
             return;
         }
         resources::Ask::Hold { .. }
+        | resources::Ask::Left { .. }
+        | resources::Ask::Forget { .. }
         | resources::Ask::Lost { .. }
         | resources::Ask::RepairRefused { .. }
         | resources::Ask::DelegateRefused { .. } => return,

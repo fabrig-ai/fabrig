@@ -4,7 +4,7 @@ use crate::{
     CoreRecord, Event, Held, Limits, Now, Record, Request, SettledAnswer, SettledCall,
     engine::{
         self, Engine, In, Out, Peer, Resume,
-        host::{self, Assembled, Channel, Down, Ending, Hosting, Job},
+        host::{self, Assembled, Channel, Down, Hosting, Job},
     },
     tests::{
         self,
@@ -187,11 +187,7 @@ fn a_busy_job_is_offered_on_another_channel_with_its_workspace() {
         &mut engine,
         &env,
         first,
-        host::In::Up(link::LinkUp::JobAnswer {
-            run: RUN,
-            attempt: Token::new(job.attempt),
-            answer: link::JobEnding::Refused(link::JobRefusal::Busy),
-        }),
+        job_answer(Token::new(job.attempt), link::JobEnding::Refused(link::JobRefusal::Busy)),
     );
     let retry = place(&mut engine, &env);
     let second = check_job(&out, &retry, &job);
@@ -432,94 +428,126 @@ fn read_task_and_stop_refusals_return_busy_without_retaining_turns() {
     }
 }
 
-fn ending(attempt: Token, ending: link::Ending) -> host::In {
-    host::In::Up(link::LinkUp::Answer {
+fn run_answer(attempt: Token, ending: link::Ending, spent: u64, end: Option<tasks::End>) -> host::Ended {
+    host::Ended {
         run: RUN,
         attempt,
-        answer: link::RunAnswer { read: None, refused: Box::new([]), turns: 0, spent: 0, ending },
-    })
+        answer: host::Answer::Run(Box::new(link::RunAnswer {
+            read: None,
+            refused: Box::new([]),
+            turns: 0,
+            spent,
+            ending,
+        })),
+        end,
+        saved: None,
+        invalid_saved: false,
+        invalid: false,
+        part: None,
+    }
+}
+
+fn job_answer(attempt: Token, ending: link::JobEnding) -> host::In {
+    host::In::Ended(Box::new(host::Ended {
+        run: RUN,
+        attempt,
+        answer: host::Answer::Job(Box::new(ending)),
+        end: None,
+        saved: None,
+        invalid_saved: false,
+        invalid: false,
+        part: None,
+    }))
+}
+
+fn work() -> link::Work {
+    link::Work { left: None, saved: None }
+}
+
+fn finished(attempt: Token, spent: u64, result: tasks::TaskResult) -> host::Ended {
+    run_answer(
+        attempt,
+        link::Ending::Ended { outcome: b"wire outcome".as_slice().into(), work: work() },
+        spent,
+        Some(tasks::End::Finished { result, cancel_delegates: false }),
+    )
+}
+
+fn recorded(engine: &Engine) -> &crate::TerminalRecord {
+    engine.core().proofs.get(&RUN.raw()).expect("claimed attempt").terminal.as_ref().expect("recorded terminal")
+}
+
+fn ended_task(out: &Queue<Out>) -> &tasks::TaskRecord {
+    for output in out {
+        if let Out::Write(crate::Write::Save(Record::Tasks(tasks::Stored::Ended(row)))) = output
+            && row.number == RUN.raw()
+        {
+            return row;
+        }
+    }
+    panic!("the task's durable end: {out:?}");
 }
 
 #[test]
-fn a_parked_host_gets_an_ack_only_after_its_reading_returns() {
+fn a_finished_run_uses_its_decoded_result_and_acknowledges_after_commit() {
     let (mut engine, env, attempt) = assigned();
-    let out = host(
-        &mut engine,
-        &env,
-        FIRST,
-        ending(attempt, link::Ending::Parked { work: link::Work { left: None, saved: None } }),
-    );
-    let mut payload = None;
-    for output in &out {
-        if let Out::Now(Peer::Host(
-            FIRST,
-            Down::Answer {
-                payload: token,
-                run: RUN,
-                attempt: actual,
-                end: Some(tasks::End::Parked),
-                receipt: None,
-                ..
-            },
-        )) = output
-        {
-            assert_eq!(*actual, attempt);
-            payload = Some(*token);
+    let result = tasks::TaskResult::Report { words: b"decoded result".as_slice().into() };
+    let before = engine.core().tasks.task(RUN.raw()).unwrap().numbers.spent;
+    let out = host(&mut engine, &env, FIRST, host::In::Ended(Box::new(finished(attempt, 3, result.clone()))));
+    let task = ended_task(&out);
+    assert_eq!(task.numbers.spent, before + 3);
+    assert_eq!(task.phase, tasks::Phase::Ended(tasks::Ending::Done(result)));
+    let mut journal = Journal::uncapped(32, 0);
+    let mut decision = journal.decide();
+    for output in out.into_boxed() {
+        #[expect(clippy::wildcard_enum_match_arm, reason = "the journal fixture needs only writes and host outcomes")]
+        match output {
+            Out::Write(write) => decision.push_write(write),
+            Out::Held(Peer::Resume(resume)) => decision.push_held(resume),
+            Out::Now(Peer::Host(..)) | Out::Held(Peer::Host(..)) => panic!("no host reply before commit"),
+            _ => {}
         }
     }
-    let payload = payload.expect("the engine reads the parked ending");
-    let wrong = host(&mut engine, &env, SECOND, parked(payload));
-    assert!(wrong.is_empty(), "another channel cannot read the handed-out answer");
-    let out = host(&mut engine, &env, FIRST, parked(payload));
-    let mut ended = false;
-    for output in &out {
-        if let Out::Write(crate::Write::Save(Record::Core(CoreRecord::RunProof(proof)))) = output
-            && proof.terminal.is_some()
-        {
-            ended = true;
-        }
-    }
-    assert!(ended, "a durable terminal follows the reading: {out:?}");
-    let ack = step(&mut engine, &env, In::Resume(resume_from(&out)));
+    journal.accept(decision);
+    let mut released = Queue::uncapped();
+    journal.release(&mut released);
+    assert!(released.is_empty());
+    let commit = journal.commit().expect("terminal commits");
+    journal.committed(commit.number);
+    journal.release(&mut released);
+    let ack = step(&mut engine, &env, In::Resume(released.pop().expect("durable terminal resumes")));
     for output in &ack {
-        if let Out::Held(Peer::Host(FIRST, Down::Link(link::LinkDown::Acknowledge { run: RUN, attempt: actual }))) =
+        if let Out::Held(Peer::Host(FIRST, Down::Link(link::LinkDown::Acknowledge { run: RUN, attempt: found }))) =
             output
         {
-            assert_eq!(*actual, attempt);
+            assert_eq!(*found, attempt);
             return;
         }
     }
     panic!("held terminal acknowledgement: {ack:?}");
 }
 
-fn parked(payload: Token) -> host::In {
-    host::In::Answer { payload, end: tasks::End::Parked, saved: None, invalid_saved: false }
-}
-
 #[test]
-fn a_finished_run_hands_out_the_opaque_outcome() {
-    let (mut engine, env, attempt) = assigned();
-    let out = host(
-        &mut engine,
-        &env,
-        FIRST,
-        ending(
-            attempt,
-            link::Ending::Ended { outcome: b"result".as_slice().into(), work: link::Work { left: None, saved: None } },
-        ),
-    );
-    for output in &out {
-        if let Out::Now(Peer::Host(
-            FIRST,
-            Down::Answer { run: RUN, attempt: actual, ending: Ending::Run(ending), end: None, .. },
-        )) = output
-            && let link::Ending::Ended { outcome, .. } = ending.as_ref()
-        {
-            assert_eq!((*actual, outcome.as_ref()), (attempt, b"result".as_slice()));
-            return;
+fn a_failed_run_uses_the_default_end_unless_the_application_read_it() {
+    let failure = tasks::End::Finished {
+        result: tasks::TaskResult::Failure { reason: b"application failure".as_slice().into() },
+        cancel_delegates: false,
+    };
+    for (read, expected) in [(None, tasks::End::Failed(tasks::Class::Run)), (Some(failure.clone()), failure)] {
+        let (mut engine, env, attempt) = assigned();
+        let ending = link::Ending::Failed {
+            failure: link::Failure::Run(link::RunFailure::Model),
+            detail: Box::new([]),
+            work: work(),
+            model: None,
+        };
+        let out = host(&mut engine, &env, FIRST, host::In::Ended(Box::new(run_answer(attempt, ending, 0, read))));
+        if let tasks::End::Finished { result: tasks::TaskResult::Failure { reason }, .. } = expected {
+            assert_eq!(ended_task(&out).phase, tasks::Phase::Ended(tasks::Ending::Failed { reason }));
+        } else {
+            assert_eq!(recorded(&engine).end, expected);
         }
     }
-    panic!("only the protocol reads a finished run: {out:?}");
 }
 
 const CONNECTOR: jig_domain_contract::Connector = jig_domain_contract::Connector(8);
@@ -921,127 +949,79 @@ fn a_turn_over_fleet_room_is_busy_and_not_retained() {
     assert_eq!(engine.core().transcript_bytes(), before, "no body was kept");
 }
 
-fn receipted(attempt: Token, id: u64, invalid: bool) -> host::In {
-    let host::In::Up(up) = ending(
-        attempt,
-        link::Ending::Ended { outcome: b"result".as_slice().into(), work: link::Work { left: None, saved: None } },
-    ) else {
-        unreachable!("wire answer")
-    };
-    host::In::Receipted { up, receipt: Token::new(id), invalid }
+fn with_part(attempt: Token, part: u64) -> host::Ended {
+    let mut ended = run_answer(attempt, link::Ending::Parked { work: work() }, 0, None);
+    ended.part = Some((CONNECTOR, Token::new(part)));
+    ended
 }
 
-fn receipts(out: &[Out]) -> Box<[(&'static str, Token)]> {
-    let mut found = Queue::uncapped();
+fn parts(out: &Queue<Out>) -> Box<[jig_domain_contract::resources::Ask]> {
+    use jig_domain_contract::{Ask, resources};
+    let mut parts = Queue::uncapped();
     for output in out {
-        if let Out::Now(Peer::Host(FIRST, Down::Answer { receipt: Some(id), .. })) = output {
-            found.push(("answered", *id));
-        }
-        if let Out::Now(Peer::Host(FIRST, Down::Dropped { receipt })) = output {
-            found.push(("dropped", *receipt));
+        if let Out::Ask(
+            CONNECTOR,
+            Ask::Resources(ask @ (resources::Ask::Left { .. } | resources::Ask::Forget { .. })),
+        ) = output
+        {
+            parts.push(ask.clone());
         }
     }
-    found.into_boxed()
+    parts.into_boxed()
 }
 
-fn assert_no_answer(out: &[Out]) {
-    for output in out {
-        if let Out::Now(Peer::Host(_, Down::Answer { .. })) = output {
-            panic!("discarded answer was handed out: {output:?}");
-        }
+#[test]
+fn a_live_answers_part_is_left_and_duplicate_or_stale_parts_are_forgotten() {
+    use jig_domain_contract::resources::Ask;
+    let (mut engine, env, attempt) = assigned();
+    let out = host(&mut engine, &env, FIRST, host::In::Ended(Box::new(with_part(attempt, 1))));
+    assert_eq!(*parts(&out), [Ask::Left { task: RUN.raw(), attempt: attempt.raw(), part: Token::new(1) }]);
+    for (attempt, part) in [(attempt, 2), (Token::new(99), 3)] {
+        let out = host(&mut engine, &env, FIRST, host::In::Ended(Box::new(with_part(attempt, part))));
+        assert_eq!(*parts(&out), [Ask::Forget { part: Token::new(part) }]);
     }
 }
 
 #[test]
-fn the_fenced_answer_returns_its_receipt_and_not_the_duplicates_or_stale_ones() {
-    let (mut engine, env, assignment) = stray();
-    let attempt = Token::new(assignment.attempt);
-    let pending = host(&mut engine, &env, FIRST, receipted(attempt, 1, false));
-    assert!(receipts(&pending.into_boxed()).is_empty(), "a stray answer waits for adoption");
-    for (attempt, id) in [(attempt, 2), (Token::new(99), 3)] {
-        let out = host(&mut engine, &env, FIRST, receipted(attempt, id, false)).into_boxed();
-        assert_eq!(receipts(&out).as_ref(), &[("dropped", Token::new(id))]);
-        assert_no_answer(&out);
-    }
-    let adopted = adopt(&mut engine, &env, assignment);
-    assert_eq!(receipts(&adopted.into_boxed()).as_ref(), &[("answered", Token::new(1))]);
-    assert!(receipts(&place(&mut engine, &env).into_boxed()).is_empty(), "a fenced receipt leaves only once");
-}
-
-fn problem() -> tasks::Problem {
-    tasks::Problem { task: None, why: tasks::Refusal::Attempt, blocked_by: None, recipe: None, capacity: None }
-}
-
-fn refuse(engine: &mut Engine, env: &Env<Limits>, request: Token, problem: tasks::Problem) -> Box<[Out]> {
-    let mut requests = Queue::uncapped();
-    requests.push(Request::Now(Box::new(Now::Host(crate::host_work::HostWork::RefusedPayload { request, problem }))));
-    let mut out = Queue::uncapped();
-    engine::append(engine, env, requests, &mut out);
-    out.into_boxed()
-}
-
-#[test]
-fn an_unfenced_answer_returns_its_receipt_once_on_refusal_or_link_loss() {
-    for loss in [false, true] {
+fn a_stray_answers_part_waits_for_adoption_even_after_link_loss() {
+    use jig_domain_contract::resources::Ask;
+    for lost in [false, true] {
         let (mut engine, env, assignment) = stray();
         let attempt = Token::new(assignment.attempt);
-        let out = host(&mut engine, &env, FIRST, receipted(attempt, 9, false));
-        assert!(out.is_empty(), "the answer waits for adoption");
-        // The first answer is the first retained payload in the host namespace.
-        let payload = Token::tagged(15, 1).unwrap();
-        let out = if loss {
-            host(&mut engine, &env, FIRST, host::In::Lost).into_boxed()
-        } else {
-            refuse(&mut engine, &env, payload, problem())
-        };
-        assert_eq!(receipts(&out).as_ref(), &[("dropped", Token::new(9))]);
-        assert_no_answer(&out);
-        let after = host(&mut engine, &env, FIRST, host::In::Lost);
-        assert!(receipts(&after.into_boxed()).is_empty(), "a second disposal cannot return the receipt again");
+        let result = tasks::TaskResult::Report { words: b"kept outcome".as_slice().into() };
+        let mut ended = finished(attempt, 1, result.clone());
+        ended.part = Some((CONNECTOR, Token::new(9)));
+        let baseline = engine.core().fleet.transcript_bytes();
+        let out = host(&mut engine, &env, FIRST, host::In::Ended(Box::new(ended)));
+        assert!(parts(&out).is_empty());
+        assert_eq!(engine.core().fleet.transcript_bytes(), baseline + 12);
+        if lost {
+            assert!(parts(&host(&mut engine, &env, FIRST, host::In::Lost)).is_empty());
+        }
+        let out = adopt(&mut engine, &env, assignment);
+        assert_eq!(*parts(&out), [Ask::Left { task: RUN.raw(), attempt: attempt.raw(), part: Token::new(9) }]);
+        assert_eq!(ended_task(&out).phase, tasks::Phase::Ended(tasks::Ending::Done(result)));
+        assert_eq!(engine.core().fleet.transcript_bytes(), baseline);
+        assert!(parts(&place(&mut engine, &env)).is_empty());
     }
 }
 
 #[test]
 fn invalid_answer_parts_change_the_fleets_reading_not_the_wire_ending() {
     let (mut engine, env, attempt) = assigned();
-    for _ in 0..env.limits.fleet.facts {
-        let _pending = engine.core_mut().fleet.pop_fact();
-    }
-    let out = host(&mut engine, &env, FIRST, receipted(attempt, 1, true)).into_boxed();
-    assert_eq!(receipts(&out).as_ref(), &[("answered", Token::new(1))]);
-    let mut opaque = false;
-    for output in &out {
-        if let Out::Now(Peer::Host(FIRST, Down::Answer { ending: Ending::Run(ending), end: None, .. })) = output
-            && let link::Ending::Ended { .. } = ending.as_ref()
-        {
-            opaque = true;
-        }
-    }
-    assert!(opaque, "the original wire terminal is handed out");
+    while engine.core_mut().fleet.pop_fact().is_some() {}
+    let mut ended = finished(attempt, 1, tasks::TaskResult::Report { words: b"result".as_slice().into() });
+    ended.invalid = true;
+    drop(host(&mut engine, &env, FIRST, host::In::Ended(Box::new(ended))));
+    assert_eq!(recorded(&engine).end, tasks::End::Failed(tasks::Class::Invalid));
     let mut failed = false;
-    for _ in 0..env.limits.fleet.facts {
-        let Some(fact) = engine.core_mut().fleet.pop_fact() else { break };
+    while let Some(fact) = engine.core_mut().fleet.pop_fact() {
         if let fleet::Fact::Answered { answer } = fact {
             assert_eq!(answer, fleet::Answer::Failed { turned: None });
             failed = true;
         }
     }
     assert!(failed, "fleet classified the fenced terminal");
-}
-
-#[test]
-fn a_receipted_non_answer_steps_and_immediately_returns_its_receipt() {
-    let (mut engine, env) = fresh(Box::new([]));
-    hello(&mut engine, &env, FIRST, 0, Box::new([]));
-    let out = host(
-        &mut engine,
-        &env,
-        FIRST,
-        host::In::Receipted { up: link::LinkUp::Draining, receipt: Token::new(1), invalid: true },
-    )
-    .into_boxed();
-    assert_eq!(receipts(&out).as_ref(), &[("dropped", Token::new(1))]);
-    assert!(first_view(&engine).unwrap().draining, "the link record still drains its host");
 }
 
 fn ask(attempt: Token, decoded: host::Asked) -> host::In {

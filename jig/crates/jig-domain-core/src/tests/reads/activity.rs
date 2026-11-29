@@ -29,6 +29,10 @@ fn activity_decision(core: &mut Core, env: &Env<Limits>, event: Event) -> Vec<Re
     records(step(core, env, event))
 }
 
+fn activity_answer(core: &mut Core, env: &Env<Limits>, answer: FencedAnswer) -> Vec<Record> {
+    records(step_answer(core, env, answer))
+}
+
 fn activity_turn(core: &mut Core, env: &Env<Limits>, turn: jig_domain_link::Turn) -> Vec<Record> {
     let (out, _) = crate::routing::run::payloads::route_turn(core, env, Token::new(1), Token::new(7), turn);
     records(out)
@@ -148,15 +152,14 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
         &env,
         Event::Tasks(tasks::Event::DelegateResult { task: 1, word: result.clone(), wake: true }),
     ));
-    records.extend(activity_decision(
+    records.extend(activity_answer(
         &mut core,
         &env,
-        Event::AnswerPayload {
+        FencedAnswer {
             read: None,
             refused: Box::new([]),
             run: Token::new(1),
             attempt: Token::new(7),
-            payload: Token::new(13),
             cumulative: 6,
             end: tasks::End::Parked,
             saved: None,
@@ -198,15 +201,14 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
     };
     assert_eq!(document.activity, first + 6);
     let before = document.activity;
-    let repeated = activity_decision(
+    let repeated = activity_answer(
         &mut core,
         &env,
-        Event::AnswerPayload {
+        FencedAnswer {
             read: None,
             refused: Box::new([]),
             run: Token::new(1),
             attempt: Token::new(7),
-            payload: Token::new(13),
             cumulative: 6,
             end: tasks::End::Parked,
             saved: None,
@@ -360,15 +362,14 @@ fn answer_refusal_core() -> (Core, Env<Limits>) {
 #[test]
 fn an_answers_refusals_are_committed_with_its_terminal() {
     let (mut core, env) = answer_refusal_core();
-    let records = activity_decision(
+    let records = activity_answer(
         &mut core,
         &env,
-        Event::AnswerPayload {
+        FencedAnswer {
             read: Some(2),
             refused: Box::new([3]),
             run: Token::new(1),
             attempt: Token::new(7),
-            payload: Token::new(13),
             cumulative: 1,
             end: tasks::End::Parked,
             saved: None,

@@ -30,9 +30,8 @@ use crate::{
         effect::note::route_notes,
         party::people::{route_people, sign_in},
         run::{
-            calls::{named_action, route_named_answer, route_refused_payload},
+            calls::{named_action, route_named_answer},
             delegation::{delegate, route_period, route_start_recurring},
-            payloads::route_answer_payload,
             preparation::{plan_brief, route_activate, route_preparation_failed, start_brief, workspace_ready},
         },
         task::{route_connector_repair, route_person_task, route_tasks, tag_task_outputs},
@@ -417,7 +416,7 @@ pub(crate) fn step_connector(
     decide(core, env, Work::Connector(connector, up))
 }
 
-fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Request> {
+pub(crate) fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Request> {
     let oldest = core.current.oldest;
     core.run_now = env.now;
     core.run_wall = env.wall;
@@ -563,6 +562,9 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
             if core.stopping || core.settling =>
         {
             stopping::empty()
+        }
+        Work::Answer { run, attempt, worker, terminal } => {
+            run::payloads::route_answer(core, &env.limits, work, run, attempt, *terminal, worker)
         }
         Work::Event(event) => step_one(core, env, event, work),
         Work::Activate(context) => route_activate(core, env, work, context),
@@ -738,39 +740,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             let mut out = route_fleet(core, env, work, event);
             crate::admission::deletion::advance(core, env, &mut out);
             out
-        }
-        Event::AnswerPayload {
-            run,
-            attempt,
-            payload,
-            cumulative,
-            end,
-            saved,
-            invalid_saved,
-            unusable_history,
-            untooled,
-            read,
-            refused,
-        } => route_answer_payload(
-            core,
-            &env.limits.tasks,
-            work,
-            run,
-            attempt,
-            run::payloads::Answer {
-                payload,
-                cumulative,
-                end,
-                saved,
-                invalid_saved,
-                unusable_history,
-                untooled,
-                read,
-                refused,
-            },
-        ),
-        Event::RefusedPayload { request, problem, payload } => {
-            route_refused_payload(core, work, request, problem, payload)
         }
         Event::NamedAnswer { to, key, part } => route_named_answer(core, to, key, part),
         Event::NamedAction { to, key, action } => named_action(core, env, work, to, key, action),

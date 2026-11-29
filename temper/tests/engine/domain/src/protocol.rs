@@ -295,7 +295,7 @@ impl Protocol {
     }
 
     #[must_use]
-    pub fn arrival(&self, event: engine::Event, limits: &engine::Limits) -> engine::Event {
+    pub fn arrival(&mut self, event: engine::Event, domain: &engine::Domain, limits: &engine::Limits) -> engine::Event {
         if let engine::Event::Worker(engine::WorkerInput::Link {
             channel,
             link: engine::Link::Up { up: host::LinkUp::Ask { run, attempt, number, bytes }, .. },
@@ -308,6 +308,31 @@ impl Protocol {
                 &temper_protocol_worker_wire::v1::CEILINGS,
             ));
         }
+        let event = if let engine::Event::Worker(engine::WorkerInput::Link {
+            channel,
+            link: engine::Link::Up { up: up @ (host::LinkUp::Answer { .. } | host::LinkUp::JobAnswer { .. }), parts },
+        }) = event
+        {
+            use core::engine::host::Answer;
+            let link = match up {
+                host::LinkUp::Answer { run, attempt, answer } if matches!(&answer.ending, host::Ending::Ended { outcome, .. } if self.ends.contains_key(outcome)) =>
+                {
+                    let host::Ending::Ended { outcome, .. } = &answer.ending else { unreachable!() };
+                    let end = self.ends.remove(outcome).expect("the world wrote this outcome");
+                    let mut link = domain.decode_answer(run, attempt, Answer::Run(Box::new(answer)), parts);
+                    if let engine::Link::Ended { ended, .. } = &mut link
+                        && !ended.invalid
+                    {
+                        ended.end = Some(end);
+                    }
+                    link
+                }
+                other => temper_engine_service_vocabulary::tools::answer(domain, other, parts),
+            };
+            return engine::Event::Worker(engine::WorkerInput::Link { channel, link });
+        } else {
+            event
+        };
         let engine::Event::Worker(engine::WorkerInput::Link {
             channel,
             link: engine::Link::Up { up: up @ host::LinkUp::Call { .. }, parts: _ },
@@ -328,7 +353,7 @@ impl Protocol {
     }
 
     /// A run's answer: the hub carries its outcome as opaque bytes, which the
-    /// world's protocol reads back as `end`; temper's parts ride beside it.
+    /// world decodes as `end` at arrival; temper's parts ride beside it.
     pub fn answer(
         &mut self,
         channel: Token,
@@ -460,10 +485,6 @@ impl Protocol {
                         engine::WorkerRequest::Deliver(engine::Delivery::Host(Box::new(other))),
                     ))),
                 }
-            }
-            engine::Request::Worker(engine::WorkerRequest::ReadResult { payload, outcome }) => {
-                let end = self.ends.get(&outcome).expect("the world wrote this outcome").clone();
-                Ok(vec![engine::Event::Worker(engine::WorkerInput::ResultRead { payload, end })])
             }
             // Internal core walks use the real store, not the party-read script.
             engine::Request::Store(engine::StoreRequest::Engine(engine_store::Out::Load {

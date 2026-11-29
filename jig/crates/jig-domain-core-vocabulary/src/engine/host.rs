@@ -18,10 +18,31 @@ pub enum In {
     Up(link::LinkUp),
     Call(Box<Call>),
     Ask(Box<Ask>),
-    Receipted { up: link::LinkUp, receipt: Token, invalid: bool },
+    Ended(Box<Ended>),
     Mismatch,
     Lost,
-    Answer { payload: Token, end: tasks::End, saved: Option<Box<[tasks::SavedResource]>>, invalid_saved: bool },
+}
+
+/// A decoded answer, ready for the fleet's attempt fence.
+#[derive(Hash, Debug)]
+pub struct Ended {
+    pub run: Token,
+    pub attempt: Token,
+    pub answer: Answer,
+    /// The protocol's reading of a result or ending. Otherwise the engine reads it.
+    pub end: Option<tasks::End>,
+    pub saved: Option<Box<[tasks::SavedResource]>>,
+    pub invalid_saved: bool,
+    /// The application's parts exceeded their bounds.
+    pub invalid: bool,
+    /// An application part kept inert by the root for this connector.
+    pub part: Option<(Connector, Token)>,
+}
+
+#[derive(Hash, Debug)]
+pub enum Answer {
+    Run(Box<link::RunAnswer>),
+    Job(Box<link::JobEnding>),
 }
 
 /// A host call decoded on arrival, ready for the fleet's fence.
@@ -124,47 +145,9 @@ pub enum Down {
     Link(link::LinkDown),
     Assign(Box<Assignment>),
     AssignJob(Box<Job>),
-    Message {
-        run: Token,
-        attempt: Token,
-        word: tasks::Word,
-    },
-    Relayed {
-        run: Token,
-        attempt: Token,
-        call: Box<[u8]>,
-        answer: Option<SettledCall>,
-    },
-    TurnBusy {
-        run: Token,
-        attempt: Token,
-        turn: u32,
-    },
-    PartBusy {
-        run: Token,
-        attempt: Token,
-        part: u32,
-    },
-    Refuse {
-        hello: Option<fleet::HelloRefused>,
-    },
-    /// The host's ending and the engine's reading, absent if the protocol must read the outcome.
-    Answer {
-        payload: Token,
-        run: Token,
-        attempt: Token,
-        ending: Ending,
-        end: Option<tasks::End>,
-        receipt: Option<Token>,
-    },
-    /// Application parts for an answer are no longer needed.
-    Dropped {
-        receipt: Token,
-    },
-}
-
-#[derive(Hash, Debug)]
-pub enum Ending {
-    Run(Box<link::Ending>),
-    Job(Box<link::JobEnding>),
+    Message { run: Token, attempt: Token, word: tasks::Word },
+    Relayed { run: Token, attempt: Token, call: Box<[u8]>, answer: Option<SettledCall> },
+    TurnBusy { run: Token, attempt: Token, turn: u32 },
+    PartBusy { run: Token, attempt: Token, part: u32 },
+    Refuse { hello: Option<fleet::HelloRefused> },
 }

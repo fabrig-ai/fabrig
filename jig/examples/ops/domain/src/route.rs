@@ -7,7 +7,7 @@ use jig_domain_contract as jig;
 use jig_domain_core as core;
 use jig_domain_core::engine::{
     self, In, Out, Peer, application,
-    host::{self, Down, Hosting},
+    host::{self, Hosting},
     store,
 };
 use jig_domain_tasks as tasks;
@@ -254,9 +254,6 @@ fn engine_out(
                     domain.journal.stop();
                 }
             },
-            Out::Now(Peer::Host(channel, Down::Answer { payload, ending, end, .. })) => {
-                crate::link::answer(domain, channel, payload, ending, end, work);
-            }
             Out::Now(Peer::Host(channel, down)) => {
                 let output = crate::link::delivery(domain, env, channel, down);
                 now(domain, output);

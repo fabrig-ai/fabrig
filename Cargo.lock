@@ -2546,7 +2546,6 @@ dependencies = [
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-store",
- "jig-protocol-store-records",
  "jig-test-connector",
  "jig-test-connector-kit",
  "skein-lib",

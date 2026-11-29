@@ -1,8 +1,8 @@
 //! Consume host continuations and translate the outputs marked by the core.
 
-use super::{Link, Payload, payload};
+use super::Link;
 use crate::{
-    Event, Held, Now, PayloadRefusal, Request,
+    Event, Held, Now, Request,
     engine::{
         Out, Peer,
         host::{Channel, Down},
@@ -93,7 +93,7 @@ pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue
         Held::PartBusy { channel, run, attempt, part } => (channel, Down::PartBusy { run, attempt, part }),
         Held::TurnBusy { channel, run, attempt, turn } => (channel, Down::TurnBusy { run, attempt, turn }),
         Held::Refuse { channel, hello } => {
-            link.disconnect(channel, out);
+            link.disconnect(channel);
             (channel, Down::Refuse { hello })
         }
         Held::Acted { .. }
@@ -127,7 +127,7 @@ pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue
 
 pub(in crate::engine) fn now(link: &mut Link, value: Box<Now>, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
     match *value {
-        Now::Host(pending_work) => work(link, pending_work, pending, out),
+        Now::Host(pending_work) => work(link, pending_work, out),
         Now::PartBusy { key } => pending.push(Event::Fleet(fleet::Event::PartBusy {
             run: Token::new(key.task),
             attempt: Token::new(key.attempt),
@@ -160,40 +160,13 @@ pub(in crate::engine) fn now(link: &mut Link, value: Box<Now>, pending: &mut Que
     }
 }
 
-fn work(link: &mut Link, value: HostWork, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
-    let event = match value {
+fn work(link: &Link, value: HostWork, out: &mut Queue<Out>) {
+    match value {
         HostWork::CallBusy { .. } => unreachable!("call answers go directly to the fleet"),
         HostWork::Send { channel, down } => {
             if link.connected(channel) {
                 out.push(Out::Now(Peer::Host(Channel(channel), Down::Link(down))));
             }
-            return;
         }
-        HostWork::DropPayload { payload } => {
-            if let Some(Payload::Answer(answer)) = link.take(payload) {
-                link.drop_receipt(answer.channel, payload, out);
-            }
-            return;
-        }
-        HostWork::RefusedPayload { request, problem } => {
-            let payload = match link.take(request) {
-                Some(Payload::Answer(answer)) => {
-                    link.drop_receipt(answer.channel, request, out);
-                    Some(PayloadRefusal::Answer { task: answer.task, attempt: answer.attempt })
-                }
-                None => {
-                    out.push(Out::Core(Request::Now(Box::new(Now::RequestRefused { request, problem }))));
-                    return;
-                }
-            };
-            Event::RefusedPayload { request, problem, payload }
-        }
-        HostWork::AnswerPayload { run, attempt, payload, worker, window } => {
-            if let Some((channel, down)) = payload::read(link, run, attempt, payload, worker, window) {
-                out.push(Out::Now(Peer::Host(channel, down)));
-            }
-            return;
-        }
-    };
-    pending.push(event);
+    }
 }

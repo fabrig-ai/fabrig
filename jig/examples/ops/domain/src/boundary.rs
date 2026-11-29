@@ -191,8 +191,6 @@ pub enum Output {
     Observability(observability::SystemRequest),
     /// One request to the shared production's infrastructure API.
     Infrastructure(infrastructure::SystemRequest),
-    /// An ended answer whose result the protocol layer reads after the fence.
-    ReadResult { channel: Channel, payload: Token, outcome: Box<[u8]> },
     /// A bounded read answer, with no state-changing effect.
     Read { owner: Token, bytes: Box<[u8]> },
     /// An encoded delivery or channel notice to a host.

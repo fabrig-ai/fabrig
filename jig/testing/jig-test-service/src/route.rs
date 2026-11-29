@@ -45,9 +45,6 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
                 engine.outputs.push(PartyOutput::Busy(event));
             }
         }
-        root::Request::ReadResult { channel, payload, outcome } => {
-            engine.events.push(crate::tools::result(channel, payload, &outcome));
-        }
         root::Request::Staged(_) => unreachable!("the live protocol declares no fixture connector"),
         root::Request::Stop => stop::invalid_restore(engine),
     }
@@ -238,13 +235,9 @@ fn host_notice(engine: &mut Engine, channel: core::engine::host::Channel, down: 
         Down::PartBusy { run, attempt, part } => Worker::PartBusy { channel, run, attempt, part },
         Down::TurnBusy { run, attempt, turn } => Worker::TurnBusy { channel, run, attempt, turn },
         Down::Refuse { .. } => Worker::NotAdmitted { channel, text: b"not admitted".as_slice().into() },
-        Down::Link(_)
-        | Down::Assign(_)
-        | Down::AssignJob(_)
-        | Down::Message { .. }
-        | Down::Relayed { .. }
-        | Down::Answer { .. }
-        | Down::Dropped { .. } => unreachable!("only host notices below the link records"),
+        Down::Link(_) | Down::Assign(_) | Down::AssignJob(_) | Down::Message { .. } | Down::Relayed { .. } => {
+            unreachable!("only host notices below the link records")
+        }
     };
     if let Some(workers) = &mut engine.workers {
         workers.down(engine.env.now, input, &mut engine.tools, &mut engine.events);

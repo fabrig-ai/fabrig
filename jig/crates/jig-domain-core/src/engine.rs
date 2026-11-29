@@ -52,13 +52,18 @@ impl Engine {
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
     match input {
         In::Core(event) => core_event(engine, env, event, out),
-        In::Host(channel, host::In::Receipted { receipt, .. }) if engine.core.start_failure().is_some() => {
-            out.push(Out::Now(Peer::Host(channel, host::Down::Dropped { receipt })));
+        In::Host(_, host::In::Ended(ended)) if engine.core.start_failure().is_some() => {
+            if let Some((connector, part)) = ended.part {
+                out.push(Out::Ask(
+                    connector,
+                    jig_domain_contract::Ask::Resources(jig_domain_contract::resources::Ask::Forget { part }),
+                ));
+            }
         }
         In::Host(channel, host::In::Call(call)) => hosts::calls::call(engine, env, channel, *call, out),
         In::Host(channel, host::In::Ask(ask)) => hosts::ask(&mut engine.core, channel, *ask, out),
         In::Host(channel, input) => {
-            if let Some(event) = hosts::input(&mut engine.core.hosting.port, channel, input, out) {
+            if let Some(event) = hosts::input(&mut engine.core.hosting.port, channel, input) {
                 core_event(engine, env, event, out);
             }
         }

@@ -246,6 +246,41 @@ fn a_store_answer_is_taken_at_the_backlog_watermark() {
     assert!(root::try_step(&mut engine.domain, &engine.env, refused).is_ok(), "answer lowered the backlog");
 }
 #[test]
+fn oversized_answer_parts_skip_the_result_codec_at_arrival() {
+    use jig_domain_host as host;
+    use skein_lib::{List, Token};
+    let (mut service, run) = fixtures::claimed_chat();
+    let engine = service.engine.as_mut().expect("engine");
+    let count = engine.env.limits.tasks.saved_resources.checked_add(1).unwrap();
+    let mut tags = List::with_capacity(count);
+    for _ in 0..count {
+        tags.push(1).unwrap();
+    }
+    let event = engine.worker_arrival(root::Event::Worker(root::WorkerInput::Link {
+        channel: Token::new(7),
+        link: root::Link::Up {
+            up: host::LinkUp::Answer {
+                run: Token::new(run.task),
+                attempt: Token::new(run.attempt),
+                answer: host::RunAnswer {
+                    read: None,
+                    refused: Box::new([]),
+                    turns: 0,
+                    spent: 0,
+                    ending: host::Ending::Ended { outcome: Box::new([]), work: host::Work { left: None, saved: None } },
+                },
+            },
+            parts: root::Parts { saved: Some(tags.into_boxed()), ..root::Parts::none() },
+        },
+    }));
+    let root::Event::Worker(root::WorkerInput::Link { link: root::Link::Ended { ended, .. }, .. }) = event else {
+        panic!("decoded answer")
+    };
+    assert!(ended.invalid);
+    assert_eq!(ended.end, None, "a malformed outcome does not reach the codec when its parts are oversized");
+}
+
+#[test]
 fn a_completion_passes_new_work_held_at_the_watermark() {
     use jig_domain_host as host;
     use skein_lib::{Token, Wall};
@@ -275,13 +310,24 @@ fn a_completion_passes_new_work_held_at_the_watermark() {
     }));
     engine.step(event);
     assert!(engine.blocked && engine.pending.is_some(), "the worker call waits");
-    engine.events.push(root::Event::Worker(root::WorkerInput::ResultRead {
-        payload: Token::new(9999),
-        end: jig_domain_tasks::End::Finished {
-            result: jig_domain_tasks::TaskResult::Report { words: b"done".as_slice().into() },
-            cancel_delegates: false,
+    let answer = engine.worker_arrival(root::Event::Worker(root::WorkerInput::Link {
+        channel: Token::new(7),
+        link: root::Link::Up {
+            up: host::LinkUp::Answer {
+                run: Token::new(run.task),
+                attempt: Token::new(9999),
+                answer: host::RunAnswer {
+                    read: None,
+                    refused: Box::new([]),
+                    turns: 0,
+                    spent: 0,
+                    ending: host::Ending::Ended { outcome: Box::new([]), work: host::Work { left: None, saved: None } },
+                },
+            },
+            parts: root::Parts::none(),
         },
     }));
+    engine.events.push(answer);
     crate::engine::iterate(engine, Time::from_nanos(1), Wall::from_nanos(1));
     // No store answer has yet relieved the initial pressure. The completion
     // must already have passed the held call, rather than waiting for it.

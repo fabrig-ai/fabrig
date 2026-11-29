@@ -324,15 +324,6 @@ fn worker(engine: &mut Engine, request: root::WorkerRequest) {
             );
         }
         root::WorkerRequest::Host(request) => host_request(engine, *request),
-        root::WorkerRequest::ReadResult { payload, outcome } => {
-            let change = match engine.domain.change_resource(payload) {
-                Some((connector, kind, resource)) => {
-                    Some(temper_engine_smith::ChangeResource { connector, kind, resource })
-                }
-                None => None,
-            };
-            engine.events.push(crate::tools::result(payload, &outcome, change));
-        }
         root::WorkerRequest::Deliver(delivery) => worker_delivery(engine, delivery),
     }
 }
@@ -343,7 +334,7 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
             let (run, attempt) = (job.run, job.attempt);
             match job_assignment(engine, channel, job, workspace.as_ref()) {
                 Some(event) => engine.workers.down(engine.env.now, event, &mut engine.worker_inputs),
-                None => engine.events.push(root::Event::Worker(root::WorkerInput::Link {
+                None => engine.worker_inputs.push(root::Event::Worker(root::WorkerInput::Link {
                     channel,
                     link: root::Link::Up {
                         up: jig_domain_host::LinkUp::JobAnswer {

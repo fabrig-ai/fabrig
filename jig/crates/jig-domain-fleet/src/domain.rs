@@ -49,6 +49,7 @@ pub struct Domain {
     pub(crate) calls: Slab<PendingCall>,
     pub(crate) turns: Map<(Id<Attempt>, turn::Kind, u32), Pending>,
     pub(crate) turn_bytes: u64,
+    pub(crate) answer_bytes: u64,
     pub(crate) turning: bool,
     /// Something changed that may let a waiting attempt be placed: the ready
     /// list.
@@ -192,6 +193,7 @@ impl Domain {
             calls: Slab::with_capacity(limits.calls),
             turns: Map::with_capacity(limits.turns),
             turn_bytes: 0,
+            answer_bytes: 0,
             turning: false,
             placing: false,
             claims: 0,
@@ -237,10 +239,10 @@ impl Domain {
         self.turns.len()
     }
 
-    /// Bytes of turns and parts awaiting adoption, not those handed to the parent.
+    /// Bytes of turns, parts and answers awaiting adoption, not those handed to the parent.
     #[must_use]
     pub const fn transcript_bytes(&self) -> u64 {
-        self.turn_bytes
+        self.turn_bytes.checked_add(self.answer_bytes).expect("counted fleet bytes")
     }
 
     /// The kind placement would choose now for this charter; None without an eligible free slot.
@@ -678,8 +680,8 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             call::asked(domain, channel, run, attempt, number, answer, out);
         }
         Event::Lost { channel } => channel::lost(domain, env, channel, out),
-        Event::Answer { channel, run, attempt, answer, payload } => {
-            attempt::answer(domain, channel, run, attempt, answer, payload, out);
+        Event::Answer { channel, run, attempt, answer, terminal } => {
+            attempt::answer(domain, channel, run, attempt, answer, terminal, out);
         }
         Event::Part { channel, run, attempt, part } => {
             turn::received(domain, channel, run, attempt, turn::Piece::Part(part), out);

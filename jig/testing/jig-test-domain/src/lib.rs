@@ -143,12 +143,6 @@ pub enum Request {
     ClientsCatalogue {
         models: Box<[core::settings::CatalogueModel]>,
     },
-    /// Read a fenced opaque terminal in the protocol routing.
-    ReadResult {
-        channel: Token,
-        payload: Token,
-        outcome: Box<[u8]>,
-    },
     /// Return a connector input to its owner during the drain.
     Busy {
         event: Box<Event>,
@@ -175,7 +169,6 @@ pub enum Event {
     Engine(In),
     /// A channel opening, record or loss in the hub vocabulary.
     Link { channel: Token, link: link::Event },
-    /// The protocol routing read a fenced result.
     /// The service begins its drain.
     Stop,
     /// Prepare and watch the application's typed subject in the client's declared scope.
@@ -907,22 +900,27 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 route_connector(domain, &mut decision, number, &mut requests, &mut work);
             }
             Work::Answer { channel, task, attempt, cumulative, end, read, refused } => {
-                let up = jig_domain_link::LinkUp::Answer {
+                let ended = host::Ended {
                     run: Token::new(task),
                     attempt: Token::new(attempt),
-                    answer: jig_domain_link::RunAnswer {
+                    answer: host::Answer::Run(Box::new(jig_domain_link::RunAnswer {
                         turns: 0,
                         spent: cumulative,
                         read: messages::read(read),
                         refused: messages::refusals(refused),
-                        ending: messages::ending(&end),
-                    },
+                        ending: messages::ending(),
+                    })),
+                    end: Some(end),
+                    saved: None,
+                    invalid_saved: false,
+                    invalid: false,
+                    part: None,
                 };
                 let mut out = Queue::uncapped();
                 engine::step(
                     &mut domain.engine,
                     &env.with(env.limits.core),
-                    In::Host(Channel(channel), host::In::Up(up)),
+                    In::Host(Channel(channel), host::In::Ended(Box::new(ended))),
                     &mut out,
                 );
                 route_engine(domain, &mut decision, out, &mut work);

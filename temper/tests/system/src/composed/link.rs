@@ -11,7 +11,6 @@
 
 use jig_domain_core as core;
 use jig_domain_host as host;
-use jig_domain_tasks as tasks;
 use skein_lib::{Reader, Token};
 use smith_channel::Record;
 use smith_domain_run as run;
@@ -171,29 +170,6 @@ pub fn render(
         panic!("rendered host call")
     };
     answer
-}
-
-/// An ended answer's outcome read back as the engine's task ending: smith's
-/// result codec, then temper's translation of an accepted result.
-#[must_use]
-pub fn end(outcome: &[u8]) -> tasks::End {
-    end_with(outcome, None)
-}
-
-/// Translate a terminal with the resource established by the engine's forge route.
-pub fn end_with(outcome: &[u8], change: Option<temper_engine_smith::ChangeResource>) -> tasks::End {
-    let declared = smith_protocol_channel::decode_declared(outcome, &smith_charter::CEILINGS).expect("smith's result");
-    let spent = run::Spend {
-        turns: 0,
-        input: None,
-        output: None,
-        cache_read: None,
-        cache_write: None,
-        reasoning: None,
-        units: 0,
-    };
-    let answer = run::Answer::Accepted { outcome: declared, spent, turns: 0 };
-    temper_engine_smith::result(answer, change).expect("a result the engine takes").end
 }
 
 fn forges(forge: settings::Forge) -> temper_engine_service_vocabulary::forges::Forges {

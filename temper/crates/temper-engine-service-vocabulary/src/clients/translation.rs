@@ -89,8 +89,6 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::Period { .. }
         | core::Event::People(..)
         | core::Event::Fleet(..)
-        | core::Event::AnswerPayload { .. }
-        | core::Event::RefusedPayload { .. }
         | core::Event::NamedAnswer { .. }
         | core::Event::NamedAction { .. }
         | core::Event::Delegate { .. }

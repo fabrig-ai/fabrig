@@ -78,7 +78,6 @@ fn subscription_answer(outputs: Box<[Output]>, key: core::CallKey) {
             }
             Output::Commit { .. }
             | Output::ConnectorLoad(_)
-            | Output::ReadResult { .. }
             | Output::CoreLoad(_)
             | Output::Store(_)
             | Output::Core(_)
