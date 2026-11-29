@@ -2,6 +2,7 @@
 
 2026-11-27. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
+- **Not yet:** 1: `role start`'s `--way`, `--may-set` and `--may-tighten`, writing the role's grant after TEXT [in flight: change 23299].
 
 - **Not yet:** 1: `draft list`, `draft ready` and `draft not-ready`,
   absent from the table [in flight: change 665].
