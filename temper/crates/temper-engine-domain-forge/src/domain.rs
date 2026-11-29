@@ -368,7 +368,7 @@ pub struct Domain {
     release_reads: Map<u64, release_reads::Clock>,
     waiting_release_outcomes: Map<u64, (skein_forge_client::Outcome, Option<crate::EffectAccount>)>,
     /// Restored procedures and entries awaiting their restart observations (forge/catching-up.md, 4).
-    fresh_waits: Map<u64, Box<[skein_forge::api::Repository]>>,
+    pub(crate) fresh_waits: Map<u64, Box<[skein_forge::api::Repository]>>,
     fresh_steps: Map<u64, FreshStep>,
     entry_looks: Set<u64>,
     pub(crate) fresh_branches: Set<Name>,
@@ -431,6 +431,7 @@ pub struct Domain {
     restore_phase: RestorePhase,
     pub(crate) reconciliation: crate::reconcile::Reconciliation,
     pub(crate) restore_started: Option<skein_lib::Wall>,
+    pub(crate) restore_now: Option<skein_lib::Time>,
     restore_fit: Option<Box<RestoreFit>>,
     outage: Option<Box<outage::State>>,
     outages: Map<u16, outage::Record>,
@@ -1297,6 +1298,7 @@ impl Domain {
             restore_phase: RestorePhase::Cold,
             reconciliation: crate::reconcile::Reconciliation::new(l),
             restore_started: None,
+            restore_now: None,
             restore_fit: None,
             client: skein_forge_client::Domain::configured(
                 &l.client,
@@ -2264,7 +2266,6 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             d.connections.insert(forge, (state, failed)).expect("configured forge connections");
             if was_connected != connected {
                 read_session::connection(d, env, forge, connected, out);
-                crate::landing::read_connection(d, env, forge, connected);
             }
             match d.connection(forge) {
                 crate::Connection::Connected { .. } => connection_wait::connected(d, env, forge, out),
@@ -3248,7 +3249,6 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                     read.last_answer = result.as_ref().err().copied();
                 }
                 if outage::read_ended(d, env, owner, &result, out) {
-                    crate::landing::read_unavailable(d, owner);
                     if let Err(error) = result {
                         crate::closer::selection_unavailable(d, owner, error);
                     }
@@ -10992,6 +10992,7 @@ fn clear_merge_reviews(
 #[expect(clippy::too_many_lines, reason = "one exhaustive durable row restoration dispatcher")]
 pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
     let started = d.restore_started.expect("restore_begin precedes every restored row");
+    d.restore_now.get_or_insert(env.now);
     if d.restore_fit.is_some() {
         return;
     }

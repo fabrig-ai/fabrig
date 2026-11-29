@@ -176,6 +176,11 @@ impl Domain {
             self.restore_phase = super::RestorePhase::Restoring;
         }
     }
+    /// Keep the monotonic origin as well as the wall timestamp of the restart.
+    pub fn restore_begin_at(&mut self, env: &Env<Limits>) {
+        self.restore_begin(env.wall);
+        self.restore_now.get_or_insert(env.now);
+    }
     /// The retained first refusal; late inputs cannot replace it.
     #[must_use]
     pub fn restore_fit_failure(&self) -> Option<&RestoreFit> {

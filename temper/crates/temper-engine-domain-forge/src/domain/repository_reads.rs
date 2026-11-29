@@ -154,6 +154,9 @@ pub(super) fn wake(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
     }
     for task in waiting.into_boxed() {
         d.fresh_waits.remove(&task);
+        if d.landing.rows.contains_key(&task) {
+            crate::waits::changed(d, task);
+        }
         wake_once(out, task);
     }
 

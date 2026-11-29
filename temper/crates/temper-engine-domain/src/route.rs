@@ -373,7 +373,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             domain.start_wall = Some(env.wall);
             domain.start_pending = pending;
             // A setup host may hand the forge a kept record before its store walk.
-            domain.forge.restore_begin(env.wall);
+            domain.forge.restore_begin_at(&environment_forge(env));
             domain.work.push(Work::EngineStore(store::In::Opened { pending }));
             while let Some(Event::Store(crate::StoreInput::Census(_))) = domain.store_answers.iter().next() {
                 let Some(Event::Store(crate::StoreInput::Census(census))) = domain.store_answers.pop() else {

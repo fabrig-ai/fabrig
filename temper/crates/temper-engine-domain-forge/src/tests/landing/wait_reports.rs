@@ -1,7 +1,7 @@
 use super::*;
 use jig_domain_core_vocabulary::waits::{Reported, ReportedBound, Thing, Unbounded, WaitKind, WaitObject};
 use skein_lib::List;
-use temper_client_protocol_wire::waits::{LANDING_JUDGEMENT, LANDING_READY, THING_TASK};
+use temper_client_protocol_wire::waits::{LANDING_JUDGEMENT, LANDING_READY, LANDING_RECEIPT, THING_FORGE, THING_TASK};
 
 const LANDING: u64 = 61;
 const HOLDER: u64 = 62;
@@ -47,7 +47,7 @@ fn quiet_landing_reports_name_the_change_or_turn_holder_and_clear_for_prepare_an
                 .as_slice()
             )
         );
-        assert_panel_wait(&d, &clock, LANDING, name, Some(&wait_report(&report, LANDING).unwrap()[0]));
+        task_wait_through_outage(&mut d, &clock, name, &wait_report(&report, LANDING).unwrap()[0]);
     }
     let turn = Reported {
         since,
@@ -58,7 +58,7 @@ fn quiet_landing_reports_name_the_change_or_turn_holder_and_clear_for_prepare_an
     row.waiting = Some(Awaited::Turn);
     let report = report_row(&mut d, &clock, &row);
     assert_eq!(wait_report(&report, LANDING), Some([turn.clone()].as_slice()));
-    assert_panel_wait(&d, &clock, LANDING, LandingWaitFor::Turn, Some(&wait_report(&report, LANDING).unwrap()[0]));
+    task_wait_through_outage(&mut d, &clock, LandingWaitFor::Turn, &turn);
     row.waiting = Some(Awaited::Prepare);
     assert_eq!(wait_report(&report_row(&mut d, &clock, &row), LANDING), Some([].as_slice()));
     row.waiting = Some(Awaited::Turn);
@@ -110,4 +110,54 @@ fn a_gate_report_tracks_its_runner_wait_then_its_running_deadline() {
     let (_, report) = poll_clocked_gate_with_report(&mut d, &clock, &run);
     assert_eq!(report.as_deref(), Some([wait(clock.wall, running_at)].as_slice()));
     assert_panel_wait(&d, &clock, LANDING, LandingWaitFor::Run, Some(&report.unwrap()[0]));
+    let since = clock.wall;
+    clock = outbox_room::later(&clock, Duration::from_secs(1));
+    let behind =
+        step_wait(LANDING_RUN, clock.wall, ReportedBound::None(Unbounded::Outage), &[wait_thing(THING_FORGE, 1)]);
+    let out = connection(&mut d, &clock, false);
+    assert_eq!(wait_report(&out, LANDING), Some([behind.clone()].as_slice()));
+    assert_panel_wait(&d, &clock, LANDING, LandingWaitFor::Run, Some(&behind));
+    let out = connection(&mut d, &clock, true);
+    assert_eq!(wait_report(&out, LANDING), Some([wait(since, running_at)].as_slice()));
+}
+
+fn connection(d: &mut Domain, clock: &Env<Limits>, connected: bool) -> Box<[Request]> {
+    let state = if connected {
+        Connection::Connected { id: 7, login: b"bot".as_slice().into() }
+    } else {
+        Connection::NotConnected
+    };
+    let mut out = Queue::uncapped();
+    step(d, clock, Event::Connection { forge: REPO.forge, state }, &mut out);
+    collected(out)
+}
+
+fn task_wait_through_outage(d: &mut Domain, clock: &Env<Limits>, name: LandingWaitFor, wait: &Reported) {
+    assert_panel_wait(d, clock, LANDING, name, Some(wait));
+    let later = outbox_room::later(clock, Duration::from_secs(1));
+    for connected in [false, true] {
+        let out = connection(d, &later, connected);
+        assert_eq!(wait_report(&out, LANDING), None, "the record stays published");
+        assert_panel_wait(d, &later, LANDING, name, Some(wait));
+    }
+}
+
+#[test]
+fn another_landings_receipt_keeps_its_task_wait_through_an_outage() {
+    let (mut d, key, run) = clocked_gate();
+    let clock = env();
+    poll_clocked_gate_with_report(&mut d, &clock, &run);
+    d.landing.flights.get_mut(&key).unwrap().task = HOLDER;
+    let mut row = d.landing(LANDING).unwrap().clone();
+    row.waiting = Some(policy::Awaited::Receipt { member: 0, gate: 0 });
+    let (since, _) = d.landing_advance(LANDING).unwrap();
+    let wait = step_wait(
+        LANDING_RECEIPT,
+        since,
+        ReportedBound::None(Unbounded::Behind(HOLDER)),
+        &[wait_thing(THING_TASK, HOLDER)],
+    );
+    let out = report_row(&mut d, &clock, &row);
+    assert_eq!(wait_report(&out, LANDING), Some([wait.clone()].as_slice()));
+    task_wait_through_outage(&mut d, &clock, LandingWaitFor::Receipt, &wait);
 }

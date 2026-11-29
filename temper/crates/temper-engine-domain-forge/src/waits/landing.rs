@@ -1,6 +1,7 @@
 //! The waits of a landing (temper/docs/design/domain/forge/waits.md, 5).
 use crate::{
     Domain, LandingRow, Limits,
+    domain::outage,
     landing::{read_wait, round_effect_top},
     room,
 };
@@ -9,7 +10,7 @@ use skein_lib::{List, Wall};
 use temper_client_protocol_wire::waits::{
     LANDING_ANCESTRY, LANDING_CLOSE, LANDING_DELETE, LANDING_JUDGEMENT, LANDING_MERGE, LANDING_OPEN, LANDING_POST,
     LANDING_PREFIXES, LANDING_READ, LANDING_READY, LANDING_RECEIPT, LANDING_RECORD, LANDING_ROOM, LANDING_RUN,
-    THING_GATE, THING_PULL, THING_RUN, THING_TASK,
+    THING_FRESH_READS, THING_GATE, THING_PULL, THING_RUN, THING_TASK,
 };
 use temper_engine_domain_forge_landing::{Awaited, Phase};
 
@@ -30,11 +31,24 @@ pub(crate) fn waited(d: &Domain, limits: &Limits, task: u64) -> Option<Reported>
         Phase::Held { .. } | Phase::Landed | Phase::Cancelled => return None,
         Phase::Waiting | Phase::Preparing | Phase::Proving | Phase::Proved { .. } | Phase::Turn { .. } => {}
     }
+    let (since, _) = d.landing_advance(task)?;
+    if row.waiting == Some(Awaited::Release) || row.waiting == Some(Awaited::Prepare) {
+        return None;
+    }
+    if let Some(wait) = fresh_report(d, limits, task) {
+        return Some(wait);
+    }
+    let forge = read_wait::repository_waiting(d, task)?.forge;
     if row.room.is_some() {
-        return room::waited(d, limits, task, LANDING_ROOM);
+        let wait = room::waited(d, limits, task, LANDING_ROOM)?;
+        if let ReportedBound::At { .. } = wait.bound
+            && let Some(behind) = outage::behind(d, forge, LANDING_ROOM, wait.since)
+        {
+            return Some(behind);
+        }
+        return Some(wait);
     }
     let on = row.waiting?;
-    let (since, _) = d.landing_advance(task)?;
     let (step, member) = match on {
         Awaited::Release | Awaited::Prepare => return None,
         Awaited::Turn => {
@@ -68,6 +82,9 @@ pub(crate) fn waited(d: &Domain, limits: &Limits, task: u64) -> Option<Reported>
                 && let Some(at) =
                     flight.gate_deadline(d.landing_gate_timeout(row.landing.project), limits.change_policy.runner_wait)
             {
+                if let Some(wait) = outage::behind(d, forge, LANDING_RUN, since) {
+                    return Some(wait);
+                }
                 let gate = thing(THING_GATE, u64::from(gate));
                 let bound = ReportedBound::At { at, then: AtBound::Hold };
                 return Some(match &flight.run {
@@ -89,6 +106,9 @@ pub(crate) fn waited(d: &Domain, limits: &Limits, task: u64) -> Option<Reported>
         Awaited::Ancestry { member } => (LANDING_ANCESTRY, Some(member)),
         Awaited::Read => (LANDING_READ, None),
     };
+    if let Some(wait) = outage::behind(d, forge, step, since) {
+        return Some(wait);
+    }
     let bound = match read_wait::reported_deadline(d, task) {
         Some(at) => ReportedBound::At { at, then: AtBound::Hold },
         None => ReportedBound::None(Unbounded::NoDeadline),
@@ -97,6 +117,20 @@ pub(crate) fn waited(d: &Domain, limits: &Limits, task: u64) -> Option<Reported>
         Some(object) => procedure(step, &[object], since, bound),
         None => procedure(step, &[], since, bound),
     })
+}
+
+fn fresh_report(d: &Domain, limits: &Limits, task: u64) -> Option<Reported> {
+    let wait = read_wait::fresh_wait(d, task)?;
+    if let Some(behind) = outage::behind(d, wait.forge, LANDING_READ, wait.since) {
+        return Some(behind);
+    }
+    let at = wait.reported_bound(d, limits)?;
+    Some(procedure(
+        LANDING_READ,
+        &[thing(THING_FRESH_READS, u64::from(wait.forge))],
+        wait.since,
+        ReportedBound::At { at, then: AtBound::Hold },
+    ))
 }
 
 fn forge_thing(d: &Domain, row: &LandingRow, step: u32, member: Option<u16>) -> Option<Thing> {

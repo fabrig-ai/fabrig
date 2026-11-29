@@ -80,9 +80,19 @@ pub(crate) fn since(d: &Domain, forge: u16) -> Option<(Time, Wall)> {
 }
 
 /// The overlap with `from..to` on the monotonic clock, including any current outage.
-#[cfg_attr(not(test), expect(dead_code, reason = "later changes use this to move procedure bounds"))]
 pub(crate) fn within(d: &Domain, forge: u16, from: Time, to: Time) -> Duration {
     overlap(d, forge, from.as_nanos(), to.as_nanos(), false)
+}
+
+/// A running clock's deadline, shifted by the outage time since it began.
+/// With no current outage, sampling at the last outage end gives the same gap as now.
+pub(crate) fn running_bound(d: &Domain, forge: u16, from: Time, at: Time) -> Option<Time> {
+    let Some(record) = d.outages.get(&forge) else { return Some(at) };
+    if record.current.is_some() {
+        return None;
+    }
+    let Some(last) = record.ended.as_slice().last() else { return Some(at) };
+    Some(at.saturating_add(within(d, forge, from, last.end.now)))
 }
 
 /// The overlap with `from..to` on the wall clock, including any current outage.
@@ -110,7 +120,6 @@ fn overlap(d: &Domain, forge: u16, from: u64, to: u64, wall: bool) -> Duration {
 }
 
 /// A procedure's wait behind the forge's current outage (temper/docs/design/domain/forge/waits.md, 2).
-#[cfg_attr(not(test), expect(dead_code, reason = "later changes use this for their outage wait reports"))]
 pub(crate) fn behind(d: &Domain, forge: u16, step: u32, own: Wall) -> Option<Reported> {
     let (_, start) = since(d, forge)?;
     let mut things = List::with_capacity(1);

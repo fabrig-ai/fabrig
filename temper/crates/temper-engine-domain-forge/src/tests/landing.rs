@@ -1134,7 +1134,7 @@ fn a_merge_waiting_on_authority_retries_without_spending_a_send() {
 }
 
 // A turn's writes have a pull branch and pinned base from the landing, not from the outbox task.
-fn admit_turn_merge(d: &mut Domain, entry: skein_forge_client::Entry, branch: &[u8]) {
+pub(super) fn admit_turn_merge(d: &mut Domain, entry: skein_forge_client::Entry, branch: &[u8]) {
     use crate::domain::writes::outbox::{Pin, plan};
     let pin = Pin { head: Some(fixtures::HEAD), base: Some(fixtures::BASE) };
     let plan = plan(d, &env().limits, &entry, Some(branch), pin).expect("merge names");
