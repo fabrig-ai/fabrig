@@ -1,6 +1,6 @@
 # jobs: status
 
-2026-11-27. Where the tree's code lags or departs from [jobs.md](jobs.md).
+2026-11-29. Where the tree's code lags or departs from [jobs.md](jobs.md).
 
 
 
@@ -44,6 +44,7 @@ transient failures` with no line in either log, stands on reading: its
 evidence is outside the repository, and its proof is the next
 deployment's lines, which no record shows.
 
+- **Not yet:** 2: the merge kind runs no `.temper/hooks/pre-merge` between the head's check out and its merge [in flight: change 24081]
 - **Not yet:** the whole document: a result missing and one past its bound fail with the same why,
   `result missing or past its bound`, where `jobs.md` has the why say which: the
   job capability's `Read` answers no bytes for both

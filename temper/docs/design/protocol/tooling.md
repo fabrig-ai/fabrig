@@ -581,8 +581,9 @@ It needs no model, as `merge`.
   - ``hook `.temper/hooks/pre-merge`: WHY``, WHY a refused hook's, as
     `hooks.md`, 4.3 words it (`not executable`), or the `config.toml`
     fault's line (`hooks.md`, 2.3);
-  - ``hook `.temper/hooks/pre-merge`: result: WHY``, WHY `missing`,
-    `past its bound` or `not its form`;
+  - ``hook `.temper/hooks/pre-merge`: result: WHY``, WHY
+    `missing or past its bound`, as a job's result read words it
+    (`../domain/worker/jobs.md`, 4), or `not its form`;
   - ``hook `.temper/hooks/pre-merge`: its trees did not merge``.
 
   TEXT is cut at a character, its end `...`, so that the whole result
