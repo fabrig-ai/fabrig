@@ -1,8 +1,9 @@
 # results: status
 
-2026-11-28. Where the tree's code lags or departs from [results.md](results.md).
+2026-11-29. Where the tree's code lags or departs from [results.md](results.md).
 
 
+- **Not yet:** 1: a procedure's thing whose number is an instant, code 15, prints as a number, not a WALL [in flight: change 23468].
 - **Not yet:** 1: ctl's amount: text prints spend raw but in `task show`, and argv's AMOUNT takes spend units; 2: a `--call`'s AMOUNT and `help --json`'s type `amount` [in flight: change 7671].
 - **Not yet:** 1: a deletion's outcome prints `removed: project 3, fabrig`, not `deleted: project 3, fabrig`, and its kept form `kept: remove-project, removed: project 3` [in flight: change 634].
 
