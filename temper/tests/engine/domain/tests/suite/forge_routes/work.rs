@@ -13,8 +13,9 @@ const CHARTER_WORDS: &[u8] = b"+++\nsettings = 'implementer'\n+++\nRead the brie
 const OFFER: &[u8] = b"offer = ['talk', 'give', 'grind', 'deliver', 'gather']\n[default]\ngoal = 'deliver'\n";
 const TALK: &[u8] = b"headline = 'Talk it through'\nline = 'Ask about the code.'\nstart = 'talk'\n[tasks.talk]\nexecutor = { agent = 'careful' }\nconversation = true\n";
 const GIVE: &[u8] = b"headline = 'Give it'\nstart = 'change'\n[tasks.change]\nexecutor = 'change'\ninto = 'base'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'careful' }\ncontract = 'change'\n";
-const GOAL: &[u8] =
-    b"headline = 'Get it done'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+const GOAL_FILE: &str =
+    "headline = 'Get it done'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+const GOAL: &[u8] = GOAL_FILE.as_bytes();
 const GATHER: &[u8] = b"headline = 'Bring the pieces together'\nstart = 'milestone'\n[tasks.milestone]\nexecutor = 'gathering'\ngathers = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
 const BOUND: u64 = 256;
 
@@ -242,6 +243,251 @@ fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
     world.oracle_settle();
 }
 
+const SECOND: &[u8] = b"second-sol";
+const HIGH: u8 = 2;
+const MEDIUM: u8 = 1;
+const LOW: u8 = 0;
+
+fn model_world(resumes: bool, models: authority::Models) -> World {
+    let mut defaults = goal_branch::stock_defaults();
+    let charter = defaults.charters.iter_mut().find(|charter| charter.number == 2).expect("implementer");
+    charter.policy.resume = resumes;
+    charter.policy.tools.0 |= core::ToolFamilies::JIG.control.0;
+    let goal = defaults.charters.iter_mut().find(|charter| charter.number == 5).expect("goal charter");
+    goal.rest = false;
+    let policy = &mut defaults.policies.get_mut(&1).expect("stock policy").policy;
+    for role in &mut policy.roles {
+        role.authority.models = models;
+    }
+    unadopted_with(&defaults).with_producer_model(SECOND)
+}
+
+fn modeled(world: World, charter: &[u8], executor: &str) -> World {
+    let goal = GOAL_FILE.replace("{ agent = 'careful' }", executor);
+    method_world(
+        world,
+        &[(WAY_FILE, b"offer = ['modeled']\n"), (CHARTER, charter), (b".temper/ways/modeled.toml", goal.as_bytes())],
+    )
+}
+
+fn main_model(model: u8, effort: u8, speed: Option<&[u8]>) -> tasks::ModelEffort {
+    tasks::ModelEffort {
+        model,
+        effort: Some(effort),
+        speed: speed.map(|speed| skein_lib::Name::from_checked(speed).expect("fixture speed")),
+    }
+}
+
+fn main_choice(main: tasks::ModelEffort) -> tasks::LlmChoice {
+    tasks::LlmChoice { account: None, main, subagents: Box::new([]), later: None }
+}
+
+#[test]
+fn a_way_start_layers_its_flags_over_the_recipe_models() {
+    let mut world = modeled(
+        model_world(false, authority::Models::ALL),
+        CHARTER_WORDS,
+        "{ agent = 'careful', model = 'second-sol', effort = 'medium', speed = 'standard', sub_agents = [{ model = 'gpt-6.1-sol', effort = 'low' }], later = { model = 'second-sol', effort = 'high' } }",
+    );
+    let recipe = tasks::LlmChoice {
+        account: None,
+        main: main_model(1, MEDIUM, Some(b"standard")),
+        subagents: Box::new([main_model(0, LOW, None)]),
+        later: Some(tasks::LlmLater { main: main_model(1, HIGH, None), subagents: Box::new([]) }),
+    };
+    let whole = main_choice(main_model(0, LOW, None));
+    for (key, model, effort, speed, expected, notices) in [
+        (151, None, None, None, recipe.clone(), &[][..]),
+        (
+            152,
+            Some("gpt-6.1-sol"),
+            None,
+            None,
+            tasks::LlmChoice { main: main_model(0, HIGH, None), ..recipe.clone() },
+            &[],
+        ),
+        (
+            153,
+            None,
+            Some("low"),
+            None,
+            tasks::LlmChoice { main: main_model(1, LOW, Some(b"standard")), ..recipe.clone() },
+            &[],
+        ),
+        (
+            154,
+            Some("not-offered"),
+            None,
+            None,
+            recipe.clone(),
+            &["--model not-offered: charter implementer's settings offer no such model"][..],
+        ),
+        (
+            155,
+            Some("gpt-6.1-sol"),
+            None,
+            Some("standard"),
+            tasks::LlmChoice { main: main_model(0, HIGH, Some(b"standard")), ..recipe.clone() },
+            &[],
+        ),
+        (
+            156,
+            None,
+            Some("not-offered"),
+            Some("not-offered"),
+            recipe,
+            &[
+                "--effort not-offered: charter implementer's settings offer no such effort",
+                "--speed not-offered: charter implementer's settings offer no such speed",
+            ][..],
+        ),
+        (157, None, None, None, whole.clone(), &[]),
+    ] {
+        let mut request = call(Command::Goal, Some(b"modeled"));
+        request.values.budget = Some(tasks::TemplateBudget::Amount(60));
+        if key == 157 {
+            request.values.llm = Some(whole.clone());
+        } else if model.is_some() || effort.is_some() || speed.is_some() {
+            request.llm = Some(engine::WorkLlm {
+                model: model.map(|name| Box::from(name.as_bytes())),
+                effort: effort.map(|name| Box::from(name.as_bytes())),
+                speed: speed.map(|name| Box::from(name.as_bytes())),
+            });
+        }
+        let (task, _, ignored) = started(start(&mut world, key, request), b"modeled");
+        assert_eq!(
+            ignored.iter().map(Box::as_ref).collect::<Vec<_>>(),
+            notices.iter().map(|line| line.as_bytes()).collect::<Vec<_>>()
+        );
+        assert_eq!(live_task(&world, task).llm.as_ref(), Some(&expected), "start {key}");
+    }
+    world.oracle_settle();
+}
+
+#[test]
+fn a_way_start_silently_drops_only_unusable_recipe_parts() {
+    for (executor, charter, models, expected) in [
+        (
+            "{ agent = 'careful', model = 'not-in-the-catalogue', effort = 'medium' }",
+            CHARTER_WORDS,
+            authority::Models::ALL,
+            None,
+        ),
+        (
+            "{ agent = 'careful', model = 'second-sol', effort = 'medium' }",
+            CHARTER_WORDS,
+            authority::Models::Named(1),
+            None,
+        ),
+        (
+            "{ agent = 'careful', model = 'second-sol', effort = 'medium', later = { model = 'gpt-6.1-sol' } }",
+            CHARTER_WORDS,
+            authority::Models::ALL,
+            Some(main_choice(main_model(1, MEDIUM, None))),
+        ),
+        (
+            "{ agent = 'careful', model = 'gpt-6.1-sol', effort = 'medium', sub_agents = [{ model = 'second-sol' }] }",
+            b"+++\nsettings = 'goal'\n+++\nRead the brief.\n".as_slice(),
+            authority::Models::ALL,
+            Some(main_choice(main_model(0, MEDIUM, None))),
+        ),
+    ] {
+        let mut world = modeled(model_world(true, models), charter, executor);
+        let (task, _, ignored) = started(start(&mut world, 151, call(Command::Goal, Some(b"modeled"))), b"modeled");
+        assert!(ignored.is_empty(), "{executor}: {ignored:?}");
+        assert_eq!(live_task(&world, task).llm, expected, "{executor}");
+        world.oracle_settle();
+    }
+}
+
+#[test]
+fn later_goals_take_models_from_their_delegates_and_gathers_records() {
+    const DELEGATES: &[u8] = br#"headline = "Start with a delegate"
+start = "goal"
+[tasks.goal]
+executor = { agent = "careful" }
+tracked = true
+delegates = { child = {} }
+[tasks.child]
+executor = { agent = "careful", model = "second-sol", effort = "low" }
+"#;
+    let gather = std::str::from_utf8(GATHER)
+        .unwrap()
+        .replace("{ agent = 'careful' }", "{ agent = 'careful', model = 'second-sol', effort = 'medium' }");
+    let mut world = method_world(
+        model_world(true, authority::Models::ALL),
+        &[
+            (WAY_FILE, b"offer = ['delegate', 'gather']\n"),
+            (CHARTER, CHARTER_WORDS),
+            (b".temper/ways/delegate.toml", DELEGATES),
+            (b".temper/ways/gather.toml", gather.as_bytes()),
+        ],
+    );
+    let mut milestone = call(Command::Milestone, Some(b"gather"));
+    milestone.values.budget = Some(tasks::TemplateBudget::Amount(200));
+    let (parent, _, _) = started(start(&mut world, 151, milestone), b"gather");
+    let mut goal = call(Command::Goal, None);
+    goal.milestone = Some(parent);
+    let (task, _, ignored) = started(start(&mut world, 152, goal), b"gather");
+    assert!(ignored.is_empty());
+    let row = live_task(&world, task);
+    assert_eq!((row.work, row.recipe.as_deref()), (parent, Some(b"goal".as_slice())));
+    assert_eq!(row.llm, Some(main_choice(main_model(1, MEDIUM, None))));
+
+    let mut goal = call(Command::Goal, Some(b"delegate"));
+    // Fund the caller's live run and leave two run budgets to split with its child.
+    let run_spend = world.root.core().authority.rules().maximum_run_spend;
+    goal.values.budget = Some(tasks::TemplateBudget::Amount(3 * run_spend));
+    let (parent, _, _) = started(start(&mut world, 153, goal), b"delegate");
+    let channel = Token::new(7);
+    let mut bounds = jig_test_profile::fixtures::bounds();
+    bounds.time = Duration::from_secs(28_800);
+    let model = stock::box_model();
+    bounds.endpoints = Box::new([jig_domain_link::EndpointBound {
+        endpoint: model.endpoint,
+        window: model.window,
+        output: model.output,
+    }]);
+    world.send(protocol::hello_with(channel, 0, 2, bounds, Box::new([])));
+    for _ in 0..BOUND {
+        if world.assigned.iter().any(|run| run.task == parent) {
+            break;
+        }
+        world.tick();
+    }
+    let run = world
+        .assigned
+        .iter()
+        .find(|run| run.task == parent)
+        .unwrap_or_else(|| panic!("root's goal was not assigned: {:?}", live_task(&world, parent).phase));
+    let event = world.protocol.call(
+        channel,
+        run.task,
+        run.attempt,
+        154,
+        engine::Call {
+            completion: 1,
+            position: 1,
+            tool: engine::Tool::Goal {
+                recipe: Some(b"child".as_slice().into()),
+                agree: false,
+                advisor: false,
+                words: b"Inspect before work".as_slice().into(),
+            },
+        },
+    );
+    world.send(event);
+    world.until(Until::Ready);
+    let Some(engine::CallAnswer::Delegated(made)) = world.answers.last() else {
+        panic!("goal tool's answer: {:?}", world.answers)
+    };
+    assert_eq!(made.len(), 1);
+    let row = live_task(&world, made[0].task);
+    assert_eq!((row.work, row.recipe.as_deref()), (parent, Some(b"child".as_slice())));
+    assert_eq!(row.llm, Some(main_choice(main_model(1, LOW, None))));
+    world.close();
+}
+
 fn prerequisite(world: &mut World, key: u8) -> u64 {
     const OWNER: u64 = 1; // The first person in the world, signed in by adoption.
     // A person can report or fail a prerequisite without provisioning an agent run.
@@ -395,7 +641,9 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
         })
         .expect("plain jig creation");
     assert_eq!(world.root.core().work(plain), None);
-    assert_eq!(live_task(&world, plain).recipe, None);
+    let row = live_task(&world, plain);
+    assert_eq!(row.recipe, None);
+    assert_eq!(row.llm, None);
     world.close();
 }
 

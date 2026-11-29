@@ -29,7 +29,13 @@ fn judged_way_records_resolve_twice_and_round_trip() {
         let reaches = format!(
             "[reaches]\nwording = \"{class}\"\n[[reaches.narrow]]\nkind = \"findings\"\nwords = \"repair {seed}\"\nclass = \"decide\"\n"
         );
-        let way_text = [way_text, reaches.clone()].concat();
+        let effort = if rng.chance(500) { ", effort = \"high\"" } else { "" };
+        let speed = if rng.chance(500) { ", speed = \"standard\"" } else { "" };
+        let subs = if rng.chance(500) { ", sub_agents = [{ model = \"scout\" }]" } else { "" };
+        let later = if rng.chance(500) { ", later = { model = \"follow-up\", effort = \"low\" }" } else { "" };
+        let executor =
+            format!("executor = {{ agent = \"draft\", model = \"model-{seed}\"{effort}{speed}{subs}{later} }}");
+        let way_text = [way_text.replace("executor = { agent = \"draft\" }", &executor), reaches.clone()].concat();
         let way = read_way(b"release", way_text.as_bytes()).expect("seed generates a judged way");
         let defaults = format!(
             r#"offer = ["release"]
@@ -60,6 +66,13 @@ contract = "verdict"
         };
         let work = resolve(&input).expect("judged way with its charters resolves");
         assert_eq!(resolve(&input), Ok(work.clone()), "seed {seed}");
+        let goal = way.tasks.iter().find(|row| row.name.as_ref() == b"goal").unwrap();
+        let temper_protocol_temper_dir::Executor::Agent { llm: Some(expected), .. } = &goal.executor else {
+            panic!("seed {seed}: generated goal names models");
+        };
+        let models = text(&recipe(&work, b"goal").parameters, RECIPE_LLM);
+        assert_eq!(read_llm(models).as_ref(), Ok(expected), "seed {seed}");
+        assert_eq!(write_llm(expected).as_ref(), models, "seed {seed}");
         let classes = text(&work.recipes.parameters, WORK_CLASSES);
         let expected_classes = way.reaches.as_ref().unwrap();
         assert_eq!(read_classes(classes).as_ref(), Ok(expected_classes), "seed {seed}");

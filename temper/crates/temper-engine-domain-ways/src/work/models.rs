@@ -8,7 +8,7 @@ use skein_lib::{List, Name, bytes};
 
 mod recipe;
 
-pub use recipe::recipe_choice;
+pub use recipe::{recipe_choice, recorded_models, start_recipe_choice};
 
 type Ignored = Box<[Box<[u8]>]>;
 

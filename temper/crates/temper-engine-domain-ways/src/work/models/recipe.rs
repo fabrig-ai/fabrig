@@ -1,10 +1,96 @@
 //! Resolve a recipe's names one part at a time (temper/docs/design/domain/ways/README.md, 3).
-use super::{Ignored, effort_index, model_index, offered, speed_offered};
+use super::{Ignored, WorkLlm, effort_index, ignore, model_index, offered, speed_offered};
+use crate::RECIPE_LLM;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Name, bytes};
-use temper_protocol_temper_dir::WayLlm;
+use temper_protocol_temper_dir::{WayLlm, read_llm};
+
+#[must_use]
+pub fn recorded_models(recipe: &tasks::Recipe) -> Option<WayLlm> {
+    for parameter in &recipe.parameters {
+        if let tasks::Parameter::Bytes { name: RECIPE_LLM, value } = parameter {
+            return read_llm(value).ok();
+        }
+    }
+    None
+}
+
+/// Apply the work's flags before taking the recipe. Only the flags' drops are reported here.
+#[must_use]
+pub fn start_recipe_choice(
+    tasks: &tasks::Domain,
+    catalogue: &[core::Model],
+    charter: &core::Charter,
+    models: tasks::Models,
+    mut named: WayLlm,
+    flags: Option<&WorkLlm>,
+) -> (Option<tasks::LlmChoice>, Ignored) {
+    let mut ignored = List::with_capacity(3);
+    if let Some(flags) = flags {
+        overlay(catalogue, charter, models, &mut named, flags, &mut ignored);
+    }
+    let (kept, _) = recipe_choice(tasks, catalogue, charter, models, &named);
+    (kept, ignored.into_boxed())
+}
+
+fn overlay(
+    catalogue: &[core::Model],
+    charter: &core::Charter,
+    models: tasks::Models,
+    named: &mut WayLlm,
+    flags: &WorkLlm,
+    ignored: &mut List<Box<[u8]>>,
+) {
+    if let Some(name) = &flags.model {
+        if offered(charter, name).is_none() {
+            ignore(ignored, charter, b"--model", name, b"model");
+        } else {
+            match resolve(catalogue, charter, models, name) {
+                Ok(_) => {
+                    named.model = Some(name.clone());
+                    named.effort = None;
+                    named.speed = None;
+                }
+                Err(why) => {
+                    ignored.push(bytes::concat(&[b"--model ", name, b": ", &why])).expect("one line per model flag")
+                }
+            }
+        }
+    }
+    if flags.effort.is_none() && flags.speed.is_none() {
+        return;
+    }
+    let first = &charter.policy.model.name;
+    let name = named.model.as_deref().unwrap_or(first);
+    let index = match resolve(catalogue, charter, models, name) {
+        Ok(index) => index,
+        Err(_) => {
+            let Ok(index) = resolve(catalogue, charter, models, first) else { return };
+            // The recipe's effort and speed belonged to the model we couldn't keep.
+            named.model = None;
+            named.effort = None;
+            named.speed = None;
+            index
+        }
+    };
+    let selected = catalogue.get(usize::from(index)).expect("a resolved catalogue index");
+    if let Some(effort) = &flags.effort {
+        if effort_index(selected, Some(effort)).is_some() {
+            named.effort = Some(effort.clone());
+        } else {
+            ignore(ignored, charter, b"--effort", effort, b"effort");
+        }
+    }
+    if let Some(speed) = &flags.speed {
+        if speed_offered(selected, speed) {
+            named.speed = Some(speed.clone());
+        } else {
+            ignore(ignored, charter, b"--speed", speed, b"speed");
+        }
+    }
+}
 
 const MISSING: &[u8] = b"the deployment holds no such model";
 const OUTSIDE: &[u8] = b"the authority allows no such model";

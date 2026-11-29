@@ -18,12 +18,13 @@ use jig_domain_tasks::{
 };
 use skein_lib::Duration;
 use temper_engine_domain_ways::{
-    RECIPE_CHANGE, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues, resolve,
+    RECIPE_CHANGE, RECIPE_LLM, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues,
+    resolve,
 };
 use temper_protocol_reaches::{Class, Classes, Kind, Subject, Way as ReachWay};
 use temper_protocol_temper_dir::{
     Approval, CharterScope, Freshness, GateCharter, GateFrom, Into, Name, Questions, ResolvedLanding, Way, WayChange,
-    WayGate, read_change, read_classes, read_way, read_ways_toml, stock_ways, write_classes,
+    WayGate, read_change, read_classes, read_llm, read_way, read_ways_toml, stock_ways, write_classes, write_llm,
 };
 
 const FORGE: u16 = 27;
@@ -162,6 +163,44 @@ fn approval(role: u32) -> Approval {
 fn stock(name: &[u8]) -> Way {
     let file = stock_ways().iter().find(|file| file.name == name).expect("built-in way");
     read_way(file.name, file.text).expect("stock way reads")
+}
+
+#[test]
+fn agent_recipes_keep_bounded_models_text_off_the_template() {
+    let room = Room::new();
+    let file = format!(
+        r#"headline = "Choose the models"
+start = "goal"
+[tasks.goal]
+executor = {{ agent = "draft", model = "model-m", effort = "high", speed = "fast", sub_agents = [{{ model = "{}" }}, {{ model = "{}" }}] }}
+delegates = {{ plain = {{}} }}
+[tasks.plain]
+executor = {{ agent = "draft" }}
+"#,
+        "a".repeat(128),
+        "b".repeat(128),
+    );
+    let way = read_way(b"modeled", file.as_bytes()).expect("the way reads");
+    let mut input = Resolving { stock: false, charters: &[name(b"draft")], ..room.input(&way, &WorkValues::EMPTY) };
+    let resolved = resolve(&input).unwrap();
+    let goal = recipe(&resolved, b"goal");
+    assert_eq!(goal.template.llm, None);
+    assert!(recipe(&resolved, b"plain").parameters.is_empty());
+    assert_eq!(RECIPE_LLM, 2);
+    let models = text(&goal.parameters, RECIPE_LLM);
+    let named = read_llm(models).expect("the models text reads");
+    assert_eq!(named.model.as_deref(), Some(b"model-m".as_slice()));
+    assert_eq!(named.effort.as_deref(), Some(b"high".as_slice()));
+    assert_eq!(named.speed.as_deref(), Some(b"fast".as_slice()));
+    assert_eq!(named.sub_agents.len(), 2);
+    assert_eq!(models, write_llm(&named).as_ref());
+
+    let bound = u32::try_from(models.len()).unwrap();
+    assert!(models.len() > text(&resolved.recipes.parameters, WORK_CLASSES).len());
+    input.text_bytes = bound;
+    assert_eq!(resolve(&input), Ok(resolved));
+    input.text_bytes = bound - 1;
+    assert_eq!(resolve(&input), Err(Unresolved::TooLarge));
 }
 
 #[test]
