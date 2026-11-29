@@ -587,10 +587,16 @@ failure, when observed, in the Git directory’s `temper/repair-trial-result.jso
      both are main's, not the delivery's.
 
 5. **The docs:** `python3 -I -B tools/citations/citations.py --all
-   --head <tree>` against section 3's private snapshot, including staged,
-   unstaged and untracked documentation. The checker also enforces the
-   design size limit for `tools/citations/sized.txt`'s trees (`DESIGN.md`,
-   5). A docs-only delivery runs no formatter, counted baseline or clippy,
+   --head <tree> --mark-base <base>` against section 3's private snapshot,
+   including staged, unstaged and untracked documentation, `<base>` the
+   check's base: section 2's at a delivery, what the change started from,
+   and 4.1's at a close, main as the goal last merged it. The checker also
+   enforces the design size limit for `tools/citations/sized.txt`'s trees,
+   and refuses a design document that crosses the 48 KB mark since that
+   base (`DESIGN.md`, 5; `tools/citations/README.md`). It reads the base's
+   tree from the checkout's own objects, which the snapshot's repository
+   borrows for it whether or not its index was seeded from the
+   checkout's, and fetches nothing. A docs-only delivery runs no formatter, counted baseline or clippy,
    and check 4 over the boundary packages alone (section 3), before this
    check. A code-only delivery runs no full citation checker; smith's
    counted `comment:dead_citation` baseline still checks Markdown path
@@ -932,7 +938,9 @@ cause.
   cannot be inherited from an exit code alone.
 - **Citations and design sizes** are checked on the delivery snapshot alone.
   A broken citation or an oversized design document in that snapshot refuses
-  delivery. Check 5 can run when historical file contents are unavailable.
+  delivery. The 48 KB mark is judged against the check's base, so a
+  crossing it refuses is always the delivery's own, and none is inherited.
+  Check 5 needs no history but its base's tree.
 
 - **The base's worktree** is `<git dir>/temper-pre-pr/base`, a detached
   worktree (`git worktree add --detach --force`), made at the first
