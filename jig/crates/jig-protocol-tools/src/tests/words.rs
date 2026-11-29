@@ -1,5 +1,5 @@
 use super::fixtures::{self, PROPOSAL, SUBSCRIPTION, TARGET};
-use jig_domain_contract::ops;
+use jig_domain_people::operations as ops;
 use jig_domain_tasks::{MessageKind, NoticeState, SubscriptionKind};
 
 #[test]

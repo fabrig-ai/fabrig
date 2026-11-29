@@ -72,13 +72,13 @@ fn an_unused_finish_erases_its_held_address_once() {
     let core::Event::Act { act, carrying: Some(core::Carrying::Key(carried)), .. } = *event else {
         panic!("carried input")
     };
-    let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("carried input") };
+    let jig_domain_people::operations::Actor::Party { reply: reply_to, .. } = act.by else { panic!("carried input") };
     let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
     assert_eq!(
         ask,
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Own,
-            jig_domain_contract::ops::Op::AccountChange {
+            jig_domain_people::ApplicationScope::Own,
+            jig_domain_people::operations::Op::AccountChange {
                 holder: p::AccountHolder::Own,
                 change: p::AccountChange::FinishSignIn { source: SOURCE, digest: skein_lib::sha256::digest(address) }
             }

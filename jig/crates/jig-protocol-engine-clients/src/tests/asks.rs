@@ -14,11 +14,11 @@ fn a_message_record_becomes_the_cores_say() {
     assert_eq!(
         ask(f::start(), &f::models(), &limits),
         Ok(jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::Message {
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::Message {
                 task: 8,
                 words: Box::from(b"hello".as_slice()),
-                kind: jig_domain_contract::ops::MessageKind::Words
+                kind: jig_domain_people::operations::MessageKind::Words
             }
         ))
     );
@@ -39,8 +39,8 @@ fn a_decision_record_keeps_its_revision() {
         assert_eq!(
             ask(value, &f::models(), &limits),
             Ok(jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(3),
-                jig_domain_contract::ops::Op::DecideEscalation { task: 8, revision: u64::MAX, decision: expected }
+                jig_domain_people::ApplicationScope::Project(3),
+                jig_domain_people::operations::Op::DecideEscalation { task: 8, revision: u64::MAX, decision: expected }
             ))
         );
     }
@@ -59,28 +59,28 @@ fn an_amendment_record_keeps_its_release_and_reason() {
             Some(revision) => {
                 let mut operations = skein_lib::List::with_capacity(2);
                 operations
-                    .push(jig_domain_contract::ops::Op::Amend {
+                    .push(jig_domain_people::operations::Op::Amend {
                         task: 8,
                         revision: 6,
-                        change: jig_domain_contract::ops::Amending::People {
+                        change: jig_domain_people::operations::Amending::People {
                             amendment: Box::new(amendment),
                             release: None,
                         },
                     })
                     .unwrap();
-                operations.push(jig_domain_contract::ops::Op::Release { task: 8, revision, again: None }).unwrap();
+                operations.push(jig_domain_people::operations::Op::Release { task: 8, revision, again: None }).unwrap();
                 jig_domain_people::PartyIntent {
-                    scope: jig_domain_contract::requests::ApplicationScope::Project(3),
+                    scope: jig_domain_people::ApplicationScope::Project(3),
                     ops: operations,
                     compound: true,
                 }
             }
             None => jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(3),
-                jig_domain_contract::ops::Op::Amend {
+                jig_domain_people::ApplicationScope::Project(3),
+                jig_domain_people::operations::Op::Amend {
                     task: 8,
                     revision: 6,
-                    change: jig_domain_contract::ops::Amending::People {
+                    change: jig_domain_people::operations::Amending::People {
                         amendment: Box::new(amendment),
                         release: None,
                     },
@@ -178,7 +178,7 @@ fn send_ask(exchange: &mut Exchange, key: [u8; 16]) -> Token {
 fn take_ask(exchange: &mut Exchange, expected_key: [u8; 16]) -> ReplyTo {
     let Some(Request::Core(event)) = exchange.out.pop() else { panic!("ask reaches the core") };
     let core::Event::Act { act, carrying: None, .. } = *event else { panic!("core ask") };
-    let jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key, .. } = act.by else {
+    let jig_domain_people::operations::Actor::Party { reply: reply_to, sign_in, key, .. } = act.by else {
         panic!("core ask")
     };
     assert_eq!((sign_in, key), (f::NUMBER, expected_key));
@@ -296,8 +296,8 @@ fn a_decide_on_an_escalation_reaches_the_people_child_with_its_revision() {
     assert_eq!(
         ask(f::decide(w::DecideOn::Escalation(target)), &f::models(), &limits),
         Ok(jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::DecideEscalation {
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::DecideEscalation {
                 task: 8,
                 revision: u64::MAX,
                 decision: p::EscalationDecision::Pass
@@ -313,8 +313,12 @@ fn a_cancel_with_a_grace_reaches_the_people_child_with_its_span() {
     assert_eq!(
         ask(w::Ask::Cancel(cancel), &f::models(), &limits),
         Ok(jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::Cancel { task: 8, reason: b"enough".as_slice().into(), grace: Some(GRACE) }
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::Cancel {
+                task: 8,
+                reason: b"enough".as_slice().into(),
+                grace: Some(GRACE)
+            }
         ))
     );
 }
@@ -323,11 +327,11 @@ fn a_priority_only_amend_names_no_revision() {
     assert_eq!(
         ask(f::priority_amend(), &f::models(), &f::wire()),
         Ok(jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::Amend {
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::Amend {
                 task: 8,
                 revision: 0,
-                change: jig_domain_contract::ops::Amending::People {
+                change: jig_domain_people::operations::Amending::People {
                     amendment: Box::new(p::Amendment {
                         tracked: Some(p::Tracking::Tracked { priority: u32::MAX }),
                         ..f::person_unchanged(b"")
@@ -343,8 +347,8 @@ fn a_policy_change_of_template_overrides_reaches_the_people_child() {
     assert_eq!(
         ask(f::template_change(), &f::models(), &f::wire()),
         Ok(jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::ChangePolicy {
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::ChangePolicy {
                 change: p::PolicyChange::Templates {
                     overrides: Box::new([p::TemplateOverride {
                         template: 2,
@@ -371,11 +375,11 @@ fn a_propose_of_an_amendment_reaches_the_people_child_with_its_reason() {
     assert_eq!(
         ask(value, &f::models(), &limits),
         Ok(jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::Propose {
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::Propose {
                 reason: b"more work".as_slice().into(),
                 as_holder: false,
-                proposed: jig_domain_contract::ops::Proposed::Amend {
+                proposed: jig_domain_people::operations::Proposed::Amend {
                     task: 8,
                     revision: 9,
                     amendment: Box::new(f::person_unchanged(b"more work"))
@@ -396,16 +400,16 @@ fn a_sign_in_ask_is_made_a_people_ask_for_its_holder() {
         assert_eq!(
             ask(wire, &f::models(), &limits),
             Ok(jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Own,
-                jig_domain_contract::ops::Op::AccountSignIn { holder: expected, provider: u32::MAX }
+                jig_domain_people::ApplicationScope::Own,
+                jig_domain_people::operations::Op::AccountSignIn { holder: expected, provider: u32::MAX }
             ))
         );
         let wire = w::Ask::SignOut(w::AskSignOut { holder, source: u32::MAX });
         assert_eq!(
             ask(wire, &f::models(), &limits),
             Ok(jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Own,
-                jig_domain_contract::ops::Op::AccountSignOut { holder: expected, source: u32::MAX }
+                jig_domain_people::ApplicationScope::Own,
+                jig_domain_people::operations::Op::AccountSignOut { holder: expected, source: u32::MAX }
             ))
         );
     }
@@ -418,15 +422,15 @@ fn project_records_reach_people_with_their_whole_name_and_policy() {
         (
             w::Ask::Rename(w::Rename { project: 3, name: b"Tally".as_slice().into() }),
             jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(3),
-                jig_domain_contract::ops::Op::Rename { name: "Tally".into() },
+                jig_domain_people::ApplicationScope::Project(3),
+                jig_domain_people::operations::Op::Rename { name: "Tally".into() },
             ),
         ),
         (
             w::Ask::MakeProject(w::MakeProject { name: b"Tally".as_slice().into(), policy: 7 }),
             jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::MakeProject { name: "Tally".into(), policy: 7, maker: None },
+                jig_domain_people::ApplicationScope::Deployment,
+                jig_domain_people::operations::Op::MakeProject { name: "Tally".into(), policy: 7, maker: None },
             ),
         ),
     ] {
@@ -443,8 +447,8 @@ fn remove_project_decodes_to_the_people_ask() {
             assert_eq!(
                 ask(value.clone(), &f::models(), &limits),
                 Ok(jig_domain_people::PartyIntent::one(
-                    jig_domain_contract::requests::ApplicationScope::Project(project),
-                    jig_domain_contract::ops::Op::RemoveProject { grace }
+                    jig_domain_people::ApplicationScope::Project(project),
+                    jig_domain_people::operations::Op::RemoveProject { grace }
                 ))
             );
             let mut exchange = Exchange::new();
@@ -458,13 +462,13 @@ fn remove_project_decodes_to_the_people_ask() {
             let jig_domain_core_vocabulary::Event::Act { act, carrying: None, .. } = *event else {
                 panic!("people ask")
             };
-            let jig_domain_contract::ops::Actor::Party { sign_in, key, .. } = act.by else { panic!("people ask") };
+            let jig_domain_people::operations::Actor::Party { sign_in, key, .. } = act.by else { panic!("people ask") };
             let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
             assert_eq!(
                 ask,
                 jig_domain_people::PartyIntent::one(
-                    jig_domain_contract::requests::ApplicationScope::Project(project),
-                    jig_domain_contract::ops::Op::RemoveProject { grace }
+                    jig_domain_people::ApplicationScope::Project(project),
+                    jig_domain_people::operations::Op::RemoveProject { grace }
                 )
             );
             assert_eq!(key, [5; 16]);
@@ -483,8 +487,8 @@ fn set_visibility_reaches_the_people_child_as_sent() {
             assert_eq!(
                 ask(value.clone(), &f::models(), &limits),
                 Ok(jig_domain_people::PartyIntent::one(
-                    jig_domain_contract::requests::ApplicationScope::Project(project),
-                    jig_domain_contract::ops::Op::SetVisibility { public }
+                    jig_domain_people::ApplicationScope::Project(project),
+                    jig_domain_people::operations::Op::SetVisibility { public }
                 ))
             );
             let mut exchange = Exchange::new();
@@ -498,13 +502,13 @@ fn set_visibility_reaches_the_people_child_as_sent() {
             let jig_domain_core_vocabulary::Event::Act { act, carrying: None, .. } = *event else {
                 panic!("people ask")
             };
-            let jig_domain_contract::ops::Actor::Party { sign_in, key, .. } = act.by else { panic!("people ask") };
+            let jig_domain_people::operations::Actor::Party { sign_in, key, .. } = act.by else { panic!("people ask") };
             let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
             assert_eq!(
                 ask,
                 jig_domain_people::PartyIntent::one(
-                    jig_domain_contract::requests::ApplicationScope::Project(project),
-                    jig_domain_contract::ops::Op::SetVisibility { public }
+                    jig_domain_people::ApplicationScope::Project(project),
+                    jig_domain_people::operations::Op::SetVisibility { public }
                 )
             );
             assert_eq!(key, [5; 16]);
@@ -550,15 +554,15 @@ fn talk_and_leave_from_the_link_decode_to_the_people_acts() {
         (
             c::Ask::Talk { project: 3, task: 8, words: c::Text::new(b"hello".as_slice().into(), 32).unwrap() },
             jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(3),
-                jig_domain_contract::ops::Op::Talk { task: 8, words: b"hello".as_slice().into() },
+                jig_domain_people::ApplicationScope::Project(3),
+                jig_domain_people::operations::Op::Talk { task: 8, words: b"hello".as_slice().into() },
             ),
         ),
         (
             c::Ask::Leave { project: 3, task: 8 },
             jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(3),
-                jig_domain_contract::ops::Op::Leave { task: 8 },
+                jig_domain_people::ApplicationScope::Project(3),
+                jig_domain_people::operations::Op::Leave { task: 8 },
             ),
         ),
     ] {
@@ -587,15 +591,17 @@ fn measure_crosses_the_keyed_wire_and_answers_as_release() {
     exchange.authenticate();
     let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core entrance") };
     let core::Event::Act { act, carrying: None, .. } = *event else { panic!("keyed people request") };
-    let jig_domain_contract::ops::Actor::Party { sign_in, key, .. } = act.by else { panic!("keyed people request") };
+    let jig_domain_people::operations::Actor::Party { sign_in, key, .. } = act.by else {
+        panic!("keyed people request")
+    };
     let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
     assert_eq!(sign_in, 41);
     assert_eq!(key, [5; 16]);
     assert_eq!(
         ask,
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(2),
-            jig_domain_contract::ops::Op::Measure { task: u64::MAX, revision: 11 }
+            jig_domain_people::ApplicationScope::Project(2),
+            jig_domain_people::operations::Op::Measure { task: u64::MAX, revision: 11 }
         )
     );
     assert_eq!(

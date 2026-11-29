@@ -1,7 +1,7 @@
 //! Genuine engine acts feed the root; the person's corrections use the view
 //! (domain/engine/world.md, 1; client/domain/testing.md, 5).
 use super::*;
-use jig_domain_contract::ops;
+use jig_domain_people::operations as ops;
 
 // Standard's note body fits in one DocumentText, and its goal words fit one specification
 // (jig/docs/design/client/domain/client/README.md, 11; protocol/limits.md).

@@ -26,6 +26,7 @@ pub mod translate;
 pub mod vocabulary;
 pub mod waits;
 
+pub use jig_domain_contract::ops::Actor;
 pub use jig_domain_tasks::{Guide, RunSources};
 
 pub use crate::{

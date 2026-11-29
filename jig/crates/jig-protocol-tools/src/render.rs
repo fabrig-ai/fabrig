@@ -2,11 +2,11 @@
 use crate::{Problem, Rendered, Why};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
-use jig_domain_contract::ops::Why as RefusalWhy;
 use jig_domain_core_vocabulary::{
     self as core, CallPart,
     stored::{CallRefusal, RefusalContext},
 };
+use jig_domain_people::operations::Why as RefusalWhy;
 use skein_lib::{Decimal, List, Writer};
 
 fn text(parts: &[&[u8]], error: bool) -> Rendered {

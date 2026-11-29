@@ -1,7 +1,7 @@
 use crate::{Decoded, Problem, Why};
 use alloc::boxed::Box;
-use jig_domain_contract::ops;
 use jig_domain_core_vocabulary as core;
+use jig_domain_people::operations as ops;
 mod fixtures;
 mod llm;
 mod settings;

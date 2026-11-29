@@ -280,8 +280,8 @@ fn a_restore_ask_enters_the_people_vocabulary() {
     assert_eq!(
         named.0,
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Deployment,
-            jig_domain_contract::ops::Op::Restore { revision: 3, reason: Box::from("restore λ".as_bytes()) }
+            jig_domain_people::ApplicationScope::Deployment,
+            jig_domain_people::operations::Op::Restore { revision: 3, reason: Box::from("restore λ".as_bytes()) }
         )
     );
 }

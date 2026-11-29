@@ -21,8 +21,8 @@ fn worker_pause_contract_crosses_the_wire_both_ways() {
         assert_eq!(
             translate::asks::ask(ask, &[], &w::CEILINGS),
             Ok(jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::PauseWorker { worker: 17, mode: expected }
+                jig_domain_people::ApplicationScope::Deployment,
+                jig_domain_people::operations::Op::PauseWorker { worker: 17, mode: expected }
             ))
         );
     }

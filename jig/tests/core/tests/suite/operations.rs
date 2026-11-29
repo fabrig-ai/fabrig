@@ -442,7 +442,7 @@ fn answer_key(key: u8) -> root::Key {
 }
 
 #[test]
-fn a_legacy_ask_and_a_party_act_share_one_retained_answer() {
+fn a_keyed_ask_and_a_party_act_share_one_retained_answer() {
     use jig_domain_contract::ops::{MessageKind, Op};
     let mut world = world(1112);
     let task = world.assigned.as_ref().expect("chat").task;
@@ -459,7 +459,7 @@ fn a_legacy_ask_and_a_party_act_share_one_retained_answer() {
             },
         ),
     );
-    let first = world.people_answers.last().expect("legacy answer").clone();
+    let first = world.people_answers.last().expect("keyed ask answer").clone();
     assert!(matches!(first, people::Reply::Outcome(people::Outcome::Said { task: named, .. }) if named == task));
     let before = world.store.rows.clone();
     assert!(before.contains_key(&answer_key(41)));

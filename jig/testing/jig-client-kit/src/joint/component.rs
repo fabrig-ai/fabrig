@@ -330,7 +330,7 @@ impl Composition {
                 .transport
                 .route_reply(reply_token(reply_to), self.pending_reply.take().expect("request correlation"));
         } else if let core::Event::Act { act, .. } = &mut event
-            && let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = &mut act.by
+            && let jig_domain_people::operations::Actor::Party { reply: reply_to, .. } = &mut act.by
         {
             driver
                 .transport

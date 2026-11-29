@@ -467,10 +467,10 @@ mod tests {
             now,
             wall,
             root::Event::Core(core::Event::Act {
-                act: Box::new(jig_domain_contract::ops::Act::one(
-                    jig_domain_contract::ops::Actor::Party { reply: token, sign_in: session, key: [92; 16] },
-                    jig_domain_contract::requests::ApplicationScope::Own,
-                    jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 0 } },
+                act: Box::new(jig_domain_people::operations::Act::one(
+                    jig_domain_people::operations::Actor::Party { reply: token, sign_in: session, key: [92; 16] },
+                    jig_domain_people::ApplicationScope::Own,
+                    jig_domain_people::operations::Op::Seen { seen: people::Seen::Results { through: 0 } },
                 )),
                 carrying: None,
                 models: Box::new([]),

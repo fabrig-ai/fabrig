@@ -143,7 +143,7 @@ fn a_catalogue_replaces_the_models_a_request_names() {
         exchange.authenticate_until(skein_lib::Wall::from_nanos(u64::MAX));
         let Some(Request::Core(event)) = exchange.out.pop() else { panic!("admitted create") };
         let core::Event::Act { act, carrying: None, .. } = *event else { panic!("create act") };
-        let [jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }] =
+        let [jig_domain_people::operations::Op::Create { batch: jig_domain_people::operations::Batch::People(batch) }] =
             act.ops.as_slice()
         else {
             panic!("create operation")

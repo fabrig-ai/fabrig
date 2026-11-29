@@ -2,12 +2,12 @@
 use super::fixtures as f;
 use crate::{Event, Message, Request, SecretsAnswer, SecretsRequest, ToApplication};
 use jig_client_protocol_wire::{self as w, Record as _};
-use jig_domain_contract::{
-    ops::{Actor, Amending, Batch, MessageKind, Op, Proposed},
-    requests::ApplicationScope,
-};
 use jig_domain_core_vocabulary::{self as core, Carrying, settings};
 use jig_domain_people::{self as p, PartyIntent};
+use jig_domain_people::{
+    ApplicationScope,
+    operations::{Actor, Amending, Batch, MessageKind, Op, Proposed},
+};
 use skein_lib::{List, Secret, Set};
 
 const PROJECT: ApplicationScope = ApplicationScope::Project(3);

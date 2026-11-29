@@ -330,8 +330,8 @@ fn an_amended_choice_reaches_the_people_child_in_configuration_s_order() {
     let l = fixtures::wire();
     let ask = w::Ask::Amend(amend(fixtures::careful_and_quick()));
     let intent = translate::asks::ask(ask, &fixtures::models(), &l).unwrap();
-    let Some(jig_domain_contract::ops::Op::Amend {
-        change: jig_domain_contract::ops::Amending::People { amendment, .. },
+    let Some(jig_domain_people::operations::Op::Amend {
+        change: jig_domain_people::operations::Amending::People { amendment, .. },
         ..
     }) = intent.single()
     else {
@@ -397,8 +397,8 @@ fn an_explicit_account_reaches_the_people_child() {
     choice.account = Some(42);
     let ask = w::Ask::Amend(amend(choice));
     let intent = translate::asks::ask(ask, &fixtures::models(), &l).unwrap();
-    let Some(jig_domain_contract::ops::Op::Amend {
-        change: jig_domain_contract::ops::Amending::People { amendment, .. },
+    let Some(jig_domain_people::operations::Op::Amend {
+        change: jig_domain_people::operations::Amending::People { amendment, .. },
         ..
     }) = intent.single()
     else {

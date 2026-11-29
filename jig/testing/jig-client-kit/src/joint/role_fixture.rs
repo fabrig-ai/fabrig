@@ -184,8 +184,9 @@ pub fn install(driver: &mut Driver, story: Story, now: Time, wall: Wall) {
         let creating = world.peers.as_ref().expect("role peers").creating.as_ref().expect("role authority");
         let intent = jig_test_profile::fixtures::create_chat(creating, 1, 2, b"Hello".as_slice().into());
         let project = intent.project();
-        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
-            intent.ops.into_boxed().into_iter().next()
+        let Some(jig_domain_people::operations::Op::Create {
+            batch: jig_domain_people::operations::Batch::People(mut batch),
+        }) = intent.ops.into_boxed().into_iter().next()
         else {
             unreachable!("conversation recipe")
         };
@@ -198,8 +199,10 @@ pub fn install(driver: &mut Driver, story: Story, now: Time, wall: Wall) {
             sign_in,
             80,
             jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(project),
-                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+                jig_domain_people::ApplicationScope::Project(project),
+                jig_domain_people::operations::Op::Create {
+                    batch: jig_domain_people::operations::Batch::People(batch),
+                },
             ),
         );
     }

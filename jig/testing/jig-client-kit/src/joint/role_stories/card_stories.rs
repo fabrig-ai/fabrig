@@ -1,6 +1,6 @@
 //! Genuine Question and Result cards keep precisely their supplied acts.
 use super::*;
-use jig_domain_contract::ops;
+use jig_domain_people::operations as ops;
 
 #[test]
 #[expect(clippy::too_many_lines, reason = "keeps the delegation, inbox offer, and answer in one ordered story")]

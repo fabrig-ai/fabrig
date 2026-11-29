@@ -10,7 +10,7 @@ pub fn create_ask() -> (w::Ask, jig_domain_people::PartyIntent) {
     let w::Ask::ChangePolicy(wire) = wire else { panic!("policy fixture") };
     let w::PolicyEdit::Role(wire) = wire.edit else { panic!("role fixture") };
     let authority = wire.value.authority;
-    let Some(jig_domain_contract::ops::Op::ChangePolicy { change: p::PolicyChange::Role(expected_role) }) =
+    let Some(jig_domain_people::operations::Op::ChangePolicy { change: p::PolicyChange::Role(expected_role) }) =
         people.single()
     else {
         panic!("authority fixture")
@@ -42,8 +42,10 @@ pub fn create_ask() -> (w::Ask, jig_domain_people::PartyIntent) {
     (
         w::Ask::Create(w::Create { project: PROJECT, tasks: bytes }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch.into_boxed()) },
+            jig_domain_people::ApplicationScope::Project(PROJECT),
+            jig_domain_people::operations::Op::Create {
+                batch: jig_domain_people::operations::Batch::People(batch.into_boxed()),
+            },
         ),
     )
 }

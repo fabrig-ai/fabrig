@@ -299,11 +299,11 @@ fn write_case() -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::Message(w::Message { project: 3, task: 8, words: Box::from(b"say".as_slice()) }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::Message {
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::Message {
                 task: 8,
                 words: Box::from(b"say".as_slice()),
-                kind: jig_domain_contract::ops::MessageKind::Words,
+                kind: jig_domain_people::operations::MessageKind::Words,
             },
         ),
     )
@@ -316,11 +316,11 @@ fn answer_question_case() -> (w::Ask, people::PartyIntent) {
             words: Box::from(b"answer".as_slice()),
         })),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::Message {
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::Message {
                 task: 8,
                 words: Box::from(b"answer".as_slice()),
-                kind: jig_domain_contract::ops::MessageKind::Answer { question: 19 },
+                kind: jig_domain_people::operations::MessageKind::Answer { question: 19 },
             },
         ),
     )
@@ -329,8 +329,8 @@ fn take_case() -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::Take(w::Take { project: 3, task: 8 }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::TakePerson { task: 8 },
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::TakePerson { task: 8 },
         ),
     )
 }
@@ -338,8 +338,8 @@ fn hand_back_case() -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::HandBack(w::HandBack { project: 3, task: 8 }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::HandBackPerson { task: 8 },
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::HandBackPerson { task: 8 },
         ),
     )
 }
@@ -347,8 +347,8 @@ fn release_case() -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::Release(w::Release { project: 3, task: 8, revision: revision(6), again: Some(false) }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::Release { task: 8, revision: 6, again: Some(false) },
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::Release { task: 8, revision: 6, again: Some(false) },
         ),
     )
 }
@@ -356,8 +356,8 @@ fn stop_case() -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::Stop(w::Stop { project: 3, task: 8, reason: Box::from(b"Parking the task".as_slice()) }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::Stop { task: 8, reason: Box::from(b"Parking the task".as_slice()) },
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::Stop { task: 8, reason: Box::from(b"Parking the task".as_slice()) },
         ),
     )
 }
@@ -365,8 +365,8 @@ fn cancel_case() -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::Cancel(w::Cancel { grace: None, project: 3, task: 8, reason: Box::from(b"cancel".as_slice()) }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::Cancel { task: 8, reason: Box::from(b"cancel".as_slice()), grace: None },
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::Cancel { task: 8, reason: Box::from(b"cancel".as_slice()), grace: None },
         ),
     )
 }
@@ -374,8 +374,8 @@ fn take_over_case() -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::MoveTask(w::Move { project: 3, task: 8, reason: Box::from(b"take".as_slice()) }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::Move { task: 8, reason: Box::from(b"take".as_slice()) },
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::Move { task: 8, reason: Box::from(b"take".as_slice()) },
         ),
     )
 }
@@ -383,8 +383,8 @@ fn set_pool_case() -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::SetPool(w::SetPool { project: 3, party: u64::MAX, budget: u64::MAX }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::SetPool { person: u64::MAX, budget: u64::MAX },
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::SetPool { person: u64::MAX, budget: u64::MAX },
         ),
     )
 }
@@ -395,8 +395,8 @@ fn mark_seen_case() -> (w::Ask, people::PartyIntent) {
             through: w::SeenThrough::Conversation(w::SeenConversation { task: 8, through: u64::MAX }),
         }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Own,
-            jig_domain_contract::ops::Op::Seen { seen: p::Seen::Conversation { task: 8, through: u64::MAX } },
+            jig_domain_people::ApplicationScope::Own,
+            jig_domain_people::operations::Op::Seen { seen: p::Seen::Conversation { task: 8, through: u64::MAX } },
         ),
     )
 }
@@ -412,8 +412,8 @@ fn answer_person_case() -> (w::Ask, people::PartyIntent) {
             }),
         })),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::AnswerPerson {
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::AnswerPerson {
                 task: 8,
                 revision: 6,
                 result: p::PersonResult::Approved { state: Box::new([255, 0]), words: Some(Box::new([])) },
@@ -430,8 +430,8 @@ fn decide_proposal_case() -> (w::Ask, people::PartyIntent) {
             running: None,
         })),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::DecideProposal {
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::DecideProposal {
                 proposer: p::Proposer::Party(u64::MAX),
                 proposal: 5,
                 decision: p::ProposalDecision::Accept,
@@ -445,8 +445,8 @@ fn set_roles_case(holdings: List<w::Holding>) -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::SetRoles(w::SetRoles { project: 3, holdings }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::SetRoles {
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::SetRoles {
                 holdings: Box::new([p::Holding { person: 7, role: p::Role::Policy { role: u32::MAX } }]),
             },
         ),
@@ -461,8 +461,11 @@ fn make_service_case() -> (w::Ask, people::PartyIntent) {
             role: w::HeldRole::Owner,
         }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::MakeService { name: Box::from(b"service".as_slice()), role: p::Role::Owner },
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::MakeService {
+                name: Box::from(b"service".as_slice()),
+                role: p::Role::Owner,
+            },
         ),
     )
 }
@@ -474,8 +477,8 @@ fn change_policy_case() -> (w::Ask, people::PartyIntent) {
             edit: w::PolicyEdit::ProjectSpend(w::PolicyEditProjectSpend { period_spend: u64::MAX }),
         }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::ChangePolicy {
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::ChangePolicy {
                 change: p::PolicyChange::ProjectSpend { period_spend: u64::MAX },
             },
         ),
@@ -491,11 +494,11 @@ fn delete_note_case() -> (w::Ask, people::PartyIntent) {
             revision: revision(u64::from(u32::MAX)),
         }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::EditNote {
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::EditNote {
                 name: 9,
                 change: Box::new(p::NoteChange::Delete { recalled: u32::MAX }),
-                place: Box::new(jig_domain_contract::ops::NotePlace::People(p::NoteScope::Goal { goal: 8 })),
+                place: Box::new(jig_domain_people::operations::NotePlace::People(p::NoteScope::Goal { goal: 8 })),
             },
         ),
     )
@@ -513,8 +516,8 @@ fn edit_note_case(references: List<u64>) -> (w::Ask, people::PartyIntent) {
             references,
         }),
         jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(3),
-            jig_domain_contract::ops::Op::EditNote {
+            jig_domain_people::ApplicationScope::Project(3),
+            jig_domain_people::operations::Op::EditNote {
                 name: 9,
                 change: Box::new(p::NoteChange::Correct {
                     description: Box::new([]),
@@ -522,7 +525,7 @@ fn edit_note_case(references: List<u64>) -> (w::Ask, people::PartyIntent) {
                     references: Box::new([u64::MAX]),
                     recalled: 6,
                 }),
-                place: Box::new(jig_domain_contract::ops::NotePlace::People(p::NoteScope::Deployment)),
+                place: Box::new(jig_domain_people::operations::NotePlace::People(p::NoteScope::Deployment)),
             },
         ),
     )
@@ -575,8 +578,8 @@ fn piece(bytes: &[u8]) -> Box<[u8]> {
 fn expected_authority() -> people::PartyIntent {
     use jig_domain_people as p;
     jig_domain_people::PartyIntent::one(
-        jig_domain_contract::requests::ApplicationScope::Project(3),
-        jig_domain_contract::ops::Op::ChangePolicy {
+        jig_domain_people::ApplicationScope::Project(3),
+        jig_domain_people::operations::Op::ChangePolicy {
             change: p::PolicyChange::Role(p::PolicyRole {
                 number: 11,
                 period_spend: 12,
@@ -627,7 +630,7 @@ impl Exchange {
         let core::Event::Act { act, carrying: None, .. } = *event else {
             panic!("expected ask");
         };
-        let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else {
+        let jig_domain_people::operations::Actor::Party { reply: reply_to, .. } = act.by else {
             panic!("expected ask");
         };
         (owner, reply_to)

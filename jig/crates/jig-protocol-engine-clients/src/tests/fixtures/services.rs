@@ -29,8 +29,8 @@ impl Exchange {
         self.ask_service(
             &w::Ask::ReissueService(w::ReissueService { party }),
             jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::ReissueService { party },
+                jig_domain_people::ApplicationScope::Deployment,
+                jig_domain_people::operations::Op::ReissueService { party },
             ),
         )
     }
@@ -44,7 +44,7 @@ impl Exchange {
         self.authenticate();
         let Some(Request::Core(event)) = self.out.pop() else { panic!("core ask") };
         let core::Event::Act { act, carrying: None, .. } = *event else { panic!("people ask") };
-        let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("people ask") };
+        let jig_domain_people::operations::Actor::Party { reply: reply_to, .. } = act.by else { panic!("people ask") };
         let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
         assert_eq!(ask, expected);
         (owner, reply_to)

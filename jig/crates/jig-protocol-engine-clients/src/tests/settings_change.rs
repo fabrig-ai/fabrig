@@ -32,8 +32,12 @@ fn all_four_whole_values_translate_and_the_component_passes_the_exact_asks_diges
     let encoded = f::encode_ask(&wire);
     let expected_digest = crate::sign_in::digest(&encoded).expose().try_into().expect("settings fixture");
     let expected = jig_domain_people::PartyIntent::one(
-        jig_domain_contract::requests::ApplicationScope::Deployment,
-        jig_domain_contract::ops::Op::ChangeSettings { against: 5, digest: expected_digest, projects: Box::default() },
+        jig_domain_people::ApplicationScope::Deployment,
+        jig_domain_people::operations::Op::ChangeSettings {
+            against: 5,
+            digest: expected_digest,
+            projects: Box::default(),
+        },
     );
     assert_eq!(translate::asks::ask(wire, &exchange.component.settings.models, &f::wire()), Ok(expected));
     let keyed = w::Keyed {
@@ -53,8 +57,8 @@ fn all_four_whole_values_translate_and_the_component_passes_the_exact_asks_diges
     let core::Event::Act { act, carrying: Some(core::Carrying::Settings(change)), .. } = *event else {
         panic!("settings entrance")
     };
-    let jig_domain_contract::ops::Actor::Party { sign_in, key, .. } = act.by else { panic!("settings entrance") };
-    let [jig_domain_contract::ops::Op::ChangeSettings { digest, .. }] = act.ops.as_slice() else {
+    let jig_domain_people::operations::Actor::Party { sign_in, key, .. } = act.by else { panic!("settings entrance") };
+    let [jig_domain_people::operations::Op::ChangeSettings { digest, .. }] = act.ops.as_slice() else {
         panic!("settings entrance")
     };
     let digest = *digest;
@@ -451,11 +455,11 @@ fn settings_proposals_reach_the_core_with_the_whole_set_and_exact_digest() {
     assert_eq!(
         translate::asks::ask(ask, &exchange.component.settings.models, &f::wire()),
         Ok(jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Deployment,
-            jig_domain_contract::ops::Op::Propose {
+            jig_domain_people::ApplicationScope::Deployment,
+            jig_domain_people::operations::Op::Propose {
                 reason: b"review this set".as_slice().into(),
                 as_holder: false,
-                proposed: jig_domain_contract::ops::Proposed::Settings { against: 5, digest }
+                proposed: jig_domain_people::operations::Proposed::Settings { against: 5, digest }
             }
         ))
     );
@@ -465,10 +469,12 @@ fn settings_proposals_reach_the_core_with_the_whole_set_and_exact_digest() {
     let core::Event::Act { act, carrying: Some(core::Carrying::Proposed(change)), .. } = *event else {
         panic!("settings proposal entrance")
     };
-    let jig_domain_contract::ops::Actor::Party { sign_in, .. } = act.by else { panic!("settings proposal entrance") };
+    let jig_domain_people::operations::Actor::Party { sign_in, .. } = act.by else {
+        panic!("settings proposal entrance")
+    };
     let [
-        jig_domain_contract::ops::Op::Propose {
-            proposed: jig_domain_contract::ops::Proposed::Settings { digest, .. },
+        jig_domain_people::operations::Op::Propose {
+            proposed: jig_domain_people::operations::Proposed::Settings { digest, .. },
             ..
         },
     ] = act.ops.as_slice()
@@ -494,8 +500,8 @@ fn accepting_settings_translates_both_running_choices() {
         assert_eq!(
             translate::asks::ask(value, &f::models(), &limits),
             Ok(jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(0),
-                jig_domain_contract::ops::Op::DecideProposal {
+                jig_domain_people::ApplicationScope::Project(0),
+                jig_domain_people::operations::Op::DecideProposal {
                     proposer: p::Proposer::Party(9),
                     proposal: 7,
                     decision: p::ProposalDecision::Accept,
@@ -543,8 +549,8 @@ fn move_to_newest_translates_the_revision_and_both_counts() {
     assert_eq!(
         translate::asks::ask(ask, &[], &limits),
         Ok(jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Deployment,
-            jig_domain_contract::ops::Op::MoveToNewest { revision: 7 }
+            jig_domain_people::ApplicationScope::Deployment,
+            jig_domain_people::operations::Op::MoveToNewest { revision: 7 }
         ))
     );
     let answer = translate::answers::answer(

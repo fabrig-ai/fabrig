@@ -26,7 +26,7 @@ fn amendment() -> p::Amendment {
     }
 }
 
-fn intents() -> [(&'static str, PartyIntent); 47] {
+fn work_rows() -> [(&'static str, PartyIntent); 17] {
     [
         ("create", PartyIntent::one(Project(7), Op::Create { batch: Batch::People(Box::new([])) })),
         ("delegate", PartyIntent::one(Project(7), Op::Delegate { task: 5, batch: Box::new([]) })),
@@ -67,6 +67,11 @@ fn intents() -> [(&'static str, PartyIntent); 47] {
             "pause_worker",
             PartyIntent::one(Deployment, Op::PauseWorker { worker: 9, mode: jig_domain_link::PauseMode::Drain }),
         ),
+    ]
+}
+
+fn proposal_person_and_note_rows() -> [(&'static str, PartyIntent); 10] {
+    [
         (
             "propose_batch",
             PartyIntent::one(
@@ -144,6 +149,11 @@ fn intents() -> [(&'static str, PartyIntent); 47] {
                 },
             ),
         ),
+    ]
+}
+
+fn administration_application_and_compound_rows() -> [(&'static str, PartyIntent); 20] {
+    [
         (
             "change_settings",
             PartyIntent::one(
@@ -227,12 +237,16 @@ fn intents() -> [(&'static str, PartyIntent); 47] {
 }
 
 #[test]
-#[expect(clippy::disallowed_macros, reason = "the test links the captured bytes of the legacy encoder")]
+#[expect(clippy::disallowed_macros, reason = "the test links the captured answer rows")]
 fn retained_party_acts_keep_the_ask_bytes() {
-    // Full answer rows (u16 length followed by the row), captured with the legacy ask_to_record.
+    // The fixture holds full answer rows, each prefixed by its u16 length.
     let limits = people_limits();
     let mut fixtures = Reader::new(include_bytes!("party_acts_v17.bin"));
-    for (name, intent) in intents() {
+    let rows = work_rows()
+        .into_iter()
+        .chain(proposal_person_and_note_rows())
+        .chain(administration_application_and_compound_rows());
+    for (name, intent) in rows {
         let len = fixtures.u16().expect("fixture for every case");
         let expected = fixtures.bytes(u32::from(len)).expect("whole fixture row");
         let row = Stored::Answer {

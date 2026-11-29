@@ -3,9 +3,9 @@ use super::fixtures;
 use jig_client_domain::contract as c;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
-use jig_domain_contract::{
-    ops::{Actor, Op},
-    requests::ApplicationScope,
+use jig_domain_people::{
+    ApplicationScope,
+    operations::{Actor, Op},
 };
 use skein_lib::{List, Reader};
 

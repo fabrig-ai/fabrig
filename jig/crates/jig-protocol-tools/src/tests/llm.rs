@@ -6,7 +6,7 @@
 )]
 use super::{Decoded, Problem, Why, core, fixtures};
 use ::core::str;
-use jig_domain_contract::ops;
+use jig_domain_people::operations as ops;
 use jig_domain_tasks as tasks;
 
 fn delegate(choice: &str) -> Box<[u8]> {

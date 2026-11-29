@@ -296,7 +296,7 @@ impl Room {
             | None => None,
         };
         if let Some((at, setting, failure)) = refusal {
-            let jig_domain_contract::ops::Actor::Party { reply, .. } = act.by else {
+            let core::Actor::Party { reply, .. } = act.by else {
                 return Ok(core::Event::Act { act, carrying, models });
             };
             return Err((reply, at, setting, failure));
