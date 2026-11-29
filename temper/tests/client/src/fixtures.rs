@@ -776,6 +776,7 @@ fn commit_project_question(front: &mut Joint, project: u32, words: &[u8], agree:
             position: QUESTION_POSITION,
             tool: if agree {
                 engine::Tool::Goal {
+                    work: engine::RoleWork::default(),
                     recipe: None,
                     words: b"Ask the person".as_slice().into(),
                     advisor: false,

@@ -9,7 +9,9 @@ use alloc::boxed::Box;
 use skein_lib::{Duration, List, Queue, Token, bytes};
 use temper_engine_domain_ways::{Resolved, Resolving, WorkValues, resolve};
 use temper_protocol_temper_dir::{self as method, Command, Way};
+use temper_protocol_ways::Grant;
 
+use temper_engine_domain_ways::work::offers::Origin;
 pub(crate) use temper_engine_domain_ways::work::{Refusal, Requester};
 use temper_engine_domain_ways::work::{bounded_text, landing_values, move_words, party, unresolved, words};
 
@@ -84,8 +86,27 @@ pub(crate) fn start(
     }
     let catalog = offers::catalog(domain, project)?;
     let way = offers::select(domain, project, &catalog, call.way.as_deref(), call.command)?;
-    let origin = catalog.origin();
-    let resolved = resolution(domain, env, decision, project, person, origin, &way, &call.values)?;
+    let selection = Selection { person, way, origin: catalog.origin(), grant: None };
+    start_selected(domain, env, decision, requester, call, selection)
+}
+
+struct Selection<'a> {
+    person: u64,
+    way: Way,
+    origin: Origin,
+    grant: Option<&'a Grant>,
+}
+
+fn start_selected(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    requester: Requester,
+    call: Start,
+    selection: Selection<'_>,
+) -> Result<Prepared, Refusal> {
+    let project = call.project;
+    let resolved = resolution(domain, env, decision, project, selection, &call.values)?;
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
     let member = members::fill(domain, requester, None, &resolved.recipes, recipe, &call)?;
     let description = description(&resolved.recipes, member.ignored);
@@ -121,18 +142,15 @@ fn person(domain: &Domain, project: u32, requester: Requester) -> Result<u64, Re
     }
 }
 
-#[expect(clippy::too_many_arguments, reason = "the selected way, its revision and the work's own values are separate")]
 fn resolution(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
     project: u32,
-    person: u64,
-    catalog: temper_engine_domain_ways::work::offers::Origin,
-    way: &Way,
+    selection: Selection<'_>,
     values: &WorkValues,
 ) -> Result<Resolved, Refusal> {
-    let temper_engine_domain_ways::work::offers::Origin { revision, source, ways } = catalog;
+    let Selection { person, way, origin: Origin { revision, source, ways }, grant } = selection;
     forge_route::project_charters::ensure(domain, env, decision, project, revision);
     let engine = domain.engine.core();
     let mut charters = List::uncapped();
@@ -172,7 +190,7 @@ fn resolution(
         super::forge_change::Route::Up => method::Questions::Up,
     };
     let input = Resolving {
-        way,
+        way: &way,
         ways: ways.as_deref(),
         stock: ways.is_none(),
         name: way.name.clone(),
@@ -195,6 +213,11 @@ fn resolution(
     };
     if let Some(why) = super::kinds::work_signers(domain, project, &resolved.approvals) {
         return Err(Refusal::Approval(why));
+    }
+    if let Some(grant) = grant
+        && let Some(why) = temper_engine_domain_ways::loosens(&input, grant)
+    {
+        return Err(Refusal::Words(why));
     }
     Ok(resolved)
 }
@@ -262,7 +285,8 @@ fn moving(
     let way = offers::select(domain, project, &catalog, Some(&held.name), command)?;
     let values = landing_values(&held.parameters)?;
     let origin = catalog.origin();
-    let resolved = resolution(domain, env, decision, project, person, origin, &way, &values)?;
+    let selection = Selection { person, way, origin, grant: None };
+    let resolved = resolution(domain, env, decision, project, selection, &values)?;
     Ok(Box::new(resolved.recipes))
 }
 

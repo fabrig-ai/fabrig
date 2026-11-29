@@ -152,9 +152,13 @@ fn caller(case: &Case) -> (World, engine::Assignment) {
     };
     let tool = match case.caller {
         Caller::Goal | Caller::Chat | Caller::PersonTask | Caller::Standing => return (world, parent),
-        Caller::ServedGoal => {
-            engine::Tool::Goal { recipe: None, words: case.words.into(), advisor: false, agree: false }
-        }
+        Caller::ServedGoal => engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            words: case.words.into(),
+            advisor: false,
+            agree: false,
+        },
         Caller::GoalsChild => {
             let mut child = temper_engine_domain_world::fixtures::report_delegate(case.words, Box::new([]));
             child.authority.tools = parent.run.authority.tools;
@@ -725,7 +729,13 @@ fn an_advisor_is_beyond_authority() {
     let engine::CallAnswer::Delegated(made) = world.scripted_call(
         &goal,
         93,
-        engine::Tool::Goal { recipe: None, words: Box::from(b"Survey".as_slice()), advisor: true, agree: false },
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            words: Box::from(b"Survey".as_slice()),
+            advisor: true,
+            agree: false,
+        },
     ) else {
         panic!("advisor delegated")
     };

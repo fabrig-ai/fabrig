@@ -30,6 +30,29 @@ fn every_declaration_is_within_its_bound() {
 }
 
 #[test]
+fn only_standing_runs_are_offered_role_start_members() {
+    for plan in [false, true] {
+        for standing in [false, true] {
+            for spec in SPECS {
+                if spec.name != b"goal" && spec.name != b"change" {
+                    continue;
+                }
+                let tool = crate::calls::declaration(spec, Duration::from_secs(1), plan, standing);
+                let schema = json::parse(&tool.schema).unwrap();
+                for member in [b"way".as_slice(), b"ci", b"up_to_date", b"approvals"] {
+                    if plan && tool.name.as_ref() == b"change" {
+                        let more = schema.required(b"description").unwrap().text(b"description").unwrap();
+                        assert_eq!(skein_lib::bytes::find(&more, member).is_some(), standing);
+                    } else {
+                        assert_eq!(has_member(&schema, &[member]), standing);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 #[expect(clippy::print_stderr, reason = "report the stock roles' declared UTF-8 byte totals")]
 fn stock_roles_offers_are_exact_and_within_their_bounds() {
     use jig_domain_tasks::Tools;
@@ -74,7 +97,7 @@ fn stock_roles_offers_are_exact_and_within_their_bounds() {
     ] {
         let charter = stock.charters.iter().find(|charter| charter.number == number).unwrap();
         assert_eq!(charter.policy.tools, families);
-        let tools = super::tools_for(Duration::from_secs(1), charter.policy.tools, authority);
+        let tools = super::tools_for(Duration::from_secs(1), charter.policy.tools, authority, false);
         assert_eq!(tools.len(), names.len(), "charter {number}: tool count");
         for name in names {
             let mut present = false;

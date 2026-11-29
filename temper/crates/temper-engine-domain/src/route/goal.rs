@@ -139,13 +139,15 @@ pub(super) fn standing(
     decision: &mut super::Decision,
     task: u64,
     context: &tasks::DelegationContext,
-    words: Box<[u8]>,
-    agree: bool,
+    goal: super::tools::GoalTool,
+    grant: Option<&temper_protocol_ways::Grant>,
 ) -> Result<Delegate, ChangeRefused> {
+    let super::tools::GoalTool { words, work, agree, .. } = goal;
     let words = if agree { skein_lib::bytes::concat(&[&words, b"\n\n", GOAL_AGREED]) } else { words };
-    let call = work::tool::creation(context.project, crate::WorkCommand::Goal, words);
+    let mut call = work::tool::creation(context.project, crate::WorkCommand::Goal, words);
+    work::tool::apply(&mut call, &work);
     let spend = goal_spend(context).or(Err(ChangeRefused::Refusal(tasks::Refusal::Funding)))?;
-    let mut delegate = work::tool::start(domain, env, decision, task, call, spend)?;
+    let mut delegate = work::tool::start(domain, env, decision, task, call, spend, grant)?;
     delegate.spec.asks = agree;
     Ok(delegate)
 }

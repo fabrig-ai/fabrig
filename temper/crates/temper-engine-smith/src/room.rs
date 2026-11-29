@@ -64,9 +64,12 @@ pub fn host_part(
     if let Some(limits) = limits {
         table.bound = Some(limits.host_part);
     }
-    for tool in
-        crate::calls::tools_for(Duration::from_secs(1), jig_domain_tasks::Tools(3_072), jig_domain_tasks::Tools(3_072))
-    {
+    for tool in crate::calls::tools_for(
+        Duration::from_secs(1),
+        jig_domain_tasks::Tools(3_072),
+        jig_domain_tasks::Tools(3_072),
+        true,
+    ) {
         let settings = tool.name.as_ref() == b"propose_settings";
         charter.grants.host_tools = Box::new([tool]);
         let cost = difference(measure(&charter, limits, &endpoints), fixed);
@@ -88,7 +91,7 @@ pub fn host_part(
             Offer::Settings { asking: _ } => Some(jig_domain_core::ToolFamilies::JIG.settings),
             Offer::Asking => unreachable!("asking tools are measured separately"),
         };
-        let mut tool = crate::calls::declaration(spec, Duration::from_secs(1), true);
+        let mut tool = crate::calls::declaration(spec, Duration::from_secs(1), true, true);
         // Charter 1's finite runs carry the reserved message and its wind-down words.
         tool.reserve = tool.name.as_ref() == b"message";
         charter.grants.host_tools = Box::new([tool]);

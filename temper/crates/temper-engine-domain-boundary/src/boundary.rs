@@ -95,8 +95,8 @@ pub use temper_engine_domain_forge::workspace::{ForgeRepository, ForgeStart, For
 pub use temper_engine_domain_store::{DocumentAction, FindingToolAnswer, FollowToolAnswer, RedToolAnswer};
 pub use temper_engine_domain_translate::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, EscalationChoice,
-    FindingCall, FollowCall, KindValue, MessageForm, ProposalChoice, ProposedAction, RedCall, RememberAction, Tool,
-    asking, no_workspace,
+    FindingCall, FollowCall, KindValue, MessageForm, ProposalChoice, ProposedAction, RedCall, RememberAction, RoleWork,
+    Tool, asking, no_workspace,
 };
 
 /// A setup result contains no credential (protocol/credentials.md, 1).

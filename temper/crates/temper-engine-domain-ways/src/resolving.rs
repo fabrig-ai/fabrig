@@ -1,5 +1,6 @@
 //! Resolve a judged way once, before the creation that records it (temper/docs/design/domain/ways/README.md, 3–6).
 mod landing;
+pub use landing::loosens;
 mod template;
 
 use alloc::boxed::Box;

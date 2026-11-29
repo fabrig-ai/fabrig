@@ -496,6 +496,7 @@ fn assert_unreachable_recipe_refused(world: &mut World, goal: &engine::Assignmen
             completion,
             position: 1,
             tool: Tool::Goal {
+                work: engine::RoleWork::default(),
                 recipe: Some(b"build".as_slice().into()),
                 words: b"Start a nested goal".as_slice().into(),
                 advisor: false,

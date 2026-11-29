@@ -147,7 +147,8 @@ fn matches_own(catalog: &Catalog<'_>) -> bool {
     }
 }
 
-fn default<'a>(catalog: &'a Catalog<'_>, command: Command) -> Option<&'a [u8]> {
+#[must_use]
+pub fn default<'a>(catalog: &'a Catalog<'_>, command: Command) -> Option<&'a [u8]> {
     match catalog {
         Catalog::Stock if command == Command::Change => Some(b"hand-it-over"),
         Catalog::Stock => None,
@@ -160,6 +161,22 @@ fn default<'a>(catalog: &'a Catalog<'_>, command: Command) -> Option<&'a [u8]> {
             None
         }
     }
+}
+
+/// The granted ways still offered for this command, in grant order.
+#[must_use]
+pub fn fitting<'a>(catalog: &Catalog<'_>, granted: &'a [Box<[u8]>], command: Command) -> Box<[&'a [u8]]> {
+    let offered = names(catalog);
+    let mut fitting = List::with_capacity(u32::try_from(granted.len()).expect("the grant bounds its ways"));
+    for name in granted {
+        if offered.contains(name)
+            && let Ok(way) = read_way(catalog, name)
+            && fits(&way).0 == Some(command)
+        {
+            fitting.push(name.as_ref()).expect("one fitting entry per granted way");
+        }
+    }
+    fitting.into_boxed()
 }
 
 fn names(catalog: &Catalog<'_>) -> Box<[Box<[u8]>]> {
