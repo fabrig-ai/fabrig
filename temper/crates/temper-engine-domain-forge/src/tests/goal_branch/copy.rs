@@ -440,7 +440,6 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
     const NEXT: [u8; 32] = [6; 32];
     for answer_first in [false, true] {
         let mut d = ready_copy(None);
-        claim_copy(&mut d, ATTEMPT, None);
         let row = d.copies.get_mut(&HOLDER).unwrap();
         row.offer = Some(CopyOffer {
             number: 1,
@@ -461,7 +460,9 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
         let offer = shown.offer.unwrap();
         assert_eq!(offer.title.as_ref(), "é".repeat(60).as_bytes());
         assert_eq!(offer.saves_after, 0);
-        for (before, commit, saves) in [(TIP, AFTER, 1), (AFTER, NEXT, 2)] {
+        // A copy saves at the end of a turn, and its answer consumes that assignment.
+        for (attempt, before, commit, saves) in [(ATTEMPT, TIP, AFTER, 1), (ATTEMPT + 1, AFTER, NEXT, 2)] {
+            claim_copy(&mut d, attempt, None);
             let write = |d: &mut Domain| {
                 d.observe(&name(COPY), Some(commit), Actor::Writer, &mut Queue::uncapped());
             };
@@ -470,7 +471,7 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
                     d,
                     Event::CopyAnswered {
                         task: HOLDER,
-                        attempt: ATTEMPT,
+                        attempt,
                         work: Box::new(CopyWork {
                             saved: Box::new([CopySaved { tag, outcome: CopyLanding::Landed { commit } }]),
                             replayed: Box::new([]),
@@ -483,7 +484,7 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
                 &name(COPY),
                 Some(before),
                 commit,
-                Sender::Attempt { task: HOLDER, attempt: ATTEMPT },
+                Sender::Attempt { task: HOLDER, attempt },
                 CopyPush::default(),
                 &mut Queue::uncapped(),
             )
@@ -502,13 +503,16 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
             let copy = view(&d);
             assert_eq!(copy.head, commit);
             assert_eq!(copy.offer.unwrap().saves_after, saves);
+            outputs(&mut d, Event::Finished { task: HOLDER, attempt, lost: false });
         }
+        let attempt = ATTEMPT + 2;
+        claim_copy(&mut d, attempt, None);
         d.admit_worker_push(
             &env(),
             &name(OFFER),
             Some(TIP),
             NEXT,
-            Sender::Attempt { task: HOLDER, attempt: ATTEMPT },
+            Sender::Attempt { task: HOLDER, attempt },
             CopyPush { offer: Some(facts()), rewind: false },
             &mut Queue::uncapped(),
         )

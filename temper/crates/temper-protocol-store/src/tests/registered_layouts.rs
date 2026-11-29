@@ -936,10 +936,12 @@ fn a_held_answer_in_an_earlier_layout_defaults_to_no_question_or_blocker() {
 }
 
 fn previous_branches_layout(current: &str) -> Box<str> {
-    let before =
-        current.replace(", writes: Writes, dot_temper_revision was temper_revision: DotTemperRevision }", " }");
-    assert_ne!(before, current);
-    before.into_boxed_str()
+    // Keep the Row variants that precede branch writes without depending on the tail.
+    let value = current.lines().find(|line| line.starts_with("enum Value {")).expect("Row value variants");
+    let (before, _) = value.split_once(", writes: Writes, ").expect("first branch-write variant");
+    let added = value.strip_prefix(before).expect("Row variant prefix");
+    assert_eq!(current.matches(added).count(), 1);
+    current.replace(added, " }").into_boxed_str()
 }
 
 #[test]
