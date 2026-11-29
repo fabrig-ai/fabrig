@@ -97,7 +97,10 @@ its version frozen; each addition appended, with its default:
   push to `offer`, and `rewind: bool = false`, sent only on a replay's
   push.
 - `Left` gains `replayed: list 64 Replayed = []`, `record Replayed {
-  tag: u64 conflicts: Files }`, a replay that conflicted.
+  tag: u64 conflicts: Files }`, a replay that conflicted. Each
+  conflicted repository keeps its tag; its conflicts are the prefix of
+  whole paths that fits jig's `Work.left` envelope (65,536 bytes), the
+  rest left to the checkout, which holds every conflict.
 - **The finish job,** kind 5, declared by a worker that runs it: its
   workspace items one repository, its start `commit` at the offer's
   commit, `Writable.pin` the offer's base, and `push` the change's
