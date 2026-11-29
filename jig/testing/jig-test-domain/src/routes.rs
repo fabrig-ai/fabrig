@@ -5,7 +5,10 @@
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, In, Out, Peer, application};
+use jig_domain_core::engine::{
+    self, In, Out, Peer, application,
+    host::{Down, Hosting},
+};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
@@ -21,8 +24,8 @@ pub(super) fn route_core(
     work: &mut Queue<Work>,
 ) {
     let mut out = Queue::with_capacity(requests.len());
-    engine::append(requests, &mut out);
-    route_engine(domain, env, decision, out, work);
+    engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+    route_engine(domain, decision, out, work);
 }
 
 pub(super) fn step_engine(
@@ -32,6 +35,10 @@ pub(super) fn step_engine(
     input: In,
     work: &mut Queue<Work>,
 ) {
+    if let Some(channel) = crate::link::forged_ending(&input) {
+        hold(decision, Delivery::Core(core::Held::Refuse { channel: channel.0, hello: None }));
+        return;
+    }
     // The connector keeps its document under the construction token, not the party's watcher.
     let document = if let In::Connector(number, jig::Up::Parts(jig::parts::Up::Made { watcher, .. })) = &input
         && let Some(document) = crate::numbered(domain, number.0).take_document(*watcher)
@@ -42,22 +49,20 @@ pub(super) fn step_engine(
     };
     let mut out = Queue::uncapped();
     engine::step(&mut domain.engine, &env.with(env.limits.core), input, &mut out);
-    route_engine_outputs(domain, env, decision, out, work, document);
+    route_engine_outputs(domain, decision, out, work, document);
 }
 
 pub(super) fn route_engine(
     domain: &mut Domain,
-    env: &Env<Limits>,
     decision: &mut Decision<Write, Delivery>,
     out: Queue<Out>,
     work: &mut Queue<Work>,
 ) {
-    route_engine_outputs(domain, env, decision, out, work, None);
+    route_engine_outputs(domain, decision, out, work, None);
 }
 
 fn route_engine_outputs(
     domain: &mut Domain,
-    env: &Env<Limits>,
     decision: &mut Decision<Write, Delivery>,
     mut out: Queue<Out>,
     work: &mut Queue<Work>,
@@ -73,10 +78,10 @@ fn route_engine_outputs(
                     assert_eq!(owner, number, "construction keeps its connector");
                     hold(decision, Delivery::ApplicationDocument { watcher, number, document: Box::new(value) });
                 } else {
-                    route_request(domain, env, decision, request, work);
+                    route_request(domain, decision, request, work);
                 }
             }
-            Out::Write(write) => route_request(domain, env, decision, core::Request::Write(write), work),
+            Out::Write(write) => route_request(domain, decision, core::Request::Write(write), work),
             Out::Now(Peer::Application(report)) => match report {
                 application::Out::Start { phase } => {
                     domain.start_phase = phase;
@@ -85,6 +90,13 @@ fn route_engine_outputs(
                 application::Out::Numbered { commits } => domain.decision_numbering = Some(commits),
                 application::Out::Refused { phase, failure } => domain.start_failure = Some((phase, failure)),
             },
+            Out::Now(Peer::Host(channel, Down::Answer { payload, ending, end, .. })) => {
+                crate::link::answer(domain, channel, payload, ending, end, work);
+            }
+            Out::Now(Peer::Host(channel, down)) => {
+                domain.journal.now(crate::link::delivery(channel, down, false)).expect("uncapped host delivery door");
+            }
+            Out::Held(Peer::Host(channel, down)) => hold(decision, crate::link::delivery(channel, down, true)),
             Out::Held(Peer::Resume(resume)) => hold(decision, Delivery::Resume(resume)),
             Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
                 unreachable!("engine peers use their declared durability class")
@@ -100,9 +112,8 @@ fn route_engine_outputs(
     }
 }
 
-pub(super) fn route_request(
+fn route_request(
     domain: &mut Domain,
-    env: &Env<Limits>,
     decision: &mut Decision<Write, Delivery>,
     request: core::Request,
     work: &mut Queue<Work>,
@@ -122,20 +133,14 @@ pub(super) fn route_request(
             write(domain, decision, Write::Save(Record::Core(record)));
         }
         core::Request::Write(core::Write::Erase(key)) => write(domain, decision, Write::Erase(Key::Core(key))),
-        core::Request::Held(held) => route_held(domain, env, decision, *held, work),
-        core::Request::Now(now) => route_now(domain, env, *now, work),
+        core::Request::Held(held) => route_held(domain, decision, *held, work),
+        core::Request::Now(now) => route_now(domain, *now, work),
         core::Request::Ask { connector: _, ask } => route_core_ask(domain, ask),
         core::Request::ProjectMade { project } => hold(decision, Delivery::ProjectMade { project }),
     }
 }
 
-fn route_held(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision<Write, Delivery>,
-    held: core::Held,
-    work: &mut Queue<Work>,
-) {
+fn route_held(domain: &mut Domain, decision: &mut Decision<Write, Delivery>, held: core::Held, work: &mut Queue<Work>) {
     if let core::Held::PublicRead { .. } | core::Held::PublicWait { .. } = held {
         hold(decision, Delivery::Core(held));
     } else if let core::Held::ApplicationDelivery { .. } = held {
@@ -149,31 +154,15 @@ fn route_held(
             .expect("the connector retains every kept people token");
         hold(decision, Delivery::Application { to, number, outcome });
     } else if let core::Held::Claimed(claimed) = held {
-        let event = crate::assemble::assemble(domain, *claimed);
-        crate::link::held(domain, env.now, decision, event);
-    } else if let core::Held::Assign { channel, run, attempt, .. } = held {
-        crate::link::held(domain, env.now, decision, jig_domain_hub_link::Event::Assign { channel, run, attempt });
+        let assembled = crate::assemble::assemble(domain, *claimed);
+        hold(decision, Delivery::Hosting(Hosting::Assembled(assembled)));
     } else if let core::Held::SettledCall { to, call, .. } = held {
-        crate::link::held(domain, env.now, decision, jig_domain_hub_link::Event::SettledCall { to, call });
-    } else if let core::Held::Relayed { channel, run, attempt, call, answer } = held {
-        crate::link::held(
-            domain,
-            env.now,
-            decision,
-            jig_domain_hub_link::Event::Relayed { channel, run, attempt, call, answer },
-        );
-    } else if let core::Held::Inbound { channel, run, attempt, message } = held {
-        crate::link::held(
-            domain,
-            env.now,
-            decision,
-            jig_domain_hub_link::Event::Inbound { channel, run, attempt, message },
-        );
+        hold(decision, Delivery::Hosting(Hosting::Answered { to, answer: Some(call) }));
     } else {
         if let core::Held::Store(_) = held {
             unreachable!("loads cross the store port");
         }
-        hold(decision, crate::link::down(domain, Delivery::Core(held)));
+        hold(decision, Delivery::Core(held));
     }
 }
 
@@ -195,13 +184,8 @@ fn route_core_ask(domain: &mut Domain, ask: core::Ask) {
     unreachable!("connector asks cross the engine port: {ask:?}");
 }
 
-fn route_now(domain: &mut Domain, env: &Env<Limits>, now: core::Now, work: &mut Queue<Work>) {
+fn route_now(domain: &mut Domain, now: core::Now, work: &mut Queue<Work>) {
     match now {
-        core::Now::PartBusy { key } => work.push(Work::Core(core::Event::Fleet(jig_domain_fleet::Event::PartBusy {
-            run: skein_lib::Token::new(key.task),
-            attempt: skein_lib::Token::new(key.attempt),
-            part: key.number,
-        }))),
         core::Now::Ask { channel, run, attempt, number, bytes } => {
             work.push(Work::Core(core::Event::Fleet(jig_domain_fleet::Event::Asked {
                 channel,
@@ -211,33 +195,17 @@ fn route_now(domain: &mut Domain, env: &Env<Limits>, now: core::Now, work: &mut 
                 answer: jig_domain_link::AskAnswer::Bytes(bytes),
             })));
         }
-        core::Now::Link(core::LinkNow::AnswerPayload { run, attempt, payload, worker, window }) => {
-            crate::link::answer(domain, run, attempt, payload, worker, window, work);
-        }
-        core::Now::Link(value) => crate::link::route(domain, env.now, jig_domain_hub_link::now(value), work),
-        core::Now::RelayBusy { channel, run, attempt, call } => {
-            domain.hub_link.forget_call(&call);
-            let delivery = crate::link::down(
-                domain,
-                Delivery::CallBusy { channel, task: run.raw(), attempt: attempt.raw(), name: call },
-            );
-            assert!(domain.journal.now(delivery).is_ok(), "reserved busy answer room");
-        }
-        core::Now::CallBusy { to } | core::Now::NoteBusy { to, .. } => crate::stopping::call(domain, to, work),
-        core::Now::DropCall { call } => {
-            domain.hub_link.forget_call(&call.name);
-            domain.now.push(crate::Request::Now(core::Now::DropCall { call }));
-        }
-        core::Now::Undelivered { message, .. } => {
-            drop(domain.hub_link.take_payload(message.words));
-        }
+        core::Now::NoteBusy { to, .. } => crate::stopping::call(to, work),
+        core::Now::Link(_)
+        | core::Now::PartBusy { .. }
+        | core::Now::RelayBusy { .. }
+        | core::Now::CallBusy { .. }
+        | core::Now::DropCall { .. }
+        | core::Now::Undelivered { .. } => unreachable!("work belongs to the hosts' port"),
         core::Now::BriefFailed { task, failure } => {
             domain.brief_failures.push((task, failure));
         }
-        core::Now::DropAssignment { task } => {
-            drop(domain.hub_link.take_assignment(task));
-        }
-        core::Now::RestoreRefused => {} // The application port carries the typed refusal.
+        core::Now::DropAssignment { .. } | core::Now::RestoreRefused => {}
 
         other @ (core::Now::SettledCallRefused { .. }
         | core::Now::Call { .. }
@@ -399,7 +367,7 @@ mod tests {
         out.push(Out::Ask(jig::Connector(1), ask));
         let mut decision = domain.journal.decide();
         let mut work = fixtures::work();
-        route_engine(&mut domain, &env, &mut decision, out, &mut work);
+        route_engine(&mut domain, &mut decision, out, &mut work);
         let Work::Connector { number, event } = work.pop().expect("restore reaches connector") else {
             panic!("restore routes to connector");
         };
@@ -439,7 +407,7 @@ mod tests {
         let mut out = Queue::uncapped();
         out.push(Out::Ask(jig::Connector(1), jig::Ask::Settings(jig::settings::Ask::ForgetReplaced { before: 8 })));
         let mut decision = domain.journal.decide();
-        route_engine(&mut domain, &env, &mut decision, out, &mut work);
+        route_engine(&mut domain, &mut decision, out, &mut work);
         let Some(Work::Connector { number: 1, event }) = work.pop() else {
             panic!("forget reaches connector");
         };

@@ -1,5 +1,5 @@
 //! Explicit admission and store pacing on the core world's loop.
-use super::{ReplyTo, StoreOut, Token, World, core, fleet, people, root};
+use super::{ReplyTo, StoreOut, Token, World, core, people, root};
 use jig_domain_link::{Login, LoginState};
 impl World {
     /// Offer one input; count and drop any unadmitted input. Release is explicit.
@@ -107,14 +107,17 @@ impl World {
                 self.store.ask(StoreOut::Engine(load));
             }
             root::Delivery::Store(load) => self.point_load(load),
-            root::Delivery::Core(core::Held::Sources { channel, sources }) => {
-                self.events.push_back(root::Event::Core(core::Event::Fleet(fleet::Event::Logins {
+            root::Delivery::Core(core::Held::Sources { channel, sources })
+            | root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Sources { sources } } => {
+                self.events.push_back(root::Event::Link {
                     channel,
-                    logins: sources
-                        .iter()
-                        .map(|source| Login { name: *source, state: LoginState::Usable, email: None })
-                        .collect(),
-                })));
+                    link: root::link::Event::Up(jig_domain_link::LinkUp::Logins {
+                        logins: sources
+                            .iter()
+                            .map(|source| Login { name: *source, state: LoginState::Usable, email: None })
+                            .collect(),
+                    }),
+                });
             }
             other @ (root::Delivery::ProjectMade { .. }
             | root::Delivery::AssignedJob { .. }
@@ -131,7 +134,7 @@ impl World {
             | root::Delivery::Core(_)
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Assigned { .. }
-            | root::Delivery::Fleet(_)
+            | root::Delivery::Hosting(_)
             | root::Delivery::System { .. }
             | root::Delivery::LostRead { .. }
             | root::Delivery::Procedure { .. }) => self.released.push(root::Request::Deliver(other)),

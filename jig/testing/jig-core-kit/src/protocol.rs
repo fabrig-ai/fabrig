@@ -178,18 +178,18 @@ impl crate::world::World {
     /// Relay an encoded host call through the tool protocol.
     pub fn relay_call(&mut self, name: &[u8], tool: &[u8], input: &[u8], writes: bool) {
         let assignment = self.assigned.as_ref().expect("assigned chat");
-        self.send(root::Event::Core(core::Event::Fleet(fleet::Event::Relay {
+        self.send(root::Event::Link {
             channel: Token::new(7),
-            run: Token::new(assignment.task),
-            attempt: Token::new(assignment.attempt),
-            call: fleet::Call {
+            link: root::link::Event::Up(jig_domain_link::LinkUp::Call {
+                run: Token::new(assignment.task),
+                attempt: Token::new(assignment.attempt),
                 contract: 1,
-                name: name.into(),
+                call: name.into(),
                 tool: tool.into(),
                 writes,
                 input: input.into(),
                 deadline: Duration::from_secs(2),
-            },
-        })));
+            }),
+        });
     }
 }

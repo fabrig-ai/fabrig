@@ -6,7 +6,7 @@ use jig_domain_host as host;
 use jig_domain_link::{Bounds, EndpointBound, Hosting, Phase};
 use jig_domain_link::{Form, Grant, Scheme};
 use jig_domain_tasks as tasks;
-use skein_lib::{Duration, Env, List, Map, Queue, Time, Token, Wall};
+use skein_lib::{Duration, Env, Map, Queue, Time, Token, Wall};
 
 pub const CHANNEL: Token = Token::new(17);
 pub const RUN: Token = Token::new(2);
@@ -209,10 +209,7 @@ pub fn run() -> Box<core::RunCharter> {
         ended_by: jig_domain_tasks::EndedBy::Result,
         sources: Box::new([Some(1)]),
         accounts: Box::new([]),
-        placement: jig_domain_fleet::PlacementConstraint {
-            channel: Token::new(1),
-            kind: jig_domain_fleet::HostKind::Worker,
-        },
+        placement: jig_domain_fleet::PlacementConstraint { channel: CHANNEL, kind: jig_domain_fleet::HostKind::Worker },
         budget: 37,
         contract: tasks::Contract::Report { words: 128 },
         authority: tasks::Authority {
@@ -286,73 +283,6 @@ pub fn work() -> Queue<crate::Work> {
     Queue::uncapped()
 }
 
-pub fn channel_records() -> Box<[(crate::Delivery, host::LinkDown)]> {
-    let mut records = List::with_capacity(7);
-    for (value, down) in held_records() {
-        records.push((crate::Delivery::Core(value), down)).expect("seven complete records");
-    }
-    records
-        .push((
-            crate::Delivery::CallBusy { channel: CHANNEL, task: 2, attempt: 3, name: b"opaque call".as_slice().into() },
-            host::LinkDown::Relayed {
-                run: RUN,
-                attempt: ATTEMPT,
-                call: b"opaque call".as_slice().into(),
-                answer: host::Relayed::Busy,
-            },
-        ))
-        .expect("seven complete records");
-    records
-        .push((
-            crate::Delivery::CallAnswer {
-                channel: CHANNEL,
-                task: 2,
-                attempt: 3,
-                name: b"opaque call".as_slice().into(),
-                writes: true,
-                call: core::SettledCall {
-                    serial: 1,
-                    tool: b"tool".as_slice().into(),
-                    answer: core::SettledAnswer::Host { error: true, body: b"refused".as_slice().into() },
-                },
-            },
-            host::LinkDown::Relayed {
-                run: RUN,
-                attempt: ATTEMPT,
-                call: b"opaque call".as_slice().into(),
-                answer: host::Relayed::Answer { error: true, text: b"refused".as_slice().into() },
-            },
-        ))
-        .expect("seven complete records");
-    records
-        .push((
-            crate::Delivery::Message {
-                channel: CHANNEL,
-                task: 2,
-                attempt: 3,
-                word: tasks::Word {
-                    number: 7,
-                    from: tasks::Party::Person(8),
-                    kind: tasks::MessageKind::ProposalDecision { proposal: 9, accepted: true },
-                    words: b"Hello".as_slice().into(),
-                    at: Wall::from_nanos(1),
-                    hits: 1,
-                    eligible: true,
-                },
-            },
-            host::LinkDown::Message {
-                run: RUN,
-                attempt: ATTEMPT,
-                name: Token::new(7),
-                sender: b"8".as_slice().into(),
-                words: b"Proposal accepted 9:\nHello".as_slice().into(),
-                finish_requested: false,
-            },
-        ))
-        .expect("seven complete records");
-    records.into_boxed()
-}
-
 pub fn start_refusal() -> host::LinkUp {
     let host::LinkUp::Answer { run, attempt, mut answer } = answer() else {
         panic!("answer fixture");
@@ -364,7 +294,7 @@ pub fn start_refusal() -> host::LinkUp {
     host::LinkUp::Answer { run, attempt, answer }
 }
 
-fn held_records() -> [(core::Held, host::LinkDown); 4] {
+pub fn held_records() -> [(core::Held, host::LinkDown); 4] {
     [
         (
             core::Held::Acknowledge { channel: CHANNEL, run: RUN, attempt: ATTEMPT },

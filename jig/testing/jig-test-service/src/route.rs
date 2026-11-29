@@ -3,8 +3,10 @@ use crate::{Engine, PartyOutput, clients, stop};
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
+use jig_domain_host as host;
 use jig_test_connector as connector;
 use jig_test_domain as root;
+use skein_lib::Token;
 
 pub(super) fn request(engine: &mut Engine, request: root::Request) {
     match request {
@@ -42,14 +44,16 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
                 engine.outputs.push(PartyOutput::Busy(event));
             }
         }
-        root::Request::ReadResult { payload, outcome } => engine.events.push(crate::tools::result(payload, &outcome)),
+        root::Request::ReadResult { channel, payload, outcome } => {
+            engine.events.push(crate::tools::result(channel, payload, &outcome));
+        }
         root::Request::Stop => stop::invalid_restore(engine),
     }
 }
 
 fn deliver(engine: &mut Engine, delivery: root::Delivery) {
     match delivery {
-        root::Delivery::Resume(_) | root::Delivery::Connector(..) => {
+        root::Delivery::Resume(_) | root::Delivery::Connector(..) | root::Delivery::Hosting(_) => {
             unreachable!("the root resumes its own start continuation")
         }
         root::Delivery::ProjectMade { .. } => {}
@@ -70,7 +74,6 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
                 ));
             }
         }
-        root::Delivery::Fleet(event) => engine.events.push(root::Event::Core(core::Event::Fleet(event))),
         root::Delivery::Procedure { .. } => stop::unavailable(engine, b"procedures"),
         root::Delivery::Core(held) => core_held(engine, held),
         root::Delivery::Store(out) => crate::store::request(engine, jig_test_store::StoreOut::Engine(out)),
@@ -122,25 +125,45 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
             }
         }
         root::Delivery::CallBusy { channel, task, attempt, name } => {
-            if let Some(workers) = &mut engine.workers {
-                workers.send(
-                    engine.env.now,
+            engine.tools.forget_name(&name);
+            send_host(engine, channel, relay_record(task, attempt, name, host::Relayed::Busy));
+        }
+        root::Delivery::Message { channel, task, attempt, word } => {
+            send_host(engine, channel, message_record(task, attempt, &word));
+        }
+        root::Delivery::CallAnswer { channel, task, attempt, name, call, .. } => match call.answer {
+            core::SettledAnswer::Host { error, body } => {
+                engine.tools.forget_name(&name);
+                send_host(
+                    engine,
                     channel,
-                    jig_domain_host::LinkDown::Relayed {
-                        run: skein_lib::Token::new(task),
-                        attempt: skein_lib::Token::new(attempt),
-                        call: name,
-                        answer: jig_domain_host::Relayed::Busy,
-                    },
-                    &engine.values,
-                    &mut engine.events,
+                    relay_record(task, attempt, name, host::Relayed::Answer { error, text: body }),
                 );
             }
-        }
-        root::Delivery::Message { .. } | root::Delivery::CallAnswer { .. } => {
-            stop::unavailable(engine, b"workers");
-        }
+            core::SettledAnswer::Delivery { .. } => stop::unavailable(engine, b"workers"),
+        },
     }
+}
+
+fn send_host(engine: &mut Engine, channel: Token, down: host::LinkDown) {
+    if let Some(workers) = &mut engine.workers {
+        workers.send(engine.env.now, channel, down, &engine.values, &mut engine.events);
+    }
+}
+
+fn message_record(task: u64, attempt: u64, word: &jig_domain_tasks::Word) -> host::LinkDown {
+    host::LinkDown::Message {
+        run: Token::new(task),
+        attempt: Token::new(attempt),
+        name: Token::new(word.number),
+        sender: word.from.sender(),
+        finish_requested: jig_domain_tasks::finish_requested(word),
+        words: jig_protocol_tools::words(word),
+    }
+}
+
+fn relay_record(task: u64, attempt: u64, call: Box<[u8]>, answer: host::Relayed) -> host::LinkDown {
+    host::LinkDown::Relayed { run: Token::new(task), attempt: Token::new(attempt), call, answer }
 }
 
 pub(super) fn system(engine: &mut Engine, number: u16) -> &mut crate::system::System {
@@ -308,5 +331,47 @@ fn core_held(engine: &mut Engine, held: core::Held) {
         stop::invalid_restore(engine);
     } else {
         unreachable!("the root forwards only non-connector engine outputs: {held:?}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Token, host, message_record, relay_record};
+    use jig_domain_tasks as tasks;
+    use skein_lib::Wall;
+
+    #[test]
+    fn host_deliveries_render_the_original_link_records() {
+        let (run, attempt) = (Token::new(2), Token::new(3));
+        let message = tasks::Word {
+            number: 7,
+            from: tasks::Party::Person(8),
+            kind: tasks::MessageKind::ProposalDecision { proposal: 9, accepted: true },
+            words: b"Hello".as_slice().into(),
+            at: Wall::from_nanos(1),
+            hits: 1,
+            eligible: true,
+        };
+        assert_eq!(
+            message_record(2, 3, &message),
+            host::LinkDown::Message {
+                run,
+                attempt,
+                name: Token::new(7),
+                sender: b"8".as_slice().into(),
+                words: b"Proposal accepted 9:\nHello".as_slice().into(),
+                finish_requested: false,
+            }
+        );
+        for answer in [host::Relayed::Busy, host::Relayed::Answer { error: true, text: b"refused".as_slice().into() }] {
+            let expected = match &answer {
+                host::Relayed::Busy => host::Relayed::Busy,
+                host::Relayed::Answer { error, text } => host::Relayed::Answer { error: *error, text: text.clone() },
+            };
+            assert_eq!(
+                relay_record(2, 3, b"opaque call".as_slice().into(), answer),
+                host::LinkDown::Relayed { run, attempt, call: b"opaque call".as_slice().into(), answer: expected }
+            );
+        }
     }
 }

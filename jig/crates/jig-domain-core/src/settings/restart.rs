@@ -506,7 +506,7 @@ impl Core {
         }
         let needs = super::fleet_needs::current(self, &env.limits);
         if !self.start_opened()
-            && let Err(past) = fleet::needs_fit(&env.limits.fleet, self.fleet_versions, &needs)
+            && let Err(past) = fleet::needs_fit(&env.limits.fleet, self.hosting.versions, &needs)
         {
             self.refuse_restore(crate::start::Failure::NeedsPastLimit { held: past.held, limit: past.limit });
             return;

@@ -109,7 +109,7 @@ impl ClientPeer {
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Assigned { .. }
-            | root::Delivery::Fleet(_)
+            | root::Delivery::Hosting(_)
             | root::Delivery::System { .. }
             | root::Delivery::LostRead { .. }
             | root::Delivery::Store(_)

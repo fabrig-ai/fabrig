@@ -1345,6 +1345,7 @@ dependencies = [
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
+ "jig-domain-link",
  "jig-domain-notes",
  "jig-domain-people",
  "jig-domain-tasks",
@@ -2512,6 +2513,7 @@ name = "jig-test-connector"
 version = "0.0.0"
 dependencies = [
  "jig-domain-contract",
+ "jig-domain-link",
  "skein-lib",
 ]
 
@@ -2551,7 +2553,6 @@ dependencies = [
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-host",
- "jig-domain-hub-link",
  "jig-domain-link",
  "jig-domain-notes",
  "jig-domain-people",
@@ -2560,7 +2561,7 @@ dependencies = [
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-store",
- "jig-protocol-tools",
+ "jig-protocol-store-records",
  "jig-test-connector",
  "jig-test-connector-kit",
  "skein-lib",

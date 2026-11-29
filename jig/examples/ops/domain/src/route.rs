@@ -221,7 +221,7 @@ fn engine_out(
                     domain.journal.stop();
                 }
             },
-            Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
+            Out::Now(_) | Out::Held(Peer::Application(_) | Peer::Host(..)) => {
                 unreachable!("engine port output mark")
             }
             Out::Held(Peer::Resume(resume)) => child(decision, Released::Resume(resume)),
@@ -246,7 +246,7 @@ pub(crate) fn core_out(
     work: &mut Queue<Work>,
 ) {
     let mut out = Queue::with_capacity(requests.len());
-    engine::append(requests, &mut out);
+    engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
     engine_out(domain, env, decision, out, work);
 }
 

@@ -25,6 +25,7 @@ jig-fake-parties.workspace = true
 jig-test-store.workspace = true
 jig-test-store-files.workspace = true
 jig-domain-core.workspace = true
+jig-domain-link.workspace = true
 jig-domain-authority.workspace = true
 jig-domain-tasks.workspace = true
 jig-domain-people.workspace = true

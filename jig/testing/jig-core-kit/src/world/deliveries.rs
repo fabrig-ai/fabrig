@@ -60,7 +60,8 @@ impl World {
             root::Delivery::Link { channel, down: jig_domain_host::LinkDown::ReadUsage { read, source } } => {
                 self.usage_reads.push((channel, read, source));
             }
-            root::Delivery::Core(core::Held::ReadList { channel, read, endpoint, grant }) => {
+            root::Delivery::Core(core::Held::ReadList { channel, read, endpoint, grant })
+            | root::Delivery::Link { channel, down: jig_domain_link::LinkDown::ReadList { read, endpoint, grant } } => {
                 self.list_reads.push(crate::lists::Reading { channel, read, endpoint, grant });
             }
             root::Delivery::Resume(_) | root::Delivery::Connector(..) => {
@@ -70,15 +71,20 @@ impl World {
             root::Delivery::Core(core::Held::Acted { to, outcome }) => {
                 self.act_answers.push((to.into_token(), outcome));
             }
-            root::Delivery::Core(core::Held::Sources { .. }) if self.hold_logins => {}
-            root::Delivery::Core(core::Held::Sources { channel, sources }) => {
-                self.events.push_back(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Logins {
+            root::Delivery::Core(core::Held::Sources { .. })
+            | root::Delivery::Link { down: jig_domain_link::LinkDown::Sources { .. }, .. }
+                if self.hold_logins => {}
+            root::Delivery::Core(core::Held::Sources { channel, sources })
+            | root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Sources { sources } } => {
+                self.events.push_back(root::Event::Link {
                     channel,
-                    logins: sources
-                        .iter()
-                        .map(|source| Login { name: *source, state: LoginState::Usable, email: None })
-                        .collect(),
-                })));
+                    link: root::link::Event::Up(jig_domain_link::LinkUp::Logins {
+                        logins: sources
+                            .iter()
+                            .map(|source| Login { name: *source, state: LoginState::Usable, email: None })
+                            .collect(),
+                    }),
+                });
             }
             root::Delivery::ApplicationRead { reply, number, answer } => {
                 if let Some(reads) = &mut self.reads {
@@ -152,6 +158,12 @@ impl World {
             ) => {
                 self.stop_deliveries.push(held);
             }
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Acknowledge { run, attempt } } => {
+                self.stop_deliveries.push(core::Held::Acknowledge { channel, run, attempt });
+            }
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::TurnKept { run, attempt, turn } } => {
+                self.stop_deliveries.push(core::Held::AcknowledgeTurn { channel, run, attempt, turn });
+            }
             root::Delivery::CallAnswer { name, call, .. } => self.host_answers.push((name, call)),
             root::Delivery::Message { task, attempt, word, .. } => {
                 self.inbound_runs.push((task, attempt, word.number));
@@ -171,10 +183,12 @@ impl World {
             root::Delivery::AssignedJob { channel, job, .. } => {
                 self.jobs.push((channel, job));
             }
-            root::Delivery::Core(core::Held::Grant { channel, run, attempt, grant }) => {
+            root::Delivery::Core(core::Held::Grant { channel, run, attempt, grant })
+            | root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Grant { run, attempt, grant } } => {
                 self.grant_delivered(channel, run, attempt, grant);
             }
-            root::Delivery::Core(core::Held::Cancel { run, attempt, .. }) => {
+            root::Delivery::Core(core::Held::Cancel { run, attempt, .. })
+            | root::Delivery::Link { down: jig_domain_link::LinkDown::Cancel { run, attempt }, .. } => {
                 self.cancellations.push((run.raw(), attempt.raw()));
             }
             root::Delivery::Procedure { task, step, connector: number, code, context } => {
@@ -272,7 +286,7 @@ impl World {
                 panic!("root releases its public durability callbacks internally");
             }
             root::Delivery::ApplicationDocument { .. } | root::Delivery::Link { .. } | root::Delivery::Core(_) => {}
-            root::Delivery::Fleet(_) => panic!("root releases its fleet continuations internally"),
+            root::Delivery::Hosting(_) => panic!("root releases its fleet continuations internally"),
         }
         Ok(())
     }

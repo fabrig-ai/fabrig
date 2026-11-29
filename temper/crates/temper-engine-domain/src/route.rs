@@ -471,7 +471,7 @@ pub(crate) fn route_core_requests(
     requests: Queue<core::Request>,
 ) {
     let mut outputs = Queue::with_capacity(requests.len());
-    core::engine::append(requests, &mut outputs);
+    core::engine::append(&mut domain.engine, &environment_core(env), requests, &mut outputs);
     route_engine_requests(domain, env, decision, outputs);
 }
 
@@ -595,7 +595,7 @@ fn engine_output(
         Out::Held(Peer::Resume(resume)) => {
             emit(decision, &env.limits, Delivery::Resume(crate::StartResume::Core(resume)));
         }
-        Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
+        Out::Now(_) | Out::Held(Peer::Application(_) | Peer::Host(..)) => {
             unreachable!("engine port marks determine their delivery")
         }
         Out::Ask(connector, ask) => asks::connector_ask(domain, env, decision, connector, ask),

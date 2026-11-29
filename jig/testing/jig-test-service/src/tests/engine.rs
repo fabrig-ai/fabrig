@@ -533,10 +533,16 @@ fn the_workers_listener_opens_before_the_restart() {
 #[test]
 fn a_result_that_does_not_decode_fails_its_attempt_as_invalid() {
     for bytes in [b"".as_slice(), b"broken", &[0, 2]] {
-        let event = crate::tools::result(skein_lib::Token::new(7), bytes);
-        let jig_test_domain::Event::ResultRead { payload, end } = event else {
+        let channel = skein_lib::Token::new(8);
+        let event = crate::tools::result(channel, skein_lib::Token::new(7), bytes);
+        let jig_test_domain::Event::Link {
+            channel: to,
+            link: jig_test_domain::link::Event::Answer { payload, end, .. },
+        } = event
+        else {
             panic!("result read");
         };
+        assert_eq!(to, channel);
         assert_eq!(payload, skein_lib::Token::new(7));
         assert_eq!(end, jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid));
     }

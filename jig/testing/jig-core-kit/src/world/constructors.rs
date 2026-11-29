@@ -1,7 +1,7 @@
 //! Seeded configuration and world construction.
 use super::{
-    Boot, Duration, ReplyTo, Setup, Store, System, Token, VecDeque, Wall, World, accounts, connector, core, fleet,
-    people, root,
+    Boot, Duration, ReplyTo, Setup, Store, System, Token, VecDeque, Wall, World, accounts, connector, core, people,
+    root,
 };
 use jig_domain_link::{Form, Hello, Scheme};
 pub use jig_test_profile::effect_fixture as fixture;
@@ -126,20 +126,23 @@ impl World {
                     generation: 1,
                     valid: Duration::from_secs(60),
                 }))),
-                root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
-                    worker: 0,
+                root::Event::Link {
                     channel: Token::new(7),
-                    hello: Hello {
-                        fresh: false,
-                        reads_usage: true,
-                        jobs: Box::default(),
-                        bounds: jig_test_profile::fixtures::bounds(),
-                        stop_bound: Duration::from_millis(100),
-                        slots: limits.core.fleet.slots,
-                        workstreams: Box::new([]),
-                        hosting: Box::new([]),
+                    link: root::link::Event::Hello {
+                        worker: 0,
+
+                        hello: Hello {
+                            fresh: false,
+                            reads_usage: true,
+                            jobs: Box::default(),
+                            bounds: jig_test_profile::fixtures::bounds(),
+                            stop_bound: Duration::from_millis(100),
+                            slots: limits.core.fleet.slots,
+                            workstreams: Box::new([]),
+                            hosting: Box::new([]),
+                        },
                     },
-                })),
+                },
                 root::Event::Core(core::Event::SignIn {
                     until: None,
                     held: None,
@@ -172,20 +175,23 @@ impl World {
             && self.limits.core.fleet.engine_slots > 0
             && let Some(number) = self.restart_config.0.core.own_worker
         {
-            self.events.push_back(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
-                worker: number.checked_sub(1).expect("fixture own worker number"),
+            self.events.push_back(root::Event::Link {
                 channel: Token::new(crate::peers::ENGINE_CHANNEL),
-                hello: Hello {
-                    fresh: false,
-                    reads_usage: true,
-                    jobs: Box::default(),
-                    bounds: jig_test_profile::fixtures::bounds(),
-                    stop_bound: Duration::ZERO,
-                    slots: self.limits.core.fleet.engine_slots,
-                    workstreams: Box::new([]),
-                    hosting: Box::new([]),
+                link: root::link::Event::Hello {
+                    worker: number.checked_sub(1).expect("fixture own worker number"),
+
+                    hello: Hello {
+                        fresh: false,
+                        reads_usage: true,
+                        jobs: Box::default(),
+                        bounds: jig_test_profile::fixtures::bounds(),
+                        stop_bound: Duration::ZERO,
+                        slots: self.limits.core.fleet.engine_slots,
+                        workstreams: Box::new([]),
+                        hosting: Box::new([]),
+                    },
                 },
-            })));
+            });
         }
     }
 

@@ -381,7 +381,7 @@ impl Engine {
                 | root::Delivery::CallAnswer { .. }
                 | root::Delivery::AssignedJob { .. }
                 | root::Delivery::Assigned { .. }
-                | root::Delivery::Fleet(_)
+                | root::Delivery::Hosting(_)
                 | root::Delivery::System { .. }
                 | root::Delivery::LostRead { .. }
                 | root::Delivery::Store(_)

@@ -87,7 +87,7 @@ pub(crate) fn application(value: root::Delivery) -> Option<kit::Event> {
         | root::Delivery::CallAnswer { .. }
         | root::Delivery::AssignedJob { .. }
         | root::Delivery::Assigned { .. }
-        | root::Delivery::Fleet(..)
+        | root::Delivery::Hosting(..)
         | root::Delivery::System { .. }
         | root::Delivery::LostRead { .. }
         | root::Delivery::Store(_)

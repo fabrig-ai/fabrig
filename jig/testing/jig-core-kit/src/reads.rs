@@ -83,7 +83,6 @@ impl Parties {
             }
             root::Event::Core(_)
             | root::Event::Link { .. }
-            | root::Event::ResultRead { .. }
             | root::Event::Credential { .. }
             | root::Event::WatchApplication { .. }
             | root::Event::Application { .. }
