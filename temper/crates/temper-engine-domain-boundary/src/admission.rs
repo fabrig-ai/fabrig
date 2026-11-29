@@ -203,10 +203,8 @@ pub fn completes(event: &Event) -> bool {
 
 fn worker_completes(worker: &WorkerInput) -> bool {
     match worker {
-        WorkerInput::Call { .. } => false,
-        WorkerInput::Admit { .. }
-        | WorkerInput::CheckResults { .. }
-        | WorkerInput::Guides { .. }
+        WorkerInput::Call { .. } | WorkerInput::Ask { .. } => false,
+        WorkerInput::Guides { .. }
         | WorkerInput::Asked { .. }
         | WorkerInput::Opened { .. }
         | WorkerInput::DecodedSettingsNote { .. }

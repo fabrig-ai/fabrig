@@ -438,43 +438,6 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
 
 fn host_request(engine: &mut Engine, request: root::HostRequest) {
     match request {
-        root::HostRequest::Ask { channel, run, attempt, number, bytes } => {
-            let limits = &engine.workers.encoding.limits;
-            let answer = match crate::translate::ask(&bytes, limits) {
-                Some(ask) => {
-                    let answer = match ask {
-                        root::wire::Ask::Admit { tag, branch, expected, commit } => {
-                            let asking = root::wire::Asking { channel, run, attempt, number };
-                            engine.events.push(root::Event::Worker(root::WorkerInput::Admit {
-                                asking,
-                                tag,
-                                branch,
-                                expected,
-                                commit,
-                            }));
-                            return;
-                        }
-                        ask @ (root::wire::Ask::Reds | root::wire::Ask::Landed { .. }) => {
-                            root::wire::answer(&engine.domain, run.raw(), attempt.raw(), ask)
-                        }
-                        root::wire::Ask::Results(results) => {
-                            engine.events.push(root::Event::Worker(root::WorkerInput::CheckResults {
-                                run,
-                                attempt,
-                                results,
-                            }));
-                            root::wire::Answer::Kept
-                        }
-                    };
-                    match crate::translate::answer(answer, limits) {
-                        Ok(bytes) => jig_domain_host::AskAnswer::Bytes(bytes),
-                        Err(_) => jig_domain_host::AskAnswer::Refused,
-                    }
-                }
-                None => jig_domain_host::AskAnswer::Refused,
-            };
-            engine.events.push(root::Event::Worker(root::WorkerInput::Asked { channel, run, attempt, number, answer }));
-        }
         root::HostRequest::SettingsNote { to, call, body } => {
             let event = crate::tools::settings_note(to, *call, &body, &engine.domain.catalogue());
             engine.events.push(crate::limit_settings::admission::host(engine.limits_in_force.as_deref(), event));

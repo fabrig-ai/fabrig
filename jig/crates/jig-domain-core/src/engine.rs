@@ -7,6 +7,7 @@ use crate::{Ask, Config, Core, Event, Held, Limits, Now, Request, Timer, host_wo
 
 pub(crate) mod hosts;
 use jig_domain_contract::{Connector, Declaration, StartProblem};
+use jig_domain_fleet as fleet;
 
 use skein_lib::{Env, Queue, Time, Wall};
 
@@ -55,6 +56,7 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
             out.push(Out::Now(Peer::Host(channel, host::Down::Dropped { receipt })));
         }
         In::Host(channel, host::In::Call(call)) => hosts::calls::call(engine, env, channel, *call, out),
+        In::Host(channel, host::In::Ask(ask)) => hosts::ask(&mut engine.core, channel, *ask, out),
         In::Host(channel, input) => {
             if let Some(event) = hosts::input(&mut engine.core.hosting.port, channel, input, out) {
                 core_event(engine, env, event, out);
@@ -68,6 +70,10 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
         }
         In::Hosting(host::Hosting::Assembled(input)) => {
             let event = hosts::assembled(&mut engine.core.hosting.port, input);
+            core_event(engine, env, event, out);
+        }
+        In::Hosting(host::Hosting::Asked { channel, run, attempt, number, answer }) => {
+            let event = Event::Fleet(fleet::Event::Asked { channel: channel.0, run, attempt, number, answer });
             core_event(engine, env, event, out);
         }
         In::Resume(resume) if resume.0.raw() >= hosts::RESUME_START => {

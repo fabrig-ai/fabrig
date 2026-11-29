@@ -280,7 +280,6 @@ impl World {
                 | Request::PartBusy { .. }
                 | Request::Assign { .. }
                 | Request::Inbound { .. }
-                | Request::Ask { .. }
                 | Request::Asked { .. }
                 | Request::Undelivered { .. }
                 | Request::Grant { .. }

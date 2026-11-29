@@ -12,14 +12,14 @@ use skein_lib::{Duration, Env, Queue, ReplyTo, Token};
 
 // Start at the result decoder's boundary: the fleet has already fenced and
 // handed out this answer, so the root holds it until the decoder returns.
-const ATTEMPT: u64 = 7;
-const CHANNEL: Token = Token::new(8);
+pub(crate) const ATTEMPT: u64 = 7;
+pub(crate) const CHANNEL: Token = Token::new(8);
 
 fn claimed() -> (Domain, Env<Limits>, u64) {
     claimed_in(link::Phase::Answered)
 }
 
-fn claimed_in(phase: link::Phase) -> (Domain, Env<Limits>, u64) {
+pub(crate) fn claimed_in(phase: link::Phase) -> (Domain, Env<Limits>, u64) {
     let (mut root, env, task) = live_task(None, tasks::Executor::Agent { charter: 1 });
     let mut tasks_out = Queue::uncapped();
     for event in [
@@ -275,4 +275,47 @@ fn a_staged_call_leaves_no_staging_and_only_take_up_makes_a_render_flight() {
     crate::try_step(&mut root, &env, call(task, ATTEMPT, calls + 1)).expect("busy envelope handled");
     assert!(root.staged_calls.is_empty());
     assert_eq!(root.call_renders.len(), 1, "busy call never became a render flight");
+}
+
+#[test]
+fn staged_asks_leave_no_payload_after_drop_or_take_up() {
+    use crate::wire::{Answer, Ask, Asking};
+    use crate::{Delivery, HostDelivery, WorkerRequest};
+    let (mut root, env, task) = claimed_in(link::Phase::Active);
+    // The synthetic claim already stands for kept rows and their deployment header.
+    root.engine.core_mut().counters = core::Counters::new(root.deployment());
+    for (number, attempt) in [(1, ATTEMPT + 1), (2, ATTEMPT)] {
+        let asking = Asking { channel: CHANNEL, run: Token::new(task), attempt: Token::new(attempt), number };
+        crate::try_step(
+            &mut root,
+            &env,
+            Event::Worker(WorkerInput::Ask { asking, decoded: Some(Box::new(Ask::Reds)) }),
+        )
+        .expect("ask handled");
+        assert!(root.staged_asks.is_empty(), "ask {number} staging is only for the fence");
+        let mut out = Queue::uncapped();
+        crate::release(&mut root, &env, &mut out);
+        crate::release(&mut root, &env, &mut out);
+        if attempt == ATTEMPT {
+            let Some(Request::Worker(WorkerRequest::Deliver(Delivery::Host(delivery)))) = out.pop() else {
+                panic!("the admitted ask has an immediate typed answer: {out:?}")
+            };
+            assert_eq!(*delivery, HostDelivery::Asked { asking, answer: Answer::Reds { reds: Box::new([]) } });
+            assert!(root.staged_asks.is_empty(), "the answered ask no longer owns a staged payload");
+        } else {
+            assert_eq!(
+                out.pop(),
+                Some(Request::Worker(WorkerRequest::Deliver(Delivery::Link {
+                    channel: CHANNEL,
+                    down: link::LinkDown::Asked {
+                        run: asking.run,
+                        attempt: asking.attempt,
+                        number,
+                        answer: link::AskAnswer::Refused
+                    },
+                })))
+            );
+        }
+        assert!(out.is_empty(), "only the ask's answer: {out:?}");
+    }
 }

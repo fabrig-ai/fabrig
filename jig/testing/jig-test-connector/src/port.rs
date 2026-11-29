@@ -434,7 +434,9 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                 role: request_role(role),
                 retention,
             },
-            requests::Ask::Call { .. } => unreachable!("the root takes up staged calls"),
+            requests::Ask::Call { .. } | requests::Ask::Asked { .. } => {
+                unreachable!("the root takes up staged calls and asks")
+            }
             requests::Ask::Drop { owner } => Event::ApplicationDrop { owner },
             requests::Ask::PartAnswered { request, outcome } => {
                 Event::ApplicationCore { request, answer: application_answer(outcome) }

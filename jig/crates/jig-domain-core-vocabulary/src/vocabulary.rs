@@ -369,14 +369,6 @@ pub enum Now {
     PartBusy {
         key: crate::PartKey,
     },
-    /// An admitted application read, answered through `fleet::Event::Asked` without a commit.
-    Ask {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        number: u64,
-        bytes: Box<[u8]>,
-    },
     /// A task request was refused and has no retained host payload.
     RequestRefused {
         request: Token,
@@ -1218,8 +1210,7 @@ fn fleet_new_work(event: &fleet::Event) -> bool {
         | fleet::Event::ReadList { .. }
         | fleet::Event::Sources { .. }
         | fleet::Event::Check { .. }
-        | fleet::Event::SignOut { .. }
-        | fleet::Event::Ask { .. } => true,
+        | fleet::Event::SignOut { .. } => true,
         fleet::Event::CancelUsage { .. }
         | fleet::Event::ListRead { .. }
         | fleet::Event::Untooled { .. }

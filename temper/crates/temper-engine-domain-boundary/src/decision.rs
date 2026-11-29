@@ -804,8 +804,7 @@ fn fleet_delivery_within(event: &jig_domain_fleet::Event) -> bool {
         | Event::TurnKept { .. }
         | Event::Acknowledge { .. }
         | Event::Cancel { .. } => true,
-        Event::Ask { .. }
-        | Event::Asked { .. }
+        Event::Asked { .. }
         | Event::CancelUsage { .. }
         | Event::ReadUsage { .. }
         | Event::ReadList { .. }

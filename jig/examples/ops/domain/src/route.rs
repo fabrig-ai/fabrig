@@ -330,7 +330,7 @@ fn core_request(
         }
         core::Request::Write(core::Write::Erase(key)) => write(domain, decision, Write::Erase(Key::Core(key))),
         core::Request::Held(value) => core_held(domain, decision, *value, work),
-        core::Request::Now(value) => core_now(domain, *value, work),
+        core::Request::Now(value) => core_now(domain, *value),
         core::Request::Ask { connector: _, ask } => core_ask(ask),
         core::Request::ProjectMade { project } => held(decision, Output::ProjectMade { project }),
     }
@@ -482,17 +482,8 @@ fn observability_out(
     }
 }
 
-fn core_now(domain: &mut Domain, value: core::Now, work: &mut Queue<Work>) {
+fn core_now(domain: &mut Domain, value: core::Now) {
     match value {
-        core::Now::Ask { channel, run, attempt, number, bytes: _ } => {
-            work.push(Work::Core(core::Event::Fleet(jig_domain_fleet::Event::Asked {
-                channel,
-                run,
-                attempt,
-                number,
-                answer: jig_domain_link::AskAnswer::Refused,
-            })));
-        }
         core::Now::RequestRefused { .. } | core::Now::BriefFailed { .. } | core::Now::DropAssignment { .. } => {}
         core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host work crosses the engine port"),
         core::Now::RestoreRefused => {

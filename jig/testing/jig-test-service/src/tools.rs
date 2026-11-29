@@ -34,11 +34,35 @@ impl Tools {
         }
     }
     pub fn arrival(&mut self, channel: Token, up: LinkUp) -> host::In {
-        let LinkUp::Call { run, attempt, call: name, tool, writes, input, deadline, contract: _ } = up else {
-            return host::In::Up(up);
-        };
-        let decoded = self.decode(channel, (run, attempt), &name, &tool, &input);
-        host::In::Call(Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded }))
+        match up {
+            LinkUp::Ask { run, attempt, number, bytes } => host::In::Ask(Box::new(host::Ask {
+                run,
+                attempt,
+                number,
+                decoded: host::Asked::Answered(jig_domain_link::AskAnswer::Bytes(bytes)),
+            })),
+            LinkUp::Call { run, attempt, call: name, tool, writes, input, deadline, contract: _ } => {
+                let decoded = self.decode(channel, (run, attempt), &name, &tool, &input);
+                host::In::Call(Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded }))
+            }
+            up @ (LinkUp::Guides { .. }
+            | LinkUp::Paused { .. }
+            | LinkUp::Draining
+            | LinkUp::Usage { .. }
+            | LinkUp::UsageRead { .. }
+            | LinkUp::ListRead { .. }
+            | LinkUp::JobAnswer { .. }
+            | LinkUp::Piece { .. }
+            | LinkUp::Logins { .. }
+            | LinkUp::SignedOut { .. }
+            | LinkUp::Activity { .. }
+            | LinkUp::Unauthorized { .. }
+            | LinkUp::Limited { .. }
+            | LinkUp::AccountRefused { .. }
+            | LinkUp::Part { .. }
+            | LinkUp::Turn { .. }
+            | LinkUp::Answer { .. }) => host::In::Up(up),
+        }
     }
     fn decode(
         &mut self,

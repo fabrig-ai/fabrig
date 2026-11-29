@@ -1,6 +1,6 @@
 //! The core's immediate outputs: payload reads, preparation and the door
 //! (jig's `domain/root.md`, 4; `testing/jig-test-domain/src/routes.rs`).
-use super::{CallAnswer, Decision, Domain, Env, HostRequest, Limits, List, Request, forge_route, relay_call};
+use super::{CallAnswer, Decision, Domain, Env, Limits, List, Request, forge_route, relay_call};
 use crate::assemble::finish_brief_plan;
 use alloc::boxed::Box;
 use jig_domain_brief as brief;
@@ -10,16 +10,6 @@ use jig_domain_tasks as tasks;
 
 pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, now: core::Now) {
     match now {
-        core::Now::Ask { channel, run, attempt, number, bytes } => {
-            let request = Request::Worker(crate::WorkerRequest::Host(Box::new(HostRequest::Ask {
-                channel,
-                run,
-                attempt,
-                number,
-                bytes,
-            })));
-            let _sent = super::now(domain, request);
-        }
         core::Now::RequestRefused { request, problem } => {
             let _follow = forge_route::follow_make_refused(domain, request.raw(), problem.why);
         }

@@ -30,7 +30,7 @@ use temper_engine_domain_forge as forge;
 pub(crate) enum Work {
     PartsLoaded { waiter: Token, result: engine_store::Answer },
     PartsFailed { waiter: Token },
-    CheckResults { task: u64, attempt: u64, results: crate::wire::CheckResults },
+    WorkerAsk { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },
     EngineResume(jig_domain_core::engine::Resume),
     Engine(jig_domain_core::engine::In, Option<forge_route::job_history::Answer>),
     Decoded { to: ReplyTo, body: Call },

@@ -385,9 +385,6 @@ pub(crate) fn tag_fleet(
                 }
                 continue;
             }
-            fleet::Request::Ask { channel, run, attempt, number, bytes } => {
-                Request::Now(Box::new(Now::Ask { channel, run, attempt, number, bytes }))
-            }
             fleet::Request::Asked { channel, run, attempt, number, answer } => {
                 Request::Now(Box::new(Now::Host(HostWork::Send {
                     channel,
@@ -878,7 +875,6 @@ pub(crate) fn route_fleet(
         | fleet::Event::ReadList { .. }
         | fleet::Event::ListRead { .. }
         | fleet::Event::Inbound { .. }
-        | fleet::Event::Ask { .. }
         | fleet::Event::Asked { .. }
         | fleet::Event::Grant { .. }
         | fleet::Event::Unauthorized { .. }
@@ -986,7 +982,6 @@ fn host_shape(event: &fleet::Event) -> bool {
         | fleet::Event::Acknowledge { .. }
         | fleet::Event::Answer { .. }
         | fleet::Event::Inbound { .. }
-        | fleet::Event::Ask { .. }
         | fleet::Event::Asked { .. }
         | fleet::Event::Grant { .. }
         | fleet::Event::Unauthorized { .. }

@@ -141,7 +141,6 @@ pub(in crate::engine) fn now(link: &mut Link, value: Box<Now>, pending: &mut Que
         Now::RequestRefused { .. }
         | Now::RecipesMoved { .. }
         | Now::ProjectChartersRefused { .. }
-        | Now::Ask { .. }
         | Now::TaskRead { .. }
         | Now::SettingsAnswer { .. }
         | Now::PersonAnswer { .. }

@@ -25,11 +25,9 @@ pub enum CallInput {
     Answered(SettledAnswer),
 }
 
-/// Root to protocol: decode an application ask or an authorized settings note.
+/// Root to protocol: decode an authorized settings note.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum HostRequest {
-    /// Decode an application ask already fenced by jig.
-    Ask { channel: Token, run: Token, attempt: Token, number: u64, bytes: Box<[u8]> },
     /// Decode a whole authorized settings note, without the model call's payload ceiling.
     SettingsNote { to: ReplyTo, call: Box<Call>, body: Box<[u8]> },
 }

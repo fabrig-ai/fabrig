@@ -1043,3 +1043,64 @@ fn a_receipted_non_answer_steps_and_immediately_returns_its_receipt() {
     assert_eq!(receipts(&out).as_ref(), &[("dropped", Token::new(1))]);
     assert!(first_view(&engine).unwrap().draining, "the link record still drains its host");
 }
+
+fn ask(attempt: Token, decoded: host::Asked) -> host::In {
+    host::In::Ask(Box::new(host::Ask { run: RUN, attempt, number: 1, decoded }))
+}
+
+fn assert_asked(out: &Out, channel: Channel, attempt: Token, expected: link::AskAnswer) {
+    let Out::Now(Peer::Host(at, Down::Link(link::LinkDown::Asked { run: RUN, attempt: from, number: 1, answer }))) =
+        out
+    else {
+        panic!("one numbered ask answer: {out:?}");
+    };
+    assert_eq!((*at, *from, answer), (channel, attempt, &expected));
+}
+
+#[test]
+fn a_staged_ask_is_taken_up_once_and_answered_without_a_commit() {
+    use jig_domain_contract::{Ask, requests};
+    let (mut engine, env, attempt) = assigned();
+    let input = ask(attempt, host::Asked::Staged { connector: CONNECTOR, owner: OWNER });
+    assert!(In::Host(FIRST, ask(attempt, host::Asked::Answered(link::AskAnswer::Refused))).new_work());
+    let out = host(&mut engine, &env, FIRST, input).into_boxed();
+    let [
+        Out::Ask(
+            CONNECTOR,
+            Ask::Requests(requests::Ask::Asked { owner: OWNER, channel, run: RUN, attempt: from, number: 1 }),
+        ),
+    ] = out.as_ref()
+    else {
+        panic!("one take-up and nothing yet to the host: {out:?}");
+    };
+    assert_eq!((*channel, *from), (FIRST.0, attempt));
+    let answer = link::AskAnswer::Bytes(b"answer".as_slice().into());
+    let input = In::Hosting(Hosting::Asked { channel: FIRST, run: RUN, attempt, number: 1, answer: answer.clone() });
+    assert!(!input.new_work());
+    let out = step(&mut engine, &env, input).into_boxed();
+    let [answered] = out.as_ref() else { panic!("only the answer expected: {out:?}") };
+    assert_asked(answered, FIRST, attempt, answer);
+}
+
+#[test]
+fn a_staged_ask_from_the_wrong_channel_is_refused_and_dropped() {
+    use jig_domain_contract::{Ask, requests};
+    let (mut engine, env, attempt) = assigned();
+    let input = ask(attempt, host::Asked::Staged { connector: CONNECTOR, owner: OWNER });
+    let out = host(&mut engine, &env, SECOND, input).into_boxed();
+    let [answered, Out::Ask(CONNECTOR, Ask::Requests(requests::Ask::Drop { owner: OWNER }))] = out.as_ref() else {
+        panic!("one answer and one drop, no take-up: {out:?}");
+    };
+    assert_asked(answered, SECOND, attempt, link::AskAnswer::Refused);
+}
+
+#[test]
+fn an_ask_answered_at_decode_is_sent_only_if_admitted() {
+    let (mut engine, env, attempt) = assigned();
+    let answer = link::AskAnswer::Bytes(b"answer".as_slice().into());
+    for (from, expected) in [(attempt, answer.clone()), (Token::new(attempt.raw() + 1), link::AskAnswer::Refused)] {
+        let out = host(&mut engine, &env, FIRST, ask(from, host::Asked::Answered(answer.clone()))).into_boxed();
+        let [answered] = out.as_ref() else { panic!("only the answer expected: {out:?}") };
+        assert_asked(answered, FIRST, from, expected);
+    }
+}

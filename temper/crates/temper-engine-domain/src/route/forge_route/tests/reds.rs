@@ -440,8 +440,8 @@ fn decide_report(
     results: crate::wire::CheckResults,
 ) -> Box<[crate::Write]> {
     domain.limits = env.limits;
-    domain.work.push(crate::boundary::Work::CheckResults { task, attempt, results });
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::super::reds::check_results(domain, env, &mut decision, task, attempt, results);
     crate::route::route_into(domain, env, &mut decision);
     assert!(domain.start_stop().is_none(), "{:?}", domain.start_stop());
     assert!(domain.work.is_empty());

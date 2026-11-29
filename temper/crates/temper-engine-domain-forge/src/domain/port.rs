@@ -56,7 +56,12 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
         Ask::Requests(requests::Ask::PartAnswered { request, outcome }) => {
             adoption::answered(d, env, request, outcome, out);
         }
-        Ask::Requests(requests::Ask::Decide { .. } | requests::Ask::Call { .. } | requests::Ask::Drop { .. }) => {
+        Ask::Requests(
+            requests::Ask::Decide { .. }
+            | requests::Ask::Call { .. }
+            | requests::Ask::Asked { .. }
+            | requests::Ask::Drop { .. },
+        ) => {
             unreachable!("the root keeps prepared applications")
         }
     }

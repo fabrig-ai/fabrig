@@ -17,6 +17,7 @@ pub enum In {
     Hello { worker: u32, hello: link::Hello },
     Up(link::LinkUp),
     Call(Box<Call>),
+    Ask(Box<Ask>),
     Receipted { up: link::LinkUp, receipt: Token, invalid: bool },
     Mismatch,
     Lost,
@@ -59,6 +60,23 @@ pub enum Decoded {
     Answered(SettledAnswer),
 }
 
+/// A host application ask decoded on arrival, ready for the fleet's fence.
+#[derive(Hash, Debug)]
+pub struct Ask {
+    pub run: Token,
+    pub attempt: Token,
+    pub number: u64,
+    pub decoded: Asked,
+}
+
+#[derive(Hash, Debug)]
+pub enum Asked {
+    /// The root keeps the typed ask under `owner` until take-up or drop.
+    Staged { connector: Connector, owner: Token },
+    /// The protocol layer answered the ask itself, including decode errors.
+    Answered(link::AskAnswer),
+}
+
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Hosting {
     Assembled(Assembled),
@@ -71,6 +89,13 @@ pub enum Hosting {
         to: ReplyTo,
         key: CallKey,
         call: SettledCall,
+    },
+    Asked {
+        channel: Channel,
+        run: Token,
+        attempt: Token,
+        number: u64,
+        answer: link::AskAnswer,
     },
 }
 

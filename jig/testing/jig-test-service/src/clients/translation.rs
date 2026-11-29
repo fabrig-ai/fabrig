@@ -46,7 +46,6 @@ pub(crate) fn immediate(now: core::Now, admission: &mut Option<Token>) -> Option
         | core::Now::SettingsAnswer { .. }
         | core::Now::PersonAnswer { .. }
         | core::Now::SettledCallRefused { .. }
-        | core::Now::Ask { .. }
         | core::Now::Account(..)
         | core::Now::NotesIndexed { .. }
         | core::Now::NotesRecalled { .. }

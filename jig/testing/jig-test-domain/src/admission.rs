@@ -15,7 +15,7 @@ pub fn class(event: &Event) -> Class {
         Event::Engine(input) => Class::of(input.new_work()),
         Event::Timer(timer) => Class::of(timer.new_work()),
         Event::Link { link, .. } => match link {
-            crate::link::Event::Call(_) => Class::New,
+            crate::link::Event::Call(_) | crate::link::Event::Ask(_) => Class::New,
             crate::link::Event::Hello { .. }
             | crate::link::Event::Lost
             | crate::link::Event::Mismatch

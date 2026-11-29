@@ -379,7 +379,6 @@ impl Application for OpsApplication {
                 | core::Now::SettingsAnswer { .. }
                 | core::Now::PersonAnswer { .. }
                 | core::Now::SettledCallRefused { .. }
-                | core::Now::Ask { .. }
                 | core::Now::Account(_)
                 | core::Now::NotesIndexed { .. }
                 | core::Now::NotesRecalled { .. }

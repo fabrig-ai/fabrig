@@ -43,6 +43,9 @@ pub enum Ask {
     /// Operation that ends later: take up the admitted call under `owner`.
     /// Answer through the hosts' port or through the work it makes.
     Call { owner: Token, to: ReplyTo, key: CallKey, deadline: Wall },
+    /// Operation that ends later: take up the admitted ask under `owner`.
+    /// Answer through `Hosting::Asked`.
+    Asked { owner: Token, channel: Token, run: Token, attempt: Token, number: u64 },
     /// Notification: drop the prepared request; no answer.
     Drop { owner: Token },
     /// Notification: the request's core part completed; no answer to the notification.

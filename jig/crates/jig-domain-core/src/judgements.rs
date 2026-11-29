@@ -116,6 +116,7 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
         | contract::Ask::Requests(
             requests::Ask::Decide { .. }
             | requests::Ask::Call { .. }
+            | requests::Ask::Asked { .. }
             | requests::Ask::Drop { .. }
             | requests::Ask::PartAnswered { .. },
         )

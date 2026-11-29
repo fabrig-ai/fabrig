@@ -27,7 +27,6 @@ fn current_stream(out: &[Request]) -> &Request {
                 | Now::SettingsAnswer { .. }
                 | Now::PersonAnswer { .. }
                 | Now::SettledCallRefused { .. }
-                | Now::Ask { .. }
                 | Now::SignInRefused { .. }
                 | Now::WatchRefused { .. }
                 | Now::Account(..)

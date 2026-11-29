@@ -1287,28 +1287,6 @@ impl World {
                         &self.root.catalogue(),
                     )]);
                 }
-                engine::HostRequest::Ask { channel, run, attempt, number, bytes } => {
-                    let asking = engine::wire::Asking { channel, run, attempt, number };
-                    if let Some(event) = temper_engine_domain_world::protocol::push_ask(asking, &bytes) {
-                        return Ok(vec![event]);
-                    }
-                    let limits = &temper_protocol_worker_wire::v1::CEILINGS;
-                    let Some(ask) = temper_engine_service_vocabulary::translate::ask(&bytes, limits) else {
-                        panic!("unscripted application ask");
-                    };
-                    let answer = match ask {
-                        engine::wire::Ask::Results(results) => {
-                            self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::CheckResults {
-                                run,
-                                attempt,
-                                results,
-                            }));
-                            engine::wire::Answer::Kept
-                        }
-                        ask => engine::wire::answer(&self.root, run.raw(), attempt.raw(), ask),
-                    };
-                    temper_engine_service_vocabulary::translate::asked(asking, answer, limits)
-                }
             },
             engine::Request::Worker(engine::WorkerRequest::Deliver(Delivery::Host(delivery))) => match *delivery {
                 engine::HostDelivery::Asked { asking, answer } => temper_engine_service_vocabulary::translate::asked(
@@ -2093,6 +2071,17 @@ impl World {
                     channel,
                     call: Box::new(engine::IncomingCall { run, attempt, name: call, tool, writes, deadline, decoded }),
                 }));
+                return;
+            }
+            if let engine::Link::Up { up: host::LinkUp::Ask { run, attempt, number, bytes }, .. } = &link {
+                let asking = engine::wire::Asking { channel, run: *run, attempt: *attempt, number: *number };
+                self.root_events.push_back(engine::Event::Worker(
+                    temper_engine_service_vocabulary::translate::incoming_ask(
+                        asking,
+                        bytes,
+                        &temper_protocol_worker_wire::v1::CEILINGS,
+                    ),
+                ));
                 return;
             }
             if let engine::Link::Up { up: host::LinkUp::Guides { run, attempt, bytes }, .. } = link {

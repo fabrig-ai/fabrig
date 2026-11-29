@@ -241,7 +241,6 @@ pub fn now_event(now: core::Now) -> Option<Event> {
         | core::Now::SettingsAnswer { .. }
         | core::Now::PersonAnswer { .. }
         | core::Now::SettledCallRefused { .. }
-        | core::Now::Ask { .. }
         | core::Now::Account(_)
         | core::Now::NotesIndexed { .. }
         | core::Now::NotesRecalled { .. }

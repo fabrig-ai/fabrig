@@ -110,14 +110,6 @@ pub enum Event {
     Restarting {
         wait: Duration,
     },
-    /// A worker application's read, fenced as a call (domain/hosts/hub.md, 10).
-    Ask {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        number: u64,
-        bytes: Box<[u8]>,
-    },
     /// The root's read answer, sent only while that attempt remains live there.
     Asked {
         channel: Token,
@@ -406,13 +398,6 @@ pub enum Request {
     },
     /// Once loaded, none of the start's claims is held for its kept word any more.
     Discharged,
-    Ask {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        number: u64,
-        bytes: Box<[u8]>,
-    },
     Asked {
         channel: Token,
         run: Token,

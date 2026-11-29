@@ -229,6 +229,7 @@ impl Link {
                 let invalid = !parts.within(saved, pushed);
                 (In::Receipted { up, receipt, invalid }, Some(parts))
             }
+            Self::Up { up: host::LinkUp::Ask { .. }, .. } => unreachable!("the protocol decodes asks at arrival"),
             Self::Up { up, .. } => (In::Up(up), None),
         }
     }
@@ -425,14 +426,12 @@ pub enum Fact {
     expect(clippy::large_enum_variant, reason = "decoded calls carry LLM choices with inline speed names")
 )]
 pub enum WorkerInput {
-    /// A decoded push admission ask from jig's live attempt fence.
-    Admit { asking: crate::wire::Asking, tag: u64, branch: Box<[u8]>, expected: Option<[u8; 32]>, commit: [u8; 32] },
-    /// A decoded check report from a fenced worker ask (domain/forge/reds.md, 5.6).
-    CheckResults { run: Token, attempt: Token, results: crate::wire::CheckResults },
+    /// An application ask decoded at the protocol boundary. `None` is a decode refusal.
+    Ask { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },
     /// A worker's prepared guide report, preceding its retained answer.
     Guides { channel: Token, run: Token, attempt: Token, guides: Box<[jig_domain_tasks::Guide]> },
     /// The protocol encoded the root's application answer, sent through the fleet's fence.
-    Asked { channel: Token, run: Token, attempt: Token, number: u64, answer: jig_domain_link::AskAnswer },
+    Asked { asking: crate::wire::Asking, answer: jig_domain_link::AskAnswer },
     /// An authenticated opening, kept independently of the worker's hello (protocol/wires.md, 10.1).
     Opened { worker: Box<str>, statement: crate::WorkerStatement },
     /// A worker channel's hello, record or loss.

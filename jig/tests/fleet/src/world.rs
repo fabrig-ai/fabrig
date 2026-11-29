@@ -1078,7 +1078,7 @@ impl World {
                     self.after(self.settings.latency, Delivery::Logins { channel: channel.raw() });
                 }
             }
-            Request::Ask { .. } | Request::Asked { .. } => {
+            Request::Asked { .. } => {
                 unreachable!("the script does not make application asks")
             }
             Request::ReadUsage { .. }
@@ -1502,7 +1502,6 @@ fn describe(event: &Event) -> String {
         | Event::Interrupt { .. }
         | Event::Lost { .. }
         | Event::Answer { .. }
-        | Event::Ask { .. }
         | Event::Asked { .. }
         | Event::Observe { .. }
         | Event::Acknowledge { .. }

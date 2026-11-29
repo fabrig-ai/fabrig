@@ -172,17 +172,6 @@ fn link(channel: Token, link: engine::Link) -> engine::Event {
     engine::Event::Worker(engine::WorkerInput::Link { channel, link })
 }
 
-/// The protocol decodes the ask the fleet let through.
-#[must_use]
-pub fn push_ask(asking: engine::wire::Asking, bytes: &[u8]) -> Option<engine::Event> {
-    let engine::wire::Ask::Admit { tag, branch, expected, commit } =
-        temper_engine_service_vocabulary::translate::ask(bytes, &temper_protocol_worker_wire::v1::CEILINGS)?
-    else {
-        return None;
-    };
-    Some(engine::Event::Worker(engine::WorkerInput::Admit { asking, tag, branch, expected, commit }))
-}
-
 pub type HostReply = (Box<[u8]>, bool, Box<[u8]>);
 
 /// Ended runs' terminals by outcome bytes, and each typed answer rendered.
@@ -307,6 +296,18 @@ impl Protocol {
 
     #[must_use]
     pub fn arrival(&self, event: engine::Event, limits: &engine::Limits) -> engine::Event {
+        if let engine::Event::Worker(engine::WorkerInput::Link {
+            channel,
+            link: engine::Link::Up { up: host::LinkUp::Ask { run, attempt, number, bytes }, .. },
+        }) = &event
+        {
+            let asking = engine::wire::Asking { channel: *channel, run: *run, attempt: *attempt, number: *number };
+            return engine::Event::Worker(temper_engine_service_vocabulary::translate::incoming_ask(
+                asking,
+                bytes,
+                &temper_protocol_worker_wire::v1::CEILINGS,
+            ));
+        }
         let engine::Event::Worker(engine::WorkerInput::Link {
             channel,
             link: engine::Link::Up { up: up @ host::LinkUp::Call { .. }, parts: _ },
@@ -409,16 +410,6 @@ impl Protocol {
             engine::Request::Worker(engine::WorkerRequest::Host(host_request)) => match *host_request {
                 engine::HostRequest::SettingsNote { to, call, body } => {
                     Ok(vec![temper_engine_service_vocabulary::tools::settings_note(to, *call, &body, &self.catalogue)])
-                }
-                engine::HostRequest::Ask { channel, run, attempt, number, bytes } => {
-                    let asking = engine::wire::Asking { channel, run, attempt, number };
-                    if let Some(event) = push_ask(asking, &bytes) {
-                        Ok(vec![event])
-                    } else {
-                        Err(Box::new(engine::Request::Worker(engine::WorkerRequest::Host(Box::new(
-                            engine::HostRequest::Ask { channel, run, attempt, number, bytes },
-                        )))))
-                    }
                 }
             },
             engine::Request::Worker(engine::WorkerRequest::Deliver(engine::Delivery::Host(delivery))) => {

@@ -195,16 +195,10 @@ fn a_live_job_can_ask_but_cannot_call() {
     h.step(job(R1, A1, JOB, false));
     assert!(h.settle().contains(&Request::AssignJob { channel: C1, run: R1, attempt: A1 }));
     for (channel, attempt) in [(C2, A1), (C1, A2)] {
-        assert_eq!(
-            &*h.step(Event::Ask { channel, run: R1, attempt, number: 1, bytes: b"x".as_slice().into() }),
-            &[Request::Asked { channel, run: R1, attempt, number: 1, answer: AskAnswer::Refused }],
-        );
+        assert!(!h.domain.owns_attempt(channel, R1, attempt));
         assert!(h.step(Event::Asked { channel, run: R1, attempt, number: 1, answer: AskAnswer::Refused }).is_empty());
     }
-    assert_eq!(
-        &*h.step(Event::Ask { channel: C1, run: R1, attempt: A1, number: 1, bytes: b"x".as_slice().into() }),
-        &[Request::Ask { channel: C1, run: R1, attempt: A1, number: 1, bytes: b"x".as_slice().into() }],
-    );
+    assert!(h.domain.owns_attempt(C1, R1, A1));
     let answer = AskAnswer::Bytes(b"y".as_slice().into());
     assert_eq!(
         &*h.step(Event::Asked { channel: C1, run: R1, attempt: A1, number: 1, answer: answer.clone() }),
@@ -212,8 +206,5 @@ fn a_live_job_can_ask_but_cannot_call() {
     );
     assert_eq!(admit_call(&mut h.domain, &LIMITS, C1, (R1, A1), b"call", false, true), Err(CallRefused::Unavailable),);
     h.step(Event::Cancel { run: R1, attempt: A1 });
-    assert_eq!(
-        &*h.step(Event::Ask { channel: C1, run: R1, attempt: A1, number: 2, bytes: b"x".as_slice().into() }),
-        &[Request::Asked { channel: C1, run: R1, attempt: A1, number: 2, answer: AskAnswer::Refused }],
-    );
+    assert!(!h.domain.owns_attempt(C1, R1, A1));
 }

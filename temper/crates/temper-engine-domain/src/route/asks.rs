@@ -403,6 +403,17 @@ pub(super) fn connector_ask(
             assert_eq!(connector, domain.config.forge_connector, "staged calls name temper's forge connector");
             super::host_route::take_up(domain, env, decision, owner, to, key);
         }
+        Ask::Requests(requests::Ask::Asked { owner, channel, run, attempt, number }) => {
+            assert_eq!(connector, domain.config.forge_connector, "staged asks name temper's forge connector");
+            super::worker_asks::take_up(
+                domain,
+                env,
+                decision,
+                owner,
+                crate::wire::Asking { channel, run, attempt, number },
+            );
+        }
+        Ask::Requests(requests::Ask::Drop { owner }) if domain.staged_asks.remove(&owner).is_some() => {}
         Ask::Requests(requests::Ask::Drop { owner }) if domain.staged_calls.remove(&owner).is_some() => {}
         Ask::Requests(requests::Ask::Drop { owner }) => {
             super::applications::drop(domain, owner);

@@ -190,15 +190,6 @@ fn route_core_ask(domain: &mut Domain, ask: core::Ask) {
 
 fn route_now(domain: &mut Domain, now: core::Now, work: &mut Queue<Work>) {
     match now {
-        core::Now::Ask { channel, run, attempt, number, bytes } => {
-            work.push(Work::Core(core::Event::Fleet(jig_domain_fleet::Event::Asked {
-                channel,
-                run,
-                attempt,
-                number,
-                answer: jig_domain_link::AskAnswer::Bytes(bytes),
-            })));
-        }
         core::Now::NoteBusy { to, .. } => crate::stopping::call(to, work),
         core::Now::RequestRefused { .. } | core::Now::DropAssignment { .. } | core::Now::RestoreRefused => {}
         core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("work belongs to the hosts' port"),

@@ -221,7 +221,6 @@ fn immediate(engine: &mut Engine, now: core::Now) {
             stop::unavailable(engine, b"accounts");
         }
         core::Now::RequestRefused { .. }
-        | core::Now::Ask { .. }
         | core::Now::DropAssignment { .. }
         | core::Now::BriefFailed { .. }
         | core::Now::Host(_)

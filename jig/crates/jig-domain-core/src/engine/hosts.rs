@@ -5,8 +5,9 @@ use super::{
     Out, Peer, Resume,
     host::{Assembled, Channel, Down, In, Job},
 };
-use crate::{Assignment, Event, Limits, SettledCall};
+use crate::{Assignment, Core, Event, Limits, SettledCall};
 use alloc::boxed::Box;
+use jig_domain_contract::{Ask, requests};
 use jig_domain_fleet as fleet;
 use jig_domain_link as wire;
 use payload::Payload;
@@ -181,7 +182,7 @@ pub(super) fn input(link: &mut Link, Channel(channel): Channel, input: In, out: 
             fleet::Event::Lost { channel }
         }
         In::Mismatch => fleet::Event::Mismatch { channel },
-        In::Call(_) => unreachable!("decoded calls use their own port"),
+        In::Call(_) | In::Ask(_) => unreachable!("decoded calls and asks use their own ports"),
         In::Up(up) => return payload::up(link, channel, up, None, out),
         In::Receipted { up, receipt, invalid } => {
             return payload::up(link, channel, up, Some(payload::Receipt { receipt, invalid }), out);
@@ -229,6 +230,44 @@ pub(super) fn assembled(link: &mut Link, input: Assembled) -> Event {
             fleet::Event::StartJob { reply_to: ReplyTo::new(run), run, attempt, workstream, job: bound, adopt: false }
         }
     })
+}
+
+/// Fence the decoded ask without retaining a call or making a decision.
+pub(super) fn ask(core: &mut Core, channel: Channel, ask: super::host::Ask, out: &mut Queue<Out>) {
+    use super::host::Asked;
+
+    core.start_input();
+    let super::host::Ask { run, attempt, number, decoded } = ask;
+    if core.start_failure().is_none() && core.fleet.owns_attempt(channel.0, run, attempt) {
+        match decoded {
+            Asked::Staged { connector, owner } => {
+                out.push(Out::Ask(
+                    connector,
+                    Ask::Requests(requests::Ask::Asked { owner, channel: channel.0, run, attempt, number }),
+                ));
+            }
+            Asked::Answered(answer) => send_asked(channel, run, attempt, number, answer, out),
+        }
+        return;
+    }
+    send_asked(channel, run, attempt, number, wire::AskAnswer::Refused, out);
+    match decoded {
+        Asked::Staged { connector, owner } => {
+            out.push(Out::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
+        }
+        Asked::Answered(_) => {}
+    }
+}
+
+fn send_asked(
+    channel: Channel,
+    run: Token,
+    attempt: Token,
+    number: u64,
+    answer: wire::AskAnswer,
+    out: &mut Queue<Out>,
+) {
+    out.push(Out::Now(Peer::Host(channel, Down::Link(wire::LinkDown::Asked { run, attempt, number, answer }))));
 }
 
 pub(super) use down::{held, now};

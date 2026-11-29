@@ -36,6 +36,17 @@ impl Stand {
     }
 
     pub fn arrival(&mut self, event: root::Event) -> root::Event {
+        if let root::Event::Host { channel, input: host::In::Up(LinkUp::Ask { run, attempt, number, .. }) } = &event {
+            return root::Event::Host {
+                channel: *channel,
+                input: host::In::Ask(Box::new(host::Ask {
+                    run: *run,
+                    attempt: *attempt,
+                    number: *number,
+                    decoded: host::Asked::Answered(jig_domain_link::AskAnswer::Refused),
+                })),
+            };
+        }
         let root::Event::Host {
             channel,
             input: host::In::Up(LinkUp::Call { run, attempt, call: name, tool, writes, input, deadline, contract: _ }),
@@ -167,4 +178,21 @@ fn answered(to: ReplyTo, tool: Box<[u8]>, error: bool, body: Box<[u8]>) -> root:
         to,
         call: core::SettledCall { serial: 0, tool, answer: core::SettledAnswer::Host { error, body } },
     }
+}
+
+#[cfg(test)]
+#[test]
+fn ops_refuses_application_asks_at_decode() {
+    use skein_lib::Token;
+    let (_, limits) = crate::conformance::config::root(1);
+    let mut stand = Stand::new(limits.core);
+    let run = Token::new(17);
+    let attempt = Token::new(29);
+    let event =
+        stand.arrival(crate::worker::up_event(LinkUp::Ask { run, attempt, number: 31, bytes: Box::new([1, 2]) }));
+    let root::Event::Host { channel, input: host::In::Ask(ask) } = &event else {
+        panic!("the wire ask must not pass through to the root");
+    };
+    assert_eq!((channel.0, ask.run, ask.attempt, ask.number), (Token::new(7), run, attempt, 31));
+    assert!(matches!(ask.decoded, host::Asked::Answered(jig_domain_link::AskAnswer::Refused)));
 }

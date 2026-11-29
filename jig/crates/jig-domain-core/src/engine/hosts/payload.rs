@@ -123,7 +123,6 @@ pub(super) fn up(
         // The owning application receives its own report, not the core's link.
         host::LinkUp::Guides { .. } => return None,
         host::LinkUp::Part { run, attempt, part } => fleet::Event::Part { channel, run, attempt, part },
-        host::LinkUp::Ask { run, attempt, number, bytes } => fleet::Event::Ask { channel, run, attempt, number, bytes },
         // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too builds this route.
         host::LinkUp::Paused { state } => fleet::Event::Paused { channel, state },
         host::LinkUp::Draining => fleet::Event::Draining { channel },
@@ -136,7 +135,9 @@ pub(super) fn up(
         host::LinkUp::SignedOut { name, result } => fleet::Event::SignedOut { channel, name, result },
         host::LinkUp::Turn { run, attempt, turn } => fleet::Event::Turn { channel, run, attempt, turn },
         host::LinkUp::Answer { run, attempt, answer } => answer_event(domain, channel, run, attempt, answer, receipt),
-        host::LinkUp::Call { .. } => unreachable!("the protocol decodes calls at arrival"),
+        host::LinkUp::Call { .. } | host::LinkUp::Ask { .. } => {
+            unreachable!("the protocol decodes calls and asks at arrival")
+        }
         host::LinkUp::Unauthorized { run, attempt, account, generation } => {
             fleet::Event::Unauthorized { channel, run, attempt, account, generation }
         }

@@ -252,22 +252,6 @@ pub(crate) fn owns_attempt(domain: &Domain, channel: Token, run: Token, attempt:
 }
 
 /// Application asks keep no pending table: the root supplies their full address.
-pub(crate) fn ask(
-    domain: &mut Domain,
-    channel: Token,
-    run: Token,
-    attempt: Token,
-    number: u64,
-    bytes: Box<[u8]>,
-    out: &mut Queue<Request>,
-) {
-    if owns_attempt(domain, channel, run, attempt) {
-        out.push(Request::Ask { channel, run, attempt, number, bytes });
-    } else {
-        out.push(Request::Asked { channel, run, attempt, number, answer: jig_domain_link::AskAnswer::Refused });
-    }
-}
-
 pub(crate) fn asked(
     domain: &mut Domain,
     channel: Token,
