@@ -127,10 +127,22 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   for the branch's landing. A way's agent has no template's work (kind
   11): it plans, and makes no close-out. A start that lands nothing, a
   person or an agent that delegates no change, has no path.
+- **A branch into its parent's** (`../../../protocol/way-file.md`, 4.2):
+  each branch's segment is followed by its base's, so a gathering
+  holding a branch whose goal lands into it draws the goal's segment,
+  the "goal branch" bar, the milestone's segment for the goal's landing
+  into it, the "milestone branch" bar, then the landing branch's
+  segment for the milestone's landing (`../../milestones.md`, 12). Its
+  start's "draft" and "plan" are drawn once, on the first segment.
+- **A catch-up by way:** on a branch's segment whose recipe says
+  `catch_up = "after-each-landing"`, "catch up", code, opening nothing,
+  as step 7 draws it, but not made only when needed: temper makes one
+  after each landing into its base (`../updates.md`, 1). Under
+  `"when-needed"` it is step 7's, as ever.
 - **The work's rule on each segment** (`../../ways/README.md`, 7): the
   change recipe's text on the segment its `into` names, the goal's
-  branch for `"parent"`, and the goal recipe's on the landing branch's
-  segment after a goal's. It is drawn as one more enforcing rule after
+  branch for `"parent"`, and each branch recipe's on its base's
+  segment after its own. It is drawn as one more enforcing rule after
   the covering rules: its `ci` a "check" where 2 draws one; its gates
   after the covering rules' gates, in the text's order, a way's gate that
   is the floor's review (`../../ways/README.md`, 7, *One review for

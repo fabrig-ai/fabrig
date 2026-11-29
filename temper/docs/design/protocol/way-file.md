@@ -3,7 +3,7 @@
 Provisional, 2026-11-28, revised 2026-11-29, from
 `../draft/ways-recipes.md`, sections 1 to 4, `../draft/ways.md`, 5.2,
 5.3 and 7.3, and `../draft/ways-temper-dir.md`, sections 1 to 3
-(`../draft/ways.execution.md`, W4, W5, W6, W7, W8 and W12). What a way's file
+(`../draft/ways.execution.md`, W4, W5, W6, W7, W8, W12 and W13). What a way's file
 `.temper/ways/NAME.toml` says, what `ways.toml` adds for the project's
 defaults across its ways, the stock ways' own files, the checks they
 add to the judgement of `.temper/` (`temper-dir.md`, 8), and the lines
@@ -58,7 +58,7 @@ hold:
 | `executor` | every recipe | `"change"`, `"gathering"`, `"person"`, or a table for an agent (3.1) | a fault |
 | `contract` | an agent, a person | `"report"`, `"verdict"` or `"change"`; a person's not `"change"` | an agent's `"report"`, a person's `"verdict"` |
 | `labels` | a person's verdict | 1 to 8 names, none twice | `["approve", "request-changes"]` |
-| `holds` | an agent | `["branch"]`, `["copy"]` or `[]` | `[]` |
+| `holds` | an agent, a gathering | an agent's `["branch"]`, `["copy"]` or `[]`; a gathering's `["branch"]` or `[]` | `[]` |
 | `conversation` | an agent | a boolean | `false` |
 | `offers` | an agent holding a copy | the name of a change recipe of the way whose `producer` is `"handed"` (4.1) | none |
 | `delegates` | an agent | a table: each key a recipe of the way, its value `{ at_most = N }` or `{}`, N a whole number to 4,294,967,295 | none |
@@ -70,7 +70,7 @@ hold:
 | `lens` | a gate, an agent with `contract = "verdict"` | what its review judges by: UTF-8, 1 to 120 bytes, no control character | none |
 | `advisory` | a gate | a boolean: `true`, its verdict only advises | `false`, blocking |
 | `freshness` | a gate | `"exact"` or `"clean"`, the heads its verdict counts at, as a landing rule's gate's (`../domain/forge/change/gates.md`, 1) | `"clean"` |
-| `lands`, `into`, `landing`, `gates`, `share` | an agent holding a branch | 4.2 | 4.2 |
+| `lands`, `into`, `landing`, `gates`, `share`, `catch_up` | an agent or a gathering holding a branch | 4.2 | 4.2 |
 | `gathers` | a gathering | a recipe of the way | a fault |
 | `into`, `producer`, `gates`, `landing`, `questions`, `share` | a change | 4.1 | 4.1 |
 
@@ -122,13 +122,21 @@ gathers; `build` is an agent``.
   with no closer (`../domain/copies/README.md`, 1); any other agent in a
   conversation is listed and ended by its requester; any other agent or
   person is ended by its result; a gathering is tracked, as template 8
-  is (`../domain/milestones.md`, 2), and ended by its requester; a
-  change is not tracked. `tracked` left out is `true` for an agent
+  is (`../domain/milestones.md`, 2), and ended by its requester, one
+  holding a branch by the goal closer too, made once its requester has
+  concluded it and nothing of it lives
+  (`jig/docs/design/domain/tasks/gatherings.md`, 3;
+  `../domain/milestones.md`, 12); a change is not tracked. `tracked` left out is `true` for an agent
   holding a branch and `false` for any other agent or person; `tracked
   = false` on one holding a branch, and `tracked = true` on one holding a
   copy, are faults.
 - **Refused as contradicting** (`../draft/ways-recipes.md`, 2): `lands`
-  without `holds = ["branch"]`; a conversation holding a branch; a copy
+  or `catch_up` without `holds = ["branch"]`; a conversation holding a
+  branch; `holds = ["copy"]` on a gathering; `into = "parent"` on a
+  gathering's branch, since a gathering is a party's root with no
+  parent; a gathering holding a branch whose `gathers` recipe doesn't
+  land into it, a change or a branch with `into = "parent"`, since its
+  branch would take nothing; a copy
   held by an agent not in a conversation, or whose `contract` isn't
   `"report"`, or with `delegates`, since a copy's holder starts nothing
   (`../domain/copies/README.md`, 4); `offers` without `holds = ["copy"]`,
@@ -142,8 +150,9 @@ gathers; `build` is an agent``.
   producer; `lens`, `advisory` or `freshness` on a recipe that isn't an
   agent with `contract = "verdict"`, or on one no change's or branch's
   `gates` names; `delegates` or `gathers` naming a recipe not in the
-  file, or a change's producer or gate; a change with `into = "parent"`
-  started by a recipe that holds no branch; `later` on a recipe a change
+  file, or a change's producer or gate; a change, or a branch, with
+  `into = "parent"` that a recipe holding no branch starts or gathers,
+  or that is the way's `start`; `later` on a recipe a change
   names as its producer or among its gates, whose agents take one choice
   at every run (`../domain/agent/tools-change.md`, 1); `priority` on an agent or a
   person that isn't tracked, as written or derived, since only tracked
@@ -151,8 +160,8 @@ gathers; `build` is an agent``.
   ``.temper/ways/fast.toml:12: `priority`: only tracked work has a
   priority; `review` isn't tracked``.
 - **Later goals' members,** refused by name until the build that reads
-  them: `catch_up`,
-  and `holds` on a gathering (W13).
+  them: none at this build. A member a later design adds is refused so,
+  and is no row of 7.3 until a build reads it.
 
 ### 3.3 The guardrails
 
@@ -191,19 +200,27 @@ gathers; `build` is an agent``.
 
 ### 4.2 A branch
 
-An agent with `holds = ["branch"]` lands its branch whole by temper's
-closer (`../domain/forge/branches-closer.md`):
+An agent or a gathering with `holds = ["branch"]` lands its branch
+whole by temper's closer (`../domain/forge/branches-closer.md`):
 
 | Member | Its value | Absent |
 |---|---|---|
 | `lands` | `"whole"` | `"whole"` |
-| `into` | `"parent"` or `"base"`, as a change's | `"base"` |
+| `into` | `"parent"` or `"base"`, as a change's; a gathering's `"base"` alone | `"base"` |
 | `gates`, `landing` | as a change's, for the branch's landing | the defaults' for its `into` |
 | `share` | 4.4, for the branch's landing | none |
+| `catch_up` | `"when-needed"`, a catch-up only where one is asked for, by its holder's call or its closer's; or `"after-each-landing"`, one temper makes after each landing into the branch's base (`../domain/forge/updates.md`, 1) | `"when-needed"` |
 
-A branch's `priority` is its holder's own, a tracked agent's (3), which
-its landing follows as a goal's change does: a branch's landing has no
-priority of its own.
+- **A branch's base** is where it lands: the repository's landing
+  branch for `into = "base"`, the branch its parent holds for
+  `"parent"`. It is made at its base's tip, and its catch-ups take its
+  base's (`../domain/forge/branches.md`, 1).
+- **A gathering's branch** is its goals' landing branch: each task it
+  gathers lands into it, and its closer lands it whole once it is
+  concluded and nothing of it lives (`../domain/milestones.md`, 12).
+- **A branch's `priority`** is its holder's own, a tracked agent's or a
+  gathering's (3), which its landing follows as a goal's change does: a
+  branch's landing has no priority of its own.
 
 ### 4.3 `landing`
 
@@ -374,7 +391,10 @@ back by the same reader to the same values:
     where one is set, and read as none where left out;
   - `[share]`, as 4.4, written only where the recipe has one, each
     member only where the recipe writes it, `alone` only where true;
-    read as no share where left out.
+    read as no share where left out;
+  - `catch_up`, a branch's alone, as 4.2, written only where it is
+    `"after-each-landing"`, and read as `"when-needed"` where left out;
+    a change's text never holds it.
 - **Kept reading** as format 1's files are (`temper-dir.md`, 7): a
   record written by one build is read by every later one.
 
@@ -516,6 +536,15 @@ Focused, with fuzzy where it says, in the reader's crate.
   65,535, a `with` naming no way of the tree); a change text with and
   without them read back to the same values, fuzzy over any share and
   priority within the bounds.
+- **A gathering's branch and `catch_up`** (4.2): `holds = ["branch"]`
+  on a gathering and each branch member there, and `catch_up` on an
+  agent's branch and a gathering's, read as written and left out; each
+  fault of 3.2 they bring with its line (a copy on a gathering,
+  `into = "parent"` on a gathering, a gathering holding a branch that
+  gathers what doesn't land into it, a branch with `into = "parent"`
+  started or gathered by a recipe holding none, `catch_up` without a
+  branch, a value other than the two); a branch's change text with and
+  without `catch_up` read back to the same values.
 
 ## 11. Upgrades
 
@@ -538,6 +567,14 @@ Focused, with fuzzy where it says, in the reader's crate.
   the build of W12; the build before refused each by name as a later
   build's, so its last good revision holds. A change text written before holds neither,
   and reads as no share and no priority of its own.
+- **A gathering's `holds` and `catch_up`** are format 1's too, read
+  first by the build of W13; the build before refused each by name as a
+  later build's, so its last good revision holds. A change text written
+  before holds no `catch_up`, and reads as `"when-needed"`. A branch
+  with `into = "parent"` that a recipe holding no branch starts or
+  gathers, which the build before took and whose landing its closer
+  then held for want of a parent's branch, is a fault from this build:
+  a project's revision holding one stays its last good revision.
 - **dev.fabrig.ai** needs no step: fabrig's `.temper/` holds no
   `ways.toml`.
 - **Pair's members** (`holds = ["copy"]`, `offers`, `producer =
@@ -548,6 +585,5 @@ Focused, with fuzzy where it says, in the reader's crate.
 
 ## 12. Later
 
-- **A gathering's branch and `catch_up`** (W13), and **Pair's members**
-  when its draft lands.
+- **Pair's members** when its draft lands.
 - **A role's name** beyond `owner`, with the pages' pass.
