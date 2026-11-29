@@ -161,12 +161,6 @@ pub enum Held {
         why: views::End,
     },
 
-    /// A rendered answer and all opaque evidence have reached the store.
-    SettledCall {
-        to: ReplyTo,
-        key: CallKey,
-        call: crate::SettledCall,
-    },
     /// A claimed host receives the parent's conversation references.
     Assign {
         channel: Token,
@@ -219,14 +213,6 @@ pub enum Held {
         run: Token,
         attempt: Token,
         grant: jig_domain_link::Grant,
-    },
-    /// The host receives an answer under its original opaque call name.
-    Relayed {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        call: Box<[u8]>,
-        answer: Token,
     },
     /// The host receives the same named label and words the root supplied.
     Inbound {
@@ -383,14 +369,6 @@ pub enum Now {
     PartBusy {
         key: crate::PartKey,
     },
-    /// An admitted application read, answered through `fleet::Event::Asked` without a commit.
-    Ask {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        number: u64,
-        bytes: Box<[u8]>,
-    },
     /// A task request was refused and has no retained host payload.
     RequestRefused {
         request: Token,
@@ -433,13 +411,6 @@ pub enum Now {
         key: CallKey,
         name: Box<[u8]>,
         tool: Box<[u8]>,
-    },
-    /// The protocol layer decodes this attested tool and input at the root boundary.
-    Call {
-        to: ReplyTo,
-        run: Token,
-        attempt: Token,
-        call: fleet::Call,
     },
     /// A sign-in whose core-owned person or session counter is exhausted.
     SignInRefused {
@@ -690,13 +661,6 @@ pub enum Event {
         goal: u64,
         connector: u16,
     },
-    /// A protocol-rendered answer; its live reply address is never retained (protocol/store/records.md, 1).
-    SettledCall {
-        to: ReplyTo,
-        key: CallKey,
-        name: Box<[u8]>,
-        call: crate::SettledCall,
-    },
     /// A connector owns the decoded effect under this transient owner.
     EffectStart {
         owner: Token,
@@ -816,53 +780,6 @@ pub enum Event {
     People(people::Event),
     /// Host, run or attempt.
     Fleet(fleet::Event),
-    /// Fenced host part; its body remains opaque.
-    PartPayload {
-        record: crate::PartRecord,
-    },
-    /// Contents of a fenced host turn payload.
-    TurnPayload {
-        run: Token,
-        attempt: Token,
-        turn: u32,
-        body: Token,
-        read: Option<u64>,
-        cumulative: u64,
-        refused: Box<[u64]>,
-    },
-    /// Contents of a fenced host answer payload.
-    AnswerPayload {
-        run: Token,
-        attempt: Token,
-        payload: Token,
-        cumulative: u64,
-        end: tasks::End,
-        saved: Option<Box<[tasks::SavedResource]>>,
-        invalid_saved: bool,
-        /// Unusable resume history retains its own typed reason (jig/docs/design/domain/hosts/hub.md, 3).
-        unusable_history: bool,
-        /// The program started without its tools; the core authenticates its bound source and place.
-        untooled: bool,
-        read: Option<u64>,
-        refused: Box<[u64]>,
-    },
-    /// Accepted host turn and its owned transcript.
-    AcceptedTurn {
-        task: u64,
-        attempt: u64,
-        turn: u32,
-        accepted: tasks::Accepted,
-        opens_window: bool,
-        cumulative: u64,
-        read: Option<u64>,
-        transcript: Box<[u8]>,
-    },
-    /// Fenced host payload for a refused task request.
-    RefusedPayload {
-        request: Token,
-        problem: tasks::Problem,
-        payload: Option<PayloadRefusal>,
-    },
     /// One root-translated named-call answer that needs a durable core decision.
     NamedAnswer {
         to: ReplyTo,
@@ -905,15 +822,6 @@ pub enum Event {
         read: Token,
     },
 }
-/// Connector-free shape of a retained host payload after refusal.
-#[derive(Hash, Debug)]
-pub enum PayloadRefusal {
-    /// One rejected host turn.
-    Turn { task: u64, attempt: u64, turn: u32 },
-    /// One rejected host answer.
-    Answer { task: u64, attempt: u64 },
-}
-
 /// Connector-free work a named host call asks the core to route.
 #[derive(Hash, Debug)]
 pub enum NamedAction {
@@ -1144,7 +1052,6 @@ impl Event {
             | Self::PublicDurable { .. }
             | Self::ApplicationPart { .. }
             | Self::ProjectionSettled { .. }
-            | Self::SettledCall { .. }
             | Self::EffectDeadline
             | Self::Unwatch { .. }
             | Self::Delivered { .. }
@@ -1155,11 +1062,6 @@ impl Event {
             | Self::RunGuides { .. }
             | Self::ConnectorRepair { .. }
             | Self::PersonTask { .. }
-            | Self::PartPayload { .. }
-            | Self::TurnPayload { .. }
-            | Self::AnswerPayload { .. }
-            | Self::AcceptedTurn { .. }
-            | Self::RefusedPayload { .. }
             | Self::NamedAnswer { .. }
             | Self::Delegate { .. }
             | Self::ProcedureStep { .. } => false,
@@ -1277,9 +1179,7 @@ fn fleet_new_work(event: &fleet::Event) -> bool {
         | fleet::Event::ReadList { .. }
         | fleet::Event::Sources { .. }
         | fleet::Event::Check { .. }
-        | fleet::Event::SignOut { .. }
-        | fleet::Event::Ask { .. }
-        | fleet::Event::Relay { .. } => true,
+        | fleet::Event::SignOut { .. } => true,
         fleet::Event::CancelUsage { .. }
         | fleet::Event::ListRead { .. }
         | fleet::Event::Untooled { .. }
@@ -1295,7 +1195,6 @@ fn fleet_new_work(event: &fleet::Event) -> bool {
         | fleet::Event::Cancel { .. }
         | fleet::Event::Interrupt { .. }
         | fleet::Event::Asked { .. }
-        | fleet::Event::Relayed { .. }
         | fleet::Event::Acknowledge { .. }
         | fleet::Event::Restarting { .. }
         | fleet::Event::Loaded

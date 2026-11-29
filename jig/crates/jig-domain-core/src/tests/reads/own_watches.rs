@@ -303,7 +303,7 @@ fn busy() -> fleet::Event {
         run: Token::new(90),
         attempt: Token::new(92),
         answer: fleet::Answer::Busy,
-        payload: Token::new(93),
+        terminal: terminal_fixture(fleet::Outcome::End(tasks::End::Parked)),
     }
 }
 
@@ -326,6 +326,18 @@ fn lifting_a_host_drain_marks_an_open_accounts_watch() {
         &mut core,
         &limits,
         Event::Fleet(fleet::Event::Cancel { run: Token::new(90), attempt: Token::new(92) }),
+    ));
+    assert!(!accounts_marked(&core), "fencing keeps the draining slot until its host answers");
+    drop(watch_outputs(
+        &mut core,
+        &limits,
+        Event::Fleet(fleet::Event::Answer {
+            channel: Token::new(77),
+            run: Token::new(90),
+            attempt: Token::new(92),
+            answer: fleet::Answer::Parked,
+            terminal: terminal_fixture(fleet::Outcome::End(tasks::End::Parked)),
+        }),
     ));
     assert!(accounts_marked(&core));
 }

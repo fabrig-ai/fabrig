@@ -3,10 +3,11 @@
 
 pub use jig_domain_core_vocabulary::engine::*;
 
-use crate::{Ask, Config, Core, Event, Held, Limits, Request, Timer, start::port};
+use crate::{Ask, Config, Core, Event, Held, Limits, Now, Request, Timer, host_work::HostWork, start::port};
 
 pub(crate) mod hosts;
 use jig_domain_contract::{Connector, Declaration, StartProblem};
+use jig_domain_fleet as fleet;
 
 use skein_lib::{Env, Queue, Time, Wall};
 
@@ -51,21 +52,42 @@ impl Engine {
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
     match input {
         In::Core(event) => core_event(engine, env, event, out),
-        In::Host(channel, host::In::Receipted { receipt, .. }) if engine.core.start_failure().is_some() => {
-            out.push(Out::Now(Peer::Host(channel, host::Down::Dropped { receipt })));
+        In::Host(_, host::In::Ended(ended)) if engine.core.start_failure().is_some() => {
+            if let Some((connector, part)) = ended.part {
+                out.push(Out::Ask(
+                    connector,
+                    jig_domain_contract::Ask::Resources(jig_domain_contract::resources::Ask::Forget { part }),
+                ));
+            }
         }
+        In::Host(channel, host::In::Call(call)) => hosts::calls::call(engine, env, channel, *call, out),
+        In::Host(channel, host::In::Ask(ask)) => hosts::ask(&mut engine.core, channel, *ask, out),
         In::Host(channel, input) => {
-            if let Some(event) = hosts::input(&mut engine.core.hosting.port, channel, input, out) {
+            if let Some(event) = hosts::input(&mut engine.core.hosting.port, channel, input) {
                 core_event(engine, env, event, out);
             }
         }
-        In::Hosting(input) => {
-            let event = hosts::hosting(&mut engine.core.hosting.port, input);
+        In::Hosting(host::Hosting::Answered { to, answer }) => {
+            hosts::calls::answered(&mut engine.core, to, answer, out);
+        }
+        In::Hosting(host::Hosting::Rendered { to, key, call }) => {
+            hosts::calls::rendered(&mut engine.core, &env.limits, to, key, call, out);
+        }
+        In::Hosting(host::Hosting::Assembled(input)) => {
+            let event = hosts::assembled(&mut engine.core.hosting.port, input);
+            core_event(engine, env, event, out);
+        }
+        In::Hosting(host::Hosting::Asked { channel, run, attempt, number, answer }) => {
+            let event = Event::Fleet(fleet::Event::Asked { channel: channel.0, run, attempt, number, answer });
             core_event(engine, env, event, out);
         }
         In::Resume(resume) if resume.0.raw() >= hosts::RESUME_START => {
-            if let Some(event) = engine.core.hosting.port.resume(resume.0) {
-                core_event(engine, env, Event::Fleet(event), out);
+            match engine.core.hosting.port.resume(resume.0) {
+                Some(hosts::Continuation::Fleet(event)) => core_event(engine, env, Event::Fleet(event), out),
+                Some(hosts::Continuation::Relay { to, call }) => {
+                    hosts::calls::answered(&mut engine.core, to, Some(call), out);
+                }
+                None => {}
             }
         }
         input @ (In::Store(_) | In::Connector(..) | In::Resume(_)) => {
@@ -85,7 +107,7 @@ fn step_port(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<
     let mut pending = Queue::uncapped();
     for _ in 0..batch.len() {
         let output = batch.pop().expect("engine port output count");
-        route(&mut engine.core.hosting.port, output, &mut pending, out);
+        route(&mut engine.core, output, &mut pending, out);
     }
     drain(engine, env, &mut pending, out);
 }
@@ -135,25 +157,26 @@ pub fn idle(engine: &Engine) -> bool {
 /// Append requests from a direct core entrance, keeping every output at its place.
 pub fn append(engine: &mut Engine, env: &Env<Limits>, requests: Queue<Request>, out: &mut Queue<Out>) {
     let mut pending = Queue::uncapped();
-    append_host_port(&mut engine.core.hosting.port, requests, &mut pending, out);
+    append_host_port(&mut engine.core, requests, &mut pending, out);
     drain(engine, env, &mut pending, out);
 }
 
-fn append_host_port(
-    link: &mut hosts::Link,
-    mut requests: Queue<Request>,
-    pending: &mut Queue<Event>,
-    out: &mut Queue<Out>,
-) {
+fn append_host_port(core: &mut Core, mut requests: Queue<Request>, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
     for _ in 0..requests.len() {
-        route(link, output(requests.pop().expect("core request count")), pending, out);
+        route(core, output(requests.pop().expect("core request count")), pending, out);
     }
 }
 
-fn route(link: &mut hosts::Link, output: Out, events: &mut Queue<Event>, out: &mut Queue<Out>) {
+fn route(core: &mut Core, output: Out, events: &mut Queue<Event>, out: &mut Queue<Out>) {
     match output {
-        Out::Core(Request::Held(held)) => hosts::held(link, held, out),
-        Out::Core(Request::Now(now)) => hosts::now(link, now, events, out),
+        Out::Core(Request::Held(held)) => hosts::held(&mut core.hosting.port, held, out),
+        Out::Core(Request::Now(now)) => {
+            if let Now::Host(HostWork::CallBusy { to }) = *now {
+                hosts::calls::answered(core, to, None, out);
+            } else {
+                hosts::now(&mut core.hosting.port, now, events, out);
+            }
+        }
         other @ (Out::Core(Request::Ask { .. } | Request::ProjectMade { .. } | Request::Write(_))
         | Out::Write(_)
         | Out::Ask(..)
@@ -166,7 +189,7 @@ fn drain(engine: &mut Engine, env: &Env<Limits>, pending: &mut Queue<Event>, out
     for _ in 0..env.limits.routes {
         let Some(event) = pending.pop() else { break };
         let requests = crate::step(&mut engine.core, env, event);
-        append_host_port(&mut engine.core.hosting.port, requests, pending, out);
+        append_host_port(&mut engine.core, requests, pending, out);
     }
     assert!(pending.is_empty(), "host continuations finish in one decision");
 }
@@ -195,7 +218,6 @@ fn output(request: Request) -> Out {
             | Held::CarriedUnused { .. }
             | Held::Delivery { .. }
             | Held::WatchEnded { .. }
-            | Held::SettledCall { .. }
             | Held::Claimed(_)
             | Held::Assign { .. }
             | Held::ReadUsage { .. }
@@ -206,7 +228,6 @@ fn output(request: Request) -> Out {
             | Held::SignOutSource { .. }
             | Held::SourceSignedOut { .. }
             | Held::Grant { .. }
-            | Held::Relayed { .. }
             | Held::Inbound { .. }
             | Held::Relay { .. }
             | Held::PeopleReply { .. }

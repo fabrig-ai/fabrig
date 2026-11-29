@@ -55,7 +55,11 @@ impl Core {
     /// until its load is in, then at the turn bodies and text it keeps.
     #[must_use]
     pub fn transcript_bytes(&self) -> u64 {
-        let mut bytes = self.hosting.transcript_bytes();
+        let mut bytes = self
+            .hosting
+            .transcript_bytes()
+            .checked_add(self.fleet.transcript_bytes())
+            .expect("host and fleet bytes fit u64");
         for (_, part) in &self.kept_parts {
             bytes = bytes.checked_add(len_u64(part.body.len())).expect("retained part bytes fit u64");
         }

@@ -215,7 +215,7 @@ fn run_fixture(
         watching,
         master,
     ));
-    world.spawn_with_fds(binary.descriptors(), || Process::Binary(Box::new(binary)));
+    world.spawn_binary(binary, |binary| Process::Binary(Box::new(binary)));
     world.spawn_with_fds(descriptors, || {
         let terminal = match streams {
             Streams::Pipes { input, output } => Terminal::piped(input, output, person.1),

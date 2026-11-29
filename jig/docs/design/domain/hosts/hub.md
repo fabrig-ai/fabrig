@@ -41,8 +41,9 @@ One hub, rather than one per shape, buys:
   (`../../protocol/channel/README.md`, section 1). The engine's own slots'
   hello states the bounds of its `smith-inline-agent`'s configuration.
   The engine keeps, for every link, what its traffic needs: its claimed
-  runs until a host takes them, its payloads until the core takes them,
-  and its relayed calls' routes (../engine/vocabulary.md, 2.7).
+  runs until a host takes them, and what it sent, as the values the
+  protocol layer decoded, while the fleet fences them
+  (../engine/vocabulary.md, 2.7; ../engine/decoding.md, 6).
 - **The link vocabulary names only what crosses.** It names a run and an
   attempt by their numbers, and a call, a message or a turn by the name
   or number the run or the engine gave it, which mean the same on both
@@ -778,10 +779,12 @@ and reports a check's results when they end (temper's
 - **On the engine,** the fleet fences an ask as a call: one whose
   attempt is not its task's live one on that channel is answered
   refused at once, a job's attempt as a run's. The fence is an ask's
-  alone: a job still makes no call (9). An admitted ask goes to the root as the
-  application's, with its channel, run, attempt and number. The root
-  answers it by those, in the same entrance or a later one, with bytes
-  or refused, and the fleet sends `asked`. Nothing is committed for it:
+  alone: a job still makes no call (9). The engine's protocol layer
+  decodes an ask's bytes as it arrives, before the fence
+  (../engine/decoding.md, 4); an admitted ask is taken up by the
+  application's connector, with its channel, run, attempt and number,
+  which answers it by those, in the same entrance or a later one, with
+  bytes or refused, and the fleet sends `asked`. Nothing is committed for it:
   an ask lost with an engine's restart is never answered, and its
   asker's clock ends it.
 - **Bytes the hub never reads,** as a call's input and a job's spec: the

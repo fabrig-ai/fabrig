@@ -35,8 +35,17 @@ impl Judge {
     }
 
     pub(crate) fn act(&mut self, now: Time, procs: &mut [Proc], context: Context<'_>) -> bool {
+        if self.finding.is_some() {
+            return true;
+        }
         if !self.patience.due(now) {
             return false;
+        }
+        if self.patience.is_starved() {
+            if let Some(failure) = context.failure {
+                self.finding = Some(failure.message.clone());
+            }
+            return true;
         }
         let lifecycle = context.lifecycle;
         let mut report = format!(

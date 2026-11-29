@@ -209,10 +209,14 @@ pub enum Delivery {
     Held(root::Delivery),
     /// A root observation that decides nothing.
     Now(core::Now),
+    Staged(jig_domain_contract::requests::Ask),
     /// A connector retains this event until a later engine can take it.
     Busy(Box<root::Event>),
     /// The first request of a start walk (or switch), with its observed phase.
-    Start { phase: core::start::Phase, out: StoreOut },
+    Start {
+        phase: core::start::Phase,
+        out: StoreOut,
+    },
 }
 
 /// The outside correlation state of the application's scripted peers.
@@ -550,7 +554,8 @@ impl Application for Testing {
                 }
 
                 root::Request::Deliver(delivery) => Output::Deliver(Delivery::Held(delivery)),
-                root::Request::ReadResult { .. } => panic!("scripted results are already typed"),
+
+                root::Request::Staged(ask) => Output::Deliver(Delivery::Staged(ask)),
                 root::Request::Now(now) => Output::Deliver(Delivery::Now(now)),
                 root::Request::Busy { event } => Output::Deliver(Delivery::Busy(event)),
                 root::Request::Stop => Output::Stop,
@@ -590,9 +595,7 @@ impl Application for Testing {
         let delivery = negative::delivery(peers.fault, delivery);
         let Delivery::Held(mut delivery) = delivery else {
             return Ok(match delivery {
-                Delivery::Now(core::Now::Call { to, run, attempt, call }) => {
-                    peers.peers.opaque_answer(to, run, attempt, &call).into_iter().map(Input::Event).collect()
-                }
+                Delivery::Staged(ask) => peers.peers.take_up(ask).into_iter().map(Input::Event).collect(),
                 Delivery::Now(core::Now::SettingsAnswer { to, key, answer }) => peers
                     .peers
                     .protocol

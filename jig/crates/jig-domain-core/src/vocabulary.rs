@@ -19,6 +19,12 @@ pub(crate) fn connector_ask(connector: u16, ask: jig_domain_contract::Ask) -> Re
     reason = "public entrances move through the decision queue without a separate allocation"
 )]
 pub(crate) enum Work {
+    Answer {
+        run: skein_lib::Token,
+        attempt: skein_lib::Token,
+        worker: Option<u32>,
+        terminal: Box<jig_domain_fleet::Terminal>,
+    },
     Event(Event),
     Store(crate::engine::store::In),
     Connector(u16, jig_domain_contract::Up),

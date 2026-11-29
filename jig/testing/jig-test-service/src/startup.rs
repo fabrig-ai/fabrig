@@ -415,6 +415,7 @@ pub(super) fn engine_startup(
 ) -> Result<(Engine, skein_io::Limits), Problems> {
     parsed.workers |= own_workers;
     check_files(&parsed, files)?;
+    let charter_room = crate::tools::charter_room(&parsed.engine);
     for (index, charter) in parsed.engine.charters.iter_mut().enumerate() {
         for (name, contents) in &files.entries {
             if *name == charter.policy.instructions {
@@ -447,6 +448,7 @@ pub(super) fn engine_startup(
             return Err(problem(engine_path(&at), What::Bound));
         }
     }
+    check_charter_room(&parsed.engine, &charter_room)?;
     let store_limits = configured_store_limits(&parsed)?;
     parsed.limits.store = *store_limits.limits();
     parsed.first.deployment = seeds.deployment;
@@ -507,10 +509,34 @@ pub(super) fn engine_startup(
         crate::engine::Children { accounts, workers, clients },
         values,
         store,
+        charter_room,
     );
     // configuration.md, 5: the smallest source opens only an empty deployment.
     engine.first_periods = first_periods;
     Ok((engine, parsed.limits.io))
+}
+
+fn check_charter_room(engine: &config::Engine, room: &jig_protocol_charter::Room) -> Result<(), Problems> {
+    const MEMBER: &[u8] = b"hub.charter_bytes";
+    for (index, charter) in engine.charters.iter().enumerate() {
+        if let Err(failure) = room.check(charter, &engine.llm.models) {
+            let path = Path::root()
+                .member(b"engine")
+                .member(b"charters")
+                .child(Segment::Index(u32::try_from(index).expect("configured charters")));
+            let what = match failure.bound {
+                Some(bound) => What::Capacity {
+                    member: MEMBER,
+                    configured: u32::try_from(failure.room).expect("configured channel byte bound"),
+                    requires: MEMBER,
+                    required: bound,
+                },
+                None => What::Bound,
+            };
+            return Err(problem(path, what));
+        }
+    }
+    Ok(())
 }
 
 fn clients_child(parsed: &Parsed, seeds: &Seeds) -> Result<Option<crate::clients::Clients>, Problems> {

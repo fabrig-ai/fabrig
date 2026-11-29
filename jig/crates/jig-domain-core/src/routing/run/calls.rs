@@ -6,12 +6,11 @@ use super::{Call, Proposing};
 use crate::host_work::HostWork;
 use crate::{
     CallHolder, CallKey, CallPart, CallRecord, Core, CoreRecord, EscalationChoice, Event, Held, Limits, NamedAction,
-    Now, PayloadRefusal, ProposalChoice, Record, Request, RoutedCall, ToolKind, Write,
+    Now, ProposalChoice, Record, Request, RoutedCall, ToolKind, Write,
     routing::{NoteRoute, Work, run::delegation::propose_batch},
 };
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
-use jig_domain_fleet as fleet;
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token};
@@ -993,52 +992,6 @@ pub(crate) fn route_pending_answer(core: &mut Core, to: ReplyTo, key: CallKey, p
     let mut out = Queue::uncapped();
     call_decision(core, &mut out, to, key, part);
     out
-}
-
-pub(crate) fn route_refused_payload(
-    core: &mut Core,
-    work: &mut Queue<Work>,
-    request: Token,
-    problem: tasks::Problem,
-    payload: Option<PayloadRefusal>,
-) -> Queue<Request> {
-    match payload {
-        Some(PayloadRefusal::Turn { task, attempt, turn }) if problem.task == Some(task) => {
-            work.push(Work::Event(Event::Fleet(fleet::Event::TurnBusy {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                turn,
-            })));
-        }
-        Some(PayloadRefusal::Answer { task, attempt })
-            if problem.task == Some(task) && core.current_proof(task, attempt) =>
-        {
-            if core.committed_terminal(task, attempt).is_some() {
-                return Queue::uncapped();
-            }
-            let proof = core.proofs.get_mut(&task).expect("answer proof reserved");
-            proof.terminal = Some(crate::TerminalRecord {
-                task,
-                attempt,
-                cumulative: match proof.turn {
-                    Some(turn) => turn.cumulative,
-                    None => 0,
-                },
-                end: tasks::End::Failed(tasks::Class::Invalid),
-            });
-            work.push(Work::Event(Event::Tasks(tasks::Event::Activation {
-                reads_project: false,
-                reply_to: ReplyTo::new(request),
-                task,
-                attempt,
-                end: tasks::End::Failed(tasks::Class::Invalid),
-                saved: None,
-                cause: tasks::Cause::Unpriced,
-            })));
-        }
-        Some(PayloadRefusal::Turn { .. } | PayloadRefusal::Answer { .. }) | None => {}
-    }
-    Queue::uncapped()
 }
 
 pub(crate) struct AgentAmend {

@@ -135,15 +135,24 @@ fn a_failed_answer_carries_the_account_it_turned_on_to_the_parent() {
     ] {
         let mut domain = hosted();
         let answer = Answer::Failed { turned: Some(turned) };
-        let payload = Token::new(9);
+        let owner = Token::new(9);
         assert_eq!(
-            step(&mut domain, Event::Answer { channel: WORKER, run: RUN, attempt: ATTEMPT, answer, payload }),
+            step(
+                &mut domain,
+                Event::Answer {
+                    channel: WORKER,
+                    run: RUN,
+                    attempt: ATTEMPT,
+                    answer,
+                    terminal: jig_fleet_world::fixtures::terminal(answer, owner)
+                }
+            ),
             [Request::Answered {
                 to: ReplyTo::new(ATTEMPT),
                 run: RUN,
                 attempt: ATTEMPT,
                 answer,
-                payload,
+                terminal: jig_fleet_world::fixtures::terminal(answer, owner),
                 worker: Some(5)
             }]
         );

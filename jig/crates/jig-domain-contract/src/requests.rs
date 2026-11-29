@@ -1,7 +1,7 @@
 //! Values carried by an application request (jig/docs/design/domain/connectors.md, 2).
 
-use crate::ops::{Outcome, Role, party::Again};
-use skein_lib::{Duration, List, Token};
+use crate::ops::{CallKey, Outcome, Role, party::Again};
+use skein_lib::{Duration, List, ReplyTo, Token, Wall};
 
 /// Role scope named by an application's client (`client/domain/contract/watches.md`, 1.1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -27,7 +27,7 @@ impl ApplicationScope {
 }
 
 /// What the engine asks of an application request connector.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     /// Operation that ends later: decide the admitted request and answer with `Up::Decided`.
     /// The connector can ask for the request's core part first (`ApplicationPart` through `In::Core`).
@@ -40,6 +40,12 @@ pub enum Ask {
         role: Option<Role>,
         retention: Duration,
     },
+    /// Operation that ends later: take up the admitted call under `owner`.
+    /// Answer through the hosts' port or through the work it makes.
+    Call { owner: Token, to: ReplyTo, key: CallKey, deadline: Wall },
+    /// Operation that ends later: take up the admitted ask under `owner`.
+    /// Answer through `Hosting::Asked`.
+    Asked { owner: Token, channel: Token, run: Token, attempt: Token, number: u64 },
     /// Notification: drop the prepared request; no answer.
     Drop { owner: Token },
     /// Notification: the request's core part completed; no answer to the notification.

@@ -212,10 +212,9 @@ mod tests {
         read_answer(&mut domain, owner, Err(Error::Busy));
         assert!(domain.call_renders.is_empty(), "no partial context survives the host's full-call retry");
         assert!(domain.forge_reading.is_empty());
-        let Some(Work::Engine(
-            jig_domain_core::engine::In::Hosting(jig_domain_core::engine::host::Hosting::Answered { to, answer: None }),
-            None,
-        )) = domain.work.pop()
+        let Some(Work::Engine(jig_domain_core::engine::In::Hosting(
+            jig_domain_core::engine::host::Hosting::Answered { to, answer: None },
+        ))) = domain.work.pop()
         else {
             panic!("Busy returns to the host, without a render")
         };

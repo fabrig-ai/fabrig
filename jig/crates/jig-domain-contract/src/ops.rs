@@ -525,6 +525,68 @@ pub enum TaskResult {
     },
 }
 
+/// Root-to-tasks activation terminal, fenced by task/attempt; a terminal may park or retry without
+/// ending the task. (domain/tasks/lifecycle.md, section 2, and domain/tasks/lifecycle-holds.md, section 1, and domain/tasks/lifecycle.md, section 7).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum End {
+    /// A configured bound refused the run's model call (domain/hosts/hub.md, 3).
+    Exceeded(Exceeded),
+    /// Proposed final result; valid finishing with live delegates requires cancelling them or is
+    /// refused without admission.
+    Finished {
+        /** Owned proposed result; invalid bounded shapes consume an `Invalid` failure, while oversized priced terminals refuse before charging. */
+        result: TaskResult,
+        /** Whether to cancel live descendant work; otherwise a valid finish with live delegates is refused and its attempt remains live. */
+        cancel_delegates: bool,
+    },
+    /// A checked verdict whose follow-up batch is part of the result decision.
+    FinishedWithFollowups {
+        /// Verdict checked against the task's current result contract.
+        result: TaskResult,
+        /// Either immediately admitted delegates or one proposal for the whole batch.
+        followups: ResultFollowups,
+    },
+    /// Successful activation park; clears retry/refusal counters and leaves the task idle until words wake it.
+    Parked,
+    /// Count one classified failure, then back off or hold beyond the configured retry allowance.
+    Failed(/** Reported failure category whose counter/backoff policy applies. */ Class),
+    /// A classified failure whose bounded cause reaches the retry notice and hold (domain/tasks/lifecycle-holds.md, 1).
+    FailedWithReason { class: Class, reason: Box<[u8]> },
+    /// Pre-execution refusal pause using the transient delay policy, without spending a failure
+    /// try.
+    Refused,
+    /// Pre-execution refusal with a bounded operator reason and no failure try.
+    RefusedWithReason { reason: Box<[u8]> },
+    /// Its source or checked placement requires a fresh check; release the run without a try or timer.
+    Recheck,
+    /// Its worker stopped or restarted; release without a try (domain/engine/executors.md, 6).
+    Suspended(Suspended),
+}
+
+/// Why an attempt's worker cut it (domain/engine/executors.md, 6.1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SuspendWhy {
+    Stopped,
+    Restarted,
+}
+
+/// A worker's interruption, with the restart window at the end's decision.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Suspended {
+    pub worker: u32,
+    pub why: SuspendWhy,
+    pub window: Duration,
+}
+
+/// Root-authorized follow-ups from one verdict, admitted with its result.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum ResultFollowups {
+    /// A whole batch within the finishing task's authority and allotment.
+    Delegates(Box<[New]>),
+    /// One pending proposal for a whole batch beyond that authority.
+    Proposal(Box<Proposal>),
+}
+
 /// Durable final outcome, or a pending closing outcome; requester notification follows
 /// settlement. (domain/tasks/lifecycle.md, sections 1 and 7).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

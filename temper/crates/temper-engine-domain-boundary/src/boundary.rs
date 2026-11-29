@@ -212,26 +212,12 @@ pub enum Link {
         up: host::LinkUp,
         parts: Parts,
     },
+    /// A protocol-decoded answer and the part the root will stage for its connector.
+    Ended {
+        ended: Box<core::engine::host::Ended>,
+        parts: Parts,
+    },
     Lost,
-}
-
-impl Link {
-    /// Translate the worker boundary into the engine's port, returning only the
-    /// application parts that must wait for the engine's receipt.
-    #[must_use]
-    pub fn into_host(self, receipt: Token, saved: u32, pushed: u32) -> (core::engine::host::In, Option<Parts>) {
-        use core::engine::host::In;
-        match self {
-            Self::Mismatch => (In::Mismatch, None),
-            Self::Hello { worker, hello } => (In::Hello { worker, hello }, None),
-            Self::Lost => (In::Lost, None),
-            Self::Up { up: up @ (host::LinkUp::Answer { .. } | host::LinkUp::JobAnswer { .. }), parts } => {
-                let invalid = !parts.within(saved, pushed);
-                (In::Receipted { up, receipt, invalid }, Some(parts))
-            }
-            Self::Up { up, .. } => (In::Up(up), None),
-        }
-    }
 }
 
 /// Temper's application parts beside a hub answer, named by its work tokens
@@ -425,24 +411,22 @@ pub enum Fact {
     expect(clippy::large_enum_variant, reason = "decoded calls carry LLM choices with inline speed names")
 )]
 pub enum WorkerInput {
-    /// A decoded push admission ask from jig's live attempt fence.
-    Admit { asking: crate::wire::Asking, tag: u64, branch: Box<[u8]>, expected: Option<[u8; 32]>, commit: [u8; 32] },
-    /// A decoded check report from a fenced worker ask (domain/forge/reds.md, 5.6).
-    CheckResults { run: Token, attempt: Token, results: crate::wire::CheckResults },
+    /// An application ask decoded at the protocol boundary. `None` is a decode refusal.
+    Ask { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },
     /// A worker's prepared guide report, preceding its retained answer.
     Guides { channel: Token, run: Token, attempt: Token, guides: Box<[jig_domain_tasks::Guide]> },
     /// The protocol encoded the root's application answer, sent through the fleet's fence.
-    Asked { channel: Token, run: Token, attempt: Token, number: u64, answer: jig_domain_link::AskAnswer },
+    Asked { asking: crate::wire::Asking, answer: jig_domain_link::AskAnswer },
     /// An authenticated opening, kept independently of the worker's hello (protocol/wires.md, 10.1).
     Opened { worker: Box<str>, statement: crate::WorkerStatement },
     /// A worker channel's hello, record or loss.
     Link { channel: Token, link: Link },
-    /// The protocol decoded a relayed call into the engine's tool vocabulary.
-    DecodedHostCall { to: ReplyTo, body: Call },
+    /// The protocol read a host call on its way in.
+    Call { channel: Token, call: Box<crate::IncomingCall> },
+    /// A kept settings proposal's authorized note, decoded under its original key.
+    DecodedSettingsNote { to: ReplyTo, body: Call },
     /// The protocol rendered a decided call's answer for its host.
     RenderedHostCall { to: ReplyTo, answer: jig_domain_core::SettledAnswer },
-    /// The protocol read the fenced outcome, echoing the root's continuation.
-    ResultRead { payload: Token, end: tasks::End },
 }
 /// A keyed request owned by the root, or forwarded to the forge (client/engine.md).
 /// A row made by the root, joining the child's trial to jig's next-run wait
@@ -921,11 +905,6 @@ pub enum StoreRequest {
 pub enum WorkerRequest {
     Settings(Box<[core::settings::WorkerSetting]>),
     Host(Box<HostRequest>),
-    /// Read an ended answer's opaque outcome and echo its root continuation.
-    ReadResult {
-        payload: Token,
-        outcome: Box<[u8]>,
-    },
     Deliver(Delivery),
 }
 #[derive(PartialEq, Eq, Hash, Debug)]

@@ -544,25 +544,23 @@ fn a_contact_cancellation_after_restart_resumes_without_spending_a_try() {
         Box::new([Hosting { run: Token::new(task), attempt: Token::new(attempt), phase: Phase::Active }]),
     );
     account(&mut world);
-    world.send(root::Event::Link {
-        channel: Token::new(7),
-        link: root::link::Event::Up(host::LinkUp::Answer {
-            run: Token::new(task),
-            attempt: Token::new(attempt),
-            answer: host::RunAnswer {
-                read: None,
-                refused: Box::new([]),
-                turns: 1,
-                spent: 3,
-                ending: host::Ending::Failed {
-                    failure: host::Failure::Cancelled(host::Reason::Contact),
-                    detail: Box::new([]),
-                    work: host::Work { left: None, saved: None },
-                    model: None,
-                },
+    world.answer_run(
+        Token::new(7),
+        Token::new(task),
+        Token::new(attempt),
+        host::RunAnswer {
+            read: None,
+            refused: Box::new([]),
+            turns: 1,
+            spent: 3,
+            ending: host::Ending::Failed {
+                failure: host::Failure::Cancelled(host::Reason::Contact),
+                detail: Box::new([]),
+                work: host::Work { left: None, saved: None },
+                model: None,
             },
-        }),
-    });
+        },
+    );
     assert_eq!(restored_task(&world, task).tries, tries);
     let resumed = world.assigned.as_ref().expect("immediate resumed assignment");
     assert!(resumed.attempt > attempt);

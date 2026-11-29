@@ -8,7 +8,6 @@ use jig_domain_contract as jig;
 use jig_domain_core as core;
 use jig_domain_core::engine;
 use jig_domain_core::engine::store as engine_store;
-use jig_domain_fleet as fleet;
 use jig_domain_link::JobBound;
 use jig_domain_link::{Grant, Hello};
 use jig_domain_people as people;
@@ -152,8 +151,8 @@ pub struct World {
     pub pending_ended_loads: Option<Vec<engine_store::Out>>,
     internal_reads: std::collections::BTreeSet<Token>,
     pub systems: [System; 2],
-    protocol: crate::protocol::Stand,
-    pub host_calls: Vec<(Token, u64, u64, fleet::Call)>,
+    pub(crate) protocol: crate::protocol::Stand,
+    pub host_calls: Vec<(Token, u64, u64, crate::protocol::ObservedCall)>,
     pub host_answers: Vec<(Box<[u8]>, core::SettledCall)>,
     pub inbound: Vec<tasks::Word>,
     /// (Task, attempt, message) for live relays, to distinguish a resumed recipient.
@@ -307,10 +306,15 @@ impl World {
 
     /// Answer through the job's host link (jig/docs/design/domain/engine/executors.md, 5).
     pub fn answer_job(&mut self, channel: Token, task: Token, attempt: Token, ending: jig_domain_host::JobEnding) {
-        self.send(root::Event::Link {
-            channel,
-            link: root::link::Event::Up(jig_domain_host::LinkUp::JobAnswer { run: task, attempt, answer: ending }),
-        });
+        use core::engine::host::Answer;
+        self.send(crate::protocol::ended(channel, task, attempt, Answer::Job(Box::new(ending))));
+    }
+
+    /// Send a run's failure, refusal or park through the decoded host port.
+    pub fn answer_run(&mut self, channel: Token, task: Token, attempt: Token, answer: jig_domain_host::RunAnswer) {
+        use core::engine::host::Answer;
+        assert!(!matches!(answer.ending, jig_domain_host::Ending::Ended { .. }), "a finished outcome needs decoding");
+        self.send(crate::protocol::ended(channel, task, attempt, Answer::Run(Box::new(answer))));
     }
 
     /// Supply monotonic time and wall time independently, including wall corrections.
@@ -630,18 +634,16 @@ impl World {
                             self.delivered(delivery)?;
                         }
                     }
-                    root::Request::ReadResult { .. } => panic!("scripted results are already typed"),
+
                     root::Request::Now(now) if self.manual => self.released.push(root::Request::Now(now)),
-                    root::Request::Now(core::Now::Call { to, run, attempt, call }) => {
-                        let token = to.into_token();
-                        if self.peers.is_none()
-                            && let Some(event) = self.protocol.decode(token, run, attempt, &call)
-                        {
-                            self.events.push_back(event);
-                        } else if let Some(peers) = &mut self.peers {
-                            self.events.extend(peers.opaque_answer(ReplyTo::new(token), run, attempt, &call));
-                        } else {
-                            self.host_calls.push((token, run.raw(), attempt.raw(), call));
+                    root::Request::Staged(ask) => {
+                        let protocol = self.peers.as_mut().map_or(&mut self.protocol, |peer| &mut peer.protocol);
+                        match protocol.take_up(ask) {
+                            crate::protocol::TakeUp::Manual(to, run, attempt, call) => {
+                                self.host_calls.push((to, run, attempt, call));
+                            }
+                            crate::protocol::TakeUp::Echo(events) => self.events.extend(events),
+                            crate::protocol::TakeUp::Dropped => {}
                         }
                     }
                     root::Request::Now(core::Now::ProposalRead { to, key, answer }) => {
@@ -1103,7 +1105,14 @@ impl World {
     }
 
     pub fn host_call(&mut self, name: &[u8], tool: &[u8], input: &[u8], writes: bool) -> Token {
-        self.relay_call(name, tool, input, writes);
+        let address = (Token::new(self.task()), Token::new(self.attempt()));
+        let protocol = self.peers.as_mut().map_or(&mut self.protocol, |peer| &mut peer.protocol);
+        let event = protocol.manual(
+            Token::new(7),
+            address,
+            crate::protocol::ObservedCall { name: name.into(), tool: tool.into(), input: input.into(), writes },
+        );
+        self.send(event);
         self.host_calls.last().expect("fleet authenticated call").0
     }
 }

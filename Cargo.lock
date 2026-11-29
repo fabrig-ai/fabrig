@@ -1677,6 +1677,7 @@ dependencies = [
 name = "jig-fleet-world"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-contract",
  "jig-domain-fleet",
  "jig-domain-link",
  "skein-lib",
@@ -2545,7 +2546,6 @@ dependencies = [
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-store",
- "jig-protocol-store-records",
  "jig-test-connector",
  "jig-test-connector-kit",
  "skein-lib",

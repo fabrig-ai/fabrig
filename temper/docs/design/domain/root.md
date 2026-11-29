@@ -88,7 +88,9 @@ temper-engine-domain                       the root: the journal, routing, trans
   its answer, each bounded (section 9): a worker's record until the
   fleet takes it, a run's brief sections and workspace while its claim is
   prepared, its assignment until the claim's decision, the loads it makes
-  for the core, host calls being decoded and rendered, and the forge's
+  for the core, host calls staged under their tokens, taken up and
+  rendered, an answer's parts until the engine says they are kept or
+  dropped, and the forge's
   reads, effects, subscriptions and adoptions in flight; the calendar's
   record per project and its one deadline (`routing.md`, 7). None of it is stored.
   History reads past `fleet.calls`, revision and ways-proposal reads past
@@ -140,10 +142,12 @@ with the worker's (`../protocol/service-process.md`, section 1).
     hands the engine's store port with the fill (`store::In::Census`,
     `store::In::Fill`), the engine keeping the last of each while it
     starts (jig's `protocol/store/growth.md`, 1.3; jig's `domain/engine/vocabulary.md`, 2.6);
-  - a worker's channel (`WorkerInput::Link`): a hello, a record up with
-    temper's `Parts` beside an answer, a loss; and the protocol layer's
-    hand-backs: a host call decoded into the root's `Tool`, a decided
-    answer rendered, an ended run's outcome read;
+  - a worker's channel (`WorkerInput::Link`): a hello, a record up, a
+    loss; a host call, an ask and an answer as the protocol layer decoded
+    them as they arrived (jig's `domain/engine/decoding.md`), a call
+    into the root's `Tool`, an answer with its end read and temper's
+    `Parts` beside it; and the protocol layer's hand-back of a decided
+    answer rendered;
   - a party's (`PartyInput`), among them signing in and out, a keyed
     request, an application request, reads, watches and their
     deliveries, a project's period;
@@ -154,8 +158,8 @@ with the worker's (`../protocol/service-process.md`, section 1).
     service's `Restart`, `Resume` and `Stop`.
 - **Out, `Request`:** to the store, a commit, a page to load, a core
   read's load; to a worker, a link record, an assignment, a refusal, a
-  turn answered busy, a call to decode or dropped, an answer to render,
-  an ended outcome to read; to a party, replies, read answers, documents,
+  turn answered busy, a call answered or dropped, an answer to render;
+  to a party, replies, read answers, documents,
   a watch refused or ended, a run's text; the forge's API calls
   (`Request::Forge`); accounts' requests; a released output back to its
   child (`Request::ToChild`); a forge event the drain hands back
@@ -171,7 +175,7 @@ with the worker's (`../protocol/service-process.md`, section 1).
   (`Fact::HeadRefused`, forge/keeping-up.md, 1), at most 32 waiting to be drained, the rest counted as
   lost; and the children's own.
 - **Tools.** The root's `Tool` is a host call in typed form, as the
-  protocol layer decodes it (`../protocol/llm.md`, section 4): jig's
+  protocol layer decodes it as it arrives (`../protocol/llm.md`, section 4): jig's
   operations on tasks, notes, the forge's reads, effects and topics, and
   the refusal of a call whose shape is past its bounds. Which tools
   temper's agents get, and what each answers, is agent/tools.md.
@@ -217,10 +221,10 @@ release(root):   (the service's iterate)
 - **Classed by variant.** No event carries new work beside admitted
   work, so none is split; each variant is one or the other.
   - **Always taken:** a worker's link coming up or lost, and every record
-    it sends but a call (a turn, an answer, pieces, logins, a sign-out,
-    activity, limits), the engine answering busy a turn or a part it has
-    no room for (jig's `domain/engine/vocabulary.md`, 2.7); a host call
-    decoded or rendered; an answer read and judged; a party's
+    it sends but a call and an ask (a turn, an answer decoded with its
+    end, pieces, logins, a sign-out, activity, limits), the engine
+    answering busy a turn or a part it has no room for (jig's
+    `domain/engine/vocabulary.md`, 2.7); a host call's answer rendered; a party's
     acknowledgements and unwatch, and a procedure step's answers; an
     account's notifications; setup and stop; the forge's answers and
     hand-offs. The new work a completion makes possible (a placement, a
@@ -338,7 +342,8 @@ counted at the root, which sees them all.
     allowance (its turns' and its text's) until its load is in, then at
     the bodies and text it keeps, never the loaded window's framing or
     its evicted history, and each kept assignment's turns and parts and
-    each payload's body until the core takes or drops it; a sum which
+    each record's value the fleet holds until the core takes or drops it
+    (jig's `domain/engine/decoding.md`, 6); a sum which
     its task and fleet limits bound;
   - an assignment's turns, from the engine's `Assign` until the worker
     takes them, and a brief's sections from their completion at the root
@@ -558,8 +563,8 @@ The root has no child domain of its own; its worlds are the engine's
 - **The engine's world,** `tests/engine/domain`: the root with jig's real
   children and the forge's crates, over jig's store through the service's
   store routing, an independent fake forge below, a scripted person and
-  worker, and the protocol layer played (the hub's records, host calls
-  decoded and rendered, ended outcomes read, accounts). The engine
+  worker, and the protocol layer played (the hub's records, host calls,
+  asks and answers decoded as they arrive, answers rendered, accounts). The engine
   restarts cold at drawn moments and at each commit a scenario chooses.
 - **The conformance world,** `tests/conformance`: the root on jig's
   harness and its outside referee, with jig's shared scenarios bound to

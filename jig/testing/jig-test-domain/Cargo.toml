@@ -13,7 +13,6 @@ jig-domain-contract.workspace = true
 jig-domain-core.workspace = true
 jig-domain-link.workspace = true
 jig-protocol-store.workspace = true
-jig-protocol-store-records.workspace = true
 jig-domain-brief.workspace = true
 jig-domain-host.workspace = true
 jig-domain-views.workspace = true

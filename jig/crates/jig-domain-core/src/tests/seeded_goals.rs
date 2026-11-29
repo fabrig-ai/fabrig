@@ -143,7 +143,7 @@ fn check_make_refuses_the_same_model_as_the_making_without_changing_its_requeste
     let mut refused = false;
     for request in &output {
         if let Request::Now(now) = request
-            && let Now::Host(host_work::HostWork::RefusedPayload { problem, .. }) = now.as_ref()
+            && let Now::RequestRefused { problem, .. } = now.as_ref()
         {
             assert_eq!(problem.why, why);
             refused = true;

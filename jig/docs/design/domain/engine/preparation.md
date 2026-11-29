@@ -220,7 +220,7 @@ pub enum Up {
   longer the root's to refuse, and an assignment whose charter does not
   encode ends its attempt failed as invalid where its host is given it, as
   `jig-test-service`'s workers end one; charters' sizes are checked at
-  configuration later (`temper/docs/design/draft/jig-domain-api.md`, 8).
+  configuration (`decoding.md`, 8), so none fails for its size.
 - **Why a judgement first:** a connector takes what a workspace holds as
   the run is claimed, and may find it gone; the claim must not commit
   without it. Today the root took it at `Now::RunPrepared` and refused with

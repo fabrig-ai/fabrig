@@ -419,12 +419,14 @@ pub fn endpoints() -> smith_protocol_channel::Endpoints {
         .expect("endpoint");
     smith_protocol_channel::Endpoints::new(entries)
 }
-pub fn call(input: &[u8]) -> jig_domain_fleet::Call {
+pub fn call(input: &[u8]) -> jig_domain_host::LinkUp {
     let name = smith_channel::CallName { activation: 3, completion: 7, position: 2 };
     let name = name.encode(&smith_channel::CEILINGS).expect("fixed call name");
-    jig_domain_fleet::Call {
+    jig_domain_host::LinkUp::Call {
         contract: 1,
-        name,
+        run: Token::new(2),
+        attempt: Token::new(3),
+        call: name,
         tool: b"cancel".as_slice().into(),
         writes: true,
         input: input.into(),

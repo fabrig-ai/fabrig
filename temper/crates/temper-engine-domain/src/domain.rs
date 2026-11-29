@@ -152,14 +152,15 @@ pub struct Domain {
     pub(crate) loads: loads::Loads,
     next_part: u64,
     pub(crate) assignment_parts: Map<u64, crate::boundary::AssignmentParts>,
-    pub(crate) answer_parts: Map<Token, crate::boundary::Parts>,
-    pub(crate) result_reads: Map<Token, crate::link::Reading>,
+    pub(crate) answer_parts: Map<Token, crate::link::AnswerPart>,
     /// Loads of durable rows outside the working set: a run's preparation
     /// (transcript, dependencies, inputs) and historical queries.
     pub(crate) archive_reads: Slab<Option<Read>>,
     /// Ended tasks wait for archive and load room, in the core's read-flight bound (domain/root.md, 7).
     /// Read loads' answers that waited for journal room (jig's `domain/root.md`, 3).
     pub(crate) store_answers: Queue<Event>,
+    pub(crate) staged_calls: Map<Token, host_route::Staged>,
+    pub(crate) staged_asks: Map<Token, Box<crate::wire::Ask>>,
     pub(crate) call_renders: Map<Token, host_route::Flight>,
     pub(crate) work: Queue<Work>,
     pub(crate) openings: Queue<crate::WorkerOpening>,
@@ -760,9 +761,10 @@ impl Domain {
             next_part: 1,
             assignment_parts: Map::with_capacity(limits.tasks.tasks),
             answer_parts: Map::uncapped(),
-            result_reads: Map::uncapped(),
             archive_reads: Slab::with_capacity(limits.loads.loads),
             store_answers: Queue::with_capacity(limits.loads.loads.saturating_mul(3).saturating_add(2)),
+            staged_calls: Map::uncapped(),
+            staged_asks: Map::uncapped(),
             call_renders: Map::with_capacity(limits.fleet.calls),
             work: Queue::uncapped(),
             facts: Queue::with_capacity(crate::limits::FACTS),
@@ -900,7 +902,6 @@ impl Domain {
             && self.assignment_parts.is_empty()
             && self.job_workspaces_offered()
             && self.answer_parts.is_empty()
-            && self.result_reads.is_empty()
             && self.archive_reads.is_empty()
             && self.revision_reads.is_empty()
             && self.history_reads.is_empty()
@@ -1522,7 +1523,7 @@ fn released_into(
         },
         Delivery::EngineStore(request) => crate::store_route::released(domain, request, out),
         Delivery::Fleet(event) => domain.work.push(Work::Fleet(event)),
-        Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::In::Hosting(hosting), None)),
+        Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::In::Hosting(hosting))),
         Delivery::Load { waiter, range, after } => {
             request_load(domain, waiter, range, after, out);
         }

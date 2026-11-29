@@ -1,4 +1,4 @@
-//! Contracts: smith/docs/design/domain/session.md, 10;
+//! Contracts: smith/docs/design/domain/session-world.md;
 //! skein/docs/foundation/testing-strategy.md, 2.2.
 
 //! A scripted parent/provider world for concrete sessions. The

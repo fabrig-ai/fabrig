@@ -194,10 +194,23 @@ pub(super) fn answer(
     bytes: &[u8],
     number: u64,
 ) -> host::AskAnswer {
-    service.engine.as_mut().unwrap().step(root::Event::Worker(root::WorkerInput::Link {
-        channel: Token::new(7),
-        link: root::Link::Up {
-            parts: root::Parts::none(),
+    let engine = service.engine.as_mut().unwrap();
+    let event = arriving_ask(engine, run, bytes, number);
+    engine.step(event);
+    settle_answer(service, run, number)
+}
+
+pub(super) fn arriving_ask(
+    engine: &mut crate::Engine,
+    run: &root::Assignment,
+    bytes: &[u8],
+    number: u64,
+) -> root::Event {
+    let mut inputs = Queue::uncapped();
+    engine.workers.route(
+        jig_protocol_engine_workers::host::Output::Up {
+            channel: Token::new(7),
+            parts: Box::new([]),
             up: host::LinkUp::Ask {
                 run: Token::new(run.task),
                 attempt: Token::new(run.attempt),
@@ -205,7 +218,14 @@ pub(super) fn answer(
                 bytes: bytes.into(),
             },
         },
-    }));
+        &mut inputs,
+    );
+    let event = inputs.pop().expect("the protocol produces one root input");
+    assert!(inputs.is_empty());
+    event
+}
+
+pub(super) fn settle_answer(service: &mut crate::Service, run: &root::Assignment, number: u64) -> host::AskAnswer {
     let mut delivered = Queue::uncapped();
     fixtures::settle_root(service, &mut delivered);
     let mut found = None;

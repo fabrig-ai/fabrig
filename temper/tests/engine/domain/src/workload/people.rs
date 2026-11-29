@@ -246,9 +246,7 @@ impl Driver {
             });
             if stopping {
                 let key = (run.task, run.attempt);
-                let event =
-                    self.world.protocol.answer(CHANNEL, key.0, key.1, 0, tasks::End::Parked, engine::Parts::none());
-                self.world.send(event);
+                self.world.retain_worker_answer(CHANNEL, key.0, key.1, tasks::End::Parked);
                 self.completed.insert(key);
             }
         }

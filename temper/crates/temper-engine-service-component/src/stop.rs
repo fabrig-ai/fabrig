@@ -35,7 +35,8 @@ pub(crate) fn shutdown(engine: &mut Engine) {
         stopped: None,
         unsettled: skein_lib::List::with_capacity(engine.env.limits.forge.entries),
     });
-    engine.workers.down(engine.env.now, jig_protocol_engine_workers::Event::Stop, &mut engine.events);
+    engine.workers.down(engine.env.now, jig_protocol_engine_workers::Event::Stop, &mut engine.worker_inputs);
+    engine.receive_workers();
     engine.clients.down(jig_protocol_engine_clients::Event::Stop);
     advance(engine);
 }
@@ -54,7 +55,8 @@ pub(crate) fn drained(engine: &mut Engine) {
     } else {
         engine.clients.down(jig_protocol_engine_clients::Event::Close);
     }
-    engine.workers.close(engine.env.now, &mut engine.events);
+    engine.workers.close(engine.env.now, &mut engine.worker_inputs);
+    engine.receive_workers();
     if before_mark(engine) {
         if let Some(accounts) = &mut engine.accounts {
             accounts.abort();

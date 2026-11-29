@@ -1,10 +1,13 @@
 //! Typed host calls cross the protocol boundary before tool decisions and after
 //! their answers (jig's domain/engine/executors-tools.md, 1; jig's domain/hosts/README.md, 2).
 use super::{Call, CallAnswer, CallKey, Decision, Delivery, Domain, Env, Limits, Request, Work, emit, relay_payload};
+use crate::{CallInput, IncomingCall};
 use alloc::boxed::Box;
-use jig_domain_core::engine::{In, host::Hosting};
+use jig_domain_core::engine::{
+    In,
+    host::{self, Channel, Hosting},
+};
 use jig_domain_core::{SettledAnswer, SettledCall};
-use jig_domain_fleet as fleet;
 use skein_lib::{Decimal, List, ReplyTo, Token, Writer};
 use temper_engine_domain_see::{ProjectPerson, SeeAnswer, SeeSettings, inventory};
 
@@ -176,28 +179,36 @@ pub(crate) struct ChangeChoice {
     ignored: Box<[Box<[u8]>]>,
 }
 
-pub(crate) fn decode(domain: &mut Domain, to: ReplyTo, task: u64, attempt: u64, call: fleet::Call) {
-    let right = to.into_token();
-    let to = ReplyTo::new(right);
-    let flight = Flight {
-        task,
-        attempt,
-        key: None,
-        note_decoding: false,
-        render: FlightRender::Plain,
-        job: None,
-        page: None,
-        name: call.name.clone(),
-        tool: call.tool.clone(),
-    };
-    assert!(domain.call_renders.insert(right, flight).is_ok(), "typed flights fit fleet calls");
-    super::now(
-        domain,
-        Request::Worker(crate::WorkerRequest::Host(Box::new(HostRequest::Decode { to, task, attempt, call }))),
-    );
+#[derive(Hash, Debug)]
+pub(crate) struct Staged {
+    pub(super) name: Box<[u8]>,
+    pub(super) tool: Box<[u8]>,
+    pub(super) body: Call,
 }
 
-pub(crate) fn decoded(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, to: ReplyTo, body: Call) {
+pub(crate) fn arrival(domain: &mut Domain, channel: Token, call: IncomingCall) {
+    let IncomingCall { run, attempt, name, tool, writes, deadline, decoded } = call;
+    let (name, tool, decoded) = match decoded {
+        CallInput::Answered(answer) => (name, tool, host::Decoded::Answered(answer)),
+        CallInput::Tool(body) => {
+            let owner = domain.fresh_part();
+            let completion = body.completion;
+            let position = body.position;
+            let connector = jig_domain_contract::Connector(domain.config.forge_connector);
+            domain
+                .staged_calls
+                .insert(owner, Staged { name: name.clone(), tool: tool.clone(), body })
+                .expect("the staged call lives only through its fence");
+            (name, tool, host::Decoded::Staged { owner, connector, completion, position })
+        }
+    };
+    domain.work.push(Work::Engine(In::Host(
+        Channel(channel),
+        host::In::Call(Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded })),
+    )));
+}
+
+pub(crate) fn decoded_note(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, to: ReplyTo, body: Call) {
     let right = to.into_token();
     let to = ReplyTo::new(right);
     if domain.settling.active() {
@@ -205,18 +216,46 @@ pub(crate) fn decoded(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
         crate::stopping::call(domain, to);
         return;
     }
-    let Some(flight) = domain.call_renders.get_mut(&right) else { return };
-    if let Some(key) = flight.key {
-        if flight.note_decoding && key.completion == body.completion && key.position == body.position {
-            flight.note_decoding = false;
-            let body = super::checked_call(body, &env.limits);
-            relay_payload(domain, env, decision, to, key, body);
-        }
+    if let Some(flight) = domain.call_renders.get_mut(&right)
+        && let Some(key) = flight.key
+        && flight.note_decoding
+        && key.completion == body.completion
+        && key.position == body.position
+    {
+        flight.note_decoding = false;
+        let body = super::checked_call(body, &env.limits);
+        relay_payload(domain, env, decision, to, key, body);
+    }
+}
+
+pub(super) fn take_up(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    owner: Token,
+    to: ReplyTo,
+    key: CallKey,
+) {
+    let Staged { name, tool, body } = domain.staged_calls.remove(&owner).expect("take up the one staged call");
+    if domain.settling.active() || domain.engine.core().stopping() {
+        crate::stopping::call(domain, to);
         return;
     }
+    let right = to.into_token();
+    let to = ReplyTo::new(right);
+    let flight = Flight {
+        task: key.task,
+        attempt: key.attempt,
+        key: Some(key),
+        note_decoding: false,
+        render: FlightRender::Plain,
+        name,
+        tool,
+        job: None,
+        page: None,
+    };
+    assert!(domain.call_renders.insert(right, flight).is_ok(), "typed flights fit fleet calls");
     let body = super::checked_call(body, &env.limits);
-    let key =
-        CallKey { task: flight.task, attempt: flight.attempt, completion: body.completion, position: body.position };
     let Some(to) = admit(domain, to, key, &body.tool) else { return };
     let mut job = None;
     let mut page = None;
@@ -423,7 +462,7 @@ pub(crate) fn render(domain: &mut Domain, limits: &Limits, decision: &mut Decisi
         && let Some(call) = domain.engine.core().call_settled.get(&key).cloned()
     {
         drop(domain.call_renders.remove(&right));
-        settled(limits, decision, to, call);
+        hold_answer(limits, decision, to, call);
         return;
     }
     if let FlightRender::Settings { see: Some(see), from, .. } = &flight.render {
@@ -503,7 +542,6 @@ pub(crate) fn rendered(domain: &mut Domain, to: ReplyTo, answer: SettledAnswer) 
     let to = ReplyTo::new(right);
     let Some(flight) = domain.call_renders.remove(&right) else { return };
     let Some(key) = flight.key else {
-        answered_at_decode(domain, to, flight, answer);
         return;
     };
     let answer = change_refusal(domain, &flight.render, key, answer);
@@ -556,7 +594,7 @@ pub(crate) fn rendered(domain: &mut Domain, to: ReplyTo, answer: SettledAnswer) 
         };
     }
     if fits && recorded {
-        domain.work.push(Work::Core(jig_domain_core::Event::SettledCall { to, key, name: flight.name, call }));
+        domain.work.push(Work::Engine(In::Hosting(Hosting::Rendered { to, key, call })));
     } else {
         answered(domain, to, Some(call));
     }
@@ -682,27 +720,11 @@ fn change_refusal(domain: &Domain, render: &FlightRender, key: CallKey, answer: 
     finish_refusal(words, body)
 }
 
-/// An answer made at decode decides nothing (domain/routing.md, 2).
-fn answered_at_decode(domain: &mut Domain, to: ReplyTo, flight: Flight, answer: SettledAnswer) {
-    let mut call = SettledCall { serial: 0, tool: flight.tool, answer };
-    call.answer = if call.valid(&super::core_limits(&domain.limits)) {
-        match call.answer {
-            answer @ SettledAnswer::Host { .. } => answer,
-            SettledAnswer::Delivery { .. } => {
-                SettledAnswer::Host { error: true, body: Box::from(&b"invalid call"[..]) }
-            }
-        }
-    } else {
-        SettledAnswer::Host { error: true, body: Box::from(&b"invalid call"[..]) }
-    };
-    answered(domain, to, Some(call));
-}
-
 pub(crate) fn answered(domain: &mut Domain, to: ReplyTo, answer: Option<SettledCall>) {
-    domain.work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer }), None));
+    domain.work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer })));
 }
 
-pub(crate) fn settled(limits: &Limits, decision: &mut Decision, to: ReplyTo, call: SettledCall) {
+fn hold_answer(limits: &Limits, decision: &mut Decision, to: ReplyTo, call: SettledCall) {
     emit(decision, limits, Delivery::Hosting(Hosting::Answered { to, answer: Some(call) }));
 }
 
@@ -713,7 +735,7 @@ pub(crate) fn refused(limits: &Limits, decision: &mut Decision, to: ReplyTo, too
         tool,
         answer: SettledAnswer::Host { error: true, body: Box::from(b"busy".as_slice()) },
     };
-    settled(limits, decision, to, call);
+    hold_answer(limits, decision, to, call);
 }
 
 /// A read's owned value crosses the journal door before any durable decision.

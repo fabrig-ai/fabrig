@@ -625,7 +625,7 @@ fn a_party_amendment_dropping_a_started_from_dependency_is_refused_naming_it() {
     let mut named = false;
     while let Some(output) = outputs.pop() {
         if let core::Request::Now(work) = output
-            && let core::Now::Host(core::host_work::HostWork::RefusedPayload { problem: refused, .. }) = *work
+            && let core::Now::RequestRefused { problem: refused, .. } = *work
         {
             assert_eq!(refused, problem);
             named = true;

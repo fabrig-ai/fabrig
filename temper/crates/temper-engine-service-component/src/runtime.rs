@@ -507,7 +507,7 @@ impl engine::Engine {
             if let Some(accounts) = &mut engine.accounts {
                 accounts.up(accounts::untag(event));
             }
-        } else if !engine.workers.up(now, event, &mut engine.events) && engine.end.is_none() {
+        } else if !engine.worker_up(now, event) && engine.end.is_none() {
             let address = engine.workers.host.listener_address(owner);
             engine.workers.notes.push(crate::Note::WorkerListenerFailed { address, error });
             engine.end = Some(End::Stopped(Stop::Listener { listener: crate::Listening::Workers, address, error }));
