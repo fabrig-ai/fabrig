@@ -76,7 +76,7 @@ are `../../client/ctl/ways.md`.
   `start` is; a way that doesn't resolve (4); a `--priority` whose start
   recipe isn't tracked (3), ``--priority: `change`, the start of way
   `hand-it-over`, isn't tracked; only tracked work has a priority``;
-  then jig's refusals of the creation, as any creation's (authority,
+  a deadline past its bound (3); then jig's refusals of the creation, as any creation's (authority,
   funds, bounds).
 - **The answer** names the work's root task, its way and its source,
   and each value the start set that was ignored (3).
@@ -123,7 +123,28 @@ as well, every time.
   goal template's. A written value wins, and a start's flag wins over
   its start recipe's. With no policy override, a recipe left out
   resolves as it does without this row: the goal template's given
-  deadline, the creator's, and its default priority.
+  deadline, the creator's, and its default priority. The template is a
+  default and never a limit: a written value, or a start's, more
+  urgent or later than its template's is judged by the floor alone (the
+  milestone's owner, 2026-11-29).
+- **A deadline within its bound,** for every creation made from the
+  record (6): a start's root, a milestone's goal, a `goal` or `change`
+  tool's task. The bound is the deadline jig judges the creation against
+  (`jig/docs/design/domain/authority.md`, 5): the creating offer's, the
+  person's role within the project's and the deployment's ceilings, for
+  a start's root; the parent task's for a creation under a task, a
+  milestone's goal among them. The creation's deadline is the start's
+  `--deadline` on its start recipe, which still wins, else its recipe's
+  through the layers: a span counted from now, a wall, or none. One
+  later than the bound, or none under a bound, is refused before jig in
+  temper's words, never cut to the bound (the milestone's owner,
+  2026-11-29), naming the way, the recipe, the deadline asked, the bound
+  and the remedy, each time in UTC to the second:
+  ``deadline: way `deliver`'s `goal` asks 2026-12-02T00:00:00Z, later than 2026-12-01T00:00:00Z, the latest your role allows; start it with --deadline no later than that``,
+  or under a task
+  ``deadline: way `deliver`'s `review` asks no deadline, later than 2026-12-01T00:00:00Z, when task 41 ends; its recipe's deadline must end by then``.
+  A given deadline, the creator's, takes the bound and always fits; no
+  bound fits any deadline. jig still judges every creation.
 - **A priority only where the task is tracked:** a gathering is
   tracked, as template 8 is (`../milestones.md`, 2); an agent or a
   person is tracked as its recipe's `tracked` says or derives
@@ -333,7 +354,8 @@ as well, every time.
 - **Priority and deadline** add no stored member and no wire field: the
   work's recipes keep the values resolved at its start, so work an
   earlier build started keeps its own, and a start's refusal of an
-  untracked `--priority` is `WorkRefused`'s words.
+  untracked `--priority` or of a deadline past its bound is
+  `WorkRefused`'s words, a tool's the words of its refusal.
 - **dev.fabrig.ai** needs no step by hand: fabrig's `.temper/` holds no
   `ways.toml`, so `temper ctl` starts run as today, and nothing starts a
   way there until fabrig writes its own (`../../draft/ways.execution.md`,
@@ -365,7 +387,10 @@ temper's world.
   shape's template as the project's policy overrides it, of each shape;
   a written value winning, and the start's flags on its start recipe
   alone; a gathering tracked at template 8's priority; a start's
-  `--priority` refused where its start recipe isn't tracked.
+  `--priority` refused where its start recipe isn't tracked; a
+  deadline past its bound refused in 3's words, at a start, by a
+  start's `--deadline`, for a milestone's goal and from a `goal` and a
+  `change` tool, with no task made, and one at its bound admitted.
 - **Moving and keeping:** a landed change to a way reaching new work
   alone; a move to the newest, and one refused for a missing recipe.
 - **A story:** Hand it over and Milestone started from `temper ctl` in a
@@ -374,12 +399,6 @@ temper's world.
 
 ## 13. Later
 
-- **A deadline past its bound** (W7): whether temper refuses it in its
-  own words, naming the way, the recipe and the bound, or cuts it to
-  the bound and says so, and whether the project's template bounds a
-  way's deadline and priority as well as giving their defaults, are
-  asked of the milestone's requester, 2026-11-29; jig refuses such a
-  deadline meanwhile, in its own words.
 - **A role's grant** (W5), **models in a way** (W6), **gates'
   lenses, several approvals and `unless_only`** (W8), **the gallery**
   (W9), **sharing a landing** (W12), **a gathering's branch and

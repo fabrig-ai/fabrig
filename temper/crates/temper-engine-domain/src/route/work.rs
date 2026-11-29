@@ -74,7 +74,8 @@ pub(crate) fn start(
         if call.command != Command::Goal || call.way.is_some() || requester != Requester::Person(person) {
             return Err(words(b"a milestone's way decides the goal; do not name a way beside the milestone"));
         }
-        let Member { delegate, symbols, ignored } = make(domain, parent, None, Making { call: &call, requester })?;
+        let Member { delegate, symbols, ignored } =
+            make(domain, env.wall, parent, None, Making { call: &call, requester })?;
         let description = description(domain.engine.core().work(parent).expect("member of a work"), ignored);
         let batch = Box::new([party(delegate, symbols)?]);
         return Ok(Prepared::Party {
@@ -96,7 +97,7 @@ pub(crate) fn start(
             b"`, isn't tracked; only tracked work has a priority",
         ])));
     }
-    let member = members::fill(domain, requester, None, &resolved.recipes, recipe, &call)?;
+    let member = members::fill(domain, env.wall, requester, None, &resolved.recipes, recipe, &call)?;
     let description = description(&resolved.recipes, member.ignored);
     let mut delegate = member.delegate;
     delegate.recipes = Some(Box::new(resolved.recipes));
