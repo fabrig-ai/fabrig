@@ -93,29 +93,44 @@ fn member(
     if forge::routing::copy_ref(&repository.prefix, &call.branch).is_some() {
         return Err(forge::ApplicationOutcome::OpenRefused(forge::OpenRefusal::CopyRef { branch: call.branch }));
     }
-    let offer = match domain.engine.core().creating_offer(call.project, person, env.limits.tasks.tree_tasks) {
-        Ok(offer) => offer,
-        Err(why) => return Err(forge::ApplicationOutcome::CoreRefused(why)),
-    };
-    let authority = core::task_authority(&offer);
-    let tasks_left = offer.delegation.tasks;
-    let spend = match call.budget {
-        forge::OpenBudget::Amount(amount) => amount,
-        forge::OpenBudget::AsAllowed => offer.budget.spend,
-    };
-    let change = crate::ChangeCall::words(words(person, &call, &base), None);
     let mut source = List::with_capacity(env.limits.forge.name_bytes.saturating_add(65));
     append(&mut source, &call.branch);
     if let Some(at) = &call.at {
         append(&mut source, b":");
         append(&mut source, at);
     }
-    let origin = forge_route::ChangeOrigin {
-        authority,
-        tasks_left,
-        source: Some(forge_route::OpenedSource { title: call.title, parameter: source.into_boxed() }),
+    let words = words(person, &call, &base);
+    let source = forge_route::OpenedSource { title: call.title, parameter: source.into_boxed(), handed: None };
+    build(domain, env, person, &repository, base, call.budget, words, source)
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the same builder takes the resolved repository and source of either opening"
+)]
+pub(super) fn build(
+    domain: &Domain,
+    env: &Env<crate::Limits>,
+    person: u64,
+    repository: &forge::Repository,
+    base: Box<[u8]>,
+    budget: forge::OpenBudget,
+    words: Box<[u8]>,
+    source: forge_route::OpenedSource,
+) -> Result<people::Member, forge::ApplicationOutcome> {
+    let offer = match domain.engine.core().creating_offer(repository.project, person, env.limits.tasks.tree_tasks) {
+        Ok(offer) => offer,
+        Err(why) => return Err(forge::ApplicationOutcome::CoreRefused(why)),
     };
-    let delegate = match forge_route::chat_change(domain, env, &origin, &change, &repository, base, None, spend) {
+    let authority = core::task_authority(&offer);
+    let tasks_left = offer.delegation.tasks;
+    let spend = match budget {
+        forge::OpenBudget::Amount(amount) => amount,
+        forge::OpenBudget::AsAllowed => offer.budget.spend,
+    };
+    let change = crate::ChangeCall::words(words, None);
+    let origin = forge_route::ChangeOrigin { authority, tasks_left, source: Some(source) };
+    let delegate = match forge_route::chat_change(domain, env, &origin, &change, repository, base, None, spend) {
         Ok(delegate) => delegate,
         Err(why) => {
             return Err(forge::ApplicationOutcome::CoreRefused(refusal(domain, &origin, spend, why.task_refusal())));
@@ -154,7 +169,7 @@ fn member(
             words: env.limits.tasks.result_bytes,
         },
         authority,
-        budget: match call.budget {
+        budget: match budget {
             forge::OpenBudget::Amount(_) => people::Budget::Named,
             forge::OpenBudget::AsAllowed => people::Budget::AsAllowed { cap: None },
         },

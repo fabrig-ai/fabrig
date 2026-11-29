@@ -744,6 +744,8 @@ impl Domain {
             Some(
                 outcome @ (crate::ApplicationOutcome::Opened { .. }
                 | crate::ApplicationOutcome::OpenRefused(_)
+                | crate::ApplicationOutcome::OfferLanding { .. }
+                | crate::ApplicationOutcome::LandRefused { .. }
                 | crate::ApplicationOutcome::Adopted(_)
                 | crate::ApplicationOutcome::CoreRefused(_)
                 | crate::ApplicationOutcome::ForgeRefused(_)),
@@ -2648,7 +2650,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::RetireFailedClose { task, child } => {
             if let Some(row) = d.changes.get_mut(&task)
-                && row.delegate == Some((child, change::Delegate::Close))
+                && (row.delegate == Some((child, change::Delegate::Close))
+                    || row.delegate == Some((child, change::Delegate::Finish)))
                 && row.delegate_status == change::Status::Failed
             {
                 row.delegate = None;
@@ -4398,6 +4401,7 @@ fn delegated(
         change::Delegate::Resolve { .. } => row.resolution_tasks = task_account(&row.resolution_tasks, child),
         change::Delegate::Produce
         | change::Delegate::Close
+        | change::Delegate::Finish
         | change::Delegate::Merge { .. }
         | change::Delegate::Gate { .. } => {}
     }
@@ -4414,6 +4418,7 @@ fn delegated(
         change::Delegate::Resolve { .. } | change::Delegate::Merge { .. } => row.merge_result = None,
         change::Delegate::Produce
         | change::Delegate::Close
+        | change::Delegate::Finish
         | change::Delegate::Repair(_)
         | change::Delegate::Gate { .. } => {}
     }
@@ -4437,6 +4442,7 @@ fn delegate_base(d: &Domain, task: u64, kind: change::Delegate) -> Option<skein_
         },
         change::Delegate::Produce
         | change::Delegate::Close
+        | change::Delegate::Finish
         | change::Delegate::Resolve { .. }
         | change::Delegate::Merge { .. }
         | change::Delegate::Gate { .. } => None,
@@ -4448,6 +4454,7 @@ fn merge_delegate(kind: change::Delegate) -> bool {
         change::Delegate::Merge { .. } => true,
         change::Delegate::Produce
         | change::Delegate::Close
+        | change::Delegate::Finish
         | change::Delegate::Repair(_)
         | change::Delegate::Resolve { .. }
         | change::Delegate::Gate { .. } => false,
@@ -4533,6 +4540,7 @@ fn delegate_admission_refused(
         }
         change::Delegate::Produce
         | change::Delegate::Close
+        | change::Delegate::Finish
         | change::Delegate::Repair(_)
         | change::Delegate::Gate { .. } => {}
     }
@@ -4608,6 +4616,9 @@ fn delegate_result(
     words: &[u8],
     out: &mut Queue<Request>,
 ) {
+    if taking::finish_result(d, task, child, status, words, out) {
+        return;
+    }
     let base = match d.change(task) {
         Some(row) => match row.delegate {
             Some((_, kind)) => delegate_base(d, task, kind),
@@ -4648,6 +4659,7 @@ fn delegate_result(
         change::Delegate::Gate { .. } => false,
         change::Delegate::Produce
         | change::Delegate::Close
+        | change::Delegate::Finish
         | change::Delegate::Repair(_)
         | change::Delegate::Resolve { .. }
         | change::Delegate::Merge { .. } => true,
@@ -4673,7 +4685,10 @@ fn delegate_result(
     }
     // Keep the merge's identity through the fresh branch read, including after restart.
     match kind {
-        change::Delegate::Merge { .. } | change::Delegate::Close | change::Delegate::Resolve { .. } => {}
+        change::Delegate::Merge { .. }
+        | change::Delegate::Close
+        | change::Delegate::Finish
+        | change::Delegate::Resolve { .. } => {}
         change::Delegate::Produce | change::Delegate::Repair(_) | change::Delegate::Gate { .. } => row.delegate = None,
     }
     d.start_conflicts.remove(&task);
@@ -4684,6 +4699,7 @@ fn delegate_result(
             change::Delegate::Repair(_) => true,
             change::Delegate::Produce
             | change::Delegate::Close
+            | change::Delegate::Finish
             | change::Delegate::Gate { .. }
             | change::Delegate::Resolve { .. }
             | change::Delegate::Merge { .. } => false,
@@ -4696,6 +4712,7 @@ fn delegate_result(
                 return;
             }
         }
+        change::Delegate::Finish => unreachable!("the finish result is handled before other delegates"),
         change::Delegate::Close => {
             crate::close::clear_findings(row);
             if row.delegate_status == change::Status::Passed {
@@ -4845,7 +4862,7 @@ fn failed_delegate_words(
 ) -> Option<Box<[u8]>> {
     let (name, recovery): (&[u8], &[u8]) = match kind {
         // A producer's whole result already occupies the hold account's bound.
-        change::Delegate::Produce | change::Delegate::Close => return None,
+        change::Delegate::Produce | change::Delegate::Close | change::Delegate::Finish => return None,
         change::Delegate::Repair(_) => (b"repair", b"ask for a fresh repair"),
         change::Delegate::Resolve { .. } => (b"resolution", b"read the branch and base afresh"),
         change::Delegate::Merge { .. } => (b"merge job", b"read the branch and base afresh"),
@@ -4894,7 +4911,7 @@ fn cancelled_delegate_words(kind: change::Delegate, child: u64, words: &[u8]) ->
         change::Delegate::Repair(_) => b"repair",
         change::Delegate::Resolve { .. } => b"resolution",
         change::Delegate::Merge { .. } => b"merge job",
-        change::Delegate::Gate { .. } => return None,
+        change::Delegate::Gate { .. } | change::Delegate::Finish => return None,
     };
     let number = skein_lib::Decimal::of(child);
     let separator: &[u8] = if words.is_empty() { b"" } else { b": " };
@@ -5208,6 +5225,9 @@ fn step_change(d: &mut Domain, env: &Env<Limits>, input: StepInput, out: &mut Qu
             release_change(d, env, task, out);
         }
         heard.released = false;
+    }
+    if !heard.cancelled && taking::finish_gate(d, env, task, out) {
+        return;
     }
     let Some(row) = d.changes.get(&task) else {
         emit(out, Request::Refused { task });
@@ -8180,6 +8200,12 @@ pub(crate) fn change_outcome(
     }
     d.changes.insert(task, saved.clone()).expect("retained change");
     save_change(d, out, saved.clone());
+    if let change::State::Taking { .. } = saved.change.state
+        && handed_holder(d, &saved).is_some()
+    {
+        branch_due(d, task);
+        wake_once(out, task);
+    }
     match outcome {
         skein_forge_client::Outcome::Made {
             made: skein_forge_client::Made::Updated(commit) | skein_forge_client::Made::Branch(commit),
@@ -8369,6 +8395,7 @@ fn retire_failed_delegate(row: &mut ChangeRow) {
             _,
             change::Delegate::Produce
             | change::Delegate::Close
+            | change::Delegate::Finish
             | change::Delegate::Repair(_)
             | change::Delegate::Gate { .. },
         ))
@@ -9154,12 +9181,27 @@ fn release_pull(d: &mut Domain, env: &Env<Limits>, row: &mut ReleaseRow, entry: 
 }
 
 /// The panel outlives its task, but never its task's live state (domain/forge/change/gates.md, 1).
+pub(crate) fn link_offer(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
+    copy_branch::link(d, offer, task, out);
+}
+
+fn handed_holder(d: &Domain, row: &ChangeRow) -> Option<u64> {
+    let source = row.source.as_ref()?;
+    let repository = d.repository(row.repository)?;
+    let (_, holder) = crate::routing::copy_ref(&repository.prefix, &source.branch)?;
+    Some(holder)
+}
+
 fn end_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
     d.fresh_steps.remove(&task);
     d.fresh_waits.remove(&task);
     crate::room::leave(d, crate::room::Waiter::Change(task));
     connection_wait::take(d, task);
     let merge = recorded_merge(d, task);
+    let copy_holder = match d.changes.get(&task) {
+        Some(row) => handed_holder(d, row),
+        None => None,
+    };
     let cancelled = match d.releases.get(&task) {
         Some(row) => row.ending == ReleaseEnding::Cancelled,
         None => false,
@@ -9220,6 +9262,7 @@ fn end_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Requ
     row.delegate = None;
     row.drift = None;
     let mut saved = row.clone();
+    copy_branch::finish_change(d, copy_holder, task, landed_commit(&saved.change.state), out);
     if landed_commit(&prior.state).is_none() && landed_commit(&saved.change.state).is_some() {
         reds::landed(d, &env.limits, &saved, out);
     } else {
@@ -12097,6 +12140,8 @@ impl Domain {
                         | crate::ApplicationOutcome::Follow(_)
                         | crate::ApplicationOutcome::Opened { .. }
                         | crate::ApplicationOutcome::OpenRefused(_)
+                        | crate::ApplicationOutcome::OfferLanding { .. }
+                        | crate::ApplicationOutcome::LandRefused { .. }
                         | crate::ApplicationOutcome::Work(_)
                         | crate::ApplicationOutcome::MakeRefused(_) => false,
                     } {

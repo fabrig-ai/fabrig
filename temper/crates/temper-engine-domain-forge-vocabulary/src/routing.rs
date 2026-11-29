@@ -534,6 +534,7 @@ pub fn repair_verdict(kind: forge_change::Delegate, code: u32) -> bool {
         forge_change::Delegate::Repair(forge_change::Repair::TemperDir { .. })
         | forge_change::Delegate::Produce
         | forge_change::Delegate::Close
+        | forge_change::Delegate::Finish
         | forge_change::Delegate::Gate { .. }
         | forge_change::Delegate::Resolve { .. }
         | forge_change::Delegate::Merge { .. } => false,
@@ -725,7 +726,7 @@ pub fn change_source(text: &[u8], limit: u32) -> Option<forge::ChangeSource> {
         return None;
     }
     branch_parts(branch, limit)?;
-    Some(forge::ChangeSource { branch: Box::from(branch), at })
+    Some(forge::ChangeSource { branch: Box::from(branch), at, finish: None })
 }
 
 pub fn catch_up_commit(text: &[u8]) -> Option<[u8; 32]> {

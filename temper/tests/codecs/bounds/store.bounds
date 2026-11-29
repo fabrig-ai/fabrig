@@ -50,7 +50,7 @@ CallPayload: ceilings encoded=1073746015 decoded=1073758384; at_most(3) encoded=
 CallRead: ceilings encoded=1073746014 decoded=1073758384; at_most(3) encoded=153 decoded=233
 Change: ceilings encoded=134895 decoded=142720; at_most(3) encoded=1018 decoded=555
 ChangeCi: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
-ChangeCold: ceilings encoded=3250646 decoded=3259184; at_most(3) encoded=808 decoded=1314
+ChangeCold: ceilings encoded=3250679 decoded=3259184; at_most(3) encoded=841 decoded=1314
 ChangeEnding: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 ChangeFailure: ceilings encoded=1048580 decoded=1048576; at_most(3) encoded=7 decoded=3
 ChangeFollows: ceilings encoded=32776 decoded=32768; at_most(3) encoded=104 decoded=96
@@ -62,7 +62,7 @@ ChangeJudged: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 ChangeLive: ceilings encoded=65541 decoded=65536; at_most(3) encoded=136 decoded=48
 ChangeReply: ceilings encoded=533 decoded=512; at_most(3) encoded=24 decoded=3
 ChangeResult: ceilings encoded=4194393 decoded=4194304; at_most(3) encoded=101 decoded=12
-ChangeSource: ceilings encoded=4133 decoded=4096; at_most(3) encoded=40 decoded=3
+ChangeSource: ceilings encoded=4166 decoded=4096; at_most(3) encoded=73 decoded=3
 ChangeState: ceilings encoded=66456 decoded=66432; at_most(3) encoded=327 decoded=195
 ChangeStatus: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ChangeWay: ceilings encoded=37547 decoded=44272; at_most(3) encoded=378 decoded=1023
@@ -103,6 +103,7 @@ Comment: ceilings encoded=2097194 decoded=2097152; at_most(3) encoded=48 decoded
 Commit: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 CompareAnswer: ceilings encoded=1073746012 decoded=1073758208; at_most(3) encoded=113 decoded=57
 Condition: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=65 decoded=3
+CopyBusy: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyChange: ceilings encoded=79 decoded=0; at_most(3) encoded=79 decoded=0
 CopyDiagnostic: ceilings encoded=524 decoded=512; at_most(3) encoded=15 decoded=3
 CopyDue: ceilings encoded=65 decoded=0; at_most(3) encoded=65 decoded=0
@@ -311,6 +312,8 @@ Judging: ceilings encoded=16489 decoded=16384; at_most(3) encoded=135 decoded=30
 KeepAsking: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
 Kind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Kinds: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+LandRefusal: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+LandRefused: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0
 Landed: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 LandedBelow: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 LandedChange: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
@@ -425,6 +428,8 @@ NoChange: ceilings encoded=65540 decoded=65536; at_most(3) encoded=7 decoded=3
 Number: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 NumberTopic: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
 OfferFacts: ceilings encoded=16649 decoded=16640; at_most(3) encoded=15 decoded=6
+OfferLanding: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+OfferRequester: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Open: ceilings encoded=524599 decoded=524544; at_most(3) encoded=64 decoded=9
 OpenPull: ceilings encoded=4194320 decoded=4194304; at_most(3) encoded=28 decoded=12
 OpenRefusal: ceilings encoded=131589 decoded=133120; at_most(3) encoded=47 decoded=114
@@ -573,6 +578,7 @@ StatusesAnswer: ceilings encoded=2097158 decoded=2097152; at_most(3) encoded=9 d
 Step: ceilings encoded=1048584 decoded=1048576; at_most(3) encoded=11 decoded=3
 Subscriber: ceilings encoded=4726829 decoded=4739072; at_most(3) encoded=118 decoded=84
 Summary: ceilings encoded=5242923 decoded=5242880; at_most(3) encoded=55 decoded=12
+SupersededOffer: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 TaskRelease: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 TaskRevision: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 TemplateGoal: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0

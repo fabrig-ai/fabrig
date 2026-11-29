@@ -99,7 +99,7 @@ pub fn delegate(
                 None
             }
         }
-        forge_change::Delegate::Merge { .. } | forge_change::Delegate::Close => None,
+        forge_change::Delegate::Merge { .. } | forge_change::Delegate::Close | forge_change::Delegate::Finish => None,
     }
 }
 

@@ -494,6 +494,8 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
             | forge::ApplicationOutcome::MakeKept
             | forge::ApplicationOutcome::Opened { .. }
             | forge::ApplicationOutcome::OpenRefused(_)
+            | forge::ApplicationOutcome::OfferLanding { .. }
+            | forge::ApplicationOutcome::LandRefused { .. }
             | forge::ApplicationOutcome::MakeRefused(_)
             | forge::ApplicationOutcome::Work(_) => false,
         },

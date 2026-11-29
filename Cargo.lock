@@ -7271,6 +7271,7 @@ dependencies = [
  "temper-faults",
  "temper-protocol-member-message",
  "temper-protocol-reaches",
+ "temper-protocol-worker-wire",
  "temper-workload",
 ]
 

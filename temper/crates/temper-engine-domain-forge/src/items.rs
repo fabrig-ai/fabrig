@@ -66,6 +66,19 @@ impl Domain {
         })
     }
 
+    /// A finish check sees exactly one repository at the accepted offer, with no writer.
+    #[must_use]
+    pub fn finish_item(&self, task: u64, child: u64) -> Option<Item> {
+        let row = self.change(task)?;
+        if row.delegate != Some((child, change::Delegate::Finish)) {
+            return None;
+        }
+        let mut item = self.prepare_item(row.repository, row.branch.clone(), row.kept?, task)?;
+        item.pin = Some(row.source.as_ref()?.finish?);
+        item.holder = None;
+        Some(item)
+    }
+
     /// The project's context repositories are added to every checkout read-only.
     #[must_use]
     pub fn context_repositories(&self, project: u32, limit: u32) -> Option<Box<[api::Repository]>> {
@@ -181,6 +194,7 @@ impl Domain {
                     (start, Some(row.branch.clone()), Some(row.task), None, false)
                 }
 
+                change::Delegate::Finish => return self.finish_item(row.task, seed.task),
                 change::Delegate::Close => {
                     let start = match row.close_at {
                         Some(at) => Start::Commit(at.branch),
@@ -269,6 +283,7 @@ impl Domain {
             Some((
                 _,
                 change::Delegate::Close
+                | change::Delegate::Finish
                 | change::Delegate::Repair(_)
                 | change::Delegate::Resolve { .. }
                 | change::Delegate::Merge { .. }

@@ -2592,6 +2592,7 @@ pub fn delegate_to_record(value: &temper_engine_domain_forge_change::Delegate) -
             }
         }),
         temper_engine_domain_forge_change::Delegate::Close => crate::v25::Delegate::Close,
+        temper_engine_domain_forge_change::Delegate::Finish => crate::v25::Delegate::Finish,
     }
 }
 
@@ -2633,6 +2634,7 @@ pub fn delegate_to_domain(record: crate::v25::Delegate) -> temper_engine_domain_
             }
         },
         crate::v25::Delegate::Close => temper_engine_domain_forge_change::Delegate::Close,
+        crate::v25::Delegate::Finish => temper_engine_domain_forge_change::Delegate::Finish,
     }
 }
 
@@ -4214,6 +4216,55 @@ pub fn work_outcome_to_domain(record: crate::v25::WorkOutcome) -> temper_engine_
     }
 }
 
+#[must_use]
+pub fn land_refusal_to_record(value: &temper_engine_domain_forge_vocabulary::LandRefusal) -> crate::v25::LandRefusal {
+    match value {
+        temper_engine_domain_forge_vocabulary::LandRefusal::NoCopy => crate::v25::LandRefusal::NoCopy,
+        temper_engine_domain_forge_vocabulary::LandRefusal::Ended => crate::v25::LandRefusal::Ended,
+        temper_engine_domain_forge_vocabulary::LandRefusal::NotRequester { person: field_000000 } => crate::v25::LandRefusal::NotRequester(crate::v25::OfferRequester {
+            person: *field_000000
+        }),
+        temper_engine_domain_forge_vocabulary::LandRefusal::NoOffer => crate::v25::LandRefusal::NoOffer,
+        temper_engine_domain_forge_vocabulary::LandRefusal::Superseded { newest: field_000000 } => crate::v25::LandRefusal::Superseded(crate::v25::SupersededOffer {
+            newest: *field_000000
+        }),
+        temper_engine_domain_forge_vocabulary::LandRefusal::Retired => crate::v25::LandRefusal::Retired,
+        temper_engine_domain_forge_vocabulary::LandRefusal::Landed => crate::v25::LandRefusal::Landed,
+        temper_engine_domain_forge_vocabulary::LandRefusal::Busy { change: field_000000 } => crate::v25::LandRefusal::Busy(crate::v25::CopyBusy {
+            change: *field_000000
+        }),
+    }
+}
+
+#[must_use]
+pub fn land_refusal_to_domain(record: crate::v25::LandRefusal) -> temper_engine_domain_forge_vocabulary::LandRefusal {
+    match record {
+        crate::v25::LandRefusal::NoCopy => temper_engine_domain_forge_vocabulary::LandRefusal::NoCopy,
+        crate::v25::LandRefusal::Ended => temper_engine_domain_forge_vocabulary::LandRefusal::Ended,
+        crate::v25::LandRefusal::NotRequester(held) => {
+            let crate::v25::OfferRequester { person: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::LandRefusal::NotRequester {
+                person: field_000000
+            }
+        },
+        crate::v25::LandRefusal::NoOffer => temper_engine_domain_forge_vocabulary::LandRefusal::NoOffer,
+        crate::v25::LandRefusal::Superseded(held) => {
+            let crate::v25::SupersededOffer { newest: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::LandRefusal::Superseded {
+                newest: field_000000
+            }
+        },
+        crate::v25::LandRefusal::Retired => temper_engine_domain_forge_vocabulary::LandRefusal::Retired,
+        crate::v25::LandRefusal::Landed => temper_engine_domain_forge_vocabulary::LandRefusal::Landed,
+        crate::v25::LandRefusal::Busy(held) => {
+            let crate::v25::CopyBusy { change: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::LandRefusal::Busy {
+                change: field_000000
+            }
+        },
+    }
+}
+
 pub fn application_outcome_to_record(value: &temper_engine_domain_forge_vocabulary::ApplicationOutcome) -> Result<crate::v25::ApplicationOutcome, crate::v25::Problem> {
     Ok(match value {
         temper_engine_domain_forge_vocabulary::ApplicationOutcome::Adopted(held) => crate::v25::ApplicationOutcome::Adopted(application_adopted_to_record(held)),
@@ -4233,6 +4284,14 @@ pub fn application_outcome_to_record(value: &temper_engine_domain_forge_vocabula
         }),
         temper_engine_domain_forge_vocabulary::ApplicationOutcome::OpenRefused(held) => crate::v25::ApplicationOutcome::OpenRefused(crate::v25::OpenRefused { reason: open_refusal_to_record(held) }),
         temper_engine_domain_forge_vocabulary::ApplicationOutcome::Work(held) => crate::v25::ApplicationOutcome::Work(crate::v25::WorkAnswer { outcome: work_outcome_to_record(held)? }),
+        temper_engine_domain_forge_vocabulary::ApplicationOutcome::OfferLanding { task: field_000000 } => crate::v25::ApplicationOutcome::OfferLanding(crate::v25::OfferLanding {
+            task: *field_000000
+        }),
+        temper_engine_domain_forge_vocabulary::ApplicationOutcome::LandRefused { task: field_000000, offer: field_000001, reason: field_000002 } => crate::v25::ApplicationOutcome::LandRefused(crate::v25::LandRefused {
+            task: *field_000000,
+            offer: *field_000001,
+            reason: land_refusal_to_record(field_000002)
+        }),
     })
 }
 
@@ -4273,6 +4332,20 @@ pub fn application_outcome_to_domain(record: crate::v25::ApplicationOutcome, con
             let crate::v25::WorkAnswer { outcome: held } = held;
             work_outcome_to_domain(held)
         }),
+        crate::v25::ApplicationOutcome::OfferLanding(held) => {
+            let crate::v25::OfferLanding { task: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::ApplicationOutcome::OfferLanding {
+                task: field_000000
+            }
+        },
+        crate::v25::ApplicationOutcome::LandRefused(held) => {
+            let crate::v25::LandRefused { task: field_000000, offer: field_000001, reason: field_000002 } = held;
+            temper_engine_domain_forge_vocabulary::ApplicationOutcome::LandRefused {
+                task: field_000000,
+                offer: field_000001,
+                reason: land_refusal_to_domain(field_000002)
+            }
+        },
     })
 }
 
@@ -10166,10 +10239,17 @@ pub fn topic_to_domain(record: crate::v25::Topic) -> temper_engine_domain_forge_
 
 #[must_use]
 pub fn change_source_to_record(value: &temper_engine_domain_forge_vocabulary::ChangeSource) -> crate::v25::ChangeSource {
-    let temper_engine_domain_forge_vocabulary::ChangeSource { branch: field_000000, at: field_000001 } = value;
+    let temper_engine_domain_forge_vocabulary::ChangeSource { branch: field_000000, at: field_000001, finish: field_000002 } = value;
     crate::v25::ChangeSource {
         branch: field_000000.clone(),
         at: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        finish: match field_000002 {
             Some(item) => {
                 let converted = *item;
                 Some(converted)
@@ -10181,10 +10261,17 @@ pub fn change_source_to_record(value: &temper_engine_domain_forge_vocabulary::Ch
 
 #[must_use]
 pub fn change_source_to_domain(record: crate::v25::ChangeSource) -> temper_engine_domain_forge_vocabulary::ChangeSource {
-    let crate::v25::ChangeSource { branch: field_000000, at: field_000001 } = record;
+    let crate::v25::ChangeSource { branch: field_000000, at: field_000001, finish: field_000002 } = record;
     temper_engine_domain_forge_vocabulary::ChangeSource {
         branch: field_000000,
         at: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        finish: match field_000002 {
             Some(item) => {
                 let converted = item;
                 Some(converted)

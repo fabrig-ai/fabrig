@@ -981,6 +981,37 @@ pub fn open_refusal_to_record(value: &temper_engine_domain_forge::OpenRefusal) -
 }
 
 #[must_use]
+pub fn land_offer_to_domain(record: temper_client_protocol_wire::v1::LandOffer) -> temper_engine_domain_forge::LandOffer {
+    let temper_client_protocol_wire::v1::LandOffer { project: field_000000, task: field_000001, offer: field_000002, budget: field_000003 } = record;
+    temper_engine_domain_forge::LandOffer {
+        project: field_000000,
+        task: field_000001,
+        offer: field_000002,
+        budget: open_budget_to_domain(field_000003)
+    }
+}
+
+#[must_use]
+pub fn land_refusal_to_record(value: &temper_engine_domain_forge::LandRefusal) -> temper_client_protocol_wire::v1::LandRefusal {
+    match value {
+        temper_engine_domain_forge::LandRefusal::NoCopy => temper_client_protocol_wire::v1::LandRefusal::NoCopy,
+        temper_engine_domain_forge::LandRefusal::Ended => temper_client_protocol_wire::v1::LandRefusal::Ended,
+        temper_engine_domain_forge::LandRefusal::NotRequester { person: field_000000 } => temper_client_protocol_wire::v1::LandRefusal::NotRequester(temper_client_protocol_wire::v1::OfferRequester {
+            person: *field_000000
+        }),
+        temper_engine_domain_forge::LandRefusal::NoOffer => temper_client_protocol_wire::v1::LandRefusal::NoOffer,
+        temper_engine_domain_forge::LandRefusal::Superseded { newest: field_000000 } => temper_client_protocol_wire::v1::LandRefusal::Superseded(temper_client_protocol_wire::v1::SupersededOffer {
+            newest: *field_000000
+        }),
+        temper_engine_domain_forge::LandRefusal::Retired => temper_client_protocol_wire::v1::LandRefusal::Retired,
+        temper_engine_domain_forge::LandRefusal::Landed => temper_client_protocol_wire::v1::LandRefusal::Landed,
+        temper_engine_domain_forge::LandRefusal::Busy { change: field_000000 } => temper_client_protocol_wire::v1::LandRefusal::Busy(temper_client_protocol_wire::v1::CopyBusy {
+            change: *field_000000
+        }),
+    }
+}
+
+#[must_use]
 pub fn set_up_refusal_to_record(value: &temper_engine_domain_forge::SetUpRefusal) -> temper_client_protocol_wire::v1::SetUpRefusal {
     match value {
         temper_engine_domain_forge::SetUpRefusal::NotOffered => temper_client_protocol_wire::v1::SetUpRefusal::NotOffered,

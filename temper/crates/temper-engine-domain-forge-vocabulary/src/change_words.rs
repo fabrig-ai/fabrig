@@ -531,7 +531,7 @@ pub fn delegate_words(
         Delegate::Gate { number, head } => review_words(row, number, &head, parameters, required_bound)?,
         Delegate::Repair(why) => repair_words(row, without_changes_below(why), failure, parameters, required_bound)?,
         Delegate::Resolve { .. } => resolution_words(None, parameters, required_bound)?,
-        Delegate::Produce | Delegate::Merge { .. } | Delegate::Close => return None,
+        Delegate::Produce | Delegate::Merge { .. } | Delegate::Close | Delegate::Finish => return None,
     };
     let room = usize::try_from(parameter_word_room(parameters, bound)).ok()?.checked_sub(required.len())?;
     let block = change_context(row.task, revision, request, questions, false, room)?;
@@ -540,7 +540,9 @@ pub fn delegate_words(
         Delegate::Gate { .. } => required,
         Delegate::Repair(why) => repair_words(row, why, failure, parameters, optional_bound)?,
         Delegate::Resolve { .. } => resolution_words(row.merge_result.as_deref(), parameters, optional_bound)?,
-        Delegate::Produce | Delegate::Merge { .. } | Delegate::Close => unreachable!("agent context"),
+        Delegate::Produce | Delegate::Merge { .. } | Delegate::Close | Delegate::Finish => {
+            unreachable!("agent context")
+        }
     };
     Some(skein_lib::bytes::concat(&[&words, &block]))
 }

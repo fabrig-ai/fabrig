@@ -116,6 +116,14 @@ pub struct CopyOffer {
     pub state: CopyOfferState,
 }
 
+/// The admitted creation remembers the offer it judged, not the ref's later head.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HandedOffer {
+    pub holder: u64,
+    pub repository: u64,
+    pub offer: CopyOffer,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum CopyOfferState {
     Standing,

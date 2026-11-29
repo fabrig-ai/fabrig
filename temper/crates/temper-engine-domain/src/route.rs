@@ -9,6 +9,7 @@ mod diagnostics;
 pub(crate) mod forge_route;
 pub(crate) mod held;
 pub(crate) mod host_route;
+pub(crate) mod land_offer;
 mod making;
 mod opened;
 pub(crate) mod playground;

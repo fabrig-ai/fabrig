@@ -116,7 +116,7 @@ pub fn open_change(world: &mut World, task: u64, source: &[u8], at: Option<skein
     let mut row = change_row();
     row.task = task;
     row.change.task = task;
-    row.source = Some(top::ChangeSource { branch: source.into(), at });
+    row.source = Some(top::ChangeSource { branch: source.into(), at, finish: None });
     row.branch = format!("temper/{task}/c{task}").into_bytes().into();
     row.change.state = change::State::Taking { requested: false };
     row.change.since = world.wall();

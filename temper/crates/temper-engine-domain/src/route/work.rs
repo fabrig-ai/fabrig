@@ -23,7 +23,7 @@ pub(crate) enum Prepared {
 }
 
 #[derive(Clone, Copy, Debug, Hash)]
-pub(super) struct Admission {
+pub(crate) struct Admission {
     pub request: Token,
     pub token: Token,
     pub retention: Duration,

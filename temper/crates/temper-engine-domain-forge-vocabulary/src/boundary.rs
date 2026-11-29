@@ -763,6 +763,8 @@ pub enum ApplicationOutcome {
     Opened { task: u64 },
     OpenRefused(OpenRefusal),
     Work(WorkOutcome),
+    OfferLanding { task: u64 },
+    LandRefused { task: u64, offer: u32, reason: LandRefusal },
 }
 
 /// A way request's retained answer. Replaying the key does not reread the way.
@@ -800,6 +802,27 @@ pub enum OpenRefusal {
     NamePast { bound: u32 },
     CopyRef { branch: Box<[u8]> },
 }
+/// Land this (temper/docs/design/domain/copies/offers.md, 3).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct LandOffer {
+    pub project: u32,
+    pub task: u64,
+    pub offer: u32,
+    pub budget: OpenBudget,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LandRefusal {
+    NoCopy,
+    Ended,
+    NotRequester { person: u64 },
+    NoOffer,
+    Superseded { newest: u32 },
+    Retired,
+    Landed,
+    Busy { change: u64 },
+}
+
 /// The repository facts shown by the adoption's terminal (client/forge/records.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AdoptedRepository {
@@ -1094,6 +1117,7 @@ pub struct TaskRelease {
 pub struct ChangeSource {
     pub branch: Box<[u8]>,
     pub at: Option<skein_forge::api::Commit>,
+    pub finish: Option<skein_forge::api::Commit>,
 }
 
 /// A change's previous-build landing link and handed-over ask, kept for conversion.
@@ -2220,7 +2244,6 @@ pub enum Key {
     Repository(skein_forge::api::Repository),
     Hold(Name),
     LimitHold(u64),
-    Copy(u64),
     Names(u64),
     Subscription { task: u64, topic: Topic },
     BranchHead(Name),
@@ -2266,6 +2289,8 @@ pub enum Key {
     Writes(Name),
     // Store family 53 follows Writes in the startup walk.
     DotTemperRevision { project: u32 },
+    // Store family 54 follows DotTemperRevision in the startup walk.
+    Copy(u64),
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },

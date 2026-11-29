@@ -145,6 +145,11 @@ record UnderPrefix
 record CopyRef
 record NamePast
 enum OpenRefusal = f::OpenRefusal { several tuple }
+record LandOffer = f::LandOffer to domain
+record OfferRequester
+record SupersededOffer
+record CopyBusy
+enum LandRefusal = f::LandRefusal
 enum Request by hand
 record Requesting by hand
 

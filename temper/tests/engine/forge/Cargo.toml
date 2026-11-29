@@ -37,6 +37,7 @@ temper-blame = { path = "../../../testing/temper-blame" }
 
 
 [dev-dependencies]
+temper-protocol-worker-wire.workspace = true
 temper-engine-domain-translate.workspace = true
 temper-protocol-member-message.workspace = true
 jig-domain-core-vocabulary.workspace = true

@@ -2471,6 +2471,19 @@ impl World {
         self
     }
 
+    /// Install the finish kind before testing a worker's declaration and placement.
+    #[must_use]
+    pub fn with_finish_job(mut self) -> Self {
+        assert_eq!(self.env.now, Time::ZERO);
+        self.restart_config.core.jobs = Box::new([temper_engine_service_vocabulary::limits::finish_bound()]);
+        let config = crate::oracle::config::copy(&self.restart_config);
+        self.store = crate::fixtures::restored_over(Store::with_limits(&self.env.limits), config, &self.env.limits);
+        self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
+        self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
+            .expect("valid finish job configuration");
+        self
+    }
+
     /// Set a goal closer's attempt bound before startup.
     #[must_use]
     pub fn with_landing_attempts(mut self, bound: u8) -> Self {
@@ -3234,7 +3247,11 @@ impl World {
                             && matches!(
                                 answer,
                                 engine::ApplicationAnswer::Work(_)
-                                    | engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::CoreRefused(_))
+                                    | engine::ApplicationAnswer::Adopt(
+                                        forge_top::ApplicationOutcome::CoreRefused(_)
+                                            | forge_top::ApplicationOutcome::OfferLanding { .. }
+                                            | forge_top::ApplicationOutcome::LandRefused { .. }
+                                    )
                             ) =>
                     {
                         answers.push((to.into_token(), answer));

@@ -121,6 +121,7 @@ pub(crate) struct AssignmentParts {
 #[derive(Hash, Debug)]
 pub(crate) enum Read {
     ChangeDelegate { task: u64, child: u64, step: u64, revision: u64 },
+    LandHolder(crate::route::land_offer::ReadHolder),
     History { load: u64, most: u32 },
     ChangeFrom { task: u64 },
     GoalWords(Box<GoalWords>),

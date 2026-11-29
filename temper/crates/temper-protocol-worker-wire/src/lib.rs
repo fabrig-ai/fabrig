@@ -23,6 +23,9 @@ use v1::Record;
 pub const DEFAULT_JOB_RESULT_BYTES: u32 = 512;
 /// The result a close job can return (domain/worker/jobs.md, 2).
 pub const CLOSE_RESULT_BYTES: u32 = 8_192;
+/// Finish's whole job envelope and typed answer (domain/copies/contracts.md, 4).
+pub const FINISH_SPEC_BYTES: u32 = 4_096;
+pub const FINISH_RESULT_BYTES: u32 = 8_192;
 
 /// Domain bounds shared by both sides of the channel (protocol/channel.md,
 /// section 8).

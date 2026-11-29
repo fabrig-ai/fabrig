@@ -70,6 +70,7 @@ ConnectStopped: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 Connected: ceilings encoded=1036 decoded=1024; at_most(3) encoded=15 decoded=3
 Connection: ceilings encoded=1037 decoded=1024; at_most(3) encoded=22 decoded=3
 CopyAddresses: ceilings encoded=8260 decoded=8448; at_most(3) encoded=25 decoded=57
+CopyBusy: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyRef: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CoreRefused: ceilings encoded=16777213 decoded=16777209; at_most(3) encoded=7 decoded=3
 CountedReview: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
@@ -266,6 +267,9 @@ KeepAsking: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
 Kept: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 Kind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Kinds: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+LandOffer: ceilings encoded=25 decoded=0; at_most(3) encoded=25 decoded=0
+LandRefusal: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+LandRefused: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0
 Landed: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 LandedDraft: ceilings encoded=4421 decoded=4360; at_most(3) encoded=79 decoded=18
 LandingExact: ceilings encoded=4100 decoded=4096; at_most(3) encoded=7 decoded=3
@@ -338,6 +342,8 @@ NamedModel: ceilings encoded=4174 decoded=4160; at_most(3) encoded=23 decoded=9
 NewForge: ceilings encoded=8728 decoded=8702; at_most(3) encoded=41 decoded=15
 NotDrawn: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 Offer: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+OfferLanding: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+OfferRequester: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OfferedWay: ceilings encoded=648 decoded=632; at_most(3) encoded=25 decoded=9
 OpenAmount: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OpenBudget: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
@@ -476,6 +482,7 @@ Step: ceilings encoded=262310 decoded=262656; at_most(3) encoded=59 decoded=57
 StockWay: ceilings encoded=10520936 decoded=10525896; at_most(3) encoded=439 decoded=1020
 Stop: ceilings encoded=1228 decoded=1296; at_most(3) encoded=90 decoded=129
 Stopped: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
+SupersededOffer: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 TemplateGoal: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 TierAct: ceilings encoded=1029 decoded=1024; at_most(3) encoded=8 decoded=3
 TierActRequest: ceilings encoded=3126 decoded=3104; at_most(3) encoded=34 decoded=12

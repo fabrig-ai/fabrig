@@ -20,6 +20,7 @@ pub struct WorkDescription {
 #[derive(Hash, Debug)]
 pub(crate) enum Opening {
     Change,
+    Offer(Box<crate::HandedOffer>),
     Work(WorkDescription),
 }
 
@@ -88,6 +89,32 @@ impl Domain {
         }
         self.application.pending.insert(request, pending).expect("reserved opening flight");
         true
+    }
+
+    /// Keep the accepted offer across the synchronous creation part.
+    pub fn offer_opening(
+        &mut self,
+        env: &Env<Limits>,
+        request: Token,
+        token: Token,
+        retention: Duration,
+        offer: crate::HandedOffer,
+        out: &mut Queue<Request>,
+    ) -> bool {
+        if !self.opening(env, request, token, retention, None, out) {
+            return false;
+        }
+        self.application.pending.get_mut(&request).expect("reserved creation").opening =
+            Some(Opening::Offer(Box::new(offer)));
+        true
+    }
+
+    #[must_use]
+    pub fn opening_offer(&self, request: Token) -> Option<&crate::HandedOffer> {
+        match self.application.pending.get(&request)?.opening.as_ref()? {
+            Opening::Offer(offer) => Some(offer),
+            Opening::Change | Opening::Work(_) => None,
+        }
     }
 
     /// Reserve the retained answer before sending a way's creation part to jig.
@@ -284,6 +311,13 @@ pub(crate) fn answered(
         if let people::Outcome::Created { first, .. } = outcome {
             let answer = match opening {
                 Opening::Change => ApplicationOutcome::Opened { task: first },
+                Opening::Offer(offer) => {
+                    if d.change(first).is_some() {
+                        crate::domain::link_offer(d, &offer, first, out);
+                    }
+                    ApplicationOutcome::OfferLanding { task: first }
+                }
+
                 Opening::Work(WorkDescription { way, source, ignored }) => {
                     ApplicationOutcome::Work(crate::WorkOutcome::Started { task: first, way, source, ignored })
                 }
@@ -933,6 +967,8 @@ pub(crate) fn retire_repository(d: &mut Domain, repository: api::Repository) {
             Some(
                 ApplicationOutcome::Opened { .. }
                 | ApplicationOutcome::OpenRefused(_)
+                | ApplicationOutcome::OfferLanding { .. }
+                | ApplicationOutcome::LandRefused { .. }
                 | ApplicationOutcome::Work(_)
                 | ApplicationOutcome::CoreRefused(_)
                 | ApplicationOutcome::ForgeRefused(_)

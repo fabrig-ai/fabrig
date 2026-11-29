@@ -1573,6 +1573,7 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                         | root::Application::StartWork(_)
                         | root::Application::MoveWork { .. }
                         | root::Application::OpenChange(_)
+                        | root::Application::LandOffer(_)
                         | root::Application::Tier(_)
                         | root::Application::Follow { .. }
                         | root::Application::Try { .. }

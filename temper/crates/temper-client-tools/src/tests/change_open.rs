@@ -335,3 +335,51 @@ fn help_change_lists_the_open_synopsis() {
     let printed = f::selected_help(selected);
     assert!(skein_lib::bytes::find(&printed, b"change open --project PROJECT [--repository OWNER/NAME] --branch BRANCH [--at COMMIT] [--into BRANCH] --title TEXT [--body TEXT] (--budget AMOUNT | --as-allowed) --key KEY\n").is_some());
 }
+
+const LAND: &[&str] = &["task", "land", "5", "2", "--key", "land-offer"];
+
+#[test]
+fn task_land_sends_a_key_and_prints_the_change() {
+    for (flag, budget) in [
+        (&["--budget", "5.00"][..], w::OpenBudget::Amount(w::OpenAmount { amount: 500 })),
+        (&["--as-allowed"][..], w::OpenBudget::AsAllowed),
+    ] {
+        let mut root = f::signed_in(f::PARTY);
+        let call = root.submit(f::extended(LAND, flag).as_slice());
+        let ask = root.adoption_bytes(call);
+        let bounds = temper_client_domain_forge::forge::wire_limits(&root.limits.domain.forge).unwrap();
+        let request = wire::decode_requesting(request_bytes(ask), &bounds).unwrap().request;
+        assert_eq!(request, w::Request::LandOffer(w::LandOffer { project: f::PROJECT, task: 5, offer: 2, budget }));
+        assert_eq!(root.sent_name(call), Some(f::named("land-offer")));
+        root.adoption_answer(call, w::Outcome::OfferLanding(w::OfferLanding { task: 7 }));
+        let reply = root.answer(call).unwrap();
+        assert_eq!((reply.status, reply.stdout.as_ref()), (0, b"landing: task 7\n".as_slice()));
+    }
+}
+
+#[test]
+fn task_land_requires_exactly_one_budget() {
+    for flags in [&[][..], &["--budget", "5.00", "--as-allowed"][..]] {
+        usage(f::extended(LAND, flags).as_slice(), "task land needs either --budget AMOUNT or --as-allowed\n");
+    }
+}
+
+#[test]
+fn task_land_prints_its_ordered_refusal_vocabulary() {
+    for (reason, words) in [
+        (w::LandRefusal::NoCopy, "task 5 holds no copy\n"),
+        (w::LandRefusal::Ended, "task 5 has ended\n"),
+        (w::LandRefusal::NotRequester(w::OfferRequester { person: 4 }), "only person 4 lands task 5's offers\n"),
+        (w::LandRefusal::NoOffer, "task 5 has made no offer 2\n"),
+        (w::LandRefusal::Superseded(w::SupersededOffer { newest: 3 }), "offer 2 is superseded by offer 3\n"),
+        (w::LandRefusal::Retired, "offer 2 is retired: its base moved\n"),
+        (w::LandRefusal::Landed, "offer 2 has landed\n"),
+        (w::LandRefusal::Busy(w::CopyBusy { change: 7 }), "task 5's change 7 is still landing\n"),
+    ] {
+        let mut root = f::signed_in(f::PARTY);
+        let call = root.submit(f::extended(LAND, &["--as-allowed"]).as_slice());
+        root.adoption_answer(call, w::Outcome::LandRefused(w::LandRefused { task: 5, offer: 2, reason }));
+        let answer = root.answer(call).unwrap();
+        assert_eq!((answer.status, answer.stderr.as_ref()), (2, words.as_bytes()));
+    }
+}

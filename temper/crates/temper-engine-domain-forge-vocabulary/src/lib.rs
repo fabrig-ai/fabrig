@@ -174,6 +174,8 @@ pub const KEY_KIND: u32 = 2;
 pub const MERGE_KIND: u32 = 3;
 /// The close job (temper/docs/design/domain/worker/jobs.md).
 pub const CLOSE_KIND: u32 = 4;
+/// The finish job (temper/docs/design/domain/copies/offers.md, 4).
+pub const FINISH_KIND: u32 = 5;
 /// Connector configuration (temper/docs/design/protocol/configuration/engine.md, Config).
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -831,6 +833,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 WorkOutcome::Unread | WorkOutcome::Moved { .. } => Some(0),
             },
             ApplicationOutcome::Opened { .. }
+            | ApplicationOutcome::OfferLanding { .. }
+            | ApplicationOutcome::LandRefused { .. }
             | ApplicationOutcome::CoreRefused(_)
             | ApplicationOutcome::ForgeRefused(_)
             | ApplicationOutcome::MakeKept

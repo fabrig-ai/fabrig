@@ -193,7 +193,7 @@ enum Repair { ci, gate: Number, semantic, landing: LandingRepair, review: Commit
 record RepairValue { why: Repair }
 record DelegateGate { number: u64 head: fixed 32 }
 record MergeDelegate { base: Commit from: option fixed 32 }
-enum Delegate { produce, repair: RepairValue, resolve: Commit, gate: DelegateGate, merge: MergeDelegate, close }
+enum Delegate { produce, repair: RepairValue, resolve: Commit, gate: DelegateGate, merge: MergeDelegate, close, finish }
 record DelegateRef { task: u64 request: Delegate }
 record Producing { requested: bool }
 record ChangeHead { head: fixed 32 }
@@ -301,7 +301,13 @@ record WorkRefused { words: text 4608 = "" }
 record WorkMoved { revision: u64 = 0 }
 enum WorkOutcome { started: WorkStarted, refused: WorkRefused, unread, moved: WorkMoved }
 record WorkAnswer { outcome: WorkOutcome = unread }
-enum ApplicationOutcome { adopted: ApplicationAdopted, core_refused: CoreRefused, forge_refused: ForgeRefused, make_kept, make_refused: MakeRefused, follow: FollowOutcome, opened: Opened, open_refused: OpenRefused, work: WorkAnswer }
+record OfferLanding { task: u64 }
+record OfferRequester { person: u64 }
+record SupersededOffer { newest: u32 }
+record CopyBusy { change: u64 }
+enum LandRefusal { no_copy, ended, not_requester: OfferRequester, no_offer, superseded: SupersededOffer, retired, landed, busy: CopyBusy }
+record LandRefused { task: u64 offer: u32 reason: LandRefusal }
+enum ApplicationOutcome { adopted: ApplicationAdopted, core_refused: CoreRefused, forge_refused: ForgeRefused, make_kept, make_refused: MakeRefused, follow: FollowOutcome, opened: Opened, open_refused: OpenRefused, work: WorkAnswer, offer_landing: OfferLanding, land_refused: LandRefused }
 record Application { token: u64 until: u64 outcome: ApplicationOutcome }
 # Family 16: each forge's writer, before restored effects (protocol/store.md, 2).
 record ForgeWriter { forge: u16 author: u64 }
@@ -615,7 +621,7 @@ record TaskRelease { revision: u64 at: u64 measured: bool = false }
 
 record FindingsTopic { project: u32 }
 enum Topic { landings: LandingsTopic, ci: CiTopic, pull: NumberTopic, participation: NumberTopic, findings: FindingsTopic }
-record ChangeSource { branch: bytes 4096 at: option fixed 32 }
+record ChangeSource { branch: bytes 4096 at: option fixed 32 finish: option fixed 32 = none }
 record WayDeployment { number: u32 }
 record WayProject { name: bytes 64 }
 record WayComposed { way: bytes 64 recipe: bytes 64 }

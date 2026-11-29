@@ -702,6 +702,8 @@ pub enum Delegate {
     Gate { number: u64, head: Commit },
     /// Merge `base` into the head `from`, absent for a catch-up (temper/docs/design/domain/forge/change/repairs.md).
     Merge { base: Commit, from: Option<Commit> },
+    /// Check the accepted offer before making the change branch.
+    Finish,
 }
 
 /// The effect the top should commit after checking authority.

@@ -965,8 +965,15 @@ fn a_closing_goal_keeps_its_branch_without_a_matching_landed_change() {
     unlanded.change.state = change::State::Landing { head: TIP };
     let mut unknown_head = matching;
     unknown_head.result.head = None;
-    for row in [other_forge, other_repository, other_branch, unlanded, unknown_head] {
-        let mut d = held_goal_with_change(row);
+    let cases = [
+        Box::new(other_forge),
+        Box::new(other_repository),
+        Box::new(other_branch),
+        Box::new(unlanded),
+        Box::new(unknown_head),
+    ];
+    for row in cases {
+        let mut d = held_goal_with_change(*row);
         assert_kept_goal(&mut d);
     }
 }

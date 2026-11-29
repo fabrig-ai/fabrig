@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xb6, 0x85, 0x89, 0x36, 0xfd, 0xe2, 0x45, 0x35, 0xf2, 0x2d, 0x5d, 0x13, 0xde, 0xd8, 0xfd, 0xf4, 0xf6, 0xe1, 0xf3,
-    0x53, 0x67, 0xba, 0x5d, 0xb6, 0xe5, 0x9a, 0xdd, 0x5e, 0x52, 0x7d, 0x9d, 0x17,
+    0x0f, 0x90, 0xc6, 0x01, 0x6a, 0x4a, 0x99, 0xa5, 0x75, 0x33, 0x95, 0x48, 0x9f, 0xe3, 0x15, 0x06, 0x1c, 0xdb, 0xed,
+    0x5b, 0xd2, 0x84, 0x86, 0x13, 0xb3, 0xb8, 0xd3, 0xad, 0x86, 0x85, 0x26, 0xcb,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3524,6 +3524,19 @@ pub mod paths {
     pub const WORK_OUTCOME_TAG: Path = Path::new("WorkOutcome (tag)");
     pub const WORK_ANSWER_OUTCOME: Path = Path::new("WorkAnswer.outcome");
     pub const WORK_ANSWER_TAIL: Path = Path::new("WorkAnswer (tail)");
+    pub const OFFER_LANDING_TASK: Path = Path::new("OfferLanding.task");
+    pub const OFFER_LANDING_TAIL: Path = Path::new("OfferLanding (tail)");
+    pub const OFFER_REQUESTER_PERSON: Path = Path::new("OfferRequester.person");
+    pub const OFFER_REQUESTER_TAIL: Path = Path::new("OfferRequester (tail)");
+    pub const SUPERSEDED_OFFER_NEWEST: Path = Path::new("SupersededOffer.newest");
+    pub const SUPERSEDED_OFFER_TAIL: Path = Path::new("SupersededOffer (tail)");
+    pub const COPY_BUSY_CHANGE: Path = Path::new("CopyBusy.change");
+    pub const COPY_BUSY_TAIL: Path = Path::new("CopyBusy (tail)");
+    pub const LAND_REFUSAL_TAG: Path = Path::new("LandRefusal (tag)");
+    pub const LAND_REFUSED_TASK: Path = Path::new("LandRefused.task");
+    pub const LAND_REFUSED_OFFER: Path = Path::new("LandRefused.offer");
+    pub const LAND_REFUSED_REASON: Path = Path::new("LandRefused.reason");
+    pub const LAND_REFUSED_TAIL: Path = Path::new("LandRefused (tail)");
     pub const APPLICATION_OUTCOME_TAG: Path = Path::new("ApplicationOutcome (tag)");
     pub const APPLICATION_TOKEN: Path = Path::new("Application.token");
     pub const APPLICATION_UNTIL: Path = Path::new("Application.until");
@@ -4525,6 +4538,7 @@ pub mod paths {
     pub const TOPIC_TAG: Path = Path::new("Topic (tag)");
     pub const CHANGE_SOURCE_BRANCH: Path = Path::new("ChangeSource.branch");
     pub const CHANGE_SOURCE_AT: Path = Path::new("ChangeSource.at");
+    pub const CHANGE_SOURCE_FINISH: Path = Path::new("ChangeSource.finish");
     pub const CHANGE_SOURCE_TAIL: Path = Path::new("ChangeSource (tail)");
     pub const WAY_DEPLOYMENT_NUMBER: Path = Path::new("WayDeployment.number");
     pub const WAY_DEPLOYMENT_TAIL: Path = Path::new("WayDeployment (tail)");
@@ -15497,6 +15511,7 @@ pub enum Delegate {
     Gate(DelegateGate),
     Merge(MergeDelegate),
     Close,
+    Finish,
 }
 
 // Record: Delegate.
@@ -15508,7 +15523,8 @@ impl Delegate {
         skein_codec::bounds::Node::Named("DelegateGate"),
         skein_codec::bounds::Node::Named("MergeDelegate"),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -15544,6 +15560,7 @@ impl Record for Delegate {
             Self::Gate(value) => { field::put(out, &[3], paths::DELEGATE_TAG)?; value.write(limits, out) },
             Self::Merge(value) => { field::put(out, &[4], paths::DELEGATE_TAG)?; value.write(limits, out) },
             Self::Close => field::put(out, &[5], paths::DELEGATE_TAG),
+            Self::Finish => field::put(out, &[6], paths::DELEGATE_TAG),
         }
     }
 
@@ -15556,7 +15573,8 @@ impl Record for Delegate {
             3 => Ok(Self::Gate(DelegateGate::read(limits, reader)?)),
             4 => Ok(Self::Merge(MergeDelegate::read(limits, reader)?)),
             5 => Ok(Self::Close),
-            6..=u8::MAX => Err(Problem { path: paths::DELEGATE_TAG, reason: skein_codec::Reason::Tag }),
+            6 => Ok(Self::Finish),
+            7..=u8::MAX => Err(Problem { path: paths::DELEGATE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -21685,6 +21703,345 @@ impl Record for WorkAnswer {
     }
 }
 
+// Type: OfferLanding.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OfferLanding {
+    pub task: u64,
+}
+
+// Record: OfferLanding.
+impl OfferLanding {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for OfferLanding {
+    type Limits = Limits;
+    const TAIL: Path = paths::OFFER_LANDING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferLanding")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferLanding")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::OFFER_LANDING_TASK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::OFFER_LANDING_TASK)?,
+        })
+    }
+}
+
+// Type: OfferRequester.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OfferRequester {
+    pub person: u64,
+}
+
+// Record: OfferRequester.
+impl OfferRequester {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for OfferRequester {
+    type Limits = Limits;
+    const TAIL: Path = paths::OFFER_REQUESTER_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferRequester")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferRequester")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.person, limits, out, paths::OFFER_REQUESTER_PERSON)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            person: field::read(field::U64, limits, reader, paths::OFFER_REQUESTER_PERSON)?,
+        })
+    }
+}
+
+// Type: SupersededOffer.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SupersededOffer {
+    pub newest: u32,
+}
+
+// Record: SupersededOffer.
+impl SupersededOffer {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for SupersededOffer {
+    type Limits = Limits;
+    const TAIL: Path = paths::SUPERSEDED_OFFER_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SupersededOffer")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SupersededOffer")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.newest, limits, out, paths::SUPERSEDED_OFFER_NEWEST)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            newest: field::read(field::U32, limits, reader, paths::SUPERSEDED_OFFER_NEWEST)?,
+        })
+    }
+}
+
+// Type: CopyBusy.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyBusy {
+    pub change: u64,
+}
+
+// Record: CopyBusy.
+impl CopyBusy {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for CopyBusy {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_BUSY_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyBusy")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyBusy")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.change, limits, out, paths::COPY_BUSY_CHANGE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            change: field::read(field::U64, limits, reader, paths::COPY_BUSY_CHANGE)?,
+        })
+    }
+}
+
+// Type: LandRefusal.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum LandRefusal {
+    NoCopy,
+    Ended,
+    NotRequester(OfferRequester),
+    NoOffer,
+    Superseded(SupersededOffer),
+    Retired,
+    Landed,
+    Busy(CopyBusy),
+}
+
+// Record: LandRefusal.
+impl LandRefusal {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("OfferRequester"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("SupersededOffer"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("CopyBusy"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for LandRefusal {
+    type Limits = Limits;
+    const TAIL: Path = paths::LAND_REFUSAL_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandRefusal")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandRefusal")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::NoCopy => field::put(out, &[0], paths::LAND_REFUSAL_TAG),
+            Self::Ended => field::put(out, &[1], paths::LAND_REFUSAL_TAG),
+            Self::NotRequester(value) => { field::put(out, &[2], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::NoOffer => field::put(out, &[3], paths::LAND_REFUSAL_TAG),
+            Self::Superseded(value) => { field::put(out, &[4], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::Retired => field::put(out, &[5], paths::LAND_REFUSAL_TAG),
+            Self::Landed => field::put(out, &[6], paths::LAND_REFUSAL_TAG),
+            Self::Busy(value) => { field::put(out, &[7], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::NoCopy),
+            1 => Ok(Self::Ended),
+            2 => Ok(Self::NotRequester(OfferRequester::read(limits, reader)?)),
+            3 => Ok(Self::NoOffer),
+            4 => Ok(Self::Superseded(SupersededOffer::read(limits, reader)?)),
+            5 => Ok(Self::Retired),
+            6 => Ok(Self::Landed),
+            7 => Ok(Self::Busy(CopyBusy::read(limits, reader)?)),
+            8..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: LandRefused.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LandRefused {
+    pub task: u64,
+    pub offer: u32,
+    pub reason: LandRefusal,
+}
+
+// Record: LandRefused.
+impl LandRefused {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Named("LandRefusal"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 21;
+}
+
+impl Record for LandRefused {
+    type Limits = Limits;
+    const TAIL: Path = paths::LAND_REFUSED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandRefused")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandRefused")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::LAND_REFUSED_TASK)?;
+        field::write(field::U32, &self.offer, limits, out, paths::LAND_REFUSED_OFFER)?;
+        field::write(field::Nested, &self.reason, limits, out, paths::LAND_REFUSED_REASON)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::LAND_REFUSED_TASK)?,
+            offer: field::read(field::U32, limits, reader, paths::LAND_REFUSED_OFFER)?,
+            reason: field::read(field::Nested, limits, reader, paths::LAND_REFUSED_REASON)?,
+        })
+    }
+}
+
 // Type: ApplicationOutcome.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ApplicationOutcome {
@@ -21697,6 +22054,8 @@ pub enum ApplicationOutcome {
     Opened(Opened),
     OpenRefused(OpenRefused),
     Work(WorkAnswer),
+    OfferLanding(OfferLanding),
+    LandRefused(LandRefused),
 }
 
 // Record: ApplicationOutcome.
@@ -21711,7 +22070,9 @@ impl ApplicationOutcome {
         skein_codec::bounds::Node::Named("Opened"),
         skein_codec::bounds::Node::Named("OpenRefused"),
         skein_codec::bounds::Node::Named("WorkAnswer"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
+        skein_codec::bounds::Node::Named("OfferLanding"),
+        skein_codec::bounds::Node::Named("LandRefused"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -21750,6 +22111,8 @@ impl Record for ApplicationOutcome {
             Self::Opened(value) => { field::put(out, &[6], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
             Self::OpenRefused(value) => { field::put(out, &[7], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
             Self::Work(value) => { field::put(out, &[8], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
+            Self::OfferLanding(value) => { field::put(out, &[9], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
+            Self::LandRefused(value) => { field::put(out, &[10], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -21765,7 +22128,9 @@ impl Record for ApplicationOutcome {
             6 => Ok(Self::Opened(Opened::read(limits, reader)?)),
             7 => Ok(Self::OpenRefused(OpenRefused::read(limits, reader)?)),
             8 => Ok(Self::Work(WorkAnswer::read(limits, reader)?)),
-            9..=u8::MAX => Err(Problem { path: paths::APPLICATION_OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
+            9 => Ok(Self::OfferLanding(OfferLanding::read(limits, reader)?)),
+            10 => Ok(Self::LandRefused(LandRefused::read(limits, reader)?)),
+            11..=u8::MAX => Err(Problem { path: paths::APPLICATION_OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -39099,6 +39464,7 @@ impl Record for Topic {
 pub struct ChangeSource {
     pub branch: Box<[u8]>,
     pub at: Option<[u8; 32]>,
+    pub finish: Option<[u8; 32]>,
 }
 
 // Record: ChangeSource.
@@ -39107,11 +39473,13 @@ impl ChangeSource {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_source_branch) },
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 37;
+    pub const ENCODED_AT_ZERO: u64 = 70;
 }
 
 impl Record for ChangeSource {
@@ -39138,6 +39506,7 @@ impl Record for ChangeSource {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Bytes { limit: limits.change_source_branch.min(CEILINGS.change_source_branch) }, &self.branch, limits, out, paths::CHANGE_SOURCE_BRANCH)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.at, limits, out, paths::CHANGE_SOURCE_AT)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.finish, limits, out, paths::CHANGE_SOURCE_FINISH)?;
         Ok(())
     }
 
@@ -39145,6 +39514,7 @@ impl Record for ChangeSource {
         Ok(Self {
             branch: field::read(field::Bytes { limit: limits.change_source_branch.min(CEILINGS.change_source_branch) }, limits, reader, paths::CHANGE_SOURCE_BRANCH)?,
             at: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::CHANGE_SOURCE_AT)?,
+            finish: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::CHANGE_SOURCE_FINISH)?,
         })
     }
 }
@@ -39681,7 +40051,7 @@ impl ChangeCold {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 259;
+    pub const ENCODED_AT_ZERO: u64 = 292;
 }
 
 impl Record for ChangeCold {
@@ -46436,6 +46806,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Commit", nodes: Commit::SHAPE },
     skein_codec::bounds::Declaration { name: "CompareAnswer", nodes: CompareAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "Condition", nodes: Condition::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyBusy", nodes: CopyBusy::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyChange", nodes: CopyChange::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyDiagnostic", nodes: CopyDiagnostic::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyDue", nodes: CopyDue::SHAPE },
@@ -46644,6 +47015,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "KeepAsking", nodes: KeepAsking::SHAPE },
     skein_codec::bounds::Declaration { name: "Kind", nodes: Kind::SHAPE },
     skein_codec::bounds::Declaration { name: "Kinds", nodes: Kinds::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandRefusal", nodes: LandRefusal::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandRefused", nodes: LandRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "Landed", nodes: Landed::SHAPE },
     skein_codec::bounds::Declaration { name: "LandedBelow", nodes: LandedBelow::SHAPE },
     skein_codec::bounds::Declaration { name: "LandedChange", nodes: LandedChange::SHAPE },
@@ -46758,6 +47131,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Number", nodes: Number::SHAPE },
     skein_codec::bounds::Declaration { name: "NumberTopic", nodes: NumberTopic::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferFacts", nodes: OfferFacts::SHAPE },
+    skein_codec::bounds::Declaration { name: "OfferLanding", nodes: OfferLanding::SHAPE },
+    skein_codec::bounds::Declaration { name: "OfferRequester", nodes: OfferRequester::SHAPE },
     skein_codec::bounds::Declaration { name: "Open", nodes: Open::SHAPE },
     skein_codec::bounds::Declaration { name: "OpenPull", nodes: OpenPull::SHAPE },
     skein_codec::bounds::Declaration { name: "OpenRefusal", nodes: OpenRefusal::SHAPE },
@@ -46906,6 +47281,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Step", nodes: Step::SHAPE },
     skein_codec::bounds::Declaration { name: "Subscriber", nodes: Subscriber::SHAPE },
     skein_codec::bounds::Declaration { name: "Summary", nodes: Summary::SHAPE },
+    skein_codec::bounds::Declaration { name: "SupersededOffer", nodes: SupersededOffer::SHAPE },
     skein_codec::bounds::Declaration { name: "TaskRelease", nodes: TaskRelease::SHAPE },
     skein_codec::bounds::Declaration { name: "TaskRevision", nodes: TaskRevision::SHAPE },
     skein_codec::bounds::Declaration { name: "TemplateGoal", nodes: TemplateGoal::SHAPE },

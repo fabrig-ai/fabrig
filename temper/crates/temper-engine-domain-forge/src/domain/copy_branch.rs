@@ -235,6 +235,60 @@ fn save(row: &CopyRecord, out: &mut Queue<Request>) {
     emit(out, Request::Save { release: None, read_afresh: None, record: Stored::Copy(row.clone()) });
 }
 
+pub(super) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
+    let Some(row) = d.copies.get_mut(&offer.holder) else { return };
+    row.change = Some(crate::CopyChange {
+        task,
+        offer: offer.offer.number,
+        landed: false,
+        onto: None,
+        commit: Some(offer.offer.commit),
+    });
+    if let Some(current) = row.offer.as_mut()
+        && current.number == offer.offer.number
+    {
+        current.state = CopyOfferState::Landed;
+    }
+    save(row, out);
+}
+
+pub(super) fn finish_change(
+    d: &mut Domain,
+    holder: Option<u64>,
+    task: u64,
+    merge: Option<Commit>,
+    out: &mut Queue<Request>,
+) {
+    let Some(holder) = holder else { return };
+    let Some(row) = d.copies.get_mut(&holder) else { return };
+    let Some(mut change) = row.change else { return };
+    if change.task != task || change.landed {
+        return;
+    }
+    if let Some(onto) = merge {
+        if let Some(offer) = row.offer.as_mut()
+            && offer.state == CopyOfferState::Standing
+        {
+            offer.state = CopyOfferState::Retired;
+        }
+        change.landed = true;
+        change.onto = Some(onto);
+        row.change = Some(change);
+        if let Some(from) = change.commit {
+            row.due = Some(CopyDue::Replay { from, onto });
+        }
+    } else {
+        if let Some(offer) = row.offer.as_mut()
+            && offer.number == change.offer
+            && offer.state == CopyOfferState::Landed
+        {
+            offer.state = CopyOfferState::Standing;
+        }
+        row.change = None;
+    }
+    save(row, out);
+}
+
 pub(super) fn assigned(d: &mut Domain, task: u64, turn: CopyTurn, out: &mut Queue<Request>) {
     let Some(row) = d.copies.get_mut(&task) else { return };
     if let Some(kept) = row.turn
@@ -451,5 +505,68 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(Commit, CopyWrit
     }
     if changed {
         save(row, out);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{FinishHook, HandedOffer};
+
+    const HOLDER: u64 = 11;
+    const CHANGE: u64 = 12;
+    const HEAD: Commit = [2; 32];
+    const BASE: Commit = [1; 32];
+    const ONTO: Commit = [3; 32];
+
+    fn linked() -> (Domain, Queue<Request>) {
+        let (mut d, _) = crate::tests::fixtures::opening();
+        let mut out = Queue::uncapped();
+        let mut row = CopyRecord::new(HOLDER, 1, BASE);
+        let offer = CopyOffer {
+            number: 1,
+            commit: HEAD,
+            base: BASE,
+            finish: FinishHook::Other,
+            title: b"Offer".as_slice().into(),
+            body: Box::new([]),
+            repairs: None,
+            state: CopyOfferState::Standing,
+        };
+        row.next_offer = 2;
+        row.offer = Some(offer.clone());
+        d.copies.insert(HOLDER, row).unwrap();
+        link(&mut d, &HandedOffer { holder: HOLDER, repository: 1, offer }, CHANGE, &mut out);
+        (d, out)
+    }
+
+    #[test]
+    fn landing_retires_a_later_offer_and_replays_from_the_accepted_commit() {
+        let (mut d, mut out) = linked();
+        let copy = d.copies.get_mut(&HOLDER).unwrap();
+        let offer = copy.offer.as_mut().unwrap();
+        offer.state = CopyOfferState::Standing;
+        offer.number = 2;
+        offer.commit = [4; 32];
+        copy.next_offer = 3;
+        finish_change(&mut d, Some(HOLDER), CHANGE, Some(ONTO), &mut out);
+        let copy = d.copy(HOLDER).unwrap();
+        assert_eq!(copy.offer.as_ref().unwrap().state, CopyOfferState::Retired);
+        assert_eq!(
+            copy.change,
+            Some(crate::CopyChange { task: CHANGE, offer: 1, commit: Some(HEAD), landed: true, onto: Some(ONTO) })
+        );
+        assert_eq!(copy.due, Some(CopyDue::Replay { from: HEAD, onto: ONTO }));
+        assert_eq!(copy.base, BASE, "only the settled replay moves the base");
+    }
+
+    #[test]
+    fn ending_without_landing_unlinks_and_makes_the_offer_standing_again() {
+        let (mut d, mut out) = linked();
+        assert_eq!(d.copy(HOLDER).unwrap().offer.as_ref().unwrap().state, CopyOfferState::Landed);
+        finish_change(&mut d, Some(HOLDER), CHANGE, None, &mut out);
+        let copy = d.copy(HOLDER).unwrap();
+        assert_eq!(copy.offer.as_ref().unwrap().state, CopyOfferState::Standing);
+        assert!(copy.change.is_none() && copy.due.is_none());
     }
 }

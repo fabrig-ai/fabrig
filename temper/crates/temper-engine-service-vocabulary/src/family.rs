@@ -140,6 +140,17 @@ pub fn to_root(
                         request: root::Application::OpenChange(maps::open_change_to_domain(value)),
                     }));
                 }
+                w::Request::LandOffer(value) => {
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::LandOffer(maps::land_offer_to_domain(value)),
+                    }));
+                }
                 w::Request::SetDraft(value) => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
                         scope,
@@ -261,6 +272,7 @@ pub fn to_root(
                         | w::Request::Reachable(_)
                         | w::Request::FollowAct(_)
                         | w::Request::OpenChange(_)
+                        | w::Request::LandOffer(_)
                         | w::Request::StartWork(_)
                         | w::Request::MoveWork(_)
                         | w::Request::TierAct(_)
@@ -982,6 +994,12 @@ pub fn answer(
             | root::ApplicationAnswer::Looked(forge::LookedAnswer::TooLarge)
             | root::ApplicationAnswer::SetAway(forge::SetAwayAnswer::TooLarge),
         ) => w::Outcome::ForgeRefused(w::ForgeRefused { reason: w::ForgeReason::TooLarge }),
+        Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::OfferLanding { task })) => {
+            w::Outcome::OfferLanding(w::OfferLanding { task })
+        }
+        Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::LandRefused { task, offer, reason })) => {
+            w::Outcome::LandRefused(w::LandRefused { task, offer, reason: maps::land_refusal_to_record(&reason) })
+        }
         Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::Opened { task })) => {
             w::Outcome::Opened(w::Opened { task })
         }

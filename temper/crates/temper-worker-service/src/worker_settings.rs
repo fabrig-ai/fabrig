@@ -333,10 +333,10 @@ pub fn close_bound() -> jig_domain_link::JobBound {
         deadline: limits::hook_job_deadline_limit(),
     }
 }
-/// Maximum encoded kind-5 spec, including the repository-relative hook path.
-pub const FINISH_SPEC_BYTES: u32 = 4_096;
 /// Maximum encoded finish answer; changed names are a prefix of whole paths.
-pub const FINISH_RESULT_BYTES: u32 = 8_192;
+pub use temper_protocol_worker_wire::FINISH_RESULT_BYTES;
+/// Maximum encoded kind-5 spec, including the repository-relative hook path.
+pub use temper_protocol_worker_wire::FINISH_SPEC_BYTES;
 
 /// The finish entry (domain/worker/jobs.md, 1).
 #[must_use]

@@ -1156,6 +1156,7 @@ fn producing(
                 Some(
                     Delegate::Produce
                     | Delegate::Close
+                    | Delegate::Finish
                     | Delegate::Repair(_)
                     | Delegate::Resolve { .. }
                     | Delegate::Gate { .. },
@@ -2220,9 +2221,10 @@ fn waiting_producer(
             Some(Delegate::Resolve { .. } | Delegate::Merge { .. }) => {
                 resolving_due(change, facts.base_tip, facts, standing, now, limits)
             }
-            Some(Delegate::Produce | Delegate::Close | Delegate::Repair(_) | Delegate::Gate { .. }) | None => {
-                conflict_due(change, base, head, facts, standing, now, limits)
-            }
+            Some(
+                Delegate::Produce | Delegate::Close | Delegate::Finish | Delegate::Repair(_) | Delegate::Gate { .. },
+            )
+            | None => conflict_due(change, base, head, facts, standing, now, limits),
         },
     }
 }
@@ -2245,6 +2247,7 @@ fn resolving(
             Some(
                 Delegate::Produce
                 | Delegate::Close
+                | Delegate::Finish
                 | Delegate::Repair(_)
                 | Delegate::Resolve { .. }
                 | Delegate::Gate { .. }
@@ -2269,7 +2272,9 @@ fn delegated(
         change.state = match delegate {
             Delegate::Repair(why) => State::Repairing { requested: true, why },
             Delegate::Resolve { base } | Delegate::Merge { base, .. } => State::Resolving { requested: true, base },
-            Delegate::Produce | Delegate::Close | Delegate::Gate { .. } => unreachable!("delegated phase has one kind"),
+            Delegate::Produce | Delegate::Close | Delegate::Finish | Delegate::Gate { .. } => {
+                unreachable!("delegated phase has one kind")
+            }
         };
         return Stepped { took: None, change, decision: Decision::Delegate(delegate) };
     }
@@ -2481,6 +2486,7 @@ fn missing(standing: &Heard, delegate: Delegate) -> Option<AuthorityHold> {
         Delegate::Gate { .. }
         | Delegate::Produce
         | Delegate::Close
+        | Delegate::Finish
         | Delegate::Repair(_)
         | Delegate::Resolve { .. }
         | Delegate::Merge { .. } => {}
@@ -2494,6 +2500,7 @@ fn missing(standing: &Heard, delegate: Delegate) -> Option<AuthorityHold> {
         Delegate::Gate { .. } => spend.review,
         Delegate::Produce
         | Delegate::Close
+        | Delegate::Finish
         | Delegate::Repair(_)
         | Delegate::Resolve { .. }
         | Delegate::Merge { .. } => spend.coding,
