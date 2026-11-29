@@ -604,7 +604,7 @@ record WayProject { name: bytes 64 }
 record WayComposed { way: bytes 64 recipe: bytes 64 }
 enum WayCharter { deployment: WayDeployment, project: WayProject, composed: WayComposed }
 record WayRequirements { ci: bool up_to_date: bool approvals: list 4 RuleApproval }
-record WayGate { name: bytes 64 defaults: bool charter: WayCharter path_only: bool }
+record WayGate { llm: option LlmChoice = none name: bytes 64 defaults: bool charter: WayCharter path_only: bool }
 record WayPathRule { patterns: list 36 bytes 80 landing: WayRequirements gates: list 17 bytes 64 }
 record ChangeWay { producer: option WayCharter landing: WayRequirements gates: list 17 WayGate rules: list 8 WayPathRule }
 record ChangeCold { way_policy: option ChangeWay = none person: option u64 = none goal_title: option bytes 256 = none draft: option bytes 256 = none milestone: option u64 = none source: option ChangeSource = none goal: option u64 task: u64 repository: Repository branch: bytes 4096 base: bytes 4096 title: bytes 1048576 body: bytes 1048576 base_repair: bool producing_charter: u32 review_charter: u32 producing_llm: option LlmChoice review_llm: option LlmChoice report: bytes 1048576 repairs: option fixed 32 follows: option ChangeFollows catch_up: option fixed 32 close: option bytes 16384 }

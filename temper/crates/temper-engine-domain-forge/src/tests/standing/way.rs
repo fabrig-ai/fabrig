@@ -117,6 +117,7 @@ fn way_defaults_add_ci_and_select_path_only_gates_at_the_compared_head() {
             defaults: true,
             path_only,
             charter: WayCharter::Project(b"lens".as_slice().into()),
+            llm: None,
         }]);
         way.rules = Box::new([WayPathRule {
             patterns: Box::new([b"docs/**".as_slice().into()]),
@@ -174,6 +175,7 @@ fn either_review_can_refuse_when_the_floor_and_way_have_different_judges() {
         defaults: false,
         path_only: false,
         charter: WayCharter::Project(b"lens".as_slice().into()),
+        llm: None,
     }]);
     d.changes.get_mut(&CHANGE).unwrap().way_policy = Some(Box::new(way));
     let row = d.change(CHANGE).unwrap();
@@ -201,6 +203,7 @@ fn the_ways_deployment_reviewer_shares_the_floor_review_but_not_a_check() {
         defaults: false,
         path_only: false,
         charter: WayCharter::Deployment(row.review_charter),
+        llm: None,
     }]);
     row.way_policy = Some(Box::new(way));
     let row = d.change(CHANGE).unwrap();

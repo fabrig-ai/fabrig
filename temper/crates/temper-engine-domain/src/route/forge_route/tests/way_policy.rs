@@ -1,10 +1,10 @@
-use super::{change_start_fixture, restore_forge};
+use super::{change_start_fixture, change_start_in, choice, restore_forge};
 use crate::route::forge_route::{change_delegate, start_change};
-use jig_domain_tasks::{CharterRef, CharterScope, Parameter, Party};
+use jig_domain_tasks::{CharterRef, CharterScope, Executor, Models, Parameter, Party};
 use skein_lib::List;
 use temper_engine_domain_forge::WAY_CHANGE;
 use temper_engine_domain_forge::change_way::{WayCharter, way_gate_number};
-use temper_engine_domain_forge_change::{Delegate, Route};
+use temper_engine_domain_forge_change::{Delegate, Freshness, Gate, GateKind, Repair, Route};
 
 const CHANGE_TEXT: &[u8] = br#"
 into = "base"
@@ -119,6 +119,118 @@ fn a_way_change_keeps_the_producerless_llm_parameter() {
     assert_eq!(row.review_llm.as_ref().unwrap().main.model, 2);
     assert_eq!(row.way_policy.as_ref().unwrap().producer, Some(WayCharter::Project(b"implementer".as_slice().into())));
     assert_eq!(row.questions.route, Route::Up);
+}
+
+const MODEL_TEXT: &str = r#"
+into = "base"
+questions = "none"
+rules = []
+[producer]
+charter = "builder"
+scope = "deployment"
+model = "PRODUCER"
+effort = "high"
+[landing]
+ci = false
+up_to_date = false
+approvals = []
+[[gates]]
+from = "way"
+name = "lens"
+charter = "builder"
+scope = "deployment"
+model = "scripted"
+effort = "low"
+[[gates]]
+from = "way"
+name = "shared-review"
+charter = "reviewer"
+scope = "deployment"
+model = "scripted"
+effort = "high"
+"#;
+
+fn model_fixture() -> (super::super::Domain, skein_lib::Env<super::super::Limits>, Box<jig_domain_tasks::RunContext>) {
+    let mut config = crate::tests::resume_fixture::config(7);
+    let builder = &mut config.core.defaults.charters[0];
+    builder.name = Some(b"builder".as_slice().into());
+    builder.policy.model.efforts = Box::new([b"low".as_slice().into(), b"high".as_slice().into()]);
+    config.core.settings.models = Box::new([builder.policy.model.clone()]);
+    let mut reviewer = builder.clone();
+    reviewer.name = Some(b"reviewer".as_slice().into());
+    reviewer.number = 4;
+    config.core.defaults.charters = Box::new([builder.clone(), reviewer]);
+    let mut limits = crate::tests::resume_fixture::limits();
+    limits.tasks.charters = 4;
+    let (mut domain, mut env) = crate::tests::resume_fixture::root_with_config_and_limits(config, &limits);
+    env.limits.tasks.parameters = 5;
+    env.limits.tasks.spec_bytes = 4096;
+    let task = crate::tests::make_task(
+        &mut domain,
+        &env,
+        None,
+        Executor::Procedure { connector: 0, code: super::super::CHANGE_CODE },
+        Party::Deployment { project: 1 },
+    );
+    change_start_in(domain, env, task)
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "ordinary test maps expected effort indexes to choices")]
+fn a_way_change_keeps_recipe_models_unless_the_role_is_named() {
+    const HEAD: [u8; 32] = [1; 32];
+    const FLOOR: u64 = 1;
+    const CHECK: u64 = 2;
+    for (model, authority, roles, producer, gate, review) in [
+        ("scripted", Models::ALL, b";;".as_slice(), Some(1), Some(0), None),
+        ("scripted", Models::ALL, b";0.0;0.1".as_slice(), Some(0), Some(0), Some(1)),
+        ("not-offered", Models::ALL, b";;".as_slice(), None, Some(0), None),
+        ("scripted", Models::NONE, b";;".as_slice(), None, None, None),
+    ] {
+        let (mut domain, env, mut context) = model_fixture();
+        context.authority.models = authority;
+        let text = MODEL_TEXT.replace("PRODUCER", model);
+        context.spec.parameters = parameters(
+            &context.spec.parameters,
+            Box::new([parameter(text.as_bytes()), Parameter::Bytes { name: 11, value: roles.into() }]),
+        );
+        assert!(start_change(&mut domain, &env, &context));
+        let choice = |effort: u8| choice(0, Some(effort));
+        let row = domain.forge.change(context.task).unwrap();
+        let policy = row.way_policy.as_ref().unwrap();
+        let producer = producer.map(choice);
+        let review = review.map(choice);
+        let gate = gate.map(choice);
+        assert_eq!(row.producing_llm, producer);
+        assert_eq!(row.review_llm, review);
+        assert_eq!(policy.gates[0].llm, gate);
+        assert_eq!(policy.gates[1].llm, if gate.is_some() { Some(choice(1)) } else { None });
+        assert_eq!(policy.shared_gate(row.review_charter), Some(1));
+
+        let mut opened = row.clone();
+        opened.pull = Some(7);
+        opened.change.last_head = Some(HEAD);
+        // A shared review uses the floor's gate number, not the way's.
+        let floor =
+            Gate { number: FLOOR, kind: GateKind::Agent, blocking: true, freshness: Freshness::Exact, eager: false };
+        opened.change.gates = Box::new([
+            floor,
+            Gate { number: CHECK, kind: GateKind::Check, ..floor },
+            temper_engine_domain_forge::change_way::way_gate(way_gate_number(0)),
+        ]);
+        restore_forge(&mut domain, &env, temper_engine_domain_forge::Stored::Change(Box::new(opened)));
+        for (kind, expected) in [
+            (Delegate::Produce, producer.clone()),
+            (Delegate::Repair(Repair::Ci), producer.clone()),
+            (Delegate::Resolve { base: HEAD }, producer.clone()),
+            (Delegate::Gate { number: CHECK, head: HEAD }, producer),
+            (Delegate::Gate { number: FLOOR, head: HEAD }, review.clone()),
+            (Delegate::Gate { number: way_gate_number(0), head: HEAD }, review.or(gate)),
+        ] {
+            let child = change_delegate(&domain, &env, context.task, kind, None).unwrap();
+            assert_eq!(child.llm, expected, "{model} {kind:?}");
+        }
+    }
 }
 
 #[test]

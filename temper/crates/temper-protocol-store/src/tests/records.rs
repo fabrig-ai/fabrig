@@ -4312,6 +4312,16 @@ fn change_parts_round_trip_agree_with_keys_and_join_the_generated_rows() {
                     name: b"review".as_slice().into(),
                     defaults: true,
                     path_only: true,
+                    llm: Some(jig_domain_tasks::LlmChoice {
+                        main: jig_domain_tasks::ModelEffort {
+                            model: 2,
+                            effort: Some(1),
+                            speed: Some(skein_lib::Name::from_checked(b"fast").unwrap()),
+                        },
+                        subagents: Box::new([jig_domain_tasks::ModelEffort { model: 0, effort: None, speed: None }]),
+                        account: None,
+                        later: None,
+                    }),
                     charter: WayCharter::Composed {
                         way: b"test".as_slice().into(),
                         recipe: b"review".as_slice().into(),

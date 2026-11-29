@@ -1,6 +1,6 @@
 //! The rule a change keeps from its work (temper/docs/design/domain/ways/README.md, 7).
 use alloc::boxed::Box;
-use jig_domain_tasks::{CharterRef, CharterScope, Executor};
+use jig_domain_tasks::{CharterRef, CharterScope, Executor, LlmChoice};
 use temper_engine_domain_forge_change as change;
 
 use crate::{Touched, settings::RuleApproval};
@@ -37,6 +37,7 @@ pub struct WayGate {
     pub defaults: bool,
     pub charter: WayCharter,
     pub path_only: bool,
+    pub llm: Option<LlmChoice>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -139,7 +140,10 @@ pub(crate) fn owned_bytes(way: Option<&ChangeWay>) -> Option<u64> {
         size = size.checked_add(charter_bytes(producer)?)?;
     }
     for gate in &way.gates {
-        size = size.checked_add(skein_lib::len_u64(gate.name.len()))?.checked_add(charter_bytes(&gate.charter)?)?;
+        size = size
+            .checked_add(skein_lib::len_u64(gate.name.len()))?
+            .checked_add(charter_bytes(&gate.charter)?)?
+            .checked_add(crate::llm_bytes(gate.llm.as_ref())?)?;
     }
     for rule in &way.rules {
         size = size.checked_add(u64::try_from(size_of_val(rule.landing.approvals.as_ref())).ok()?)?;

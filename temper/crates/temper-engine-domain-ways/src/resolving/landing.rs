@@ -3,7 +3,7 @@ use super::{Resolving, Unresolved, template};
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
 use temper_protocol_temper_dir::{
-    Defaults, GateFrom, Into, Landing, Recipe, ResolvedLanding, WayChange, WayGate, WayRule,
+    Defaults, Executor, GateFrom, Into, Landing, Recipe, ResolvedLanding, WayChange, WayGate, WayLlm, WayRule,
 };
 
 pub(super) fn resolve(
@@ -27,12 +27,12 @@ pub(super) fn resolve(
         None => None,
     };
     let questions = row.questions.or(project_questions).unwrap_or(input.questions);
-    let producer = match &row.producer {
+    let (producer, producer_llm) = match &row.producer {
         Some(name) => {
             let producer = named(&input.way.tasks, name)?;
-            Some(template::gate_charter(input, producer, input.stock)?)
+            (Some(template::gate_charter(input, producer, input.stock)?), models(producer))
         }
-        None => None,
+        None => (None, None),
     };
     let mut gates = List::with_capacity(17);
     if let Some(names) = &row.gates {
@@ -40,7 +40,13 @@ pub(super) fn resolve(
             let recipe = named(&input.way.tasks, name)?;
             let charter = template::gate_charter(input, recipe, input.stock)?;
             gates
-                .push(WayGate { from: GateFrom::Way, name: name.clone(), charter, path_only: false, llm: None })
+                .push(WayGate {
+                    from: GateFrom::Way,
+                    name: name.clone(),
+                    charter,
+                    path_only: false,
+                    llm: models(recipe),
+                })
                 .expect("the reader bounds way gates");
         }
     } else {
@@ -80,7 +86,7 @@ pub(super) fn resolve(
     Ok(WayChange {
         into,
         producer,
-        producer_llm: None,
+        producer_llm,
         questions,
         landing,
         gates: gates.into_boxed(),
@@ -122,14 +128,22 @@ fn add_default(
         Some(ways) => find(&ways.tasks, name),
         None => None,
     };
-    let charter = match project {
-        Some(recipe) => template::gate_charter(input, recipe, false)?,
-        None => template::gate_charter(input, named(stock_tasks, name)?, true)?,
+    let (recipe, stock) = match project {
+        Some(recipe) => (recipe, false),
+        None => (named(stock_tasks, name)?, true),
     };
+    let charter = template::gate_charter(input, recipe, stock)?;
     gates
-        .push(WayGate { from: GateFrom::Defaults, name: bytes::copy_of(name), charter, path_only, llm: None })
+        .push(WayGate { from: GateFrom::Defaults, name: bytes::copy_of(name), charter, path_only, llm: models(recipe) })
         .expect("eight way, eight defaults, and one stock gate");
     Ok(())
+}
+
+fn models(recipe: &Recipe) -> Option<WayLlm> {
+    match &recipe.executor {
+        Executor::Agent { llm, .. } => llm.clone(),
+        Executor::Gathering | Executor::Person | Executor::Change => None,
+    }
 }
 
 fn named<'a>(tasks: &'a [Recipe], name: &[u8]) -> Result<&'a Recipe, Unresolved> {

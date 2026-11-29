@@ -9744,23 +9744,37 @@ pub fn way_requirements_to_domain(record: crate::v25::WayRequirements) -> temper
 
 #[must_use]
 pub fn way_gate_to_record(value: &temper_engine_domain_forge_vocabulary::change_way::WayGate) -> crate::v25::WayGate {
-    let temper_engine_domain_forge_vocabulary::change_way::WayGate { name: field_000000, defaults: field_000001, charter: field_000002, path_only: field_000003 } = value;
+    let temper_engine_domain_forge_vocabulary::change_way::WayGate { llm: field_000000, name: field_000001, defaults: field_000002, charter: field_000003, path_only: field_000004 } = value;
     crate::v25::WayGate {
-        name: field_000000.clone(),
-        defaults: *field_000001,
-        charter: way_charter_to_record(field_000002),
-        path_only: *field_000003
+        llm: match field_000000 {
+            Some(item) => {
+                let converted = crate::records::by_hand::llm_choice_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        name: field_000001.clone(),
+        defaults: *field_000002,
+        charter: way_charter_to_record(field_000003),
+        path_only: *field_000004
     }
 }
 
 #[must_use]
 pub fn way_gate_to_domain(record: crate::v25::WayGate) -> temper_engine_domain_forge_vocabulary::change_way::WayGate {
-    let crate::v25::WayGate { name: field_000000, defaults: field_000001, charter: field_000002, path_only: field_000003 } = record;
+    let crate::v25::WayGate { llm: field_000000, name: field_000001, defaults: field_000002, charter: field_000003, path_only: field_000004 } = record;
     temper_engine_domain_forge_vocabulary::change_way::WayGate {
-        name: field_000000,
-        defaults: field_000001,
-        charter: way_charter_to_domain(field_000002),
-        path_only: field_000003
+        llm: match field_000000 {
+            Some(item) => {
+                let converted = crate::records::by_hand::llm_choice_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        name: field_000001,
+        defaults: field_000002,
+        charter: way_charter_to_domain(field_000003),
+        path_only: field_000004
     }
 }
 

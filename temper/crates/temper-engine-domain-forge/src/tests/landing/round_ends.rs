@@ -1314,6 +1314,7 @@ fn a_way_gates_its_prefix_and_signs_off_on_paths_in_the_stacked_candidate() {
         defaults: true,
         path_only: true,
         charter: WayCharter::Project(b"lens".as_slice().into()),
+        llm: None,
     }]);
     rule.rules = Box::new([WayPathRule {
         patterns: Box::new([b"docs/**".as_slice().into()]),

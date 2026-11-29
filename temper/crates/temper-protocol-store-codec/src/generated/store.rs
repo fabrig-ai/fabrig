@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x9d, 0x76, 0x6e, 0xec, 0x52, 0xba, 0xfe, 0xcf, 0x09, 0x73, 0x4e, 0x77, 0xf2, 0x07, 0x12, 0x4a, 0x7e, 0x8a, 0x40,
-    0xa6, 0x53, 0x5e, 0xc1, 0xcd, 0x42, 0x62, 0x66, 0x2a, 0x54, 0xd5, 0xaf, 0x9e,
+    0xb8, 0xf9, 0x6e, 0x9b, 0xf9, 0x6a, 0x67, 0xd0, 0xcf, 0xe7, 0xf9, 0x59, 0x4a, 0xeb, 0x92, 0x1e, 0x48, 0x38, 0xf5,
+    0xe7, 0x0f, 0x65, 0xe3, 0x80, 0x70, 0x7d, 0x8d, 0x49, 0x07, 0xc7, 0x6b, 0x69,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4410,6 +4410,7 @@ pub mod paths {
     pub const WAY_REQUIREMENTS_UP_TO_DATE: Path = Path::new("WayRequirements.up_to_date");
     pub const WAY_REQUIREMENTS_APPROVALS: Path = Path::new("WayRequirements.approvals");
     pub const WAY_REQUIREMENTS_TAIL: Path = Path::new("WayRequirements (tail)");
+    pub const WAY_GATE_LLM: Path = Path::new("WayGate.llm");
     pub const WAY_GATE_NAME: Path = Path::new("WayGate.name");
     pub const WAY_GATE_DEFAULTS: Path = Path::new("WayGate.defaults");
     pub const WAY_GATE_CHARTER: Path = Path::new("WayGate.charter");
@@ -38178,6 +38179,7 @@ impl Record for WayRequirements {
 // Type: WayGate.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WayGate {
+    pub llm: Option<LlmChoice>,
     pub name: Box<[u8]>,
     pub defaults: bool,
     pub charter: WayCharter,
@@ -38187,15 +38189,17 @@ pub struct WayGate {
 // Record: WayGate.
 impl WayGate {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("LlmChoice"),
+        skein_codec::bounds::Node::Option { item: 0 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_gate_name) },
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("WayCharter"),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 15;
+    pub const ENCODED_AT_ZERO: u64 = 33;
 }
 
 impl Record for WayGate {
@@ -38220,6 +38224,7 @@ impl Record for WayGate {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::WAY_GATE_LLM)?;
         field::write(field::Bytes { limit: limits.way_gate_name.min(CEILINGS.way_gate_name) }, &self.name, limits, out, paths::WAY_GATE_NAME)?;
         field::write(field::Boolean, &self.defaults, limits, out, paths::WAY_GATE_DEFAULTS)?;
         field::write(field::Nested, &self.charter, limits, out, paths::WAY_GATE_CHARTER)?;
@@ -38229,6 +38234,7 @@ impl Record for WayGate {
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
+            llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAY_GATE_LLM)?,
             name: field::read(field::Bytes { limit: limits.way_gate_name.min(CEILINGS.way_gate_name) }, limits, reader, paths::WAY_GATE_NAME)?,
             defaults: field::read(field::Boolean, limits, reader, paths::WAY_GATE_DEFAULTS)?,
             charter: field::read(field::Nested, limits, reader, paths::WAY_GATE_CHARTER)?,
@@ -38347,7 +38353,7 @@ impl Record for ChangeWay {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Optional { item: field::Nested }, &self.producer, limits, out, paths::CHANGE_WAY_PRODUCER)?;
         field::write(field::Nested, &self.landing, limits, out, paths::CHANGE_WAY_LANDING)?;
-        field::write(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 11, item: field::Nested }, &self.gates, limits, out, paths::CHANGE_WAY_GATES)?;
+        field::write(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 12, item: field::Nested }, &self.gates, limits, out, paths::CHANGE_WAY_GATES)?;
         field::write(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 14, item: field::Nested }, &self.rules, limits, out, paths::CHANGE_WAY_RULES)?;
         Ok(())
     }
@@ -38356,7 +38362,7 @@ impl Record for ChangeWay {
         Ok(Self {
             producer: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_WAY_PRODUCER)?,
             landing: field::read(field::Nested, limits, reader, paths::CHANGE_WAY_LANDING)?,
-            gates: field::read(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 11, item: field::Nested }, limits, reader, paths::CHANGE_WAY_GATES)?,
+            gates: field::read(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 12, item: field::Nested }, limits, reader, paths::CHANGE_WAY_GATES)?,
             rules: field::read(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 14, item: field::Nested }, limits, reader, paths::CHANGE_WAY_RULES)?,
         })
     }

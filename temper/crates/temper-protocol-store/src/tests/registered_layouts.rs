@@ -218,6 +218,48 @@ fn a_change_layout_without_source_or_kept_defaults_both_to_none() {
 }
 
 #[test]
+fn a_change_layout_without_gate_models_defaults_them_to_none() {
+    use skein_codec::layout::{Mode, Plan, Workspace};
+    use temper_engine_domain_forge_vocabulary::change_way::{ChangeWay, WayCharter, WayGate, WayRequirements};
+
+    let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
+    let gate = family.current.lines().find(|line| line.starts_with("record WayGate {")).unwrap();
+    let before = family
+        .current
+        .replace(gate, "record WayGate { name: bytes 64 defaults: bool charter: WayCharter path_only: bool }");
+    assert_ne!(before, family.current);
+    let old = skein_codec::schema::parse(before.as_bytes()).unwrap();
+    let new = skein_codec::schema::parse(family.current.as_bytes()).unwrap();
+    let old_root = old.root(b"Row", Some(b"change_cold")).unwrap();
+    let new_root = new.root(b"Row", Some(b"change_cold")).unwrap();
+    let mut row = super::fixtures::change_row(temper_engine_domain_forge_change::State::Ended);
+    row.way_policy = Some(Box::new(ChangeWay {
+        producer: None,
+        landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
+        gates: Box::new([WayGate {
+            name: b"review".as_slice().into(),
+            defaults: false,
+            charter: WayCharter::Deployment(2),
+            path_only: false,
+            llm: None,
+        }]),
+        rules: Box::new([]),
+    }));
+    let stored = super::fixtures::change_cold(row);
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("way gate models have a default");
+    let mut work = Workspace::new();
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    assert!(work.fit(&write_old));
+    let mut earlier = skein_lib::Buffer::with_capacity(4096);
+    write_old.convert(&crate::records::encode(&stored), &mut earlier, &mut work).unwrap();
+    assert!(work.fit(&read_old));
+    let mut current = skein_lib::Buffer::with_capacity(4096);
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    let bounds = crate::bounds(&super::fixtures::LIMITS, super::fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(crate::records::decode(current.as_slice(), &bounds), Ok(stored));
+}
+
+#[test]
 fn the_current_layout_has_no_whole_change_value_type() {
     let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
     let current = skein_codec::schema::parse(family.current.as_bytes()).unwrap();

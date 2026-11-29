@@ -4071,9 +4071,18 @@ fn jig_admission_refuses_a_procedures_producer_beyond_its_creators_kinds() {
 }
 
 pub(super) fn change_start_fixture() -> (super::Domain, skein_lib::Env<super::Limits>, Box<super::tasks::RunContext>) {
-    use super::{forge, tasks};
-    let (mut domain, mut env, task) =
+    use super::tasks;
+    let (domain, env, task) =
         crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE });
+    change_start_in(domain, env, task)
+}
+
+fn change_start_in(
+    mut domain: super::Domain,
+    mut env: skein_lib::Env<super::Limits>,
+    task: u64,
+) -> (super::Domain, skein_lib::Env<super::Limits>, Box<super::tasks::RunContext>) {
+    use super::{forge, tasks};
     env.limits.authority.segments = 8;
     let mut context = domain.engine.core().tasks.run_context(task).unwrap();
     context.spec.words = b"Make the fix".as_slice().into();

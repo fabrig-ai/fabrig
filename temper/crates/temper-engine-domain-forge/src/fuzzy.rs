@@ -585,6 +585,7 @@ fn way_rules_never_weaken_a_floor_wait_or_refusal() {
             defaults: true,
             path_only: rng.chance(500),
             charter: WayCharter::Project(b"lens".as_slice().into()),
+            llm: None,
         }]);
         for requirement in [5, 6] {
             d.changes.get_mut(&task).unwrap().way_policy = None;
