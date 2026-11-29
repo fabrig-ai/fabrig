@@ -1503,7 +1503,8 @@ fn landing_waits_use_the_repositories_hearing_deadline() {
     skein_rows::check(
         [
             ("quiet", (false, 60, 0, false, 5)),
-            ("hearing", (true, 60, 0, false, 60)),
+            ("hearing within the stall", (true, 20, 0, false, 20)),
+            ("hearing past the stall", (true, 60, 0, false, 60)),
             ("poll is later", (true, 60, 58, false, 5)),
             ("expired", (true, 60, 60, false, 5)),
             ("disabled", (true, 0, 0, false, 5)),
@@ -1517,7 +1518,6 @@ fn landing_hearing_row((hint, fallback, elapsed, other, delay): (bool, u64, u64,
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut d, Event::CatchUp);
 
-    member_landing(&mut d);
     d.offered_change(fixtures::CHANGE);
     let mut clock = env();
     clock.limits.client.fallback = Duration::from_secs(fallback);
@@ -1530,6 +1530,8 @@ fn landing_hearing_row((hint, fallback, elapsed, other, delay): (bool, u64, u64,
     }
     clock.now = clock.now.saturating_add(Duration::from_secs(elapsed));
     clock.wall = Wall::from_nanos(clock.wall.as_nanos().saturating_add(Duration::from_secs(elapsed).as_nanos()));
+    // Age the repository's hint, not the landing's read clock.
+    member_landing_at(&mut d, &clock, Box::new([]));
     let expected = Wall::from_nanos(clock.wall.as_nanos().saturating_add(Duration::from_secs(delay).as_nanos()));
     d.wait_landing(&clock, 61, None);
     assert_eq!(d.next_wall_deadline(), Some(expected), "default wait");
@@ -1567,7 +1569,9 @@ fn landing_hearing_row((hint, fallback, elapsed, other, delay): (bool, u64, u64,
             until = found;
         }
     }
-    assert_eq!(until, Some(expected), "missing fact wait");
+    // A read wait may wake before the hearing deadline at the stall (landing-waits.md, 3).
+    let stall = fixtures::wall_after(&clock, clock.limits.change_policy.stall);
+    assert_eq!(until, Some(expected.min(stall)), "missing fact wait");
 }
 
 pub(crate) fn member_landing(d: &mut Domain) {
@@ -1575,6 +1579,10 @@ pub(crate) fn member_landing(d: &mut Domain) {
 }
 
 fn member_landing_with_gates(d: &mut Domain, gates: Box<[policy::GateProof]>) -> Box<[Request]> {
+    member_landing_at(d, &env(), gates)
+}
+
+fn member_landing_at(d: &mut Domain, clock: &Env<Limits>, gates: Box<[policy::GateProof]>) -> Box<[Request]> {
     let mut row = landing_row(61, policy::Phase::Proving);
     row.landing.members = Box::new([policy::Member {
         round: None,
@@ -1599,7 +1607,9 @@ fn member_landing_with_gates(d: &mut Domain, gates: Box<[policy::GateProof]>) ->
 
     row.landing.round.pull = Some(2);
     row.landing.round.combined = Some(policy::Combine::Merge);
-    outputs(d, Event::Landing { row })
+    let mut out = Queue::uncapped();
+    step(d, clock, Event::Landing { row }, &mut out);
+    collected(out)
 }
 
 fn ready_train_waiter(d: &mut Domain) -> Box<[Request]> {

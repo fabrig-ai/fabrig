@@ -836,7 +836,6 @@ pub(crate) fn ask(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         crate::domain::full::update(d, env, out);
     }
     if !d.room.ready || d.stopping {
-        crate::waits::flush(d, env, out);
         return;
     }
     let mut admitted = false;
@@ -863,5 +862,12 @@ pub(crate) fn ask(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     if admitted || saturated {
         crate::domain::full::update(d, env, out);
     }
-    crate::waits::flush(d, env, out);
+}
+
+/// Settle admission first, then publish waits from the resulting step state.
+pub(crate) fn finish_step(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    ask(d, env, out);
+    if d.room.ready {
+        crate::waits::flush(d, env, out);
+    }
 }

@@ -73,7 +73,7 @@ fn quiet_landing_reports_name_the_change_or_turn_holder_and_clear_for_prepare_an
 fn report_row(d: &mut Domain, clock: &Env<Limits>, row: &LandingRow) -> Box<[Request]> {
     let mut out = Queue::uncapped();
     landing::save(d, clock, row.clone(), &mut out);
-    crate::room::ask(d, clock, &mut out);
+    crate::room::finish_step(d, clock, &mut out);
     collected(out)
 }
 

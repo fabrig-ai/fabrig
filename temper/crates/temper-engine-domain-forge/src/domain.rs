@@ -1032,7 +1032,7 @@ impl Domain {
     /// A call ended without an entry; offer its room to the line's first waiter.
     pub fn unreserve_call(&mut self, env: &Env<Limits>, owner: Token, task: u64, out: &mut Queue<Request>) {
         self.take_call_room(owner, task);
-        crate::room::ask(self, env, out);
+        crate::room::finish_step(self, env, out);
     }
 
     /// The highest candidate still held by a change gathering or waiting for fresh facts.
@@ -2839,7 +2839,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         d.retire_pending = false;
         retire_ended(d, env, out);
     }
-    crate::room::ask(d, env, out);
+    crate::room::finish_step(d, env, out);
 }
 
 /// Drive one child call after prior saves have committed.
@@ -2870,10 +2870,10 @@ fn drive(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::follows::resume(d, env, out);
     crate::playground::expire(d, env.now, out);
     brief::expire(d, env.now, out);
-    crate::room::ask(d, env, out);
+    crate::room::finish_step(d, env, out);
     let before = out.len();
     if handoff_one(d, env, out) || env.now.as_nanos() == u64::MAX {
-        crate::room::ask(d, env, out);
+        crate::room::finish_step(d, env, out);
     }
     if out.len() != before {
         // An admission refusal already spent this step's child output burst.
@@ -2890,7 +2890,7 @@ fn drive(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let child_env = child_env(env);
     skein_forge_client::resume(&mut d.client, &child_env, &mut d.client_out);
     drain(d, env, out);
-    crate::room::ask(d, env, out);
+    crate::room::finish_step(d, env, out);
     if out.room() > 0
         && let Some((task, wake)) = d.procedure_wakes.iter().next()
     {
@@ -2987,9 +2987,9 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let child_env = child_env(env);
     skein_forge_client::fire(&mut d.client, &child_env, &mut d.client_out);
     drain(d, env, out);
-    crate::room::ask(d, env, out);
+    crate::room::finish_step(d, env, out);
     if crate::room::fire(d, env, out) {
-        crate::room::ask(d, env, out);
+        crate::room::finish_step(d, env, out);
     }
 }
 

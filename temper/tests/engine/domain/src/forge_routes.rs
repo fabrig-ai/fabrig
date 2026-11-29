@@ -215,6 +215,8 @@ pub struct World {
     comparisons_too_large: bool,
     /// Refuse the named section reads while a repair is preparing.
     pub fail_brief_reads: Option<(bool, bool, skein_forge::api::Error)>,
+    /// Lose access on each repair brief's item read and reconnect before other reads.
+    pub interrupt_repair_briefs: bool,
     slow_brief_reads: bool,
     /// Refuse pull file sides at the client answer bound.
     pub files_too_large: bool,
@@ -1923,6 +1925,7 @@ impl World {
             fail_job_reads: false,
             comparisons_too_large: false,
             fail_brief_reads: None,
+            interrupt_repair_briefs: false,
             slow_brief_reads: false,
             files_too_large: false,
             comparison_delay: None,
@@ -3043,16 +3046,20 @@ impl World {
                     }
                     // Nonparticipating keep-up reads Item after u64::MAX. The change
                     // finishes its fresh Checks before its repair enters Preparing.
-                    let preparing_repair = (self.fail_brief_reads.is_some()
-                        || self.slow_brief_reads
-                        || self.repair_checks_delay.is_some())
-                        && self.store.rows.values().any(|row| {
-                            matches!(row,
+                    let brief_failure = if self.interrupt_repair_briefs {
+                        Some((true, false, skein_forge::api::Error::NotConnected))
+                    } else {
+                        self.fail_brief_reads
+                    };
+                    let preparing_repair =
+                        (brief_failure.is_some() || self.slow_brief_reads || self.repair_checks_delay.is_some())
+                            && self.store.rows.values().any(|row| {
+                                matches!(row,
                             Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))
                                 if row.spec.words.starts_with(b"Repair ")
                                     && row.phase == tasks::Phase::Active(tasks::Active::Preparing))
-                        });
-                    if let Some((pull, checks, error)) = self.fail_brief_reads
+                            });
+                    if let Some((pull, checks, error)) = brief_failure
                         && preparing_repair
                         && ((pull
                             && matches!(op, skein_forge::api::Op::Read(skein_forge::api::Read::Item { after: 0, .. })))
@@ -3068,6 +3075,13 @@ impl World {
                                 result: Err(error),
                             },
                         ))));
+                        if self.interrupt_repair_briefs {
+                            // NotConnected records an outage until Connected, not until a call answers.
+                            self.events.push_back(
+                                crate::fixtures::connection(&self.restart_config, repository.forge)
+                                    .expect("the interrupted brief's forge is configured"),
+                            );
+                        }
                         continue;
                     }
                     if self.files_too_large

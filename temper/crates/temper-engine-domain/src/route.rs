@@ -649,6 +649,14 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 kinds::read(domain, env, decision, reply, sign_in, scope, query);
             }
             Work::Core(event) => {
+                // Connector records can outlive their tasks (including during reconciliation).
+                // Only a live core task can own a wait report.
+                if let core::Event::Waits { task, .. } = &event {
+                    let Some(row) = domain.tasks().task(*task) else { continue };
+                    if let tasks::Phase::Ended(_) = row.phase {
+                        continue;
+                    }
+                }
                 if let core::Event::AcceptedTurn { accepted: tasks::Accepted::Already, transcript, .. } = &event {
                     domain.release_bytes(skein_lib::len_u64(transcript.len()), "already accepted turn body was held");
                 }

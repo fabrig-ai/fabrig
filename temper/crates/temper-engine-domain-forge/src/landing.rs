@@ -3437,7 +3437,7 @@ impl Domain {
         } else {
             emit(out, Request::WakeProcedure { task });
         }
-        crate::room::ask(self, env, out);
+        crate::room::finish_step(self, env, out);
     }
 }
 
