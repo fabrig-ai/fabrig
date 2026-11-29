@@ -268,6 +268,53 @@ fn a_closer_reports_no_wait_for_its_live_delegate() {
 }
 
 #[test]
+fn a_closer_reports_the_answer_it_holds_for_its_live_change() {
+    use jig_domain_core_vocabulary::waits::Unbounded;
+    use temper_client_protocol_wire::waits::CLOSER_CLOSING;
+    use temper_engine_domain_forge_closer::{
+        Running, Step,
+        relay::{Held, Question, Stands},
+    };
+    const QUESTION: u64 = 30;
+    for (step, phase) in [(Step::Close, CLOSER_CLOSING), (Step::Land, CLOSER_LANDING), (Step::CatchUp, CLOSER_CLOSING)]
+    {
+        let mut d = checking_domain();
+        let since = env().wall;
+        let mut row = d.closer(CLOSER).expect("live closer").clone();
+        row.closer.running = Some(Running { step, change: fixtures::CHANGE });
+        row.relay.open = Some(Question {
+            asker: fixtures::CHANGE,
+            number: 1,
+            step,
+            words: b"Which branch?".as_slice().into(),
+            stands: Stands::Asked {
+                question: QUESTION,
+                answer: Some(b"Use main".as_slice().into()),
+                held: Some(Held { since, notified: true }),
+            },
+        });
+        let clock = at_wall(&env(), advanced_wall(since, Duration::from_secs(1)));
+        let mut out = Queue::uncapped();
+        super::step(&mut d, &clock, Event::Closer { row: row.clone() }, &mut out);
+        assert_eq!(
+            wait_report(&collected(out), CLOSER),
+            Some(
+                [step_wait(
+                    phase,
+                    since,
+                    ReportedBound::None(Unbounded::NoDeadline),
+                    &[wait_thing(13, QUESTION), wait_thing(14, CLOSER)],
+                )]
+                .as_slice()
+            )
+        );
+        row.relay.open = None;
+        let relayed = outputs(&mut d, Event::Closer { row });
+        assert_eq!(wait_report(&relayed, CLOSER), Some([].as_slice()));
+    }
+}
+
+#[test]
 fn the_operator_hold_has_no_automatic_closer_bound() {
     use jig_domain_core_vocabulary::waits::Unbounded;
     let mut d = checking_domain();

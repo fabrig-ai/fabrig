@@ -9,6 +9,21 @@ fn document(read: &Read) -> Value {
     serde_json::from_slice(&read.document).expect("start's JSON")
 }
 
+#[test]
+fn programs_directory_round_trips_without_becoming_a_start_member() {
+    const DIRECTORY: &str = "[programs]\ndirectory = \"/lent/logins\"\n";
+    for (shape, prefix) in [(Shape::Standalone, ""), (Shape::WorkerAlone, WORKER_ENGINE)] {
+        let absent = parse(prefix.as_bytes(), shape, &facts()).expect("without programs directory");
+        assert_eq!(absent.file.programs.directory, None);
+        let text = format!("{prefix}{DIRECTORY}");
+        let read = parse(text.as_bytes(), shape, &facts()).expect("absolute programs directory");
+        assert_eq!(read.file.programs.directory, Some("/lent/logins".into()));
+        assert_eq!(read.document, absent.document);
+        let round_trip = parse(&render(&read.file, shape), shape, &facts()).expect("rendered programs directory");
+        assert_eq!(round_trip.file, read.file);
+    }
+}
+
 const WORKER_ENGINE: &str = "engine = \"127.0.0.1:7200\"\n";
 // 32 UTF-8 bytes, the stock link.name bound (configuration/file.md, 3.1).
 const HOST_NAME_AT_BOUND: &str = "0123456789abcdefghijklmnopqrsté";
@@ -198,6 +213,21 @@ services = ["http://127.0.0.1:9000"]
 #[test]
 fn refusals_collect_the_keys_and_name_their_lines() {
     let cases = [
+        (
+            Shape::Standalone,
+            "[programs]\ndirectory = \"logins\"\n",
+            "temper.toml:2: programs.directory: an absolute path, no NUL, at most 1048576 bytes",
+        ),
+        (
+            Shape::WorkerAlone,
+            "engine = \"127.0.0.1:7200\"\n[programs]\ndirectory = \"logins\"\n",
+            "temper.toml:3: programs.directory: an absolute path, no NUL, at most 1048576 bytes",
+        ),
+        (
+            Shape::EngineAlone,
+            "workers = \"127.0.0.1:7200\"\n[programs]\ndirectory = \"/lent/logins\"\n",
+            "temper.toml:2: programs: a key of temper-box's or temper-worker's file, not temper-engine's",
+        ),
         (
             Shape::Standalone,
             "listn = \"127.0.0.1:7100\"\n",

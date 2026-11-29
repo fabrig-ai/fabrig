@@ -64,6 +64,7 @@ fn shared_slot_fixture() -> (Core, Limits) {
     let mut first = core.tasks.task(PREPARING).unwrap().clone();
     first.dependencies = Box::new([DEPENDENCY]);
     first.attempt = WINDOW.0;
+    core.counters.deployment.runs = WINDOW.0;
     let mut second = core.tasks.task(SECOND).unwrap().clone();
     second.spec.inputs = Box::new([INPUT]);
     let ledger = *core.tasks.funding(funder).unwrap();
@@ -104,9 +105,9 @@ fn warm_shared_notes(core: &mut Core, limits: &Limits) {
 }
 
 fn activate(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Queue<Out> {
-    let context = engine.core().tasks.run_context(task).unwrap();
+    crate::routing::children::remember_due(engine.core_mut(), task, false);
     let mut outputs = Queue::uncapped();
-    engine::step(engine, env, In::Core(Event::Activate { context, ready: true }), &mut outputs);
+    engine::fire(engine, env, Timer::Activate, &mut outputs);
     let mut out = Queue::uncapped();
     while let Some(output) = outputs.pop() {
         if let Out::Write(_) = output {
@@ -177,7 +178,9 @@ fn two_preparations_share_one_load_slot_without_failing() {
             | Out::Held(Peer::Connector(..)) => {}
             Out::Core(Request::Write(_)) => panic!("writes use the store port"),
             Out::Now(_)
-            | Out::Held(Peer::Application(_) | Peer::Resume(_) | Peer::Store(engine_store::Out::Switch)) => {
+            | Out::Held(
+                Peer::Application(_) | Peer::Resume(_) | Peer::Store(engine_store::Out::Switch) | Peer::Host(..),
+            ) => {
                 panic!("no start is driven")
             }
         }
@@ -193,7 +196,13 @@ fn two_preparations_share_one_load_slot_without_failing() {
             assert_no_failure(&now);
         }
     }
-    assert_both_preparing(&engine);
+    for task in [PREPARING, SECOND] {
+        let row = engine.core().tasks.task(task).unwrap();
+        let tasks::Phase::Active(tasks::Active::Claimed { .. }) = row.phase else {
+            panic!("both preparations can claim after the ordered reads");
+        };
+        assert_eq!(row.tries, tasks::Tries::NONE);
+    }
 }
 
 fn assert_both_preparing(engine: &Engine) {

@@ -37,6 +37,7 @@ fn hello_precedes_retained_turns_and_answers_after_every_reconnection() {
 #[test]
 fn a_wait_keeps_its_slot_and_a_message_resumes_the_script() {
     let mut worker = Worker::new(0, 1, vec![Box::new([Script::Wait, Script::Park])]);
+    assert!(matches!(worker.tick(Time::ZERO).as_slice(), [Up::Hello { channel: 0, .. }]));
     worker.assign(assigned());
     assert_eq!(worker.tick(Time::ZERO).len(), 0);
     assert_eq!(worker.tick(Time::ZERO).len(), 0);
@@ -56,6 +57,7 @@ fn a_call_blocks_script_progress_until_one_answer_reaches_it() {
         writes: false,
     };
     let mut worker = Worker::new(0, 1, vec![Box::new([Script::Call(call.clone()), Script::Crash])]);
+    assert!(matches!(worker.tick(Time::ZERO).as_slice(), [Up::Hello { channel: 0, .. }]));
     worker.assign(assigned());
     assert!(matches!(worker.tick(Time::ZERO).as_slice(), [Up::Call { call: found, .. }] if *found == call));
     assert_eq!(worker.tick(Time::ZERO).len(), 0);
@@ -141,6 +143,7 @@ fn a_scripted_refusal_rides_with_the_next_turn() {
         1,
         vec![Box::new([Script::Refuse { name: 3 }, Script::Turn { body: Box::new([]), cost: 1, read: None }])],
     );
+    assert!(matches!(worker.tick(Time::ZERO).as_slice(), [Up::Hello { channel: 0, .. }]));
     worker.assign(assigned());
     assert_eq!(worker.tick(Time::ZERO).len(), 0);
     assert!(matches!(worker.tick(Time::ZERO).as_slice(),

@@ -3,9 +3,10 @@
 //! are separate families so each route file stays under 1,500 lines.
 
 use super::{Call, Proposing};
+use crate::host_work::HostWork;
 use crate::{
     CallHolder, CallKey, CallPart, CallRecord, Core, CoreRecord, EscalationChoice, Event, Held, Limits, NamedAction,
-    PayloadRefusal, ProposalChoice, Record, Request, RoutedCall, ToolKind, Write,
+    Now, PayloadRefusal, ProposalChoice, Record, Request, RoutedCall, ToolKind, Write,
     routing::{NoteRoute, Work, run::delegation::propose_batch},
 };
 use alloc::boxed::Box;
@@ -48,7 +49,7 @@ pub(crate) fn admit_named_call(
         return None;
     }
     if !core.reserve_call(key, CallHolder::Routed) {
-        out.push(Request::Now(Box::new(crate::Now::CallBusy { to })));
+        out.push(Request::Now(Box::new(Now::Host(HostWork::CallBusy { to }))));
         return None;
     }
     Some(to)
@@ -669,7 +670,7 @@ pub(crate) fn named_action(
             })));
         }
         NamedAction::Unsubscribe { subscription } => {
-            let mut route = RoutedCall::Unsubscribe { key, subscription, topic: None };
+            let mut route = RoutedCall::Unsubscribe { key, subscription, topic: None, timer: false };
             if let Some(task) = core.tasks.task(key.task) {
                 for interest in &task.subscriptions {
                     if interest.number == subscription {
@@ -677,6 +678,10 @@ pub(crate) fn named_action(
                             key,
                             subscription: interest.number,
                             topic: connector_topic(interest.kind),
+                            timer: match interest.kind {
+                                tasks::SubscriptionKind::Timer { .. } => true,
+                                tasks::SubscriptionKind::Task { .. } | tasks::SubscriptionKind::Topic { .. } => false,
+                            },
                         };
                         break;
                     }

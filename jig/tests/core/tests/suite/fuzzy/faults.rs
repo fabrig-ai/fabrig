@@ -28,20 +28,20 @@ fn random_host_worlds_draw_link_store_and_cold_restart_faults() {
             .iter()
             .position(|worker| !worker.seen.is_empty())
             .expect("host assignment");
-        let channel = world.peers.as_ref().expect("peers").workers[owner].channel;
+        let own_worker = engine && owner == 0;
         match rng.below(7) {
             0 => {
                 faults::worker_fault(&mut world, owner, WorkerFault::Slow { by: Duration::from_secs(1) });
                 faults::say(&mut world, 2);
                 world.advance(Duration::from_secs(1));
             }
-            1 | 2 if channel != 0 => {
+            1 | 2 if !own_worker => {
                 let by = if rng.below(2) == 0 { 1 } else { 7 };
                 faults::worker_fault(&mut world, owner, WorkerFault::DropChannel { for_: Duration::from_secs(by) });
                 world.advance(Duration::from_secs(by));
                 world.advance(Duration::from_secs(2));
             }
-            3 if channel != 0 => {
+            3 if !own_worker => {
                 faults::worker_fault(&mut world, owner, WorkerFault::Vanish);
                 world.advance(Duration::from_secs(6));
                 world.advance(Duration::from_secs(2));

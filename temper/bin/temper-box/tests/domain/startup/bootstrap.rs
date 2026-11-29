@@ -48,7 +48,7 @@ fn engine_fixtures() -> Vec<EngineFixture> {
         engine("cluster-turn", turn, |value, data, agents| {
             let providers = temper_agent_fixtures::providers::values(&value["world_providers"]);
             let agent = temper_agent_fixtures::with_figures(value, agents, data, &providers);
-            let configured = support::cluster_turn::compose_engine(value.clone(), &agent);
+            let configured = support::cluster_turn::compose_engine(value.clone(), &agent, data);
             *value = configured.configuration;
             value["world_providers"] = temper_agent_fixtures::providers::flat(&configured.agents.providers);
             *agents = configured.agents.figures;

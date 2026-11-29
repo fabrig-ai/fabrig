@@ -108,7 +108,7 @@ Every change asks `Changed { person }`. An event for a task no row holds is noth
 
 - **`Application::Try { account, again }`,** admitted with its person, whose answer is `Tried` or, where the person
   doesn't hold that account, `NotTheirs`. `route/applications.rs` keeps that answer in memory for its key's retention, as
-  it keeps a return's, so a replayed key spends nothing.
+  it keeps a return's: at most one answer per retained key, within `people.requests`, so a replayed key spends nothing.
 - **`Make`:** the trial's choice (2), before allocating a seed: `Core::offer` for `Payer::Party(person)` in project 0
   with the deployment ceiling's models; where it holds an account other than the row's, `Core::account_llm` for
   charter 10 and the row's account, and none is `Refused`; otherwise no choice. An unserved later account is refused

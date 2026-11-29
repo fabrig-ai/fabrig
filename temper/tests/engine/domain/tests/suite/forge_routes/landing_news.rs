@@ -2,7 +2,7 @@
 use super::*;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
-fn produced_goal() -> (World, u64, u64) {
+pub(super) fn produced_goal() -> (World, u64, u64) {
     produced_goal_with_checks(1000, None)
 }
 fn produced_goal_with_checks(passes: u32, message_bytes: Option<u32>) -> (World, u64, u64) {

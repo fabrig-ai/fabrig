@@ -146,7 +146,8 @@ pub fn write(
         &directory.join("providers.setting"),
         &jig_protocol_config::llm::provider_values(&crate::settings::configuration(&config).llm),
     )?;
-    temper_agent_fixtures::apply(&mut config, directory, &agent);
+    let file = file::standalone(&config);
+    temper_agent_fixtures::apply(&mut config, directory, &agent, &file.programs);
     finish_configuration(directory, &mut config)?;
     Ok(config)
 }
@@ -178,11 +179,12 @@ pub(crate) fn bind(
     config: &mut temper_playground::documents::Configuration,
 ) -> std::io::Result<()> {
     let mut agent: serde_json::Value = serde_json::from_slice(&std::fs::read(directory.join("world-agent.json"))?)?;
-    config.document = file::document(directory, temper_config_shell::Shape::Standalone);
+    let start = file::read(directory, temper_config_shell::Shape::Standalone);
+    config.document = serde_json::from_slice(&start.document).expect("file's start");
     config["world_settings"] = serde_json::from_slice(&std::fs::read(directory.join("world-settings.json"))?)?;
     bind_documents(&mut agent, config, llm, forge);
     private(&directory.join("world-agent.json"), &serde_json::to_vec(&agent)?)?;
-    temper_agent_fixtures::apply(config, directory, &agent);
+    temper_agent_fixtures::apply(config, directory, &agent, &start.file.programs);
     finish_configuration(directory, config)
 }
 

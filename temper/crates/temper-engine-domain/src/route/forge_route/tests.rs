@@ -937,9 +937,9 @@ fn a_workspace_repository_copies_the_tasks_delivery() {
 #[test]
 fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
     use super::{Work, forge, forge_change as change};
+    use core::engine::{In, host as port};
     use jig_domain_core as core;
     use jig_domain_host as host;
-    use jig_domain_hub_link as hub;
     use skein_lib::{Queue, Token};
     let (mut domain, env) = two_forges();
     let mut row = change_row(None);
@@ -972,18 +972,12 @@ fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
         },
         &mut out,
     );
-    let payload = domain.hub_link.retain(crate::Payload::Answer {
-        task: 41,
-        attempt: 1,
-        cumulative: 0,
-        read: None,
-        refused: Box::new([]),
-        end: hub::Ending::Link(host::Ending::Parked { work: host::Work { left: None, saved: None } }),
-    });
+    let receipt = domain.fresh_part();
+    let payload = Token::new(37);
     domain
         .answer_parts
         .insert(
-            payload,
+            receipt,
             crate::Parts {
                 saved: None,
                 pushed: Box::new([forge::Pushed { tag: forge::tag(3, 1), commit: SHA1, checked: true }]),
@@ -991,8 +985,21 @@ fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
             },
         )
         .unwrap();
-    crate::link::answer(&mut domain, Token::new(41), Token::new(1), payload, None, skein_lib::Duration::ZERO);
-    let Some(Work::Core(core::Event::AnswerPayload { end, .. })) = domain.work.pop() else { panic!("parked answer") };
+    crate::link::now(
+        &mut domain,
+        port::Channel(Token::new(7)),
+        port::Down::Answer {
+            run: Token::new(41),
+            attempt: Token::new(1),
+            payload,
+            receipt: Some(receipt),
+            ending: port::Ending::Run(Box::new(host::Ending::Parked { work: host::Work { left: None, saved: None } })),
+            end: Some(jig_domain_tasks::End::Parked),
+        },
+    );
+    let Some(Work::Engine(In::Host(_, port::In::Answer { end, .. }), None)) = domain.work.pop() else {
+        panic!("parked answer")
+    };
     assert_eq!(end, jig_domain_tasks::End::Parked);
     // The core's terminal acknowledgement asks Lost for parked and ended answers alike.
     let connector = domain.config.forge_connector;
@@ -1403,9 +1410,9 @@ fn abandoning_a_waiting_brief_forgets_its_plan() {
     use jig_domain_contract::parts;
     let (mut domain, env, task, name) = goal_brief_wait();
     assert!(domain.work.is_empty());
-    assert!(domain.run_workspaces.contains_key(&task));
+    assert!(domain.waiting_workspaces.contains_key(&task));
     ask_brief(&mut domain, &env, parts::Ask::Abandon { task });
-    assert!(!domain.run_workspaces.contains_key(&task), "abandon forgets the waiting plan");
+    assert!(!domain.waiting_workspaces.contains_key(&task), "abandon forgets the waiting plan");
     workspace_became_ready(&mut domain, &env, task, name);
     assert!(domain.work.is_empty(), "an abandoned plan never answers");
 }
@@ -1426,16 +1433,7 @@ fn plan_brief(
         let size = u32::try_from(text.len()).unwrap();
         claims.push(parts::Claim { size, limit: *limit, priority: *priority, required: *required }).unwrap();
     }
-    let plan = parts::Preparation {
-        task,
-        project: 1,
-        requester,
-        root,
-        documents: Box::new([]),
-        slots: env.limits.brief.sections.checked_sub(claims.len()).unwrap(),
-        core: claims.into_boxed(),
-        budget: env.limits.brief.brief_bytes,
-    };
+    let plan = crate::tests::brief_plan(env, task, requester, root, claims.into_boxed());
     ask_brief(domain, env, parts::Ask::Plan(Box::new(plan)));
 }
 
@@ -1454,7 +1452,7 @@ fn placed_repair_brief(
     use jig_domain_contract::{Up, ops, parts};
     plan_brief(domain, env, 8, ops::Party::Task(7), 7, core);
     while let Some(work) = domain.work.pop() {
-        if let super::Work::Connector(connector, Up::Parts(parts::Up::Planned { task: 8, sections })) = work {
+        if let super::Work::Connector(connector, Up::Parts(parts::Up::Planned { task: 8, sections, .. })) = work {
             let jig_domain_brief::Placing::Placed { sections, dropped } = jig_domain_brief::place(
                 core,
                 &[],
@@ -1505,7 +1503,7 @@ fn repair_section_order_puts_every_repairs_reason_before_its_pull() {
         let mut partners = List::with_capacity(2);
         let mut request_source = None;
         while let Some(work) = domain.work.pop() {
-            if let Work::Connector(_, Up::Parts(parts::Up::Planned { task: 8, sections })) = work {
+            if let Work::Connector(_, Up::Parts(parts::Up::Planned { task: 8, sections, .. })) = work {
                 gathered = Some(sections);
             } else if let Work::Forge(super::forge::Event::PlanBrief { section, source, partner }) = work {
                 if let super::forge::BriefSource::Request { .. } = source {
@@ -3351,10 +3349,16 @@ fn live_delegate_amendment(
         task_event(&mut domain, &env, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(record)) });
     }
     task_event(&mut domain, &env, tasks::Event::WakeProcedure { task });
+    offer_fixture_procedure(&mut domain, task);
     assert_eq!(domain.engine.core().tasks.restore_failure(), None);
     assert!(domain.engine.core().tasks.task(LIVE_DELEGATE).is_some());
     assert!(domain.engine.core().tasks.procedure_offered(task).unwrap() > 0);
     (domain, env, task)
+}
+
+fn offer_fixture_procedure(domain: &mut super::Domain, task: u64) {
+    let context = domain.engine.core().tasks.run_context(task).expect("due fixture procedure");
+    domain.engine.core_mut().tasks.offer_procedure(&context);
 }
 
 fn live_amendment_step(
@@ -3408,6 +3412,7 @@ fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
         task_event(&mut domain, &env, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(record)) });
     }
     task_event(&mut domain, &env, tasks::Event::WakeProcedure { task });
+    offer_fixture_procedure(&mut domain, task);
     assert_eq!(domain.engine.core().tasks.restore_failure(), None);
     let mut decision = super::ProcedureStep::new(super::StepEnd::Wait);
     decision.messages = Box::new([jig_domain_core::StepMessage {
@@ -4071,9 +4076,18 @@ fn jig_admission_refuses_a_procedures_producer_beyond_its_creators_kinds() {
 }
 
 pub(super) fn change_start_fixture() -> (super::Domain, skein_lib::Env<super::Limits>, Box<super::tasks::RunContext>) {
-    use super::{forge, tasks};
-    let (mut domain, mut env, task) =
+    use super::tasks;
+    let (domain, env, task) =
         crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE });
+    change_start_in(domain, env, task)
+}
+
+fn change_start_in(
+    mut domain: super::Domain,
+    mut env: skein_lib::Env<super::Limits>,
+    task: u64,
+) -> (super::Domain, skein_lib::Env<super::Limits>, Box<super::tasks::RunContext>) {
+    use super::{forge, tasks};
     env.limits.authority.segments = 8;
     let mut context = domain.engine.core().tasks.run_context(task).unwrap();
     context.spec.words = b"Make the fix".as_slice().into();
@@ -6024,6 +6038,7 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
         &mut out,
     );
     assert_eq!(domain.engine.core().tasks.task(task).unwrap().revisions.spec, 1, "{out:?}");
+    offer_fixture_procedure(&mut domain, task);
     let (connector, code, step) = domain.engine.core().tasks.procedure_due(task).unwrap();
     let mut row = task_change_row(task, Some(7));
     row.change.last_head = Some(SHA1);

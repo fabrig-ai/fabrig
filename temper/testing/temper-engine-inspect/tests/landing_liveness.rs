@@ -158,7 +158,7 @@ fn a_landing_gathering_its_steps_reads_is_not_checked_yet() {
             job: None,
             outcomes: Box::default(),
             dependencies: Box::default(),
-            held: Box::new([51]),
+            held: Box::new([forge::HeldMember { change: 51, party: None }]),
             ended: Box::default(),
             failure: Box::default(),
             preparation: None,

@@ -3,7 +3,7 @@
 
 pub use jig_domain_core_vocabulary::runs::conversation::*;
 
-use crate::{CallKey, CallRecord, Core, CoreRecord, Held, Limits, Now, Record, Request, Write};
+use crate::{CallKey, CallPart, CallRecord, Core, CoreRecord, Held, Limits, Now, Record, Request, Write};
 use alloc::boxed::Box;
 use skein_lib::{Queue, ReplyTo};
 
@@ -39,6 +39,17 @@ impl Core {
             let Some((key, call)) = next else { break };
             after = call.serial;
             rows.push(Settled { key, call: call.clone() }).expect("settled keys bound their answers");
+        }
+        rows.into_boxed()
+    }
+
+    /// Decisions kept before the host's rendering of their answer reached the engine.
+    pub(crate) fn unrendered_calls(&self, task: u64, attempt: u64) -> Box<[(CallKey, CallPart)]> {
+        let mut rows = skein_lib::List::with_capacity(self.call_parts.len());
+        for (key, part) in &self.call_parts {
+            if key.task == task && key.attempt < attempt && !self.call_settled.contains_key(key) {
+                rows.push((*key, part.clone())).expect("retained call bound");
+            }
         }
         rows.into_boxed()
     }

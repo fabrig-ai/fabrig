@@ -4,6 +4,9 @@ use crate::decision::{
 };
 use crate::{Deployment, Family, Key, Record, Write};
 use alloc::boxed::Box;
+use jig_domain_contract::parts;
+use jig_domain_core as core;
+use jig_domain_link::Bounds;
 use skein_lib::{List, Queue, Token, Wall};
 use step_journal_fixture::{Journal, accept, decision, fresh};
 use temper_engine_step_kit::assignment::held_assignment;
@@ -34,7 +37,7 @@ mod projection_room;
 mod projection_settled;
 mod public;
 mod remember;
-pub(crate) use projection_settled::live_task;
+pub(crate) use projection_settled::{live_task, make_task};
 mod kinds;
 mod release;
 mod removal;
@@ -202,56 +205,295 @@ fn counter_and_commit_overflow_cannot_reuse_names() {
 }
 
 #[test]
-fn a_conversations_prepared_text_ask_reaches_its_assignment() {
-    use crate::boundary::{PreparedWorkspace, WorkspacePreparation};
-    use crate::route::forge_route::RunWorkspace;
-    use jig_domain_core as core;
+fn deep_child_rows_and_arbitrary_internal_payloads_are_refused_before_retention() {
+    use jig_domain_fleet as fleet;
+    use jig_domain_people as people;
+    let limits = crate::JournalLimits {
+        commits: 1,
+        held: 2,
+        writes: 2,
+        deliveries: 2,
+        transcript_bytes: 4,
+        result_bytes: 4,
+        run_bytes: 1,
+    };
+    let mut journal = SkeinJournal::uncapped(1, 0);
+    let mut decision = Decision::decide(&mut journal, &limits);
+    let row = Record::Core(jig_domain_core::Record::People(people::Stored::Person {
+        number: 1,
+        identity: people::Identity {
+            key: people::IdentityKey { provider: 0, subject: 1_u64.to_be_bytes().into() },
+            login: b"abc".as_slice().into(),
+            name: b"de".as_slice().into(),
+        },
+    }));
+    assert_eq!(crate::record_bytes(&row), Some(13));
+    assert!(decision.write(&limits, Write::Save(row)).is_err());
+    let roster_answer = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
+        models: Box::new([]),
+        key: people::RequestKey { person: 1, key: [1; 16] },
+        ask: Box::new(people::Ask::SetRoles {
+            project: 1,
+            holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+        }),
+        outcome: people::Outcome::RolesSet { project: 1 },
+        at: Wall::EPOCH,
+    }));
+    assert_eq!(
+        crate::record_bytes(&roster_answer),
+        Some(u64::try_from(size_of::<people::Holding>()).expect("holding slot"))
+    );
+    assert!(
+        decision.write(&limits, Write::Save(roster_answer)).is_err(),
+        "saved keyed roster has separately owned bounded bytes"
+    );
+    let callback = Delivery::Fleet(fleet::Event::Hello {
+        worker: 0,
+        channel: Token::new(1),
+        hello: jig_domain_link::Hello {
+            fresh: false,
+            reads_usage: true,
+            jobs: Box::default(),
+            stop_bound: skein_lib::Duration::from_secs(0),
+            slots: 1,
+            workstreams: Box::new([]),
+            hosting: Box::new([]),
+            bounds: Bounds {
+                program_endpoints: Box::new([]),
+                endpoints: Box::new([]),
+                turns: 1,
+                spend: 1,
+                time: skein_lib::Duration::from_secs(1),
+                waiting: skein_lib::Duration::from_secs(1),
+                checks: skein_lib::Duration::from_secs(1),
+                message_bytes: 1,
+                inbox: 1,
+                unacknowledged: 1,
+                reply_bytes: None,
+            },
+        },
+    });
+    assert!(
+        decision.deliver(&limits, callback).is_err(),
+        "arbitrary fleet events cannot bypass bounds through the journal"
+    );
+}
 
-    let (mut domain, env) = resume_fixture::root();
+#[test]
+fn held_assignment_checks_owned_bytes_and_section_backing_before_acceptance() {
+    let limits = crate::JournalLimits {
+        commits: 1,
+        held: 1,
+        writes: 1,
+        deliveries: 1,
+        transcript_bytes: 4,
+        result_bytes: 4,
+        run_bytes: 512,
+    };
+    let mut journal = SkeinJournal::uncapped(1, 0);
+    let mut decision = Decision::decide(&mut journal, &limits);
+    let mut assignment = held_assignment();
+    assert!(
+        decision
+            .deliver(&limits, Delivery::Assigned { channel: Token::new(1), assignment: assignment.clone() })
+            .is_err()
+    );
+    assignment.sections = Box::new([]);
+    let bytes = crate::limits::run_charter_bytes(&assignment.run).expect("fixture charter bytes");
+    let exact = crate::JournalLimits { run_bytes: u32::try_from(bytes).expect("tiny charter"), ..limits };
+    for waiting in [skein_lib::Duration::from_secs(1), skein_lib::Duration::ZERO] {
+        assignment.run.policy.waiting = waiting;
+        let mut journal = SkeinJournal::uncapped(1, 0);
+        let mut decision = Decision::decide(&mut journal, &exact);
+        decision
+            .deliver(&exact, Delivery::Assigned { channel: Token::new(1), assignment: assignment.clone() })
+            .expect("the exact run byte envelope accepts its binding arrays, including zero waiting");
+    }
+    assignment.run.sources = Box::new([Some(1), Some(2)]);
+    assignment.run.accounts = Box::new([
+        jig_domain_authority::AccountBinding { provider: 1, account: 1, source: 1 },
+        jig_domain_authority::AccountBinding { provider: 2, account: 2, source: 2 },
+    ]);
+    let mut journal = SkeinJournal::uncapped(1, 0);
+    let mut decision = Decision::decide(&mut journal, &exact);
+    assert!(decision.deliver(&exact, Delivery::Assigned { channel: Token::new(1), assignment }).is_err());
+}
+
+#[test]
+fn a_retained_model_context_counts_its_owned_names() {
+    use jig_domain_people as people;
+    let row = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
+        key: people::RequestKey { person: 1, key: [1; 16] },
+        ask: Box::new(people::Ask::SetRoles { project: 1, holdings: Box::new([]) }),
+        models: Box::new([Box::from(b"small".as_slice())]),
+        outcome: people::Outcome::RolesSet { project: 1 },
+        at: Wall::EPOCH,
+    }));
+    let expected = u64::try_from(size_of::<Box<[u8]>>() + b"small".len()).expect("one name fits");
+    assert_eq!(crate::record_bytes(&row), Some(expected));
+}
+
+#[test]
+fn a_program_declaration_counts_both_retained_names_and_models() {
+    use jig_domain_people as people;
+    let name = b"work-login";
+    let row = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
+        key: people::RequestKey { person: 1, key: [1; 16] },
+        ask: Box::new(people::Ask::AccountChange {
+            holder: people::AccountHolder::Own,
+            change: people::AccountChange::DeclareProgram { provider: 1, join: None, name: name.as_slice().into() },
+        }),
+        models: Box::new([Box::from(b"small".as_slice())]),
+        outcome: people::Outcome::AccountProgramDeclared { source: 1, name: name.as_slice().into() },
+        at: Wall::EPOCH,
+    }));
+    let expected = size_of::<Box<[u8]>>() + b"small".len() + 2 * name.len();
+    assert_eq!(crate::record_bytes(&row), Some(u64::try_from(expected).expect("bounded owned bytes")));
+}
+#[test]
+fn an_issued_program_counts_its_retained_name() {
+    let name = b"work-login";
+    let row = Record::Core(jig_domain_core::Record::Accounts(jig_domain_accounts::Stored::Issued {
+        number: 1,
+        holder: jig_domain_accounts::Holder::Party(1),
+        name: name.as_slice().into(),
+        signed_out: true,
+    }));
+    assert_eq!(crate::record_bytes(&row), Some(skein_lib::len_u64(name.len())));
+}
+
+#[test]
+fn a_program_sign_out_counts_its_retained_worker_failures() {
+    use jig_domain_people as people;
+    let name = b"worker-a";
+    let row = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
+        key: people::RequestKey { person: 1, key: [1; 16] },
+        ask: Box::new(people::Ask::AccountSignOut { holder: people::AccountHolder::Own, source: 1 }),
+        models: Box::new([]),
+        outcome: people::Outcome::AccountSignedOut {
+            confirmed: false,
+            failed_hosts: Box::new([people::AccountHostFailure {
+                name: name.as_slice().into(),
+                why: people::AccountHostWhy::NotInContact,
+            }]),
+        },
+        at: Wall::EPOCH,
+    }));
+    let expected = size_of::<people::AccountHostFailure>() + name.len();
+    assert_eq!(crate::record_bytes(&row), Some(u64::try_from(expected).expect("bounded owned bytes")));
+}
+
+pub(crate) fn brief_plan(
+    env: &skein_lib::Env<crate::Limits>,
+    task: u64,
+    requester: jig_domain_contract::ops::Party,
+    root: u64,
+    core: Box<[parts::Claim]>,
+) -> parts::Preparation {
+    parts::Preparation {
+        task,
+        project: 1,
+        requester,
+        root,
+        attempt: 1,
+        executor: jig_domain_contract::ops::Executor::Agent { charter: 1 },
+        spec: jig_domain_contract::ops::Spec {
+            job: None,
+            words: Box::new([]),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+            asks: false,
+        },
+        saved: Box::new([]),
+        documents: Box::new([]),
+        slots: env.limits.brief.sections.checked_sub(u32::try_from(core.len()).unwrap()).unwrap(),
+        core,
+        budget: env.limits.brief.brief_bytes,
+    }
+}
+
+fn keep_run_workspace(
+    domain: &mut crate::Domain,
+    task: u64,
+    part: Token,
+    names: Box<[temper_engine_domain_forge::Name]>,
+) -> parts::PartRef {
+    let workspace = crate::route::forge_route::RunWorkspace {
+        size: 0,
+        workstream: task,
+        workspace: crate::ForgeWorkspace::default(),
+        names,
+        writes: Box::new([]),
+        designs: Box::new([]),
+        own_holds: Box::new([]),
+    };
+    domain.run_workspaces.insert((task, part), workspace).unwrap();
+    parts::PartRef { connector: domain.config.forge_connector, part, size: 0 }
+}
+
+fn agent_assignment(attempt: u64) -> core::Assignment {
     let fixture = held_assignment();
-    domain
-        .run_workspaces
-        .insert(
-            fixture.task,
-            WorkspacePreparation::Ready(PreparedWorkspace {
-                workspace: RunWorkspace {
-                    workspace: crate::ForgeWorkspace::default(),
-                    workstream: fixture.task,
-                    writes: Box::new([]),
-                    names: Box::new([]),
-                    designs: Box::new([]),
-                    own_holds: Box::new([]),
-                },
-                claim_names: Box::new([]),
-            }),
-        )
-        .unwrap();
-    let mut requests = Queue::with_capacity(1);
-    requests.push(core::Request::Now(Box::new(core::Now::RunPrepared {
-        parts: Box::new([jig_domain_link::KeptPart {
-            attempt: 1,
-            turn: 2,
-            thread: 0,
-            call: 0,
-            kind: jig_domain_link::PartKind::Answer,
-            body: b"parts".as_slice().into(),
-        }]),
+    core::Assignment {
         task: fixture.task,
-        attempt: fixture.attempt,
+        attempt,
         conversation: fixture.conversation,
-        live: core::LiveAsk { text: true, reasoning: false, input: false },
+        live: core::LiveAsk::NONE,
         charter: fixture.charter,
         run: fixture.run,
         messages: Box::new([]),
-        saved: Box::new([]),
         transcript: Box::new([]),
         answered: Box::new([]),
         grants: Box::new([]),
+        parts: Box::new([]),
         brief: Box::new([]),
-    })));
+    }
+}
+
+fn agent_claim(
+    assignment: core::Assignment,
+    workspace: Box<[parts::PartRef]>,
+    unrendered: Box<[(core::CallKey, core::CallPart)]>,
+) -> core::Claimed {
+    core::Claimed {
+        task: assignment.task,
+        attempt: assignment.attempt,
+        workspace,
+        run: core::ClaimedRun::Agent {
+            version: jig_domain_fleet::Version { charter: assignment.charter, revision: assignment.run.revision },
+            assignment: Box::new(assignment),
+            saved: Box::new([]),
+            unrendered,
+            kinds: jig_domain_fleet::Kinds::Workers,
+        },
+    }
+}
+
+fn claim_requests(claim: core::Claimed) -> Queue<core::Request> {
+    let mut requests = Queue::with_capacity(1);
+    requests.push(core::Request::Held(Box::new(core::Held::Claimed(Box::new(claim)))));
+    requests
+}
+
+#[test]
+fn a_conversations_prepared_text_ask_reaches_its_assignment() {
+    let (mut domain, env) = resume_fixture::root();
+    let mut assignment = agent_assignment(1);
+    let task = assignment.task;
+    let workspace = keep_run_workspace(&mut domain, task, Token::new(5), Box::new([]));
+    assignment.live.text = true;
+    assignment.parts = Box::new([jig_domain_link::KeptPart {
+        attempt: 1,
+        turn: 2,
+        thread: 0,
+        call: 0,
+        kind: jig_domain_link::PartKind::Answer,
+        body: b"parts".as_slice().into(),
+    }]);
+    let claim = agent_claim(assignment, Box::new([workspace]), Box::new([]));
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
-    let assignment = domain.hub_link.assignment(fixture.task).expect("prepared assignment");
+    crate::route::route_core_requests(&mut domain, &env, &mut decision, claim_requests(claim));
+    accept_step(&mut domain, &env, decision);
+    let assignment = prepared_assignment(&mut domain, &env.limits.journal);
     assert!(assignment.live.text);
     assert!(!assignment.live.reasoning);
     assert!(!assignment.live.input);
@@ -260,17 +502,65 @@ fn a_conversations_prepared_text_ask_reaches_its_assignment() {
 }
 
 #[test]
-fn a_refused_settlement_uses_cores_returned_reply_address() {
+fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
     let (mut domain, _) = resume_fixture::root();
-    let payload = domain.hub_link.retain(crate::boundary::Payload::Busy);
-    domain.refused_calls.insert(payload, b"returned opaque address".as_slice().into()).unwrap();
-    let delivery = crate::route::host_route::relayed(
+    let mut assignment = agent_assignment(2);
+    let task = assignment.task;
+    let rendered = crate::CallKey { task, attempt: 1, completion: 2, position: 1 };
+    let unrendered = crate::CallKey { position: 0, ..rendered };
+    let call = core::SettledCall {
+        serial: 1,
+        tool: b"unavailable".as_slice().into(),
+        answer: core::SettledAnswer::Host { error: true, body: b"kept host answer".as_slice().into() },
+    };
+    let pending = core::CallPart::Sent { message: 7 };
+    let core = domain.engine.core_mut();
+    core.call_parts.insert(rendered, core::CallPart::Unavailable).unwrap();
+    core.call_parts.insert(unrendered, pending.clone()).unwrap();
+    core.call_settled.insert(rendered, call.clone()).unwrap();
+    assignment.answered = core.settled_calls(task, assignment.attempt);
+    let claim = agent_claim(assignment, Box::new([]), Box::new([(unrendered, pending)]));
+    let core::engine::host::Assembled::Run { assignment, .. } = crate::assemble::assemble(&mut domain, claim) else {
+        panic!("the replacement agent starts");
+    };
+    let assignment = crate::link::assignment(&mut domain, *assignment);
+    assert_eq!(
+        assignment.answered.as_ref(),
+        &[
+            crate::CallRecord { key: unrendered, answer: crate::CallAnswer::Sent { message: 7 }, settled: None },
+            crate::CallRecord { key: rendered, answer: crate::CallAnswer::Unavailable, settled: Some(call.clone()) },
+        ]
+    );
+    assert_eq!(assignment.settled.as_ref(), &[core::Settled { key: rendered, call }]);
+}
+
+#[test]
+fn a_refused_settlement_returns_a_busy_error_to_its_host() {
+    use core::engine::host::{Channel, Down, Hosting};
+    use skein_lib::ReplyTo;
+    let (mut domain, env) = resume_fixture::root();
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let to = Token::new(11);
+    let address = b"returned opaque address".as_slice();
+    let mut requests = Queue::uncapped();
+    requests.push(core::Request::Now(Box::new(core::Now::SettledCallRefused {
+        to: ReplyTo::new(to),
+        key: core::CallKey { task: 3, attempt: 9, completion: 1, position: 0 },
+        name: address.into(),
+        tool: b"read".as_slice().into(),
+    })));
+    crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
+    accept_step(&mut domain, &env, decision);
+    let mut out = Queue::uncapped();
+    crate::decision::resume(&mut domain.journal, &mut out);
+    let Some(Output::Deliver(Delivery::Hosting(Hosting::Answered { to: right, answer }))) = out.pop() else {
+        panic!("a held retryable answer")
+    };
+    assert_eq!(right.into_token(), to);
+    let delivery = crate::link::delivery(
         &mut domain,
-        Token::new(7),
-        Token::new(3),
-        Token::new(9),
-        b"fleet address".as_slice().into(),
-        payload,
+        Channel(Token::new(7)),
+        Down::Relayed { run: Token::new(3), attempt: Token::new(9), call: address.into(), answer },
     );
     assert_eq!(
         delivery,
@@ -279,7 +569,7 @@ fn a_refused_settlement_uses_cores_returned_reply_address() {
             down: jig_domain_host::LinkDown::Relayed {
                 run: Token::new(3),
                 attempt: Token::new(9),
-                call: b"returned opaque address".as_slice().into(),
+                call: address.into(),
                 answer: jig_domain_host::Relayed::Answer { error: true, text: b"busy".as_slice().into() },
             },
         }
@@ -345,4 +635,36 @@ fn released(delivery: Delivery) -> crate::Released {
         panic!("child continuation");
     };
     released
+}
+
+fn worker_hello(hosting: Box<[jig_domain_link::Hosting]>) -> jig_domain_link::Hello {
+    jig_domain_link::Hello {
+        fresh: false,
+        reads_usage: true,
+        jobs: Box::new([]),
+        bounds: jig_test_profile::fixtures::bounds(),
+        stop_bound: skein_lib::Duration::ZERO,
+        slots: 1,
+        workstreams: Box::new([]),
+        hosting,
+    }
+}
+
+// The journal holds the assembled claim until commit; these assembly tests
+// stop at the hand-off, without a worker to place it on.
+fn prepared_assignment(domain: &mut crate::Domain, limits: &crate::JournalLimits) -> Box<core::Assignment> {
+    while let Some(Output::Commit { number, .. }) = crate::decision::commit(&mut domain.journal, limits) {
+        crate::decision::committed(&mut domain.journal, number);
+    }
+    let mut out = Queue::uncapped();
+    loop {
+        crate::decision::resume(&mut domain.journal, &mut out);
+        let item = out.pop().expect("a prepared assignment in the journal");
+        if let Output::Deliver(Delivery::Hosting(core::engine::host::Hosting::Assembled(
+            core::engine::host::Assembled::Run { assignment, .. },
+        ))) = item
+        {
+            return assignment;
+        }
+    }
 }

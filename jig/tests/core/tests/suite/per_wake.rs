@@ -612,9 +612,9 @@ fn arriving_after_preparation(seed: u64, kind: Arriving) {
     assert_eq!(live_row(&world, run.0).inbox.as_ref(), [words.clone(), arriving.clone()]);
     world.retry_due();
     let refreshed = world.domain.take_workspace();
-    world.send(jig_test_domain::Event::Core(prepared));
+    world.send(prepared);
     if let Some(refreshed) = refreshed {
-        world.send(jig_test_domain::Event::Core(refreshed));
+        world.send(refreshed);
     }
     assert_eq!(
         world.assignments.len(),
@@ -640,7 +640,7 @@ fn arriving_after_preparation(seed: u64, kind: Arriving) {
     assert_eq!(live_row(&world, run.0).phase, tasks::Phase::Active(tasks::Active::Preparing));
     assert_eq!(live_row(&world, run.0).words_woken, words_number);
     let reminder = world.domain.take_workspace().expect("unrecorded words wake once");
-    world.send(jig_test_domain::Event::Core(reminder));
+    world.send(reminder);
     let next = world.assigned.as_ref().expect("words reminder run");
     let next = (next.task, next.attempt);
     story::park(&mut world, next, None);

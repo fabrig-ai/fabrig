@@ -4059,7 +4059,17 @@ fn a_tracked_goals_changes_install_their_landing_topic_alone_without_agent_calls
 }
 
 fn planned_goal() -> (World, engine::Assignment, engine::Assignment) {
-    let (mut world, goal, producer, _) = change_world_with_policy(true, 1000, None, false, false, false, true);
+    // Both goals can hear the landing while the planned change's producer is still hosted.
+    let world = World::configured_limits(
+        true,
+        true,
+        true,
+        1000,
+        Gate::default(),
+        None,
+        StoryLimits { slots: Some(3), ..StoryLimits::default() },
+    );
+    let (mut world, goal, producer, _) = change_world_in(world, Change { tracked: true, ..Change::default() });
     let event =
         world.protocol.answer(Token::new(7), goal.task, goal.attempt, 0, tasks::End::Parked, engine::Parts::none());
     world.send(event);

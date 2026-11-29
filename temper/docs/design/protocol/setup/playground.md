@@ -66,7 +66,8 @@ them as it does any Forgejo.
      the deployment's account of `llm.provider`, by `AddKey { provider,
      join: None, digest }`, unless the deployment holds one of that
      provider. The service reads the file at each start and carries its
-     bytes as a pasted value's (`../../client/engine.md`); a
+     bytes as a pasted value's (`../../client/engine.md`), preparing one
+     such handoff at a time; a
      start that adds no account leaves the value unused, erased before
      the answer;
   2. the playground's project: jig's `MakeProject`, named `Demo`, on
@@ -523,6 +524,10 @@ them as it does any Forgejo.
   | `admin_token` | an absolute path | the handover's file, which the fake writes (below) |
   | `owner` | a Forgejo login | other than the bot's and `temper-admin` |
   | `repositories` | a list of `{"name", "landing", "ci"}`, each with `id` and `tree` optional | as `fake.repositories` are; `ci` `{"path", "green"}`, or null for every head passing: `path` a file's path in the repository, relative, none of the seed's, and `green` non-empty text, both within the domain's content limits; `id` and `tree` as `../../testing/fakes.md`, 2, gives them |
+
+  The fake forge holds sixteen repositories, including its sources; it
+  refuses a document past that bound and answers `Full` to a repository
+  creation that finds the store full.
 
   The box's derivation gives `cued` none, `tls` and each `ci` null.
 

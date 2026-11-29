@@ -305,7 +305,8 @@ written as JSON by the worker's start:
 - **`programs.claude_code.path`** is the file's `[programs]` `claude`
   where it names one (`file.md`, 3.1), else the `claude` found on the
   worker process's own `PATH` at start, or `"fetched"` with none
-  (`../setup/owned.md`, 6). Its `directory` is `programs` in the data
+  (`../setup/owned.md`, 6). Its `directory` is the file's `[programs]`
+  `directory` where it names one, else `programs` in the data
   directory. Likewise the worker's git is `[programs]` `git` where the
   file names it, else the `git` found on `PATH` (`moved.md`, section
   2), checked as the found one is.

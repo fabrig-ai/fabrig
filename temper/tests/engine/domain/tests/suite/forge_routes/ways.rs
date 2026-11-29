@@ -24,10 +24,38 @@ const REPO: &[u8] = b"org/repo";
 const HAND: &[u8] = b"hand-it-over";
 const MILESTONE: &[u8] = b"milestone";
 const HAND_PATH: &[u8] = b".temper/ways/hand-it-over.toml";
+const SECOND_OPINION_PATH: &[u8] = b".temper/ways/second-opinion.toml";
+const SECOND_OPINION_DEFAULTS: &[u8] = br#"offer = ["second-opinion"]
+[default]
+change = "second-opinion"
+[[defaults.sets]]
+name = "docs"
+patterns = ["docs/**"]
+[[defaults.rules]]
+sets = ["docs"]
+unless_only = true
+gates = ["safety"]
+[tasks.safety]
+executor = { agent = "safety" }
+contract = "verdict"
+lens = "data safety"
+advisory = true
+"#;
+// With no gate list, the change inherits the stock deployment review.
+const SECOND_OPINION: &[u8] = br#"headline = "Second opinion"
+start = "change"
+[tasks.change]
+executor = "change"
+producer = "build"
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+"#;
 const OFFER: &[u8] =
     b"offer = ['hand-it-over', 'milestone']\n[default]\nchange = 'hand-it-over'\nmilestone = 'milestone'\n";
 const BUILD_WORDS: &[u8] = b"Build the examples as described in this project.";
 const REVIEW_WORDS: &[u8] = b"Review the examples against this project's requirements.";
+const SAFETY_WORDS: &[u8] = b"Review changes to how this project handles data.";
 const GOAL_WORDS: &[u8] = b"Plan the examples and delegate the updates.";
 
 #[test]
@@ -45,6 +73,7 @@ fn a_home_lands_its_ways_and_runs_work_by_them() {
         &mut world,
         &legacy,
         101,
+        HAND_PATH,
         &[
             (b".temper/ways.toml", OFFER),
             (HAND_PATH, hand),
@@ -60,6 +89,77 @@ fn a_home_lands_its_ways_and_runs_work_by_them() {
     hand_it_over(&mut world, &legacy, hand, installed.number);
     goal_landing::finish_goal(&mut world, &legacy);
     milestone(&mut world);
+    world.close();
+}
+
+#[test]
+fn a_way_adds_an_advisory_second_opinion_unless_only_docs_change() {
+    let mut world = world();
+    let legacy = legacy_goal(&mut world);
+    let build = charter(b"implementer", BUILD_WORDS);
+    let safety = charter(b"reviewer", SAFETY_WORDS);
+    land_method(
+        &mut world,
+        &legacy,
+        101,
+        SECOND_OPINION_PATH,
+        &[
+            (b".temper/ways.toml", SECOND_OPINION_DEFAULTS),
+            (SECOND_OPINION_PATH, SECOND_OPINION),
+            (b".temper/charters/implementer.md", &build),
+            (b".temper/charters/safety.md", &safety),
+        ],
+    );
+    goal_landing::finish_goal(&mut world, &legacy);
+
+    let floor = floor_words(&world);
+    for (key, path, needs_safety) in [(102, b"src/example.rs".as_slice(), true), (103, b"docs/example.md", false)] {
+        let request = start_request(w::Command::Change, 95_000, b"Improve the example");
+        let task = start(&mut world, key, request, b"second-opinion");
+        let producer = producer_for(&mut world, task);
+        let at = world.assigned.len();
+        let merges = world.merges;
+        produce(&mut world, task, &producer, &[(path, b"An improved example.\n")], raw::Check::Passed);
+
+        let review = reviewer(&mut world, task, at, &floor);
+        let row = change_row(&world, task);
+        let way = row.way_policy.as_ref().expect("recorded way policy");
+        let [stock, safety] = way.gates.as_ref() else { panic!("stock review and path-only safety") };
+        assert_eq!(stock.name.as_ref(), b"review");
+        assert_eq!(safety.name.as_ref(), b"safety");
+        assert_eq!(row.change.gates.len(), if needs_safety { 2 } else { 1 });
+        assert_eq!(row.change.gates[0].number, 1, "the stock review shares the floor gate");
+        assert_eq!(world.merges, merges, "the floor's approval is still required");
+        approve(&mut world, &review);
+
+        if needs_safety {
+            let gate = row.change.gates[1];
+            assert_eq!(way.gate(gate.number), Some(safety));
+            let run = reviewer(&mut world, task, at + 1, SAFETY_WORDS);
+            let words = &live_task(&world, run.task).spec.words;
+            assert!(words.split(|byte| *byte == b'\n').any(|line| line == b"Judge it by this lens: data safety"));
+            finish_run(
+                &mut world,
+                &run,
+                tasks::TaskResult::Verdict {
+                    code: 2,
+                    fields: Box::new([]),
+                    words: b"Please add a data retention check.".as_slice().into(),
+                },
+            );
+            until(&mut world, "the safety verdict recorded", |world| {
+                change_row(world, task)
+                    .verdicts
+                    .iter()
+                    .any(|report| report.number == gate.number && report.status == Status::Failed)
+                    .then_some(())
+            });
+        }
+        landed(&mut world, task);
+        assert_eq!(world.merges, merges + 1);
+        assert_eq!(change_row(&world, task).change.repairs, 0);
+        assert_eq!(world.assigned.len() - at, 1 + usize::from(needs_safety), "one floor review and no repairs");
+    }
     world.close();
 }
 
@@ -207,7 +307,7 @@ fn delegate_change(world: &mut World, goal: &engine::Assignment, call: u64, word
     made[0].task
 }
 
-fn produce(
+pub(super) fn produce(
     world: &mut World,
     task: u64,
     producer: &engine::Assignment,
@@ -268,6 +368,7 @@ fn land_method(
     world: &mut World,
     goal: &engine::Assignment,
     call: u64,
+    way_path: &[u8],
     files: &[(&[u8], &[u8])],
 ) -> forge_top::DotTemperRevision {
     let old = revision(world).number;
@@ -289,7 +390,7 @@ fn land_method(
     let head = translate::commit(head);
     assert!(
         world.forge_reads.as_ref().expect("forge reads")[reads..].iter().any(|(_, read)| {
-            matches!(read, Read::File { path, head: at, .. } if *at == head && path.as_ref() == HAND_PATH)
+            matches!(read, Read::File { path, head: at, .. } if *at == head && path.as_ref() == way_path)
         }),
         "the proposed head's way was read by the pre-landing check"
     );
@@ -333,7 +434,7 @@ fn hand_it_over(world: &mut World, legacy: &engine::Assignment, original: &[u8],
 
     let edited =
         std::str::from_utf8(original).expect("stock way text").replace("up_to_date = true", "up_to_date = false");
-    let newest = land_method(world, legacy, 103, &[(HAND_PATH, edited.as_bytes())]);
+    let newest = land_method(world, legacy, 103, HAND_PATH, &[(HAND_PATH, edited.as_bytes())]);
     assert_eq!(world.root.core().work(task), Some(&old));
     let next = start(world, 104, w::StartWork { after: List::from_boxed(Box::new([task])), ..request }, HAND);
     let new_record = world.root.core().work(next).expect("new work record").clone();

@@ -20,7 +20,7 @@ use jig_domain_views as views;
 use skein_lib::{List, ReplyTo, Token, Wall};
 
 /// The root's assembled, worker assignment.
-#[derive(Hash, Debug)]
+#[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Assignment {
     pub live: crate::LiveAsk,
     /// Ordered sections selected by the brief child, typed until protocol routing.
@@ -70,30 +70,41 @@ pub enum Ask {
     Catalogue {
         models: Box<[crate::settings::CatalogueModel]>,
     },
+}
 
-    /// Complete a prepared claim through the connector that owns its writes.
-    ClaimDone {
-        task: u64,
-        attempt: u64,
+/// A run claimed with all its workspace parts, before the root takes them
+/// (`domain/engine/preparation.md`, 5).
+#[derive(Hash, Debug)]
+pub struct Claimed {
+    pub task: u64,
+    pub attempt: u64,
+    pub workspace: Box<[jig_domain_contract::parts::PartRef]>,
+    pub run: ClaimedRun,
+}
+
+#[derive(Hash, Debug)]
+pub enum ClaimedRun {
+    Agent {
+        assignment: Box<Assignment>,
+        saved: Box<[tasks::SavedResource]>,
+        /// Prior call decisions whose host answers have not been rendered and kept.
+        unrendered: Box<[(CallKey, CallPart)]>,
         kinds: fleet::Kinds,
         version: fleet::Version,
     },
-    /// Start a claimed job after its decision is durable (jig/docs/design/domain/engine/executors.md, 5).
-    JobClaimed {
-        task: u64,
-        attempt: u64,
+    Job {
         kind: jig_domain_link::JobKind,
         spec: Box<[u8]>,
         deadline: skein_lib::Duration,
         result: u32,
         grants: Box<[jig_domain_link::Grant]>,
-        workspace: Option<Box<[u8]>>,
     },
 }
 
 /// Core output that must follow the decision's commit.
 #[derive(Hash, Debug)]
 pub enum Held {
+    Claimed(Box<Claimed>),
     /// A contract release held until this decision is durable.
     Connector(jig_domain_contract::Connector, jig_domain_contract::Released),
     /// Terminal deployment act answer, released once its decision is durable.
@@ -354,70 +365,11 @@ pub enum WatchRefusal {
     Busy,
 }
 
-/// The core's outputs that are the link's (domain/root.md, 5).
-#[derive(Hash, Debug)]
-pub enum LinkNow {
-    Asked {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        number: u64,
-        answer: jig_domain_link::AskAnswer,
-    },
-    /// The host receives a read answer without waiting for a commit (domain/engine/vocabulary.md, 1.4).
-    Relayed {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        call: Box<[u8]>,
-        answer: Token,
-    },
-    /// Forget a root-owned host payload that the fleet no longer needs.
-    DropPayload {
-        payload: Token,
-    },
-    /// Read the root-owned part after the fleet admits it.
-    PartPayload {
-        run: Token,
-        attempt: Token,
-        part: u32,
-        body: Token,
-    },
-    /// Read the root-owned turn payload before routing the charged turn.
-    TurnPayload {
-        run: Token,
-        attempt: Token,
-        turn: u32,
-        body: Token,
-    },
-    /// Read and translate the root-owned answer payload before the task terminal.
-    AnswerPayload {
-        run: Token,
-        attempt: Token,
-        payload: Token,
-        /// Answering worker's fleet position, none on the engine.
-        worker: Option<u32>,
-        /// Fleet restart wait at the answer's decision.
-        window: skein_lib::Duration,
-    },
-    /// Read the root-owned transcript after the task accepts its charge.
-    AcceptedTurn {
-        payload: Token,
-        task: u64,
-        attempt: u64,
-        turn: u32,
-        accepted: tasks::Accepted,
-    },
-    /// Inspect a root-owned host payload after the task child refuses it.
-    RefusedPayload {
-        request: Token,
-        problem: tasks::Problem,
-    },
-}
-
 /// Core output that follows no mutation.
 #[derive(Hash, Debug)]
 pub enum Now {
+    /// Immediate work consumed within the engine, never by a root.
+    Host(crate::host_work::HostWork),
     RecipesMoved {
         root: u64,
         result: Result<u64, jig_domain_tasks::MoveRefusal>,
@@ -439,8 +391,11 @@ pub enum Now {
         number: u64,
         bytes: Box<[u8]>,
     },
-    /// The core's outputs for the link (domain/root.md, 5).
-    Link(LinkNow),
+    /// A task request was refused and has no retained host payload.
+    RequestRefused {
+        request: Token,
+        problem: tasks::Problem,
+    },
     /// A bounded task read has no durable call record (domain/engine/executors-tools.md, 1).
     TaskRead {
         to: ReplyTo,
@@ -466,10 +421,6 @@ pub enum Now {
         key: CallKey,
         answer: Box<crate::reads::ProposalRead>,
     },
-    /// The root answers this host call with its own busy payload.
-    CallBusy {
-        to: ReplyTo,
-    },
     /// An effect wait or capacity refusal changed no durable state.
     EffectAnswer {
         to: ReplyTo,
@@ -489,23 +440,6 @@ pub enum Now {
         run: Token,
         attempt: Token,
         call: fleet::Call,
-    },
-    /// A current host's call found no room; only its name crosses.
-    RelayBusy {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        call: Box<[u8]>,
-    },
-    /// A fenced call or an overlong name changed nothing.
-    DropCall {
-        call: fleet::Call,
-    },
-    /// The host did not take this message; its durable inbox word remains unread.
-    Undelivered {
-        run: Token,
-        attempt: Token,
-        message: fleet::Message,
     },
     /// A sign-in whose core-owned person or session counter is exhausted.
     SignInRefused {
@@ -555,40 +489,10 @@ pub enum Now {
     DropAssignment {
         task: u64,
     },
-    /// Ask the root for its current readiness before a due activation route.
-    Activate {
-        context: Box<tasks::RunContext>,
-    },
-    /// The root assembles a numbered connector workspace for this core-selected attempt.
-    WorkspaceRequest {
-        task: u64,
-        attempt: u64,
-        context: Box<tasks::RunContext>,
-    },
-    /// Core admission and claim preparation failed; discard root-owned assembly parts.
-    RunPreparationFailed {
-        task: u64,
-    },
     /// A brief failed, for the application's log (`domain/engine/briefs.md`, 1.1).
     BriefFailed {
         task: u64,
         failure: brief::GatherFailure,
-    },
-    /// Core-owned run parts are ready for root assembly with the connector workspace.
-    RunPrepared {
-        live: crate::LiveAsk,
-        task: u64,
-        attempt: u64,
-        conversation: u64,
-        charter: u32,
-        run: Box<RunCharter>,
-        messages: Box<[tasks::Word]>,
-        saved: Box<[tasks::SavedResource]>,
-        transcript: Box<[Box<[u8]>]>,
-        parts: Box<[jig_domain_link::KeptPart]>,
-        answered: Box<[CallKey]>,
-        grants: Box<[jig_domain_link::Grant]>,
-        brief: Box<[brief::GatherPlaced]>,
     },
     /// The first child admitted from a connector procedure's batch, if any.
     /// A restored task row was refused; the root must fail startup.
@@ -884,31 +788,6 @@ pub enum Event {
         authority: tasks::Authority,
         template: tasks::RecurringTemplate,
     },
-    /// The root translated the selected connector's workspace writes.
-    WorkspacePrepared {
-        task: u64,
-        attempt: u64,
-        writes: Option<Box<[authority::Write]>>,
-        /// A job's held names, translated by its connectors from workspace writes
-        /// (jig/docs/design/domain/engine/executors.md, 1, step 3); empty for an agent.
-        holds: Box<[tasks::Name]>,
-        credentials: Box<[u32]>,
-        /// The prepared workspace's number of directories eligible to supply a guide.
-        guide_limit: u32,
-        /// A job's application-encoded workspace items, within `Limits::run_bytes`.
-        workspace: Option<Box<[u8]>>,
-    },
-    /// The root returned translated workspace names after assembling the run assignment.
-    ClaimPrepared {
-        task: u64,
-        attempt: u64,
-        budget: u64,
-        writes: Box<[tasks::Name]>,
-    },
-    /// A connector refused the held names of a pending task claim.
-    ClaimRefused {
-        task: u64,
-    },
     /// The root translated the holdings for a core-authorized connector repair.
     ConnectorRepair {
         seed: Box<crate::effects::connector::RepairSeed>,
@@ -937,11 +816,11 @@ pub enum Event {
     People(people::Event),
     /// Host, run or attempt.
     Fleet(fleet::Event),
-    /// Root-translated part; its body remains opaque.
+    /// Fenced host part; its body remains opaque.
     PartPayload {
         record: crate::PartRecord,
     },
-    /// Root-translated contents of a host turn payload.
+    /// Contents of a fenced host turn payload.
     TurnPayload {
         run: Token,
         attempt: Token,
@@ -951,7 +830,7 @@ pub enum Event {
         cumulative: u64,
         refused: Box<[u64]>,
     },
-    /// Root-translated contents of a host answer payload.
+    /// Contents of a fenced host answer payload.
     AnswerPayload {
         run: Token,
         attempt: Token,
@@ -967,7 +846,7 @@ pub enum Event {
         read: Option<u64>,
         refused: Box<[u64]>,
     },
-    /// Root-translated accepted turn and its owned transcript.
+    /// Accepted host turn and its owned transcript.
     AcceptedTurn {
         task: u64,
         attempt: u64,
@@ -978,16 +857,11 @@ pub enum Event {
         read: Option<u64>,
         transcript: Box<[u8]>,
     },
-    /// Root-translated host payload for a refused task request.
+    /// Fenced host payload for a refused task request.
     RefusedPayload {
         request: Token,
         problem: tasks::Problem,
         payload: Option<PayloadRefusal>,
-    },
-    /// An activation with the root's readiness.
-    Activate {
-        context: Box<tasks::RunContext>,
-        ready: bool,
     },
     /// One root-translated named-call answer that needs a durable core decision.
     NamedAnswer {
@@ -1031,7 +905,7 @@ pub enum Event {
         read: Token,
     },
 }
-/// Connector-free shape of a root-owned host payload after refusal.
+/// Connector-free shape of a retained host payload after refusal.
 #[derive(Hash, Debug)]
 pub enum PayloadRefusal {
     /// One rejected host turn.
@@ -1211,6 +1085,8 @@ pub enum EscalationChoice {
 /// One due child timer, classed before root admission (programming-model.md, 7.1).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Timer {
+    /// Begin preparation for the next eligible due task.
+    Activate,
     /// Sign-in and retained keyed-answer expiration.
     People,
     /// Bounds of a task's own waits.
@@ -1277,9 +1153,6 @@ impl Event {
             | Self::RunInput { .. }
             | Self::RunText { .. }
             | Self::RunGuides { .. }
-            | Self::WorkspacePrepared { .. }
-            | Self::ClaimPrepared { .. }
-            | Self::ClaimRefused { .. }
             | Self::ConnectorRepair { .. }
             | Self::PersonTask { .. }
             | Self::PartPayload { .. }
@@ -1287,7 +1160,6 @@ impl Event {
             | Self::AnswerPayload { .. }
             | Self::AcceptedTurn { .. }
             | Self::RefusedPayload { .. }
-            | Self::Activate { .. }
             | Self::NamedAnswer { .. }
             | Self::Delegate { .. }
             | Self::ProcedureStep { .. } => false,
@@ -1543,7 +1415,7 @@ impl Timer {
     #[must_use]
     pub const fn new_work(self) -> bool {
         match self {
-            Self::Tasks | Self::WaitBounds => true,
+            Self::Activate | Self::Tasks | Self::WaitBounds => true,
             Self::People | Self::Fleet | Self::Brief | Self::Account | Self::Retention | Self::Resources => false,
         }
     }
@@ -1559,7 +1431,13 @@ impl Timer {
 
 pub fn waits(timer: Timer) -> bool {
     match timer {
-        Timer::People | Timer::WaitBounds | Timer::Tasks | Timer::Fleet | Timer::Brief | Timer::Retention => true,
+        Timer::Activate
+        | Timer::People
+        | Timer::WaitBounds
+        | Timer::Tasks
+        | Timer::Fleet
+        | Timer::Brief
+        | Timer::Retention => true,
         Timer::Account | Timer::Resources => false,
     }
 }

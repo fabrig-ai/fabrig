@@ -62,9 +62,10 @@ import sys
 
 kind, path = sys.argv[1:]
 
-def refuse(message):
+def refuse(message, *, of_parent=False):
     source = "TEMPER_TEST_LIVE_CLAUDE" if kind == "claude-in" else "TEMPER_TEST_LIVE_ACCOUNT"
-    print(f"{source} {message}", file=sys.stderr)
+    subject = f"{source}'s parent" if of_parent else source
+    print(f"{subject} {message}", file=sys.stderr)
     sys.exit(2)
 
 def directory_identity(metadata):
@@ -90,6 +91,15 @@ if kind == "account-back":
     sys.exit(0)
 
 if kind == "claude-in":
+    # stat follows a supplied parent link to the directory the box will use.
+    if path:
+        try:
+            parent = os.stat(os.path.dirname(path) or ".")
+        except OSError:
+            parent = None
+        if (parent is None or not stat.S_ISDIR(parent.st_mode) or
+                parent.st_uid != os.geteuid() or parent.st_mode & 0o077):
+            refuse("is not private (0700)", of_parent=True)
     if before is None:
         refuse("names no directory")
     if not stat.S_ISDIR(before.st_mode):

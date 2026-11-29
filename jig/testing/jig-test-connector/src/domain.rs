@@ -195,6 +195,7 @@ impl Domain {
 pub fn step_system(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
     match event {
         Event::Ask(_)
+        | Event::ReleasePlan { .. }
         | Event::Released(_)
         | Event::StageEffect { .. }
         | Event::WriterRead { .. }

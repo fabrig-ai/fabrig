@@ -130,7 +130,7 @@ fn a_hello_waits_for_restored_needs_then_adopts_its_listed_run_once() {
     configured.charters[0].change_reserve = Some(Duration::from_secs(10));
     let mut restored = configured.clone();
     restored.charters[0].change_reserve = Some(Duration::from_secs(60));
-    let mut h = Harness::unrestored(LIMITS, 0, configured);
+    let mut h = Harness::unrestored(LIMITS, 0, configured, None);
     let mut bounds = bounds_window(8192);
     bounds.checks = Duration::from_secs(60);
     let mut report = hello(bounds);
@@ -156,11 +156,12 @@ fn a_hello_waits_for_restored_needs_then_adopts_its_listed_run_once() {
 
 #[test]
 fn held_hellos_keep_arrival_order_and_lost_channels_are_dropped() {
-    let mut h = Harness::unrestored(LIMITS, 0, needs_window(8192));
-    for (worker, channel) in [(0, C2), (1, C1), (2, C3), (0, Token::new(0))] {
+    let mut h =
+        Harness::unrestored(Limits { engine_slots: 1, ..LIMITS }, 0, needs_window(8192), Some(OWN_POSITION + 1));
+    for (worker, channel) in [(0, C2), (1, C1), (2, C3), (OWN_POSITION, ENGINE)] {
         assert!(h.step(Event::Hello { worker, channel, hello: hello(bounds_window(8192)) }).is_empty());
     }
-    for channel in [C3, Token::new(0)] {
+    for channel in [C3, ENGINE] {
         assert!(h.step(Event::Lost { channel }).is_empty());
     }
     step(&mut h.domain, &h.env, Event::Needs(needs_window(8192)), &mut h.out);
@@ -168,7 +169,9 @@ fn held_hellos_keep_arrival_order_and_lost_channels_are_dropped() {
     assert_eq!(h.out.pop(), Some(Request::Sources { channel: C2, sources: Box::new([]) }));
     assert_eq!(h.out.pop(), Some(Request::Sources { channel: C1, sources: Box::new([]) }));
     assert_eq!(h.domain.workers(), 2);
-    let crate::domain::EngineHello::Expected = h.domain.engine_hello else { panic!("lost engine hello dropped") };
+    for host in &h.domain.host_views() {
+        assert_eq!(host.kind, HostKind::Worker);
+    }
 }
 
 #[test]
@@ -197,11 +200,11 @@ fn a_model_on_a_served_endpoint_is_admitted_by_any_name() {
 fn the_engines_first_hello_is_checked_against_its_charters() {
     let mut needs = needs_window(8192);
     needs.charters[0].kinds = Kinds::Engine;
-    let mut h = Harness::with_needs(LIMITS, needs);
+    let mut h = Harness::with_own_worker(Limits { engine_slots: 1, ..LIMITS }, needs);
     assert_eq!(
-        &*h.step(Event::Hello { worker: 0, channel: Token::new(0), hello: hello(bounds_window(4096)) }),
+        &*h.step(Event::Hello { worker: OWN_POSITION, channel: ENGINE, hello: hello(bounds_window(4096)) }),
         &[Request::Refuse {
-            channel: Token::new(0),
+            channel: ENGINE,
             hello: Some(crate::HelloRefused {
                 why: HelloRefusal::Agent { why: AgentShortfall::Window { charter: 1, model: 0 } },
                 figures: Some(crate::Figures { required: 8192, offered: 4096 })
@@ -211,17 +214,16 @@ fn the_engines_first_hello_is_checked_against_its_charters() {
     assert_eq!(refusal(&h), HelloRefusal::Agent { why: AgentShortfall::Window { charter: 1, model: 0 } });
 }
 #[test]
-fn a_second_hello_on_the_engine_channel_is_refused() {
-    let mut h = Harness::new(LIMITS);
-    assert!(h.step(Event::Hello { worker: 0, channel: Token::new(0), hello: hello(bounds_window(8192)) }).is_empty());
-    assert_eq!(
-        &*h.step(Event::Hello { worker: 0, channel: Token::new(0), hello: hello(bounds_window(8192)) }),
-        &[Request::Refuse {
-            channel: Token::new(0),
-            hello: Some(crate::HelloRefused { why: HelloRefusal::ReservedChannel, figures: None })
-        }]
-    );
-    assert_eq!(refusal(&h), HelloRefusal::ReservedChannel);
+fn a_second_hello_on_an_admitted_engine_channel_is_dropped() {
+    let mut h = Harness::with_own_worker(Limits { engine_slots: 1, ..LIMITS }, fixtures::needs());
+    for _ in 0_u32..2 {
+        assert!(
+            h.step(Event::Hello { worker: OWN_POSITION, channel: ENGINE, hello: hello(bounds_window(8192)) })
+                .is_empty()
+        );
+    }
+    assert!(h.domain.hello_refusals().is_empty());
+    assert_eq!(h.domain.host_views().len(), 1);
 }
 
 fn refusal(h: &Harness) -> HelloRefusal {
@@ -234,7 +236,7 @@ fn needs_at_their_byte_bound_construct_and_one_byte_past_is_refused() {
     let held = u64::try_from(size_of::<CharterNeeds>() + size_of::<ModelNeed>() + b"model".len()).unwrap();
     let limits = Limits { needs_bytes: held, ..LIMITS };
     assert_eq!(crate::needs_fit(&limits, 0, &needs), Ok(()));
-    let domain = Domain::new(&limits, 0, needs.clone());
+    let domain = Domain::new(&limits, 0, needs.clone(), None);
     assert_eq!(domain.needs, needs);
     let limits = Limits { needs_bytes: held - 1, ..LIMITS };
     assert_eq!(crate::needs_fit(&limits, 0, &needs), Err(crate::NeedsPast { held, limit: held - 1 }));
@@ -347,17 +349,17 @@ fn each_per_charter_shortfall_names_the_second_applicable_charter() {
 
 #[test]
 fn endpoint_evidence_is_admitted_once_for_workers_and_engine() {
-    for channel in [C1, Token::new(0)] {
+    for (worker, channel) in [(0, C1), (OWN_POSITION, ENGINE)] {
         let mut limits = LIMITS;
         limits.engine_slots = 1;
-        let mut h = Harness::with_needs(limits, needs_window(8192));
+        let mut h = Harness::with_own_worker(limits, needs_window(8192));
         assert_eq!(h.domain.program_endpoint(channel, 7), None);
         let mut bounds = bounds_window(8192);
         bounds.program_endpoints = endpoint_numbers(crate::PROGRAM_ENDPOINTS);
-        h.step(Event::Hello { worker: 0, channel, hello: hello(bounds) });
+        h.step(Event::Hello { worker, channel, hello: hello(bounds) });
         assert_eq!(h.domain.program_endpoint(channel, 7), Some(true));
         assert_eq!(h.domain.program_endpoint(channel, crate::PROGRAM_ENDPOINTS), Some(false));
-        h.step(Event::Hello { worker: 0, channel, hello: hello(bounds_window(8192)) });
+        h.step(Event::Hello { worker, channel, hello: hello(bounds_window(8192)) });
         assert_eq!(h.domain.program_endpoint(channel, 7), Some(true));
     }
 }
@@ -442,9 +444,11 @@ fn start_version(run: Token, attempt: Token, revision: u32) -> Event {
 #[test]
 fn a_run_of_an_older_version_is_placed_by_its_own_needs() {
     let limits = Limits { engine_slots: 1, ..LIMITS };
-    let mut h = Harness::with_versions(limits, 1, versioned_needs());
-    let engine = Token::new(0);
-    assert!(h.step(Event::Hello { worker: 0, channel: engine, hello: hello(bounds_window(8192)) }).is_empty());
+    let mut h = Harness::with_versions(limits, 1, versioned_needs(), Some(OWN_POSITION + 1));
+    let engine = ENGINE;
+    assert!(
+        h.step(Event::Hello { worker: OWN_POSITION, channel: engine, hello: hello(bounds_window(8192)) }).is_empty()
+    );
     assert!(h.step(Event::Hello { worker: 0, channel: C1, hello: hello(bounds_window(8192)) }).is_empty());
     for (run, attempt, revision, channel, kind) in
         [(R1, A1, 1, engine, HostKind::Engine), (R2, A2, 2, C1, HostKind::Worker)]
@@ -466,9 +470,9 @@ fn a_run_of_an_older_version_is_placed_by_its_own_needs() {
 #[test]
 fn a_dropped_version_leaves_the_table_and_live_attempts_keep_theirs() {
     let limits = Limits { engine_slots: 1, ..LIMITS };
-    let mut h = Harness::with_versions(limits, 1, versioned_needs());
-    let engine = Token::new(0);
-    h.step(Event::Hello { worker: 0, channel: engine, hello: hello(bounds_window(8192)) });
+    let mut h = Harness::with_versions(limits, 1, versioned_needs(), Some(OWN_POSITION + 1));
+    let engine = ENGINE;
+    h.step(Event::Hello { worker: OWN_POSITION, channel: engine, hello: hello(bounds_window(8192)) });
     h.step(start_version(R1, A1, 1));
     assert!(!h.settle().is_empty());
     let mut needs = versioned_needs();
@@ -668,8 +672,6 @@ fn a_recorded_non_agent_refusal_has_no_figures() {
     jobs.jobs = Box::new([job, job]);
     let mut stop = hello(bounds_window(8192));
     stop.stop_bound = LIMITS.grace;
-    let mut reserved = Harness::new(LIMITS);
-    reserved.step(Event::Hello { worker: 0, channel: Token::new(0), hello: hello(bounds_window(8192)) });
     for (mut h, hello, worker, channel, why) in [
         (Harness::new(LIMITS), jobs, 0, C1, HelloRefusal::JobKinds),
         (
@@ -687,7 +689,13 @@ fn a_recorded_non_agent_refusal_has_no_figures() {
             HelloRefusal::Position { worker: LIMITS.configured_workers },
         ),
         (Harness::new(LIMITS), stop, 0, C1, HelloRefusal::StopBound { grace: LIMITS.grace }),
-        (reserved, hello(bounds_window(8192)), 0, Token::new(0), HelloRefusal::ReservedChannel),
+        (
+            Harness::with_own_worker(LIMITS, fixtures::needs()),
+            hello(bounds_window(8192)),
+            OWN_POSITION,
+            ENGINE,
+            HelloRefusal::Position { worker: OWN_POSITION },
+        ),
     ] {
         assert_eq!(
             &*h.step(Event::Hello { worker, channel, hello }),
@@ -730,13 +738,15 @@ fn a_refused_hello_uses_the_applicable_charter_versions_figures() {
     worker.kinds = Kinds::Workers;
     worker.turns = 10;
     needs.charters = Box::new([engine, worker]);
-    for (channel, kind, required) in [(Token::new(0), HostKind::Engine, 9), (C1, HostKind::Worker, 10)] {
+    for (worker, channel, kind, required) in
+        [(OWN_POSITION, ENGINE, HostKind::Engine, 9), (0, C1, HostKind::Worker, 10)]
+    {
         let bounds = bounds_window(8192);
         let why = AgentShortfall::Turns { charter: 1 };
         assert_eq!(crate::shortfall(&needs, &bounds, kind), Some(why));
-        let mut h = Harness::with_needs(LIMITS, needs.clone());
+        let mut h = Harness::with_own_worker(Limits { engine_slots: 1, ..LIMITS }, needs.clone());
         assert_eq!(
-            &*h.step(Event::Hello { worker: 0, channel, hello: hello(bounds.clone()) }),
+            &*h.step(Event::Hello { worker, channel, hello: hello(bounds.clone()) }),
             &[Request::Refuse {
                 channel,
                 hello: Some(crate::HelloRefused {
@@ -882,7 +892,7 @@ fn bounds_refusals_read_every_allowed_hosts_best_offer() {
         ("no host", Box::<[_]>::from([]), turns.clone(), Kinds::Workers, 1, None),
         (
             "disallowed engine",
-            Box::<[_]>::from([(C1, small.clone(), false), (Token::new(0), fitting.clone(), false)]),
+            Box::<[_]>::from([(C1, small.clone(), false), (ENGINE, fitting.clone(), false)]),
             turns.clone(),
             Kinds::Workers,
             1,
@@ -890,7 +900,7 @@ fn bounds_refusals_read_every_allowed_hosts_best_offer() {
         ),
         (
             "allowed fitting engine",
-            Box::<[_]>::from([(C1, small.clone(), false), (Token::new(0), fitting.clone(), false)]),
+            Box::<[_]>::from([(C1, small.clone(), false), (ENGINE, fitting.clone(), false)]),
             turns.clone(),
             Kinds::Both,
             1,
@@ -898,7 +908,7 @@ fn bounds_refusals_read_every_allowed_hosts_best_offer() {
         ),
         (
             "engine alone",
-            Box::<[_]>::from([(Token::new(0), small.clone(), false)]),
+            Box::<[_]>::from([(ENGINE, small.clone(), false)]),
             turns.clone(),
             Kinds::Engine,
             1,
@@ -910,7 +920,7 @@ fn bounds_refusals_read_every_allowed_hosts_best_offer() {
         ),
         (
             "worker preferred",
-            Box::<[_]>::from([(C1, small.clone(), false), (Token::new(0), small.clone(), false)]),
+            Box::<[_]>::from([(C1, small.clone(), false), (ENGINE, small.clone(), false)]),
             turns.clone(),
             Kinds::Both,
             1,
@@ -919,9 +929,9 @@ fn bounds_refusals_read_every_allowed_hosts_best_offer() {
         ("unconfigured version", Box::<[_]>::from([(C1, small, false)]), turns.clone(), Kinds::Workers, 2, None),
     ] {
         let limits = Limits { engine_slots: 1, ..LIMITS };
-        let mut h = Harness::with_needs(limits, Needs { charters: Box::new([]), ..needs.clone() });
+        let mut h = Harness::with_own_worker(limits, Needs { charters: Box::new([]), ..needs.clone() });
         for (channel, bounds, draining) in hosts {
-            let worker = u32::from(channel == C2);
+            let worker = if channel == ENGINE { OWN_POSITION } else { u32::from(channel == C2) };
             h.step(Event::Hello { worker, channel, hello: hello(bounds) });
             if draining {
                 let id = *h.domain.tokens.get(&channel).unwrap();

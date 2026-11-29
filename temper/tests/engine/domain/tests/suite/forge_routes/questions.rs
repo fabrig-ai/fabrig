@@ -880,13 +880,20 @@ fn released_it_passes_the_question_up() {
 #[test]
 fn a_question_from_another_task_names_the_enabled_route() {
     let (mut world, requester, change, _) = up_world(None);
+    let before = world.answers.len();
     call(
         &mut world,
         &requester,
         CALL + 1,
         engine::Tool::Message { target: change, form: engine::MessageForm::Question, words: QUESTION.into() },
     );
-    let question = live_task(&world, requester.task).questions[0].number;
+    let question = world.answers[before..]
+        .iter()
+        .find_map(|answer| match answer {
+            engine::CallAnswer::Sent { message } => Some(*message),
+            _ => None,
+        })
+        .expect("the call sent a question");
     for _ in 0..TICKS {
         world.tick();
         if !replies(&world, requester.task, change).is_empty() {
@@ -1098,9 +1105,9 @@ pub(crate) struct AddedDependency {
     pub(crate) dependency: u64,
     pub(crate) change: u64,
     upstream: engine::Assignment,
-    producer: engine::Assignment,
-    question: u64,
-    relay_number: u64,
+    pub(crate) producer: engine::Assignment,
+    pub(crate) question: u64,
+    pub(crate) relay_number: u64,
 }
 
 pub(crate) fn existing_sibling_question() -> AddedDependency {
@@ -1132,7 +1139,7 @@ pub(crate) fn existing_sibling_question() -> AddedDependency {
     story
 }
 
-fn held_since(story: &AddedDependency) -> skein_lib::Wall {
+pub(crate) fn held_since(story: &AddedDependency) -> skein_lib::Wall {
     let change = row(&story.world, story.change);
     let Stands::Held { answer, question, blocked: Some(Blocked { dependency, since }) } =
         &change.questions.open[0].stands
@@ -1169,6 +1176,12 @@ fn assert_answer_held(story: &mut AddedDependency) {
 }
 
 pub(crate) fn land_sibling_and_resume(story: &mut AddedDependency) {
+    let resumed = resume_after_sibling_lands(story);
+    finish_producing(&mut story.world, story.change, &resumed);
+    both_land(&mut story.world, story.change, story.dependency);
+}
+
+pub(crate) fn resume_after_sibling_lands(story: &mut AddedDependency) -> engine::Assignment {
     let since = held_since(story);
     let AddedDependency { world, dependency, change, requester, upstream, producer, question, relay_number } = story;
     let branch = row(world, *dependency).branch.clone();
@@ -1206,8 +1219,7 @@ pub(crate) fn land_sibling_and_resume(story: &mut AddedDependency) {
         .expect("resumed repository");
     // Nothing was pushed or saved: the next attempt starts from the landing branch itself.
     assert_eq!(repository.start, engine::ForgeStart::Base(landing));
-    finish_producing(world, *change, &resumed);
-    both_land(world, *change, *dependency);
+    resumed
 }
 
 // draft/archive/producer-reach.md, 5, story 1; questions.md, 1, Held for a dependency it did not start from.
@@ -1469,7 +1481,8 @@ fn a_change_sends_batch_one_feedback_once_after_a_restart() {
     assert_eq!(saved[0].words.as_ref(), expected.as_bytes());
     assert_eq!(replies(&world, producer.task, change)[0].words.as_ref(), REPORT_IN_FINISH);
     assert_eq!(replies(&world, requester.task, change), [] as [&tasks::Word; 0]);
-    world.restart_same();
+    // Keep the saved reply, but lose any live forge calls at this cut.
+    world.crash_restart(world.store.header().commits);
     world.advance_ticks(TICKS);
     let replies = replies(&world, requester.task, change);
     assert_eq!(replies.len(), 1, "the saved reply is sent exactly once");

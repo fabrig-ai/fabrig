@@ -1,9 +1,10 @@
 //! Refused task continuations and their party or named-call answers
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
+use crate::host_work::HostWork;
 use crate::vocabulary::connector_ask;
 use crate::{
-    CallPart, Core, Limits, LinkNow, Now, PersonProposalRoute, PersonTaskRoute, Request, RoutedCall,
+    CallPart, Core, Limits, Now, PersonProposalRoute, PersonTaskRoute, Request, RoutedCall,
     routing::{
         children::append_people,
         flight::{Flight, Internal},
@@ -68,17 +69,11 @@ pub(crate) fn refused(
         refuse_flight(core, env, token, flight, problem, pending, out);
         return;
     }
-    if core.claiming.remove(&token.raw()).is_some() {
-        core.restore_replaced_proof(token.raw());
-        out.push(Request::Now(Box::new(Now::DropAssignment { task: token.raw() })));
+    if crate::routing::run::claim::discard(core, token.raw(), out) {
         let mut follow = Queue::uncapped();
         let event = crate::routing::run::preparation::preparation_failure(
             token.raw(),
-            jig_domain_brief::GatherFailure {
-                fate: jig_domain_brief::GatherFate::Capacity,
-                section: b"claim",
-                words: Box::from(b"refused".as_slice()),
-            },
+            crate::routing::run::claim::failure(),
             out,
         );
         crate::routing::step::step_tasks(core, env, event, &mut follow);
@@ -87,7 +82,7 @@ pub(crate) fn refused(
         }
         return;
     }
-    out.push(Request::Now(Box::new(Now::Link(LinkNow::RefusedPayload { request: token, problem }))));
+    out.push(Request::Now(Box::new(Now::Host(HostWork::RefusedPayload { request: token, problem }))));
 }
 
 fn refuse_flight(
@@ -154,7 +149,7 @@ fn refuse_flight(
             }
         }
         Flight::Internal(Internal::Admission) => {
-            out.push(Request::Now(Box::new(Now::Link(LinkNow::RefusedPayload { request: token, problem }))));
+            out.push(Request::Now(Box::new(Now::Host(HostWork::RefusedPayload { request: token, problem }))));
         }
         Flight::Party { .. }
         | Flight::PartyPart { .. }
@@ -170,7 +165,6 @@ fn refuse_flight(
         | Flight::EffectStaging
         | Flight::Effect { .. }
         | Flight::Note(_)
-        | Flight::Workspace { .. }
         | Flight::ProcedureCreation { .. }
         | Flight::SettingsOffering { .. }
         | Flight::Retired

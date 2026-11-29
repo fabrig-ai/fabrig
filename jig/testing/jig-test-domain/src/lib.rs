@@ -17,8 +17,8 @@ extern crate alloc;
 use alloc::boxed::Box;
 use jig_domain_contract::{self as jig, Connector, Declaration, resources::ResourceKind};
 use jig_domain_core as core;
+use jig_domain_core::engine::host::{self, Channel, Hosting};
 use jig_domain_core::engine::{self, Admit, Engine, In, store as engine_store};
-use jig_domain_fleet as fleet;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use skein_lib::{Decision, Env, Journal, List, Map, Queue, ReplyTo, Token, Wall};
@@ -79,6 +79,8 @@ pub enum Delivery {
     ProjectMade { project: u32 },
     /// A typed hub record for a worker channel.
     Link { channel: Token, down: jig_domain_host::LinkDown },
+    /// A refusal or retry notice sent below the link records.
+    Host { channel: Channel, down: host::Down },
     /// The host retries this call after the engine drains.
     CallBusy { channel: Token, task: u64, attempt: u64, name: Box<[u8]> },
     /// A whole connector-owned document released after every reflected commit.
@@ -95,9 +97,9 @@ pub enum Delivery {
     Projection { connector: u16, feed: Box<core::ProjectionFeed> },
     /// One committed inbox word for its current host.
     Message { channel: Token, task: u64, attempt: u64, word: tasks::Word },
-    /// The start's continuation, released with the writes of its decision.
+    /// An engine continuation, released with the writes of its decision.
     Resume(engine::Resume),
-    /// Core-held party, host, task or view output.
+    /// Core-held party, task or view output.
     Core(core::Held),
     /// A connector continuation released back to its owner after the commit.
     Connector(Connector, jig::Released),
@@ -118,7 +120,7 @@ pub enum Delivery {
     /// A prepared worker assignment, after the claim is durable.
     Assigned { channel: Token, assignment: Assignment },
     /// A post-commit continuation inside the core's fleet.
-    Fleet(fleet::Event),
+    Hosting(Hosting),
     /// Connector output to its fake system.
     System { connector: u16, call: connector::SystemRequest },
     /// A fresh read owed after this run's loss committed.
@@ -127,7 +129,7 @@ pub enum Delivery {
     Procedure { task: u64, step: u64, connector: u16, code: u16, context: Box<tasks::RunContext> },
 }
 
-pub use jig_domain_hub_link::Assignment;
+pub use jig_domain_core::Assignment;
 
 /// What the root asks its surrounding world to do.
 #[derive(Debug)]
@@ -143,6 +145,7 @@ pub enum Request {
     },
     /// Read a fenced opaque terminal in the protocol routing.
     ReadResult {
+        channel: Token,
         payload: Token,
         outcome: Box<[u8]>,
     },
@@ -171,7 +174,6 @@ pub enum Event {
     /// A channel opening, record or loss in the hub vocabulary.
     Link { channel: Token, link: link::Event },
     /// The protocol routing read a fenced result.
-    ResultRead { payload: Token, end: tasks::End },
     /// The service begins its drain.
     Stop,
     /// Prepare and watch the application's typed subject in the client's declared scope.
@@ -355,9 +357,9 @@ impl Config {
 #[derive(Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "catalogue release and restart progress are independent")]
 pub struct Domain {
-    scripted_workspaces: Option<Queue<core::Event>>,
     brief_failures: Queue<(u64, jig_domain_brief::GatherFailure)>,
-    hub_link: jig_domain_hub_link::Link,
+    next_token: u64,
+    topic_calls: Map<Token, (ReplyTo, core::CallKey, u16)>,
     engine: Engine,
     first: connector::Domain,
     second: connector::Domain,
@@ -366,7 +368,6 @@ pub struct Domain {
     catalogue_pending: bool,
     store_answers: Queue<Box<Event>>,
     busy: Queue<Box<Event>>,
-    workspace_writes: Map<u64, Box<[tasks::Name]>>,
     public_reads: u32,
     decision_wrote: bool,
     decision_numbering: Option<u64>,
@@ -431,7 +432,11 @@ impl Domain {
 
     /// Hold workspace completions for deterministic preparation interleavings.
     pub fn script_workspaces(&mut self) {
-        self.scripted_workspaces = Some(Queue::uncapped());
+        self.first.script_plans();
+    }
+
+    pub const fn refuse_next_claim(&mut self) {
+        self.first.refuse_next_claim();
     }
 
     /// Fail each brief assembly until the world clears the script.
@@ -445,8 +450,9 @@ impl Domain {
     }
 
     /// Take one held completion; the world delivers it through the root's entrance.
-    pub fn take_workspace(&mut self) -> Option<core::Event> {
-        self.scripted_workspaces.as_mut()?.pop()
+    pub fn take_workspace(&mut self) -> Option<Event> {
+        let event = self.first.take_plan()?;
+        Some(Event::Connector { number: 1, event })
     }
 
     /// The composed engine, for the world's timer queries.
@@ -579,8 +585,8 @@ impl Domain {
 
     /// Pieces whose kind or offset the core cannot keep (domain/engine/views.md).
     #[must_use]
-    pub fn pieces_dropped(&self) -> u64 {
-        self.hub_link.pieces_dropped()
+    pub const fn pieces_dropped(&self) -> u64 {
+        self.engine.host_pieces_dropped()
     }
 
     /// Build the testing application without issuing a store request.
@@ -598,18 +604,12 @@ impl Domain {
                 _ => {} // Engine configuration checks the owners.
             }
         }
+        let engine = Engine::new(config.core, &declarations, &limits.core).expect("fixture core configuration");
         Domain {
-            scripted_workspaces: None,
             brief_failures: Queue::uncapped(),
-            hub_link: jig_domain_hub_link::Link::new(
-                jig_domain_hub_link::Limits {
-                    assignments: limits.core.tasks.tasks,
-                    payloads: limits.core.fleet.turns.checked_add(limits.core.fleet.attempts).expect("payload room"),
-                    turns: limits.core.fleet.turns,
-                },
-                skein_lib::Rng::new(config.core.seed ^ 0x5455_524e_4255_5359),
-            ),
-            engine: Engine::new(config.core, &declarations, &limits.core).expect("fixture core configuration"),
+            next_token: 1,
+            topic_calls: Map::uncapped(),
+            engine,
             first,
             second,
             journal: Journal::uncapped(limits.journal.release, 0),
@@ -617,7 +617,6 @@ impl Domain {
             catalogue_pending: false,
             store_answers: Queue::uncapped(),
             busy: Queue::uncapped(),
-            workspace_writes: Map::with_capacity(limits.core.tasks.tasks),
             public_reads: 0,
             decision_wrote: false,
             decision_numbering: None,
@@ -650,13 +649,26 @@ impl Domain {
         self.engine.core_mut().reclaim();
     }
 
+    /// Engine timers use the same admission as new inputs.
+    #[must_use]
+    pub fn timer_admission(&self, limits: &Limits) -> Admit {
+        if admission::admits(self, limits) { Admit::All } else { Admit::Finishing }
+    }
+
     /// Whether no work can advance without another input. An assignment may
     /// still wait for a host whose next hello supplies its capacity.
     #[must_use]
     pub fn quiescent(&self) -> bool {
         self.journal.idle()
             && self.now.is_empty()
-            && (!self.ready() || (!self.engine.core().due_ready() && !self.engine.core().finish_owed()))
+            && (!self.ready()
+                || (engine::due(
+                    &self.engine,
+                    self.engine.core().inspection_now(),
+                    self.engine.core().inspection_wall(),
+                    Admit::All,
+                ) != Some(core::Timer::Activate)
+                    && !self.engine.core().finish_owed()))
     }
 }
 
@@ -683,8 +695,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
                 domain.start_page_failure = Some((phase, failure));
             }
         }
-        Event::Link { channel, link } => decide(domain, env, Work::Link { channel, link }),
-        Event::ResultRead { payload, end } => link::read(domain, env, payload, end),
+        Event::Link { channel, link } => decide(domain, env, Work::Engine(In::Host(Channel(channel), link))),
         Event::Stop => decide(domain, env, Work::Core(core::Event::Stopping)),
         Event::Application { reply_to, sign_in, key, scope, number, digest, value, carried } => {
             decide(domain, env, Work::Application { reply_to, sign_in, key, scope, number, digest, value, carried });
@@ -724,7 +735,9 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
         Event::ReadApplication { reply, sign_in, scope, number, subject, window } => {
             decide(domain, env, Work::ReadApplication { reply, sign_in, scope, number, subject, window });
         }
-        Event::CallAnswered { to, call } => decide(domain, env, Work::CallAnswered { to, call }),
+        Event::CallAnswered { to, call } => {
+            decide(domain, env, Work::Engine(In::Hosting(Hosting::Answered { to, answer: Some(call) })));
+        }
         Event::Connector { number, event } => decide(domain, env, Work::Connector { number, event }),
         Event::Text { task, attempt, turn, offset, text } => decide(
             domain,
@@ -741,11 +754,19 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             }),
         ),
         Event::Turn { channel, task, attempt, turn, cumulative, read, transcript, opens_window, refused } => {
-            decide(
-                domain,
-                env,
-                Work::Turn { channel, task, attempt, turn, cumulative, read, transcript, opens_window, refused },
-            );
+            let up = jig_domain_link::LinkUp::Turn {
+                run: Token::new(task),
+                attempt: Token::new(attempt),
+                turn: jig_domain_link::Turn {
+                    turn,
+                    spent: cumulative,
+                    read: messages::read(read),
+                    body: transcript,
+                    opens_window,
+                    refused: messages::refusals(refused),
+                },
+            };
+            decide(domain, env, Work::Engine(In::Host(Channel(channel), host::In::Up(up))));
         }
         Event::Answer { channel, task, attempt, cumulative, end, read, refused } => {
             decide(domain, env, Work::Answer { channel, task, attempt, cumulative, end, read, refused });
@@ -784,9 +805,8 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             continue;
         };
         match next {
-            Work::Link { channel, link } => link::receive(domain, channel, link, &mut work),
             Work::WatchApplication { watcher, sign_in, scope, number, subject, window } => {
-                let token = domain.hub_link.fresh();
+                let token = domain.fresh();
                 if number == 1 || number == 2 {
                     work.push(Work::Connector { number, event: connector::Event::DocumentPrepare { token, subject } });
                 }
@@ -798,7 +818,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 }));
             }
             Work::ReadApplication { reply, sign_in, scope, number, subject, window } => {
-                let token = domain.hub_link.fresh();
+                let token = domain.fresh();
                 if number == 1 || number == 2 {
                     work.push(Work::Connector { number, event: connector::Event::DocumentPrepare { token, subject } });
                 }
@@ -809,7 +829,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 }));
             }
             Work::Application { reply_to, sign_in, key, scope, number, digest, value, carried } => {
-                let owner = domain.hub_link.fresh();
+                let owner = domain.fresh();
                 if number == 1 || number == 2 {
                     work.push(Work::Connector { number, event: connector::Event::ApplicationPrepare { owner, value } });
                 }
@@ -856,11 +876,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             Work::Timer(timer) => {
                 let mut out = Queue::uncapped();
                 engine::fire(&mut domain.engine, &env.with(env.limits.core), timer, &mut out);
-                route_engine(domain, env, &mut decision, out, &mut work);
-            }
-            Work::CallAnswered { to, call } => {
-                let answer = payload(domain, Payload::SettledCall(call));
-                work.push(Work::Core(core::Event::Fleet(fleet::Event::Relayed { to, answer })));
+                route_engine(domain, &mut decision, out, &mut work);
             }
             Work::Core(core::Event::PublicRead { reply, read }) => {
                 client_documents::public_start(domain, env, &mut decision, reply, read, &mut work);
@@ -868,10 +884,10 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             Work::Core(event) => {
                 let mut out = Queue::uncapped();
                 engine::step(&mut domain.engine, &env.with(env.limits.core), In::Core(event), &mut out);
-                route_engine(domain, env, &mut decision, out, &mut work);
+                route_engine(domain, &mut decision, out, &mut work);
             }
             Work::Engine(input) => routes::step_engine(domain, env, &mut decision, input, &mut work),
-            Work::EngineOutputs(out) => route_engine(domain, env, &mut decision, out, &mut work),
+            Work::EngineOutputs(out) => route_engine(domain, &mut decision, out, &mut work),
             Work::Finish => finish_only = true,
             Work::ResumeFleet => {
                 let requests = core::resume_fleet(domain.engine.core_mut(), &env.with(env.limits.core));
@@ -888,14 +904,26 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 connector::resume(numbered(domain, number), &mut requests);
                 route_connector(domain, &mut decision, number, &mut requests, &mut work);
             }
-            Work::Turn { channel, task, attempt, turn, cumulative, read, transcript, opens_window, refused } => {
-                let body = Payload::Turn { task, attempt, turn, cumulative, read, transcript, opens_window, refused };
-                messages::receive(domain, &mut work, channel, body);
-            }
             Work::Answer { channel, task, attempt, cumulative, end, read, refused } => {
-                let body =
-                    Payload::Answer { task, attempt, cumulative, end: link::Ending::Scripted(end), read, refused };
-                messages::receive(domain, &mut work, channel, body);
+                let up = jig_domain_link::LinkUp::Answer {
+                    run: Token::new(task),
+                    attempt: Token::new(attempt),
+                    answer: jig_domain_link::RunAnswer {
+                        turns: 0,
+                        spent: cumulative,
+                        read: messages::read(read),
+                        refused: messages::refusals(refused),
+                        ending: messages::ending(&end),
+                    },
+                };
+                let mut out = Queue::uncapped();
+                engine::step(
+                    &mut domain.engine,
+                    &env.with(env.limits.core),
+                    In::Host(Channel(channel), host::In::Up(up)),
+                    &mut out,
+                );
+                route_engine(domain, &mut decision, out, &mut work);
             }
         }
     }
@@ -919,13 +947,15 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
 }
 
 impl Domain {
+    fn fresh(&mut self) -> Token {
+        let token = Token::tagged(0, self.next_token).expect("root continuation names");
+        self.next_token = self.next_token.checked_add(1).expect("root continuation names");
+        token
+    }
+
     fn start_stopped(&self) -> bool {
         self.start_page_failure.is_some() || self.start_failure.is_some()
     }
-}
-
-fn payload(domain: &mut Domain, value: Payload) -> Token {
-    domain.hub_link.retain(value)
 }
 
 fn numbered(domain: &mut Domain, number: u16) -> &mut connector::Domain {
@@ -971,12 +1001,13 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
                 2 => decide(domain, env, Work::Connector { number: 2, event: connector::Event::Released(released) }),
                 _ => unreachable!("engine releases to a configured connector"),
             },
-            Delivery::Fleet(event) => step(domain, env, Event::Core(core::Event::Fleet(event))),
+            Delivery::Hosting(input) => step(domain, env, Event::Engine(In::Hosting(input))),
             other @ (Delivery::Store(_)
             | Delivery::ConnectorLoad { .. }
             | Delivery::ApplicationDocument { .. }
             | Delivery::AssignedJob { .. }
             | Delivery::Link { .. }
+            | Delivery::Host { .. }
             | Delivery::ApplicationRead { .. }
             | Delivery::Application { .. }
             | Delivery::ProjectMade { .. }
@@ -1003,47 +1034,6 @@ fn release_core(domain: &mut Domain, env: &Env<Limits>, held: core::Held, out: &
     } else if let core::Held::PublicRead { .. } = held {
         domain.public_reads = domain.public_reads.checked_sub(1).expect("one answer per admitted read");
         out.push(Request::Deliver(Delivery::Core(held)));
-    } else if let core::Held::TaskPartKept { key } = held {
-        step(
-            domain,
-            env,
-            Event::Core(core::Event::Fleet(fleet::Event::PartKept {
-                run: Token::new(key.task),
-                attempt: Token::new(key.attempt),
-                part: key.number,
-            })),
-        );
-    } else if let core::Held::TaskTurnKept { task, attempt, turn } = held {
-        step(
-            domain,
-            env,
-            Event::Core(core::Event::Fleet(jig_domain_fleet::Event::TurnKept {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                turn,
-            })),
-        );
-    } else if let core::Held::TaskTerminalAcknowledged { task, attempt } = held {
-        step(
-            domain,
-            env,
-            Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Acknowledge {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-            })),
-        );
-    } else if let core::Held::StopRun { task, attempt } = held {
-        step(
-            domain,
-            env,
-            Event::Core(core::Event::Fleet(fleet::Event::Cancel {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-            })),
-        );
-    } else if let core::Held::Relay { task, attempt, word, .. } = held {
-        let event = relay_message(domain, task, attempt, word);
-        step(domain, env, event);
     } else if let core::Held::Store(_) = held {
         unreachable!("store loads cross the engine port (jig/docs/design/domain/engine/vocabulary.md, 2.4)")
     } else {
@@ -1066,21 +1056,25 @@ fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {
             decide(domain, env, Work::ConnectorResume { number });
             return;
         }
-        if let Some(context) = domain.engine.core_mut().take_due() {
-            decide(domain, env, Work::Core(core::Event::Activate { context, ready: true }));
+        let admit = domain.timer_admission(&env.limits);
+        let timer = engine::due(&domain.engine, env.now, env.wall, admit);
+        if timer == Some(core::Timer::Activate) {
+            decide(domain, env, Work::Timer(core::Timer::Activate));
             return;
         }
         if domain.engine.core().fleet.ready_to_resume(!domain.engine.core().settling())
             || domain.engine.core().finish_owed()
-            || timers_due(domain, env)
+            || timers_due(domain, env, admit, timer)
         {
             decide(domain, env, Work::ResumeFleet);
         }
     }
 }
 
-fn timers_due(domain: &Domain, env: &Env<Limits>) -> bool {
-    if engine::due(&domain.engine, env.now, env.wall, Admit::All).is_some() {
+fn timers_due(domain: &Domain, env: &Env<Limits>, admit: Admit, timer: Option<core::Timer>) -> bool {
+    if timer.is_some()
+        || (admit == Admit::Finishing && engine::due(&domain.engine, env.now, env.wall, Admit::All).is_some())
+    {
         return true;
     }
     for (_, due) in domain.connector_deadlines() {
@@ -1136,33 +1130,23 @@ fn hold(decision: &mut Decision<Write, Delivery>, value: Delivery) {
 
 // The translations below are deliberately exhaustive: a new boundary variant
 // must make the testing application say how it crosses its root.
+mod assemble;
 mod client_documents;
 pub mod link;
 mod messages;
 pub mod parts;
 mod routes;
 pub use connector::procedure_input;
+mod stopping;
 #[cfg(test)]
 mod tests;
 mod topics;
-use messages::Payload;
-mod stopping;
 use routes::{route_connector, route_core, route_engine};
 
 mod limits;
 pub use limits::valid;
 mod admission;
 pub use admission::{Class, class, try_step};
-
-fn relay_message(domain: &mut Domain, task: u64, attempt: u64, word: tasks::Word) -> Event {
-    let name = Token::new(word.number);
-    let body = payload(domain, Payload::InboxWord(word));
-    Event::Core(core::Event::Fleet(fleet::Event::Inbound {
-        run: Token::new(task),
-        attempt: Token::new(attempt),
-        message: fleet::Message { name, sender: body, words: body },
-    }))
-}
 
 /// Supply the core's binding numbers along with the connector's own rows.
 fn restored_page(

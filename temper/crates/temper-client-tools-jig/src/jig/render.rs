@@ -320,6 +320,10 @@ pub trait Parts: core::fmt::Debug {
     fn wait_thing(&self, _code: u32) -> Option<(&'static [u8], &'static [u8])> {
         None
     }
+    /// Whether a procedure thing's number is a wall instant (a count by default).
+    fn wait_thing_is_wall(&self, _code: u32) -> bool {
+        false
+    }
     /// Words after a known procedure thing's number, if any.
     fn wait_thing_suffix(&self, _code: u32) -> &'static [u8] {
         b""

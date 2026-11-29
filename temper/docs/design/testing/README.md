@@ -167,6 +167,12 @@ crates/temper-stage-one-tool        bin/temper-stage-one: configuring's stage 1,
 scripts/proof-live.sh               the live tier
 ```
 
+- **An agent edit takes effect or is refused.** `temper-agent-fixtures`
+  carries an edit's endpoints and profile into the box's copies. Any
+  other member that differs from what the worker's writer gives for the
+  fixture's `temper.toml` is refused, naming it, never dropped. A
+  program's path or directory is given as `[programs]`
+  (`../protocol/configuration/file.md`, 3.1).
 - **The worlds and the harness** are skein's world harness
   (`skein-world`); each world's crate is a library other worlds may use
   (`fakes.md`, 5).

@@ -1,10 +1,11 @@
 # authority-checks: status
 
-2026-11-27. Where the tree's code lags or departs from [authority-checks.md](authority-checks.md).
+2026-11-29. Where the tree's code lags or departs from [authority-checks.md](authority-checks.md).
 
 
 - **Not yet:** 1.3: a delegating task whose half is at or below the deployment's minimum for a run takes what it has left, capped, for its run's share; `run_spend` still gives it half [in flight: change 15]
 - **Not yet:** 1.3: a run short of its budget waits while something may still free one, such as a live delegate's unspent reservation; the core holds its task for its budget at once (`runs/state.rs`, `denied`), and holds it so the same where it may delegate.
+- **Not yet:** 1.3: the application credentials table refuses a new number past `accounts.credentials`, naming the table and its limit; `credential` drops the new number without emitting `Granted` or a refusal. A held number can still be renewed.
 
 Section 1.3's host evidence uses endpoint window and output bounds,
 without a model list.

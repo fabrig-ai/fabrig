@@ -751,13 +751,14 @@ fn a_runs_proposal_judges_overlays_over_the_default() {
             },
         );
         if short {
-            let Some(crate::Work::Fleet(jig_domain_fleet::Event::Relayed { to, answer })) = root.work.pop() else {
+            let Some(crate::Work::Engine(
+                core::engine::In::Hosting(core::engine::host::Hosting::Answered { to, answer: Some(call) }),
+                None,
+            )) = root.work.pop()
+            else {
                 panic!("the short overlay is refused at the run's entrance");
             };
             assert_eq!(to.into_token(), REPLY);
-            let Some(crate::Payload::SettledCall(call)) = root.hub_link.take_payload(answer) else {
-                panic!("a settled host answer");
-            };
             assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: WORDS.into() });
         } else {
             let Some(crate::Work::Core(core::Event::NamedAction {
@@ -843,13 +844,14 @@ fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
             },
         },
     );
-    let Some(crate::Work::Fleet(jig_domain_fleet::Event::Relayed { to, answer })) = root.work.pop() else {
+    let Some(crate::Work::Engine(
+        core::engine::In::Hosting(core::engine::host::Hosting::Answered { to, answer: Some(call) }),
+        None,
+    )) = root.work.pop()
+    else {
         panic!("the host error goes straight back to the run");
     };
     assert_eq!(to.into_token(), REPLY);
-    let Some(crate::Payload::SettledCall(call)) = root.hub_link.take_payload(answer) else {
-        panic!("a settled host answer");
-    };
     assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: words.into() });
     assert!(!root.engine.core().call_parts.contains_key(&key));
     assert_eq!(root.engine.core().current.newest(), 1);

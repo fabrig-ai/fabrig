@@ -828,7 +828,7 @@ fn notice_states() {
         let mut tui = Tui::new(f::ADDRESS);
         tui.step(Told::Notice { notice: Some(notice.clone()) });
         if box_state {
-            tui.step(Told::Front { set_up: false, box_log: Box::default() });
+            tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
             tui.step(Told::BoxLine { line: crate::BoxLine::Restarting { step: b"forgejo-3".as_slice().into() } });
         }
         let mut part = foot::read(&root, &tui, &words, f::NOW);
@@ -1335,7 +1335,7 @@ fn question_states() {
         let mut root = super::launchpad::home(None, rows.as_slice());
         act(&mut root, d::pages::Act::ChatWords { words: prefix.as_bytes().into() });
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Front { set_up: false, box_log: Box::default() });
+        tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
         tui.step(Told::Quitting);
         let part = foot::read(&root, &tui, &words, f::NOW);
         let list = part.list.as_ref().expect("quit question stands before every other list");
@@ -1557,7 +1557,7 @@ fn note_states() {
         assert_eq!(node.styles.as_slice(), &[look::NOTE]);
         assert_eq!(f::text(render.tree(), node).as_ref(), want.as_bytes());
     }
-    tui.step(Told::Front { set_up: false, box_log: Box::default() });
+    tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
     let notes = foot::read_notes(&root, &tui, &words);
     let mut log = None;
     let mut exit = None;
@@ -1673,7 +1673,7 @@ fn the_foots_are_their_goldens() {
             tui.step(Told::ThemeList { open: true });
         }
         if *kind == 6 {
-            tui.step(Told::Front { set_up: false, box_log: Box::default() });
+            tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
             tui.step(Told::BoxLine { line: crate::BoxLine::Restarting { step: b"forgejo-3".as_slice().into() } });
             tui.step(Told::Notice { notice: Some(crate::Notice::Unknown { words: b"/qiut".as_slice().into() }) });
         }
@@ -1797,7 +1797,7 @@ fn front_notes() {
     for (name, front, log, gave_up, lines, expected) in rows {
         let mut tui = Tui::new(f::ADDRESS);
         if front {
-            tui.step(Told::Front { set_up: false, box_log: Box::default() });
+            tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
         }
         for line in lines {
             tui.step(Told::BoxLine { line: crate::BoxLine::Log { line } });
@@ -1867,7 +1867,7 @@ fn quit_priority() {
         }
         let words = f::words();
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Front { set_up: false, box_log: Box::default() });
+        tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
         let before = foot::read(&root, &tui, &words, f::NOW);
         assert!(before.list.is_some(), "the other list stands before quitting: {standing:?}");
         tui.step(Told::Quitting);
@@ -1905,7 +1905,7 @@ fn front_quiet(root: &Domain, words: &crate::words::Words) {
             if playground { Some((Some(1), temper_client_protocol_wire::v1::PlaygroundState::Running)) } else { None },
         );
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Front { set_up: false, box_log: Box::default() });
+        tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
         if let Some(gave_up) = step {
             tui.step(Told::BoxLine {
                 line: if gave_up {
@@ -1946,7 +1946,7 @@ fn front_quiet(root: &Domain, words: &crate::words::Words) {
     for (raw, expected) in steps {
         for gave_up in [false, true] {
             let mut tui = Tui::new(f::ADDRESS);
-            tui.step(Told::Front { set_up: false, box_log: Box::default() });
+            tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
             tui.step(Told::BoxLine {
                 line: if gave_up {
                     crate::BoxLine::GaveUp { step: raw.clone() }
@@ -1978,18 +1978,10 @@ fn the_box_start_stands_first_on_the_welcomes_quiet_line() {
     let root = f::signed_out();
     let words = f::words();
     for (stage, log, want) in [
-        (BoxStage::Finding, None, "Finding temper-box…"),
-        (
-            BoxStage::Fetching { done: 12_300_000, total: Some(24_100_000) },
-            None,
-            "Downloading temper-box, once for this build: 12.3 of 24.1 MB",
-        ),
-        (
-            BoxStage::Fetching { done: 12_300_000, total: None },
-            None,
-            "Downloading temper-box, once for this build: 12.3 MB",
-        ),
-        (BoxStage::Starting, Some("23:32:06Z Starting serve"), "Starting the box…"),
+        (BoxStage::Finding, Some("old log"), ""),
+        (BoxStage::Fetching { done: 12_300_000, total: Some(24_100_000) }, None, ""),
+        (BoxStage::Fetching { done: 12_300_000, total: None }, None, ""),
+        (BoxStage::Starting, Some("23:32:06Z Starting serve"), "Starting serve"),
         (BoxStage::Running, None, ""),
         (BoxStage::Running, Some("23:32:06Z Starting serve"), "Starting serve"),
         (BoxStage::Running, Some("Starting serve"), "Starting serve"),
@@ -2004,10 +1996,10 @@ fn the_box_start_stands_first_on_the_welcomes_quiet_line() {
         (BoxStage::Ended { end: BoxEnd::Exited { code: 0 } }, Some("old log"), ""),
     ] {
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Front { set_up: false, box_log: Box::default() });
+        tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
         tui.step(Told::Local { local: Local::Signing });
         tui.step(Told::Size { columns: 110 });
-        tui.step(Told::Stage { stage: stage.clone() });
+        tui.step(Told::Stage { stage: stage.clone(), at: f::NOW });
         if let Some(line) = log {
             tui.step(Told::BoxLine { line: BoxLine::Log { line: b"previous line".as_slice().into() } });
             tui.step(Told::BoxLine { line: BoxLine::Log { line: line.as_bytes().into() } });
@@ -2052,10 +2044,10 @@ fn the_box_start_stands_first_on_the_welcomes_quiet_line() {
     ] {
         let mut tui = Tui::new(f::ADDRESS);
         if front {
-            tui.step(Told::Front { set_up: false, box_log: Box::default() });
+            tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
         }
         tui.step(Told::Local { local });
-        tui.step(Told::Stage { stage: BoxStage::Running });
+        tui.step(Told::Stage { stage: BoxStage::Running, at: f::NOW });
         tui.step(Told::BoxLine { line: BoxLine::Log { line: b"23:32:06Z Starting serve\xff".as_slice().into() } });
         let part = foot::read(root, &tui, &words, f::NOW);
         assert_eq!(part.box_start.as_deref(), if shown { Some("Starting serve�".as_bytes()) } else { None }, "{name}");
@@ -2077,7 +2069,7 @@ fn a_starting_group_occupies_the_box_states_place_on_the_quiet_right() {
     ];
     for (name, expected) in rows {
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Front { set_up: false, box_log: Box::default() });
+        tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
         tui.step(Told::BoxLine { line: crate::BoxLine::Starting { name } });
         let mut part = foot::read(&root, &tui, &words, f::NOW);
         let expected = skein_lib::bytes::concat(&[&expected, " starting…".as_bytes()]);
@@ -2500,7 +2492,7 @@ fn walk_states() {
     act(&mut root, d::pages::Act::Cancel);
     act(&mut root, d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: Command::Chats }));
     assert_eq!(foot::read(&root, &tui, &words, f::NOW).list.unwrap().escape, TuiEvent::EndWalk);
-    tui.step(Told::Front { set_up: false, box_log: Box::default() });
+    tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
     tui.step(Told::Quitting);
     assert_eq!(foot::read(&root, &tui, &words, f::NOW).list.unwrap().escape, TuiEvent::Stay);
 }
@@ -2672,7 +2664,7 @@ fn the_theme_list_reads_the_terminal_and_selected_choice() {
             for name in [b"Auto".as_slice(), b"Light", b"Dark"] {
                 assert_eq!(f::find(view.tree(), Role::MenuItem, name).styles.as_slice(), &[look::OPTION]);
             }
-            tui.step(Told::Front { set_up: false, box_log: Box::default() });
+            tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
             tui.step(Told::Quitting);
             assert_eq!(foot::read(&root, &tui, &words, f::NOW).list.unwrap().escape, TuiEvent::Stay);
         }

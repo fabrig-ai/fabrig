@@ -227,7 +227,13 @@ fn activity(core: &Core, row: &tasks::TaskRecord) -> (bool, Option<Wall>) {
                 (true, None)
             }
         }
-        tasks::Phase::Active(tasks::Active::Idle) => (false, Some(row.phase_since)),
+        tasks::Phase::Active(tasks::Active::Idle) => {
+            let since = match row.news_wait {
+                Some(wait) => wait.since,
+                None => row.phase_since,
+            };
+            (false, Some(since))
+        }
         tasks::Phase::Active(tasks::Active::Due | tasks::Active::Preparing | tasks::Active::BackingOff { .. })
         | tasks::Phase::Waiting
         | tasks::Phase::Held { .. }
@@ -292,6 +298,7 @@ fn summary(
     }
     for wait in own.values() {
         match wait.kind {
+            WaitKind::Step | WaitKind::Room | WaitKind::Turn | WaitKind::SignOff => return WaitsOn::Nothing,
             WaitKind::Delegate => return WaitsOn::Delegates,
             WaitKind::News => return WaitsOn::News,
             WaitKind::Party
@@ -299,11 +306,7 @@ fn summary(
             | WaitKind::Dependency
             | WaitKind::Resource
             | WaitKind::Account
-            | WaitKind::Host
-            | WaitKind::Step
-            | WaitKind::Room
-            | WaitKind::Turn
-            | WaitKind::SignOff => {}
+            | WaitKind::Host => {}
         }
     }
     // Closing has no records of its own, but the compatibility view still names live delegates.

@@ -748,6 +748,9 @@ impl jig::render::Parts for Parts {
         let name = waits::thing_name(code)?;
         Some((name, if code == waits::THING_PULL { b" #" } else { b" " }))
     }
+    fn wait_thing_is_wall(&self, code: u32) -> bool {
+        waits::thing_is_wall(code)
+    }
     fn wait_thing_suffix(&self, code: u32) -> &'static [u8] {
         waits::thing_suffix(code)
     }

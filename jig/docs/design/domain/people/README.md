@@ -218,8 +218,9 @@ inbox are the views child's (../engine/views.md).
     Full is an answer, never saved, as busy and not ready are not.
 
   *Busy* stays for what passes or is the deployment's own: a new identity
-  while the people table is full, and the bootstrap's holdings while it
-  seeds. Neither meets the printed link past bootstrap: its first owner
+  while the people table is full, and a bootstrap sign-in that would
+  seed a holding past a roster's `people.holdings` (4). Neither meets
+  the printed link past bootstrap: its first owner
   is not new.
 - **Every other way is the application's sign-in.** It runs on the
   application's own routes, redirects included, and verifies who the
@@ -304,7 +305,8 @@ Each project has its roles, and its policy says what each may do
   it may give a task they create, how much of the project's spend they
   may allot, and which kinds of proposal they may decide. The policy may
   narrow or widen each, and add roles of its own (the person on call),
-  within the deployment's rules.
+  within the deployment's rules. A roster holds at most `people.holdings`;
+  a role edit past that figure is refused as `Limit`, `Roles`.
 - **Seeded at adoption.** When a resource is adopted, its connector may
   say which parties it knows there and with what permission (a
   repository's collaborators, a team's members). The project's policy

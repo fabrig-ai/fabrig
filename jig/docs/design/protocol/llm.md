@@ -20,15 +20,17 @@ without agents has none of this. What is still open is listed in section
   whose runs are `smith-inline-agent`'s (smith's `domain/host.md`, 9.1)
   owns one `smith-protocol-llm` component, with skein's LLM connection
   component beneath it, as smith's own hosts do (smith's
-  `protocol/llm.md`; skein's `llm/connection.md`): the engine, for its
-  own slots, and a worker that composes `smith-inline-agent`. jig writes
+  `protocol/llm.md`; skein's `llm/connection.md`): the engine's own
+  slots' worker, in the engine's process, and any other worker that
+  composes `smith-inline-agent`. jig writes
   no prompt, and none of smith's own tools' schemas, decoding or
   rendering; its engine tools' are `jig-protocol-tools`' (`channel/owners.md`,
   1.3). Agent processes make their own calls (`llm.md`, section 6).
-- **The root routes completions,** as `smith-inline-agent` asks them,
-  to the protocol layer, which gives smith's component each with its
-  slot's result contract, and their terminals back to the agent (section
-  3; `../domain/root.md`, section 5). They do not pass through the hub.
+- **The worker's root routes completions,** as `smith-inline-agent` asks
+  them, to its protocol layer, which gives smith's component each with
+  its slot's result contract, and their terminals back to the agent
+  (section 3; `../domain/root.md`, section 5). They pass through neither
+  the hub nor the engine.
 - **Accounts: the policy is the core's, the mechanism the protocol
   layer's.** The accounts child decides which sources are usable, which
   account a run takes, and which runs hear of a new credential
@@ -48,9 +50,10 @@ without agents has none of this. What is still open is listed in section
 - **Names in the domain, values beside it.** The domain names a grant by
   account, source and generation, with how long it is valid. Values move
   only between components, through the protocol layer's routing: from
-  the secrets' store into the driver and the table, from the table into
-  smith's LLM component for the engine's own runs, and into the
-  channel's records for runs on workers (`channel/README.md`, section 7). A key
+  the secrets' store into the driver and the table, and from the table
+  into the channel's records for runs on every worker, the engine's own
+  slots' among them, whose protocol layer fills them into smith's LLM
+  component (`channel/README.md`, section 7). A key
   reaches the secrets' store from a request that is never kept
   (`client/README.md`, section 3). No root sees a value, and
   `jig-protocol-accounts` links no smith crate.
@@ -76,22 +79,25 @@ without agents has none of this. What is still open is listed in section
 ```
 engine's root
 ├── core: accounts                  sign in, sign out, add, remove, want, release, notices; granted, failed, states   (names only)
-├── jig-domain-host                 the engine's own hub: its runs' turns, activity and text
-├── smith-inline-agent              completions asked and cancelled, and their terminals; facts and content drained
 └── …
 engine's protocol layer
 ├── jig-protocol-accounts           the accounts component: the child, the driver and the credentials' table composed, and the translation between them
 │     └── skein-oauth-accounts      sign-in, refresh, sign-out, records kept in the secrets' store, tokens lent by generation
 ├── jig-protocol-store              the secrets' store: records and keys, beside credentials' digests (store/secrets.md)
-├── smith-protocol-llm              prompts, tools' schemas, decoding, rendering; its grants' table; text as it comes
-│     └── skein-llm-connection      connections, TLS, deadlines, the memory pool
-├── the slots' contracts            each slot's result contract, from its start's charter, beside smith's component
 └── jig-protocol-engine-workers     grants' values into assignments and grant records; program sources told to workers
+the engine's own slots' worker, in the engine's process (service.md, section 2)
+├── its root: jig-domain-host       its runs' turns, activity and text
+│     └── smith-inline-agent        completions asked and cancelled, and their terminals; facts and content drained
+└── its protocol layer
+      ├── jig-protocol-worker-link  grants' values out of grant records into its table
+      ├── smith-protocol-llm        prompts, tools' schemas, decoding, rendering; its grants' table; text as it comes
+      │     └── skein-llm-connection    connections, TLS, deadlines, the memory pool
+      └── the slots' contracts      each slot's result contract, from its start's charter, beside smith's component
 ```
 
-- **One of each per engine,** shared by every run on its own slots, so
-  connections and memory are pooled across runs, and each signed-in
-  source refreshes once however many runs use it.
+- **One of each per engine's own slots,** shared by every run on them, so
+  connections and memory are pooled across runs; each signed-in source
+  refreshes once in the engine's accounts, however many runs use it.
 - **On a worker that composes `smith-inline-agent`,** the same, beside
   `smith-protocol-machine`, with no accounts: its grants come from jig's
   channel (`service.md`, section 6). A worker whose agent processes run
@@ -231,8 +237,10 @@ engine's protocol layer
   Only access tokens come out of the driver, each with its generation and
   how long it is valid.
 - **A key needs no driver.** It goes from the secrets' store into the
-  table (5.3) at start, and from a request as it is added or replaced. A
-  *none* source holds nothing.
+  table (5.3) at start, and from a request as it is added or replaced.
+  The tables of key sources and pending adoptions each use the driver's
+  `accounts` limit; a key that needs a place in a full table is answered
+  `NotStored`. A *none* source holds nothing.
 
 ### 5.2 The translation
 
@@ -329,8 +337,10 @@ engine's protocol layer
   ), and the core hands the accounts child its number. The
   child admits it only from the party who started that sign-in, while
   it waits, one at a time; the routing reads the address and hands it
-  to the driver as a `redirected` (skein's `oauth/accounts.md`, 5). The
-  clients' component erases it once the request is answered, whatever
+  to the driver as a `redirected` (skein's `oauth/accounts.md`, 5). If
+  the finish's table of pending address reads is full at the driver's
+  `accounts` limit, the finish is refused `NotWaiting`. The clients'
+  component erases the address once the request is answered, whatever
   the answer: the core leaves every finish unused, as it leaves a
   refused key's value. The driver checks it as its listener checks a
   redirect, against the address the listener bound, and takes it or
@@ -444,8 +454,9 @@ engine's protocol layer
   row: the source keeps its moving hold until the first grant after the
   refresh, so a restart before it refreshes again. A refresh refused as
   sign in again leaves the source needing sign-in.
-- **In.** The carried value is read from the secrets' store and
-  decoded. It is this application's when its name is the one the root
+- **In.** At the driver's `accounts` limit for incoming moves, one that
+  needs a new place is refused "not ours". Otherwise the carried value
+  is read from the secrets' store and decoded. It is this application's when its name is the one the root
   gave, its issuer a configured LLM provider's registration's, and its
   client id the one that registration refreshes the record with; the
   child then hears the LLM provider, the subject and the display name,

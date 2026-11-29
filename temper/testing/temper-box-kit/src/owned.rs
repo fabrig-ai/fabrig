@@ -950,7 +950,8 @@ fn bounded_template_profile(directory: &Path, room: Option<&[u8]>) -> Bounded {
         temper_service::stock::providers(),
         Some(([127, 0, 0, 1], 8370).into()),
     );
-    let mut agent = temper_agent_fixtures::with_providers(&value, &given.running());
+    let mut agent =
+        temper_agent_fixtures::with_figures(&value, &temper_service::stock::agents(), directory, &given.running());
     let mut limits_document = value.clone();
     let given = if let Some(room) = room {
         let room: serde_json::Value = serde_json::from_slice(room).expect("reference room");
@@ -958,7 +959,7 @@ fn bounded_template_profile(directory: &Path, room: Option<&[u8]>) -> Bounded {
         for endpoint in agent["endpoints"].as_array_mut().expect("init endpoints") {
             endpoint["limits"]["output"] = room["agent"]["output"].clone();
         }
-        let setting = temper_agent_fixtures::compose_setting(&mut limits_document, &agent, &given.running());
+        let setting = temper_agent_fixtures::compose_setting(&mut limits_document, &agent, &given.running(), directory);
         agent = temper_agent_fixtures::with_figures(&value, &setting.figures, directory, &setting.providers);
         merge_profile(&mut limits_document["engine"]["limits"], room["worker"]["limits"].clone());
         if let Some(application) = room.get("application") {

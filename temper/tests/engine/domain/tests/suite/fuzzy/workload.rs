@@ -180,18 +180,25 @@ fn the_engines_tables_reach_their_bounds() {
     // A_CHANGE_WAITS_ON_ANOTHER_GOAL cannot fall (testing/workloads-sweeps.md, 1.1).
     temper_engine_forge_world::open::exclude(&mut sweep, &kinds).expect("engine exclusions");
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
-    // Seed 4's branch goal and three-member train reach these capacities.
+    // The branch goal and three-member train reach these capacities.
     // Larger values left these four tables below their bounds at quiet points.
     limits.forge.entries = 3;
     limits.forge.client.pending = 2;
     limits.forge.holds = 9;
     limits.forge.landings = 3;
     {
-        // One seed fills all four tables: no smaller nonempty seed set exists.
-        let seed = 4;
+        // Seed 130 draws one branch goal and one three-member train.
+        let seed = 130;
         eprintln!("the_engines_tables_reach_their_bounds seed {seed}");
-        let run =
-            workload::run_bounds(&Streams::new(seed), &sweep, &limits).expect("world checks and Ends for every goal");
+        // With activation on its own tick, keep forge replies across one more
+        // 100 ms tick so the quiet-point sample sees the overlapping reads.
+        let run = workload::run_bounds_with_reply_delay(
+            &Streams::new(seed),
+            &sweep,
+            &limits,
+            skein_lib::Duration::from_millis(100),
+        )
+        .expect("world checks and Ends for every goal");
         eprintln!("seed {seed}: tables reached {:?}", run.ledger.fell());
         sweep.ran(&run.ledger);
     }

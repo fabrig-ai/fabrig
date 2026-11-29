@@ -72,8 +72,9 @@ section 17; the records are `../../protocol/store/keys.md`, 1.4.
     and is never refused; nor is a withdrawn model, which keeps its
     number for the tasks that hold it and offers nothing (11), so that
     an owner can always clear what is out of range.
-  - *The kinds' counts stay counts:* `tasks.charters`, `templates` and
-    the policies' limit cap how many a kind holds, never its numbers.
+  - *The kinds' counts stay counts:* `tasks.charters`, `core.templates` and
+    `authority.projects` (for policies) bound the defaults, kept changes
+    and offered settings of each kind separately, never their numbers.
   - *Judged by the one check* below, as its fault *range*: at a set, at a
     proposal's entrance and its decision (2 and 6), each judging what its
     items set and nothing they leave alone, and at a start (7), which
@@ -214,9 +215,10 @@ charter, template, policy or model numbered
     project's from one who is not that project's owner (../people/README.md,
     section 4). A set touching both needs one party who is both;
   - *out of shape:* the settings it would leave fail 1's check,
-    which names the item and what fails. The refusal's `at` is that
-    item's position among the change's items as the request gave
-    them, counted from 0 as a batch's members are: the last item
+    which names the item and what fails: an inventory past its kind's
+    bound is refused as *count*, naming the setting that exceeds it.
+    The refusal's `at` is the item's position among the change's items
+    as the request gave them, counted from 0 as a batch's members are: the last item
     naming the failing setting, so that a repeated setting names its
     repeat, and 0 when no item names it (a setting the change leaves
     as it was), which the fault's setting still names;
@@ -520,8 +522,9 @@ out. Every item found after R counts toward a whole set and at most one
 project's policy, including one that will be omitted, so the answer's
 omitted items are bounded by that same set plus one policy (2026-11-04).
 
-Restoring revision 0 or a revision above the newest is refused as stale,
-naming the newest revision. This differs from an erased revision, which is
+Only one restore is in flight at a time. A request while one is in flight,
+or for revision 0 or one above the newest, is refused as stale, naming the
+newest revision. This differs from an erased revision, which is
 forgotten and names the oldest kept (2026-11-04).
 
 The proposal's reason is `restores revision R: ` followed by the party's

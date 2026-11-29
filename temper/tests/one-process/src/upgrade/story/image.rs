@@ -134,8 +134,8 @@ pub(super) fn load(directory: &Path) -> (World, Maps) {
     let mut store = referee::Store::new();
     store.recovering();
     golden::files::transcripts(directory, &mut store);
-    // The source log also holds the observer's committed prefix and cold parts.
-    // Replay its reads before recovery, without running the service or the story.
+    // Rebuild the observer's committed prefix and cold parts from the source map's
+    // snapshot and log reads, without running the service or the story.
     let maps = Maps::read(&mut disk);
     read_prefix(directory, maps.active, &mut store);
     let start = temper_playground::stories::A.start(fixtures::SEED, skein_sim::Config::calm().wall);

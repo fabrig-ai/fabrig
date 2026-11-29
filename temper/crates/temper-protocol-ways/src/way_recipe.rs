@@ -1,5 +1,6 @@
 //! The recipe schema (temper/docs/design/protocol/way-file.md, 3–4).
-use crate::way_landing::{into, landing, questions};
+use crate::way_landing::{freshness, into, landing, lens, questions};
+use crate::way_llm::{self, Later};
 use crate::way_toml::{File, line, member, name_words, repeated, unknown};
 use crate::{AgentCharter, ComposedPart, ContractKind, Edge, Executor, Landing, Recipe, Wake};
 use alloc::boxed::Box;
@@ -9,6 +10,7 @@ use skein_lib::{List, bytes};
 use skein_toml::{Table, Value, ValueKind};
 
 pub(crate) const TASKS: u32 = 8;
+const GATE_MEMBERS: &[&[u8]] = &[b"lens", b"advisory", b"freshness"];
 const GATE_NAMES: &[u8] = b"an array of at most 8 distinct gate recipe names";
 
 pub(crate) fn tasks(file: &mut File, value: Value, defaults: bool) -> Option<Box<[Recipe]>> {
@@ -61,6 +63,9 @@ fn recipe(file: &mut File, name: Box<[u8]>, value: Value, defaults: bool) -> Opt
         deadline: None,
         priority: None,
         tracked: None,
+        lens: None,
+        advisory: None,
+        freshness: None,
         gathers: None,
         into: None,
         producer: None,
@@ -81,8 +86,12 @@ fn recipe(file: &mut File, name: Box<[u8]>, value: Value, defaults: bool) -> Opt
                 misplaced(file, raw, &key, b"only an agent or a person names a contract", &row.name, class);
             }
         } else if permitted(file, &row, &key, raw) {
-            if defaults {
-                file.bad(raw, &key, b"a default gate recipe holds only `executor` and `contract`");
+            if defaults && !GATE_MEMBERS.contains(&key.as_ref()) {
+                file.bad(
+                    raw,
+                    &key,
+                    b"a default gate recipe holds only `executor`, `contract`, `lens`, `advisory` and `freshness`",
+                );
             } else {
                 member_value(file, table, &mut row, &key, raw);
             }
@@ -128,6 +137,10 @@ fn permitted(file: &mut File, row: &Recipe, key: &[u8], raw: Value) -> bool {
     let gathering = class == b"gathering";
     let branch = row.holds_branch == Some(true);
     let why: &[u8] = match key {
+        b"priority" if change => {
+            file.bad(raw, key, b"this temper-engine orders a change by its goal's priority");
+            return false;
+        }
         b"budget" | b"deadline" | b"priority" => return true,
         b"labels" if person && row.contract != Some(ContractKind::Report) => return true,
         b"labels" => b"only a person's verdict names labels",
@@ -139,6 +152,8 @@ fn permitted(file: &mut File, row: &Recipe, key: &[u8], raw: Value) -> bool {
         b"holds" | b"conversation" | b"delegates" | b"wakes" => b"only an agent has this member",
         b"tracked" if agent || person => return true,
         b"tracked" => b"only an agent or a person can set tracking",
+        b"lens" | b"advisory" | b"freshness" if agent && row.contract == Some(ContractKind::Verdict) => return true,
+        b"lens" | b"advisory" | b"freshness" => b"only an agent with `contract = \"verdict\"` can set this member",
         b"lands" if branch => return true,
         b"lands" => b"only an agent holding a branch lands",
         b"into" | b"landing" | b"gates" if change || branch => return true,
@@ -172,6 +187,9 @@ fn member_value(file: &mut File, table: Table, row: &mut Recipe, key: &[u8], raw
         b"deadline" => row.deadline = file.whole(raw, key, 60, 31_536_000, b"whole seconds from 60 to 31,536,000"),
         b"priority" => row.priority = file.whole(raw, key, 0, u32::MAX, b"a whole number from 0 to 4,294,967,295"),
         b"tracked" => row.tracked = file.boolean(table, key),
+        b"lens" => row.lens = lens(file, raw),
+        b"advisory" => row.advisory = file.boolean(table, key),
+        b"freshness" => row.freshness = freshness(file, raw),
         b"lands" => {
             if file.string(raw) != Some(b"whole") {
                 file.bad(raw, key, b"`whole`");
@@ -200,9 +218,6 @@ pub(crate) fn gate_names(file: &mut File, raw: Value, key: &[u8]) -> Option<Box<
 fn refused_later(key: &[u8]) -> Option<&'static [u8]> {
     match key {
         b"offers" => Some(b"this temper-engine reads no `offers` in a way"),
-        b"lens" => Some(b"this temper-engine reads no gate lens in a way"),
-        b"advisory" => Some(b"this temper-engine reads no advisory gate in a way"),
-        b"freshness" => Some(b"this temper-engine reads no gate freshness in a way"),
         b"share" => Some(b"this temper-engine reads no `share` in a way"),
         b"catch_up" => Some(b"this temper-engine reads no `catch_up` in a way"),
         _ => None,
@@ -231,22 +246,8 @@ fn bad_executor(file: &mut File, value: Value) {
 }
 
 fn charter_executor(file: &mut File, table: Table, at: u32, default_name: Option<&[u8]>) -> Option<Executor> {
-    for index in file.entries(table) {
-        let entry = file.entry(table, index);
-        let key = file.key(entry);
-        let why = match key {
-            b"agent" | b"settings" => continue,
-            b"model" => member(key, b"this temper-engine reads no model in a way; the charter's settings choose"),
-            b"effort" => member(key, b"this temper-engine reads no effort in a way; the charter's settings choose"),
-            b"speed" => member(key, b"this temper-engine reads no speed in a way; the charter's settings choose"),
-            b"sub_agents" => {
-                member(key, b"this temper-engine reads no `sub_agents` in a way; the charter's settings choose")
-            }
-            b"later" => member(key, b"this temper-engine reads no `later` in a way; the charter's settings choose"),
-            _ => unknown(key),
-        };
-        file.faults.add(line(entry.line), why);
-    }
+    let later = if default_name.is_some() { Later::Procedure } else { Later::Allowed };
+    let llm = way_llm::fields(file, table, &[b"agent", b"settings"], later);
     let mut settings = None;
     if let Some(raw) = file.value(table, b"settings") {
         settings = file.name(raw, b"settings", b"a settings charter name");
@@ -264,7 +265,7 @@ fn charter_executor(file: &mut File, table: Table, at: u32, default_name: Option
     } else {
         composed(file, raw)?
     };
-    Some(Executor::Agent { charter, settings })
+    Some(Executor::Agent { charter, settings, llm })
 }
 
 fn composed(file: &mut File, raw: Value) -> Option<AgentCharter> {

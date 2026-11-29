@@ -1,6 +1,6 @@
 //! Bound alarms over the core world, with the stock figures and supplied clocks.
 use jig_core_world::{
-    fixtures::{ask, delegate, live_row, member},
+    fixtures::{ask, delegate, live_row, member, run_with_deadline},
     world::{Setup, World},
 };
 use jig_domain_core as core;
@@ -49,12 +49,16 @@ fn task_event(world: &mut World, event: tasks::Event) {
 }
 
 fn subscribe(world: &mut World, task: u64, number: u64, at: Wall) {
+    subscribe_timer(world, task, number, at, None);
+}
+
+fn subscribe_timer(world: &mut World, task: u64, number: u64, at: Wall, period: Option<Duration>) {
     task_event(
         world,
         tasks::Event::Subscribe {
             reply_to: ReplyTo::new(Token::new(number)),
             task,
-            subscription: tasks::Subscription { number, kind: tasks::SubscriptionKind::Timer { at, period: None } },
+            subscription: tasks::Subscription { number, kind: tasks::SubscriptionKind::Timer { at, period } },
             reads_project: false,
         },
     );
@@ -85,6 +89,249 @@ fn release(world: &mut World, task: u64, completion: u32) {
         key: core::CallKey { task: requester, attempt, completion, position: 0 },
         action: core::NamedAction::Release { target: task, revision, again: None },
     }));
+}
+
+fn read_timer(world: &mut World) {
+    let read = world.assignment().messages.last().expect("the timer wake in the brief").number;
+    world.turn(1, 0, Some(read), b"read the timer wake");
+}
+
+fn news_since(world: &World, task: u64) -> Wall {
+    world.domain.core().waits(task).own.iter().find(|wait| wait.kind == core::WaitKind::News).expect("news wait").since
+}
+
+#[test]
+fn a_periodic_timer_loop_is_held_once() {
+    let mut world = run_with_deadline(17240, Some(plus(T, 72 * HOUR)));
+    let task = plain(&mut world);
+    subscribe_timer(&mut world, task, 3, plus(T, 5 * HOUR), Some(Duration::from_secs(5 * HOUR)));
+    mark_park(&mut world, task, T);
+    for n in 1..=4 {
+        let wake = plus(T, n * 5 * HOUR);
+        fire_at(&mut world, wake);
+        assert_eq!(world.task(), task);
+        read_timer(&mut world);
+        mark_park(&mut world, task, plus(wake, 60));
+        if n == 2 {
+            assert_eq!(news_since(&world, task), T);
+        }
+    }
+    let bound = plus(T, NEWS);
+    fire_at(&mut world, before(bound));
+    assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Idle));
+    fire_at(&mut world, bound);
+    let words = "Waited 24 h for news since 2026-11-24T06:07Z, through 4 timer wakes with no news: subscriptions 3, a timer at 2026-11-25T07:07Z.";
+    assert_eq!(held(&world, task, Hold::Waited), words);
+    let revision = live_row(&world, task).revisions.hold;
+    fire_at(&mut world, plus(T, 25 * HOUR));
+    fire_at(&mut world, plus(T, 30 * HOUR));
+    assert_eq!(held(&world, task, Hold::Waited), words);
+    assert_eq!(live_row(&world, task).revisions.hold, revision);
+}
+
+fn named(world: &mut World, completion: u32, action: core::NamedAction) -> core::CallPart {
+    let key = world.call_key(completion);
+    world.send(root::Event::Core(core::Event::NamedAction {
+        to: ReplyTo::new(Token::new(9800 + u64::from(completion))),
+        key,
+        action,
+    }));
+    let (_, answered, part) = world.answers.last().expect("named call answered");
+    assert_eq!(*answered, key);
+    part.clone()
+}
+
+fn arm_one_shot(world: &mut World, at: Wall) -> u64 {
+    let kind = tasks::SubscriptionKind::Timer { at, period: None };
+    let core::CallPart::Subscribed { subscription } = named(world, 1, core::NamedAction::Subscribe { kind }) else {
+        panic!("timer subscription admitted")
+    };
+    subscription
+}
+
+#[test]
+fn rearming_one_shot_timers_is_quiet() {
+    let mut world = plan(17241);
+    let task = plain(&mut world);
+    let subscription = arm_one_shot(&mut world, plus(T, 5 * HOUR));
+    mark_park(&mut world, task, T);
+    for n in 1..=4 {
+        let wake = plus(T, n * 5 * HOUR);
+        fire_at(&mut world, wake);
+        let refused = named(&mut world, 2, core::NamedAction::Unsubscribe { subscription });
+        assert!(matches!(refused, core::CallPart::SubscriptionRefused(_)), "the elapsed one-shot is gone");
+        let _next = arm_one_shot(&mut world, plus(wake, 5 * HOUR));
+        read_timer(&mut world);
+        mark_park(&mut world, task, plus(wake, 60));
+        assert_eq!(news_since(&world, task), T);
+    }
+    fire_at(&mut world, plus(T, NEWS));
+    assert!(held(&world, task, Hold::Waited).contains("through 4 timer wakes with no news"));
+}
+
+#[test]
+fn a_quiet_run_that_parks_late_is_held_before_it_can_wake_again() {
+    let mut world = plan(17242);
+    let task = plain(&mut world);
+    let wake = plus(T, 23 * HOUR);
+    subscribe_timer(&mut world, task, 3, wake, Some(Duration::from_secs(HOUR)));
+    mark_park(&mut world, task, T);
+    fire_at(&mut world, wake);
+    read_timer(&mut world);
+    let assigned = world.assignments.len();
+    let bound = plus(T, NEWS);
+    fire_at(&mut world, bound);
+    assert!(matches!(live_row(&world, task).phase, Phase::Active(Active::Running { .. })));
+    assert!(world.inbound.last().is_some_and(|word| tasks::own_timer(task, word)), "a second timer word is unread");
+    let late = plus(bound, 60);
+    let (now, wall) = clocks(&world, late);
+    world.set_clock(now, wall);
+    world.end(tasks::End::Parked, 0);
+    assert_eq!(world.assignments.len(), assigned);
+    assert_eq!(
+        held(&world, task, Hold::Waited),
+        "Waited 24 h for news since 2026-11-24T06:07Z, through 1 timer wake with no news: subscriptions 3, a timer at 2026-11-25T07:07Z."
+    );
+}
+
+fn topic_news(world: &mut World, task: u64, class: tasks::NewsClass) {
+    let at = world.clocks().1;
+    let event = world.domain.core_mut().connector_news(task, 5, class, Box::from(*b"topic changed"), at);
+    task_event(world, event.expect("topic's news is kept"));
+}
+
+#[test]
+fn topic_news_carried_by_a_timer_wake_or_relayed_to_it_starts_a_fresh_wait() {
+    let mut world = plan(17243);
+    let task = plain(&mut world);
+    let period = 20 * HOUR;
+    subscribe_timer(&mut world, task, 3, plus(T, period), Some(Duration::from_secs(period)));
+    task_event(
+        &mut world,
+        tasks::Event::SubscribeTopic {
+            reply_to: ReplyTo::new(Token::new(5)),
+            task,
+            subscription: tasks::Subscription {
+                number: 5,
+                kind: tasks::SubscriptionKind::Topic { connector: 0, topic: 5 },
+            },
+        },
+    );
+    assert_eq!(live_row(&world, task).authority.budget.deadline, None);
+    mark_park(&mut world, task, T);
+    for n in 1..=4 {
+        let wake = plus(T, n * period);
+        if n % 2 == 1 {
+            fire_at(&mut world, before(wake));
+            topic_news(&mut world, task, tasks::NewsClass::Kept);
+            assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Idle));
+        }
+        fire_at(&mut world, wake);
+        let read = if n % 2 == 1 {
+            let messages = &world.assignment().messages;
+            assert!(messages.iter().any(|word| matches!(word.kind, tasks::MessageKind::News { .. })));
+            messages.last().expect("the carried timer").number
+        } else {
+            assert!(world.assignment().messages.iter().all(|word| tasks::own_timer(task, word)));
+            topic_news(&mut world, task, tasks::NewsClass::Wakes);
+            let relayed = world.inbound.last().expect("the relayed news");
+            assert!(matches!(relayed.kind, tasks::MessageKind::News { .. }));
+            relayed.number
+        };
+        world.turn(1, 0, Some(read), b"read the timer and news");
+        let park = plus(wake, 60);
+        mark_park(&mut world, task, park);
+        assert_eq!(news_since(&world, task), park);
+    }
+    assert_eq!(live_row(&world, task).revisions.hold, 0);
+}
+
+#[test]
+fn a_timer_run_that_takes_a_step_parks_with_a_fresh_wait() {
+    let mut world = plan(17244);
+    let task = plain(&mut world);
+    let wake = plus(T, 23 * HOUR);
+    subscribe_timer(&mut world, task, 3, wake, Some(Duration::from_secs(2 * HOUR)));
+    mark_park(&mut world, task, T);
+    fire_at(&mut world, wake);
+    world.hold_writes = true;
+    world.call(1, 9710);
+    assert_eq!(world.pending_writes.len(), 1, "admitted an effect");
+    read_timer(&mut world);
+    let park = plus(wake, 60);
+    mark_park(&mut world, task, park);
+    assert_eq!(news_since(&world, task), park);
+    fire_at(&mut world, plus(T, NEWS));
+    assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Idle));
+}
+
+#[test]
+fn restart_preserves_the_park_and_its_quiet_wake_count() {
+    let seed = 17245;
+    let mut world = plan(seed);
+    let task = plain(&mut world);
+    subscribe_timer(&mut world, task, 3, plus(T, 9 * HOUR), Some(Duration::from_secs(9 * HOUR)));
+    mark_park(&mut world, task, T);
+    for n in 1..=2 {
+        let wake = plus(T, n * 9 * HOUR);
+        fire_at(&mut world, wake);
+        read_timer(&mut world);
+        mark_park(&mut world, task, plus(wake, 60));
+    }
+    let wait = tasks::NewsWait { since: T, quiet_wakes: 2 };
+    assert_eq!(live_row(&world, task).news_wait, Some(wait));
+    world.restart_with(jig_core_world::faults::plan_fixture(seed).0);
+    assert_eq!(live_row(&world, task).news_wait, Some(wait));
+    assert_eq!(news_since(&world, task), T);
+    fire_at(&mut world, plus(T, NEWS));
+    assert!(held(&world, task, Hold::Waited).contains("2026-11-24T06:07Z, through 2 timer wakes with no news"));
+}
+
+#[test]
+fn a_timer_run_kept_across_restart_parks_afresh() {
+    use jig_domain_link::{Hello, Hosting};
+
+    let seed = 17246;
+    let mut world = plan(seed);
+    let task = plain(&mut world);
+    let wake = plus(T, 5 * HOUR);
+    subscribe_timer(&mut world, task, 3, wake, Some(Duration::from_secs(5 * HOUR)));
+    mark_park(&mut world, task, T);
+    fire_at(&mut world, wake);
+    read_timer(&mut world);
+    let hosting = world
+        .assignments
+        .iter()
+        .filter_map(|&(run, attempt)| match live_row(&world, run).phase {
+            Phase::Active(Active::Running { attempt: current }) if current == attempt => Some(Hosting {
+                run: Token::new(run),
+                attempt: Token::new(attempt),
+                phase: jig_domain_link::Phase::Active,
+            }),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    let attempt = world.attempt();
+    world.restart_with(jig_core_world::faults::plan_fixture(seed).0);
+    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+        worker: 0,
+        channel: CHANNEL,
+        hello: Hello {
+            fresh: false,
+            reads_usage: true,
+            jobs: Box::default(),
+            bounds: jig_test_profile::fixtures::bounds(),
+            stop_bound: Duration::from_millis(100),
+            slots: 3,
+            workstreams: Box::new([]),
+            hosting: hosting.into_boxed_slice(),
+        },
+    })));
+    assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Running { attempt }));
+    let park = plus(wake, 60);
+    mark_park(&mut world, task, park);
+    assert_eq!(live_row(&world, task).news_wait, Some(tasks::NewsWait { since: park, quiet_wakes: 0 }));
+    assert_eq!(news_since(&world, task), park);
 }
 
 #[test]
@@ -123,27 +370,27 @@ fn news_since_park_holds_at_twenty_four_hours_and_keeps_its_subscriptions_and_ef
 }
 
 #[test]
-fn news_starts_afresh_when_a_timer_wakes_the_task_and_it_parks_again_or_is_released() {
+fn release_restarts_the_news_wait_after_a_quiet_wake_hold() {
     let mut world = plan(17231);
     let task = plain(&mut world);
     let wake = plus(T, 23 * HOUR);
-    let again = plus(T, 23 * HOUR + 1800);
     subscribe(&mut world, task, 3, wake);
     subscribe(&mut world, task, 5, plus(T, 99 * HOUR));
     mark_park(&mut world, task, T);
     fire_at(&mut world, wake);
     assert!(matches!(live_row(&world, task).phase, Phase::Active(Active::Running { .. })));
-    let read = world.assignment().messages.last().expect("the timer wake in the brief").number;
-    world.turn(1, 0, Some(read), b"read the timer wake");
-    mark_park(&mut world, task, again);
-    fire_at(&mut world, plus(T, NEWS));
+    read_timer(&mut world);
+    mark_park(&mut world, task, plus(wake, 1800));
+    let bound = plus(T, NEWS);
+    fire_at(&mut world, before(bound));
     assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Idle));
-    let bound = plus(again, NEWS);
     fire_at(&mut world, bound);
     let first = held(&world, task, Hold::Waited).to_owned();
+    assert!(first.contains("2026-11-24T06:07Z, through 1 timer wake with no news"));
     release(&mut world, task, 2);
     assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Idle));
-    assert_eq!(world.domain.core().waits(task).own.get(0).unwrap().since, bound);
+    assert_eq!(live_row(&world, task).news_wait, None);
+    assert_eq!(news_since(&world, task), bound);
     fire_at(&mut world, before(plus(bound, NEWS)));
     assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Idle));
     fire_at(&mut world, plus(bound, NEWS));
@@ -167,13 +414,24 @@ fn the_news_of_standing_work_and_a_conversation_without_a_deadline_does_not_hold
     ask(&mut world, 79, request);
     let standing = world.task();
     assert_ne!(standing, chat);
-    world.park_for_message(0);
-    for task in [chat, standing] {
-        assert_eq!(world.domain.core().waits(task).first.unwrap().bound, core::Bound::None(core::Unbounded::Standing));
+    let period = 13 * HOUR;
+    subscribe_timer(&mut world, standing, 3, plus(T, period), Some(Duration::from_secs(period)));
+    mark_park(&mut world, standing, T);
+    for n in 1..=4 {
+        let wake = plus(T, n * period);
+        fire_at(&mut world, wake);
+        assert_eq!(world.task(), standing);
+        read_timer(&mut world);
+        mark_park(&mut world, standing, plus(wake, 60));
+        assert_eq!(news_since(&world, standing), T);
     }
-    fire_at(&mut world, plus(T, 2 * NEWS));
     for task in [chat, standing] {
+        assert_eq!(
+            world.domain.core().waits(task).first.expect("news wait").bound,
+            core::Bound::None(core::Unbounded::Standing)
+        );
         assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Idle));
+        assert_eq!(live_row(&world, task).revisions.hold, 0);
     }
 }
 

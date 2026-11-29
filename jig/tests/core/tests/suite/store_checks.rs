@@ -122,17 +122,19 @@ fn the_default_checks_one_commit_after_the_closing_oracle() {
 
 #[test]
 fn a_repaired_store_still_reports_its_kept_refusal_at_finish() {
-    const KEPT: u64 = 8;
+    // This draw retains the first of the two snapshots, independently of setup's commits.
+    const KEEPS_FIRST: u64 = 1;
     let mut world = World::new(Setup { seed: SEED, ..Setup::default() });
     world.broken(); // The story reads the kept check, not the closing oracle.
-    assert_eq!(world.store.applied + 1, KEPT);
+    world.store_checks(StoreChecks::one(KEEPS_FIRST));
+    let kept = world.store.applied + 1;
     let correct = fixtures::live_row(&world, 1).clone();
     world.try_seed(missing_project(&world)).expect("the kept commit is not rehearsed yet");
     world
         .try_seed(Box::new([root::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(correct))))]))
         .expect("the following commit repairs the row");
     assert_eq!(world.store_checks.checked(), 0);
-    assert_eq!(world.finish(), Err(expected(KEPT)));
+    assert_eq!(world.finish(), Err(expected(kept)));
 }
 
 fn sampled() -> (Vec<u64>, String) {

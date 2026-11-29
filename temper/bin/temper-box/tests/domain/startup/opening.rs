@@ -39,7 +39,7 @@ fn subprocess_workers_open_on_the_figures_their_engine_serves() {
         let core = temper_engine_service::startup::core(&engine.jig, inputs.seeds.deployment, inputs.seeds.seed);
         let limits = temper_engine_domain::core_limits(&held.root);
         let needs = fleet_needs::configured(&core, &limits);
-        let mut fleet = fleet::Domain::new(&limits.fleet, limits.settings.versions, needs.clone());
+        let mut fleet = fleet::Domain::new(&limits.fleet, limits.settings.versions, needs.clone(), None);
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.fleet };
         let members = members(fixture.name, &workers);
         fleet.configure_workers(jig_domain_core::worker_membership(&members, &limits).expect("fixture membership"));

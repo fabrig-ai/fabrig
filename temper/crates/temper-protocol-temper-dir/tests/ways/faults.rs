@@ -31,9 +31,6 @@ fn way_file_faults_pin_the_member_and_its_line() {
         ("holds = ['copy']", "`holds`: this temper-engine reads no copy holding in a way"),
         ("holds = ['branch', 'branch']", "`holds`: `[]` or `[\"branch\"]`"),
         ("offers = 'build'", "`offers`: this temper-engine reads no `offers` in a way"),
-        ("lens = 'diff'", "`lens`: this temper-engine reads no gate lens in a way"),
-        ("advisory = true", "`advisory`: this temper-engine reads no advisory gate in a way"),
-        ("freshness = 'clean'", "`freshness`: this temper-engine reads no gate freshness in a way"),
         ("share = true", "`share`: this temper-engine reads no `share` in a way"),
         ("catch_up = true", "`catch_up`: this temper-engine reads no `catch_up` in a way"),
         ("bogus = true", "unknown key `bogus`"),
@@ -50,9 +47,9 @@ fn way_file_faults_pin_the_member_and_its_line() {
         ("delegates = { build = { at_most = 4294967296 } }", "`at_most`: a whole number from 0 to 4,294,967,295"),
         ("delegates = { build = { atmost = 1 } }", "unknown key `atmost`"),
     ];
-    for (member, why) in cases {
-        let body = format!("{BASE}{member}\n");
-        only_fault(&project(body.as_bytes()), (WAY, 5, why));
+    let appended = cases.map(|(member, why)| (format!("{BASE}{member}\n"), 5, why));
+    for (source, at, why) in appended.into_iter().chain(gate_faults()) {
+        only_fault(&project(source.as_bytes()), (WAY, at, why));
     }
     let mut nine = BASE.to_owned();
     for i in 0..8_u32 {
@@ -94,26 +91,101 @@ fn way_file_faults_pin_the_member_and_its_line() {
     ] {
         only_fault(&project(source.as_bytes()), (WAY, line, why));
     }
-    for (key, why) in [
-        ("model", "`model`: this temper-engine reads no model in a way; the charter's settings choose"),
-        ("effort", "`effort`: this temper-engine reads no effort in a way; the charter's settings choose"),
-        ("speed", "`speed`: this temper-engine reads no speed in a way; the charter's settings choose"),
-        (
-            "sub_agents",
-            "`sub_agents`: this temper-engine reads no `sub_agents` in a way; the charter's settings choose",
-        ),
-        ("later", "`later`: this temper-engine reads no `later` in a way; the charter's settings choose"),
+}
+
+#[test]
+fn model_faults_pin_the_member_and_its_line() {
+    let model = "`model`: a model's name is 1 to 128 bytes with no control character";
+    let effort = "`effort`: an effort's name is 1 to 32 bytes with no control character";
+    let speed = "`speed`: a speed's name is 1 to 32 bytes with no colon";
+    let nine = (0..9_u8).map(|i| format!("{{ model = 'm{i}' }}")).collect::<Vec<_>>().join(", ");
+    for (text, line, why) in [
+        (format!("model = '{}'", "m".repeat(129)), 5, model),
+        (format!("effort = '{}'", "e".repeat(33)), 5, effort),
+        (format!("speed = '{}'", "s".repeat(33)), 5, speed),
+        ("speed = 'too:fast'".to_owned(), 5, speed),
+        (r#"model = "unsafe\u0085name""#.to_owned(), 5, model),
+        ("model = true".to_owned(), 5, model),
+        ("effort = true".to_owned(), 5, effort),
+        ("speed = true".to_owned(), 5, speed),
+        ("sub_agents = true".to_owned(), 5, "`sub_agents`: an array of at most 8 sub-agent tables"),
+        ("later = true".to_owned(), 5, "`later`: a table of models for later runs"),
+        (format!("sub_agents = [{nine}]"), 5, "`sub_agents`: an array of at most 8 sub-agent tables"),
+        ("sub_agents = [{ model = 'm' },\n { model = 'm' }]".to_owned(), 6, "`sub_agents` names `m` twice"),
+        ("sub_agents = [{ effort = 'high' }]".to_owned(), 5, "missing key `model`"),
+        ("sub_agents = [{ model = 'm', typo = true }]".to_owned(), 5, "unknown key `typo`"),
+        ("later = { typo = true }".to_owned(), 5, "unknown key `typo`"),
+        ("later = { later = {} }".to_owned(), 5, "`later`: a later choice cannot name another `later`"),
     ] {
-        let body = format!(
-            "headline = 'Fast'\nstart = 'build'\n[tasks.build.executor]\nagent = 'implementer'\n{key} = true\n"
-        );
-        only_fault(&project(body.as_bytes()), (WAY, 5, why));
+        let body =
+            format!("headline = 'Fast'\nstart = 'build'\n[tasks.build.executor]\nagent = 'implementer'\n{text}\n");
+        only_fault(&project(body.as_bytes()), (WAY, line, why));
     }
+}
+
+#[test]
+fn procedures_and_default_gates_refuse_later() {
+    let why = "`later`: a change's producer or gate takes one choice";
+    let producer = CHANGE.replace("agent = 'implementer'", "agent = 'implementer', later = {}");
+    only_fault(&project(producer.as_bytes()), (WAY, 7, why));
+    let gate = CHANGE.replace("producer = 'build'", "producer = 'build'\ngates = ['review']");
+    let gate = format!("{gate}{}", GATE.replace("agent = 'reviewer'", "agent = 'reviewer', later = {}"));
+    only_fault(&project(gate.as_bytes()), (WAY, 11, why));
+    let mut tree = project(BASE.as_bytes());
+    tree.file(
+        OFFERS,
+        format!("{OFFER}{}", GATE.replace("agent = 'reviewer'", "agent = 'reviewer', later = {}")).as_bytes(),
+    );
+    only_fault(&tree, (OFFERS, 3, why));
 }
 
 const CHANGE: &str = "headline = 'Fast'\nstart = 'land'\n[tasks.land]\nexecutor = 'change'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n";
 const GATE: &str = "[tasks.review]\nexecutor = { agent = 'reviewer' }\ncontract = 'verdict'\n";
 const DEEP: &str = "headline = 'Deep'\nstart = 'a'\n[tasks.a]\nexecutor = 'gathering'\ngathers = 'b'\n[tasks.b]\nexecutor = { agent = 'implementer' }\ndelegates = { c = {} }\n[tasks.c]\nexecutor = { agent = 'implementer' }\ndelegates = { d = {} }\n[tasks.d]\nexecutor = { agent = 'implementer' }\n";
+
+fn gate_faults() -> [(String, u32, &'static str); 11] {
+    const LENS_CHARACTERS: usize = 60; // 120 UTF-8 bytes plus one ASCII byte in the overlong row.
+    let with_gate = CHANGE.replace("producer = 'build'", "producer = 'build'\ngates = ['review']");
+    let long_lens = format!("lens = '{}x'", "é".repeat(LENS_CHARACTERS));
+    let lens_words = "`lens`: 1 to 120 bytes of text with no control character";
+    [
+        (
+            format!("{CHANGE}lens = 'diff'\n"),
+            9,
+            "`lens`: only an agent with `contract = \"verdict\"` can set this member; `build` is an agent",
+        ),
+        (
+            CHANGE.replace("producer = 'build'", "producer = 'build'\nadvisory = true"),
+            6,
+            "`advisory`: only an agent with `contract = \"verdict\"` can set this member; `land` is a change",
+        ),
+        (
+            format!("{BASE}freshness = 'clean'\n"),
+            5,
+            "`freshness`: only an agent with `contract = \"verdict\"` can set this member; `build` is an agent",
+        ),
+        (
+            format!("{CHANGE}{GATE}lens = 'diff'\n"),
+            12,
+            "`lens`: `review` is not named in a change's or branch's `gates`",
+        ),
+        (
+            format!("{CHANGE}{GATE}advisory = false\n"),
+            12,
+            "`advisory`: `review` is not named in a change's or branch's `gates`",
+        ),
+        (
+            format!("{CHANGE}{GATE}freshness = 'exact'\n"),
+            12,
+            "`freshness`: `review` is not named in a change's or branch's `gates`",
+        ),
+        (format!("{with_gate}{GATE}lens = ''\n"), 13, lens_words),
+        (format!("{with_gate}{GATE}{long_lens}\n"), 13, lens_words),
+        (format!("{with_gate}{GATE}lens = \"read\\u0085diff\"\n"), 13, lens_words),
+        (format!("{with_gate}{GATE}advisory = 'yes'\n"), 13, "`advisory`: a boolean"),
+        (format!("{with_gate}{GATE}freshness = 'stale'\n"), 13, "`freshness`: `exact` or `clean`"),
+    ]
+}
 
 #[test]
 fn agreement_and_depth_faults_pin_the_related_recipe() {
@@ -293,14 +365,14 @@ fn project_defaults_faults_pin_the_member_or_reference() {
             "`sets` names `docs`, which is no path set in `[[defaults.sets]]`",
         ),
         (
-            format!("{SET}[[defaults.rules]]\nsets = ['docs']\n"),
+            format!("{SET}[[defaults.rules]]\nsets = ['docs']\nunless_only = true\n"),
             5,
             "`rules`: a rule needs at least one of `ci`, `up_to_date`, `gates` or `approvals`",
         ),
         (
-            format!("{SET}[[defaults.rules]]\nsets = ['docs']\nci = true\nunless_only = ['docs']\n"),
+            format!("{SET}[[defaults.rules]]\nsets = ['docs']\nci = true\nunless_only = 1\n"),
             8,
-            "`unless_only`: this temper-engine reads no `unless_only` in a path rule",
+            "`unless_only`: a boolean",
         ),
         (
             format!("{SET}[[defaults.rules]]\nsets = ['docs']\ngates = ['missing']\n"),
@@ -320,7 +392,7 @@ fn project_defaults_faults_pin_the_member_or_reference() {
         (
             "[tasks.review]\nexecutor = { agent = 'reviewer' }\ncontract = 'verdict'\nbudget = 2\n".to_owned(),
             5,
-            "`budget`: a default gate recipe holds only `executor` and `contract`",
+            "`budget`: a default gate recipe holds only `executor`, `contract`, `lens`, `advisory` and `freshness`",
         ),
         (
             "[tasks.review]\nexecutor = { agent = { instructions = ['reviewer'] } }\ncontract = 'verdict'\n".to_owned(),

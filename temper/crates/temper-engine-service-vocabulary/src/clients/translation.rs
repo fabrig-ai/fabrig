@@ -85,9 +85,6 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::RunGuides { .. }
         | core::Event::Tasks(..)
         | core::Event::StartRecurring { .. }
-        | core::Event::WorkspacePrepared { .. }
-        | core::Event::ClaimPrepared { .. }
-        | core::Event::ClaimRefused { .. }
         | core::Event::ConnectorRepair { .. }
         | core::Event::PersonTask { .. }
         | core::Event::Period { .. }
@@ -98,7 +95,6 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::AnswerPayload { .. }
         | core::Event::AcceptedTurn { .. }
         | core::Event::RefusedPayload { .. }
-        | core::Event::Activate { .. }
         | core::Event::NamedAnswer { .. }
         | core::Event::NamedAction { .. }
         | core::Event::Delegate { .. }
@@ -200,7 +196,7 @@ fn delivered(delivery: root::Delivery) -> Option<kit::Event> {
         | root::Delivery::ForgeCall { .. }
         | root::Delivery::Bound { .. }
         | root::Delivery::Procedure { .. }
-        | root::Delivery::Relay { .. }
+        | root::Delivery::Hosting(_)
         | root::Delivery::Fleet(_)
         | root::Delivery::AssignedJob { .. }
         | root::Delivery::Assigned { .. }

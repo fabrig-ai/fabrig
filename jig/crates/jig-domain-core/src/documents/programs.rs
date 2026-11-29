@@ -34,11 +34,12 @@ pub(super) fn logins(
     core: &Core,
     limits: &DocumentLimits,
     channel: Token,
+    kind: jig_domain_fleet::HostKind,
     holder: Option<accounts::Holder>,
 ) -> (List<ProgramLogin>, bool) {
     let mut rows = List::with_capacity(limits.lines);
     let mut cut = false;
-    if channel == Token::new(0) {
+    if kind == jig_domain_fleet::HostKind::Engine {
         return (rows, cut);
     }
     for name in core.fleet.program_names() {
@@ -82,7 +83,7 @@ pub(super) fn hosts(core: &Core, limits: &crate::Limits, holder: accounts::Holde
     for host in &core.fleet.host_views() {
         let Some(worker) = host.worker else { continue };
         let Some(name) = core.fleet.worker_name(worker) else { continue };
-        let (programs, host_cut) = logins(core, &limits.documents, host.channel, Some(holder));
+        let (programs, host_cut) = logins(core, &limits.documents, host.channel, host.kind, Some(holder));
         if programs.is_empty() && !host_cut {
             continue;
         }

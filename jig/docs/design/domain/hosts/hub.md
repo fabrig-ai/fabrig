@@ -1,44 +1,48 @@
 # The hub
 
-`jig-domain-host` hosts runs on a fixed number of slots: a worker's, or
-the engine's own, a configured number. It is the same hub in both
-places; what differs is its root and its capabilities. One hub, rather
-than one per shape, buys:
+`jig-domain-host` hosts runs on a fixed number of slots: a worker's, the
+engine's own slots' worker among them (`README.md`, section 3). It is the
+same hub on every worker; what differs is its root and its capabilities.
+One hub, rather than one per shape, buys:
 
 - **one lifecycle:** admission, fencing, relays, turns and answers kept
   until acknowledged, and cancel are written, reviewed and tested once,
   in one world, with smith's agent processes over skein's fake LLM and
   with smith's real domain; the open questions of `README.md`, section 10 are answered once for
   both shapes;
-- **one root shape:** the engine's root and a worker's compose the same
-  three kinds of child: the hub, an agent capability, and a workspace
-  where there is one;
+- **one root shape:** every worker's root composes the same three kinds
+  of child: the hub, an agent capability, and a workspace where there is
+  one;
+- **one link:** every hub reaches the engine over the workers' channel,
+  the engine's own slots' too, so the engine's root holds no hub;
 - **one process when wanted:** the engine and its workers share a
   process (`README.md`, section 3), the workers' agents still child processes, with
   no code of their own.
 
 ## 1. The link to the core
 
-- **On a worker, the worker dials the engine** and keeps one channel
-  open, through its protocol layer. The engine never connects to a
-  worker, so a worker can run wherever it can reach the engine
-  (`../../protocol/channel/worker-link.md`, 1.1).
-- **In the engine, the link is direct:** the engine's root connects the
-  hub to the core's fleet from construction, with one hello, and it is
-  never lost. A restart settles its claims at once (../engine/restart.md
-  ); its slots never dial in.
+- **The worker dials the engine** and keeps one channel open, through its
+  protocol layer. The engine never connects to a worker, so a worker can
+  run wherever it can reach the engine
+  (`../../protocol/channel/worker-link.md`, 1.1). The engine's own slots'
+  worker dials the engine's in-process address (`README.md`, section 3),
+  and a restart settles its claims at once, as every claim of a host that
+  ends with the engine (../engine/restart.md, 5).
 - **Hello first,** as `README.md`, section 2 says, on every link. Facts go only after
   it.
-- **One vocabulary toward the link,** `README.md`, section 2's whole, on a worker as
-  in the engine: the hello as one value, which a worker's root assembles
+- **One vocabulary toward the link,** `README.md`, section 2's whole, on
+  every worker: the hello as one value, which a worker's root assembles
   from the hub, its workspace, its agent capability's bounds and its
   link's graces; notices relayed from the agent; facts as outputs, best
-  effort, as well as by query. The values are one crate's, `jig-domain-link`, which
-  the hub and the core's fleet share, so the engine's root passes its own
-  hub's link to the fleet unchanged, as a worker's protocol layer decodes a
-  worker's into the same values (`../../protocol/channel/README.md`, section 1); its
+  effort, as well as by query. The values are one crate's, `jig-domain-link`,
+  which the hub re-exports along its own paths, and which the engine's
+  hosts' port carries (../engine/vocabulary.md, 2.7), so the channel's
+  two sides decode a worker's traffic into the same values
+  (`../../protocol/channel/README.md`, section 1). The engine's own slots'
   hello states the bounds of its `smith-inline-agent`'s configuration.
-  In the engine, `jig-domain-hub-link` is that link: it keeps the hub's assignments, briefs, payload hand-outs and relayed calls beside the fleet's claims, and the root composes it and routes to it.
+  The engine keeps, for every link, what its traffic needs: its claimed
+  runs until a host takes them, its payloads until the core takes them,
+  and its relayed calls' routes (../engine/vocabulary.md, 2.7).
 - **The link vocabulary names only what crosses.** It names a run and an
   attempt by their numbers, and a call, a message or a turn by the name
   or number the run or the engine gave it, which mean the same on both
@@ -49,12 +53,12 @@ than one per shape, buys:
 - **A relayed call is named by its bytes both ways,** the run's name for
   it as its root had it encoded (`../../protocol/channel/README.md`, section 6),
   its answer and its cancel included. A delivery's token is the hub's own
-  handle and never leaves it, so neither a worker's link nor a root that
-  composes a hub, the engine's own included, keeps a table from names to
-  tokens.
+  handle and never leaves it, so neither a worker's link nor the root
+  that composes a hub keeps a table from names to tokens.
 - **Turn busy is not in it.** The engine's answer of busy to a turn is
   the fleet's word to what keeps the backoff below the hub, which arms no
-  timers (2): a worker's link, or `jig-domain-hub-link` for the engine's own hub, on the timers of the layer that holds it. At the backoff's deadline it asks its root
+  timers (2): the worker's link, on the timers of the layer that holds
+  it. At the backoff's deadline it asks its root
   for the hub's kept copy of the turn, which goes up again as any turn
   (`../../protocol/channel/records.md`, 2).
 - **The engine holds the claim.** It commits a claim before assigning a
@@ -81,7 +85,7 @@ cancel, from any state ──────────────► stop ─►
 1. **Admit** the assignment, or refuse it at the entrance: busy (every
    slot taken, an answer not yet acknowledged keeping its own; the run
    hosted under another attempt; the host shutting down) or invalid
-   (beyond the limits).
+   (beyond the limits, including more than `hub.accounts` grants).
 2. **Prepare** the workspace from its items (`README.md`, section 6), if the run has
    any and the root has a workspace.
 3. **Start** the agent through the agent capability (`README.md`, section 5), with
@@ -97,7 +101,8 @@ cancel, from any state ──────────────► stop ─►
    - **turns** come up as the run ends each, kept until acknowledged
      (4);
    - **calls** come up, a bounded number per run and one delivery at a
-     time; deliveries are served by the workspace (`README.md`, section 7); every
+     time; a call past `hub.run_calls` or a second delivery is answered busy.
+     Deliveries are served by the workspace (`README.md`, section 7); every
      other call goes to the engine and its answer comes back. A call the
      run withdraws past its own deadline is answered as withdrawn, and
      may be asked again by the same name once its relay has ended;
@@ -329,25 +334,28 @@ pub enum ModelEvidence { Unsent, Unknown, Response }
   isn't offered, by its charter's parts or a pace, is never relayed, so no
   fence takes it (../engine/executors-transcripts.md, 1; ../tasks/messages.md, 6). The core must know of a
   refused message before it commits a turn whose fence passes it, across
-  an engine restart too. No
-  refusal crosses on its own: the hub keeps each, its name and smith's
-  reason, with the run's next turn, or its answer if none follows, and
+  an engine restart too. The hub admits a message only with room in the
+  run's `hub.inbox` refusal table for its refusal; with no room it answers
+  full at once. Otherwise it keeps a refusal, its name and smith's reason,
+  with the run's next turn, or its answer if none follows, and
   the core records them in the commit that takes the turn's read
   messages (../engine/executors-transcripts.md, 1). An agent refuses a message only before a
   fence covers it (smith's `protocol/channel.md`, section 5), and the hub
   makes its own refusals before it relays a later message.
 - **Kept until acknowledged,** like an answer: sent at once, sent again
-  after every hello, and after a backoff when the engine answers it busy.
-  A run may have a bounded number of turns, and bytes, unacknowledged;
-  past it, the hub stops taking the run's turns, and the run waits, its
-  watchdog paused.
+  after every hello, and after a backoff when the engine answers `TurnBusy`
+  or `PartBusy` because `fleet.turns` is full.
+  At the `hub.turns` or `hub.turn_queue_bytes` bound, the hub stages
+  further parts and turns without acknowledging them. The run waits,
+  its watchdog paused, until the engine's acknowledgement frees room;
+  its wall-time bound still holds (`README.md`, 5.1).
 - **The hub holds them, not the agent.** The hub acknowledges a turn to
   its agent capability as soon as it has taken it, and keeps it until the
   engine acknowledges it: for either kind of agent capability, the hub is
   the host that says a turn is safe (smith's `domain/host.md`,
   section 6). Its room is what it lets the agent send: past it, the hub
-  takes no more turns and withholds the agent's acknowledgements, so the
-  run waits.
+  withholds the agent's acknowledgements until it admits the staged
+  records.
 - **Stopping never waits for the engine.** Once a run is stopping, the
   hub takes every turn the agent has sent, past its room if need be,
   since the turns the agent may leave unacknowledged are bounded by its
@@ -484,8 +492,7 @@ happens.
   it: from a loss, `LinkLost`, nothing more; from the next time it is
   asked to report what it hosts for a hello, every relay it then holds,
   since the link sends them after that hello; while up, each relay as it
-  is made. A relay made before the hub's first hello is uncarried, and
-  the engine's own hub, whose link is never lost, never answers unsent.
+  is made. A relay made before the hub's first hello is uncarried.
 - **Renewals held while the link is lost** (temper's
   `draft/archive/redeploys.md`, 5.3): at `LinkLost` the hub tells each hosted
   run's agent that its grants' renewals are held,
@@ -583,8 +590,9 @@ the fleet places nothing more on it (../engine/fleet.md). The host is
 done once the engine has every turn and answer. A worker gives up what
 it keeps, counted, once no run is left and the engine is still out of
 reach past the grace, or at its stop bound (6). A worker's root drains;
-the engine's own hub has no drain, since the engine's stop settles its
-claims at once (../engine/restart.md, 5).
+the engine's own slots' worker does not, since the engine's stop settles
+its claims at once (../engine/restart.md, 5), and it ends with the
+engine's process (`../../protocol/service.md`, section 10).
 
 **Paused over the link.** Beside its shutdown, a worker's hub takes the
 engine's ask to pause, to drain or to take work again,
@@ -642,8 +650,8 @@ continue to reflect the owner's own pause and drain.
 - **Typed in the agent.** smith's agent capabilities take and give them
   typed, through smith's parent face, never encoding or decoding them
   (smith's `domain/host.md`, sections 3 and 9.4).
-- **Translated by hand-out.** The root that composes the hub with an
-  agent capability, a worker's or the engine's for its own hub, hands
+- **Translated by hand-out.** The worker's root that composes the hub
+  with an agent capability, the engine's own slots' too, hands
   each payload out to its protocol layer, whose routing decodes or
   encodes it with smith's codecs (`smith-protocol-channel`'s functions,
   and `smith-channel`'s records for a call's name and a fact), keeping
@@ -780,5 +788,4 @@ and reports a check's results when they end (temper's
   application's codecs encode and decode them, and the engine converts
   them between the two sides' layouts by the application's roots
   (`../../protocol/channel/layouts.md`, 2.1 and 7).
-- **The engine's own hub** asks the same way, its root routing the ask
-  to the fleet as it routes a call.
+- **The engine's own slots' hub** asks the same way, over its link.

@@ -1,7 +1,8 @@
 # channel: status
 
-2026-11-21. Where jig's code lags or departs from [README.md](README.md).
+2026-11-29. Where jig's code lags or departs from [README.md](README.md).
 
+- **Not yet:** 1: the engine's own slots as a worker on the channel, at an in-process address: no crate composes that worker (`../../domain/hosts/README.status.md`).
 
 
 - **Not yet:** 10: the application's parts' ceilings: a run's saved work is at most 65,536 bytes (`worker-wire-v9.schema`, `Work`), not 16 MiB.

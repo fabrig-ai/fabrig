@@ -170,14 +170,17 @@ stop timeout are unchanged.
   Claude Code's `path` `"fetched"`, temper's pinned build, which temper
   turns into its launcher's absolute path before smith reads the
   document (../setup/owned.md, 6); the
-  programs directory `temper-box init` writes is `programs` in the data
-  directory (`directories.md`). The owned example's agent configures
+  programs directory is `temper.toml`'s `[programs]` `directory`
+  (`file.md`, 3.1), else `programs` in the data directory
+  (`directories.md`), and the launcher stays beside it. The owned example's agent configures
   Claude Code's (../setup/init.md, 4). A programs directory need not exist
   until `temper-box program-login` makes it; one that exists must be a
   directory of the user's own with no group or other bits, not reached
   through a link at its name, or the start is refused, naming it
   (skein's `runtime/io/files.md`, 11). A linked parent is accepted. temper reads
   nothing inside it and creates no missing programs directory at serve.
+  Nothing lists it: a source's login is opened by its name alone, so a
+  directory that holds other logins too lends only the sources granted.
 - **The same names as the engine's** hold by construction: the agent's
   endpoints are `engine.llm`'s, under the same names (`figures.md`,
   section 2), so no start compares them.

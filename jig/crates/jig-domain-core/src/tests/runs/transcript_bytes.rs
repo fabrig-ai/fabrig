@@ -17,6 +17,7 @@ fn transcript_bytes_follow_a_preparation_from_allowance_to_zero() {
     make_task(&mut core, &limits, TASK);
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(TASK)), task: TASK });
     core.contexts.insert(TASK, core.tasks.run_context(TASK).expect("preparing task")).unwrap();
+    crate::routing::run::preparation::begin(&mut core, TASK).expect("fixture attempt");
     core.begin_transcript(TASK, ATTEMPT, None);
     core.transcripts.get_mut(&TASK).expect("begun transcript").window = Some((ATTEMPT, FIRST_TURN));
 
@@ -66,6 +67,7 @@ fn transcript_bytes_follow_a_preparation_from_allowance_to_zero() {
         &limits,
         1,
         contract::Up::Parts(parts::Up::Planned {
+            workspace: parts::Workspace::None,
             task: TASK,
             sections: Box::new([super::briefs::section(b"fixture", section, 1, 16)]),
         }),

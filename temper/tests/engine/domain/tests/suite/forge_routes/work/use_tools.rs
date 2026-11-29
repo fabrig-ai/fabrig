@@ -147,11 +147,15 @@ fn refused_tool(world: &mut World, run: &engine::Assignment, number: u64, tool: 
 }
 
 fn nested() -> (World, engine::Assignment) {
+    nested_with(NESTED, None)
+}
+
+fn nested_with(way: &[u8], deadline: Option<Wall>) -> (World, engine::Assignment) {
     let mut world = method_world(
         unadopted(),
         &[
             (WAY_FILE, b"offer = ['nest']\n[default]\ngoal = 'nest'\n"),
-            (b".temper/ways/nest.toml", NESTED),
+            (b".temper/ways/nest.toml", way),
             (CHARTER, b"+++\nsettings = 'goal'\n+++\nRead the brief, then name the risk.\n"),
             (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nPlan and delegate.\n"),
             (b".temper/charters/implementer.md", CHARTER_WORDS),
@@ -160,6 +164,7 @@ fn nested() -> (World, engine::Assignment) {
     worker(&mut world);
     let mut request = call(Command::Goal, None);
     request.values.budget = Some(tasks::TemplateBudget::Amount(190_000));
+    request.values.deadline = deadline.map(WorkDeadline::At);
     let (parent, _, _) = started(start(&mut world, 151, request), b"nest");
     let parent = assigned(&mut world, parent);
     (world, parent)
@@ -223,6 +228,35 @@ fn a_milestone_goal_changes_by_its_only_change_recipe() {
         no_parameter(parameters, 14);
     }
     assert_eq!(live_task(&world, made[1].task).dependencies.as_ref(), &[made[0].task]);
+    world.oracle_settle();
+}
+
+#[test]
+fn way_tools_refuse_recipe_deadlines_past_their_parent() {
+    // Both the inner goal and the change into its parent ask for five minutes.
+    let way =
+        std::str::from_utf8(NESTED).unwrap().replace("into = \"parent\"\n", "into = \"parent\"\ndeadline = 300\n");
+    let (mut world, run) = nested_with(way.as_bytes(), Some(CEILING));
+    let before = world.root.deployment().tasks;
+    let first_call = Time::from_nanos(EARLIER.as_nanos());
+    for (number, recipe, tool, at, asked) in [
+        (91, "inner", goal_tool(Some(b"inner"), false), first_call, "1970-01-01T00:05:30Z"),
+        (
+            92,
+            "change",
+            one_change(change(Some(b"change"))),
+            first_call.saturating_add(Duration::from_secs(1)),
+            "1970-01-01T00:05:31Z",
+        ),
+    ] {
+        world.advance_to(at);
+        let parent = run.task;
+        let words = format!(
+            "deadline: way `nest`'s `{recipe}` asks {asked}, later than 1970-01-01T00:02:00Z, when task {parent} ends; its recipe's deadline must end by then"
+        );
+        refused_tool(&mut world, &run, number, tool, words.as_bytes());
+        assert_eq!(world.root.deployment().tasks, before, "the refused tool call makes no task");
+    }
     world.oracle_settle();
 }
 
@@ -305,10 +339,60 @@ fn a_way_goal_uses_its_edge_and_an_advisor_is_a_leaf() {
     world.oracle_settle();
 }
 
+fn modelled_way() -> String {
+    std::str::from_utf8(NESTED)
+        .expect("the nested way fixture is UTF-8")
+        .replace("holds = [\"branch\"]", "holds = [\"branch\"]\ngates = [\"lens\"]")
+        .replace("questions = \"none\"", "questions = \"none\"\ngates = [\"lens\"]")
+        .replace(
+            "agent = \"implementer\"",
+            "agent = { instructions = [\"implementer\"] }, settings = \"implementer\", model = \"gpt-6.1-sol\", effort = \"medium\"",
+        )
+        + "\n[tasks.lens]\nexecutor = { agent = 'careful', model = 'gpt-6.1-sol', effort = 'low' }\ncontract = 'verdict'\n"
+}
+
+fn model_at(effort: u8) -> tasks::LlmChoice {
+    tasks::LlmChoice {
+        main: tasks::ModelEffort { model: 0, effort: Some(effort), speed: None },
+        later: None,
+        account: None,
+        subagents: Box::new([]),
+    }
+}
+
+fn assert_lens(world: &mut World, change: u64, mut at: usize) {
+    for _ in 0..BOUND {
+        let Some(gate) = world.assigned.get(at).cloned() else {
+            world.tick();
+            continue;
+        };
+        at += 1;
+        let row = live_task(world, gate.task);
+        if row.requester != tasks::Party::Task(change) || !matches!(row.contract, tasks::Contract::Verdict { .. }) {
+            continue;
+        }
+        if row.scope.is_none() {
+            assert_eq!(row.llm, None, "the floor's review does not take the way gate's choice");
+            super::super::goal_landing::finish_run(
+                world,
+                &gate,
+                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
+            );
+            continue;
+        }
+        assert_eq!(row.scope, Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
+        assert_eq!(row.llm, Some(model_at(0)));
+        return;
+    }
+    let row = super::super::light_rules::change_row(world, change);
+    panic!("no way gate assigned: {:?}", row.change.state);
+}
+
 #[test]
 fn a_recipe_closer_lands_the_held_branch_at_its_recipe_destination() {
+    let way = modelled_way();
     for into_parent in [true, false] {
-        let (mut world, run) = nested();
+        let (mut world, run) = nested_with(way.as_bytes(), None);
         let (goal, base, recipe) = if into_parent {
             let child = delegated(&mut world, &run, 91, goal_tool(None, false));
             (assigned(&mut world, child), format!("temper/{}/g{}", run.task, run.task), b"inner".as_slice())
@@ -317,8 +401,9 @@ fn a_recipe_closer_lands_the_held_branch_at_its_recipe_destination() {
         };
         let branch = format!("temper/{}/g{}", run.task, goal.task);
         let text = recipe_text(&world, goal.task, recipe);
-        fake::advance(&mut world.fake, &world.fake_env, b"org/repo", branch.as_bytes(), b"example", b"Edited", 7)
-            .expect("a new goal-branch tip");
+        let head = world.run_push_edit(&goal, branch.as_bytes(), b"example", b"Edited", 2);
+        super::super::goal_landing::status(&mut world, head, raw::Check::Passed);
+        let at = world.assigned.len();
         super::super::goal_landing::finish_run(
             &mut world,
             &goal,
@@ -343,6 +428,7 @@ fn a_recipe_closer_lands_the_held_branch_at_its_recipe_destination() {
         assert_eq!(bytes_parameter(&row.spec.parameters, forge_top::WAY_CHANGE), text.as_ref());
         no_parameter(&row.spec.parameters, 11);
         no_parameter(&row.spec.parameters, 14);
+        assert_lens(&mut world, landing, at);
         world.oracle_settle();
     }
 }
@@ -629,6 +715,34 @@ fn recipe_names_are_refused_outside_a_work() {
         assert!(world.root.core().work(task).is_none());
     }
     world.oracle_settle();
+}
+
+#[test]
+fn a_change_tool_uses_way_agent_models_and_can_replace_the_producer() {
+    let way = modelled_way();
+    for (requested, expected) in [(None, model_at(1)), (Some(model_at(4)), model_at(4))] {
+        let (mut world, run) = nested_with(way.as_bytes(), None);
+        let change = delegated(
+            &mut world,
+            &run,
+            91,
+            one_change(ChangeCall {
+                llm: engine::ChangeLlm { producer: requested, review: None },
+                ..change(Some(b"other"))
+            }),
+        );
+        let producer = super::super::reviews::producer_for(&mut world, change);
+        let row = live_task(&world, producer.task);
+        assert_eq!(row.llm, Some(expected));
+        assert_eq!(
+            row.scope,
+            Some(tasks::CharterRef::Composed { way: b"nest".as_slice().into(), recipe: b"build".as_slice().into() })
+        );
+        let at = world.assigned.len();
+        super::super::ways::produce(&mut world, change, &producer, &[(b"example", b"Edited")], raw::Check::Passed);
+        assert_lens(&mut world, change, at);
+        world.oracle_settle();
+    }
 }
 
 #[test]

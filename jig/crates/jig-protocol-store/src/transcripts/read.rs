@@ -566,7 +566,7 @@ fn header(
     }
     let expected =
         len_u64(at).checked_add(u64::from(size)).ok_or(())?.checked_add(u64::from(frame::WRAPPER_BYTES)).ok_or(())?;
-    if u64::from(length) != expected || size > store.codec_limits.core.turn_record_transcript {
+    if u64::from(length) != expected || size > frame::TRANSCRIPT_CEILING {
         return Err(());
     }
     if window(read) {

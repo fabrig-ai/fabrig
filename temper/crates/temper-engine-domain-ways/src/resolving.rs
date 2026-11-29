@@ -10,12 +10,13 @@ use skein_lib::{Duration, List, Wall, usize_of};
 use temper_protocol_reaches::{Classes, Subject};
 use temper_protocol_temper_dir::{
     Approval, Executor, Landing, Name, Questions, Way, WaysToml, stock_defaults, write_change, write_classes,
-    write_landing,
+    write_landing, write_llm,
 };
 
 pub const WORK_CLASSES: u32 = 1;
 pub const WORK_LANDING: u32 = 2;
 pub const RECIPE_CHANGE: u32 = 1;
+pub const RECIPE_LLM: u32 = 2;
 
 #[derive(Debug)]
 pub struct Resolving<'a> {
@@ -32,6 +33,7 @@ pub struct Resolving<'a> {
     pub charters: &'a [Name],
     pub composed: &'a [(Name, Name)],
     pub deployment: &'a [(Name, u32)],
+    /// The project's merged templates 1 (chat), 2 (goal) and 8 (milestone), with policy overrides applied.
     pub shapes: &'a [Template],
     pub text_bytes: u32,
     pub requester: PersonAddress,
@@ -96,14 +98,17 @@ pub fn resolve(input: &Resolving<'_>) -> Result<Resolved, Unresolved> {
     let mut approvals = List::with_capacity(8 * 9 * 4);
     for row in &input.way.tasks {
         let template = template::resolve(input, row)?;
-        let mut recipe_parameters: jig_domain_tasks::Parameters = Box::default();
+        let mut recipe_parameters = List::with_capacity(2);
         if row.executor == Executor::Change || row.holds_branch == Some(true) {
             let change = landing::resolve(input, row, &stock, &stock_tasks)?;
             collect(&mut approvals, &change.landing.approvals);
             for rule in &change.rules {
                 collect(&mut approvals, &rule.approvals);
             }
-            recipe_parameters = Box::new([text(input, RECIPE_CHANGE, write_change(&change))?]);
+            recipe_parameters.push(text(input, RECIPE_CHANGE, write_change(&change))?).expect("one change text");
+        }
+        if let Executor::Agent { llm: Some(llm), .. } = &row.executor {
+            recipe_parameters.push(text(input, RECIPE_LLM, write_llm(llm))?).expect("one models text");
         }
         let mut delegates = List::with_capacity(8);
         for edge in row.delegates.as_deref().unwrap_or_default() {
@@ -116,7 +121,7 @@ pub fn resolve(input: &Resolving<'_>) -> Result<Resolved, Unresolved> {
                 template,
                 delegates: delegates.into_boxed(),
                 gathers: row.gathers.clone(),
-                parameters: recipe_parameters,
+                parameters: recipe_parameters.into_boxed(),
             })
             .expect("the reader bounds the recipes");
     }

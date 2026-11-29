@@ -572,7 +572,11 @@ budgets.
     alone in their response, each waiting for its job's end; a `job`
     with `stop` alone in its batch; jobs cancelled by the opener before another
     writer, `cancelled` at their next read; a session closing with a job
-    running, telling its `job.ended`;
+    running, telling its `job.ended`; four held jobs and a fifth yielding
+    command refused; a `job` call naming a number never issued, and one
+    before a write with a read after it; a job read to its end and polled
+    again, `consumed`;
+  - a delegated answer that arrives after its withdraw;
   - every failure class retried or given up; head and idle timeouts
     retried, a whole-call expiry not; a full pool waited for;
   - a call cut off at the output limit, answered and made again; an
@@ -659,38 +663,42 @@ budgets.
   that won the race. A held job takes no place in any batch and keeps no
   session from yielding. A session's close ends it.
 - **Its jobs are held in the session's cells** (the tools' `jobs` in
-  the world's limits): four in the calm settings and the stories, and
-  from one to four in the noisy settings, drawn for each seed after
-  every other draw. The noisy settings also give their sessions room to
-  hold jobs side by side: tool rounds, a turn budget and yielded
-  commands' run times long enough that some session holds more jobs
-  than its seed's cells. So the tools refuse at their entrance a
-  yielding command while every cell is held, and a `job` call naming a
-  number its session doesn't hold (section 5).
-  - **Why a drawn bound:** at the gate's 1000 seeds no noisy session
-    holds more than two jobs at once, since its sessions are short and
-    a drawn call is a yielding command at most one time in seven. So
-    four cells never fill there. A drawn bound reaches the same refusal
-    through the same code, with no seed added. It is a tiny limit for a
-    count, as the worlds keep (`smith/docs/design/testing.md`, 6).
-    The bound alone still left no cell full at those seeds, since the
-    few sessions that held two jobs drew bounds above one; so the noisy
-    sessions are given room to hold more. Turned down: more seeds,
-    which are a budget; a scripted world inside the sweep, which would
-    repeat the stories' check of four held jobs and a fifth, not draw
-    it; a bound weighted toward one cell, which still rests on those
-    few sessions; and full cells checked by the stories alone, which
-    drops what the sweep was asked to reach.
-  - **Why some worlds grant only `shell` and `job`:** with `job` a
-    slot, a `consumed` job needs a launch, a read to its end and a
-    second poll in separate turns, and a withdraw needs an answer still
-    in flight. So an eighth of the noisy worlds grant `shell` and `job`
-    alone, draw one call per answer, and read up to 1200 cached tokens
-    and write up to 512, where the others keep 600 and 80; and every
-    noisy world draws a delegated call's latency from 10 to 6000 ms,
-    room for a withdraw to race an answer. That reaches
-    `consumed` and an answer after its withdraw at the gate's seeds,
-    with none added.
+  the world's limits): four in the calm settings, the stories and the
+  gate's noisy settings, and from one to four in a campaign's, drawn
+  for each seed after every other draw. So the tools refuse at their
+  entrance a yielding command while every cell is held, and a `job`
+  call naming a number its session doesn't hold (section 5).
+- **The gate's noisy settings and a campaign's:** the sweep draws the
+  gate's where `gate()` holds, a campaign's otherwise
+  (`skein/docs/design/testing/sweeps.md`, 4.2 and 4.3), so a
+  campaign's case and its replay draw the same. A gate session is
+  short: up to 6 turns and 5 tool rounds, a delegated call's latency up
+  to 3000 ms, all three families granted. A campaign's draw up to 20 of
+  each, the drawn cells and a latency up to 6000 ms, and an eighth of
+  its worlds grant `shell` and `job` alone, one call per answer, with
+  up to 1200 cached tokens read and 512 written, not 600 and 80. Fixed
+  loops and pinned seeds take the gate's in every mode.
+  - **A follow-up body at the gate:** outside the rewrite-heavy worlds,
+    where the drawn malformed chance is 200–214 per mille, three
+    ordinary menu entries use the fixture's two-line guide, a short
+    read window, a yielding command and the job slot.
+  - **Why a follow-up body:** the short conversations can draw a
+    continuation offset and a job call's number from their results.
+  - **Why a drawn bound:** a gate session rarely holds two jobs at
+    once, so four cells never fill at its seeds. A drawn bound, a tiny
+    limit for a count (`smith/docs/design/testing.md`, 6), reaches the
+    same refusal through the same code, given room to hold more jobs
+    than the cells: a campaign's.
+  - **Why some worlds grant only `shell` and `job`:** a `consumed` job
+    needs a launch, a read to its end and a second poll in separate
+    turns, and a withdraw needs an answer still in flight: room those
+    worlds and the longer latency give a campaign.
+  - **Why not at the gate:** there that room reached full cells in 2 of
+    1000 cases, `consumed` and an answer after its withdraw, for most
+    of the 57% the sweep's instructions grew from 11-26 to 11-28. The
+    gate doesn't pay every time for a rare case a story covers (the
+    user, 2026-11-29): the stories above check each at every gate, and
+    the seeds stay 1000. Turned down: more seeds, a budget.
 - **Its referee takes a running job's answers.** A yielding command's
   `running` answer is what comes of it, naming its session's next job
   number, and a `job` call's answer names the job the call asked for.
@@ -746,13 +754,19 @@ budgets.
     stops the world where it started without. Second, the `job` calls
     answered as naming an unknown job. Third, the yielding commands
     refused because every cell was held.
-  - **Its reach check asks for all three** at the gate's seeds, beside
-    the ends, stops, failures and races it already asks for.
+  - **Its reach check asks for the first two** at the gate's seeds,
+    beside the ends, stops, failures and races it already asks for,
+    but an answer after its withdraw: that and full cells are the
+    stories'.
   - **It counts the classes of the jobs drawn calls name,** each with
-    the answer its call got, prints them, and asks for `live`,
-    `consumed` and `unissued` at the gate's seeds. `before_opening`
-    needs a session opened from a transcript, which the sweep doesn't
-    draw, so it is printed, not asked for.
+    the answer its call got, prints them, and asks for `live` and
+    `unissued` at the gate's seeds. `consumed` is the stories'.
+    `before_opening` needs a session opened from a transcript, which
+    the sweep doesn't draw, so it is printed, not asked for.
+  - **In a campaign** it prints these counts and asks for none
+    (sweeps.md, 4.5). A campaign sums only a fault sweep's reach
+    (`tools/tiers/campaign.md`, 3), so none reaches its report
+    (section 11).
   - **It counts the shapes its completions reached,** and asks for each
     refusal it targets (`smith/docs/design/shapes.md`, 4;
     `smith/docs/design/drawn-agent.md`, 8).
@@ -773,6 +787,9 @@ budgets.
   it, by the path messages mid-work take (run-messages.md, section 1).
 - **An unreported input or output count:** section 6 charges the
   reservation in its place. To confirm against each dialect's reporting.
+- **A world's own reach in a campaign:** whether skein's seam carries
+  kinds a world counts, as full cells, so that a campaign names one
+  that fell in no case (section 10).
 - **Calls past the completion's bound:** failing the completion, as
   section 3 has it, or skein skipping them so that the session answers
   them as not run.

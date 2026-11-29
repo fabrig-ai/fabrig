@@ -57,12 +57,12 @@ Each refusal below is drawn by the noisy sweep (`domain/session.md`, 10), and it
 | `not_read` | a write before a read | prior state: a write to a seeded file its session hasn't read | `read the file whole before changing it` |
 | `stale` | a version changed since its read | prior state: a read, then a menu command whose program rewrites that file (skein's fake checkout's `Program`'s changes), then a write | `file changed or is gone since it was read` |
 | `timed_out` | an expired deadline | timing: the noisy settings' drawn tool deadlines against their drawn operation times | `operation timed out` |
-| `jobs_full` | every job cell held | capacity: the noisy settings' drawn cells (`domain/session.md`, 10) | `invalid yield_seconds: at most N jobs may run at once` |
+| `jobs_full` | every job cell held | capacity: a campaign's drawn cells, and a story's four held jobs at the gate (`domain/session.md`, 10) | `invalid yield_seconds: at most N jobs may run at once` |
 | `read_only` | a write to a read-only directory | world: some noisy worlds mount a second directory, `ref`, read-only, and bodies name `/ref/...` | `path is read-only: P` |
 | `too_large` | a body past the payload bound | world: some noisy worlds draw the tool payload bound, and the bounds the product derives from it, low enough that one body's content passes it | `write content too large: N bytes, bound B` |
 
 - **Not targeted:** `not_granted`, since a world offers only the tools its grants give, as the product does; `linked`, since no world's checkout holds a symbolic link; `interrupted`, since no world that draws an agent restarts a worker; `call_too_large` and `cut_off`, the provider's bounds, which the fake's own faults draw (`skein/docs/design/testing/fakes/llm.md`, 2.8). `busy` is not targeted either, since no valid session reaches it. Its limits keep `parallel_tools` at or below the tools' calls, and the session waits on its batch. A flight leaves the tools as its answer arrives, and a yielded command takes a job cell, not a call. So no world fakes the refusal.
-- **A drawn bound is a tiny limit,** as the worlds keep (`testing.md`, 6), drawn for each seed after every other draw, so that it reaches a refusal through the product's own check with no seed added.
+- **A drawn bound is a tiny limit,** as the worlds keep (`testing.md`, 6), drawn in a campaign's settings for each seed after every other draw, so that it reaches a refusal through the product's own check with no seed added.
 
 ## 5. Each reference's class
 
@@ -89,7 +89,7 @@ The world classes each reference a call names as the call's answer arrives, agai
 
 ## 7. The worlds and their grants
 
-- **The session world:** the noisy settings grant all three families, and an eighth of worlds `shell` and `job` alone (`domain/session.md`, 10); a story grants what it needs.
+- **The session world:** the noisy settings grant all three families, and an eighth of a campaign's worlds `shell` and `job` alone (`domain/session.md`, 10); a story grants what it needs.
 - **The agent world:** its translator offers what its grants give, inspect always, modify and shell where its workspace is writable, with the session world's fields, and decodes through the session world's translator.
 - **The host world:** the scripted-process world grants nothing and plays no model; the inline world grants what its start gives, through the agent world's provider.
 - **The local world:** grants by its workspace; its fuzzy chats have none, so their completions call no tool.
@@ -97,7 +97,7 @@ The world classes each reference a call names as the call's answer arrives, agai
 
 ## 8. The sweep's reach
 
-- **The noisy sweep asks,** at the gate's seeds, that each answer of section 4 fall in at least one case, beside what it asks already (`domain/session.md`, 10).
+- **The noisy sweep asks,** at the gate's seeds, that each answer of section 4 fall in at least one case, beside what it asks already, but `jobs_full`, which a story checks at every gate (`domain/session.md`, 10).
 - **And that each slot is used both ways:** each slot drawn from the conversation and drawn as its never-issued value in some case, and paths classed `live`, `foreign` and `unissued`, offsets `live` and `unissued`.
 - **It prints every class and answer** it counted, nought included, and the shapes (shapes.md, 4).
 - **A refusal no weight reaches** at the gate's seeds within the layer's allowance is held, with the figures, for the user: never more seeds, never a check dropped (`temper/docs/design/draft/misbehaving-agents.execution.md`, 4).

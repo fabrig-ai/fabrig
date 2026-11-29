@@ -1,4 +1,5 @@
 //! Admission while the engine drains (domain/engine/restart.md, 5).
+use crate::host_work::HostWork;
 use crate::vocabulary::connector_ask;
 use crate::{CallHolder, CallKey, Core, Event, Held, Limits, Now, Request, effects::projections, routing};
 use alloc::boxed::Box;
@@ -124,7 +125,7 @@ fn watch(watcher: Token) -> Queue<Request> {
     answer(Some(Request::Held(Box::new(Held::WatchEnded { watcher, why: views::End::Stopping }))))
 }
 fn call(to: ReplyTo) -> Queue<Request> {
-    answer(Some(Request::Now(Box::new(Now::CallBusy { to }))))
+    answer(Some(Request::Now(Box::new(Now::Host(HostWork::CallBusy { to })))))
 }
 
 fn continued_call(core: &mut Core, to: ReplyTo, key: CallKey) -> Queue<Request> {
@@ -181,14 +182,9 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
             Err(answer(Some(Request::Held(Box::new(Held::Refuse { channel, hello: None })))))
         }
         Event::Fleet(event) => Ok(Event::Fleet(event)),
-        Event::Stopping
-        | Event::Activate { .. }
-        | Event::WorkspacePrepared { .. }
-        | Event::ClaimPrepared { .. }
-        | Event::ClaimRefused { .. }
-        | Event::ProcedureStep { .. }
-        | Event::StartRecurring { .. }
-        | Event::Period { .. } => Err(empty()),
+        Event::Stopping | Event::ProcedureStep { .. } | Event::StartRecurring { .. } | Event::Period { .. } => {
+            Err(empty())
+        }
         event @ (Event::Settling
         | Event::Waits { .. }
         | Event::Marked { .. }
@@ -321,7 +317,9 @@ impl Core {
             && self.replaced.is_empty()
             && self.contexts.is_empty()
             && self.workspace_credentials.is_empty()
-            && self.job_workspaces.is_empty()
+            && self.preparation_attempts.is_empty()
+            && self.brief_workspaces.is_empty()
+            && self.brief_sections.is_empty()
             && self.transcripts.is_empty()
             && self.restoring_proofs.is_empty()
             && self.unreported_restored.is_empty()

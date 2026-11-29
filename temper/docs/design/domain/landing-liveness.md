@@ -50,8 +50,11 @@ that decision leaves, the check. A live landing can move when:
   the start's (6.2).
 - **each member still in it**, neither left nor landed, is live and not
   held, by its facts: the step's hearing names a member whose task jig
-  holds as held, and one whose task is closing, ended or not in jig's
-  live tasks as ended (section 4). Each is in this landing alone by the
+  holds as held, with the party whose placed hold is on that task where
+  jig names a party as the hold's owner (jig's
+  `domain/tasks/lifecycle-holds.md`, 2),
+  and one whose task is closing, ended or not in jig's live tasks as
+  ended (section 4). Each is in this landing alone by the
   index (`landing-members.md`, 2.1): a change two live rows claim holds
   the newer before it steps (`landing-members.md`, 2.2), so a step finds
   it so.
@@ -128,8 +131,12 @@ back to the queue. One with a member landed needs a person to see it.
 
 C a member's change task, O a landing's task:
 
-- `member change C is held`; `member change C has ended`, for one whose
-  task is closing, ended or gone;
+- `member change C is held by party P`, P the party whose placed hold
+  is on C's task as the step heard it (2.1), and `member change C is
+  held` where the step heard no party's: a hold a task placed, or one of
+  jig's causes or the change's own with no placed hold beside it;
+  `member change C has ended`, for one whose task is closing, ended or
+  gone;
 - `landing O holds its train`;
 - `its wait has no wake: WAIT`, WAIT the wait's words in
   `landing-waits.md`, 2's last column.
@@ -237,7 +244,10 @@ this case takes in:
   (3.3): the clause, the change or landing it names, and the wait: a
   variant after every kept one, a change a plan derives
   (`../protocol/store-versions.md`, 1), so no version moves and nothing
-  is patched. On the client's wires it reads as a `read` hold does, by
+  is patched. A held member's cause keeps the party its words name, an
+  optional field whose default is none, so a cause an earlier build kept
+  reads `member change C is held` and a restart, a release or a later
+  hold never rewrites the words of a verdict already kept. On the client's wires it reads as a `read` hold does, by
   its words, as `cleanup` does (`landing.md`, 4.2), so no client wire
   moves.
 - **Nothing else is stored:** a failed landing's row reads `cancelled`
@@ -264,7 +274,8 @@ Focused and fuzzy suites only.
   several changes made ready at once, and restarts mid-landing.
 - **S7** (`../testing/engine-checks.md`, 5.1): its landing moves with no
   person's release.
-- **Focused,** each verdict with its words and the readback before it;
+- **Focused,** each verdict with its words and the readback before it,
+  a member stopped by a party named by that party's number;
   each wake of section 4 in the decision that saves its cause; each
   ending's settling of section 5, the failed one's included; and the
   start's cases of 6.2, from stores holding such rows.
@@ -273,5 +284,5 @@ Focused and fuzzy suites only.
 
 - A taskless row's squashed member's pull request recorded merged, by a
   task the forge would make for it.
-- `member change C is held by P`, naming the party whose placed hold it
-  is, where jig names one.
+- `member change C is held by task T`, for a hold a task placed, and
+  the hold's cause where no placed hold names its owner.

@@ -26,8 +26,15 @@ pub(crate) fn command(
         },
         || crate::fake_backends::configured_claude(directories),
         std::env::current_exe,
-        |part, name, environment, executable| {
-            temper_worker_shell::program_login::from_machine(part, directories, name, environment, executable)
+        |part, programs, name, environment, executable| {
+            temper_worker_shell::program_login::from_machine(
+                part,
+                programs,
+                super::path(&directories.cache),
+                name,
+                environment,
+                executable,
+            )
         },
     )
 }
@@ -42,7 +49,7 @@ fn command_with(
     places: impl FnOnce() -> u32,
     configured_claude: impl FnOnce() -> Result<Option<PathBuf>, String>,
     current_exe: impl FnOnce() -> std::io::Result<PathBuf>,
-    from_part: impl FnOnce(&WorkerPart, &str, Vec<(OsString, OsString)>, &Path) -> Result<Command, String>,
+    from_part: impl FnOnce(&WorkerPart, &Path, &str, Vec<(OsString, OsString)>, &Path) -> Result<Command, String>,
 ) -> Result<Command, String> {
     let environment: Vec<_> = environment.into_iter().collect();
     let own: Vec<super::EnvironmentEntry> =
@@ -60,6 +67,7 @@ fn command_with(
         )
         .map_err(|why| String::from_utf8_lossy(&temper_service::startup::lines(&why)).into_owned())?
         .ok_or("workers: standalone takes one worker")?;
+        let directory = programs.directory_in(super::path(&directories.data));
         let claude = match programs.claude {
             Some(claude) => Some(claude),
             None => configured_claude()?,
@@ -68,7 +76,7 @@ fn command_with(
             part.claude = Some(claude.as_os_str().as_bytes().into());
         }
         let executable = current_exe().map_err(|why| why.to_string())?;
-        from_part(&part, name.to_str().ok_or("source name must be ASCII")?, environment, &executable)
+        from_part(&part, &directory, name.to_str().ok_or("source name must be ASCII")?, environment, &executable)
     })
 }
 

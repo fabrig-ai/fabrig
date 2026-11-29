@@ -21,7 +21,7 @@ table and one-process drain story check the distinction.
 before the run's first turn, or in an agent's finish while its task's
 delegates are live. A refused transcript is transient, any other invalid
 start permanent, and an agent's busy refusal no failure
-(`jig-domain-hub-link`'s `payload::ending`). A finish not asking to
+(the engine's `engine::hosts::payload::run_end`). A finish not asking to
 cancel live delegates parks with no try spent (`run/ends.rs`,
 `run_parks`), on the program backend too, as the channel world's
 `a_program_finish_with_live_delegates_parks_without_a_try` shows with a

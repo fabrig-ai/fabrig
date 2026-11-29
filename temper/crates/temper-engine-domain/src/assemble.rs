@@ -1,16 +1,93 @@
 //! The forge arm's brief bindings and the assignment handoff
 //! (jig/docs/design/domain/engine/briefs.md, 1.4; jig/docs/design/domain/root.md, 7).
-use crate::boundary::{BriefBody, BriefConnector, BriefKind, BriefSection, ForgeBriefKind, Payload, Work};
+use crate::boundary::{BriefBody, BriefConnector, BriefKind, BriefSection, ForgeBriefKind, Work};
 use crate::domain::Domain;
 use crate::limits::{BriefBudgets, Limits};
 use crate::route::{forge_route, forge_up};
 use alloc::boxed::Box;
 use jig_domain_brief::{GatherMissing, GatherPlaced};
 use jig_domain_contract::{Up, ops, parts};
+use jig_domain_core as core;
+use jig_domain_core::engine::host::{Assembled, Job};
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, List, Token, Writer};
+use skein_lib::{Env, List, Map, Token, Writer};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
+
+pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled {
+    let core::Claimed { task, attempt, workspace, run } = claimed;
+    let (workspace, workstream) = take_workspace(domain, task, &workspace);
+    match run {
+        core::ClaimedRun::Agent { mut assignment, saved, unrendered, kinds, version } => {
+            let transcript_bytes = crate::budget::transcript_bytes(&assignment.transcript, &assignment.parts);
+            domain.hold_bytes(transcript_bytes);
+            let answered = call_records(domain, &assignment.answered, unrendered);
+            let brief = ::core::mem::replace(&mut assignment.brief, Box::new([]));
+            let application_parts = crate::boundary::AssignmentParts {
+                sections: take_sections(domain, task, brief),
+                saved: forge_route::saved_tags(&saved, domain.config.forge_connector)
+                    .expect("task saved names were admitted by the root"),
+                workspace,
+                workstream,
+                answered,
+                transcript_bytes,
+            };
+            domain.assignment_parts.insert(task, application_parts).expect("one temper assignment per task");
+            Assembled::Run { assignment, kinds, version, workstream }
+        }
+        core::ClaimedRun::Job { kind, spec, deadline, result, grants } => {
+            forge_route::job_history::claimed(domain, task, attempt, kind.0);
+            let workspace = if workspace.repositories.is_empty() {
+                None
+            } else {
+                let kept = crate::boundary::JobWorkspace { attempt, workspace, offered: false };
+                assert!(domain.job_workspaces.insert(task, kept).is_ok(), "one job assignment per task");
+                Some(Box::from(task.to_le_bytes().as_slice()))
+            };
+            Assembled::Job(Box::new(Job { task, attempt, workstream, kind, spec, deadline, result, grants, workspace }))
+        }
+    }
+}
+
+fn call_records(
+    domain: &Domain,
+    settled: &[core::Settled],
+    unrendered: Box<[(core::CallKey, core::CallPart)]>,
+) -> Box<[crate::CallRecord]> {
+    // Opaque answers stay in settlement order on the core assignment. Temper's
+    // call records instead travel in key order, regardless of rendering.
+    let mut by_key = Map::with_capacity(domain.limits.call_records);
+    for core::Settled { key, call } in settled {
+        if let Some(answer) = crate::route::call_answer(domain, *key) {
+            let record = crate::CallRecord { key: *key, answer, settled: Some(call.clone()) };
+            assert!(by_key.insert(*key, record) == Ok(None), "one retained answer per call key");
+        }
+    }
+    for (key, part) in unrendered {
+        let answer = forge_route::effect_answer(domain, key, &part);
+        let record = crate::CallRecord { key, answer, settled: None };
+        assert!(by_key.insert(key, record) == Ok(None), "unrendered calls have no settled answer");
+    }
+    let mut records = List::with_capacity(by_key.len());
+    for _ in 0..by_key.len() {
+        let (&key, _) = by_key.first().expect("one key per call record");
+        let record = by_key.remove(&key).expect("the first key belongs to the map");
+        records.push(record).expect("one record per retained key");
+    }
+    records.into_boxed()
+}
+
+fn take_workspace(domain: &mut Domain, task: u64, workspace: &[parts::PartRef]) -> (crate::ForgeWorkspace, u64) {
+    match workspace {
+        [] => (crate::ForgeWorkspace::default(), task),
+        [part] => {
+            assert_eq!(part.connector, domain.config.forge_connector, "only the forge plans a workspace");
+            let kept = domain.run_workspaces.remove(&(task, part.part)).expect("forge retains the claimed workspace");
+            (kept.workspace, kept.workstream)
+        }
+        [_, _, ..] => unreachable!("one workspace from the forge"),
+    }
+}
 
 pub(crate) fn gather(
     domain: &mut Domain,
@@ -113,12 +190,6 @@ fn numbered_brief_kind(kind: u16) -> ForgeBriefKind {
         4 => ForgeBriefKind::Home,
         _ => unreachable!("temper's forge connector uses four section kinds"),
     }
-}
-
-pub(crate) fn take_payload(domain: &mut Domain, token: Token) -> Option<Payload> {
-    domain.answer_parts.remove(&token);
-    domain.refused_calls.remove(&token);
-    domain.hub_link.take_payload(token)
 }
 
 /// Charter document kinds keep their order apart from the forge's fixed kinds
@@ -238,6 +309,7 @@ fn plan_home_access(
     env: &Env<Limits>,
     context: &parts::Preparation,
     parent: Option<u64>,
+    design: bool,
     plan: &mut List<parts::Section>,
 ) {
     let Some(home) = domain.forge.home(context.project) else { return };
@@ -248,16 +320,6 @@ fn plan_home_access(
     {
         return;
     }
-    let design = if let Some(mut run) = domain.engine.core().tasks.run_context(context.task) {
-        run.project = context.project;
-        run.requester = context.requester;
-        match forge_route::run_workspace(domain, env, &run, Some(context.root)) {
-            Some(workspace) => !workspace.designs.is_empty(),
-            None => false,
-        }
-    } else {
-        false
-    };
     if !design && forge_route::unheld_run_branch(domain, &env.limits, context.root, context.task, home) != Some(true) {
         return;
     }
@@ -267,7 +329,7 @@ fn plan_home_access(
 }
 
 fn bind(domain: &mut Domain, task: u64, kind: u16, gatherable: bool) -> Token {
-    let token = domain.hub_link.fresh();
+    let token = domain.fresh_part();
     domain
         .brief_connectors
         .insert(token, BriefConnector { task, kind, gatherable })
@@ -301,19 +363,27 @@ fn plan_forge_section(
     token
 }
 
-pub(crate) fn finish_brief_plan(domain: &mut Domain, env: &Env<Limits>, context: &parts::Preparation) {
+pub(crate) fn finish_brief_plan(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    context: &parts::Preparation,
+    workspace: parts::Workspace,
+    design: bool,
+) {
     let parent = match context.requester {
         ops::Party::Task(parent) => Some(parent),
         ops::Party::Person(_) | ops::Party::Deployment { .. } => None,
     };
     let mut plan =
         List::with_capacity(u32::try_from(context.documents.len()).expect("bounded documents").saturating_add(3));
-    plan_home_access(domain, env, context, parent, &mut plan);
-    bind_documents(domain, context, &mut plan);
-    if let Some(parent) = parent {
-        plan_delegate(domain, context, parent, &mut plan);
+    if let ops::Executor::Agent { .. } = context.executor {
+        plan_home_access(domain, env, context, parent, design, &mut plan);
+        bind_documents(domain, context, &mut plan);
+        if let Some(parent) = parent {
+            plan_delegate(domain, context, parent, &mut plan);
+        }
     }
-    forge_up(domain, Up::Parts(parts::Up::Planned { task: context.task, sections: plan.into_boxed() }));
+    forge_up(domain, Up::Parts(parts::Up::Planned { task: context.task, sections: plan.into_boxed(), workspace }));
 }
 
 fn plan_delegate(domain: &mut Domain, context: &parts::Preparation, parent: u64, plan: &mut List<parts::Section>) {

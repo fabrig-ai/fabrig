@@ -64,6 +64,7 @@ fn facts() -> Facts {
             outcome: None,
             dependencies: Box::new([]),
             held: false,
+            held_by: None,
             judgement: Status::Passed,
             judge_at_turn: false,
             refused: None,

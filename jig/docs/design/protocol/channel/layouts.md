@@ -125,8 +125,9 @@ at another layout whose value types' plans all keep (skein's
   (`wires.md`, 4), and the engine accepts the channel with it.
 - **Kept by the worker's text:** the engine's workers component keeps,
   for each wire, the plans it derived from each worker text it met, the
-  text compared byte for byte, at most `MAX_TEXTS`, 8, texts a wire, the
-  one met longest ago dropped first. A plan depends on its two texts, not
+  text compared byte for byte, at most `MAX_TEXTS`, 8, texts a wire. A
+  new text at that bound displaces the least recently seen one. A plan
+  depends on its two texts, not
   their fingerprints alone (skein's `data/codec/layouts.md`, 1), so a
   fleet on one build derives once, and a worker of another text derives
   its own. The engine parses its own texts when the service builds.

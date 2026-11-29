@@ -35,8 +35,7 @@ fn ready() -> (Core, Limits) {
 }
 
 fn prepare(core: &mut Core, limits: &Limits, task: u64) -> Box<[Request]> {
-    let context = core.tasks.run_context(task).expect("live task");
-    watch_outputs(core, limits, Event::Activate { context, ready: true })
+    fire_activation(core, limits, task)
 }
 
 fn load(out: &[Request]) -> Option<Token> {
@@ -51,25 +50,14 @@ fn load(out: &[Request]) -> Option<Token> {
     None
 }
 
-fn activates(out: &[Request]) -> bool {
-    for request in out {
-        if let Request::Now(now) = request
-            && let Now::Activate { .. } = now.as_ref()
-        {
-            return true;
-        }
-    }
-    false
-}
-
 fn planned(out: &[Request]) -> List<u64> {
     // At most the fixture's two live tasks can finish their brief here.
     let mut tasks = List::with_capacity(TASKS);
     for request in out {
-        if let Request::Now(now) = request
-            && let Now::WorkspaceRequest { task, .. } = now.as_ref()
+        if let Request::Held(held) = request
+            && let Held::Claimed(claimed) = held.as_ref()
         {
-            tasks.push(*task).expect("two fixture tasks");
+            tasks.push(claimed.task).expect("two fixture tasks");
         }
     }
     tasks
@@ -85,8 +73,8 @@ fn a_resumed_run_waits_for_its_decided_effects_outcome() {
     let out = prepare(&mut core, &limits, FIRST);
     assert!(load(&out).is_none(), "no resumed preparation while recovery is pending");
     assert!(!core.contexts.contains_key(&FIRST));
-    assert!(!core.due_ready(), "waiting on recovery is not runnable work");
-    assert!(core.take_due().is_none());
+    assert!(!core.due_ready(core.run_now, core.run_wall), "waiting on recovery is not runnable work");
+    assert!(core.take_due(core.run_now, core.run_wall).is_none());
     assert_eq!(core.tasks.task(FIRST).unwrap().phase, before.phase);
     same_accounting(&before, core.tasks.task(FIRST).unwrap());
     core.call_parts
@@ -100,7 +88,7 @@ fn a_resumed_run_waits_for_its_decided_effects_outcome() {
             },
         )
         .unwrap();
-    assert!(core.due_ready(), "settlement releases the deferred activation");
+    assert!(core.due_ready(core.run_now, core.run_wall), "settlement releases the deferred activation");
     let out = prepare(&mut core, &limits, FIRST);
     assert!(load(&out).is_some(), "settled effect permits resumed preparation");
 }
@@ -133,6 +121,7 @@ fn same_accounting(before: &tasks::TaskRecord, after: &tasks::TaskRecord) {
 fn four_ready() -> (Core, Limits) {
     let mut limits = limits();
     limits.tasks.tasks = 4;
+    limits.fleet.attempts = 4;
     limits.tasks.project_tasks = 4;
     limits.tasks.tree_tasks = 4;
     let mut core = core_with_limits(&limits);
@@ -177,8 +166,18 @@ fn finish_index(core: &mut Core, limits: &Limits, task: u64, mut owner: Token, p
     }
     assert_eq!(planned(&out).as_slice(), [task]);
     let after = core.tasks.task(task).expect("prepared task");
-    assert_eq!(after.phase, tasks::Phase::Active(tasks::Active::Preparing));
-    same_accounting(&before, after);
+    let mut claimed_spend = None;
+    for request in &out {
+        if let Some(assignment) = super::briefs::agent_assignment(request) {
+            assert_eq!(after.phase, tasks::Phase::Active(tasks::Active::Claimed { attempt: assignment.attempt }));
+            claimed_spend = Some(assignment.run.budget);
+        }
+    }
+    let mut expected = before;
+    expected.numbers.reserved = expected.numbers.reserved.checked_add(claimed_spend.expect("one claim")).unwrap();
+    assert!(after.attempt > expected.attempt);
+    expected.attempt = after.attempt;
+    same_accounting(&expected, after);
     out
 }
 
@@ -224,7 +223,6 @@ fn a_refused_load_defers_its_task_with_two_other_waiters() {
     }
     let out = failed(&mut core, &limits, owner);
     no_brief_failure(&out);
-    assert!(!activates(&out));
     let after = core.tasks.task(FIRST).expect("deferred task");
     assert_eq!(after.phase, tasks::Phase::Active(tasks::Active::Due));
     same_accounting(&before, after);
@@ -259,7 +257,6 @@ fn capacity_pause(core: &mut Core, limits: &Limits, task: u64, before: &tasks::T
     }
     assert_eq!(failures, 1, "one capacity failure reaches the root");
     assert!(load(out).is_none());
-    assert!(!activates(out));
     let row = core.tasks.task(task).expect("paused task");
     let tasks::Phase::Active(tasks::Active::BackingOff { until }) = row.phase else {
         panic!("capacity pauses the task: {:?}", row.phase);
@@ -284,17 +281,8 @@ fn capacity_pause(core: &mut Core, limits: &Limits, task: u64, before: &tasks::T
     assert!(!core.pending_note_briefs.contains_key(&task));
     let now = core.tasks.next_deadline().expect("backoff alarm");
     assert!(now > Time::ZERO);
-    let mut out = fire(core, &Env { now, wall: until, limits: *limits }, Timer::Tasks);
-    let mut activated = false;
-    while let Some(request) = out.pop() {
-        if let Request::Now(now) = request
-            && let Now::Activate { context } = now.as_ref()
-            && context.task == task
-        {
-            activated = true;
-        }
-    }
-    assert!(activated, "backoff makes the paused task due again");
+    drop(fire(core, &Env { now, wall: until, limits: *limits }, Timer::Tasks));
+    assert!(core.due.contains_key(&task), "backoff makes the paused task due again");
     let row = core.tasks.task(task).expect("due again");
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
     assert_eq!(row.tries, before.tries);
@@ -349,7 +337,6 @@ fn refused_notes_room_returns_due_without_a_replacement_load() {
     let runs = core.counters.deployment().runs;
     let out = failed(&mut core, &limits, owner);
     assert!(load(&out).is_none());
-    assert!(!activates(&out));
     let row = core.tasks.task(FIRST).expect("deferred task");
     assert_eq!(before.phase, tasks::Phase::Active(tasks::Active::Preparing));
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
@@ -369,8 +356,8 @@ fn a_later_due_activation_prepares_the_refused_brief_again() {
     let (mut core, limits, owner) = preparing();
     let before = core.tasks.task(FIRST).expect("preparing task").clone();
     failed(&mut core, &limits, owner);
-    let context = core.take_due().expect("the ready host makes the deferred task eligible");
-    let out = watch_outputs(&mut core, &limits, Event::Activate { context, ready: true });
+    assert_eq!(core.due(core.run_now, core.run_wall), Some(Timer::Activate));
+    let out = prepare(&mut core, &limits, FIRST);
     let mut owner = load(&out).expect("later preparation issues a fresh load");
     let row = core.tasks.task(FIRST).expect("preparing again");
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Preparing));
@@ -407,11 +394,33 @@ fn a_busy_notes_operation_still_releases_its_waiting_brief() {
 }
 
 #[test]
-fn ordinary_preparation_waiting_keeps_its_existing_activation_route() {
-    let (mut core, limits, _) = preparing();
-    let out = watch_outputs(&mut core, &limits, Event::Tasks(tasks::Event::PreparationWaiting { task: FIRST }));
-    assert!(activates(&out));
-    assert!(core.due.is_empty());
+fn a_step_leaves_an_agent_due_until_the_activation_timer_fires() {
+    use crate::engine::{self, Admit, Engine, In, Out, Peer};
+    let (core, limits, _) = preparing();
+    let mut engine = Engine::from_core(core);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let mut out = Queue::uncapped();
+    engine::fire(&mut engine, &env, Timer::Retention, &mut out);
+    out.clear();
+    engine::step(&mut engine, &env, In::Core(Event::Tasks(tasks::Event::PreparationWaiting { task: FIRST })), &mut out);
+    for request in &out {
+        if let Out::Held(Peer::Store(load)) = request {
+            panic!("made due without starting a load: {load:?}");
+        }
+    }
+    assert_eq!(engine.core().tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
+    assert!(engine.core().contexts.is_empty(), "the waiting decision does not prepare again");
+    assert!(!engine::idle(&engine));
+    assert_eq!(engine::due(&engine, env.now, env.wall, Admit::All), Some(Timer::Activate));
+    assert_eq!(engine::next_deadline(&engine, env.now, env.wall, Admit::All), Some(env.now));
+    assert_ne!(engine::due(&engine, env.now, env.wall, Admit::Finishing), Some(Timer::Activate));
+    assert_ne!(engine::next_deadline(&engine, env.now, env.wall, Admit::Finishing), Some(env.now));
+
+    out.clear();
+    engine::fire(&mut engine, &env, Timer::Activate, &mut out);
+    assert_eq!(engine.core().tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
+    assert_eq!(engine.core().contexts.len(), 1);
+    assert_ne!(engine::due(&engine, env.now, env.wall, Admit::All), Some(Timer::Activate));
 }
 
 #[test]
@@ -458,11 +467,11 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
     use crate::engine::{self, Engine, In, Out, Peer};
     let (mut core, limits) = ready();
     previous_window(&mut core, &limits, 0, false);
-    let context = core.tasks.run_context(FIRST).unwrap();
+    crate::routing::children::remember_due(&mut core, FIRST, false);
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
-    engine::step(&mut engine, &env, In::Core(Event::Activate { context, ready: true }), &mut out);
+    engine::fire(&mut engine, &env, Timer::Activate, &mut out);
     let mut load_token = None;
     while let Some(request) = out.pop() {
         match request {
@@ -557,6 +566,7 @@ fn turn(number: u32) -> TranscriptRow {
 }
 
 fn previous_window(core: &mut Core, limits: &Limits, transient: u32, closed: bool) {
+    core.counters.deployment.runs = core.counters.deployment.runs.max(1);
     let mut proof = RunProof::claimed(FIRST, 1, 1, None, fleet::HostKind::Worker);
     proof.window = Some(CurrentWindow { attempt: 1, turn: 1, closed });
     core.proofs.insert(FIRST, proof).unwrap();
@@ -588,25 +598,37 @@ fn a_full_store_work_lane_keeps_a_windowed_agent_due() {
     for (transient, closed) in [(0, false), (1, true), (1, false)] {
         let (mut core, limits) = ready();
         previous_window(&mut core, &limits, transient, closed);
-        for n in 0..limits.load_slots {
+        drop(fire(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, Timer::Retention));
+        let other_load = fixture_window(&mut core, 100, (1, 1));
+        for n in 1..limits.load_slots {
             fixture_window(&mut core, u64::from(n) + 100, (1, 1));
         }
         assert!(!core.loads.room(&limits));
-        let context = core.tasks.run_context(FIRST).unwrap();
-        let out = watch_outputs(&mut core, &limits, Event::Activate { context, ready: true });
+        let out = prepare(&mut core, &limits, FIRST);
         assert_eq!(core.tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
         assert_eq!(core.due.len(), 1);
-        assert_eq!(core.due.iter().next().expect("deferred activation").task, FIRST);
+        assert!(core.due.contains_key(&FIRST));
         assert!(!core.contexts.contains_key(&FIRST));
         assert!(!core.transcripts.contains_key(&FIRST));
         assert!(preparation_loads(&out).is_empty());
         assert_eq!(core.tasks.task(FIRST).unwrap().tries.transient, transient);
-        assert!(!core.due_ready());
-        assert!(core.take_due().is_none(), "blocked windows do not spin the root");
-        core.loads.cancel_window(100);
-        let context = core.take_due().expect("a freed load makes the activation eligible");
-        assert_eq!(context.task, FIRST);
-        let out = watch_outputs(&mut core, &limits, Event::Activate { context, ready: true });
+        let now = Time::ZERO;
+        let wall = Wall::EPOCH;
+        assert_ne!(core.due(now, wall), Some(Timer::Activate));
+        let finishing = core.next_finishing_deadline(now, wall);
+        assert_ne!(finishing, Some(now), "no unrelated timer is due now");
+        assert_eq!(core.next_deadline(now, wall), finishing, "a blocked window adds no runnable timer");
+        drop(watch_store_outputs(
+            &mut core,
+            &limits,
+            engine_store::In::Loaded {
+                load: other_load,
+                result: engine_store::Answer::Failed(engine_store::Failure::Gone),
+            },
+        ));
+        assert_eq!(core.due(now, wall), Some(Timer::Activate));
+        assert_eq!(core.next_deadline(now, wall), Some(now));
+        let out = prepare(&mut core, &limits, FIRST);
         assert_eq!(preparation_loads(&out).as_slice(), [(FIRST, (1, 1))]);
         assert_eq!(core.tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
     }
@@ -647,13 +669,18 @@ fn a_full_store_work_lane_does_not_delay_an_agent_without_a_window() {
             fixture_window(&mut core, u64::from(n) + 100, (1, 1));
         }
         assert!(!core.loads.room(&limits));
-        let context = core.tasks.run_context(FIRST).unwrap();
-        let out = watch_outputs(&mut core, &limits, Event::Activate { context, ready: true });
+        let out = prepare(&mut core, &limits, FIRST);
         assert!(preparation_loads(&out).is_empty());
-        assert_eq!(core.tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
+        let tasks::Phase::Active(tasks::Active::Claimed { .. }) = core.tasks.task(FIRST).unwrap().phase else {
+            panic!("a warm window claims without a load slot");
+        };
         assert!(core.due.is_empty());
-        assert!(core.contexts.contains_key(&FIRST));
-        assert_eq!(core.transcripts.get(&FIRST).unwrap().window, None);
+        assert!(!core.contexts.contains_key(&FIRST));
+        for request in &out {
+            if let Some(Assignment { task: FIRST, transcript, .. }) = super::briefs::agent_assignment(request) {
+                assert!(transcript.is_empty(), "a run without a saved window carries no transcript");
+            }
+        }
         assert!(load(&out).is_none(), "warm notes need no room either");
         assert_eq!(planned(&out).as_slice(), [FIRST]);
     }
@@ -668,16 +695,15 @@ fn cold_notes_yield_the_preparation_without_spending_a_try_when_windows_hold_the
     }
     let out = prepare(&mut core, &limits, FIRST);
     assert!(load(&out).is_none());
-    assert!(!activates(&out), "no same-decision retry");
     no_brief_failure(&out);
     let after = core.tasks.task(FIRST).expect("returned to due");
     assert_eq!(after.phase, tasks::Phase::Active(tasks::Active::Due));
     same_accounting(&before, after);
     assert!(core.contexts.is_empty());
     assert_eq!(core.note_flights(), 0);
+    assert_ne!(core.due(core.run_now, core.run_wall), Some(Timer::Activate), "a cold notes retry waits for room");
     core.loads.cancel_window(100);
-    let context = core.take_due().expect("the task stays due for a later activation");
-    assert_eq!(context.task, FIRST);
-    let out = watch_outputs(&mut core, &limits, Event::Activate { context, ready: true });
+    assert_eq!(core.due(core.run_now, core.run_wall), Some(Timer::Activate));
+    let out = prepare(&mut core, &limits, FIRST);
     assert!(load(&out).is_some(), "the preparation can ask for cold notes once room returns");
 }

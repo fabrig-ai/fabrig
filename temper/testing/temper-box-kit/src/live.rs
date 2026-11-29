@@ -17,23 +17,21 @@ use temper_box_shell::directories::jig_directories;
 #[must_use]
 pub fn configure(directory: &Path, forge: &Throwaway) -> String {
     let mut value = super::limit_settings::configuration(directory);
-    let owned: Value = serde_json::from_slice(super::owned::EXAMPLE).expect("owned example");
     let providers = temper_agent_fixtures::providers::input(&mut value);
     providers["providers"].as_array_mut().expect("providers").retain(|provider| provider["number"] == 1);
     providers["endpoints"].as_array_mut().expect("endpoints").retain(|endpoint| endpoint["provider"] == "openai");
     value.jig_over("documents.rows", 32);
-    let mut agent: Value = temper_agent_fixtures::configuration(&owned);
-    if let Some(program) = agent["programs"].get_mut("claude_code") {
-        let claude = temper_test_env::value(&temper_shell::environment::PATH).and_then(|path| {
-            std::env::split_paths(&path).map(|directory| directory.join("claude")).find(|program| program.is_file())
-        });
-        if let Some(claude) = claude {
-            program["path"] = serde_json::json!(claude);
-            program["directory"] = serde_json::json!(directory.join("programs"));
-        } else {
-            agent["programs"].as_object_mut().expect("programs").remove("claude_code");
-        }
-    }
+    let owned: Value = serde_json::from_slice(super::owned::EXAMPLE).expect("owned example");
+    let data = temper_agent_fixtures::data(directory);
+    let programs =
+        super::read_file(&directory.join(temper_config_shell::FILE), temper_config_shell::Shape::Standalone).programs;
+    let mut agent = temper_agent_fixtures::with_figures_in(
+        &owned,
+        &temper_service::stock::agents(),
+        &data,
+        &temper_service::stock::providers(),
+        &programs,
+    );
     agent["profile"]["policy"]["max_turns"] = 16.into();
     let scripts = super::landing_scripts(super::ANSWER, forge);
     let skein_fake_llm_domain::api::Line::Call { arguments, .. } = &scripts[0].turns[0].lines[0] else {

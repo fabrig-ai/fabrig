@@ -71,26 +71,15 @@ fn opening(inputs: &LimitInputs, kept: Option<jig_protocol_store::Stores>) -> St
     store
 }
 fn build(store: Store, state: LimitSettings) -> Box<crate::Service> {
-    let input = &state.inputs;
-    let start = startup::checked_start_with_resolved(
-        &input.document,
-        &input.directories,
-        &input.files,
-        None,
-        &input.seeds,
-        List::with_capacity(0),
-        None,
-        &input.given,
-        &state.in_force,
-    )
-    .unwrap();
-    let mut service = Box::new(
-        crate::Service::prepared(start.engine, &input.seeds, None, start.forges, start.io, None, None).unwrap(),
-    );
-    let runtime = service.engine.as_ref().unwrap().store.opening_limits();
-    assert_eq!(runtime.store, state.in_force.store.store, "the runtime opens the resolved envelope");
-    assert_eq!(runtime.secrets, state.in_force.store.secrets);
-    service.engine.as_mut().unwrap().take_limit_store(store, state);
+    let mut service = Box::new(prepared(&state.inputs, &state.in_force));
+    let engine = service.engine.as_mut().unwrap();
+    let opening = *engine.checked_opening_limits();
+    let installed = store.host.component.checked();
+    assert_eq!(&opening, store.host.opening_limits(), "both hosts use the deployment envelope");
+    engine.take_limit_store(store, state);
+    assert_eq!(engine.checked_opening_limits(), &opening);
+    assert_eq!(engine.store.host.component.checked(), installed);
+    assert_eq!(engine.store.host.limits(), installed.limits());
     service
 }
 fn changed(jig: Box<[s::Override]>, temper: Box<[s::Override]>) -> Box<[jig_protocol_store::Write]> {
@@ -195,6 +184,131 @@ fn repository(number: u32) -> forge::Stored {
         },
     })
 }
+fn prepared(input: &LimitInputs, resolved: &crate::limit_settings::Resolved) -> crate::Service {
+    let start = startup::checked_start_with_resolved(
+        &input.document,
+        &input.directories,
+        &input.files,
+        None,
+        &input.seeds,
+        List::with_capacity(0),
+        None,
+        &input.given,
+        resolved,
+    )
+    .unwrap();
+    assert_eq!(start.engine.store_limits, Some(resolved.store));
+    crate::Service::prepared(start.engine, &input.seeds, None, start.forges, start.io, None, None).unwrap()
+}
+
+#[test]
+fn the_direct_host_keeps_its_opening_check_after_runtime_installation() {
+    let input = inputs();
+    let resolved = crate::limit_settings::resolve_limits(&input, &[], &[]).unwrap();
+    let opening = jig_protocol_store::check(&resolved.store).unwrap();
+    let mut service = prepared(&input, &resolved);
+    let engine = service.engine.as_mut().unwrap();
+    let limits = *engine.limits();
+    let application = temper_protocol_store::application(&limits.forge, limits.tasks.spec_bytes).unwrap();
+    let transcript = limits.journal.transcript_bytes.max(limits.loads.transcript_bytes);
+    let runtime = jig_protocol_store::runtime_limits(
+        &resolved.store,
+        &temper_engine_domain::core_limits(&limits),
+        application,
+        transcript,
+    )
+    .unwrap();
+    assert_eq!(
+        opening.codec().core.turn_record_transcript,
+        jig_protocol_store::core_v6::CEILINGS.turn_record_transcript
+    );
+    assert!(transcript < opening.codec().core.turn_record_transcript);
+    assert_eq!(engine.checked_opening_limits(), &opening);
+    assert_eq!(engine.store.host.component.checked(), opening);
+    let mut directory = fixtures::directory::Directory::new();
+    let opened = directory.open(&mut engine.store);
+    let jig_protocol_store::Event::Opened { .. } = opened else { panic!("directory open: {opened:?}") };
+    assert_eq!(engine.store.host.component.checked(), opening, "the open itself used stock bounds");
+    engine.store.host.above.push(opened);
+    crate::engine::answer(engine);
+    assert!(engine.store.opened());
+    assert_eq!(engine.checked_opening_limits(), &opening);
+    assert_eq!(engine.store.host.component.checked(), runtime);
+    assert_eq!(engine.store.host.limits(), runtime.limits());
+    directory.reopen(&mut engine.store);
+}
+
+#[test]
+fn the_direct_host_opens_before_restore_refuses_a_run_proof_past_its_limit() {
+    use jig_protocol_store::{
+        Write,
+        codec::Lowered,
+        restore::{Cause, DecodeFailure},
+    };
+    const TASK: u64 = 1;
+    const OFFERS: [u64; 2] = [1, 2];
+    let input = inputs();
+    let stock = crate::limit_settings::resolve_limits(&input, &[], &[]).unwrap();
+    let mut service = prepared(&input, &stock);
+    let mut directory = fixtures::directory::Directory::new();
+    let engine = service.engine.as_mut().unwrap();
+    let opened = directory.open(&mut engine.store);
+    let jig_protocol_store::Event::Opened { last: 0, .. } = opened else { panic!("empty directory: {opened:?}") };
+    engine.store.host.above.push(opened);
+    crate::engine::answer(engine);
+    let mut header = engine.domain.deployment();
+    header.commits = 1;
+    let proof = core::Record::Core(core::CoreRecord::RunProof(core::RunProof {
+        task: TASK,
+        attempt: 1,
+        conversation: 1,
+        endpoint: None,
+        credentials: Box::new([]),
+        accounts: Box::new([]),
+        placement: None,
+        account_failure: None,
+        account_terminal: false,
+        window: None,
+        crossed: false,
+        host: jig_domain_fleet::HostKind::Engine,
+        offered: OFFERS.last().copied(),
+        outstanding: Box::new(OFFERS),
+        turn: None,
+        terminal: None,
+        worker: None,
+        kept_part: 0,
+    }));
+    let key = jig_protocol_store::keys::encode(&proof.key(), stock.store.store.key).unwrap();
+    directory.keep(
+        &mut engine.store,
+        header.commits,
+        Box::new([Write::Save(core::Record::Core(core::CoreRecord::Deployment(header))), Write::Save(proof)]),
+    );
+    directory.reopen(&mut engine.store);
+
+    let lower = crate::limit_settings::resolve_limits(&input, &[item(b"tasks.run_inbox", 1)], &[]).unwrap();
+    let mut service = prepared(&input, &lower);
+    let engine = service.engine.as_mut().unwrap();
+    let opened = directory.open(&mut engine.store);
+    let jig_protocol_store::Event::Opened { last: 1, .. } = opened else { panic!("recovery: {opened:?}") };
+    engine.store.host.above.push(opened);
+    for _ in 0_u32..512 {
+        directory.turn(&mut service);
+        if service.end().is_some() {
+            break;
+        }
+    }
+    let Some(crate::End::Stopped(crate::Stop::RestorePage { failure: Some(failure), .. })) = service.end() else {
+        panic!("the run proof should fail at restore, not open: {:?}", service.end());
+    };
+    assert_eq!(
+        failure.cause,
+        Cause::Decode(DecodeFailure::Lowered(Lowered { name: b"tasks.run_inbox", configured: 1, held: 2 }))
+    );
+    assert_eq!(failure.row.as_ref().unwrap().key, key);
+    directory.reopen(&mut service.engine.as_mut().unwrap().store);
+}
+
 #[test]
 fn lowered_codec_settings_refuse_restart_and_held_stock_recovers_the_same_store() {
     for temper in [false, true] {

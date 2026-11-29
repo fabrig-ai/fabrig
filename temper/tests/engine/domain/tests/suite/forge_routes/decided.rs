@@ -642,7 +642,7 @@ fn a_replayed_decision_reads_how_from_the_caller_now() {
         Box::new([]),
     );
     world.restart_same();
-    world.until(Until::Ready);
+    world.oracle_settle();
     let before = world.store.rows.clone();
     let event = world.protocol.call(
         CHANNEL,

@@ -32,8 +32,11 @@
 - **Group commit.** While a sync is in flight, commits queue, and the next
   write carries them all (skein's `data/kv.md`, section 4). The root's bound
   on commits in flight is checked at start against skein-kv's queue and
-  queued bytes, and the component's queue behind transcripts' syncs, so
-  the store never answers a commit busy.
+  queued bytes, and the component's queue behind transcripts' syncs. At
+  `store.queued`, a staged commit waits for a durable commit to free
+  credit, under the map's sync deadline. If the staging queue
+  (`Limits::queue`) is full, the store refuses the new commit with
+  `CommitCheck::Queue`, stops and fails the staged commits.
 - **Committed n** goes up when skein-kv answers that commit, which makes
   every earlier one durable too, with the store's fill (`growth.md`, 1.2).
 - **A failure stops the engine.** skein-kv answers failed for every commit

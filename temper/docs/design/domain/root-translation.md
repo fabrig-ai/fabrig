@@ -18,10 +18,11 @@ exhaustively with no `_` arm (jig's `domain/root.md`, section 6).
   tokens from the core for the forge. It handles subscriptions and
   projections that use its retained work; and prepares catch-up from the
   core's restored tasks. The journal holds effect makes and the answer
-  to project release behind their writes. The hub link, run preparation,
+  to project release behind their writes. Run preparation's assembly,
   start's restore and defaults, application's own acts, and the forge's
   operations on jig's work still use their separate routes (jig's
-  `domain/engine/vocabulary.md`, 2.5).
+  `domain/engine/vocabulary.md`, 2.5); its hosts are the engine's hosts'
+  port's (jig's `domain/engine/vocabulary.md`, 2.7).
 - **Configuration,** `Config`, field by field as
   `../protocol/configuration/engine.md` says: `core` to the core
   whole, with jig's kinds' stock defaults and temper's kinds'

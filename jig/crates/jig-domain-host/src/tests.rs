@@ -9,6 +9,13 @@ use crate::{
     Preparation, Reason, Refusal, Refused, Request, RunAssignment, Work, Workspace, step,
 };
 
+#[test]
+fn the_host_accepts_a_link_report_without_conversion() {
+    use jig_domain_link::LinkUp as SharedUp;
+
+    assert_eq!(Request::Up(SharedUp::Draining), Request::Up(LinkUp::Draining));
+}
+
 const LIMITS: Limits = Limits {
     drain_grace: skein_lib::Duration::from_secs(10),
     application_ask_bytes: 4,

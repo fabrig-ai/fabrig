@@ -56,12 +56,13 @@ pub fn patch_configuration(directory: &Path) -> oauth::Peer {
     let [listener] = super::reserve_listeners(&drawn);
     let address = listener.local_addr().expect("issuer address");
     let data = temper_agent_fixtures::data(directory);
+    let programs = start.file.programs.clone();
     let (setting, registration, redirect) =
-        patch_configuration_with(directory, start, drawn, address, |path, bytes, providers| {
+        patch_configuration_with(directory, &data, start, drawn, address, |path, bytes, providers| {
             super::write_private(path, bytes);
             let start = temper_agent_fixtures::start(directory);
             let figures = temper_agent_fixtures::agent_figures(&data);
-            let agent = temper_agent_fixtures::with_figures(&start, &figures, &data, providers);
+            let agent = temper_agent_fixtures::with_figures_in(&start, &figures, &data, providers, &programs);
             (start, agent)
         });
     setting.lay(&data);
@@ -73,6 +74,7 @@ pub fn patch_configuration(directory: &Path) -> oauth::Peer {
 /// The sink returns the start and prospective agent after the edit to listeners and providers.
 pub fn patch_configuration_with(
     directory: &Path,
+    data: &Path,
     start: temper_config_shell::Read,
     drawn: [std::net::SocketAddr; 2],
     address: std::net::SocketAddr,
@@ -114,7 +116,7 @@ pub fn patch_configuration_with(
     agent["endpoints"][0]["address"] = "127.0.0.1:0".into();
     agent["endpoints"][0]["server_name"] = "skein.test".into();
     agent["endpoints"][0]["trust_der"] = serde_json::json!(directory.join("root.der"));
-    let setting = temper_agent_fixtures::compose_setting(&mut document, &agent, &providers);
+    let setting = temper_agent_fixtures::compose_setting_in(&mut document, &agent, &providers, data, &file.programs);
     (setting, registration, redirect)
 }
 

@@ -29,6 +29,7 @@ pub struct Facts {
     pub front: bool,
     pub set_up: bool,
     pub box_log: Box<[u8]>,
+    pub site: Box<[u8]>,
     pub boxed: bool,
     pub note: Option<Note>,
     pub kept: Vec<jig_client::Record>,
@@ -53,6 +54,7 @@ impl Facts {
             front: self.front,
             set_up: self.set_up,
             box_log: self.box_log.clone(),
+            site: self.site.clone(),
             kept: self.kept.clone(),
             credential: self.credential.clone(),
         });
@@ -110,6 +112,9 @@ impl Recorder {
         }
         if !facts.box_log.is_empty() {
             this.keep(&Line::BoxLog(facts.box_log.clone()));
+        }
+        if facts.front && !facts.site.is_empty() {
+            this.keep(&Line::Site(facts.site.clone()));
         }
         let files_at = this.file.len();
         write_origin_files(&mut this.file, &facts.kept, facts.credential.as_ref(), facts.note);
@@ -360,6 +365,7 @@ pub(super) fn duty_order(line: &Line) -> Option<u8> {
         | Line::Front
         | Line::SetUp
         | Line::BoxLog(_)
+        | Line::Site(_)
         | Line::BoxLine(_)
         | Line::BoxStage(_)
         | Line::Lent { .. }

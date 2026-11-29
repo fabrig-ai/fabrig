@@ -31,7 +31,10 @@ This document holds landing keys, receipts and proof, split from [`landing.md`](
   did before the base was a member, so its keys are unchanged.
 - **Read from the forge:** the top reads the trees it needs (the root,
   and each directory above an ignored path) with skein's `Read::Tree`,
-  and the landing computes the key.
+  and the landing computes the key. Past `forge.trees_in_flight`,
+  `forge.key_entries` or `forge.key_path_bytes`, it refuses the proof,
+  naming the limit and the configured and required counts; there is
+  no partial key.
 - **A project's `key` command** gives its own instead: in its prepare
   job's result when the project names a prepare command too, and
   otherwise by a key job (`worker/jobs.md`) per repository and gate at

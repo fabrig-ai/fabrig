@@ -83,9 +83,13 @@ sender here is a task; a party's words to a change are
   TIME`, its JSON giving the question a `held` object beside its
   `stands`, `{"blocker": {"task": D}, "since": "TIME"}` or
   `{"blocker": "room", "since": "TIME"}`, and none where the record
-  keeps neither (`../../../client/ctl/areas-forges.md`, 1). The project's waits
-  read names them too, once it lists a change's waits
-  (`../../../draft/bounded-waits.md`, 9).
+  keeps neither (`../../../client/ctl/areas-forges.md`, 1). The change, or
+  the closer, reports each held answer as a wait of its own, beside its
+  live producer or change (`../waits.md`, 4 and 6), so the project's
+  waits read and the task's line name its blocker and *since* too
+  (`../../../draft/bounded-waits.md`, 9): `step at producing: held
+  answer to question Q, task D · since WALL · no bound: behind task D`,
+  or `..., message room of task C · since WALL · no bound: no deadline`.
 
 ## 3. An answer or words a relay doesn't take
 
@@ -124,4 +128,4 @@ sender here is a task; a party's words to a change are
 
 - A sender's own read of a held answer's blocker, in `read_task` on the
   change, beside the durable question number it gives: the views of
-  `../../../draft/bounded-waits.md`, 9 list it as a wait.
+  `../../../draft/bounded-waits.md`, 9 list it as the change's wait (2).

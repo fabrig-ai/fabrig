@@ -152,6 +152,7 @@ impl Tui {
             Report::Start(Start {
                 set_up: false,
                 box_log: Box::default(),
+                site: Box::default(),
                 front,
                 local,
                 note,

@@ -221,6 +221,26 @@ fn failed_adoption_answers_once_and_can_still_close() {
 }
 
 #[test]
+fn settled_close_is_immediate_before_open_or_when_a_map_refuses() {
+    for opened in [0, 3] {
+        let mut hosted = Hosted::new(
+            &crate::check(&fixtures::store_limits()).expect("fixture store limits"),
+            fixtures::APPLICATION,
+            &[],
+            1,
+            NotReady::InPass,
+        );
+        // In the second case the host saw both open, but the map is now unavailable.
+        hosted.component.directory.opened = opened;
+        hosted.close_settled();
+        assert!(hosted.closing());
+        assert!(hosted.closed(), "no snapshot to wait for (maps opened: {opened})");
+        assert!(hosted.above.is_empty());
+        assert_eq!(hosted.submissions(), 0);
+    }
+}
+
+#[test]
 fn a_get_not_ready_follows_its_value() {
     const OWNER: Token = Token::new(9);
     for (not_ready, in_pass) in [(NotReady::InPass, true), (NotReady::Above, false)] {

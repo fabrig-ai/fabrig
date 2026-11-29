@@ -93,6 +93,9 @@ impl Child {
     pub(super) fn box_log(&self) -> Box<[u8]> {
         self.settings.log.clone()
     }
+    pub(super) fn site(&self) -> Box<[u8]> {
+        self.settings.site.clone()
+    }
     fn spawn(&self, kind: Kind) -> Spawn {
         let (program, args, pipes) = match kind {
             Kind::Fetch => (

@@ -172,11 +172,11 @@ fn terminal_count(driver: &Driver) -> usize {
         .count()
 }
 
-fn worker_call(owner: Token, writes: bool) -> root::Event {
+fn worker_call(owner: Token, writes: bool) -> host::FromAgent {
     let mut name = [0; CALL_NAME_BYTES];
     name[..8].copy_from_slice(&1_u64.to_be_bytes());
     name[8..12].copy_from_slice(&1_u32.to_be_bytes());
-    root::Event::Agent(host::FromAgent::Called {
+    host::FromAgent::Called {
         owner,
         call: Box::new(name),
         ask: host::Ask::Relay {
@@ -185,27 +185,27 @@ fn worker_call(owner: Token, writes: bool) -> root::Event {
             input: Box::new([]),
             deadline: Duration::from_secs(30),
         },
-    })
+    }
 }
 
 #[test]
 fn admitted_work_is_taken_at_the_watermark() {
     let mut driver = pressured_chat();
     let returned = driver.returned;
-    driver.send(root::Event::AgentContent {
-        owner: driver.owner,
-        content: root::AgentContent::Text { turn: 1, retry: 0, offset: 0, text: b"partial".as_slice().into() },
-    });
-    driver.send(root::Event::Agent(host::FromAgent::Finished {
+    driver.send_piece(
+        driver.owner,
+        host::Piece { turn: 1, retry: 0, offset: 0, kind: host::LiveKind::Text, bytes: b"partial".as_slice().into() },
+    );
+    driver.send_agent(host::FromAgent::Finished {
         owner: driver.owner,
         turns: 0,
         spent: 0,
         read: None,
         finish: host::Finish::Parked,
-    }));
-    driver.send(root::Event::Agent(host::FromAgent::Gone { owner: driver.owner, detail: Box::new([]) }));
+    });
+    driver.send_agent(host::FromAgent::Gone { owner: driver.owner, detail: Box::new([]) });
     driver.send(root::Event::InfrastructureTimer);
-    driver.send(root::Event::TurnTimer);
+    driver.send(root::Event::Timer(core::Timer::Fleet));
     assert_eq!(driver.returned, returned, "records and retries of admitted work enter at the watermark");
     driver.settle();
     assert_eq!(terminal_count(&driver), ONCE);
@@ -365,20 +365,26 @@ fn a_service_returning_to_its_baseline_cancels_deferred_drift() {
 fn a_result_read_finishes_its_admitted_run_under_pressure() {
     let mut driver = pressured_chat();
     let returned = driver.returned;
-    driver.send(root::Event::Agent(host::FromAgent::Finished {
+    driver.send_agent(host::FromAgent::Finished {
         owner: driver.owner,
         turns: 0,
         spent: 0,
         read: None,
         finish: host::Finish::Ended { outcome: b"result".as_slice().into() },
-    }));
-    driver.send(root::Event::Agent(host::FromAgent::Gone { owner: driver.owner, detail: Box::new([]) }));
-    let payload = driver
+    });
+    driver.send_agent(host::FromAgent::Gone { owner: driver.owner, detail: Box::new([]) });
+    let (channel, payload) = driver
         .released
         .iter()
-        .find_map(|output| if let root::Output::ReadResult { payload, .. } = output { Some(*payload) } else { None })
+        .find_map(|output| {
+            if let root::Output::ReadResult { channel, payload, .. } = output {
+                Some((*channel, *payload))
+            } else {
+                None
+            }
+        })
         .expect("the admitted run's fenced result needs reading");
-    driver.send(root::Event::ResultRead { payload, end: tasks::End::Parked });
+    driver.read_result(channel, payload, tasks::End::Parked);
     assert_eq!(driver.returned, returned);
     assert!(driver.notices.is_empty(), "the terminal acknowledgement waits for its commit");
     driver.settle();
@@ -390,7 +396,8 @@ fn a_result_read_finishes_its_admitted_run_under_pressure() {
 fn a_call_answer_and_its_released_callback_enter_under_pressure() {
     let mut driver = Driver::started(SEED);
     driver.chat();
-    driver.send(worker_call(driver.owner, true));
+    let call = driver.worker_call(worker_call(driver.owner, true));
+    driver.send(call);
     let index = driver
         .released
         .iter()
@@ -409,7 +416,7 @@ fn a_call_answer_and_its_released_callback_enter_under_pressure() {
     });
     assert_eq!(driver.returned, returned);
     assert!(
-        !driver.released.iter().any(|output| matches!(output, root::Output::Agent(host::ToAgent::Answer { .. }))),
+        !driver.agent_requests.iter().any(|output| matches!(output, host::ToAgent::Answer { .. })),
         "the answer waits for its commit"
     );
     let commits = driver.pending.len();
@@ -417,17 +424,13 @@ fn a_call_answer_and_its_released_callback_enter_under_pressure() {
         driver.commit_one();
         driver.fill_to_watermark();
     }
-    assert!(!driver.events.is_empty(), "the committed answer released its callback");
+    assert!(!driver.callbacks_empty(), "the committed answer released its callback");
     let returned = driver.returned;
     driver.drive_inputs_once();
     assert_eq!(driver.returned, returned, "the released callback enters at the watermark");
     driver.settle();
     assert_eq!(
-        driver
-            .released
-            .iter()
-            .filter(|output| matches!(output, root::Output::Agent(host::ToAgent::Answer { .. })))
-            .count(),
+        driver.agent_requests.iter().filter(|output| matches!(output, host::ToAgent::Answer { .. })).count(),
         ONCE
     );
 }
@@ -477,11 +480,12 @@ fn an_applied_effect_settles_once_at_the_watermark() {
 fn read_only_worker_calls_still_wait_as_new_work() {
     let mut driver = pressured_chat();
     let returned = driver.returned;
-    driver.send_retaining(worker_call(driver.owner, false));
+    let call = driver.worker_call(worker_call(driver.owner, false));
+    driver.send_retaining(call);
     assert_eq!(driver.returned, returned + ONE_REFUSAL);
     assert!(matches!(
         driver.events.front(),
-        Some(root::Event::Agent(host::FromAgent::Called { ask: host::Ask::Relay { writes: false, .. }, .. }))
+        Some(root::Event::Host { input: core::engine::host::In::Up(host::LinkUp::Call { writes: false, .. }), .. })
     ));
     driver.settle();
     assert_eq!(
@@ -492,10 +496,10 @@ fn read_only_worker_calls_still_wait_as_new_work() {
 
 #[test]
 fn every_worker_call_entrance_classes_read_only_calls_as_new() {
-    let root::Event::Agent(agent) = worker_call(FIRST, false) else { unreachable!() };
+    let mut driver = Driver::started(SEED);
+    driver.chat();
     for input in [
-        worker_call(FIRST, false),
-        root::Event::Host(host::Event::Agent(agent)),
+        driver.worker_call(worker_call(driver.owner, false)),
         root::Event::Core(core::Event::Fleet(fleet::Event::Relay {
             channel: FIRST,
             run: FIRST,

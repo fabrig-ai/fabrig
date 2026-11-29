@@ -63,7 +63,8 @@ pub fn write(
 
     (fixture.configure)(config, &mut agent, forge);
     fixtures::turn_bounds::apply(config, fixtures::turn_bounds::turn_body(&agent));
-    temper_agent_fixtures::apply(config, scratch, &agent);
+    let file = fixtures::file::standalone(config);
+    temper_agent_fixtures::apply(config, scratch, &agent, &file.programs);
     fixtures::finish_configuration(scratch, config)?;
     fixtures::private(&scratch.join("world-agent.json"), &serde_json::to_vec(&agent)?)
 }

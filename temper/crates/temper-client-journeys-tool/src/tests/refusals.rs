@@ -194,6 +194,7 @@ fn tui_fixture(frame: bool) -> Vec<u8> {
     let facts = tj::Facts {
         set_up: frame,
         box_log: log.into(),
+        site: Box::default(),
         seed: 7,
         now: Time::ZERO,
         wall: Wall::EPOCH,

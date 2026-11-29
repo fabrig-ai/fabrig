@@ -23,6 +23,7 @@ fn documents(prefix: &[u8]) -> Box<[crate::Document]> {
 fn fixture(sections: u32) -> (Core, Limits) {
     let (mut core, limits) = tree_with_sections(&[SERVING], brief::Limits { sections, ..limits().brief });
     core.current.test_charter_mut(1).documents = documents(b"old");
+    core.settling = true; // Inspect completed briefs without advancing to claim.
     (core, limits)
 }
 
@@ -89,7 +90,11 @@ fn documents_plan_optional_connector_sections_after_the_cores_sections() {
         &mut core,
         &limits,
         SERVING,
-        contract::Up::Parts(parts::Up::Planned { task: 2, sections: Box::new([document(1), document(0)]) }),
+        contract::Up::Parts(parts::Up::Planned {
+            task: 2,
+            workspace: parts::Workspace::None,
+            sections: Box::new([document(1), document(0)]),
+        }),
     );
     let mut order = List::with_capacity(2);
     for request in &gathered {
@@ -136,6 +141,7 @@ fn documents_without_section_room_are_absent_from_both_plan_carriers() {
             SERVING,
             contract::Up::Parts(parts::Up::Planned {
                 task: 2,
+                workspace: parts::Workspace::None,
                 sections: Box::new([parts::Section {
                     required: false,
                     document: Some(u16::try_from(count).unwrap()),
@@ -147,7 +153,7 @@ fn documents_without_section_room_are_absent_from_both_plan_carriers() {
         for request in &out {
             if let Request::Ask {
                 connector: SERVING,
-                ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Drop { task: 2, section: dropped_section })),
+                ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Drop { task: 2, part: dropped_section })),
             } = request
             {
                 assert_eq!(*dropped_section, section);
@@ -178,7 +184,11 @@ fn a_charter_without_documents_keeps_the_cores_plan() {
             &mut core,
             &limits,
             SERVING,
-            contract::Up::Parts(parts::Up::Planned { task: 2, sections: Box::new([]) }),
+            contract::Up::Parts(parts::Up::Planned {
+                task: 2,
+                workspace: parts::Workspace::None,
+                sections: Box::new([]),
+            }),
         );
         let Some(Sections::Complete(order)) = core.brief_sections.get(&2) else { panic!("completed brief") };
         let [

@@ -1,4 +1,4 @@
-//! The added wait fields default when a client reads the former landing layouts.
+//! The added wait and refusal fields default when a client reads the former landing layouts.
 use crate::{CLIENT_SCHEMA, v1 as w};
 use skein_codec::{
     layout::{Mode, Plan, Workspace},
@@ -14,6 +14,8 @@ fn the_previous_landing_layouts_read_without_wait_timing_or_a_line_wait() {
             line.split_once(" since:")
         } else if line.starts_with("record LandingLine {") {
             line.split_once(" waits:")
+        } else if line.starts_with("versioned record LandingsPanel {") {
+            line.split_once(" refused:")
         } else {
             None
         };
@@ -68,6 +70,23 @@ fn the_previous_landing_layouts_read_without_wait_timing_or_a_line_wait() {
         project: 5,
         turn: None,
         landings: List::from_boxed(Box::new([line])),
+        refused: List::from_boxed(Box::new([w::RefusedTrain {
+            train: w::Train {
+                forge: 1,
+                repository: 2,
+                owner: Box::from(b"work".as_slice()),
+                name: Box::from(b"repo".as_slice()),
+                branch: Box::from(b"main".as_slice()),
+            },
+            since: 1,
+            cause: w::RefusedTrainCause::Jig(w::RefusedTrainJig {
+                make: 60,
+                why: Box::from(b"Live".as_slice()),
+                retry: 4,
+            }),
+            changes: List::from_boxed(Box::new([52])),
+        }])),
+        refused_more: 1,
     };
 
     let answer = from_previous(b"LandingPanel", &old, &current, &crate::landing_panel(&panel));
@@ -78,6 +97,8 @@ fn the_previous_landing_layouts_read_without_wait_timing_or_a_line_wait() {
 
     let answer = from_previous(b"LandingsPanel", &old, &current, &crate::landings_panel(&list));
     list.landings.get_mut(0).unwrap().waits = None;
+    list.refused = List::with_capacity(0);
+    list.refused_more = 0;
     assert_eq!(crate::decode_landings_panel(answer.as_slice(), &w::CEILINGS), Some(list));
 }
 

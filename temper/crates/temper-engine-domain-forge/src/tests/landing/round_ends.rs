@@ -1290,6 +1290,15 @@ fn a_restarted_cleanup_hold_has_the_same_account() {
 
 #[test]
 fn a_way_gates_its_prefix_and_signs_off_on_paths_in_the_stacked_candidate() {
+    way_prefix(temper_engine_domain_forge_change::Freshness::Exact);
+}
+
+#[test]
+fn a_clean_way_review_carries_through_a_turn_prefix() {
+    way_prefix(temper_engine_domain_forge_change::Freshness::Clean);
+}
+
+fn way_prefix(freshness: temper_engine_domain_forge_change::Freshness) {
     use crate::change_way::{WayCharter, WayGate, WayPathRule, WayRequirements, way_gate_number};
     use crate::tests::standing::way;
     use policy::Decision as D;
@@ -1314,13 +1323,25 @@ fn a_way_gates_its_prefix_and_signs_off_on_paths_in_the_stacked_candidate() {
         defaults: true,
         path_only: true,
         charter: WayCharter::Project(b"lens".as_slice().into()),
+        llm: None,
+        blocking: true,
+        freshness,
+        lens: None,
     }]);
     rule.rules = Box::new([WayPathRule {
         patterns: Box::new([b"docs/**".as_slice().into()]),
         gates: Box::new([b"docs-review".as_slice().into()]),
         landing: WayRequirements { approvals: Box::new([way::owner()]), ..rule.landing.clone() },
+        unless_only: false,
     }]);
-    w.d.changes.get_mut(&fixtures::CHANGE).unwrap().way_policy = Some(Box::new(rule));
+    let row = w.d.changes.get_mut(&fixtures::CHANGE).unwrap();
+    row.way_policy = Some(Box::new(rule));
+    row.verdicts = Box::new([change::GateReport {
+        head: fixtures::HEAD,
+        number: way_gate_number(0),
+        status: change::Status::Passed,
+        revision: row.spec_revision,
+    }]);
 
     w.decide(D::Prepare { member: 0, head: fixtures::HEAD, main: fixtures::BASE });
     w.prefixes = [Some(GREEN), Some(RED), None, None];
@@ -1328,18 +1349,21 @@ fn a_way_gates_its_prefix_and_signs_off_on_paths_in_the_stacked_candidate() {
     round.failure = br#"{"combined":[{"member":1,"by":"merge"},{"member":2,"by":"merge"}]}"#.as_slice().into();
     w.decide(D::Open);
     w.decide(D::None);
-    w.decide(D::Judge { member: 0 });
-    let row = w.d.changes.get_mut(&fixtures::CHANGE).unwrap();
-    let change::Ask::Judge(target) = &row.asks[0].ask else { panic!("prefix judgement") };
-    assert_eq!(target.prefix, GREEN, "the review still judges this member's prefix");
-    assert_eq!(target.rule_paths.unwrap().way, 1, "its gate is selected on the entire stack's diff");
-    row.verdicts = Box::new([change::GateReport {
-        head: GREEN,
-        number: way_gate_number(0),
-        status: change::Status::Passed,
-        revision: row.spec_revision,
-    }]);
-    row.asks = Box::new([]);
+    if freshness == change::Freshness::Exact {
+        w.decide(D::Judge { member: 0 });
+        let row = w.d.changes.get_mut(&fixtures::CHANGE).unwrap();
+        let change::Ask::Judge(target) = &row.asks[0].ask else { panic!("prefix judgement") };
+        assert_eq!(target.prefix, GREEN, "the review still judges this member's prefix");
+        assert_eq!(target.rule_paths.unwrap().way, 1, "its gate is selected on the entire stack's diff");
+        assert!(row.verdicts.is_empty(), "the member's old approval cannot count at the prefix");
+        row.verdicts = Box::new([change::GateReport {
+            head: GREEN,
+            number: way_gate_number(0),
+            status: change::Status::Passed,
+            revision: row.spec_revision,
+        }]);
+        row.asks = Box::new([]);
+    }
 
     w.decide(D::Proved);
     w.decide(D::Merge { member: 1, candidate: RED });

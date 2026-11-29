@@ -12,7 +12,9 @@ pub enum In {
     Core(Event),
     Store(store::In),
     Connector(Connector, Up),
-    /// A start continuation released by the journal.
+    Host(host::Channel, host::In),
+    Hosting(host::Hosting),
+    /// A continuation released by the journal.
     Resume(Resume),
 }
 
@@ -25,7 +27,11 @@ impl In {
         };
         match self {
             Self::Core(event) => event.new_work(),
-            Self::Store(_) | Self::Resume(_) => false,
+            Self::Host(_, host::In::Up(up) | host::In::Receipted { up, .. }) => up.new_work(),
+            Self::Host(_, host::In::Hello { .. } | host::In::Mismatch | host::In::Lost | host::In::Answer { .. })
+            | Self::Hosting(_)
+            | Self::Store(_)
+            | Self::Resume(_) => false,
             Self::Connector(_, up) => match up {
                 Up::Act { .. } | Up::Topics(topics::Up::News { .. }) => true,
                 Up::Resources(up) => match up {
@@ -56,6 +62,7 @@ impl In {
                     | parts::Up::Public { .. }
                     | parts::Up::Marked { .. }
                     | parts::Up::Planned { .. }
+                    | parts::Up::Claim { .. }
                     | parts::Up::Sized { .. }
                     | parts::Up::Failed { .. },
                 )
@@ -99,11 +106,15 @@ pub enum Admit {
 pub enum Peer {
     Store(store::Out),
     Connector(Connector, Released),
+    Host(host::Channel, host::Down),
     /// The application's reports of the start.
     Application(application::Out),
     /// The engine itself, once the journal releases the continuation.
     Resume(Resume),
 }
+
+/// The engine's in-process hosts' port.
+pub mod host;
 
 /// The engine's in-process store port.
 pub mod store;

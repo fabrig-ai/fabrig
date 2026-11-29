@@ -16,7 +16,7 @@ struct Front {
 impl Front {
     fn with_chat() -> Self {
         let (mut host, _, _) = signed_host(true);
-        host.tell(Told::Front { set_up: false, box_log: Box::default() });
+        host.tell(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
         host.report(Report::Stage(BoxStage::Running));
         let duties = give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: CHAT } } });
         let duties = admit(&mut host, duties);

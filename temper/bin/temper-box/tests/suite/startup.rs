@@ -345,9 +345,6 @@ fn programs_directories_are_checked_at_the_name_before_startup_effects() {
     fs::create_dir(&real).expect("programs directory");
     fs::set_permissions(&real, fs::Permissions::from_mode(0o700)).expect("directory mode");
     symlink(&real, &target).expect("leaf link");
-    let mut agent = temper_agent_fixtures::read(directory);
-    agent["programs"] = serde_json::json!({"claude_code":{"path":"/usr/bin/true", "directory":target}});
-    temper_agent_fixtures::install(directory, &agent);
     // The link refusal precedes the missing secret.
     fs::remove_file(directory.join("worker.secret")).expect("absent peer");
     let refused = temper_box_shell::prepare_in(&[], b"/", &support::configuration::directories(directory))

@@ -13,7 +13,7 @@ use skein_lib::{Decimal, Duration, List, Wall, bytes, usize_of};
 
 const CUT: &[u8] = b" [cut]";
 
-pub(super) fn source(figures: Figures, agenda: &Agenda) -> Box<[u8]> {
+pub(super) fn source(figures: Figures, agenda: &Agenda, quiet_wakes: u32) -> Box<[u8]> {
     let mut out = Words { bytes: List::with_capacity(WAIT_WORDS), cut: false };
     let deadline = if agenda.first.action == super::Action::Hold(Hold::Deadline) { agenda.deadline } else { None };
     if let Some(deadline) = deadline {
@@ -38,6 +38,11 @@ pub(super) fn source(figures: Figures, agenda: &Agenda) -> Box<[u8]> {
         out.put(kind(wait.kind));
         out.put(b" since ");
         out.at(wait.since);
+        if wait.kind == WaitKind::News && quiet_wakes > 0 {
+            out.put(b", through ");
+            out.number(u64::from(quiet_wakes));
+            out.put(if quiet_wakes == 1 { b" timer wake with no news" } else { b" timer wakes with no news" });
+        }
         object(wait, &mut out);
         if deadline.is_none()
             && figure.is_none()

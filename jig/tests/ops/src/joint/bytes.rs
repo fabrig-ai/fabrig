@@ -659,7 +659,7 @@ impl Bytes {
             | root::Output::Infrastructure(_)
             | root::Output::ReadResult { .. }
             | root::Output::Read { .. }
-            | root::Output::Agent(_)
+            | root::Output::Host { .. }
             | root::Output::ToChild(_)
             | root::Output::ProjectMade { .. }
             | root::Output::Stop => panic!("only public client packets enter the byte face"),

@@ -320,7 +320,13 @@ pub(crate) fn after_message(
     let phase = row.phase.clone();
     match phase {
         Phase::Active(Active::Idle) if !blocked => {
-            let row = &mut task_mut(domain, number).expect("idle task live").record;
+            let task = task_mut(domain, number).expect("idle task live");
+            let row = &mut task.record;
+            task.quiet_wake = if crate::own_timer(number, &word) {
+                Some(row.news_wait.unwrap_or(crate::NewsWait { since: row.phase_since, quiet_wakes: 0 }))
+            } else {
+                None
+            };
             row.due_reason = crate::Why::Message { message: word.number };
             row.phase = Phase::Active(Active::Due);
             publish(domain, env, number, out);
