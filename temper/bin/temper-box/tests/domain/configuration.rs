@@ -2,35 +2,61 @@
 use crate::support;
 use std::path::{Path, PathBuf};
 use support::configuration_fixture::DOCUMENT;
+use temper_agent_fixtures::agent_edit_refusal;
 use temper_box_shell::directories::jig_directories;
 use temper_client_protocol_wire::v1::Record as CodecRecord;
+use temper_config_shell::{FILE, Programs};
 
 mod creating;
 mod turn_landing;
 
 #[test]
-#[should_panic(expected = "programs.claude_code.directory")]
 fn an_agent_edit_cannot_change_the_programs_directory() {
     let data = Path::new("/fixture/data");
-    let mut start =
-        support::configuration::start(&support::configuration::file(), temper_config_shell::Shape::Standalone);
+    let start = support::configuration::start(&support::configuration::file(), temper_config_shell::Shape::Standalone);
     let providers = temper_service::stock::providers();
     let mut agent = temper_agent_fixtures::with_figures(&start, &temper_service::stock::agents(), data, &providers);
+    let programs = Programs::default();
+    assert_endpoint_and_profile_edits_are_not_refused(&start, agent.clone(), data, &programs);
     agent["programs"]["claude_code"]["directory"] = "/fixture/live-logins".into();
-    let _ = temper_agent_fixtures::compose_setting(&mut start, &agent, &providers, data);
+    let refusal = agent_edit_refusal(&start, &agent, data, &programs).expect("programs directory edit is refused");
+    assert_eq!(
+        refusal,
+        format!(
+            "agent edit: programs.claude_code.directory: the box does not take this from the agent; give {FILE}'s [programs] directory"
+        ),
+    );
 }
 
 #[test]
-#[should_panic(expected = "environment[0].value: the box does not take this from the agent")]
 fn an_agent_edit_cannot_change_the_environment() {
     let data = Path::new("/fixture/data");
     let mut file = support::configuration::file();
     file.environment.push(("FIXTURE".into(), "from-file".into()));
-    let mut start = support::configuration::start(&file, temper_config_shell::Shape::Standalone);
+    let start = support::configuration::start(&file, temper_config_shell::Shape::Standalone);
     let providers = temper_service::stock::providers();
     let mut agent = temper_agent_fixtures::with_figures(&start, &temper_service::stock::agents(), data, &providers);
+    let programs = Programs::default();
+    assert_endpoint_and_profile_edits_are_not_refused(&start, agent.clone(), data, &programs);
     agent["environment"][0]["value"] = "from-agent".into();
-    let _ = temper_agent_fixtures::compose_setting(&mut start, &agent, &providers, data);
+    let refusal = agent_edit_refusal(&start, &agent, data, &programs).expect("environment value edit is refused");
+    assert_eq!(
+        refusal,
+        format!(
+            "agent edit: environment[0].value: the box does not take this from the agent; give {FILE}'s [environment]"
+        ),
+    );
+}
+
+fn assert_endpoint_and_profile_edits_are_not_refused(
+    start: &serde_json::Value,
+    mut agent: serde_json::Value,
+    data: &Path,
+    programs: &Programs,
+) {
+    agent["endpoints"][0]["address"] = "127.0.0.1:19001".into();
+    agent["profile"]["policy"]["max_turns"] = 5.into();
+    assert_eq!(agent_edit_refusal(start, &agent, data, programs), None);
 }
 
 #[test]

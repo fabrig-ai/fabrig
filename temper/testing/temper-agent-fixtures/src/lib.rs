@@ -271,7 +271,9 @@ pub fn compose_setting_in(
 ) -> Setting {
     use skein_lib::List;
     use temper_client_protocol_wire::v1 as w;
-    check_agent_edit(document, agent, data, programs);
+    if let Some(refusal) = agent_edit_refusal(document, agent, data, programs) {
+        panic!("{refusal}");
+    }
     let mut providers = providers::without_scripted(providers).into_vec();
     let mut endpoints = Vec::new();
     let mut limits = List::with_capacity(w::CEILINGS.agent_figures_endpoints);
@@ -386,10 +388,13 @@ pub fn compose_setting_in(
     Setting { figures, providers: providers.into_boxed_slice() }
 }
 
-fn check_agent_edit(document: &Value, agent: &Value, data: &Path, programs: &Programs) {
+/// Report the first edited member that differs from the worker's writer outside `endpoints` and `profile`.
+/// The agent edit is a fixture's JSON object.
+#[must_use]
+pub fn agent_edit_refusal(document: &Value, agent: &Value, data: &Path, programs: &Programs) -> Option<String> {
     let edits = agent.as_object().expect("agent edit object");
     if edits.keys().all(|member| matches!(member.as_str(), "endpoints" | "profile")) {
-        return;
+        return None;
     }
     // The compared members do not depend on figures. Use init's engine, without
     // parsing fixture-specific engine inputs that belong to the world's admission.
@@ -400,16 +405,22 @@ fn check_agent_edit(document: &Value, agent: &Value, data: &Path, programs: &Pro
         if matches!(member.as_str(), "endpoints" | "profile") {
             continue;
         }
-        if let Some(path) = first_difference(member.clone(), Some(edited), written.get(member)) {
-            let remedy = match path.as_str() {
-                "programs.claude_code.directory" => "; give temper.toml's [programs] directory",
-                "programs.claude_code.path" => "; give temper.toml's [programs] claude",
-                _ if member == "environment" => "; give temper.toml's [environment]",
-                _ => "",
-            };
-            panic!("agent edit: {path}: the box does not take this from the agent{remedy}");
-        }
+        let Some(path) = first_difference(member.clone(), Some(edited), written.get(member)) else {
+            continue;
+        };
+        let refusal = format!("agent edit: {path}: the box does not take this from the agent");
+        let remedy = match path.as_str() {
+            "programs.claude_code.directory" => Some("[programs] directory"),
+            "programs.claude_code.path" => Some("[programs] claude"),
+            _ if member == "environment" => Some("[environment]"),
+            _ => None,
+        };
+        return Some(match remedy {
+            Some(member) => format!("{refusal}; give {}'s {member}", temper_config_shell::FILE),
+            None => refusal,
+        });
     }
+    None
 }
 
 fn first_difference(path: String, edited: Option<&Value>, written: Option<&Value>) -> Option<String> {
