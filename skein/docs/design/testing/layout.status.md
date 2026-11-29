@@ -2,9 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [layout.md](layout.md).
 
-- **Not yet:**
-  - 1: `testing/skein-codec-memory` is still the loose `skein/testing/codec-memory.rs`, which its users paste in with `include!`. [in flight: change 24542]
-  - 1: `testing/skein-process-fixture` is still `skein-conformance-real`'s binary, which skein-world-tests and skein-io-world build from its source by `path`. [in flight: change 24543]
 
 - **Departs:** 1: step tests belong in `src/tests.rs` and `src/tests/`, but
   `skein-shell/src/listener_calls.rs` loads sibling `listener_tests.rs`
