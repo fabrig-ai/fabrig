@@ -28,9 +28,12 @@ pub fn read(core: &Core, task: u64, text: &[u8]) -> Option<(Box<ChangeWay>, forg
                 defaults: gate.from == dir::GateFrom::Defaults,
                 charter: charter(core, task, gate.charter)?,
                 path_only: gate.path_only,
-                blocking: true,
-                freshness: forge_change::Freshness::Exact,
-                lens: None,
+                blocking: !gate.advisory,
+                freshness: match gate.freshness {
+                    dir::Freshness::Exact => forge_change::Freshness::Exact,
+                    dir::Freshness::Clean => forge_change::Freshness::Clean,
+                },
+                lens: gate.lens,
             })
             .ok()?;
     }
@@ -41,7 +44,7 @@ pub fn read(core: &Core, task: u64, text: &[u8]) -> Option<(Box<ChangeWay>, forg
                 patterns: rule.patterns,
                 landing: landing(rule.ci, rule.up_to_date, rule.approvals),
                 gates: rule.gates,
-                unless_only: false,
+                unless_only: rule.unless_only,
             })
             .ok()?;
     }

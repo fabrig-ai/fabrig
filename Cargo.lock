@@ -7152,6 +7152,7 @@ dependencies = [
  "jig-domain-core-vocabulary",
  "jig-domain-people",
  "jig-domain-tasks",
+ "jig-test-profile",
  "skein-lib",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-vocabulary",

@@ -34,6 +34,51 @@ freshness = "exact"
 lens = "Read every changed path"
 "#;
 
+#[test]
+fn recorded_gate_policy_reaches_the_forge_and_keeps_legacy_defaults() {
+    use temper_engine_domain_forge_change::Freshness;
+    use temper_engine_domain_ways::work::change;
+
+    let limits = jig_test_profile::limits().core;
+    let config = jig_test_profile::config(1).core;
+    let core = jig_test_profile::new_core(config, &limits).expect("core for reading a project charter reference");
+    let cases = [
+        (
+            ("advisory = true\nfreshness = \"clean\"\nlens = \"data safety\"", "unless_only = true"),
+            (false, Freshness::Clean, Some(b"data safety".as_slice()), true),
+        ),
+        (("", ""), (true, Freshness::Exact, None, false)),
+    ];
+    for ((gate_fields, rule_fields), expected) in cases {
+        let text = format!(
+            r#"into = "base"
+questions = "none"
+[landing]
+ci = false
+up_to_date = false
+approvals = []
+[[gates]]
+from = "way"
+name = "safety"
+charter = "reviewer"
+scope = "project"
+{gate_fields}
+[[rules]]
+patterns = ["docs/**"]
+ci = true
+up_to_date = false
+approvals = []
+gates = []
+{rule_fields}
+"#,
+        );
+        let (way, _) = change::read(&core, 1, text.as_bytes()).expect("recorded change policy reads");
+        let [gate] = way.gates.as_ref() else { panic!("one recorded gate") };
+        let [rule] = way.rules.as_ref() else { panic!("one recorded rule") };
+        assert_eq!((gate.blocking, gate.freshness, gate.lens.as_deref(), rule.unless_only), expected);
+    }
+}
+
 struct Row {
     into: Into,
     layer: &'static str,
