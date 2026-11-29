@@ -1,6 +1,7 @@
 use jig_core_world::fixtures::{ask_as, delegate, inbox_objects, live_row, member, refusal, second_party};
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_link::{Form, Hello, Hosting, Phase, Scheme};
 use jig_domain_people as people;
@@ -97,12 +98,13 @@ fn owner_refusal(hold: u64, person: u64) -> people::Refusal {
     }
 }
 
-fn action(s: &mut Story, completion: u32, action: core::NamedAction) {
-    s.world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9400 + u64::from(completion))),
-        key: core::CallKey { task: s.coordinator.0, attempt: s.coordinator.1, completion, position: 0 },
+fn action(s: &mut Story, completion: u32, action: ops::Op) {
+    s.world.send(s.world.run_act(
+        core::CallKey { task: s.coordinator.0, attempt: s.coordinator.1, completion, position: 0 },
+        ReplyTo::new(Token::new(9400 + u64::from(completion))),
         action,
-    }));
+        None,
+    ));
 }
 
 fn propose(s: &mut Story, number: u64) -> u64 {
@@ -110,8 +112,12 @@ fn propose(s: &mut Story, number: u64) -> u64 {
     action(
         s,
         3,
-        core::NamedAction::Propose {
-            action: tasks::ProposalAction::ReleasePlaced { task: s.goal, hold: number, revision },
+        ops::Op::Propose {
+            proposed: ops::Proposed::Task(tasks::ProposalAction::ReleasePlaced {
+                task: s.goal,
+                hold: number,
+                revision,
+            }),
             reason: b"resume the goal".as_slice().into(),
             as_holder: false,
         },
@@ -184,7 +190,7 @@ fn the_coordinator_proposes_the_release_and_the_owner_accepts_it_in_their_inbox(
     let number = stop(&mut s, sign_in);
     let revision = live_row(&s.world, s.goal).revisions.hold;
     let goal = s.goal;
-    action(&mut s, 2, core::NamedAction::Release { target: goal, revision, again: None });
+    action(&mut s, 2, ops::Op::Release { task: goal, revision, again: None });
     assert!(matches!(s.world.answers.last(), Some((_, _, core::CallPart::HoldOwner {
         hold, owner: people::HoldOwner::Party { person }, .. })) if *hold == number && *person == s.owner));
     let proposal = propose(&mut s, number);

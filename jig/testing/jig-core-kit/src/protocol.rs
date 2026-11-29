@@ -151,17 +151,13 @@ impl Stand {
                         &tools::Problem { field: b"against", why: tools::Why::Malformed },
                     ));
                 }
-                host::Decoded::Action {
-                    completion,
-                    position,
-                    action: core::NamedAction::ProposeSettings { against, items: value.items, reason },
-                }
+                let (op, carrying) = core::settings::Proposed { against, items: value.items, reason }.into_act_parts();
+                host::Decoded::Act { completion, position, op: Box::new(op), carrying: Some(carrying) }
             }
-            tools::Decoded::Action(action) => host::Decoded::Action { completion, position, action },
+            tools::Decoded::Act(op) => host::Decoded::Act { completion, position, op: Box::new(op), carrying: None },
             tools::Decoded::Read(read) => {
                 host::Decoded::Read { completion, position, standing: core::reads::Standing::Itself, read: *read }
             }
-            tools::Decoded::Delegate(batch) => host::Decoded::Delegate { completion, position, batch },
             tools::Decoded::Problem(problem) => return Some(unreadable(&call.tool, &problem)),
             tools::Decoded::NotMine => return None,
         };

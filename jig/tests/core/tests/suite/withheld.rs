@@ -5,6 +5,7 @@ use jig_core_world::{
     fixtures,
     world::{Boot, Setup, World},
 };
+use jig_domain_contract::ops;
 use jig_domain_core::{self as core, documents, reads};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -63,35 +64,38 @@ fn delegate(world: &mut World) -> (u64, root::Assignment) {
     authority.budget.spend = 20;
     let key = world.call_key(1);
     let parent = world.assigned.take().expect("parent run");
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(501)),
+    world.send(world.run_act(
         key,
-        batch: Box::new([core::Delegate {
-            recipe: None,
-            recipes: None,
-            charter: None,
-            charter_scope: tasks::CharterScope::Project,
-            deadline: tasks::Deadline::Named,
-            label: 0,
-            flags: tasks::Flags::PLAIN,
-            tracked: None,
-            budget: people::Budget::Named,
-            executor: tasks::Executor::Agent { charter: 1 },
-            spec: tasks::Spec {
-                job: None,
-                asks: false,
-                words: b"Delegate's work".as_slice().into(),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Report { words: 128 },
-            authority,
-            llm: None,
-            symbolic_grants: Box::new([]),
-            dependencies: Box::new([]),
-            wake: Some(tasks::WakePolicy::DEFAULT),
-        }]),
-    }));
+        ReplyTo::new(Token::new(501)),
+        ops::Op::Create {
+            batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                recipe: None,
+                recipes: None,
+                charter: None,
+                charter_scope: tasks::CharterScope::Project,
+                deadline: tasks::Deadline::Named,
+                label: 0,
+                flags: tasks::Flags::PLAIN,
+                tracked: None,
+                budget: people::Budget::Named,
+                executor: tasks::Executor::Agent { charter: 1 },
+                spec: tasks::Spec {
+                    job: None,
+                    asks: false,
+                    words: b"Delegate's work".as_slice().into(),
+                    parameters: Box::new([]),
+                    inputs: Box::new([]),
+                },
+                contract: tasks::Contract::Report { words: 128 },
+                authority,
+                llm: None,
+                symbolic_grants: Box::new([]),
+                dependencies: Box::new([]),
+                wake: Some(tasks::WakePolicy::DEFAULT),
+            }])),
+        },
+        None,
+    ));
     let core::CallPart::Delegated(children) = &world.answers.last().expect("delegate answer").2 else {
         panic!("delegate refused")
     };

@@ -1,6 +1,7 @@
 //! Genuine engine acts feed the root; the person's corrections use the view
 //! (domain/engine/world.md, 1; client/domain/testing.md, 5).
 use super::*;
+use jig_domain_contract::ops;
 
 // Standard's note body fits in one DocumentText, and its goal words fit one specification
 // (jig/docs/design/client/domain/client/README.md, 11; protocol/limits.md).
@@ -123,6 +124,21 @@ impl LongTextStory {
     }
 }
 
+fn note(project: u32, task: u64, attempt: u64, description: &[u8], body: Box<[u8]>, references: u32) -> ops::Op {
+    ops::Op::Note {
+        entry: jig_domain_notes::New {
+            name: 0,
+            scope: jig_domain_notes::Scope::Project { project },
+            description: description.into(),
+            body,
+            references: skein_lib::List::with_capacity(references),
+            author: jig_domain_notes::Author::Task { task, attempt },
+        },
+        recalled: None,
+        records: Box::new([]),
+    }
+}
+
 #[test]
 fn a_large_document_and_a_large_goal_cross_the_wire() {
     let mut story = LongTextStory::new(FIELD_TEXT);
@@ -132,22 +148,13 @@ fn a_large_document_and_a_large_goal_cross_the_wire() {
     story.session.driver.send(
         Time::ZERO,
         clock(Time::ZERO),
-        jig_test_domain::Event::Core(jig_domain_core::Event::NamedAction {
-            to: skein_lib::ReplyTo::new(Token::new(9_900)),
-            key: jig_domain_core::CallKey { task: chat, attempt: assignment.attempt, completion: 1, position: 0 },
-            action: jig_domain_core::NamedAction::Note {
-                entry: jig_domain_notes::New {
-                    name: 0,
-                    scope: jig_domain_notes::Scope::Project { project: DOCUMENT_PROJECT },
-                    description: b"Draft".as_slice().into(),
-                    body: body.clone(),
-                    references: skein_lib::List::with_capacity(0),
-                    author: jig_domain_notes::Author::Task { task: chat, attempt: assignment.attempt },
-                },
-                recalled: None,
-                records: Box::new([]),
-            },
-        }),
+        jig_test_domain::Event::Core(jig_domain_core::Event::run_act(
+            jig_domain_core::CallKey { task: chat, attempt: assignment.attempt, completion: 1, position: 0 },
+            skein_lib::ReplyTo::new(Token::new(9_900)),
+            DOCUMENT_PROJECT,
+            note(DOCUMENT_PROJECT, chat, assignment.attempt, b"Draft", body.clone(), 0),
+            None,
+        )),
     );
     let client::ReadValue::Notes(notes) = story.read(client::Read::Notes {
         scope: client::NoteScope::Project(DOCUMENT_PROJECT),
@@ -226,22 +233,19 @@ pub(super) fn action(
     world: &mut World<Test, Joint>,
     assignment: &jig_fake_workers::Assignment,
     completion: u32,
-    action: jig_domain_core::NamedAction,
+    action: ops::Op,
 ) {
     let now = world.now();
     world.front().session.driver.send(
         now,
         clock(now),
-        jig_test_domain::Event::Core(jig_domain_core::Event::NamedAction {
-            to: skein_lib::ReplyTo::new(Token::new(9_900 + u64::from(completion))),
-            key: jig_domain_core::CallKey {
-                task: assignment.task,
-                attempt: assignment.attempt,
-                completion,
-                position: 0,
-            },
+        jig_test_domain::Event::Core(jig_domain_core::Event::run_act(
+            jig_domain_core::CallKey { task: assignment.task, attempt: assignment.attempt, completion, position: 0 },
+            skein_lib::ReplyTo::new(Token::new(9_900 + u64::from(completion))),
+            1,
             action,
-        }),
+            None,
+        )),
     );
 }
 
@@ -274,18 +278,7 @@ fn a_note_written_corrected_by_a_person_and_recalled() {
         &mut world,
         &assignment,
         1,
-        jig_domain_core::NamedAction::Note {
-            entry: jig_domain_notes::New {
-                name: 0,
-                scope: jig_domain_notes::Scope::Project { project: 1 },
-                description: b"original".as_slice().into(),
-                body: b"first body".as_slice().into(),
-                references: skein_lib::List::with_capacity(1),
-                author: jig_domain_notes::Author::Task { task: assignment.task, attempt: assignment.attempt },
-            },
-            recalled: None,
-            records: Box::new([]),
-        },
+        note(1, assignment.task, assignment.attempt, b"original", b"first body".as_slice().into(), 1),
     );
     let name = match world.front().session.driver.world.answers.last().expect("committed note answer").2 {
         jig_domain_core::CallPart::NoteWritten { name, revision: 1, .. } => name,
@@ -398,40 +391,39 @@ fn a_delegate_held_past_its_tries_is_escalated_to_a_person_and_released() {
     world.front().session.driver.send(
         now,
         clock(now),
-        root::Event::Core(jig_domain_core::Event::Delegate {
-            to: skein_lib::ReplyTo::new(Token::new(9801)),
-            key: jig_domain_core::CallKey {
-                task: assignment.task,
-                attempt: assignment.attempt,
-                completion: 1,
-                position: 0,
+        root::Event::Core(jig_domain_core::Event::run_act(
+            jig_domain_core::CallKey { task: assignment.task, attempt: assignment.attempt, completion: 1, position: 0 },
+            skein_lib::ReplyTo::new(Token::new(9801)),
+            1,
+            ops::Op::Create {
+                batch: ops::Batch::Tasks(Box::new([jig_domain_core::Delegate {
+                    recipe: None,
+                    recipes: None,
+                    charter: None,
+                    charter_scope: tasks::CharterScope::Project,
+                    deadline: jig_domain_tasks::Deadline::Named,
+                    label: 0,
+                    flags: jig_domain_tasks::Flags::PLAIN,
+                    tracked: None,
+                    budget: jig_domain_people::Budget::Named,
+                    executor: tasks::Executor::Agent { charter: 1 },
+                    spec: tasks::Spec {
+                        job: None,
+                        asks: false,
+                        words: b"retry this delegate".as_slice().into(),
+                        parameters: Box::new([]),
+                        inputs: Box::new([]),
+                    },
+                    contract: tasks::Contract::Report { words: 128 },
+                    authority,
+                    llm: None,
+                    symbolic_grants: Box::new([]),
+                    dependencies: Box::new([]),
+                    wake: Some(tasks::WakePolicy::DEFAULT),
+                }])),
             },
-            batch: Box::new([jig_domain_core::Delegate {
-                recipe: None,
-                recipes: None,
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                deadline: jig_domain_tasks::Deadline::Named,
-                label: 0,
-                flags: jig_domain_tasks::Flags::PLAIN,
-                tracked: None,
-                budget: jig_domain_people::Budget::Named,
-                executor: tasks::Executor::Agent { charter: 1 },
-                spec: tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"retry this delegate".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                },
-                contract: tasks::Contract::Report { words: 128 },
-                authority,
-                llm: None,
-                symbolic_grants: Box::new([]),
-                dependencies: Box::new([]),
-                wake: Some(tasks::WakePolicy::DEFAULT),
-            }]),
-        }),
+            None,
+        )),
     );
     let child = match &world.front().session.driver.world.answers.last().expect("delegate answer").2 {
         jig_domain_core::CallPart::Delegated(numbers) => numbers[0].task,
@@ -467,11 +459,7 @@ fn a_delegate_held_past_its_tries_is_escalated_to_a_person_and_released() {
         &mut world,
         &assignment,
         2,
-        jig_domain_core::NamedAction::DecideEscalation {
-            task: child,
-            revision,
-            choice: jig_domain_core::EscalationChoice::Pass,
-        },
+        ops::Op::DecideEscalation { task: child, revision, decision: ops::party::EscalationDecision::Pass },
     );
     let requester = world.front().session.driver.world.peers.as_ref().expect("actual owner").parties[0]
         .person

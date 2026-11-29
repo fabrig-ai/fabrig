@@ -1,5 +1,6 @@
 use super::*;
 use jig_core_world::fixtures::{finish_chat, second_party};
+use jig_domain_contract::ops;
 use jig_test_profile::fixtures::{people_member, person_unchanged, unchanged};
 
 const PROJECT: u32 = 1;
@@ -191,11 +192,16 @@ fn a_run_widening_reclaims_a_partys_funded_delegate_and_then_resizes() {
         after.budget.spend = budget;
         change.authority = Some(after);
         let revision = live_row(&world, child).revisions.spec;
-        world.send(root::Event::Core(core::Event::NamedAction {
-            to: ReplyTo::new(Token::new(9200 + u64::from(completion))),
-            key: core::CallKey { task: parent.0, attempt: parent.1, completion, position: 0 },
-            action: core::NamedAction::Amend { target: child, revision, keep_parameters: false, amendment: change },
-        }));
+        world.send(world.run_act(
+            core::CallKey { task: parent.0, attempt: parent.1, completion, position: 0 },
+            ReplyTo::new(Token::new(9200 + u64::from(completion))),
+            ops::Op::Amend {
+                task: child,
+                revision,
+                change: ops::Amending::Tasks { amendment: Box::new(change), keep_parameters: false },
+            },
+            None,
+        ));
         let row = live_row(&world, child);
         assert_eq!((row.funder, row.numbers.budget), (tasks::Funder::Task(parent.0), budget));
         assert_eq!(ledger(&world, GIVER).reserved, 0);

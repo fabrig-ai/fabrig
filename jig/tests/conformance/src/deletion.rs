@@ -2,6 +2,7 @@
 use crate::{Config, Testing, actions::World};
 use jig_conformance::{Cut, Harness};
 use jig_domain_accounts as accounts;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_notes as notes;
 use jig_domain_people as people;
@@ -205,35 +206,39 @@ fn task_rows(world: &mut World) {
     let mut authority = row(world, task).authority.clone();
     authority.budget.spend = 10;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9800)),
-        key: core::CallKey { task, attempt, completion: 1, position: 0 },
-        batch: Box::new([core::Delegate {
-            recipe: None,
-            recipes: None,
-            charter: None,
-            charter_scope: tasks::CharterScope::Project,
-            deadline: tasks::Deadline::Named,
-            label: 0,
-            flags: tasks::Flags { listed: true, ..tasks::Flags::PLAIN },
-            tracked: None,
-            budget: people::Budget::Named,
-            executor: tasks::Executor::Agent { charter: 1 },
-            spec: tasks::Spec {
-                job: None,
-                asks: false,
-                words: b"delegate".as_slice().into(),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Report { words: 128 },
-            authority,
-            llm: None,
-            symbolic_grants: Box::new([]),
-            dependencies: Box::new([]),
-            wake: Some(tasks::WakePolicy::DEFAULT),
-        }]),
-    }));
+    world.send(crate::actions::run_act(
+        world,
+        core::CallKey { task, attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(9800)),
+        ops::Op::Create {
+            batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                recipe: None,
+                recipes: None,
+                charter: None,
+                charter_scope: tasks::CharterScope::Project,
+                deadline: tasks::Deadline::Named,
+                label: 0,
+                flags: tasks::Flags { listed: true, ..tasks::Flags::PLAIN },
+                tracked: None,
+                budget: people::Budget::Named,
+                executor: tasks::Executor::Agent { charter: 1 },
+                spec: tasks::Spec {
+                    job: None,
+                    asks: false,
+                    words: b"delegate".as_slice().into(),
+                    parameters: Box::new([]),
+                    inputs: Box::new([]),
+                },
+                contract: tasks::Contract::Report { words: 128 },
+                authority,
+                llm: None,
+                symbolic_grants: Box::new([]),
+                dependencies: Box::new([]),
+                wake: Some(tasks::WakePolicy::DEFAULT),
+            }])),
+        },
+        None,
+    ));
     drain(world);
     let child = world
         .store
@@ -273,10 +278,11 @@ fn task_rows(world: &mut World) {
 }
 fn note_rows(world: &mut World) {
     let (task, attempt) = world.peers.assignments[0];
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9801)),
-        key: core::CallKey { task, attempt, completion: 1, position: 0 },
-        action: core::NamedAction::Note {
+    world.send(crate::actions::run_act(
+        world,
+        core::CallKey { task, attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(9801)),
+        ops::Op::Note {
             entry: notes::New {
                 name: 0,
                 scope: notes::Scope::Project { project: 1 },
@@ -288,7 +294,8 @@ fn note_rows(world: &mut World) {
             recalled: None,
             records: Box::new([]),
         },
-    }));
+        None,
+    ));
     drain(world);
     assert!(
         world.store.rows.keys().any(|key| matches!(key, root::Key::Core(core::Key::Notes(notes::Key::Entry { .. }))))

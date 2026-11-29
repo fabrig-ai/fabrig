@@ -932,6 +932,7 @@ dependencies = [
  "jig-core-kit",
  "jig-domain-accounts",
  "jig-domain-authority",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-link",
@@ -986,6 +987,7 @@ dependencies = [
  "jig-core-kit",
  "jig-domain-accounts",
  "jig-domain-authority",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-link",
  "jig-domain-people",
@@ -2296,6 +2298,7 @@ name = "jig-protocol-tools"
 version = "0.0.0"
 dependencies = [
  "jig-domain-authority",
+ "jig-domain-contract",
  "jig-domain-core-vocabulary",
  "jig-domain-notes",
  "jig-domain-people",

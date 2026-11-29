@@ -2299,7 +2299,7 @@ fn a_proposal_reaches_its_covering_task_and_is_accepted() {
     let since = driver.env.wall;
     assert!(matches!(&live(&driver, child).proposal, Some(p)
         if p.state == tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(parent.task), since }));
-    let decide = engine::Tool::Decide { proposer: child, proposal, decision: engine::ProposalChoice::Accept };
+    let decide = engine::Tool::Decide { proposer: child, proposal, decision: engine::ProposalDecision::Accept };
     tool_call(&mut driver, &parent, 63, decide);
     let accepted = engine::CallAnswer::ProposalDecided { proposal, outcome: tasks::ProposalOutcome::Accepted };
     assert_eq!(driver.answered(63), Some(&accepted));
@@ -2347,7 +2347,7 @@ fn an_amend_proposal_without_authority_keeps_the_targets_whole_authority() {
         &mut driver,
         &root,
         908,
-        engine::Tool::Decide { proposer, proposal, decision: engine::ProposalChoice::Accept },
+        engine::Tool::Decide { proposer, proposal, decision: engine::ProposalDecision::Accept },
     );
     assert_eq!(
         driver.answered(908),
@@ -2633,7 +2633,7 @@ fn a_proposal_rejected_tells_the_proposer_why() {
     tool_call(&mut driver, &child_run, 72, propose(b"more", 10, b"need more", false));
     let proposal = proposal_of(&driver, 72);
     let reason = b"different plan".as_slice().into();
-    let decision = engine::ProposalChoice::Reject { reason };
+    let decision = engine::ProposalDecision::Reject { reason };
     tool_call(&mut driver, &parent, 73, engine::Tool::Decide { proposer: child, proposal, decision });
     let row = live(&driver, child);
     assert!(row.proposal.is_none());
@@ -4699,7 +4699,7 @@ fn a_delegate_held_past_its_tries_is_escalated_two_levels_to_a_person_released_a
         &mut driver,
         &middle_run,
         603,
-        engine::Tool::DecideEscalation { task: leaf, revision, decision: engine::EscalationChoice::Pass },
+        engine::Tool::DecideEscalation { task: leaf, revision, decision: engine::EscalationDecision::Pass },
     );
     assert!(matches!(
         driver.answered(603),
@@ -4727,7 +4727,7 @@ fn a_delegate_held_past_its_tries_is_escalated_two_levels_to_a_person_released_a
         engine::Tool::DecideEscalation {
             task: leaf,
             revision: second_revision,
-            decision: engine::EscalationChoice::Pass,
+            decision: engine::EscalationDecision::Pass,
         },
     );
     let held =

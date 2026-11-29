@@ -2,6 +2,7 @@
 use super::*;
 use jig_core_world::stories::offers::world_with_policy;
 use jig_domain_authority as a;
+use jig_domain_contract::ops;
 use skein_lib::Wall;
 
 const G: u64 = FIRST;
@@ -266,15 +267,12 @@ fn gathering_question(world: &mut World) -> u64 {
     use skein_lib::{ReplyTo, Token};
     assert_eq!(world.assigned.as_ref().expect("delegate run").task, A);
     let attempt = world.assigned.as_ref().expect("delegate run").attempt;
-    world.send(jig_test_domain::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(40_001)),
-        key: core::CallKey { task: A, attempt, completion: 1, position: 0 },
-        action: core::NamedAction::Message {
-            target: G,
-            kind: tasks::MessageKind::Question,
-            words: b"proceed?".as_slice().into(),
-        },
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: A, attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(40_001)),
+        ops::Op::Message { task: G, kind: tasks::MessageKind::Question, words: b"proceed?".as_slice().into() },
+        None,
+    ));
     let Some((_, _, core::CallPart::Sent { message })) = world.answers.last() else {
         panic!("question admitted: {:?}", world.answers.last())
     };

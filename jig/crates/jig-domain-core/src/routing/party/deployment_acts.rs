@@ -19,11 +19,17 @@ pub(crate) fn start(
     carrying: Option<Carrying>,
     models: Box<[Box<[u8]>]>,
 ) -> Queue<Request> {
-    let Actor::Deployment { connector, reply, .. } = &act.by;
     let carried = match &carrying {
         Some(Carrying::Key(value)) => Some(*value),
         Some(Carrying::Application { carried, .. }) => *carried,
         Some(Carrying::Settings(_) | Carrying::Proposed(_) | Carrying::Model(_)) | None => None,
+    };
+    let Actor::Deployment { connector, reply, .. } = &act.by else {
+        // A connector cannot give the core a run act or answer to a host reply.
+        return crate::routing::application_routes::first(
+            crate::routing::application_routes::number(carried),
+            Queue::uncapped(),
+        );
     };
     let not_offered = people::Outcome::Refused(people::Refusal::NotOffered);
     for op in &act.ops {
@@ -72,7 +78,7 @@ pub(crate) fn start(
 }
 
 fn answer(by: Actor, source: Option<u16>, carried: Option<Carried>, outcome: people::Outcome) -> Queue<Request> {
-    let Actor::Deployment { connector, key, reply } = by;
+    let Actor::Deployment { connector, key, reply } = by else { unreachable!("deployment answer") };
     let held = match source {
         Some(source) => acted(None, people::ActKey { connector: source, key }, outcome),
         None => acted(reply, people::ActKey { connector: connector.0, key }, outcome),

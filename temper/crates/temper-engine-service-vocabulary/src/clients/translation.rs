@@ -90,8 +90,6 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::People(..)
         | core::Event::Fleet(..)
         | core::Event::NamedAnswer { .. }
-        | core::Event::NamedAction { .. }
-        | core::Event::Delegate { .. }
         | core::Event::ProcedureStep { .. }
         | core::Event::Account(..)
         | core::Event::View(..)

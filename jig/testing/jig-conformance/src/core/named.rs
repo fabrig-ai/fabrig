@@ -1,5 +1,6 @@
 //! Revisions explicitly named at peer boundaries and in durable procedure steps.
 use super::{core, people, r, tasks};
+use jig_domain_contract::ops;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn named(task: u64, revision: r::Revision) -> r::Observed {
@@ -36,14 +37,14 @@ fn operation(operation: &people::Operation) -> Vec<r::Observed> {
     Vec::new()
 }
 
-pub(super) fn run(action: &core::NamedAction) -> Vec<r::Observed> {
-    if let core::NamedAction::Amend { target, revision, amendment, .. } = action {
+pub(super) fn run(action: &ops::Op) -> Vec<r::Observed> {
+    if let ops::Op::Amend { task: target, revision, change: ops::Amending::Tasks { amendment, .. } } = action {
         let mut observed = spec(*target, *revision, run_priority(amendment));
         observed.extend(amendment.release.map(|r| named(*target, r::Revision::Hold(r))));
         return observed;
     }
-    if let core::NamedAction::Release { target, revision, .. }
-    | core::NamedAction::DecideEscalation { task: target, revision, .. } = action
+    if let ops::Op::Release { task: target, revision, .. } | ops::Op::DecideEscalation { task: target, revision, .. } =
+        action
     {
         return vec![named(*target, r::Revision::Hold(*revision))];
     }
@@ -119,8 +120,14 @@ pub(super) fn placed_party(store: &super::super::Store<'_>, ask: &people::Ask) -
     }
     Vec::new()
 }
-pub(super) fn placed_run(store: &super::super::Store<'_>, action: &core::NamedAction) -> Vec<r::Observed> {
-    if let core::NamedAction::DecideProposal { proposer, proposal, choice: core::ProposalChoice::Accept } = action {
+pub(super) fn placed_run(store: &super::super::Store<'_>, action: &ops::Op) -> Vec<r::Observed> {
+    if let ops::Op::DecideProposal {
+        proposer: ops::party::Proposer::Task(proposer),
+        proposal,
+        decision: ops::party::ProposalDecision::Accept,
+        running: None,
+    } = action
+    {
         proposal_names(store, *proposer, *proposal)
     } else {
         Vec::new()

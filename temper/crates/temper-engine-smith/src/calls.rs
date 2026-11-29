@@ -444,9 +444,9 @@ pub fn call_in(
         b"decide_escalation" => {
             let decision = value.required(b"decision")?.text(b"decision")?;
             let decision = match decision.as_ref() {
-                b"release" => engine::EscalationChoice::Release,
-                b"reject" => engine::EscalationChoice::Reject { reason: value.required(b"reason")?.text(b"reason")? },
-                b"pass" => engine::EscalationChoice::Pass,
+                b"release" => engine::EscalationDecision::Release,
+                b"reject" => engine::EscalationDecision::Reject { reason: value.required(b"reason")?.text(b"reason")? },
+                b"pass" => engine::EscalationDecision::Pass,
                 _ => return Err(Problem::Range(b"decision")),
             };
             engine::Tool::DecideEscalation {
@@ -458,9 +458,9 @@ pub fn call_in(
         b"decide" => {
             let decision = value.required(b"decision")?.text(b"decision")?;
             let decision = match decision.as_ref() {
-                b"accept" => engine::ProposalChoice::Accept,
-                b"reject" => engine::ProposalChoice::Reject { reason: value.required(b"reason")?.text(b"reason")? },
-                b"pass" => engine::ProposalChoice::Pass,
+                b"accept" => engine::ProposalDecision::Accept,
+                b"reject" => engine::ProposalDecision::Reject { reason: value.required(b"reason")?.text(b"reason")? },
+                b"pass" => engine::ProposalDecision::Pass,
                 _ => return Err(Problem::Range(b"decision")),
             };
             engine::Tool::Decide {

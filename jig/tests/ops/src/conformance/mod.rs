@@ -386,7 +386,7 @@ impl Application for Ops {
             peers.observer.inbound(|| observations::core_store(store), clock.now, event).map_err(finding)?;
         }
         if let root::Event::Host { input: core::engine::host::In::Call(call), .. } = event
-            && let core::engine::host::Decoded::Action { completion, position, action } = &call.decoded
+            && let core::engine::host::Decoded::Act { completion, position, op, .. } = &call.decoded
         {
             let key = core::CallKey {
                 task: call.run.raw(),
@@ -394,7 +394,7 @@ impl Application for Ops {
                 completion: *completion,
                 position: *position,
             };
-            peers.observer.named_call(|| observations::core_store(store), clock.now, key, action).map_err(finding)?;
+            peers.observer.run_act(|| observations::core_store(store), clock.now, key, op).map_err(finding)?;
         }
         if let root::Event::Effect { key, proposal: Some(_), .. } = event {
             let observations = peers.observer.intents.propose(*key);

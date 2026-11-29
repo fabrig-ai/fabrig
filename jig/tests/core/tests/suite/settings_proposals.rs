@@ -219,11 +219,9 @@ fn a_runs_proposal_belongs_as_a_partys_does() {
             completion: 1,
             position: 0,
         };
-        world.send(root::Event::Core(core::Event::NamedAction {
-            to: skein_lib::ReplyTo::new(skein_lib::Token::new(SEED)),
-            key,
-            action: core::NamedAction::ProposeSettings { against: 1, items, reason: b"Review".as_slice().into() },
-        }));
+        let (op, carrying) =
+            (core::settings::Proposed { against: 1, items, reason: b"Review".as_slice().into() }).into_act_parts();
+        world.send(world.run_act(key, skein_lib::ReplyTo::new(skein_lib::Token::new(SEED)), op, Some(carrying)));
         let number = run_proposed(&world.answers.last().expect("run proposal answer").2);
         if case == 4 {
             let root::Record::Core(core::Record::Core(core::CoreRecord::Settings(settings::Record::Proposal {
@@ -1250,15 +1248,13 @@ fn a_run_proposes_settings_and_an_owner_accepts_moving_its_work() {
     assert!(world.store.rows.contains_key(&task_set(task, proposal)));
     let before_replay = settings_rows(&world);
     let key = world.answers.last().expect("typed answer").1;
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: skein_lib::ReplyTo::new(skein_lib::Token::new(39_001)),
-        key,
-        action: core::NamedAction::ProposeSettings {
-            against: 1,
-            items: Box::new([run_charter(&world, b"Replay cannot replace this set")]),
-            reason: b"again".as_slice().into(),
-        },
-    }));
+    let (op, carrying) = (core::settings::Proposed {
+        against: 1,
+        items: Box::new([run_charter(&world, b"Replay cannot replace this set")]),
+        reason: b"again".as_slice().into(),
+    })
+    .into_act_parts();
+    world.send(world.run_act(key, skein_lib::ReplyTo::new(skein_lib::Token::new(39_001)), op, Some(carrying)));
     assert_eq!(run_proposed(&world.answers.last().expect("typed answer").2), proposal);
     assert_eq!(settings_rows(&world), before_replay);
     let reads::Answer::Document(document) =

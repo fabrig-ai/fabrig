@@ -4,6 +4,7 @@ use super::{
     *,
 };
 use jig_domain_contract as contract;
+use jig_domain_contract::ops;
 
 const OWNER: u64 = 1;
 const CHILD: u64 = 2;
@@ -294,7 +295,17 @@ fn refused_delegate(refused: Option<HoldingsRefusal>, expected: tasks::Problem) 
     let (mut core, env) = delegate_core();
     let batch = Box::new([delegate(&core)]);
     let key = CallKey { task: OWNER, attempt: 1, completion: 1, position: 0 };
-    let mut out = step(&mut core, &env, Event::Delegate { to: ReplyTo::new(Token::new(7300)), key, batch });
+    let mut out = step(
+        &mut core,
+        &env,
+        Event::run_act(
+            key,
+            ReplyTo::new(Token::new(7300)),
+            1,
+            ops::Op::Create { batch: ops::Batch::Tasks(batch) },
+            None,
+        ),
+    );
     let mut token = None;
     let mut asks = 0_usize;
     while let Some(next) = out.pop() {

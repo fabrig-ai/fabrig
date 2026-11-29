@@ -124,11 +124,11 @@ fn party(to: ReplyTo) -> Queue<Request> {
 fn watch(watcher: Token) -> Queue<Request> {
     answer(Some(Request::Held(Box::new(Held::WatchEnded { watcher, why: views::End::Stopping }))))
 }
-fn call(to: ReplyTo) -> Queue<Request> {
+pub(super) fn call(to: ReplyTo) -> Queue<Request> {
     answer(Some(Request::Now(Box::new(Now::Host(HostWork::CallBusy { to })))))
 }
 
-fn continued_call(core: &mut Core, to: ReplyTo, key: CallKey) -> Queue<Request> {
+pub(super) fn continued_call(core: &mut Core, to: ReplyTo, key: CallKey) -> Queue<Request> {
     if core.pending_calls.get(&key) == Some(&CallHolder::Application) {
         core.release_pending_call(key);
     }
@@ -170,10 +170,8 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         )),
         Event::People(event) => people_gate(event),
         Event::Watch { watcher, .. } | Event::WatchRun { watcher, .. } => Err(watch(watcher)),
-        Event::NamedAnswer { to, key, .. } | Event::Delegate { to, key, .. } => Err(continued_call(core, to, key)),
-        Event::NamedAction { to, .. } | Event::Read { reader: crate::reads::Reader::Run { to, .. }, .. } => {
-            Err(call(to))
-        }
+        Event::NamedAnswer { to, key, .. } => Err(continued_call(core, to, key)),
+        Event::Read { reader: crate::reads::Reader::Run { to, .. }, .. } => Err(call(to)),
         Event::Fleet(fleet::Event::Hello { worker: 0, channel, .. }) => {
             Err(answer(Some(Request::Held(Box::new(Held::Refuse { channel, hello: None })))))
         }

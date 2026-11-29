@@ -174,7 +174,7 @@ impl Observer {
             self.inner.inbound(|| store_view(store), now, event)?;
         }
         if let root::Event::Link { link: In::Call(call), .. } = event
-            && let Decoded::Action { completion, position, action } = &call.decoded
+            && let Decoded::Act { completion, position, op, .. } = &call.decoded
         {
             let key = jig_domain_core::CallKey {
                 task: call.run.raw(),
@@ -182,7 +182,7 @@ impl Observer {
                 completion: *completion,
                 position: *position,
             };
-            self.inner.named_call(|| store_view(store), now, key, action)?;
+            self.inner.run_act(|| store_view(store), now, key, op)?;
         }
         if let root::Event::Answer { task, attempt, end, .. } = event {
             for observed in self.inner.intents.terminal(*task, *attempt, end) {

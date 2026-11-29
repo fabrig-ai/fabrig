@@ -4,6 +4,7 @@ use crate::{
     bounds, fixtures, open, people,
     world::{Setup, World},
 };
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as requests;
 use jig_domain_tasks as tasks;
@@ -382,18 +383,12 @@ impl Driver {
             }
             if !current.unrecorded.is_empty() {
                 self.completion += 1;
-                world.enqueue(root::Event::Core(core::Event::NamedAction {
-                    to: ReplyTo::new(Token::new(20_000 + u64::from(self.completion))),
-                    key: core::CallKey {
-                        task: number,
-                        attempt: current.attempt,
-                        completion: self.completion,
-                        position: 0,
-                    },
-                    action: core::NamedAction::MarkRead {
-                        messages: current.unrecorded.iter().map(|word| word.number).collect(),
-                    },
-                }));
+                world.enqueue(world.run_act(
+                    core::CallKey { task: number, attempt: current.attempt, completion: self.completion, position: 0 },
+                    ReplyTo::new(Token::new(20_000 + u64::from(self.completion))),
+                    ops::Op::MarkRead { messages: current.unrecorded.iter().map(|word| word.number).collect() },
+                    None,
+                ));
                 return Ok(true);
             }
         }
@@ -433,11 +428,12 @@ impl Driver {
             member.authority.delegation.tasks = self.descendants(index);
             member.authority.delegation.depth = 2_u32.saturating_sub(parent_row.depth + 1);
             let completion = u32::try_from(index + 1).expect("bounded workload");
-            world.enqueue(root::Event::Core(core::Event::Delegate {
-                to: ReplyTo::new(Token::new(9000 + u64::from(completion))),
-                key: core::CallKey { task: parent_number, attempt: parent_row.attempt, completion, position: 0 },
-                batch: Box::new([member]),
-            }));
+            world.enqueue(world.run_act(
+                core::CallKey { task: parent_number, attempt: parent_row.attempt, completion, position: 0 },
+                ReplyTo::new(Token::new(9000 + u64::from(completion))),
+                ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+                None,
+            ));
             self.progress[index].submitted = true;
             return Ok(true);
         }

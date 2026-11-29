@@ -4,6 +4,7 @@ use super::resume_fixture;
 use crate::room::{Measure, Refusal, Short, Unfit};
 use crate::{Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Request};
 use alloc::boxed::Box;
+use jig_domain_contract::ops;
 use jig_domain_core::{
     self as core,
     settings::{self as settings, Edit, Item, Setting, Value},
@@ -761,12 +762,13 @@ fn a_runs_proposal_judges_overlays_over_the_default() {
             assert_eq!(to.into_token(), REPLY);
             assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: WORDS.into() });
         } else {
-            let Some(crate::Work::Core(core::Event::NamedAction {
-                action: core::NamedAction::ProposeSettings { .. },
-                ..
-            })) = root.work.pop()
+            let Some(crate::Work::Core(core::Event::Act { act, carrying: Some(core::Carrying::Proposed(_)), .. })) =
+                root.work.pop()
             else {
                 panic!("the fitting overlay reaches jig")
+            };
+            let [ops::Op::Propose { proposed: ops::Proposed::Settings { .. }, .. }] = act.ops.as_slice() else {
+                panic!("a settings proposal operation")
             };
         }
         assert!(root.work.is_empty());
@@ -786,12 +788,13 @@ fn a_runs_measure_reaches_jig_as_a_revisioned_named_act() {
         key,
         crate::Call { completion: 1, position: 0, tool: crate::Tool::Measure { target: 41, revision: 2 } },
     );
-    let Some(crate::Work::Core(core::Event::NamedAction { to, key: named, action })) = root.work.pop() else {
+    let Some(crate::Work::Core(core::Event::Act { act, carrying: None, .. })) = root.work.pop() else {
         panic!("expected a named act in jig")
     };
+    let ops::Actor::Run { call: named, reply: to } = act.by else { panic!("run actor") };
     assert_eq!((to.into_token(), named), (REPLY, key));
-    let core::NamedAction::Measure { target, revision } = action else { panic!("expected jig's Measure") };
-    assert_eq!((target, revision), (41, 2));
+    let [ops::Op::Measure { task: target, revision }] = act.ops.as_slice() else { panic!("expected jig's Measure") };
+    assert_eq!((*target, *revision), (41, 2));
 }
 
 #[test]

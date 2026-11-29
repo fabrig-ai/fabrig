@@ -5,6 +5,7 @@ use jig_core_world::fixtures::phase;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_core_world::world::fixture;
+use jig_domain_contract::ops;
 use jig_domain_core::{
     self as core,
     start::{Action, Phase, SweepInput},
@@ -80,22 +81,24 @@ fn stored_world_with_proposal(amendment: bool) -> World {
     let mut delegate =
         jig_core_world::fixtures::member(&world, tasks::Executor::Agent { charter: 1 }, b"ask the parent");
     delegate.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(900)),
+    world.send(world.run_act(
         key,
-        batch: Box::new([delegate]),
-    }));
+        ReplyTo::new(Token::new(900)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([delegate])) },
+        None,
+    ));
     assert_ne!(world.task(), target, "delegate is assigned: {:?}", world.answers.last());
     let key = world.call_key(1);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(901)),
+    world.send(world.run_act(
         key,
-        action: core::NamedAction::Message {
-            target,
+        ReplyTo::new(Token::new(901)),
+        ops::Op::Message {
+            task: target,
             kind: tasks::MessageKind::Question,
             words: Box::from(b"what next?".as_slice()),
         },
-    }));
+        None,
+    ));
     assert!(
         matches!(world.answers.last(), Some((_, _, core::CallPart::Sent { .. }))),
         "message answer: {:?}",

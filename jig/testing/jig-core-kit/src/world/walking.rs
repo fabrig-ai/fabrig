@@ -1,6 +1,7 @@
 //! Short walking scripts share the core world's store and loop (domain/engine/world.md, 1).
 use super::{ReplyTo, Token, World, core, people, root, tasks};
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scenario {
@@ -186,11 +187,12 @@ impl Walking {
                             Scenario::Batch => vec![delegate.clone(), delegate].into_boxed_slice(),
                             Scenario::Chat => unreachable!("chat does not delegate"),
                         };
-                        world.events.push_back(root::Event::Core(core::Event::Delegate {
-                            to: ReplyTo::new(Token::new(104)),
-                            key: core::CallKey { task, attempt, completion: 1, position: 0 },
-                            batch,
-                        }));
+                        world.events.push_back(world.run_act(
+                            core::CallKey { task, attempt, completion: 1, position: 0 },
+                            ReplyTo::new(Token::new(104)),
+                            ops::Op::Create { batch: ops::Batch::Tasks(batch) },
+                            None,
+                        ));
                     }
                 }
             }

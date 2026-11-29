@@ -2,6 +2,7 @@ use crate::read_support::request;
 use crate::read_support::world;
 use jig_core_world::reads::ask;
 use jig_core_world::reads::latest;
+use jig_domain_contract::ops;
 use jig_domain_core::{self as core, documents, reads, runs::waits::WaitsOn};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -24,35 +25,38 @@ fn delegate_question(world: &mut jig_core_world::world::World, parent: u64) {
     let mut authority = world.assigned.as_ref().expect("parent run").run.authority.clone();
     authority.budget.spend = 20;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(4001)),
-        key: world.call_key(1),
-        batch: Box::new([core::Delegate {
-            recipe: None,
-            recipes: None,
-            charter: None,
-            charter_scope: tasks::CharterScope::Project,
-            deadline: jig_domain_tasks::Deadline::Named,
-            label: 0,
-            flags: jig_domain_tasks::Flags::PLAIN,
-            tracked: None,
-            budget: jig_domain_people::Budget::Named,
-            executor: tasks::Executor::Agent { charter: 1 },
-            spec: tasks::Spec {
-                job: None,
-                asks: false,
-                words: b"ask the requester".as_slice().into(),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Report { words: 64 },
-            authority,
-            llm: None,
-            symbolic_grants: Box::new([]),
-            dependencies: Box::new([]),
-            wake: Some(tasks::WakePolicy::DEFAULT),
-        }]),
-    }));
+    world.send(world.run_act(
+        world.call_key(1),
+        ReplyTo::new(Token::new(4001)),
+        ops::Op::Create {
+            batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                recipe: None,
+                recipes: None,
+                charter: None,
+                charter_scope: tasks::CharterScope::Project,
+                deadline: jig_domain_tasks::Deadline::Named,
+                label: 0,
+                flags: jig_domain_tasks::Flags::PLAIN,
+                tracked: None,
+                budget: jig_domain_people::Budget::Named,
+                executor: tasks::Executor::Agent { charter: 1 },
+                spec: tasks::Spec {
+                    job: None,
+                    asks: false,
+                    words: b"ask the requester".as_slice().into(),
+                    parameters: Box::new([]),
+                    inputs: Box::new([]),
+                },
+                contract: tasks::Contract::Report { words: 64 },
+                authority,
+                llm: None,
+                symbolic_grants: Box::new([]),
+                dependencies: Box::new([]),
+                wake: Some(tasks::WakePolicy::DEFAULT),
+            }])),
+        },
+        None,
+    ));
     let core::CallPart::Delegated(numbers) = &world.answers.last().expect("delegation answered").2 else {
         panic!("admitted delegate")
     };
@@ -60,15 +64,12 @@ fn delegate_question(world: &mut jig_core_world::world::World, parent: u64) {
     // The live delegate gives the requester something to await.
     world.end(tasks::End::Parked, 0);
     assert_eq!(world.assigned.as_ref().expect("delegate assigned").task, child);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(4002)),
-        key: world.call_key(1),
-        action: core::NamedAction::Message {
-            target: parent,
-            kind: tasks::MessageKind::Question,
-            words: b"what next?".as_slice().into(),
-        },
-    }));
+    world.send(world.run_act(
+        world.call_key(1),
+        ReplyTo::new(Token::new(4002)),
+        ops::Op::Message { task: parent, kind: tasks::MessageKind::Question, words: b"what next?".as_slice().into() },
+        None,
+    ));
     assert!(matches!(world.answers.last(), Some((_, _, core::CallPart::Sent { .. }))), "{:?}", world.answers.last());
 }
 

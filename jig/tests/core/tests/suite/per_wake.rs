@@ -1,6 +1,7 @@
 //! A run reads the instructions for why it runs (`jig/docs/design/domain/tasks/messages.md`, 6).
 use jig_core_world::{fixtures, world::World};
 use jig_core_world::{fixtures::live_row, stories::per_wake as story};
+use jig_domain_contract::ops;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 
@@ -498,11 +499,12 @@ fn question_action(
     kind: tasks::MessageKind,
     words: &[u8],
 ) {
-    world.send(jig_test_domain::Event::Core(jig_domain_core::Event::NamedAction {
-        to: skein_lib::ReplyTo::new(skein_lib::Token::new(9300 + u64::from(completion))),
-        key: jig_domain_core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
-        action: jig_domain_core::NamedAction::Message { target, kind, words: words.into() },
-    }));
+    world.send(world.run_act(
+        jig_domain_core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
+        skein_lib::ReplyTo::new(skein_lib::Token::new(9300 + u64::from(completion))),
+        ops::Op::Message { task: target, kind, words: words.into() },
+        None,
+    ));
 }
 
 fn next_brief_after_read(world: &mut World, run: (u64, u64), key: u8) -> (u64, u64) {

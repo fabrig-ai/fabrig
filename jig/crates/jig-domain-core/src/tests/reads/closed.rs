@@ -2,6 +2,7 @@
 use crate::engine::store as engine_store;
 use crate::tests::*;
 use jig_domain_contract as contract;
+use jig_domain_contract::ops;
 use jig_domain_people::ApplicationScope;
 
 fn close(core: &mut Core) {
@@ -568,10 +569,11 @@ fn write_chat_document(core: &mut Core, limits: &Limits, task: u64, title: &[u8]
     let mut out = watch_outputs(
         core,
         limits,
-        Event::NamedAction {
-            to: ReplyTo::new(Token::new(task)),
-            key: CallKey { task, attempt: 1, completion: 1, position: 0 },
-            action: NamedAction::Note {
+        Event::run_act(
+            CallKey { task, attempt: 1, completion: 1, position: 0 },
+            ReplyTo::new(Token::new(task)),
+            1,
+            ops::Op::Note {
                 entry: notes::New {
                     name: 0,
                     scope: notes::Scope::Goal { project: 1, goal: task },
@@ -583,7 +585,8 @@ fn write_chat_document(core: &mut Core, limits: &Limits, task: u64, title: &[u8]
                 recalled: None,
                 records: Box::new([]),
             },
-        },
+            None,
+        ),
     );
     // A first write loads its absent entry and then its empty scope's index.
     for _ in 0_u32..2 {

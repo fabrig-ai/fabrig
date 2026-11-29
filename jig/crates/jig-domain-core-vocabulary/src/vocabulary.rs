@@ -6,7 +6,7 @@ pub use jig_domain_contract::procedures::StepRefusal;
 pub use jig_domain_contract::resources::{HoldingsNeed, HoldingsRefusal};
 
 use crate::waits::Figures;
-use crate::{CallKey, CallPart, Delegate, ProcedureStep, RunCharter};
+use crate::{CallKey, CallPart, ProcedureStep, RunCharter};
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
@@ -776,18 +776,6 @@ pub enum Event {
         key: CallKey,
         part: CallPart,
     },
-    /// One generic named-call action translated from the root's host vocabulary.
-    NamedAction {
-        to: ReplyTo,
-        key: CallKey,
-        action: NamedAction,
-    },
-    /// A run's delegated batch after the connector has translated its tools.
-    Delegate {
-        to: ReplyTo,
-        key: CallKey,
-        batch: Box<[Delegate]>,
-    },
     /// A numbered connector's procedure choice in the core's vocabulary.
     ProcedureStep {
         task: u64,
@@ -812,105 +800,6 @@ pub enum Event {
         read: Token,
     },
 }
-/// Connector-free work a named host call asks the core to route.
-#[derive(Hash, Debug)]
-pub enum NamedAction {
-    /// A run proposes settings against the revision it read (domain/engine/settings-proposals.md, 1).
-    ProposeSettings {
-        against: u32,
-        items: Box<[crate::settings::Item]>,
-        reason: Box<[u8]>,
-    },
-    Message {
-        target: u64,
-        kind: tasks::MessageKind,
-        words: Box<[u8]>,
-    },
-    /// Record directing words of this run's own task (domain/tasks/messages.md, 2).
-    MarkRead {
-        messages: Box<[u64]>,
-    },
-    Introduce {
-        left: u64,
-        right: u64,
-    },
-    Subscribe {
-        kind: tasks::SubscriptionKind,
-    },
-    Unsubscribe {
-        subscription: u64,
-    },
-    Control {
-        cancel: tasks::Cancel,
-    },
-    /// Release a delegate naming the hold the caller saw.
-    Release {
-        target: u64,
-        revision: u64,
-        again: Option<bool>,
-    },
-    /// Release a held procedure below the run for fresh measurement.
-    Measure {
-        target: u64,
-        revision: u64,
-    },
-    Amend {
-        target: u64,
-        revision: u64,
-        amendment: tasks::Amendment,
-        /// Resolve omitted host specification parameters from the current task before admission.
-        keep_parameters: bool,
-    },
-    DecideEscalation {
-        task: u64,
-        revision: u64,
-        choice: EscalationChoice,
-    },
-    WithdrawProposal {
-        proposal: u64,
-    },
-    DecideProposal {
-        proposer: u64,
-        proposal: u64,
-        choice: ProposalChoice,
-    },
-    Propose {
-        action: tasks::ProposalAction,
-        reason: Box<[u8]>,
-        as_holder: bool,
-    },
-    ProposeBatch {
-        batch: Box<[Delegate]>,
-        reason: Box<[u8]>,
-        as_holder: bool,
-    },
-    /// Propose one tracked goal, requested and funded by its accepting holder.
-    ProposeGoal {
-        goal: Box<Delegate>,
-        priority: u32,
-        reason: Box<[u8]>,
-    },
-    /// Save one scoped note under a revision seen by the run.
-    Note {
-        entry: notes::New,
-        recalled: Option<u32>,
-        records: Box<[u64]>,
-    },
-    /// Replace a range of a note's body lines under a revision seen by the run.
-    NoteLines {
-        entry: notes::New,
-        recalled: u32,
-        range: notes::LineRange,
-        records: Box<[u64]>,
-    },
-    /// Drop one scoped note at a revision seen by the run (domain/engine/briefs.md, 2.1).
-    NoteDelete {
-        scope: notes::Scope,
-        name: u64,
-        recalled: u32,
-    },
-}
-
 /// One engine-tool family and any condition the authority check needs.
 #[derive(Debug)]
 pub enum ToolKind {
@@ -941,22 +830,6 @@ pub enum ToolKind {
     },
     Read,
 }
-/// A task holder's choice on one pending proposal.
-#[derive(Hash, Debug)]
-pub enum ProposalChoice {
-    Accept,
-    Reject { reason: Box<[u8]> },
-    Pass,
-}
-
-/// A task holder's choice on one waiting escalation.
-#[derive(Hash, Debug)]
-pub enum EscalationChoice {
-    Release,
-    Reject { reason: Box<[u8]> },
-    Pass,
-}
-
 /// One due child timer, classed before root admission (programming-model.md, 7.1).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Timer {
@@ -981,6 +854,17 @@ pub enum Timer {
 }
 
 impl Event {
+    /// Make one run operation in the project of its task.
+    #[must_use]
+    pub fn run_act(call: CallKey, reply: ReplyTo, project: u32, op: ops::Op, carrying: Option<Carrying>) -> Self {
+        let act = ops::Act::one(
+            ops::Actor::Run { call, reply },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            op,
+        );
+        Self::Act { act: Box::new(act), carrying, models: Box::new([]) }
+    }
+
     /// Whether this event brings new work, which waits at a root's
     /// watermark (programming-model.md, 7.1). Other events finish or
     /// advance admitted work and are taken at any backlog.
@@ -996,7 +880,6 @@ impl Event {
             Self::ChangeModel { .. }
             | Self::ChangeSettings { .. }
             | Self::ProposeSettings { .. }
-            | Self::Act { .. }
             | Self::Read { .. }
             | Self::PublicRead { .. }
             | Self::Application { .. }
@@ -1007,8 +890,16 @@ impl Event {
             | Self::Watch { .. }
             | Self::WatchRun { .. }
             | Self::StartRecurring { .. }
-            | Self::Period { .. }
-            | Self::NamedAction { .. } => true,
+            | Self::Period { .. } => true,
+            Self::Act { act, .. } => {
+                // Delegation can continue a batch whose input words were loaded by a connector.
+                if let ops::Actor::Run { .. } = act.by
+                    && let [ops::Op::Create { batch: ops::Batch::Tasks(_) }] = act.ops.as_slice()
+                {
+                    return false;
+                }
+                true
+            }
             Self::MoveRecipes { .. }
             | Self::ProjectCharters(_)
             | Self::SettingsCommit { .. }
@@ -1030,7 +921,6 @@ impl Event {
             | Self::ConnectorRepair { .. }
             | Self::PersonTask { .. }
             | Self::NamedAnswer { .. }
-            | Self::Delegate { .. }
             | Self::ProcedureStep { .. } => false,
         }
     }

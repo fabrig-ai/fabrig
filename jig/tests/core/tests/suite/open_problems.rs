@@ -3,6 +3,7 @@ use jig_core_world::{
     fixtures::{ask, ask_as, delegate, finish_chat, goal, live_row, member, second_party},
     world::{Setup, World},
 };
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -90,15 +91,12 @@ fn a_coordinator_watching_its_asker_is_woken() {
     park(&mut world, first, None);
     assert_eq!(live_row(&world, coordinator).phase, tasks::Phase::Active(tasks::Active::Idle));
     let child_run = running(&world, child);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(981)),
-        key: core::CallKey { task: child, attempt: child_run.1, completion: 1, position: 0 },
-        action: core::NamedAction::Message {
-            target: coordinator,
-            kind: tasks::MessageKind::Question,
-            words: QUESTION.into(),
-        },
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: child, attempt: child_run.1, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(981)),
+        ops::Op::Message { task: coordinator, kind: tasks::MessageKind::Question, words: QUESTION.into() },
+        None,
+    ));
     assert!(!live_row(&world, child).questions.is_empty(), "child question admitted: {:?}", world.answers);
     let question = live_row(&world, child).questions.first().expect("child asked its requester").number;
     park(&mut world, child_run, None);

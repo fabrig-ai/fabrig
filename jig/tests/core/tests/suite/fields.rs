@@ -3,6 +3,7 @@ use jig_core_world::stories::offers::no_holder_fixture;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_authority as authority;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -176,15 +177,16 @@ fn propose_member_batch(world: &mut World) -> u64 {
         dependencies: Box::new([]),
         wake: Some(tasks::WakePolicy::DEFAULT),
     };
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(ACTION)),
-        key: world.call_key(COMPLETION),
-        action: core::NamedAction::ProposeBatch {
-            batch: Box::new([delegate]),
+    world.send(world.run_act(
+        world.call_key(COMPLETION),
+        ReplyTo::new(Token::new(ACTION)),
+        ops::Op::Propose {
+            proposed: ops::Proposed::Batch(ops::Batch::Tasks(Box::new([delegate]))),
             reason: b"make this yours".as_slice().into(),
             as_holder: true,
         },
-    }));
+        None,
+    ));
     let core::CallPart::Proposed { proposal, .. } = &world.answers.last().expect("proposal answer").2 else {
         panic!("batch proposed: {:?}", world.answers)
     };

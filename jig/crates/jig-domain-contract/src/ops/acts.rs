@@ -1,6 +1,6 @@
 //! The actor, scope and operations of one decision (jig/docs/design/domain/operations.md, 1–3).
 
-use super::{Amendment, MessageKind, ProposalAction, SubscriptionKind, notes, party};
+use super::{Amendment, CallKey, MessageKind, ProposalAction, SubscriptionKind, notes, party};
 use crate::{Connector, lifecycle::Adoption, procedures::Delegate, requests::ApplicationScope};
 use alloc::boxed::Box;
 use jig_domain_link::PauseMode;
@@ -27,6 +27,8 @@ impl Act {
 pub enum Actor {
     /// A connector is answered under its key; an application provides its reply address.
     Deployment { connector: Connector, key: [u8; 16], reply: Option<ReplyTo> },
+    /// A tool call's key and the reply address given to the call.
+    Run { call: CallKey, reply: ReplyTo },
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

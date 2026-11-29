@@ -202,15 +202,15 @@ fn settings_edge_propose(world: &mut World, signed: u64, proposer: people::Propo
         )),
         people::Proposer::Task(task) => {
             let attempt = world.assigned.as_ref().expect("proposing run").attempt;
-            world.send(root::Event::Core(core::Event::NamedAction {
-                to: ReplyTo::new(Token::new(SEED)),
-                key: core::CallKey { task, attempt, completion: position, position: 0 },
-                action: core::NamedAction::ProposeSettings {
-                    against,
-                    items,
-                    reason: b"Review these instructions".as_slice().into(),
-                },
-            }));
+            let (op, carrying) =
+                (core::settings::Proposed { against, items, reason: b"Review these instructions".as_slice().into() })
+                    .into_act_parts();
+            world.send(world.run_act(
+                core::CallKey { task, attempt, completion: position, position: 0 },
+                ReplyTo::new(Token::new(SEED)),
+                op,
+                Some(carrying),
+            ));
             let core::CallPart::Proposed { proposal, .. } = &world.answers.last().expect("proposal answer").2 else {
                 panic!("task settings proposal: {:?}", world.answers.last())
             };

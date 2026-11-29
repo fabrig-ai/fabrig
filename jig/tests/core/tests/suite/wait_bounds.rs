@@ -3,6 +3,7 @@ use jig_core_world::{
     fixtures::{ask, delegate, live_row, member, run_with_deadline},
     world::{Setup, World},
 };
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_fleet as fleet;
 use jig_domain_people as people;
@@ -84,11 +85,12 @@ fn held(world: &World, task: u64, cause: Hold) -> &str {
 fn release(world: &mut World, task: u64, completion: u32) {
     let (requester, attempt) = world.assignments[0];
     let revision = live_row(world, task).revisions.hold;
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9900 + u64::from(completion))),
-        key: core::CallKey { task: requester, attempt, completion, position: 0 },
-        action: core::NamedAction::Release { target: task, revision, again: None },
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: requester, attempt, completion, position: 0 },
+        ReplyTo::new(Token::new(9900 + u64::from(completion))),
+        ops::Op::Release { task, revision, again: None },
+        None,
+    ));
 }
 
 fn read_timer(world: &mut World) {
@@ -129,13 +131,9 @@ fn a_periodic_timer_loop_is_held_once() {
     assert_eq!(live_row(&world, task).revisions.hold, revision);
 }
 
-fn named(world: &mut World, completion: u32, action: core::NamedAction) -> core::CallPart {
+fn named(world: &mut World, completion: u32, action: ops::Op) -> core::CallPart {
     let key = world.call_key(completion);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9800 + u64::from(completion))),
-        key,
-        action,
-    }));
+    world.send(world.run_act(key, ReplyTo::new(Token::new(9800 + u64::from(completion))), action, None));
     let (_, answered, part) = world.answers.last().expect("named call answered");
     assert_eq!(*answered, key);
     part.clone()
@@ -143,7 +141,7 @@ fn named(world: &mut World, completion: u32, action: core::NamedAction) -> core:
 
 fn arm_one_shot(world: &mut World, at: Wall) -> u64 {
     let kind = tasks::SubscriptionKind::Timer { at, period: None };
-    let core::CallPart::Subscribed { subscription } = named(world, 1, core::NamedAction::Subscribe { kind }) else {
+    let core::CallPart::Subscribed { subscription } = named(world, 1, ops::Op::Subscribe { kind }) else {
         panic!("timer subscription admitted")
     };
     subscription
@@ -158,7 +156,7 @@ fn rearming_one_shot_timers_is_quiet() {
     for n in 1..=4 {
         let wake = plus(T, n * 5 * HOUR);
         fire_at(&mut world, wake);
-        let refused = named(&mut world, 2, core::NamedAction::Unsubscribe { subscription });
+        let refused = named(&mut world, 2, ops::Op::Unsubscribe { subscription });
         assert!(matches!(refused, core::CallPart::SubscriptionRefused(_)), "the elapsed one-shot is gone");
         let _next = arm_one_shot(&mut world, plus(wake, 5 * HOUR));
         read_timer(&mut world);
@@ -704,11 +702,12 @@ fn question_call(
     words: &[u8],
     completion: u32,
 ) {
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(19_900 + u64::from(completion))),
-        key: core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
-        action: core::NamedAction::Message { target, kind, words: words.into() },
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
+        ReplyTo::new(Token::new(19_900 + u64::from(completion))),
+        ops::Op::Message { task: target, kind, words: words.into() },
+        None,
+    ));
 }
 
 fn question_wait(tree: &QuestionTree) -> core::Wait {

@@ -401,7 +401,7 @@ fn exhausted_repairs_and_the_follows_own_spend_hold_escalate_to_the_role() {
     let answer = world.scripted_call(
         &run,
         174,
-        engine::Tool::DecideEscalation { task: a, revision, decision: engine::EscalationChoice::Release },
+        engine::Tool::DecideEscalation { task: a, revision, decision: engine::EscalationDecision::Release },
     );
     assert!(matches!(answer, engine::CallAnswer::EscalationDecided { .. }), "role release: {answer:?}");
     settle(&mut world);

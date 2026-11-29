@@ -3,6 +3,7 @@ use crate::settings_support::{self as support, ask, run_configuration, settings_
 use jig_core_world::fixtures;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core::engine::{self, In, Out};
 use jig_domain_core::{self as core, reads};
 use jig_domain_people as people;
@@ -116,10 +117,10 @@ fn write_notes(world: &mut World, project: u32, task: u64) {
     for (completion, scope) in [(1, notes::Scope::Project { project }), (2, notes::Scope::Goal { project, goal: task })]
     {
         let key = world.call_key(completion);
-        world.send(root::Event::Core(core::Event::NamedAction {
-            to: ReplyTo::new(Token::new(u64::from(completion))),
+        world.send(world.run_act(
             key,
-            action: core::NamedAction::Note {
+            ReplyTo::new(Token::new(u64::from(completion))),
+            ops::Op::Note {
                 entry: notes::New {
                     name: 0,
                     scope,
@@ -131,7 +132,8 @@ fn write_notes(world: &mut World, project: u32, task: u64) {
                 recalled: None,
                 records: Box::new([]),
             },
-        }));
+            None,
+        ));
     }
 }
 

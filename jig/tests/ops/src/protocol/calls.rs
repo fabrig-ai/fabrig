@@ -87,8 +87,9 @@ impl Stand {
             {
                 host::Decoded::Read { completion, position, standing: core::reads::Standing::Itself, read: *read }
             }
-            protocol::Decoded::Action(action) if writes => host::Decoded::Action { completion, position, action },
-            protocol::Decoded::Delegate(batch) if writes => host::Decoded::Delegate { completion, position, batch },
+            protocol::Decoded::Act(op) if writes => {
+                host::Decoded::Act { completion, position, op: Box::new(op), carrying: None }
+            }
             protocol::Decoded::Settings { .. } => {
                 problem(&call.tool, protocol::Problem { field: b"set", why: protocol::Why::Range })
             }
@@ -106,11 +107,11 @@ impl Stand {
                     problem(&call.tool, protocol::Problem { field: b"tool", why: protocol::Why::Type })
                 }
             },
-            protocol::Decoded::Read(_) | protocol::Decoded::Action(_) | protocol::Decoded::Delegate(_) => {
+            protocol::Decoded::Read(_) | protocol::Decoded::Act(_) => {
                 problem(&call.tool, protocol::Problem { field: b"tool", why: protocol::Why::Type })
             }
         };
-        if matches!(call.decoded, host::Decoded::Action { .. } | host::Decoded::Delegate { .. }) {
+        if matches!(call.decoded, host::Decoded::Act { .. }) {
             self.remember(channel, key, &call);
         }
         envelope(channel, call)

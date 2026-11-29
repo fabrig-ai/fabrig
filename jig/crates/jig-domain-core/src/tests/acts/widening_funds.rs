@@ -2,6 +2,7 @@
 use super::{ask_now, sign_in};
 use crate::tests::*;
 use jig_domain_contract as contract;
+use jig_domain_contract::ops;
 
 const OTHER: u64 = 2;
 const TARGET: u64 = 10;
@@ -265,11 +266,17 @@ fn a_run_widening_takes_back_a_delegate_then_resizes_its_own_reservation() {
         drop(watch_outputs(
             &mut core,
             &limits,
-            Event::NamedAction {
-                to: ReplyTo::new(Token::new(90 + u64::from(completion))),
-                key: CallKey { task: PARENT, attempt: 7, completion, position: 0 },
-                action: NamedAction::Amend { target: TARGET, revision, keep_parameters: false, amendment: change },
-            },
+            Event::run_act(
+                CallKey { task: PARENT, attempt: 7, completion, position: 0 },
+                ReplyTo::new(Token::new(90 + u64::from(completion))),
+                1,
+                ops::Op::Amend {
+                    task: TARGET,
+                    revision,
+                    change: ops::Amending::Tasks { amendment: Box::new(change), keep_parameters: false },
+                },
+                None,
+            ),
         ));
         let task = core.tasks.task(TARGET).expect("target");
         assert_eq!((task.funder, task.numbers.budget, task.numbers.spent), (tasks::Funder::Task(PARENT), budget, 0));

@@ -5,6 +5,7 @@ mod grants;
 use crate::Store;
 use jig_domain_accounts as accounts;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_core::engine;
 use jig_domain_core::engine::store as engine_store;
@@ -428,6 +429,18 @@ impl World {
     pub fn send_all(&mut self, events: Vec<root::Event>) {
         self.events.extend(events);
         self.drain();
+    }
+
+    /// Build a translated run call using the live task's project.
+    #[must_use]
+    pub fn run_act(
+        &self,
+        key: core::CallKey,
+        to: ReplyTo,
+        op: jig_domain_contract::ops::Op,
+        carrying: Option<core::Carrying>,
+    ) -> root::Event {
+        root::Event::Core(self.domain.core().run_act(key, to, op, carrying).expect("fixture run task"))
     }
 
     pub fn send(&mut self, event: root::Event) {
@@ -938,35 +951,38 @@ impl World {
         authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
         authority.budget.spend = 20;
         authority.tools = tasks::Tools(0);
-        self.send(root::Event::Core(core::Event::Delegate {
-            to: ReplyTo::new(Token::new(201)),
-            key: self.call_key(1),
-            batch: Box::new([core::Delegate {
-                recipe: None,
-                recipes: None,
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                deadline: jig_domain_tasks::Deadline::Named,
-                label: 0,
-                flags: jig_domain_tasks::Flags::PLAIN,
-                tracked: None,
-                budget: jig_domain_people::Budget::Named,
-                executor: tasks::Executor::Procedure { connector: 1, code: 1 },
-                spec: tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"make a checked effect".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                },
-                contract: tasks::Contract::Report { words: 128 },
-                authority,
-                llm: None,
-                symbolic_grants: Box::new([]),
-                dependencies: Box::new([]),
-                wake: Some(tasks::WakePolicy::DEFAULT),
-            }]),
-        }));
+        self.send(self.run_act(
+            self.call_key(1),
+            ReplyTo::new(Token::new(201)),
+            ops::Op::Create {
+                batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                    recipe: None,
+                    recipes: None,
+                    charter: None,
+                    charter_scope: tasks::CharterScope::Project,
+                    deadline: jig_domain_tasks::Deadline::Named,
+                    label: 0,
+                    flags: jig_domain_tasks::Flags::PLAIN,
+                    tracked: None,
+                    budget: jig_domain_people::Budget::Named,
+                    executor: tasks::Executor::Procedure { connector: 1, code: 1 },
+                    spec: tasks::Spec {
+                        job: None,
+                        asks: false,
+                        words: b"make a checked effect".as_slice().into(),
+                        parameters: Box::new([]),
+                        inputs: Box::new([]),
+                    },
+                    contract: tasks::Contract::Report { words: 128 },
+                    authority,
+                    llm: None,
+                    symbolic_grants: Box::new([]),
+                    dependencies: Box::new([]),
+                    wake: Some(tasks::WakePolicy::DEFAULT),
+                }])),
+            },
+            None,
+        ));
         assert!(self.procedure.is_some(), "delegated procedure admitted: {:?}", self.trace);
     }
 

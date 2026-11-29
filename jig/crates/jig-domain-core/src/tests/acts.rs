@@ -17,6 +17,7 @@ use crate::{
     routing::party::dispatch::Control,
     tests::*,
 };
+use jig_domain_contract::ops;
 
 fn creator() -> crate::acts::bounds::Creator {
     crate::acts::bounds::Creator { project: 1, person: 1, role: people::Role::Owner }
@@ -1379,11 +1380,13 @@ fn a_run_measures_only_a_delegate_at_the_seen_hold_revision() {
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::NamedAction {
-                to: ReplyTo::new(Token::new(91)),
+            Event::run_act(
                 key,
-                action: NamedAction::Measure { target, revision: seen },
-            },
+                ReplyTo::new(Token::new(91)),
+                1,
+                ops::Op::Measure { task: target, revision: seen },
+                None,
+            ),
         );
         let mut part = None;
         for row in &out {

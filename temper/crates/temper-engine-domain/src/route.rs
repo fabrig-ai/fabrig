@@ -39,9 +39,7 @@ mod tools;
 pub(crate) mod trials;
 pub(crate) mod ways;
 pub(crate) mod work;
-use crate::boundary::{
-    Call, EscalationChoice, Event, ForgeWorkspace, MessageForm, ProposalChoice, ProposedAction, Request, Tool, Work,
-};
+use crate::boundary::{Call, Event, ForgeWorkspace, MessageForm, ProposedAction, Request, Tool, Work};
 use crate::domain::{
     Domain, close, emit, forge_release_ending, internal, journal_outputs, now, route, save, step_released,
 };
@@ -795,7 +793,25 @@ pub(crate) fn delegate_call(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo,
         host_route::rendered(domain, to, core::SettledAnswer::Host { error: true, body });
         return;
     }
-    domain.work.push(Work::Core(core::Event::Delegate { to, key, batch }));
+    run_act(
+        domain,
+        to,
+        key,
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(batch) },
+        None,
+    );
+}
+
+fn run_act(
+    domain: &mut Domain,
+    to: ReplyTo,
+    key: CallKey,
+    op: jig_domain_contract::ops::Op,
+    carrying: Option<core::Carrying>,
+) {
+    if let Some(event) = domain.engine.core().run_act(key, to, op, carrying) {
+        domain.work.push(Work::Core(event));
+    }
 }
 
 pub(crate) fn discard_after_stop(domain: &mut Domain, event: Event) {

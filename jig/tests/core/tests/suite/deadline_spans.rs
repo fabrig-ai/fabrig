@@ -6,8 +6,10 @@ use jig_core_world::fixtures::refusal;
 use jig_core_world::stories::offers::member_configuration;
 use jig_core_world::stories::offers::world_with;
 use jig_core_world::stories::offers::world_with_policy;
+use jig_domain_contract::ops;
 use jig_domain_people as p;
 use jig_domain_tasks as tasks;
+use jig_test_domain as root;
 use skein_lib::Wall;
 
 #[test]
@@ -181,7 +183,6 @@ fn a_delegate_span_starts_when_the_delegate_is_made() {
 fn a_delegate_span_past_its_creator_is_refused() {
     use jig_core_world::fixtures::{delegate, member, run_with_deadline};
     use jig_domain_core as core;
-    use jig_test_domain as root;
     use skein_lib::{ReplyTo, Token};
     for seconds in [16, 15] {
         let mut world = run_with_deadline(310, Some(CREATOR_WALL));
@@ -193,11 +194,12 @@ fn a_delegate_span_past_its_creator_is_refused() {
             let child = delegate(&mut world, run, 1, child);
             assert_eq!(live_row(&world, child).authority.budget.deadline, Some(CREATOR_WALL));
         } else {
-            world.send(root::Event::Core(core::Event::Delegate {
-                to: ReplyTo::new(Token::new(9001)),
-                key: core::CallKey { task: run.0, attempt: run.1, completion: 1, position: 0 },
-                batch: Box::new([child]),
-            }));
+            world.send(world.run_act(
+                core::CallKey { task: run.0, attempt: run.1, completion: 1, position: 0 },
+                ReplyTo::new(Token::new(9001)),
+                ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) },
+                None,
+            ));
             let core::CallPart::DelegationDenied { findings, .. } = &world.answers.last().expect("refusal").2 else {
                 panic!("delegate denied: {:?}", world.answers)
             };
@@ -231,21 +233,21 @@ fn a_delegate_naming_no_deadline_ends_with_its_creators() {
 fn a_proposed_delegate_keeps_its_span() {
     use jig_core_world::fixtures::{member, run_with_deadline};
     use jig_domain_core as core;
-    use jig_test_domain as root;
     use skein_lib::{ReplyTo, Token};
     let mut world = run_with_deadline(312, Some(CREATOR_WALL));
     let mut child = member(&world, tasks::Executor::Agent { charter: 1 }, b"proposed span");
     child.deadline = tasks::Deadline::Span(f::SPAN);
     f::clock(&mut world, 10);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9001)),
-        key: world.call_key(1),
-        action: core::NamedAction::ProposeBatch {
-            batch: Box::new([child]),
+    world.send(world.run_act(
+        world.call_key(1),
+        ReplyTo::new(Token::new(9001)),
+        ops::Op::Propose {
+            proposed: ops::Proposed::Batch(ops::Batch::Tasks(Box::new([child]))),
             reason: b"span proposal".as_slice().into(),
             as_holder: true,
         },
-    }));
+        None,
+    ));
     assert!(matches!(world.answers.last().expect("proposal answer").2, core::CallPart::Proposed { .. }));
     let proposal = live_row(&world, 1).proposal.as_ref().expect("retained proposal");
     let tasks::ProposalAction::Batch(batch) = &proposal.action else { panic!("proposed batch") };
@@ -256,7 +258,6 @@ fn a_proposed_delegate_keeps_its_span() {
 fn a_parked_delegate_past_its_wall_is_held_and_its_creator_told() {
     use jig_core_world::fixtures::{delegate, member, run_with_deadline};
     use jig_domain_core as core;
-    use jig_test_domain as root;
     use skein_lib::Time;
     let mut world = run_with_deadline(313, Some(CREATOR_WALL));
     let creator = world.assignments[0];

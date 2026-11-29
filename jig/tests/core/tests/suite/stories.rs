@@ -6,6 +6,7 @@ use jig_core_world::world::Setup;
 use jig_core_world::world::{World, fixture};
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_notes as notes;
 use jig_domain_people as people;
@@ -25,12 +26,13 @@ mod widening_funds;
 
 const SECOND_CONNECTOR: u16 = 2;
 
-fn action(world: &mut World, completion: u32, action: core::NamedAction) {
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(7000 + u64::from(completion))),
-        key: world.call_key(completion),
+fn action(world: &mut World, completion: u32, action: ops::Op) {
+    world.send(world.run_act(
+        world.call_key(completion),
+        ReplyTo::new(Token::new(7000 + u64::from(completion))),
         action,
-    }));
+        None,
+    ));
 }
 
 pub(crate) fn running(world: &World, task: u64) -> (u64, u64) {
@@ -65,25 +67,28 @@ fn a_plan_of_reports_and_a_procedure_is_revised_midway_and_done() {
     report.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     let report = delegate(&mut world, parent, 1, report);
     let report_run = running(&world, report);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9101)),
-        key: core::CallKey { task: parent.0, attempt: parent.1, completion: 2, position: 0 },
-        action: core::NamedAction::Amend {
-            keep_parameters: false,
-            target: report,
+    world.send(world.run_act(
+        core::CallKey { task: parent.0, attempt: parent.1, completion: 2, position: 0 },
+        ReplyTo::new(Token::new(9101)),
+        ops::Op::Amend {
+            task: report,
             revision: 0,
-            amendment: tasks::Amendment {
-                spec: Some(tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"revised report".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
+            change: ops::Amending::Tasks {
+                amendment: Box::new(tasks::Amendment {
+                    spec: Some(tasks::Spec {
+                        job: None,
+                        asks: false,
+                        words: b"revised report".as_slice().into(),
+                        parameters: Box::new([]),
+                        inputs: Box::new([]),
+                    }),
+                    ..jig_test_profile::fixtures::unchanged(b"new evidence")
                 }),
-                ..jig_test_profile::fixtures::unchanged(b"new evidence")
+                keep_parameters: false,
             },
         },
-    }));
+        None,
+    ));
     assert!(world.inbound.iter().any(
         |word| matches!(word.kind, tasks::MessageKind::Amendment { .. }) && word.words.as_ref() == b"new evidence"
     ));
@@ -385,7 +390,7 @@ fn a_note_written_corrected_by_a_person_and_recalled_keeps_the_corrected_body() 
     action(
         &mut world,
         1,
-        core::NamedAction::Note {
+        ops::Op::Note {
             entry: notes::New {
                 name: 0,
                 scope: notes::Scope::Project { project: 1 },
@@ -450,7 +455,7 @@ fn another_partys_scope_is_refused_to_runs_and_unknown_to_parties() {
     action(
         &mut world,
         1,
-        core::NamedAction::Note {
+        ops::Op::Note {
             entry: notes::New {
                 name: 0,
                 scope: scope.clone(),
@@ -502,7 +507,7 @@ fn a_chat_writes_its_own_scope_and_a_party_reads_it() {
         action(
             &mut world,
             completion,
-            core::NamedAction::Note {
+            ops::Op::Note {
                 entry: notes::New {
                     name: 0,
                     scope,
@@ -661,11 +666,12 @@ fn passed_up_delegate(seed: u64) -> (World, (u64, u64), u64, u64) {
         },
         row => panic!("held child missing: {row:?}"),
     };
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9300)),
-        key: core::CallKey { task: parent.0, attempt: parent.1, completion: 2, position: 0 },
-        action: core::NamedAction::DecideEscalation { task: child, revision, choice: core::EscalationChoice::Pass },
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: parent.0, attempt: parent.1, completion: 2, position: 0 },
+        ReplyTo::new(Token::new(9300)),
+        ops::Op::DecideEscalation { task: child, revision, decision: ops::party::EscalationDecision::Pass },
+        None,
+    ));
     let revision = match world.store.rows.get(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(child)))) {
         Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))) => match row.escalation {
             tasks::Escalation::Waiting { revision, holder: tasks::EscalationHolder::Person(_), .. } => revision,
@@ -948,11 +954,12 @@ fn an_exclusive_resource_that_refuses_waiting_refuses_the_second_batch() {
     let first = delegate(&mut world, parent, 1, child);
     let before = world.assignments.len();
     let child = resource_member(&world, 1, b"second holder");
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9152)),
-        key: core::CallKey { task: parent.0, attempt: parent.1, completion: 2, position: 0 },
-        batch: Box::new([child]),
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: parent.0, attempt: parent.1, completion: 2, position: 0 },
+        ReplyTo::new(Token::new(9152)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) },
+        None,
+    ));
     assert_eq!(world.assignments.len(), before);
     assert!(matches!(
         world.answers.last().expect("second batch answer").2,
@@ -1105,11 +1112,12 @@ fn a_resource_becoming_unavailable_holds_its_waiter_and_refuses_a_new_hold() {
     }
     assert_eq!(world.assignments.len(), 2, "an unavailable waiter is not assigned");
     let spec = resource_member(&world, 1, b"new hold on unavailable resource");
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9155)),
-        key: core::CallKey { task: parent.0, attempt: parent.1, completion: 3, position: 0 },
-        batch: Box::new([spec]),
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: parent.0, attempt: parent.1, completion: 3, position: 0 },
+        ReplyTo::new(Token::new(9155)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([spec])) },
+        None,
+    ));
     assert!(matches!(world.answers.last().expect("unavailable batch answer").2,
         core::CallPart::DelegationRefused(ref problem) if problem.why == tasks::Refusal::ResourceUnavailable));
 }

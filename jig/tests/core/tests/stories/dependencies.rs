@@ -1,6 +1,7 @@
 use super::*;
 use jig_core_world::fixtures::sign_in as signin;
 use jig_core_world::world::Setup;
+use jig_domain_contract::ops;
 use jig_test_profile::fixtures::unchanged;
 
 #[test]
@@ -62,15 +63,25 @@ fn a_kept_delegate_is_woken_by_its_last_dependencys_met() {
 fn amend_delegate(world: &mut World, parent: (u64, u64), target: u64, dependency: u64) {
     let mut amendment = unchanged(b"wait for prerequisite");
     amendment.dependencies = Some(Box::new([dependency]));
-    named_for(world, parent, 3, core::NamedAction::Amend { keep_parameters: false, target, revision: 0, amendment });
+    named_for(
+        world,
+        parent,
+        3,
+        ops::Op::Amend {
+            task: target,
+            revision: 0,
+            change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters: false },
+        },
+    );
 }
 
-fn named_for(world: &mut World, run: (u64, u64), completion: u32, action: core::NamedAction) {
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9100 + u64::from(completion))),
-        key: core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
+fn named_for(world: &mut World, run: (u64, u64), completion: u32, action: ops::Op) {
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
+        ReplyTo::new(Token::new(9100 + u64::from(completion))),
         action,
-    }));
+        None,
+    ));
 }
 
 #[test]
@@ -303,11 +314,17 @@ fn wait_for_dependency(
     let mut amendment = unchanged(b"wait for prerequisite");
     amendment.dependencies = Some(Box::new([dependency]));
     let before = world.store.rows.clone();
-    let mut event = root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9199)),
-        key: core::CallKey { task: parent.0, attempt: parent.1, completion: 99, position: 0 },
-        action: core::NamedAction::Amend { keep_parameters: false, target, revision: 0, amendment },
-    });
+    let mut event = root::Event::Core(core::Event::run_act(
+        core::CallKey { task: parent.0, attempt: parent.1, completion: 99, position: 0 },
+        ReplyTo::new(Token::new(9199)),
+        1,
+        ops::Op::Amend {
+            task: target,
+            revision: 0,
+            change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters: false },
+        },
+        None,
+    ));
     world
         .observer
         .inbound(&world.store, now.as_nanos(), &mut event)
@@ -363,7 +380,11 @@ fn a_waiting_amendment_rechecks_its_revision_after_loading() {
         &mut world,
         parent,
         100,
-        core::NamedAction::Amend { keep_parameters: false, target, revision: 0, amendment: edit },
+        ops::Op::Amend {
+            task: target,
+            revision: 0,
+            change: ops::Amending::Tasks { amendment: Box::new(edit), keep_parameters: false },
+        },
     );
     let before = live_row(&world, target).clone();
     world.store.ask(jig_test_store::StoreOut::Engine(load));
@@ -381,14 +402,7 @@ fn a_cancelled_added_dependency_is_refused_by_name() {
         &mut world,
         parent,
         4,
-        core::NamedAction::Control {
-            cancel: tasks::Cancel {
-                task: dependency,
-                reason: b"no longer needed".as_slice().into(),
-                grace: None,
-                message: None,
-            },
-        },
+        ops::Op::Cancel { task: dependency, reason: b"no longer needed".as_slice().into(), grace: None },
     );
     let run = running(&world, dependency);
     finish(&mut world, run, b"cancelled run settled");
@@ -418,7 +432,7 @@ fn a_done_former_delegate_named_by_a_sibling_is_met() {
     let (mut world, parent, target, dependency) = ended_dependency_world(882);
     let sibling = member(&world, tasks::Executor::Agent { charter: 1 }, b"live sibling");
     let sibling = delegate(&mut world, parent, 4, sibling);
-    named_for(&mut world, parent, 5, core::NamedAction::Introduce { left: sibling, right: dependency });
+    named_for(&mut world, parent, 5, ops::Op::Introduce { left: sibling, right: dependency });
     let run = running(&world, dependency);
     finish(&mut world, run, b"prerequisite done");
     amend_delegate(&mut world, parent, target, dependency);

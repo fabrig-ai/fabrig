@@ -38,6 +38,7 @@ use crate::{
 };
 use fixtures::CurrentFixtures;
 use jig_domain_contract as contract;
+use jig_domain_contract::ops;
 use jig_domain_link::{Form, Hello, Hosting, Phase, Problem, Scheme};
 use skein_lib::{Duration, Env, ReplyTo, Time, Token, Wall};
 
@@ -133,11 +134,7 @@ fn call_room_counts_pending_calls_and_allows_retained_replay_at_capacity() {
         assert!(!core.reserve_connector_call(key), "no second place for {key:?}");
     }
 
-    let action = |key| Event::NamedAction {
-        to: ReplyTo::new(ROOM_REPLY),
-        key,
-        action: NamedAction::Introduce { left: 2, right: 3 },
-    };
+    let action = |key| Event::run_act(key, ReplyTo::new(ROOM_REPLY), 1, ops::Op::Introduce { left: 2, right: 3 }, None);
     for key in [ROOM_NEXT, ROOM_FRESH] {
         let out = watch_outputs(&mut core, &limits, action(key));
         let [Request::Now(now)] = out.as_ref() else { panic!("busy with no writes for {key:?}: {out:?}") };

@@ -64,7 +64,7 @@ impl Peers {
     /// Scripts progress only from independently received outputs and store rows.
     pub fn tick(&mut self, store: &Store, now: Time) -> Vec<root::Event> {
         let reports: Vec<_> = self.workers.iter_mut().flat_map(|worker| worker.tick(now)).collect();
-        let mut events: Vec<_> = reports.into_iter().map(|up| self.worker_event(up)).collect();
+        let mut events: Vec<_> = reports.into_iter().map(|up| self.worker_event(store, up)).collect();
         for index in 0..self.parties.len() {
             let party = &self.parties[index];
             let mark = (store.applied, party.person, party.role);

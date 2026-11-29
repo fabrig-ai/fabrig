@@ -1,6 +1,7 @@
 //! Compare the effective executor and prepared words with an independent binding model.
 use super::*;
 use jig_domain_contract as contract;
+use jig_domain_contract::ops;
 use jig_domain_people as people;
 
 const REQUESTED: tasks::Executor = tasks::Executor::Agent { charter: 1 };
@@ -142,15 +143,16 @@ fn create(world: &mut World, making: Making) -> u64 {
             }));
         }
         Making::Proposal => {
-            world.send(root::Event::Core(core::Event::NamedAction {
-                to: ReplyTo::new(Token::new(751)),
-                key: world.call_key(1),
-                action: core::NamedAction::ProposeBatch {
-                    batch: Box::new([delegate]),
+            world.send(world.run_act(
+                world.call_key(1),
+                ReplyTo::new(Token::new(751)),
+                ops::Op::Propose {
+                    proposed: ops::Proposed::Batch(ops::Batch::Tasks(Box::new([delegate]))),
                     reason: b"make this yours".as_slice().into(),
                     as_holder: true,
                 },
-            }));
+                None,
+            ));
             let core::CallPart::Proposed { proposal, .. } = world.answers.last().expect("proposal answer").2 else {
                 panic!("proposal not offered: {:?}", world.answers.last());
             };

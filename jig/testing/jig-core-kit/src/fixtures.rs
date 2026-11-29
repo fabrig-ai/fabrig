@@ -1,6 +1,7 @@
 //! Fixtures that drive the core world (`jig/docs/design/domain/testing.md`, 2).
 use crate::world::Setup;
 use jig_domain_authority as authority;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_link::{JobBound, JobKind};
 use jig_domain_people as people;
@@ -243,11 +244,12 @@ pub fn finish_chat(world: &mut crate::world::World, cumulative: u64, words: &[u8
 }
 
 pub fn delegate(world: &mut crate::world::World, run: (u64, u64), completion: u32, member: core::Delegate) -> u64 {
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9000 + u64::from(completion))),
-        key: core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
-        batch: Box::new([member]),
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
+        ReplyTo::new(Token::new(9000 + u64::from(completion))),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+        None,
+    ));
     let core::CallPart::Delegated(numbers) = &world.answers.last().expect("delegate answer").2 else {
         panic!("delegation was not admitted: {:?}", world.answers.last());
     };

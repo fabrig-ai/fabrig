@@ -121,9 +121,8 @@ pub use crate::{
         tasks_authority,
     },
     vocabulary::{
-        Ask, Assignment, Carried, Carrying, Claimed, ClaimedRun, CoreBriefBudgets, EscalationChoice, Event, Held,
-        HoldingsRefusal, Limits, NamedAction, Now, ProposalChoice, PublicIndexLimits, Request, RetentionLimits,
-        StepRefusal, Timer, ToolKind, WatchRefusal, Write,
+        Ask, Assignment, Carried, Carrying, Claimed, ClaimedRun, CoreBriefBudgets, Event, Held, HoldingsRefusal,
+        Limits, Now, PublicIndexLimits, Request, RetentionLimits, StepRefusal, Timer, ToolKind, WatchRefusal, Write,
     },
 };
 

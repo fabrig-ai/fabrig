@@ -6,6 +6,7 @@ use jig_core_world::{
 };
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core::{
     self as core, documents,
     engine::{self, In, Out},
@@ -108,16 +109,22 @@ fn without_job_delegation(world: &mut World, procedure: u64) {
     let mut authority = live_row(world, procedure).authority.clone();
     authority.delegation.kinds = Box::new([]);
     let run = world.assignments[0];
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9002)),
-        key: core::CallKey { task: run.0, attempt: run.1, completion: 2, position: 0 },
-        action: core::NamedAction::Amend {
-            keep_parameters: false,
-            target: procedure,
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion: 2, position: 0 },
+        ReplyTo::new(Token::new(9002)),
+        ops::Op::Amend {
+            task: procedure,
             revision: 0,
-            amendment: tasks::Amendment { authority: Some(authority), ..jig_test_profile::fixtures::unchanged(b"") },
+            change: ops::Amending::Tasks {
+                amendment: Box::new(tasks::Amendment {
+                    authority: Some(authority),
+                    ..jig_test_profile::fixtures::unchanged(b"")
+                }),
+                keep_parameters: false,
+            },
         },
-    }));
+        None,
+    ));
     assert!(live_row(world, procedure).authority.delegation.kinds.is_empty());
 }
 
@@ -153,11 +160,12 @@ fn an_agents_delegate_naming_a_job_is_refused() {
     let before = live_row(&world, world.assignments[0].0).delegates.clone();
     let run = world.assignments[0];
     let child = job(&world, 7, 64, 60);
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9002)),
-        key: core::CallKey { task: run.0, attempt: run.1, completion: 2, position: 0 },
-        batch: Box::new([child]),
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion: 2, position: 0 },
+        ReplyTo::new(Token::new(9002)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) },
+        None,
+    ));
     assert_eq!(
         world.answers.last().expect("delegation refusal").2,
         core::CallPart::DelegationRefused(tasks::Problem {

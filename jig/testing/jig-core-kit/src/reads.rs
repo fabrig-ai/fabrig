@@ -66,7 +66,8 @@ impl Parties {
 
     pub fn inbound(&mut self, event: &root::Event) {
         match event {
-            root::Event::Core(core::Event::Read { .. }) | root::Event::ReadApplication { .. } => {
+            root::Event::Core(core::Event::Read { reader: reads::Reader::Party { .. }, .. })
+            | root::Event::ReadApplication { .. } => {
                 let reply = self.queued.pop_front().expect("the independent caller issued this read");
                 assert!(self.awaiting.insert(reply, Fence(self.made)).is_none());
                 self.admissions.push_back(reply);

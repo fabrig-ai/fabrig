@@ -477,8 +477,6 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::Fleet(_)
         | core::Event::NamedAnswer { .. }
         | core::Event::SubscribeTopic { .. }
-        | core::Event::NamedAction { .. }
-        | core::Event::Delegate { .. }
         | core::Event::ProcedureStep { .. }
         | core::Event::Account(_)
         | core::Event::View(_)

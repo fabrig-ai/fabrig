@@ -6,6 +6,7 @@ use jig_conformance::{
     Application, Clock, Harness, Input,
     referee::{Promise, Violation},
 };
+use jig_domain_contract::ops;
 use jig_domain_host as host;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -318,11 +319,13 @@ fn delegate(world: &mut World, count: usize) -> Result<(), Violation> {
             wake: Some(tasks::WakePolicy::DEFAULT),
         })
         .collect();
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(8120)),
-        key: core::CallKey { task, attempt, completion: 1, position: 0 },
-        batch,
-    }));
+    world.send(root::Event::Core(core::Event::run_act(
+        core::CallKey { task, attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(8120)),
+        1,
+        ops::Op::Create { batch: ops::Batch::Tasks(batch) },
+        None,
+    )));
     world.drain()?;
     let children = match state(world).parts.last() {
         Some(core::CallPart::Delegated(members)) => members.iter().map(|member| member.task).collect(),
@@ -521,25 +524,29 @@ impl ScenarioApplication for Ops {
             }
             Action::RunAmend => {
                 let (task, attempt) = parent(world);
-                world.send(root::Event::Core(core::Event::NamedAction {
-                    to: ReplyTo::new(Token::new(8002)),
-                    key: core::CallKey { task, attempt, completion: 2, position: 0 },
-                    action: core::NamedAction::Amend {
-                        keep_parameters: false,
-                        target: state(world).children[0],
+                world.send(root::Event::Core(core::Event::run_act(
+                    core::CallKey { task, attempt, completion: 2, position: 0 },
+                    ReplyTo::new(Token::new(8002)),
+                    1,
+                    ops::Op::Amend {
+                        task: state(world).children[0],
                         revision: 0,
-                        amendment: tasks::Amendment {
-                            spec: Some(tasks::Spec {
-                                job: None,
-                                asks: false,
-                                words: b"run choice".as_slice().into(),
-                                parameters: Box::new([]),
-                                inputs: Box::new([]),
+                        change: ops::Amending::Tasks {
+                            amendment: Box::new(tasks::Amendment {
+                                spec: Some(tasks::Spec {
+                                    job: None,
+                                    asks: false,
+                                    words: b"run choice".as_slice().into(),
+                                    parameters: Box::new([]),
+                                    inputs: Box::new([]),
+                                }),
+                                ..jig_test_profile::fixtures::unchanged(b"run evidence")
                             }),
-                            ..jig_test_profile::fixtures::unchanged(b"run evidence")
+                            keep_parameters: false,
                         },
                     },
-                }));
+                    None,
+                )));
             }
             Action::Conversation { forgettable } => {
                 let mut member = jig_test_profile::fixtures::conversation_member(forgettable);

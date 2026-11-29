@@ -5,6 +5,7 @@ pub(crate) mod queries;
 use crate::{Config, Testing, actions::World};
 use jig_conformance::referee::{Promise, Violation};
 use jig_conformance::scenarios::{Action, Scenario, ScenarioApplication};
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -333,39 +334,43 @@ impl Continuation {
                         authority.budget.spend = 10;
                         authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
                         let (task, attempt) = parent(world);
-                        world.send(root::Event::Core(core::Event::Delegate {
-                            to: ReplyTo::new(Token::new(8000 + u64::from(completion))),
-                            key: core::CallKey { task, attempt, completion, position: 0 },
-                            batch: Box::new([core::Delegate {
-                                recipe: None,
-                                recipes: None,
-                                charter: None,
-                                charter_scope: tasks::CharterScope::Project,
-                                deadline: jig_domain_tasks::Deadline::Named,
-                                label: 0,
-                                flags: jig_domain_tasks::Flags::PLAIN,
-                                tracked: None,
-                                budget: jig_domain_people::Budget::Named,
-                                executor: tasks::Executor::Agent { charter: 1 },
-                                spec: tasks::Spec {
-                                    job: None,
-                                    asks: false,
-                                    words: b"pool work".as_slice().into(),
-                                    parameters: Box::new([tasks::Parameter::Resource {
-                                        name: 1,
-                                        connector: 1,
-                                        resource: 2,
-                                    }]),
-                                    inputs: Box::new([]),
-                                },
-                                contract: tasks::Contract::Report { words: 128 },
-                                authority,
-                                llm: None,
-                                symbolic_grants: Box::new([]),
-                                dependencies: Box::new([]),
-                                wake: Some(tasks::WakePolicy::DEFAULT),
-                            }]),
-                        }));
+                        world.send(crate::actions::run_act(
+                            world,
+                            core::CallKey { task, attempt, completion, position: 0 },
+                            ReplyTo::new(Token::new(8000 + u64::from(completion))),
+                            ops::Op::Create {
+                                batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                                    recipe: None,
+                                    recipes: None,
+                                    charter: None,
+                                    charter_scope: tasks::CharterScope::Project,
+                                    deadline: jig_domain_tasks::Deadline::Named,
+                                    label: 0,
+                                    flags: jig_domain_tasks::Flags::PLAIN,
+                                    tracked: None,
+                                    budget: jig_domain_people::Budget::Named,
+                                    executor: tasks::Executor::Agent { charter: 1 },
+                                    spec: tasks::Spec {
+                                        job: None,
+                                        asks: false,
+                                        words: b"pool work".as_slice().into(),
+                                        parameters: Box::new([tasks::Parameter::Resource {
+                                            name: 1,
+                                            connector: 1,
+                                            resource: 2,
+                                        }]),
+                                        inputs: Box::new([]),
+                                    },
+                                    contract: tasks::Contract::Report { words: 128 },
+                                    authority,
+                                    llm: None,
+                                    symbolic_grants: Box::new([]),
+                                    dependencies: Box::new([]),
+                                    wake: Some(tasks::WakePolicy::DEFAULT),
+                                }])),
+                            },
+                            None,
+                        ));
 
                         self.tries += 1;
                         self.phase = 2;

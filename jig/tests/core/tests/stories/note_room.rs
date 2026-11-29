@@ -1,6 +1,7 @@
 //! A document survives the note row, scoped read and recall (domain/engine/briefs.md, 2).
 use super::{World, action, core, note_setup, notes};
 use jig_core_world::reads::{Parties, ask, latest};
+use jig_domain_contract::ops;
 use jig_domain_core::reads;
 use skein_lib::List;
 
@@ -27,7 +28,7 @@ fn a_documents_whole_body_reads_back() {
         action(
             &mut world,
             1,
-            core::NamedAction::Note {
+            ops::Op::Note {
                 entry: notes::New {
                     name: 0,
                     scope: notes::Scope::Project { project: 1 },
@@ -97,9 +98,9 @@ fn a_note_built_in_parts_is_recalled_and_read_whole() {
             author: notes::Author::Task { task: 0, attempt: 0 },
         };
         let call = if revision == 1 {
-            core::NamedAction::Note { entry, recalled: None, records: Box::new([]) }
+            ops::Op::Note { entry, recalled: None, records: Box::new([]) }
         } else {
-            core::NamedAction::NoteLines {
+            ops::Op::NoteLines {
                 entry,
                 recalled: revision - 1,
                 range: notes::LineRange { first: revision, remove: 0, join: false },

@@ -1,5 +1,6 @@
 //! Explicit peer asks, deduplicated by their boundary identities.
 use super::{core, people, r, tasks};
+use jig_domain_contract::ops;
 #[path = "named.rs"]
 mod named;
 use skein_lib::Token;
@@ -74,21 +75,15 @@ impl Intents {
         }
     }
 
-    pub(super) fn named_call(
+    pub(super) fn run_act(
         &mut self,
         store: Option<&super::Store<'_>>,
         key: core::CallKey,
-        action: &core::NamedAction,
+        action: &ops::Op,
     ) -> Vec<r::Observed> {
         let mut observed = store.map_or_else(Vec::new, |store| named::placed_run(store, action));
         observed.extend(named::run(action));
-        if matches!(
-            action,
-            core::NamedAction::ProposeSettings { .. }
-                | core::NamedAction::Propose { .. }
-                | core::NamedAction::ProposeBatch { .. }
-                | core::NamedAction::ProposeGoal { .. }
-        ) {
+        if matches!(action, ops::Op::Propose { .. }) {
             observed.extend(self.propose(key));
         }
         observed

@@ -3,6 +3,7 @@ use jig_core_world::fixtures::{PARTY, ask_as, delegate, live_row, member, second
 use jig_core_world::reads::{Parties, ask, latest};
 use jig_core_world::world::{Cut, Setup, World};
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core::{self as core, AtBound, Bound, Unbounded, WaitKind, WaitObject, documents, reads};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -58,15 +59,16 @@ fn agent(world: &World, title: &[u8]) -> core::Delegate {
 
 fn question(world: &mut World, asker: u64, requester: u64) -> u64 {
     let &(task, attempt) = world.assignments.iter().find(|run| run.0 == asker).expect("asker's run");
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(401)),
-        key: core::CallKey { task, attempt, completion: 1, position: 0 },
-        action: core::NamedAction::Message {
-            target: requester,
+    world.send(world.run_act(
+        core::CallKey { task, attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(401)),
+        ops::Op::Message {
+            task: requester,
             kind: tasks::MessageKind::Question,
             words: b"what next?".as_slice().into(),
         },
-    }));
+        None,
+    ));
     let Some((_, _, core::CallPart::Sent { message })) = world.answers.last() else {
         panic!("question was not admitted: {:?}", world.answers.last())
     };

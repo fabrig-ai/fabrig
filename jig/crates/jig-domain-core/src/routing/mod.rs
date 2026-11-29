@@ -30,8 +30,8 @@ use crate::{
         effect::note::route_notes,
         party::people::{route_people, sign_in},
         run::{
-            calls::{named_action, route_named_answer},
-            delegation::{delegate, route_period, route_start_recurring},
+            calls::route_named_answer,
+            delegation::{route_period, route_start_recurring},
             preparation::{plan_brief, route_activate, route_preparation_failed, start_brief, workspace_ready},
         },
         task::{route_connector_repair, route_person_task, route_tasks, tag_task_outputs},
@@ -174,6 +174,19 @@ pub(crate) struct ProcedureCreation {
 }
 
 impl Core {
+    /// Build the act for a translated call, in its task's project.
+    #[must_use]
+    pub fn run_act(
+        &self,
+        call: CallKey,
+        reply: ReplyTo,
+        op: jig_domain_contract::ops::Op,
+        carrying: Option<crate::Carrying>,
+    ) -> Option<Event> {
+        let project = self.tasks.task(call.task)?.project;
+        Some(Event::run_act(call, reply, project, op, carrying))
+    }
+
     /// Check a named run call against its live task and policy before routing it.
     #[must_use]
     pub fn authorize_tool(&self, key: CallKey, kind: ToolKind) -> Option<CallPart> {
@@ -643,9 +656,12 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         }
         Event::StartRecurring { .. } | Event::Period { .. } if core.settling => stopping::empty(),
         Event::Stopping => stopping::start(core, env),
-        Event::Act { act, carrying, models } => {
-            party::deployment_acts::start(core, env, work, None, act, carrying, models)
-        }
+        Event::Act { act, carrying, models } => match act.by {
+            jig_domain_contract::ops::Actor::Run { .. } => run::calls::act(core, env, work, *act, carrying, &models),
+            jig_domain_contract::ops::Actor::Deployment { .. } => {
+                party::deployment_acts::start(core, env, work, None, act, carrying, models)
+            }
+        },
         Event::Key { reply_to, sign_in, key, ask, carried } => {
             party::key_routes::start(core, env, work, party::dispatch::Signed { reply_to, sign_in, key }, *ask, carried)
         }
@@ -737,8 +753,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             out
         }
         Event::NamedAnswer { to, key, part } => route_named_answer(core, to, key, part),
-        Event::NamedAction { to, key, action } => named_action(core, env, work, to, key, action),
-        Event::Delegate { to, key, batch } => delegate(core, env, work, to, key, batch),
         Event::Account(event) => route_account(core, env, work, event),
         Event::View(event) => route_view(core, env, event),
         Event::Notes(event) => route_notes(core, env, work, event),

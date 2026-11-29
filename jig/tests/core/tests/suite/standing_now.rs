@@ -8,6 +8,7 @@ use jig_core_world::{
 };
 use jig_domain_authority as authority;
 use jig_domain_brief::{Core as Section, GatherPlaced};
+use jig_domain_contract::ops;
 use jig_domain_core::{self as core, reads};
 use jig_domain_notes as notes;
 use jig_domain_people as people;
@@ -97,20 +98,16 @@ fn section(world: &World, wanted: Section) -> Option<&[u8]> {
     })
 }
 
-fn call(world: &mut World, completion: u32, action: core::NamedAction) -> core::CallPart {
+fn call(world: &mut World, completion: u32, action: ops::Op) -> core::CallPart {
     let key = world.call_key(completion);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(u64::from(completion))),
-        key,
-        action,
-    }));
+    world.send(world.run_act(key, ReplyTo::new(Token::new(u64::from(completion))), action, None));
     let (_, found, answer) = world.answers.last().expect("named answer");
     assert_eq!(*found, key);
     answer.clone()
 }
 
-fn note(scope: notes::Scope, name: u64, body: &[u8], recalled: Option<u32>) -> core::NamedAction {
-    core::NamedAction::Note {
+fn note(scope: notes::Scope, name: u64, body: &[u8], recalled: Option<u32>) -> ops::Op {
+    ops::Op::Note {
         entry: notes::New {
             name,
             scope,
@@ -419,11 +416,11 @@ fn each_now_write_saves_its_first_line_in_the_same_decision() {
     let cut = "界".repeat(170);
     saved_with_now(&world, name, 2, cut.as_bytes());
 
-    let core::NamedAction::Note { entry, .. } = note(scope, name, b"New detail", Some(2)) else { unreachable!() };
+    let ops::Op::Note { entry, .. } = note(scope, name, b"New detail", Some(2)) else { unreachable!() };
     let answer = call(
         &mut world,
         3,
-        core::NamedAction::NoteLines {
+        ops::Op::NoteLines {
             entry,
             recalled: 2,
             range: notes::LineRange { first: 2, remove: 1, join: false },
@@ -453,7 +450,7 @@ fn other_notes_and_refused_now_writes_leave_no_now_line() {
             note(scope, 0, b"Not a standing task's Now", None)
         };
         if case == "description" {
-            let core::NamedAction::Note { entry, .. } = &mut action else { unreachable!() };
+            let ops::Op::Note { entry, .. } = &mut action else { unreachable!() };
             entry.description = b"now later".as_slice().into();
         }
         let answer = call(&mut world, 1, action);

@@ -4,6 +4,7 @@ use jig_core_world::{
     world::{Setup, World},
 };
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_core::engine;
 use jig_domain_tasks as tasks;
@@ -338,30 +339,24 @@ fn paced_words_leave_a_parked_task_waiting_for_news() {
     let run = super::stories::running(&world, task);
     world.await_timer(task);
     park(&mut world, run);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9910)),
-        key: key(parent, 2),
-        action: core::NamedAction::Message {
-            target: task,
-            kind: tasks::MessageKind::Words,
-            words: b"next".as_slice().into(),
-        },
-    }));
+    world.send(world.run_act(
+        key(parent, 2),
+        ReplyTo::new(Token::new(9910)),
+        ops::Op::Message { task, kind: tasks::MessageKind::Words, words: b"next".as_slice().into() },
+        None,
+    ));
     let inspection = inspect(&world, SEED);
     assert!(waiting(&inspection, task, "paced").bound.is_some());
     assert_eq!(record(&world, task, core::WaitKind::News).task, task);
 }
 
 fn ask_requester(world: &mut World, run: (u64, u64), requester: u64) {
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9910)),
-        key: key(run, 2),
-        action: core::NamedAction::Message {
-            target: requester,
-            kind: tasks::MessageKind::Question,
-            words: b"proceed?".as_slice().into(),
-        },
-    }));
+    world.send(world.run_act(
+        key(run, 2),
+        ReplyTo::new(Token::new(9910)),
+        ops::Op::Message { task: requester, kind: tasks::MessageKind::Question, words: b"proceed?".as_slice().into() },
+        None,
+    ));
 }
 
 #[test]
@@ -651,11 +646,12 @@ fn a_parked_batch_waits_for_the_missing_connectors_report() {
     let child = resource_member(&world, 1, b"missing report");
     let (parked, wall) = world.clocks();
     world.set_clock(parked, wall);
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9940)),
-        key: key(parent, 1),
-        batch: Box::new([child]),
-    }));
+    world.send(world.run_act(
+        key(parent, 1),
+        ReplyTo::new(Token::new(9940)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) },
+        None,
+    ));
     assert!(world.domain.take_holding_report(1).is_some(), "connector withheld one report");
     assert!(world.domain.take_holding_report(1).is_none(), "exactly one report was withheld");
     assert_eq!(world.domain.core().awaiting_resources_flights(), 1);

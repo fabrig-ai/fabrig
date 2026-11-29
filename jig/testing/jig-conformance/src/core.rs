@@ -10,6 +10,7 @@ mod snapshot;
 pub use projection::Projection;
 pub use snapshot::{proposal_decisions, snapshot};
 
+use jig_domain_contract::ops;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::referee as r;
@@ -433,8 +434,11 @@ impl Observer {
         event: &mut core::Event,
     ) -> Result<(), String> {
         self.project_makes.act(event);
-        if let core::Event::NamedAction { key, action, .. } = event {
-            return self.named_call(store, now, *key, action);
+        if let core::Event::Act { act, .. } = event
+            && let ops::Actor::Run { call, .. } = act.by
+            && let [op] = act.ops.as_slice()
+        {
+            return self.run_act(store, now, call, op);
         }
         if !matches!(event, core::Event::People(people::Event::Ask { .. }) | core::Event::ProposeSettings { .. }) {
             return Ok(());
@@ -471,17 +475,17 @@ impl Observer {
         Ok(())
     }
 
-    /// Observe the same named action whether it enters in a decoded call or directly.
-    pub fn named_call<'a>(
+    /// Observe the same run operation whether it enters in a decoded call or directly.
+    pub fn run_act<'a>(
         &mut self,
         store: impl FnOnce() -> Store<'a>,
         now: u64,
         key: core::CallKey,
-        action: &core::NamedAction,
+        action: &ops::Op,
     ) -> Result<(), String> {
-        let store = matches!(action, core::NamedAction::DecideProposal { choice: core::ProposalChoice::Accept, .. })
+        let store = matches!(action, ops::Op::DecideProposal { decision: ops::party::ProposalDecision::Accept, .. })
             .then(store);
-        for observed in self.intents.named_call(store.as_ref(), key, action) {
+        for observed in self.intents.run_act(store.as_ref(), key, action) {
             self.observe(now, observed)?;
         }
         Ok(())

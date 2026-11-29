@@ -5,6 +5,7 @@ use jig_conformance::{
     referee::Violation,
     scenarios::{Action, Scenario},
 };
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -71,11 +72,13 @@ fn delegate(world: &mut World) {
         dependencies: Box::new([]),
         wake: Some(tasks::WakePolicy::DEFAULT),
     });
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(DELEGATE_REPLY)),
-        key: core::CallKey { task, attempt, completion: DELEGATE_COMPLETION, position: 0 },
-        batch: Box::new(batch),
-    }));
+    world.send(crate::actions::run_act(
+        world,
+        core::CallKey { task, attempt, completion: DELEGATE_COMPLETION, position: 0 },
+        ReplyTo::new(Token::new(DELEGATE_REPLY)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new(batch)) },
+        None,
+    ));
 }
 fn compound(world: &mut World) {
     let mut operations = List::with_capacity(3);

@@ -3,6 +3,7 @@ use jig_core_world::fixtures::{ask, live_row};
 use jig_core_world::world::{Setup, World};
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -116,11 +117,12 @@ fn amend(world: &mut World, person: u64) -> Option<Refusal> {
 
 fn agent(world: &mut World, person: u64) -> Option<Refusal> {
     let member = person_member(world, person);
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9052)),
-        key: world.call_key(1),
-        batch: Box::new([member]),
-    }));
+    world.send(world.run_act(
+        world.call_key(1),
+        ReplyTo::new(Token::new(9052)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+        None,
+    ));
     match world.answers.last().map(|answer| &answer.2) {
         Some(core::CallPart::Delegated(_)) => None,
         Some(core::CallPart::DelegationRefused(problem)) => Some(Refusal::Task(problem.clone())),
@@ -193,11 +195,12 @@ fn procedure_world() -> World {
     member.authority.budget.spend = 0;
     member.authority.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Role(ROLE)]), tasks: 1, depth: 1 };
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9054)),
-        key: world.call_key(1),
-        batch: Box::new([member]),
-    }));
+    world.send(world.run_act(
+        world.call_key(1),
+        ReplyTo::new(Token::new(9054)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+        None,
+    ));
     world
 }
 
@@ -243,11 +246,12 @@ fn person_delegate_world() -> World {
     let mut world = world();
     let mut member = person_member(&world, PERSON);
     member.executor = tasks::Executor::Person(tasks::PersonAddress::Role(ROLE));
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9054)),
-        key: world.call_key(1),
-        batch: Box::new([member]),
-    }));
+    world.send(world.run_act(
+        world.call_key(1),
+        ReplyTo::new(Token::new(9054)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+        None,
+    ));
     world
 }
 
@@ -269,13 +273,14 @@ fn task_amendment(world: &World, person: u64, task: u64) -> tasks::Amendment {
     }
 }
 
-fn named_action(world: &mut World, task: u64, action: core::NamedAction) -> Option<Refusal> {
+fn named_action(world: &mut World, task: u64, action: ops::Op) -> Option<Refusal> {
     let attempt = live_row(world, task).attempt;
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9055)),
-        key: core::CallKey { task, attempt, completion: 2, position: 0 },
+    world.send(world.run_act(
+        core::CallKey { task, attempt, completion: 2, position: 0 },
+        ReplyTo::new(Token::new(9055)),
         action,
-    }));
+        None,
+    ));
     match world.answers.last().map(|answer| &answer.2) {
         Some(core::CallPart::Controlled | core::CallPart::Revised { .. } | core::CallPart::Proposed { .. }) => None,
         Some(core::CallPart::ControlRefused(problem) | core::CallPart::ProposalRefused(problem)) => {
@@ -290,11 +295,10 @@ fn agent_amend(world: &mut World, person: u64) -> Option<Refusal> {
     named_action(
         world,
         1,
-        core::NamedAction::Amend {
-            target: DELEGATE,
+        ops::Op::Amend {
+            task: DELEGATE,
             revision: live_row(world, DELEGATE).revisions.spec,
-            amendment,
-            keep_parameters: false,
+            change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters: false },
         },
     )
 }
@@ -304,12 +308,12 @@ fn proposed_amend(world: &mut World, person: u64) -> Option<Refusal> {
     named_action(
         world,
         1,
-        core::NamedAction::Propose {
-            action: tasks::ProposalAction::Amend {
+        ops::Op::Propose {
+            proposed: ops::Proposed::Task(tasks::ProposalAction::Amend {
                 task: DELEGATE,
                 revision: live_row(world, DELEGATE).revisions.spec,
                 amendment,
-            },
+            }),
             reason: b"review the address".as_slice().into(),
             as_holder: false,
         },
@@ -505,8 +509,8 @@ fn proposed_funder(world: &mut World, person: u64) -> Option<Refusal> {
     named_action(
         world,
         1,
-        core::NamedAction::Propose {
-            action: tasks::ProposalAction::Batch(Box::new([row])),
+        ops::Op::Propose {
+            proposed: ops::Proposed::Task(tasks::ProposalAction::Batch(Box::new([row]))),
             reason: b"review the batch".as_slice().into(),
             as_holder: false,
         },
@@ -521,8 +525,8 @@ fn proposal(world: &mut World, person: u64) -> Option<Refusal> {
     named_action(
         world,
         DELEGATE,
-        core::NamedAction::Propose {
-            action: tasks::ProposalAction::Widen { task: DELEGATE, authority },
+        ops::Op::Propose {
+            proposed: ops::Proposed::Task(tasks::ProposalAction::Widen { task: DELEGATE, authority }),
             reason: b"review the work".as_slice().into(),
             as_holder: false,
         },

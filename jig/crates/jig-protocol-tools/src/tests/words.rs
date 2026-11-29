@@ -1,4 +1,5 @@
 use super::fixtures::{self, PROPOSAL, SUBSCRIPTION, TARGET};
+use jig_domain_contract::ops;
 use jig_domain_tasks::{MessageKind, NoticeState, SubscriptionKind};
 
 #[test]
@@ -40,13 +41,12 @@ fn a_proposal_decision_reads_as_inbox_words_did() {
 #[test]
 fn a_subscribe_call_may_ask_to_hear_a_tasks_holds() {
     match crate::decode(b"subscribe", br#"{"kind":"task","target":3,"held":true}"#, &fixtures::LIMITS) {
-        crate::Decoded::Action(jig_domain_core_vocabulary::NamedAction::Subscribe { kind }) => {
+        crate::Decoded::Act(ops::Op::Subscribe { kind }) => {
             assert_eq!(kind, SubscriptionKind::Task { target: TARGET, held: true, result: true });
         }
-        other @ (crate::Decoded::Action(_)
+        other @ (crate::Decoded::Act(_)
         | crate::Decoded::Read(_)
         | crate::Decoded::Settings { .. }
-        | crate::Decoded::Delegate(_)
         | crate::Decoded::Problem(_)
         | crate::Decoded::NotMine) => panic!("unexpected subscription {other:?}"),
     }

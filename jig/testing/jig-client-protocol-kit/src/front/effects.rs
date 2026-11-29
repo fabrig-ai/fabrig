@@ -1,5 +1,6 @@
 //! Fixture setup through the task-owner and worker doors.
 use super::{Engine, Protocol, fixtures};
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
@@ -39,35 +40,39 @@ impl Protocol {
         self.engine.driver.send(
             self.now,
             fixtures::wall(self.now),
-            root::Event::Core(core::Event::Delegate {
-                to: ReplyTo::new(Token::new(DELEGATE_REPLY)),
-                key: core::CallKey { task: assignment.task, attempt: assignment.attempt, completion: 1, position: 0 },
-                batch: Box::new([core::Delegate {
-                    recipe: None,
-                    recipes: None,
-                    charter: None,
-                    charter_scope: tasks::CharterScope::Project,
-                    deadline: jig_domain_tasks::Deadline::Named,
-                    label: 0,
-                    flags: tasks::Flags::PLAIN,
-                    tracked: None,
-                    budget: jig_domain_people::Budget::Named,
-                    executor: tasks::Executor::Agent { charter: 1 },
-                    spec: tasks::Spec {
-                        job: None,
-                        asks: false,
-                        words: b"live delegate".as_slice().into(),
-                        parameters: Box::new([]),
-                        inputs: Box::new([]),
-                    },
-                    contract: tasks::Contract::Report { words: 32 },
-                    authority,
-                    llm: None,
-                    symbolic_grants: Box::new([]),
-                    dependencies: Box::new([]),
-                    wake: Some(tasks::WakePolicy::DEFAULT),
-                }]),
-            }),
+            root::Event::Core(core::Event::run_act(
+                core::CallKey { task: assignment.task, attempt: assignment.attempt, completion: 1, position: 0 },
+                ReplyTo::new(Token::new(DELEGATE_REPLY)),
+                1,
+                ops::Op::Create {
+                    batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                        recipe: None,
+                        recipes: None,
+                        charter: None,
+                        charter_scope: tasks::CharterScope::Project,
+                        deadline: jig_domain_tasks::Deadline::Named,
+                        label: 0,
+                        flags: tasks::Flags::PLAIN,
+                        tracked: None,
+                        budget: jig_domain_people::Budget::Named,
+                        executor: tasks::Executor::Agent { charter: 1 },
+                        spec: tasks::Spec {
+                            job: None,
+                            asks: false,
+                            words: b"live delegate".as_slice().into(),
+                            parameters: Box::new([]),
+                            inputs: Box::new([]),
+                        },
+                        contract: tasks::Contract::Report { words: 32 },
+                        authority,
+                        llm: None,
+                        symbolic_grants: Box::new([]),
+                        dependencies: Box::new([]),
+                        wake: Some(tasks::WakePolicy::DEFAULT),
+                    }])),
+                },
+                None,
+            )),
         );
         let Some((_, _, core::CallPart::Delegated(numbers))) = self.engine.driver.world.answers.last() else {
             panic!("delegate admitted: {:?}", self.engine.driver.world.answers.last())

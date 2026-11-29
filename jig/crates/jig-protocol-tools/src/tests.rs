@@ -1,7 +1,7 @@
 use crate::{Decoded, Problem, Why};
 use alloc::boxed::Box;
+use jig_domain_contract::ops;
 use jig_domain_core_vocabulary as core;
-use jig_domain_tasks::Cancel;
 mod fixtures;
 mod llm;
 mod settings;
@@ -17,7 +17,7 @@ fn amendment_parameter_omission_is_distinct_from_replacement() {
         let input = format!(
             "{{\"target\":3,\"revision\":1,\"amendment\":{{\"spec\":{{\"words\":\"new\"{parameters}}},\"reason\":\"scope\"}}}}"
         );
-        let Decoded::Action(core::NamedAction::Amend { amendment, keep_parameters, .. }) =
+        let Decoded::Act(ops::Op::Amend { change: ops::Amending::Tasks { amendment, keep_parameters }, .. }) =
             crate::decode(b"amend", input.as_bytes(), &fixtures::LIMITS)
         else {
             panic!("decoded amendment")
@@ -40,11 +40,10 @@ const SECOND_MADE: u64 = 8;
 #[test]
 fn a_cancel_call_decodes_to_its_named_action() {
     match crate::decode(b"cancel", fixtures::CANCEL, &fixtures::LIMITS) {
-        Decoded::Action(core::NamedAction::Control { cancel: Cancel { task: 3, .. } }) => {}
-        other @ (Decoded::Action(_)
+        Decoded::Act(ops::Op::Cancel { task: 3, .. }) => {}
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -55,11 +54,10 @@ fn a_cancel_call_decodes_to_its_named_action() {
 #[test]
 fn a_release_call_decodes_to_its_named_action() {
     match crate::decode(b"release", fixtures::RELEASE, &fixtures::LIMITS) {
-        Decoded::Action(core::NamedAction::Release { target: 3, revision: 1, again: Some(false) }) => {}
-        other @ (Decoded::Action(_)
+        Decoded::Act(ops::Op::Release { task: 3, revision: 1, again: Some(false) }) => {}
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -70,11 +68,10 @@ fn a_release_call_decodes_to_its_named_action() {
 #[test]
 fn a_introduce_call_decodes_to_its_named_action() {
     match crate::decode(b"introduce", fixtures::INTRODUCE, &fixtures::LIMITS) {
-        Decoded::Action(core::NamedAction::Introduce { left: 3, right: 4 }) => {}
-        other @ (Decoded::Action(_)
+        Decoded::Act(ops::Op::Introduce { left: 3, right: 4 }) => {}
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -85,11 +82,10 @@ fn a_introduce_call_decodes_to_its_named_action() {
 #[test]
 fn a_decide_call_decodes_to_its_named_action() {
     match crate::decode(b"decide", fixtures::DECIDE, &fixtures::LIMITS) {
-        Decoded::Action(core::NamedAction::DecideProposal { proposer: 3, proposal: 2, .. }) => {}
-        other @ (Decoded::Action(_)
+        Decoded::Act(ops::Op::DecideProposal { proposer: ops::party::Proposer::Task(3), proposal: 2, .. }) => {}
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -100,11 +96,10 @@ fn a_decide_call_decodes_to_its_named_action() {
 #[test]
 fn a_withdraw_call_decodes_to_its_named_action() {
     match crate::decode(b"withdraw", fixtures::WITHDRAW, &fixtures::LIMITS) {
-        Decoded::Action(core::NamedAction::WithdrawProposal { proposal: 2 }) => {}
-        other @ (Decoded::Action(_)
+        Decoded::Act(ops::Op::Withdraw { proposal: 2 }) => {}
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -115,11 +110,10 @@ fn a_withdraw_call_decodes_to_its_named_action() {
 #[test]
 fn a_subscribe_call_decodes_to_its_named_action() {
     match crate::decode(b"subscribe", fixtures::SUBSCRIBE, &fixtures::LIMITS) {
-        Decoded::Action(core::NamedAction::Subscribe { .. }) => {}
-        other @ (Decoded::Action(_)
+        Decoded::Act(ops::Op::Subscribe { .. }) => {}
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -130,11 +124,10 @@ fn a_subscribe_call_decodes_to_its_named_action() {
 #[test]
 fn a_unsubscribe_call_decodes_to_its_named_action() {
     match crate::decode(b"unsubscribe", fixtures::UNSUBSCRIBE, &fixtures::LIMITS) {
-        Decoded::Action(core::NamedAction::Unsubscribe { subscription: 1 }) => {}
-        other @ (Decoded::Action(_)
+        Decoded::Act(ops::Op::Unsubscribe { subscription: 1 }) => {}
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -145,11 +138,10 @@ fn a_unsubscribe_call_decodes_to_its_named_action() {
 #[test]
 fn a_amend_call_decodes_to_its_named_action() {
     match crate::decode(b"amend", fixtures::AMEND, &fixtures::LIMITS) {
-        Decoded::Action(core::NamedAction::Amend { target: 3, .. }) => {}
-        other @ (Decoded::Action(_)
+        Decoded::Act(ops::Op::Amend { task: 3, .. }) => {}
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -160,11 +152,10 @@ fn a_amend_call_decodes_to_its_named_action() {
 #[test]
 fn a_decide_escalation_call_decodes_to_its_named_action() {
     match crate::decode(b"decide", fixtures::DECIDE_ESCALATION, &fixtures::LIMITS) {
-        Decoded::Action(core::NamedAction::DecideEscalation { task: 3, revision: 1, .. }) => {}
-        other @ (Decoded::Action(_)
+        Decoded::Act(ops::Op::DecideEscalation { task: 3, revision: 1, .. }) => {}
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -175,11 +166,10 @@ fn a_decide_escalation_call_decodes_to_its_named_action() {
 #[test]
 fn a_propose_call_decodes_to_its_named_action() {
     match crate::decode(b"propose", fixtures::PROPOSE, &fixtures::LIMITS) {
-        Decoded::Action(core::NamedAction::ProposeBatch { .. }) => {}
-        other @ (Decoded::Action(_)
+        Decoded::Act(ops::Op::Propose { proposed: ops::Proposed::Batch(ops::Batch::Tasks(_)), .. }) => {}
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -190,11 +180,10 @@ fn a_propose_call_decodes_to_its_named_action() {
 #[test]
 fn a_note_call_decodes_to_its_named_action() {
     match crate::decode(b"note", fixtures::NOTE, &fixtures::LIMITS) {
-        Decoded::Action(core::NamedAction::Note { .. }) => {}
-        other @ (Decoded::Action(_)
+        Decoded::Act(ops::Op::Note { .. }) => {}
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -213,15 +202,14 @@ fn a_recall_call_decodes_to_its_read() {
 #[test]
 fn a_message_call_decodes_to_its_named_action() {
     match crate::decode(b"message", fixtures::MESSAGE, &fixtures::LIMITS) {
-        Decoded::Action(core::NamedAction::Message { target, words, kind }) => {
+        Decoded::Act(ops::Op::Message { task: target, words, kind }) => {
             assert_eq!(target, 3);
             assert_eq!(words.as_ref(), b"is the build green?");
             assert_eq!(kind, jig_domain_tasks::MessageKind::Words);
         }
-        other @ (Decoded::Action(_)
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("message decoded as {other:?}")
@@ -231,12 +219,12 @@ fn a_message_call_decodes_to_its_named_action() {
 #[test]
 fn a_delegate_call_decodes_its_batch_in_order() {
     match crate::decode(b"delegate", fixtures::DELEGATE, &fixtures::LIMITS) {
-        Decoded::Delegate(batch) => {
+        Decoded::Act(ops::Op::Create { batch: ops::Batch::Tasks(batch) }) => {
             assert_eq!(batch.len(), 2);
             assert_eq!(batch[0].spec.words.as_ref(), b"check");
             assert_eq!(batch[1].spec.words.as_ref(), b"report");
         }
-        other @ (Decoded::Action(_)
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Problem(_)
@@ -249,10 +237,9 @@ fn a_delegate_call_decodes_its_batch_in_order() {
 fn a_call_missing_a_required_field_names_it() {
     match crate::decode(b"message", br#"{"form":"words","words":"is the build green?"}"#, &fixtures::LIMITS) {
         Decoded::Problem(Problem { field: b"target", why: Why::Missing }) => {}
-        other @ (Decoded::Action(_)
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -263,10 +250,9 @@ fn a_call_missing_a_required_field_names_it() {
 fn a_call_with_the_wrong_field_type_names_it() {
     match crate::decode(b"message", br#"{"target":"three","form":"words","words":"hi"}"#, &fixtures::LIMITS) {
         Decoded::Problem(Problem { field: b"target", why: Why::Type }) => {}
-        other @ (Decoded::Action(_)
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -277,10 +263,9 @@ fn a_call_with_the_wrong_field_type_names_it() {
 fn a_call_that_is_not_json_is_malformed() {
     match crate::decode(b"message", b"not JSON", &fixtures::LIMITS) {
         Decoded::Problem(Problem { why: Why::Malformed, .. }) => {}
-        other @ (Decoded::Action(_)
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -292,10 +277,9 @@ fn an_input_past_its_bound_is_too_large() {
     let limits = crate::Limits { input_bytes: 1, ..fixtures::LIMITS };
     match crate::decode(b"message", fixtures::MESSAGE, &limits) {
         Decoded::Problem(Problem { why: Why::TooLarge, .. }) => {}
-        other @ (Decoded::Action(_)
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -306,11 +290,7 @@ fn an_input_past_its_bound_is_too_large() {
 fn another_applications_tool_is_not_mine() {
     match crate::decode(b"another_tool", b"not JSON", &fixtures::LIMITS) {
         Decoded::NotMine => {}
-        other @ (Decoded::Action(_)
-        | Decoded::Read(_)
-        | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
-        | Decoded::Problem(_)) => {
+        other @ (Decoded::Act(_) | Decoded::Read(_) | Decoded::Settings { .. } | Decoded::Problem(_)) => {
             panic!("unexpected decoded input {other:?}")
         }
     }
@@ -320,10 +300,9 @@ fn a_batch_past_its_bound_names_the_batch() {
     let limits = crate::Limits { batch: 1, ..fixtures::LIMITS };
     match crate::decode(b"delegate", fixtures::DELEGATE, &limits) {
         Decoded::Problem(Problem { field: b"batch", why: Why::TooLarge }) => {}
-        other @ (Decoded::Action(_)
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -379,10 +358,9 @@ fn a_problem_renders_the_tools_name_and_missing_field() {
 fn a_call_with_duplicate_fields_is_malformed() {
     match crate::decode(b"release", br#"{"target":3,"target":4}"#, &fixtures::LIMITS) {
         Decoded::Problem(Problem { why: Why::Malformed, .. }) => {}
-        other @ (Decoded::Action(_)
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -497,10 +475,9 @@ fn words_past_their_bound_name_the_field() {
     let limits = crate::Limits { words: 8, ..fixtures::LIMITS };
     match crate::decode(b"message", fixtures::MESSAGE, &limits) {
         Decoded::Problem(Problem { field: b"words", why: Why::TooLarge }) => {}
-        other @ (Decoded::Action(_)
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -512,10 +489,9 @@ fn nesting_past_its_bound_is_too_large() {
     let limits = crate::Limits { depth: 1, ..fixtures::LIMITS };
     match crate::decode(b"delegate", fixtures::DELEGATE, &limits) {
         Decoded::Problem(Problem { why: Why::TooLarge, .. }) => {}
-        other @ (Decoded::Action(_)
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
         | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
             panic!("unexpected decoded input {other:?}")
@@ -525,7 +501,7 @@ fn nesting_past_its_bound_is_too_large() {
 
 #[test]
 fn an_amend_call_names_the_spec_revision_it_saw() {
-    let Decoded::Action(core::NamedAction::Amend { target, revision, .. }) =
+    let Decoded::Act(ops::Op::Amend { task: target, revision, .. }) =
         crate::decode(b"amend", fixtures::AMEND, &fixtures::LIMITS)
     else {
         panic!("decoded amendment")
@@ -562,7 +538,7 @@ fn a_moved_answer_names_the_hold_and_its_reason() {
 
 #[test]
 fn a_release_call_names_the_hold_revision_and_again() {
-    let Decoded::Action(core::NamedAction::Release { target, revision, again }) =
+    let Decoded::Act(ops::Op::Release { task: target, revision, again }) =
         crate::decode(b"release", fixtures::RELEASE, &fixtures::LIMITS)
     else {
         panic!("release")
@@ -571,11 +547,8 @@ fn a_release_call_names_the_hold_revision_and_again() {
 }
 #[test]
 fn a_decide_call_names_an_escalation_by_its_hold_revision() {
-    let Decoded::Action(core::NamedAction::DecideEscalation {
-        task,
-        revision,
-        choice: core::EscalationChoice::Release,
-    }) = crate::decode(b"decide", fixtures::DECIDE_ESCALATION, &fixtures::LIMITS)
+    let Decoded::Act(ops::Op::DecideEscalation { decision: ops::party::EscalationDecision::Release, task, revision }) =
+        crate::decode(b"decide", fixtures::DECIDE_ESCALATION, &fixtures::LIMITS)
     else {
         panic!("escalation")
     };
@@ -583,8 +556,12 @@ fn a_decide_call_names_an_escalation_by_its_hold_revision() {
 }
 #[test]
 fn a_decide_call_names_a_proposal_by_its_proposer_and_number() {
-    let Decoded::Action(core::NamedAction::DecideProposal { proposer, proposal, choice: core::ProposalChoice::Accept }) =
-        crate::decode(b"decide", fixtures::DECIDE, &fixtures::LIMITS)
+    let Decoded::Act(ops::Op::DecideProposal {
+        proposer: ops::party::Proposer::Task(proposer),
+        running: None,
+        decision: ops::party::ProposalDecision::Accept,
+        proposal,
+    }) = crate::decode(b"decide", fixtures::DECIDE, &fixtures::LIMITS)
     else {
         panic!("proposal")
     };
@@ -597,11 +574,7 @@ fn decide_escalation_is_no_longer_a_declared_tool() {
     }
     match crate::decode(b"decide_escalation", b"{}", &fixtures::LIMITS) {
         Decoded::NotMine => {}
-        other @ (Decoded::Action(_)
-        | Decoded::Read(_)
-        | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
-        | Decoded::Problem(_)) => {
+        other @ (Decoded::Act(_) | Decoded::Read(_) | Decoded::Settings { .. } | Decoded::Problem(_)) => {
             panic!("removed tool decoded: {other:?}")
         }
     }
@@ -611,7 +584,9 @@ mod words;
 
 #[test]
 fn a_delegate_call_names_label_flags_and_as_allowed() {
-    let Decoded::Delegate(batch) = crate::decode(b"delegate", fixtures::DELEGATE_NAMED, &fixtures::LIMITS) else {
+    let Decoded::Act(ops::Op::Create { batch: ops::Batch::Tasks(batch) }) =
+        crate::decode(b"delegate", fixtures::DELEGATE_NAMED, &fixtures::LIMITS)
+    else {
         panic!("delegate batch");
     };
     assert_eq!(batch[0].label, 7);
@@ -662,8 +637,8 @@ fn a_delegated_answer_names_each_spec_revision_and_what_was_given() {
 #[test]
 fn a_propose_call_amends_naming_the_spec_revision() {
     let input = br#"{"action":"amend","target":3,"revision":7,"amendment":{"spec":{"words":"new"},"reason":"evidence"},"reason":"please"}"#;
-    let Decoded::Action(core::NamedAction::Propose {
-        action: jig_domain_tasks::ProposalAction::Amend { task, revision, amendment },
+    let Decoded::Act(ops::Op::Propose {
+        proposed: ops::Proposed::Task(jig_domain_tasks::ProposalAction::Amend { task, revision, amendment }),
         reason,
         as_holder,
     }) = crate::decode(b"propose", input, &fixtures::LIMITS)
@@ -677,8 +652,8 @@ fn a_propose_call_amends_naming_the_spec_revision() {
 #[test]
 fn a_propose_call_widens_its_own_authority() {
     let input = br#"{"action":"widen","authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":40},"notes":0},"reason":"please"}"#;
-    let Decoded::Action(core::NamedAction::Propose {
-        action: jig_domain_tasks::ProposalAction::Widen { task, authority },
+    let Decoded::Act(ops::Op::Propose {
+        proposed: ops::Proposed::Task(jig_domain_tasks::ProposalAction::Widen { task, authority }),
         reason,
         as_holder,
     }) = crate::decode(b"propose", input, &fixtures::LIMITS)
@@ -702,39 +677,41 @@ const SPEC_NO_REVISION: &[u8] = br#"{"target":3,"amendment":{"spec":{"words":"ne
 
 #[test]
 fn a_cancel_call_gives_a_grace() {
-    let Decoded::Action(core::NamedAction::Control { cancel: control }) =
+    let Decoded::Act(control @ ops::Op::Cancel { task, .. }) =
         crate::decode(b"cancel", CANCEL_GRACE, &fixtures::LIMITS)
     else {
         panic!("decoded cancellation")
     };
-    assert_eq!(control.task, fixtures::TARGET);
+    assert_eq!(task, fixtures::TARGET);
     assert_eq!(
         control,
-        Cancel {
+        ops::Op::Cancel {
             task: fixtures::TARGET,
             reason: b"wrap up".as_slice().into(),
             grace: Some(skein_lib::Duration::from_secs(5)),
-            message: None,
         }
     );
 }
 #[test]
 fn a_cancel_call_without_a_grace_decodes_as_before() {
-    let Decoded::Action(core::NamedAction::Control { cancel: control }) =
+    let Decoded::Act(control @ ops::Op::Cancel { task, .. }) =
         crate::decode(b"cancel", fixtures::CANCEL, &fixtures::LIMITS)
     else {
         panic!("decoded cancellation")
     };
-    assert_eq!(control.task, fixtures::TARGET);
+    assert_eq!(task, fixtures::TARGET);
     assert_eq!(
         control,
-        Cancel { task: fixtures::TARGET, reason: b"no longer needed".as_slice().into(), grace: None, message: None }
+        ops::Op::Cancel { task: fixtures::TARGET, reason: b"no longer needed".as_slice().into(), grace: None }
     );
 }
 #[test]
 fn an_amend_of_a_priority_alone_needs_no_revision() {
-    let Decoded::Action(core::NamedAction::Amend { keep_parameters: false, target, revision, amendment }) =
-        crate::decode(b"amend", TRACK_PRIORITY, &fixtures::LIMITS)
+    let Decoded::Act(ops::Op::Amend {
+        task: target,
+        change: ops::Amending::Tasks { amendment, keep_parameters: false },
+        revision,
+    }) = crate::decode(b"amend", TRACK_PRIORITY, &fixtures::LIMITS)
     else {
         panic!("decoded priority amendment")
     };
@@ -791,13 +768,13 @@ fn a_release_proposal_names_its_task_hold_and_revision() {
         &fixtures::LIMITS,
     );
     match decoded {
-        Decoded::Action(core::NamedAction::Propose {
-            action: jig_domain_tasks::ProposalAction::ReleasePlaced { task: 7, hold: 31, revision: 2 },
+        Decoded::Act(ops::Op::Propose {
+            proposed:
+                ops::Proposed::Task(jig_domain_tasks::ProposalAction::ReleasePlaced { task: 7, hold: 31, revision: 2 }),
             ..
         }) => {}
-        other @ (Decoded::Action(_)
+        other @ (Decoded::Act(_)
         | Decoded::Read(_)
-        | Decoded::Delegate(_)
         | Decoded::Settings { .. }
         | Decoded::Problem(_)
         | Decoded::NotMine) => {
@@ -810,11 +787,7 @@ fn a_release_proposal_names_its_task_hold_and_revision() {
     ] {
         match crate::decode(b"propose", malformed, &fixtures::LIMITS) {
             Decoded::Problem(_) => {}
-            other @ (Decoded::Action(_)
-            | Decoded::Read(_)
-            | Decoded::Delegate(_)
-            | Decoded::Settings { .. }
-            | Decoded::NotMine) => {
+            other @ (Decoded::Act(_) | Decoded::Read(_) | Decoded::Settings { .. } | Decoded::NotMine) => {
                 panic!("malformed release was admitted {other:?}")
             }
         }
@@ -849,7 +822,7 @@ fn a_line_range_decodes_to_note_lines() {
         let input =
             note_input(&format!(r#", "name":20,"recalled":7,"first":3,"remove":2,"references":[9],"join":{join}"#));
         let decoded = crate::decode(b"note", &input, &fixtures::LIMITS);
-        let Decoded::Action(core::NamedAction::NoteLines { entry, recalled, range, .. }) = decoded else {
+        let Decoded::Act(ops::Op::NoteLines { entry, recalled, range, .. }) = decoded else {
             panic!("range decoded: {decoded:?}")
         };
         assert_eq!(recalled, 7);
@@ -894,9 +867,7 @@ fn first_zero_is_out_of_range() {
 fn a_note_without_first_decodes_as_today() {
     for members in ["", r#", "name":20,"recalled":7"#] {
         let decoded = crate::decode(b"note", &note_input(members), &fixtures::LIMITS);
-        let Decoded::Action(core::NamedAction::Note { entry, recalled, .. }) = decoded else {
-            panic!("whole write: {decoded:?}")
-        };
+        let Decoded::Act(ops::Op::Note { entry, recalled, .. }) = decoded else { panic!("whole write: {decoded:?}") };
         assert_eq!(&*entry.body, b"next");
         assert_eq!(&*entry.description, b"draft");
         assert_eq!(entry.name, if members.is_empty() { 0 } else { 20 });

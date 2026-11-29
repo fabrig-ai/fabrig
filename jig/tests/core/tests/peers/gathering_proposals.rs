@@ -2,6 +2,7 @@
 use jig_core_world::fixtures::{ask, live_row, member};
 use jig_core_world::world::{Setup, World};
 use jig_domain_authority as authority;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -80,11 +81,16 @@ fn gathering(world: &World, budget: tasks::TemplateBudget) -> core::Delegate {
 }
 
 fn send(world: &mut World, member: core::Delegate) {
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9001)),
-        key: world.call_key(1),
-        action: core::NamedAction::ProposeBatch { batch: Box::new([member]), reason: WORDS.into(), as_holder: true },
-    }));
+    world.send(world.run_act(
+        world.call_key(1),
+        ReplyTo::new(Token::new(9001)),
+        ops::Op::Propose {
+            proposed: ops::Proposed::Batch(ops::Batch::Tasks(Box::new([member]))),
+            reason: WORDS.into(),
+            as_holder: true,
+        },
+        None,
+    ));
 }
 
 fn propose(world: &mut World, budget: tasks::TemplateBudget) -> (u64, u64, u64) {

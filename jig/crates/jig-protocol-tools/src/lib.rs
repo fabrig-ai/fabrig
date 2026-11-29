@@ -39,9 +39,12 @@ pub struct Problem {
     pub why: Why,
 }
 #[derive(Debug)]
-#[expect(clippy::large_enum_variant, reason = "the decoded amendment stays inline as in the core's vocabulary")]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "the decoded operation moves into the host call without intermediate allocation"
+)]
 pub enum Decoded {
-    Action(core::NamedAction),
+    Act(jig_domain_contract::ops::Op),
     Read(Box<core::reads::Read>),
     /// The core world's settings stand uses the existing settings-v1 whole-set codec.
     /// Applications supply their own settings tool and value translation.
@@ -50,7 +53,6 @@ pub enum Decoded {
         set: Box<[u8]>,
         reason: Box<[u8]>,
     },
-    Delegate(Box<[core::Delegate]>),
     Problem(Problem),
     NotMine,
 }

@@ -6,6 +6,7 @@ use jig_core_world::fixtures::{
 use jig_core_world::world::{Setup, World};
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -40,13 +41,9 @@ fn key(run: (u64, u64), completion: u32) -> core::CallKey {
     core::CallKey { task: run.0, attempt: run.1, completion, position: 0 }
 }
 
-fn call(world: &mut World, run: (u64, u64), completion: u32, action: core::NamedAction) -> core::CallPart {
+fn call(world: &mut World, run: (u64, u64), completion: u32, action: ops::Op) -> core::CallPart {
     let key = key(run, completion);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(CALL + u64::from(completion))),
-        key,
-        action,
-    }));
+    world.send(world.run_act(key, ReplyTo::new(Token::new(CALL + u64::from(completion))), action, None));
     answer(world, key)
 }
 
@@ -65,11 +62,12 @@ fn dependent(world: &World, target: u64) -> core::Delegate {
 
 fn refused_delegate(world: &mut World, run: (u64, u64), completion: u32, target: u64) -> tasks::Problem {
     let key = key(run, completion);
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(CALL + u64::from(completion))),
+    world.send(world.run_act(
         key,
-        batch: Box::new([dependent(world, target)]),
-    }));
+        ReplyTo::new(Token::new(CALL + u64::from(completion))),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([dependent(world, target)])) },
+        None,
+    ));
     let core::CallPart::DelegationRefused(problem) = answer(world, key) else {
         panic!("expected a dependency refusal: {:?}", world.answers.last());
     };
@@ -101,8 +99,7 @@ fn a_task_waits_on_another_tree_its_requester_reads() {
     assert_eq!(&*live_row(&world, child).waiting_on, &[prerequisite]);
     assert_eq!(live_row(&world, child).phase, tasks::Phase::Waiting);
     let kind = tasks::SubscriptionKind::Task { target: prerequisite, held: false, result: true };
-    let core::CallPart::Subscribed { subscription } =
-        call(&mut world, requester, 2, core::NamedAction::Subscribe { kind })
+    let core::CallPart::Subscribed { subscription } = call(&mut world, requester, 2, ops::Op::Subscribe { kind })
     else {
         panic!("watch was not admitted: {:?}", world.answers.last());
     };
@@ -132,9 +129,7 @@ fn watch_fixture() -> (root::Config, root::Limits) {
 
 fn watch(world: &mut World, run: (u64, u64), completion: u32, target: u64, held: bool) -> u64 {
     let kind = tasks::SubscriptionKind::Task { target, held, result: true };
-    let core::CallPart::Subscribed { subscription } =
-        call(world, run, completion, core::NamedAction::Subscribe { kind })
-    else {
+    let core::CallPart::Subscribed { subscription } = call(world, run, completion, ops::Op::Subscribe { kind }) else {
         panic!("watch was not admitted: {:?}", world.answers.last());
     };
     subscription
@@ -327,7 +322,7 @@ fn removing_the_tree_requesters_role_removes_new_reading_reach() {
     assert_eq!(refused_delegate(&mut world, requester, 1, target).why, tasks::Refusal::Dependencies);
     let kind = tasks::SubscriptionKind::Task { target, held: false, result: true };
     assert!(matches!(
-        call(&mut world, requester, 2, core::NamedAction::Subscribe { kind }),
+        call(&mut world, requester, 2, ops::Op::Subscribe { kind }),
         core::CallPart::SubscriptionRefused(tasks::Problem { why: tasks::Refusal::Reference, .. })
     ));
 }
@@ -351,11 +346,8 @@ fn reading_does_not_grant_a_reference_to_message_or_amend() {
     let mut world = plan_world(12_206);
     let requester = world.assignments[0];
     let target = other_root(&mut world, PROJECT);
-    let message = core::NamedAction::Message {
-        target,
-        kind: tasks::MessageKind::Words,
-        words: b"not a reference".as_slice().into(),
-    };
+    let message =
+        ops::Op::Message { task: target, kind: tasks::MessageKind::Words, words: b"not a reference".as_slice().into() };
     let reply = call(&mut world, requester, 1, message);
     assert!(
         matches!(&reply,
@@ -373,7 +365,16 @@ fn amend(world: &mut World, run: (u64, u64), completion: u32, target: u64, depen
     let mut amendment = unchanged(b"a new prerequisite");
     amendment.dependencies = Some(Box::new([dependency]));
     let revision = live_row(world, target).revisions.spec;
-    call(world, run, completion, core::NamedAction::Amend { keep_parameters: true, target, revision, amendment })
+    call(
+        world,
+        run,
+        completion,
+        ops::Op::Amend {
+            task: target,
+            revision,
+            change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters: true },
+        },
+    )
 }
 
 #[test]

@@ -2,10 +2,11 @@
 //! (domain/routing.md, 2; jig's `domain/engine/executors-tools.md`, 1).
 use super::work::role_control;
 use super::{
-    Decision, Delegate, Domain, Env, EscalationChoice, Limits, MessageForm, ProposalChoice, ProposedAction, ReplyTo,
-    Tool, Work, call_answer, current_proof, delegate_call, forge_route, relay_call, tool_kind,
+    Decision, Delegate, Domain, Env, Limits, MessageForm, ProposedAction, ReplyTo, Tool, Work, call_answer,
+    current_proof, delegate_call, forge_route, relay_call, tool_kind,
 };
 use alloc::boxed::Box;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 
@@ -201,23 +202,15 @@ pub(crate) fn relay_payload(
                     key,
                     part: core::CallPart::NoteRefused(why),
                 })),
-                Tool::Note { entry, recalled, records } => domain.work.push(Work::Core(core::Event::NamedAction {
-                    to: reply_to,
-                    key,
-                    action: core::NamedAction::Note { entry, recalled, records },
-                })),
-                Tool::NoteLines { entry, recalled, range, records } => {
-                    domain.work.push(Work::Core(core::Event::NamedAction {
-                        to: reply_to,
-                        key,
-                        action: core::NamedAction::NoteLines { entry, recalled, range, records },
-                    }));
+                Tool::Note { entry, recalled, records } => {
+                    super::run_act(domain, reply_to, key, ops::Op::Note { entry, recalled, records }, None);
                 }
-                Tool::MarkRead { messages } => domain.work.push(Work::Core(core::Event::NamedAction {
-                    to: reply_to,
-                    key,
-                    action: core::NamedAction::MarkRead { messages },
-                })),
+                Tool::NoteLines { entry, recalled, range, records } => {
+                    super::run_act(domain, reply_to, key, ops::Op::NoteLines { entry, recalled, range, records }, None);
+                }
+                Tool::MarkRead { messages } => {
+                    super::run_act(domain, reply_to, key, ops::Op::MarkRead { messages }, None);
+                }
                 Tool::Recall { by, page } => domain.work.push(Work::Core(core::Event::Read {
                     reader: core::reads::Reader::Run { to: reply_to, key, standing: core::reads::Standing::Itself },
                     read: core::reads::Read::Recall { by, page },
@@ -268,76 +261,51 @@ pub(crate) fn relay_payload(
                         propose_call(domain, reply_to, key, action, reason, as_holder);
                     }
                 },
-                Tool::Decide { proposer, proposal, decision: choice } => {
-                    domain.work.push(Work::Core(core::Event::NamedAction {
-                        to: reply_to,
+                Tool::Decide { proposer, proposal, decision } => {
+                    super::run_act(
+                        domain,
+                        reply_to,
                         key,
-                        action: core::NamedAction::DecideProposal {
-                            proposer,
+                        ops::Op::DecideProposal {
+                            proposer: ops::party::Proposer::Task(proposer),
                             proposal,
-                            choice: match choice {
-                                ProposalChoice::Accept => core::ProposalChoice::Accept,
-                                ProposalChoice::Reject { reason } => core::ProposalChoice::Reject { reason },
-                                ProposalChoice::Pass => core::ProposalChoice::Pass,
-                            },
+                            decision,
+                            running: None,
                         },
-                    }));
+                        None,
+                    );
                 }
                 Tool::Withdraw { proposal } => {
-                    domain.work.push(Work::Core(core::Event::NamedAction {
-                        to: reply_to,
-                        key,
-                        action: core::NamedAction::WithdrawProposal { proposal },
-                    }));
+                    super::run_act(domain, reply_to, key, ops::Op::Withdraw { proposal }, None);
                 }
-                Tool::DecideEscalation { task, revision, decision: choice } => {
-                    domain.work.push(Work::Core(core::Event::NamedAction {
-                        to: reply_to,
-                        key,
-                        action: core::NamedAction::DecideEscalation {
-                            task,
-                            revision,
-                            choice: match choice {
-                                EscalationChoice::Release => core::EscalationChoice::Release,
-                                EscalationChoice::Reject { reason } => core::EscalationChoice::Reject { reason },
-                                EscalationChoice::Pass => core::EscalationChoice::Pass,
-                            },
-                        },
-                    }));
+                Tool::DecideEscalation { task, revision, decision } => {
+                    super::run_act(domain, reply_to, key, ops::Op::DecideEscalation { task, revision, decision }, None);
                 }
                 Tool::Amend { keep_parameters, target, revision, amendment } => {
                     if let Some(words) = role_control::amendment(domain, key.task, target, &amendment) {
                         refuse_role_call(domain, reply_to, words);
                         return;
                     }
-                    domain.work.push(Work::Core(core::Event::NamedAction {
-                        to: reply_to,
+                    super::run_act(
+                        domain,
+                        reply_to,
                         key,
-                        action: core::NamedAction::Amend { keep_parameters, target, revision, amendment },
-                    }));
+                        ops::Op::Amend {
+                            task: target,
+                            revision,
+                            change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters },
+                        },
+                        None,
+                    );
                 }
                 Tool::Cancel { target, reason } => {
-                    domain.work.push(Work::Core(core::Event::NamedAction {
-                        to: reply_to,
-                        key,
-                        action: core::NamedAction::Control {
-                            cancel: tasks::Cancel { task: target, reason, grace: None, message: None },
-                        },
-                    }));
+                    super::run_act(domain, reply_to, key, ops::Op::Cancel { task: target, reason, grace: None }, None);
                 }
                 Tool::Release { target, revision, again } => {
-                    domain.work.push(Work::Core(core::Event::NamedAction {
-                        to: reply_to,
-                        key,
-                        action: core::NamedAction::Release { target, revision, again },
-                    }));
+                    super::run_act(domain, reply_to, key, ops::Op::Release { task: target, revision, again }, None);
                 }
                 Tool::Measure { target, revision } => {
-                    domain.work.push(Work::Core(core::Event::NamedAction {
-                        to: reply_to,
-                        key,
-                        action: core::NamedAction::Measure { target, revision },
-                    }));
+                    super::run_act(domain, reply_to, key, ops::Op::Measure { task: target, revision }, None);
                 }
                 Tool::Message { target, form, words } => {
                     let kind = match form {
@@ -371,24 +339,12 @@ pub(crate) fn relay_payload(
                             tasks::MessageKind::Answer { question }
                         }
                     };
-                    domain.work.push(Work::Core(core::Event::NamedAction {
-                        to: reply_to,
-                        key,
-                        action: core::NamedAction::Message { target, kind, words },
-                    }));
+                    super::run_act(domain, reply_to, key, ops::Op::Message { task: target, kind, words }, None);
                 }
                 Tool::Introduce { left, right } => {
-                    domain.work.push(Work::Core(core::Event::NamedAction {
-                        to: reply_to,
-                        key,
-                        action: core::NamedAction::Introduce { left, right },
-                    }));
+                    super::run_act(domain, reply_to, key, ops::Op::Introduce { left, right }, None);
                 }
-                Tool::Subscribe { kind } => domain.work.push(Work::Core(core::Event::NamedAction {
-                    to: reply_to,
-                    key,
-                    action: core::NamedAction::Subscribe { kind },
-                })),
+                Tool::Subscribe { kind } => super::run_act(domain, reply_to, key, ops::Op::Subscribe { kind }, None),
                 Tool::SubscribeNamedForge { repository, topic, own_change, paths } => {
                     forge_route::subscribe_named_call(
                         domain, env, decision, reply_to, key, repository, topic, own_change, paths,
@@ -411,11 +367,7 @@ pub(crate) fn relay_payload(
                             "one connector unsubscribe"
                         );
                     }
-                    domain.work.push(Work::Core(core::Event::NamedAction {
-                        to: ReplyTo::new(token),
-                        key,
-                        action: core::NamedAction::Unsubscribe { subscription },
-                    }));
+                    super::run_act(domain, ReplyTo::new(token), key, ops::Op::Unsubscribe { subscription }, None);
                 }
             }
         }
@@ -598,11 +550,13 @@ fn propose_call(
                 refuse_role_call(domain, to, words.into());
                 return;
             }
-            domain.work.push(Work::Core(jig_domain_core::Event::NamedAction {
+            super::run_act(
+                domain,
                 to,
                 key,
-                action: jig_domain_core::NamedAction::ProposeBatch { batch, reason, as_holder },
-            }));
+                ops::Op::Propose { proposed: ops::Proposed::Batch(ops::Batch::Tasks(batch)), reason, as_holder },
+                None,
+            );
             return;
         }
         ProposedAction::Amend { task, revision, amendment } => {
@@ -613,9 +567,11 @@ fn propose_call(
             tasks::ProposalAction::ReleasePlaced { task, hold, revision }
         }
     };
-    domain.work.push(Work::Core(jig_domain_core::Event::NamedAction {
+    super::run_act(
+        domain,
         to,
         key,
-        action: jig_domain_core::NamedAction::Propose { action, reason, as_holder },
-    }));
+        ops::Op::Propose { proposed: ops::Proposed::Task(action), reason, as_holder },
+        None,
+    );
 }

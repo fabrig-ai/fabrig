@@ -1,5 +1,6 @@
 //! Genuine Question and Result cards keep precisely their supplied acts.
 use super::*;
+use jig_domain_contract::ops;
 
 #[test]
 #[expect(clippy::too_many_lines, reason = "keeps the delegation, inbox offer, and answer in one ordered story")]
@@ -34,40 +35,39 @@ fn a_real_engine_question_offers_exactly_its_admitted_answer_act() {
     world.front().session.driver.send(
         now,
         clock(now),
-        jig_test_domain::Event::Core(jig_domain_core::Event::Delegate {
-            to: skein_lib::ReplyTo::new(Token::new(9850)),
-            key: jig_domain_core::CallKey {
-                task: assignment.task,
-                attempt: assignment.attempt,
-                completion: 1,
-                position: 0,
+        jig_test_domain::Event::Core(jig_domain_core::Event::run_act(
+            jig_domain_core::CallKey { task: assignment.task, attempt: assignment.attempt, completion: 1, position: 0 },
+            skein_lib::ReplyTo::new(Token::new(9850)),
+            1,
+            ops::Op::Create {
+                batch: ops::Batch::Tasks(Box::new([jig_domain_core::Delegate {
+                    recipe: None,
+                    recipes: None,
+                    charter: None,
+                    charter_scope: jig_domain_tasks::CharterScope::Project,
+                    deadline: jig_domain_tasks::Deadline::Named,
+                    label: 0,
+                    flags: jig_domain_tasks::Flags::PLAIN,
+                    tracked: None,
+                    budget: jig_domain_people::Budget::Named,
+                    executor: jig_domain_tasks::Executor::Agent { charter: 1 },
+                    spec: jig_domain_tasks::Spec {
+                        job: None,
+                        asks: false,
+                        words: b"ask its parent".as_slice().into(),
+                        parameters: Box::new([]),
+                        inputs: Box::new([]),
+                    },
+                    contract: jig_domain_tasks::Contract::Report { words: 128 },
+                    authority,
+                    llm: None,
+                    symbolic_grants: Box::new([]),
+                    dependencies: Box::new([]),
+                    wake: Some(jig_domain_tasks::WakePolicy::DEFAULT),
+                }])),
             },
-            batch: Box::new([jig_domain_core::Delegate {
-                recipe: None,
-                recipes: None,
-                charter: None,
-                charter_scope: jig_domain_tasks::CharterScope::Project,
-                deadline: jig_domain_tasks::Deadline::Named,
-                label: 0,
-                flags: jig_domain_tasks::Flags::PLAIN,
-                tracked: None,
-                budget: jig_domain_people::Budget::Named,
-                executor: jig_domain_tasks::Executor::Agent { charter: 1 },
-                spec: jig_domain_tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"ask its parent".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                },
-                contract: jig_domain_tasks::Contract::Report { words: 128 },
-                authority,
-                llm: None,
-                symbolic_grants: Box::new([]),
-                dependencies: Box::new([]),
-                wake: Some(jig_domain_tasks::WakePolicy::DEFAULT),
-            }]),
-        }),
+            None,
+        )),
     );
     world.person(member, vec![Step::Pause { span: Duration::from_millis(1) }]);
     let outcome = world.run(Until::Done);
@@ -78,8 +78,8 @@ fn a_real_engine_question_offers_exactly_its_admitted_answer_act() {
         &mut world,
         &child,
         1,
-        jig_domain_core::NamedAction::Message {
-            target: assignment.task,
+        ops::Op::Message {
+            task: assignment.task,
             kind: jig_domain_tasks::MessageKind::Question,
             words: b"which report should I use?".as_slice().into(),
         },

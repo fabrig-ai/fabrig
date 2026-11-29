@@ -5,6 +5,7 @@ use jig_core_world::{
     world::{Setup, World},
 };
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_core::engine::{self, Admit};
 use jig_domain_tasks as tasks;
@@ -49,11 +50,12 @@ fn member(authority: &tasks::Authority, resource: u64) -> core::Delegate {
 }
 
 fn delegate(world: &mut World, parent: (u64, u64), completion: u32, members: Vec<core::Delegate>) {
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9000 + u64::from(completion))),
-        key: core::CallKey { task: parent.0, attempt: parent.1, completion, position: 0 },
-        batch: members.into_boxed_slice(),
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: parent.0, attempt: parent.1, completion, position: 0 },
+        ReplyTo::new(Token::new(9000 + u64::from(completion))),
+        ops::Op::Create { batch: ops::Batch::Tasks(members.into_boxed_slice()) },
+        None,
+    ));
 }
 
 fn foreign(world: &mut World, number: u64) {

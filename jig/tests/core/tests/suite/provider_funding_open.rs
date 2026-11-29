@@ -1,6 +1,7 @@
 //! Funding acceptance for the open provider failures (domain/testing-fakes.md, 1.3).
 use jig_core_world::fixtures::{PARTY, PROJECT, ask, ask_as, live_row, second_party};
 use jig_core_world::world::{Setup, World};
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -166,11 +167,12 @@ fn a_small_delegating_task_funds_its_delegates() {
     child.authority.tools = tasks::Tools(0);
     child.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     child.budget = people::Budget::AsAllowed { cap: None };
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9001)),
+    world.send(world.run_act(
         key,
-        batch: Box::new([child]),
-    }));
+        ReplyTo::new(Token::new(9001)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) },
+        None,
+    ));
     assert!(
         matches!(world.answers.last(), Some((_, _, core::CallPart::Delegated(_)))),
         "P82's residual: a 2M task must fund its delegate while its run lives; got {:?}",

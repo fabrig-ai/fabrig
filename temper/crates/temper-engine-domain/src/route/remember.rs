@@ -2,11 +2,12 @@
 mod flight;
 pub(crate) use flight::RememberFlight;
 
-use super::{CallKey, Decision, Delivery, Domain, Env, Limits, Request, Work, emit};
+use super::{CallKey, Decision, Delivery, Domain, Env, Limits, Request, emit};
 use crate::boundary::Read;
 use crate::{CallAnswer, CoreRange, Key, Range, Record, RememberAction, RememberRefusal, Remembered, loads};
 use alloc::boxed::Box;
-use jig_domain_core::{self as core, NamedAction};
+use jig_domain_contract::ops;
+use jig_domain_core as core;
 use jig_domain_notes as notes;
 use skein_lib::{Id, List, Queue, ReplyTo, Token};
 
@@ -237,7 +238,7 @@ fn write(domain: &mut Domain, read: &RememberRead, entry: Option<notes::Entry>) 
             let mut references = List::with_capacity(1);
             references.push(read.key.task).expect("one chat reference");
             (
-                NamedAction::Note {
+                ops::Op::Note {
                     entry: notes::New {
                         name: 0,
                         scope: read.scope.clone(),
@@ -256,7 +257,7 @@ fn write(domain: &mut Domain, read: &RememberRead, entry: Option<notes::Entry>) 
             let entry = entry.expect("loaded change entry");
             let recalled = read.lines.get(line.checked_sub(1).expect("checked place")).expect("checked line").revision;
             (
-                NamedAction::Note {
+                ops::Op::Note {
                     entry: notes::New {
                         name: entry.name,
                         scope: read.scope.clone(),
@@ -273,7 +274,14 @@ fn write(domain: &mut Domain, read: &RememberRead, entry: Option<notes::Entry>) 
         }
         RememberAction::Drop { line } => {
             let entry = read.lines.get(line.checked_sub(1).expect("checked place")).expect("checked line");
-            (NamedAction::NoteDelete { scope: read.scope.clone(), name: entry.name, recalled: entry.revision }, *line)
+            (
+                ops::Op::EditNote {
+                    name: entry.name,
+                    place: Box::new(ops::NotePlace::Notes(read.scope.clone())),
+                    change: Box::new(ops::party::NoteChange::Delete { recalled: entry.revision }),
+                },
+                *line,
+            )
         }
     };
     let flight = domain.call_renders.get_mut(&read.to).expect("remember flight");
@@ -283,5 +291,5 @@ fn write(domain: &mut Domain, read: &RememberRead, entry: Option<notes::Entry>) 
         &read.lines,
         domain.limits.notes.party_entries,
     )));
-    domain.work.push(Work::Core(core::Event::NamedAction { to: ReplyTo::new(read.to), key: read.key, action }));
+    super::run_act(domain, ReplyTo::new(read.to), read.key, action, None);
 }

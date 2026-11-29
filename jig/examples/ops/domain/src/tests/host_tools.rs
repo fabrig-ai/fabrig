@@ -3,6 +3,7 @@ use super::{CHANNEL, call_name, started_chat, take};
 use crate::{Event, Output, Store, step};
 use alloc::boxed::Box;
 use core::engine::host as port;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_link as host;
 use skein_lib::{Duration, Queue, Token, Wall};
@@ -114,15 +115,16 @@ fn a_tool_mutation_and_its_reply_part_share_one_commit() {
                 tool: b"subscribe".as_slice().into(),
                 writes: true,
                 deadline: Duration::from_secs(10),
-                decoded: port::Decoded::Action {
+                decoded: port::Decoded::Act {
                     completion: 1,
                     position: 0,
-                    action: core::NamedAction::Subscribe {
+                    carrying: None,
+                    op: Box::new(ops::Op::Subscribe {
                         kind: jig_domain_tasks::SubscriptionKind::Timer {
                             at: Wall::from_nanos(10_000_000_000),
                             period: None,
                         },
-                    },
+                    }),
                 },
             })),
         },

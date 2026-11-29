@@ -4,6 +4,7 @@ use crate::documents::task_from_row;
 use crate::routing::run::parts::{offered_kinds, project_words, run_instructions};
 use crate::settings::{self as s, Overlay};
 use jig_domain_contract as contract;
+use jig_domain_contract::ops;
 use tasks::{CharterRef, CharterScope, Executor, Reasons};
 
 pub(in crate::tests) const PROJECT: u32 = 3;
@@ -183,7 +184,17 @@ fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Request> {
             parent(core, env, maker(core, Executor::Agent { charter: 1 }));
             core.proofs.insert(PARENT, RunProof::claimed(PARENT, 1, 1, None, fleet::HostKind::Worker)).unwrap();
             let batch = Box::new([delegate(core)]);
-            step(core, env, Event::Delegate { to: ReplyTo::new(Token::new(73)), key: KEY, batch })
+            step(
+                core,
+                env,
+                Event::run_act(
+                    KEY,
+                    ReplyTo::new(Token::new(73)),
+                    PROJECT,
+                    ops::Op::Create { batch: ops::Batch::Tasks(batch) },
+                    None,
+                ),
+            )
         }
         Path::Procedure => {
             parent(core, env, maker(core, Executor::Procedure { connector: 1, code: 1 }));
@@ -765,7 +776,13 @@ fn a_works_children_bind_its_held_set_until_the_work_moves() {
     let out = step(
         &mut core,
         &env,
-        Event::Delegate { to: ReplyTo::new(Token::new(73)), key: KEY, batch: Box::new([delegate]) },
+        Event::run_act(
+            KEY,
+            ReplyTo::new(Token::new(73)),
+            PROJECT,
+            ops::Op::Create { batch: ops::Batch::Tasks(Box::new([delegate])) },
+            None,
+        ),
     );
     let Some(row) = core.tasks.task(CHILD) else { panic!("child refused: {out:?}") };
     assert_eq!((row.work, row.charters, row.executor), (PARENT, REVISION, CAREFUL));
@@ -829,7 +846,13 @@ fn project_and_composed_recipes_bind_from_the_works_held_set() {
         let out = step(
             &mut core,
             &env,
-            Event::Delegate { to: ReplyTo::new(Token::new(73)), key: KEY, batch: Box::new([child]) },
+            Event::run_act(
+                KEY,
+                ReplyTo::new(Token::new(73)),
+                PROJECT,
+                ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) },
+                None,
+            ),
         );
         let Some(row) = core.tasks.task(CHILD) else { panic!("child from {scope:?} refused: {out:?}") };
         assert_eq!(
@@ -855,7 +878,13 @@ fn a_run_delegate_asks_the_connector_for_its_recipe_symbols() {
     let mut out = step(
         &mut core,
         &env,
-        Event::Delegate { to: ReplyTo::new(Token::new(73)), key: KEY, batch: Box::new([member]) },
+        Event::run_act(
+            KEY,
+            ReplyTo::new(Token::new(73)),
+            PROJECT,
+            ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+            None,
+        ),
     );
     let mut observed = false;
     while let Some(output) = out.pop() {

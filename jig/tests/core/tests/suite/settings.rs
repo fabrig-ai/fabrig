@@ -5,6 +5,7 @@ use jig_core_world::client_peer::ClientPeer;
 use jig_core_world::fixtures;
 use jig_core_world::peers;
 use jig_core_world::world::{Setup, StoreChecks, World};
+use jig_domain_contract::ops;
 use jig_domain_core::{self as core, documents, reads, settings};
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
@@ -2119,11 +2120,12 @@ fn a_delegation_to_a_removed_charter_is_refused_while_its_version_serves_its_tas
         people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered))
     );
     let member = fixtures::member(&world, jig_domain_tasks::Executor::Agent { charter: 2 }, b"Removed charter");
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9001)),
-        key: core::CallKey { task: goal, attempt, completion: 1, position: 0 },
-        batch: Box::new([member]),
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: goal, attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(9001)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+        None,
+    ));
     assert!(world.domain.settings().charter(2).is_none());
     assert!(fixtures::live_row(&world, goal).delegates.is_empty());
     assert_eq!(fixtures::live_row(&world, goal).settings.run, Some(1));

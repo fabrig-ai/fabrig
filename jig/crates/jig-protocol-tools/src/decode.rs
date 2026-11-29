@@ -1,5 +1,9 @@
 use crate::{Decoded, Limits, Problem, Why, json, nested, notes};
 use alloc::boxed::Box;
+use jig_domain_contract::ops::{
+    Amending, Batch, Op, Proposed,
+    party::{EscalationDecision, ProposalDecision, Proposer},
+};
 use jig_domain_core_vocabulary as core;
 use jig_domain_tasks as tasks;
 use skein_lib::Wall;
@@ -24,69 +28,66 @@ pub fn decode(tool: &[u8], input: &[u8], limits: &Limits) -> Decoded {
 fn read(tool: &[u8], input: &[u8], limits: &Limits) -> Result<Decoded, Problem> {
     let value = json::parse(input, limits)?;
     let value = json::Node::root(&value, limits);
-    let action = match tool {
+    let op = match tool {
         b"settings" => return Ok(Decoded::Read(Box::new(settings_query(value)?))),
         b"propose_settings" => return settings(value, limits),
-        b"delegate" => return Ok(Decoded::Delegate(delegates(value.required(b"batch")?, limits)?)),
+        b"delegate" => Op::Create { batch: Batch::Tasks(delegates(value.required(b"batch")?, limits)?) },
         b"message" => message(value)?,
         b"mark_read" => {
             let messages = notes::numbers(value.required(b"messages")?, b"messages")?;
             if messages.is_empty() {
                 return Err(Problem { field: b"messages", why: Why::Range });
             }
-            core::NamedAction::MarkRead { messages: messages.into_boxed() }
+            Op::MarkRead { messages: messages.into_boxed() }
         }
-        b"cancel" => core::NamedAction::Control {
-            cancel: tasks::Cancel {
-                task: value.required(b"target")?.number()?,
-                reason: value.required(b"reason")?.text()?,
-                grace: match value.field(b"grace")? {
-                    Some(value) => Some(skein_lib::Duration::from_nanos(value.number()?)),
-                    None => None,
-                },
-                message: None,
+        b"cancel" => Op::Cancel {
+            task: value.required(b"target")?.number()?,
+            reason: value.required(b"reason")?.text()?,
+            grace: match value.field(b"grace")? {
+                Some(value) => Some(skein_lib::Duration::from_nanos(value.number()?)),
+                None => None,
             },
         },
-        b"release" => core::NamedAction::Release {
-            target: value.required(b"target")?.number()?,
+        b"release" => Op::Release {
+            task: value.required(b"target")?.number()?,
             revision: value.required(b"revision")?.number()?,
             again: match value.field(b"again")? {
                 Some(value) => Some(value.boolean()?),
                 None => None,
             },
         },
-        b"introduce" => core::NamedAction::Introduce {
-            left: value.required(b"left")?.number()?,
-            right: value.required(b"right")?.number()?,
-        },
-        b"withdraw" => core::NamedAction::WithdrawProposal { proposal: value.required(b"proposal")?.number()? },
-        b"unsubscribe" => core::NamedAction::Unsubscribe { subscription: value.required(b"subscription")?.number()? },
+        b"introduce" => {
+            Op::Introduce { left: value.required(b"left")?.number()?, right: value.required(b"right")?.number()? }
+        }
+        b"withdraw" => Op::Withdraw { proposal: value.required(b"proposal")?.number()? },
+        b"unsubscribe" => Op::Unsubscribe { subscription: value.required(b"subscription")?.number()? },
         b"amend" => amend(value)?,
         b"decide" => match value.required(b"kind")?.text()?.as_ref() {
             b"proposal" => {
-                let choice = match value.required(b"decision")?.text()?.as_ref() {
-                    b"accept" => core::ProposalChoice::Accept,
-                    b"reject" => core::ProposalChoice::Reject { reason: value.required(b"reason")?.text()? },
-                    b"pass" => core::ProposalChoice::Pass,
+                let decision = match value.required(b"decision")?.text()?.as_ref() {
+                    b"accept" => ProposalDecision::Accept,
+                    b"reject" => ProposalDecision::Reject { reason: value.required(b"reason")?.text()? },
+                    b"pass" => ProposalDecision::Pass,
                     _ => return Err(Problem { field: b"decision", why: Why::Range }),
                 };
-                core::NamedAction::DecideProposal {
-                    proposer: value.required(b"proposer")?.number()?,
+                Op::DecideProposal {
+                    proposer: Proposer::Task(value.required(b"proposer")?.number()?),
                     proposal: value.required(b"proposal")?.number()?,
-                    choice,
+                    decision,
+                    running: None,
                 }
             }
             b"escalation" => {
-                let choice = match value.required(b"decision")?.text()?.as_ref() {
-                    b"release" => core::EscalationChoice::Release,
-                    b"reject" => core::EscalationChoice::Reject { reason: value.required(b"reason")?.text()? },
-                    b"pass" => core::EscalationChoice::Pass,
+                let decision = match value.required(b"decision")?.text()?.as_ref() {
+                    b"release" => EscalationDecision::Release,
+                    b"reject" => EscalationDecision::Reject { reason: value.required(b"reason")?.text()? },
+                    b"pass" => EscalationDecision::Pass,
                     _ => return Err(Problem { field: b"decision", why: Why::Range }),
                 };
-                core::NamedAction::DecideEscalation {
+                Op::DecideEscalation {
                     task: value.required(b"task")?.number()?,
                     revision: value.required(b"revision")?.number()?,
-                    choice,
+                    decision,
                 }
             }
             _ => return Err(Problem { field: b"kind", why: Why::Range }),
@@ -110,7 +111,7 @@ fn read(tool: &[u8], input: &[u8], limits: &Limits) -> Result<Decoded, Problem> 
                 },
                 _ => return Err(Problem { field: b"kind", why: Why::Range }),
             };
-            core::NamedAction::Subscribe { kind }
+            Op::Subscribe { kind }
         }
         b"propose" => propose(value, limits)?,
         b"note" => notes::new(value)?,
@@ -120,7 +121,7 @@ fn read(tool: &[u8], input: &[u8], limits: &Limits) -> Result<Decoded, Problem> 
         }
         _ => return Err(Problem { field: b"", why: Why::Malformed }),
     };
-    Ok(Decoded::Action(action))
+    Ok(Decoded::Act(op))
 }
 
 pub fn batch(input: &[u8], limits: &Limits) -> Result<Box<[core::Delegate]>, Problem> {
@@ -146,60 +147,41 @@ fn delegates(value: json::Node<'_>, limits: &Limits) -> Result<Box<[core::Delega
     Ok(batch)
 }
 
-fn message(value: json::Node<'_>) -> Result<core::NamedAction, Problem> {
+fn message(value: json::Node<'_>) -> Result<Op, Problem> {
     let kind = match value.required(b"form")?.text()?.as_ref() {
         b"words" => tasks::MessageKind::Words,
         b"question" => tasks::MessageKind::Question,
         b"answer" => tasks::MessageKind::Answer { question: value.required(b"question")?.number()? },
         _ => return Err(Problem { field: b"form", why: Why::Range }),
     };
-    Ok(core::NamedAction::Message {
-        target: value.required(b"target")?.number()?,
-        kind,
-        words: value.required(b"words")?.text()?,
-    })
+    Ok(Op::Message { task: value.required(b"target")?.number()?, kind, words: value.required(b"words")?.text()? })
 }
 
-fn propose(value: json::Node<'_>, limits: &Limits) -> Result<core::NamedAction, Problem> {
+fn propose(value: json::Node<'_>, limits: &Limits) -> Result<Op, Problem> {
     let reason = value.required(b"reason")?.text()?;
     let kind = value.required(b"action")?.text()?;
-    Ok(match kind.as_ref() {
-        b"release" => core::NamedAction::Propose {
-            action: tasks::ProposalAction::ReleasePlaced {
-                task: value.required(b"task")?.number()?,
-                hold: value.required(b"hold")?.number()?,
-                revision: value.required(b"revision")?.number()?,
-            },
-            reason,
-            as_holder: false,
-        },
-        b"amend" => core::NamedAction::Propose {
-            action: tasks::ProposalAction::Amend {
-                task: value.required(b"target")?.number()?,
-                revision: value.required(b"revision")?.number()?,
-                amendment: nested::amendment(value.required(b"amendment")?)?,
-            },
-            reason,
-            as_holder: false,
-        },
-        b"widen" => core::NamedAction::Propose {
-            action: tasks::ProposalAction::Widen {
-                task: 0,
-                authority: nested::authority(value.required(b"authority")?)?,
-            },
-            reason,
-            as_holder: false,
-        },
-        b"batch" => core::NamedAction::ProposeBatch {
-            batch: delegates(value.required(b"batch")?, limits)?,
-            reason,
-            as_holder: false,
-        },
+    let proposed = match kind.as_ref() {
+        b"release" => Proposed::Task(tasks::ProposalAction::ReleasePlaced {
+            task: value.required(b"task")?.number()?,
+            hold: value.required(b"hold")?.number()?,
+            revision: value.required(b"revision")?.number()?,
+        }),
+        b"amend" => Proposed::Task(tasks::ProposalAction::Amend {
+            task: value.required(b"target")?.number()?,
+            revision: value.required(b"revision")?.number()?,
+            amendment: nested::amendment(value.required(b"amendment")?)?,
+        }),
+        b"widen" => Proposed::Task(tasks::ProposalAction::Widen {
+            task: 0,
+            authority: nested::authority(value.required(b"authority")?)?,
+        }),
+        b"batch" => Proposed::Batch(Batch::Tasks(delegates(value.required(b"batch")?, limits)?)),
         _ => return Err(Problem { field: b"action", why: Why::Range }),
-    })
+    };
+    Ok(Op::Propose { proposed, reason, as_holder: false })
 }
 
-fn amend(value: json::Node<'_>) -> Result<core::NamedAction, Problem> {
+fn amend(value: json::Node<'_>) -> Result<Op, Problem> {
     let amendment = nested::amendment(value.required(b"amendment")?)?;
     let keep_parameters = nested::keeps_parameters(value.required(b"amendment")?)?;
     let priority = match amendment.tracked {
@@ -220,7 +202,11 @@ fn amend(value: json::Node<'_>) -> Result<core::NamedAction, Problem> {
         }
         None => return Err(Problem { field: b"revision", why: Why::Missing }),
     };
-    Ok(core::NamedAction::Amend { keep_parameters, target: value.required(b"target")?.number()?, revision, amendment })
+    Ok(Op::Amend {
+        task: value.required(b"target")?.number()?,
+        revision,
+        change: Amending::Tasks { amendment: Box::new(amendment), keep_parameters },
+    })
 }
 
 fn settings(value: json::Node<'_>, limits: &Limits) -> Result<Decoded, Problem> {
@@ -263,9 +249,9 @@ fn settings_query(value: json::Node<'_>) -> Result<core::reads::Read, Problem> {
                 if party.is_some() {
                     return Err(Problem { field: b"party", why: Why::Range });
                 }
-                jig_domain_people::Proposer::Task(task.number()?)
+                Proposer::Task(task.number()?)
             }
-            None => jig_domain_people::Proposer::Party(value.required(b"party")?.number()?),
+            None => Proposer::Party(value.required(b"party")?.number()?),
         };
         return Ok(core::reads::Read::Proposal { proposer, proposal: value.required(b"number")?.number()? });
     }

@@ -8,6 +8,7 @@ use jig_core_world::reads::latest;
 use jig_core_world::world::Cut;
 use jig_core_world::world::Setup;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_core::{self as core, documents, reads};
 use jig_domain_people as people;
@@ -293,11 +294,12 @@ fn message(
     kind: tasks::MessageKind,
     words: &[u8],
 ) -> u64 {
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: skein_lib::ReplyTo::new(skein_lib::Token::new(40_000 + u64::from(completion))),
-        key: run_key(world, source, completion),
-        action: core::NamedAction::Message { target, kind, words: words.into() },
-    }));
+    world.send(world.run_act(
+        run_key(world, source, completion),
+        skein_lib::ReplyTo::new(skein_lib::Token::new(40_000 + u64::from(completion))),
+        ops::Op::Message { task: target, kind, words: words.into() },
+        None,
+    ));
     match world.answers.last() {
         Some((_, _, core::CallPart::Sent { message })) => *message,
         other => panic!("message admitted: {other:?}"),
@@ -550,35 +552,38 @@ fn question_world_with_obligation(
     let mut authority = world.assigned.as_ref().expect("parent").run.authority.clone();
     authority.budget.spend = 20;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: skein_lib::ReplyTo::new(skein_lib::Token::new(49_001)),
-        key: run_key(&world, parent, 1),
-        batch: Box::new([core::Delegate {
-            recipe: None,
-            recipes: None,
-            charter: None,
-            charter_scope: tasks::CharterScope::Project,
-            deadline: jig_domain_tasks::Deadline::Named,
-            label: 0,
-            flags: jig_domain_tasks::Flags::PLAIN,
-            tracked: None,
-            budget: jig_domain_people::Budget::Named,
-            executor: tasks::Executor::Agent { charter: 1 },
-            spec: tasks::Spec {
-                job: None,
-                asks,
-                words: b"ask the parent".as_slice().into(),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Report { words: 128 },
-            authority,
-            llm: None,
-            symbolic_grants: Box::new([]),
-            dependencies: Box::new([]),
-            wake: Some(tasks::WakePolicy::DEFAULT),
-        }]),
-    }));
+    world.send(world.run_act(
+        run_key(&world, parent, 1),
+        skein_lib::ReplyTo::new(skein_lib::Token::new(49_001)),
+        ops::Op::Create {
+            batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                recipe: None,
+                recipes: None,
+                charter: None,
+                charter_scope: tasks::CharterScope::Project,
+                deadline: jig_domain_tasks::Deadline::Named,
+                label: 0,
+                flags: jig_domain_tasks::Flags::PLAIN,
+                tracked: None,
+                budget: jig_domain_people::Budget::Named,
+                executor: tasks::Executor::Agent { charter: 1 },
+                spec: tasks::Spec {
+                    job: None,
+                    asks,
+                    words: b"ask the parent".as_slice().into(),
+                    parameters: Box::new([]),
+                    inputs: Box::new([]),
+                },
+                contract: tasks::Contract::Report { words: 128 },
+                authority,
+                llm: None,
+                symbolic_grants: Box::new([]),
+                dependencies: Box::new([]),
+                wake: Some(tasks::WakePolicy::DEFAULT),
+            }])),
+        },
+        None,
+    ));
     assert_ne!(chat_task(&world), parent, "the delegate runs");
     (world, parent)
 }

@@ -331,6 +331,23 @@ pub struct Proposed {
     pub items: Box<[Item]>,
     pub reason: Box<[u8]>,
 }
+impl Proposed {
+    /// Digest the complete typed proposal, independent of the source encoding.
+    #[must_use]
+    pub fn digest(&self) -> [u8; 32] {
+        skein_lib::state_digest(self)
+    }
+
+    /// Name this set in a run's operation and carry its value beside it.
+    #[must_use]
+    pub fn into_act_parts(self) -> (jig_domain_contract::ops::Op, crate::Carrying) {
+        use jig_domain_contract::ops::{Op, Proposed};
+        let proposed = Proposed::Settings { against: self.against, digest: self.digest() };
+        let op = Op::Propose { proposed, reason: self.reason.clone(), as_holder: false };
+        (op, crate::Carrying::Proposed(Box::new(self)))
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Decider {
     FirstStart,
