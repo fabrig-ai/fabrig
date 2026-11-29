@@ -49,7 +49,6 @@ temper-box-kit 6
 temper-box-shell 20
 temper-client-bundle 1
 temper-client-gallery-tool 4
-temper-client-journeys 3
 temper-client-journeys-tool 3
 temper-client-shell-tui 1
 temper-client-shell-web 2

@@ -18,9 +18,9 @@ TUI's (`tui/journeys.md`); the look requests drawn on their pages are
 - **One engine prints main's tip** (section 3): `temper-client-walk
   pages` walks every journey in a world, in one process, with no box,
   browser, terminal, recording or network (`journey-walks.md`, 5.2).
-- **A script runs it one at a time** (section 4): every ten minutes, by
-  a timer on the after-landing worker (4.1), `scripts/journey-pages.sh`,
-  through the journeys tool's `writer` command, decides whether to run:
+- **One run at a time** (section 4): every ten minutes, a timer on the
+  after-landing worker (4.1) invokes `cargo run --locked --quiet -p
+  temper-client-journeys -- writer`, which decides whether to print:
   within ten minutes of a commit carrying `Look-landed` reaching main,
   otherwise hourly. It prints the tip, renders the requests landed
   since (`journey-writer-requests.md`, 1.2), and offers what differs as one change, opened from a
@@ -40,8 +40,10 @@ TUI's (`tui/journeys.md`); the look requests drawn on their pages are
   scratch and writes the account's rows, committing no written file
   (`journey-writer-requests.md`, 1.1). After it lands, the writer's run renders it in Chromium beside
   the print with `look-render` (`journey-writer-requests.md`, 1.2) and writes the verdict into
-  `looks.html` (`journey-writer-requests.md`, 1.3); `look-refresh.sh` drops the request once main's
-  `looks.html` holds it. Its foot lists the candidates to retire (`journey-writer-requests.md`, 1.3).
+  `looks.html` (`journey-writer-requests.md`, 1.3); `cargo run --locked
+  --quiet -p temper-client-journeys -- look-refresh` drops the request
+  once main's `looks.html` holds it. Its foot lists the candidates to
+  retire (`journey-writer-requests.md`, 1.3).
 - **After a landing, never inside one:** a walk that stops holds no
   landing. It fails the writer's run, an after-landing red of its
   runner's (the user, 2026-11-18).
@@ -102,25 +104,24 @@ prints into scratch and writes no journey file in the checkout
 
 ## 4. The run
 
-`scripts/journey-pages.sh [--project PROJECT (--budget AMOUNT |
---as-allowed)] [--branch NAME] [--push REMOTE] [--prepared DIR]
-[--within DURATION]`, under `temper/scripts/`, run every ten minutes
-by a timer on the after-landing worker (4.1), in a checkout of its own
-whose `origin` is the repository; each run decides by step 3 whether
-to print. With `--project` it opens a change, and needs `temper` on
-its `PATH` signed in; without it, it opens nothing, and needs no ctl
-directory and no way to push. Its render check (step 5) needs
-Chromium, `SKEIN_TEST_CHROMIUM` naming it, as the browser tiers' does.
+```
+cargo run --locked --quiet -p temper-client-journeys -- writer
+    [--project PROJECT (--budget AMOUNT | --as-allowed)] [--branch NAME]
+    [--push REMOTE] [--prepared DIR] [--within DURATION]
+```
 
-- **The script runs the command:** `scripts/journey-pages.sh` runs
-  `cargo run --locked --quiet --manifest-path ROOT/Cargo.toml -p
-  temper-client-journeys -- writer` with its arguments, ROOT the
-  repository holding the script, in the directory it was run in; its
-  exit is the command's. The command, `temper-client-journeys writer`
-  (`../testing/tools.md`, 2), is the run: this section's words, lines
-  and exits are its own, under the script's name (`journey-pages:
-  WHY`). It asks for each effect as a value, a child (`git`, `cargo`,
-  `temper`) with its arguments, a file or a directory, or whether a
+A timer runs the command every ten minutes on the after-landing worker
+(4.1), in a checkout of its own whose `origin` is the repository. Each
+run decides by step 3 whether to print. With `--project` it opens a
+change, and needs `temper` on its `PATH` signed in; without it, it
+opens nothing, and needs no ctl directory and no way to push. Its
+render check (step 5) needs Chromium, `SKEIN_TEST_CHROMIUM` naming it,
+as the browser tiers' does.
+
+- **The command** (`../testing/tools.md`, 2) owns the run's words,
+  lines and exits, with diagnostics `journey-pages: WHY`. It asks for
+  each effect as a value: a child (`git`, `cargo`, `temper`) with its
+  arguments, a file or a directory, or whether a
   process is live, or the clock's time in Unix seconds, and decides on
   the answer, so that its decisions are tested on canned answers
   (section 7). Every child runs with
@@ -132,7 +133,7 @@ Chromium, `SKEIN_TEST_CHROMIUM` naming it, as the browser tiers' does.
   neither is taken without a project. `--branch` must be a git branch
   name and an explicit `--push` must name a configured remote.
 - **`--prepared DIR` and `--within DURATION` have no effect:** each
-  given option warns on stderr, `journey-pages.sh: --OPTION has no
+  given option warns on stderr, `journey-pages: --OPTION has no
   effect: temper-client-walk pages walks no box`. `--within` still
   requires digits then `s`, `m` or `h` (`90m`); neither option bounds or
   changes the print. `--help` prints the command's page
@@ -141,7 +142,7 @@ Chromium, `SKEIN_TEST_CHROMIUM` naming it, as the browser tiers' does.
   branch its commit is made on.
 - **Its push:** with `--project`, to REMOTE, `origin` where none is
   given; without it, only with `--push REMOTE`. With `--project` and no
-  `--branch` the push is forced: `journey-pages` is the script's alone,
+  `--branch` the push is forced: `journey-pages` is the writer's alone,
   and no change of its own still reads it, a change reading its branch
   once (`../domain/forge/change/opened.md`). Otherwise it is never
   forced, and a branch REMOTE holds at another commit is refused,
@@ -167,11 +168,11 @@ Chromium, `SKEIN_TEST_CHROMIUM` naming it, as the browser tiers' does.
    The run removes its lock as it exits; a run a signal ends leaves it,
    and the next run takes it over, its process gone.
 2. **One at a time:** the git directory keeps `journey-pages`, the last
-   offer: its first line `task N`, the change the script opened, or
+   offer: its first line `task N`, the change the writer opened, or
    `commit COMMIT`, the commit it wrote where it opened none; its second
    `run TIP COMMIT SECONDS`, the tip its run printed, the commit it
    offered and when the run started. While `temper ctl task show N
-   --json` says the task has not ended, the script prints `waiting on
+   --json` says the task has not ended, the writer prints `waiting on
    change N`, exit 0, having fetched and started nothing. For a commit,
    it fetches `main` and waits, `waiting on COMMIT`, exit 0, until main
    holds that print: COMMIT reachable from `origin/main`, or any commit
@@ -184,7 +185,7 @@ Chromium, `SKEIN_TEST_CHROMIUM` naming it, as the browser tiers' does.
    and finishes no run. Whoever drops an offer by hand removes the
    file. An unreadable offer or task answer fails the run.
 3. **On main's tip:** a checkout with tracked changes, or a rebase, a
-   merge, a cherry-pick or sequencer in progress, is refused. The script
+   merge, a cherry-pick or sequencer in progress, is refused. The writer
    fetches `main` from `origin`, TIP `origin/main`, and asks the clock
    once, NOW.
    - **Whether it runs,** by the last finished run, LAST at SECONDS:
@@ -311,7 +312,7 @@ Type=oneshot
 WorkingDirectory=CHECKOUT
 Environment=PATH=PATH
 Environment=SKEIN_TEST_CHROMIUM=CHROMIUM
-ExecStart=CHECKOUT/temper/scripts/journey-pages.sh --project PROJECT --as-allowed
+ExecStart=CARGO run --locked --quiet --manifest-path CHECKOUT/Cargo.toml -p temper-client-journeys -- writer --project PROJECT --as-allowed
 
 # ~/.config/systemd/user/journey-pages.timer
 [Unit]
@@ -326,10 +327,11 @@ WantedBy=timers.target
 ```
 
 then `systemctl --user daemon-reload` and `systemctl --user enable
---now journey-pages.timer`. PATH holds `cargo`, `git` and `temper`,
-signed in as whoever starts look requests' goals, so that its change's
-end brings them the verdict (`web/look-requests.md`, 4); CHROMIUM is the Chromium the browser tiers use; PROJECT and the
-budget form are the owner's (`--budget AMOUNT` in place of
+--now journey-pages.timer`. CARGO is the absolute path to `cargo`.
+PATH holds `cargo`, `git` and `temper`, signed in as whoever starts
+look requests' goals, so that its change's end brings them the verdict
+(`web/look-requests.md`, 4). CHROMIUM is the Chromium the browser tiers
+use. PROJECT and the budget form are the owner's (`--budget AMOUNT` in place of
 `--as-allowed`). A tick ten minutes after the last one ends never
 overlaps it, and the lock (step 1) holds one run at a time whatever
 starts it. Each tick decides itself whether to print (step 3); its
@@ -524,26 +526,25 @@ Focused and native: no box, browser or terminal starts.
     is one of theirs. A list missing or left over fails its test,
     naming the line to add or remove. None runs git or another step
     test.
-  - **Run** by one test among the witnesses, in
-    `temper-client-journeys`'s suite: each listed list, with real git
-    in one scratch repository that holds the commits and refs they
-    name, since git refuses an unknown revision before it reads the
-    options. A list git answers with its usage, exit 129, fails it,
+  - **Run** by one test in `temper-client-journeys-tool`'s `real`
+    suite, beside the fixture's owning library: each listed list runs
+    with real git in one scratch repository that holds the commits and
+    refs the lists name, since git refuses an unknown revision before
+    it reads the options. A list git answers with its usage, exit 129, fails it,
     naming the list: the canned answers can't see git refuse one.
 
-  It starts git once per list, a process test's cost, so it runs where
-  the witnesses run, at the user's word of 2026-11-26, and the step
-  tests, which every delivery that selects the library runs, stay
-  cheap. Turned down: running every look step test again to gather
-  the lists, which a test outside the library can't, and which made
-  the one test many times a step test's reference.
+  It starts git once per list, a process test's cost, so it runs after
+  landing. The step tests, which every delivery that selects the library
+  runs, stay cheap. Turned down: running every look step test again to
+  gather the lists, which a test outside the library can't, and which
+  made the one test many times a step test's reference.
 - **Their witnesses,** in `temper-client-journeys`'s suite, the
-  shipped scripts in scratch repositories with real git, a fake `cargo`
-  first on `PATH` that runs the built tool for `-p
-  temper-client-journeys` and answers the print for `-p
-  temper-client-walk`, and a fake `temper`: changed pages offered on the
-  fetched tip, with each budget form; a lock whose process is live
-  refused, exit 2, then one whose process has gone taken over; the
+  shipped binary's `writer` and `look-refresh` commands started
+  directly in scratch repositories with real git. The writer uses a
+  fake `cargo` for the `temper-client-walk` print and a fake `temper`.
+  Changed pages are offered on the fetched tip, with each budget form;
+  a lock whose process is live is refused, exit 2, then one whose
+  process has gone is taken over; the
   requests following main, rebased and pushed with the lease; and a
   conflict stopping for the person, exit 1, with the rebase in
   progress, the next refresh pushing once it is settled.
@@ -555,8 +556,7 @@ Focused and native: no box, browser or terminal starts.
 - **temper runs the writer:** a command the project names, run on a
   landing branch's new tip as `close` is run on a goal's
   (`../protocol/tooling.md`, 4.2), its staged files landing as a change
-  of their own, one at a time. The script then goes, and its timer
-  (4.1) with it.
+  of their own, one at a time. That replaces the writer's timer (4.1).
 - **The playground's `story-a.log`**
   (`temper/tests/playground/tests/fixtures/`), another recording on main
   that the merge job regenerates (`tools/merge/README.md`): the same

@@ -66,9 +66,11 @@ Their forms are today's:
   `temper-client-journeys writer [--project PROJECT (--budget AMOUNT |
   --as-allowed)] [--branch NAME] [--push REMOTE] [--prepared DIR]
   [--within DURATION]` and `temper-client-journeys look-refresh`, the
-  journeys' writer's run and the look requests' refresh, which
-  `scripts/journey-pages.sh` and `scripts/look-refresh.sh` run
-  (`../client/journey-writer.md`, 4, and `../client/journey-writer-requests.md`, 1); `temper-client-journeys
+  journeys' writer's run and the look requests' refresh, run with
+  `cargo run --locked --quiet -p temper-client-journeys -- writer`
+  and `cargo run --locked --quiet -p temper-client-journeys -- look-refresh`
+  respectively (`../client/journey-writer.md`, 4, and
+  `../client/journey-writer-requests.md`, 1); `temper-client-journeys
   look-compare NAME C`, a look request's comparison, which
   `scripts/look-compare.sh` runs (`../client/journey-writer-requests.md`, 1.1);
   `temper-client-journeys look-render NAME C`, a landed request's
