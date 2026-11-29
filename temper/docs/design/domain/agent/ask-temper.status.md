@@ -2,7 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [ask-temper.md](ask-temper.md).
 
-- **Not yet:** *Its instructions*: `ask.txt`'s *Configuring* holds no line on a project's own ways and the pages `way-file` and `way-gallery` [in flight: change 23918].
 
 
 - **Not yet:** *Its instructions*: `ask.txt`'s *Showing* opens with the
