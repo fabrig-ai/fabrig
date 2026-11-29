@@ -85,6 +85,8 @@ fn continue_after_setup(caller: &mut Caller, goal: Goal) {
             Command::new(&[
                 b"chat",
                 b"start",
+                b"--template",
+                b"chat",
                 b"--project",
                 b"1",
                 b"--key",

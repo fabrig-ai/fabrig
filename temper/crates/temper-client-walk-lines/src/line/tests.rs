@@ -112,7 +112,7 @@ fn forms_round_trip_and_bad_fields_are_named() {
         r#"tui key alt "x""#,
         r#"tui key paste "Hello\x0a""#,
         "ctl task show 3 --until ended",
-        r#"ctl chat start "Hello there" --key "one""#,
+        r#"ctl chat start --template chat "Hello there" --key "one""#,
     ] {
         let line = Line::parse(source.as_bytes()).unwrap_or_else(|why| panic!("{source}: {why}"));
         assert_eq!(line.print(), source.as_bytes());

@@ -294,13 +294,15 @@ pub fn refusal(why: Usage, words: &[&[u8]], out: &mut skein_lib::Writer) -> Resu
         }
     }
 }
-// These starts do not otherwise offer a template or charter override.
+// Explain the selectors these starts do not take.
 fn unsupported_start_flag(words: &[&[u8]], at: u16) -> Option<&'static [u8]> {
     let (first, rest) = words.split_first()?;
     let command = if *first == b"--json" { rest } else { words };
     let flag = *command.get(2..)?.get(usize::from(at))?;
     match (command.get(..2)?, flag) {
-        ([b"chat" | b"change", b"start"] | [b"milestone", b"new"], b"--charter") => {
+        ([b"chat", b"start"], b"--way") => Some(b"chat start takes no --way: a chat's exits are the project's ways"),
+        ([b"chat", b"start"], b"--charter") => Some(b"chat start takes no --charter; --template chooses the template"),
+        ([b"change", b"start"] | [b"milestone", b"new"], b"--charter") => {
             Some(b"this start takes no --charter; --way takes its charter from the recipe")
         }
         ([b"milestone", b"new"] | [b"change", b"start"], b"--template") => {

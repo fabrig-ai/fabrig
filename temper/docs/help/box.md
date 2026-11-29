@@ -259,7 +259,7 @@ is `127.0.0.1:1455` here; give the person the address and
 ## 6. Ask for a change
 
 ```
-temper ctl DIR chat start --project PROJECT - --key KEY < REQUEST
+temper ctl DIR chat start --project PROJECT --template chat - --key KEY < REQUEST
 temper ctl DIR task show TASK --until replied
 temper ctl DIR chat show TASK
 temper ctl DIR task show TASK --tree

@@ -2,8 +2,8 @@ use jig_client_kit::harness::FrontFault;
 use skein_lib::Duration;
 use temper_client_world::{app::Temper, fixtures, front::Joint};
 
-const CHAT: &[&[u8]] = &[b"chat", b"start", b"--project", b"1", b"--key", b"hello", b"Hello"];
-const AGAIN: &[&[u8]] = &[b"chat", b"start", b"--project", b"1", b"--key", b"second", b"Again"];
+const CHAT: &[&[u8]] = &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"hello", b"Hello"];
+const AGAIN: &[&[u8]] = &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"second", b"Again"];
 const ADOPT: &[&[u8]] = &[
     b"repository",
     b"adopt",

@@ -356,12 +356,18 @@ fn task_with_specification(
         }
     }
     if let (Some(way), Some(recipe)) = (&task.recipes, &task.recipe) {
-        out.put(b"\nway: ");
-        out.put(&way.name);
-        out.put(b" (");
-        out.put(&way.source);
-        out.put(b"), recipe: ");
-        out.put(recipe);
+        // A chat's recipes use the reserved work name `chat`.
+        if way.name.as_ref() == b"chat" {
+            out.put(b"\nchat: ");
+            out.put(&way.source);
+        } else {
+            out.put(b"\nway: ");
+            out.put(&way.name);
+            out.put(b" (");
+            out.put(&way.source);
+            out.put(b"), recipe: ");
+            out.put(recipe);
+        }
     }
     placed_hold::text(task, me, out);
     if let Some(instructions) = &task.instructions {

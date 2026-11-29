@@ -403,7 +403,18 @@ impl Judge {
                 let cue = if self.cut == Cut::Engine { CHAT } else { DELIVERY };
                 self.calls(
                     host,
-                    vec![Call::new(&["chat", "start", "--project", "1", "--key", "cluster-chat", cue, "--json"])],
+                    vec![Call::new(&[
+                        "chat",
+                        "start",
+                        "--template",
+                        "chat",
+                        "--project",
+                        "1",
+                        "--key",
+                        "cluster-chat",
+                        cue,
+                        "--json",
+                    ])],
                 )?;
                 self.stage = Stage::Created;
             }

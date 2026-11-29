@@ -594,6 +594,8 @@ impl Judge<'_> {
                     &[
                         "chat",
                         "start",
+                        "--template",
+                        "chat",
                         "--project",
                         "1",
                         "--key",

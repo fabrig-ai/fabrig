@@ -257,6 +257,8 @@ impl Walk {
                     &[
                         "chat",
                         "start",
+                        "--template",
+                        "chat",
                         "--project",
                         "1",
                         "--key",
@@ -359,7 +361,17 @@ impl Walk {
                 } else {
                     service::command(
                         caller,
-                        &["chat", "start", "--project", "1", "--key", "private-report", deployment::OTHER_TASK_TITLE],
+                        &[
+                            "chat",
+                            "start",
+                            "--template",
+                            "chat",
+                            "--project",
+                            "1",
+                            "--key",
+                            "private-report",
+                            deployment::OTHER_TASK_TITLE,
+                        ],
                     );
                     self.stage = 50;
                 }

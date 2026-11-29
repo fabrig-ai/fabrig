@@ -25,7 +25,7 @@ fn created_at(chat: usize) -> usize {
 }
 
 fn start_chat(caller: &mut Caller, key: &[u8]) {
-    command(caller, &[b"chat", b"start", b"--project", b"1", WORDS, b"--key", key, b"--json"]);
+    command(caller, &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", WORDS, b"--key", key, b"--json"]);
 }
 
 #[derive(Clone, Copy)]
