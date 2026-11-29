@@ -197,6 +197,14 @@ A change with parameter 19 has no producing task. Its own branch is
   error, and the hold reaches the person as a hold of a task they made
   does. Released, it resumes where it stopped, reading where nothing was
   kept and making otherwise, its stall counted afresh.
+- **An outage is not such an error:** a read or a make that ends
+  `Unavailable` or `Timeout` after the client's attempts, or
+  `NotConnected`, puts its forge in an outage (`../keeping-up.md`, 5),
+  and taking waits behind it as any step does (`../waits.md`, 2,
+  *Behind an outage*): nothing holds it while the outage lasts, and at
+  its end the stall goes on with what it had counted, its bound moved
+  by the outage's gap. Only the other errors the client gives up on
+  hold it.
 - **Cancelled while taking,** it ends as a cancel does, its own branch
   deleted where it was made (`README.md`, 4); one not made only loses
   its hold.
