@@ -1,5 +1,7 @@
 use super::{commit_text, landing_words, news_words};
 use alloc::boxed::Box;
+
+const TOUCHED: super::forge::Touched = super::forge::Touched::UNKNOWN;
 const SHA1: [u8; 32] = [
     0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
     0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -437,7 +439,7 @@ fn a_prefix_reviews_words_name_the_round_and_repairs_return_to_the_changes_pull(
         },
         asked: Box::new([9]),
     };
-    let words = super::review_words(&row, 9, &SHA256, &[], 1024).expect("round identity");
+    let words = super::review_words(&row, 9, &SHA256, &[], 1024, TOUCHED).expect("round identity");
     let mut prefix = skein_lib::List::with_capacity(1024);
     super::append(
         &mut prefix,
@@ -447,7 +449,7 @@ fn a_prefix_reviews_words_name_the_round_and_repairs_return_to_the_changes_pull(
     super::append(&mut prefix, b"\n");
     assert!(words.starts_with(prefix.as_slice()), "{words:?}");
     row.change.state = State::Repairing { requested: false, why: super::forge_change::Repair::Gate(9) };
-    let words = super::review_words(&row, 9, &SHA1, &[], 1024).expect("own identity");
+    let words = super::review_words(&row, 9, &SHA1, &[], 1024, TOUCHED).expect("own identity");
     assert!(
         words.starts_with(
             b"Review this change at the named head\nPull request: #42\nBranch: temper/7\nBase: main\nHead: "
@@ -466,9 +468,9 @@ fn a_review_never_starts_with_a_cut_pull_identity() {
         super::tasks::Parameter::Bytes { name: 8, value: head },
     ];
     let bound = u32::try_from(identity.len() + row.base.len() + row.branch.len() + COMMITS[0].1.len()).unwrap();
-    assert_eq!(super::review_words(&row, 1, &SHA1, &parameters, bound).unwrap().as_ref(), identity);
-    assert!(super::review_words(&row, 1, &SHA1, &parameters, bound - 1).is_none());
-    assert!(super::review_words(&change_row(None), 1, &SHA1, &parameters, bound).is_none());
+    assert_eq!(super::review_words(&row, 1, &SHA1, &parameters, bound, TOUCHED).unwrap().as_ref(), identity);
+    assert!(super::review_words(&row, 1, &SHA1, &parameters, bound - 1, TOUCHED).is_none());
+    assert!(super::review_words(&change_row(None), 1, &SHA1, &parameters, bound, TOUCHED).is_none());
 }
 
 fn lensed_review() -> (super::forge::ChangeRow, u64) {
@@ -499,20 +501,78 @@ fn lensed_review() -> (super::forge::ChangeRow, u64) {
 
 #[test]
 fn a_lensed_review_names_its_lens_between_the_head_and_verdict() {
-    let (mut row, number) = lensed_review();
+    let (row, number) = lensed_review();
     let identity = b"Review this change at the named head\nPull request: #42\nBranch: temper/7\nBase: main\nHead: abcdef0123456789abcdef0123456789abcdef01\n";
     let lens = b"Judge it by this lens: data safety\n";
-    let required = word_parts(&[identity, lens]);
-    let words = super::review_words(&row, number, &SHA1, &[], 512).unwrap();
+    let separate = b"Way gate `review` reviews separately because it has its own lens.\n";
+    let required = word_parts(&[identity, lens, separate]);
+    let words = super::review_words(&row, number, &SHA1, &[], 512, TOUCHED).unwrap();
     assert!(words.strip_prefix(&*required).unwrap().starts_with(b"Verdict 1 approves"));
     let bound = u32::try_from(required.len()).unwrap();
-    assert_eq!(super::review_words(&row, number, &SHA1, &[], bound).unwrap(), required);
-    assert!(super::review_words(&row, number, &SHA1, &[], bound - 1).is_none());
+    assert_eq!(super::review_words(&row, number, &SHA1, &[], bound, TOUCHED).unwrap(), required);
+    assert!(super::review_words(&row, number, &SHA1, &[], bound - 1, TOUCHED).is_none());
 
-    let floor = super::review_words(&row, 1, &SHA1, &[], 512).unwrap();
+    let floor = super::review_words(&row, 1, &SHA1, &[], 512, TOUCHED).unwrap();
     assert!(floor.strip_prefix(identity).unwrap().starts_with(b"Verdict 1 approves"));
-    row.way_policy.as_mut().unwrap().gates[0].lens = None;
-    assert_eq!(super::review_words(&row, number, &SHA1, &[], 512).unwrap(), floor);
+}
+
+#[test]
+fn only_the_sharing_floor_review_names_the_way_gate_it_judges() {
+    use super::forge_change::{Freshness, Gate, GateKind};
+    let (mut row, _) = lensed_review();
+    let gate = &mut row.way_policy.as_mut().unwrap().gates[0];
+    gate.lens = None;
+    gate.path_only = true;
+    gate.defaults = true;
+    row.way_policy.as_mut().unwrap().rules = Box::new([super::forge::change_way::WayPathRule {
+        patterns: Box::new([]),
+        landing: super::forge::change_way::WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
+        gates: Box::new([b"review".as_slice().into()]),
+        unless_only: false,
+    }]);
+    row.change.gates =
+        Box::new([(9, GateKind::Check), (1, GateKind::Agent), (2, GateKind::Agent)].map(|(number, kind)| Gate {
+            number,
+            kind,
+            blocking: true,
+            freshness: Freshness::Exact,
+            eager: false,
+        }));
+    let line =
+        b"\nThis review also judges way gate `review`: its charter is the deployment's reviewer word for word.\n";
+    let covered = super::forge::Touched { way_rules: 1, whole: true, ..TOUCHED };
+    let uncovered = super::forge::Touched { way_rules: 0, ..covered };
+    for (number, touched, applies) in
+        [(1, covered, true), (9, covered, false), (2, covered, false), (1, uncovered, false)]
+    {
+        let words = super::review_words(&row, number, &SHA1, &[], 512, touched).unwrap();
+        assert_eq!(skein_lib::bytes::find(&words, line).is_some(), applies, "gate {number} at {touched:?}");
+    }
+}
+
+#[test]
+fn separate_way_reviews_explain_their_model_or_charter() {
+    use super::forge::change_way::WayCharter;
+    let (mut row, number) = lensed_review();
+    let gate = &mut row.way_policy.as_mut().unwrap().gates[0];
+    gate.lens = None;
+    gate.charter = WayCharter::Project(b"repository-reviewer".as_slice().into());
+    let words = super::review_words(&row, number, &SHA1, &[], 512, TOUCHED).unwrap();
+    assert!(skein_lib::bytes::find(&words, b"\nWay gate `review` reviews separately because its charter is not the deployment's reviewer word for word.\n").is_some());
+    row.way_policy.as_mut().unwrap().gates[0].llm = Some(jig_domain_tasks::LlmChoice {
+        main: jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None },
+        subagents: Box::new([]),
+        account: None,
+        later: None,
+    });
+    let words = super::review_words(&row, number, &SHA1, &[], 512, TOUCHED).unwrap();
+    assert!(
+        skein_lib::bytes::find(
+            &words,
+            b"\nWay gate `review` reviews separately because it has its own model choice.\n"
+        )
+        .is_some()
+    );
 }
 
 #[test]
@@ -1418,7 +1478,8 @@ fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound()
             ] {
                 let parameters = word_parameters(&row, kind);
                 let words =
-                    super::delegate_words(&row, kind, request, &row.questions, None, &parameters, bound).unwrap();
+                    super::delegate_words(&row, kind, request, &row.questions, None, (&parameters, bound), TOUCHED)
+                        .unwrap();
                 let block = if kind == Delegate::Produce { &producer_block } else { &block };
                 assert!(words.ends_with(block), "{kind:?}, judging {judging}");
                 assert!(words.len() <= usize::try_from(super::parameter_word_room(&parameters, bound)).unwrap());
@@ -1489,7 +1550,8 @@ fn delegate_context_precedes_optional_evidence_and_producer_extras_under_tight_b
         change::Delegate::Resolve { base: SHA1 },
     ] {
         let parameters = word_parameters(&row, kind);
-        let render = |bound| super::delegate_words(&row, kind, request, &row.questions, None, &parameters, bound);
+        let render =
+            |bound| super::delegate_words(&row, kind, request, &row.questions, None, (&parameters, bound), TOUCHED);
         assert!(render(200).is_none(), "{kind:?} cannot drop the context");
         let bound = 1600;
         let words = render(bound).unwrap();
@@ -1497,7 +1559,7 @@ fn delegate_context_precedes_optional_evidence_and_producer_extras_under_tight_b
         assert!(words.len() <= room);
         let required = match kind {
             change::Delegate::Gate { number, head } => {
-                super::review_words(&row, number, &head, &parameters, 4096).unwrap()
+                super::review_words(&row, number, &head, &parameters, 4096, TOUCHED).unwrap()
             }
             change::Delegate::Repair(why) => {
                 super::repair_words(&row, super::without_changes_below(why), None, &parameters, 4096).unwrap()
@@ -1517,8 +1579,16 @@ fn delegate_context_precedes_optional_evidence_and_producer_extras_under_tight_b
     // The producer's own words stay whole, even when they leave no context room.
     let parameters = word_parameters(&row, change::Delegate::Produce);
     let render = |bound| {
-        super::delegate_words(&row, change::Delegate::Produce, request, &row.questions, None, &parameters, bound)
-            .unwrap()
+        super::delegate_words(
+            &row,
+            change::Delegate::Produce,
+            request,
+            &row.questions,
+            None,
+            (&parameters, bound),
+            TOUCHED,
+        )
+        .unwrap()
     };
     let bound = u32::try_from(row.base.len() + row.branch.len() + request.1.len()).unwrap();
     assert_eq!(render(bound).as_ref(), request.1);

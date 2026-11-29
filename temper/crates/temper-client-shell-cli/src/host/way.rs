@@ -1,4 +1,4 @@
-//! Copy a stock way without an engine act (temper/docs/design/client/ctl/ways.md, 3).
+//! Copy a gallery way without an engine act (temper/docs/design/client/ctl/ways.md, 3).
 use super::{OneShot, Parsed, root};
 use crate::directory::copy::{Copy, Destination, Kind, Target, Written};
 use skein_io::{file, kernel::Error};
@@ -10,7 +10,7 @@ use temper_client_tools::{
     },
     table::CHARTER_COPY_AT,
 };
-use temper_protocol_ways::{AgentCharter, Executor, Name, read_way, stock_ways};
+use temper_protocol_ways::{AgentCharter, Executor, GalleryEntry, GalleryKind, Name, gallery, read_way};
 
 mod offer;
 
@@ -20,7 +20,11 @@ const BAD_PATH: &[u8] = b"way copy: invalid destination path";
 enum Check {
     Way(Copy),
     Offer(Target),
-    Charter { name: Name, target: Target },
+    Charter { words: CharterWords, target: Target },
+}
+enum CharterWords {
+    Gallery(&'static [u8]),
+    Deployment(Name),
 }
 impl Check {
     fn target(&self) -> (&Target, u32) {
@@ -47,29 +51,33 @@ pub(super) struct WayCopy {
 impl WayCopy {
     fn new(call: &Call, json: bool) -> Result<Self, Vec<u8>> {
         let Some(Value::Text(name)) = value(call, 0) else { unreachable!("way copy takes a name") };
-        let Some(stock) = stock_ways().iter().find(|stock| stock.name == name.as_ref()) else {
-            let mut words = [b"no stock way is named ", name.as_ref(), b"; stock ways: "].concat();
-            for (index, stock) in stock_ways().iter().enumerate() {
-                if index > 0 {
-                    words.extend_from_slice(b", ");
-                }
-                words.extend_from_slice(stock.name);
-            }
-            return Err(words);
-        };
+        let entry = gallery_way(name)?;
+        let (way, charters) = entry.files.split_first().expect("the built way's file comes first");
         let into = if let Some(Value::Text(path)) = value(call, 1) { Some(path.as_ref()) } else { None };
         let destination = Destination::new(into).ok_or_else(|| BAD_PATH.to_vec())?;
-        let target = destination.target(Kind::Way, stock.name, json).ok_or_else(|| BAD_PATH.to_vec())?;
-        let copy = Copy { target, bytes: stock.text.into(), expected: file::Expect::Absent };
+        let target = destination.target(Kind::Way, entry.name, json).ok_or_else(|| BAD_PATH.to_vec())?;
+        let copy = Copy { target, bytes: way.text.into(), expected: file::Expect::Absent };
         let offers = destination.target(Kind::Offer, b"", json).ok_or_else(|| BAD_PATH.to_vec())?;
         let mut checks = vec![Check::Way(copy), Check::Offer(offers)];
-        for name in charter_names(stock.name, stock.text) {
+        let mut stock = charter_names(entry.name, way.text);
+        for file in charters {
+            let name = file
+                .path
+                .strip_prefix(b".temper/charters/")
+                .and_then(|leaf| leaf.strip_suffix(b".md"))
+                .expect("a charter file of the way is .temper/charters/NAME.md");
+            assert!(!name.contains(&b'/'), "a charter name is one path component");
+            stock.retain(|candidate| candidate.as_ref() != name);
+            let target = destination.target(Kind::WayCharter, name, json).ok_or_else(|| BAD_PATH.to_vec())?;
+            checks.push(Check::Charter { words: CharterWords::Gallery(file.text), target });
+        }
+        for name in stock {
             let target = destination.target(Kind::WayCharter, &name, json).ok_or_else(|| BAD_PATH.to_vec())?;
-            checks.push(Check::Charter { name, target });
+            checks.push(Check::Charter { words: CharterWords::Deployment(name), target });
         }
         checks.reverse();
         Ok(Self {
-            name: stock.name,
+            name: entry.name,
             json,
             checks,
             checking: None,
@@ -102,7 +110,12 @@ impl WayCopy {
                 self.first_offer = absent;
                 self.offer = offer::copy(self.name, target, event)?;
             }
-            Check::Charter { name, target } if absent => self.missing.push((name, target)),
+            Check::Charter { words, target } if absent => match words {
+                CharterWords::Gallery(text) => {
+                    self.files.push(Copy { target, bytes: text.into(), expected: file::Expect::Absent });
+                }
+                CharterWords::Deployment(name) => self.missing.push((name, target)),
+            },
             Check::Charter { .. } if regular => {}
             Check::Charter { target, .. } => return Err(target.failed(&event)),
         }
@@ -150,7 +163,7 @@ impl WayCopy {
 
 impl OneShot {
     pub(super) fn prepare_way_copy(&mut self) {
-        let Some(Parsed::Call { call, json }) = self.call.take() else { unreachable!("stock way copy") };
+        let Some(Parsed::Call { call, json }) = self.call.take() else { unreachable!("gallery way copy") };
         match WayCopy::new(&call, json) {
             Ok(way) => {
                 self.way = Some(way);
@@ -254,6 +267,29 @@ impl OneShot {
             self.finish(0, false);
         }
     }
+}
+
+fn gallery_way(name: &[u8]) -> Result<&'static GalleryEntry, Vec<u8>> {
+    let Some(entry) = gallery().iter().find(|entry| entry.name == name) else {
+        let mut words = [b"the gallery has no way named ", name, b"; its ways: "].concat();
+        let built = gallery().iter().filter(|entry| entry.kind == GalleryKind::Way && entry.needs.is_none());
+        for (index, way) in built.enumerate() {
+            if index > 0 {
+                words.extend_from_slice(b", ");
+            }
+            words.extend_from_slice(way.name);
+        }
+        return Err(words);
+    };
+    if entry.kind != GalleryKind::Way {
+        return Err(
+            [name, b" is ", entry.kind.words(), b", not a way; temper help way-gallery shows its files"].concat()
+        );
+    }
+    if let Some(needs) = entry.needs {
+        return Err([b"way ", name, b" isn't in this build: it needs ", needs].concat());
+    }
+    Ok(entry)
 }
 
 fn charter_names(name: &[u8], text: &[u8]) -> Vec<Name> {

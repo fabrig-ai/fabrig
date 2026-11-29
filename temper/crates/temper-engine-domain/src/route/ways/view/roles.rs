@@ -10,7 +10,7 @@ pub(super) fn draw(domain: &Domain, project: u32, party: u64) -> ways::View {
     let inputs = super::super::inputs(domain, project, party, &[], None, None);
     let path = ways::derive(&inputs);
     let coordinator = match inputs.start {
-        ways::Start::Chat => None,
+        ways::Start::Chat | ways::Start::Way(_) => None,
         ways::Start::Goal { charter, .. } => Some(charter),
     };
     let mut review = false;

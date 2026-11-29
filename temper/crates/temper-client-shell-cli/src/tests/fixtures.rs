@@ -310,6 +310,9 @@ impl Frame {
     pub fn requests(&self) -> usize {
         self.requests.len()
     }
+    pub fn read_requests(&self) -> usize {
+        self.requests.iter().filter(|path| path.as_ref() == b"/jig/v1/read").count()
+    }
     pub fn read(words: &[&str]) -> Self {
         Self::act(&words.iter().map(|word| word.as_bytes()).collect::<Vec<_>>())
     }

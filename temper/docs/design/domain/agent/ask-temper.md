@@ -26,7 +26,12 @@ proposal of settings an owner accepts (`agents.md`, 1).
   or a person, and its example is the draft's what-if in that form. Its first paragraph opens with `agents.md`, 3's rule
   (*What a document draws*): "Draw whatever a picture says faster than
   words, in a reply and in the document"; and its document line, in
-  *Configuring*, asks the document drawn as that rule has it. The other
+  *Configuring*, asks the document drawn as that rule has it. *Configuring*
+  also holds a line on a project's own ways (`../../protocol/way-gallery.md`,
+  3): they are files of its repository's `.temper/`, landed by a change;
+  `help way-file` reads every part of one and `help way-gallery` the
+  ways temper ships; and a way is proposed as its files whole, in the
+  document, since no act of its writes them. The other
   views and the actors' marks join with M3b, since a view or a mark not
   built yet shows as code. They name every address of `see`'s (1), and are at most 10,240
   bytes, `../../draft/ask-temper.md`, 4.1's 10 KB, which the stock's test holds.

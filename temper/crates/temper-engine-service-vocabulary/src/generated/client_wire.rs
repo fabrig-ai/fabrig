@@ -1300,26 +1300,6 @@ pub fn path_step_to_record(value: &temper_engine_domain::ways::Step) -> temper_c
 }
 
 #[must_use]
-pub fn opens_to_record(value: &temper_engine_domain::ways::Opens) -> temper_client_protocol_wire::v1::Opens {
-    match value {
-        temper_engine_domain::ways::Opens::Nothing => temper_client_protocol_wire::v1::Opens::Nothing,
-        temper_engine_domain::ways::Opens::Charter(held) => temper_client_protocol_wire::v1::Opens::Charter(temper_client_protocol_wire::v1::OpensCharter { charter: *held }),
-        temper_engine_domain::ways::Opens::Rule { kind: field_000000, scope: field_000001, number: field_000002 } => temper_client_protocol_wire::v1::Opens::Rule(temper_client_protocol_wire::v1::OpensRule {
-            kind: *field_000000,
-            scope: *field_000001,
-            number: *field_000002
-        }),
-        temper_engine_domain::ways::Opens::Gate { number: field_000000, charter: field_000001 } => temper_client_protocol_wire::v1::Opens::Gate(temper_client_protocol_wire::v1::OpensGate {
-            number: *field_000000,
-            charter: *field_000001
-        }),
-        temper_engine_domain::ways::Opens::Tier(held) => temper_client_protocol_wire::v1::Opens::Tier(temper_client_protocol_wire::v1::OpensTier { name: held.clone() }),
-        temper_engine_domain::ways::Opens::Queue => temper_client_protocol_wire::v1::Opens::Queue,
-        temper_engine_domain::ways::Opens::Turn => temper_client_protocol_wire::v1::Opens::Turn,
-    }
-}
-
-#[must_use]
 pub fn fact_to_record(value: &temper_engine_domain::ways::Fact) -> temper_client_protocol_wire::v1::Fact {
     let temper_engine_domain::ways::Fact { label: field_000000, value: field_000001 } = value;
     temper_client_protocol_wire::v1::Fact {
@@ -1354,7 +1334,7 @@ pub fn stop_to_record(value: &temper_engine_domain::ways::Stop) -> Result<temper
         words: field_000002.clone(),
         needed: *field_000003,
         over: field_000004.clone(),
-        opens: opens_to_record(field_000005),
+        opens: crate::family::opens_to_record(field_000005),
         card: card_to_record(field_000006)?
     })
 }

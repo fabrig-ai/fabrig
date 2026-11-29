@@ -82,25 +82,51 @@ pub(crate) fn how(domain: &Domain, task: u64) -> super::AskHow {
 }
 
 pub(crate) fn person(domain: &Domain, task: u64) -> Option<u64> {
-    let row = domain.engine.core().tasks.task(task)?;
+    let tasks = &domain.engine.core().tasks;
+    let row = tasks.task(task)?;
     match row.requester {
         tasks::Party::Person(person) => Some(person),
         tasks::Party::Deployment { .. } => None,
         tasks::Party::Task(requester) => {
-            let parent = domain.engine.core().tasks.task(requester)?;
+            let parent = tasks.task(requester)?;
             if tasks::gathering::executor(parent.executor) {
                 return match parent.requester {
                     tasks::Party::Person(person) => Some(person),
                     tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
                 };
             }
-            let chat = domain.engine.core().tasks.task(domain.engine.core().tasks.served_chat(task)?)?;
+            if let Some(person) = change_person(domain, row, requester, parent) {
+                return Some(person);
+            }
+            let chat = tasks.task(tasks.served_chat(task)?)?;
             match chat.requester {
                 tasks::Party::Person(person) => Some(person),
                 tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
             }
         }
     }
+}
+
+/// Producers, repairs and resolutions deliver a change; reviews deliver a verdict.
+fn change_person(domain: &Domain, builder: &tasks::TaskRecord, change: u64, parent: &tasks::TaskRecord) -> Option<u64> {
+    let connector = match builder.contract {
+        tasks::Contract::Change { connector, kind: 2, .. } => connector,
+        tasks::Contract::Change { .. }
+        | tasks::Contract::Job { .. }
+        | tasks::Contract::Approval { .. }
+        | tasks::Contract::Report { .. }
+        | tasks::Contract::Verdict { .. } => return None,
+    };
+    let procedure = tasks::Executor::Procedure { connector, code: super::forge_route::CHANGE_CODE };
+    if connector != domain.config.forge_connector || parent.executor != procedure {
+        return None;
+    }
+    let person = match parent.requester {
+        tasks::Party::Person(person) => person,
+        tasks::Party::Task(_) | tasks::Party::Deployment { .. } => return None,
+    };
+    // A repository revision identifies a project way; stock recipes keep zero.
+    (domain.engine.core().tasks.work(change)?.revision != 0).then_some(person)
 }
 
 fn always(domain: &Domain, task: u64) -> bool {

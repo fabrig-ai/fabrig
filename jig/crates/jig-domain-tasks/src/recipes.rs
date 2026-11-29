@@ -46,7 +46,9 @@ impl Domain {
         Some(self.work_record(task)?.charters)
     }
 
-    fn work_record(&self, task: u64) -> Option<&WorkRecord> {
+    /// The work record of a live member or of a work named by its root number.
+    #[must_use]
+    pub fn work_record(&self, task: u64) -> Option<&WorkRecord> {
         let root = match record(self, task) {
             Some(row) => row.work,
             None => task,

@@ -1,12 +1,15 @@
 //! One sign-off per role (temper/docs/design/domain/forge/change/branch-path.md, step 5 and An approval's card).
 use super::{
-    Card, Inputs, Role, VALUE, WORDS,
+    Card, Inputs, Opens, Role, VALUE, WORDS,
     cards::{card, fact, number, text},
+    rules::opens_rule,
     scopes::{Coverage, by_path, patterns, set_names},
+    way::Landing,
 };
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
 use temper_engine_domain_forge_vocabulary::{JudgeFreshness, settings::Held};
+use temper_protocol_temper_dir::{Approval as RecipeApproval, Freshness, WayRule};
 
 pub(super) fn count_words(count: u32) -> Box<[u8]> {
     match count {
@@ -63,10 +66,11 @@ pub(super) struct Approval {
     pub count: u32,
     pub every: u32,
     pub coverage: Coverage,
-    pub first: Held,
+    pub opens: Opens,
     pub clean: bool,
+    pub way: bool,
 }
-pub(super) fn collect(inputs: &Inputs, held: &[Held], row: bool) -> List<Approval> {
+pub(super) fn collect(inputs: &Inputs, held: &[Held], row: bool, landings: &[Landing]) -> List<Approval> {
     let mut approvals: List<Approval> = List::uncapped();
     for held in held {
         if !held.rule.enforce {
@@ -95,27 +99,91 @@ pub(super) fn collect(inputs: &Inputs, held: &[Held], row: bool) -> List<Approva
                         count: ask.people,
                         every: if coverage.all { ask.people } else { 0 },
                         coverage,
-                        first: held.clone(),
+                        opens: opens_rule(held),
                         clean: ask.freshness == JudgeFreshness::Clean,
+                        way: false,
                     })
                     .expect("role approvals fit memory");
             }
         }
     }
+    for landing in landings {
+        add_way(inputs, &mut approvals, landing, &landing.change.landing.approvals, false);
+        for rule in &landing.change.rules {
+            add_way(inputs, &mut approvals, landing, &rule.approvals, true);
+        }
+    }
     for approval in approvals.iter_mut() {
-        if approval.coverage.all && !row {
+        if approval.coverage.all && !row && !approval.way {
             approval.count = approval.every;
         }
     }
     approvals
 }
 
-pub(super) fn approval_card(inputs: &Inputs, held: &[Held], approval: &Approval) -> Card {
+fn add_way(inputs: &Inputs, approvals: &mut List<Approval>, landing: &Landing, asks: &[RecipeApproval], by_path: bool) {
+    for ask in asks {
+        let mut present = false;
+        for approval in approvals.iter_mut() {
+            if approval.role.number == ask.role {
+                approval.way = true;
+                approval.count = approval.count.max(ask.people);
+                approval.coverage.add_way(by_path);
+                approval.clean &= ask.freshness == Freshness::Clean;
+                present = true;
+                break;
+            }
+        }
+        if !present {
+            let mut coverage = Coverage::new();
+            coverage.add_way(by_path);
+            approvals
+                .push(Approval {
+                    role: role(inputs, ask.role),
+                    count: ask.people,
+                    every: 0,
+                    coverage,
+                    opens: landing.opens(),
+                    clean: ask.freshness == Freshness::Clean,
+                    way: true,
+                })
+                .expect("role approvals fit memory");
+        }
+    }
+}
+
+fn only_for(inputs: &Inputs, landings: &[Landing], approval: &Approval) -> Box<[u8]> {
+    let mut words = patterns(inputs, approval.coverage.sets.as_slice(), VALUE);
+    if approval.coverage.way {
+        for landing in landings {
+            for rule in &landing.change.rules {
+                if asks_role(rule, approval.role.number) {
+                    words = bytes::concat(&[
+                        &words,
+                        if words.is_empty() { b"" } else { "; ".as_bytes() },
+                        if rule.unless_only { b"unless only " } else { b"" },
+                        &super::scopes::join_patterns(&rule.patterns, VALUE),
+                    ]);
+                }
+            }
+        }
+    }
+    words
+}
+
+fn asks_role(rule: &WayRule, number: u32) -> bool {
+    for ask in &rule.approvals {
+        if ask.role == number {
+            return true;
+        }
+    }
+    false
+}
+
+pub(super) fn approval_card(inputs: &Inputs, held: &[Held], landings: &[Landing], approval: &Approval) -> Card {
     let mut facts = List::uncapped();
     if !approval.coverage.all {
-        facts
-            .push(fact(b"Only for", &patterns(inputs, approval.coverage.sets.as_slice(), VALUE)))
-            .expect("approval facts");
+        facts.push(fact(b"Only for", &only_for(inputs, landings, approval))).expect("approval facts");
     }
     let together = approval.role.yours && approval.role.holders > 1;
     let role = if together {

@@ -2007,10 +2007,13 @@ pub(super) fn start_recovered_change(
     }
     // With a recipe's change text, an explicit branch is the branch its goal hands over.
     requester_branch |= way_bytes.is_some() && branch.is_some();
+    let review_charter = domain.forge.charters().review;
     let way_policy = if let Some(text) = way_bytes
         && domain.forge.change(task).is_none()
     {
-        let Some(recorded) = way_change::read(domain, context, text, llm.producer) else { return false };
+        let Some(recorded) = way_change::read(domain, context, text, llm.producer, review_charter) else {
+            return false;
+        };
         route = Some(recorded.route);
         llm.producer = recorded.producing_llm;
         if let Some(forge::change_way::WayCharter::Deployment(number)) = &recorded.way.producer {
@@ -2072,7 +2075,6 @@ pub(super) fn start_recovered_change(
         return false;
     }
     let Some(base_parts) = branch_parts(&base, env.limits.forge.name_bytes) else { return false };
-    let review_charter = domain.forge.charters().review;
     let way = match way_policy.as_deref() {
         Some(policy) => Some((policy, review_charter)),
         None => None,
@@ -3565,8 +3567,8 @@ fn change_delegate(
         (change.revisions.spec, &change.spec.words),
         context_questions(domain, task, row),
         failure.as_ref(),
-        parameters.as_slice(),
-        env.limits.tasks.spec_bytes,
+        (parameters.as_slice(), env.limits.tasks.spec_bytes),
+        domain.forge.review_touched(row),
     )?;
     Some(super::Delegate {
         charter,
