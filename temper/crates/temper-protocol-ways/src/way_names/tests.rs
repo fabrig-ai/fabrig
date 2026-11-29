@@ -114,12 +114,13 @@ fn samples(place: Place) -> &'static [Sample] {
                     "",
                     &[
                         WAY,
-                        "format = 1\nline = 'One line'\n!tasks = { first = { executor = 'person' } }\nreaches = {}\n",
+                        "format = 1\nline = 'One line'\n!tasks = { first = { executor = 'person' } }\nreaches = {}\ntakes = []\n",
                     ],
                     "",
                 )]
             }
         }
+        Place::Takes => &[],
         Place::Recipe => {
             const {
                 &[
@@ -287,7 +288,30 @@ fn samples(place: Place) -> &'static [Sample] {
                 )]
             }
         }
-        Place::Offer => const { &[sample("", &[OFFER, "format = 1\ndefault = {}\ndefaults = {}\ntasks = {}\n"], "")] },
+        Place::Offer => {
+            const {
+                &[sample(
+                    "",
+                    &[
+                        OFFER,
+                        "format = 1\ndefault = {}\ndefaults = {}\ntasks = {}\nchat = { executor = { agent = 'chat' }, holds = ['copy'], conversation = true }\n",
+                    ],
+                    "",
+                )]
+            }
+        }
+        Place::Chat => {
+            const {
+                &[sample(
+                    "offer = ['example']\n[chat]\n",
+                    &[
+                        "!executor = { agent = 'guide' }\n!holds = ['copy']\n!conversation = true\ncontract = 'report'\nwakes = ['words']\n",
+                        LIMITS,
+                    ],
+                    "",
+                )]
+            }
+        }
         Place::Command => {
             const {
                 &[sample(
@@ -356,6 +380,7 @@ fn samples(place: Place) -> &'static [Sample] {
 fn toml(place: Place, body: &str) -> Result<(), Box<[Fault]>> {
     match place {
         Place::Way
+        | Place::Takes
         | Place::Recipe
         | Place::Change
         | Place::Branch
@@ -379,7 +404,8 @@ fn toml(place: Place, body: &str) -> Result<(), Box<[Fault]>> {
         | Place::GateTarget
         | Place::Set
         | Place::Rule
-        | Place::DefaultGate => {
+        | Place::DefaultGate
+        | Place::Chat => {
             read_ways_toml(body.as_bytes())?;
         }
         Place::GrantLine | Place::GrantValue => unreachable!("grants are written as lines, not TOML"),
@@ -395,6 +421,14 @@ fn every_way_file_row_reads_in_its_place() {
             let name = str::from_utf8(row.name.bytes()).expect("reference names are UTF-8");
             assert!(names.insert(name), "{place:?} lists {name} twice");
             assert!(row.applies.note().len() + row.line.len() <= 160, "{place:?} {name}: description too long");
+            if let Place::Takes = place {
+                let body = format!(
+                    "headline = 'Exit'\nstart = 'land'\ntakes = ['{name}']\n[tasks.land]\nexecutor = 'change'\nproducer = 'handed'\ninto = 'base'\n"
+                );
+                let way = read_way(b"example", body.as_bytes()).expect("each documented offer input reads");
+                assert_eq!(way.takes[0].name(), name.as_bytes());
+                continue;
+            }
             let mut exercised = false;
             for sample in samples(place) {
                 if sample.shape.applies(row.applies) {

@@ -11,6 +11,7 @@ pub struct WaysToml {
     pub default: Box<[(Command, Name)]>,
     pub defaults: Defaults,
     pub tasks: Box<[Recipe]>,
+    pub chat: Recipe,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -95,6 +96,42 @@ pub struct Way {
     pub start: Name,
     pub tasks: Box<[Recipe]>,
     pub reaches: Option<Classes>,
+    pub takes: Box<[Take]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Take {
+    Diff,
+    Branch,
+    Words,
+    Documents,
+}
+
+impl Take {
+    #[must_use]
+    pub const fn name(self) -> &'static [u8] {
+        match self {
+            Self::Diff => b"diff",
+            Self::Branch => b"branch",
+            Self::Words => b"words",
+            Self::Documents => b"documents",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExitKind {
+    Landing,
+    Delegate,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Exit {
+    pub name: Name,
+    pub headline: Box<[u8]>,
+    pub line: Option<Box<[u8]>>,
+    pub kind: ExitKind,
+    pub takes: Box<[Take]>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -10,8 +10,8 @@ use temper_protocol_reaches::{Class, Kind, Subject};
 use temper_protocol_ways::{
     AgentCharter, Approval, ContractKind, Edge, Executor, Fault, Freshness, Grant, GrantValue,
     GrantValue::{Approvals, Ci, Deadline, Llm, Priority, Producer, UpToDate},
-    GrantedValue, Holding, Into, Landing, Producer as ChangeProducer, Questions, Recipe, Wake, read_grant, read_way,
-    read_ways_toml, stock_defaults, stock_ways, write_grant,
+    GrantedValue, Holding, Into, Landing, Producer as ChangeProducer, Questions, Recipe, STOCK_LAND, Wake, read_grant,
+    read_way, read_ways_toml, stock_defaults, stock_ways, write_grant,
 };
 
 #[path = "gallery/mod.rs"]
@@ -274,6 +274,10 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
     land.producer = Some(ChangeProducer::Handed);
     land.gates = Some(Box::new([]));
     land.landing = Landing { ci: Some(true), up_to_date: Some(true), approvals: None };
+    let landing_exit = read_way(STOCK_LAND.name, STOCK_LAND.text).expect("stock landing exit reads");
+    assert_eq!(landing_exit.start.as_ref(), b"land");
+    assert_eq!(landing_exit.tasks.as_ref(), core::slice::from_ref(&land));
+    assert_eq!(landing_exit.reaches, pair.reaches, "both present and empty");
     assert_eq!(pair.tasks.as_ref(), [holder, land]);
     let reaches = pair.reaches.expect("Pair names its own attention classes");
     assert!(reaches.sets.is_empty());

@@ -75,7 +75,7 @@ fn hooks_config(path: &[u8], body: &[u8], report: &mut Report) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{CharterRoom, stock_ways};
+    use crate::{CharterRoom, STOCK_LAND, stock_ways};
     use alloc::boxed::Box;
 
     #[test]
@@ -89,7 +89,7 @@ mod tests {
             ]),
             limit: 32,
         };
-        for stock in stock_ways() {
+        for stock in [&STOCK_LAND].into_iter().chain(stock_ways()) {
             let mut report = Report::bounded();
             way_judgement::judge_way(
                 stock.name,

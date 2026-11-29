@@ -314,6 +314,9 @@ fn names(catalog: &Catalog<'_>) -> Box<[Box<[u8]>]> {
 }
 
 fn fits(way: &Way) -> (Option<Command>, &'static [u8]) {
+    if method::exit_kind(way) == Some(method::ExitKind::Landing) {
+        return (None, b"a landing exit, which only an accept starts");
+    }
     for recipe in &way.tasks {
         if recipe.name == way.start {
             return match recipe.executor {
@@ -418,4 +421,19 @@ pub fn source(home: &forge::Repository, commit: &[u8; 32]) -> Box<[u8]> {
     let digits = forge::commit_text(commit);
     let prefix = digits.get(..12).expect("a commit has at least twelve hex digits");
     bytes::concat(&[&forge::routing::repository_name(home), b" at ", prefix])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Command, fits, method};
+
+    #[test]
+    fn landing_exits_fit_no_direct_start_command() {
+        let landing = method::read_way(b"ship", method::STOCK_LAND.text).expect("a named landing exit");
+        assert_eq!(fits(&landing), (None, b"a landing exit, which only an accept starts".as_slice()));
+        let hand = method::stock_ways().first().expect("the first stock way is Hand it over");
+        assert_eq!(hand.name, b"hand-it-over");
+        let change = method::read_way(hand.name, hand.text).expect("an agent-produced change");
+        assert_eq!(fits(&change), (Some(Command::Change), b"a change".as_slice()));
+    }
 }
