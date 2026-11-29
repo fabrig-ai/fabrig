@@ -51,3 +51,25 @@ The user, 2026-11-29: "another possibility would be use forge issues for these d
 - **Side effects in the project's tracker:** an issue for every goal's plan fills a list that belongs to the project's people, and sets off whatever automation the project runs on new issues: labellers, triage bots, templates, closers. A ref sets off nothing.
 - **Forge by forge:** issues can be turned off on a repository, need a write grant of their own, count against the forge's API limits, and differ between Forgejo and GitHub. A ref is git, the same on both, fetched by the plumbing that already fetches the copy.
 - **What issues do well, kept:** being seen and discussed where a project's people already are. A start from an issue copies its body in ([any-project.md](any-project.md), section 6), and a published view writes a document out ([one-door.md](one-door.md), section 13). Between the two, the ref is what the work reads.
+
+## 8. The review
+
+One round, on Codex, on 2026-11-29, of the draft at `1772c765ff`: fifteen findings, taken as follows.
+
+| Finding | Taken as, in the draft's sections |
+|---|---|
+| An accept had no admission edge, and its funds were the caller's | 5: an edge of the accept's own, the host's alone; authority checked live; funds reserved from the person's |
+| An offer didn't pin the way it showed, and accepts could race | 4.1: pins and a receipt; 4.3: keyed and fenced, refused at a changed recipe |
+| Refs held no independent pins, and their writer and reach were unsaid | 3.3: the host alone, under a lease, bounded regular files, readable by whoever reads the repository; 4.1: an offer's own pins |
+| Closing would cancel the chat's live work | 3.1: its agent's `finish` parks it; 6: a close moves its live work's requester to the person |
+| A milestone made by a chat had no one to start its goals | 5: its goals cut in the offer, made and said whole at the accept |
+| `decide` alone was too broad | 6: the strictest class code computes, an answer bound to the question, overturned in Decided for you |
+| `land` was a name, not a kind | 4.2: a landing exit by its recipe, what combines, `branch`'s copy |
+| A goal's changes couldn't read a plan held in a ref | 3.3: read-only at the goal's commit, corrections as new commits |
+| `offer` changed meaning, and stock Land lost Pair's empty `[reaches]` | 7: `offer` keeps its meaning, exits are its ways with `takes`; `[reaches]` kept |
+| Ask temper has no project to answer without | 3.2: no project, the launchpad as today; 3.4: the move between doors is the client's, on the person's yes |
+| whole-story.md's later sections, `/talk` and the local agent | 11's row to 7; 3.2's `/talk`; 9 and 13: the local agent later |
+| Citations claimed more than their sections say | 2, 4.1, 13 |
+| The status named missing code, not design | the status, by design document and section |
+| Intermediate landings left a person without exits | the execution: tools kept until C3, close in C3, C5 and C6 after the goals they draw |
+| Forge behaviour assumed | C2 checks it on both forges; temper's own view either way |
