@@ -18,5 +18,8 @@ skein-lib.workspace = true
 temper-engine-domain-forge-vocabulary.workspace = true
 temper-engine-domain-forge-change.workspace = true
 
+[dev-dependencies]
+jig-test-profile.workspace = true
+
 [lints]
 workspace = true
