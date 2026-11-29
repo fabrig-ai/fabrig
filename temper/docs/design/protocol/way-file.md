@@ -490,6 +490,14 @@ In `temper-dir.md`, 8's order, a file's lines in order:
   `share.with` names `nightly`, which has no file:
   .temper/ways/nightly.toml``. No model is judged against the catalogue
   (3.1).
+- **Each nested path,** past the judgement, by both its callers alike
+  (`temper-dir.md`, 8): for each recipe of a way's file whose branch
+  lands into its parent's, the path of work through it, derived over
+  the project's floor as held then and the tree's own defaults
+  (`../domain/forge/change/branch-path.md`, 2.1), within 32 stops:
+  ``.temper/ways/milestone.toml: `goal`'s path into its parent's branch
+  takes 33 stops; a nested path holds at most 32``. A way with no such
+  recipe is judged as before.
 
 ## 10. Testing
 

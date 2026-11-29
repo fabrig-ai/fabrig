@@ -168,7 +168,12 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   W14's. A work's path whose branch lands into its parent's holds at
   most 32 stops, three segments with their bars; every other path keeps
   a client's path's 24 (`../../../client/forge/records.md`, 13), so a
-  client's read that carries a nested path settles its bound then.
+  client's read that carries a nested path settles its bound then. A
+  project's way whose nested path would pass 32 is refused where its
+  files are judged, naming the bound and the count
+  (`../../../protocol/way-file.md`, 9), never drawn cut; a floor raised
+  later past it draws the path as a path past its bound is drawn
+  today, its landing and close-out kept before the final bar.
 
 ## 3. Rules and stops on the path
 
