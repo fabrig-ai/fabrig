@@ -5,7 +5,7 @@ Provisional, 2026-11-29. From `temper/docs/design/draft/steady-pages.md`, sectio
 ## 1. In one page
 
 - **By project** (2): the `inbox` subject names a project or none; naming one, its window is cut from the entries that show in it, with their totals.
-- **A row carries its card** (3): the document its object's read answers, from live state, its texts at their bounds, each cut text continued by a read that has it whole.
+- **A row carries its card** (3): the document its object's read answers, from live state, its texts at their bounds, each cut text continued by a read that has it whole; a card past a card's bytes left off, and saying so.
 - **And its parts** (4): a need's row carries an application's parts, made, marked and kept as a task row's are.
 - **Marked** (5): as the party's inbox, and as a row's card or parts move.
 - **On the wire** (6): jig's client wire, its layout moved, its version kept.
@@ -24,7 +24,8 @@ Provisional, 2026-11-29. From `temper/docs/design/draft/steady-pages.md`, sectio
 - **Made as the read makes it,** by the same code, with the same visibility and acts, for the party the watch is theirs, when the delivery is made.
 - **From live state:** from what the engine holds live, as the object's read answers from it. A row whose object's read would load from the store carries none, and the client reads that card as before. A making waits on no load for a card: a need waits on a live task, so a need's card always comes.
 - **To their bounds, with a continuation:** each text is bounded as in its object's document (`documents.md`, section 3), cut at a character's boundary and saying so. A text cut is read whole where it is whole, and only once the person opens its card: a question's words, and a task's proposal's reason, in the asking task's activity (`documents.md`, 1); a person task's specification and a result's report by `task_text`, from the offset the card's bytes end at (`reads.md`, section 1).
-- **Fits the client:** the engine's documents limits name an inbox's bytes, and the window is clamped at admission (`watches.md`, 1.2) to the most rows that fit them, each with its line, its card at its largest kind's bounds and its parts at their bytes, never fewer than one, its `next` saying there are more. That may be fewer than the engine's rows: a page reads on by `next`. Limits whose one such row passes an inbox's bytes are refused at construction. An application keeps its client's document bytes (`../client/README.md`, section 11) at least its engine's inbox bytes, checked where its limits are derived, as a task query's parts' bytes are (`parts.md`, 4). jig's standard profile sets them to 1 MiB, the receiving clients' document bytes, so no client's limit moves.
+- **A card has its bytes:** the engine's documents limits name a card's bytes, its encoding on the client wire; jig's standard profile sets 64 KiB. A card whose encoding passes them is left off its row, and the row says so (`left_off`), apart from a row with no card: a card's texts are bounded each, not together, so a proposal of many tasks, each with long words and parameters, can pass any one document's bytes. The client reads a card left off by its object's read, every such card a load or a delivery leaves off in that page's one exchange with its other reads (`temper/docs/design/draft/steady-pages.md`, section 4, *What a delivery starts goes in one exchange*), never one request per card.
+- **Fits the client:** the engine's documents limits name an inbox's bytes, and the window is clamped at admission (`watches.md`, 1.2) to the most rows that fit them, each with its line, its card at a card's bytes and its parts at their bytes, never fewer than one, its `next` saying there are more. That may be fewer than the engine's rows: a page reads on by `next`. Limits whose one such row passes an inbox's bytes are refused at construction. An application keeps its client's document bytes (`../client/README.md`, section 11) at least its engine's inbox bytes, checked where its limits are derived, as a task query's parts' bytes are (`parts.md`, 4). jig's standard profile sets them to 1 MiB, the receiving clients' document bytes, so no client's limit moves.
 
 ## 4. And its parts
 
@@ -44,11 +45,11 @@ jig's client wire at its version, 44, its layout moved and named by its fingerpr
 
 ```
 record SubjectInbox { window: u32 project: option u32 parts: list 4 PartAsk }
-enum Card { question: Question, proposal: Proposal, escalation: Escalation, person_task: PersonTask, result: ResultDocument }
+enum Card { question: Question, proposal: Proposal, escalation: Escalation, person_task: PersonTask, result: ResultDocument, left_off }
 record InboxEntry { ... card: option Card parts: list 4 RowPart }
 ```
 
-`InboxEntry`'s other fields are as before, in their order; each record of `Card` is its read's.
+`InboxEntry`'s other fields are as before, in their order; each record of `Card` is its read's, and `left_off` a card left off for its bytes (3).
 
 ## 7. Open questions
 
