@@ -5,7 +5,7 @@
 use skein_lib::bytes::copy_of;
 use skein_lib::{Map, Token, length::len_u64};
 
-use crate::boundary::Turn;
+use crate::Turn;
 use crate::{LinkUp, Request, ToAgent};
 use jig_domain_link::Part;
 
