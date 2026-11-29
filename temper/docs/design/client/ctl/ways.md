@@ -33,8 +33,8 @@ moves running work to its way's newest revision. What a start does is
   TEXT, its first line the title, as `goal start`'s. `--repository` is
   needed where the project has more than one writable repository.
 - **With neither `--way` nor `--template`,** `temper ctl` reads the
-  project's ways first (2), but for `chat start`, which always sends its
-  start (above) and waits as below where the engine answers unread:
+  project's ways first (2), `chat start` too, which then sends its start
+  whether the project runs its own or the stock's (above):
   where the project runs its own, it sends the
   start with no way and the engine takes the command's default; where it
   runs the stock's, `goal start` and `milestone new` start
@@ -42,7 +42,9 @@ moves running work to its way's newest revision. What a start does is
   Hand it over; where the project's `.temper/` is unread, it waits,
   saying ``waiting: PROJECT's .temper/ has not been read yet`` on stderr,
   and reads again within its wait (`tools-waiting.md`, 1); past it, exit
-  1 with that line.
+  1 with that line. Only the read waits: a start the engine answers
+  unread is that request's answer, kept under its key, and exits 1 with
+  that line.
 - **The work's own values** are the start's flags, over the way's
   (`../../domain/ways/README.md`, 3): `--budget` or `--as-allowed`,
   `--deadline` or `--no-deadline`, `--priority`, `--model`, `--effort`
