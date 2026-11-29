@@ -208,6 +208,11 @@ fn two_projects() -> (World, u64, ProjectTasks, ProjectTasks) {
     )
 }
 
+pub(super) fn requester_world() -> (World, u64, u32) {
+    let (world, signed, own, _) = two_projects();
+    (world, signed, own.project)
+}
+
 fn project_reads(project: &ProjectTasks) -> Vec<reads::Read> {
     let ProjectTasks { project, live, ended, attempt, waiting } = *project;
     vec![
@@ -333,15 +338,14 @@ fn person_application_reads_reach_the_connector_as_the_person() {
         engine::step(
             world.domain.engine_mut(),
             &env.with(env.limits.core),
-            In::Core(core::Event::NamedAction {
-                to: ReplyTo::new(token),
-                key,
-                action: core::NamedAction::PersonRead(Box::new(reads::Read::Application {
+            In::Core(core::Event::Read {
+                reader: reads::Reader::Run { to: ReplyTo::new(token), key, standing: reads::Standing::Requester },
+                read: reads::Read::Application {
                     scope: people::ApplicationScope::Project(project),
                     connector: CONNECTOR,
                     read: name,
                     window,
-                })),
+                },
             }),
             &mut out,
         );
@@ -362,7 +366,9 @@ fn person_application_reads_reach_the_connector_as_the_person() {
             assert_eq!(received, window);
         } else {
             let Out::Core(core::Request::Now(now)) = output else { panic!("unknown") };
-            let core::Now::PersonAnswer { answer, .. } = *now else { panic!("person answer") };
+            let core::Now::Read { kind: reads::RunReadKind::Requester, answer, .. } = *now else {
+                panic!("person answer")
+            };
             assert_eq!(*answer, reads::Answer::None(reads::Why::Unknown));
         }
         assert!(out.is_empty(), "connector answers admitted reads without a PersonAnswer");

@@ -50,7 +50,7 @@ impl Referee {
         {
             self.watches.insert(watcher.raw(), (*party, crate::watches::named_subject(subject, *party)));
         }
-        if let root::Event::Core(core::Event::Read { sign_in, read, .. }) = event
+        if let root::Event::Core(core::Event::Read { reader: core::reads::Reader::Party { sign_in, .. }, read }) = event
             && let Some(party) = self.people.get(sign_in)
         {
             self.reading.push_back((
@@ -323,7 +323,9 @@ fn read_subject(read: &core::reads::Read) -> Option<Subject> {
         core::reads::Read::Question { task, message } => Some(Subject::Question { task: *task, message: *message }),
         core::reads::Read::PersonTask { task } => Some(Subject::PersonTask { task: *task }),
         core::reads::Read::Result { task } => Some(Subject::Result { task: *task }),
-        core::reads::Read::TaskText { .. }
+        core::reads::Read::RelatedTaskText { .. }
+        | core::reads::Read::Recall { .. }
+        | core::reads::Read::TaskText { .. }
         | core::reads::Read::Frame
         | core::reads::Read::Deployment
         | core::reads::Read::Application { .. }

@@ -109,8 +109,7 @@ pub(super) fn ask_key(world: &mut World, signed: u64, key: [u8; 16], ask: people
 }
 pub(super) fn frame(world: &mut World, signed: u64) -> documents::Frame {
     world.send(root::Event::Core(core::Event::Read {
-        reply: ReplyTo::new(Token::new(SEED)),
-        sign_in: signed,
+        reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed },
         read: reads::Read::Frame,
     }));
     let (_, root::Delivery::Core(core::Held::Read { answer: reads::Answer::Document(document), .. })) =
@@ -298,8 +297,7 @@ pub(super) fn decide(
 }
 pub(super) fn read(world: &mut World, signed: u64, value: reads::Read) -> reads::Answer {
     world.send(root::Event::Core(core::Event::Read {
-        reply: ReplyTo::new(Token::new(SEED)),
-        sign_in: signed,
+        reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed },
         read: value,
     }));
     let (_, root::Delivery::Core(core::Held::Read { answer, .. })) =

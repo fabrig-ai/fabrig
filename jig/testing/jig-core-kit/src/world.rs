@@ -158,7 +158,7 @@ pub struct World {
     /// (Task, attempt, message) for live relays, to distinguish a resumed recipient.
     pub inbound_runs: Vec<(u64, u64, u64)>,
     pub proposal_reads: Vec<(Token, core::CallKey, core::ProposalRead)>,
-    pub settings_answers: Vec<(Token, core::CallKey, core::SettingsAnswer)>,
+    pub settings_answers: Vec<(Token, core::CallKey, core::reads::Answer)>,
     pub person_answers: Vec<(Token, core::CallKey, core::reads::Answer)>,
     pub answers: Vec<(Token, core::CallKey, core::CallPart)>,
     pub assigned: Option<root::Assignment>,
@@ -646,36 +646,33 @@ impl World {
                             crate::protocol::TakeUp::Dropped => {}
                         }
                     }
-                    root::Request::Now(core::Now::ProposalRead { to, key, answer }) => {
+                    root::Request::Now(core::Now::Read { to, key, kind, answer }) => {
                         let token = to.into_token();
-                        if let Some(event) = self
-                            .peers
-                            .as_mut()
-                            .map_or(&mut self.protocol, |peers| &mut peers.protocol)
-                            .proposal_read(token, key, &answer)
-                        {
-                            self.events.push_back(event);
+                        let protocol = self.peers.as_mut().map_or(&mut self.protocol, |peers| &mut peers.protocol);
+                        match kind {
+                            core::reads::RunReadKind::Proposal => {
+                                let answer = core::ProposalRead::from_read(*answer).expect("settings proposal answer");
+                                if let Some(event) = protocol.proposal_read(token, key, &answer) {
+                                    self.events.push_back(event);
+                                }
+                                self.proposal_reads.push((token, key, answer));
+                            }
+                            core::reads::RunReadKind::Requester => {
+                                if let Some(reads) = &mut self.reads {
+                                    reads.replied(ReplyTo::new(token), (*answer).clone(), &self.store);
+                                }
+                                self.person_answers.push((token, key, *answer));
+                            }
+                            core::reads::RunReadKind::Settings => {
+                                let rendered =
+                                    core::SettingsAnswer::from_read((*answer).clone()).expect("settings answer");
+                                if let Some(event) = protocol.settings_answer(token, key, &rendered) {
+                                    self.events.push_back(event);
+                                }
+                                self.settings_answers.push((token, key, *answer));
+                            }
+                            core::reads::RunReadKind::RelatedTaskText => {}
                         }
-                        self.proposal_reads.push((token, key, *answer));
-                    }
-                    root::Request::Now(core::Now::PersonAnswer { to, key, answer }) => {
-                        let token = to.into_token();
-                        if let Some(reads) = &mut self.reads {
-                            reads.replied(ReplyTo::new(token), (*answer).clone(), &self.store);
-                        }
-                        self.person_answers.push((token, key, *answer));
-                    }
-                    root::Request::Now(core::Now::SettingsAnswer { to, key, answer }) => {
-                        let token = to.into_token();
-                        if let Some(event) = self
-                            .peers
-                            .as_mut()
-                            .map_or(&mut self.protocol, |peers| &mut peers.protocol)
-                            .settings_answer(token, key, &answer)
-                        {
-                            self.events.push_back(event);
-                        }
-                        self.settings_answers.push((token, key, *answer));
                     }
                     root::Request::Now(core::Now::EffectAnswer { to, key, part }) => {
                         let token = to.into_token();

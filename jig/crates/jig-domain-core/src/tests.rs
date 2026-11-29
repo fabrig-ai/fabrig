@@ -3397,7 +3397,11 @@ fn an_expired_run_signin_receives_no_next_provisional_suffix() {
 }
 
 fn read_start(core: &mut Core, limits: &Limits, sign_in: u64, read: crate::reads::Read) -> Held {
-    let outputs = watch_outputs(core, limits, Event::Read { reply: ReplyTo::new(Token::new(90)), sign_in, read });
+    let outputs = watch_outputs(
+        core,
+        limits,
+        Event::Read { reader: crate::reads::Reader::Party { reply: ReplyTo::new(Token::new(90)), sign_in }, read },
+    );
     let mut held = None;
     for output in outputs {
         match output {

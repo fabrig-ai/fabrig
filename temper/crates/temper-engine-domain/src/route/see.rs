@@ -120,10 +120,9 @@ pub(crate) fn call(
     if let core::SettingsRead::Setting { revision, .. } = &mut read {
         *revision = domain.engine.core().current.newest();
     }
-    domain.work.push(Work::Core(core::Event::NamedAction {
-        to: ReplyTo::new(right),
-        key,
-        action: core::NamedAction::Settings(read),
+    domain.work.push(Work::Core(core::Event::Read {
+        reader: core::reads::Reader::Run { to: ReplyTo::new(right), key, standing: core::reads::Standing::Itself },
+        read: read.into_read(),
     }));
 }
 

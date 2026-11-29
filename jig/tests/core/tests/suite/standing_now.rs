@@ -130,7 +130,16 @@ fn a_standing_task_owns_its_now_scope_and_its_project_member_reads_it() {
     let scope = notes::Scope::Goal { project: 1, goal: task };
     let answer = call(&mut world, 1, note(scope.clone(), 0, b"Waiting for the answer", None));
     let core::CallPart::NoteWritten { name, revision: 1, .. } = answer else { panic!("own scope: {answer:?}") };
-    let answer = call(&mut world, 2, core::NamedAction::Recall { by: notes::Recall::Name { name }, page: 0 });
+    let answer = {
+        world.run_read_at(
+            2,
+            core::reads::Standing::Itself,
+            core::reads::Read::Recall { by: notes::Recall::Name { name }, page: 0 },
+        );
+        let (_, key, answer) = world.answers.last().expect("recall answer");
+        assert_eq!(*key, world.call_key(2));
+        answer.clone()
+    };
     let core::CallPart::NoteRecalled { entries, more: false } = answer else { panic!("own recall: {answer:?}") };
     assert_eq!(entries[0].body.as_ref(), b"Waiting for the answer");
     assert_eq!(entries[0].author, notes::Author::Task { task, attempt: world.call_key(1).attempt });
@@ -190,7 +199,19 @@ fn a_standing_task_owns_its_now_scope_and_its_project_member_reads_it() {
         findings: Box::new([authority::Finding::Scope { source: authority::Source::Task }]),
     };
     assert_eq!(call(&mut world, 1, note(scope, name, b"Not mine", Some(2))), denied);
-    assert_eq!(call(&mut world, 2, core::NamedAction::Recall { by: notes::Recall::Name { name }, page: 0 }), denied);
+    assert_eq!(
+        {
+            world.run_read_at(
+                2,
+                core::reads::Standing::Itself,
+                core::reads::Read::Recall { by: notes::Recall::Name { name }, page: 0 },
+            );
+            let (_, key, answer) = world.answers.last().expect("recall answer");
+            assert_eq!(*key, world.call_key(2));
+            answer.clone()
+        },
+        denied
+    );
     assert_eq!(world.store.rows[&root::Key::Core(core::Key::Notes(notes::Key::Entry { name }))], before);
     fixtures::finish_chat(&mut world, 0, b"Scope checked");
     world.close();

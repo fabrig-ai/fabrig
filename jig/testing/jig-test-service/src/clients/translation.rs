@@ -41,10 +41,7 @@ pub(crate) fn immediate(now: core::Now, admission: &mut Option<Token>) -> Option
             Some(kit::Event::RunText { watcher, turn, from, to, text, cut, call, writing })
         }
         core::Now::EffectAnswer { .. }
-        | core::Now::TaskRead { .. }
-        | core::Now::ProposalRead { .. }
-        | core::Now::SettingsAnswer { .. }
-        | core::Now::PersonAnswer { .. }
+        | core::Now::Read { .. }
         | core::Now::SettledCallRefused { .. }
         | core::Now::Account(..)
         | core::Now::NotesIndexed { .. }
@@ -114,7 +111,7 @@ pub(crate) fn starting(value: core::Event) -> Option<kit::Event> {
     if let core::Event::PublicRead { reply, .. } = value {
         return Some(kit::Event::Public { reply, answer: core::PublicAnswer::Busy });
     }
-    if let core::Event::Read { reply, .. } = value {
+    if let core::Event::Read { reader: core::reads::Reader::Party { reply, .. }, .. } = value {
         return Some(kit::Event::Read { reply, answer: core::reads::Answer::None(core::reads::Why::Busy) });
     }
     if let core::Event::Watch { watcher, .. } | core::Event::WatchRun { watcher, .. } = value {

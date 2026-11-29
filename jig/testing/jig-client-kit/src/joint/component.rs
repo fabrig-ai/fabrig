@@ -335,7 +335,7 @@ impl Composition {
             driver
                 .transport
                 .route_reply(reply_token(reply_to), self.pending_reply.take().expect("request correlation"));
-        } else if let core::Event::Read { reply, .. } = &mut event {
+        } else if let core::Event::Read { reader: core::reads::Reader::Party { reply, .. }, .. } = &mut event {
             driver.transport.route_reply(reply_token(reply), self.pending_reply.take().expect("read correlation"));
         } else if let core::Event::Watch { watcher, sign_in, subject: core::documents::Watched::Frame, .. } = &event {
             let implicit = self

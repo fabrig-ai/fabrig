@@ -27,8 +27,7 @@ fn linked(world: &mut World) {
 }
 fn pause(world: &mut World, signed: u64) -> PauseState {
     world.send(root::Event::Core(core::Event::Read {
-        reply: ReplyTo::new(Token::new(SEED)),
-        sign_in: signed,
+        reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed },
         read: reads::Read::Deployment,
     }));
     let (_, root::Delivery::Core(core::Held::Read { answer: reads::Answer::Document(document), .. })) =

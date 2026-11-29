@@ -111,7 +111,10 @@ fn after_stop_a_read_is_served() {
     record.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).expect("owner bytes");
     let socket = peer.accepted_post(b"/jig/v1/read", bytes.finish());
     peer.event(Event::Stop);
-    let Some(core::Event::Read { reply, sign_in, read }) = peer.take_core() else { panic!("read served") };
+    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, read }) = peer.take_core()
+    else {
+        panic!("read served")
+    };
     assert_eq!(sign_in, fixtures::FIRST_SIGN_IN);
     assert_eq!(read, core::reads::Read::Frame);
     peer.answer_read(reply, core::reads::Answer::None(core::reads::Why::Unknown));

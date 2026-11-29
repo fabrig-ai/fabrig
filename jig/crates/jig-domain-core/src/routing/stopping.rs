@@ -177,7 +177,9 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         Event::People(event) => people_gate(event),
         Event::Watch { watcher, .. } | Event::WatchRun { watcher, .. } => Err(watch(watcher)),
         Event::NamedAnswer { to, key, .. } | Event::Delegate { to, key, .. } => Err(continued_call(core, to, key)),
-        Event::NamedAction { to, .. } => Err(call(to)),
+        Event::NamedAction { to, .. } | Event::Read { reader: crate::reads::Reader::Run { to, .. }, .. } => {
+            Err(call(to))
+        }
         Event::Fleet(fleet::Event::Hello { worker: 0, channel, .. }) => {
             Err(answer(Some(Request::Held(Box::new(Held::Refuse { channel, hello: None })))))
         }
@@ -188,7 +190,7 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         event @ (Event::Settling
         | Event::Waits { .. }
         | Event::Marked { .. }
-        | Event::Read { .. }
+        | Event::Read { reader: crate::reads::Reader::Party { .. }, .. }
         | Event::PublicRead { .. }
         | Event::PublicDurable { .. }
         | Event::ApplicationPart { .. }

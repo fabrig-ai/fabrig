@@ -96,6 +96,9 @@ impl Tools {
         }
         let decoded = match kit::decode(tool, input, &self.limits) {
             kit::Decoded::Action(action) => host::Decoded::Action { completion, position, action },
+            kit::Decoded::Read(read) => {
+                host::Decoded::Read { completion, position, standing: core::reads::Standing::Itself, read: *read }
+            }
             kit::Decoded::Delegate(batch) => host::Decoded::Delegate { completion, position, batch },
             kit::Decoded::Settings { .. } => return invalid(tool, b"set", kit::Why::Range),
             kit::Decoded::Problem(problem) => return invalid(tool, problem.field, problem.why),

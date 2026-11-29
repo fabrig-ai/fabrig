@@ -685,7 +685,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Event::SignIn { until, reply_to, identity, held } => sign_in(core, env, work, reply_to, identity, held, until),
         Event::PublicRead { reply, read } => crate::public::reads::start(core, reply, read),
         Event::PublicDurable { read } => crate::public::reads::durable(core, env, read),
-        Event::Read { reply, sign_in, read } => crate::reads::start(core, env, reply, sign_in, read),
+        Event::Read { reader, read } => crate::reads::start(core, env, work, reader, read),
         Event::Watch { watcher, sign_in, subject, window } => open(core, env, watcher, sign_in, subject, window),
         Event::WatchRun { watcher, sign_in, task, turn, offset } => {
             view::routes::open_run(core, env, watcher, sign_in, task, turn, offset)

@@ -109,7 +109,10 @@ fn refused(why: people::Refusal) -> people::Reply {
     people::Reply::Outcome(people::Outcome::Refused(why))
 }
 fn read(world: &mut World, signed: u64, what: reads::Read) -> documents::Document {
-    world.send(root::Event::Core(core::Event::Read { reply: ReplyTo::new(REPLY), sign_in: signed, read: what }));
+    world.send(root::Event::Core(core::Event::Read {
+        reader: core::reads::Reader::Party { reply: ReplyTo::new(REPLY), sign_in: signed },
+        read: what,
+    }));
     let (_, root::Delivery::Core(core::Held::Read { answer: reads::Answer::Document(document), .. })) =
         world.client_peer.as_mut().expect("client peer").delivered.pop().expect("read answer")
     else {

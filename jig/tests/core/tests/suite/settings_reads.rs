@@ -9,7 +9,8 @@ use support::*;
 
 fn run_read(world: &mut World, input: &[u8]) -> core::SettingsAnswer {
     world.tool_call(b"settings", input, false);
-    world.settings_answers.pop().expect("settings read answer").2
+    core::SettingsAnswer::from_read(world.settings_answers.pop().expect("settings read answer").2)
+        .expect("settings document")
 }
 
 #[test]
@@ -120,11 +121,11 @@ fn a_settings_read_keeps_no_record_and_is_read_again() {
     let rows = world.store.rows.clone();
     let applied = world.store.applied;
     world.tool_call_at(NAME, b"settings", br#"{"kind":"inventory"}"#, false);
-    let (_, first_key, core::SettingsAnswer::Inventory(first)) =
-        world.settings_answers.pop().expect("settings read fixture")
+    let (_, first_key, reads::Answer::Document(first)) = world.settings_answers.pop().expect("settings read fixture")
     else {
-        panic!("inventory")
+        panic!("settings inventory document");
     };
+    let documents::Document::Settings(first) = *first else { panic!("inventory") };
     assert_eq!(first.newest, 1);
     assert_eq!(world.store.rows, rows);
     assert_eq!(world.store.applied, applied);
@@ -132,11 +133,11 @@ fn a_settings_read_keeps_no_record_and_is_read_again() {
     changed(&change(&mut world, signed, 1, 1, Box::new([item])), 2);
     let rows = world.store.rows.clone();
     world.tool_call_at(NAME, b"settings", br#"{"kind":"inventory"}"#, false);
-    let (_, second_key, core::SettingsAnswer::Inventory(second)) =
-        world.settings_answers.pop().expect("settings read fixture")
+    let (_, second_key, reads::Answer::Document(second)) = world.settings_answers.pop().expect("settings read fixture")
     else {
-        panic!("fresh inventory")
+        panic!("settings inventory document");
     };
+    let documents::Document::Settings(second) = *second else { panic!("fresh inventory") };
     assert_eq!(first_key, second_key);
     assert_eq!(second.newest, 2);
     assert_eq!(world.store.rows, rows);

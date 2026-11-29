@@ -44,6 +44,7 @@ fn a_subscribe_call_may_ask_to_hear_a_tasks_holds() {
             assert_eq!(kind, SubscriptionKind::Task { target: TARGET, held: true, result: true });
         }
         other @ (crate::Decoded::Action(_)
+        | crate::Decoded::Read(_)
         | crate::Decoded::Settings { .. }
         | crate::Decoded::Delegate(_)
         | crate::Decoded::Problem(_)

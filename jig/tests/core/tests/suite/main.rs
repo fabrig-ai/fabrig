@@ -86,6 +86,7 @@ mod settings_proposal_edges;
 mod settings_proposals;
 mod settings_reads;
 mod settings_restore;
+mod shared_reads;
 mod simulation;
 mod standing_now;
 mod start_connectors;

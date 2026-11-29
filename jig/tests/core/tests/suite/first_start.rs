@@ -43,8 +43,7 @@ fn project(world: &mut World, sign_in: u64) -> documents::Project {
 
 fn project_at(world: &mut World, sign_in: u64, number: u32) -> documents::Project {
     world.send(root::Event::Core(core::Event::Read {
-        reply: ReplyTo::new(Token::new(11_002)),
-        sign_in,
+        reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(11_002)), sign_in },
         read: reads::Read::Project { project: number },
     }));
     let (_, root::Delivery::Core(core::Held::Read { answer: reads::Answer::Document(document), .. })) =
@@ -227,8 +226,7 @@ fn with_models(seed: u64, models: Box<[core::Model]>, role: authority::Models) -
 // The core’s Frame is the source of the protocol’s me document.
 fn frame(world: &mut World, sign_in: u64) -> documents::Frame {
     world.send(root::Event::Core(core::Event::Read {
-        reply: ReplyTo::new(Token::new(11_003)),
-        sign_in,
+        reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(11_003)), sign_in },
         read: reads::Read::Frame,
     }));
     let (_, root::Delivery::Core(core::Held::Read { answer: reads::Answer::Document(document), .. })) =

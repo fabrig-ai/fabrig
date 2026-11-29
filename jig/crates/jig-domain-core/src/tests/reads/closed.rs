@@ -99,8 +99,7 @@ fn an_application_ask_on_a_closed_project_is_refused_as_on_one_never_made() {
             &mut core,
             &limits,
             Event::Read {
-                reply: ReplyTo::new(Token::new(31)),
-                sign_in: 10,
+                reader: crate::reads::Reader::Party { reply: ReplyTo::new(Token::new(31)), sign_in: 10 },
                 read: crate::reads::Read::Application {
                     scope: ApplicationScope::Project(project),
                     connector: 1,

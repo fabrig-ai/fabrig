@@ -596,10 +596,14 @@ impl Application for Testing {
         let Delivery::Held(mut delivery) = delivery else {
             return Ok(match delivery {
                 Delivery::Staged(ask) => peers.peers.take_up(ask).into_iter().map(Input::Event).collect(),
-                Delivery::Now(core::Now::SettingsAnswer { to, key, answer }) => peers
+                Delivery::Now(core::Now::Read { to, key, kind: core::reads::RunReadKind::Settings, answer }) => peers
                     .peers
                     .protocol
-                    .settings_answer(to.into_token(), key, &answer)
+                    .settings_answer(
+                        to.into_token(),
+                        key,
+                        &core::SettingsAnswer::from_read(*answer).expect("settings answer"),
+                    )
                     .into_iter()
                     .map(Input::Event)
                     .collect(),

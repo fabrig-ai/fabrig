@@ -485,42 +485,6 @@ pub(crate) fn named_action(
     if !core.current_proof(key.task, key.attempt) {
         return Queue::uncapped();
     }
-    let action = match action {
-        NamedAction::ReadTask { task, field, from, room } => {
-            return crate::reads::run_task::run(
-                core,
-                env,
-                to,
-                key,
-                crate::reads::run_task::Read { task, field, from, room, joined: false },
-            );
-        }
-        NamedAction::PersonRead(read) => return crate::reads::person::run(core, env, to, key, *read),
-        NamedAction::Settings(read) => return crate::reads::settings::run(core, env, to, key, read),
-        NamedAction::ReadProposal { proposer, number } => {
-            return crate::reads::settings::run_proposal(core, env, to, key, proposer, number);
-        }
-        action @ (NamedAction::ProposeSettings { .. }
-        | NamedAction::Message { .. }
-        | NamedAction::MarkRead { .. }
-        | NamedAction::Introduce { .. }
-        | NamedAction::Subscribe { .. }
-        | NamedAction::Unsubscribe { .. }
-        | NamedAction::Control { .. }
-        | NamedAction::Release { .. }
-        | NamedAction::Measure { .. }
-        | NamedAction::Amend { .. }
-        | NamedAction::DecideEscalation { .. }
-        | NamedAction::WithdrawProposal { .. }
-        | NamedAction::DecideProposal { .. }
-        | NamedAction::Propose { .. }
-        | NamedAction::ProposeBatch { .. }
-        | NamedAction::ProposeGoal { .. }
-        | NamedAction::Note { .. }
-        | NamedAction::NoteLines { .. }
-        | NamedAction::NoteDelete { .. }
-        | NamedAction::Recall { .. }) => action,
-    };
     let mut out = Queue::uncapped();
     let Some(to) = admit_named_call(core, &mut out, to, key) else { return out };
     if let NamedAction::NoteDelete { scope, name, recalled } = action {
@@ -542,11 +506,6 @@ pub(crate) fn named_action(
         return out;
     }
     match action {
-        NamedAction::ReadTask { .. } => unreachable!("task reads use the unrecorded path"),
-        NamedAction::PersonRead(_) => unreachable!("person reads use the unrecorded path"),
-        NamedAction::ReadProposal { .. } | NamedAction::Settings(_) => {
-            unreachable!("settings reads use the unrecorded path")
-        }
         NamedAction::ProposeSettings { against, items, reason } => {
             return crate::routing::settings::dispatch::propose_run(
                 core,
@@ -870,11 +829,6 @@ pub(crate) fn named_action(
             work.push(Work::Event(Event::Notes(notes::Event::WriteLines { owner, entry, recalled, range })));
         }
         NamedAction::NoteDelete { .. } => unreachable!("party deletion routed after replay"),
-        NamedAction::Recall { by, page } => {
-            let records = Box::new([]);
-            let owner = core.begin_note_route(NoteRoute::Call { to: ReplyTo::new(token), key, records });
-            work.push(Work::Event(Event::Notes(notes::Event::Recall { owner, by, page })));
-        }
     }
     out
 }
@@ -913,11 +867,7 @@ fn malformed_recording(action: &NamedAction, limit: u32) -> bool {
             messages
         }
         NamedAction::Note { records, .. } | NamedAction::NoteLines { records, .. } => records,
-        NamedAction::ReadTask { .. }
-        | NamedAction::PersonRead(_)
-        | NamedAction::Settings(_)
-        | NamedAction::ReadProposal { .. }
-        | NamedAction::ProposeSettings { .. }
+        NamedAction::ProposeSettings { .. }
         | NamedAction::Message { .. }
         | NamedAction::Introduce { .. }
         | NamedAction::Subscribe { .. }
@@ -932,19 +882,14 @@ fn malformed_recording(action: &NamedAction, limit: u32) -> bool {
         | NamedAction::Propose { .. }
         | NamedAction::ProposeBatch { .. }
         | NamedAction::ProposeGoal { .. }
-        | NamedAction::NoteDelete { .. }
-        | NamedAction::Recall { .. } => return false,
+        | NamedAction::NoteDelete { .. } => return false,
     };
     messages.len() > skein_lib::usize_of(limit) || messages.contains(&0)
 }
 
 pub(crate) fn named_tool_kind(action: &NamedAction) -> ToolKind {
     match action {
-        NamedAction::ReadTask { .. } => ToolKind::Read,
-        NamedAction::PersonRead(_) => ToolKind::Ask,
-        NamedAction::Settings(_) | NamedAction::ReadProposal { .. } | NamedAction::ProposeSettings { .. } => {
-            ToolKind::Settings
-        }
+        NamedAction::ProposeSettings { .. } => ToolKind::Settings,
         NamedAction::MarkRead { .. } => ToolKind::MarkRead,
         NamedAction::Message { target, kind: tasks::MessageKind::Answer { question }, .. } => {
             ToolKind::AnswerQuestion { target: *target, question: *question }
@@ -971,7 +916,6 @@ pub(crate) fn named_tool_kind(action: &NamedAction) -> ToolKind {
             ToolKind::Note { scope: entry.scope.clone() }
         }
         NamedAction::NoteDelete { scope, .. } => ToolKind::Note { scope: scope.clone() },
-        NamedAction::Recall { by, .. } => ToolKind::Recall { by: by.clone() },
     }
 }
 

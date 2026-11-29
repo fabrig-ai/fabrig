@@ -120,7 +120,9 @@ fn settings_reads_and_watch_reach_the_core() {
         let owned =
             w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: encoded!(&read) };
         let socket = peer.post(b"/jig/v1/read", encoded!(&owned), Some(&bearer));
-        let Some(jig_domain_core::Event::Read { reply, .. }) = peer.take_core() else {
+        let Some(jig_domain_core::Event::Read { reader: jig_domain_core::reads::Reader::Party { reply, .. }, .. }) =
+            peer.take_core()
+        else {
             panic!("settings read reaches core")
         };
         assert!(peer.answered(socket).is_none());

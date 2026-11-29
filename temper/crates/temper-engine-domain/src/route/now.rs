@@ -45,10 +45,21 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 domain.release_bytes(parts.transcript_bytes, "dropped assignment transcript was held");
             }
         }
-        core::Now::TaskRead { to, key: _, answer } => super::host_route::read(domain, to, CallAnswer::TaskRead(answer)),
-        core::Now::ProposalRead { to, key: _, answer } => super::see::proposal::answered(domain, to, answer),
-        core::Now::SettingsAnswer { to, key: _, answer } => super::host_route::settings(domain, to, answer),
-        core::Now::PersonAnswer { to, key: _, answer } => super::see::person::answered(domain, to, *answer),
+        core::Now::Read { to, key: _, kind, answer } => match kind {
+            core::reads::RunReadKind::RelatedTaskText => {
+                let core::reads::Answer::RelatedTaskText(answer) = *answer else { unreachable!("related task read") };
+                super::host_route::read(domain, to, CallAnswer::TaskRead(answer));
+            }
+            core::reads::RunReadKind::Proposal => {
+                let answer = core::ProposalRead::from_read(*answer).expect("settings proposal answer");
+                super::see::proposal::answered(domain, to, Box::new(answer));
+            }
+            core::reads::RunReadKind::Settings => {
+                let answer = core::SettingsAnswer::from_read(*answer).expect("settings answer");
+                super::host_route::settings(domain, to, Box::new(answer));
+            }
+            core::reads::RunReadKind::Requester => super::see::person::answered(domain, to, *answer),
+        },
         core::Now::EffectAnswer { to, key: _, part } => {
             let answer = CallAnswer::from_core(&part).expect("effect wait answer");
             relay_call(domain, &env.limits, decision, to, answer);

@@ -93,8 +93,7 @@ fn event_in(
             let token = domain.token();
             let number = crate::client_documents::prepare(token, subject, work);
             work.push(Work::Core(core::Event::Read {
-                reply,
-                sign_in,
+                reader: core::reads::Reader::Party { reply, sign_in },
                 read: core::reads::Read::Application {
                     scope,
                     connector: number,
@@ -487,10 +486,7 @@ fn core_now(domain: &mut Domain, value: core::Now) {
             assert!(domain.engine.core().start_failure().is_some(), "a refused row records its start failure");
         }
         other @ (core::Now::EffectAnswer { .. }
-        | core::Now::TaskRead { .. }
-        | core::Now::ProposalRead { .. }
-        | core::Now::SettingsAnswer { .. }
-        | core::Now::PersonAnswer { .. }
+        | core::Now::Read { .. }
         | core::Now::NoteBusy { .. }
         | core::Now::SettledCallRefused { .. }
         | core::Now::SignInRefused { .. }

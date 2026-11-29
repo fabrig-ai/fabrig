@@ -203,8 +203,10 @@ impl Parties {
 pub fn ask(world: &mut World, number: u64, read: reads::Read) {
     world.reads.as_mut().expect("read parties").queued.push_back(20_000 + number);
     world.send(root::Event::Core(core::Event::Read {
-        reply: ReplyTo::new(Token::new(20_000 + number)),
-        sign_in: world.sign_in.expect("signed in"),
+        reader: core::reads::Reader::Party {
+            reply: ReplyTo::new(Token::new(20_000 + number)),
+            sign_in: world.sign_in.expect("signed in"),
+        },
         read,
     }));
 }

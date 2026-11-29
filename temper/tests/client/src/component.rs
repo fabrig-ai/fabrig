@@ -670,7 +670,7 @@ impl Composition {
             if let Some(reply) = self.pending_reply.take() {
                 transport.route_reply(reply_token(reply_to), reply);
             }
-        } else if let core::Event::Read { reply, .. } = &mut event {
+        } else if let core::Event::Read { reader: core::reads::Reader::Party { reply, .. }, .. } = &mut event {
             if let Some(route) = self.pending_reply.take() {
                 transport.route_reply(reply_token(reply), route);
             }

@@ -652,9 +652,12 @@ impl Application for Ops {
                 }
                 vec![Input::Event(peers.protocol.answer(to, key, &part, true))]
             }
-            root::Output::Now(core::Now::SettingsAnswer { to, key, answer }) => {
-                peers.protocol.settings_answer(to, key, &answer).into_iter().map(Input::Event).collect()
-            }
+            root::Output::Now(core::Now::Read { to, key, kind: core::reads::RunReadKind::Settings, answer }) => peers
+                .protocol
+                .settings_answer(to, key, &core::SettingsAnswer::from_read(*answer).expect("settings answer"))
+                .into_iter()
+                .map(Input::Event)
+                .collect(),
             root::Output::Now(core::Now::EffectAnswer { to, key, part }) => {
                 if let Some(state) = &mut peers.scenario {
                     state.answer(part);

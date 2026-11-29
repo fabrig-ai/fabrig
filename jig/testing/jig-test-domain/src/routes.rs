@@ -189,10 +189,7 @@ fn route_now(domain: &mut Domain, now: core::Now, work: &mut Queue<Work>) {
 
         other @ (core::Now::SettledCallRefused { .. }
         | core::Now::EffectAnswer { .. }
-        | core::Now::TaskRead { .. }
-        | core::Now::ProposalRead { .. }
-        | core::Now::SettingsAnswer { .. }
-        | core::Now::PersonAnswer { .. }
+        | core::Now::Read { .. }
         | core::Now::SignInRefused { .. }
         | core::Now::WatchRefused { .. }
         | core::Now::Account(_)

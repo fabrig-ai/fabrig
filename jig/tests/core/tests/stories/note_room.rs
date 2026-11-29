@@ -58,7 +58,11 @@ fn a_documents_whole_body_reads_back() {
         assert_eq!(note.description.bytes.as_ref(), description);
         assert!(!note.description.cut);
         assert!(page.next.is_none());
-        action(&mut world, 2, core::NamedAction::Recall { by: notes::Recall::Name { name }, page: 0 });
+        world.run_read_at(
+            2,
+            core::reads::Standing::Itself,
+            core::reads::Read::Recall { by: notes::Recall::Name { name }, page: 0 },
+        );
         let core::CallPart::NoteRecalled { entries, more: false } = &world.answers.last().expect("recall answer").2
         else {
             panic!("document recall was not answered");
@@ -121,7 +125,11 @@ fn a_note_built_in_parts_is_recalled_and_read_whole() {
         }
     }
     assert!(body.len() >= 2 * PART_BYTES);
-    action(&mut world, 4, core::NamedAction::Recall { by: notes::Recall::Name { name }, page: 0 });
+    world.run_read_at(
+        4,
+        core::reads::Standing::Itself,
+        core::reads::Read::Recall { by: notes::Recall::Name { name }, page: 0 },
+    );
     let core::CallPart::NoteRecalled { entries, more: false } = &world.answers.last().expect("recall whole").2 else {
         panic!("recall answer")
     };

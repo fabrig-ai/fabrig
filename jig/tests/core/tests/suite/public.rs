@@ -223,8 +223,7 @@ fn the_public_watermark_and_the_cores_public_reads_refuse_a_public_read_and_admi
         world.public_offer(story::event(501, story::read(2, None)));
         let signed = world.session();
         world.public_offer(root::Event::Core(core::Event::Read {
-            reply: ReplyTo::new(Token::new(502)),
-            sign_in: signed,
+            reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(502)), sign_in: signed },
             read: core::reads::Read::Project { project: 99 },
         }));
         world.drain();

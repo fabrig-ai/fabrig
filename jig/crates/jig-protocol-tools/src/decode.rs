@@ -25,7 +25,7 @@ fn read(tool: &[u8], input: &[u8], limits: &Limits) -> Result<Decoded, Problem> 
     let value = json::parse(input, limits)?;
     let value = json::Node::root(&value, limits);
     let action = match tool {
-        b"settings" => settings_action(value)?,
+        b"settings" => return Ok(Decoded::Read(Box::new(settings_query(value)?))),
         b"propose_settings" => return settings(value, limits),
         b"delegate" => return Ok(Decoded::Delegate(delegates(value.required(b"batch")?, limits)?)),
         b"message" => message(value)?,
@@ -116,7 +116,7 @@ fn read(tool: &[u8], input: &[u8], limits: &Limits) -> Result<Decoded, Problem> 
         b"note" => notes::new(value)?,
         b"recall" => {
             let (by, page) = notes::recall(value)?;
-            core::NamedAction::Recall { by, page }
+            return Ok(Decoded::Read(Box::new(core::reads::Read::Recall { by, page })));
         }
         _ => return Err(Problem { field: b"", why: Why::Malformed }),
     };
@@ -254,7 +254,7 @@ fn hex(byte: u8) -> Result<u8, Problem> {
     }
 }
 
-fn settings_action(value: json::Node<'_>) -> Result<core::NamedAction, Problem> {
+fn settings_query(value: json::Node<'_>) -> Result<core::reads::Read, Problem> {
     if value.required(b"kind")?.text()?.as_ref() == b"proposal" {
         let task = value.field(b"task")?;
         let party = value.field(b"party")?;
@@ -267,14 +267,14 @@ fn settings_action(value: json::Node<'_>) -> Result<core::NamedAction, Problem> 
             }
             None => jig_domain_people::Proposer::Party(value.required(b"party")?.number()?),
         };
-        return Ok(core::NamedAction::ReadProposal { proposer, number: value.required(b"number")?.number()? });
+        return Ok(core::reads::Read::Proposal { proposer, proposal: value.required(b"number")?.number()? });
     }
-    Ok(core::NamedAction::Settings(settings_read(value)?))
+    settings_read(value)
 }
 
-fn settings_read(value: json::Node<'_>) -> Result<core::SettingsRead, Problem> {
+fn settings_read(value: json::Node<'_>) -> Result<core::reads::Read, Problem> {
     Ok(match value.required(b"kind")?.text()?.as_ref() {
-        b"inventory" => core::SettingsRead::Inventory,
+        b"inventory" => core::reads::Read::Settings,
         b"setting" => {
             let setting = match value.required(b"setting")?.text()?.as_ref() {
                 b"model" => core::settings::Setting::Model(value.required(b"number")?.small()?),
@@ -285,10 +285,15 @@ fn settings_read(value: json::Node<'_>) -> Result<core::SettingsRead, Problem> {
                 b"limits" => core::settings::Setting::Limits,
                 _ => return Err(Problem { field: b"setting", why: Why::Range }),
             };
-            core::SettingsRead::Setting { setting, revision: value.required(b"revision")?.small()? }
+            core::reads::Read::Setting {
+                setting,
+                revision: value.required(b"revision")?.small()?,
+                proposal: None,
+                project: None,
+            }
         }
-        b"revision" => core::SettingsRead::Revision { number: value.required(b"number")?.small()? },
-        b"revisions" => core::SettingsRead::Revisions {
+        b"revision" => core::reads::Read::Revision { number: value.required(b"number")?.small()? },
+        b"revisions" => core::reads::Read::Revisions {
             before: match value.field(b"before")? {
                 Some(value) => Some(value.small()?),
                 None => None,

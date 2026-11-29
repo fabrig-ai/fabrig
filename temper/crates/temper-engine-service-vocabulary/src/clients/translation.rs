@@ -52,7 +52,7 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
             root::PartyInput::Key { reply_to, sign_in, key, ask, carried }
         }
         core::Event::PublicRead { reply, read } => root::PartyInput::PublicRead { reply, read },
-        core::Event::Read { reply, sign_in, read } => {
+        core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, read } => {
             root::PartyInput::Read { reply_to: reply, sign_in, read: Box::new(read) }
         }
         core::Event::Watch { watcher, sign_in, subject, window } => {
@@ -96,6 +96,7 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::Account(..)
         | core::Event::View(..)
         | core::Event::Notes(..)
+        | core::Event::Read { reader: core::reads::Reader::Run { .. }, .. }
         | core::Event::Act { .. } => return Err(Box::new(kit::Event::Abort)),
     };
     Ok(value)

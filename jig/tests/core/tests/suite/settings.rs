@@ -882,7 +882,10 @@ fn a_changed_run_cap_applies_to_the_next_run_without_capping_its_tasks_total_all
 }
 
 fn client_read(world: &mut World, signed: u64, read: reads::Read) -> reads::Answer {
-    world.send(root::Event::Core(core::Event::Read { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed, read }));
+    world.send(root::Event::Core(core::Event::Read {
+        reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed },
+        read,
+    }));
     let (_, root::Delivery::Core(core::Held::Read { answer, .. })) =
         world.client_peer.as_mut().expect("settings story fixture").delivered.pop().expect("read terminal")
     else {

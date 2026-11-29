@@ -41,8 +41,10 @@ pub(super) fn query(kinds: &[u32], live: bool) -> d::TaskQuery {
 
 fn read(world: &mut World, number: u64, query: d::TaskQuery) {
     world.send(root::Event::Core(core::Event::Read {
-        reply: ReplyTo::new(Token::new(number)),
-        sign_in: world.sign_in.expect("configured fixture"),
+        reader: core::reads::Reader::Party {
+            reply: ReplyTo::new(Token::new(number)),
+            sign_in: world.sign_in.expect("configured fixture"),
+        },
         read: reads::Read::Tasks { query, live: None, ended: None },
     }));
 }

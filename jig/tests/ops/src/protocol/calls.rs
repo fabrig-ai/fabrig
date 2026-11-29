@@ -75,8 +75,17 @@ impl Stand {
         let position = name.position;
         let key = core::CallKey { task: run.raw(), attempt: attempt.raw(), completion, position };
         call.decoded = match protocol::decode(&call.tool, &input, &self.limits) {
-            protocol::Decoded::Action(action @ core::NamedAction::Settings(_)) if !writes => {
-                host::Decoded::Action { completion, position, action }
+            protocol::Decoded::Read(read)
+                if writes
+                    || matches!(
+                        read.as_ref(),
+                        core::reads::Read::Settings
+                            | core::reads::Read::Setting { .. }
+                            | core::reads::Read::Revision { .. }
+                            | core::reads::Read::Revisions { .. }
+                    ) =>
+            {
+                host::Decoded::Read { completion, position, standing: core::reads::Standing::Itself, read: *read }
             }
             protocol::Decoded::Action(action) if writes => host::Decoded::Action { completion, position, action },
             protocol::Decoded::Delegate(batch) if writes => host::Decoded::Delegate { completion, position, batch },
@@ -97,7 +106,7 @@ impl Stand {
                     problem(&call.tool, protocol::Problem { field: b"tool", why: protocol::Why::Type })
                 }
             },
-            protocol::Decoded::Action(_) | protocol::Decoded::Delegate(_) => {
+            protocol::Decoded::Read(_) | protocol::Decoded::Action(_) | protocol::Decoded::Delegate(_) => {
                 problem(&call.tool, protocol::Problem { field: b"tool", why: protocol::Why::Type })
             }
         };

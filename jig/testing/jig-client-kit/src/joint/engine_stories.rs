@@ -337,11 +337,23 @@ fn a_note_written_corrected_by_a_person_and_recalled() {
         jig_test_domain::Record::Core(jig_domain_core::Record::Notes(jig_domain_notes::Record::Entry(entry)))
         if entry.name == name && entry.revision == 2 && entry.body.as_ref() == b"second body"
         && entry.author == jig_domain_notes::Author::Party { party: actual })));
-    action(
-        &mut world,
-        &assignment,
-        2,
-        jig_domain_core::NamedAction::Recall { by: jig_domain_notes::Recall::Name { name }, page: 0 },
+    let now = world.now();
+    world.front().session.driver.send(
+        now,
+        clock(now),
+        jig_test_domain::Event::Core(jig_domain_core::Event::Read {
+            reader: jig_domain_core::reads::Reader::Run {
+                to: skein_lib::ReplyTo::new(Token::new(9_902)),
+                key: jig_domain_core::CallKey {
+                    task: assignment.task,
+                    attempt: assignment.attempt,
+                    completion: 2,
+                    position: 0,
+                },
+                standing: jig_domain_core::reads::Standing::Itself,
+            },
+            read: jig_domain_core::reads::Read::Recall { by: jig_domain_notes::Recall::Name { name }, page: 0 },
+        }),
     );
     assert!(matches!(world.front().session.driver.world.answers.last(),
         Some((_, _, jig_domain_core::CallPart::NoteRecalled { entries, more: false }))

@@ -56,10 +56,9 @@ pub(crate) fn relay_payload(
     assert!(current_proof(domain, key.task, key.attempt), "fleet only relays a current claim");
     if let Tool::ReadTask { task, field, from } = body.tool {
         let room = crate::limits::task_read_room(&domain.limits, domain.reply_bound(key));
-        domain.work.push(Work::Core(core::Event::NamedAction {
-            to: reply_to,
-            key,
-            action: core::NamedAction::ReadTask { task, field, from, room },
+        domain.work.push(Work::Core(core::Event::Read {
+            reader: core::reads::Reader::Run { to: reply_to, key, standing: core::reads::Standing::Itself },
+            read: core::reads::Read::RelatedTaskText { task, field, from, room },
         }));
         return;
     }
@@ -71,10 +70,9 @@ pub(crate) fn relay_payload(
         {
             *revision = domain.engine.core().current.newest();
         }
-        domain.work.push(Work::Core(core::Event::NamedAction {
-            to: reply_to,
-            key,
-            action: core::NamedAction::Settings(read),
+        domain.work.push(Work::Core(core::Event::Read {
+            reader: core::reads::Reader::Run { to: reply_to, key, standing: core::reads::Standing::Itself },
+            read: read.into_read(),
         }));
         return;
     }
@@ -220,10 +218,9 @@ pub(crate) fn relay_payload(
                     key,
                     action: core::NamedAction::MarkRead { messages },
                 })),
-                Tool::Recall { by, page } => domain.work.push(Work::Core(core::Event::NamedAction {
-                    to: reply_to,
-                    key,
-                    action: core::NamedAction::Recall { by, page },
+                Tool::Recall { by, page } => domain.work.push(Work::Core(core::Event::Read {
+                    reader: core::reads::Reader::Run { to: reply_to, key, standing: core::reads::Standing::Itself },
+                    read: core::reads::Read::Recall { by, page },
                 })),
                 Tool::Rejected(why) => domain.work.push(Work::Core(core::Event::NamedAnswer {
                     to: reply_to,

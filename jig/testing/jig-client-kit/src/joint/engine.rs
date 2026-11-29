@@ -236,10 +236,7 @@ pub fn now_event(now: core::Now) -> Option<Event> {
             Event::RunText { watcher, turn, from, to, text, cut, call, writing }
         }
         core::Now::EffectAnswer { .. }
-        | core::Now::TaskRead { .. }
-        | core::Now::ProposalRead { .. }
-        | core::Now::SettingsAnswer { .. }
-        | core::Now::PersonAnswer { .. }
+        | core::Now::Read { .. }
         | core::Now::SettledCallRefused { .. }
         | core::Now::Account(_)
         | core::Now::NotesIndexed { .. }

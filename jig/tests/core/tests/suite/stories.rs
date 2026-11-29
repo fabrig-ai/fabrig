@@ -367,7 +367,7 @@ fn note_setup_scopes(seed: u64, scopes: authority::Scopes) -> Setup {
     Setup { seed, configuration: Some(configuration), limits, ..Setup::default() }
 }
 
-fn note_world(seed: u64, scopes: authority::Scopes) -> World {
+pub(super) fn note_world(seed: u64, scopes: authority::Scopes) -> World {
     let mut setup = note_setup_scopes(seed, scopes);
     let configuration = setup.configuration.as_ref().expect("note configuration");
     let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, setup.limits.core.tasks.tree_tasks);
@@ -419,7 +419,11 @@ fn a_note_written_corrected_by_a_person_and_recalled_keeps_the_corrected_body() 
     assert!(world.people_answers.iter().any(
         |reply| matches!(reply, people::Reply::Outcome(people::Outcome::NoteEdited { name: found }) if *found==name)
     ));
-    action(&mut world, 2, core::NamedAction::Recall { by: notes::Recall::Name { name }, page: 0 });
+    world.run_read_at(
+        2,
+        core::reads::Standing::Itself,
+        core::reads::Read::Recall { by: notes::Recall::Name { name }, page: 0 },
+    );
     assert!(
         matches!(world.answers.last(), Some((_, _, core::CallPart::NoteRecalled { entries, more: false })) if entries.len()==1 && entries[0].revision==2 && entries[0].body.as_ref()==b"second body")
     );
@@ -516,7 +520,11 @@ fn a_chat_writes_its_own_scope_and_a_party_reads_it() {
         panic!("chat note admitted")
     };
     world.turn(3, 0, None, b"recall the draft");
-    action(&mut world, 3, core::NamedAction::Recall { by: notes::Recall::Name { name }, page: 0 });
+    world.run_read_at(
+        3,
+        core::reads::Standing::Itself,
+        core::reads::Read::Recall { by: notes::Recall::Name { name }, page: 0 },
+    );
     let core::CallPart::NoteRecalled { entries, more: false } = &world.answers.last().expect("chat recall").2 else {
         panic!("chat recalls its own note")
     };

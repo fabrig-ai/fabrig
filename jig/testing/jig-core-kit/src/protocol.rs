@@ -158,6 +158,9 @@ impl Stand {
                 }
             }
             tools::Decoded::Action(action) => host::Decoded::Action { completion, position, action },
+            tools::Decoded::Read(read) => {
+                host::Decoded::Read { completion, position, standing: core::reads::Standing::Itself, read: *read }
+            }
             tools::Decoded::Delegate(batch) => host::Decoded::Delegate { completion, position, batch },
             tools::Decoded::Problem(problem) => return Some(unreadable(&call.tool, &problem)),
             tools::Decoded::NotMine => return None,
@@ -311,16 +314,21 @@ impl crate::world::World {
 
     /// Keep a distinct destination for concurrent typed person reads.
     pub fn person_read_at(&mut self, completion: u32, read: core::reads::Read) -> Token {
-        let assignment = self.assigned.as_ref().expect("assigned run");
-        let key = core::CallKey { task: assignment.task, attempt: assignment.attempt, completion, position: 0 };
+        self.run_read_at(completion, core::reads::Standing::Requester, read)
+    }
+
+    /// A typed read enters from the root without host decoding.
+    pub fn run_read_at(&mut self, completion: u32, standing: core::reads::Standing, read: core::reads::Read) -> Token {
+        let key = self.call_key(completion);
         let token = Token::new(u64::from(completion));
-        if let Some(reads) = &mut self.reads {
+        if standing == core::reads::Standing::Requester
+            && let Some(reads) = &mut self.reads
+        {
             reads.person_requested(token);
         }
-        self.send(root::Event::Core(core::Event::NamedAction {
-            to: ReplyTo::new(token),
-            key,
-            action: core::NamedAction::PersonRead(Box::new(read)),
+        self.send(root::Event::Core(core::Event::Read {
+            reader: core::reads::Reader::Run { to: ReplyTo::new(token), key, standing },
+            read,
         }));
         token
     }

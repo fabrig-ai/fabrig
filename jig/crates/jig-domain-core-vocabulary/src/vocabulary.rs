@@ -374,30 +374,12 @@ pub enum Now {
         request: Token,
         problem: tasks::Problem,
     },
-    /// A bounded task read has no durable call record (domain/engine/executors-tools.md, 1).
-    TaskRead {
+    /// An unrecorded run read leaves immediately (domain/engine/executors-tools.md, 1).
+    Read {
         to: ReplyTo,
         key: CallKey,
-        answer: Box<Result<crate::reads::run_task::TaskRead, tasks::Refusal>>,
-    },
-    /// A settings document leaves without a durable call record (domain/engine/executors-tools.md, 1).
-    SettingsAnswer {
-        to: ReplyTo,
-        key: CallKey,
-        answer: Box<crate::reads::SettingsAnswer>,
-    },
-    /// A run's read as its person answered: the party read's own answer, `None(Why::Unknown)`
-    /// for what is not admitted, `None(Why::Busy)` where the loads are full (domain/engine/executors-tools.md, 1).
-    PersonAnswer {
-        to: ReplyTo,
-        key: CallKey,
+        kind: crate::reads::RunReadKind,
         answer: Box<crate::reads::Answer>,
-    },
-    /// A run's proposal read answered (domain/engine/executors-tools.md, 1).
-    ProposalRead {
-        to: ReplyTo,
-        key: CallKey,
-        answer: Box<crate::reads::ProposalRead>,
     },
     /// An effect wait or capacity refusal changed no durable state.
     EffectAnswer {
@@ -626,8 +608,7 @@ pub enum Event {
     },
     /// An unkeyed one-shot read on the supplied live sign-in.
     Read {
-        reply: ReplyTo,
-        sign_in: u64,
+        reader: crate::reads::Reader,
         read: crate::reads::Read,
     },
     /// Admit an application request by metadata; its owner retains the value.
@@ -825,24 +806,6 @@ pub enum Event {
 /// Connector-free work a named host call asks the core to route.
 #[derive(Hash, Debug)]
 pub enum NamedAction {
-    /// Read related task specifications or proven descendant reports without deciding a call.
-    ReadTask {
-        field: crate::reads::TaskTextField,
-        task: u64,
-        from: u64,
-        /// The most words this answer holds, named by its application (domain/engine/executors-tools.md, 1).
-        room: u32,
-    },
-    /// A settings read decides nothing and keeps no call record (domain/engine/executors-tools.md, 1).
-    Settings(crate::reads::SettingsRead),
-    /// A run reads as its task's requester, a person, of its task's project alone
-    /// (domain/engine/executors-tools.md, 1, *A run's read as its person*). Decides nothing, keeps no call record.
-    PersonRead(Box<crate::reads::Read>),
-    /// A run's read of one proposal of settings, by the `settings` family (domain/engine/executors-tools.md, 1).
-    ReadProposal {
-        proposer: jig_domain_people::Proposer,
-        number: u64,
-    },
     /// A run proposes settings against the revision it read (domain/engine/settings-proposals.md, 1).
     ProposeSettings {
         against: u32,
@@ -936,11 +899,6 @@ pub enum NamedAction {
         scope: notes::Scope,
         name: u64,
         recalled: u32,
-    },
-    /// Recall one page of notes by name or description search.
-    Recall {
-        by: notes::Recall,
-        page: u32,
     },
 }
 

@@ -58,12 +58,17 @@ pub struct Call {
 }
 
 #[derive(Hash, Debug)]
-#[expect(clippy::large_enum_variant, reason = "the complete call is boxed at the hosts port")]
 pub enum Decoded {
     Action {
         completion: u32,
         position: u32,
         action: NamedAction,
+    },
+    Read {
+        completion: u32,
+        position: u32,
+        standing: crate::reads::Standing,
+        read: crate::reads::Read,
     },
     Delegate {
         completion: u32,

@@ -818,8 +818,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                     work.push(Work::Connector { number, event: connector::Event::DocumentPrepare { token, subject } });
                 }
                 work.push(Work::Core(core::Event::Read {
-                    reply,
-                    sign_in,
+                    reader: core::reads::Reader::Party { reply, sign_in },
                     read: core::reads::Read::Application { scope, connector: number, read: token, window },
                 }));
             }

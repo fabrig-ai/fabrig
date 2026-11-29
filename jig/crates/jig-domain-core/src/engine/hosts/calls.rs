@@ -4,6 +4,7 @@ use crate::engine::{
     Engine, Out, Peer, core_event,
     host::{Call, Channel, Decoded, Down},
 };
+use crate::reads::Reader;
 use crate::{CallKey, Core, CoreRecord, Event, Limits, Now, Record, Request, SettledAnswer, SettledCall, Write};
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, requests};
@@ -44,7 +45,7 @@ pub(in crate::engine) fn call(
                 Decoded::Staged { connector, owner, .. } => {
                     out.push(Out::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
                 }
-                Decoded::Action { .. } | Decoded::Delegate { .. } | Decoded::Answered(_) => {}
+                Decoded::Action { .. } | Decoded::Read { .. } | Decoded::Delegate { .. } | Decoded::Answered(_) => {}
             }
             return;
         }
@@ -57,6 +58,10 @@ pub(in crate::engine) fn call(
                 Event::NamedAction { to, key: key(run, attempt, completion, position), action },
                 out,
             );
+        }
+        Decoded::Read { completion, position, standing, read } => {
+            let reader = Reader::Run { to, key: key(run, attempt, completion, position), standing };
+            core_event(engine, env, Event::Read { reader, read }, out);
         }
         Decoded::Delegate { completion, position, batch } => {
             core_event(engine, env, Event::Delegate { to, key: key(run, attempt, completion, position), batch }, out);

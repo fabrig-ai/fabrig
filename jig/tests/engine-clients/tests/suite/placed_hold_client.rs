@@ -147,7 +147,7 @@ impl Party {
                 skein_lib::ReplyTo::new(token),
                 world.people_answers.last().expect("durable reply").clone(),
             );
-        } else if let core::Event::Read { reply, sign_in, read } = event {
+        } else if let core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, read } = event {
             assert_eq!(sign_in, self.sign_in);
             world.sign_in = Some(sign_in);
             reads::ask(world, 91, read);

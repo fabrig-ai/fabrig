@@ -56,8 +56,7 @@ fn a_client_answer_and_read_wait_for_the_engines_commit_completion() {
     assert!(world.store.applied > before, "the store made the transaction durable");
     assert!(world.client_peer.as_ref().expect("client peer").delivered.is_empty(), "no answer skips the journal");
     world.send(root::Event::Core(core::Event::Read {
-        reply: ReplyTo::new(Token::new(45_102)),
-        sign_in,
+        reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(45_102)), sign_in },
         read: reads::Read::Frame,
     }));
     assert!(world.client_peer.as_ref().expect("client peer").delivered.is_empty(), "reads share the held barrier");

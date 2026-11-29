@@ -119,7 +119,9 @@ fn a_real_pending_review_survives_both_wire_translations() {
     ));
     envelope.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).expect("owned bytes");
     let exchange = peer.post(b"/jig/v1/read", bytes.finish(), Some(&bearer));
-    let Some(core::Event::Read { reply, .. }) = peer.take_core() else { panic!("core read") };
+    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply, .. }, .. }) = peer.take_core() else {
+        panic!("core read")
+    };
     peer.answer_read(reply, answer);
     let w::ReadAnswer::Value(value) =
         w::ReadAnswer::decode(&limits, &mut Reader::new(peer.answered(exchange).expect("read answer")))

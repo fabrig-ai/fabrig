@@ -373,10 +373,7 @@ impl Application for OpsApplication {
             | root::Output::Now(
                 core::Now::Host(_)
                 | core::Now::EffectAnswer { .. }
-                | core::Now::TaskRead { .. }
-                | core::Now::ProposalRead { .. }
-                | core::Now::SettingsAnswer { .. }
-                | core::Now::PersonAnswer { .. }
+                | core::Now::Read { .. }
                 | core::Now::SettledCallRefused { .. }
                 | core::Now::Account(_)
                 | core::Now::NotesIndexed { .. }

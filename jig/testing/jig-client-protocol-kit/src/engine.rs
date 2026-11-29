@@ -297,8 +297,10 @@ impl Engine {
         | root::Event::Application { reply_to, .. } = &mut event
         {
             Some(reply_to)
-        } else if let root::Event::ReadApplication { reply, .. } | root::Event::Core(core::Event::Read { reply, .. }) =
-            &mut event
+        } else if let root::Event::ReadApplication { reply, .. }
+        | root::Event::Core(core::Event::Read {
+            reader: core::reads::Reader::Party { reply, .. }, ..
+        }) = &mut event
         {
             Some(reply)
         } else {

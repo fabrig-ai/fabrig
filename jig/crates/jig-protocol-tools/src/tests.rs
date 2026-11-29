@@ -42,6 +42,7 @@ fn a_cancel_call_decodes_to_its_named_action() {
     match crate::decode(b"cancel", fixtures::CANCEL, &fixtures::LIMITS) {
         Decoded::Action(core::NamedAction::Control { cancel: Cancel { task: 3, .. } }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -56,6 +57,7 @@ fn a_release_call_decodes_to_its_named_action() {
     match crate::decode(b"release", fixtures::RELEASE, &fixtures::LIMITS) {
         Decoded::Action(core::NamedAction::Release { target: 3, revision: 1, again: Some(false) }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -70,6 +72,7 @@ fn a_introduce_call_decodes_to_its_named_action() {
     match crate::decode(b"introduce", fixtures::INTRODUCE, &fixtures::LIMITS) {
         Decoded::Action(core::NamedAction::Introduce { left: 3, right: 4 }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -84,6 +87,7 @@ fn a_decide_call_decodes_to_its_named_action() {
     match crate::decode(b"decide", fixtures::DECIDE, &fixtures::LIMITS) {
         Decoded::Action(core::NamedAction::DecideProposal { proposer: 3, proposal: 2, .. }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -98,6 +102,7 @@ fn a_withdraw_call_decodes_to_its_named_action() {
     match crate::decode(b"withdraw", fixtures::WITHDRAW, &fixtures::LIMITS) {
         Decoded::Action(core::NamedAction::WithdrawProposal { proposal: 2 }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -112,6 +117,7 @@ fn a_subscribe_call_decodes_to_its_named_action() {
     match crate::decode(b"subscribe", fixtures::SUBSCRIBE, &fixtures::LIMITS) {
         Decoded::Action(core::NamedAction::Subscribe { .. }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -126,6 +132,7 @@ fn a_unsubscribe_call_decodes_to_its_named_action() {
     match crate::decode(b"unsubscribe", fixtures::UNSUBSCRIBE, &fixtures::LIMITS) {
         Decoded::Action(core::NamedAction::Unsubscribe { subscription: 1 }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -140,6 +147,7 @@ fn a_amend_call_decodes_to_its_named_action() {
     match crate::decode(b"amend", fixtures::AMEND, &fixtures::LIMITS) {
         Decoded::Action(core::NamedAction::Amend { target: 3, .. }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -154,6 +162,7 @@ fn a_decide_escalation_call_decodes_to_its_named_action() {
     match crate::decode(b"decide", fixtures::DECIDE_ESCALATION, &fixtures::LIMITS) {
         Decoded::Action(core::NamedAction::DecideEscalation { task: 3, revision: 1, .. }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -168,6 +177,7 @@ fn a_propose_call_decodes_to_its_named_action() {
     match crate::decode(b"propose", fixtures::PROPOSE, &fixtures::LIMITS) {
         Decoded::Action(core::NamedAction::ProposeBatch { .. }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -182,6 +192,7 @@ fn a_note_call_decodes_to_its_named_action() {
     match crate::decode(b"note", fixtures::NOTE, &fixtures::LIMITS) {
         Decoded::Action(core::NamedAction::Note { .. }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -192,17 +203,11 @@ fn a_note_call_decodes_to_its_named_action() {
 }
 
 #[test]
-fn a_recall_call_decodes_to_its_named_action() {
-    match crate::decode(b"recall", fixtures::RECALL, &fixtures::LIMITS) {
-        Decoded::Action(core::NamedAction::Recall { .. }) => {}
-        other @ (Decoded::Action(_)
-        | Decoded::Settings { .. }
-        | Decoded::Delegate(_)
-        | Decoded::Problem(_)
-        | Decoded::NotMine) => {
-            panic!("unexpected decoded input {other:?}")
-        }
-    }
+fn a_recall_call_decodes_to_its_read() {
+    let Decoded::Read(read) = crate::decode(b"recall", fixtures::RECALL, &fixtures::LIMITS) else {
+        panic!("recall read")
+    };
+    let core::reads::Read::Recall { .. } = *read else { panic!("recall read: {read:?}") };
 }
 
 #[test]
@@ -214,6 +219,7 @@ fn a_message_call_decodes_to_its_named_action() {
             assert_eq!(kind, jig_domain_tasks::MessageKind::Words);
         }
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -230,7 +236,11 @@ fn a_delegate_call_decodes_its_batch_in_order() {
             assert_eq!(batch[0].spec.words.as_ref(), b"check");
             assert_eq!(batch[1].spec.words.as_ref(), b"report");
         }
-        other @ (Decoded::Action(_) | Decoded::Settings { .. } | Decoded::Problem(_) | Decoded::NotMine) => {
+        other @ (Decoded::Action(_)
+        | Decoded::Read(_)
+        | Decoded::Settings { .. }
+        | Decoded::Problem(_)
+        | Decoded::NotMine) => {
             panic!("delegate decoded as {other:?}")
         }
     }
@@ -240,6 +250,7 @@ fn a_call_missing_a_required_field_names_it() {
     match crate::decode(b"message", br#"{"form":"words","words":"is the build green?"}"#, &fixtures::LIMITS) {
         Decoded::Problem(Problem { field: b"target", why: Why::Missing }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -253,6 +264,7 @@ fn a_call_with_the_wrong_field_type_names_it() {
     match crate::decode(b"message", br#"{"target":"three","form":"words","words":"hi"}"#, &fixtures::LIMITS) {
         Decoded::Problem(Problem { field: b"target", why: Why::Type }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -266,6 +278,7 @@ fn a_call_that_is_not_json_is_malformed() {
     match crate::decode(b"message", b"not JSON", &fixtures::LIMITS) {
         Decoded::Problem(Problem { why: Why::Malformed, .. }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -280,6 +293,7 @@ fn an_input_past_its_bound_is_too_large() {
     match crate::decode(b"message", fixtures::MESSAGE, &limits) {
         Decoded::Problem(Problem { why: Why::TooLarge, .. }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -292,7 +306,11 @@ fn an_input_past_its_bound_is_too_large() {
 fn another_applications_tool_is_not_mine() {
     match crate::decode(b"another_tool", b"not JSON", &fixtures::LIMITS) {
         Decoded::NotMine => {}
-        other @ (Decoded::Action(_) | Decoded::Settings { .. } | Decoded::Delegate(_) | Decoded::Problem(_)) => {
+        other @ (Decoded::Action(_)
+        | Decoded::Read(_)
+        | Decoded::Settings { .. }
+        | Decoded::Delegate(_)
+        | Decoded::Problem(_)) => {
             panic!("unexpected decoded input {other:?}")
         }
     }
@@ -303,6 +321,7 @@ fn a_batch_past_its_bound_names_the_batch() {
     match crate::decode(b"delegate", fixtures::DELEGATE, &limits) {
         Decoded::Problem(Problem { field: b"batch", why: Why::TooLarge }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -361,6 +380,7 @@ fn a_call_with_duplicate_fields_is_malformed() {
     match crate::decode(b"release", br#"{"target":3,"target":4}"#, &fixtures::LIMITS) {
         Decoded::Problem(Problem { why: Why::Malformed, .. }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -478,6 +498,7 @@ fn words_past_their_bound_name_the_field() {
     match crate::decode(b"message", fixtures::MESSAGE, &limits) {
         Decoded::Problem(Problem { field: b"words", why: Why::TooLarge }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -492,6 +513,7 @@ fn nesting_past_its_bound_is_too_large() {
     match crate::decode(b"delegate", fixtures::DELEGATE, &limits) {
         Decoded::Problem(Problem { why: Why::TooLarge, .. }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Settings { .. }
         | Decoded::Delegate(_)
         | Decoded::Problem(_)
@@ -575,7 +597,11 @@ fn decide_escalation_is_no_longer_a_declared_tool() {
     }
     match crate::decode(b"decide_escalation", b"{}", &fixtures::LIMITS) {
         Decoded::NotMine => {}
-        other @ (Decoded::Action(_) | Decoded::Settings { .. } | Decoded::Delegate(_) | Decoded::Problem(_)) => {
+        other @ (Decoded::Action(_)
+        | Decoded::Read(_)
+        | Decoded::Settings { .. }
+        | Decoded::Delegate(_)
+        | Decoded::Problem(_)) => {
             panic!("removed tool decoded: {other:?}")
         }
     }
@@ -770,6 +796,7 @@ fn a_release_proposal_names_its_task_hold_and_revision() {
             ..
         }) => {}
         other @ (Decoded::Action(_)
+        | Decoded::Read(_)
         | Decoded::Delegate(_)
         | Decoded::Settings { .. }
         | Decoded::Problem(_)
@@ -783,7 +810,11 @@ fn a_release_proposal_names_its_task_hold_and_revision() {
     ] {
         match crate::decode(b"propose", malformed, &fixtures::LIMITS) {
             Decoded::Problem(_) => {}
-            other @ (Decoded::Action(_) | Decoded::Delegate(_) | Decoded::Settings { .. } | Decoded::NotMine) => {
+            other @ (Decoded::Action(_)
+            | Decoded::Read(_)
+            | Decoded::Delegate(_)
+            | Decoded::Settings { .. }
+            | Decoded::NotMine) => {
                 panic!("malformed release was admitted {other:?}")
             }
         }
