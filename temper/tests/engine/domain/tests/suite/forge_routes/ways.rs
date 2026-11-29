@@ -365,7 +365,7 @@ pub(super) fn produce(
     task: u64,
     producer: &engine::Assignment,
     files: &[(&[u8], &[u8])],
-    ci: raw::Check,
+    ci: impl Into<Option<raw::Check>>,
 ) -> u64 {
     let row = change_row(world, task);
     let mut head = world.fake.branch(REPO, &row.base).expect("landing branch");
@@ -373,7 +373,9 @@ pub(super) fn produce(
         head = world.worker_commit(head, path, bytes);
     }
     world.run_push(producer, &row.branch, head, WRITER);
-    status(world, head, ci);
+    if let Some(ci) = ci.into() {
+        status(world, head, ci);
+    }
     let tasks::Contract::Change { connector, kind, .. } = live_task(world, producer.task).contract else {
         panic!("a producer delivers a change")
     };

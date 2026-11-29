@@ -147,7 +147,7 @@ pub(super) fn hello_prepare(slots: u32) -> engine::Event {
     event
 }
 
-fn prepare_bound() -> jig_domain_link::JobBound {
+pub(super) fn prepare_bound() -> jig_domain_link::JobBound {
     let mut bound = protocol::merge_bound();
     bound.kind = jig_domain_link::JobKind(1);
     bound.deadline = Duration::from_secs(600);

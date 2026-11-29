@@ -144,8 +144,19 @@ pub(super) fn hello_goal_worker(
     run_spend: u64,
     jobs: Box<[JobBound]>,
 ) {
+    hello_goal_worker_with_slots(world, channel, position, run_spend, jobs, WORKER_SLOTS);
+}
+
+pub(super) fn hello_goal_worker_with_slots(
+    world: &mut World,
+    channel: Token,
+    position: u32,
+    run_spend: u64,
+    jobs: Box<[JobBound]>,
+    slots: u32,
+) {
     let model = stock::box_model();
-    let mut event = protocol::hello_at(channel, position, WORKER_SLOTS, Box::new([]));
+    let mut event = protocol::hello_at(channel, position, slots, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
     else {
         panic!("hello")
