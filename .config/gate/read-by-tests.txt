@@ -2,7 +2,7 @@
 */docs/design/cli/*-env.md
 */docs/design/cli/*-args.md
 temper/docs/design/testing/qa/setups.md
-temper/docs/help/**
+temper/crates/temper-docs/help/**
 temper/docs/design/draft/reference-code-production.md
 temper/docs/design/protocol/setup/owned.md
 temper/crates/temper-docs/reference/README.md

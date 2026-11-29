@@ -8,7 +8,7 @@ Draft, 2026-11-17, on the user's word. On 11-17 a project's owner amended a task
   - ctl's `proposal decide` reads the proposal first, so it stops there and never sends the decision (`temper/crates/temper-client-tools-jig/src/jig/runner/acts.rs`).
   - The web's proposal cards hit the same refusal (`temper/crates/temper-client-domain-pages/src/pages/inbox.rs`).
 - **A proposal and its target share one inbox entry:** a party's amendment proposal is projected under its target task's number, where the task's own needs also sit. Each save replaces the whole entry (`jig/crates/jig-domain-core/src/routing/task/save.rs`; `jig/crates/jig-domain-people/src/domain/inbox.rs`). So a later save of the task can erase the proposal's need, and saving the proposal can erase the task's other needs.
-- **No client withdraws:** the domain lets a maker withdraw its own pending proposal, and the engine offers it (`jig/docs/design/domain/tasks/proposals.md`; `jig/crates/jig-domain-core/src/routing/party/propose.rs`). ctl has no `proposal withdraw` (`temper/docs/help/proposal.md`; `temper/docs/design/client/ctl/areas.status.md`). The web's proposal controls have no Withdraw (`temper/crates/temper-client-view-parts/src/confirm.rs`). A pending proposal never expires, so one that nobody can decide waits until its target ends.
+- **No client withdraws:** the domain lets a maker withdraw its own pending proposal, and the engine offers it (`jig/docs/design/domain/tasks/proposals.md`; `jig/crates/jig-domain-core/src/routing/party/propose.rs`). ctl has no `proposal withdraw` (`temper/crates/temper-docs/help/proposal.md`; `temper/docs/design/client/ctl/areas.status.md`). The web's proposal controls have no Withdraw (`temper/crates/temper-client-view-parts/src/confirm.rs`). A pending proposal never expires, so one that nobody can decide waits until its target ends.
 - `jig/docs/design/domain/tasks/proposals.status.md` says "No gap".
 
 ## 2. Wanted
@@ -16,7 +16,7 @@ Draft, 2026-11-17, on the user's word. On 11-17 a project's owner amended a task
 - **Every proposal the domain makes has a client form:** a party's amendment proposal is read, listed and decided as a task's proposal is, showing its target and the authority before and after. This holds on the client wire, in ctl and on the web. If the client wire can't carry it today, the wire's version moves.
 - **A proposal's need keeps its own identity:** in an inbox, a proposal's entry and its target task's needs never replace each other. Both are counted and listed, whichever is saved first.
 - **A maker withdraws its pending proposal:** ctl gets `proposal withdraw P`, and the web a Withdraw control. Both are offered to the maker alone and are sent without reading the proposal first.
-- Revise `proposals.status.md`, ctl's `areas.status.md`, and `temper/docs/help/proposal.md`, together with whichever designs the client form touches and their status files.
+- Revise `proposals.status.md`, ctl's `areas.status.md`, and `temper/crates/temper-docs/help/proposal.md`, together with whichever designs the client form touches and their status files.
 
 ## 3. Out
 

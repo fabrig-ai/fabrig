@@ -128,7 +128,7 @@ all. Then temper's:
 temper's engine
 temper-engine-domain                       the root (root.md)
 ├── jig-domain-core                        jig's core and its children (jig's domain/engine.md)
-├── temper-engine-domain-forge             the forge connector's top (forge.md)
+├── temper-engine-domain-forge             the forge connector's top (forge/README.md)
 │   ├── temper-engine-domain-forge-vocabulary  what crosses the top's edge (forge/README.md, section 3)
 │   ├── skein-forge-client                 the working set, keeping up, fresh reads, the request budget, effects' keys, write lanes (skein's forge-client.md)
 │   ├── temper-engine-domain-forge-change  the change procedure and the landing queues

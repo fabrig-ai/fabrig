@@ -36,15 +36,15 @@ draft to landed change.
 
 - [`docs/design/README.md`](docs/design/README.md): what temper is, what
   it is built from, and where each part of its design lives.
-- [`docs/help/box.md`](docs/help/box.md): a deployment on one
+- [`crates/temper-docs/help/box.md`](crates/temper-docs/help/box.md): a deployment on one
   machine, on loopback, with its own Forgejo, driven with
   `temper ctl`.
-- [`docs/help/github.md`](docs/help/github.md): GitHub connected
+- [`crates/temper-docs/help/github.md`](crates/temper-docs/help/github.md): GitHub connected
   through a GitHub App, an installation accepted and a repository
   adopted, with `temper ctl`.
-- [`docs/help/forgejo.md`](docs/help/forgejo.md): a Forgejo temper
+- [`crates/temper-docs/help/forgejo.md`](crates/temper-docs/help/forgejo.md): a Forgejo temper
   does not run, connected as its site admin, with `temper ctl`.
-- [`docs/help/server.md`](docs/help/server.md): temper on a server,
+- [`crates/temper-docs/help/server.md`](crates/temper-docs/help/server.md): temper on a server,
   behind a TLS proxy, with Google's sign-in and a worker on another
   host, redeployed from `main`.
 - [`docs/design/STATUS.md`](docs/design/STATUS.md): where to find how far

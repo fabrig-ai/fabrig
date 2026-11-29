@@ -121,7 +121,7 @@ file the site serves beside it (5.1). The site that links them is
   Nothing is installed by temper.
 - **A browser** for a person's sign-ins, on the machine or through a
   forwarded port; a held record or a key needs none
-  (`../help/box.md`, 5).
+  (`../../crates/temper-docs/help/box.md`, 5).
 
 ## 5. A release
 

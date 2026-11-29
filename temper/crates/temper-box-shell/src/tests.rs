@@ -12,6 +12,28 @@ mod settings_fields;
 mod stock_counts;
 use temper_service::stock;
 
+fn write_reference(name: &str, rendered: &str) {
+    let path = skein_scratch::paths::tree().join("crates/temper-docs/help/reference").join(name).with_extension("md");
+    std::fs::write(path, rendered).expect("write reference page");
+}
+
+fn check_reference(name: &str, rendered: &str) {
+    let page = temper_docs::find(name.as_bytes()).expect("compiled reference page");
+    assert_eq!(page.kind, temper_docs::Kind::Reference, "{name}");
+    assert_eq!(
+        page.text, rendered,
+        "{name} should be:\n{rendered}\nregenerate with SKEIN_CODEGEN_WRITE=1 and this test"
+    );
+}
+
+fn reference_matches(name: &str, rendered: &str) {
+    if temper_test_env::rewrite() {
+        write_reference(name, rendered);
+    } else {
+        check_reference(name, rendered);
+    }
+}
+
 // jig/docs/design/protocol/client/sign-in.md; temper/docs/design/protocol/setup/box-supervision.md, 1.
 #[test]
 fn the_box_footer_hours_agree_with_the_small_profile() {
