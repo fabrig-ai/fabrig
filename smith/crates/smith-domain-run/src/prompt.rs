@@ -283,7 +283,7 @@ fn render_wind_down(
             text.put(b".");
         }
         Mode::Open if conversation => {
-            text.put(b" to reply and say what is left. Use text only; promise no later work.")
+            text.put(b" to reply and say what is left. Use text only; promise no later work.");
         }
         Mode::Open => text.put(b" to reply. Use text only; promise no later work."),
     }
