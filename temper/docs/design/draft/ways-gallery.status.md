@@ -3,7 +3,7 @@
 2026-11-29. Where the design lags or departs from [ways-gallery.md](ways-gallery.md).
 
 - **Design lags:**
-  - 1.1 and 2.6: Pair and One-landing milestone are held, named with what they need and holding no file, until [pair.md](pair.md)'s goal and W13 land it (`../protocol/way-gallery.md`, 2).
+  - 1.1: Pair is held, named with what it needs and holding no file: it becomes the stock landing exit `land` rather than a gallery entry (`../protocol/way-gallery.md`, 2).
   - The whole document: no page shows an entry or draws its path (`../protocol/way-gallery.md`, 6).
 - **Design departs:**
   - 1.1: Pair joins the gallery with [pair.md](pair.md)'s goal, which builds its members, rather than by W9, which runs first (`../protocol/way-gallery.md`, 2). Goal 21403's designer decided, 2026-11-29.
