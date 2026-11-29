@@ -7,14 +7,38 @@ use crate::{RECIPE_CHANGE, RECIPE_LLM};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{Charter, GATHERING, ProjectCharters, RECURRING};
 use jig_domain_tasks::{EndedBy, Parameter, Recipe, RecipeCharter, RecipeExecutor, RecipeName, Recipes};
-use skein_lib::{List, bytes};
-use temper_protocol_temper_dir::{CharterScope, GateCharter, Into, WayChange, WayLlm, read_change, read_llm};
+use skein_lib::{List, Stack, bytes};
+use temper_protocol_temper_dir::{CatchUp, CharterScope, GateCharter, Into, WayChange, WayLlm, read_change, read_llm};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct WayStart {
-    pub(super) plan: Option<Plan>,
-    pub(super) held: Box<[Landing]>,
+    pub(super) held: Box<[Branch]>,
     pub(super) base: Box<[Landing]>,
+}
+
+impl WayStart {
+    pub(super) fn plan(&self) -> Option<&Plan> {
+        let (outer, inside) = self.held.split_last()?;
+        match outer.kind {
+            BranchKind::Goal => outer.plan.as_ref(),
+            BranchKind::Milestone => inside.last()?.plan.as_ref(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum BranchKind {
+    Goal,
+    Milestone,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(super) struct Branch {
+    pub kind: BranchKind,
+    pub base: Option<BranchKind>,
+    pub catch_up: CatchUp,
+    pub landings: Box<[Landing]>,
+    pub plan: Option<Plan>,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -29,6 +53,7 @@ pub(super) struct Landing {
     pub name: RecipeName,
     pub change: WayChange,
     pub shared_gate: Option<usize>,
+    pub branch: Option<BranchKind>,
 }
 
 impl Landing {
@@ -54,71 +79,175 @@ pub fn way_start(
                 Some(reviewer) => shared_gate(&change, reviewer, set),
                 None => None,
             };
-            texts.push(Landing { name: recipe.name.clone(), change, shared_gate }).expect("recorded change texts");
+            texts
+                .push(Landing { name: recipe.name.clone(), change, shared_gate, branch: branch_kind(recipe) })
+                .expect("recorded change texts");
         }
     }
-    let mut held = List::uncapped();
-    let mut base = List::uncapped();
-    let start = if start.template.executor == (RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING }) {
+    let start = if gathering(start) && branch_kind(start).is_none() {
         let goal = recipes.named(start.gathers.as_deref()?)?;
-        if !holds_branch(goal) {
+        if branch_kind(goal) != Some(BranchKind::Goal) {
             return None;
         }
         goal
     } else {
         start
     };
-    let plan = match &start.template.executor {
-        RecipeExecutor::Procedure { code: crate::resolving::CHANGE_CODE, .. } => {
-            let change = landing(texts.as_slice(), start)?;
-            if change.change.into != Into::Base {
-                return None;
-            }
-            base.push(change.clone()).expect("one starting change");
-            None
+    let mut base = List::uncapped();
+    let held = if let Some(kind) = branch_kind(start) {
+        let own = landing(texts.as_slice(), start)?;
+        if own.change.into != Into::Base {
+            return None;
         }
-        RecipeExecutor::Person(_) | RecipeExecutor::Procedure { .. } => return None,
-        RecipeExecutor::Agent(charter) => {
-            let owns_branch = holds_branch(start);
-            for edge in &start.delegates {
-                if edge.at_most == Some(0) {
-                    continue;
+        let held = branches(recipes, texts.as_slice(), start, kind, &mut base)?;
+        base.push(own.clone()).expect("the outer branch's landing");
+        held
+    } else {
+        match &start.template.executor {
+            RecipeExecutor::Procedure { .. } if is_change(start) => {
+                let change = landing(texts.as_slice(), start)?;
+                if change.change.into != Into::Base {
+                    return None;
                 }
-                let child = recipes.named(&edge.recipe)?;
-                match child.template.executor {
-                    RecipeExecutor::Procedure { code: crate::resolving::CHANGE_CODE, .. } => {}
-                    RecipeExecutor::Procedure { .. } | RecipeExecutor::Agent(_) | RecipeExecutor::Person(_) => continue,
-                }
-                let change = landing(texts.as_slice(), child)?;
-                match change.change.into {
-                    Into::Parent if owns_branch => held.push(change.clone()).expect("changes into the goal branch"),
-                    Into::Base => base.push(change.clone()).expect("changes into the landing branch"),
-                    Into::Parent => return None,
+                base.push(change.clone()).expect("one starting change");
+            }
+            RecipeExecutor::Agent(_) => {
+                for child in &children(recipes, start)? {
+                    if is_change(child) {
+                        let change = landing(texts.as_slice(), child)?;
+                        if change.change.into != Into::Base {
+                            return None;
+                        }
+                        base.push(change.clone()).expect("changes into the landing branch");
+                    }
                 }
             }
-            if owns_branch {
-                base.push(landing(texts.as_slice(), start)?.clone()).expect("the branch's own landing");
-                let models = match text(start, RECIPE_LLM) {
-                    Some(text) => Some(read_llm(text).ok()?),
-                    None => None,
-                };
-                Some(Plan { name: start.name.clone(), charter: plan_charter(start, charter), models })
-            } else {
-                None
-            }
+            RecipeExecutor::Person(_) | RecipeExecutor::Procedure { .. } => return None,
         }
+        Box::default()
     };
     if base.is_empty() {
         return None;
     }
-    Some(WayStart { plan, held: held.into_boxed(), base: base.into_boxed() })
+    Some(WayStart { held, base: base.into_boxed() })
 }
 
-fn holds_branch(recipe: &Recipe) -> bool {
-    match recipe.template.flags.ended_by {
-        EndedBy::Closer(closer) => closer.code == crate::resolving::GOAL_CLOSER_CODE,
-        EndedBy::Result | EndedBy::Requester | EndedBy::Standing => false,
+fn gathering(recipe: &Recipe) -> bool {
+    recipe.template.executor == (RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING })
+}
+
+fn is_change(recipe: &Recipe) -> bool {
+    match recipe.template.executor {
+        RecipeExecutor::Procedure { code: crate::resolving::CHANGE_CODE, .. } => !gathering(recipe),
+        RecipeExecutor::Procedure { .. } | RecipeExecutor::Agent(_) | RecipeExecutor::Person(_) => false,
     }
+}
+
+fn branch_kind(recipe: &Recipe) -> Option<BranchKind> {
+    if gathering(recipe) {
+        // A gathering gets this text only when its way recipe declares `holds = ["branch"]`.
+        // The record can describe that branch before its gathering uses the goal closer.
+        return if text(recipe, RECIPE_CHANGE).is_some() { Some(BranchKind::Milestone) } else { None };
+    }
+    match recipe.template.flags.ended_by {
+        EndedBy::Closer(closer) if closer.code == crate::resolving::GOAL_CLOSER_CODE => Some(BranchKind::Goal),
+        EndedBy::Closer(_) | EndedBy::Result | EndedBy::Requester | EndedBy::Standing => None,
+    }
+}
+
+fn children<'a>(recipes: &'a Recipes, recipe: &Recipe) -> Option<List<&'a Recipe>> {
+    let mut children = List::uncapped();
+    if gathering(recipe) {
+        let child = recipes.named(recipe.gathers.as_deref()?)?;
+        children.push(child).expect("the gathered recipe");
+    } else {
+        for edge in &recipe.delegates {
+            if edge.at_most != Some(0) {
+                children.push(recipes.named(&edge.recipe)?).expect("delegated recipes");
+            }
+        }
+    }
+    Some(children)
+}
+
+#[derive(Debug)]
+struct Visit {
+    recipe: RecipeName,
+    kind: BranchKind,
+    base: Option<BranchKind>,
+    depth: u32,
+}
+
+fn branches(
+    recipes: &Recipes,
+    texts: &[Landing],
+    start: &Recipe,
+    kind: BranchKind,
+    base: &mut List<Landing>,
+) -> Option<Box<[Branch]>> {
+    // The reader bounds the task tree at four levels; each level fans out by at most the recipe count.
+    const LEVELS: u32 = 4;
+    let count = u32::try_from(recipes.recipes.len()).ok()?;
+    let visits = count.saturating_add(1).saturating_pow(LEVELS.saturating_sub(1));
+    let mut pending = Stack::with_capacity(visits);
+    pending.push(Visit { recipe: start.name.clone(), kind, base: None, depth: 1 }).expect("the outer branch");
+    let mut held = List::uncapped();
+    for _ in 0..visits {
+        let Some(visit) = pending.pop() else { break };
+        let recipe = recipes.named(&visit.recipe)?;
+        let mut landings = List::uncapped();
+        for child in &children(recipes, recipe)? {
+            let change = if is_change(child) || branch_kind(child).is_some() {
+                landing(texts, child)?
+            } else {
+                continue;
+            };
+            match change.change.into {
+                Into::Parent => {
+                    landings.push(change.clone()).expect("landings into this branch");
+                    if let Some(kind) = change.branch {
+                        if visit.depth == LEVELS {
+                            return None;
+                        }
+                        pending
+                            .push(Visit {
+                                recipe: child.name.clone(),
+                                kind,
+                                base: Some(visit.kind),
+                                depth: visit.depth.saturating_add(1),
+                            })
+                            .expect("branches within the task tree");
+                    }
+                }
+                Into::Base if change.branch.is_none() => {
+                    base.push(change.clone()).expect("direct landings into the base");
+                }
+                Into::Base => {}
+            }
+        }
+        let plan = match &recipe.template.executor {
+            RecipeExecutor::Agent(charter) => {
+                let models = match text(recipe, RECIPE_LLM) {
+                    Some(text) => Some(read_llm(text).ok()?),
+                    None => None,
+                };
+                Some(Plan { name: recipe.name.clone(), charter: plan_charter(recipe, charter), models })
+            }
+            RecipeExecutor::Person(_) | RecipeExecutor::Procedure { .. } => None,
+        };
+        held.push(Branch {
+            kind: visit.kind,
+            base: visit.base,
+            catch_up: landing(texts, recipe)?.change.catch_up,
+            landings: landings.into_boxed(),
+            plan,
+        })
+        .expect("a segment for each held branch");
+    }
+    // The stack visits the base before its children, last declaration first. Draw in the reverse order.
+    let mut held = held.into_boxed();
+    held.reverse();
+    Some(held)
 }
 
 fn plan_charter(recipe: &Recipe, charter: &RecipeCharter) -> GateCharter {
