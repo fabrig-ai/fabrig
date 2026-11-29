@@ -8,6 +8,4 @@
   branch-read guidance remains unobserved until after landing (`README.md`, section 8).
   Whether the reported run's `change` was refused before its `goal` is
   unknown without its transcript.
-- **Not yet:** 1: a standing role's `goal` taking `way`, `ci`, `up_to_date` and `approvals` within its grant [in flight: change 23298].
-- **Not yet:** 1: a standing role's `goal` naming a way that starts with a gathering, proposed to its person [in flight: change 23303].
 

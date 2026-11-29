@@ -20,5 +20,4 @@ real-model or browser outcome.
   refused, because `temper-engine-smith/src/answers.rs` renders
   `model outside the charter` without that detail although the typed
   refusal retains it. No reason is recorded.
-- **Not yet:** 1: `way`, `ci`, `up_to_date` and `approvals`, a standing role's start's members, and their refusal from other runs [in flight: change 23298].
 
