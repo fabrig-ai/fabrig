@@ -6,6 +6,7 @@ use temper_client_shell_web::journey::read_fields;
 
 mod command;
 mod reader;
+pub(super) mod repository;
 mod walk;
 pub(crate) use command::{Mode, run};
 use reader::{Reader, RecipeFiles};
