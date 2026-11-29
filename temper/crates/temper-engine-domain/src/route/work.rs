@@ -9,7 +9,7 @@ use super::{Decision, Domain, Env, Limits, Work, core, forge, forge_route, peopl
 use crate::StartWork as Start;
 use alloc::boxed::Box;
 use skein_lib::{Duration, List, Queue, Token, bytes};
-use temper_engine_domain_ways::{Resolved, Resolving, WorkValues, resolve, resolve_chat};
+use temper_engine_domain_ways::{CharterNames, Resolved, Resolving, WorkValues, resolve, resolve_chat};
 use temper_protocol_temper_dir::{self as method, Command, Way};
 use temper_protocol_ways::Grant;
 
@@ -18,7 +18,7 @@ pub(crate) use temper_engine_domain_ways::work::{Refusal, Requester};
 use temper_engine_domain_ways::work::{bounded_text, landing_values, move_words, party, unresolved, words};
 
 pub(crate) use members::{Making, Member, make};
-pub(super) use offers::ways;
+pub(super) use offers::{catalog, ways};
 
 struct Prepared {
     ask: Box<people::Ask>,
@@ -90,7 +90,7 @@ fn start(
     {
         return Err(words(reason));
     }
-    let catalog = offers::catalog(domain, project)?;
+    let catalog = catalog(domain, project)?;
     let start = if call.command == Command::Chat {
         StartRecipe::Chat(Box::new(offers::select_chat(domain, project, &catalog)?))
     } else {
@@ -170,16 +170,23 @@ fn person(domain: &Domain, project: u32, requester: Requester) -> Result<u64, Re
     }
 }
 
-fn resolution(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    project: u32,
-    selection: Selection<'_>,
-    values: &WorkValues,
-) -> Result<Resolved, Refusal> {
-    let Selection { person, start, origin: Origin { revision, source, ways }, grant } = selection;
-    forge_route::project_charters::ensure(domain, env, decision, project, revision);
+pub(super) struct CharterBindings {
+    project: List<method::Name>,
+    composed: List<(method::Name, method::Name)>,
+    deployment: List<(method::Name, u32)>,
+}
+
+impl CharterBindings {
+    pub(super) fn names(&self) -> CharterNames<'_> {
+        CharterNames {
+            project: self.project.as_slice(),
+            composed: self.composed.as_slice(),
+            deployment: self.deployment.as_slice(),
+        }
+    }
+}
+
+pub(super) fn charter_bindings(domain: &Domain, project: u32, revision: u64) -> CharterBindings {
     let engine = domain.engine.core();
     let mut charters = List::uncapped();
     let mut composed = List::uncapped();
@@ -201,6 +208,29 @@ fn resolution(
             deployment.push((charter.name.clone(), number)).expect("bounded deployment charters");
         }
     }
+    CharterBindings { project: charters, composed, deployment }
+}
+
+pub(super) fn questions(domain: &Domain, project: u32) -> method::Questions {
+    match domain.forge.project_questions(project) {
+        super::forge_change::Route::None => method::Questions::None,
+        super::forge_change::Route::Up => method::Questions::Up,
+    }
+}
+
+fn resolution(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    project: u32,
+    selection: Selection<'_>,
+    values: &WorkValues,
+) -> Result<Resolved, Refusal> {
+    let Selection { person, start, origin: Origin { revision, source, ways }, grant } = selection;
+    forge_route::project_charters::ensure(domain, env, decision, project, revision);
+    let bindings = charter_bindings(domain, project, revision);
+    let names = bindings.names();
+    let engine = domain.engine.core();
     let mut shapes = List::with_capacity(3);
     for shape in engine.project_templates(project) {
         if let 1 | 2 | 8 = shape.number {
@@ -215,10 +245,6 @@ fn resolution(
         return Err(words(b"the deployment lacks the chat, goal or milestone template"));
     }
     let classes = domain.forge.project_classes(project);
-    let questions = match domain.forge.project_questions(project) {
-        super::forge_change::Route::None => method::Questions::None,
-        super::forge_change::Route::Up => method::Questions::Up,
-    };
     let name = match &start {
         StartRecipe::Way(way) => &way.name,
         StartRecipe::Chat(chat) => &chat.recipe.name,
@@ -229,12 +255,12 @@ fn resolution(
         name: name.clone(),
         source,
         revision,
-        questions,
+        questions: questions(domain, project),
         classes: &classes,
         values,
-        charters: charters.as_slice(),
-        composed: composed.as_slice(),
-        deployment: deployment.as_slice(),
+        charters: names.project,
+        composed: names.composed,
+        deployment: names.deployment,
         shapes: shapes.as_slice(),
         text_bytes: env.limits.tasks.spec_bytes,
         requester: tasks::PersonAddress::Person(person),
@@ -319,7 +345,7 @@ fn moving(
         return Err(words(b"the work has no start command"));
     };
     let project = row.project;
-    let catalog = offers::catalog(domain, project)?;
+    let catalog = catalog(domain, project)?;
     let way = offers::select(domain, project, &catalog, Some(&held.name), command)?;
     let values = landing_values(&held.parameters)?;
     let origin = catalog.origin();

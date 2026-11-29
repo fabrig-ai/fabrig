@@ -6432,6 +6432,7 @@ version = "0.0.0"
 dependencies = [
  "jig-client",
  "jig-client-protocol-wire",
+ "jig-domain-core-vocabulary",
  "skein-json",
  "skein-lib",
  "skein-ui",

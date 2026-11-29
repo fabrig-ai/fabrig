@@ -85,6 +85,39 @@ pub fn select_chat(project: &[u8], catalog: &Catalog<'_>) -> Result<Chat, Refusa
     Ok(Chat { recipe, landing })
 }
 
+/// Select the named exit or, for an unnamed delivery, the landing exit.
+pub fn select_exit(catalog: &Catalog<'_>, wanted: Option<&[u8]>) -> Result<Way, Refusal> {
+    let mut exits = List::uncapped();
+    for name in names(catalog) {
+        let way = read_way(catalog, &name)?;
+        if let Some(kind) = method::exit_kind(&way) {
+            match wanted {
+                Some(wanted) if wanted == way.name.as_ref() => return Ok(way),
+                None if kind == method::ExitKind::Landing => return Ok(way),
+                Some(_) | None => {}
+            }
+            exits.push(name).expect("at most one exit per offered way");
+        }
+    }
+    let Some(wanted) = wanted else {
+        return Err(words(b"this project's ways offer no landing exit, so nothing delivered can be offered"));
+    };
+    let mut parts = List::uncapped();
+    for part in [b"way `".as_slice(), wanted, b"` isn't one of this chat's exits; its exits: "] {
+        parts.push(part).expect("the refusal grows with the list of exits");
+    }
+    if exits.is_empty() {
+        parts.push(b"none").expect("the empty list is named");
+    }
+    for (index, name) in exits.as_slice().iter().enumerate() {
+        if index != 0 {
+            parts.push(b", ").expect("one separator per additional exit");
+        }
+        parts.push(name).expect("one name per exit");
+    }
+    Err(Refusal::Words(bytes::concat(parts.as_slice())))
+}
+
 /// An explicit role goal can name a gathering; an unnamed one still uses the goal default.
 pub fn select_role(
     project: &[u8],

@@ -1,6 +1,8 @@
 //! Resolve a judged way once, before the creation that records it (temper/docs/design/domain/ways/README.md, 3–6).
 mod landing;
-pub use landing::loosens;
+pub use landing::{ChangeResolving, CharterNames, loosens};
+mod offer;
+pub use offer::{capture_landing_exit, landing_offer_prompt};
 mod template;
 pub(crate) use template::{CHANGE_CODE, GOAL_CLOSER_CODE};
 
@@ -40,6 +42,22 @@ pub struct Resolving<'a> {
     pub text_bytes: u32,
     pub requester: PersonAddress,
     pub forge: u16,
+}
+
+impl Resolving<'_> {
+    fn charter_names(&self) -> CharterNames<'_> {
+        CharterNames { project: self.charters, composed: self.composed, deployment: self.deployment }
+    }
+
+    fn change(&self) -> ChangeResolving<'_> {
+        ChangeResolving {
+            ways: self.ways,
+            stock: self.stock,
+            questions: self.questions,
+            values: self.values,
+            charters: self.charter_names(),
+        }
+    }
 }
 
 /// A start's deadline override. Absolute walls belong to task authority, not to a recipe's defaults.
@@ -104,7 +122,7 @@ pub fn resolve(input: &Resolving<'_>, way: &Way) -> Result<Resolved, Unresolved>
         let template = template::resolve(input, row, row.name == way.start)?;
         let mut recipe_parameters = List::with_capacity(2);
         if row.executor == Executor::Change || row.holds == Some(Holding::Branch) {
-            let change = landing::resolve(input, way, row, &stock, &stock_tasks)?;
+            let change = landing::resolve(&input.change(), way, row, &stock, &stock_tasks)?;
             collect(&mut approvals, &change.landing.approvals);
             for rule in &change.rules {
                 collect(&mut approvals, &rule.approvals);
@@ -198,7 +216,7 @@ fn record_transitional_landing_recipe(
     let exit_input = Resolving { name: way.name.clone(), source: input.source.clone(), ..*input };
     let (stock, stock_tasks) = stock_defaults();
     check_approvals(input.values.approvals.as_deref().unwrap_or_default())?;
-    let change = landing::resolve(&exit_input, way, row, &stock, &stock_tasks)?;
+    let change = landing::resolve(&exit_input.change(), way, row, &stock, &stock_tasks)?;
     collect(approvals, &change.landing.approvals);
     for rule in &change.rules {
         collect(approvals, &rule.approvals);

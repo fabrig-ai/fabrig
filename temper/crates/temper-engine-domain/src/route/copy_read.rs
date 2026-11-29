@@ -25,6 +25,7 @@ pub(super) fn read(
     }
     let mut view = domain.forge.copy_view(copy, holder.project, holder.root, env.limits.forge.name_bytes)?;
     if let Some(offer) = &mut view.offer
+        && offer.waits.is_none()
         && let Some(text) = super::land_offer::offer_change_text(domain, holder)
         && let Some(context) = domain.tasks().run_context(task)
         && let Some(recorded) = change::read(core, &context, text, None, domain.forge.charters().review)

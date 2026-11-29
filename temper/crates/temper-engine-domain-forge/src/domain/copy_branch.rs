@@ -28,6 +28,12 @@ impl Domain {
         self.copies.get(&task)
     }
 
+    /// Whether this destination is a copy's offer ref, rather than its saved tree.
+    #[must_use]
+    pub fn is_copy_offer(&self, name: &Name) -> bool {
+        offer_ref(name) && is_copy(self, name)
+    }
+
     /// Project the forge facts of a copy, with scope and the task tree supplied by the root.
     #[must_use]
     pub fn copy_view(&self, row: &CopyRecord, project: u32, root: u64, name_bytes: u32) -> Option<CopyView> {
@@ -157,7 +163,7 @@ fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
         commit: offer.commit,
         title: bytes::copy_of(title.get(..end).expect("title's character boundary")),
         saves_after,
-        waits: None,
+        waits: if offer.prompt.is_empty() { None } else { Some(offer.prompt.clone()) },
     }
 }
 
@@ -501,7 +507,7 @@ pub(super) fn admission(
             Some(CopyDue::Repair { change, head }) => Some(CopyRepair { change, head }),
             Some(CopyDue::Replay { .. }) | None => None,
         };
-        Ok(Some(Box::new(CopyWrite::Offer { base: checked_base(d, row, sender), facts, repairs })))
+        Ok(Some(Box::new(CopyWrite::Offer { base: checked_base(d, row, sender), facts, repairs, exit: push.exit })))
     } else if push.offer.is_some() {
         Err(b"a checked delivery's offer facts belong to the offer ref")
     } else if push.rewind {
@@ -574,7 +580,7 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(Commit, CopyWrit
     }
     for (commit, fact) in facts {
         match fact {
-            CopyWrite::Offer { base, facts, repairs } => {
+            CopyWrite::Offer { base, facts, repairs, exit } => {
                 // Only the latest offer is retained; replacing it supersedes its number.
                 if let Some(offer) = &row.offer
                     && offer.commit == commit
@@ -582,6 +588,10 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(Commit, CopyWrit
                     continue;
                 }
                 let Some(next) = row.next_offer.checked_add(1) else { continue };
+                let (way, revision, recipe, spend, prompt, hook) = match exit {
+                    Some(exit) => (Some(exit.way), exit.revision, exit.recipe, exit.spend, exit.prompt, facts.hook),
+                    None => (None, 0, Box::default(), None, Box::default(), None),
+                };
                 row.offer = Some(CopyOffer {
                     number: row.next_offer,
                     commit,
@@ -591,6 +601,12 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(Commit, CopyWrit
                     body: facts.body,
                     repairs,
                     state: CopyOfferState::Standing,
+                    way,
+                    revision,
+                    recipe,
+                    spend,
+                    prompt,
+                    hook,
                 });
                 row.next_offer = next;
                 row.saves_after = 0;
@@ -652,6 +668,12 @@ mod tests {
             body: Box::new([]),
             repairs: None,
             state: CopyOfferState::Standing,
+            way: None,
+            revision: 0,
+            recipe: Box::new([]),
+            spend: None,
+            prompt: Box::new([]),
+            hook: None,
         };
         row.next_offer = 2;
         row.offer = Some(offer.clone());

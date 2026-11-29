@@ -86,8 +86,7 @@ fn cancelling_a_copy_holder_removes_its_two_refs_and_record() {
 
 use skein_fake_forge_domain::api as raw;
 
-pub(super) fn held_world(seed: u64) -> World {
-    let mut world = World::new(seed);
+pub(super) fn held_world(mut world: World) -> World {
     world.adopt();
     take(&mut world);
     world
@@ -118,10 +117,11 @@ pub(super) fn finish_turn(world: &mut World, attempt: u64) {
     world.run_for(EFFECT_TICKS);
 }
 
-pub(super) fn offer_write(world: &mut World, attempt: u64, commit: u64) -> raw::Op {
+pub(super) fn offer_write(world: &mut World, attempt: u64, commit: u64, exit: Option<top::OfferExit>) -> raw::Op {
     let expected = world.branch(OFFER);
     let facts = top::CopyPush {
         rewind: false,
+        exit,
         offer: Some(top::OfferFacts {
             way: None,
             hook: None,
@@ -136,18 +136,18 @@ pub(super) fn offer_write(world: &mut World, attempt: u64, commit: u64) -> raw::
 
 #[test]
 fn an_offer_whose_push_did_not_land_is_dropped_on_readback() {
-    let mut world = held_world(HOLDER);
+    let mut world = held_world(World::new(HOLDER));
     let before = world.branch(OFFER);
     let attempt = 1;
     claim(&mut world, attempt);
     world.push_attempt(&ref_name(COPY), (HOLDER, attempt), COPY, b"file", b"unoffered edit");
     let copy_head = world.branch(COPY);
-    let _not_sent = offer_write(&mut world, attempt, copy_head);
+    let _not_sent = offer_write(&mut world, attempt, copy_head, None);
     // A later delivery can contain that candidate without the offer ref
     // ever having been at the abandoned commit.
     world.push_attempt(&ref_name(COPY), (HOLDER, attempt), COPY, b"file", b"checked follow-up");
     let later = world.branch(COPY);
-    let write = offer_write(&mut world, attempt, later);
+    let write = offer_write(&mut world, attempt, later, None);
     assert_eq!(world.branch(OFFER), before);
     assert_eq!(world.external(write, 1), raw::Answer::Pushed(raw::Pushed::Pushed));
     finish_turn(&mut world, attempt);

@@ -55,7 +55,13 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
                 }),
                 None => None,
             };
-            engine::wire::Ask::Admit { tag, branch, expected, commit, copy: forge::CopyPush { offer, rewind } }
+            engine::wire::Ask::Admit {
+                tag,
+                branch,
+                expected,
+                commit,
+                copy: forge::CopyPush { offer, rewind, exit: None },
+            }
         }
     })
 }

@@ -108,6 +108,12 @@ fn paired(role: Option<Role>, text: &[u8]) -> (Domain, Env<RootLimits>, u64, u64
         body: Box::new([]),
         repairs: None,
         state: forge::CopyOfferState::Standing,
+        way: None,
+        revision: 0,
+        recipe: Box::new([]),
+        spend: None,
+        prompt: Box::new([]),
+        hook: None,
     });
     row.change = Some(forge::CopyChange { task: change, offer: 1, landed: false, onto: None, commit: Some(BASE) });
     row.conflicts = Box::new([b"src/button.rs".as_slice().into()]);

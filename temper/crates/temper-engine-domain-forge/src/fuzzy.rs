@@ -679,6 +679,12 @@ fn copy_repair_interleaving_keeps_one_offer_pinned_to_its_start() {
                         body: Box::new([]),
                         state: CopyOfferState::Standing,
                         repairs: Some(CopyRepair { change: CHANGE, head: from }),
+                        way: None,
+                        revision: 0,
+                        recipe: Box::new([]),
+                        spend: None,
+                        prompt: Box::new([]),
+                        hook: None,
                     };
                     d.copies.get_mut(&HOLDER).unwrap().offer = Some(offer.clone());
                     selected = Some((from, HandedOffer { holder: HOLDER, repository: tag, offer }));

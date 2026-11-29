@@ -685,7 +685,7 @@ pub fn copy_offer_state_to_domain(record: crate::v25::CopyOfferState) -> temper_
 
 #[must_use]
 pub fn copy_offer_to_record(value: &temper_engine_domain_forge_vocabulary::CopyOffer) -> crate::v25::CopyOffer {
-    let temper_engine_domain_forge_vocabulary::CopyOffer { number: field_000000, commit: field_000001, base: field_000002, finish: field_000003, title: field_000004, body: field_000005, repairs: field_000006, state: field_000007 } = value;
+    let temper_engine_domain_forge_vocabulary::CopyOffer { number: field_000000, commit: field_000001, base: field_000002, finish: field_000003, title: field_000004, body: field_000005, repairs: field_000006, state: field_000007, way: field_000008, revision: field_000009, recipe: field_000010, spend: field_000011, prompt: field_000012, hook: field_000013 } = value;
     crate::v25::CopyOffer {
         number: *field_000000,
         commit: *field_000001,
@@ -700,13 +700,37 @@ pub fn copy_offer_to_record(value: &temper_engine_domain_forge_vocabulary::CopyO
             }
             None => None,
         },
-        state: copy_offer_state_to_record(field_000007)
+        state: copy_offer_state_to_record(field_000007),
+        way: match field_000008 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        revision: *field_000009,
+        recipe: field_000010.clone(),
+        spend: match field_000011 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        prompt: field_000012.clone(),
+        hook: match field_000013 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
 #[must_use]
 pub fn copy_offer_to_domain(record: crate::v25::CopyOffer) -> temper_engine_domain_forge_vocabulary::CopyOffer {
-    let crate::v25::CopyOffer { number: field_000000, commit: field_000001, base: field_000002, finish: field_000003, title: field_000004, body: field_000005, repairs: field_000006, state: field_000007 } = record;
+    let crate::v25::CopyOffer { number: field_000000, commit: field_000001, base: field_000002, finish: field_000003, title: field_000004, body: field_000005, repairs: field_000006, state: field_000007, way: field_000008, revision: field_000009, recipe: field_000010, spend: field_000011, prompt: field_000012, hook: field_000013 } = record;
     temper_engine_domain_forge_vocabulary::CopyOffer {
         number: field_000000,
         commit: field_000001,
@@ -721,7 +745,31 @@ pub fn copy_offer_to_domain(record: crate::v25::CopyOffer) -> temper_engine_doma
             }
             None => None,
         },
-        state: copy_offer_state_to_domain(field_000007)
+        state: copy_offer_state_to_domain(field_000007),
+        way: match field_000008 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        revision: field_000009,
+        recipe: field_000010,
+        spend: match field_000011 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        prompt: field_000012,
+        hook: match field_000013 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
@@ -12427,14 +12475,57 @@ pub fn offer_facts_to_domain(record: crate::v25::OfferFacts) -> temper_engine_do
 }
 
 #[must_use]
+pub fn offer_exit_to_record(value: &temper_engine_domain_forge_vocabulary::OfferExit) -> crate::v25::OfferExit {
+    let temper_engine_domain_forge_vocabulary::OfferExit { way: field_000000, revision: field_000001, recipe: field_000002, spend: field_000003, prompt: field_000004 } = value;
+    crate::v25::OfferExit {
+        way: field_000000.clone(),
+        revision: *field_000001,
+        recipe: field_000002.clone(),
+        spend: match field_000003 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        prompt: field_000004.clone()
+    }
+}
+
+#[must_use]
+pub fn offer_exit_to_domain(record: crate::v25::OfferExit) -> temper_engine_domain_forge_vocabulary::OfferExit {
+    let crate::v25::OfferExit { way: field_000000, revision: field_000001, recipe: field_000002, spend: field_000003, prompt: field_000004 } = record;
+    temper_engine_domain_forge_vocabulary::OfferExit {
+        way: field_000000,
+        revision: field_000001,
+        recipe: field_000002,
+        spend: match field_000003 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        prompt: field_000004
+    }
+}
+
+#[must_use]
 pub fn copy_write_to_record(value: &temper_engine_domain_forge_vocabulary::CopyWrite) -> crate::v25::CopyWrite {
     match value {
-        temper_engine_domain_forge_vocabulary::CopyWrite::Offer { base: field_000000, facts: field_000001, repairs: field_000002 } => crate::v25::CopyWrite::Offer(crate::v25::CopyWriteOffer {
+        temper_engine_domain_forge_vocabulary::CopyWrite::Offer { base: field_000000, facts: field_000001, repairs: field_000002, exit: field_000003 } => crate::v25::CopyWrite::Offer(crate::v25::CopyWriteOffer {
             base: *field_000000,
             facts: offer_facts_to_record(field_000001),
             repairs: match field_000002 {
                 Some(item) => {
                     let converted = copy_repair_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            },
+            exit: match field_000003 {
+                Some(item) => {
+                    let converted = offer_exit_to_record(item);
                     Some(converted)
                 }
                 None => None,
@@ -12451,13 +12542,20 @@ pub fn copy_write_to_record(value: &temper_engine_domain_forge_vocabulary::CopyW
 pub fn copy_write_to_domain(record: crate::v25::CopyWrite) -> temper_engine_domain_forge_vocabulary::CopyWrite {
     match record {
         crate::v25::CopyWrite::Offer(held) => {
-            let crate::v25::CopyWriteOffer { base: field_000000, facts: field_000001, repairs: field_000002 } = held;
+            let crate::v25::CopyWriteOffer { base: field_000000, facts: field_000001, repairs: field_000002, exit: field_000003 } = held;
             temper_engine_domain_forge_vocabulary::CopyWrite::Offer {
                 base: field_000000,
                 facts: offer_facts_to_domain(field_000001),
                 repairs: match field_000002 {
                     Some(item) => {
                         let converted = copy_repair_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                },
+                exit: match field_000003 {
+                    Some(item) => {
+                        let converted = offer_exit_to_domain(item);
                         Some(converted)
                     }
                     None => None,

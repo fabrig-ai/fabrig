@@ -707,6 +707,7 @@ record WriteEntry
 enum WriteSender = wr::Sender
 enum WriteState = wr::WriteState
 record OfferFacts = d::OfferFacts
+record OfferExit = d::OfferExit
 record CopyWriteOffer
 enum CopyWrite = d::CopyWrite
 record Written = wr::Written { copy boxed }

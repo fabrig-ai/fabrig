@@ -3,14 +3,30 @@ use super::{Resolving, Unresolved, WorkValues, template};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, bytes};
 use temper_protocol_temper_dir::{
-    Approval, Defaults, Executor, Freshness, GateFrom, Holding, Into, Landing, Producer, Recipe, ResolvedLanding, Way,
-    WayChange, WayGate, WayLlm, WayRule,
+    Approval, Defaults, Executor, Freshness, GateFrom, Holding, Into, Landing, Name, Producer, Questions, Recipe,
+    ResolvedLanding, Way, WayChange, WayGate, WayLlm, WayRule, WaysToml,
 };
 
 use temper_protocol_ways::{Grant, GrantValue};
 
+#[derive(Debug)]
+pub struct CharterNames<'a> {
+    pub project: &'a [Name],
+    pub composed: &'a [(Name, Name)],
+    pub deployment: &'a [(Name, u32)],
+}
+
+#[derive(Debug)]
+pub struct ChangeResolving<'a> {
+    pub ways: Option<&'a WaysToml>,
+    pub stock: bool,
+    pub questions: Questions,
+    pub values: &'a WorkValues,
+    pub charters: CharterNames<'a>,
+}
+
 pub(super) fn resolve(
-    input: &Resolving<'_>,
+    input: &ChangeResolving<'_>,
     way: &Way,
     row: &Recipe,
     stock: &Defaults,
@@ -34,7 +50,7 @@ pub(super) fn resolve(
     let (producer, producer_llm) = match &row.producer {
         Some(Producer::Recipe(name)) => {
             let producer = named(&way.tasks, name)?;
-            (Some(template::gate_charter(input, producer, input.stock)?), models(producer))
+            (Some(template::gate_charter(&input.charters, &way.name, producer, input.stock)?), models(producer))
         }
         Some(Producer::Handed) | None => (None, None),
     };
@@ -43,19 +59,21 @@ pub(super) fn resolve(
     if let Some(names) = &row.gates {
         for name in names {
             let recipe = named(&way.tasks, name)?;
-            gates.push(gate(input, recipe, input.stock, GateFrom::Way, false)?).expect("the reader bounds way gates");
+            gates
+                .push(gate(&input.charters, &way.name, recipe, input.stock, GateFrom::Way, false)?)
+                .expect("the reader bounds way gates");
         }
     } else {
         let names = project_gates.as_deref().or(stock_gates.as_deref()).unwrap_or_default();
         for name in names {
-            add_default(input, stock_tasks, &mut gates, name, false)?;
+            add_default(input, &way.name, stock_tasks, &mut gates, name, false)?;
         }
     }
     let mut rules = List::with_capacity(8);
     for rule in &defaults.rules {
         let names = rule.gates.as_deref().unwrap_or_default();
         for name in names {
-            add_default(input, stock_tasks, &mut gates, name, true)?;
+            add_default(input, &way.name, stock_tasks, &mut gates, name, true)?;
         }
         let mut patterns = List::with_capacity(36);
         for set_name in &rule.sets {
@@ -189,7 +207,8 @@ fn freshness_words(freshness: Freshness) -> &'static [u8] {
 }
 
 fn add_default(
-    input: &Resolving<'_>,
+    input: &ChangeResolving<'_>,
+    way: &[u8],
     stock_tasks: &[Recipe],
     gates: &mut List<WayGate>,
     name: &[u8],
@@ -209,7 +228,7 @@ fn add_default(
         None => (named(stock_tasks, name)?, true),
     };
     gates
-        .push(gate(input, recipe, stock, GateFrom::Defaults, path_only)?)
+        .push(gate(&input.charters, way, recipe, stock, GateFrom::Defaults, path_only)?)
         .expect("eight way, eight defaults, and one stock gate");
     Ok(())
 }
@@ -222,7 +241,8 @@ fn models(recipe: &Recipe) -> Option<WayLlm> {
 }
 
 fn gate(
-    input: &Resolving<'_>,
+    charters: &CharterNames<'_>,
+    way: &[u8],
     recipe: &Recipe,
     stock: bool,
     from: GateFrom,
@@ -231,7 +251,7 @@ fn gate(
     Ok(WayGate {
         from,
         name: recipe.name.clone(),
-        charter: template::gate_charter(input, recipe, stock)?,
+        charter: template::gate_charter(charters, way, recipe, stock)?,
         path_only,
         advisory: recipe.advisory.unwrap_or(false),
         freshness: recipe.freshness.unwrap_or(Freshness::Clean),

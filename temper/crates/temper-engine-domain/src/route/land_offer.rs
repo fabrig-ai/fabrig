@@ -258,6 +258,12 @@ mod tests {
                 body: Box::new([]),
                 repairs,
                 state,
+                way: None,
+                revision: 0,
+                recipe: Box::new([]),
+                spend: None,
+                prompt: Box::new([]),
+                hook: None,
             });
             if busy {
                 row.change = Some(CopyChange { task: 88, offer: 1, commit: Some([3; 32]), landed: false, onto: None });

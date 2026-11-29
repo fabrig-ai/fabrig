@@ -181,6 +181,12 @@ pub struct CopyOffer {
     pub body: Box<[u8]>,
     pub repairs: Option<CopyRepair>,
     pub state: CopyOfferState,
+    pub way: Option<Box<[u8]>>,
+    pub revision: u64,
+    pub recipe: Box<[u8]>,
+    pub spend: Option<u64>,
+    pub prompt: Box<[u8]>,
+    pub hook: Option<Box<[u8]>>,
 }
 
 /// The admitted creation remembers the offer it judged, not the ref's later head.
@@ -242,7 +248,7 @@ pub struct CopyTurn {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CopyWrite {
-    Offer { base: Commit, facts: OfferFacts, repairs: Option<CopyRepair> },
+    Offer { base: Commit, facts: OfferFacts, repairs: Option<CopyRepair>, exit: Option<OfferExit> },
     Rewind { from: Commit, onto: Commit },
 }
 
@@ -250,6 +256,18 @@ pub enum CopyWrite {
 pub struct CopyPush {
     pub offer: Option<OfferFacts>,
     pub rewind: bool,
+    /// Resolved by the engine at admission, never supplied by the worker.
+    pub exit: Option<OfferExit>,
+}
+
+/// The exit as read when the checked delivery's write was admitted.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OfferExit {
+    pub way: Box<[u8]>,
+    pub revision: u64,
+    pub recipe: Box<[u8]>,
+    pub spend: Option<u64>,
+    pub prompt: Box<[u8]>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

@@ -112,11 +112,11 @@ CopyFrom: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 CopyHold: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyIntent: ceilings encoded=8260 decoded=8448; at_most(3) encoded=25 decoded=57
 CopyLanding: ceilings encoded=4198405 decoded=4210688; at_most(3) encoded=33 decoded=57
-CopyOffer: ceilings encoded=16759 decoded=16640; at_most(3) encoded=125 decoded=6
+CopyOffer: ceilings encoded=249402 decoded=249248; at_most(3) encoded=172 decoded=18
 CopyOfferState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 CopyPushFailure: ceilings encoded=530 decoded=512; at_most(3) encoded=21 decoded=3
 CopyPushReason: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-CopyRecord: ceilings encoded=4477955 decoded=4490528; at_most(3) encoded=562 decoded=144
+CopyRecord: ceilings encoded=4710598 decoded=4723136; at_most(3) encoded=609 decoded=156
 CopyRef: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CopyRepair: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 CopyReplay: ceilings encoded=64 decoded=0; at_most(3) encoded=64 decoded=0
@@ -125,8 +125,8 @@ CopySavedCommit: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 CopyTopic: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyTurn: ceilings encoded=74 decoded=0; at_most(3) encoded=74 decoded=0
 CopyUpdate: ceilings encoded=110 decoded=0; at_most(3) encoded=110 decoded=0
-CopyWrite: ceilings encoded=16829 decoded=16736; at_most(3) encoded=105 decoded=12
-CopyWriteOffer: ceilings encoded=16828 decoded=16736; at_most(3) encoded=104 decoded=12
+CopyWrite: ceilings encoded=249403 decoded=249280; at_most(3) encoded=144 decoded=21
+CopyWriteOffer: ceilings encoded=249402 decoded=249280; at_most(3) encoded=143 decoded=21
 CoreRefused: ceilings encoded=521 decoded=517; at_most(3) encoded=7 decoded=3
 CreateBranch: ceilings encoded=1048612 decoded=1048576; at_most(3) encoded=39 decoded=3
 CreateIssue: ceilings encoded=3145740 decoded=3145728; at_most(3) encoded=21 decoded=9
@@ -430,6 +430,7 @@ Names: ceilings encoded=67120140 decoded=67141632; at_most(3) encoded=57 decoded
 NoChange: ceilings encoded=65540 decoded=65536; at_most(3) encoded=7 decoded=3
 Number: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 NumberTopic: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
+OfferExit: ceilings encoded=232573 decoded=232544; at_most(3) encoded=38 decoded=9
 OfferFacts: ceilings encoded=16755 decoded=16736; at_most(3) encoded=31 decoded=12
 OfferLanding: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OfferRequester: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
@@ -653,8 +654,8 @@ WriteEntry: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 WriteSender: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 WriteState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Writer: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
-Writes: ceilings encoded=67714392 decoded=67719936; at_most(3) encoded=774 decoded=993
-Written: ceilings encoded=2114025 decoded=2113888; at_most(3) encoded=238 decoded=18
+Writes: ceilings encoded=75156760 decoded=75163648; at_most(3) encoded=891 decoded=1236
+Written: ceilings encoded=2346599 decoded=2346432; at_most(3) encoded=277 decoded=27
 WrittenCompare: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 WrittenCreate: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 WrittenDelete: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0

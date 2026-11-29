@@ -50,7 +50,7 @@ record CopySave { at: u64 outcome: CopyLanding }
 enum FinishHook { same, other, none }
 record CopyRepair { change: u64 head: fixed 32 }
 enum CopyOfferState { standing, superseded, landed, retired }
-record CopyOffer { number: u32 commit: fixed 32 base: fixed 32 finish: FinishHook title: bytes 256 body: bytes 16384 repairs: option CopyRepair = none state: CopyOfferState }
+record CopyOffer { number: u32 commit: fixed 32 base: fixed 32 finish: FinishHook title: bytes 256 body: bytes 16384 repairs: option CopyRepair = none state: CopyOfferState way: option bytes 32 = none revision: u64 = 0 recipe: bytes 232000 = 0x spend: option u64 = none prompt: bytes 512 = 0x hook: option bytes 64 = none }
 record CopyChange { task: u64 offer: u32 landed: bool = false onto: option fixed 32 commit: option fixed 32 = none }
 record CopyReplay { from: fixed 32 onto: fixed 32 }
 enum CopyDue { replay: CopyReplay, repair: CopyRepair }
@@ -754,7 +754,8 @@ record WriteEntry { task: u64 entry: u64 }
 enum WriteSender { attempt: WriteAttempt, entry: WriteEntry, previous }
 enum WriteState { admitted, sent, confirmed, refused, uncertain }
 record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook way: option bytes 32 = none hook: option bytes 64 = none }
-record CopyWriteOffer { base: fixed 32 facts: OfferFacts repairs: option CopyRepair }
+record OfferExit { way: bytes 32 revision: u64 recipe: bytes 232000 spend: option u64 prompt: bytes 512 }
+record CopyWriteOffer { base: fixed 32 facts: OfferFacts repairs: option CopyRepair exit: option OfferExit = none }
 enum CopyWrite { offer: CopyWriteOffer, rewind: CopyReplay }
 record Written { order: u64 operation: WrittenOperation sender: WriteSender state: WriteState copy: option CopyWrite = none }
 record Writes { name: Name head: option fixed 32 next: u64 entries: list 32 Written }

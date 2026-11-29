@@ -5,7 +5,7 @@ use skein_lib::Decimal;
 use temper_engine_domain_ways::work::offers::{self, Catalog, Chat};
 use temper_protocol_temper_dir::Way;
 
-pub(super) fn catalog(domain: &Domain, project: u32) -> Result<Catalog<'_>, Refusal> {
+pub(in crate::route) fn catalog(domain: &Domain, project: u32) -> Result<Catalog<'_>, Refusal> {
     offers::catalog(domain.forge.home(project), domain.forge.temper_revision(project))
 }
 

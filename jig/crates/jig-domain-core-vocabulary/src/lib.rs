@@ -20,6 +20,7 @@ pub mod public;
 pub mod reads;
 pub mod runs;
 pub mod settings;
+pub mod spend;
 pub mod start;
 pub mod stored;
 pub mod translate;

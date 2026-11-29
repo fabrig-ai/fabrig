@@ -22,6 +22,12 @@ fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
         body: b"Checked body".as_slice().into(),
         repairs: Some(forge::CopyRepair { change: 42, head: [5; 32] }),
         state: forge::CopyOfferState::Standing,
+        way: Some(b"land".as_slice().into()),
+        revision: 12,
+        recipe: b"into = 'base'\nhanded = true\n".as_slice().into(),
+        spend: Some(105),
+        prompt: b"Land this? It lands at once. It may spend up to 1.05.".as_slice().into(),
+        hook: Some(b"0123456789abcdef0123456789abcdef01234567".as_slice().into()),
     });
     copy.saved = Some(forge::CopySave { at: Wall::from_nanos(64), outcome: forge::CopyLanding::Moved });
     copy.due = Some(due);
