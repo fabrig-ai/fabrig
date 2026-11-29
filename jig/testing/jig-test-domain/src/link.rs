@@ -1,4 +1,4 @@
-//! Protocol routing of the engine's host deliveries (jig/docs/design/domain/engine/contracts.md, 4).
+//! Protocol routing of the engine's host deliveries (jig/docs/design/domain/engine/vocabulary.md, 2.7).
 
 use crate::{Delivery, Domain, Request, messages};
 use alloc::boxed::Box;
