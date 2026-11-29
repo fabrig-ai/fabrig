@@ -142,6 +142,7 @@ fn paths_end_at_a_bar_and_only_code_lands() {
         let (goal, design, close_out) = match input.start {
             Start::Chat => (false, false, false),
             Start::Goal { design, close_out, .. } => (true, design, close_out),
+            Start::Way(_) => unreachable!("only the stock starts are generated here"),
         };
         assert_eq!(
             path.stops.iter().filter(|stop| stop.step == Step::Design).count(),

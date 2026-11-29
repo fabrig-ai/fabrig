@@ -1,15 +1,18 @@
 //! The segments in order (temper/docs/design/domain/forge/change/branch-path.md).
-use super::{Actor, Inputs, Opens, STOPS, Start, Step, Stop};
+use super::{Actor, Card, Inputs, Opens, STOPS, Start, Step, Stop};
 use super::{
     approvals,
     cards::{agent_card, append, card, coordinator_card, fact, number, stop, text},
     rules,
     scopes::Coverage,
+    way::{self, Landing, Plan, WayStart},
 };
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
 use temper_engine_domain_forge_change::Way;
 use temper_engine_domain_forge_vocabulary::{Follows, settings::Held};
+
+const GOAL_BRANCH: &[u8] = b"temper/0/g0";
 
 const CODER: &[u8] = b"the coding agent";
 const REPAIR: &[u8] = "an agent · repairs what a check or a review found, then goes back through them".as_bytes();
@@ -29,6 +32,52 @@ fn joined(parts: &[&[u8]]) -> Option<Box<[u8]>> {
     }
     words.push(*last).expect("card words fit memory");
     Some(bytes::concat(words.as_slice()))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Segment {
+    Goal,
+    Base,
+}
+
+impl Segment {
+    fn branch(self, inputs: &Inputs) -> &[u8] {
+        match self {
+            Self::Goal => GOAL_BRANCH,
+            Self::Base => &inputs.branch,
+        }
+    }
+
+    fn by(self, inputs: &Inputs) -> Way {
+        match self {
+            Self::Goal => Way::Queue,
+            Self::Base => inputs.by,
+        }
+    }
+
+    fn landings(self, inputs: &Inputs) -> &[Landing] {
+        match &inputs.start {
+            Start::Chat | Start::Goal { .. } => &[],
+            Start::Way(start) => match self {
+                Self::Goal => &start.held,
+                Self::Base => &start.base,
+            },
+        }
+    }
+
+    fn producer(self, inputs: &Inputs, who: &[u8]) -> (Opens, Card) {
+        let landings = self.landings(inputs);
+        for landing in landings {
+            if let Some(charter) = &landing.change.producer {
+                return (landing.opens(), way::agent_card(charter, landing.change.producer_llm.as_ref(), None, who));
+            }
+        }
+        let opens = match landings.first() {
+            Some(landing) => landing.opens(),
+            None => Opens::Charter(inputs.producer),
+        };
+        (opens, agent_card(inputs, inputs.producer, who, CODER))
+    }
 }
 
 struct Drawing {
@@ -51,12 +100,12 @@ impl Drawing {
         self.push(drawn);
     }
 
-    fn repair(&mut self, inputs: &Inputs, tests: bool, review: bool) -> bool {
+    fn repair(&mut self, inputs: &Inputs, segment: Segment, tests: bool, review: bool) -> bool {
         if self.repaired {
             return false;
         }
-        let card = agent_card(inputs, inputs.producer, REPAIR, CODER);
-        let mut drawn = stop(Actor::Agent, Step::Repair, b"repair", Opens::Charter(inputs.producer), card);
+        let (opens, card) = segment.producer(inputs, REPAIR);
+        let mut drawn = stop(Actor::Agent, Step::Repair, b"repair", opens, card);
         drawn.needed = true;
         drawn.over = repair_over(tests, review).into();
         self.push(drawn);
@@ -64,7 +113,7 @@ impl Drawing {
         true
     }
 
-    fn ci(&mut self, inputs: &Inputs, held: &Held, coverage: &Coverage) {
+    fn ci(&mut self, inputs: &Inputs, opens: Opens, coverage: &Coverage) {
         let mut workflows = List::uncapped();
         let mut contexts = List::uncapped();
         if let Some(repository) = &inputs.repository {
@@ -89,7 +138,7 @@ impl Drawing {
         }
         facts.push(fact(b"Checks", &checks)).expect("two CI facts at most");
         let card = card("code · holds a change until CI passes".as_bytes(), b"CI", facts.into_boxed());
-        let mut drawn = stop(Actor::Code, Step::Check, b"check", opens_rule(held), card);
+        let mut drawn = stop(Actor::Code, Step::Check, b"check", opens, card);
         drawn.over = coverage.over(inputs);
         self.push(drawn);
     }
@@ -98,48 +147,31 @@ impl Drawing {
         self.push(stop(Actor::Code, step, words, opens, card(who, name, Box::new([fact(b"Does", does)]))));
     }
 
-    fn resolve(&mut self, inputs: &Inputs) {
-        self.agent(
+    fn resolve(&mut self, inputs: &Inputs, segment: Segment) {
+        let (opens, card) = segment.producer(
             inputs,
-            inputs.producer,
-            Step::Resolve,
-            b"resolve",
             "an agent · settles a conflict with its branch, then goes back through the checks".as_bytes(),
-            CODER,
         );
+        let mut drawn = stop(Actor::Agent, Step::Resolve, b"resolve", opens, card);
+        drawn.needed = true;
+        self.push(drawn);
     }
 
-    fn segment(&mut self, inputs: &Inputs, branch: &[u8], by: Way, goal: bool) {
+    fn segment(&mut self, inputs: &Inputs, segment: Segment) {
+        let branch = segment.branch(inputs);
+        let goal = segment == Segment::Goal;
+        let landings = segment.landings(inputs);
         let held = rules::covering(inputs, branch);
-        let mut ci = None;
-        let mut ci_coverage = Coverage::new();
-        let mut update = false;
-        for held in held.as_slice() {
-            if held.rule.enforce {
-                if held.rule.ci {
-                    ci_coverage.add(inputs, &held.rule);
-                    if ci.is_none() {
-                        ci = Some(held);
-                    }
-                }
-                update |= held.rule.up_to_date;
-            }
+        let mut requires = rules::requirements(inputs, held.as_slice(), landings);
+        if segment.by(inputs) == Way::Turn || !has_ci(inputs) {
+            requires.ci = None;
         }
-        let head_ci = match by {
-            Way::Queue => match &inputs.repository {
-                Some(repository) => repository.ci,
-                None => false,
-            },
-            Way::Turn => false,
-        };
-        if !head_ci {
-            ci = None;
+        if let Some(opens) = &requires.ci {
+            self.ci(inputs, opens.clone(), &requires.coverage);
         }
-        if let Some(held) = ci {
-            self.ci(inputs, held, &ci_coverage);
-        }
-        let gates = rules::gates(inputs, held.as_slice());
-        let mut tests = ci.is_some();
+        let mut gates = rules::gates(inputs, held.as_slice());
+        let floor_review = rules::share_reviews(&mut gates, landings);
+        let mut tests = requires.ci.is_some();
         let mut review = false;
         for gate in gates.as_slice() {
             tests |= gate.check;
@@ -148,25 +180,28 @@ impl Drawing {
                 let who = bytes::concat(&["an agent · runs the repository's check ".as_bytes(), &number(gate.number)]);
                 (inputs.producer, Step::Check, b"check".as_slice(), who, CODER)
             } else {
-                let who = if gate.blocking {
-                    "an agent · holds a change until it approves"
-                } else {
-                    "an agent · advises; holds nothing"
-                };
-                (inputs.reviewer, Step::Review, b"review".as_slice(), who.as_bytes().into(), b"the reviewer".as_slice())
+                (
+                    inputs.reviewer,
+                    Step::Review,
+                    b"review".as_slice(),
+                    review_who(gate.blocking).into(),
+                    b"the reviewer".as_slice(),
+                )
             };
-            let card = agent_card(inputs, charter, &who, name);
+            let card =
+                if gate.check { segment.producer(inputs, &who).1 } else { agent_card(inputs, charter, &who, name) };
             let mut drawn = stop(Actor::Agent, step, words, Opens::Gate { number: gate.number, charter }, card);
             drawn.over = gate.coverage.over(inputs);
             self.push(drawn);
         }
-        if (ci.is_some() || !gates.is_empty())
-            && self.repair(inputs, tests, review)
-            && let Some(held) = ci
+        review |= self.way_gates(landings, floor_review);
+        if (tests || review)
+            && self.repair(inputs, segment, tests, review)
+            && let Some(opens) = requires.ci
         {
-            self.ci(inputs, held, &ci_coverage);
+            self.ci(inputs, opens, &requires.coverage);
         }
-        self.approvals(inputs, held.as_slice());
+        self.approvals(inputs, held.as_slice(), landings);
         let mut checked = tests;
         if goal && let Some(repository) = &inputs.repository {
             for tier in &repository.tiers {
@@ -181,11 +216,11 @@ impl Drawing {
                     None
                 }
             }
-            Start::Chat => None,
+            Start::Chat | Start::Way(_) => None,
         };
         let preceding =
             if close_charter.is_some() { Some(core::mem::replace(&mut self.stops, List::uncapped())) } else { None };
-        self.land(inputs, branch, by, update, goal, checked, review);
+        self.land(inputs, segment, requires.conflict, checked, review);
         if let Some(mut preceding) = preceding {
             // Keep the landing and its close-out before the final bar even when earlier stops fill the path.
             let room = STOPS.saturating_sub(self.stops.as_slice().len()).saturating_sub(2);
@@ -212,16 +247,53 @@ impl Drawing {
         }
     }
 
-    #[expect(clippy::too_many_arguments, reason = "a segment carries its branch, landing way and preceding checks")]
-    #[expect(
-        clippy::fn_params_excessive_bools,
-        reason = "the segment names independent update, goal, test and review facts"
-    )]
-    fn land(&mut self, inputs: &Inputs, branch: &[u8], by: Way, update: bool, goal: bool, tests: bool, review: bool) {
-        match by {
+    fn way_start(&mut self, inputs: &Inputs, start: &WayStart) {
+        if let Some(plan) = &start.plan {
+            self.push(draft());
+            self.push(plan_stop(plan, Step::Plan, b"plan", "an agent · cuts the draft into changes".as_bytes()));
+            if !start.held.is_empty() || start.base.len() > 1 {
+                let producer = if start.held.is_empty() { Segment::Base } else { Segment::Goal };
+                let (opens, card) =
+                    producer.producer(inputs, "agents · make the goal's changes, in parallel".as_bytes());
+                self.push(stop(Actor::Agent, Step::ProduceMany, "produce ×n".as_bytes(), opens, card));
+            }
+            self.segment(inputs, Segment::Goal);
+            self.push(bar(b"goal branch", true));
+        } else {
+            self.push(ask());
+            let (opens, card) = Segment::Base.producer(inputs, "an agent · makes the change".as_bytes());
+            self.push(stop(Actor::Agent, Step::Produce, b"produce", opens, card));
+        }
+    }
+
+    fn way_gates(&mut self, landings: &[Landing], floor_review: bool) -> bool {
+        let mut review = false;
+        for landing in landings {
+            let shared = if floor_review { way::shared_gate(landing) } else { None };
+            for (index, gate) in landing.change.gates.iter().enumerate() {
+                if shared == Some(index) {
+                    continue;
+                }
+                review = true;
+                let card =
+                    way::agent_card(&gate.charter, gate.llm.as_ref(), gate.lens.as_deref(), review_who(!gate.advisory));
+                let mut drawn = stop(Actor::Agent, Step::Review, b"review", Opens::Recipe(gate.name.clone()), card);
+                if gate.path_only {
+                    drawn.over = b"by path".as_slice().into();
+                }
+                self.push(drawn);
+            }
+        }
+        review
+    }
+
+    fn land(&mut self, inputs: &Inputs, segment: Segment, conflict: Option<Opens>, tests: bool, review: bool) {
+        let branch = segment.branch(inputs);
+        let goal = segment == Segment::Goal;
+        match segment.by(inputs) {
             Way::Queue => {
-                if update {
-                    let change = if !goal && inputs.start != Start::Chat {
+                if let Some(opens) = conflict {
+                    let change = if !goal && is_goal(&inputs.start) {
                         b"the goal's branch".as_slice()
                     } else {
                         b"the change".as_slice()
@@ -249,14 +321,14 @@ impl Drawing {
                             fact(b"A clash", b"it leaves the queue and goes to resolve"),
                         ]),
                     );
-                    let mut drawn = stop(Actor::Code, Step::Conflict, b"conflict", Opens::Queue, card);
+                    let mut drawn = stop(Actor::Code, Step::Conflict, b"conflict", opens, card);
                     drawn.needed = true;
                     self.push(drawn);
-                    self.resolve(inputs);
+                    self.resolve(inputs, segment);
                 }
                 let who = if goal {
                     "code · lands each change into the goal's branch".as_bytes().into()
-                } else if inputs.start != Start::Chat {
+                } else if is_goal(&inputs.start) {
                     bytes::concat(&["code · lands the goal on ".as_bytes(), branch])
                 } else {
                     Box::from("code · lands the change".as_bytes())
@@ -278,7 +350,7 @@ impl Drawing {
                     b"the turn",
                     b"rebases the change onto its branch's tip",
                 );
-                self.resolve(inputs);
+                self.resolve(inputs, segment);
                 if let Some(repository) = &inputs.repository
                     && !repository.gates.is_empty()
                 {
@@ -295,7 +367,7 @@ impl Drawing {
                         Box::new([fact(b"Gates", names.as_slice())]),
                     );
                     self.push(stop(Actor::Code, Step::Prove, b"prove", Opens::Turn, card));
-                    self.repair(inputs, true, review);
+                    self.repair(inputs, segment, true, review);
                 }
                 self.code(
                     Step::Turn,
@@ -328,11 +400,11 @@ impl Drawing {
         self.push(drawn);
     }
 
-    fn approvals(&mut self, inputs: &Inputs, held: &[Held]) {
-        for approval in &approvals::collect(inputs, held, false) {
+    fn approvals(&mut self, inputs: &Inputs, held: &[Held], landings: &[Landing]) {
+        for approval in &approvals::collect(inputs, held, false, landings) {
             let words = approvals::approval_words(&approval.role, approval.count, !approval.coverage.all);
-            let card = approvals::approval_card(inputs, held, approval);
-            let mut drawn = stop(Actor::Person, Step::Approve, &words, opens_rule(&approval.first), card);
+            let card = approvals::approval_card(inputs, held, landings, approval);
+            let mut drawn = stop(Actor::Person, Step::Approve, &words, approval.opens.clone(), card);
             drawn.over = approval.coverage.over(inputs);
             self.push(drawn);
         }
@@ -377,6 +449,20 @@ impl Drawing {
                             self.push(drawn);
                             self.repaired = true;
                         }
+                        Start::Way(ref start) => {
+                            if let Some(plan) = &start.plan {
+                                let mut repair = plan_stop(
+                                    plan,
+                                    Step::Repair,
+                                    b"repair",
+                                    "an agent · repairs a red on the goal's branch".as_bytes(),
+                                );
+                                repair.needed = true;
+                                repair.over = b"tests".as_slice().into();
+                                self.push(repair);
+                                self.repaired = true;
+                            }
+                        }
                         Start::Chat => {}
                     }
                 }
@@ -402,8 +488,32 @@ fn repair_over(tests: bool, review: bool) -> &'static [u8] {
     }
 }
 
-fn opens_rule(held: &Held) -> Opens {
-    Opens::Rule { kind: if held.scope == 0 { 1 } else { 2 }, scope: held.scope, number: held.number }
+fn has_ci(inputs: &Inputs) -> bool {
+    match &inputs.repository {
+        Some(repository) => repository.ci,
+        None => false,
+    }
+}
+
+fn is_goal(start: &Start) -> bool {
+    match start {
+        Start::Chat => false,
+        Start::Goal { .. } => true,
+        Start::Way(start) => start.plan.is_some(),
+    }
+}
+
+fn review_who(blocking: bool) -> &'static [u8] {
+    if blocking {
+        "an agent · holds a change until it approves".as_bytes()
+    } else {
+        "an agent · advises; holds nothing".as_bytes()
+    }
+}
+
+fn plan_stop(plan: &Plan, step: Step, words: &[u8], who: &[u8]) -> Stop {
+    let card = way::agent_card(&plan.charter, plan.models.as_ref(), None, who);
+    stop(Actor::Agent, step, words, Opens::Recipe(plan.name.clone()), card)
 }
 
 fn bar(branch: &[u8], goal: bool) -> Stop {
@@ -415,13 +525,25 @@ fn bar(branch: &[u8], goal: bool) -> Stop {
     stop(Actor::Bar, Step::Branch, branch, Opens::Nothing, card(who.as_bytes(), branch, Box::default()))
 }
 
+fn ask() -> Stop {
+    let card = card("a person · asks for the change".as_bytes(), b"you", Box::new([fact(b"Starts", b"a chat")]));
+    stop(Actor::Person, Step::Ask, b"you ask", Opens::Nothing, card)
+}
+
+fn draft() -> Stop {
+    let card = card(
+        "a person · writes the draft with an agent".as_bytes(),
+        b"you",
+        Box::new([fact(b"Starts", b"a goal for a draft")]),
+    );
+    stop(Actor::Person, Step::Draft, b"draft", Opens::Nothing, card)
+}
+
 pub(super) fn stops(inputs: &Inputs) -> Box<[Stop]> {
     let mut drawing = Drawing { stops: List::uncapped(), repaired: false };
     match inputs.start {
         Start::Chat => {
-            let card =
-                card("a person · asks for the change".as_bytes(), b"you", Box::new([fact(b"Starts", b"a chat")]));
-            drawing.push(stop(Actor::Person, Step::Ask, b"you ask", Opens::Nothing, card));
+            drawing.push(ask());
             drawing.agent(
                 inputs,
                 inputs.producer,
@@ -432,12 +554,7 @@ pub(super) fn stops(inputs: &Inputs) -> Box<[Stop]> {
             );
         }
         Start::Goal { charter, design, .. } => {
-            let card = card(
-                "a person · writes the draft with an agent".as_bytes(),
-                b"you",
-                Box::new([fact(b"Starts", b"a goal for a draft")]),
-            );
-            drawing.push(stop(Actor::Person, Step::Draft, b"draft", Opens::Nothing, card));
+            drawing.push(draft());
             if design {
                 let card = coordinator_card(
                     inputs,
@@ -467,11 +584,12 @@ pub(super) fn stops(inputs: &Inputs) -> Box<[Stop]> {
                 "agents · make the goal's changes, in parallel".as_bytes(),
                 CODER,
             );
-            drawing.segment(inputs, b"temper/0/g0", Way::Queue, true);
+            drawing.segment(inputs, Segment::Goal);
             drawing.push(bar(b"goal branch", true));
         }
+        Start::Way(ref start) => drawing.way_start(inputs, start),
     }
-    drawing.segment(inputs, &inputs.branch, inputs.by, false);
+    drawing.segment(inputs, Segment::Base);
     drawing.stops.push(bar(&inputs.branch, false)).expect("room reserved for the landing branch's bar");
     drawing.stops.into_boxed()
 }

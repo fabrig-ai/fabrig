@@ -2,6 +2,7 @@
 mod landing;
 pub use landing::loosens;
 mod template;
+pub(crate) use template::{CHANGE_CODE, GOAL_CLOSER_CODE};
 
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::templates::Template;

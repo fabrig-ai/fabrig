@@ -1,0 +1,245 @@
+//! A recorded way's path (temper/docs/design/domain/forge/change/branch-path.md, 2.1).
+use super::*;
+use temper_engine_domain_forge_change::Way as LandingWay;
+use temper_engine_domain_forge_vocabulary::{
+    GateLast, GatePattern, JudgeFreshness,
+    settings::{Held, LandingRule, RuleApproval, RuleGate},
+};
+use temper_engine_domain_ways::{
+    ASKED, Actor, FACTS, Inputs, LABEL, NAME, OVER, Opens, Path, PathRules, Repository, Role, STOPS, Start, Step, Stop,
+    VALUE, WHO, WORDS, derive, way_start,
+};
+
+#[path = "../../src/tests/invariants.rs"]
+#[expect(dead_code, reason = "this suite checks paths, not the table of floor rules")]
+mod invariants;
+
+const PROJECT_NUMBER: u32 = 7;
+const FLOOR_RULE: u32 = 1;
+const FLOOR_GATE: u32 = 1;
+const FLOOR_REVIEW: Opens = Opens::Gate { number: FLOOR_GATE, charter: REVIEWER };
+const OWNER_ROLE: u32 = 0;
+const CHARTERS: [&[u8]; 4] = [b"draft", b"implementer", b"reviewer", b"data-safety-reviewer"];
+
+pub(super) fn floor() -> Inputs {
+    Inputs {
+        branch: name(b"main"),
+        repository: Some(Repository {
+            host: name(b"forge"),
+            owner: name(b"owner"),
+            name: name(b"repository"),
+            ci: true,
+            checks: Box::default(),
+            contexts: Box::default(),
+            workflows: Box::default(),
+            gates: Box::default(),
+            tiers: Box::default(),
+        }),
+        rules: Box::new([Held {
+            scope: PROJECT_NUMBER,
+            number: FLOOR_RULE,
+            rule: LandingRule {
+                sets: Box::default(),
+                pattern: GatePattern { segments: Box::new([name(b"branch")]), last: GateLast::Open(Box::default()) },
+                enforce: true,
+                ci: true,
+                up_to_date: true,
+                gates: Box::new([RuleGate { number: FLOOR_GATE, blocking: true, freshness: JudgeFreshness::Clean }]),
+                approvals: Box::default(),
+            },
+        }]),
+        sets: Box::default(),
+        start: Start::Chat,
+        producer: IMPLEMENTER,
+        reviewer: REVIEWER,
+        by: LandingWay::Queue,
+        merge_job: false,
+        roles: Box::new([Role { number: OWNER_ROLE, name: name(b"owner"), yours: true, holders: 1 }]),
+        agents: Box::default(),
+    }
+}
+
+pub(super) fn drawn(work: &Resolved, mut inputs: Inputs) -> Path {
+    inputs.start = Start::Way(Box::new(way_start(&work.recipes, &work.start).expect("work lands")));
+    let path = derive(&inputs);
+    invariants::bounds(&path);
+    path
+}
+
+fn stop(path: &Path, step: Step) -> &Stop {
+    path.stops.iter().find(|stop| stop.step == step).expect("stop on the path")
+}
+
+fn drawn_stop(stop: &Stop) -> (&Actor, &Step, &[u8], bool, &[u8]) {
+    (&stop.actor, &stop.step, &stop.words, stop.needed, &stop.over)
+}
+
+fn opens(recipe: &[u8]) -> Opens {
+    Opens::Recipe(name(recipe))
+}
+
+#[test]
+fn recorded_stock_ways_follow_the_same_stops_as_templates() {
+    let room = Room::new();
+    for (way, start, agents, reviews) in [
+        (
+            b"hand-it-over".as_slice(),
+            Start::Chat,
+            &[(Step::Produce, b"change".as_slice()), (Step::Repair, b"change"), (Step::Resolve, b"change")][..],
+            1,
+        ),
+        (
+            b"milestone".as_slice(),
+            Start::Goal { charter: GOAL, design: false, close_out: false },
+            &[(Step::Plan, b"goal".as_slice()), (Step::ProduceMany, b"change")][..],
+            2,
+        ),
+    ] {
+        let work = resolve(&room.input(&stock(way), &WorkValues::EMPTY)).expect("stock way resolves");
+        let path = drawn(&work, floor());
+        let template = derive(&Inputs { start, ..floor() });
+        assert_eq!(path.stops.len(), template.stops.len(), "{}", str::from_utf8(way).unwrap());
+        for (got, template) in path.stops.iter().zip(&template.stops) {
+            assert_eq!(drawn_stop(got), drawn_stop(template), "{}", str::from_utf8(way).unwrap());
+        }
+        for (step, recipe) in agents {
+            assert_eq!(stop(&path, step.clone()).opens, opens(recipe));
+        }
+        let review_opens = path.stops.iter().filter(|stop| stop.step == Step::Review).map(|stop| &stop.opens);
+        assert_eq!(review_opens.collect::<Box<[_]>>().as_ref(), [&FLOOR_REVIEW, &FLOOR_REVIEW].get(..reviews).unwrap());
+    }
+}
+
+fn project(room: &Room, change: &str, tasks: &str, defaults: Option<&str>) -> Resolved {
+    let text = format!(
+        r#"headline = "A change"
+start = "change"
+[tasks.change]
+executor = "change"
+into = "base"
+producer = "build"
+{change}
+[tasks.build]
+executor = {{ agent = "implementer" }}
+contract = "change"
+{tasks}"#
+    );
+    let way = read_way(b"example", text.as_bytes()).expect("project way reads");
+    let ways = defaults.map(|text| read_ways_toml(text.as_bytes()).expect("defaults read"));
+    resolve(&Resolving {
+        ways: ways.as_ref(),
+        stock: false,
+        charters: &CHARTERS.map(name),
+        ..room.input(&way, &WorkValues::EMPTY)
+    })
+    .expect("project way resolves")
+}
+
+#[test]
+fn a_lensed_review_follows_the_floor_and_names_its_judge() {
+    let room = Room::new();
+    for (advisory, who) in
+        [(false, "an agent · holds a change until it approves"), (true, "an agent · advises; holds nothing")]
+    {
+        let work = project(
+            &room,
+            "gates = [\"safety\"]",
+            &format!(
+                r#"
+[tasks.safety]
+executor = {{ agent = "data-safety-reviewer", model = "claude-opus-5-5", effort = "xhigh" }}
+contract = "verdict"
+lens = "data safety"
+advisory = {advisory}
+"#
+            ),
+            None,
+        );
+        let path = drawn(&work, floor());
+        let reviews: Box<[_]> = path.stops.iter().filter(|stop| stop.step == Step::Review).collect();
+        let [floor, own] = reviews.as_ref() else { panic!("expected the floor and the lensed review") };
+        assert_eq!(floor.opens, FLOOR_REVIEW);
+        assert_eq!(own.opens, opens(b"safety"));
+        assert_eq!(own.card.name.as_ref(), b"data-safety-reviewer");
+        assert_eq!(own.card.who.as_ref(), who.as_bytes());
+        let facts: Box<[_]> = own.card.facts.iter().map(|fact| (&*fact.label, &*fact.value)).collect();
+        assert_eq!(
+            facts.as_ref(),
+            [
+                (b"Charter".as_slice(), b"data-safety-reviewer, the project's".as_slice()),
+                (b"Model", b"claude-opus-5-5"),
+                (b"Judges by", b"data safety"),
+            ]
+        );
+    }
+}
+
+#[test]
+fn a_ways_and_floors_owners_sign_once_at_the_higher_count() {
+    let room = Room::new();
+    let work = project(&room, "landing = { approvals = [{ role = \"owner\", people = 2 }] }", "", None);
+    let owner = RuleApproval { role: OWNER_ROLE, people: 1, freshness: JudgeFreshness::Clean };
+    for (floor_asks, opening) in [
+        (&[][..], opens(b"change")),
+        (&[owner][..], Opens::Rule { kind: 2, scope: PROJECT_NUMBER, number: FLOOR_RULE }),
+    ] {
+        let mut inputs = floor();
+        inputs.rules[0].rule.approvals = floor_asks.into();
+        let path = drawn(&work, inputs);
+        let approvals: Box<[_]> = path.stops.iter().filter(|stop| stop.step == Step::Approve).collect();
+        assert_eq!(approvals.len(), 1);
+        assert_eq!(approvals[0].opens, opening);
+        assert_eq!(approvals[0].card.name.as_ref(), b"owner");
+        assert_eq!(approvals[0].words.as_ref(), "you approve ×2".as_bytes());
+    }
+}
+
+#[test]
+fn ci_unless_only_docs_is_a_check_by_path() {
+    let room = Room::new();
+    let defaults = r#"offer = ["example"]
+[defaults.landing.base]
+ci = false
+[[defaults.sets]]
+name = "docs"
+patterns = ["**/*.md", "docs/**"]
+[[defaults.rules]]
+sets = ["docs"]
+unless_only = true
+ci = true
+"#;
+    let work = project(&room, "", "", Some(defaults));
+    let mut inputs = floor();
+    inputs.rules[0].rule.ci = false;
+    let path = drawn(&work, inputs);
+    let checks: Box<[_]> = path.stops.iter().filter(|stop| stop.step == Step::Check).collect();
+    // The check before the first repair and the check it goes back through.
+    assert_eq!(checks.len(), 2);
+    for check in checks {
+        assert_eq!(check.over.as_ref(), b"by path");
+        assert_eq!(check.opens, opens(b"change"));
+    }
+}
+
+#[test]
+fn work_that_lands_nothing_has_no_path() {
+    let room = Room::new();
+    for entry in ["executor = \"person\"", "executor = { agent = \"implementer\" }"] {
+        // The disconnected change does not start just because the work records it.
+        let text = format!(
+            r#"headline = "A report"
+start = "report"
+[tasks.change]
+executor = "change"
+producer = "build"
+[tasks.build]
+executor = {{ agent = "implementer" }}
+contract = "change"
+[tasks.report]
+{entry}"#
+        );
+        let way = read_way(b"report", text.as_bytes()).expect("nonlanding way reads");
+        let work = resolve(&room.input(&way, &WorkValues::EMPTY)).expect("nonlanding way resolves");
+        assert_eq!(way_start(&work.recipes, &work.start), None);
+    }
+}

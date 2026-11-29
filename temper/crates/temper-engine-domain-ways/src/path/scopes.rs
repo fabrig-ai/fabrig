@@ -38,11 +38,12 @@ pub fn set_names(rule: &LandingRule, sets: &[PathSet]) -> Box<[u8]> {
 #[derive(Debug)]
 pub(super) struct Coverage {
     pub all: bool,
+    pub way: bool,
     pub sets: List<u8>,
 }
 impl Coverage {
     pub fn new() -> Self {
-        Self { all: false, sets: List::uncapped() }
+        Self { all: false, way: false, sets: List::uncapped() }
     }
     pub fn add(&mut self, inputs: &Inputs, rule: &LandingRule) {
         if by_path(rule, &inputs.sets) {
@@ -55,8 +56,18 @@ impl Coverage {
             self.all = true;
         }
     }
+    pub fn add_way(&mut self, by_path: bool) {
+        self.all |= !by_path;
+        self.way |= by_path;
+    }
     pub fn over(&self, inputs: &Inputs) -> Box<[u8]> {
-        if self.all || self.sets.is_empty() {
+        if self.all {
+            return Box::default();
+        }
+        if self.way {
+            return b"by path".as_slice().into();
+        }
+        if self.sets.is_empty() {
             return Box::default();
         }
         if let [number] = self.sets.as_slice() {
@@ -94,15 +105,29 @@ pub(super) fn patterns(inputs: &Inputs, numbers: &[u8], limit: usize) -> Box<[u8
             }
         }
     }
+    pattern_words(patterns.as_slice(), limit)
+}
+
+pub(super) fn join_patterns(patterns: &[Box<[u8]>], limit: usize) -> Box<[u8]> {
+    let mut parts = List::uncapped();
+    for pattern in patterns {
+        if bytes::is_utf8(pattern) {
+            parts.push(pattern.as_ref()).expect("patterns fit memory");
+        }
+    }
+    pattern_words(parts.as_slice(), limit)
+}
+
+fn pattern_words(patterns: &[&[u8]], limit: usize) -> Box<[u8]> {
     let mut whole = Box::from(b"".as_slice());
-    for pattern in &patterns {
+    for pattern in patterns {
         whole = bytes::concat(&[&whole, if whole.is_empty() { b"" } else { " · ".as_bytes() }, pattern]);
     }
     if whole.len() <= limit {
         return whole;
     }
     let mut words = Box::from(b"".as_slice());
-    for pattern in &patterns {
+    for pattern in patterns {
         let joined = bytes::concat(&[&words, if words.is_empty() { b"" } else { " · ".as_bytes() }, pattern]);
         if joined.len().saturating_add(" · …".len()) > limit {
             break;
