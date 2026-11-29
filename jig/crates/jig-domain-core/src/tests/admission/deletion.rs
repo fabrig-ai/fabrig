@@ -134,7 +134,7 @@ fn an_owners_ask_removes_it_and_a_members_is_refused() {
             person: 1,
             project: 1,
             role: Some(role),
-            ask: Box::new(people::Ask::RemoveProject { project: 1, grace: None }),
+            intent: Box::new(people::Ask::RemoveProject { project: 1, grace: None }.into_intent()),
             models: Box::new([]),
         });
         let mut work = Queue::uncapped();
@@ -156,7 +156,7 @@ fn owner_remove(core: &mut Core, limits: &Limits) -> people::Outcome {
         person: 1,
         project: 1,
         role: Some(people::Role::Owner),
-        ask: Box::new(people::Ask::RemoveProject { project: 1, grace: None }),
+        intent: Box::new(people::Ask::RemoveProject { project: 1, grace: None }.into_intent()),
         models: Box::new([]),
     });
     let mut work = Queue::uncapped();
@@ -297,7 +297,7 @@ fn an_owners_grace_at_the_bound_is_admitted_and_kept() {
         person: 1,
         project: 1,
         role: Some(people::Role::Owner),
-        ask: Box::new(people::Ask::RemoveProject { project: 1, grace: Some(limits.tasks.grace) }),
+        intent: Box::new(people::Ask::RemoveProject { project: 1, grace: Some(limits.tasks.grace) }.into_intent()),
         models: Box::new([]),
     });
     let mut work = Queue::uncapped();
@@ -321,7 +321,7 @@ fn a_grace_past_the_bound_is_refused_and_nothing_is_deleted() {
                 person: 1,
                 project: 1,
                 role: Some(people::Role::Owner),
-                ask: Box::new(people::Ask::RemoveProject { project: 1, grace }),
+                intent: Box::new(people::Ask::RemoveProject { project: 1, grace }.into_intent()),
                 models: Box::new([]),
             });
             out = crate::routing::party::people::tag_people(&mut core, &environment(&limits), child, &mut work);

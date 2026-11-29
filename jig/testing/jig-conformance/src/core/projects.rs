@@ -41,9 +41,9 @@ impl Makes {
     }
     pub(super) fn act(&mut self, event: &core::Event) {
         if let core::Event::Act { act, .. } = event
-            && let Actor::Deployment { connector, key, .. } = &act.by
             && let [Op::MakeProject { policy, .. }] = act.ops.as_slice()
             && let Some(policy) = self.configured.get(policy)
+            && let Actor::Deployment { connector, key, .. } = &act.by
         {
             self.acts.insert(people::ActKey { connector: connector.0, key: *key }, policy.clone());
         }

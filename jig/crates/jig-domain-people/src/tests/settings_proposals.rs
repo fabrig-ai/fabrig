@@ -23,7 +23,9 @@ fn settings_proposals_admit_any_project_or_deployment_role() {
         let out = test.request(SIGN_IN, 1, proposed());
         assert!(
             out.iter().any(|row| match row {
-                Request::Route { person: PARTY, project: DEPLOYMENT, ask, .. } if **ask == proposed() => true,
+                Request::Route { person: PARTY, project: DEPLOYMENT, intent, .. }
+                    if **intent == proposed().into_intent() =>
+                    true,
                 _ => false,
             }),
             "{out:?}"
@@ -71,7 +73,7 @@ fn accepting_carries_running_for_the_core_to_check_after_lookup() {
         };
         let out = test.request(SIGN_IN, 1, ask.clone());
         assert!(out.iter().any(|row| match row {
-            Request::Route { ask: routed, .. } if **routed == ask => true,
+            Request::Route { intent: routed, .. } if **routed == ask.clone().into_intent() => true,
             _ => false,
         }));
     }

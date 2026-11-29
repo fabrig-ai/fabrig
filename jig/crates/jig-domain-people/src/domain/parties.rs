@@ -1,10 +1,11 @@
 //! Parties, sign-ins, project roles and restart census (domain/people/README.md, sections 3–4).
 use super::{Domain, again, fact, prune_unheld_roles, refused, signed_out};
 use crate::{
-    Again, Ask, Fact, Holding, Identity, IdentityKey, InitialOwner, Key, Kind, LimitKind, Limits, Outcome, Refusal,
-    Reply, Request, Role, Seed, Stored,
+    Again, Fact, Holding, Identity, IdentityKey, InitialOwner, Key, Kind, LimitKind, Limits, Outcome, Refusal, Reply,
+    Request, Role, Seed, Stored,
 };
 use alloc::boxed::Box;
+use jig_domain_contract::ops::Op;
 use skein_lib::{Env, Id, List, Queue, ReplyTo, Time, Token, Wall};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -62,7 +63,7 @@ pub(super) fn apply_roles(
     }
     let flight = domain.party_pending(Id::from_token(request)).ok_or(Outcome::Refused(Refusal::Unknown))?;
     let (project, holdings) =
-        flight.part.as_ref().unwrap_or(&flight.ask).roster().ok_or(Outcome::Refused(Refusal::Unknown))?;
+        flight.part.as_ref().unwrap_or(&flight.intent).roster().ok_or(Outcome::Refused(Refusal::Unknown))?;
     if !domain.roles.contains_key(&project) {
         return Err(Outcome::Refused(Refusal::Unknown));
     }
@@ -181,50 +182,11 @@ pub(super) fn make_service(
         return;
     }
     let flight = domain.party_pending(Id::from_token(request)).expect("service creation names a live keyed flight");
-    let (project, name, service_role) = match flight.part.as_ref().unwrap_or(&flight.ask) {
-        Ask::MakeService { project, name, role } => (*project, name.clone(), *role),
-        Ask::Restore { .. }
-        | Ask::Compound { .. }
-        | Ask::MarkSeen { .. }
-        | Ask::Application { .. }
-        | Ask::EditNote { .. }
-        | Ask::Adopt { .. }
-        | Ask::Create { .. }
-        | Ask::Delegate { .. }
-        | Ask::Propose { .. }
-        | Ask::Withdraw { .. }
-        | Ask::Conclude { .. }
-        | Ask::Stop { .. }
-        | Ask::Cancel { .. }
-        | Ask::Lift { .. }
-        | Ask::Measure { .. }
-        | Ask::Release { .. }
-        | Ask::TakePerson { .. }
-        | Ask::HandBackPerson { .. }
-        | Ask::AnswerPerson { .. }
-        | Ask::Move { .. }
-        | Ask::DecideProposal { .. }
-        | Ask::Talk { .. }
-        | Ask::Leave { .. }
-        | Ask::Say { .. }
-        | Ask::AnswerQuestion { .. }
-        | Ask::Amend { .. }
-        | Ask::SetRoles { .. }
-        | Ask::ChangePolicy { .. }
-        | Ask::RemoveProject { .. }
-        | Ask::SetVisibility { .. }
-        | Ask::Rename { .. }
-        | Ask::MakeProject { .. }
-        | Ask::ReissueService { .. }
-        | Ask::ChangeSettings { .. }
-        | Ask::PauseWorker { .. }
-        | Ask::MoveToNewest { .. }
-        | Ask::SetPool { .. }
-        | Ask::DecideEscalation { .. }
-        | Ask::AccountSignIn { .. }
-        | Ask::AccountSignOut { .. }
-        | Ask::AccountChange { .. } => unreachable!("service creation is routed only from its ask"),
+    let intent = flight.part.as_ref().unwrap_or(&flight.intent);
+    let Some(Op::MakeService { name, role: service_role }) = intent.single() else {
+        unreachable!("service creation is routed only from its operation");
     };
+    let (project, name, service_role) = (intent.project(), name.clone(), *service_role);
     let identity = Identity {
         key: IdentityKey { provider: domain.deployment_provider, subject: person.to_be_bytes().into() },
         login: Box::new([]),
@@ -435,7 +397,8 @@ pub(super) fn arm(domain: &mut Domain, env: &Env<Limits>, number: u64, expires: 
 pub(super) fn reissue_service(domain: &mut Domain, env: &Env<Limits>, request: Token, out: &mut Queue<Request>) {
     let id = Id::from_token(request);
     let flight = domain.party_pending(id).expect("pending service reissue");
-    let Ask::ReissueService { party } = flight.ask else { unreachable!("service reissue flight") };
+    let Some(Op::ReissueService { party }) = flight.intent.single() else { unreachable!("service reissue flight") };
+    let party = *party;
     let outcome = match may_reissue(domain, flight.key.person, party) {
         Ok(()) => {
             let mut ending = List::with_capacity(domain.sign_ins.len());

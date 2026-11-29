@@ -190,7 +190,7 @@ fn routed(
         person: 1,
         project,
         role,
-        ask: Box::new(people::Ask::SetVisibility { project, public: true }),
+        intent: Box::new(people::Ask::SetVisibility { project, public: true }.into_intent()),
         models: Box::new([]),
     });
     let mut work = Queue::uncapped();

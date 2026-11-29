@@ -25,6 +25,7 @@ jig-domain-core.workspace = true
 jig-domain-accounts.workspace = true
 jig-domain-tasks.workspace = true
 jig-protocol-config.workspace = true
+jig-domain-contract.workspace = true
 jig-domain-people.workspace = true
 skein-http.workspace = true
 skein-lib.workspace = true

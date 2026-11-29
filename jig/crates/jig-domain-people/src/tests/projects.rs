@@ -42,13 +42,13 @@ fn project_asks_route_with_their_own_scopes_role() {
         }
         let rows = test.request(SIGN_IN, KEY, ask.clone());
         let routed = rows.iter().find_map(|row| {
-            if let Request::Route { person, project, role, ask, .. } = row {
-                Some((*person, *project, *role, ask.as_ref()))
+            if let Request::Route { person, project, role, intent, .. } = row {
+                Some((*person, *project, *role, intent.as_ref()))
             } else {
                 None
             }
         });
-        assert_eq!(routed, Some((PARTY, project, role, &ask)));
+        assert_eq!(routed, Some((PARTY, project, role, &ask.into_intent())));
     }
 }
 #[test]
@@ -135,9 +135,9 @@ fn an_owners_move_to_newest_is_routed_and_its_answer_replayed() {
     test.send(Event::Roles { project: DEPLOYMENT, holdings: Box::new([Holding { person: PARTY, role: Role::Owner }]) });
     let ask = Ask::MoveToNewest { revision: 7 };
     let rows = test.request(SIGN_IN, KEY, ask.clone());
-    assert!(rows.iter().any(|row| if let Request::Route { person, project, role, ask: routed, models, .. } = row {
+    assert!(rows.iter().any(|row| if let Request::Route { person, project, role, intent: routed, models, .. } = row {
         (*person, *project, *role) == (PARTY, DEPLOYMENT, Some(Role::Owner))
-            && routed.as_ref() == &ask
+            && routed.as_ref() == &ask.clone().into_intent()
             && models.is_empty()
     } else {
         false
@@ -170,15 +170,15 @@ fn set_visibility_is_routed_to_the_core_for_its_project() {
         });
         let ask = Ask::SetVisibility { project: PROJECT, public };
         let rows = test.request(SIGN_IN, KEY, ask.clone());
-        assert!(rows.iter().any(
-            |row| if let Request::Route { person, project, role, ask: routed, models, .. } = row {
+        assert!(rows.iter().any(|row| {
+            if let Request::Route { person, project, role, intent: routed, models, .. } = row {
                 (*person, *project, *role) == (PARTY, PROJECT, Some(Role::Owner))
-                    && routed.as_ref() == &ask
+                    && routed.as_ref() == &ask.clone().into_intent()
                     && models.is_empty()
             } else {
                 false
             }
-        ));
+        }));
         let outcome = Outcome::VisibilitySet { project: PROJECT, public };
         let decided = test.send(Event::Decided { request: route(&rows), outcome: outcome.clone() });
         assert_eq!(reply(&decided), Reply::Outcome(outcome.clone()));

@@ -1,5 +1,6 @@
 //! The current families change in place, with settings heads kept after decisions.
 use super::{ask_round_trip, core_round_trip, fixtures, people_round_trip, saved_tasks};
+use jig_domain_contract::ops::{Op, Proposed};
 use jig_domain_core_vocabulary as c;
 use jig_domain_people as p;
 use jig_domain_tasks as t;
@@ -18,20 +19,25 @@ fn settings_action(count: u32) -> t::PersonAction {
 }
 #[test]
 fn settings_asks_running_choices_and_refusals_round_trip_in_people_13() {
-    let proposed = p::Ask::Propose {
-        project: 0,
-        action: p::Action::Settings { against: 3, digest: [9; 32] },
-        reason: b"review".as_slice().into(),
-    };
+    let proposed = jig_domain_people::PartyIntent::one(
+        jig_domain_people::ApplicationScope::Deployment,
+        Op::Propose {
+            reason: b"review".as_slice().into(),
+            proposed: Proposed::Settings { against: 3, digest: [9; 32] },
+            as_holder: false,
+        },
+    );
     ask_round_trip(proposed.clone());
     for running in [None, Some(p::Running::Stays), Some(p::Running::Moves)] {
-        ask_round_trip(p::Ask::DecideProposal {
-            project: 0,
-            proposer: p::Proposer::Party(9),
-            proposal: 17,
-            decision: p::ProposalDecision::Accept,
-            running,
-        });
+        ask_round_trip(jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(0),
+            Op::DecideProposal {
+                proposer: p::Proposer::Party(9),
+                proposal: 17,
+                decision: p::ProposalDecision::Accept,
+                running,
+            },
+        ));
     }
     for why in [
         p::Refusal::Limit { which: p::LimitKind::SettingsProposals },
@@ -39,7 +45,7 @@ fn settings_asks_running_choices_and_refusals_round_trip_in_people_13() {
     ] {
         people_round_trip(p::Stored::Answer {
             key: p::RequestKey { person: 9, key: [7; 16] },
-            ask: Box::new(proposed.clone()),
+            intent: Box::new(proposed.clone()),
             models: Box::new([]),
             outcome: p::Outcome::Refused(why),
             at: Wall::EPOCH,
@@ -121,22 +127,20 @@ fn application_settings_asks_and_judged_refusals_round_trip_at_their_bounds() {
             for _ in 0..count {
                 projects.push(number).unwrap();
             }
-            ask_round_trip(p::Ask::ChangeSettings {
-                against: number,
-                digest: [0xa5; 32],
-                projects: projects.into_boxed(),
-            });
+            ask_round_trip(jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Deployment,
+                Op::ChangeSettings { against: number, digest: [0xa5; 32], projects: projects.into_boxed() },
+            ));
         }
         for setting in [p::Setting::Rules, p::Setting::Application { kind: number, scope: number, number }] {
             for count in [0, limits.refusal_judged_why] {
                 let why = skein_lib::bytes::zeroed(usize::try_from(count).unwrap());
                 people_round_trip(p::Stored::Answer {
                     key: p::RequestKey { person: 9, key: [7; 16] },
-                    ask: Box::new(p::Ask::ChangeSettings {
-                        against: number,
-                        digest: [0xa5; 32],
-                        projects: Box::new([]),
-                    }),
+                    intent: Box::new(jig_domain_people::PartyIntent::one(
+                        jig_domain_people::ApplicationScope::Deployment,
+                        Op::ChangeSettings { against: number, digest: [0xa5; 32], projects: Box::new([]) },
+                    )),
                     models: Box::new([]),
                     outcome: p::Outcome::Refused(p::Refusal::Judged { at: number, setting, why }),
                     at: Wall::EPOCH,
@@ -144,7 +148,10 @@ fn application_settings_asks_and_judged_refusals_round_trip_at_their_bounds() {
             }
             people_round_trip(p::Stored::Answer {
                 key: p::RequestKey { person: 9, key: [7; 16] },
-                ask: Box::new(p::Ask::ChangeSettings { against: number, digest: [0xa5; 32], projects: Box::new([]) }),
+                intent: Box::new(jig_domain_people::PartyIntent::one(
+                    jig_domain_people::ApplicationScope::Deployment,
+                    Op::ChangeSettings { against: number, digest: [0xa5; 32], projects: Box::new([]) },
+                )),
                 models: Box::new([]),
                 outcome: p::Outcome::Refused(p::Refusal::NotWellFormed {
                     at: number,
@@ -165,7 +172,10 @@ fn judged_refusal_words_use_the_people_words_bound() {
     for count in [7, 8] {
         let row = p::Stored::Answer {
             key: p::RequestKey { person: 9, key: [7; 16] },
-            ask: Box::new(p::Ask::ChangeSettings { against: 1, digest: [0; 32], projects: Box::new([]) }),
+            intent: Box::new(jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Deployment,
+                Op::ChangeSettings { against: 1, digest: [0; 32], projects: Box::new([]) },
+            )),
             models: Box::new([]),
             outcome: p::Outcome::Refused(p::Refusal::Judged {
                 at: 0,
@@ -190,10 +200,10 @@ fn restore_left_out(count: u32) -> Box<[p::Setting]> {
     }
     settings.into_boxed()
 }
-fn restore_answer(ask: p::Ask, outcome: p::Outcome) -> p::Stored {
+fn restore_answer(ask: p::PartyIntent, outcome: p::Outcome) -> p::Stored {
     p::Stored::Answer {
         key: p::RequestKey { person: 9, key: [7; 16] },
-        ask: Box::new(ask),
+        intent: Box::new(ask),
         models: Box::new([]),
         outcome,
         at: Wall::EPOCH,
@@ -206,7 +216,10 @@ fn restore_asks_outcomes_and_forgotten_refusals_round_trip_at_their_bounds() {
     assert_eq!(limits.outcome_restored_left_out, t::SETTINGS_ITEMS + 1);
     for revision in [0, u32::MAX] {
         for count in [0, limits.ask_restore_reason] {
-            let ask = p::Ask::Restore { revision, reason: skein_lib::bytes::zeroed(usize::try_from(count).unwrap()) };
+            let ask = jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Deployment,
+                Op::Restore { revision, reason: skein_lib::bytes::zeroed(usize::try_from(count).unwrap()) },
+            );
             ask_round_trip(ask.clone());
             for count in [0, limits.outcome_restored_left_out] {
                 people_round_trip(restore_answer(
@@ -245,7 +258,10 @@ fn a_restore_reason_and_left_out_one_past_their_bounds_are_refused() {
         [(7, limits.outcome_restored_left_out, true), (8, 0, false), (0, limits.outcome_restored_left_out + 1, false)]
     {
         let row = restore_answer(
-            p::Ask::Restore { revision: u32::MAX, reason: skein_lib::bytes::zeroed(reason) },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Deployment,
+                Op::Restore { revision: u32::MAX, reason: skein_lib::bytes::zeroed(reason) },
+            ),
             p::Outcome::Restored { proposal: u64::MAX, to: u32::MAX, left_out: restore_left_out(count) },
         );
         let encoded = crate::codec::people::encode(&row, &limits, &[]);

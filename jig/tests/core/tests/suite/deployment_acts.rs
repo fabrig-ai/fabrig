@@ -527,7 +527,12 @@ fn say(source: jig::Connector, actor: jig::Connector, scope: ApplicationScope, o
     In::Connector(
         source,
         jig::Up::Act {
-            act: Box::new(Act { by: Actor::Deployment { connector: actor, key: PORT_KEY, reply: None }, scope, ops }),
+            act: Box::new(Act {
+                by: Actor::Deployment { connector: actor, key: PORT_KEY, reply: None },
+                scope,
+                ops,
+                compound: false,
+            }),
             carried: None,
         },
     )

@@ -5,6 +5,7 @@
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
+use jig_domain_contract::ops::Op;
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Form, Grant, GrantTable, Scheme};
 use jig_domain_people as people;
@@ -582,10 +583,15 @@ impl Core {
                 let outcome = match question {
                     None => people::Outcome::Said { task, message: word.number },
                     Some(question) => {
-                        let asked = match self.people.pending_ask(self.people_request(request).expect("party route")) {
-                            Some(people::Ask::AnswerQuestion { task, .. }) => *task,
-                            Some(_) | None => task,
-                        };
+                        let asked =
+                            match self.people.pending_operation(self.people_request(request).expect("party route")) {
+                                Some(Op::Message {
+                                    task,
+                                    kind: jig_domain_contract::ops::MessageKind::Answer { .. },
+                                    ..
+                                }) => *task,
+                                Some(_) | None => task,
+                            };
                         people::Outcome::QuestionAnswered { task: asked, question, message: word.number }
                     }
                 };

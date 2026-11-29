@@ -314,57 +314,6 @@ fn scope_names(scope: &notes::Scope, project: u32) -> bool {
     }
 }
 
-fn ask_names(ask: &people::Ask, project: u32) -> bool {
-    match ask {
-        people::Ask::RemoveProject { project: owner, .. }
-        | people::Ask::SetVisibility { project: owner, .. }
-        | people::Ask::Compound { project: owner, .. }
-        | people::Ask::Create { project: owner, .. }
-        | people::Ask::Delegate { project: owner, .. }
-        | people::Ask::EditNote { project: owner, .. }
-        | people::Ask::MakeService { project: owner, .. }
-        | people::Ask::Adopt { project: owner, .. }
-        | people::Ask::Propose { project: owner, .. }
-        | people::Ask::Withdraw { project: owner, .. }
-        | people::Ask::Stop { project: owner, .. }
-        | people::Ask::Conclude { project: owner, .. }
-        | people::Ask::Cancel { project: owner, .. }
-        | people::Ask::Measure { project: owner, .. }
-        | people::Ask::Release { project: owner, .. }
-        | people::Ask::TakePerson { project: owner, .. }
-        | people::Ask::HandBackPerson { project: owner, .. }
-        | people::Ask::AnswerPerson { project: owner, .. }
-        | people::Ask::Move { project: owner, .. }
-        | people::Ask::DecideProposal { project: owner, .. }
-        | people::Ask::Talk { project: owner, .. }
-        | people::Ask::Leave { project: owner, .. }
-        | people::Ask::Say { project: owner, .. }
-        | people::Ask::AnswerQuestion { project: owner, .. }
-        | people::Ask::Amend { project: owner, .. }
-        | people::Ask::SetRoles { project: owner, .. }
-        | people::Ask::ChangePolicy { project: owner, .. }
-        | people::Ask::Rename { project: owner, .. }
-        | people::Ask::SetPool { project: owner, .. }
-        | people::Ask::DecideEscalation { project: owner, .. }
-        | people::Ask::Application { scope: people::ApplicationScope::Project(owner), .. } => *owner == project,
-        people::Ask::Restore { .. }
-        | people::Ask::Application {
-            scope: people::ApplicationScope::Own | people::ApplicationScope::Deployment,
-            ..
-        }
-        | people::Ask::ChangeSettings { .. }
-        | people::Ask::PauseWorker { .. }
-        | people::Ask::MoveToNewest { .. }
-        | people::Ask::MakeProject { .. }
-        | people::Ask::ReissueService { .. }
-        | people::Ask::MarkSeen { .. }
-        | people::Ask::Lift { .. }
-        | people::Ask::AccountSignIn { .. }
-        | people::Ask::AccountSignOut { .. }
-        | people::Ask::AccountChange { .. } => false,
-    }
-}
-
 fn people_names(row: &people::Stored, project: u32) -> bool {
     match row {
         people::Stored::Roles { project: owner, .. }
@@ -372,7 +321,7 @@ fn people_names(row: &people::Stored, project: u32) -> bool {
         | people::Stored::Deletion { project: owner, .. }
         | people::Stored::Public { project: owner } => *owner == project,
         people::Stored::Acted { act, .. } => act.scope == ApplicationScope::Project(project),
-        people::Stored::Answer { ask, .. } => ask_names(ask, project),
+        people::Stored::Answer { intent, .. } => intent.named_project() == Some(project),
         // Every task and conversation in this fixture belongs to the removed project.
         people::Stored::ReadConversation { .. } | people::Stored::EndedRead { .. } => true,
         people::Stored::Deleted { .. }

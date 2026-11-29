@@ -1,6 +1,7 @@
 //! Owned representation bounds, independent of admission judgments (jig/docs/design/domain/engine/restart.md).
-use crate::{Ask, DeploymentIntent, Identity, Key, Limits, Outcome, Refusal, RestoreBound, RestoreCause};
+use crate::{DeploymentIntent, Identity, Key, Limits, Outcome, PartyIntent, Refusal, RestoreBound, RestoreCause};
 use alloc::boxed::Box;
+use jig_domain_contract::ops::{Amending, Batch, NotePlace, Op, Proposed};
 
 fn owned_size(key: &Key, value: Option<usize>, invariant: &str) -> usize {
     // Allocated sizes fit usize, so overflow is a bug rather than a configuration refusal.
@@ -150,94 +151,104 @@ fn person_result(key: &Key, limits: &Limits, result: &crate::PersonResult) -> Re
     within(key, RestoreBound::Words, held, limits.words)
 }
 
-pub(super) fn ask(key: &Key, limits: &Limits, value: &Ask) -> Result<(), RestoreCause> {
+pub(super) fn intent(key: &Key, limits: &Limits, value: &PartyIntent) -> Result<(), RestoreCause> {
+    if value.compound {
+        measured(RestoreBound::Operations, u64::from(value.ops.len()), limits.operations)?;
+    }
+    for operation in &value.ops {
+        op(key, limits, operation)?;
+    }
+    Ok(())
+}
+
+fn op(key: &Key, limits: &Limits, value: &Op) -> Result<(), RestoreCause> {
     match value {
-        Ask::Restore { reason, .. } => within(key, RestoreBound::Words, reason.len(), limits.words),
-        Ask::Compound { operations, .. } => {
-            measured(RestoreBound::Operations, u64::from(operations.len()), limits.operations)?;
-            for operation in operations {
-                let fits = match operation {
-                    crate::Operation::Cancel { reason, .. }
-                    | crate::Operation::Move { reason, .. }
-                    | crate::Operation::Stop { reason, .. } => {
-                        within(key, RestoreBound::Words, reason.len(), limits.words)
-                    }
-                    crate::Operation::Message { words, .. } => {
-                        within(key, RestoreBound::Words, words.len(), limits.words)
-                    }
-                    crate::Operation::Amend { amendment: value, .. } => amendment(key, limits, value),
-                    crate::Operation::Release { .. } => Ok(()),
-                };
-                fits?;
-            }
-            Ok(())
+        Op::Restore { reason, .. } => within(key, RestoreBound::Words, reason.len(), limits.words),
+        Op::Create { batch: Batch::People(members) } | Op::Delegate { batch: members, .. } => {
+            batch(key, limits, members)
         }
-        Ask::Create { batch: members, .. } | Ask::Delegate { batch: members, .. } => batch(key, limits, members),
-        Ask::Propose { action, reason, .. } => {
+        Op::Propose { proposed, reason, .. } => {
             within(key, RestoreBound::Words, reason.len(), limits.words)?;
-            match action {
-                crate::Action::Batch(members) => batch(key, limits, members),
-                crate::Action::Amend { amendment: value, .. } => amendment(key, limits, value),
-                crate::Action::Settings { .. } => Ok(()),
+            match proposed {
+                Proposed::Batch(Batch::People(members)) => batch(key, limits, members),
+                Proposed::Amend { amendment: value, .. } => amendment(key, limits, value),
+                Proposed::Settings { .. } => Ok(()),
+                Proposed::Batch(Batch::Tasks(_)) | Proposed::Goal { .. } | Proposed::Task(_) => {
+                    unreachable!("stored party proposal form")
+                }
             }
         }
-        Ask::Amend { amendment: value, .. } => amendment(key, limits, value),
-        Ask::Talk { words, .. } | Ask::Say { words, .. } | Ask::AnswerQuestion { words, .. } => {
+        Op::Amend { change: Amending::People { amendment: value, .. }, .. } => amendment(key, limits, value),
+        Op::Talk { words, .. } | Op::Message { words, .. } => {
             within(key, RestoreBound::Words, words.len(), limits.words)
         }
-        Ask::Move { reason, .. } | Ask::Cancel { reason, .. } | Ask::Stop { reason, .. } => {
+        Op::Move { reason, .. } | Op::Cancel { reason, .. } | Op::Stop { reason, .. } => {
             within(key, RestoreBound::Words, reason.len(), limits.words)
         }
-        Ask::AnswerPerson { result, .. } => person_result(key, limits, result),
-        Ask::Adopt { adoption: value, .. } => adoption(key, limits, value),
-        Ask::EditNote { scope, change, .. } => note(key, limits, scope, change),
-        Ask::MakeService { name, .. } => {
+        Op::AnswerPerson { result, .. } => person_result(key, limits, result),
+        Op::Adopt { adoption: value, .. } => adoption(key, limits, value),
+        Op::EditNote { place, change, .. } => match place.as_ref() {
+            NotePlace::People(scope) => note(key, limits, scope, change),
+            NotePlace::Notes(_) => unreachable!("stored party note form"),
+        },
+        Op::MakeService { name, .. } => {
             within(key, RestoreBound::Words, name.len(), limits.words)?;
             let held =
                 owned_size(key, name.len().checked_add(size_of::<u64>()), "owned service identity bytes fit usize");
             within(key, RestoreBound::IdentityBytes, held, limits.identity_bytes)
         }
-        Ask::SetRoles { holdings, .. } => within(key, RestoreBound::Holdings, holdings.len(), limits.holdings),
-        Ask::Rename { name, .. } | Ask::MakeProject { name, .. } => {
+        Op::SetRoles { holdings, .. } => within(key, RestoreBound::Holdings, holdings.len(), limits.holdings),
+        Op::Rename { name, .. } | Op::MakeProject { name, .. } => {
             within(key, RestoreBound::NameBytes, name.len(), u32::try_from(crate::NAME_BYTES).expect("name bound fits"))
         }
-        Ask::ChangePolicy { change, .. } => bytes(
+        Op::ChangePolicy { change, .. } => bytes(
             key,
             RestoreBound::AmendmentBytes,
             crate::policy_change_bytes(change),
             limits.amendment_bytes,
             "owned policy change bytes fit u64",
         ),
-        Ask::DecideEscalation { decision, .. } => match decision {
+        Op::DecideEscalation { decision, .. } => match decision {
             crate::EscalationDecision::Reject { reason } => {
                 within(key, RestoreBound::Words, reason.len(), limits.words)
             }
             crate::EscalationDecision::Release | crate::EscalationDecision::Pass => Ok(()),
         },
-        Ask::DecideProposal { decision, .. } => match decision {
+        Op::DecideProposal { decision, .. } => match decision {
             crate::ProposalDecision::Reject { reason } => within(key, RestoreBound::Words, reason.len(), limits.words),
             crate::ProposalDecision::Accept | crate::ProposalDecision::Pass => Ok(()),
         },
-        Ask::AccountChange { change, .. } => account_change(key, limits, change),
-        Ask::RemoveProject { .. }
-        | Ask::SetVisibility { .. }
-        | Ask::ReissueService { .. }
-        | Ask::MarkSeen { .. }
-        | Ask::Application { .. }
-        | Ask::ChangeSettings { .. }
-        | Ask::PauseWorker { .. }
-        | Ask::MoveToNewest { .. }
-        | Ask::AccountSignIn { .. }
-        | Ask::AccountSignOut { .. }
-        | Ask::SetPool { .. }
-        | Ask::Withdraw { .. }
-        | Ask::Lift { .. }
-        | Ask::TakePerson { .. }
-        | Ask::HandBackPerson { .. }
-        | Ask::Conclude { .. }
-        | Ask::Leave { .. }
-        | Ask::Measure { .. }
-        | Ask::Release { .. } => Ok(()),
+        Op::AccountChange { change, .. } => account_change(key, limits, change),
+        Op::RemoveProject { .. }
+        | Op::SetVisibility { .. }
+        | Op::ReissueService { .. }
+        | Op::Seen { .. }
+        | Op::Application { .. }
+        | Op::ChangeSettings { .. }
+        | Op::PauseWorker { .. }
+        | Op::MoveToNewest { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::SetPool { .. }
+        | Op::Withdraw { .. }
+        | Op::Lift { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::Conclude { .. }
+        | Op::Leave { .. }
+        | Op::Measure { .. }
+        | Op::Release { .. } => Ok(()),
+        Op::Create { batch: Batch::Tasks(_) }
+        | Op::Amend { change: Amending::Tasks { .. }, .. }
+        | Op::Introduce { .. }
+        | Op::MarkRead { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. } => unreachable!("stored party operation form"),
     }
 }
 

@@ -10,7 +10,7 @@ pub use jig_domain_contract::ops::party::{
     ProposalChoice, ProposalDecision, Proposer, Use, Whom,
 };
 
-use crate::{Refusal, ReplyRef, Seen};
+use crate::{PartyIntent, Refusal, ReplyRef, Seen};
 use alloc::boxed::Box;
 pub use jig_domain_contract::ops::Role;
 use jig_domain_contract::ops::{Act, Op};
@@ -360,133 +360,6 @@ pub enum Ask {
     },
 }
 
-/// The scope and admission family of a keyed request (domain/people/acts.md, 1).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum AskFamily {
-    Project(u32),
-    Application(crate::ApplicationScope),
-    Restore,
-    Deployment,
-    Account,
-    Lift,
-    Seen,
-    ReissueService,
-}
-
-impl AskFamily {
-    /// The project named by this request, excluding deployment and party-only scopes.
-    pub(crate) const fn named_project(self) -> Option<u32> {
-        match self {
-            Self::Project(project) | Self::Application(crate::ApplicationScope::Project(project)) => Some(project),
-            Self::Application(crate::ApplicationScope::Own | crate::ApplicationScope::Deployment)
-            | Self::Restore
-            | Self::Deployment
-            | Self::Account
-            | Self::Lift
-            | Self::Seen
-            | Self::ReissueService => None,
-        }
-    }
-}
-
-impl Ask {
-    /// Keep the request's project distinct from deployment and party-only admission.
-    #[must_use]
-    pub const fn family(&self) -> AskFamily {
-        match self {
-            Self::Compound { project, .. }
-            | Self::EditNote { project, .. }
-            | Self::MakeService { project, .. }
-            | Self::Adopt { project, .. }
-            | Self::SetRoles { project, .. }
-            | Self::RemoveProject { project, .. }
-            | Self::SetVisibility { project, .. }
-            | Self::Rename { project, .. }
-            | Self::ChangePolicy { project, .. }
-            | Self::SetPool { project, .. }
-            | Self::DecideEscalation { project, .. }
-            | Self::DecideProposal { project, .. }
-            | Self::Talk { project, .. }
-            | Self::Leave { project, .. }
-            | Self::Say { project, .. }
-            | Self::AnswerQuestion { project, .. }
-            | Self::Amend { project, .. }
-            | Self::Move { project, .. }
-            | Self::TakePerson { project, .. }
-            | Self::HandBackPerson { project, .. }
-            | Self::AnswerPerson { project, .. }
-            | Self::Stop { project, .. }
-            | Self::Conclude { project, .. }
-            | Self::Cancel { project, .. }
-            | Self::Measure { project, .. }
-            | Self::Release { project, .. }
-            | Self::Create { project, .. }
-            | Self::Delegate { project, .. }
-            | Self::Propose { project, .. }
-            | Self::Withdraw { project, .. } => AskFamily::Project(*project),
-            Self::Application { scope, .. } => AskFamily::Application(*scope),
-            Self::Restore { .. } => AskFamily::Restore,
-            Self::PauseWorker { .. }
-            | Self::MakeProject { .. }
-            | Self::ChangeSettings { .. }
-            | Self::MoveToNewest { .. } => AskFamily::Deployment,
-            Self::AccountSignIn { .. } | Self::AccountSignOut { .. } | Self::AccountChange { .. } => AskFamily::Account,
-            Self::Lift { .. } => AskFamily::Lift,
-            Self::MarkSeen { .. } => AskFamily::Seen,
-            Self::ReissueService { .. } => AskFamily::ReissueService,
-        }
-    }
-
-    /// A roster replacement borrows the members checked and linked by people.
-    #[must_use]
-    pub fn roster(&self) -> Option<(u32, &[Holding])> {
-        match self {
-            Self::SetRoles { project, holdings } => Some((*project, holdings)),
-            Self::Restore { .. }
-            | Self::Compound { .. }
-            | Self::MarkSeen { .. }
-            | Self::Application { .. }
-            | Self::MakeService { .. }
-            | Self::ReissueService { .. }
-            | Self::EditNote { .. }
-            | Self::Adopt { .. }
-            | Self::ChangePolicy { .. }
-            | Self::RemoveProject { .. }
-            | Self::SetVisibility { .. }
-            | Self::Rename { .. }
-            | Self::MakeProject { .. }
-            | Self::ChangeSettings { .. }
-            | Self::MoveToNewest { .. }
-            | Self::PauseWorker { .. }
-            | Self::SetPool { .. }
-            | Self::DecideEscalation { .. }
-            | Self::DecideProposal { .. }
-            | Self::Talk { .. }
-            | Self::Leave { .. }
-            | Self::Say { .. }
-            | Self::AnswerQuestion { .. }
-            | Self::Amend { .. }
-            | Self::Move { .. }
-            | Self::TakePerson { .. }
-            | Self::HandBackPerson { .. }
-            | Self::AnswerPerson { .. }
-            | Self::Stop { .. }
-            | Self::Conclude { .. }
-            | Self::Cancel { .. }
-            | Self::Lift { .. }
-            | Self::Measure { .. }
-            | Self::Release { .. }
-            | Self::Create { .. }
-            | Self::Delegate { .. }
-            | Self::Propose { .. }
-            | Self::Withdraw { .. }
-            | Self::AccountSignIn { .. }
-            | Self::AccountSignOut { .. }
-            | Self::AccountChange { .. } => None,
-        }
-    }
-}
-
 /// Child-to-client answer routed by the parent; state-changing answers are withheld externally
 /// until their decision is durable. (domain/people/README.md, section 3, and domain/people/acts.md, section 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -663,7 +536,7 @@ pub enum Stored {
         /** Person-scoped completed key; restoration validates its person reference. */
         key: RequestKey,
         /** Original request with words bounded by `Limits::words`, compared on every retry. */
-        ask: Box<Ask>,
+        intent: Box<PartyIntent>,
         /// Canonical original names referenced by the ask's tagged selectors (protocol/store/records.md, 1).
         models: Box<[Box<[u8]>]>,
         /** Retained permanent outcome returned without remaking the decision. */
@@ -876,7 +749,7 @@ pub enum Request {
         /** Current membership at admission: Some is required for chat; an escalation decision may carry None so root can check named-person standing. Root still checks authority. */
         role: Option<Role>,
         /** Original bounded request, owned by the root for routing and atomic decision. */
-        ask: Box<Ask>,
+        intent: Box<PartyIntent>,
         /// Canonical original names referenced by the ask's tagged selectors (protocol/store/records.md, 1).
         models: Box<[Box<[u8]>]>,
     },

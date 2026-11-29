@@ -1,60 +1,69 @@
 //! Application core parts and request admission (domain/people/acts.md, 1).
-use super::{Domain, invalid_ask, project, role, valid_ask};
-use crate::{ApplicationScope, Ask, AskFamily, Kind, Limits, Outcome, Refusal, Request, Role};
+use super::{Domain, asks, role};
+use crate::{ApplicationScope, Kind, Limits, Outcome, PartyIntent, Refusal, Request, Role};
 use alloc::boxed::Box;
+use jig_domain_contract::ops::{Op, Proposed};
 use skein_lib::{Env, Id, Token};
 
 /// Judge a connector's core part as its admitted party, without allocating another key.
 /// The caller completes this part before the application flight (domain/people/acts.md, 1).
 /// Explicit model selectors refuse `Lack::Models`: parts carry no model-name context yet.
-pub fn application_part(domain: &mut Domain, env: &Env<Limits>, request: Token, ask: Ask) -> Result<Request, Outcome> {
+pub fn application_part(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    request: Token,
+    intent: PartyIntent,
+) -> Result<Request, Outcome> {
     domain.input();
     let id = Id::from_token(request);
     let flight = domain.party_pending(id).ok_or(Outcome::Refused(Refusal::Unknown))?;
-    let application_project = match flight.ask.family() {
-        AskFamily::Application(ApplicationScope::Project(project)) => project,
-        AskFamily::Application(ApplicationScope::Own | ApplicationScope::Deployment) => crate::DEPLOYMENT,
-        AskFamily::Project(_)
-        | AskFamily::Restore
-        | AskFamily::Deployment
-        | AskFamily::Account
-        | AskFamily::Lift
-        | AskFamily::Seen
-        | AskFamily::ReissueService => return Err(Outcome::Refused(Refusal::NotOffered)),
+    let Some(Op::Application { .. }) = flight.intent.single() else {
+        return Err(Outcome::Refused(Refusal::NotOffered));
     };
-    match ask.family() {
-        // Account requests may wait on the accounts component; reissue must answer the keyed client.
-        AskFamily::Restore | AskFamily::Application(_) | AskFamily::Account | AskFamily::ReissueService => {
-            return Err(Outcome::Refused(Refusal::NotOffered));
-        }
-        AskFamily::Project(_) | AskFamily::Deployment | AskFamily::Lift | AskFamily::Seen => {}
+    let application_project = flight.intent.project();
+    // Account requests may wait on the accounts component; reissue must answer the keyed client.
+    if let Some(
+        Op::Restore { .. }
+        | Op::Application { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. }
+        | Op::ReissueService { .. },
+    ) = intent.single()
+    {
+        return Err(Outcome::Refused(Refusal::NotOffered));
     }
-    if project(&ask) != application_project {
+    if intent.project() != application_project {
         return Err(Outcome::Refused(Refusal::Unknown));
     }
-    if !valid_ask(&env.limits, &ask) {
-        return Err(Outcome::Refused(invalid_ask(&env.limits, &ask)));
+    if let Some(why) = asks::shape(&env.limits, &intent) {
+        return Err(Outcome::Refused(why));
     }
-    if crate::models::has_model_selector(&ask) {
+    if crate::models::has_model_selector(&intent) {
         return Err(Outcome::Refused(Refusal::Authority { lacking: crate::Lack::Models, proposable: None }));
     }
     let person = flight.key.person;
     let role = role(domain, person, application_project);
-    if let Some(why) = admission(domain, person, application_project, role, &ask) {
+    if let Some(why) = admission(domain, person, role, &intent) {
         return Err(Outcome::Refused(why));
     }
     let flight = domain.party_pending_mut(id).expect("admitted application flight");
     assert!(flight.part.is_none(), "one core part at a time");
-    flight.part = Some(ask.clone());
-    Ok(Request::Route { request, person, project: application_project, role, ask: Box::new(ask), models: Box::new([]) })
+    flight.part = Some(intent.clone());
+    Ok(Request::Route {
+        request,
+        person,
+        project: application_project,
+        role,
+        intent: Box::new(intent),
+        models: Box::new([]),
+    })
 }
 
-pub(super) fn admission(domain: &Domain, person: u64, _project: u32, role: Option<Role>, ask: &Ask) -> Option<Refusal> {
-    match ask {
-        Ask::Propose { project, action: crate::Action::Settings { .. }, .. } if *project != crate::DEPLOYMENT => {
-            Some(Refusal::Unknown)
-        }
-        Ask::Restore { .. } | Ask::Propose { action: crate::Action::Settings { .. }, .. } => {
+pub(super) fn admission(domain: &Domain, person: u64, role: Option<Role>, intent: &PartyIntent) -> Option<Refusal> {
+    let op = intent.single()?;
+    match op {
+        Op::Restore { .. } | Op::Propose { proposed: Proposed::Settings { .. }, .. } => {
             for (_, holdings) in &domain.roles {
                 for holding in &**holdings {
                     if holding.person == person {
@@ -64,7 +73,7 @@ pub(super) fn admission(domain: &Domain, person: u64, _project: u32, role: Optio
             }
             Some(Refusal::Role { held: None })
         }
-        Ask::ChangeSettings { projects, .. } => {
+        Op::ChangeSettings { projects, .. } => {
             for &project in projects {
                 if !domain.has_project(project) || domain.deletions.contains_key(&project) {
                     return Some(Refusal::Unknown);
@@ -76,59 +85,66 @@ pub(super) fn admission(domain: &Domain, person: u64, _project: u32, role: Optio
             }
             if projects.is_empty() && role != Some(Role::Owner) { Some(Refusal::Role { held: role }) } else { None }
         }
-        Ask::RemoveProject { .. } | Ask::SetVisibility { .. } | Ask::PauseWorker { .. } | Ask::MoveToNewest { .. } => {
+        Op::RemoveProject { .. } | Op::SetVisibility { .. } | Op::PauseWorker { .. } | Op::MoveToNewest { .. } => {
             if role == Some(Role::Owner) {
                 None
             } else {
                 Some(Refusal::Role { held: role })
             }
         }
-        Ask::Application { scope, .. } => {
-            if *scope == ApplicationScope::Own || role.is_some() {
+        Op::Application { .. } => {
+            if intent.scope == ApplicationScope::Own || role.is_some() {
                 None
             } else {
                 Some(Refusal::Role { held: None })
             }
         }
-        Ask::AccountSignIn { holder, .. } | Ask::AccountSignOut { holder, .. } | Ask::AccountChange { holder, .. } => {
+        Op::AccountSignIn { holder, .. } | Op::AccountSignOut { holder, .. } | Op::AccountChange { holder, .. } => {
             if holds(domain, person, *holder) {
                 None
             } else {
                 Some(Refusal::Role { held: None })
             }
         }
-        Ask::Compound { .. }
-        | Ask::EditNote { .. }
-        | Ask::MakeService { .. }
-        | Ask::ReissueService { .. }
-        | Ask::Adopt { .. }
-        | Ask::SetRoles { .. }
-        | Ask::ChangePolicy { .. }
-        | Ask::Rename { .. }
-        | Ask::MakeProject { .. }
-        | Ask::SetPool { .. }
-        | Ask::Create { .. }
-        | Ask::Delegate { .. }
-        | Ask::Propose { .. }
-        | Ask::Withdraw { .. }
-        | Ask::Talk { .. }
-        | Ask::Leave { .. }
-        | Ask::Say { .. }
-        | Ask::AnswerQuestion { .. }
-        | Ask::Amend { .. }
-        | Ask::MarkSeen { .. }
-        | Ask::DecideEscalation { .. }
-        | Ask::DecideProposal { .. }
-        | Ask::Move { .. }
-        | Ask::TakePerson { .. }
-        | Ask::HandBackPerson { .. }
-        | Ask::AnswerPerson { .. }
-        | Ask::Conclude { .. }
-        | Ask::Stop { .. }
-        | Ask::Cancel { .. }
-        | Ask::Lift { .. }
-        | Ask::Measure { .. }
-        | Ask::Release { .. } => None,
+        Op::EditNote { .. }
+        | Op::MakeService { .. }
+        | Op::ReissueService { .. }
+        | Op::Adopt { .. }
+        | Op::SetRoles { .. }
+        | Op::ChangePolicy { .. }
+        | Op::Rename { .. }
+        | Op::MakeProject { .. }
+        | Op::SetPool { .. }
+        | Op::Create { .. }
+        | Op::Delegate { .. }
+        | Op::Propose { .. }
+        | Op::Withdraw { .. }
+        | Op::Talk { .. }
+        | Op::Leave { .. }
+        | Op::Message { .. }
+        | Op::Amend { .. }
+        | Op::Seen { .. }
+        | Op::DecideEscalation { .. }
+        | Op::DecideProposal { .. }
+        | Op::Move { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::AnswerPerson { .. }
+        | Op::Conclude { .. }
+        | Op::Stop { .. }
+        | Op::Cancel { .. }
+        | Op::Lift { .. }
+        | Op::Measure { .. }
+        | Op::Release { .. }
+        | Op::Introduce { .. }
+        | Op::MarkRead { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. } => None,
     }
 }
 

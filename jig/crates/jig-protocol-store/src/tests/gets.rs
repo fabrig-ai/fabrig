@@ -49,7 +49,7 @@ fn set_visibility_round_trips_as_a_kept_ask() {
     for public in [false, true] {
         let record = Record::People(people::Stored::Answer {
             key: people::RequestKey { person: ALICE, key: [17; 16] },
-            ask: Box::new(people::Ask::SetVisibility { project: u32::MAX, public }),
+            intent: Box::new(people::Ask::SetVisibility { project: u32::MAX, public }.into_intent()),
             models: Box::new([]),
             outcome: people::Outcome::Refused(people::Refusal::NotOffered),
             at: skein_lib::Wall::EPOCH,

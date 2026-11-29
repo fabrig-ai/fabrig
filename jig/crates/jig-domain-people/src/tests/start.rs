@@ -30,7 +30,7 @@ fn an_absent_application_part_is_unknown() {
             &mut domain,
             &env(),
             Token::new(1),
-            Ask::Stop { project: 1, task: 1, reason: Box::from(b"Paused".as_slice()) }
+            Ask::Stop { project: 1, task: 1, reason: Box::from(b"Paused".as_slice()) }.into_intent()
         ),
         Err(Outcome::Refused(Refusal::Unknown))
     );
@@ -72,7 +72,7 @@ fn observations_and_maintenance_allow_selection() {
     assert_eq!(domain.identity(1), None);
     assert_eq!(domain.person(1, Time::ZERO, Wall::EPOCH), None);
     assert!(!domain.has_project(1));
-    assert_eq!(domain.pending_ask(Token::new(1)), None);
+    assert_eq!(domain.pending_intent(Token::new(1)), None);
     assert_eq!(domain.seen_context(Token::new(1)), None);
     assert!(!domain.conversation_mark_loading(1, Token::new(1)));
     assert_eq!(domain.next_deadline(), None);
@@ -99,7 +99,7 @@ fn the_start_preserves_direct_noop_and_refusal_behavior() {
             &mut domain,
             &env,
             Token::new(1),
-            Ask::Stop { project: 1, task: 1, reason: Box::from(b"Paused".as_slice()) }
+            Ask::Stop { project: 1, task: 1, reason: Box::from(b"Paused".as_slice()) }.into_intent()
         ),
         Err(Outcome::Refused(Refusal::Unknown))
     );
@@ -137,7 +137,9 @@ fn explicit_start_keeps_fixed_expiry_through_forward_and_backward_clock_changes(
             Stored::SignIn { number: 1, person: 1, expires: Wall::from_nanos(Duration::from_secs(121).as_nanos()) },
             Stored::Answer {
                 key: RequestKey { person: 1, key: [1; 16] },
-                ask: Box::new(Ask::Stop { project: 0, task: 0, reason: Box::from(b"Paused".as_slice()) }),
+                intent: Box::new(
+                    Ask::Stop { project: 0, task: 0, reason: Box::from(b"Paused".as_slice()) }.into_intent(),
+                ),
                 models: Box::new([]),
                 outcome: Outcome::Stopped { task: 0 },
                 at: Wall::from_nanos(Duration::from_secs(1).as_nanos()),
@@ -184,7 +186,7 @@ fn explicit_start_skips_all_expired_families_before_live_fit() {
             Stored::SignIn { number, person: 999, expires: start },
             Stored::Answer {
                 key: RequestKey { person: 999, key: [u8::try_from(number).unwrap(); 16] },
-                ask: Box::new(Ask::Say { project: 0, task: 0, words: Box::new([0; 100]) }),
+                intent: Box::new(Ask::Say { project: 0, task: 0, words: Box::new([0; 100]) }.into_intent()),
                 models: Box::new([]),
                 outcome: Outcome::SignedOut,
                 at: Wall::EPOCH,
@@ -246,7 +248,7 @@ fn person(number: u64) -> Stored {
 fn answer(key: u8, ask: Ask, outcome: Outcome) -> Stored {
     Stored::Answer {
         key: RequestKey { person: 1, key: [key; 16] },
-        ask: Box::new(ask),
+        intent: Box::new(ask.into_intent()),
         models: Box::new([]),
         outcome,
         at: Wall::EPOCH,
@@ -438,7 +440,7 @@ fn explicit_start_fits_names_without_canonical_or_selector_judgments() {
     load(&mut domain, &env, person(1), &mut out);
     let row = Stored::Answer {
         key: RequestKey { person: 1, key: [1; 16] },
-        ask: Box::new(Ask::Say { project: 0, task: 0, words: Box::new([]) }),
+        intent: Box::new(Ask::Say { project: 0, task: 0, words: Box::new([]) }.into_intent()),
         models: Box::new([Box::from(b"z".as_slice()), Box::from(b"z".as_slice()), Box::new([])]),
         outcome: Outcome::Stopped { task: 99 },
         at: Wall::EPOCH,
@@ -610,7 +612,9 @@ fn explicit_start_refuses_each_required_local_link_before_sweep() {
         (
             Stored::Answer {
                 key: RequestKey { person: 99, key: [1; 16] },
-                ask: Box::new(Ask::Stop { project: 1, task: 1, reason: Box::from(b"Paused".as_slice()) }),
+                intent: Box::new(
+                    Ask::Stop { project: 1, task: 1, reason: Box::from(b"Paused".as_slice()) }.into_intent(),
+                ),
                 models: Box::new([]),
                 outcome: Outcome::Stopped { task: 1 },
                 at: Wall::EPOCH,

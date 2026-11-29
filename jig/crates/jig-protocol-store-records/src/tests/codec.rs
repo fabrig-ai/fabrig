@@ -2,6 +2,7 @@
 use super::fixtures;
 use crate::codec::{accounts, component, notes};
 use crate::tasks_v13::Record;
+use jig_domain_contract::ops::{Amending, Batch, Op, Proposed};
 use jig_domain_notes as domain;
 
 const PROJECT: u32 = 1;
@@ -742,7 +743,7 @@ fn people_round_trip(row: jig_domain_people::Stored) {
     assert_eq!(crate::codec::people::decode(&bytes, &limits, &names), Ok(row));
 }
 
-fn ask_round_trip(ask: jig_domain_people::Ask) {
+fn ask_round_trip(ask: jig_domain_people::PartyIntent) {
     let limits = people_limits();
     let value = crate::codec::people::encode_ask(&ask, &limits).expect("bounded ask");
     let bytes = value.encode(&limits).expect("bounded value");
@@ -817,7 +818,7 @@ fn shared_people_fields_take_the_larger_policy_bound() {
 
 #[test]
 fn each_kind_of_ask_reads_back() {
-    for ask in fixtures::people_asks() {
+    for ask in fixtures::people_intents() {
         ask_round_trip(ask);
     }
 }
@@ -1000,6 +1001,7 @@ fn end_round_trip(end: jig_domain_tasks::End) {
 
 mod core_rows;
 
+mod party_acts;
 mod people_outcomes;
 
 fn task_ledgers_read_back() {
@@ -1068,9 +1070,12 @@ fn a_revised_call_part_round_trips_through_the_core_family() {
 
 #[test]
 fn an_application_ask_round_trips_each_scope_through_the_people_family() {
-    use jig_domain_people::{ApplicationScope, Ask};
+    use jig_domain_people::ApplicationScope;
     for scope in [ApplicationScope::Project(PROJECT), ApplicationScope::Deployment, ApplicationScope::Own] {
-        ask_round_trip(Ask::Application { scope, connector: CONNECTOR, digest: [8; 32] });
+        ask_round_trip(jig_domain_people::PartyIntent::one(
+            scope,
+            Op::Application { connector: CONNECTOR, digest: [8; 32] },
+        ));
     }
 }
 
@@ -1092,7 +1097,7 @@ fn an_account_with_place_and_uses_round_trips() {
 
 #[test]
 fn every_account_change_and_answer_round_trips() {
-    use jig_domain_people::{AccountChange as C, AccountHolder, Ask, Outcome, RequestKey, Stored, Use};
+    use jig_domain_people::{AccountChange as C, AccountHolder, Outcome, RequestKey, Stored, Use};
     let changes = [
         C::AddKey { provider: 3, join: Some(2), digest: [7; 32] },
         C::ReplaceKey { source: 1, digest: [8; 32] },
@@ -1107,7 +1112,10 @@ fn every_account_change_and_answer_round_trips() {
     ];
     for holder in [AccountHolder::Own, AccountHolder::Deployment] {
         for change in &changes {
-            let ask = Ask::AccountChange { holder, change: change.clone() };
+            let ask = jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Own,
+                Op::AccountChange { holder, change: change.clone() },
+            );
             ask_round_trip(ask.clone());
             for outcome in [
                 Outcome::AccountKeyKept { source: 1 },
@@ -1118,7 +1126,7 @@ fn every_account_change_and_answer_round_trips() {
                 people_round_trip(Stored::Answer {
                     models: Box::new([]),
                     key: RequestKey { person: 1, key: [2; 16] },
-                    ask: Box::new(ask.clone()),
+                    intent: Box::new(ask.clone()),
                     outcome,
                     at: skein_lib::Wall::from_nanos(3),
                 });
@@ -1136,15 +1144,18 @@ fn the_providers_rule_refusal_round_trips() {
 
 #[test]
 fn an_llm_key_answer_keeps_its_digest_without_the_value() {
-    use jig_domain_people::{AccountChange, AccountHolder, Ask, Outcome, RequestKey, Stored};
+    use jig_domain_people::{AccountChange, AccountHolder, Outcome, RequestKey, Stored};
     const VALUE: &[u8] = b"raw-llm-key-value-never-committed";
     let row = Stored::Answer {
         models: Box::new([]),
         key: RequestKey { person: 1, key: [2; 16] },
-        ask: Box::new(Ask::AccountChange {
-            holder: AccountHolder::Own,
-            change: AccountChange::AddKey { provider: 3, join: None, digest: [7; 32] },
-        }),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Own,
+            Op::AccountChange {
+                holder: AccountHolder::Own,
+                change: AccountChange::AddKey { provider: 3, join: None, digest: [7; 32] },
+            },
+        )),
         outcome: Outcome::AccountKeyKept { source: 2 },
         at: skein_lib::Wall::EPOCH,
     };
@@ -1187,34 +1198,64 @@ fn nested_retained_requests_keep_their_original_names_after_reconfiguration() {
     amendment.authority = Some(authority.clone());
     let mut operations = skein_lib::List::with_capacity(1);
     operations
-        .push(p::Operation::Amend { task: 4, revision: 1, amendment: Box::new(amendment.clone()), release: None })
+        .push(Op::Amend {
+            task: 4,
+            revision: 1,
+            change: Amending::People { amendment: Box::new(amendment.clone()), release: None },
+        })
         .unwrap();
     let asks = [
-        p::Ask::Create { project: 3, batch: Box::new([member.clone()]) },
-        p::Ask::Amend { project: 3, task: 4, revision: 1, amendment: amendment.clone(), release: None },
-        p::Ask::Propose { project: 3, action: p::Action::Batch(Box::new([member])), reason: Box::new([]) },
-        p::Ask::Propose {
-            project: 3,
-            action: p::Action::Amend { task: 4, revision: 1, amendment: Box::new(amendment.clone()) },
-            reason: Box::new([]),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(3),
+            Op::Create { batch: Batch::People(Box::new([member.clone()])) },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(3),
+            Op::Amend {
+                task: 4,
+                revision: 1,
+                change: Amending::People { amendment: Box::new(amendment.clone()), release: None },
+            },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(3),
+            Op::Propose {
+                reason: Box::new([]),
+                proposed: Proposed::Batch(Batch::People(Box::new([member]))),
+                as_holder: false,
+            },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(3),
+            Op::Propose {
+                reason: Box::new([]),
+                proposed: Proposed::Amend { task: 4, revision: 1, amendment: Box::new(amendment.clone()) },
+                as_holder: false,
+            },
+        ),
+        jig_domain_people::PartyIntent {
+            scope: jig_domain_people::ApplicationScope::Project(3),
+            ops: operations,
+            compound: true,
         },
-        p::Ask::Compound { project: 3, operations },
-        p::Ask::ChangePolicy {
-            project: 3,
-            change: p::PolicyChange::Role(p::PolicyRole {
-                number: 4,
-                authority,
-                period_spend: 1,
-                requests: 0,
-                decides: 0,
-            }),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(3),
+            Op::ChangePolicy {
+                change: p::PolicyChange::Role(p::PolicyRole {
+                    number: 4,
+                    authority,
+                    period_spend: 1,
+                    requests: 0,
+                    decides: 0,
+                }),
+            },
+        ),
     ];
     let then = fixtures::configured_model_names(&[b"first", b"second"]);
     for ask in asks {
         let row = p::Stored::Answer {
             key: p::RequestKey { person: 1, key: [2; 16] },
-            ask: Box::new(ask),
+            intent: Box::new(ask),
             models: fixtures::model_names(&[b"first"]),
             outcome: p::Outcome::Refused(p::Refusal::Unknown),
             at: skein_lib::Wall::EPOCH,
@@ -1441,12 +1482,15 @@ fn a_people_choice_keeps_its_account_and_speeds() {
         main: p::ModelEffort { model: 0, effort: None, speed: None },
         subagents: Box::new([]),
     });
-    let ask = p::Ask::Create { project: 1, batch: Box::new([member]) };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_people::ApplicationScope::Project(1),
+        Op::Create { batch: Batch::People(Box::new([member])) },
+    );
     ask_round_trip(ask.clone());
     people_round_trip(p::Stored::Answer {
         models: Box::new([]),
         key: p::RequestKey { person: 2, key: [9; 16] },
-        ask: Box::new(ask),
+        intent: Box::new(ask),
         outcome: p::Outcome::Created { first: 3, last: 3, given: None },
         at: skein_lib::Wall::EPOCH,
     });
@@ -1472,27 +1516,33 @@ fn account_refusals_keep_their_reasons_in_the_store() {
 
 #[test]
 fn a_program_declaration_retains_its_public_name() {
-    use jig_domain_people::{AccountChange, AccountHolder, Ask, Outcome, RequestKey, Stored};
-    let ask = Ask::AccountChange {
-        holder: AccountHolder::Own,
-        change: AccountChange::DeclareProgram { provider: 3, join: Some(2), name: b"personal".as_slice().into() },
-    };
+    use jig_domain_people::{AccountChange, AccountHolder, Outcome, RequestKey, Stored};
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_people::ApplicationScope::Own,
+        Op::AccountChange {
+            holder: AccountHolder::Own,
+            change: AccountChange::DeclareProgram { provider: 3, join: Some(2), name: b"personal".as_slice().into() },
+        },
+    );
     people_round_trip(Stored::Answer {
         models: Box::new([]),
         key: RequestKey { person: 1, key: [7; 16] },
-        ask: Box::new(ask),
+        intent: Box::new(ask),
         outcome: Outcome::AccountProgramDeclared { source: 0, name: b"personal".as_slice().into() },
         at: skein_lib::Wall::EPOCH,
     });
 }
 #[test]
 fn program_sign_out_answers_retain_host_failures() {
-    use jig_domain_people::{AccountHolder, AccountHostFailure, AccountHostWhy, Ask, Outcome, RequestKey, Stored};
+    use jig_domain_people::{AccountHolder, AccountHostFailure, AccountHostWhy, Outcome, RequestKey, Stored};
     for why in [AccountHostWhy::NotInContact, AccountHostWhy::Lost, AccountHostWhy::Failed] {
         people_round_trip(Stored::Answer {
             models: Box::new([]),
             key: RequestKey { person: 1, key: [7; 16] },
-            ask: Box::new(Ask::AccountSignOut { holder: AccountHolder::Own, source: 0 }),
+            intent: Box::new(jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Own,
+                Op::AccountSignOut { holder: AccountHolder::Own, source: 0 },
+            )),
             outcome: Outcome::AccountSignedOut {
                 confirmed: false,
                 failed_hosts: Box::new([AccountHostFailure { name: b"configured-worker".as_slice().into(), why }]),
@@ -1503,10 +1553,13 @@ fn program_sign_out_answers_retain_host_failures() {
 }
 #[test]
 fn program_checks_retain_the_source_number() {
-    ask_round_trip(jig_domain_people::Ask::AccountChange {
-        holder: jig_domain_people::AccountHolder::Own,
-        change: jig_domain_people::AccountChange::CheckProgram { source: 0 },
-    });
+    ask_round_trip(jig_domain_people::PartyIntent::one(
+        jig_domain_people::ApplicationScope::Own,
+        Op::AccountChange {
+            holder: jig_domain_people::AccountHolder::Own,
+            change: jig_domain_people::AccountChange::CheckProgram { source: 0 },
+        },
+    ));
 }
 
 #[test]
@@ -1515,7 +1568,10 @@ fn a_retained_live_tasks_refusal_round_trips() {
     people_round_trip(p::Stored::Answer {
         models: Box::new([]),
         key: p::RequestKey { person: 1, key: [7; 16] },
-        ask: Box::new(p::Ask::RemoveProject { project: 1, grace: None }),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::RemoveProject { grace: None },
+        )),
         outcome: p::Outcome::Refused(p::Refusal::LiveTasks { tasks: Box::new([12, 15]), more: 2 }),
         at: skein_lib::Wall::EPOCH,
     });
@@ -1625,14 +1681,26 @@ fn deployment_acts_keep_the_people_v17_bytes() {
 
 #[test]
 fn project_asks_answers_and_name_refusals_round_trip() {
-    use jig_domain_people::{Ask, LimitKind, Malformed, NameRule, Outcome, Refusal, RequestKey, Stored};
+    use jig_domain_people::{LimitKind, Malformed, NameRule, Outcome, Refusal, RequestKey, Stored};
     for (ask, outcome) in [
-        (Ask::Rename { project: 1, name: "Tally".into() }, Outcome::Renamed { project: 1 }),
-        (Ask::MakeProject { name: "Tally".into(), policy: 1 }, Outcome::ProjectMade { project: 2 }),
+        (
+            jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Project(1),
+                Op::Rename { name: "Tally".into() },
+            ),
+            Outcome::Renamed { project: 1 },
+        ),
+        (
+            jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Deployment,
+                Op::MakeProject { name: "Tally".into(), policy: 1, maker: None },
+            ),
+            Outcome::ProjectMade { project: 2 },
+        ),
     ] {
         people_round_trip(Stored::Answer {
             key: RequestKey { person: 1, key: [1; 16] },
-            ask: Box::new(ask),
+            intent: Box::new(ask),
             models: Box::new([]),
             outcome,
             at: skein_lib::Wall::from_nanos(19),
@@ -1708,7 +1776,10 @@ fn a_remove_project_act_round_trips() {
 #[test]
 fn a_remove_project_ask_round_trips() {
     for grace in [None, Some(skein_lib::Duration::from_millis(5000))] {
-        ask_round_trip(jig_domain_people::Ask::RemoveProject { project: u32::MAX, grace });
+        ask_round_trip(jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(u32::MAX),
+            Op::RemoveProject { grace },
+        ));
     }
 }
 
@@ -1832,12 +1903,22 @@ fn a_stored_member_keeps_its_symbols() {
         }
         member.symbols = symbols.into_boxed();
         for ask in [
-            p::Ask::Create { project: 1, batch: Box::new([member.clone()]) },
-            p::Ask::Propose { project: 1, action: p::Action::Batch(Box::new([member])), reason: Box::new([]) },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Project(1),
+                Op::Create { batch: Batch::People(Box::new([member.clone()])) },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Project(1),
+                Op::Propose {
+                    reason: Box::new([]),
+                    proposed: Proposed::Batch(Batch::People(Box::new([member]))),
+                    as_holder: false,
+                },
+            ),
         ] {
             let row = p::Stored::Answer {
                 key: p::RequestKey { person: 1, key: [2; 16] },
-                ask: Box::new(ask),
+                intent: Box::new(ask),
                 models: fixtures::model_names(&[b"first"]),
                 outcome: p::Outcome::Refused(p::Refusal::Unknown),
                 at: skein_lib::Wall::EPOCH,
@@ -1943,7 +2024,10 @@ fn a_closer_in_a_people_batch_round_trips() {
         let mut member = fixtures::people_member();
         member.flags.conversation = false;
         member.flags.ended_by = ended_by;
-        ask_round_trip(jig_domain_people::Ask::Create { project: 1, batch: Box::new([member]) });
+        ask_round_trip(jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::Create { batch: Batch::People(Box::new([member])) },
+        ));
     }
 }
 
@@ -2018,7 +2102,7 @@ fn a_stored_version_refusal_keeps_its_range_words() {
 
 #[test]
 fn lent_login_requests_answers_and_refusals_read_back() {
-    use jig_domain_people::{AccountChange as C, AccountHolder, Ask, LoginExit, Outcome, Refusal};
+    use jig_domain_people::{AccountChange as C, AccountHolder, LoginExit, Outcome, Refusal};
     for change in [
         C::LoginProgram { provider: 3, name: b"work".as_slice().into() },
         C::CancelLogin { number: 23 },
@@ -2027,7 +2111,10 @@ fn lent_login_requests_answers_and_refusals_read_back() {
         C::LoginEnded { number: 23, exit: LoginExit::Killed { signal: 9 } },
         C::LoginEnded { number: 23, exit: LoginExit::NotStarted },
     ] {
-        ask_round_trip(Ask::AccountChange { holder: AccountHolder::Own, change });
+        ask_round_trip(jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Own,
+            Op::AccountChange { holder: AccountHolder::Own, change },
+        ));
     }
     for outcome in [
         Outcome::AccountLoginAsked { number: 23 },
@@ -2041,14 +2128,21 @@ fn lent_login_requests_answers_and_refusals_read_back() {
 
 #[test]
 fn a_stored_leave_has_no_reason_but_a_stored_stop_keeps_its_words() {
-    use jig_domain_people as people;
-    let stop = people::Ask::Stop { project: 3, task: 8, reason: b"Paused".as_slice().into() };
+    let stop = jig_domain_people::PartyIntent::one(
+        jig_domain_people::ApplicationScope::Project(3),
+        Op::Stop { task: 8, reason: b"Paused".as_slice().into() },
+    );
     let mut operations = skein_lib::List::with_capacity(1);
-    operations.push(people::Operation::Stop { task: 8, reason: b"Paused".as_slice().into() }).unwrap();
+    operations.push(Op::Stop { task: 8, reason: b"Paused".as_slice().into() }).unwrap();
     ask_round_trip(stop);
-    ask_round_trip(people::Ask::Compound { project: 3, operations });
+    ask_round_trip(jig_domain_people::PartyIntent {
+        scope: jig_domain_people::ApplicationScope::Project(3),
+        ops: operations,
+        compound: true,
+    });
 
-    let leave = people::Ask::Leave { project: 3, task: 8 };
+    let leave =
+        jig_domain_people::PartyIntent::one(jig_domain_people::ApplicationScope::Project(3), Op::Leave { task: 8 });
     let limits = people_limits();
     let Ok(crate::people_v17::Ask::Leave(value)) = crate::codec::people::encode_ask(&leave, &limits) else {
         panic!("stored Leave");

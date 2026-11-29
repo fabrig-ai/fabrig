@@ -5,11 +5,12 @@ use crate::{
     Core, Event, Limits, Request,
     routing::{
         Work,
-        party::dispatch::{Party, Routed, Signed},
+        party::dispatch::{Party, Routed},
     },
     settings as s,
 };
 use alloc::boxed::Box;
+use jig_domain_contract::ops::Act;
 use jig_domain_people as people;
 use skein_lib::{Env, Map, Queue, ReplyTo, Token};
 
@@ -17,27 +18,23 @@ pub(crate) fn start(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    signed: Signed,
-    digest: [u8; 32],
+    act: Box<Act>,
+    models: Box<[Box<[u8]>]>,
     change: Box<s::Change>,
 ) -> Queue<Request> {
-    start_at(core, env, work, signed, digest, change, false)
+    start_at(core, env, work, act, models, change, false)
 }
+
 fn start_at(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    signed: Signed,
-    digest: [u8; 32],
+    act: Box<Act>,
+    models: Box<[Box<[u8]>]>,
     change: Box<s::Change>,
     model: bool,
 ) -> Queue<Request> {
-    let Signed { reply_to, sign_in, key } = signed;
     assert!(core.settings_input.is_none(), "one settings admission at a time");
-    // A model act keeps one admission identity across revisions and keyed retries.
-    // Its held change still names the newest revision for the decision.
-    let against = if model { 0 } else { change.against };
-    let projects = s::application::projects(&change.items);
     let room = route_writes(&env.limits)
         .expect("validated settings room")
         .saturating_sub(1)
@@ -50,57 +47,35 @@ fn start_at(
         room,
         model,
     ));
-    let result = crate::routing::party::people::route_people(
-        core,
-        env,
-        work,
-        people::Event::Ask {
-            reply_to,
-            sign_in,
-            key,
-            ask: people::Ask::ChangeSettings { against, digest, projects },
-            models: Box::new([]),
-        },
-    );
+    let result = crate::routing::party::people::route_people(core, env, work, people::Event::Act { act, models });
     drop(core.settings_input.take());
     result
 }
+
 /// Build the one item from current state before keyed owner admission (domain/engine/settings-catalogue.md, 1).
 pub(crate) fn model_start(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    signed: Signed,
-    digest: [u8; 32],
-    act: s::catalogue::ModelAct,
+    act: Box<Act>,
+    models: Box<[Box<[u8]>]>,
+    model: s::catalogue::ModelAct,
 ) -> Queue<Request> {
-    let change = model_item(core, act);
-    match change {
+    match model_item(core, model) {
         Ok(item) => start_at(
             core,
             env,
             work,
-            signed,
-            digest,
+            act,
+            models,
             Box::new(s::Change { against: core.current.newest(), items: Box::new([item]), running: s::Running::Stays }),
             true,
         ),
         Err(failure) => {
-            let Signed { reply_to, sign_in, key } = signed;
             assert!(core.settings_input.is_none(), "one settings admission");
             core.settings_input = Some((Err(malformed_refusal(&[], failure)), 0, true));
-            let result = crate::routing::party::people::route_people(
-                core,
-                env,
-                work,
-                people::Event::Ask {
-                    reply_to,
-                    sign_in,
-                    key,
-                    models: Box::default(),
-                    ask: people::Ask::ChangeSettings { against: 0, digest, projects: Box::default() },
-                },
-            );
+            let result =
+                crate::routing::party::people::route_people(core, env, work, people::Event::Act { act, models });
             drop(core.settings_input.take());
             result
         }
@@ -497,30 +472,13 @@ pub(crate) fn propose_start(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    signed: Signed,
-    digest: [u8; 32],
+    act: Box<Act>,
+    models: Box<[Box<[u8]>]>,
     change: s::Proposed,
 ) -> Queue<Request> {
-    let Signed { reply_to, sign_in, key } = signed;
     assert!(core.proposed_input.is_none(), "one settings proposal admission");
-    let s::Proposed { against, items, reason } = change;
-    prepare_proposal(core, env, against, items);
-    let result = crate::routing::party::people::route_people(
-        core,
-        env,
-        work,
-        people::Event::Ask {
-            reply_to,
-            sign_in,
-            key,
-            models: Box::new([]),
-            ask: people::Ask::Propose {
-                project: people::DEPLOYMENT,
-                action: people::Action::Settings { against, digest },
-                reason,
-            },
-        },
-    );
+    prepare_proposal(core, env, change.against, change.items);
+    let result = crate::routing::party::people::route_people(core, env, work, people::Event::Act { act, models });
     drop(core.proposed_input.take());
     result
 }

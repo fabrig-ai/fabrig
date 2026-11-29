@@ -1,4 +1,5 @@
 //! Full values for the store's held declarations (protocol/store/records.md, 1).
+use jig_domain_contract::ops::{NotePlace, Op};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 
@@ -41,28 +42,35 @@ pub fn task() -> tasks::TaskRecord {
 }
 
 #[must_use]
-pub fn edit_note() -> people::Ask {
-    people::Ask::EditNote {
-        project: 1,
-        name: 2,
-        scope: Box::new(people::NoteScope::Resources { connector: 1, pattern: super::people_pattern() }),
-        change: Box::new(people::NoteChange::Correct {
-            description: Box::new([2]),
-            body: Box::new([0, 255]),
-            references: Box::new([3]),
-            recalled: 4,
-        }),
-    }
+pub fn edit_note() -> people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_people::ApplicationScope::Project(1),
+        Op::EditNote {
+            name: 2,
+            change: Box::new(people::NoteChange::Correct {
+                description: Box::new([2]),
+                body: Box::new([0, 255]),
+                references: Box::new([3]),
+                recalled: 4,
+            }),
+            place: Box::new(NotePlace::People(people::NoteScope::Resources {
+                connector: 1,
+                pattern: super::people_pattern(),
+            })),
+        },
+    )
 }
 
 #[must_use]
-pub fn adopt() -> people::Ask {
-    people::Ask::Adopt {
-        project: 1,
-        adoption: people::Adoption {
-            resource: people::ResourceName { connector: 1, path: Box::new([Box::new([2])]) },
-            role: people::ResourceRole::Owned,
-            options: Box::new([Box::new([3])]),
+pub fn adopt() -> people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_people::ApplicationScope::Project(1),
+        Op::Adopt {
+            adoption: people::Adoption {
+                resource: people::ResourceName { connector: 1, path: Box::new([Box::new([2])]) },
+                role: people::ResourceRole::Owned,
+                options: Box::new([Box::new([3])]),
+            },
         },
-    }
+    )
 }

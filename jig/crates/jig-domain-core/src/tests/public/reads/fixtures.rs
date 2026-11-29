@@ -168,7 +168,7 @@ pub(super) fn visibility_in_decision(core: &mut Core, limits: &Limits, public: b
         person: 1,
         project: 1,
         role: Some(people::Role::Owner),
-        ask: Box::new(people::Ask::SetVisibility { project: 1, public }),
+        intent: Box::new(people::Ask::SetVisibility { project: 1, public }.into_intent()),
         models: Box::new([]),
     });
     let mut work = Queue::uncapped();

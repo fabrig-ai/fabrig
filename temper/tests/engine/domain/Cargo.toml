@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+jig-domain-contract.workspace = true
 temper-workload.workspace = true
 jig-core-kit.workspace = true
 skein-checks.workspace = true
@@ -69,7 +70,6 @@ smith-domain-tools.workspace = true
 [dev-dependencies]
 temper-protocol-ways.workspace = true
 temper-protocol-temper-dir = { path = "../../../crates/temper-protocol-temper-dir" }
-jig-domain-contract.workspace = true
 jig-protocol-store-kit.workspace = true
 temper-config-shell.workspace = true
 skein-fork.workspace = true

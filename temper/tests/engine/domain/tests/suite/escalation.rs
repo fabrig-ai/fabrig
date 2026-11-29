@@ -390,13 +390,13 @@ fn key_conflict_requires_immediate_refusal_and_preserves_the_saved_winner() {
     );
     for changed_ask in [false, true] {
         let mut rows = world.store.rows.clone();
-        let Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { ask, outcome, .. }))) =
+        let Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { intent, outcome, .. }))) =
             rows.get_mut(&Key::Core(jig_domain_core::Key::People(people::Key::Answer(key))))
         else {
             panic!("original saved winner");
         };
         if changed_ask {
-            **ask = conflict.clone();
+            **intent = conflict.clone().into_intent();
         } else {
             *outcome = people::Outcome::Refused(people::Refusal::KeyConflict);
         }

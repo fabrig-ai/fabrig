@@ -1,0 +1,111 @@
+//! Party acts enter through the authority table, before any lookup (domain/contracts.md, 4–5).
+use crate::routing::{Work, application_routes, settings};
+use crate::{Carrying, Core, Held, Limits, Request, vocabulary::connector_ask};
+use alloc::boxed::Box;
+use jig_domain_contract::ops::{Act, Actor, Op, Proposed};
+use jig_domain_contract::{self as contract, requests::ApplicationScope};
+use jig_domain_people as people;
+use skein_lib::{Env, Queue, ReplyTo};
+
+pub(crate) fn start(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    act: Box<Act>,
+    carrying: Option<Carrying>,
+    models: Box<[Box<[u8]>]>,
+) -> Queue<Request> {
+    for (at, op) in act.ops.as_slice().iter().enumerate() {
+        if !jig_domain_authority::offered(&act.by, op) {
+            let why = people::Refusal::NotOffered;
+            let reply = if act.compound {
+                let at = u32::try_from(at).expect("bounded operation index");
+                people::Reply::Outcome(people::Outcome::CompoundRefused { at, why })
+            } else {
+                people::Reply::Refused(why)
+            };
+            return rejected(core, *act, carrying, reply);
+        }
+    }
+    if core.stopping || (carrying.is_none() && !core.ready()) {
+        return rejected(core, *act, carrying, people::Reply::Again(people::Again::NotReady));
+    }
+    let op = if let [op] = act.ops.as_slice()
+        && !act.compound
+    {
+        Some(op)
+    } else {
+        None
+    };
+    match (carrying, op) {
+        (None, _) => super::people::route_people(core, env, work, people::Event::Act { act, models }),
+        (Some(Carrying::Key(carried)), Some(Op::AccountChange { .. })) => {
+            super::key_routes::start(core, env, work, act, models, carried)
+        }
+        (Some(Carrying::Application { owner, carried }), Some(Op::Application { connector, .. })) => {
+            let input = application_routes::Input {
+                connector: *connector,
+                owner,
+                carried: application_routes::number(carried),
+            };
+            application_routes::start(core, env, work, act, models, input)
+        }
+        (Some(Carrying::Settings(change)), Some(Op::ChangeSettings { against, projects, .. }))
+            if act.scope == ApplicationScope::Deployment
+                && *against == change.against
+                && *projects == crate::settings::application::projects(&change.items) =>
+        {
+            settings::dispatch::start(core, env, work, act, models, change)
+        }
+        (Some(Carrying::Model(model)), Some(Op::ChangeSettings { against: 0, projects, .. }))
+            if act.scope == ApplicationScope::Deployment && projects.is_empty() =>
+        {
+            settings::dispatch::model_start(core, env, work, act, models, model)
+        }
+        (
+            Some(Carrying::Proposed(change)),
+            Some(Op::Propose { proposed: Proposed::Settings { against, .. }, reason, .. }),
+        ) if act.scope == ApplicationScope::Deployment && *against == change.against && *reason == change.reason => {
+            settings::dispatch::propose_start(core, env, work, act, models, *change)
+        }
+        (carrying @ Some(_), None) => rejected(
+            core,
+            *act,
+            carrying,
+            people::Reply::Refused(people::Refusal::Limit { which: people::LimitKind::Operations }),
+        ),
+        (carrying @ Some(_), Some(_)) => {
+            rejected(core, *act, carrying, people::Reply::Refused(people::Refusal::NotOffered))
+        }
+    }
+}
+
+fn rejected(core: &Core, act: Act, carrying: Option<Carrying>, reply: people::Reply) -> Queue<Request> {
+    let Actor::Party { reply: to, .. } = act.by else { unreachable!("party refusal") };
+    let request = answer(to, reply);
+    match carrying {
+        Some(Carrying::Key(carried)) => application_routes::first(Some(carried.number), request),
+        Some(Carrying::Application { owner, carried }) => {
+            let mut out = application_routes::first(application_routes::number(carried), request);
+            for op in &act.ops {
+                if let Op::Application { connector, .. } = op
+                    && core.connectors.contains(connector)
+                {
+                    out.push(connector_ask(
+                        *connector,
+                        contract::Ask::Requests(contract::requests::Ask::Drop { owner }),
+                    ));
+                    break;
+                }
+            }
+            out
+        }
+        Some(Carrying::Settings(_) | Carrying::Proposed(_) | Carrying::Model(_)) | None => request,
+    }
+}
+
+fn answer(to: ReplyTo, reply: people::Reply) -> Queue<Request> {
+    let mut out = Queue::uncapped();
+    out.push(Request::Held(Box::new(Held::PeopleReply { to, reply })));
+    out
+}

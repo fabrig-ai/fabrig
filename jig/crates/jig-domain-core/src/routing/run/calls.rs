@@ -494,9 +494,9 @@ pub(crate) fn act(
             break;
         }
     }
-    let Act { by, scope, mut ops, .. } = act;
+    let Act { by, scope, mut ops, compound } = act;
     let Actor::Run { call: key, reply: to } = by else { unreachable!("run act") };
-    if !offered || ops.len() != 1 {
+    if !offered || compound || ops.len() != 1 {
         return unavailable(to, key);
     }
     let op = ops.swap_remove(0).expect("one run operation");

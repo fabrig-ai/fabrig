@@ -154,9 +154,11 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
                         }
                     }
                     Request::Write(Write::Save(Record::People(people::Stored::Answer {
-                        ask: kept, outcome, ..
+                        intent: kept,
+                        outcome,
+                        ..
                     }))) => {
-                        assert_eq!(*kept, ask);
+                        assert_eq!(*kept, ask.clone().into_intent());
                         assert_eq!(outcome, expected);
                         saved += 1;
                     }

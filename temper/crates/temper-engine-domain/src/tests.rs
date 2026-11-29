@@ -232,10 +232,13 @@ fn deep_child_rows_and_arbitrary_internal_payloads_are_refused_before_retention(
     let roster_answer = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
         models: Box::new([]),
         key: people::RequestKey { person: 1, key: [1; 16] },
-        ask: Box::new(people::Ask::SetRoles {
-            project: 1,
-            holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
-        }),
+        intent: Box::new(
+            people::Ask::SetRoles {
+                project: 1,
+                holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+            }
+            .into_intent(),
+        ),
         outcome: people::Outcome::RolesSet { project: 1 },
         at: Wall::EPOCH,
     }));
@@ -324,7 +327,7 @@ fn a_retained_model_context_counts_its_owned_names() {
     use jig_domain_people as people;
     let row = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
         key: people::RequestKey { person: 1, key: [1; 16] },
-        ask: Box::new(people::Ask::SetRoles { project: 1, holdings: Box::new([]) }),
+        intent: Box::new(people::Ask::SetRoles { project: 1, holdings: Box::new([]) }.into_intent()),
         models: Box::new([Box::from(b"small".as_slice())]),
         outcome: people::Outcome::RolesSet { project: 1 },
         at: Wall::EPOCH,
@@ -339,10 +342,13 @@ fn a_program_declaration_counts_both_retained_names_and_models() {
     let name = b"work-login";
     let row = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
         key: people::RequestKey { person: 1, key: [1; 16] },
-        ask: Box::new(people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::DeclareProgram { provider: 1, join: None, name: name.as_slice().into() },
-        }),
+        intent: Box::new(
+            people::Ask::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::DeclareProgram { provider: 1, join: None, name: name.as_slice().into() },
+            }
+            .into_intent(),
+        ),
         models: Box::new([Box::from(b"small".as_slice())]),
         outcome: people::Outcome::AccountProgramDeclared { source: 1, name: name.as_slice().into() },
         at: Wall::EPOCH,
@@ -368,7 +374,7 @@ fn a_program_sign_out_counts_its_retained_worker_failures() {
     let name = b"worker-a";
     let row = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
         key: people::RequestKey { person: 1, key: [1; 16] },
-        ask: Box::new(people::Ask::AccountSignOut { holder: people::AccountHolder::Own, source: 1 }),
+        intent: Box::new(people::Ask::AccountSignOut { holder: people::AccountHolder::Own, source: 1 }.into_intent()),
         models: Box::new([]),
         outcome: people::Outcome::AccountSignedOut {
             confirmed: false,

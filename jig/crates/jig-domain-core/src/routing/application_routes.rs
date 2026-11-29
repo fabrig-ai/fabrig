@@ -7,10 +7,11 @@ use crate::{
     Core, Event, Family, Held, Limits, Request, fresh,
     routing::{
         Work,
-        party::dispatch::{Party, Routed, Signed},
+        party::dispatch::{Party, Routed},
     },
 };
 use alloc::boxed::Box;
+use contract::ops::{Act, Actor};
 use jig_domain_contract as contract;
 use jig_domain_people as people;
 use skein_lib::{Env, Queue, Token};
@@ -38,17 +39,17 @@ pub(crate) fn start(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    signed: Signed,
-    scope: people::ApplicationScope,
-    digest: [u8; 32],
+    act: Box<Act>,
+    models: Box<[Box<[u8]>]>,
     input: Input,
 ) -> Queue<Request> {
-    let Signed { reply_to, sign_in, key } = signed;
-    let closed = match scope {
+    let Actor::Party { sign_in, .. } = act.by else { unreachable!("party application input") };
+    let closed = match act.scope {
         people::ApplicationScope::Project(project) => !core.open_project(project),
         people::ApplicationScope::Own | people::ApplicationScope::Deployment => false,
     };
     if closed && core.people.person(sign_in, env.now, env.wall).is_some() {
+        let Actor::Party { reply: reply_to, .. } = act.by else { unreachable!("party application input") };
         let mut out = Queue::uncapped();
         out.push(Request::Held(Box::new(Held::PeopleReply {
             to: reply_to,
@@ -65,18 +66,7 @@ pub(crate) fn start(
     assert!(core.application_input.is_none(), "one admission at a time");
     core.application_input = Some(input);
     let connector = input.connector;
-    let routed = super::party::people::route_people(
-        core,
-        env,
-        work,
-        people::Event::Ask {
-            models: Box::new([]),
-            reply_to,
-            sign_in,
-            key,
-            ask: people::Ask::Application { scope, connector, digest },
-        },
-    );
+    let routed = super::party::people::route_people(core, env, work, people::Event::Act { act, models });
     // Still here only when people did not admit it: refused, answered
     // from a retained answer, or joined to the flight of its key.
     let unused = match core.application_input.take() {
@@ -180,13 +170,13 @@ pub(crate) fn part(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     request: Token,
-    ask: people::Ask,
+    intent: people::PartyIntent,
 ) -> Queue<Request> {
     let Some((original, flight)) = core.application_mut(request) else { return empty() };
     assert!(!flight.part, "one synchronous core part at a time");
     let connector = flight.connector;
     let original = core.people_request(original).expect("application party route");
-    let admitted = people::application_part(&mut core.people, &env.with(env.limits.people), original, ask);
+    let admitted = people::application_part(&mut core.people, &env.with(env.limits.people), original, intent);
     match admitted {
         Ok(route) => {
             core.application_mut(request).expect("application part owner").1.part = true;

@@ -1,6 +1,7 @@
 //! Ended positions are supplied for one decision, never retained (domain/people/README.md, 5).
 use crate::domain::{Pending, answer_decided};
-use crate::{Ask, Domain, EntryKind, Key, Limits, Outcome, Request, Seen, Stored, Update};
+use crate::{Domain, EntryKind, Key, Limits, Outcome, Request, Seen, Stored, Update};
+use jig_domain_contract::ops::Op;
 use skein_lib::{Env, Id, Queue, Token};
 
 /// The loaded position and owner header for one authenticated ended mark.
@@ -19,8 +20,8 @@ impl Domain {
         for (_, id) in &self.flights {
             let flight = self.party_pending(*id).expect("pending flight");
             if id.token() != except
-                && let Ask::MarkSeen { seen: Seen::Conversation { task: number, .. } } = flight.ask
-                && number == task
+                && let Some(Op::Seen { seen: Seen::Conversation { task: number, .. } }) = flight.intent.single()
+                && *number == task
             {
                 return true;
             }

@@ -320,7 +320,15 @@ fn an_observers_core_role_refusals_match_their_offers() {
     .enumerate()
     {
         assert_eq!(
-            offers::request(&core, &limits, 1, 1, Some(people::Role::Observer), &ask, Wall::EPOCH),
+            offers::request(
+                &core,
+                &limits,
+                1,
+                1,
+                Some(people::Role::Observer),
+                ask.clone().into_intent().single().unwrap(),
+                Wall::EPOCH
+            ),
             Err(expected.clone())
         );
         let key = [u8::try_from(index).unwrap(); 16];
@@ -1194,7 +1202,10 @@ fn a_procedure_repeat_is_refused_before_authority_and_its_uncertain_effect_keeps
         ),
         Err(refusal.clone())
     );
-    assert_eq!(offers::request(&core, &limits, 1, 1, None, &ask, Wall::EPOCH), Err(refusal));
+    assert_eq!(
+        offers::request(&core, &limits, 1, 1, None, ask.into_intent().single().unwrap(), Wall::EPOCH),
+        Err(refusal)
+    );
     assert_eq!(revisions::release_run(&procedure, None), Ok(()));
     let tasks::Phase::Held { why, .. } = &mut procedure.phase else { panic!("held fixture") };
     *why = tasks::Hold::Uncertain { entry: 1 };

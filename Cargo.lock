@@ -1057,6 +1057,7 @@ dependencies = [
  "jig-client-test-domain",
  "jig-client-test-records",
  "jig-client-view",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-notes",
  "jig-domain-people",
@@ -1471,6 +1472,7 @@ name = "jig-domain-authority"
 version = "0.0.0"
 dependencies = [
  "jig-domain-contract",
+ "jig-domain-link",
  "skein-lib",
 ]
 
@@ -1618,6 +1620,7 @@ dependencies = [
  "jig-client-test-records",
  "jig-core-kit",
  "jig-domain-accounts",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-people",
  "jig-domain-tasks",
@@ -2235,6 +2238,7 @@ dependencies = [
  "jig-domain-accounts",
  "jig-domain-authority",
  "jig-domain-brief",
+ "jig-domain-contract",
  "jig-domain-core-vocabulary",
  "jig-domain-fleet",
  "jig-domain-notes",
@@ -6675,6 +6679,7 @@ dependencies = [
  "jig-core-kit",
  "jig-domain-accounts",
  "jig-domain-authority",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-host",
  "jig-domain-link",

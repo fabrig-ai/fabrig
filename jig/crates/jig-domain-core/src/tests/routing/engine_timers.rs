@@ -32,11 +32,10 @@ pub(in crate::tests) fn timer_core(answers: bool) -> (Core, Env<Limits>) {
             rows.push(people::Stored::Answer {
                 models: Box::new([]),
                 key: people::RequestKey { person: 1, key: [id; 16] },
-                ask: Box::new(people::Ask::Stop {
-                    project: 1,
-                    task: 1,
-                    reason: Box::from(b"Parking the task".as_slice()),
-                }),
+                intent: Box::new(
+                    people::Ask::Stop { project: 1, task: 1, reason: Box::from(b"Parking the task".as_slice()) }
+                        .into_intent(),
+                ),
                 outcome: people::Outcome::Stopped { task: 1 },
                 at: Wall::EPOCH,
             });

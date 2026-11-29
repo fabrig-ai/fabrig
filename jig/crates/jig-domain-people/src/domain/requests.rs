@@ -1,15 +1,16 @@
 //! Keyed requests, shared answer reservations and terminal replies (domain/people/acts.md, 1).
-use super::{Domain, acts, admission, deadline, fact, invalid_ask, mark_seen, project, role, valid_ask};
+use super::{Domain, acts, admission, deadline, fact, mark_seen, role};
 use crate::{
-    Again, ApplicationScope, Ask, AskFamily, Fact, Key, Limits, Outcome, OutcomeFamily, Refusal, Reply, Request,
+    Again, ApplicationScope, Fact, Key, Limits, Outcome, OutcomeFamily, PartyIntent, Refusal, Reply, Request,
     RequestKey, Stored,
 };
 use alloc::boxed::Box;
+use jig_domain_contract::ops::Op;
 use skein_lib::{Env, Id, List, Queue, ReplyTo, Time, Wall};
 
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub(crate) struct Answered {
-    pub(super) ask: Ask,
+    pub(super) intent: PartyIntent,
     pub(super) models: Box<[Box<[u8]>]>,
     pub(super) outcome: Outcome,
     pub(super) at: Wall,
@@ -18,15 +19,14 @@ pub(crate) struct Answered {
 
 #[derive(Hash, Debug)]
 pub(crate) struct PartyPending {
-    pub(super) part: Option<Ask>,
+    pub(super) part: Option<PartyIntent>,
     pub(super) key: RequestKey,
-    pub(super) ask: Ask,
+    pub(super) intent: PartyIntent,
     pub(super) models: Box<[Box<[u8]>]>,
     pub(super) replies: List<ReplyTo>,
 }
 
 #[derive(Hash, Debug)]
-#[expect(clippy::large_enum_variant, reason = "one shared slab prices the largest admitted flight inline")]
 pub(crate) enum Pending {
     Party(PartyPending),
     Act(acts::PendingAct),
@@ -113,12 +113,12 @@ pub(super) fn refused(to: ReplyTo, refusal: Refusal, out: &mut Queue<Request>) {
     out.push(Request::Reply { to, reply: Reply::Refused(refusal) });
 }
 
-pub(super) fn admit_ask(
+pub(super) fn admit_party(
     domain: &mut Domain,
     env: &Env<Limits>,
     to: ReplyTo,
     (sign_in, bytes): (u64, [u8; 16]),
-    ask: Ask,
+    intent: PartyIntent,
     models: Box<[Box<[u8]>]>,
     out: &mut Queue<Request>,
 ) {
@@ -132,8 +132,11 @@ pub(super) fn admit_ask(
         return signed_out(to, out);
     }
     let key = RequestKey { person: session.person, key: bytes };
-    if !valid_ask(&env.limits, &ask) || !crate::valid_model_context(&ask, &models) {
-        return refused(to, invalid_ask(&env.limits, &ask), out);
+    if let Some(why) = super::asks::shape(&env.limits, &intent) {
+        return refused(to, why, out);
+    }
+    if !crate::valid_model_context(&intent, &models) {
+        return refused(to, super::asks::invalid_context(&env.limits, &intent), out);
     }
     if let Some(answer) = domain.answers.get(&key)
         && (answer_expiry(answer.at, &env.limits) <= env.wall || answer.due <= env.now)
@@ -144,7 +147,7 @@ pub(super) fn admit_ask(
         out.push(Request::Erase { key: Key::Answer(key) });
     }
     if let Some(answer) = domain.answers.get(&key) {
-        if answer.ask != ask || answer.models != models {
+        if answer.intent != intent || answer.models != models {
             return refused(to, Refusal::KeyConflict, out);
         }
         return out.push(Request::Reply { to, reply: Reply::Outcome(answer.outcome.clone()) });
@@ -152,64 +155,77 @@ pub(super) fn admit_ask(
 
     if let Some(id) = domain.flights.get(&key).copied() {
         if let Pending::MoveOut { holder, account, .. } = domain.pending.get(id).expect("indexed move") {
-            let same = ask
-                == Ask::AccountChange { holder: *holder, change: crate::AccountChange::MoveOut { account: *account } };
+            let same = intent.single()
+                == Some(&Op::AccountChange {
+                    holder: *holder,
+                    change: crate::AccountChange::MoveOut { account: *account },
+                });
             return if same { again(to, Again::Busy, out) } else { refused(to, Refusal::KeyConflict, out) };
         }
         let flight = domain.party_pending_mut(id).expect("key index names live pending request");
-        if flight.ask != ask || flight.models != models {
+        if flight.intent != intent || flight.models != models {
             return refused(to, Refusal::KeyConflict, out);
         }
         if flight.replies.len() >= env.limits.waiters {
-            room_pressure(domain, env, key, &ask, crate::CapacityCause::Waiters { limit: env.limits.waiters });
+            room_pressure(domain, env, key, &intent, crate::CapacityCause::Waiters { limit: env.limits.waiters });
             return again(to, Again::Busy, out);
         }
         flight.replies.push(to).expect("bounded list room checked");
         return;
     }
-    if let Some(project) = super::deletion::ask_project(&ask)
+    admit_new(domain, env, to, key, intent, models, out);
+}
+
+fn admit_new(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    to: ReplyTo,
+    key: RequestKey,
+    intent: PartyIntent,
+    models: Box<[Box<[u8]>]>,
+    out: &mut Queue<Request>,
+) {
+    if let Some(project) = intent.named_project()
         && project != crate::DEPLOYMENT
         && !domain.has_project(project)
     {
         return refused(to, Refusal::Unknown, out);
     }
-    let written = written_place(domain, key.person, &ask);
+    let written = written_place(domain, key.person, &intent);
     // A move is admitted whole; Written transfers its already reserved place.
     // Seen and service reissue use only pending room (domain/people/acts.md, 1).
     let occupied = domain.answers.len().saturating_add(domain.acted.len()).saturating_add(answer_reservations(domain));
     let credit = u32::from(written.is_some());
-    if occupied.saturating_sub(credit).saturating_add(answer_places(&ask)) > env.limits.requests {
-        room_pressure(domain, env, key, &ask, crate::CapacityCause::Requests { limit: env.limits.requests });
+    if occupied.saturating_sub(credit).saturating_add(answer_places(&intent)) > env.limits.requests {
+        room_pressure(domain, env, key, &intent, crate::CapacityCause::Requests { limit: env.limits.requests });
         return again(to, full_answers(domain, env, occupied), out);
     }
-    let project = project(&ask);
-    // An account request's check is its holder, never a role (domain/authority-checks.md, 1.4).
-    let role = match ask.family() {
-        AskFamily::Application(ApplicationScope::Own) | AskFamily::Lift | AskFamily::Account => None,
-        AskFamily::Project(_)
-        | AskFamily::Application(ApplicationScope::Project(_) | ApplicationScope::Deployment)
-        | AskFamily::Restore
-        | AskFamily::Deployment
-        | AskFamily::ReissueService
-        | AskFamily::Seen => role(domain, key.person, project),
+    let project = intent.project();
+    // Account requests check their holder, never a role. Seen retains its distinct admission.
+    let role = match intent.scope {
+        ApplicationScope::Own if !is_seen(&intent) => None,
+        ApplicationScope::Own | ApplicationScope::Project(_) | ApplicationScope::Deployment => {
+            role(domain, key.person, project)
+        }
     };
-    let refusal = admission(domain, key.person, project, role, &ask);
+    let refusal = admission(domain, key.person, role, &intent);
     if let Some(refusal) = refusal {
         if let Some((previous, id)) = written {
             assert!(domain.flights.remove(&previous) == Some(id), "Written consumes its reserved place");
             domain.pending.retire(id);
         }
         let outcome = Outcome::Refused(refusal);
-        save_answer(domain, env, key, ask, models, outcome.clone(), out);
+        save_answer(domain, env, key, intent, models, outcome.clone(), out);
         return out.push(Request::Reply { to, reply: outcome_reply(outcome) });
     }
     if written.is_none() && domain.pending.is_full() {
-        room_pressure(domain, env, key, &ask, crate::CapacityCause::Pending { limit: env.limits.pending });
+        room_pressure(domain, env, key, &intent, crate::CapacityCause::Pending { limit: env.limits.pending });
         return again(to, Again::Busy, out);
     }
     let mut replies = List::with_capacity(env.limits.waiters);
     replies.push(to).expect("bounded list room checked");
-    let flight = Pending::Party(PartyPending { key, ask: ask.clone(), models: models.clone(), replies, part: None });
+    let flight =
+        Pending::Party(PartyPending { key, intent: intent.clone(), models: models.clone(), replies, part: None });
     let id = match written {
         Some((previous, id)) => {
             assert!(domain.flights.remove(&previous) == Some(id), "Written takes its move's index");
@@ -220,7 +236,14 @@ pub(super) fn admit_ask(
     };
     let indexed = domain.flights.insert(key, id);
     assert!(indexed == Ok(None), "one key per flight within pending capacity");
-    out.push(Request::Route { request: id.token(), person: key.person, project, role, ask: Box::new(ask), models });
+    out.push(Request::Route {
+        request: id.token(),
+        person: key.person,
+        project,
+        role,
+        intent: Box::new(intent),
+        models,
+    });
     fact(domain, Fact::Routed { person: key.person });
 }
 
@@ -246,10 +269,10 @@ pub(super) fn room_pressure(
     domain: &mut Domain,
     env: &Env<Limits>,
     key: RequestKey,
-    ask: &Ask,
+    intent: &PartyIntent,
     cause: crate::CapacityCause,
 ) {
-    let action = crate::capacity::action(ask, key.person);
+    let action = crate::capacity::action(intent, key.person);
     if domain.room_refusals.capacity() == 0 {
         domain.room_refusals_lost = domain.room_refusals_lost.saturating_add(1);
         return;
@@ -260,7 +283,7 @@ pub(super) fn room_pressure(
     }
     domain.room_refusals.push(crate::CapacityRefusal {
         key,
-        project: crate::capacity::project(ask),
+        project: crate::capacity::project(intent),
         action,
         at: env.wall,
         cause,
@@ -271,25 +294,25 @@ pub(super) fn save_answer(
     domain: &mut Domain,
     env: &Env<Limits>,
     key: RequestKey,
-    ask: Ask,
+    intent: PartyIntent,
     models: Box<[Box<[u8]>]>,
     outcome: Outcome,
     out: &mut Queue<Request>,
 ) {
-    if !reserves_answer(&ask) {
+    if !reserves_answer(&intent) {
         return;
     }
     out.push(Request::Save {
         record: Stored::Answer {
             key,
-            ask: Box::new(ask.clone()),
+            intent: Box::new(intent.clone()),
             models: models.clone(),
             outcome: outcome.clone(),
             at: env.wall,
         },
     });
     let due = deadline(env, answer_expiry(env.wall, &env.limits));
-    let saved = domain.answers.insert(key, Answered { ask, models, outcome, at: env.wall, due });
+    let saved = domain.answers.insert(key, Answered { intent, models, outcome, at: env.wall, due });
     assert!(saved.is_ok(), "answer room reserved at request entrance");
     let armed = domain.answer_alarms.arm(key, due);
     assert!(armed.is_ok(), "one expiry per retained completed key");
@@ -300,7 +323,7 @@ pub(super) fn answer_reservations(domain: &Domain) -> u32 {
     let mut reserved = domain.act_flights.len();
     for (_, id) in &domain.flights {
         match domain.pending.get(*id).expect("key index names live pending request") {
-            Pending::Party(flight) => reserved = reserved.saturating_add(answer_places(&flight.ask)),
+            Pending::Party(flight) => reserved = reserved.saturating_add(answer_places(&flight.intent)),
             Pending::MoveOut { .. } => reserved = reserved.saturating_add(1),
             Pending::Act(_) => unreachable!("acts have their own index"),
         }
@@ -308,16 +331,18 @@ pub(super) fn answer_reservations(domain: &Domain) -> u32 {
     reserved
 }
 
-pub(super) fn answer_places(ask: &Ask) -> u32 {
-    if let Ask::AccountChange { change: crate::AccountChange::MoveOut { .. }, .. } = ask {
+pub(super) fn answer_places(intent: &PartyIntent) -> u32 {
+    if let Some(Op::AccountChange { change: crate::AccountChange::MoveOut { .. }, .. }) = intent.single() {
         2
     } else {
-        u32::from(reserves_answer(ask))
+        u32::from(reserves_answer(intent))
     }
 }
 
-fn written_place(domain: &Domain, person: u64, ask: &Ask) -> Option<(RequestKey, Id<Pending>)> {
-    let Ask::AccountChange { holder, change: crate::AccountChange::Written { number } } = ask else { return None };
+fn written_place(domain: &Domain, person: u64, intent: &PartyIntent) -> Option<(RequestKey, Id<Pending>)> {
+    let Some(Op::AccountChange { holder, change: crate::AccountChange::Written { number } }) = intent.single() else {
+        return None;
+    };
     for (key, id) in &domain.flights {
         if let Pending::MoveOut { holder: held, number: moving, .. } = domain.pending.get(*id).expect("indexed move")
             && key.person == person
@@ -330,16 +355,18 @@ fn written_place(domain: &Domain, person: u64, ask: &Ask) -> Option<(RequestKey,
     None
 }
 
-pub(super) fn reserves_answer(ask: &Ask) -> bool {
-    match ask.family() {
-        AskFamily::Seen | AskFamily::ReissueService => false,
-        AskFamily::Project(_)
-        | AskFamily::Application(_)
-        | AskFamily::Restore
-        | AskFamily::Deployment
-        | AskFamily::Account
-        | AskFamily::Lift => true,
+fn is_seen(intent: &PartyIntent) -> bool {
+    if let Some(Op::Seen { .. }) = intent.single() {
+        return true;
     }
+    false
+}
+
+pub(super) fn reserves_answer(intent: &PartyIntent) -> bool {
+    if let Some(Op::Seen { .. } | Op::ReissueService { .. }) = intent.single() {
+        return false;
+    }
+    true
 }
 
 pub(super) fn decided(
@@ -368,13 +395,13 @@ pub(super) fn answer_decided(
 ) {
     let flight = domain.party_pending_mut(id).expect("root returns each routed request exactly once");
     let key = flight.key;
-    let ask = flight.ask.clone();
+    let intent = flight.intent.clone();
     let models = flight.models.clone();
     let replies = core::mem::replace(&mut flight.replies, List::with_capacity(0));
     if let (
-        Ask::AccountChange { holder, change: crate::AccountChange::MoveOut { .. } },
+        Some(Op::AccountChange { holder, change: crate::AccountChange::MoveOut { .. } }),
         Outcome::AccountMovingOut { account, number, source },
-    ) = (&ask, &outcome)
+    ) = (intent.single(), &outcome)
     {
         *domain.pending.get_mut(id).expect("admitted move") =
             Pending::MoveOut { holder: *holder, account: *account, number: *number, source: *source };
@@ -393,7 +420,7 @@ pub(super) fn answer_decided(
         | OutcomeFamily::ServiceMade(_)
         | OutcomeFamily::RolesSet(_)
         | OutcomeFamily::ProjectMade(_)
-        | OutcomeFamily::Settled => save_answer(domain, env, key, ask, models, outcome.clone(), out),
+        | OutcomeFamily::Settled => save_answer(domain, env, key, intent, models, outcome.clone(), out),
     }
     for to in replies.into_boxed() {
         out.push(Request::Reply { to, reply: outcome_reply(outcome.clone()) });

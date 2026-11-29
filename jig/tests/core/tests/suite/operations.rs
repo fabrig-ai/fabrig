@@ -388,3 +388,115 @@ fn assert_moved_read(world: &mut jig_core_world::world::World, task: u64, ask: p
         people::Stored::ReadConversation { party: to, task, through: 0 }
     )))));
 }
+
+fn send_party_act(
+    world: &mut jig_core_world::world::World,
+    key: u8,
+    compound: bool,
+    operations: impl IntoIterator<Item = jig_domain_contract::ops::Op>,
+) {
+    use jig_domain_contract::ops::{Act, Actor};
+    use skein_lib::{List, ReplyTo, Token};
+    let mut ops = List::with_capacity(3);
+    for op in operations {
+        ops.push(op).expect("within the test operation count");
+    }
+    let sign_in = world.sign_in.expect("signed in party");
+    let by = Actor::Party { sign_in, key: [key; 16], reply: ReplyTo::new(Token::new(99_001)) };
+    let act = Act { by, scope: people::ApplicationScope::Project(PROJECT), ops, compound };
+    world.send(root::Event::Core(core::Event::Act { act: Box::new(act), carrying: None, models: Box::new([]) }));
+}
+
+fn answer_key(key: u8) -> root::Key {
+    root::Key::Core(core::Key::People(people::Key::Answer(people::RequestKey { person: OWNER, key: [key; 16] })))
+}
+
+#[test]
+fn a_legacy_ask_and_a_party_act_share_one_retained_answer() {
+    use jig_domain_contract::ops::{MessageKind, Op};
+    let mut world = world(1112);
+    let task = world.assigned.as_ref().expect("chat").task;
+    let words: Box<[u8]> = Box::from(b"the same request".as_slice());
+    request(&mut world, 41, people::Ask::Say { project: PROJECT, task, words: words.clone() });
+    let first = world.people_answers.last().expect("legacy answer").clone();
+    assert!(matches!(first, people::Reply::Outcome(people::Outcome::Said { task: named, .. }) if named == task));
+    let before = world.store.rows.clone();
+    assert!(before.contains_key(&answer_key(41)));
+    send_party_act(&mut world, 41, false, [Op::Message { task, kind: MessageKind::Words, words }]);
+    assert_eq!(world.people_answers.last(), Some(&first));
+    assert_eq!(world.store.rows, before, "the two entrances kept a single answer and made the word once");
+}
+
+#[test]
+fn an_operation_not_offered_to_parties_does_not_consume_their_key_or_answer_room() {
+    use jig_domain_contract::ops::Op;
+    let mut world = jig_core_world::stories::offers::world_with(1113, None, |limits| {
+        // One bootstrap chat and one open answer place.
+        limits.core.people.requests = 2;
+    });
+    let task = world.assigned.as_ref().expect("chat").task;
+    let before = world.store.rows.clone();
+    let not_offered = people::Reply::Refused(people::Refusal::NotOffered);
+    let introduce = Op::Introduce { left: task, right: task + 1 };
+    send_party_act(&mut world, 42, false, [introduce.clone()]);
+    assert_eq!(world.people_answers.last(), Some(&not_offered));
+    assert!(!world.store.rows.contains_key(&answer_key(42)));
+    assert_eq!(world.store.rows, before);
+
+    request(&mut world, 42, people::Ask::Say { project: PROJECT, task, words: Box::from(b"new".as_slice()) });
+    assert!(matches!(world.people_answers.last(), Some(people::Reply::Outcome(people::Outcome::Said { .. }))));
+    assert!(world.store.rows.contains_key(&answer_key(42)));
+    let before = world.store.rows.clone();
+    send_party_act(&mut world, 42, false, [introduce]);
+    assert_eq!(world.people_answers.last(), Some(&not_offered), "the table precedes even a retained key conflict");
+    assert_eq!(world.store.rows, before);
+}
+
+#[test]
+fn a_party_acts_second_operation_can_refuse_without_committing_the_first() {
+    use jig_domain_contract::ops::{MessageKind, Op};
+    let mut world = world(1114);
+    let task = world.assigned.as_ref().expect("chat").task;
+    let revision = live_row(&world, task).revision;
+    send_party_act(
+        &mut world,
+        43,
+        true,
+        [
+            Op::Message { task, kind: MessageKind::Words, words: Box::from(b"unmade".as_slice()) },
+            Op::Cancel { task, reason: Box::from(b"end".as_slice()), grace: Some(Duration::from_secs(601)) },
+        ],
+    );
+    assert_eq!(
+        world.people_answers.last(),
+        Some(&people::Reply::Outcome(people::Outcome::CompoundRefused {
+            at: 1,
+            why: people::Refusal::Limit { which: people::LimitKind::Grace },
+        }))
+    );
+    assert_eq!(live_row(&world, task).revision, revision);
+    assert_eq!(world.inbound, []);
+}
+
+#[test]
+fn a_party_compound_cannot_mix_a_task_operation_with_seen() {
+    use jig_domain_contract::ops::Op;
+    let mut world = world(1115);
+    let task = world.assigned.as_ref().expect("chat").task;
+    let before = world.store.rows.clone();
+    send_party_act(
+        &mut world,
+        44,
+        true,
+        [
+            Op::Cancel { task, reason: Box::from(b"end".as_slice()), grace: None },
+            Op::Seen { seen: people::Seen::Results { through: 1 } },
+        ],
+    );
+    assert_eq!(
+        world.people_answers.last(),
+        Some(&people::Reply::Refused(people::Refusal::Limit { which: people::LimitKind::Operations }))
+    );
+    assert_eq!(world.store.rows, before);
+    assert!(!world.store.rows.contains_key(&answer_key(44)));
+}

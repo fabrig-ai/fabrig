@@ -195,14 +195,14 @@ fn a_value_is_in_no_committed_row() {
     while let Some(request) = out.pop() {
         if let Request::Write(Write::Save(record)) = request {
             match record {
-                Record::People(people::Stored::Answer { key, ask: retained, outcome, .. }) => {
+                Record::People(people::Stored::Answer { key, intent: retained, outcome, .. }) => {
                     saved += 1;
-                    assert_eq!(*retained, ask);
+                    assert_eq!(*retained, ask.clone().into_intent());
                     assert_eq!(outcome, people::Outcome::AccountKeyKept { source });
                     // The answer row's byte fields are the request key and the LLM key's
                     // digest. The raw value never crosses the core's input boundary.
-                    let people::Ask::AccountChange { change: people::AccountChange::AddKey { digest, .. }, .. } =
-                        *retained
+                    let Some(ops::Op::AccountChange { change: people::AccountChange::AddKey { digest, .. }, .. }) =
+                        retained.single()
                     else {
                         panic!("the retained LLM key ask")
                     };

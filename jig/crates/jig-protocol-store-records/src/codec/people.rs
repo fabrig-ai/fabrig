@@ -212,9 +212,9 @@ pub fn encode(
             outcome: mapped::outcome_to_record(outcome)?,
             at: at.as_nanos(),
         }),
-        domain::Stored::Answer { key, ask, models, outcome, at } => wire::Value::Answer(wire::StoredAnswer {
+        domain::Stored::Answer { key, intent, models, outcome, at } => wire::Value::Answer(wire::StoredAnswer {
             key: encode_request_key(key),
-            ask: encode_ask(ask, limits)?,
+            ask: encode_ask(intent, limits)?,
             models: encode_model_names(models)?,
             outcome: mapped::outcome_to_record(outcome)?,
             at: at.as_nanos(),
@@ -298,7 +298,7 @@ pub fn decode(
             let wire::StoredAnswer { key, ask, models, outcome, at } = value;
             domain::Stored::Answer {
                 key: decode_request_key(key),
-                ask: Box::new(decode_ask(ask, limits)?),
+                intent: Box::new(decode_ask(ask, limits)?),
                 models: decode_model_names(models)?,
                 outcome: mapped::outcome_to_domain(outcome),
                 at: Wall::from_nanos(at),

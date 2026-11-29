@@ -29,8 +29,8 @@ fn full_people_answers_reach_the_carried_clients_outcome_with_facts() {
         .rows
         .values()
         .find_map(|row| {
-            if let root::Record::Core(core::Record::People(people::Stored::Answer { ask, at, .. })) = row
-                && matches!(ask.as_ref(), people::Ask::Create { .. })
+            if let root::Record::Core(core::Record::People(people::Stored::Answer { intent, at, .. })) = row
+                && matches!(intent.single(), Some(jig_domain_contract::ops::Op::Create { .. }))
             {
                 Some(*at)
             } else {

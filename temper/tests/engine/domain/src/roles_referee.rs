@@ -162,12 +162,12 @@ impl Referee {
             .filter_map(|write| match write {
                 Write::Save(Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
                     key,
-                    ask,
+                    intent,
                     outcome,
                     ..
                 }))) => {
-                    if let people::Ask::SetRoles { .. } = ask.as_ref() {
-                        Some((*key, ask.as_ref(), outcome.clone()))
+                    if let Some(jig_domain_contract::ops::Op::SetRoles { .. }) = intent.single() {
+                        Some((*key, intent.as_ref(), outcome.clone()))
                     } else {
                         None
                     }
@@ -213,11 +213,11 @@ impl Referee {
                 | Write::CopySettingsRevision(_) => None,
             })
             .collect();
-        let expected = answers.iter().find_map(|(key, ask, outcome)| {
+        let expected = answers.iter().find_map(|(key, intent, outcome)| {
             self.asks.values().find(|obligation| {
                 obligation.person == key.person
                     && obligation.key == key.key
-                    && obligation.ask == **ask
+                    && obligation.ask.clone().into_intent() == **intent
                     && obligation.reply == people::Reply::Outcome(outcome.clone())
             })
         });
@@ -445,7 +445,7 @@ impl Referee {
                 }
             }
             people::Reply::Outcome(outcome) => {
-                if !matches!(rows.get(&answer_key), Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { ask, outcome: saved, .. }))) if ask.as_ref() == &obligation.ask && *saved == outcome)
+                if !matches!(rows.get(&answer_key), Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { intent, outcome: saved, .. }))) if intent.as_ref() == &obligation.ask.clone().into_intent() && *saved == outcome)
                 {
                     return Err("role terminal before exact durable keyed answer");
                 }

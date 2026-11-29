@@ -6,6 +6,7 @@ use crate::{
     routing::{Work, party::dispatch::Party},
 };
 use jig_domain_authority as authority;
+use jig_domain_contract::ops::Op;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue};
@@ -127,8 +128,9 @@ pub(crate) fn route_ended_proposal(
                     Some(kind) => core.proposal_policy_standing(person, project, kind),
                     None => core.people.role(person, 0).is_some(),
                 };
-            let running_valid = match core.people.pending_ask(core.people_request(request).expect("party route")) {
-                Some(people::Ask::DecideProposal { decision, running, .. }) => {
+            let running_valid = match core.people.pending_operation(core.people_request(request).expect("party route"))
+            {
+                Some(Op::DecideProposal { decision, running, .. }) => {
                     let accepting = match decision {
                         people::ProposalDecision::Accept => true,
                         people::ProposalDecision::Reject { .. } | people::ProposalDecision::Pass => false,

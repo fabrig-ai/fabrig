@@ -1,4 +1,5 @@
 //! Named people refusal and outcome fixtures (protocol/store/records.md, 1).
+use jig_domain_contract::ops::Op;
 use jig_domain_people as domain;
 use skein_lib::{Token, Wall};
 #[must_use]
@@ -248,13 +249,15 @@ pub fn answered(outcome: domain::Outcome) -> domain::Stored {
     domain::Stored::Answer {
         models: Box::new([]),
         key: domain::RequestKey { person: 2, key: [7; 16] },
-        ask: Box::new(domain::Ask::DecideProposal {
-            project: 1,
-            proposer: domain::Proposer::Party(2),
-            proposal: 3,
-            decision: domain::ProposalDecision::Reject { reason: Box::from(b"reject".as_slice()) },
-            running: None,
-        }),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::DecideProposal {
+                proposer: domain::Proposer::Party(2),
+                proposal: 3,
+                decision: domain::ProposalDecision::Reject { reason: Box::from(b"reject".as_slice()) },
+                running: None,
+            },
+        )),
         outcome,
         at: Wall::from_nanos(19),
     }

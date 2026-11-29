@@ -642,7 +642,7 @@ fn old_stop_compound_and_leave_answers_open_with_the_default_reason() {
         .map(|(index, ask)| {
             Record::People(people::Stored::Answer {
                 key: people::RequestKey { person: ALICE, key: [u8::try_from(index).unwrap(); 16] },
-                ask: Box::new(ask),
+                intent: Box::new(ask.into_intent()),
                 models: Box::new([]),
                 outcome: people::Outcome::Stopped { task: 8 },
                 at: skein_lib::Wall::EPOCH,

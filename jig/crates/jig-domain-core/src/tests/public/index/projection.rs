@@ -83,7 +83,7 @@ fn a_public_rename_preserves_ended_history_and_updates_the_name() {
         person: 1,
         project: 1,
         role: Some(people::Role::Owner),
-        ask: Box::new(people::Ask::Rename { project: 1, name: Box::from("Public project name") }),
+        intent: Box::new(people::Ask::Rename { project: 1, name: Box::from("Public project name") }.into_intent()),
         models: Box::new([]),
     });
     let mut work = Queue::uncapped();

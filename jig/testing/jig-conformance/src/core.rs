@@ -835,8 +835,12 @@ impl Observer {
                         }
                     }
                 }
-                core::Record::People(people::Stored::Answer { ask, outcome, .. }) => {
-                    if let people::Ask::Say { task, .. } = ask.as_ref()
+                core::Record::People(people::Stored::Answer { intent, outcome, .. }) => {
+                    if let Some(jig_domain_contract::ops::Op::Message {
+                        task,
+                        kind: jig_domain_contract::ops::MessageKind::Words,
+                        ..
+                    }) = intent.single()
                         && let people::Outcome::Said { task: answered, message } = outcome
                     {
                         if task != answered {

@@ -25,13 +25,13 @@ fn assert_admitted(test: &mut Test, scope: ApplicationScope, project: u32, role:
     let ask = application(scope);
     let rows = test.request(SIGN_IN, KEY, ask.clone());
     let routed = rows.iter().find_map(|row| {
-        if let Request::Route { person, project, role, ask, .. } = row {
-            Some((*person, *project, *role, ask.as_ref()))
+        if let Request::Route { person, project, role, intent, .. } = row {
+            Some((*person, *project, *role, intent.as_ref()))
         } else {
             None
         }
     });
-    assert_eq!(routed, Some((PARTY, project, role, &ask)));
+    assert_eq!(routed, Some((PARTY, project, role, &ask.into_intent())));
 }
 
 #[test]

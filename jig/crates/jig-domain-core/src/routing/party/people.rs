@@ -22,6 +22,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
+use jig_domain_contract::ops::{Amending, Batch, MessageKind, NotePlace, Op, Proposed};
 use jig_domain_people as people;
 use skein_lib::{Env, Queue, ReplyTo};
 
@@ -147,7 +148,6 @@ pub(crate) fn tag_people(
 }
 
 #[expect(clippy::too_many_lines, reason = "one exhaustive party vocabulary routes its bounded child decision")]
-#[expect(clippy::wildcard_enum_match_arm, reason = "only project removal bypasses the exhaustive act admission")]
 pub(crate) fn tag_people_part(
     core: &mut Core,
     env: &Env<Limits>,
@@ -287,28 +287,30 @@ pub(crate) fn tag_people_part(
                 assert!(core.start_failure().is_some(), "people refusal names its fit");
                 continue;
             }
-            people::Request::Route { request, person, project, role, mut ask, models } => {
+            people::Request::Route { request, person, project, role, mut intent, models } => {
                 let request = match part {
                     Some((application, original, connector)) => {
                         core.fly(crate::routing::flight::Flight::PartyPart { application, original, connector })
                     }
                     None => core.fly(crate::routing::flight::Flight::Party { request }),
                 };
-                if !crate::runs::model_names::resolve(&mut ask, &models, &core.settings.models) {
+                if !crate::runs::model_names::resolve(&mut intent, &models, &core.settings.models) {
                     routed.work.push(Work::Event(Event::People(people::Event::Decided {
                         request,
                         outcome: people::Outcome::Refused(people::Refusal::Unknown),
                     })));
                     continue;
                 }
-                let admission = match &*ask {
-                    people::Ask::RemoveProject { project: named, .. }
-                    | people::Ask::SetVisibility { project: named, .. }
-                        if *named == project =>
-                    {
-                        Ok(())
-                    }
-                    other => crate::acts::request(core, &env.limits, person, project, role, other, env.wall),
+                let party = super::dispatch::Party { request, person, project, role };
+                if intent.compound {
+                    crate::admission::compound::route(core, env, &mut routed.work, party, intent.ops);
+                    continue;
+                }
+                let op = intent.ops.swap_remove(0).expect("single operation admitted");
+                let admission = if let Op::RemoveProject { .. } | Op::SetVisibility { .. } = &op {
+                    Ok(())
+                } else {
+                    crate::acts::request(core, &env.limits, person, project, role, &op, env.wall)
                 };
                 if let Err(why) = admission {
                     routed.work.push(Work::Event(Event::People(people::Event::Decided {
@@ -317,12 +319,11 @@ pub(crate) fn tag_people_part(
                     })));
                     continue;
                 }
-                let party = super::dispatch::Party { request, person, project, role };
-                match *ask {
-                    people::Ask::SetVisibility { public, .. } => {
+                match op {
+                    Op::SetVisibility { public, .. } => {
                         super::projects::visibility_request(core, env, &mut routed, party, public);
                     }
-                    people::Ask::Restore { revision, reason } => {
+                    Op::Restore { revision, reason } => {
                         let mut restoring =
                             crate::routing::settings::restore::start(core, env, party, revision, reason);
                         for _ in 0..restoring.out.len() {
@@ -332,7 +333,7 @@ pub(crate) fn tag_people_part(
                             routed.work.push(restoring.work.pop().expect("restore continuations"));
                         }
                     }
-                    people::Ask::RemoveProject { project, grace } => {
+                    Op::RemoveProject { grace } => {
                         let result = if !core.open_project(project) {
                             Err(people::Refusal::Unknown)
                         } else if role != Some(people::Role::Owner) {
@@ -357,13 +358,17 @@ pub(crate) fn tag_people_part(
                             })));
                         }
                     }
-                    people::Ask::Compound { operations, .. } => {
-                        crate::admission::compound::route(core, env, &mut routed.work, party, operations);
+                    Op::Application { connector, .. } => {
+                        crate::routing::application_routes::admitted(
+                            core,
+                            env,
+                            &mut routed,
+                            party,
+                            connector,
+                            intent.scope,
+                        );
                     }
-                    people::Ask::Application { scope, connector, .. } => {
-                        crate::routing::application_routes::admitted(core, env, &mut routed, party, connector, scope);
-                    }
-                    people::Ask::TakePerson { task, .. } => {
+                    Op::TakePerson { task, .. } => {
                         person_task_request(
                             core,
                             &env.limits,
@@ -372,7 +377,7 @@ pub(crate) fn tag_people_part(
                             crate::admission::person_task::Action::Take { task },
                         );
                     }
-                    people::Ask::HandBackPerson { task, .. } => {
+                    Op::HandBackPerson { task, .. } => {
                         person_task_request(
                             core,
                             &env.limits,
@@ -381,7 +386,7 @@ pub(crate) fn tag_people_part(
                             crate::admission::person_task::Action::HandBack { task },
                         );
                     }
-                    people::Ask::AnswerPerson { task, revision, result, .. } => {
+                    Op::AnswerPerson { task, revision, result, .. } => {
                         person_task_request(
                             core,
                             &env.limits,
@@ -390,61 +395,63 @@ pub(crate) fn tag_people_part(
                             crate::admission::person_task::Action::Answer { task, revision, result },
                         );
                     }
-                    people::Ask::Stop { task, reason, .. } => stop_request(core, env, &mut routed, party, task, reason),
-                    people::Ask::Conclude { task, .. } => {
+                    Op::Stop { task, reason, .. } => stop_request(core, env, &mut routed, party, task, reason),
+                    Op::Conclude { task, .. } => {
                         super::controls::conclude_request(core, env, &mut routed, party, task);
                     }
-                    people::Ask::Cancel { task, reason, grace, .. } => {
+                    Op::Cancel { task, reason, grace, .. } => {
                         cancel_request(core, env, &mut routed, party, task, reason, grace);
                     }
-                    people::Ask::Lift { hold, revision, with_tasks } => {
+                    Op::Lift { hold, revision, with_tasks } => {
                         super::controls::lift_request(core, &mut routed, party, hold, revision, with_tasks);
                     }
-                    people::Ask::Release { task, revision, again, .. } => {
+                    Op::Release { task, revision, again, .. } => {
                         release_request(core, env, &mut routed, party, task, revision, again);
                     }
-                    people::Ask::Measure { task, revision, .. } => {
+                    Op::Measure { task, revision, .. } => {
                         measure_request(core, env, &mut routed, party, task, revision);
                     }
-                    people::Ask::MakeService { role: service_role, .. } => {
+                    Op::MakeService { role: service_role, .. } => {
                         make_service_request(core, env, party, &mut pending, service_role);
                     }
-                    people::Ask::ReissueService { .. } => {
+                    Op::ReissueService { .. } => {
                         routed.work.push(Work::Event(Event::People(people::Event::ReissueService { request })));
                     }
-                    people::Ask::EditNote { name, scope, change, .. } => {
+                    Op::EditNote { name, place, change } => {
+                        let NotePlace::People(scope) = *place else { unreachable!("party note place") };
+                        let scope = Box::new(scope);
                         edit_note_request(core, &mut routed, party, name, scope, *change);
                     }
-                    people::Ask::Adopt { adoption, .. } => {
+                    Op::Adopt { adoption, .. } => {
                         adopt_request(core, env, &mut routed, party, adoption);
                     }
-                    people::Ask::SetPool { person: beneficiary, budget, .. } => {
+                    Op::SetPool { person: beneficiary, budget, .. } => {
                         pool_route(core, env, &mut routed, party, beneficiary, budget);
                     }
-                    people::Ask::DecideProposal { proposer, proposal, decision, running, .. } => proposal_request(
+                    Op::DecideProposal { proposer, proposal, decision, running, .. } => proposal_request(
                         core,
                         env,
                         &mut routed,
                         party,
                         super::dispatch::Proposal { proposer, number: proposal, decision, running },
                     ),
-                    people::Ask::SetRoles { holdings, .. } => {
+                    Op::SetRoles { holdings, .. } => {
                         roles_route(core, env, &mut routed, party, holdings);
                     }
-                    people::Ask::Amend { task, revision, amendment, release, .. } => {
+                    Op::Amend { task, revision, change: Amending::People { amendment, release } } => {
                         amend_route(
                             core,
                             env,
                             &mut routed,
                             party,
-                            super::dispatch::Amendment { task, revision, change: amendment, release },
+                            super::dispatch::Amendment { task, revision, change: *amendment, release },
                             super::amendment_reads::Evidence::new(&env.limits.tasks),
                         );
                     }
-                    people::Ask::Rename { name, .. } => {
+                    Op::Rename { name, .. } => {
                         super::projects::rename_request(core, env, &mut routed, party, name);
                     }
-                    people::Ask::PauseWorker { worker, mode } => {
+                    Op::PauseWorker { worker, mode } => {
                         let outcome = match worker.checked_sub(1) {
                             Some(position) if core.fleet.worker_channel(position).is_some() => {
                                 crate::routing::children::append_fleet(
@@ -460,7 +467,7 @@ pub(crate) fn tag_people_part(
                         };
                         routed.work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
                     }
-                    people::Ask::MoveToNewest { revision } => {
+                    Op::MoveToNewest { revision } => {
                         let outcome = match crate::routing::settings::dispatch::move_to_newest(
                             core,
                             env,
@@ -476,19 +483,19 @@ pub(crate) fn tag_people_part(
                         };
                         routed.work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
                     }
-                    people::Ask::ChangeSettings { against, .. } => {
+                    Op::ChangeSettings { against, .. } => {
                         crate::routing::settings::dispatch::admitted(core, env, &mut routed, party, against);
                     }
-                    people::Ask::MakeProject { name, policy } => {
+                    Op::MakeProject { name, policy, .. } => {
                         super::projects::make_project_request(core, env, &mut routed, party, name, policy);
                     }
-                    people::Ask::ChangePolicy { change, .. } => {
+                    Op::ChangePolicy { change, .. } => {
                         change_policy_request(core, env, &mut routed, party, change);
                     }
-                    people::Ask::DecideEscalation { task, revision, decision, .. } => {
+                    Op::DecideEscalation { task, revision, decision, .. } => {
                         escalation_request(core, env, &mut routed, party, task, revision, decision);
                     }
-                    people::Ask::Delegate { task, batch, .. } => super::create::create_request(
+                    Op::Delegate { task, batch, .. } => super::create::create_request(
                         core,
                         env,
                         &mut routed,
@@ -501,7 +508,7 @@ pub(crate) fn tag_people_part(
                             batch,
                         },
                     ),
-                    people::Ask::Create { batch, .. } => super::create::create_request(
+                    Op::Create { batch: Batch::People(batch) } => super::create::create_request(
                         core,
                         env,
                         &mut routed,
@@ -514,8 +521,8 @@ pub(crate) fn tag_people_part(
                             batch,
                         },
                     ),
-                    people::Ask::Propose { action, reason, .. } => match action {
-                        people::Action::Settings { against, .. } => {
+                    Op::Propose { proposed, reason, .. } => match proposed {
+                        Proposed::Settings { against, .. } => {
                             crate::routing::settings::dispatch::propose_admitted(
                                 core,
                                 env,
@@ -525,7 +532,7 @@ pub(crate) fn tag_people_part(
                                 reason,
                             );
                         }
-                        people::Action::Batch(batch) => super::propose::propose_request(
+                        Proposed::Batch(Batch::People(batch)) => super::propose::propose_request(
                             core,
                             env,
                             &mut routed,
@@ -539,7 +546,7 @@ pub(crate) fn tag_people_part(
                             },
                             reason,
                         ),
-                        people::Action::Amend { task, revision, amendment } => super::propose::amend_request(
+                        Proposed::Amend { task, revision, amendment } => super::propose::amend_request(
                             core,
                             env,
                             &mut routed.work,
@@ -554,8 +561,11 @@ pub(crate) fn tag_people_part(
                                 reason,
                             },
                         ),
+                        Proposed::Batch(Batch::Tasks(_)) | Proposed::Goal { .. } | Proposed::Task(_) => {
+                            unreachable!("only party proposals are admitted")
+                        }
                     },
-                    people::Ask::AccountChange { holder, change } => {
+                    Op::AccountChange { holder, change } => {
                         let holder = super::account_requests::holder(holder, person);
                         let request = core.fly(crate::routing::flight::Flight::Key { request, route: None });
                         match super::key_routes::admitted(core, request, holder, Some(person), change) {
@@ -579,7 +589,7 @@ pub(crate) fn tag_people_part(
                             }
                         }
                     }
-                    people::Ask::AccountSignIn { holder, provider } => {
+                    Op::AccountSignIn { holder, provider } => {
                         let holder = super::account_requests::holder(holder, person);
                         let request = core.fly(crate::routing::flight::Flight::Key { request, route: None });
                         routed.work.push(Work::Event(Event::Account(accounts::Event::SignIn {
@@ -589,7 +599,7 @@ pub(crate) fn tag_people_part(
                             provider,
                         })));
                     }
-                    people::Ask::AccountSignOut { holder, source } => {
+                    Op::AccountSignOut { holder, source } => {
                         let holder = super::account_requests::holder(holder, person);
                         let request = core.fly(crate::routing::flight::Flight::Key { request, route: None });
                         routed.work.push(Work::Event(Event::Account(accounts::Event::SignOut {
@@ -598,13 +608,13 @@ pub(crate) fn tag_people_part(
                             source,
                         })));
                     }
-                    people::Ask::Withdraw { proposal, .. } => super::propose::withdraw_request(
+                    Op::Withdraw { proposal, .. } => super::propose::withdraw_request(
                         core,
                         &env.limits,
                         &mut routed,
                         super::propose::Withdrawal { request, person, project, proposal },
                     ),
-                    people::Ask::MarkSeen { seen } => match seen {
+                    Op::Seen { seen } => match seen {
                         people::Seen::Results { through } => {
                             let mut loading = false;
                             for result in core.people.cached_results(person).unwrap_or(&[]) {
@@ -692,19 +702,31 @@ pub(crate) fn tag_people_part(
                             }
                         },
                     },
-                    people::Ask::Talk { task, words, .. } => {
+                    Op::Talk { task, words, .. } => {
                         super::controls::talk_request(core, env, &mut routed, party, task, words);
                     }
-                    people::Ask::Leave { task, .. } => super::controls::leave_request(core, &mut routed, party, task),
-                    people::Ask::Say { task, words, .. } => {
+                    Op::Leave { task, .. } => super::controls::leave_request(core, &mut routed, party, task),
+                    Op::Message { task, kind: MessageKind::Words, words } => {
                         say_request(core, env, &mut routed, party, task, words);
                     }
-                    people::Ask::AnswerQuestion { task, question, words, .. } => {
+                    Op::Message { task, kind: MessageKind::Answer { question }, words } => {
                         answer_question_request(core, env, &mut routed, party, task, question, words);
                     }
-                    people::Ask::Move { task, reason, .. } => {
+                    Op::Move { task, reason, .. } => {
                         move_request(core, env, &mut routed, party, task, reason);
                     }
+                    Op::Amend { change: Amending::Tasks { .. }, .. }
+                    | Op::Create { batch: Batch::Tasks(_) }
+                    | Op::Message { .. }
+                    | Op::Introduce { .. }
+                    | Op::MarkRead { .. }
+                    | Op::Subscribe { .. }
+                    | Op::Unsubscribe { .. }
+                    | Op::Note { .. }
+                    | Op::NoteLines { .. }
+                    | Op::AddKey { .. }
+                    | Op::RemoveAccount { .. }
+                    | Op::Close { .. } => unreachable!("only party operation forms are admitted"),
                 }
                 continue;
             }

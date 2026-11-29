@@ -49,36 +49,41 @@ fn application_parts_use_party_admission_and_preserve_the_original_key() {
     let request = route(&test.request(10, 1, ask.clone()));
     let observer_part = Ask::SetPool { project: 1, person: 1, budget: 20 };
     assert_eq!(
-        application_part(&mut test.d, &test.env, request, observer_part.clone()),
+        application_part(&mut test.d, &test.env, request, observer_part.clone().into_intent()),
         Ok(Request::Route {
             models: Box::new([]),
             request,
             person: 1,
             project: 1,
             role: Some(Role::Observer),
-            ask: Box::new(observer_part)
+            intent: Box::new(observer_part.into_intent())
         })
     );
     application_part_done(&mut test.d, request);
     assert_eq!(
-        application_part(&mut test.d, &test.env, request, Ask::SetPool { project: 2, person: 1, budget: 20 }),
+        application_part(
+            &mut test.d,
+            &test.env,
+            request,
+            Ask::SetPool { project: 2, person: 1, budget: 20 }.into_intent()
+        ),
         Err(Outcome::Refused(Refusal::Unknown))
     );
     assert_eq!(
-        application_part(&mut test.d, &test.env, request, ask.clone()),
+        application_part(&mut test.d, &test.env, request, ask.clone().into_intent()),
         Err(Outcome::Refused(Refusal::NotOffered))
     );
     test.send(Event::Roles { project: 1, holdings: Box::new([Holding { person: 1, role: Role::Owner }]) });
     let part = Ask::SetRoles { project: 1, holdings: Box::new([Holding { person: 1, role: Role::Owner }]) };
     assert_eq!(
-        application_part(&mut test.d, &test.env, request, part.clone()),
+        application_part(&mut test.d, &test.env, request, part.clone().into_intent()),
         Ok(Request::Route {
             models: Box::new([]),
             request,
             person: 1,
             project: 1,
             role: Some(Role::Owner),
-            ask: Box::new(part)
+            intent: Box::new(part.into_intent())
         })
     );
     let to = test.to();
@@ -98,7 +103,7 @@ fn application_parts_use_party_admission_and_preserve_the_original_key() {
         Stored::Answer {
             models: Box::new([]),
             key: RequestKey { person: 1, key: [1; 16] },
-            ask: Box::new(ask.clone()),
+            intent: Box::new(ask.clone().into_intent()),
             outcome: outcome.clone(),
             at: Wall::EPOCH
         }
@@ -143,13 +148,14 @@ fn application_parts_refuse_explicit_model_selectors_before_routing() {
             },
         ] {
             assert_eq!(
-                application_part(&mut test.d, &test.env, request, ask),
+                application_part(&mut test.d, &test.env, request, ask.into_intent()),
                 Err(Outcome::Refused(Refusal::Authority { lacking: Lack::Models, proposable: None }))
             );
         }
     }
     // Refusing a part leaves the application flight available for an omitted selector.
-    application_part(&mut test.d, &test.env, request, create_request(1, b"part".as_slice().into())).unwrap();
+    application_part(&mut test.d, &test.env, request, create_request(1, b"part".as_slice().into()).into_intent())
+        .unwrap();
 }
 
 #[test]
@@ -284,7 +290,7 @@ fn kept_seen_answers_are_skipped_and_erased_at_start() {
         let key = RequestKey { person: 1, key: [1; 16] };
         let record = Stored::Answer {
             key,
-            ask: Box::new(Ask::MarkSeen { seen }),
+            intent: Box::new(Ask::MarkSeen { seen }.into_intent()),
             models: Box::new([]),
             outcome: outcome.clone(),
             at: Wall::EPOCH,
@@ -916,7 +922,7 @@ fn expired_completed_key_is_erased_in_sweep_and_frees_its_slot() {
     let record = Stored::Answer {
         models: Box::new([]),
         key,
-        ask: Box::new(ask(1)),
+        intent: Box::new(ask(1).into_intent()),
         outcome: Outcome::Created { first: 90, last: 90, given: None },
         at: Wall::EPOCH,
     };
@@ -1110,10 +1116,10 @@ fn restored_role_success_checks_earlier_people_and_project_after_all_rows_arrive
                 record: Stored::Answer {
                     models: Box::new([]),
                     key,
-                    ask: Box::new(Ask::SetRoles {
-                        project,
-                        holdings: Box::new([Holding { person, role: Role::Member }])
-                    }),
+                    intent: Box::new(
+                        Ask::SetRoles { project, holdings: Box::new([Holding { person, role: Role::Member }]) }
+                            .into_intent()
+                    ),
                     outcome: Outcome::RolesSet { project },
                     at: Wall::EPOCH,
                 }
@@ -1170,7 +1176,7 @@ fn refused_role_requests_restore_invalid_rosters_and_unknown_targets_for_replay(
             rows.push(Request::Save {
                 record: Stored::Answer {
                     key: RequestKey { person: 1, key: [7; 16] },
-                    ask: Box::new(ask.clone()),
+                    intent: Box::new(ask.clone().into_intent()),
                     models: Box::new([]),
                     outcome: Outcome::Refused(refusal.clone()),
                     at: Wall::EPOCH,
@@ -1449,7 +1455,7 @@ fn calls_before_restore_and_after_failed_restore_are_answered_not_ready() {
         record: Stored::Answer {
             models: Box::new([]),
             key: RequestKey { person: 99, key: [1; 16] },
-            ask: Box::new(create_request(1, Box::new([0; 9]))),
+            intent: Box::new(create_request(1, Box::new([0; 9])).into_intent()),
             outcome: Outcome::Created { first: 90, last: 90, given: None },
             at: Wall::EPOCH,
         },
@@ -1484,7 +1490,8 @@ fn authenticated_escalation_decisions_route_without_membership_and_io_pressure_i
     let ask = Ask::DecideEscalation { project: 1, task: 9, revision: 2, decision: EscalationDecision::Pass };
     let routed = test.request(10, 2, ask.clone());
     assert!(routed.iter().any(|row| match row {
-        Request::Route { person, role, ask: routed, .. } => *person == 1 && role.is_none() && **routed == ask,
+        Request::Route { person, role, intent: routed, .. } =>
+            *person == 1 && role.is_none() && **routed == ask.clone().into_intent(),
         Request::Reply { .. }
         | Request::Save { .. }
         | Request::Erase { .. }
@@ -2046,14 +2053,14 @@ fn original_name_context_checks_count_bytes_order_and_references() {
     let mut member = fixtures::member(b"work");
     member.authority.models = Some(Models::Named(1));
     let ask = Ask::Create { project: 1, batch: Box::new([member]) };
-    assert!(valid_model_context(&ask, &[Box::from([b'x'; 4096].as_slice())]));
+    assert!(valid_model_context(&ask.clone().into_intent(), &[Box::from([b'x'; 4096].as_slice())]));
     for names in [
         Box::<[Box<[u8]>]>::from([]),
         Box::from([Box::from(b"".as_slice())]),
         Box::from([Box::from([b'x'; 4097].as_slice())]),
         Box::from([Box::from(b"same".as_slice()), Box::from(b"same".as_slice())]),
     ] {
-        assert!(!valid_model_context(&ask, &names));
+        assert!(!valid_model_context(&ask.clone().into_intent(), &names));
     }
     let sixty_four: Vec<Box<[u8]>> = (0_u8..64).map(|at| Box::<[u8]>::from([at])).collect();
     assert!(valid_model_names(&sixty_four));
@@ -2729,10 +2736,11 @@ fn an_owners_remove_project_ask_routes_before_the_deletion_is_kept() {
     test.signin(1, 10, identity(0, 1));
     test.send(Event::Roles { project: 1, holdings: Box::new([Holding { person: 1, role: Role::Owner }]) });
     let outputs = test.request(10, 1, Ask::RemoveProject { project: 1, grace: None });
-    let [Request::Route { person: 1, project: 1, role: Some(Role::Owner), ask, .. }] = outputs.as_slice() else {
+    let [Request::Route { person: 1, project: 1, role: Some(Role::Owner), intent, .. }] = outputs.as_slice() else {
         unreachable!("the owner routes one project deletion to its parent");
     };
-    assert_eq!(**ask, Ask::RemoveProject { project: 1, grace: None });
+    assert_eq!(intent.scope, ApplicationScope::Project(1));
+    assert_eq!(intent.single(), Some(&jig_domain_contract::ops::Op::RemoveProject { grace: None }));
     assert!(test.d.deletions().is_empty());
 }
 
@@ -2797,28 +2805,19 @@ pub(crate) fn outcome_classes() -> Vec<(Outcome, OutcomeFamily, ActStatus, Optio
     ])
 }
 
-pub(crate) fn ask_classes() -> Vec<(Ask, AskFamily)> {
-    use AskFamily as F;
+pub(crate) fn ask_classes() -> Vec<(Ask, ApplicationScope, bool)> {
+    use ApplicationScope::{Deployment, Own, Project};
     Vec::from([
-        (Ask::Restore { revision: 9, reason: Box::new([]) }, F::Restore),
-        (Ask::RemoveProject { project: 7, grace: None }, F::Project(7)),
-        (Ask::ChangeSettings { against: 9, digest: [8; 32], projects: Box::new([]) }, F::Deployment),
-        (Ask::MoveToNewest { revision: 9 }, F::Deployment),
-        (Ask::MarkSeen { seen: Seen::Results { through: 9 } }, F::Seen),
-        (Ask::MarkSeen { seen: Seen::Conversation { task: 8, through: 9 } }, F::Seen),
-        (
-            Ask::Application { scope: ApplicationScope::Own, connector: 2, digest: [8; 32] },
-            F::Application(ApplicationScope::Own),
-        ),
-        (
-            Ask::Application { scope: ApplicationScope::Project(7), connector: 2, digest: [8; 32] },
-            F::Application(ApplicationScope::Project(7)),
-        ),
-        (
-            Ask::Application { scope: ApplicationScope::Deployment, connector: 2, digest: [8; 32] },
-            F::Application(ApplicationScope::Deployment),
-        ),
-        (Ask::Lift { hold: 9, revision: 8, with_tasks: true }, F::Lift),
+        (Ask::Restore { revision: 9, reason: Box::new([]) }, Deployment, true),
+        (Ask::RemoveProject { project: 7, grace: None }, Project(7), true),
+        (Ask::ChangeSettings { against: 9, digest: [8; 32], projects: Box::new([]) }, Deployment, true),
+        (Ask::MoveToNewest { revision: 9 }, Deployment, true),
+        (Ask::MarkSeen { seen: Seen::Results { through: 9 } }, Own, false),
+        (Ask::MarkSeen { seen: Seen::Conversation { task: 8, through: 9 } }, Own, false),
+        (Ask::Application { scope: Own, connector: 2, digest: [8; 32] }, Own, true),
+        (Ask::Application { scope: Project(7), connector: 2, digest: [8; 32] }, Project(7), true),
+        (Ask::Application { scope: Deployment, connector: 2, digest: [8; 32] }, Deployment, true),
+        (Ask::Lift { hold: 9, revision: 8, with_tasks: true }, Own, true),
         (
             Ask::SetRoles {
                 project: 7,
@@ -2827,13 +2826,14 @@ pub(crate) fn ask_classes() -> Vec<(Ask, AskFamily)> {
                     Holding { person: 8, role: Role::Member },
                 ]),
             },
-            F::Project(7),
+            Project(7),
+            true,
         ),
-        (Ask::MakeProject { name: "project".into(), policy: 9 }, F::Deployment),
-        (Ask::ReissueService { party: 9 }, F::ReissueService),
-        (Ask::AccountSignIn { holder: AccountHolder::Own, provider: 9 }, F::Account),
-        (Ask::AccountSignOut { holder: AccountHolder::Deployment, source: 9 }, F::Account),
-        (Ask::AccountChange { holder: AccountHolder::Own, change: AccountChange::MoveOut { account: 9 } }, F::Account),
+        (Ask::MakeProject { name: "project".into(), policy: 9 }, Deployment, true),
+        (Ask::ReissueService { party: 9 }, Deployment, false),
+        (Ask::AccountSignIn { holder: AccountHolder::Own, provider: 9 }, Own, true),
+        (Ask::AccountSignOut { holder: AccountHolder::Deployment, source: 9 }, Own, true),
+        (Ask::AccountChange { holder: AccountHolder::Own, change: AccountChange::MoveOut { account: 9 } }, Own, true),
     ])
 }
 
@@ -2884,7 +2884,7 @@ fn model_selectors_fold_all_carriers_and_distinguish_omitted_all_and_empty() {
                 }),
             },
         ] {
-            assert_eq!(models::has_model_selector(&ask), selector.is_some(), "{ask:?}");
+            assert_eq!(models::has_model_selector(&ask.clone().into_intent()), selector.is_some(), "{ask:?}");
             for count in [0, 1, 2, 64] {
                 let names: Vec<Box<[u8]>> = (0..count).map(|at| Box::from([at])).collect();
                 let expected = match selector {
@@ -2893,7 +2893,7 @@ fn model_selectors_fold_all_carriers_and_distinguish_omitted_all_and_empty() {
                     Some(Models::Named(u64::MAX)) => count == 64,
                     None | Some(Models::All | Models::Named(_)) => count == 0,
                 };
-                assert_eq!(valid_model_context(&ask, &names), expected, "{ask:?} {count}");
+                assert_eq!(valid_model_context(&ask.clone().into_intent(), &names), expected, "{ask:?} {count}");
             }
         }
     }
@@ -2907,10 +2907,13 @@ fn model_selectors_fold_all_carriers_and_distinguish_omitted_all_and_empty() {
             .push(Operation::Amend { task: 9, revision: 8, amendment: Box::new(amendment), release: None })
             .unwrap();
     }
-    assert!(valid_model_context(&Ask::Compound { project: 7, operations }, &[Box::from(*b"a"), Box::from(*b"b")]));
-    for (ask, _) in ask_classes() {
-        assert!(!models::has_model_selector(&ask), "{ask:?}");
-        assert!(valid_model_context(&ask, &[]), "{ask:?}");
+    assert!(valid_model_context(
+        &Ask::Compound { project: 7, operations }.into_intent(),
+        &[Box::from(*b"a"), Box::from(*b"b")]
+    ));
+    for (ask, _, _) in ask_classes() {
+        assert!(!models::has_model_selector(&ask.clone().into_intent()), "{ask:?}");
+        assert!(valid_model_context(&ask.clone().into_intent(), &[]), "{ask:?}");
     }
     for change in [
         PolicyChange::RoleSpend { role: 4, period_spend: 9 },
@@ -2921,11 +2924,11 @@ fn model_selectors_fold_all_carriers_and_distinguish_omitted_all_and_empty() {
         PolicyChange::Templates { overrides: Box::new([]) },
     ] {
         let ask = Ask::ChangePolicy { project: 7, change };
-        assert!(!models::has_model_selector(&ask));
-        assert!(valid_model_context(&ask, &[]));
+        assert!(!models::has_model_selector(&ask.clone().into_intent()));
+        assert!(valid_model_context(&ask.clone().into_intent(), &[]));
     }
     let ask =
         Ask::Propose { project: 0, action: Action::Settings { against: 9, digest: [8; 32] }, reason: Box::new([]) };
-    assert!(!models::has_model_selector(&ask));
-    assert!(valid_model_context(&ask, &[]));
+    assert!(!models::has_model_selector(&ask.clone().into_intent()));
+    assert!(valid_model_context(&ask.clone().into_intent(), &[]));
 }

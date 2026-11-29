@@ -253,7 +253,7 @@ mod tests {
         for record in [
             root::Record::Core(core::Record::People(people::Stored::Answer {
                 key: request,
-                ask: Box::new(people::Ask::Say { project, task, words: Box::new([]) }),
+                intent: Box::new(people::Ask::Say { project, task, words: Box::new([]) }.into_intent()),
                 models: Box::new([]),
                 outcome: people::Outcome::Said { task, message: 1 },
                 at: Wall::EPOCH,

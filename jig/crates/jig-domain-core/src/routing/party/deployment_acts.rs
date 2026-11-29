@@ -24,14 +24,27 @@ pub(crate) fn start(
         Some(Carrying::Application { carried, .. }) => *carried,
         Some(Carrying::Settings(_) | Carrying::Proposed(_) | Carrying::Model(_)) | None => None,
     };
-    let Actor::Deployment { connector, reply, .. } = &act.by else {
-        // A connector cannot give the core a run act or answer to a host reply.
-        return crate::routing::application_routes::first(
-            crate::routing::application_routes::number(carried),
-            Queue::uncapped(),
-        );
-    };
     let not_offered = people::Outcome::Refused(people::Refusal::NotOffered);
+    let (connector, reply) = match &act.by {
+        Actor::Deployment { connector, reply, .. } => (connector, reply),
+        Actor::Party { key, .. } => {
+            let source = source.expect("port input; outside acts dispatch by actor");
+            let mut out = Queue::uncapped();
+            out.push(Request::Held(Box::new(acted(
+                None,
+                people::ActKey { connector: source, key: *key },
+                not_offered,
+            ))));
+            return crate::routing::application_routes::first(crate::routing::application_routes::number(carried), out);
+        }
+        Actor::Run { .. } => {
+            // A connector cannot give the core a run act or answer to a host reply.
+            return crate::routing::application_routes::first(
+                crate::routing::application_routes::number(carried),
+                Queue::uncapped(),
+            );
+        }
+    };
     for op in &act.ops {
         if !jig_domain_authority::offered(&act.by, op) {
             return answer(act.by, source, carried, not_offered);
@@ -45,7 +58,7 @@ pub(crate) fn start(
     if !models.is_empty() {
         return answer(act.by, source, carried, not_offered);
     }
-    if act.ops.len() != 1 {
+    if act.compound || act.ops.len() != 1 {
         return answer(
             act.by,
             source,

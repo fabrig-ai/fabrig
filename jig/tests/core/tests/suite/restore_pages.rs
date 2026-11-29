@@ -185,8 +185,8 @@ fn finishing_held_original_pages_restores_real_authentication_and_admission() {
     world.send(ask(&world, sign_in, 7105));
     assert!(matches!(reply(&mut world, 7105).1, people::Reply::Outcome(people::Outcome::Created { .. })));
     assert!(world.store.rows.values().any(|row| matches!(row,
-        root::Record::Core(core::Record::People(people::Stored::Answer { key, ask, .. }))
-        if key.key == KEY && **ask == jig_core_world::fixtures::chat(&world, 1, UTF8_TEXTS[0].into())
+        root::Record::Core(core::Record::People(people::Stored::Answer { key, intent, .. }))
+        if key.key == KEY && **intent == jig_core_world::fixtures::chat(&world, 1, UTF8_TEXTS[0].into()).into_intent()
     )));
 }
 
@@ -197,8 +197,8 @@ fn default_restore_replays_the_same_durable_whole_request_without_making_it_twic
     let answer = reply(&mut world, 7103).1;
     assert!(matches!(answer, people::Reply::Outcome(people::Outcome::Created { .. })));
     assert!(world.store.rows.values().any(|row| matches!(row,
-        root::Record::Core(core::Record::People(people::Stored::Answer { key, ask, .. }))
-        if key.key == KEY && **ask == jig_core_world::fixtures::chat(&world, 1, UTF8_TEXTS[0].into())
+        root::Record::Core(core::Record::People(people::Stored::Answer { key, intent, .. }))
+        if key.key == KEY && **intent == jig_core_world::fixtures::chat(&world, 1, UTF8_TEXTS[0].into()).into_intent()
     )));
     let rows = world.store.rows.clone();
     let applied = world.store.applied;

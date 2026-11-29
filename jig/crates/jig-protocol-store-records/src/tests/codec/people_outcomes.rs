@@ -1,6 +1,7 @@
 //! Permanent people answers preserve their request and refusal facts (protocol/store/records.md, 1).
 use super::{fixtures, people_round_trip};
 use fixtures::people_outcomes as values;
+use jig_domain_contract::ops::Op;
 use jig_domain_people as domain;
 use skein_lib::Wall;
 
@@ -76,7 +77,10 @@ fn account_move_asks_read_back_with_their_numbers_and_digest() {
         domain::AccountChange::MoveIn { digest: [0xa5; 32] },
         domain::AccountChange::FinishSignIn { source: 5, digest: [0xa5; 32] },
     ] {
-        super::ask_round_trip(domain::Ask::AccountChange { holder: domain::AccountHolder::Own, change });
+        super::ask_round_trip(jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Own,
+            Op::AccountChange { holder: domain::AccountHolder::Own, change },
+        ));
     }
 }
 
@@ -284,7 +288,10 @@ fn an_account_sign_in_address_over_its_bound_is_an_encode_error() {
 #[test]
 fn settings_asks_outcomes_and_all_faults_round_trip_under_people_13() {
     assert_eq!(jig_protocol_store_people::people_v17::VERSION, 17);
-    super::ask_round_trip(domain::Ask::ChangeSettings { against: 7, digest: [0xa5; 32], projects: Box::default() });
+    super::ask_round_trip(jig_domain_people::PartyIntent::one(
+        jig_domain_people::ApplicationScope::Deployment,
+        Op::ChangeSettings { against: 7, digest: [0xa5; 32], projects: Box::default() },
+    ));
     people_round_trip(values::answered(domain::Outcome::SettingsChanged { revision: 8 }));
     for why in [
         domain::Refusal::Stale { newest: 8 },
@@ -323,14 +330,20 @@ fn settings_asks_outcomes_and_all_faults_round_trip_under_people_13() {
 
 #[test]
 fn move_to_newest_asks_and_outcomes_round_trip_under_people_13() {
-    super::ask_round_trip(domain::Ask::MoveToNewest { revision: 7 });
+    super::ask_round_trip(jig_domain_people::PartyIntent::one(
+        jig_domain_people::ApplicationScope::Deployment,
+        Op::MoveToNewest { revision: 7 },
+    ));
     people_round_trip(values::answered(domain::Outcome::MovedToNewest { newest: 9, moved: 3, stayed: 1 }));
 }
 
 #[test]
 fn placed_hold_requests_answers_and_owner_facts_round_trip_in_people_13() {
     for with_tasks in [false, true] {
-        super::ask_round_trip(domain::Ask::Lift { hold: 31, revision: 2, with_tasks });
+        super::ask_round_trip(jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Own,
+            Op::Lift { hold: 31, revision: 2, with_tasks },
+        ));
     }
     people_round_trip(values::answered(domain::Outcome::Lifted { hold: 31, released: 2 }));
     for owner in [domain::HoldOwner::Party { person: 9 }, domain::HoldOwner::Task { task: 7 }] {

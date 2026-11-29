@@ -159,8 +159,8 @@ fn answer(to: ActReply, outcome: Outcome, out: &mut Queue<Request>) {
 }
 
 pub(super) fn admit(domain: &mut Domain, env: &Env<Limits>, act: Act, out: &mut Queue<Request>) {
-    let Act { by, scope, mut ops } = act;
-    let Actor::Deployment { connector, key, reply } = by else { unreachable!("run acts stay in the core") };
+    let Act { by, scope, mut ops, compound } = act;
+    let Actor::Deployment { connector, key, reply } = by else { unreachable!("deployment act") };
     let key = ActKey { connector: connector.0, key };
     let to = match reply {
         Some(to) => ActReply::Root(to),
@@ -169,7 +169,7 @@ pub(super) fn admit(domain: &mut Domain, env: &Env<Limits>, act: Act, out: &mut 
     if !domain.ready() {
         return answer(to, Outcome::Again(Again::NotReady), out);
     }
-    if ops.len() != 1 {
+    if compound || ops.len() != 1 {
         return answer(to, Outcome::Refused(Refusal::Limit { which: LimitKind::Operations }), out);
     }
     let op = ops.swap_remove(0).expect("one deployment operation");

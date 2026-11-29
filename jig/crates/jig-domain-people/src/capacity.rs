@@ -3,7 +3,8 @@
 //! Permanent facts come from retained keyed answers; entrance pressure is
 //! bounded live history, independent of diagnostics and replay decisions.
 
-use crate::{ApplicationScope, Ask, AskFamily, LimitKind, Outcome, Refusal, RequestKey};
+use crate::{ApplicationScope, LimitKind, Outcome, PartyIntent, Refusal, RequestKey};
+use jig_domain_contract::ops::{MessageKind, Op};
 use skein_lib::Wall;
 
 /// The refused operation's kind and existing object identity, without its payload.
@@ -59,60 +60,69 @@ pub struct CapacityRefusal {
 }
 
 /// The refused operation's content-free action.
-pub(crate) fn action(ask: &Ask, person: u64) -> CapacityAction {
-    match ask {
-        Ask::Compound { .. } => CapacityAction::Compound,
-        Ask::Application { connector, .. } => CapacityAction::Application { connector: *connector },
-        Ask::EditNote { name, .. } => CapacityAction::Note { name: *name },
-        Ask::MakeService { .. } | Ask::ReissueService { .. } => CapacityAction::Service,
-        Ask::Adopt { .. } => CapacityAction::Adoption,
-        Ask::SetRoles { .. } => CapacityAction::Roles,
-        Ask::ChangeSettings { .. }
-        | Ask::PauseWorker { .. }
-        | Ask::MoveToNewest { .. }
-        | Ask::ChangePolicy { .. }
-        | Ask::RemoveProject { .. }
-        | Ask::SetVisibility { .. }
-        | Ask::Rename { .. }
-        | Ask::MakeProject { .. } => CapacityAction::Policy,
-        Ask::SetPool { person, .. } => CapacityAction::Pool { person: *person },
-        Ask::Restore { .. } | Ask::Create { .. } | Ask::Delegate { .. } | Ask::Propose { .. } => CapacityAction::Create,
-        Ask::Withdraw { proposal, .. } => {
+pub(crate) fn action(intent: &PartyIntent, person: u64) -> CapacityAction {
+    let Some(op) = intent.single() else { return CapacityAction::Compound };
+    match op {
+        Op::Application { connector, .. } => CapacityAction::Application { connector: *connector },
+        Op::EditNote { name, .. } => CapacityAction::Note { name: *name },
+        Op::MakeService { .. } | Op::ReissueService { .. } => CapacityAction::Service,
+        Op::Adopt { .. } => CapacityAction::Adoption,
+        Op::SetRoles { .. } => CapacityAction::Roles,
+        Op::ChangeSettings { .. }
+        | Op::PauseWorker { .. }
+        | Op::MoveToNewest { .. }
+        | Op::ChangePolicy { .. }
+        | Op::RemoveProject { .. }
+        | Op::SetVisibility { .. }
+        | Op::Rename { .. }
+        | Op::MakeProject { .. } => CapacityAction::Policy,
+        Op::SetPool { person, .. } => CapacityAction::Pool { person: *person },
+        Op::Restore { .. } | Op::Create { .. } | Op::Delegate { .. } | Op::Propose { .. } => CapacityAction::Create,
+        Op::Withdraw { proposal, .. } => {
             CapacityAction::Proposal { proposer: crate::Proposer::Party(person), number: *proposal }
         }
-        Ask::DecideEscalation { task, .. } => CapacityAction::Escalation { task: *task },
-        Ask::DecideProposal { proposer, proposal, .. } => {
+        Op::DecideEscalation { task, .. } => CapacityAction::Escalation { task: *task },
+        Op::DecideProposal { proposer, proposal, .. } => {
             CapacityAction::Proposal { proposer: *proposer, number: *proposal }
         }
-        Ask::Leave { task, .. } | Ask::Talk { task, .. } | Ask::Say { task, .. } => {
+        Op::Leave { task, .. } | Op::Talk { task, .. } | Op::Message { task, kind: MessageKind::Words, .. } => {
             CapacityAction::Words { task: *task }
         }
-        Ask::AnswerQuestion { task, question, .. } => CapacityAction::Question { task: *task, question: *question },
-        Ask::Amend { task, .. } => CapacityAction::Amend { task: *task },
-        Ask::Move { task, .. } => CapacityAction::Move { task: *task },
-        Ask::TakePerson { task, .. } => CapacityAction::TakePerson { task: *task },
-        Ask::HandBackPerson { task, .. } => CapacityAction::HandBackPerson { task: *task },
-        Ask::AnswerPerson { task, .. } => CapacityAction::AnswerPerson { task: *task },
-        Ask::Stop { task, .. } => CapacityAction::Stop { task: *task },
-        Ask::Conclude { task, .. } => CapacityAction::Conclude { task: *task },
-        Ask::Cancel { task, .. } => CapacityAction::Cancel { task: *task },
-        Ask::Lift { hold, .. } => CapacityAction::Lift { hold: *hold },
-        Ask::Release { task, .. } | Ask::Measure { task, .. } => CapacityAction::Release { task: *task },
-        Ask::MarkSeen { seen } => CapacityAction::MarkSeen { seen: *seen },
-        Ask::AccountSignIn { .. } => CapacityAction::AccountSignIn,
-        Ask::AccountSignOut { .. } => CapacityAction::AccountSignOut,
-        Ask::AccountChange { .. } => CapacityAction::AccountChange,
+        Op::Message { task, kind: MessageKind::Answer { question }, .. } => {
+            CapacityAction::Question { task: *task, question: *question }
+        }
+        Op::Amend { task, .. } => CapacityAction::Amend { task: *task },
+        Op::Move { task, .. } => CapacityAction::Move { task: *task },
+        Op::TakePerson { task, .. } => CapacityAction::TakePerson { task: *task },
+        Op::HandBackPerson { task, .. } => CapacityAction::HandBackPerson { task: *task },
+        Op::AnswerPerson { task, .. } => CapacityAction::AnswerPerson { task: *task },
+        Op::Stop { task, .. } => CapacityAction::Stop { task: *task },
+        Op::Conclude { task, .. } => CapacityAction::Conclude { task: *task },
+        Op::Cancel { task, .. } => CapacityAction::Cancel { task: *task },
+        Op::Lift { hold, .. } => CapacityAction::Lift { hold: *hold },
+        Op::Release { task, .. } | Op::Measure { task, .. } => CapacityAction::Release { task: *task },
+        Op::Seen { seen } => CapacityAction::MarkSeen { seen: *seen },
+        Op::AccountSignIn { .. } => CapacityAction::AccountSignIn,
+        Op::AccountSignOut { .. } => CapacityAction::AccountSignOut,
+        Op::AccountChange { .. } => CapacityAction::AccountChange,
+        Op::Message { .. }
+        | Op::Introduce { .. }
+        | Op::MarkRead { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. } => unreachable!("only admitted party forms can take room"),
     }
 }
 
-pub(crate) fn project(ask: &Ask) -> Option<u32> {
-    match ask.family() {
-        AskFamily::Project(project) | AskFamily::Application(ApplicationScope::Project(project)) => Some(project),
-        AskFamily::Restore
-        | AskFamily::Deployment
-        | AskFamily::ReissueService
-        | AskFamily::Application(ApplicationScope::Deployment) => Some(crate::DEPLOYMENT),
-        AskFamily::Application(ApplicationScope::Own) | AskFamily::Account | AskFamily::Lift | AskFamily::Seen => None,
+pub(crate) fn project(intent: &PartyIntent) -> Option<u32> {
+    match intent.scope {
+        ApplicationScope::Project(project) => Some(project),
+        ApplicationScope::Deployment => Some(crate::DEPLOYMENT),
+        ApplicationScope::Own => None,
     }
 }
 

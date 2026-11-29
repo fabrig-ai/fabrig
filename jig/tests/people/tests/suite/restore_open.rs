@@ -55,7 +55,7 @@ fn answers(executor: TaskExecutor, conversation: bool) -> [(Ask, Outcome); 2] {
 }
 
 fn answer(ask: Ask, outcome: Outcome) -> Stored {
-    Stored::Answer { key: KEY, ask: Box::new(ask), models: Box::new([]), outcome, at: Wall::EPOCH }
+    Stored::Answer { key: KEY, intent: Box::new(ask.into_intent()), models: Box::new([]), outcome, at: Wall::EPOCH }
 }
 
 #[test]

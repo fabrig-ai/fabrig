@@ -6,16 +6,12 @@ use h = crate::codec::people
 by hand h
 context crate::people_v17::Limits
 refuses crate::codec::convert::speed_name_to_domain
-refuses h::amendment_to_domain
-refuses h::amendment_to_record
 refuses h::authority_to_domain
 refuses h::authority_to_record
 refuses h::digest_to_domain
 refuses h::pattern_to_domain
 refuses h::pattern_to_record
 refuses h::program_name_to_domain
-with context h::amendment_to_domain
-with context h::amendment_to_record
 with context h::authority_to_domain
 with context h::authority_to_record
 with context h::pattern_to_domain
@@ -162,13 +158,7 @@ record CharterProject stands for value
 record CharterComposed
 enum CharterRef = t::CharterRef { project tuple }
 record Member by hand
-record OperationCancel { grace via s::duration }
-record OperationMove
-record OperationAmend { amendment boxed }
-record OperationRelease
-record OperationMessage
-record OperationStop
-enum Operation = p::Operation { move_task = Move }
+enum Operation by hand
 record ScopeProject stands for project
 enum ApplicationScope = p::ApplicationScope { project tuple }
 record ActionBatch

@@ -478,7 +478,7 @@ impl Story {
                 .expect("bounded served replacement");
     }
     #[must_use]
-    pub fn application_asks(&self) -> Vec<jig_domain_people::Ask> {
+    pub fn application_intents(&self) -> Vec<jig_domain_people::PartyIntent> {
         self.engine
             .driver
             .world
@@ -487,9 +487,11 @@ impl Story {
             .values()
             .filter_map(|row| match row {
                 jig_test_domain::Record::Core(jig_domain_core::Record::People(jig_domain_people::Stored::Answer {
-                    ask,
+                    intent,
                     ..
-                })) if matches!(ask.as_ref(), jig_domain_people::Ask::Application { .. }) => Some(ask.as_ref().clone()),
+                })) if matches!(intent.single(), Some(jig_domain_contract::ops::Op::Application { .. })) => {
+                    Some(intent.as_ref().clone())
+                }
                 jig_test_domain::Record::Core(_) | jig_test_domain::Record::Connector { .. } => None,
             })
             .collect()

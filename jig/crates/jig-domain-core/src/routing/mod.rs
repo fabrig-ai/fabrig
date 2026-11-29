@@ -45,6 +45,7 @@ pub(crate) use crate::{
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
+use jig_domain_contract::ops::Actor;
 use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -617,29 +618,24 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Err(answer) => return answer,
     };
     match event {
-        Event::ChangeModel { reply_to, sign_in, key, digest, act } => settings::dispatch::model_start(
+        Event::ChangeModel { reply_to, sign_in, key, digest, act } => {
+            party::legacy::change_model(core, env, work, Actor::Party { reply: reply_to, sign_in, key }, digest, act)
+        }
+        Event::ChangeSettings { reply_to, sign_in, key, digest, change } => party::legacy::change_settings(
             core,
             env,
             work,
-            party::dispatch::Signed { reply_to, sign_in, key },
-            digest,
-            act,
-        ),
-        Event::ChangeSettings { reply_to, sign_in, key, digest, change } => settings::dispatch::start(
-            core,
-            env,
-            work,
-            party::dispatch::Signed { reply_to, sign_in, key },
+            Actor::Party { reply: reply_to, sign_in, key },
             digest,
             change,
         ),
-        Event::ProposeSettings { reply_to, sign_in, key, digest, change } => settings::dispatch::propose_start(
+        Event::ProposeSettings { reply_to, sign_in, key, digest, change } => party::legacy::propose_settings(
             core,
             env,
             work,
-            party::dispatch::Signed { reply_to, sign_in, key },
+            Actor::Party { reply: reply_to, sign_in, key },
             digest,
-            *change,
+            change,
         ),
         Event::MoveRecipes { root, recipes } => {
             let mut child = Queue::uncapped();
@@ -657,34 +653,32 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Event::StartRecurring { .. } | Event::Period { .. } if core.settling => stopping::empty(),
         Event::Stopping => stopping::start(core, env),
         Event::Act { act, carrying, models } => match act.by {
-            jig_domain_contract::ops::Actor::Run { .. } => run::calls::act(core, env, work, *act, carrying, &models),
-            jig_domain_contract::ops::Actor::Deployment { .. } => {
-                party::deployment_acts::start(core, env, work, None, act, carrying, models)
-            }
+            Actor::Party { .. } => party::acts::start(core, env, work, act, carrying, models),
+            Actor::Run { .. } => run::calls::act(core, env, work, *act, carrying, &models),
+            Actor::Deployment { .. } => party::deployment_acts::start(core, env, work, None, act, carrying, models),
         },
         Event::Key { reply_to, sign_in, key, ask, carried } => {
-            party::key_routes::start(core, env, work, party::dispatch::Signed { reply_to, sign_in, key }, *ask, carried)
+            party::legacy::key(core, env, work, Actor::Party { reply: reply_to, sign_in, key }, *ask, carried)
         }
         Event::Application { reply_to, sign_in, key, scope, connector, digest, owner, carried } => {
-            let input = application_routes::Input { connector, owner, carried: application_routes::number(carried) };
-            application_routes::start(
+            party::legacy::application(
                 core,
                 env,
                 work,
-                party::dispatch::Signed { reply_to, sign_in, key },
+                Actor::Party { reply: reply_to, sign_in, key },
                 scope,
-                digest,
-                input,
+                (connector, digest),
+                (owner, carried),
             )
         }
-        Event::ApplicationPart { request, ask } => application_routes::part(core, env, work, request, *ask),
+        Event::ApplicationPart { request, ask } => party::legacy::application_part(core, env, work, request, *ask),
         Event::EffectStart { owner, connector, origin } => crate::effects::start(core, env, owner, connector, origin),
         Event::SubscribeTopic { to, key, connector, topic, resources } => {
             effect::topics::subscribe(core, env, work, to, key, (connector, topic), &resources)
         }
         Event::EffectDeadline if !core.ready() => stopping::empty(),
         Event::EffectDeadline => crate::effects::deadline(core, env),
-        Event::SignIn { reply_to, .. } | Event::People(people::Event::Ask { reply_to, .. }) if !core.ready() => {
+        Event::SignIn { reply_to, .. } if !core.ready() => {
             let mut out = Queue::uncapped();
             out.push(Request::Held(Box::new(Held::PeopleReply {
                 to: reply_to,
@@ -746,6 +740,9 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         }
         Event::Period { project, period, budget, next } => route_period(core, work, project, period, budget, next),
         Event::People(people::Event::Act { .. }) => unreachable!("outside acts enter through Event::Act or Up::Act"),
+        Event::People(people::Event::Ask { reply_to, sign_in, key, ask, models }) => {
+            party::legacy::ask(core, env, work, Actor::Party { reply: reply_to, sign_in, key }, ask, models)
+        }
         Event::People(event) => route_people(core, env, work, event),
         Event::Fleet(event) => {
             let mut out = route_fleet(core, env, work, event);

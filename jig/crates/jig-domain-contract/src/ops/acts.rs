@@ -11,6 +11,8 @@ pub struct Act {
     pub by: Actor,
     pub scope: ApplicationScope,
     pub ops: List<Op>,
+    /// An explicitly grouped party request, even when it has only one operation.
+    pub compound: bool,
 }
 
 impl Act {
@@ -19,7 +21,7 @@ impl Act {
     pub fn one(by: Actor, scope: ApplicationScope, op: Op) -> Self {
         let mut ops = List::with_capacity(1);
         ops.push(op).expect("room for the one operation");
-        Self { by, scope, ops }
+        Self { by, scope, ops, compound: false }
     }
 }
 
@@ -27,6 +29,8 @@ impl Act {
 pub enum Actor {
     /// A connector is answered under its key; an application provides its reply address.
     Deployment { connector: Connector, key: [u8; 16], reply: Option<ReplyTo> },
+    /// A party acts through its sign-in, under its client's request key.
+    Party { sign_in: u64, key: [u8; 16], reply: ReplyTo },
     /// A tool call's key and the reply address given to the call.
     Run { call: CallKey, reply: ReplyTo },
 }
