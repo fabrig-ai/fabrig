@@ -14,8 +14,10 @@ worker's,
 `figures.md` what the engine sends a worker at its opening,
 `restart.md` the restart an engine says before it stops, and
 `pause.md` how an engine asks a worker to take no new work, to drain,
-or to take work again. An application with no workers has no channel: its
-engine's hub is linked to the core directly (`../../domain/hosts/hub.md`, 1).
+or to take work again. Every host is a worker on it, the engine's own
+slots too, over an in-process address (`../../domain/hosts/hub.md`, 1);
+an application with no workers, its own slots none of them, has no
+channel.
 What is still open is listed in `README.md`, section 13.
 
 - [`owners.md`](owners.md): bytes of other owners and where they are decoded.
@@ -45,10 +47,9 @@ What is still open is listed in `README.md`, section 13.
   (`../../domain/hosts/hub.md`, 1). On a worker, `jig-protocol-worker-link`
   hands the hub what the engine sent; on the engine,
   `jig-protocol-engine-workers` hands the engine's root what the
-  worker's hub sent, in the same vocabulary the engine's own hub speaks.
-  The engine's root routes a worker's link as it routes its own hub,
-  with the same translations to and from the core's fleet
-  (`../../domain/root.md`, section 5).
+  worker's hub sent, in the same values, which the engine's root gives
+  the engine's hosts' port unchanged (`../../domain/engine/vocabulary.md`,
+  2.7; `../../domain/root.md`, section 5).
 - **What is not jig's crosses as bytes:** smith's payloads (the
   charter, a resumed run's transcript, turns, call names and a run's
   result), in smith's own versioned encodings, as the hub holds them

@@ -26,21 +26,22 @@ still open is listed in `README.md`, section 10.
   agents on workers. An application may mix the last two, a charter
   saying which hosts may run it.
 - **One host** (`hub.md`): `jig-domain-host`, the hub of hosted runs,
-  composed by every root that hosts runs: the engine's, when the
-  application runs agents there, and a worker's. It knows a hosted run's
+  composed by every worker's root, the engine's own slots' among them.
+  It knows a hosted run's
   lifecycle (admission, fencing, relays, turns and the answer kept until
   acknowledged, cancel) and nothing of how the agent runs, where its
   workspace is, or how it reaches the core. Those are its root's and its
-  capabilities'.
+  capabilities'. No engine's root composes it.
 - **The agent is a capability of two kinds, both smith's** (section 5):
   agent processes, `smith-host-domain`, one process per run; and
   `smith-inline-agent`, smith's domains in the host's own process. Both
-  speak smith's parent face. The engine's hub has `smith-inline-agent`; a
-  worker's has agent processes, or `smith-inline-agent` by its root's
-  choice. jig ships no agent of its own.
-- **The link to the core is the root's:** over a channel the worker
-  dials, through its protocol layer; or, in the engine, straight into the
-  core's fleet, linked from construction and lost only with the engine.
+  speak smith's parent face. The engine's own slots' hub has
+  `smith-inline-agent`; any other worker's has agent processes, or
+  `smith-inline-agent` by its root's choice. jig ships no agent of its own.
+- **The link to the core is one way for every host:** over a channel the
+  worker dials, through its protocol layer, to the engine's hosts' port
+  (../engine/vocabulary.md, 2.7). The engine's own slots are a worker in
+  the engine's process, dialling it at an in-process address (section 3).
 - **Workspaces are the application's** (section 6): a capability of the
   root that prepares what the connectors named, saves unfinished work,
   delivers what a run hands over, and says what the run left. jig defines
@@ -157,11 +158,20 @@ agents on workers   the hub and agent processes            workspaces, commands,
    Nothing links smith.
 2. **Agents in the engine.** A triager, a researcher, a chat assistant,
    whose tools are the engine's and its connectors' reads. The engine's
-   root composes the hub and `smith-inline-agent`, with no workspace
-   (`README.md`, section 5 and `hub.md`). The costs:
+   own slots are a worker of their own in the engine's process: a worker
+   root composing the hub and `smith-inline-agent`, with no workspace
+   (section 5 and `hub.md`), under its own protocol layer, which dials the
+   engine at an in-process address, as one process runs an engine with
+   its workers (`../../protocol/service.md`, section 10). The engine's
+   root holds no hub, and the fleet reaches the engine's own slots as it
+   reaches every host, their kind its own (../engine/fleet.md, 1). The
+   costs:
    - no process containment, which is fine when nothing runs commands;
-   - the engine's worst case includes its runs;
-   - LLM traffic goes through the engine's protocol layer, on its loop.
+   - the engine's process's worst case includes its runs;
+   - LLM traffic goes through the engine's process, on its loop;
+   - the channel's encoding, opening and liveness for every message
+     between the engine and its own slots, which a one-process deployment
+     already pays for its workers.
 3. **Agents on workers.** When runs execute commands, hold workspaces, or
    need many machines. Each run is its own agent process, so stopping a
    run ends its process tree. A worker's root may compose
@@ -184,17 +194,15 @@ as a command of its own (section 8).
 
 ## 4. Structure
 
-In the engine, when it hosts runs:
+The engine's own slots, when it hosts runs, a worker in its process:
 
 ```
-<application>-domain           the application's root
-├── core                       jig's core
+<application>-engine-slots     the worker's root for the engine's own slots: the application's
 ├── jig-domain-host            the hub: hosted runs on the engine's own slots
-├── smith-inline-agent         the agent, smith's: its domains in this process, one per run in flight
-└── …
+└── smith-inline-agent         the agent, smith's: its domains in this process, one per run in flight
 ```
 
-On a worker:
+On any other worker:
 
 ```
 <application>-worker           the worker's root: the application's; routes among its children
@@ -256,10 +264,13 @@ keeps nothing durable (skein/docs/foundation/programming-model.md, 7.1).
   this under load in `jig-channel-world`,
   `worker_orders::a_run_ends_after_its_last_hand_out_under_load`.
 
-In the engine, the hub and `smith-inline-agent` are children of the
-engine's root, beside the core: what the hub sends up goes to the core's
-fleet, and what the fleet sends down for the engine's slots goes to the
-hub (../root.md, section 5).
+No engine's root composes the hub: what any hub sends up crosses its
+worker's link to the engine's hosts' port, and what the fleet sends down
+for any host leaves by it (../engine/vocabulary.md, 2.7; ../root.md,
+section 5). The engine's own slots' root translates between its hub and
+`smith-inline-agent` as every worker's root does, with the same
+functions, and its protocol layer runs the agent's completions on
+smith's LLM component (5.2; `../../protocol/service.md`, section 2).
 
 ## 5. The agent
 
@@ -356,8 +367,9 @@ whole inventory.
 ### 5.2 `smith-inline-agent`
 
 `smith-inline-agent` runs smith's domains in the host's own process
-(smith's `domain/host.md`, 9.1 to 9.4). It is the engine's hub's agent,
-with no workspace, and a worker's by its root's choice:
+(smith's `domain/host.md`, 9.1 to 9.4). It is the agent of the engine's
+own slots' hub, with no workspace (section 3), and another worker's by
+its root's choice:
 
 - **a run is a composed smith domain,** one per run in flight, on the
   hub's slots, not a process: the contract crosses as typed values, with

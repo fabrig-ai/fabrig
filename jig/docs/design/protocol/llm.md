@@ -20,15 +20,17 @@ without agents has none of this. What is still open is listed in section
   whose runs are `smith-inline-agent`'s (smith's `domain/host.md`, 9.1)
   owns one `smith-protocol-llm` component, with skein's LLM connection
   component beneath it, as smith's own hosts do (smith's
-  `protocol/llm.md`; skein's `llm/connection.md`): the engine, for its
-  own slots, and a worker that composes `smith-inline-agent`. jig writes
+  `protocol/llm.md`; skein's `llm/connection.md`): the engine's own
+  slots' worker, in the engine's process, and any other worker that
+  composes `smith-inline-agent`. jig writes
   no prompt, and none of smith's own tools' schemas, decoding or
   rendering; its engine tools' are `jig-protocol-tools`' (`channel/owners.md`,
   1.3). Agent processes make their own calls (`llm.md`, section 6).
-- **The root routes completions,** as `smith-inline-agent` asks them,
-  to the protocol layer, which gives smith's component each with its
-  slot's result contract, and their terminals back to the agent (section
-  3; `../domain/root.md`, section 5). They do not pass through the hub.
+- **The worker's root routes completions,** as `smith-inline-agent` asks
+  them, to its protocol layer, which gives smith's component each with
+  its slot's result contract, and their terminals back to the agent
+  (section 3; `../domain/root.md`, section 5). They pass through neither
+  the hub nor the engine.
 - **Accounts: the policy is the core's, the mechanism the protocol
   layer's.** The accounts child decides which sources are usable, which
   account a run takes, and which runs hear of a new credential
@@ -48,9 +50,10 @@ without agents has none of this. What is still open is listed in section
 - **Names in the domain, values beside it.** The domain names a grant by
   account, source and generation, with how long it is valid. Values move
   only between components, through the protocol layer's routing: from
-  the secrets' store into the driver and the table, from the table into
-  smith's LLM component for the engine's own runs, and into the
-  channel's records for runs on workers (`channel/README.md`, section 7). A key
+  the secrets' store into the driver and the table, and from the table
+  into the channel's records for runs on every worker, the engine's own
+  slots' among them, whose protocol layer fills them into smith's LLM
+  component (`channel/README.md`, section 7). A key
   reaches the secrets' store from a request that is never kept
   (`client/README.md`, section 3). No root sees a value, and
   `jig-protocol-accounts` links no smith crate.
@@ -76,22 +79,25 @@ without agents has none of this. What is still open is listed in section
 ```
 engine's root
 ├── core: accounts                  sign in, sign out, add, remove, want, release, notices; granted, failed, states   (names only)
-├── jig-domain-host                 the engine's own hub: its runs' turns, activity and text
-├── smith-inline-agent              completions asked and cancelled, and their terminals; facts and content drained
 └── …
 engine's protocol layer
 ├── jig-protocol-accounts           the accounts component: the child, the driver and the credentials' table composed, and the translation between them
 │     └── skein-oauth-accounts      sign-in, refresh, sign-out, records kept in the secrets' store, tokens lent by generation
 ├── jig-protocol-store              the secrets' store: records and keys, beside credentials' digests (store/secrets.md)
-├── smith-protocol-llm              prompts, tools' schemas, decoding, rendering; its grants' table; text as it comes
-│     └── skein-llm-connection      connections, TLS, deadlines, the memory pool
-├── the slots' contracts            each slot's result contract, from its start's charter, beside smith's component
 └── jig-protocol-engine-workers     grants' values into assignments and grant records; program sources told to workers
+the engine's own slots' worker, in the engine's process (service.md, section 2)
+├── its root: jig-domain-host       its runs' turns, activity and text
+│     └── smith-inline-agent        completions asked and cancelled, and their terminals; facts and content drained
+└── its protocol layer
+      ├── jig-protocol-worker-link  grants' values out of grant records into its table
+      ├── smith-protocol-llm        prompts, tools' schemas, decoding, rendering; its grants' table; text as it comes
+      │     └── skein-llm-connection    connections, TLS, deadlines, the memory pool
+      └── the slots' contracts      each slot's result contract, from its start's charter, beside smith's component
 ```
 
-- **One of each per engine,** shared by every run on its own slots, so
-  connections and memory are pooled across runs, and each signed-in
-  source refreshes once however many runs use it.
+- **One of each per engine's own slots,** shared by every run on them, so
+  connections and memory are pooled across runs; each signed-in source
+  refreshes once in the engine's accounts, however many runs use it.
 - **On a worker that composes `smith-inline-agent`,** the same, beside
   `smith-protocol-machine`, with no accounts: its grants come from jig's
   channel (`service.md`, section 6). A worker whose agent processes run

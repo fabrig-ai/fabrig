@@ -93,7 +93,9 @@ The worker kind joins `settings.md`, 1's one check, with its faults:
 - ***shape*, for the digest.** No digest marks the worker that shares
   the engine's process, which opens on an in-process listener and has
   no secret to check (4). Only a default may lack one, and only where
-  the core's workers are in process (`Config.workers_in_process`); a
+  the core's workers are in process (`Config.workers_in_process`) or it
+  is the engine's own slots' worker (`Config.own_worker`, `fleet.md`, 1),
+  which shares the engine's process whatever its other workers do; a
   set over a digest-less default keeps none, and a set over any other
   number carries one. Removing a digest-less worker is out of shape:
   the box's worker cannot be removed.

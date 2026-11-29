@@ -77,8 +77,6 @@ does with all of it is ../root.md. The mechanics are those of skein's
 application root        the journal, routing, translation; faces the protocol layer
 ├── core                tasks, authority, people, fleet, accounts, brief, notes, views
 ├── <connectors>        the application's
-├── jig-domain-host     jig's hub, for runs on the engine's own slots, if the application runs agents there (hosts.md)
-├── smith-inline-agent  the hub's agent capability in the engine: smith's domains in this process, with no workspace
 └── …                   the application's own children
 ```
 
@@ -86,11 +84,12 @@ application root        the journal, routing, translation; faces the protocol la
   Everything the core hears arrives through the root, already in the
   core's vocabulary; everything it asks for leaves through the root,
   which translates it and puts it into the journal (../root.md).
-- **Hosts are reached through the root:** workers over the channel, which
-  the protocol layer carries; the engine's own hub as a sibling the root
-  routes to (../hosts/hub.md, 1), its agent smith's `smith-inline-agent`
-  (../hosts/README.md, section 5). Both speak the same vocabulary. The core's
-  fleet does not tell them apart beyond what placement needs.
+- **Hosts are reached one way:** each by its link over the workers'
+  channel, which the protocol layer carries, through the engine's hosts'
+  port (`vocabulary.md`, 2.7); the engine's own slots are a worker of its
+  process, its hub's agent smith's `smith-inline-agent` (../hosts/README.md,
+  section 3). The core's fleet does not tell them apart beyond what
+  placement and a restart need.
 - **The engine never reads a system** but through its connectors; what a
   workspace holds is for the run to find.
 - **The store is the engine's alone.** Nothing else reads or writes it,

@@ -141,7 +141,7 @@ the refusal says what didn't fit, never a bare "assignment cannot encode".
   - The engine's log: the root keeps a refused start's diagnostic and the
     shell prints it as a run-refusal line (`temper-engine-shell`'s
     `lines.rs`), whole, since the words are far within its bound.
-  - The held task: the hub link ends the attempt as a permanent failure
+  - The held task: the engine ends the attempt as a permanent failure
     with these words as its reason, within 128 bytes, cut with a marker
     (jig's `domain/hosts/hub.md`, 3), so a task held out of tries names
     the field and its figures.

@@ -288,9 +288,9 @@ application root    routing between its children, translation; its store, channe
      pipeline: no host, no smith, no LLM accounts (section 5).
   2. **Agents in the engine,** such as a triager or a chat assistant,
      whose tools are the engine's and the connectors' reads: the
-     engine's root composes the hub with `smith-inline-agent`, and the
-     fleet places runs on the engine's own slots, with no workspace and
-     no process containment.
+     engine's own slots are a worker in its process, whose root composes
+     the hub with `smith-inline-agent`, and the fleet places runs on
+     them, with no workspace and no process containment.
   3. **Agents on workers,** for runs that execute commands, hold
      workspaces or need many machines: each run is its own agent
      process, whose tree a stop ends. On one person's machine the engine
@@ -302,13 +302,13 @@ application root    routing between its children, translation; its store, channe
 - **One host for every shape that runs agents** (`domain/hosts/README.md`):
   - `jig-domain-host`, the hub: slots, admission, fenced attempts,
     relays, turns and the answer kept until acknowledged, cancel;
-    composed by the engine's root for its own slots, and by a worker's
-    root;
+    composed by every worker's root, the engine's own slots' too, and by
+    no engine's root;
   - its agent, a capability of two kinds, both smith's, speaking smith's
     parent face: agent processes, supervised through
     `smith-host-domain`, on a worker; `smith-inline-agent`, smith's
-    domains in the host's process, in the engine, or on a worker whose
-    root chooses it;
+    domains in the host's process, on the engine's own slots, or on a
+    worker whose root chooses it;
   - smith's payloads, bytes in the hub and typed in the agent,
     translated by hand-out to the root's protocol layer
     (`domain/hosts/hub.md`, 8);

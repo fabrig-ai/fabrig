@@ -249,19 +249,22 @@ pub enum Up {
   the connector that keeps it, a section no longer held going in as
   missing (`briefs.md`, 1.4), and returns the root's own output
   (`../root.md`, section 7). For `Held::Claimed` that output is the
-  application's assignment, which the root's hub link keeps and starts on
-  the fleet, its start held behind the claim's commit, as `Ask::ClaimDone`
-  and `Ask::JobClaimed` were handled.
+  run put together, which the root gives back to the engine by the hosts'
+  port, `In::Hosting` (`vocabulary.md`, 2.7): the engine keeps it and
+  starts it on its fleet, the claim being durable by then, and holds its
+  assignment for the host the fleet places it on.
 - **Why one output for both executors:** an agent's run and a job's are
   both a claimed attempt whose parts the root puts together and whose start
   waits for the claim's commit; one output keeps one route and one
   function in every root, and the fleet's kinds tell them apart.
-- **Why held, and why still the hub link's:** a run's start may leave only
-  once its claim is durable (`executors.md`, 1, step 4). The hub link keeps
-  an assignment until a host takes it, in the engine's root, until the
-  engine's own slots become a worker of their own
-  (`temper/docs/design/draft/jig-domain-api.md`, 9); `Now::DropAssignment`,
-  which forgets an assignment the fleet never started, stays with it.
+- **Why held, and why given back:** a run's start may leave only once its
+  claim is durable (`executors.md`, 1, step 4). The engine keeps an
+  assignment until a host takes it, a job's until its end is acknowledged,
+  and forgets one the fleet never started; `Now::DropAssignment` tells the
+  root to forget what it keeps beside it. The root puts the run together
+  at its claim, not as its assignment leaves for its host, since the
+  fleet's start needs the workstream that only a workspace's connector
+  knows (`vocabulary.md`, 3).
 
 ## 6. Later
 
