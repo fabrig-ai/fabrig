@@ -1,6 +1,6 @@
 //! Shared observed Smith adapter and HTTP/SSE pool peer, with caller-owned virtual time.
 //! It keeps physical bindings and independent terminal observations, never retry policy.
-//! Contract: domain/session.md, sections 4, 6 and 10; protocol/llm.md, section 6.
+//! Contract: domain/session.md, sections 4 and 6 and domain/session-world.md; protocol/llm.md, section 6.
 
 use std::collections::BTreeMap;
 
