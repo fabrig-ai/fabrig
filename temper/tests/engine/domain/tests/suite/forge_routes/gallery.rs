@@ -5,6 +5,7 @@ use temper_engine_domain_forge_change::{State, Status};
 use temper_protocol_ways::{AgentCharter, Executor, GalleryEntry, GalleryKind, gallery};
 
 mod hand_it_over;
+mod milestones;
 mod reviews;
 mod rules;
 mod triage;
