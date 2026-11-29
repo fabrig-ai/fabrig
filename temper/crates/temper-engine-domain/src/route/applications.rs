@@ -43,7 +43,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
             None => people::ApplicationScope::Deployment,
         },
         Application::OpenChange(call) => people::ApplicationScope::Project(call.project),
-        Application::LandOffer(call) => people::ApplicationScope::Project(call.project),
+        Application::AcceptOffer(call) => people::ApplicationScope::Project(call.project),
         Application::StartWork(call) => people::ApplicationScope::Project(call.project),
         Application::Forge(forge::Ask::SetDraft(call)) => people::ApplicationScope::Project(call.project),
         Application::Forge(forge::Ask::Adopt(_)) => scope,
@@ -87,7 +87,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         }
         Application::Checkpoint
         | Application::OpenChange(_)
-        | Application::LandOffer(_)
+        | Application::AcceptOffer(_)
         | Application::StartWork(_)
         | Application::MoveWork { .. }
         | Application::Tier(_)
@@ -157,7 +157,7 @@ pub(super) fn admitted(
         Application::OpenChange(call) => {
             super::opened::admitted(domain, env, decision, request, token, retention, person, call);
         }
-        Application::LandOffer(call) => {
+        Application::AcceptOffer(call) => {
             super::land_offer::admitted(
                 domain,
                 env,

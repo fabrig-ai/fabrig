@@ -13,7 +13,7 @@ use temper_engine_domain_ways::{CharterNames, Resolved, Resolving, WorkValues, r
 use temper_protocol_temper_dir::{self as method, Command, Way};
 use temper_protocol_ways::Grant;
 
-use temper_engine_domain_ways::work::offers::{CHAT_NAMES_NO_WAY, Chat, Origin};
+use temper_engine_domain_ways::work::offers::{CHAT_NAMES_NO_WAY, Origin};
 pub(crate) use temper_engine_domain_ways::work::{Refusal, Requester};
 use temper_engine_domain_ways::work::{bounded_text, landing_values, move_words, party, unresolved, words};
 
@@ -107,7 +107,7 @@ fn start(
 
 enum StartRecipe {
     Way(Way),
-    Chat(Box<Chat>),
+    Chat(Box<method::Recipe>),
 }
 
 struct Selection<'a> {
@@ -211,6 +211,27 @@ pub(super) fn charter_bindings(domain: &Domain, project: u32, revision: u64) -> 
     CharterBindings { project: charters, composed, deployment }
 }
 
+/// Delivery and re-offering resolve the exit with the same current project inputs.
+pub(super) fn capture_exit(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    project: u32,
+    origin: Origin,
+    way: &Way,
+) -> Result<forge::OfferExit, temper_engine_domain_ways::Unresolved> {
+    forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
+    let bindings = charter_bindings(domain, project, origin.revision);
+    let input = temper_engine_domain_ways::ChangeResolving {
+        ways: origin.ways.as_deref(),
+        stock: origin.ways.is_none(),
+        questions: questions(domain, project),
+        values: &WorkValues::EMPTY,
+        charters: bindings.names(),
+    };
+    temper_engine_domain_ways::capture_landing_exit(&input, way, origin.revision, env.limits.tasks.spec_bytes)
+}
+
 pub(super) fn questions(domain: &Domain, project: u32) -> method::Questions {
     match domain.forge.project_questions(project) {
         super::forge_change::Route::None => method::Questions::None,
@@ -247,7 +268,7 @@ fn resolution(
     let classes = domain.forge.project_classes(project);
     let name = match &start {
         StartRecipe::Way(way) => &way.name,
-        StartRecipe::Chat(chat) => &chat.recipe.name,
+        StartRecipe::Chat(chat) => &chat.name,
     };
     let input = Resolving {
         ways: ways.as_deref(),
@@ -268,7 +289,7 @@ fn resolution(
     };
     let resolved = match &start {
         StartRecipe::Way(way) => resolve(&input, way),
-        StartRecipe::Chat(chat) => resolve_chat(&input, &chat.recipe, chat.landing.as_ref()),
+        StartRecipe::Chat(chat) => resolve_chat(&input, chat),
     };
     let resolved = match resolved {
         Ok(resolved) => resolved,

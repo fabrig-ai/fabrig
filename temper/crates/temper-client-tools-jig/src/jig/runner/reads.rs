@@ -530,7 +530,6 @@ fn accept_page(
 }
 fn start_task_details(runner: &Runner, reading: &mut Reading, project: u32, task: u64, out: &mut Queue<Out>) {
     if reading.called.call.tool == rows::TASK_AT
-        && !reading.called.json
         && let Some(what) = reading.parts.task_details_read(project, task)
     {
         reading.pending |= 1u8.checked_shl(TASK_DETAILS).expect("task details slot");

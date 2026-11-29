@@ -19,20 +19,33 @@ fn judged_way_records_resolve_twice_and_round_trip() {
         let input = case.input(&room, &charter_names, &composed_keys);
         let work = resolve(&input, &case.way).expect("judged way with its charters resolves");
         assert_eq!(resolve(&input, &case.way), Ok(work.clone()), "seed {seed}");
-        let chat = temper_engine_domain_ways::resolve_chat(
-            &Resolving { name: name(b"chat"), ..input },
-            &case.defaults.chat,
-            case.exit.as_ref(),
-        )
-        .expect("the project's chat resolves");
+        let chat =
+            temper_engine_domain_ways::resolve_chat(&Resolving { name: name(b"chat"), ..input }, &case.defaults.chat)
+                .expect("the project's chat resolves");
         let copy = recipe(&chat, b"chat");
         assert_eq!(copy.template.flags.ended_by, EndedBy::Result, "seed {seed}");
-        if case.exit.is_some() {
-            assert_eq!(text(&copy.parameters, RECIPE_OFFERS), b"land", "seed {seed}");
-            let handed = change(&chat, b"land");
+        assert_eq!(chat.recipes.recipes.len(), 1, "seed {seed}");
+        assert!(copy.parameters.is_empty(), "seed {seed}");
+        if let Some(exit) = &case.exit {
+            let offer = temper_engine_domain_ways::capture_landing_exit(
+                &temper_engine_domain_ways::ChangeResolving {
+                    ways: input.ways,
+                    stock: input.stock,
+                    questions: input.questions,
+                    values: &WorkValues::EMPTY,
+                    charters: temper_engine_domain_ways::CharterNames {
+                        project: input.charters,
+                        composed: input.composed,
+                        deployment: input.deployment,
+                    },
+                },
+                exit,
+                input.revision,
+                input.text_bytes,
+            )
+            .expect("the exit's recipe resolves independently");
+            let handed = read_change(&offer.recipe).unwrap();
             assert!(handed.handed && handed.producer.is_none(), "seed {seed}");
-        } else {
-            assert!(copy.parameters.is_empty(), "seed {seed}");
         }
         let goal = case.way.tasks.iter().find(|row| row.name.as_ref() == b"goal").unwrap();
         let temper_protocol_temper_dir::Executor::Agent { llm: Some(expected), .. } = &goal.executor else {

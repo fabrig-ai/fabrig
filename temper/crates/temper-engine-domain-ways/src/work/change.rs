@@ -1,5 +1,5 @@
 //! A change task takes its recorded policy from its recipe (temper/docs/design/protocol/way-file.md, 7.1).
-use crate::resolving::{RECIPE_LANDING_EXIT, RECIPE_OFFERS};
+use crate::resolving::RECIPE_OFFERS;
 use alloc::boxed::Box;
 use skein_lib::List;
 use temper_protocol_temper_dir as dir;
@@ -26,27 +26,28 @@ pub fn read(
     producing_llm: Option<tasks::LlmChoice>,
     reviewer: u32,
 ) -> Option<RecordedChange> {
-    read_for(core, context, context.task, text, producing_llm, reviewer)
+    read_for(core, context, (context.task, None), text, producing_llm, reviewer)
 }
 
-/// An offer uses the holder's recorded way for its charter references, but
-/// resolves its models within the authority of the new change.
+/// A named offer supplies its exit for charter references. A legacy offer
+/// instead uses its holder's recorded way. Models are resolved for the change.
 #[must_use]
 pub fn read_for(
     core: &Core,
     context: &tasks::RunContext,
-    policy_task: u64,
+    policy: (u64, Option<&[u8]>),
     text: &[u8],
     producing_llm: Option<tasks::LlmChoice>,
     reviewer: u32,
 ) -> Option<RecordedChange> {
+    let (policy_task, exit) = policy;
     let raw = dir::read_change(text).ok()?;
     let route = match raw.questions {
         dir::Questions::None => forge_change::Route::None,
         dir::Questions::Up => forge_change::Route::Up,
     };
     let producer = match raw.producer {
-        Some(producer) => Some(charter(core, policy_task, producer)?),
+        Some(producer) => Some(charter(core, policy_task, exit, producer)?),
         None => None,
     };
     let producing_llm = match producing_llm {
@@ -61,7 +62,7 @@ pub fn read_for(
     let set = charter_set(core, context, policy_task);
     for gate in raw.gates {
         let charter =
-            gate_charter(core, policy_task, reviewer, set, gate.charter, gate.lens.is_some() || gate.llm.is_some())?;
+            gate_charter(core, policy, reviewer, set, gate.charter, gate.lens.is_some() || gate.llm.is_some())?;
         let llm = choice(core, context, policy_task, &charter, gate.llm.as_ref());
         gates
             .push(WayGate {
@@ -148,7 +149,7 @@ fn project_charter<'a>(set: &'a ProjectCharters, name: &[u8]) -> Option<&'a Proj
 
 fn gate_charter(
     core: &Core,
-    task: u64,
+    policy: (u64, Option<&[u8]>),
     reviewer: Option<&Charter>,
     set: Option<&ProjectCharters>,
     selected: dir::GateCharter,
@@ -159,7 +160,7 @@ fn gate_charter(
     {
         return Some(WayCharter::Deployment(reviewer.number));
     }
-    charter(core, task, selected)
+    charter(core, policy.0, policy.1, selected)
 }
 
 /// Compare the words as a project file binds them (temper/docs/design/domain/ways/README.md, 5 and 7).
@@ -223,18 +224,14 @@ fn landing(ci: bool, up_to_date: bool, approvals: Box<[dir::Approval]>) -> WayRe
 }
 
 #[must_use]
-pub fn charter(core: &Core, task: u64, choice: dir::GateCharter) -> Option<WayCharter> {
+fn charter(core: &Core, task: u64, exit: Option<&[u8]>, choice: dir::GateCharter) -> Option<WayCharter> {
     match choice.scope {
         dir::CharterScope::Project => Some(WayCharter::Project(choice.name)),
         dir::CharterScope::Deployment => Some(WayCharter::Deployment(core.charter_named(&choice.name)?)),
         dir::CharterScope::Composed => {
-            let work = core.work(task)?;
-            // The transitional chat record stores the exit's start, but its
-            // composed charters still live under the exit's way name.
-            let exit = if work.name.as_ref() == b"chat" {
-                change_text(&offer_recipe(core, task)?.parameters, RECIPE_LANDING_EXIT)?
-            } else {
-                &work.name
+            let exit = match exit {
+                Some(way) => way,
+                None => &core.work(task)?.name,
             };
             Some(WayCharter::Composed { way: exit.into(), recipe: choice.name })
         }

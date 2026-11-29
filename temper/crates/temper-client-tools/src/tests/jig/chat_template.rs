@@ -12,7 +12,6 @@ fn template_me() -> c::Me {
     let chat = project.templates.get(0).expect("chat template").clone();
     let mut goal = chat.clone();
     goal.number = 2;
-    goal.name = None;
     goal.shown = f::document_text(b"Goal");
     goal.flags.conversation = false;
     let mut asking = chat.clone();
@@ -47,22 +46,12 @@ fn chat_start_names_a_chat_template() {
 }
 
 #[test]
-fn chat_start_with_the_stock_template_keeps_jigs_creation_and_output() {
+fn chat_start_without_a_template_takes_the_chat_template() {
     let me = template_me();
-    let expected = shapes::chat(&me, f::PROJECT, f::call_words(f::CREATE_CHAT_CALL, 2)).expect("stock shape");
-    for template in ["1", "chat"] {
-        let mut argv = f::extended(TEMPLATE_CHAT, &[]);
-        *argv.get_mut(5).expect("template selector") = template;
-        let mut root = f::choice_root(me.clone());
-        root.stock_ways = false;
-        let call = root.submit(argv.as_slice());
-        assert!(root.reads.is_empty() && root.family_reads.is_empty());
-        assert_eq!(f::act_ask(&root, call), &expected);
-        let tasks = List::from_boxed(Box::new([f::TASK]));
-        root.done(call, c::Outcome::Made { what: c::Made::Tasks { tasks } });
-        let answer = root.answer(call).expect("template answered");
-        assert_eq!((answer.status, answer.stdout.as_ref()), (0, b"done: task 41, chat\n".as_slice()));
-    }
+    let expected = shapes::chat(&me, f::PROJECT, f::call_words(f::CREATE_CHAT_CALL, 2)).expect("default shape");
+    let mut root = f::choice_root(me);
+    let call = root.submit(f::CREATE_CHAT_CALL);
+    assert_eq!(f::act_ask(&root, call), &expected);
 }
 
 fn refused(me: c::Me, template: &str, expected: &[u8]) {

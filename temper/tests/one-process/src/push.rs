@@ -96,17 +96,7 @@ struct Judge {
 }
 impl Judge {
     fn chat(caller: &mut Caller, key: &[u8]) {
-        caller.commands.push_back(Command::new(&[
-            b"chat",
-            b"start",
-            b"--template",
-            b"chat",
-            b"--project",
-            b"1",
-            b"--key",
-            key,
-            b"@push",
-        ]));
+        caller.commands.push_back(Command::new(&[b"chat", b"start", b"--project", b"1", b"--key", key, b"@push"]));
     }
     fn second_parked(&self) -> bool {
         self.store.borrow().rows.values().any(|row| {

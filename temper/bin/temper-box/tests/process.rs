@@ -653,8 +653,6 @@ fn a_persons_plan_is_connected_and_answers_a_chat_with_its_bearer_on_every_reque
         Step::Run(Call::new(&[
             "chat",
             "start",
-            "--template",
-            "chat",
             "--project",
             "1",
             "--model",
@@ -1438,8 +1436,6 @@ impl ClusterChatJudge {
             Step::Run(Call::new(&[
                 "chat",
                 "start",
-                "--template",
-                "chat",
                 "--project",
                 PROJECT,
                 "--key",
@@ -1460,8 +1456,6 @@ impl ClusterChatJudge {
             vec![Call::new(&[
                 "chat",
                 "start",
-                "--template",
-                "chat",
                 "--project",
                 PROJECT,
                 "--key",

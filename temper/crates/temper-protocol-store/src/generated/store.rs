@@ -4264,9 +4264,8 @@ pub fn work_outcome_to_domain(record: crate::v25::WorkOutcome) -> temper_engine_
     }
 }
 
-#[must_use]
-pub fn land_refusal_to_record(value: &temper_engine_domain_forge_vocabulary::LandRefusal) -> crate::v25::LandRefusal {
-    match value {
+pub fn land_refusal_to_record(value: &temper_engine_domain_forge_vocabulary::LandRefusal) -> Result<crate::v25::LandRefusal, crate::v25::Problem> {
+    Ok(match value {
         temper_engine_domain_forge_vocabulary::LandRefusal::NoCopy => crate::v25::LandRefusal::NoCopy,
         temper_engine_domain_forge_vocabulary::LandRefusal::Ended => crate::v25::LandRefusal::Ended,
         temper_engine_domain_forge_vocabulary::LandRefusal::NotRequester { person: field_000000 } => crate::v25::LandRefusal::NotRequester(crate::v25::OfferRequester {
@@ -4284,7 +4283,39 @@ pub fn land_refusal_to_record(value: &temper_engine_domain_forge_vocabulary::Lan
         temper_engine_domain_forge_vocabulary::LandRefusal::HeadMoved { change: field_000000 } => crate::v25::LandRefusal::HeadMoved(crate::v25::CopyBusy {
             change: *field_000000
         }),
-    }
+        temper_engine_domain_forge_vocabulary::LandRefusal::WayNotExit { way: field_000000, exits: field_000001, again: field_000002 } => crate::v25::LandRefusal::WayNotExit(crate::v25::WayNotExit {
+            way: field_000000.clone(),
+            exits: {
+                let source = field_000001;
+                let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::WAY_NOT_EXIT_EXITS.problem(skein_codec::Reason::Bound)) };
+                let mut translated = skein_lib::List::with_capacity(count);
+                for item in source.as_ref() {
+                    let converted = item.clone();
+                    assert!(translated.push(converted).is_ok(), "one output per source item");
+                }
+                translated
+            },
+            again: match field_000002 {
+                Some(item) => {
+                    let converted = *item;
+                    Some(converted)
+                }
+                None => None,
+            }
+        }),
+        temper_engine_domain_forge_vocabulary::LandRefusal::RecipeChanged { way: field_000000, offered_revision: field_000001, current_revision: field_000002, again: field_000003 } => crate::v25::LandRefusal::RecipeChanged(crate::v25::RecipeChanged {
+            way: field_000000.clone(),
+            offered_revision: *field_000001,
+            current_revision: *field_000002,
+            again: match field_000003 {
+                Some(item) => {
+                    let converted = *item;
+                    Some(converted)
+                }
+                None => None,
+            }
+        }),
+    })
 }
 
 #[must_use]
@@ -4319,6 +4350,44 @@ pub fn land_refusal_to_domain(record: crate::v25::LandRefusal) -> temper_engine_
                 change: field_000000
             }
         },
+        crate::v25::LandRefusal::WayNotExit(held) => {
+            let crate::v25::WayNotExit { way: field_000000, exits: field_000001, again: field_000002 } = held;
+            temper_engine_domain_forge_vocabulary::LandRefusal::WayNotExit {
+                way: field_000000,
+                exits: {
+                    let source = field_000001;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = item;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                },
+                again: match field_000002 {
+                    Some(item) => {
+                        let converted = item;
+                        Some(converted)
+                    }
+                    None => None,
+                }
+            }
+        },
+        crate::v25::LandRefusal::RecipeChanged(held) => {
+            let crate::v25::RecipeChanged { way: field_000000, offered_revision: field_000001, current_revision: field_000002, again: field_000003 } = held;
+            temper_engine_domain_forge_vocabulary::LandRefusal::RecipeChanged {
+                way: field_000000,
+                offered_revision: field_000001,
+                current_revision: field_000002,
+                again: match field_000003 {
+                    Some(item) => {
+                        let converted = item;
+                        Some(converted)
+                    }
+                    None => None,
+                }
+            }
+        },
     }
 }
 
@@ -4347,7 +4416,7 @@ pub fn application_outcome_to_record(value: &temper_engine_domain_forge_vocabula
         temper_engine_domain_forge_vocabulary::ApplicationOutcome::LandRefused { task: field_000000, offer: field_000001, reason: field_000002 } => crate::v25::ApplicationOutcome::LandRefused(crate::v25::LandRefused {
             task: *field_000000,
             offer: *field_000001,
-            reason: land_refusal_to_record(field_000002)
+            reason: land_refusal_to_record(field_000002)?
         }),
     })
 }

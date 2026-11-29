@@ -195,6 +195,15 @@ pub(super) fn legacy_conflict(call: &Call) -> Option<&'static [u8]> {
     if has(call, b"ci") || has(call, b"up-to-date") || has(call, b"approval") {
         return Some(b"--ci, --up-to-date and --approval apply to starts in a way, not templates");
     }
+    if call.tool == rows::CHAT_CREATE_AT
+        && (has(call, b"budget")
+            || has(call, b"as-allowed")
+            || has(call, b"deadline")
+            || has(call, b"no-deadline")
+            || has(call, b"priority"))
+    {
+        return Some(b"a chat needs a way for budget, deadline or priority overrides");
+    }
     if call.tool == rows::MILESTONE_NEW_AT
         && (has(call, b"no-deadline") || has(call, b"model") || has(call, b"effort") || has(call, b"speed"))
     {

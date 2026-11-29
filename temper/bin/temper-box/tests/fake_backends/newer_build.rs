@@ -491,8 +491,6 @@ fn first_chat(programs: PathBuf, client: PathBuf) -> Vec<Step> {
         Step::Run(Call::new(&[
             "chat",
             "start",
-            "--template",
-            "chat",
             "--project",
             "hello",
             "--model",
@@ -524,8 +522,6 @@ fn after_restart(probe: Probe, config: PathBuf, client: PathBuf, before: Kept) -
             Call::new(&[
                 "chat",
                 "start",
-                "--template",
-                "chat",
                 "--project",
                 "hello",
                 "--model",

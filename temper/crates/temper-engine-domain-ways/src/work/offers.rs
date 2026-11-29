@@ -51,15 +51,9 @@ pub fn select(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>, comm
     Ok(way)
 }
 
-/// The chat is independent of the offered ways, except for the compatibility landing link.
-#[derive(Debug)]
-pub struct Chat {
-    pub recipe: Recipe,
-    pub landing: Option<Way>,
-}
-
-pub fn select_chat(project: &[u8], catalog: &Catalog<'_>) -> Result<Chat, Refusal> {
-    let recipe = match catalog {
+/// The chat starts independently of the offered ways.
+pub fn select_chat(project: &[u8], catalog: &Catalog<'_>) -> Result<Recipe, Refusal> {
+    Ok(match catalog {
         Catalog::Own { ways, row, .. } => {
             if let method::Executor::Agent { charter: AgentCharter::Named(name), .. } = &ways.chat.executor
                 && name.as_ref() == b"chat"
@@ -73,16 +67,7 @@ pub fn select_chat(project: &[u8], catalog: &Catalog<'_>) -> Result<Chat, Refusa
             ways.chat.clone()
         }
         Catalog::Stock => method::stock_chat(),
-    };
-    let mut landing = None;
-    for name in names(catalog) {
-        let way = read_way(catalog, &name)?;
-        if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
-            landing = Some(way);
-            break;
-        }
-    }
-    Ok(Chat { recipe, landing })
+    })
 }
 
 /// Select the named exit or, for an unnamed delivery, the landing exit.

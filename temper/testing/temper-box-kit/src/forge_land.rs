@@ -388,8 +388,6 @@ fn change_steps(steps: &mut Vec<super::ctl::Step>, setup_calls: usize, words: &s
         Step::Run(Call::new(&[
             "chat",
             "start",
-            "--template",
-            "chat",
             "--project",
             FIRST_PROJECT,
             "--model",
@@ -1755,8 +1753,6 @@ impl LiveJudge<'_> {
                 self.queue(&[
                     "chat",
                     "start",
-                    "--template",
-                    "chat",
                     "--project",
                     &project,
                     "--model",

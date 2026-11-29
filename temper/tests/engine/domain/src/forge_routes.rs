@@ -4792,7 +4792,7 @@ impl World {
     }
 
     /// Join the copy record through the same authenticated read as ctl's task details.
-    pub(crate) fn party_copy(&mut self, project: u32, task: u64) -> Option<Box<forge_top::CopyView>> {
+    pub fn party_copy(&mut self, project: u32, task: u64) -> Option<Box<forge_top::CopyView>> {
         const REPLY: Token = Token::new(0x4e32);
         self.send(engine::Event::Party(engine::PartyInput::ForgeRead {
             reply: ReplyTo::new(REPLY),

@@ -18,7 +18,7 @@ fn a_changing_accounts_watch_completes_the_agents_wait() {
     let chat = fixtures::give(
         &mut world,
         agent,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"account-read", b"Hello"],
+        &[b"chat", b"start", b"--project", b"1", b"--key", b"account-read", b"Hello"],
     );
     let task = fixtures::done_task(&fixtures::answered(&mut world, agent, chat));
     let read = fixtures::give(&mut world, agent, &[b"account", b"list", b"--json"]);

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x62, 0xc2, 0x65, 0x0c, 0xdd, 0x88, 0x0e, 0xa1, 0x47, 0xb8, 0xd5, 0xc9, 0xd1, 0x45, 0xb1, 0x32, 0x7d, 0xa7, 0xb6,
-    0x21, 0x6a, 0xda, 0xa4, 0xea, 0xfa, 0x7c, 0x6e, 0x7b, 0x3c, 0x47, 0xe9, 0xd4,
+    0x4d, 0xff, 0xee, 0x51, 0x9b, 0xc5, 0xfe, 0xfe, 0xbf, 0x58, 0x33, 0xf3, 0x8d, 0xf8, 0x8d, 0xbf, 0x91, 0x1e, 0xdd,
+    0xf6, 0xa1, 0x8c, 0x14, 0x3e, 0x20, 0x37, 0x1d, 0x0b, 0xae, 0x61, 0x08, 0x4e,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -187,6 +187,10 @@ pub struct Limits {
     pub work_started_ignored: u32,
     pub work_started_ignored_item: u32,
     pub work_refused_words: u32,
+    pub way_not_exit_way: u32,
+    pub way_not_exit_exits: u32,
+    pub way_not_exit_exits_item: u32,
+    pub recipe_changed_way: u32,
     pub binding_address: u32,
     pub binding_subject: u32,
     pub landing_member_gates: u32,
@@ -625,6 +629,10 @@ pub const CEILINGS: Limits = Limits {
     work_started_ignored: 3,
     work_started_ignored_item: 4_608,
     work_refused_words: 4_608,
+    way_not_exit_way: 32,
+    way_not_exit_exits: 64,
+    way_not_exit_exits_item: 32,
+    recipe_changed_way: 32,
     binding_address: 254,
     binding_subject: 255,
     landing_member_gates: 64,
@@ -1063,6 +1071,10 @@ pub const LIMIT_NAMES: &[&str] = &[
     "work_started_ignored",
     "work_started_ignored_item",
     "work_refused_words",
+    "way_not_exit_way",
+    "way_not_exit_exits",
+    "way_not_exit_exits_item",
+    "recipe_changed_way",
     "binding_address",
     "binding_subject",
     "landing_member_gates",
@@ -1505,6 +1517,10 @@ impl Limits {
             self.work_started_ignored,
             self.work_started_ignored_item,
             self.work_refused_words,
+            self.way_not_exit_way,
+            self.way_not_exit_exits,
+            self.way_not_exit_exits_item,
+            self.recipe_changed_way,
             self.binding_address,
             self.binding_subject,
             self.landing_member_gates,
@@ -1948,6 +1964,10 @@ impl Limits {
             work_started_ignored: self.work_started_ignored.min(most),
             work_started_ignored_item: self.work_started_ignored_item.min(most),
             work_refused_words: self.work_refused_words.min(most),
+            way_not_exit_way: self.way_not_exit_way.min(most),
+            way_not_exit_exits: self.way_not_exit_exits.min(most),
+            way_not_exit_exits_item: self.way_not_exit_exits_item.min(most),
+            recipe_changed_way: self.recipe_changed_way.min(most),
             binding_address: self.binding_address.min(most),
             binding_subject: self.binding_subject.min(most),
             landing_member_gates: self.landing_member_gates.min(most),
@@ -2388,6 +2408,10 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WORK_STARTED_IGNORED,
     paths::WORK_STARTED_IGNORED,
     paths::WORK_REFUSED_WORDS,
+    paths::WAY_NOT_EXIT_WAY,
+    paths::WAY_NOT_EXIT_EXITS,
+    paths::WAY_NOT_EXIT_EXITS,
+    paths::RECIPE_CHANGED_WAY,
     paths::BINDING_ADDRESS,
     paths::BINDING_SUBJECT,
     paths::LANDING_MEMBER_GATES,
@@ -3603,6 +3627,15 @@ pub mod paths {
     pub const SUPERSEDED_OFFER_TAIL: Path = Path::new("SupersededOffer (tail)");
     pub const COPY_BUSY_CHANGE: Path = Path::new("CopyBusy.change");
     pub const COPY_BUSY_TAIL: Path = Path::new("CopyBusy (tail)");
+    pub const WAY_NOT_EXIT_WAY: Path = Path::new("WayNotExit.way");
+    pub const WAY_NOT_EXIT_EXITS: Path = Path::new("WayNotExit.exits");
+    pub const WAY_NOT_EXIT_AGAIN: Path = Path::new("WayNotExit.again");
+    pub const WAY_NOT_EXIT_TAIL: Path = Path::new("WayNotExit (tail)");
+    pub const RECIPE_CHANGED_WAY: Path = Path::new("RecipeChanged.way");
+    pub const RECIPE_CHANGED_OFFERED_REVISION: Path = Path::new("RecipeChanged.offered_revision");
+    pub const RECIPE_CHANGED_CURRENT_REVISION: Path = Path::new("RecipeChanged.current_revision");
+    pub const RECIPE_CHANGED_AGAIN: Path = Path::new("RecipeChanged.again");
+    pub const RECIPE_CHANGED_TAIL: Path = Path::new("RecipeChanged (tail)");
     pub const LAND_REFUSAL_TAG: Path = Path::new("LandRefusal (tag)");
     pub const LAND_REFUSED_TASK: Path = Path::new("LandRefused.task");
     pub const LAND_REFUSED_OFFER: Path = Path::new("LandRefused.offer");
@@ -22139,6 +22172,129 @@ impl Record for CopyBusy {
     }
 }
 
+// Type: WayNotExit.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WayNotExit {
+    pub way: Box<[u8]>,
+    pub exits: List<Box<[u8]>>,
+    pub again: Option<u32>,
+}
+
+// Record: WayNotExit.
+impl WayNotExit {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_not_exit_way) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_not_exit_exits_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, way_not_exit_exits), item: 1, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 13;
+}
+
+impl Record for WayNotExit {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAY_NOT_EXIT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WayNotExit")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WayNotExit")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.way_not_exit_way.min(CEILINGS.way_not_exit_way) }, &self.way, limits, out, paths::WAY_NOT_EXIT_WAY)?;
+        field::write(field::Sequence { limit: limits.way_not_exit_exits.min(CEILINGS.way_not_exit_exits), minimum: 4, item: field::Text { limit: limits.way_not_exit_exits_item.min(CEILINGS.way_not_exit_exits_item) } }, &self.exits, limits, out, paths::WAY_NOT_EXIT_EXITS)?;
+        field::write(field::Optional { item: field::U32 }, &self.again, limits, out, paths::WAY_NOT_EXIT_AGAIN)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            way: field::read(field::Text { limit: limits.way_not_exit_way.min(CEILINGS.way_not_exit_way) }, limits, reader, paths::WAY_NOT_EXIT_WAY)?,
+            exits: field::read(field::Sequence { limit: limits.way_not_exit_exits.min(CEILINGS.way_not_exit_exits), minimum: 4, item: field::Text { limit: limits.way_not_exit_exits_item.min(CEILINGS.way_not_exit_exits_item) } }, limits, reader, paths::WAY_NOT_EXIT_EXITS)?,
+            again: field::read(field::Optional { item: field::U32 }, limits, reader, paths::WAY_NOT_EXIT_AGAIN)?,
+        })
+    }
+}
+
+// Type: RecipeChanged.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RecipeChanged {
+    pub way: Box<[u8]>,
+    pub offered_revision: u64,
+    pub current_revision: u64,
+    pub again: Option<u32>,
+}
+
+// Record: RecipeChanged.
+impl RecipeChanged {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, recipe_changed_way) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 25;
+}
+
+impl Record for RecipeChanged {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_CHANGED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeChanged")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeChanged")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.recipe_changed_way.min(CEILINGS.recipe_changed_way) }, &self.way, limits, out, paths::RECIPE_CHANGED_WAY)?;
+        field::write(field::U64, &self.offered_revision, limits, out, paths::RECIPE_CHANGED_OFFERED_REVISION)?;
+        field::write(field::U64, &self.current_revision, limits, out, paths::RECIPE_CHANGED_CURRENT_REVISION)?;
+        field::write(field::Optional { item: field::U32 }, &self.again, limits, out, paths::RECIPE_CHANGED_AGAIN)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            way: field::read(field::Text { limit: limits.recipe_changed_way.min(CEILINGS.recipe_changed_way) }, limits, reader, paths::RECIPE_CHANGED_WAY)?,
+            offered_revision: field::read(field::U64, limits, reader, paths::RECIPE_CHANGED_OFFERED_REVISION)?,
+            current_revision: field::read(field::U64, limits, reader, paths::RECIPE_CHANGED_CURRENT_REVISION)?,
+            again: field::read(field::Optional { item: field::U32 }, limits, reader, paths::RECIPE_CHANGED_AGAIN)?,
+        })
+    }
+}
+
 // Type: LandRefusal.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum LandRefusal {
@@ -22151,6 +22307,8 @@ pub enum LandRefusal {
     Landed,
     Busy(CopyBusy),
     HeadMoved(CopyBusy),
+    WayNotExit(WayNotExit),
+    RecipeChanged(RecipeChanged),
 }
 
 // Record: LandRefusal.
@@ -22165,11 +22323,13 @@ impl LandRefusal {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("CopyBusy"),
         skein_codec::bounds::Node::Named("CopyBusy"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
+        skein_codec::bounds::Node::Named("WayNotExit"),
+        skein_codec::bounds::Node::Named("RecipeChanged"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 26;
 }
 
 impl Record for LandRefusal {
@@ -22204,6 +22364,8 @@ impl Record for LandRefusal {
             Self::Landed => field::put(out, &[6], paths::LAND_REFUSAL_TAG),
             Self::Busy(value) => { field::put(out, &[7], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
             Self::HeadMoved(value) => { field::put(out, &[8], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::WayNotExit(value) => { field::put(out, &[9], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::RecipeChanged(value) => { field::put(out, &[10], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -22219,7 +22381,9 @@ impl Record for LandRefusal {
             6 => Ok(Self::Landed),
             7 => Ok(Self::Busy(CopyBusy::read(limits, reader)?)),
             8 => Ok(Self::HeadMoved(CopyBusy::read(limits, reader)?)),
-            9..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            9 => Ok(Self::WayNotExit(WayNotExit::read(limits, reader)?)),
+            10 => Ok(Self::RecipeChanged(RecipeChanged::read(limits, reader)?)),
+            11..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -22242,7 +22406,7 @@ impl LandRefused {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 21;
+    pub const ENCODED_AT_ZERO: u64 = 38;
 }
 
 impl Record for LandRefused {
@@ -47687,6 +47851,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ReceiptRun", nodes: ReceiptRun::SHAPE },
     skein_codec::bounds::Declaration { name: "ReceiptTest", nodes: ReceiptTest::SHAPE },
     skein_codec::bounds::Declaration { name: "ReceiptTests", nodes: ReceiptTests::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeChanged", nodes: RecipeChanged::SHAPE },
     skein_codec::bounds::Declaration { name: "RecordedMerge", nodes: RecordedMerge::SHAPE },
     skein_codec::bounds::Declaration { name: "Recorder", nodes: Recorder::SHAPE },
     skein_codec::bounds::Declaration { name: "Red", nodes: Red::SHAPE },
@@ -47825,6 +47990,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "WayComposed", nodes: WayComposed::SHAPE },
     skein_codec::bounds::Declaration { name: "WayDeployment", nodes: WayDeployment::SHAPE },
     skein_codec::bounds::Declaration { name: "WayGate", nodes: WayGate::SHAPE },
+    skein_codec::bounds::Declaration { name: "WayNotExit", nodes: WayNotExit::SHAPE },
     skein_codec::bounds::Declaration { name: "WayPathRule", nodes: WayPathRule::SHAPE },
     skein_codec::bounds::Declaration { name: "WayProject", nodes: WayProject::SHAPE },
     skein_codec::bounds::Declaration { name: "WayRequirements", nodes: WayRequirements::SHAPE },
@@ -48027,6 +48193,10 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.work_started_ignored,
     CEILINGS.work_started_ignored_item,
     CEILINGS.work_refused_words,
+    CEILINGS.way_not_exit_way,
+    CEILINGS.way_not_exit_exits,
+    CEILINGS.way_not_exit_exits_item,
+    CEILINGS.recipe_changed_way,
     CEILINGS.binding_address,
     CEILINGS.binding_subject,
     CEILINGS.landing_member_gates,

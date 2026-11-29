@@ -242,17 +242,7 @@ impl skein_world::Referee<Proc> for Judge {
                     b"park-account",
                 ]),
                 Command::new(&[b"account", b"rank", b"1", b"1"]),
-                Command::new(&[
-                    b"chat",
-                    b"start",
-                    b"--template",
-                    b"chat",
-                    b"--project",
-                    b"1",
-                    CHAT,
-                    b"--key",
-                    b"park-chat",
-                ]),
+                Command::new(&[b"chat", b"start", b"--project", b"1", CHAT, b"--key", b"park-chat"]),
             ]);
             self.submitted = true;
         }

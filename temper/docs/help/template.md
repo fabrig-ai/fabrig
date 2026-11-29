@@ -9,7 +9,7 @@ How a new task of one shape is filled: who runs it, the result it gives, what it
 A template is a setting, `template N`, numbered from 1. It is a recipe,
 never an executor: a client fills it, with what its creator gives, into
 a request for a new task, which temper checks as it checks any request.
-A page's ordinary chat uses template 1. A goal defaults to template 2.
+A chat defaults to template 1 and a goal to template 2.
 Template 5 is Ask temper, run by charter 11; `chat start --template 5` starts it.
 Template 6 is a design session, run by charter 12, the drafter;
 `chat start --template 6` starts it.
@@ -72,10 +72,9 @@ policy's override naming it is refused.
 ## Acting on it
 
 - `temper ctl`: `settings show template` reads one; `settings apply`
-  and `settings propose` change it. `chat start --template chat` starts
-  a chat from the project's chat template; name a different template to
-  use it instead. Without `--template`, `chat start` starts a chat with
-  its own copy rather than starting from a template. `goal start` starts a goal from template 2, or the template
+  and `settings propose` change it; `chat start` starts a chat from
+  the project's chat template, or from the chat template `--template`
+  names. `goal start` starts a goal from template 2, or the template
   `--template` names, preserving its symbolic resources. Name `--charter`
   only when the executor is the creator's choice. A budget given needs
   `--budget` or `--as-allowed`; a deadline given needs `--deadline`.

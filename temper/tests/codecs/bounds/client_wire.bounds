@@ -1,4 +1,5 @@
 Accept: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
+AcceptOffer: ceilings encoded=25 decoded=0; at_most(3) encoded=25 decoded=0
 AcceptedInstallation: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Account: ceilings encoded=1036 decoded=1024; at_most(3) encoded=15 decoded=3
 Actor: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -52,6 +53,7 @@ ChangesSigned: ceilings encoded=309 decoded=256; at_most(3) encoded=56 decoded=3
 ChangesSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 CharterView: ceilings encoded=1104 decoded=1184; at_most(3) encoded=64 decoded=120
 CharterWords: ceilings encoded=124 decoded=120; at_most(3) encoded=7 decoded=3
+ChatExit: ceilings encoded=654 decoded=636; at_most(3) encoded=30 decoded=12
 ChatPart: ceilings encoded=519 decoded=512; at_most(3) encoded=10 decoded=3
 CheckpointFailed: ceilings encoded=264 decoded=256; at_most(3) encoded=14 decoded=6
 CheckpointPath: ceilings encoded=132 decoded=128; at_most(3) encoded=7 decoded=3
@@ -70,7 +72,7 @@ ConnectStopped: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 Connected: ceilings encoded=1036 decoded=1024; at_most(3) encoded=15 decoded=3
 Connection: ceilings encoded=1037 decoded=1024; at_most(3) encoded=22 decoded=3
 CopyAddresses: ceilings encoded=8260 decoded=8448; at_most(3) encoded=25 decoded=57
-CopyAnswer: ceilings encoded=266944 decoded=267584; at_most(3) encoded=231 decoded=139
+CopyAnswer: ceilings encoded=308841 decoded=313952; at_most(3) encoded=333 decoded=442
 CopyAsk: ceilings encoded=1044 decoded=1024; at_most(3) encoded=23 decoded=3
 CopyBusy: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyChange: ceilings encoded=28 decoded=16; at_most(3) encoded=15 decoded=3
@@ -106,6 +108,8 @@ DraftsPanel: ceilings encoded=282954 decoded=288768; at_most(3) encoded=247 deco
 DraftsSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 EndRefusal: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 EndRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+ExitKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+ExitTake: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Fact: ceilings encoded=224 decoded=216; at_most(3) encoded=14 decoded=6
 FailedGate: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 FailedStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -274,9 +278,8 @@ KeepAsking: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
 Kept: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 Kind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Kinds: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-LandOffer: ceilings encoded=25 decoded=0; at_most(3) encoded=25 decoded=0
-LandRefusal: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-LandRefused: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0
+LandRefusal: ceilings encoded=2350 decoded=3104; at_most(3) encoded=38 decoded=60
+LandRefused: ceilings encoded=2362 decoded=3104; at_most(3) encoded=50 decoded=60
 Landed: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 LandedDraft: ceilings encoded=4421 decoded=4360; at_most(3) encoded=79 decoded=18
 LandingExact: ceilings encoded=4100 decoded=4096; at_most(3) encoded=7 decoded=3
@@ -416,6 +419,7 @@ Reading: ceilings encoded=523 decoded=512; at_most(3) encoded=52 decoded=3
 ReadyDraft: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Reason: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Receipted: ceilings encoded=2068 decoded=2048; at_most(3) encoded=23 decoded=3
+RecipeChanged: ceilings encoded=57 decoded=32; at_most(3) encoded=28 decoded=3
 Red: ceilings encoded=262308 decoded=262656; at_most(3) encoded=57 decoded=57
 Refused: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 RefusedGate: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
@@ -478,7 +482,7 @@ SettingsTier: ceilings encoded=1146487769 decoded=1159858615; at_most(3) encoded
 SetupStage: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 SeveralRepositories: ceilings encoded=131588 decoded=133120; at_most(3) encoded=46 decoded=114
 Severity: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-StandingOffer: ceilings encoded=1313 decoded=1264; at_most(3) encoded=55 decoded=6
+StandingOffer: ceilings encoded=1350 decoded=1296; at_most(3) encoded=63 decoded=9
 Stands: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 StartFailed: ceilings encoded=261 decoded=256; at_most(3) encoded=8 decoded=3
 StartFailure: ceilings encoded=261 decoded=256; at_most(3) encoded=8 decoded=3
@@ -530,6 +534,7 @@ ViewRead: ceilings encoded=520 decoded=512; at_most(3) encoded=11 decoded=3
 Watch: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
 Watching: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Way: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+WayNotExit: ceilings encoded=2349 decoded=3104; at_most(3) encoded=37 decoded=60
 WayRole: ceilings encoded=497 decoded=480; at_most(3) encoded=20 decoded=3
 WayView: ceilings encoded=32886 decoded=37568; at_most(3) encoded=304 decoded=783
 Ways: ceilings encoded=294716 decoded=305280; at_most(3) encoded=205 decoded=525

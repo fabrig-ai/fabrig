@@ -82,8 +82,7 @@ pub(crate) const DECIDED_AT: Wall = Wall::from_nanos(50_520_000_000_000);
 /// The proposed recipient differs from both signed-in fixture parties.
 pub(crate) const RECIPIENT: u64 = 91;
 /// Shared keyed create form, with a project whose name is supplied in me.
-pub(crate) const CREATE_CHAT_CALL: &[&str] =
-    &["chat", "start", "--template", "chat", "hello", "--project", "shop", "--key", "start-chat"];
+pub(crate) const CREATE_CHAT_CALL: &[&str] = &["chat", "start", "hello", "--project", "shop", "--key", "start-chat"];
 /// Shared close form; its reason is absent, as the default promises.
 pub(crate) const CLOSE_CALL: &[&str] = &["chat", "close", "41", "--key", "close-chat"];
 /// Both live delegates must be covered to distinguish move from cancel.
@@ -148,7 +147,7 @@ pub(crate) fn chat_me(budget: u64) -> c::Me {
     project
         .templates
         .push(c::Template {
-            name: Some(b"chat".as_slice().into()),
+            name: None,
             resources: List::with_capacity(0),
             number: jig_client::shapes::CHAT,
             shown: document_text(b"chat"),

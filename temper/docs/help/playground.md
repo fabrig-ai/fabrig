@@ -53,7 +53,7 @@ The playground is temper's demo: a repository on a fake forge and a scripted mod
 ## Acting on it
 
 - **ctl:** `playground start` starts it, as a party with a role in the
-  deployment; `chat start --template chat` in `Demo` asks it for a change; `task
+  deployment; `chat start` in `Demo` asks it for a change; `task
   show` and `change show` follow the work; `playground end` resets it.
 - `forge setup` can make the same repository, `playground/widget`, on
   the owned Forgejo of a box (temper help forge).

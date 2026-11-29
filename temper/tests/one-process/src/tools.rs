@@ -76,18 +76,7 @@ fn start(caller: &mut Caller) {
     caller.commands.extend([
         Command::new(&[b"account", b"add-key", b"1", b"/setup/llm.key", b"--deployment", b"--key", b"tools-account"]),
         Command::new(&[b"account", b"list", b"--until", b"usable"]),
-        Command::new(&[
-            b"chat",
-            b"start",
-            b"--template",
-            b"chat",
-            b"--project",
-            b"1",
-            b"--key",
-            b"tools-chat",
-            WORDS,
-            b"--json",
-        ]),
+        Command::new(&[b"chat", b"start", b"--project", b"1", b"--key", b"tools-chat", WORDS, b"--json"]),
     ]);
 }
 

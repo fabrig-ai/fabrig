@@ -26,11 +26,7 @@ fn chat(park_runs: bool) -> (World<Temper, Joint>, ClientId, u64, Printed) {
         world.front().park_runs = true;
     }
     let agent = fixtures::agent(&mut world);
-    let printed = call(
-        &mut world,
-        agent,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"hello", b"Hello"],
-    );
+    let printed = call(&mut world, agent, &[b"chat", b"start", b"--project", b"1", b"--key", b"hello", b"Hello"]);
     let task = fixtures::done_task(&printed);
     (world, agent, task, printed)
 }
@@ -84,11 +80,7 @@ fn an_activity_cursor_reads_the_first_reply_without_the_second() {
     let mut world = fixtures::open_world(fixtures::SEED);
     let agent = fixtures::agent(&mut world);
     world.front().reply_at_once(FIRST);
-    let started = call(
-        &mut world,
-        agent,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"hello", b"Hello"],
-    );
+    let started = call(&mut world, agent, &[b"chat", b"start", b"--project", b"1", b"--key", b"hello", b"Hello"]);
     let task = fixtures::done_task(&started);
     assert_chat(&started, task);
     let first = wait_for_reply(&mut world, agent, task);
@@ -297,11 +289,7 @@ fn run_until_ended_answers_at_once_after_the_chats_run_ended() {
 fn run_until_ended_answers_at_once_for_a_task_that_never_had_a_run() {
     let mut world = fixtures::refused_hello_world(fixtures::SEED);
     let agent = fixtures::agent(&mut world);
-    let printed = call(
-        &mut world,
-        agent,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"no-run", b"Hello"],
-    );
+    let printed = call(&mut world, agent, &[b"chat", b"start", b"--project", b"1", b"--key", b"no-run", b"Hello"]);
     let task = fixtures::done_task(&printed);
     assert_eq!(world.front().engine.task(task).expect("unstarted chat").attempt, 0);
     run_ended_without_waiting(&mut world, agent, task);

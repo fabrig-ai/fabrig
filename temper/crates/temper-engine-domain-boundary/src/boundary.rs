@@ -454,7 +454,7 @@ pub struct TrialRow {
 pub enum Application {
     Checkpoint,
     OpenChange(forge::OpenChange),
-    LandOffer(forge::LandOffer),
+    AcceptOffer(forge::AcceptOffer),
     StartWork(Box<StartWork>),
     MoveWork { task: u64 },
     Tier(forge::TierActRequest),

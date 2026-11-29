@@ -315,8 +315,8 @@ Judging: ceilings encoded=16489 decoded=16384; at_most(3) encoded=135 decoded=30
 KeepAsking: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
 Kind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Kinds: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-LandRefusal: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-LandRefused: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0
+LandRefusal: ceilings encoded=2350 decoded=3104; at_most(3) encoded=38 decoded=60
+LandRefused: ceilings encoded=2362 decoded=3104; at_most(3) encoded=50 decoded=60
 Landed: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 LandedBelow: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 LandedChange: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
@@ -500,6 +500,7 @@ ReceiptRow: ceilings encoded=5267018 decoded=5298848; at_most(3) encoded=287 dec
 ReceiptRun: ceilings encoded=2068 decoded=2048; at_most(3) encoded=23 decoded=3
 ReceiptTest: ceilings encoded=4101 decoded=4096; at_most(3) encoded=8 decoded=3
 ReceiptTests: ceilings encoded=4199566 decoded=4219008; at_most(3) encoded=44 decoded=87
+RecipeChanged: ceilings encoded=57 decoded=32; at_most(3) encoded=28 decoded=3
 RecordedMerge: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 Recorder: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Red: ceilings encoded=1357 decoded=1312; at_most(3) encoded=54 decoded=9
@@ -638,6 +639,7 @@ WayCharter: ceilings encoded=137 decoded=128; at_most(3) encoded=15 decoded=6
 WayComposed: ceilings encoded=136 decoded=128; at_most(3) encoded=14 decoded=6
 WayDeployment: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 WayGate: ceilings encoded=2944 decoded=3928; at_most(3) encoded=88 decoded=96
+WayNotExit: ceilings encoded=2349 decoded=3104; at_most(3) encoded=37 decoded=60
 WayPathRule: ceilings encoded=4231 decoded=4864; at_most(3) encoded=84 decoded=150
 WayProject: ceilings encoded=68 decoded=64; at_most(3) encoded=7 decoded=3
 WayRequirements: ceilings encoded=42 decoded=48; at_most(3) encoded=33 decoded=36

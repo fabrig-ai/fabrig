@@ -123,17 +123,3 @@ fn a_stop_without_a_reason_is_usage_exit_two() {
     assert_eq!(status, 2);
     assert!(why.contains("REASON"), "{why}");
 }
-
-#[cfg(test)]
-#[test]
-fn chat_start_refuses_way_before_a_directory_opens() {
-    for template in [&[][..], &[b"--template".as_slice(), b"chat"][..]] {
-        let mut argv: Vec<&[u8]> =
-            vec![b"unused", b"chat", b"start", b"--project", b"shop", b"hello", b"--key", b"chat"];
-        argv.extend_from_slice(template);
-        argv.extend_from_slice(&[b"--way", b"pair"]);
-        let (status, why) = parse_with_status(&argv).unwrap_err();
-        assert_eq!(status, 1);
-        assert_eq!(why, "chat start takes no --way: a chat's exits are the project's ways");
-    }
-}

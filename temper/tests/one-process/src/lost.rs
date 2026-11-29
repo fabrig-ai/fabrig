@@ -19,7 +19,7 @@ const FIRST: &[u8] = b"/client/private";
 const SECOND: &[u8] = b"/client/fresh-private";
 const KEY: &[u8] = b"lost-answer";
 const PROJECT: &[u8] = b"1";
-const START: &[&[u8]] = &[b"chat", b"start", b"--template", b"chat", b"--project", PROJECT, b"--key", KEY, b"Hello"];
+const START: &[&[u8]] = &[b"chat", b"start", b"--project", PROJECT, b"--key", KEY, b"Hello"];
 const BOUND: Time = Time::from_nanos(15_000_000_000);
 
 #[derive(Debug)]

@@ -37,7 +37,7 @@ fn a_copy_read_joins_the_named_landing_recipe_and_both_current_holds_for_project
         assert_eq!((copy.head, copy.base), (HEAD, BASE));
         assert_eq!(copy.conflicts.as_ref(), &[Box::from(b"src/button.rs".as_slice())]);
         assert_eq!(copy.saved, Some(forge::CopySaveView { at: env.wall, outcome: forge::CopySaveOutcome::Failed }));
-        assert_eq!(copy.offer.expect("copy has a standing offer").waits.as_deref(), Some(waits));
+        assert_eq!(copy.offer.expect("copy has a standing offer").prompt.as_deref(), Some(waits));
         assert_eq!(copy.change.expect("copy has a linked change"), forge::CopyChangeView { task: change, state: b"landing".as_slice().into() });
         assert_eq!(copy.state, forge::CopyState::AsksYou);
         assert_eq!(copy.asks.len(), 2);

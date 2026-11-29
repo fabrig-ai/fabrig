@@ -26,12 +26,7 @@ fn invoke<'a>(
 #[test]
 fn a_person_raises_a_spent_project_and_its_next_chat_runs() {
     let (mut front, mut root) = accounts::tools_fixture_with_spend(fixtures::SEED, 100);
-    let chat = call(
-        &mut front,
-        &mut root,
-        1,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"first", b"Hello"],
-    );
+    let chat = call(&mut front, &mut root, 1, &[b"chat", b"start", b"--project", b"1", b"--key", b"first", b"Hello"]);
     assert!(chat.starts_with("done: task "), "{chat}");
     let first = fixtures::done_task(root.agent().printed(1).expect("first chat created"));
     finish_chat(&mut front, &mut root, first, 100);
@@ -39,16 +34,12 @@ fn a_person_raises_a_spent_project_and_its_next_chat_runs() {
         &mut front,
         &mut root,
         3,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"empty", b"Again", b"--json"],
+        &[b"chat", b"start", b"--project", b"1", b"--key", b"empty", b"Again", b"--json"],
     );
     assert_eq!(refused.status, 2, "{refused:?}");
     assert!(String::from_utf8_lossy(&refused.stderr).contains("budget"), "{refused:?}");
-    let refused = invoke(
-        &mut front,
-        &mut root,
-        10,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"empty", b"Again"],
-    );
+    let refused =
+        invoke(&mut front, &mut root, 10, &[b"chat", b"start", b"--project", b"1", b"--key", b"empty", b"Again"]);
     assert_eq!(refused.status, 2);
     assert_eq!(
         String::from_utf8_lossy(&refused.stderr),
@@ -66,12 +57,7 @@ fn a_person_raises_a_spent_project_and_its_next_chat_runs() {
         "{pool}"
     );
     assert!(pool.ends_with(": budget 2.00, left 1.00\n"), "{pool}");
-    call(
-        &mut front,
-        &mut root,
-        7,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"--key", b"funded", b"Now continue"],
-    );
+    call(&mut front, &mut root, 7, &[b"chat", b"start", b"--project", b"1", b"--key", b"funded", b"Now continue"]);
     let second = fixtures::done_task(root.agent().printed(7).expect("funded chat created"));
     assert_ne!(first, second);
     finish_chat(&mut front, &mut root, second, 100);
@@ -125,12 +111,8 @@ fn fresh_ctl_replays_the_first_fund_edit_and_reads_todays_balances() {
 fn a_role_cut_to_zero_refuses_chat_with_the_pool_remedy() {
     let (mut front, mut root) = accounts::tools_fixture_with_spend(fixtures::SEED, 100);
     call(&mut front, &mut root, 1, &[b"project", b"fund", b"1", b"0.00", b"--role", b"0", b"--key", b"cut"]);
-    let refused = invoke(
-        &mut front,
-        &mut root,
-        2,
-        &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", b"Hello", b"--key", b"empty"],
-    );
+    let refused =
+        invoke(&mut front, &mut root, 2, &[b"chat", b"start", b"--project", b"1", b"Hello", b"--key", b"empty"]);
     assert_eq!(refused.status, 2, "{refused:?}");
     let text = String::from_utf8_lossy(&refused.stderr);
     assert!(text.starts_with("chat start: refused: your pool in project 1"), "{text}");

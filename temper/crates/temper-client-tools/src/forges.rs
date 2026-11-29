@@ -650,7 +650,7 @@ fn restore(state: &mut Forges, env: &Env<Limits>, key: Key, request: &jig_client
         | temper_client_protocol_wire::v1::Request::EndPlayground
         | temper_client_protocol_wire::v1::Request::Reachable(_)
         | temper_client_protocol_wire::v1::Request::OpenChange(_)
-        | temper_client_protocol_wire::v1::Request::LandOffer(_)
+        | temper_client_protocol_wire::v1::Request::AcceptOffer(_)
         | temper_client_protocol_wire::v1::Request::TierAct(_)
         | temper_client_protocol_wire::v1::Request::FollowAct(_)
         | temper_client_protocol_wire::v1::Request::Adopt(_)

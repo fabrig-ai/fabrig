@@ -258,6 +258,7 @@ pub trait Parts: core::fmt::Debug {
         None
     }
     fn task_details_text(&self, _page: &Readout, _out: &mut Text) {}
+    fn task_details_json(&self, _page: &Readout, _out: &mut Encoder) {}
     /// Supplemental watches are read once and retained as family pages at their first delivery.
     fn extra_watch(&self, _reading: &crate::jig::runner::reads::Reading) -> Option<(u32, jig_client::Watchable)> {
         None

@@ -196,8 +196,6 @@ impl Judge {
                 caller.commands.push_back(ctl::Command::new(&[
                     b"chat",
                     b"start",
-                    b"--template",
-                    b"chat",
                     b"After upgrade",
                     b"--project",
                     b"1",

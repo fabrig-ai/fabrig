@@ -76,17 +76,11 @@ fn text(content: &Content<'_>, out: &mut Text) {
             out.number(work.task);
             out.put(b", ");
             out.put(command(kind));
-            if **kind == w::Command::Chat {
-                out.put(b"\nchat: ");
-                out.put(&work.source);
-                out.put(b"\nYour chat saves its copy at each turn's end.\n");
-            } else {
-                out.put(b"\nway: ");
-                out.put(&work.way);
-                out.put(b" (");
-                out.put(&work.source);
-                out.put(b")\n");
-            }
+            out.put(b"\nway: ");
+            out.put(&work.way);
+            out.put(b" (");
+            out.put(&work.source);
+            out.put(b")\n");
             for ignored in &work.ignored {
                 out.put(b"ignored: ");
                 out.put(ignored);

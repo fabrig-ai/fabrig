@@ -401,7 +401,7 @@ impl Judge {
         }
         if self.stage == 1 && self.answered == 3 {
             verify(caller, 2)?;
-            command(caller, &["chat", "start", "--template", "chat", "--project", "1", "--key", "held-chat", "Hello"]);
+            command(caller, &["chat", "start", "--project", "1", "--key", "held-chat", "Hello"]);
             self.stage = 2;
         }
         if self.stage == 2 && self.answered == 7 {

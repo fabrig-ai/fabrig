@@ -15,6 +15,30 @@ pub struct CopyView {
     pub change: Option<CopyChangeView>,
     pub asks: Box<[CopyAsk]>,
     pub state: CopyState,
+    pub exits: Box<[CopyExitView]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyExitView {
+    pub name: Box<[u8]>,
+    pub kind: CopyExitKind,
+    pub headline: Box<[u8]>,
+    pub line: Option<Box<[u8]>>,
+    pub takes: Box<[CopyExitTake]>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum CopyExitKind {
+    Landing,
+    Delegate,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum CopyExitTake {
+    Diff,
+    Branch,
+    Words,
+    Documents,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -50,7 +74,8 @@ pub struct CopyOfferView {
     pub commit: Commit,
     pub title: Box<[u8]>,
     pub saves_after: u32,
-    pub waits: Option<Box<[u8]>>,
+    pub prompt: Option<Box<[u8]>>,
+    pub way: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

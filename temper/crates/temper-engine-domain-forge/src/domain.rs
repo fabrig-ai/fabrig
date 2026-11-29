@@ -24,7 +24,7 @@ mod catching_up;
 mod change_reads;
 mod ci_news;
 pub(crate) mod connection_wait;
-mod copy_branch;
+pub(crate) mod copy_branch;
 pub(crate) mod copy_repair;
 #[cfg(test)]
 mod frozen;

@@ -331,7 +331,7 @@ pub(crate) fn page(
                 state.reading.insert(key, reading).expect("bounded calls");
             }
         }
-        w::WaysState::Stock if command == w::Command::Goal || command == w::Command::Milestone => {
+        w::WaysState::Stock if command != w::Command::Change => {
             if let Some(why) = args::legacy_conflict(&reading.called.call) {
                 fail(reading.called, why, out);
                 return None;

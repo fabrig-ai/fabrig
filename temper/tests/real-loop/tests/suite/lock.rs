@@ -22,34 +22,8 @@ fn two_acts_on_one_directory_take_its_lock_in_turn() {
             vec![
                 sign_in(D1),
                 probe(D1),
-                start(
-                    D1,
-                    argv![
-                        "chat",
-                        "start",
-                        "--template",
-                        "chat",
-                        "--project",
-                        fixtures::PROJECT,
-                        "--key",
-                        FIRST_NAME,
-                        scripts::WORDS
-                    ],
-                ),
-                start(
-                    D1,
-                    argv![
-                        "chat",
-                        "start",
-                        "--template",
-                        "chat",
-                        "--project",
-                        fixtures::PROJECT,
-                        "--key",
-                        SECOND_NAME,
-                        scripts::WORDS
-                    ],
-                ),
+                start(D1, argv!["chat", "start", "--project", fixtures::PROJECT, "--key", FIRST_NAME, scripts::WORDS]),
+                start(D1, argv!["chat", "start", "--project", fixtures::PROJECT, "--key", SECOND_NAME, scripts::WORDS]),
                 contended(&[FIRST, SECOND]),
                 release(D1),
                 join(FIRST),

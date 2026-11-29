@@ -2058,6 +2058,7 @@ pub(crate) fn start_change(domain: &mut Domain, env: &Env<Limits>, context: &tas
 struct HandedPin {
     holder: u64,
     finish: Option<skein_forge::api::Commit>,
+    way: Option<Box<[u8]>>,
 }
 
 pub(super) fn register_handed(
@@ -2066,8 +2067,10 @@ pub(super) fn register_handed(
     context: &tasks::RunContext,
     holder: u64,
     finish: Option<skein_forge::api::Commit>,
+    way: Option<Box<[u8]>>,
 ) {
-    if !change_start(domain, env, context, None, Some(HandedPin { holder, finish })) {
+    let pin = HandedPin { holder, finish, way };
+    if !change_start(domain, env, context, None, Some(pin)) {
         start_refused(domain, context.task);
     }
 }
@@ -2195,9 +2198,11 @@ fn change_start(
     let way_policy = if let Some(text) = way_bytes
         && domain.forge.change(task).is_none()
     {
-        let Some(recorded) =
-            way_change::read(domain, context, holder.unwrap_or(task), text, llm.producer, review_charter)
-        else {
+        let policy = match &handed {
+            Some(HandedPin { way: Some(way), .. }) => (task, Some(way.as_ref())),
+            Some(HandedPin { way: None, .. }) | None => (holder.unwrap_or(task), None),
+        };
+        let Some(recorded) = way_change::read(domain, context, policy, text, llm.producer, review_charter) else {
             return false;
         };
         route = Some(recorded.route);

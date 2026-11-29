@@ -278,17 +278,7 @@ fn commands(caller: &mut Caller, link: Box<[u8]>, scenario: Scenario) -> usize {
     } else {
         b"Read the README"
     };
-    caller.commands.push_back(Command::new(&[
-        b"chat",
-        b"start",
-        b"--template",
-        b"chat",
-        b"--project",
-        b"1",
-        b"--key",
-        b"scope-chat",
-        words,
-    ]));
+    caller.commands.push_back(Command::new(&[b"chat", b"start", b"--project", b"1", b"--key", b"scope-chat", words]));
     12
 }
 #[expect(clippy::struct_excessive_bools, reason = "stop, service end, handoff and read observations are independent")]

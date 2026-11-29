@@ -43,54 +43,13 @@ fn a_restored_pair_lists_the_stock_exit() {
     reply(&mut world, &chat, engine::Parts::none());
     world.drain_cut();
 
-    // Give the parked holder the previous build's work name and landing link.
-    let mut row = live_task(&world, chat.task).clone();
-    let mut work = world.root.tasks().work_record(chat.task).expect("chat work record").clone();
+    seed_stock_pair(&mut world, chat.task);
     let pair = b"pair".as_slice();
-    row.recipe = Some(pair.into());
-    work.start = pair.into();
-    work.recipes.name = pair.into();
-    let [holder, land] = work.recipes.recipes.as_mut() else { panic!("stock holder and landing") };
-    holder.name = pair.into();
-    assert!(
-        matches!(holder.parameters.as_ref(), [tasks::Parameter::Bytes { name: 3, value }] if value.as_ref() == b"land")
-    );
-    land.parameters = land
-        .parameters
-        .iter()
-        .filter(|parameter| matches!(parameter, tasks::Parameter::Bytes { name: 1, .. }))
-        .cloned()
-        .collect();
-    assert_eq!(land.parameters.len(), 1, "the old land recipe kept only the resolved change text");
-    world.store.seed(
-        Box::new([
-            Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(row)))),
-            Record::Core(core::Record::Tasks(tasks::Stored::Work(Box::new(work)))),
-        ]),
-        Box::new([]),
-    );
-    world.restart_same();
-    world.sign_in();
-    host_stock(&mut world);
     let next = say(&mut world, chat.task, 182);
     assert_eq!(world.root.core().work(chat.task).expect("restored Pair").name.as_ref(), pair);
     assert_eq!(section(&next).as_deref(), Some(STOCK));
     reply(&mut world, &next, engine::Parts::none());
     world.close();
-}
-
-fn observe_revision(world: &mut World, files: &[(&[u8], &[u8])]) -> u64 {
-    let tip = translate::commit(put_files(world, files));
-    goal_branch::hint_goal_branch(world, b"main");
-    for _ in 0..BOUND {
-        world.tick();
-        if let Some(row) = world.root.project_temper_revision(PROJECT)
-            && row.commit == Some(tip)
-        {
-            return row.number;
-        }
-    }
-    panic!("home did not take the new revision: {:?}", world.root.project_temper_revision(PROJECT));
 }
 
 #[test]

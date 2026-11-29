@@ -22,8 +22,8 @@ use jig_domain_tasks::{
 };
 use skein_lib::Duration;
 use temper_engine_domain_ways::{
-    RECIPE_CHANGE, RECIPE_LLM, RECIPE_OFFERS, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING,
-    WorkDeadline, WorkValues, resolve,
+    RECIPE_CHANGE, RECIPE_LLM, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues,
+    resolve,
 };
 use temper_protocol_reaches::{Class, Classes, Kind, Subject, Way as ReachWay};
 use temper_protocol_temper_dir::{
@@ -324,14 +324,14 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
     use jig_domain_tasks as tasks;
     use temper_engine_domain_forge_vocabulary::COPY_SYMBOL;
     use temper_engine_domain_ways::{
-        resolve_chat,
+        ChangeResolving, CharterNames, capture_landing_exit, resolve_chat,
         work::{
             budget,
             offers::{Catalog, select_chat},
         },
     };
     let catalog = Catalog::Stock;
-    let chat = select_chat(b"test", &catalog).expect("the stock chat has a landing exit");
+    let chat = select_chat(b"test", &catalog).expect("the stock chat is available");
     let origin = catalog.origin();
     let room = Room::new();
     let input = Resolving {
@@ -339,7 +339,7 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
         revision: origin.revision,
         ..room.input(b"chat", &WorkValues::EMPTY)
     };
-    let work = resolve_chat(&input, &chat.recipe, chat.landing.as_ref()).unwrap();
+    let work = resolve_chat(&input, &chat).unwrap();
     assert_eq!(work.start.as_ref(), b"chat");
     assert_eq!(work.recipes.name, work.start);
     assert_eq!(work.recipes.source, origin.source);
@@ -358,7 +358,8 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
     assert_eq!(copy.template.tracked, None);
     assert_eq!(copy.template.resources.as_ref(), [Symbol { connector: FORGE, symbol: COPY_SYMBOL }]);
     assert_eq!(copy.template.contract, Contract::Report { words: RESULT_BYTES });
-    assert_eq!(text(&copy.parameters, RECIPE_OFFERS), b"land");
+    assert_eq!(work.recipes.recipes.len(), 1);
+    assert!(copy.parameters.is_empty());
     let mut authority = tasks::Authority {
         tools: tasks::Tools(514),
         models: tasks::Models::ALL,
@@ -374,10 +375,21 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
     };
     let _budget = budget(&mut authority, copy, None);
     assert_eq!(authority.delegation.depth, 0, "even a leaf needs one level");
-    let land = recipe(&work, b"land");
-    assert_eq!(land.template.executor, RecipeExecutor::Procedure { connector: FORGE, code: 2 });
+    let land = capture_landing_exit(
+        &ChangeResolving {
+            ways: None,
+            stock: true,
+            questions: input.questions,
+            values: &WorkValues::EMPTY,
+            charters: CharterNames { project: input.charters, composed: input.composed, deployment: input.deployment },
+        },
+        &stock(b"land"),
+        origin.revision,
+        input.text_bytes,
+    )
+    .expect("stock landing resolves apart from the chat");
     assert_eq!(
-        change(&work, b"land"),
+        read_change(&land.recipe).expect("kept change reads"),
         WayChange {
             into: Into::Base,
             handed: true,
@@ -392,27 +404,59 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
 }
 
 #[test]
-fn chat_records_the_projects_landing_recipe_even_if_its_start_is_also_named_chat() {
+fn a_chat_and_its_same_named_landing_resolve_separately() {
+    use temper_engine_domain_ways::{ChangeResolving, capture_landing_exit};
     let room = Room::new();
-    let ways = read_ways_toml(b"offer = ['ship']\n").unwrap();
-    let landing = read_way(b"ship", b"headline = 'Ship'\nstart = 'chat'\ntakes = ['diff']\n[tasks.chat]\nexecutor = 'change'\ninto = 'base'\nproducer = 'handed'\ngates = ['review']\nlanding = { ci = false }\n[tasks.review]\nexecutor = { agent = { instructions = ['guide'] } }\ncontract = 'verdict'\n").unwrap();
-    let composed = [(name(b"ship"), name(b"review"))];
+    let ways = read_ways_toml(b"offer = ['ship']\n").expect("offer ship");
+    let landing = read_way(
+        b"ship",
+        br"headline = 'Ship'
+start = 'chat'
+takes = ['diff']
+[tasks.chat]
+executor = 'change'
+into = 'base'
+producer = 'handed'
+gates = ['review']
+landing = { ci = false }
+[tasks.review]
+executor = { agent = { instructions = ['guide'] } }
+contract = 'verdict'
+",
+    )
+    .expect("a landing may call its recipe chat");
     let input = Resolving {
         stock: false,
         ways: Some(&ways),
         revision: 8,
         charters: &[name(b"chat")],
-        composed: &composed,
         ..room.input(b"chat", &WorkValues::EMPTY)
     };
-    let work = temper_engine_domain_ways::resolve_chat(&input, &ways.chat, Some(&landing)).unwrap();
+    let work = temper_engine_domain_ways::resolve_chat(&input, &ways.chat)
+        .expect("the unbound review does not stop chat start");
     assert_eq!(work.recipes.revision, 8);
-    assert_eq!(work.recipes.recipes.len(), 2, "only the landing start is recorded, not the gate recipe");
+    assert_eq!(work.recipes.recipes.len(), 1);
     let holder = recipe(&work, b"chat");
     assert_eq!(holder.template.executor, RecipeExecutor::Agent(RecipeCharter::Project(name(b"chat"))));
-    let link = text(&holder.parameters, RECIPE_OFFERS);
-    assert_ne!(link, b"chat", "the landing recipe cannot take the holder's name");
-    let handed = change(&work, link);
+    assert!(holder.parameters.is_empty());
+    let offer = capture_landing_exit(
+        &ChangeResolving {
+            ways: input.ways,
+            stock: false,
+            questions: input.questions,
+            values: &WorkValues::EMPTY,
+            charters: temper_engine_domain_ways::CharterNames {
+                project: input.charters,
+                composed: &[(name(b"ship"), name(b"review"))],
+                deployment: input.deployment,
+            },
+        },
+        &landing,
+        input.revision,
+        input.text_bytes,
+    )
+    .expect("the exit resolves with its review charter");
+    let handed = read_change(&offer.recipe).expect("kept change text reads");
     assert!(handed.handed && !handed.landing.ci);
     assert_eq!(handed.gates[0].charter.scope, CharterScope::Composed);
     assert_eq!(handed.gates[0].charter.name.as_ref(), b"review");

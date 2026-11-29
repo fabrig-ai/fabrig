@@ -61,6 +61,7 @@ impl Domain {
             },
             asks: Box::new([]),
             state: CopyState::Paused,
+            exits: Box::default(),
         })
     }
 
@@ -163,7 +164,8 @@ fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
         commit: offer.commit,
         title: bytes::copy_of(title.get(..end).expect("title's character boundary")),
         saves_after,
-        waits: if offer.prompt.is_empty() { None } else { Some(offer.prompt.clone()) },
+        prompt: if offer.prompt.is_empty() { None } else { Some(offer.prompt.clone()) },
+        way: offer.way.clone(),
     }
 }
 
@@ -314,6 +316,22 @@ pub(super) fn save(row: &CopyRecord, out: &mut Queue<Request>) {
     emit(out, Request::Save { release: None, read_afresh: None, record: Stored::Copy(Box::new(row.clone())) });
 }
 
+/// Reuse the checked offer without writing its ref or counting another save.
+pub(crate) fn reoffer(d: &mut Domain, task: u64, exit: crate::OfferExit, out: &mut Queue<Request>) -> Option<u32> {
+    let row = d.copies.get_mut(&task)?;
+    let offer = row.offer.as_mut()?;
+    let number = row.next_offer;
+    row.next_offer = number.checked_add(1)?;
+    offer.number = number;
+    offer.way = Some(exit.way);
+    offer.revision = exit.revision;
+    offer.recipe = exit.recipe;
+    offer.spend = exit.spend;
+    offer.prompt = exit.prompt;
+    save(row, out);
+    Some(number)
+}
+
 pub(super) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
     let Some(row) = d.copies.get_mut(&offer.holder) else { return };
     row.change = Some(crate::CopyChange {
@@ -357,12 +375,6 @@ pub(super) fn finish_change(
             row.due = Some(CopyDue::Replay { from, onto });
         }
     } else {
-        if let Some(offer) = row.offer.as_mut()
-            && offer.number == change.offer
-            && offer.state == CopyOfferState::Landed
-        {
-            offer.state = CopyOfferState::Standing;
-        }
         row.change = None;
         row.due = None;
     }
@@ -703,12 +715,12 @@ mod tests {
     }
 
     #[test]
-    fn ending_without_landing_unlinks_and_makes_the_offer_standing_again() {
+    fn ending_without_landing_unlinks_without_reopening_the_accepted_offer() {
         let (mut d, mut out) = linked();
         assert_eq!(d.copy(HOLDER).unwrap().offer.as_ref().unwrap().state, CopyOfferState::Landed);
         finish_change(&mut d, Some(HOLDER), CHANGE, None, &mut out);
         let copy = d.copy(HOLDER).unwrap();
-        assert_eq!(copy.offer.as_ref().unwrap().state, CopyOfferState::Standing);
+        assert_eq!(copy.offer.as_ref().unwrap().state, CopyOfferState::Landed);
         assert!(copy.change.is_none() && copy.due.is_none());
     }
 }

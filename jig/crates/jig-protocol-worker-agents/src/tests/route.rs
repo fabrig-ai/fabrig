@@ -49,8 +49,8 @@ fn a_change_at_its_body_bound_encodes_within_the_hubs_outcome() {
             change: Some(ChangeSpec {
                 checks_must_pass: jig_protocol_charter::CONTRACT_CHECKS_MUST_PASS,
                 fields: Box::new([
-                    FieldRule { optional: false, name: b"title".as_slice().into(), max: title_max },
-                    FieldRule { optional: false, name: b"body".as_slice().into(), max: body_max },
+                    FieldRule { name: b"title".as_slice().into(), max: title_max },
+                    FieldRule { name: b"body".as_slice().into(), max: body_max },
                 ]),
             }),
             verdicts: Box::new([]),

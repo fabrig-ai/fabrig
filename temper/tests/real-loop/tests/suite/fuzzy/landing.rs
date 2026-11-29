@@ -38,20 +38,7 @@ fn a_chat_keeps_its_live_delegate_until_the_change_lands() {
                         "adopt-app"
                     ],
                 ),
-                call(
-                    D1,
-                    argv![
-                        "chat",
-                        "start",
-                        "--template",
-                        "chat",
-                        "--project",
-                        "1",
-                        "--key",
-                        "kept",
-                        "@kept_chat Add a landing wait"
-                    ],
-                ),
+                call(D1, argv!["chat", "start", "--project", "1", "--key", "kept", "@kept_chat Add a landing wait"]),
                 call(D1, argv!["task", "show", task(CHAT), "--until", "replied"]),
                 call(D1, argv!["task", "show", number(E1), "--until", "ended", "--json"]),
                 call(D1, argv!["task", "show", number(A3), "--until", "ended", "--json"]),

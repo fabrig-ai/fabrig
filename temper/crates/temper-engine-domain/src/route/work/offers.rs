@@ -2,8 +2,8 @@
 use super::{Command, Domain, Refusal};
 use crate::WorkWays;
 use skein_lib::Decimal;
-use temper_engine_domain_ways::work::offers::{self, Catalog, Chat};
-use temper_protocol_temper_dir::Way;
+use temper_engine_domain_ways::work::offers::{self, Catalog};
+use temper_protocol_temper_dir::{Recipe, Way};
 
 pub(in crate::route) fn catalog(domain: &Domain, project: u32) -> Result<Catalog<'_>, Refusal> {
     offers::catalog(domain.forge.home(project), domain.forge.temper_revision(project))
@@ -20,7 +20,7 @@ pub(super) fn select(
     offers::select(project_name(domain, project, &digits), catalog, wanted, command)
 }
 
-pub(super) fn select_chat(domain: &Domain, project: u32, catalog: &Catalog<'_>) -> Result<Chat, Refusal> {
+pub(super) fn select_chat(domain: &Domain, project: u32, catalog: &Catalog<'_>) -> Result<Recipe, Refusal> {
     let digits = Decimal::of(u64::from(project));
     offers::select_chat(project_name(domain, project, &digits), catalog)
 }

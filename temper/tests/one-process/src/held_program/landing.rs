@@ -118,10 +118,7 @@ impl Judge {
                         "adopt-app",
                     ],
                 );
-                command(
-                    caller,
-                    &["chat", "start", "--template", "chat", "--project", "1", "--key", "program-land", WORDS],
-                );
+                command(caller, &["chat", "start", "--project", "1", "--key", "program-land", WORDS]);
             }
             CHAT => {
                 let task = task_number(&caller.answers[CHAT].output)?.to_owned();

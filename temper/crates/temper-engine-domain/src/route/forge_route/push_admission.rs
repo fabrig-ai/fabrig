@@ -7,7 +7,6 @@ use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
 use temper_engine_domain_ways::work::offers::select_exit;
 use temper_engine_domain_ways::work::{Refusal, tool_refusal_words, unresolved};
-use temper_engine_domain_ways::{ChangeResolving, WorkValues, capture_landing_exit};
 use temper_protocol_temper_dir::{ExitKind, exit_kind};
 
 #[derive(Hash, Debug)]
@@ -152,17 +151,7 @@ fn offer_exit(
     if exit_kind(&way) != Some(ExitKind::Landing) {
         return Err(b"this build cannot offer for a delegate exit".as_slice().into());
     }
-    let origin = catalogue.origin();
-    super::project_charters::ensure(domain, env, decision, project, origin.revision);
-    let bindings = work::charter_bindings(domain, project, origin.revision);
-    let input = ChangeResolving {
-        ways: origin.ways.as_deref(),
-        stock: origin.ways.is_none(),
-        questions: work::questions(domain, project),
-        values: &WorkValues::EMPTY,
-        charters: bindings.names(),
-    };
-    match capture_landing_exit(&input, &way, origin.revision, env.limits.tasks.spec_bytes) {
+    match work::capture_exit(domain, env, decision, project, catalogue.origin(), &way) {
         Ok(exit) => Ok(Some(exit)),
         Err(why) => Err(unresolved(why)),
     }

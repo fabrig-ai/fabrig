@@ -140,7 +140,7 @@ pub fn to_root(
                         request: root::Application::OpenChange(maps::open_change_to_domain(value)),
                     }));
                 }
-                w::Request::LandOffer(value) => {
+                w::Request::AcceptOffer(value) => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
                         scope,
                         reply_to,
@@ -148,7 +148,7 @@ pub fn to_root(
                         key,
                         digest,
                         carried,
-                        request: root::Application::LandOffer(maps::land_offer_to_domain(value)),
+                        request: root::Application::AcceptOffer(maps::accept_offer_to_domain(value)),
                     }));
                 }
                 w::Request::SetDraft(value) => {
@@ -272,7 +272,7 @@ pub fn to_root(
                         | w::Request::Reachable(_)
                         | w::Request::FollowAct(_)
                         | w::Request::OpenChange(_)
-                        | w::Request::LandOffer(_)
+                        | w::Request::AcceptOffer(_)
                         | w::Request::StartWork(_)
                         | w::Request::MoveWork(_)
                         | w::Request::TierAct(_)
@@ -1001,7 +1001,7 @@ pub fn answer(
             w::Outcome::OfferLanding(w::OfferLanding { task })
         }
         Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::LandRefused { task, offer, reason })) => {
-            w::Outcome::LandRefused(w::LandRefused { task, offer, reason: maps::land_refusal_to_record(&reason) })
+            w::Outcome::LandRefused(w::LandRefused { task, offer, reason: maps::land_refusal_to_record(&reason).ok()? })
         }
         Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::Opened { task })) => {
             w::Outcome::Opened(w::Opened { task })
