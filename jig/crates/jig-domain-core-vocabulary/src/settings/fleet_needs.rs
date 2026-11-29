@@ -24,7 +24,20 @@ pub fn configured(config: &Config, limits: &Limits) -> Needs {
         &config.defaults.models
     };
     for charter in &config.defaults.charters {
-        if let Some(charter) = super::charters::resolved(charter, models, limits) {
+        let mut inherited = None;
+        if let Some(link) = config.charter_capabilities
+            && link.target == charter.number
+        {
+            for source in &config.defaults.charters {
+                if source.number == link.source {
+                    let mut effective = charter.clone();
+                    super::CharterCapabilities::inherit(&mut effective, source);
+                    inherited = Some(effective);
+                    break;
+                }
+            }
+        }
+        if let Some(charter) = super::charters::resolved(inherited.as_ref().unwrap_or(charter), models, limits) {
             charters.push(one(&charter, 1)).expect("configured charter count");
         }
     }

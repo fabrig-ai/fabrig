@@ -8,8 +8,8 @@
 use jig_domain_tasks::Reasons;
 use temper_protocol_reaches::{Class, Kind, Subject};
 use temper_protocol_ways::{
-    AgentCharter, Approval, ContractKind, Edge, Executor, Freshness, Into, Landing, Questions, Recipe, Wake, read_way,
-    stock_defaults, stock_ways,
+    AgentCharter, Approval, ContractKind, Edge, Executor, Freshness, Holding, Into, Landing, Producer, Questions,
+    Recipe, Wake, read_way, stock_defaults, stock_ways,
 };
 
 const BASE: &str = "headline = 'Fast'\nstart = 'build'\n[tasks.build]\nexecutor = { agent = 'implementer' }\n";
@@ -28,7 +28,8 @@ fn bare(name: &[u8], executor: Executor) -> Recipe {
         executor,
         contract: None,
         labels: None,
-        holds_branch: None,
+        holds: None,
+        offers: None,
         conversation: None,
         delegates: None,
         wakes: None,
@@ -102,8 +103,8 @@ fn recipes_preserve_written_members_and_omissions() {
     assert_eq!(parts[0].on.as_ref(), [Reasons::FIRST, Reasons::QUESTION_ANSWERED]);
     assert_eq!(settings.as_deref(), Some(b"reviewer".as_slice()));
     assert_eq!(
-        (lead.contract, lead.holds_branch, lead.conversation),
-        (Some(ContractKind::Report), Some(true), Some(false))
+        (lead.contract, lead.holds, lead.conversation),
+        (Some(ContractKind::Report), Some(Holding::Branch), Some(false))
     );
     assert_eq!(
         lead.delegates.as_deref().unwrap(),
@@ -121,7 +122,7 @@ fn recipes_preserve_written_members_and_omissions() {
     assert_eq!(lead.landing, Landing { ci: None, up_to_date: Some(false), approvals: None });
     let mut change = bare(b"change", Executor::Change);
     change.into = Some(Into::Parent);
-    change.producer = Some(b"build".as_slice().into());
+    change.producer = Some(Producer::Recipe(b"build".as_slice().into()));
     change.questions = Some(Questions::None);
     change.landing = Landing {
         ci: Some(true),
@@ -134,7 +135,7 @@ fn recipes_preserve_written_members_and_omissions() {
     assert_eq!(*task(&way.tasks, b"change"), change);
     let mut build = bare(b"build", agent(b"implementer"));
     build.contract = Some(ContractKind::Change);
-    build.holds_branch = Some(false);
+    build.holds = Some(Holding::None);
     build.wakes = Some(Box::new([]));
     build.budget = Some(13_000);
     assert_eq!(*task(&way.tasks, b"build"), build);
@@ -163,10 +164,28 @@ fn recipes_preserve_written_members_and_omissions() {
 
 #[test]
 fn stock_compositions_hold_their_own_landing_and_attention() {
-    let [hand, mile] = stock_ways() else { panic!("the stock offers precisely two ways") };
+    let [hand, mile, pair] = stock_ways() else { panic!("the stock offers precisely three ways") };
     assert_eq!((hand.name, mile.name), (b"hand-it-over".as_slice(), b"milestone".as_slice()));
     let hand = read_way(hand.name, hand.text).unwrap();
     let mile = read_way(mile.name, mile.text).unwrap();
+    let pair = read_way(pair.name, pair.text).unwrap();
+    assert_eq!(pair.name.as_ref(), b"pair");
+    assert_eq!(pair.start.as_ref(), b"pair");
+    let mut holder = bare(b"pair", agent(b"pair"));
+    holder.contract = Some(ContractKind::Report);
+    holder.conversation = Some(true);
+    holder.holds = Some(Holding::Copy);
+    holder.offers = Some(b"land".as_slice().into());
+    let mut land = bare(b"land", Executor::Change);
+    land.into = Some(Into::Base);
+    land.producer = Some(Producer::Handed);
+    land.gates = Some(Box::new([]));
+    land.landing = Landing { ci: Some(true), up_to_date: Some(true), approvals: None };
+    assert_eq!(pair.tasks.as_ref(), [holder, land]);
+    let reaches = pair.reaches.expect("Pair names its own attention classes");
+    assert!(reaches.sets.is_empty());
+    assert_eq!(reaches.items.len(), 7);
+    assert!(reaches.items.iter().all(|item| item.class == Class::AskAway && item.words.is_empty()));
     assert_eq!(hand.start.as_ref(), b"change");
     assert_eq!(mile.start.as_ref(), b"milestone");
     let checked = Landing { ci: Some(true), up_to_date: Some(true), approvals: None };
@@ -176,7 +195,7 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
     review.contract = Some(ContractKind::Verdict);
     let mut change = bare(b"change", Executor::Change);
     change.into = Some(Into::Base);
-    change.producer = Some(b"build".as_slice().into());
+    change.producer = Some(Producer::Recipe(b"build".as_slice().into()));
     change.gates = Some(Box::new([b"review".as_slice().into()]));
     change.landing = checked.clone();
     assert_eq!(hand.tasks.as_ref(), [change.clone(), build.clone(), review.clone()]);
@@ -184,7 +203,7 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
     gathering.gathers = Some(b"goal".as_slice().into());
     let mut goal = bare(b"goal", agent(b"goal"));
     goal.contract = Some(ContractKind::Report);
-    goal.holds_branch = Some(true);
+    goal.holds = Some(Holding::Branch);
     goal.into = Some(Into::Base);
     goal.landing = checked;
     goal.gates = Some(Box::new([]));

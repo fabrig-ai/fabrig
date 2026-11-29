@@ -125,6 +125,7 @@ pub fn configuration() -> Config {
             fixed_providers: Box::new([]),
             parts: Box::new([]),
             jobs: Box::new([]),
+            charter_capabilities: None,
             kept_starts: Box::new([]),
 
             deployment: [1; 16],

@@ -8,13 +8,14 @@ use jig_domain_tasks::{LlmChoice, Parameter, PersonAddress, Recipes, TemplateBud
 use skein_lib::{Duration, List, Wall, usize_of};
 use temper_protocol_reaches::{Classes, Subject};
 use temper_protocol_temper_dir::{
-    Approval, Executor, Landing, Name, Questions, Way, WaysToml, stock_defaults, write_change, write_classes,
+    Approval, Executor, Holding, Landing, Name, Questions, Way, WaysToml, stock_defaults, write_change, write_classes,
     write_landing,
 };
 
 pub const WORK_CLASSES: u32 = 1;
 pub const WORK_LANDING: u32 = 2;
 pub const RECIPE_CHANGE: u32 = 1;
+pub const RECIPE_OFFERS: u32 = 2;
 
 #[derive(Debug)]
 pub struct Resolving<'a> {
@@ -95,15 +96,19 @@ pub fn resolve(input: &Resolving<'_>) -> Result<Resolved, Unresolved> {
     let mut approvals = List::with_capacity(8 * 9 * 4);
     for row in &input.way.tasks {
         let template = template::resolve(input, row)?;
-        let mut recipe_parameters: jig_domain_tasks::Parameters = Box::default();
-        if row.executor == Executor::Change || row.holds_branch == Some(true) {
-            let change = landing::resolve(input, row, &stock, &stock_tasks)?;
-            collect(&mut approvals, &change.landing.approvals);
-            for rule in &change.rules {
-                collect(&mut approvals, &rule.approvals);
-            }
-            recipe_parameters = Box::new([text(input, RECIPE_CHANGE, write_change(&change))?]);
-        }
+        let recipe_parameters: jig_domain_tasks::Parameters =
+            if row.executor == Executor::Change || row.holds == Some(Holding::Branch) {
+                let change = landing::resolve(input, row, &stock, &stock_tasks)?;
+                collect(&mut approvals, &change.landing.approvals);
+                for rule in &change.rules {
+                    collect(&mut approvals, &rule.approvals);
+                }
+                Box::new([text(input, RECIPE_CHANGE, write_change(&change))?])
+            } else if let Some(offers) = &row.offers {
+                Box::new([text(input, RECIPE_OFFERS, offers.clone())?])
+            } else {
+                Box::default()
+            };
         let mut delegates = List::with_capacity(8);
         for edge in row.delegates.as_deref().unwrap_or_default() {
             let edge = jig_domain_tasks::recipes::Edge { recipe: edge.recipe.clone(), at_most: edge.at_most };

@@ -5,7 +5,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::List;
 use temper_engine_domain_forge as forge;
 
-pub const GOAL_BRANCH_SYMBOL: u16 = 1;
+pub use forge::{COPY_SYMBOL, GOAL_BRANCH_SYMBOL};
 pub const CHANGE_CODE: u32 = 2;
 pub const GOAL_CLOSER_CODE: u32 = 6;
 

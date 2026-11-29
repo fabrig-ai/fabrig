@@ -130,6 +130,8 @@ pub struct Config {
     pub grants: Box<[people::ActGrant]>,
     /// Configured authority and policy.
     pub defaults: settings::Defaults,
+    /// Optional capability defaults for one charter, supplied by the application.
+    pub charter_capabilities: Option<settings::CharterCapabilities>,
     /// Application constants, checked but never changed.
     pub fixed_providers: Box<[settings::ProviderSetting]>,
     /// An application's kinds of settings (domain/engine/settings-application.md, 1).
