@@ -16,22 +16,16 @@ pub(super) fn admit(domain: &Domain, project: u32, person: u64) -> Result<(), Re
     let (_, cap) = domain.forge.copy_bounds(project);
     let mut holders = List::uncapped();
     for view in domain.tasks().view_tasks() {
-        if view.project != project {
-            continue;
-        }
-        let Some(task) = domain.tasks().task(view.number) else { continue };
-        if !owned_by(domain, task, person) {
-            continue;
-        }
         // Count the admitted recipe, even before the forge has read the base or made the refs.
-        if domain.forge.copy(view.number).is_some() || recipe_holds_copy(domain, task) {
+        if view.project == project
+            && let Some(task) = domain.tasks().task(view.number)
+            && owned_by(domain, task, person)
+            && (domain.forge.copy(view.number).is_some() || recipe_holds_copy(domain, task))
+        {
             holders.push(view.number).expect("one entry per live copy holder");
         }
     }
-    if holders.len() < u32::from(cap) {
-        return Ok(());
-    }
-    Err(Refusal::Words(cap_words(project, cap, &holders)))
+    if holders.len() < u32::from(cap) { Ok(()) } else { Err(Refusal::Words(cap_words(project, cap, &holders))) }
 }
 
 fn recipe_holds_copy(domain: &Domain, task: &tasks::TaskRecord) -> bool {
@@ -60,7 +54,7 @@ fn cap_words(project: u32, cap: u16, holders: &List<u64>) -> Box<[u8]> {
     let cut = all.saturating_sub(2) > u64::from(reason.room());
     for &task in holders {
         let number = Decimal::of(task);
-        let separator = if remaining == holders.len() { &b""[..] } else { &b", "[..] };
+        let separator = if remaining == holders.len() { b"".as_slice() } else { b", ".as_slice() };
         let next = remaining.checked_sub(1).expect("one entry per holder");
         let next_count = Decimal::of(u64::from(next));
         let tail = if cut { skein_lib::len_u64(next_count.as_bytes().len()).saturating_add(10) } else { 0 };

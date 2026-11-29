@@ -76,15 +76,14 @@ fn state(copy: &forge::CopyRecord, phase: &tasks::Phase, asks: bool) -> forge::C
     if let tasks::Phase::Active(tasks::Active::Running { .. }) = phase {
         return CopyState::Pairing;
     }
-    if let Some(change) = copy.change {
-        if !change.landed {
-            return CopyState::Landing;
-        }
-        if let Some(forge::CopyDue::Replay { .. }) = copy.due {
-            match copy.turn {
-                Some(turn) if turn.start == copy.due => {}
-                Some(_) | None => return CopyState::Landed,
-            }
+    let Some(change) = copy.change else { return CopyState::Paused };
+    if !change.landed {
+        return CopyState::Landing;
+    }
+    if let Some(forge::CopyDue::Replay { .. }) = copy.due {
+        match copy.turn {
+            Some(turn) if turn.start == copy.due => {}
+            Some(_) | None => return CopyState::Landed,
         }
     }
     CopyState::Paused
@@ -100,14 +99,12 @@ fn landing_waits(rule: &forge::change_way::WayRequirements) -> Box<[u8]> {
 
 fn write_waits(rule: &forge::change_way::WayRequirements, out: &mut Writer) {
     let mut separator = b"".as_slice();
-    if rule.ci {
-        out.put(b"lands after CI").expect("measured waits");
-        separator = b", ";
-    }
-    if rule.up_to_date {
-        out.put(separator).expect("measured waits");
-        out.put(b"once up to date").expect("measured waits");
-        separator = b", ";
+    for (required, words) in [(rule.ci, b"lands after CI".as_slice()), (rule.up_to_date, b"once up to date")] {
+        if required {
+            out.put(separator).expect("measured waits");
+            out.put(words).expect("measured waits");
+            separator = b", ";
+        }
     }
     for approval in &rule.approvals {
         out.put(separator).expect("measured waits");

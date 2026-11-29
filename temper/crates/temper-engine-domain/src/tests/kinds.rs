@@ -1540,43 +1540,13 @@ fn make_follow_owner_task(
     label: u32,
     standing: &jig_domain_tasks::TaskRecord,
 ) {
-    use jig_domain_tasks as tasks;
-    for event in [
-        tasks::Event::OpenPeriod { reply_to: READ_REPLY, project, period: 1, budget: 100 },
-        tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: READ_REPLY,
-            creator: tasks::Party::Deployment { project },
-            batch: Box::new([tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                number: 52,
-                project,
-                label,
-                flags: standing.flags,
-                executor: standing.executor,
-                llm: None,
-                spec: standing.spec.clone(),
-                contract: standing.contract.clone(),
-                deadline: tasks::Deadline::Named,
-                authority: standing.authority.clone(),
-                numbers: tasks::Numbers { budget: 1, spent: 0, spent_below: 0, reserved: 0 },
-                funder: tasks::Funder::Period { project, period: 1 },
-                dependencies: Box::new([]),
-                holdings: Box::new([]),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: None,
-            }]),
-        },
-    ] {
-        tasks::step(&mut domain.engine.core_mut().tasks, &env.with(env.limits.tasks), event, &mut Queue::uncapped());
-    }
+    use super::projection_settled::{funded_task, start_task};
+    let mut new = funded_task(52, project, standing.executor, standing.authority.clone());
+    new.label = label;
+    new.flags = standing.flags;
+    new.spec = standing.spec.clone();
+    new.contract = standing.contract.clone();
+    start_task(domain, env, jig_domain_tasks::Party::Deployment { project }, [READ_REPLY, READ_REPLY], false, new);
 }
 
 #[test]

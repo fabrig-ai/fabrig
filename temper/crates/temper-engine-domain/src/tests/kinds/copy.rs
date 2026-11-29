@@ -1,4 +1,5 @@
 use super::*;
+use crate::tests::projection_settled::{funded_task, start_task};
 use jig_domain_contract::recipes as r;
 use jig_domain_people::{ApplicationScope, Role};
 use jig_domain_tasks as tasks;
@@ -12,6 +13,7 @@ const IDLE: &[u8] = b"Idle: release it to keep it";
 const CHANGE_TEXT: &[u8] = b"into = 'base'\nquestions = 'none'\nhanded = true\ngates = []\nrules = []\n";
 const IMMEDIATE: &[u8] = b"landing = { ci = false, up_to_date = false, approvals = [] }";
 const REPAIR: &[u8] = b"2 checks failed: the holder repairs it";
+const NO_COPY: Delivery = Delivery::ForgeRead { reply: READ_REPLY, answer: crate::ForgeReadAnswer::Copy(None) };
 
 #[test]
 fn a_copy_read_joins_the_named_landing_recipe_and_both_current_holds_for_project_readers() {
@@ -26,7 +28,7 @@ fn a_copy_read_joins_the_named_landing_recipe_and_both_current_holds_for_project
         let query = crate::ForgeRead::Copy { task: holder };
         let scope = ApplicationScope::Project(PROJECT);
         let Delivery::ForgeRead { reply: READ_REPLY, answer: crate::ForgeReadAnswer::Copy(Some(copy)) } =
-            read_forge(&mut domain, &env, READ_SIGN_IN, scope, query.clone())
+            read_forge(&mut domain, &env, READ_SIGN_IN, scope, query)
         else {
             panic!("an observer can read the copy of a task in their project");
         };
@@ -35,12 +37,12 @@ fn a_copy_read_joins_the_named_landing_recipe_and_both_current_holds_for_project
         assert_eq!((copy.head, copy.base), (HEAD, BASE));
         assert_eq!(copy.conflicts.as_ref(), &[Box::from(b"src/button.rs".as_slice())]);
         assert_eq!(copy.saved, Some(forge::CopySaveView { at: env.wall, outcome: forge::CopySaveOutcome::Failed }));
-        assert_eq!(copy.offer.unwrap().waits.as_deref(), Some(waits));
-        assert_eq!(copy.change.unwrap(), forge::CopyChangeView { task: change, state: b"landing".as_slice().into() });
+        assert_eq!(copy.offer.expect("copy has a standing offer").waits.as_deref(), Some(waits));
+        assert_eq!(copy.change.expect("copy has a linked change"), forge::CopyChangeView { task: change, state: b"landing".as_slice().into() });
         assert_eq!(copy.state, forge::CopyState::AsksYou);
         assert_eq!(copy.asks.len(), 2);
         for (ask, (task, words)) in copy.asks.iter().zip([(holder, IDLE), (change, REPAIR)]) {
-            assert_eq!((ask.task, ask.revision, ask.words.as_ref()), (task, domain.tasks().task(task).unwrap().revisions.hold, words));
+            assert_eq!((ask.task, ask.revision, ask.words.as_ref()), (task, domain.tasks().task(task).expect("live held task").revisions.hold, words));
         }
 
         for (task, sign_in, scope) in [
@@ -50,28 +52,20 @@ fn a_copy_read_joins_the_named_landing_recipe_and_both_current_holds_for_project
         ] {
             assert_eq!(
                 read_forge(&mut domain, &env, sign_in, scope, crate::ForgeRead::Copy { task }),
-                Delivery::ForgeRead { reply: READ_REPLY, answer: crate::ForgeReadAnswer::Copy(None) },
+                NO_COPY,
             );
         }
     }
-    let (mut domain, env, holder, _) = paired(None, IMMEDIATE);
-    assert_eq!(
-        read_forge(
-            &mut domain,
-            &env,
-            READ_SIGN_IN,
-            ApplicationScope::Deployment,
-            crate::ForgeRead::Copy { task: holder }
-        ),
-        Delivery::ForgeRead { reply: READ_REPLY, answer: crate::ForgeReadAnswer::Copy(None) },
-    );
+    let (mut domain, env, holder, _change) = paired(None, IMMEDIATE);
+    let query = crate::ForgeRead::Copy { task: holder };
+    assert_eq!(read_forge(&mut domain, &env, READ_SIGN_IN, ApplicationScope::Deployment, query), NO_COPY);
 }
 
 fn paired(role: Option<Role>, text: &[u8]) -> (Domain, Env<RootLimits>, u64, u64) {
     let text = skein_lib::bytes::concat(&[CHANGE_TEXT, text]);
     assert!(temper_protocol_temper_dir::read_change(&text).is_ok(), "resolved change text fixture");
     let mut limits = resume_fixture::limits();
-    limits.tasks.spec_bytes = limits.tasks.spec_bytes.max(u32::try_from(text.len()).unwrap());
+    limits.tasks.spec_bytes = limits.tasks.spec_bytes.max(u32::try_from(text.len()).expect("fixture text length"));
     let (mut domain, env) = ready_reader(
         root_with_limits(limits),
         role,
@@ -126,7 +120,6 @@ fn paired(role: Option<Role>, text: &[u8]) -> (Domain, Env<RootLimits>, u64, u64
 }
 
 fn make_pair(domain: &mut Domain, env: &Env<RootLimits>, text: &[u8]) -> u64 {
-    let task = crate::fresh(&mut domain.engine.core_mut().counters, Family::Task).unwrap();
     let template = r::RecipeTemplate {
         executor: r::RecipeExecutor::Agent(r::RecipeCharter::Deployment(1)),
         contract: tasks::Contract::Report { words: 1 },
@@ -159,49 +152,12 @@ fn make_pair(domain: &mut Domain, env: &Env<RootLimits>, text: &[u8]) -> u64 {
             recipe(LAND, RECIPE_CHANGE, text),
         ]),
     };
-    for event in [
-        tasks::Event::Restored,
-        tasks::Event::OpenPeriod { reply_to: READ_REPLY, project: PROJECT, period: 1, budget: 100 },
-        tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: READ_REPLY,
-            creator: tasks::Party::Deployment { project: PROJECT },
-            batch: Box::new([tasks::New {
-                recipe: Some(PAIR.into()),
-                recipes: Some(Box::new(recipes)),
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                number: task,
-                project: PROJECT,
-                label: 0,
-                flags: tasks::Flags::PLAIN,
-                executor: tasks::Executor::Agent { charter: 1 },
-                llm: None,
-                spec: tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: Box::new([]),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                },
-                contract: template.contract,
-                deadline: tasks::Deadline::Named,
-                authority: held_assignment().run.authority,
-                numbers: tasks::Numbers { budget: 1, spent: 0, spent_below: 0, reserved: 0 },
-                funder: tasks::Funder::Period { project: PROJECT, period: 1 },
-                dependencies: Box::new([]),
-                holdings: Box::new([]),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: None,
-            }]),
-        },
-    ] {
-        tasks::step(&mut domain.engine.core_mut().tasks, &env.with(env.limits.tasks), event, &mut Queue::uncapped());
-    }
+    let task = crate::fresh(&mut domain.engine.core_mut().counters, Family::Task).expect("fixture task number");
+    let mut new = funded_task(task, PROJECT, tasks::Executor::Agent { charter: 1 }, held_assignment().run.authority);
+    new.recipe = Some(PAIR.into());
+    new.recipes = Some(Box::new(recipes));
+    new.contract = template.contract;
+    start_task(domain, env, tasks::Party::Deployment { project: PROJECT }, [READ_REPLY, READ_REPLY], true, new);
     assert!(domain.tasks().task(task).is_some(), "copy holder fixture starts");
     task
 }
