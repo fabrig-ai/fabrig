@@ -536,24 +536,93 @@ class Citations(unittest.TestCase):
                                     cwd=self.root, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def with_base(self, base="HEAD~1"):
+        for args in (("--base", base), ("--all", "--mark-base", base)):
+            yield self.run_check(*args)
+
     def test_a_sized_tree_passes_the_split_mark(self):
         self.write("tools/citations/sized.txt", "skein\n")
-        self.write(f"{DESIGN}/c.md", "x" * 49_153)
+        self.write(f"{DESIGN}/c.md", "# c\n\n" + "x" * 48_000 + "\n")
+        self.commit("under the split mark")
+        self.write(f"{DESIGN}/c.md", "# c\n\n" + "x" * 49_200 + "\n")
         self.commit("over the split mark, under the limit")
-        for args in (("--all",), ("--base", "HEAD~1")):
-            result = self.run_check(*args)
+        result = self.run_check("--all")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for result in self.with_base():
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertEqual(result.stdout, f"{DESIGN}/c.md: size 49,206 bytes, past the 49,152-byte mark, "
+                             "at or under it at HEAD~1: split it along its concepts with tools/citations/move.py, "
+                             "each piece under 40 KB, or put a new concept in a document of its own "
+                             "(DESIGN.md, 5); don't cut text to fit. A split is a design edit, so an agent "
+                             "that may not edit design asks the goal's designer or coordinator for it\n")
+            self.assertIn("citations: design documents crossing the 49,152-byte mark since HEAD~1: 1", result.stderr)
+
+    def test_the_mark_passes_at_the_head_and_counts_as_under_at_the_base(self):
+        self.write("tools/citations/sized.txt", "skein\n")
+        self.write(f"{DESIGN}/c.md", "x" * 49_152)
+        self.commit("at the mark")
+        for result in self.with_base():
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.write(f"{DESIGN}/c.md", "x" * 49_153)
+        self.commit("one byte over the mark")
+        for result in self.with_base():
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn(f"{DESIGN}/c.md: size 49,153 bytes, past the 49,152-byte mark", result.stdout)
+
+    def test_a_new_document_can_cross_the_mark(self):
+        self.write("tools/citations/sized.txt", "skein\n")
+        self.write(f"{DESIGN}/c.md", "x" * 49_153)
+        self.commit("new document over the mark")
+        for result in self.with_base():
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn(f"{DESIGN}/c.md: size 49,153 bytes, past the 49,152-byte mark", result.stdout)
+
+    def test_a_document_already_over_the_mark_may_grow_and_move(self):
+        line = "x" * 99 + "\n"
+        self.write("tools/citations/sized.txt", "skein\n")
+        self.write(f"{DESIGN}/c.md", line * 495)
+        self.commit("already over the mark")
+        self.write(f"{DESIGN}/c.md", line * 600)
+        self.commit("grown under the limit")
+        for result in self.with_base():
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.git("mv", f"{DESIGN}/c.md", f"{DESIGN}/new name.md")
+        self.commit("moved")
+        for result in self.with_base("HEAD~2"):
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_drafts_and_companion_files_may_cross_the_mark(self):
+        self.write("tools/citations/sized.txt", "skein\n")
+        paths = ("draft/d.md", "draft/archive/e.md", "c.status.md", "c.notes.md", "c.execution.md")
+        for path in paths:
+            self.write(f"{DESIGN}/{path}", "x" * 48_000)
+        self.commit("under the mark")
+        for path in paths:
+            self.write(f"{DESIGN}/{path}", "x" * 49_206)
+        self.commit("over the mark")
+        for result in self.with_base():
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_mark_base_keeps_all_citation_and_limit_findings(self):
+        self.write("tools/citations/sized.txt", "skein\n")
+        self.write(f"{DESIGN}/c.md", "See `missing.md`.\n" + "x" * 65_536)
+        self.commit("broken citation and oversized document")
+        result = self.run_check("--all", "--mark-base", "HEAD")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(f"{DESIGN}/c.md:1: path missing.md", result.stdout)
+        self.assertIn("over the 65,536-byte limit", result.stdout)
+        self.assertEqual(self.run_check("--base", "HEAD").returncode, 0)
 
     def test_a_sized_tree_refuses_a_document_crossing_the_limit(self):
         self.write("tools/citations/sized.txt", "skein  # sized\n")
         self.commit("sized")
         self.write(f"{DESIGN}/c.md", "# c\n\n" + "x" * (64 * 1024))
         self.commit("head")
-        result = self.since_base()
-        self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout, f"{DESIGN}/c.md: size 65,541 bytes, over the 65,536-byte limit: "
-                         "split it along its concepts, each piece under 40 KB (DESIGN.md, 5); "
-                         "don't cut text to fit\n")
+        for result in self.with_base():
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertEqual(result.stdout, f"{DESIGN}/c.md: size 65,541 bytes, over the 65,536-byte limit: "
+                             "split it along its concepts, each piece under 40 KB (DESIGN.md, 5); "
+                             "don't cut text to fit\n")
 
     def test_a_document_already_over_the_limit_may_shrink_or_move_but_not_grow(self):
         self.write(f"{DESIGN}/c.md", "# c\n\n" + "x" * (70 * 1024))
@@ -572,10 +641,13 @@ class Citations(unittest.TestCase):
         self.assertIn(f"{DESIGN}/d.md: size", result.stdout)
         self.assertEqual(self.run_check("--all").returncode, 1)
 
-    def test_an_unsized_tree_has_no_limit(self):
-        self.write(f"{DESIGN}/c.md", "# c\n\n" + "x" * (70 * 1024))
+    def test_an_unsized_tree_has_no_limit_or_mark(self):
+        self.write("tools/citations/sized.txt", "temper\n")
+        self.write(f"{DESIGN}/c.md", "x" * (70 * 1024))
+        self.write(f"{DESIGN}/d.md", "x" * 49_153)
         self.commit("head")
-        self.assertEqual(self.since_base().returncode, 0)
+        for result in self.with_base():
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_sized_txt_names_only_trees(self):
         self.write("tools/citations/sized.txt", "skein\nnotes\n")
@@ -585,8 +657,12 @@ class Citations(unittest.TestCase):
         self.assertIn("not a tree: notes", result.stderr)
 
     def test_usage(self):
-        self.assertEqual(self.run_check().returncode, 2)
-        self.assertEqual(self.run_check("--all", "--base", "HEAD").returncode, 2)
+        for args in ((), ("--all", "--base", "HEAD"), ("--base", "HEAD", "--mark-base", "HEAD"),
+                     ("--mark-base", "HEAD"), ("--all", "--mark-base"), ("--all", "--mark-base", "--all")):
+            with self.subTest(args=args):
+                result = self.run_check(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("Usage, from the repository root:", result.stderr)
 
 
 if __name__ == "__main__":

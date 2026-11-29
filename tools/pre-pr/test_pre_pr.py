@@ -228,6 +228,19 @@ class Delivery(unittest.TestCase):
                     self.assertEqual([error['name'] for error in errors], [expected])
                     self.assertEqual(PRE.outcome(PRE.failure_groups(errors)), 'refused')
 
+    def test_citations_receives_the_check_base(self):
+        for completed_goal, base_id, mark_args in ((False, 'base', ['--mark-base', 'base']),
+                                                   (True, 'base', ['--mark-base', 'base']),
+                                                   (False, None, [])):
+            with self.subTest(completed_goal=completed_goal, base_id=base_id), \
+                 mock.patch.object(PRE, 'run', return_value=(0, '')) as run, \
+                 mock.patch.object(PRE, 'outward', return_value=(0, [])):
+                PRE.workspace_checks(self.root, ['skein/docs/design/c.md'], 'tree', self.env, [], {},
+                                     completed_goal=completed_goal, base_id=base_id)
+                run.assert_called_once_with(['python3', '-I', '-B', 'tools/citations/citations.py',
+                                             '--all', '--head', 'tree', *mark_args], self.root,
+                                            dict(self.env, GIT_ALLOW_PROTOCOL=''), stdout=True)
+
     def test_rustfmt_reports_a_relative_location_and_a_repair(self):
         def run(args, root, env, output):
             self.assertEqual(args, ['cargo', 'fmt', '--all', '--', '--check'])
@@ -853,6 +866,48 @@ class Changes(unittest.TestCase):
         self.assertEqual(PRE.changed_paths(self.root, self.env, self.main),
                          ['edited.rs', 'gone.md', 'new.md', 'staged.rs', 'unstaged.md'])
 
+    def test_delivery_checks_the_mark_in_seeded_and_fresh_snapshots(self):
+        script = 'tools/citations/citations.py'
+        (self.root / script).parent.mkdir(parents=True)
+        (self.root / script).write_bytes((HERE.parents[1] / script).read_bytes())
+        (self.root / script).with_name('sized.txt').write_text('skein\n')
+        (self.root / 'DESIGN.md').write_text('# Design\n\n## 5. Their shape\n')
+        name = 'skein/docs/design/c.md'
+        document = self.root / name
+        document.parent.mkdir(parents=True)
+        document.write_text('x' * 48_000)
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'design base')
+        base = self.git('rev-parse', 'HEAD')
+        self.git('update-ref', 'refs/temper/landing', base)
+        document.write_text('x' * 49_153)
+
+        def local_process(args, **options):
+            if args[0] == 'git':
+                self.assert_local_command(args)
+            else:
+                self.assertEqual(args[:4], ['python3', '-I', '-B', script])
+                self.assertNotEqual(options['cwd'], self.root)
+            return POPEN(args, **options)
+
+        for seeded in (True, False):
+            if not seeded:
+                self.git('update-index', '--assume-unchanged', 'kept.rs')
+            with self.subTest(seeded=seeded), mock.patch.object(Path, 'cwd', return_value=self.root), \
+                 mock.patch.dict(os.environ, self.env, clear=True), \
+                 mock.patch.object(subprocess, 'Popen', side_effect=local_process), \
+                 mock.patch.object(PRE, 'outward', return_value=(0, [])), \
+                 redirect_stdout(io.TextIOWrapper(io.BytesIO())) as out, redirect_stderr(io.StringIO()):
+                self.assertEqual(PRE.main([]), 1)
+                out.seek(0)
+                log = out.read()
+                self.assertIn('pre-pr: citations: failed,', log)
+                self.assertIn(f'{name}: size 49,153 bytes, past the 49,152-byte mark, at or under it at {base}:', log)
+            receipt = json.loads((self.root / 'target/temper/pre-pr-light-failures.json').read_bytes())
+            self.assertEqual((receipt['base'], receipt['verdict']), (base, 'refused'))
+            finding, = receipt['failures']
+            self.assertEqual((finding['name'], finding['class']), ('citations', 'new'))
+
     def commit_journeys(self, *, recording=False):
         page = self.root / PRE.JOURNEY_ROOTS[0] / 'x' / '01.html'
         page.parent.mkdir(parents=True)
@@ -1309,12 +1364,12 @@ class Changes(unittest.TestCase):
         work = self.root.parent / 'work'
         subprocess.run(['git', 'init', '-q', str(work)], env=self.env, check=True, capture_output=True)
         self.git('update-index', '--skip-worktree', 'kept.rs')
-        self.assertFalse(PRE.seed(self.root, work, self.env, work / '.git/index'))
+        self.assertFalse(PRE.seed(self.root, self.env, work / '.git/index'))
         self.git('update-index', '--no-skip-worktree', 'kept.rs')
         self.git('update-index', '--assume-unchanged', 'kept.rs')
-        self.assertFalse(PRE.seed(self.root, work, self.env, work / '.git/index'))
+        self.assertFalse(PRE.seed(self.root, self.env, work / '.git/index'))
         self.git('update-index', '--no-assume-unchanged', 'kept.rs')
-        self.assertTrue(PRE.seed(self.root, work, self.env, work / '.git/index'))
+        self.assertTrue(PRE.seed(self.root, self.env, work / '.git/index'))
 
     def test_without_a_base_reference_there_is_no_base(self):
         self.assertEqual(PRE.change_base(self.root, self.env), (None, None))
@@ -1330,7 +1385,8 @@ class Changes(unittest.TestCase):
                 trees.append(PRE.snapshot(self.root, work, self.env, self.env, work / '.git/index'))
                 self.assertEqual(seed.call_count, 1)
         self.assertEqual(trees[0], trees[1])
-        self.assertTrue((self.root.parent / 'work-True/.git/objects/info/alternates').is_file())
+        for seeded in (True, False):
+            self.assertTrue((self.root.parent / f'work-{seeded}/.git/objects/info/alternates').is_file())
 
 
 class CloseBudgets(unittest.TestCase):

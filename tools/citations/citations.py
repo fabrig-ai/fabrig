@@ -4,7 +4,7 @@
 Usage, from the repository root:
 
     python3 -I -B tools/citations/citations.py --base origin/main [--head HEAD]
-    python3 -I -B tools/citations/citations.py --all [--head HEAD]
+    python3 -I -B tools/citations/citations.py --all [--head HEAD] [--mark-base BASE]
 
 `--base` is the landing gate: it fails when HEAD has a broken citation that BASE lacks
 (counted per file and target, renames mapped), so a branch may not add one, directly or by
@@ -12,7 +12,9 @@ removing or renumbering what another file cites. `--all` fails on every broken c
 Both check committed trees (`git archive`), never the working tree, and skip what
 `tools/citations/allow.txt` lists. In the trees `tools/citations/sized.txt` lists, a design
 document over LIMIT bytes fails too: under `--base`, only one that crossed the limit or grew
-while over it. Each sized tree's STATUS.md must match status.py's fixed page in both modes.
+while over it. `--base` and `--all --mark-base` also refuse documents crossing MARK bytes
+since BASE, except drafts and status, notes and execution files. Each sized tree's STATUS.md
+must match status.py's fixed page in both modes.
 Exit 0 clean, 1 findings, 2 usage or git failure.
 """
 import collections
@@ -30,6 +32,7 @@ SLASH_COMMENTS = (".rs", ".js")
 ALLOW = "tools/citations/allow.txt"
 SIZED = "tools/citations/sized.txt"
 LIMIT = 64 * 1024  # a design document's bytes (DESIGN.md, 5)
+MARK = 48 * 1024
 
 NUM = r"\d+(?:\.\d+)*"
 SEP = r"(?:\s*,\s*(?:and\s+|or\s+)?|\s+and\s+|\s+or\s+|\s+to\s+|\s*[–-]\s*)"
@@ -608,6 +611,26 @@ def show_sizes(big):
               "each piece under 40 KB (DESIGN.md, 5); don't cut text to fit")
 
 
+def crossings(head, base):
+    """Newly past MARK; a crossing past LIMIT always gets the limit's line instead."""
+    return sorted((rel, size) for rel, size in head.items()
+                  if MARK < size <= LIMIT and base.get(rel, 0) <= MARK
+                  and rel.split("/", 4)[3] != "draft"
+                  and not rel.endswith((".status.md", ".notes.md", ".execution.md")))
+
+
+def show_crossings(crossed, base):
+    for rel, size in crossed:
+        print(f"{rel}: size {size:,} bytes, past the {MARK:,}-byte mark, at or under it at {base}: "
+              "split it along its concepts with tools/citations/move.py, each piece under 40 KB, "
+              "or put a new concept in a document of its own (DESIGN.md, 5); don't cut text to fit. "
+              "A split is a design edit, so an agent that may not edit design asks the goal's designer "
+              "or coordinator for it")
+    if crossed:
+        print(f"citations: design documents crossing the {MARK:,}-byte mark since {base}: {len(crossed)}",
+              file=sys.stderr)
+
+
 def fixed_pages(root, tracked, trees):
     """Sized trees' tracked status pages must match the fixed page (DESIGN.md, 4)."""
     paths = sorted((f"{tree}/docs/design/STATUS.md", tree) for tree in trees
@@ -680,14 +703,21 @@ def main(argv):
     for arg in it:
         if arg == "--all":
             args[arg] = True
-        elif arg in ("--base", "--head"):
-            args[arg] = next(it, None)
+        elif arg in ("--base", "--head", "--mark-base"):
+            rev = next(it, None)
+            if rev is None or rev.startswith("--"):
+                print(__doc__, file=sys.stderr)
+                return 2
+            args[arg] = rev
         else:
             print(__doc__, file=sys.stderr)
             return 2
-    if ("--base" in args) == ("--all" in args) or None in args.values():
+    all_mode = "--all" in args
+    if ("--base" in args) == all_mode or ("--mark-base" in args and not all_mode):
         print(__doc__, file=sys.stderr)
         return 2
+    base_rev = args.get("--base", args.get("--mark-base"))
+    base_sizes = None
     try:
         with tempfile.TemporaryDirectory(prefix="citations-") as tmp:
             head_root = os.path.join(tmp, "head")
@@ -705,38 +735,39 @@ def main(argv):
             if wrong_pages:
                 print("citations: print each fixed page with "
                       "python3 -I -B tools/citations/status.py --page TREE", file=sys.stderr)
-            if "--all" in args:
-                show(head, head_keys)
-                big = oversized(head_sizes)
-                show_sizes(big)
-                total = sum(head_keys.values())
-                print(f"citations: {total} broken in {args['--head']}", file=sys.stderr)
-                if big:
-                    print(f"citations: {len(big)} design documents over the size limit", file=sys.stderr)
-                return 1 if total or big or wrong_pages else 0
-            base_root = os.path.join(tmp, "base")
-            os.mkdir(base_root)
-            base_tracked = extract(args["--base"], base_root)
-            moved = renames(args["--base"], args["--head"])
-            base_keys = keys(check(base_root, base_tracked), allow, moved)
-            base_sizes = {moved.get(rel, rel): size for rel, size in sizes(base_root, base_tracked, trees).items()}
+            new = head_keys
+            if base_rev is not None:
+                base_root = os.path.join(tmp, "base")
+                os.mkdir(base_root)
+                base_tracked = extract(base_rev, base_root)
+                moved = renames(base_rev, args["--head"])
+                if not all_mode:
+                    new = head_keys - keys(check(base_root, base_tracked), allow, moved)
+                base_sizes = {moved.get(rel, rel): size
+                              for rel, size in sizes(base_root, base_tracked, trees).items()}
     except (subprocess.CalledProcessError, ValueError) as error:
         detail = getattr(error, "stderr", None) or error
         print(f"citations: {detail}", file=sys.stderr)
         return 2
-    new = head_keys - base_keys
     show(head, new)
-    big = oversized(head_sizes, base_sizes)
+    big = oversized(head_sizes, None if all_mode else base_sizes)
     show_sizes(big)
     total = sum(new.values())
-    print(f"citations: {total} new broken since {args['--base']} ({sum(head_keys.values())} in all)",
-          file=sys.stderr)
-    if total:
-        print(f"Fix each citation, or list a non-citation in {ALLOW} (FILE TARGET # reason).", file=sys.stderr)
-    if big:
-        print(f"citations: {len(big)} design documents crossed or grew past the size limit; move their "
-              "concepts into documents of their own with tools/citations/move.py.", file=sys.stderr)
-    return 1 if total or big or wrong_pages else 0
+    if all_mode:
+        print(f"citations: {total} broken in {args['--head']}", file=sys.stderr)
+        if big:
+            print(f"citations: {len(big)} design documents over the size limit", file=sys.stderr)
+    else:
+        print(f"citations: {total} new broken since {base_rev} ({sum(head_keys.values())} in all)",
+              file=sys.stderr)
+        if total:
+            print(f"Fix each citation, or list a non-citation in {ALLOW} (FILE TARGET # reason).", file=sys.stderr)
+        if big:
+            print(f"citations: {len(big)} design documents crossed or grew past the size limit; move their "
+                  "concepts into documents of their own with tools/citations/move.py.", file=sys.stderr)
+    crossed = crossings(head_sizes, base_sizes) if base_sizes is not None else []
+    show_crossings(crossed, base_rev)
+    return 1 if total or big or crossed or wrong_pages else 0
 
 
 if __name__ == "__main__":
