@@ -69,12 +69,14 @@ pub fn workspace(op: &Op) -> Option<Token> {
         | Op::CheckOut { at, .. }
         | Op::Look { at, .. }
         | Op::DiffPaths { at, .. }
+        | Op::Tracked { at, .. }
         | Op::Message { at, .. }
         | Op::Brings { at, .. }
         | Op::IsAncestor { at, .. }
         | Op::Merge { at, .. }
         | Op::Commit { at, .. }
-        | Op::Push { at, .. } => Some(at.workspace),
+        | Op::Push { at, .. }
+        | Op::PushLeased { at, .. } => Some(at.workspace),
     }
 }
 
@@ -89,7 +91,8 @@ pub fn identity(op: &Op) -> Option<u32> {
         | Op::Counts { identity, .. }
         | Op::Create { identity, .. }
         | Op::Commit { identity, .. }
-        | Op::Push { identity, .. } => Some(*identity),
+        | Op::Push { identity, .. }
+        | Op::PushLeased { identity, .. } => Some(*identity),
         Op::Reds { .. }
         | Op::Reset { .. }
         | Op::Pack { .. }
@@ -99,6 +102,7 @@ pub fn identity(op: &Op) -> Option<u32> {
         | Op::Make { .. }
         | Op::Look { .. }
         | Op::DiffPaths { .. }
+        | Op::Tracked { .. }
         | Op::Message { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. } => None,
@@ -113,7 +117,8 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Fetch { remote, .. }
         | Op::Counts { remote, .. }
         | Op::Create { remote, .. }
-        | Op::Push { remote, .. } => Some(remote),
+        | Op::Push { remote, .. }
+        | Op::PushLeased { remote, .. } => Some(remote),
         Op::Commit { snapshot, .. } => snapshot.as_ref().map(|snapshot| snapshot.remote.as_ref()),
         Op::Reds { .. }
         | Op::Reset { .. }
@@ -126,6 +131,7 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Merge { .. }
         | Op::Look { .. }
         | Op::DiffPaths { .. }
+        | Op::Tracked { .. }
         | Op::Message { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. } => None,
@@ -141,6 +147,7 @@ pub fn perform(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Chec
 #[expect(clippy::too_many_lines, reason = "the world translates every checkout operation in one table")]
 fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Checkout, op: Op) -> Done {
     match op {
+        Op::Tracked { .. } | Op::PushLeased { .. } => panic!("finish git is scripted at the worker boundary"),
         Op::Keep { workspace, mark } => {
             let path = format!("kept/{}", workspace.raw());
             if let Some(mark) = mark {

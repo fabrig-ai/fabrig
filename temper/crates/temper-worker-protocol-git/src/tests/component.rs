@@ -757,3 +757,88 @@ fn assert_spawn_credentials(component: &fixtures::Started, word: &[u8], remote: 
     }
     assert!(spawned);
 }
+
+fn finish_invocation(component: &mut fixtures::Started, code: u8, stdout: &[u8]) {
+    let (child, pipes) = component.spawned();
+    component.stdout(pipes[0], stdout);
+    component.end(pipes[0]);
+    component.end(pipes[1]);
+    component.exited(child, code);
+    component.closed(child, &pipes);
+}
+
+#[test]
+fn finish_checks_the_staged_and_working_trees_separately() {
+    let mut component = fixtures::Started::new();
+    component.down(Request::Io {
+        owner: fixtures::OWNER,
+        op: git::Op::Tracked { at: fixtures::at(), commit: fixtures::COMMIT },
+        deadline: fixtures::DEADLINE,
+        identity: None,
+    });
+    for (staged, output) in [(true, b"staged\0both\0".as_slice()), (false, b"both\0edited\0")] {
+        let request = component.below.out.io.pop().expect("git diff");
+        let skein_io::Request::Spawn { spawn, .. } = &request else { panic!("git diff spawn") };
+        let has_arg = |word: &[u8]| spawn.args.contains(&Box::from(word));
+        assert!(has_arg(b"diff"));
+        assert!(has_arg(b"--git-dir=gitdirs/7/app"), "never use the run's git configuration");
+        assert!(has_arg(&crate::invocation::hex(fixtures::COMMIT)));
+        assert_eq!(has_arg(b"--cached"), staged);
+        let mut index = None;
+        for entry in &spawn.env {
+            if entry.starts_with(b"GIT_INDEX_FILE=") {
+                assert!(index.replace(entry.as_ref()).is_none());
+            }
+        }
+        let absolute_index = skein_lib::bytes::concat(&[
+            b"GIT_INDEX_FILE=",
+            fixtures::HOME.strip_suffix(b"/home").unwrap(),
+            b"/workspaces/7/app/.git/index",
+        ]);
+        assert_eq!(index, if staged { Some(absolute_index.as_ref()) } else { None });
+        component.below.out.io.push(request);
+        finish_invocation(&mut component, 0, output);
+    }
+    let files = [b"staged".as_slice(), b"both", b"edited"].map(Box::from);
+    assert_eq!(component.done(), Some((fixtures::OWNER, git::Done::Paths { files: Box::new(files) })));
+    component.shutdown();
+}
+
+#[test]
+fn finish_push_never_treats_an_already_moved_branch_at_the_offer_as_passed() {
+    let mut component = fixtures::Started::new();
+    for (expected, status, summary, code, done) in [
+        (fixtures::PARENT, b'+', b"update (forced update)".as_slice(), 0, git::Done::Succeeded),
+        (fixtures::PARENT, b'!', b"[rejected] (stale info)", 1, git::Done::Rejected),
+        (fixtures::PARENT, b'=', b"[up to date]", 0, git::Done::Rejected),
+        (fixtures::COMMIT, b'=', b"[up to date]", 0, git::Done::Succeeded),
+    ] {
+        component.down(Request::Io {
+            owner: fixtures::OWNER,
+            op: git::Op::PushLeased {
+                at: fixtures::at(),
+                remote: fixtures::REMOTE.into(),
+                branch: b"topic".as_slice().into(),
+                commit: fixtures::COMMIT,
+                expected,
+                identity: 1,
+                account: None,
+            },
+            deadline: fixtures::DEADLINE,
+            identity: Some(fixtures::identity()),
+        });
+        let request = component.below.out.io.pop().expect("leased push");
+        let skein_io::Request::Spawn { spawn, .. } = &request else { panic!("push spawn") };
+        let lease =
+            skein_lib::bytes::concat(&[b"--force-with-lease=refs/heads/topic:", &crate::invocation::hex(expected)]);
+        let commit = crate::invocation::hex(fixtures::COMMIT);
+        let refspec = skein_lib::bytes::concat(&[&commit, b":refs/heads/topic"]);
+        assert!(spawn.args.contains(&lease));
+        assert!(spawn.args.contains(&refspec));
+        component.below.out.io.push(request);
+        let stdout = skein_lib::bytes::concat(&[&[status], b"\t", &refspec, b"\t", summary, b"\nDone\n"]);
+        finish_invocation(&mut component, code, &stdout);
+        assert_eq!(component.done(), Some((fixtures::OWNER, done)));
+    }
+    component.shutdown();
+}

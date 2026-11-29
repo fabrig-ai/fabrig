@@ -38,9 +38,11 @@ impl Access {
                 | git::Op::Message { .. }
                 | git::Op::Brings { .. }
                 | git::Op::DiffPaths { .. }
+                | git::Op::Tracked { .. }
                 | git::Op::Merge { .. }
                 | git::Op::Commit { .. }
-                | git::Op::Push { .. } => unreachable!("store fetch belongs to Fetch or Counts"),
+                | git::Op::Push { .. }
+                | git::Op::PushLeased { .. } => unreachable!("store fetch belongs to Fetch or Counts"),
             },
             Command::CountObjects { store: None }
             | Command::Repack { store: None }
@@ -69,6 +71,7 @@ impl Access {
             | Command::Add
             | Command::DiffIndex { .. }
             | Command::DiffPaths { .. }
+            | Command::Tracked { .. }
             | Command::WriteTree
             | Command::CommitTree { .. }
             | Command::MergeBases { .. }

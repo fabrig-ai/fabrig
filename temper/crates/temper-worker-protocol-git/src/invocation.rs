@@ -117,6 +117,11 @@ pub enum Command {
         before: git::Commit,
         after: git::Commit,
     },
+    Tracked {
+        commit: git::Commit,
+        /// None reads the run's staged paths; Some then reads the work tree against the worker's index.
+        staged: Option<Box<[Box<[u8]>]>>,
+    },
     WriteTree,
     CommitTree {
         tree: git::Commit,
@@ -162,12 +167,14 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
         | git::Op::CheckOut { at, .. }
         | git::Op::Look { at, .. }
         | git::Op::DiffPaths { at, .. }
+        | git::Op::Tracked { at, .. }
         | git::Op::Message { at, .. }
         | git::Op::Brings { at, .. }
         | git::Op::IsAncestor { at, .. }
         | git::Op::Merge { at, .. }
         | git::Op::Commit { at, .. }
-        | git::Op::Push { at, .. } => at.git.as_deref(),
+        | git::Op::Push { at, .. }
+        | git::Op::PushLeased { at, .. } => at.git.as_deref(),
     }
 }
 
@@ -200,7 +207,9 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
             | git::Op::CheckOut { .. }
             | git::Op::Merge { .. }
             | git::Op::Message { .. }
-            | git::Op::Commit { .. } => unreachable!("ancestry is part of a push"),
+            | git::Op::Commit { .. }
+            | git::Op::Tracked { .. }
+            | git::Op::PushLeased { .. } => unreachable!("ancestry is part of a push"),
         },
         Command::Reds(_)
         | Command::SnapshotHead
@@ -224,6 +233,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
         | Command::UpdateIndex { .. }
         | Command::Add
         | Command::DiffPaths { .. }
+        | Command::Tracked { .. }
         | Command::DiffIndex { .. }
         | Command::WriteTree
         | Command::MergeBases { .. }
@@ -321,6 +331,7 @@ pub(crate) const fn word(command: &Command) -> &'static [u8] {
         Command::Clean => b"clean",
         Command::Merge { .. } => b"merge",
         Command::DiffPaths { .. } => b"diff-tree",
+        Command::Tracked { .. } => b"diff",
         Command::Unmerged => b"diff-files",
         Command::UpdateIndex { .. } => b"update-index",
         Command::Add => b"add",
@@ -372,12 +383,14 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
         | git::Op::Create { at, .. }
         | git::Op::CheckOut { at, .. }
         | git::Op::DiffPaths { at, .. }
+        | git::Op::Tracked { at, .. }
         | git::Op::Message { at, .. }
         | git::Op::Brings { at, .. }
         | git::Op::IsAncestor { at, .. }
         | git::Op::Merge { at, .. }
         | git::Op::Commit { at, .. }
-        | git::Op::Push { at, .. } => at,
+        | git::Op::Push { at, .. }
+        | git::Op::PushLeased { at, .. } => at,
     };
     arguments_at(command, Some(&git_dir(at)), Some(&place(at)))
 }
@@ -416,6 +429,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
         | Command::Add
         | Command::DiffIndex { .. }
         | Command::DiffPaths { .. }
+        | Command::Tracked { .. }
         | Command::WriteTree
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
@@ -551,6 +565,24 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
                 b"--",
             ],
         ),
+        Command::Tracked { commit, staged } => {
+            words(
+                &mut out,
+                &[
+                    b"diff",
+                    b"--name-only",
+                    b"--no-renames",
+                    b"--no-ext-diff",
+                    b"--no-textconv",
+                    b"--ignore-submodules=none",
+                    b"-z",
+                ],
+            );
+            if staged.is_none() {
+                push(&mut out, b"--cached");
+            }
+            words(&mut out, &[&hex(*commit), b"--"]);
+        }
         Command::Unmerged => words(&mut out, &[b"diff-files", b"--name-only", b"-z", b"--diff-filter=U"]),
         Command::UpdateIndex { .. } => words(&mut out, &[b"update-index", b"--add", b"--remove", b"-z", b"--stdin"]),
         Command::Add => words(&mut out, &[b"add", b"--all", b"--", b".", HIDDEN_LOG_EXCLUSION]),

@@ -85,8 +85,26 @@ pub struct JobSpec {
     /// The engine’s limit on a typed refusal result.
     pub result: u32,
     pub outdated: bool,
+    /// Decoded only for kind 5.
+    pub finish: Option<FinishRequest>,
     /// An empty fallback still asks to find the hook.
     pub fallback: Option<Box<[u8]>>,
+}
+
+/// The finish job asks for a check, a push, or both (domain/copies/contracts.md, 4).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FinishRequest {
+    pub hook: bool,
+    pub push: bool,
+}
+
+/// The finish job's typed answer, encoded by the worker service.
+#[derive(PartialEq, Eq, Debug)]
+pub enum FinishAnswer {
+    Passed { commit: Option<[u8; 32]> },
+    Refused { output: Box<[u8]>, cut: u64 },
+    Changed { files: Box<[Box<[u8]>]> },
+    Stale,
 }
 
 /// The repositories a run works in (`domain/worker/hosted-runs.md`, 1.1). The checkout

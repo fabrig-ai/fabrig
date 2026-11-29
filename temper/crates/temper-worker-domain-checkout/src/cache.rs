@@ -562,8 +562,10 @@ impl Cache {
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::DiffPaths { .. }
+            | Op::Tracked { .. }
             | Op::Commit { snapshot: None, .. }
-            | Op::Push { .. } => {}
+            | Op::Push { .. }
+            | Op::PushLeased { .. } => {}
         }
     }
 

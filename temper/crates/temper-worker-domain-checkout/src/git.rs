@@ -112,6 +112,9 @@ pub enum Op {
     /// rename detection. Ends Paths with the first name in git's order, or none;
     /// `markdown: false` excludes Markdown names for design delivery. Each path is bounded; the file count is not.
     DiffPaths { at: Place, before: Commit, after: Commit, markdown: bool },
+    /// Name tracked work-tree changes and staged paths relative to the offered commit.
+    /// The work tree and the run's index are inspected separately. Ends in Paths.
+    Tracked { at: Place, commit: Commit },
     /// Merge fetched `theirs` into the checked-out commit, without committing;
     /// leave conflict markers and merge state on disk. Ends Merged/Conflicted.
     Merge { at: Place, theirs: Commit, identity: u32, account: Option<u64> },
@@ -143,6 +146,17 @@ pub enum Op {
         commit: Commit,
         branch: Box<[u8]>,
         expected: Option<Commit>,
+        identity: u32,
+        account: Option<u64>,
+    },
+    /// Push exactly this commit, only if the branch still names `expected`.
+    /// A lease mismatch ends in Rejected, including an already-moved branch at `commit`.
+    PushLeased {
+        at: Place,
+        remote: Box<[u8]>,
+        commit: Commit,
+        branch: Box<[u8]>,
+        expected: Commit,
         identity: u32,
         account: Option<u64>,
     },
@@ -352,9 +366,9 @@ impl Op {
             Op::IsAncestor { .. } => Kind::IsAncestor,
             Op::Message { .. } => Kind::Message,
             Op::Brings { .. } => Kind::Brings,
-            Op::DiffPaths { .. } => Kind::DiffPaths,
+            Op::DiffPaths { .. } | Op::Tracked { .. } => Kind::DiffPaths,
             Op::Commit { .. } => Kind::Commit,
-            Op::Push { .. } => Kind::Push,
+            Op::Push { .. } | Op::PushLeased { .. } => Kind::Push,
         }
     }
 
@@ -367,6 +381,7 @@ impl Op {
             | Op::Counts { .. }
             | Op::Create { .. }
             | Op::Push { .. }
+            | Op::PushLeased { .. }
             | Op::CheckOut { .. }
             | Op::Merge { .. } => true,
             Op::Commit { snapshot, .. } => snapshot.is_some(),
@@ -380,6 +395,7 @@ impl Op {
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
             | Op::DiffPaths { .. }
+            | Op::Tracked { .. }
             | Op::Keep { .. }
             | Op::Make { .. } => false,
         }

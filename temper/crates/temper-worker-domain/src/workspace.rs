@@ -943,6 +943,17 @@ pub(crate) fn job_directory(domain: &Domain, workspace: Token) -> (Token, Option
     (directory, writable)
 }
 
+/// A finish job can borrow its idle checkout's operation owner until its own git step drains.
+pub(crate) fn job_hold(domain: &Domain, workspace: Token) -> Token {
+    let record = domain.workspaces.get(Id::from_token(workspace)).expect("a prepared job workspace");
+    match record.state {
+        State::Ready { hold, asked: None, .. } => hold,
+        State::Ready { asked: Some(_), .. } | State::Preparing { .. } | State::Releasing | State::Closed => {
+            unreachable!("a finish job owns an idle checkout")
+        }
+    }
+}
+
 /// The prepared checkout's repositories, in the assignment's order.
 pub(crate) fn job_roots(domain: &Domain, workspace: Token) -> &[Root] {
     &domain.workspaces.get(Id::from_token(workspace)).expect("a prepared job workspace").roots

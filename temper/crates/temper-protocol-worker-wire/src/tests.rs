@@ -461,3 +461,25 @@ fn prefixes_bound_the_branch_count_and_each_name_when_encoded_and_decoded() {
         }
     }
 }
+
+#[test]
+fn finish_records_preserve_the_request_and_each_answer() {
+    use skein_lib::Reader;
+    let limits = fixtures::limits();
+    for ask in [v1::FinishRequest { hook: true, push: false }, v1::FinishRequest { hook: false, push: true }] {
+        let bytes = ask.encode(&limits).unwrap();
+        assert_eq!(bytes.as_ref(), &[u8::from(ask.hook), u8::from(ask.push)]);
+        assert_eq!(v1::FinishRequest::decode(&limits, &mut Reader::new(&bytes)), Ok(ask));
+    }
+    for (tag, answer) in [
+        (0, v1::FinishAnswer::Passed(v1::Pushed { commit: Some([3; 32]) })),
+        (0, v1::FinishAnswer::Passed(v1::Pushed { commit: None })),
+        (1, v1::FinishAnswer::Refused(v1::Diagnostic { output: b"refuses".as_slice().into(), cut: 7 })),
+        (2, v1::FinishAnswer::Changed(v1::Files { files: List::from_boxed(Box::new([b"file".as_slice().into()])) })),
+        (3, v1::FinishAnswer::Stale),
+    ] {
+        let bytes = answer.encode(&limits).unwrap();
+        assert_eq!(bytes.first(), Some(&tag));
+        assert_eq!(v1::FinishAnswer::decode(&limits, &mut Reader::new(&bytes)), Ok(answer));
+    }
+}

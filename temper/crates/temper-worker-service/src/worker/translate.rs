@@ -94,6 +94,7 @@ fn qualified_name(remote: &[u8], name: &[u8]) -> Option<Box<str>> {
 #[must_use]
 pub(crate) fn job_spec_to_domain(spec: v1::JobSpec) -> worker::JobSpec {
     worker::JobSpec {
+        finish: None,
         command: spec.command,
         request: spec.request,
         refusal: spec.refusal,

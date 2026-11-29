@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0x83, 0x30, 0x72, 0x77, 0x9b, 0xe2, 0x5d, 0x75, 0x23, 0xa0, 0x6b, 0x7a, 0x9e, 0xb3, 0x58, 0x6a, 0xce, 0x17, 0x27,
-    0x23, 0x62, 0x5e, 0xf7, 0xdf, 0xec, 0x8d, 0x1b, 0x13, 0xde, 0x43, 0xd0, 0xdc,
+    0x93, 0x9c, 0x34, 0x9c, 0xbf, 0xb9, 0x75, 0xff, 0xc8, 0x21, 0xf5, 0x6a, 0xf6, 0x11, 0x64, 0x07, 0xf0, 0xb7, 0x60,
+    0xf4, 0x2a, 0x96, 0x03, 0xa8, 0x2b, 0x1e, 0x60, 0x8e, 0x7f, 0xd5, 0xb0, 0x11,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -460,6 +460,12 @@ pub mod paths {
     pub const UNADMITTED_WORDS: Path = Path::new("Unadmitted.words");
     pub const UNADMITTED_TAIL: Path = Path::new("Unadmitted (tail)");
     pub const ANSWER_TAG: Path = Path::new("Answer (tag)");
+    pub const FINISH_REQUEST_HOOK: Path = Path::new("FinishRequest.hook");
+    pub const FINISH_REQUEST_PUSH: Path = Path::new("FinishRequest.push");
+    pub const FINISH_REQUEST_TAIL: Path = Path::new("FinishRequest (tail)");
+    pub const PUSHED_COMMIT: Path = Path::new("Pushed.commit");
+    pub const PUSHED_TAIL: Path = Path::new("Pushed (tail)");
+    pub const FINISH_ANSWER_TAG: Path = Path::new("FinishAnswer (tag)");
 }
 
 // Type: Merge.
@@ -2993,6 +2999,176 @@ impl Record for Answer {
     }
 }
 
+// Type: FinishRequest.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FinishRequest {
+    pub hook: bool,
+    pub push: bool,
+}
+
+// Record: FinishRequest.
+impl FinishRequest {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 2;
+}
+
+impl Record for FinishRequest {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINISH_REQUEST_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FinishRequest")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FinishRequest")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Boolean, &self.hook, limits, out, paths::FINISH_REQUEST_HOOK)?;
+        field::write(field::Boolean, &self.push, limits, out, paths::FINISH_REQUEST_PUSH)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            hook: field::read(field::Boolean, limits, reader, paths::FINISH_REQUEST_HOOK)?,
+            push: field::read(field::Boolean, limits, reader, paths::FINISH_REQUEST_PUSH)?,
+        })
+    }
+}
+
+// Type: Pushed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Pushed {
+    pub commit: Option<[u8; 32]>,
+}
+
+// Record: Pushed.
+impl Pushed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 33;
+}
+
+impl Record for Pushed {
+    type Limits = Limits;
+    const TAIL: Path = paths::PUSHED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Pushed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Pushed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.commit, limits, out, paths::PUSHED_COMMIT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            commit: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::PUSHED_COMMIT)?,
+        })
+    }
+}
+
+// Type: FinishAnswer.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum FinishAnswer {
+    Passed(Pushed),
+    Refused(Diagnostic),
+    Changed(Files),
+    Stale,
+}
+
+// Record: FinishAnswer.
+impl FinishAnswer {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Pushed"),
+        skein_codec::bounds::Node::Named("Diagnostic"),
+        skein_codec::bounds::Node::Named("Files"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 34;
+}
+
+impl Record for FinishAnswer {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINISH_ANSWER_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FinishAnswer")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FinishAnswer")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Passed(value) => { field::put(out, &[0], paths::FINISH_ANSWER_TAG)?; value.write(limits, out) },
+            Self::Refused(value) => { field::put(out, &[1], paths::FINISH_ANSWER_TAG)?; value.write(limits, out) },
+            Self::Changed(value) => { field::put(out, &[2], paths::FINISH_ANSWER_TAG)?; value.write(limits, out) },
+            Self::Stale => field::put(out, &[3], paths::FINISH_ANSWER_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::FINISH_ANSWER_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Passed(Pushed::read(limits, reader)?)),
+            1 => Ok(Self::Refused(Diagnostic::read(limits, reader)?)),
+            2 => Ok(Self::Changed(Files::read(limits, reader)?)),
+            3 => Ok(Self::Stale),
+            4..=u8::MAX => Err(Problem { path: paths::FINISH_ANSWER_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Bounds: one postordered shape per declaration, sorted by name.
 pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Access", nodes: Access::SHAPE },
@@ -3007,6 +3183,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Entries", nodes: Entries::SHAPE },
     skein_codec::bounds::Declaration { name: "Entry", nodes: Entry::SHAPE },
     skein_codec::bounds::Declaration { name: "Files", nodes: Files::SHAPE },
+    skein_codec::bounds::Declaration { name: "FinishAnswer", nodes: FinishAnswer::SHAPE },
+    skein_codec::bounds::Declaration { name: "FinishRequest", nodes: FinishRequest::SHAPE },
     skein_codec::bounds::Declaration { name: "Flake", nodes: Flake::SHAPE },
     skein_codec::bounds::Declaration { name: "Guide", nodes: Guide::SHAPE },
     skein_codec::bounds::Declaration { name: "Guides", nodes: Guides::SHAPE },
@@ -3026,6 +3204,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Preparation", nodes: Preparation::SHAPE },
     skein_codec::bounds::Declaration { name: "PushFailure", nodes: PushFailure::SHAPE },
     skein_codec::bounds::Declaration { name: "PushReason", nodes: PushReason::SHAPE },
+    skein_codec::bounds::Declaration { name: "Pushed", nodes: Pushed::SHAPE },
     skein_codec::bounds::Declaration { name: "Red", nodes: Red::SHAPE },
     skein_codec::bounds::Declaration { name: "Reds", nodes: Reds::SHAPE },
     skein_codec::bounds::Declaration { name: "Repository", nodes: Repository::SHAPE },

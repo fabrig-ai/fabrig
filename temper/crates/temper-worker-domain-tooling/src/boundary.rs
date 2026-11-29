@@ -107,6 +107,13 @@ pub enum Event {
         exit: Exit,
         tail: Box<[u8]>,
     },
+    /// The check's combined output tail and the bytes already dropped below the runner.
+    CheckExited {
+        owner: Token,
+        exit: Exit,
+        tail: Box<[u8]>,
+        cut: u64,
+    },
     /// An explicit hook time was cut at the project ceiling.
     TimeCut {
         owner: Token,
@@ -185,8 +192,19 @@ pub enum Request {
 /// A job's ending; a stopped job may say nothing.
 #[derive(PartialEq, Eq, Debug)]
 pub enum End {
-    Finished { result: Box<[u8]>, deliver: bool },
+    Finished {
+        result: Box<[u8]>,
+        deliver: bool,
+    },
+    /// The finish hook ended; unlike tooling commands it writes no result file.
+    Checked {
+        exit: Exit,
+        tail: Box<[u8]>,
+        cut: u64,
+    },
     Absent,
-    Failed { detail: Box<[u8]> },
+    Failed {
+        detail: Box<[u8]>,
+    },
     Deadline,
 }

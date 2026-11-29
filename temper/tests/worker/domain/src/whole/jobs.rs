@@ -194,6 +194,8 @@ impl World {
                     | git::Op::CheckOut { .. }
                     | git::Op::Look { .. }
                     | git::Op::DiffPaths { .. }
+                    | git::Op::Tracked { .. }
+                    | git::Op::PushLeased { .. }
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
                     | git::Op::Merge { .. } => {}
@@ -233,6 +235,7 @@ impl World {
             | Request::Encode { .. }
             | Request::Fact { .. }
             | Request::EncodeGuides { .. }
+            | Request::EncodeFinish { .. }
             | Request::CancelIo { .. } => panic!("unscripted request"),
         }
     }
@@ -267,6 +270,7 @@ impl World {
             .collect();
         let spec = if decoded {
             Ok(wire::JobSpec {
+                finish: None,
                 command: b"home/tools/check".as_slice().into(),
                 request: b"request".as_slice().into(),
                 refusal: false,

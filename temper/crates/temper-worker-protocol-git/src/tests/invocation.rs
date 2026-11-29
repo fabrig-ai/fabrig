@@ -315,6 +315,7 @@ fn each_command_s_arguments_are_git_md_s_vector() {
             | Command::Add
             | Command::DiffIndex { .. }
             | Command::DiffPaths { .. }
+            | Command::Tracked { .. }
             | Command::WriteTree
             | Command::CommitTree { .. }
             | Command::MergeBases { .. }

@@ -1995,6 +1995,15 @@ impl World {
             worker::Request::Answer { run, attempt, answer, work, preparation } => {
                 self.worker_answer(at, run, attempt, answer, &work, preparation);
             }
+            worker::Request::EncodeFinish { owner, answer } => {
+                let own = temper_service_core::limits::stock();
+                let limits = temper_worker_service::worker_settings::payload_limits(
+                    &temper_worker_service::worker_settings::Limits::shared(own),
+                )
+                .expect("worker payload limits");
+                let result = temper_worker_service::worker_route::finish_answer(answer, &limits);
+                self.lanes[at].worker_events.push_back(worker::Event::FinishEncoded { owner, result });
+            }
             worker::Request::JobAnswer { run, attempt, answer, work, preparation } => {
                 let parts = link::parts(&work, preparation);
                 self.up_at(at, engine::Link::Up { up: host::LinkUp::JobAnswer { run, attempt, answer }, parts });
@@ -2333,7 +2342,8 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::Fetch { remote, .. }
         | Op::Counts { remote, .. }
         | Op::Create { remote, .. }
-        | Op::Push { remote, .. } => remote,
+        | Op::Push { remote, .. }
+        | Op::PushLeased { remote, .. } => remote,
         Op::Commit { snapshot: Some(snapshot), .. } => &mut snapshot.remote,
         Op::Reds { .. }
         | Op::Reset { .. }
@@ -2344,6 +2354,7 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::CheckOut { .. }
         | Op::Look { .. }
         | Op::DiffPaths { .. }
+        | Op::Tracked { .. }
         | Op::Message { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. }

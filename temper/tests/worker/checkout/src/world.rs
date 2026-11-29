@@ -1292,6 +1292,8 @@ impl World {
             | Op::CheckOut { .. }
             | Op::Look { .. }
             | Op::DiffPaths { .. }
+            | Op::Tracked { .. }
+            | Op::PushLeased { .. }
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
@@ -1422,8 +1424,10 @@ impl World {
             | Op::Create { .. }
             | Op::Commit { .. }
             | Op::Push { .. }
+            | Op::PushLeased { .. }
             | Op::Look { .. }
             | Op::DiffPaths { .. }
+            | Op::Tracked { .. }
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::IsAncestor { .. }

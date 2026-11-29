@@ -155,6 +155,7 @@ fn assign(world: &mut World, head: u64, base: u64, program: &[u8], find: bool) -
             }]),
         }),
         spec: Ok(wire::JobSpec {
+            finish: None,
             command: program.into(),
             request: b"request".as_slice().into(),
             refusal: false,

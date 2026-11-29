@@ -119,6 +119,7 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
             | Command::DiffPaths { .. }
+            | Command::Tracked { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
             | Command::BringsList { .. }
@@ -262,6 +263,7 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         | Command::CommitTree { .. }
         | Command::Origin { .. }
         | Command::DiffPaths { .. }
+        | Command::Tracked { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
         | Command::BringsList { .. }

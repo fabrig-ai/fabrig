@@ -61,6 +61,10 @@ pub fn first(op: &git::Op) -> Next {
         git::Op::IsAncestor { ancestor, commit, .. } => Command::IsAncestor { expected: *ancestor, commit: *commit },
         git::Op::Message { commit, .. } => Command::ReadMessage { commit: *commit },
         git::Op::DiffPaths { before, after, .. } => Command::DiffPaths { before: *before, after: *after },
+        git::Op::Tracked { commit, .. } => Command::Tracked { commit: *commit, staged: None },
+        git::Op::PushLeased { remote, commit, branch, expected, .. } => {
+            Command::Push { remote: remote.clone(), commit: *commit, branch: branch.clone(), expected: Some(*expected) }
+        }
         git::Op::Merge { theirs, .. } => Command::Merge { theirs: *theirs },
         git::Op::Commit { snapshot: Some(_), .. } => Command::SnapshotHead,
         git::Op::Commit { merging, snapshot: None, .. } => {
@@ -150,12 +154,14 @@ pub fn after(
             | git::Op::Create { .. }
             | git::Op::CheckOut { .. }
             | git::Op::DiffPaths { .. }
+            | git::Op::Tracked { .. }
             | git::Op::Message { .. }
             | git::Op::Brings { .. }
             | git::Op::IsAncestor { .. }
             | git::Op::Merge { .. }
             | git::Op::Commit { .. }
-            | git::Op::Push { .. } => unreachable!("origin is a look's invocation"),
+            | git::Op::Push { .. }
+            | git::Op::PushLeased { .. } => unreachable!("origin is a look's invocation"),
         },
         Command::Format if code == 0 => {
             let format = format(stdout);
@@ -217,6 +223,9 @@ pub fn after(
             }
         }
         Command::Push { branch, .. } => {
+            if let git::Op::PushLeased { expected, commit, .. } = op {
+                return leased(stdout, branch, expected == commit, code, tail, cut);
+            }
             if let Some(next) = pushed(stdout, branch, false, tail, cut) {
                 return next;
             }
@@ -227,6 +236,18 @@ pub fn after(
             1 => return Next::Run(Command::MergeHistory { theirs: *theirs }),
             _ => {}
         },
+        Command::Tracked { commit, staged } if code == 0 => {
+            let Some(paths) = output::conflict_paths(stdout, checkout) else {
+                return failed(git::Fault::Broken, b"tracked paths exceed the path bound", 0);
+            };
+            if !stdout.is_empty() && paths.is_empty() {
+                return failed(git::Fault::Broken, b"no room to name changed tracked paths", 0);
+            }
+            return match staged {
+                None => Next::Run(Command::Tracked { commit: *commit, staged: Some(paths) }),
+                Some(staged) => Next::End(git::Done::Paths { files: tracked_paths(staged, paths, checkout.conflicts) }),
+            };
+        }
         Command::DiffPaths { .. } if code == 0 => {
             let git::Op::DiffPaths { markdown, .. } = op else { unreachable!("path comparison") };
             if let Some(files) = output::design_paths(stdout, checkout, *markdown) {
@@ -261,11 +282,13 @@ pub fn after(
             | git::Op::CheckOut { .. }
             | git::Op::Look { .. }
             | git::Op::DiffPaths { .. }
+            | git::Op::Tracked { .. }
             | git::Op::Message { .. }
             | git::Op::Brings { .. }
             | git::Op::IsAncestor { .. }
             | git::Op::Merge { .. }
-            | git::Op::Push { .. } => {}
+            | git::Op::Push { .. }
+            | git::Op::PushLeased { .. } => {}
         },
         Command::DiffIndex { parent } => match code {
             0 => {
@@ -314,6 +337,7 @@ pub fn after(
             git::Op::Brings { .. }
             | git::Op::Message { .. }
             | git::Op::DiffPaths { .. }
+            | git::Op::Tracked { .. }
             | git::Op::Look { .. }
             | git::Op::Store { .. }
             | git::Op::Keep { .. }
@@ -328,7 +352,8 @@ pub fn after(
             | git::Op::Create { .. }
             | git::Op::CheckOut { .. }
             | git::Op::Merge { .. }
-            | git::Op::Commit { .. } => {}
+            | git::Op::Commit { .. }
+            | git::Op::PushLeased { .. } => {}
         },
         Command::SnapshotHead
         | Command::SnapshotMerge { .. }
@@ -347,6 +372,7 @@ pub fn after(
         | Command::Clean
         | Command::MergeHistory { .. }
         | Command::DiffPaths { .. }
+        | Command::Tracked { .. }
         | Command::Unmerged
         | Command::UpdateIndex { .. }
         | Command::Add
@@ -386,10 +412,50 @@ fn pushed(stdout: &[u8], branch: &[u8], create: bool, tail: &[u8], cut: u64) -> 
         Status::FastForward if !create => git::Done::Succeeded,
         Status::NonFastForward | Status::FetchFirst if !create => git::Done::Rejected,
         Status::Declined => return Some(failed(git::Fault::Refused, tail, cut)),
-        Status::FastForward | Status::NonFastForward | Status::FetchFirst | Status::Other => return None,
+        Status::FastForward | Status::NonFastForward | Status::FetchFirst | Status::ForcedUpdate | Status::Other => {
+            return None;
+        }
     };
     Some(Next::End(done))
 }
+fn leased(stdout: &[u8], branch: &[u8], same: bool, code: u8, tail: &[u8], cut: u64) -> Next {
+    match output::status(stdout, branch) {
+        Some(Status::FastForward | Status::ForcedUpdate) if code == 0 => Next::End(git::Done::Succeeded),
+        Some(Status::UpToDate) if code == 0 && same => Next::End(git::Done::Succeeded),
+        // Git skips checking the lease when the advertised head already equals the pushed commit.
+        Some(Status::UpToDate | Status::StaleInfo) => Next::End(git::Done::Rejected),
+        Some(Status::Declined) => failed(git::Fault::Refused, tail, cut),
+        Some(
+            Status::FastForward
+            | Status::ForcedUpdate
+            | Status::NewBranch
+            | Status::NonFastForward
+            | Status::FetchFirst
+            | Status::Other,
+        )
+        | None => {
+            let fault = if code == 0 { git::Fault::Broken } else { output::classify(tail, git::Kind::Push) };
+            failed(fault, tail, cut)
+        }
+    }
+}
+
+fn tracked_paths(staged: &[Box<[u8]>], work: Box<[Box<[u8]>]>, most: u32) -> Box<[Box<[u8]>]> {
+    let mut files = skein_lib::List::with_capacity(most);
+    for path in staged {
+        files.push(path.clone()).expect("bounded staged list");
+    }
+    for path in work {
+        if files.len() >= most {
+            break;
+        }
+        if !files.as_slice().contains(&path) {
+            files.push(path).expect("room for another tracked path");
+        }
+    }
+    files.into_boxed()
+}
+
 fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<Next> {
     let files = output::conflict_paths(stdout, checkout)?;
     let mut kept = 0_usize;
@@ -424,10 +490,12 @@ fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<
         | git::Op::CheckOut { .. }
         | git::Op::Look { .. }
         | git::Op::DiffPaths { .. }
+        | git::Op::Tracked { .. }
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
-        | git::Op::Push { .. } => None,
+        | git::Op::Push { .. }
+        | git::Op::PushLeased { .. } => None,
     }
 }
 fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
@@ -450,11 +518,13 @@ fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
         | git::Op::CheckOut { .. }
         | git::Op::Look { .. }
         | git::Op::DiffPaths { .. }
+        | git::Op::Tracked { .. }
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::Merge { .. }
-        | git::Op::Push { .. } => None,
+        | git::Op::Push { .. }
+        | git::Op::PushLeased { .. } => None,
     }
 }
 
@@ -475,12 +545,14 @@ fn checked_out(op: &git::Op) -> Next {
         | git::Op::Create { .. }
         | git::Op::Look { .. }
         | git::Op::DiffPaths { .. }
+        | git::Op::Tracked { .. }
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::Merge { .. }
         | git::Op::Commit { .. }
-        | git::Op::Push { .. } => Next::Run(Command::Clean),
+        | git::Op::Push { .. }
+        | git::Op::PushLeased { .. } => Next::Run(Command::Clean),
     }
 }
 
@@ -516,6 +588,7 @@ fn remote(command: &Command) -> bool {
         | Command::Add
         | Command::DiffIndex { .. }
         | Command::DiffPaths { .. }
+        | Command::Tracked { .. }
         | Command::WriteTree
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
@@ -569,10 +642,12 @@ pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
         | git::Op::Look { .. }
         | git::Op::Create { .. }
         | git::Op::Push { .. }
+        | git::Op::PushLeased { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::DiffPaths { .. }
+        | git::Op::Tracked { .. }
         | git::Op::Reds { .. } => None,
     }
 }
@@ -653,6 +728,7 @@ pub(crate) fn after_view(
         | Command::Add
         | Command::DiffIndex { .. }
         | Command::DiffPaths { .. }
+        | Command::Tracked { .. }
         | Command::WriteTree
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }

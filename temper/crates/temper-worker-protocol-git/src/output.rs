@@ -8,6 +8,7 @@ use temper_worker_domain_checkout::{self as checkout, git};
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Status {
     FastForward,
+    ForcedUpdate,
     NewBranch,
     UpToDate,
     NonFastForward,
@@ -110,6 +111,7 @@ pub fn status(stdout: &[u8], branch: &[u8]) -> Option<Status> {
         invocation::object(from)?;
         found = Some(match flag {
             b" " if !summary.is_empty() => Status::FastForward,
+            b"+" if !summary.is_empty() => Status::ForcedUpdate,
             b"*" if summary == b"[new branch]" => Status::NewBranch,
             b"=" if summary == b"[up to date]" => Status::UpToDate,
             b"!" => match summary {

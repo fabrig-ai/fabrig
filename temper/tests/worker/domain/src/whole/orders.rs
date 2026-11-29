@@ -113,6 +113,7 @@ fn collect(
             | Request::Decode { .. }
             | Request::Encode { .. }
             | Request::Job { .. }
+            | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::EncodeGuides { .. }
             | Request::Fact { .. }) => panic!("failed prepares have no agent or source requests: {other:?}"),

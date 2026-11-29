@@ -145,6 +145,7 @@ impl Harness {
         let (hold, mut op) = self.prepare(client, spec);
         for _ in 0..16_u32 {
             let done = match &op {
+                Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
                 Op::Look { .. } => Done::Looked { holds: false },
                 Op::Fetch { want: Want::Commit { commit }, .. } => Done::Fetched { commit: *commit },
                 Op::Fetch { at, .. } => Done::Fetched { commit: start_of(at) },
@@ -386,6 +387,7 @@ fn refused(request: Request) -> Refusal {
 /// The workspace a held workspace's operations name.
 fn workspace_of(op: &Op) -> Token {
     match op {
+        Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
         Op::Store { .. } => panic!("a store has no workspace"),
         Op::Keep { workspace, .. } | Op::Make { workspace, .. } => *workspace,
         Op::Reds { at, .. }
@@ -1260,6 +1262,7 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
     let mut seen = List::uncapped();
     for _ in 0..32_u32 {
         let done = match &op {
+            Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
             Op::Fetch { into: Into::Landing, .. } => Done::Fetched { commit: tip },
             Op::Counts { .. } => counts.clone(),
             Op::Fetch { want: Want::Commit { commit }, .. } => Done::Fetched { commit: *commit },
@@ -1404,6 +1407,7 @@ fn a_named_pin_reuses_a_fetched_start_or_push_commit() {
         let mut pointed = false;
         for op in &ops {
             match op {
+                Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
                 Op::Fetch { .. } => fetched = fetched.checked_add(1).expect("bounded prepare"),
                 Op::Point { into: Into::Landing, commit, .. } => {
                     assert_eq!(*commit, pin);
@@ -1445,6 +1449,7 @@ fn saved_and_resolution_starts_fetch_the_named_pin_before_checkout() {
         let mut pinned = false;
         for op in &ops {
             match op {
+                Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
                 Op::Fetch { into: Into::Landing, want: Want::Commit { commit: pin }, .. } => {
                     assert_eq!(*pin, commit(8));
                     pinned = true;
@@ -1602,6 +1607,7 @@ fn pin_count(ops: &List<Op>) -> usize {
     let mut fetched = false;
     for op in ops {
         match op {
+            Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
             Op::Fetch { into, .. } => {
                 if !fetched {
                     assert_eq!(*into, Into::Fetched, "start before pin");
@@ -1733,6 +1739,7 @@ fn landing_fetch_failures_fail_preparation_and_never_fall_back() {
                     break;
                 }
                 let done = match op {
+                    Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
                     Op::Fetch { want: Want::Commit { commit }, .. } => Done::Fetched { commit },
                     Op::CheckOut { .. } | Op::Counts { .. } => Done::Succeeded,
                     Op::Message { .. } => panic!("this fixture has no commit messages"),
@@ -2477,6 +2484,7 @@ fn each_git_op_carries_its_repositorys_account() {
 fn assert_account(op: Op, expected: Option<u64>, kind: Kind) {
     assert_eq!(op.kind(), kind);
     match op {
+        Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
         Op::Fetch { account, .. }
         | Op::Counts { account, .. }
         | Op::Create { account, .. }
@@ -3392,6 +3400,7 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
         let mut ready = false;
         for _ in 0..16_u32 {
             let done = match &op {
+                Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
                 Op::Store { .. } => panic!("exactly one Store per remote"),
                 Op::Fetch { at, .. } => Done::Fetched { commit: start_of(at) },
                 Op::Reds { .. }

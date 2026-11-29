@@ -59,3 +59,8 @@ record Red { key: bytes 512 head: bytes 32 }
 record Reds { reds: list 256 Red }
 record Unadmitted { words: bytes 512 }
 enum Answer { reds: Reds, kept, landed, unlanded, admitted, unadmitted: Unadmitted }
+
+# The finish job's request and result (domain/copies/contracts.md, 4).
+record FinishRequest { hook: bool push: bool }
+record Pushed { commit: option fixed 32 }
+enum FinishAnswer { passed: Pushed, refused: Diagnostic, changed: Files, stale }

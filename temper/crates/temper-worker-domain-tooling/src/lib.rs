@@ -29,3 +29,7 @@ pub use temper_protocol_hooks as hooks;
 pub use temper_protocol_hooks::{
     CONFIG, CONFIG_BYTES, Fault, Times, cut_text, hook_failure, hook_path, tail_after_line, times,
 };
+
+/// The finish check's job kind and repository-relative path (domain/copies/contracts.md, 4).
+pub const FINISH_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(5);
+pub const FINISH_HOOK: &[u8] = b".temper/hooks/finish";

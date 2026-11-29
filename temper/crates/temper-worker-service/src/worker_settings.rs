@@ -333,6 +333,22 @@ pub fn close_bound() -> jig_domain_link::JobBound {
         deadline: limits::hook_job_deadline_limit(),
     }
 }
+/// Maximum encoded kind-5 spec, including the repository-relative hook path.
+pub const FINISH_SPEC_BYTES: u32 = 4_096;
+/// Maximum encoded finish answer; changed names are a prefix of whole paths.
+pub const FINISH_RESULT_BYTES: u32 = 8_192;
+
+/// The finish entry (domain/worker/jobs.md, 1).
+#[must_use]
+pub fn finish_bound() -> jig_domain_link::JobBound {
+    jig_domain_link::JobBound {
+        kind: temper_worker_domain::tooling::FINISH_KIND,
+        spec: FINISH_SPEC_BYTES,
+        result: FINISH_RESULT_BYTES,
+        deadline: limits::hook_job_deadline_limit(),
+    }
+}
+
 /// The worker's declared kinds, ascending (protocol/services.md, 5).
 #[must_use]
 pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
@@ -348,5 +364,10 @@ pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
             delivers: true,
         },
         temper_worker_domain::tooling::Kind { bound: close_bound(), verb: b"close".as_slice().into(), delivers: true },
+        temper_worker_domain::tooling::Kind {
+            bound: finish_bound(),
+            verb: b"finish".as_slice().into(),
+            delivers: false,
+        },
     ])
 }

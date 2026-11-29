@@ -302,6 +302,7 @@ impl World {
             }
             Request::ResultsIgnored { .. } | Request::AgentStopped { .. } | Request::Unprepared { .. } => {}
             Request::EncodeGuides { .. }
+            | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::Job { .. }
             | Request::CancelRelay { .. } => {

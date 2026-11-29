@@ -101,6 +101,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
         Event::Live { agent, piece } => live(domain, env, agent, piece),
         Event::Decoded { agent, start, endpoints } => agents::decoded(domain, env, agent, start, endpoints),
         Event::Encoded { owner, encoded } => agents::encoded(domain, env, owner, encoded, out),
+        Event::FinishEncoded { owner, result } => jobs::finish::encoded(domain, env, owner, result),
         Event::EncodedGuides { owner, bytes } => host_step(domain, env, host::Event::Guides { owner, bytes }),
         Event::Activity { owner, activity } => {
             domain.facts_out = domain.facts_out.saturating_sub(1);
@@ -108,7 +109,13 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
                 host_step(domain, env, host::Event::Agent(host::FromAgent::Activity { owner, activity }));
             }
         }
-        Event::Done { owner, done } => checkout_step(domain, env, checkout::Event::Done { owner, done }),
+        Event::Done { owner, done } => {
+            if let Some(job) = jobs::finish::git_owner(domain, owner) {
+                jobs::finish::git_done(domain, env, job, done, out);
+            } else {
+                checkout_step(domain, env, checkout::Event::Done { owner, done });
+            }
+        }
     }
 }
 
@@ -354,10 +361,12 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
         host::Request::Save { owner, workspace } => workspace::save(domain, env, owner, workspace),
         host::Request::Release { workspace } => workspace::release(domain, env, workspace),
         host::Request::Job(host::ToJob::Run { owner, kind, spec: _, deadline, workspace }) => {
-            jobs::run(domain, env, owner, kind, deadline, workspace);
+            jobs::run(domain, env, owner, kind, deadline, workspace, out);
         }
         host::Request::Job(host::ToJob::Stop { owner }) => {
-            jobs::step(domain, env, tooling::Event::Stop { owner });
+            if !jobs::finish::stop(domain, env, owner, out) {
+                jobs::step(domain, env, tooling::Event::Stop { owner });
+            }
         }
         host::Request::DeliverJob { owner, workspace, delivery } => {
             jobs::deliver(domain, env, owner, workspace, &delivery);
@@ -421,9 +430,11 @@ fn note_git(domain: &Domain, hold: Token, op: &checkout::git::Op, out: &mut Queu
         | Op::Message { .. }
         | Op::Brings { .. }
         | Op::DiffPaths { .. }
+        | Op::Tracked { .. }
         | Op::Merge { .. }
         | Op::Commit { .. }
-        | Op::Push { .. } => return,
+        | Op::Push { .. }
+        | Op::PushLeased { .. } => return,
     };
     let Some(owner) = workspace::hold_owner(domain, hold) else { return };
     let Some(hosting) = domain.host.hosting(owner) else { return };

@@ -141,6 +141,7 @@ fn assign(world: &mut World, head: u64, program: &[u8], find: bool) -> Result<()
             }]),
         }),
         spec: Ok(wire::JobSpec {
+            finish: None,
             command: program.into(),
             request: REQUEST.into(),
             refusal: false,

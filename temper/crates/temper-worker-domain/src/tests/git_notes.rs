@@ -39,7 +39,9 @@ fn prepare_done(op: &Op) -> Done {
         | Op::DiffPaths { .. }
         | Op::Merge { .. }
         | Op::Commit { .. }
-        | Op::Push { .. } => panic!("read-only prepare does not ask this operation"),
+        | Op::Push { .. }
+        | Op::Tracked { .. }
+        | Op::PushLeased { .. } => panic!("read-only prepare does not ask this operation"),
     }
 }
 
@@ -68,6 +70,7 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             },
             items: Ok(items),
             spec: Ok(wire::JobSpec {
+                finish: None,
                 command: b"app/check".as_slice().into(),
                 request: Box::new([]),
                 refusal: false,
@@ -114,6 +117,7 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             | Request::SourceFault
             | Request::Hello(_)
             | Request::Answer { .. }
+            | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::CancelRelay { .. }
             | Request::Stop

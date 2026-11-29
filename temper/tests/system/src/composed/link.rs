@@ -84,7 +84,7 @@ pub fn job(
         panic!("job assignment down")
     };
     let items = temper_worker_service::worker_route::job_items(&job, &parts, limits);
-    let spec = temper_worker_service::worker_route::job_spec(&job.spec, limits);
+    let spec = temper_worker_service::worker_route::job_spec(job.kind, &job.spec, limits);
     temper_worker_domain::Event::AssignJob { job, items, spec }
 }
 
