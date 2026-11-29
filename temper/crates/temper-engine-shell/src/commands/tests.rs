@@ -31,15 +31,21 @@ fn arguments_document_is_the_engine_table() {
     assert!(words.contains("upgrade --workers"), "{words}");
     assert!(words.contains("Judges the workers alone over links and small copies; switches nothing."), "{words}");
 
-    let rendered = ENGINE.arguments_document();
-    let path = skein_scratch::paths::tree().join("docs/design/cli/temper-engine-args.md");
-    if temper_test_env::rewrite() {
-        std::fs::write(&path, &rendered).expect("write engine arguments document");
-        return;
+    let write = temper_test_env::rewrite();
+    let directory = skein_scratch::paths::package().join("reference");
+    for (name, rendered) in [
+        ("temper-engine-args.md", ENGINE.arguments_document()),
+        ("temper-engine-env.md", ENGINE.environment_document(&[&ENGINE])),
+    ] {
+        let path = directory.join(name);
+        if write {
+            std::fs::write(path, rendered).expect("write table document");
+        } else {
+            assert_eq!(
+                std::fs::read_to_string(path).expect("table document"),
+                rendered,
+                "{name}: regenerate with SKEIN_CODEGEN_WRITE=1 and this test"
+            );
+        }
     }
-    assert_eq!(
-        std::fs::read_to_string(&path).expect("engine arguments document"),
-        rendered,
-        "regenerate with SKEIN_CODEGEN_WRITE=1 and this test"
-    );
 }
