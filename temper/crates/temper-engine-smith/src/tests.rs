@@ -2470,36 +2470,39 @@ fn change_refuses_words_with_changes_and_empty_members() {
 
 #[test]
 fn change_offers_its_plan_members_only_with_control() {
-    let stock = 1_539;
-    let mut plan_schema = None;
-    for (authority, plan) in [(stock, false), (stock | 0b100, true)] {
-        let mut found = false;
-        for tool in crate::calls::tools_for(
-            Duration::from_secs(10),
-            engine::RunPolicy::EVERY_FAMILY,
-            tasks::Tools(authority),
-            false,
-        ) {
+    fn change_offer(tools: Box<[run::HostTool]>) -> run::HostTool {
+        for tool in tools {
             if tool.name.as_ref() == b"change" {
-                found = true;
-                let schema = crate::json::parse(&tool.schema).expect("change schema");
-                let properties = schema.required(b"properties").unwrap();
-                assert_eq!(properties.field(b"changes").unwrap().is_some(), plan);
-                if plan {
-                    plan_schema = Some(tool.schema);
-                }
+                return tool;
             }
         }
-        assert!(found, "change offered");
+        panic!("change offered");
     }
-    let mut found = false;
-    for tool in tools(Duration::from_secs(10)) {
-        if tool.name.as_ref() == b"change" {
-            found = true;
-            assert_eq!(Some(tool.schema), plan_schema, "complete registry includes the plan form");
+    let stock = 1_539;
+    let timeout = Duration::from_secs(10);
+    let registry = change_offer(tools(timeout));
+    let role_pointer = b"way, ci, up_to_date, approvals (role only); ";
+    let start = skein_lib::bytes::find(&registry.schema, role_pointer).expect("standing plan names role members");
+    let (before, rest) = registry.schema.split_at_checked(start).unwrap();
+    let after = rest.strip_prefix(role_pointer).unwrap();
+    let non_standing_plan = skein_lib::bytes::concat(&[before, after]);
+    for standing in [false, true] {
+        for (authority, plan) in [(stock, false), (stock | 0b100, true)] {
+            let tool = change_offer(crate::calls::tools_for(
+                timeout,
+                engine::RunPolicy::EVERY_FAMILY,
+                tasks::Tools(authority),
+                standing,
+            ));
+            let schema = crate::json::parse(&tool.schema).expect("change schema");
+            let properties = schema.required(b"properties").unwrap();
+            assert_eq!(properties.field(b"changes").unwrap().is_some(), plan);
+            if plan {
+                let expected = if standing { &registry.schema } else { &non_standing_plan };
+                assert_eq!(&tool.schema, expected, "plan form with standing = {standing}");
+            }
         }
     }
-    assert!(found, "complete registry includes change");
 }
 
 #[test]

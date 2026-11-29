@@ -68,7 +68,7 @@ pub fn host_part(
         Duration::from_secs(1),
         jig_domain_tasks::Tools(3_072),
         jig_domain_tasks::Tools(3_072),
-        true,
+        false,
     ) {
         let settings = tool.name.as_ref() == b"propose_settings";
         charter.grants.host_tools = Box::new([tool]);
@@ -91,7 +91,8 @@ pub fn host_part(
             Offer::Settings { asking: _ } => Some(jig_domain_core::ToolFamilies::JIG.settings),
             Offer::Asking => unreachable!("asking tools are measured separately"),
         };
-        let mut tool = crate::calls::declaration(spec, Duration::from_secs(1), true, true);
+        // The table measures a non-standing Change run, at the widest authority.
+        let mut tool = crate::calls::declaration(spec, Duration::from_secs(1), true, false);
         // Charter 1's finite runs carry the reserved message and its wind-down words.
         tool.reserve = tool.name.as_ref() == b"message";
         charter.grants.host_tools = Box::new([tool]);
