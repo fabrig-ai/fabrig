@@ -44,6 +44,7 @@ pub(crate) enum Internal {
     Delegate,
     Repair { number: u64 },
     Acknowledge,
+    Answer { task: u64, attempt: u64 },
 }
 
 impl Core {
@@ -176,6 +177,7 @@ impl Flight {
                     Internal::Delegate => "delegate",
                     Internal::Repair { .. } => "repair",
                     Internal::Acknowledge => "acknowledge",
+                    Internal::Answer { .. } => "answer",
                 },
                 None,
             ),

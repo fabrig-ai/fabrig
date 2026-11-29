@@ -12,7 +12,7 @@ pub(super) fn route(peers: &mut Peers, now: Time, outputs: Vec<Output>) -> Vec<I
     let mut events = Vec::new();
     while let Some(output) = work.pop_front() {
         match output {
-            Output::Link(value) => events.push(Input::Event(worker::input(value))),
+            Output::Link(value) => events.push(Input::Event(peers.protocol.arrival(worker::input(value)))),
             Output::Agent(request) => {
                 if let host::ToAgent::Answer { answer: host::CallAnswer::Relayed { error, text }, .. } = &request {
                     peers.call_answers.push((*error, text.clone()));
@@ -83,7 +83,7 @@ impl Peers {
 
     /// A worker record on the same channel the scripted worker uses.
     #[must_use]
-    pub fn host_up(&self, up: host::LinkUp) -> root::Event {
-        crate::worker::up_event(up)
+    pub fn host_up(&mut self, up: host::LinkUp) -> root::Event {
+        self.protocol.arrival(crate::worker::up_event(up))
     }
 }

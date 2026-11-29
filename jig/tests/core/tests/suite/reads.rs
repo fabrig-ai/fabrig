@@ -1023,19 +1023,7 @@ fn a_task_answering_for_its_person_is_refused_by_name() {
     let name = smith_channel::CallName { activation: key.attempt, completion: key.completion, position: 0 };
     let encoded = name.encode(&smith_channel::CEILINGS).expect("fixed call name");
     let commits = world.store.applied;
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Relay {
-        channel: skein_lib::Token::new(7),
-        run: skein_lib::Token::new(director),
-        attempt: skein_lib::Token::new(key.attempt),
-        call: jig_domain_fleet::Call {
-            contract: 1,
-            name: encoded,
-            tool: b"message".as_slice().into(),
-            input: input.into_bytes().into(),
-            writes: true,
-            deadline: skein_lib::Duration::from_secs(2),
-        },
-    })));
+    world.relay_call_from(director, key.attempt, &encoded, b"message", input.as_bytes(), true);
     let answer = &world.host_answers.last().expect("host refusal").1.answer;
     assert_eq!(
         answer,

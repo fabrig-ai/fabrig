@@ -27,21 +27,21 @@ fn a_results_ask_queues_the_report_with_run_and_attempt_and_answers_kept_at_once
     let engine = service.engine.as_mut().unwrap();
     assert!(engine.events.is_empty());
     let bytes = temper_worker_service::translate::ask(worker::Ask::Results(report()));
-    crate::route::request(
-        engine,
-        root::Request::Worker(root::WorkerRequest::Host(Box::new(root::HostRequest::Ask {
+    let event = reds::arriving_ask(engine, &run, &bytes, 19);
+    let root::Event::Worker(root::WorkerInput::Ask { asking, decoded: Some(decoded) }) = &event else {
+        panic!("report decoded before the fleet fence")
+    };
+    let root::wire::Ask::Results(results) = decoded.as_ref() else { panic!("decoded report") };
+    let asking = *asking;
+    assert_eq!(
+        asking,
+        root::wire::Asking {
             channel: Token::new(7),
             run: Token::new(run.task),
             attempt: Token::new(run.attempt),
             number: 19,
-            bytes,
-        }))),
+        }
     );
-    let event = engine.events.pop().expect("report first");
-    let root::Event::Worker(root::WorkerInput::CheckResults { run: task, attempt, results }) = &event else {
-        panic!("decoded report")
-    };
-    assert_eq!((task.raw(), attempt.raw()), (run.task, run.attempt));
     assert_eq!(
         results,
         &root::wire::CheckResults {
@@ -58,26 +58,26 @@ fn a_results_ask_queues_the_report_with_run_and_attempt_and_answers_kept_at_once
             }]),
         }
     );
-    let Some(root::Event::Worker(root::WorkerInput::Asked {
-        channel,
-        run: task,
-        attempt,
-        number,
-        answer: host::AskAnswer::Bytes(bytes),
-    })) = engine.events.pop()
-    else {
-        panic!("encoded answer follows without a domain step")
-    };
-    assert_eq!((channel.raw(), task.raw(), attempt.raw(), number), (7, run.task, run.attempt, 19));
+    assert!(engine.events.is_empty(), "decoding alone does not queue an answer");
+    let before = engine.domain.deployment().commits;
+    engine.step(event);
+    root::release(&mut engine.domain, &engine.env, &mut engine.requests);
+    root::release(&mut engine.domain, &engine.env, &mut engine.requests);
+    let request = engine.requests.pop().expect("kept needs no commit before release");
+    assert_eq!(
+        request,
+        root::Request::Worker(root::WorkerRequest::Deliver(root::Delivery::Host(Box::new(
+            root::HostDelivery::Asked { asking, answer: root::wire::Answer::Kept }
+        )),))
+    );
+    crate::route::request(engine, request);
+    // Without an adopted repository for this tag the domain keeps nothing.
+    assert_eq!(engine.domain.deployment().commits, before);
+    let host::AskAnswer::Bytes(bytes) = reds::settle_answer(&mut service, &run, 19) else { panic!("encoded kept") };
     assert_eq!(
         temper_worker_service::translate::answer(&bytes, &temper_protocol_worker_wire::v1::CEILINGS),
         Some(worker::Answer::Kept)
     );
-    assert!(engine.events.is_empty());
-    // Without an adopted repository for this tag the domain keeps nothing.
-    let before = engine.domain.deployment().commits;
-    engine.step(event);
-    assert_eq!(engine.domain.deployment().commits, before);
 }
 
 #[test]

@@ -376,7 +376,7 @@ fn settings_remap_the_executor_models_and_hosts_but_not_the_scope() {
     let mut why = None;
     for request in &refused {
         if let Request::Now(now) = request
-            && let Now::Host(host_work::HostWork::RefusedPayload { problem, .. }) = now.as_ref()
+            && let Now::RequestRefused { problem, .. } = now.as_ref()
         {
             why = Some(problem.why);
         }

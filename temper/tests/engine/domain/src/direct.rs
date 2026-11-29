@@ -206,6 +206,7 @@ impl Driver {
     /// Offer one input through admission; an input the journal cannot take
     /// is handed back to the world, which keeps it (jig's `domain/root.md`, 3).
     pub fn send(&mut self, event: engine::Event) {
+        let event = self.protocol.arrival(event, &self.root, &self.env.limits);
         if crate::waits_for_start(&self.root, &event) {
             self.events.push_back(event);
             return;
@@ -223,6 +224,7 @@ impl Driver {
     /// waits ahead of later root inputs (temper-engine-service's `engine.rs:124`,
     /// retried at `engine.rs:320`). Store terminals can still advance durability.
     pub fn send_retaining(&mut self, event: engine::Event) {
+        let event = self.protocol.arrival(event, &self.root, &self.env.limits);
         if crate::waits_for_start(&self.root, &event) {
             self.events.push_back(event);
             return;
@@ -388,7 +390,6 @@ impl Driver {
                 engine::Request::Stop => self.stopped = true,
                 engine::Request::Worker(engine::WorkerRequest::Host(request)) => self.host_requests.push(request),
                 other @ (engine::Request::Party(_)
-                | engine::Request::Worker(_)
                 | engine::Request::Store(_)
                 | engine::Request::Account(_)
                 | engine::Request::LimitSettingsCommitted { .. }

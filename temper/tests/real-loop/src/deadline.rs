@@ -1,6 +1,6 @@
 //! Call and judge deadlines (skein/docs/foundation/testing-strategy.md, 2.8 and 2.10).
 use skein_lib::{Duration, Time};
-use skein_world::Expired;
+use skein_world::{Controls, Expired};
 
 #[derive(Debug)]
 pub(crate) enum Deadline {
@@ -16,6 +16,10 @@ pub(crate) enum Deadline {
 impl Deadline {
     pub(crate) fn arm(what: &'static str, after: Duration, _now: Time) -> Self {
         Self::Real(skein_world::Deadline::arm(what, after))
+    }
+
+    pub(crate) fn arm_in(world: &Controls, what: &'static str, after: Duration) -> Self {
+        Self::Real(world.arm_deadline(what, after))
     }
 
     #[cfg(test)]

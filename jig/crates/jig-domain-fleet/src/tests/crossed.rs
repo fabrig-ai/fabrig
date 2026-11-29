@@ -64,7 +64,8 @@ fn a_crossed_claims_kept_answer_is_forgotten_and_the_claim_lost() {
 #[test]
 fn a_crossed_claims_turn_is_acknowledged_and_dropped() {
     let mut h = listed_crossed();
-    assert_eq!(&*turn(&mut h, C1, 1, 1), &[turn_ack(C1, 1), drop(1)]);
+    assert_eq!(&*turn(&mut h, C1, 1, 1), &[turn_ack(C1, 1)]);
+    assert_eq!(h.domain.transcript_bytes(), 0, "the crossed claim keeps no body");
     assert_eq!(h.domain.attempts(), 1, "a turn does not release the run");
 }
 
@@ -100,10 +101,7 @@ fn a_crossed_claims_parent_cancel_does_not_end_the_claim() {
 #[test]
 fn a_crossed_claims_call_is_dropped_without_relaying() {
     let mut h = listed_crossed();
-    assert_eq!(
-        &*h.step(Event::Relay { channel: C1, run: R1, attempt: A1, call: host_call(A2, payload(1)) }),
-        &[Request::DropCall { call: host_call(A2, payload(1)) }]
-    );
+    assert_eq!(admit_call(&mut h.domain, &LIMITS, C1, (R1, A1), b"call", false, true), Err(CallRefused::Unavailable),);
 }
 
 #[test]
@@ -111,8 +109,10 @@ fn crossing_a_stray_discards_its_waiting_turns() {
     let mut h = Harness::new(Limits { turns: 2, ..LIMITS });
     h.hello(C1, 2, &[], &[hosted(R1, A1, Phase::Active)]);
     turn(&mut h, C1, 1, 1);
+    assert!(h.domain.transcript_bytes() > 0, "the stray is holding the turn");
     cross(&mut h, R1, A1);
-    assert_eq!(&*h.settle(), &[turn_ack(C1, 1), drop(1)]);
+    assert_eq!(&*h.settle(), &[turn_ack(C1, 1)]);
+    assert_eq!(h.domain.transcript_bytes(), 0, "crossing frees the held body");
 }
 
 #[test]

@@ -36,6 +36,9 @@ impl Referee<Proc> for Recording {
     fn overdue(&self, now: Time) -> Option<String> {
         self.judge.overdue(now)
     }
+    fn starved(&mut self) -> Option<skein_world::Starved> {
+        self.judge.starved()
+    }
     fn passed(&self) -> bool {
         self.judge.passed()
     }

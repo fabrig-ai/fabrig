@@ -1,7 +1,6 @@
 //! Refused task continuations and their party or named-call answers
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
-use crate::host_work::HostWork;
 use crate::vocabulary::connector_ask;
 use crate::{
     CallPart, Core, Limits, Now, PersonProposalRoute, PersonTaskRoute, Request, RoutedCall,
@@ -82,7 +81,49 @@ pub(crate) fn refused(
         }
         return;
     }
-    out.push(Request::Now(Box::new(Now::Host(HostWork::RefusedPayload { request: token, problem }))));
+    out.push(Request::Now(Box::new(Now::RequestRefused { request: token, problem })));
+}
+
+/// A priced terminal declined by tasks becomes an unpriced invalid ending.
+fn answer_refused(
+    core: &mut Core,
+    env: &Env<Limits>,
+    task: u64,
+    attempt: u64,
+    problem: tasks::Problem,
+    pending: &mut Queue<tasks::Request>,
+) {
+    if problem.task == Some(task)
+        && core.current_proof(task, attempt)
+        && core.committed_terminal(task, attempt).is_none()
+    {
+        let proof = core.proofs.get_mut(&task).expect("answer proof reserved");
+        let end = tasks::End::Failed(tasks::Class::Invalid);
+        proof.terminal = Some(crate::TerminalRecord {
+            task,
+            attempt,
+            cumulative: match proof.turn {
+                Some(turn) => turn.cumulative,
+                None => 0,
+            },
+            end: end.clone(),
+        });
+        let token = core.internal(Internal::Acknowledge);
+        super::follow(
+            core,
+            env,
+            tasks::Event::Activation {
+                reads_project: false,
+                reply_to: ReplyTo::new(token),
+                task,
+                attempt,
+                end,
+                saved: None,
+                cause: tasks::Cause::Unpriced,
+            },
+            pending,
+        );
+    }
 }
 
 fn refuse_flight(
@@ -148,8 +189,11 @@ fn refuse_flight(
                 ));
             }
         }
+        Flight::Internal(Internal::Answer { task, attempt }) => {
+            answer_refused(core, env, task, attempt, problem, pending);
+        }
         Flight::Internal(Internal::Admission) => {
-            out.push(Request::Now(Box::new(Now::Host(HostWork::RefusedPayload { request: token, problem }))));
+            out.push(Request::Now(Box::new(Now::RequestRefused { request: token, problem })));
         }
         Flight::Party { .. }
         | Flight::PartyPart { .. }

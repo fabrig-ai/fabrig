@@ -390,7 +390,7 @@ pub fn run(scratch: &Scratch, mut scenario: Scenario) -> Seen {
         seed: scenario.launch.seed,
         reviewed: false,
     });
-    world.spawn_with_fds(binary.descriptors(), || Process::Binary(Box::new(binary)));
+    world.spawn_binary(binary, |binary| Process::Binary(Box::new(binary)));
     world.spawn_with_fds(descriptors, || {
         Process::Script(Proc::Terminal(Box::new(Terminal::attached(stream, scenario.commands.clone()))))
     });
@@ -669,7 +669,7 @@ fn refusal_program_code(
     let descriptors = streams.descriptors();
     let Streams::Terminal { stream } = streams else { unreachable!("startup on terminal") };
     let mut world = real::World::new(Settling::new(now, now.saturating_add(Duration::from_secs(2))));
-    world.spawn_with_fds(binary.descriptors(), || Process::Binary(Box::new(binary)));
+    world.spawn_binary(binary, |binary| Process::Binary(Box::new(binary)));
     world.spawn_with_fds(descriptors, || {
         Process::Script(Proc::Terminal(Box::new(Terminal::attached_to_a_refusal(
             stream,
@@ -763,7 +763,7 @@ pub fn smith_with_environment(
     let clock = Clock::new();
     let now = clock.now().now;
     let mut world = real::World::new(Settling::new(now, now.saturating_add(Duration::from_secs(2))));
-    world.spawn_with_fds(binary.descriptors(), || Process::Binary(Box::new(binary)));
+    world.spawn_binary(binary, |binary| Process::Binary(Box::new(binary)));
     world.spawn_with_fds(descriptors, || {
         let mut commands = Vec::new();
         if !input.is_empty() {

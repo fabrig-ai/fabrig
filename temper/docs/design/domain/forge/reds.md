@@ -309,9 +309,11 @@ with the check. The reference's check writes it as
   of 512 bytes; on both, at most 16 flakes, each key at most 512 bytes
   and log at most 2,048 bytes. A report the engine can't decode is
   refused, as 5.4's ask is.
-- **On the engine,** the service answers `kept` at once and hands the
-  report to the root as the worker's input, with the run's task and
-  attempt; the root decides on it in its next decision (5.7, 5.8).
+- **On the engine,** the service decodes the report as the ask arrives;
+  once the fleet admits the ask (jig's `domain/engine/decoding.md`, 4),
+  `kept` is answered at once and the report reaches the root as the
+  worker's input, with the run's task and attempt; the root decides on
+  it in its next decision (5.7, 5.8).
   Nothing is kept for the ask itself (jig's `domain/hosts/hub.md`, 10):
   a report lost with an engine's restart is lost. A worker sends each
   check's report once, so the engine decides on each identity once.

@@ -26,6 +26,7 @@ fn the_listener_opens_before_the_restart_begins() {
     assert!(workers.up(
         Time::ZERO,
         io::Event::Listening { owner: Token::new(1_u64 << 60), listener: Token::new(98), addr: address() },
+        &mut engine.tools,
         &mut engine.events
     ));
     engine::iterate(engine, Time::ZERO, Wall::EPOCH);
@@ -460,7 +461,8 @@ fn prepared_over(clients: bool, stores: Option<jig_protocol_store::Stores>) -> c
         f::seeds().seed,
     );
     let children = engine::Children { accounts: None, workers: None, clients };
-    let mut engine = crate::Engine::new(root, &limits.root, systems, children, values, store);
+    let mut engine =
+        crate::Engine::new(root, &limits.root, systems, children, values, store, crate::tools::charter_room(&config));
     match stores {
         Some(stores) => f::open_memory_store(&mut engine, stores),
         None => f::memory_store(&mut engine),

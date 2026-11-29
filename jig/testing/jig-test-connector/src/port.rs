@@ -434,6 +434,9 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                 role: request_role(role),
                 retention,
             },
+            requests::Ask::Call { .. } | requests::Ask::Asked { .. } => {
+                unreachable!("the root takes up staged calls and asks")
+            }
             requests::Ask::Drop { owner } => Event::ApplicationDrop { owner },
             requests::Ask::PartAnswered { request, outcome } => {
                 Event::ApplicationCore { request, answer: application_answer(outcome) }
@@ -475,6 +478,7 @@ fn resource_ask(
         resources::Ask::Hold { .. } | resources::Ask::RepairRefused { .. } | resources::Ask::DelegateRefused { .. } => {
             return;
         }
+        resources::Ask::Left { .. } | resources::Ask::Forget { .. } => return,
         resources::Ask::Lost { task, attempt, resources } => {
             for resource in resources {
                 let call = SystemRequest::ReadFact { resource: path(resource.path.clone()), observed: env.wall };

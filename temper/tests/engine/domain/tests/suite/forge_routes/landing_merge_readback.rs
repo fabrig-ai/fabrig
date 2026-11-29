@@ -159,7 +159,11 @@ fn an_exhausted_turn_holds_only_its_goal_train_with_its_fresh_reads_then_release
     finish_producer(&mut world, &producer, forge_world::REPO);
     for _ in 0..STEPS {
         world.tick();
-        if ended(&world, other_change) {
+        if ended(&world, other_change)
+            && landing_rows(&world)
+                .iter()
+                .any(|row| row.landing.branch.as_ref() == other_branch && row.landing.phase == Phase::Landed)
+        {
             break;
         }
     }

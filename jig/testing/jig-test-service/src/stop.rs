@@ -21,7 +21,12 @@ pub(super) fn shutdown(engine: &mut Engine) {
     if engine.drain.is_none() {
         engine.drain = Some(Drain { phase: Phase::Stopping, busy: Queue::uncapped() });
         if let Some(workers) = &mut engine.workers {
-            workers.down(engine.env.now, jig_protocol_engine_workers::Event::Stop, &mut engine.events);
+            workers.down(
+                engine.env.now,
+                jig_protocol_engine_workers::Event::Stop,
+                &mut engine.tools,
+                &mut engine.events,
+            );
         }
         if let Some(clients) = &mut engine.clients {
             clients.down(jig_protocol_engine_clients::Event::Stop);
@@ -44,7 +49,7 @@ pub(super) fn drained(engine: &mut Engine) {
             .expect("three engine components"),
     };
     if let Some(workers) = &mut engine.workers {
-        workers.close(engine.env.now, &mut engine.events);
+        workers.close(engine.env.now, &mut engine.tools, &mut engine.events);
     }
     if let Some(clients) = &mut engine.clients {
         clients.down(jig_protocol_engine_clients::Event::Close);

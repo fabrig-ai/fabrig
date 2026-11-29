@@ -288,6 +288,12 @@ fn envelope_message(
 fn capacity_message(path: &Path, member: &[u8], configured: u32, dependency: &[u8], minimum: u64) -> Option<Box<[u8]>> {
     let configured = Decimal::of(u64::from(configured));
     let minimum = Decimal::of(minimum);
+    if member == dependency {
+        return codec_parts_message(
+            path,
+            &[member, b" is ", configured.as_bytes(), b"; requires at least ", minimum.as_bytes(), b"."],
+        );
+    }
     codec_parts_message(
         path,
         &[

@@ -20,5 +20,5 @@
 ────────────────────────────────────────────────────────────────────────────────
 Start a goal from farewell-line.md. How should it run?
 ❯ 1. Task by task              The same plan; each task lands on its own once ch
-  2. Plan, tasks, land whole   A plan from the draft, its tasks on a goal branch
+  2. Plan, tasks, land whole   A plan, its tasks on a goal branch, landed as one
   Cancel

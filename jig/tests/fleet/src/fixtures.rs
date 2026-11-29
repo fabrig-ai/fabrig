@@ -18,6 +18,37 @@ pub fn bounds() -> Bounds {
     }
 }
 
+/// The connector part is still identified by its token when a terminal is handed on or dropped.
+#[must_use]
+pub fn answer_part(owner: skein_lib::Token) -> Option<(jig_domain_contract::Connector, skein_lib::Token)> {
+    Some((jig_domain_contract::Connector(1), owner))
+}
+
+/// A decoded, empty outcome for the scripted worker's answer, with its application part.
+#[must_use]
+pub fn terminal(answer: jig_domain_fleet::Answer, owner: skein_lib::Token) -> Box<jig_domain_fleet::Terminal> {
+    use jig_domain_contract::ops::{Class, End, TaskResult};
+    use jig_domain_fleet::{Answer, Outcome, Terminal};
+    let end = match answer {
+        Answer::Ended => End::Finished { result: TaskResult::Report { words: Box::new([]) }, cancel_delegates: false },
+        Answer::Parked => End::Parked,
+        Answer::Failed { .. } | Answer::Busy => End::Failed(Class::Transient),
+        Answer::Invalid | Answer::Version | Answer::Untranslated => End::Failed(Class::Invalid),
+    };
+    Box::new(Terminal {
+        outcome: Outcome::End(end),
+        cumulative: 0,
+        read: None,
+        refused: Box::new([]),
+        saved: None,
+        invalid_saved: false,
+        unusable_history: false,
+        untooled: false,
+        part: answer_part(owner),
+        bytes: 0,
+    })
+}
+
 /// A live run and an answered run named by the memory scenario.
 #[must_use]
 pub fn hosting_pair(
@@ -167,5 +198,33 @@ pub fn model_endpoint(name: &[u8]) -> u32 {
         b"alternative" => 2,
         b"other" => 3,
         _ => panic!("unknown model fixture"),
+    }
+}
+
+/// A numbered word with independent sender, metadata and opaque words.
+#[must_use]
+pub fn message(number: u64) -> jig_domain_fleet::Message {
+    use jig_domain_contract::ops::{MessageKind, Party};
+    jig_domain_fleet::Message {
+        number,
+        from: Party::Task(5),
+        kind: MessageKind::Words,
+        words: Box::from(number.to_be_bytes()),
+        at: skein_lib::Wall::EPOCH,
+        hits: 1,
+        eligible: true,
+    }
+}
+
+/// Put the world's opaque body identifier on the wire as eight bytes.
+#[must_use]
+pub fn turn(turn: u32, body: u64) -> jig_domain_link::Turn {
+    jig_domain_link::Turn {
+        turn,
+        spent: u64::from(turn),
+        read: None,
+        opens_window: false,
+        refused: Box::new([]),
+        body: Box::from(body.to_be_bytes()),
     }
 }

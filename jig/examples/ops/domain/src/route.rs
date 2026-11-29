@@ -1,13 +1,13 @@
 //! Each variant fixes its destination. Replace connector arms when copying;
 //! retain the journal marks and the engine's ports (domain/root.md, 5).
 use crate::domain::{Work, child, held, now, write};
-use crate::{Domain, Event, Key, Limits, Output, Record, Released, Store, Write};
+use crate::{CallBody, Domain, Event, Key, Limits, Output, Record, Released, Store, Write};
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
 use jig_domain_core::engine::{
     self, In, Out, Peer, application,
-    host::{Down, Hosting},
+    host::{self, Hosting},
     store,
 };
 use jig_domain_tasks as tasks;
@@ -26,6 +26,17 @@ pub(crate) fn work(
     match item {
         Work::Event(event) => event_in(domain, env, decision, event, work),
         Work::Core(event) => {
+            let event = match domain.charter_room.settings(&domain.engine.core().current, event) {
+                Ok(event) => event,
+                Err((to, at, setting, failure)) => {
+                    let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
+                    held(
+                        decision,
+                        Output::Core(core::Held::PeopleReply { to, reply: jig_domain_people::Reply::Refused(why) }),
+                    );
+                    return;
+                }
+            };
             let mut out = Queue::uncapped();
             engine::step(&mut domain.engine, &env.with(env.limits.core), In::Core(event), &mut out);
             engine_out(domain, env, decision, out, work);
@@ -140,6 +151,33 @@ fn event_in(
                 None => unreachable!("configured connector"),
             },
         },
+        Event::StagedCall { channel, call } => {
+            let crate::StagedCall { key, name, tool, deadline, body } = *call;
+            let (connector, writes) = match &body {
+                CallBody::Read(_) => (Connector::Observability, false),
+                CallBody::Effect { .. } => (Connector::Infrastructure, true),
+            };
+            let owner = domain.token();
+            domain.staged_calls.insert(owner, (tool.clone(), body)).expect("one call staged for its fence");
+            work.push(Work::Engine(In::Host(
+                channel,
+                host::In::Call(Box::new(host::Call {
+                    run: Token::new(key.task),
+                    attempt: Token::new(key.attempt),
+                    name,
+                    tool,
+                    writes,
+                    deadline,
+                    decoded: host::Decoded::Staged {
+                        completion: key.completion,
+                        position: key.position,
+                        connector: jig::Connector(jig_ops_domain_connectors::number(connector)),
+                        owner,
+                    },
+                })),
+            )));
+        }
+        Event::Hosting(input) => work.push(Work::Engine(In::Hosting(input))),
         Event::CallAnswered { to, call } => {
             work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer: Some(call) })));
         }
@@ -197,6 +235,14 @@ fn engine_out(
             Out::Now(Peer::Application(report)) => match report {
                 application::Out::Numbered { commits } => domain.restored_commits = Some(commits),
                 application::Out::Start { phase } => {
+                    if domain.start_phase() == Some(core::start::Phase::LoadCore)
+                        && phase != Some(core::start::Phase::LoadCore)
+                        && let Err(failure) = domain.charter_room.current(&domain.engine.core().current)
+                    {
+                        domain.start_failure = Some((core::start::Phase::LoadCore, failure.restore_failure()));
+                        domain.journal.stop();
+                        return;
+                    }
                     domain.start = crate::domain::StartState::Reported(phase);
                     #[cfg(test)]
                     if let Some(phase) = phase {
@@ -208,9 +254,6 @@ fn engine_out(
                     domain.journal.stop();
                 }
             },
-            Out::Now(Peer::Host(channel, Down::Answer { payload, ending, end, .. })) => {
-                crate::link::answer(domain, channel, payload, ending, end, work);
-            }
             Out::Now(Peer::Host(channel, down)) => {
                 let output = crate::link::delivery(domain, env, channel, down);
                 now(domain, output);
@@ -220,6 +263,23 @@ fn engine_out(
                 unreachable!("engine port output mark")
             }
             Out::Held(Peer::Resume(resume)) => child(decision, Released::Resume(resume)),
+            Out::Ask(_, jig::Ask::Requests(jig::requests::Ask::Call { owner, to, key, deadline })) => {
+                let (tool, body) = domain.staged_calls.remove(&owner).expect("the engine takes up one staged call");
+                if domain.engine.core().stopping() || domain.engine.core().settling() {
+                    work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer: None })));
+                } else {
+                    match body {
+                        CallBody::Read(read) => {
+                            crate::assemble::connector_read(domain, env, to, key.task, tool, read, work);
+                        }
+                        CallBody::Effect { effect, proposal } => {
+                            work.push(Work::Event(Event::Effect { to, key, effect, deadline, proposal }));
+                        }
+                    }
+                }
+            }
+            Out::Ask(_, jig::Ask::Requests(jig::requests::Ask::Drop { owner }))
+                if domain.staged_calls.remove(&owner).is_some() => {}
             Out::Ask(number, ask) => match jig_ops_domain_connectors::connector(number.0) {
                 Some(Connector::Infrastructure) => work.push(Work::Infrastructure(infrastructure::Event::Ask(ask))),
                 Some(Connector::Observability) => work.push(Work::Observability(observability::Event::Ask(ask))),
@@ -267,7 +327,7 @@ fn core_request(
         }
         core::Request::Write(core::Write::Erase(key)) => write(domain, decision, Write::Erase(Key::Core(key))),
         core::Request::Held(value) => core_held(domain, decision, *value, work),
-        core::Request::Now(value) => core_now(domain, *value, work),
+        core::Request::Now(value) => core_now(domain, *value),
         core::Request::Ask { connector: _, ask } => core_ask(ask),
         core::Request::ProjectMade { project } => held(decision, Output::ProjectMade { project }),
     }
@@ -305,10 +365,6 @@ fn core_held(domain: &mut Domain, decision: &mut Decision<Write, Output>, value:
     }
     if let core::Held::Claimed(claimed) = value {
         child(decision, Released::Hosting(Hosting::Assembled(crate::assemble::assemble(*claimed))));
-        return;
-    }
-    if let core::Held::SettledCall { to, call, .. } = value {
-        child(decision, Released::Hosting(Hosting::Answered { to, answer: Some(call) }));
         return;
     }
     if let core::Held::CallAnswer { .. }
@@ -423,24 +479,14 @@ fn observability_out(
     }
 }
 
-fn core_now(domain: &mut Domain, value: core::Now, work: &mut Queue<Work>) {
+fn core_now(domain: &mut Domain, value: core::Now) {
     match value {
-        core::Now::Ask { channel, run, attempt, number, bytes: _ } => {
-            work.push(Work::Core(core::Event::Fleet(jig_domain_fleet::Event::Asked {
-                channel,
-                run,
-                attempt,
-                number,
-                answer: jig_domain_link::AskAnswer::Refused,
-            })));
-        }
         core::Now::RequestRefused { .. } | core::Now::BriefFailed { .. } | core::Now::DropAssignment { .. } => {}
         core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host work crosses the engine port"),
         core::Now::RestoreRefused => {
             assert!(domain.engine.core().start_failure().is_some(), "a refused row records its start failure");
         }
-        other @ (core::Now::Call { .. }
-        | core::Now::EffectAnswer { .. }
+        other @ (core::Now::EffectAnswer { .. }
         | core::Now::TaskRead { .. }
         | core::Now::ProposalRead { .. }
         | core::Now::SettingsAnswer { .. }

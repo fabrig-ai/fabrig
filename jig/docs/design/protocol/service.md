@@ -99,11 +99,13 @@ listed in `service.md`, section 9.
   (`llm.md`, 5.2); a program source's set, check or sign-out to the
   channel's (`channel/records.md`, 2); an outbox entry to make, to its
   connector's protocol.
-- **Calls decoded, answers rendered, in the routing:** a host tool's call
-  the core hands out is decoded, and an answer rendered, by functions the
-  routing calls, `jig-protocol-tools`' for the core's tools and the
-  application's for its connectors', in the step that routes them
-  (`channel/owners.md`, 1.3); they keep no state.
+- **Calls decoded as they arrive, answers rendered, in the routing:** a
+  host tool's call is decoded as its record arrives, before the root steps
+  the engine with it, and an answer rendered, by functions the routing
+  calls, `jig-protocol-tools`' for the core's tools and the application's
+  for its own and its connectors', in the step that routes them
+  (`channel/owners.md`, 1.3; `../domain/engine/decoding.md`, 1); they keep
+  no state but a call's name and tool until its answer leaves.
 - **The engine's own slots, a worker's service in the engine's:** their
   root hands out each of smith's payloads between its hub and
   `smith-inline-agent`, and their routing decodes or encodes it with

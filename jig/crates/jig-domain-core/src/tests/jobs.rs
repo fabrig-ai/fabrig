@@ -627,6 +627,47 @@ fn assert_due(core: &Core, wait: TaskRunWait) {
     assert_eq!(run_wait(core, row), Some(wait));
 }
 
+#[test]
+fn a_finished_job_without_an_application_end_keeps_its_result_bytes() {
+    use crate::engine::{self, Engine, In, host};
+    let (mut core, limits) = due_job();
+    activate_job(&mut core, &limits);
+    let attempt = *core.preparation_attempts.get(&1).unwrap();
+    drop(prepared_job(&mut core, &limits));
+    start_job(&mut core, &limits, attempt);
+    drop(resume_job(&mut core, &limits));
+    let mut engine = Engine::from_core(core);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let bytes = b"job result".as_slice();
+    let answer = host::Ended {
+        run: Token::new(1),
+        attempt: Token::new(attempt),
+        answer: host::Answer::Job(Box::new(jig_domain_link::JobEnding::Finished {
+            result: bytes.into(),
+            work: jig_domain_link::Work { left: None, saved: None },
+        })),
+        end: None,
+        saved: None,
+        invalid_saved: false,
+        invalid: false,
+        part: None,
+    };
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, In::Host(host::Channel(COVERING), host::In::Ended(Box::new(answer))), &mut out);
+    for output in &out {
+        if let engine::Out::Write(Write::Save(Record::Tasks(tasks::Stored::Ended(row)))) = output
+            && row.number == 1
+        {
+            assert_eq!(
+                row.phase,
+                tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Job { bytes: bytes.into() }))
+            );
+            return;
+        }
+    }
+    panic!("the job's durable result: {out:?}");
+}
+
 /// A host must cover the declaration even when this payload needs less
 /// (jig/docs/design/domain/engine/fleet.md, 2).
 #[test]
@@ -707,7 +748,7 @@ fn a_job_waits_for_the_only_covering_hosts_room_and_resume() {
             run: busy,
             attempt: busy,
             answer: fleet::Answer::Ended,
-            payload: busy,
+            terminal: terminal_fixture(fleet::Outcome::End(tasks::End::Parked)),
         },
         &mut out,
     );
@@ -785,29 +826,16 @@ fn an_untranslated_job_is_due_after_the_pause_and_waits_for_a_new_channel() {
     drop(resume_job(&mut core, &limits));
     let run = Token::new(1);
     let attempt = Token::new(attempt);
-    let payload = Token::new(99);
+    let reason = b"the worker's layout cannot keep jig-channel Job.workspace: field".as_slice();
     drop(job_fleet(
         &mut core,
         &limits,
-        fleet::Event::Answer { channel: COVERING, run, attempt, answer: fleet::Answer::Untranslated, payload },
-    ));
-    // The hosts' port decodes the component's local refusal as RefusedWithReason.
-    let reason = b"the worker's layout cannot keep jig-channel Job.workspace: field".as_slice();
-    drop(watch_outputs(
-        &mut core,
-        &limits,
-        Event::AnswerPayload {
+        fleet::Event::Answer {
+            channel: COVERING,
             run,
             attempt,
-            payload,
-            cumulative: 0,
-            end: tasks::End::RefusedWithReason { reason: reason.into() },
-            saved: None,
-            invalid_saved: false,
-            unusable_history: false,
-            untooled: false,
-            read: None,
-            refused: Box::new([]),
+            answer: fleet::Answer::Untranslated,
+            terminal: terminal_fixture(fleet::Outcome::End(tasks::End::RefusedWithReason { reason: reason.into() })),
         },
     ));
     let row = core.tasks.task(1).unwrap();

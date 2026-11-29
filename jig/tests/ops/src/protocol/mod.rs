@@ -1,4 +1,4 @@
-//! Results read in the world's protocol routing, after the fleet fence.
+//! Results read in the world's protocol routing, as the answer arrives.
 use jig_domain_tasks as tasks;
 use jig_protocol_charter as charter;
 

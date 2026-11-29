@@ -1,6 +1,5 @@
 //! Admitted continuations and mixed facts at the root's watermark (domain/root.md, 3).
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
 use jig_domain_host as host;
 use jig_domain_tasks as tasks;
 use jig_ops_domain as root;
@@ -182,7 +181,7 @@ fn worker_call(owner: Token, writes: bool) -> host::FromAgent {
         ask: host::Ask::Relay {
             tool: b"subscribe".as_slice().into(),
             writes,
-            input: Box::new([]),
+            input: if writes { br#"{"kind":"timer","at":10000000000}"#.as_slice().into() } else { Box::new([]) },
             deadline: Duration::from_secs(30),
         },
     }
@@ -362,7 +361,7 @@ fn a_service_returning_to_its_baseline_cancels_deferred_drift() {
 }
 
 #[test]
-fn a_result_read_finishes_its_admitted_run_under_pressure() {
+fn a_decoded_answer_finishes_its_admitted_run_under_pressure() {
     let mut driver = pressured_chat();
     let returned = driver.returned;
     driver.send_agent(host::FromAgent::Finished {
@@ -373,18 +372,6 @@ fn a_result_read_finishes_its_admitted_run_under_pressure() {
         finish: host::Finish::Ended { outcome: b"result".as_slice().into() },
     });
     driver.send_agent(host::FromAgent::Gone { owner: driver.owner, detail: Box::new([]) });
-    let (channel, payload) = driver
-        .released
-        .iter()
-        .find_map(|output| {
-            if let root::Output::ReadResult { channel, payload, .. } = output {
-                Some((*channel, *payload))
-            } else {
-                None
-            }
-        })
-        .expect("the admitted run's fenced result needs reading");
-    driver.read_result(channel, payload, tasks::End::Parked);
     assert_eq!(driver.returned, returned);
     assert!(driver.notices.is_empty(), "the terminal acknowledgement waits for its commit");
     driver.settle();
@@ -398,12 +385,13 @@ fn a_call_answer_and_its_released_callback_enter_under_pressure() {
     driver.chat();
     let call = driver.worker_call(worker_call(driver.owner, true));
     driver.send(call);
+    driver.settle();
     let index = driver
         .released
         .iter()
-        .position(|output| matches!(output, root::Output::Now(core::Now::Call { .. })))
-        .expect("the admitted worker call leaves for decoding");
-    let root::Output::Now(core::Now::Call { to, .. }) = driver.released.remove(index) else { unreachable!() };
+        .position(|output| matches!(output, root::Output::Core(core::Held::CallAnswer { .. })))
+        .expect("the admitted decoded call is decided");
+    let root::Output::Core(core::Held::CallAnswer { to, .. }) = driver.released.remove(index) else { unreachable!() };
     driver.fill_to_watermark();
     let returned = driver.returned;
     driver.send(root::Event::CallAnswered {
@@ -485,11 +473,11 @@ fn read_only_worker_calls_still_wait_as_new_work() {
     assert_eq!(driver.returned, returned + ONE_REFUSAL);
     assert!(matches!(
         driver.events.front(),
-        Some(root::Event::Host { input: core::engine::host::In::Up(host::LinkUp::Call { writes: false, .. }), .. })
+        Some(root::Event::Host { input: core::engine::host::In::Call(call), .. }) if !call.writes
     ));
     driver.settle();
     assert_eq!(
-        driver.released.iter().filter(|output| matches!(output, root::Output::Now(core::Now::Call { .. }))).count(),
+        driver.agent_requests.iter().filter(|output| matches!(output, host::ToAgent::Answer { .. })).count(),
         ONCE
     );
 }
@@ -500,19 +488,21 @@ fn every_worker_call_entrance_classes_read_only_calls_as_new() {
     driver.chat();
     for input in [
         driver.worker_call(worker_call(driver.owner, false)),
-        root::Event::Core(core::Event::Fleet(fleet::Event::Relay {
-            channel: FIRST,
-            run: FIRST,
-            attempt: FIRST,
-            call: fleet::Call {
-                contract: 1,
+        root::Event::Host {
+            channel: core::engine::host::Channel(FIRST),
+            input: core::engine::host::In::Call(Box::new(core::engine::host::Call {
+                run: FIRST,
+                attempt: FIRST,
                 name: Box::new([]),
                 tool: b"logs".as_slice().into(),
                 writes: false,
-                input: Box::new([]),
                 deadline: Duration::from_secs(30),
-            },
-        })),
+                decoded: core::engine::host::Decoded::Answered(core::SettledAnswer::Host {
+                    error: true,
+                    body: Box::new([]),
+                }),
+            })),
+        },
     ] {
         assert_eq!(root::class(&input), root::Class::New);
     }

@@ -344,10 +344,10 @@ fn reads_wait_place_retry_and_answer_without_attempts() {
                         run: Token::new(10),
                         attempt: Token::new(11),
                         answer: fleet::Answer::Busy,
-                        payload: Token::new(0),
+                        terminal: jig_fleet_world::fixtures::terminal(fleet::Answer::Busy, Token::new(0)),
                     },
                     vec![
-                        Request::Drop { payload: Token::new(0) },
+                        Request::Drop { part: jig_fleet_world::fixtures::answer_part(Token::new(0)) },
                         Request::Refused {
                             to: ReplyTo::new(Token::new(12)),
                             run: Token::new(10),

@@ -12,6 +12,7 @@ does with all of it is ../root.md. The mechanics are those of skein's
 `../foundation/programming-model.md`. What is still open is listed in section 10.
 
 - [`vocabulary.md`](vocabulary.md): what crosses between the core and the root, and the engine a root calls.
+- [`decoding.md`](decoding.md): a host's calls, asks and answers decoded as they arrive, then fenced, and disposed of on every path.
 - [`waits.md`](waits.md): a task's waits, each a record with its kind, since and bound.
 - [`decisions.md`](decisions.md): decisions, commits and the store.
 - [`world.md`](world.md): the core's domain world and its stories.
