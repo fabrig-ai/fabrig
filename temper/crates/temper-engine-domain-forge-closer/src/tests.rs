@@ -12,6 +12,7 @@ use skein_lib::bytes::{concat, utf8_prefix};
 
 fn empty_report() -> Report {
     Report {
+        concluded: None,
         goal: 7,
         title: Box::from(b"TITLE".as_slice()),
         landed: Box::new([]),

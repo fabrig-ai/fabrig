@@ -15,10 +15,12 @@ fn update_words(words: &mut List<u8>, base: &[u8]) {
     append(words, b"'s tip and release the closer, or release it to ");
 }
 
-pub fn catch_up(goal: u64, base: &[u8], commit: &Commit) -> Box<[u8]> {
+pub fn catch_up(subject: temper_engine_domain_forge_closer::Subject, base: &[u8], commit: &Commit) -> Box<[u8]> {
     let mut words = List::uncapped();
-    append(&mut words, b"Catch goal ");
-    append(&mut words, &decimal(goal));
+    append(&mut words, b"Catch ");
+    append(&mut words, subject.noun());
+    append(&mut words, b" ");
+    append(&mut words, &decimal(subject.task()));
     append(&mut words, b" up from ");
     append(&mut words, base);
     append(&mut words, b" at ");

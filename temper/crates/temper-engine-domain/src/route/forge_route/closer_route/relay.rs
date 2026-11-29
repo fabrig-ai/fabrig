@@ -45,8 +45,15 @@ pub(super) fn apply(
     let batch = env.limits.tasks.batch;
     let used = u32::try_from(decision.messages.len()).expect("step messages fit batch");
     let room = c::relay::Room { left: batch.checked_sub(used).expect("step messages fit batch"), batch };
-    let relayed =
-        c::relay::relay(&row.relay, row.goal, done, room, env.limits.tasks.message_bytes, env.wall, took_answer);
+    let relayed = c::relay::relay(
+        &row.relay,
+        super::subject(domain, row.goal),
+        done,
+        room,
+        env.limits.tasks.message_bytes,
+        env.wall,
+        took_answer,
+    );
     // The held notice spends its question's room, not one of the ordinary slots.
     let mut messages = List::with_capacity(batch.saturating_add(u32::from(relayed.notice.is_some())));
     for message in core::mem::replace(&mut decision.messages, Box::new([])) {

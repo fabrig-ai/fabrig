@@ -80,12 +80,12 @@ pub(super) fn delegate(
     origin: &ChangeOrigin,
     repository: &forge::Repository,
     close: &forge::ChangeRow,
-    goal: u64,
+    subject: c::Subject,
     spend: u64,
 ) -> Result<super::super::super::Delegate, ChangeBuildRefused> {
     let at = close.close_at.expect("an outdated close read its landing tip");
     let mut change =
-        super::questions_up(closer_words::catch_up(goal, &source(domain, &env.limits, close), &at.landing));
+        super::questions_up(closer_words::catch_up(subject, &source(domain, &env.limits, close), &at.landing));
     change.merge = Some(at.landing);
     chat_change(domain, env, origin, &change, repository, close.base.clone(), None, spend)
 }

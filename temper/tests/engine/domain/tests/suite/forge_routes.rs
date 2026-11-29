@@ -121,6 +121,7 @@ mod contained_landing;
 mod held_change;
 #[path = "forge_routes/landing.rs"]
 pub(crate) mod landing;
+mod milestone_branch;
 pub(super) mod milestones;
 #[path = "forge_routes/producer_failure.rs"]
 mod producer_failure;

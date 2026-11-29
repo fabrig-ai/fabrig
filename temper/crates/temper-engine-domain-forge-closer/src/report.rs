@@ -13,6 +13,7 @@ pub const LOG_START_BYTES: u32 = 4096;
 pub struct Report {
     pub goal: u64,
     pub title: Box<[u8]>,
+    pub concluded: Option<Concluded>,
     pub landed: Box<[Landed]>,
     pub unlanded: Box<[Unlanded]>,
     pub goal_asked: Option<Box<[u8]>>,
@@ -20,6 +21,13 @@ pub struct Report {
     pub landing: Landing,
     pub selections: Box<[Selection]>,
     pub goal_finish: Option<GoalFinish>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Concluded {
+    pub done: u32,
+    pub failed: u32,
+    pub cancelled: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -227,7 +235,7 @@ fn tasks(output: &mut Output, heading: &[u8], tasks: &[u64]) {
     }
 }
 
-fn landing(output: &mut Output, landing: &Landing) {
+fn landing(output: &mut Output, landing: &Landing, milestone: bool) {
     output.put(b"The landing: ");
     match landing {
         Landing::Landed { pull, base, commit, repairs, resolutions } => {
@@ -240,6 +248,7 @@ fn landing(output: &mut Output, landing: &Landing) {
             tasks(output, b"; repairs ", repairs);
             tasks(output, b"; resolutions ", resolutions);
         }
+        Landing::Held if milestone => output.put(b"none, its base already held the milestone's branch"),
         Landing::Held => output.put(b"none, its base already held the goal's branch"),
         Landing::NoBranch => output.put(b"none, no goal branch"),
         Landing::Ended { pull, task, why } => {
@@ -292,11 +301,20 @@ fn goal_finish(output: &mut Output, finish: &GoalFinish) {
 
 fn render(output: &mut Output, report: &Report) -> List<Left> {
     let mut lefts = List::uncapped();
-    output.put(b"Goal T");
+    output.put(if report.concluded.is_some() { b"Milestone T" } else { b"Goal T" });
     output.number(report.goal);
     output.put(b": ");
     output.put(&report.title);
     output.put(b"\n");
+    if let Some(counts) = report.concluded {
+        output.put(b"Concluded: ");
+        output.number(u64::from(counts.done));
+        output.put(b" done, ");
+        output.number(u64::from(counts.failed));
+        output.put(b" failed, ");
+        output.number(u64::from(counts.cancelled));
+        output.put(b" cancelled.\n");
+    }
     if !report.landed.is_empty() {
         output.put(b"Landed:\n");
     }
@@ -340,7 +358,7 @@ fn render(output: &mut Output, report: &Report) -> List<Left> {
         output.put(left);
         output.put(b"\n");
     }
-    landing(output, &report.landing);
+    landing(output, &report.landing, report.concluded.is_some());
     if !report.selections.is_empty() {
         output.put(b"CI selection:\n");
     }

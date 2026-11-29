@@ -28,7 +28,7 @@ pub(super) fn append(domain: &Domain, env: &Env<Limits>, project: u32, since: Wa
         super::super::append(words, &chip.title.bytes);
         super::super::append(words, if row.concluded.is_some() { b": whole; " } else { b": open; " });
         let count = row.ended_delegates;
-        let total = super::delegate_total(row);
+        let total = super::delegate_total(domain, row);
         counts(words, count.done, total, count.failed, count.cancelled);
         landing_words(words, last_landing(domain.forge.milestone(row.number)));
         reds_words(words, domain.forge.reds_owed(row.project, row.number));

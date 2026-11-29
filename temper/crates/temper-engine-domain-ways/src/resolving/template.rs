@@ -66,8 +66,10 @@ pub(super) fn resolve(input: &Resolving<'_>, row: &Recipe) -> Result<RecipeTempl
     }
     template.flags.conversation = conversation;
     template.flags.ended_by = match row.executor {
+        Executor::Gathering | Executor::Agent { .. } if branch => {
+            EndedBy::Closer(Closer { connector: input.forge, code: GOAL_CLOSER_CODE })
+        }
         Executor::Gathering => EndedBy::Requester,
-        Executor::Agent { .. } if branch => EndedBy::Closer(Closer { connector: input.forge, code: GOAL_CLOSER_CODE }),
         Executor::Agent { .. } if conversation && !copy => EndedBy::Requester,
         Executor::Person | Executor::Agent { .. } | Executor::Change => EndedBy::Result,
     };

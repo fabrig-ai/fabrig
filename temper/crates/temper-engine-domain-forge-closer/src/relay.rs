@@ -271,7 +271,16 @@ pub struct Room {
 
 /// `ended` observes the open question's asker, even when the closer has moved to another step.
 #[must_use]
-pub fn relay(state: &Relay, goal: u64, ended: bool, room: Room, bound: u32, at: Wall, took_answer: bool) -> Relayed {
+pub fn relay(
+    state: &Relay,
+    subject: crate::Subject,
+    ended: bool,
+    room: Room,
+    bound: u32,
+    at: Wall,
+    took_answer: bool,
+) -> Relayed {
+    let goal = subject.task();
     let mut state = state.clone();
     let mut messages = List::with_capacity(room.left);
     let mut sent = 0_usize;
@@ -294,7 +303,9 @@ pub fn relay(state: &Relay, goal: u64, ended: bool, room: Room, bound: u32, at: 
                 left(open, goal, None)
             } else {
                 let mut text = prefix(open.asker);
-                append(&mut text, b", the goal's ");
+                append(&mut text, b", the ");
+                append(&mut text, subject.noun());
+                append(&mut text, b"'s ");
                 append(
                     &mut text,
                     match open.step {

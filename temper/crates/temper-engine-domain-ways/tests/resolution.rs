@@ -21,6 +21,7 @@ use jig_domain_tasks::{
     TemplateBudget, TemplateDeadline, WakePolicy, WakeRule, recipes::Edge,
 };
 use skein_lib::Duration;
+use temper_engine_domain_forge_vocabulary::GOAL_BRANCH_SYMBOL;
 use temper_engine_domain_ways::{
     RECIPE_CHANGE, RECIPE_LLM, RECIPE_OFFERS, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING,
     WorkDeadline, WorkValues, resolve,
@@ -323,6 +324,56 @@ freshness = "clean"
         recipe(&work, b"build").template.executor,
         RecipeExecutor::Agent(RecipeCharter::Deployment(IMPLEMENTER))
     );
+}
+
+#[test]
+fn gathering_branch_uses_the_milestone_shape_and_landing_recipe() {
+    let room = Room::new();
+    for (members, destination) in [
+        ("", "base"),
+        (
+            "holds = ['branch']\nlands = 'whole'\ninto = 'base'\ngates = ['way-review']\n\
+             landing = { ci = false, up_to_date = true }\nshare = { alone = true }\ncatch_up = 'after-each-landing'\n",
+            "parent",
+        ),
+    ] {
+        let file = PROJECT.replace(
+            "start = \"goal\"",
+            &format!("start = 'milestone'\n[tasks.milestone]\nexecutor = 'gathering'\ngathers = 'goal'\n{members}"),
+        );
+        let file = file.replace("holds = [\"branch\"]", &format!("holds = ['branch']\ninto = '{destination}'"));
+        let way = read_way(b"release", file.as_bytes()).expect("milestone way reads");
+        let work = resolve(&Resolving {
+            stock: false,
+            charters: &project_charters(),
+            composed: &composed(),
+            ..room.input(&way, &WorkValues::EMPTY)
+        })
+        .expect("milestone way resolves");
+        let gathering = recipe(&work, b"milestone");
+        let template = &gathering.template;
+        assert_eq!(template.executor, RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING });
+        assert_eq!(template.label, room.shapes[0].label);
+        assert_eq!(template.tracked, room.shapes[0].tracked);
+        assert_eq!(template.deadline, room.shapes[0].deadline);
+        assert_eq!(template.contract, room.shapes[0].contract);
+        assert_eq!(gathering.gathers.as_deref(), Some(b"goal".as_slice()));
+        if members.is_empty() {
+            assert_eq!(template.flags, room.shapes[0].flags);
+            assert!(template.resources.is_empty());
+            assert!(gathering.parameters.is_empty());
+        } else {
+            assert_eq!(template.flags.ended_by, EndedBy::Closer(Closer { connector: FORGE, code: 6 }));
+            assert_eq!(template.resources.as_ref(), [Symbol { connector: FORGE, symbol: GOAL_BRANCH_SYMBOL }]);
+            let branch = change(&work, b"milestone");
+            assert_eq!(branch.into, Into::Base);
+            assert_eq!(branch.producer, None);
+            assert!(!branch.landing.ci && branch.landing.up_to_date);
+            assert_eq!(branch.gates[0].name.as_ref(), b"way-review");
+            assert_eq!(branch.share, Some(Share { alone: true, with: None, at_most: None, combine: None }));
+            assert_eq!(branch.catch_up, CatchUp::AfterEachLanding);
+        }
+    }
 }
 
 #[test]

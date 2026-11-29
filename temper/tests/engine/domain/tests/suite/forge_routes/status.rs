@@ -889,7 +889,15 @@ fn milestone_row(row: forge_top::MilestoneRow) -> Record {
     Record::Forge { row: Box::new(forge_top::Stored::Milestone(row)) }
 }
 
-fn live_milestone_records(world: &World, goal: u64, store: u64, moves: u64, delegate: u64, moving: u64) -> Vec<Record> {
+fn live_milestone_records(
+    world: &World,
+    goal: u64,
+    store: u64,
+    moves: u64,
+    delegate: u64,
+    moving: u64,
+    catch_up: u64,
+) -> Vec<Record> {
     let mut goal = live_task(world, goal).clone();
     goal.spec.words = b"S7 history in task logs".as_slice().into();
     goal.requester = tasks::Party::Task(store);
@@ -910,7 +918,7 @@ fn live_milestone_records(world: &World, goal: u64, store: u64, moves: u64, dele
     store.last_activity = minute(21, 38);
     let mut moves = milestone_record(world, moves, b"Moves");
     moves.ended_delegates = tasks::Endings { done: 2, failed: 1, cancelled: 0 };
-    moves.delegates = Box::new([moving]);
+    moves.delegates = Box::new([moving, catch_up]);
     moves.last_activity = minute(21, 36);
     let mut moving = live_task(world, moving).clone();
     moving.requester = tasks::Party::Task(moves.number);
@@ -918,7 +926,23 @@ fn live_milestone_records(world: &World, goal: u64, store: u64, moves: u64, dele
     moving.depth = 1;
     moving.label = 0;
     moving.flags = tasks::Flags::PLAIN;
-    vec![live_record(store), live_record(moves), live_record(goal), live_record(child), live_record(moving)]
+    // A live delegate from the root shares the milestone's tree, not its count.
+    let mut update = live_task(world, catch_up).clone();
+    update.spec.words = b"Catch up the milestone".as_slice().into();
+    update.requester = tasks::Party::Task(moves.number);
+    update.application_delegate = true;
+    update.root = moves.number;
+    update.depth = 1;
+    update.label = 0;
+    update.flags = tasks::Flags::PLAIN;
+    vec![
+        live_record(store),
+        live_record(moves),
+        live_record(goal),
+        live_record(child),
+        live_record(moving),
+        live_record(update),
+    ]
 }
 
 fn owed_red(number: u32, milestone: u64) -> Record {
@@ -962,10 +986,11 @@ fn status_names_milestone_goals_and_reports_live_and_recently_ended_milestones()
     let delegate = standing_role(&mut world, 112);
     let moving = standing_role(&mut world, 113);
     let role = standing_role(&mut world, 114);
+    let catch_up = standing_role(&mut world, 115);
     land(&mut world, &requester);
     settle(&mut world);
     drain_api(&mut world);
-    let mut saves = live_milestone_records(&world, requester.task, store, moves, delegate, moving);
+    let mut saves = live_milestone_records(&world, requester.task, store, moves, delegate, moving, catch_up);
     let mut search = ended_milestone(200, b"Search", minute(21, 40), forge_top::MilestoneOutcome::Complete);
     search.last_landing = Some(forge_top::MilestoneLanding { at: minute(21, 40), goal: 198, change: 199 });
     let old = ended_milestone(201, b"Old", minute(19, 59), forge_top::MilestoneOutcome::Complete);
@@ -1016,6 +1041,8 @@ fn status_names_milestone_goals_and_reports_live_and_recently_ended_milestones()
     }
     world.store.seed(saves.into_boxed_slice(), Box::new([]));
     restart_status_world(&mut world);
+    let totals = super::milestone_branch::totals(&mut world, moves);
+    assert_eq!((totals.done, totals.failed, totals.closed, totals.live), (2, 1, 0, 1));
     // The sitting is two hours after the previous brief.
     world.advance_to(world.env.now.saturating_add(forge_top::SITTING));
     world.env.wall = minute(22, 0);

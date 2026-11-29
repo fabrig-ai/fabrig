@@ -2228,7 +2228,11 @@ fn change_start(
         else {
             return false;
         };
-        route = Some(recorded.route);
+        route = Some(if closer_route::milestone_step(domain, context.requester) {
+            forge_change::Route::Up
+        } else {
+            recorded.route
+        });
         llm.producer = recorded.producing_llm;
         if let Some(forge::change_way::WayCharter::Deployment(number)) = &recorded.way.producer {
             producer = Some(*number);
@@ -2321,7 +2325,10 @@ fn change_start(
         let mut out = Queue::uncapped();
         drop_settled_change(domain, env, &mut out);
         let goal = tracked_ancestor(domain, context.requester);
-        let milestone = milestones::of(domain, goal);
+        let milestone = match milestones::of(domain, goal) {
+            Some(task) => Some(task),
+            None => milestones::branch_ancestor(domain, context.requester),
+        };
         let mut person = if holder.is_some()
             && let tasks::Party::Person(person) = context.requester
         {
