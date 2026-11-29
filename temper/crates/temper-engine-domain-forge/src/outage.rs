@@ -128,6 +128,11 @@ fn overlap(d: &Domain, forge: u16, from: u64, to: u64, wall: bool) -> Duration {
     Duration::from_nanos(nanos)
 }
 
+/// The part of this outage that overlaps a clock already in progress.
+pub(super) fn gap(since: Wall, start: Wall, end: Wall) -> Duration {
+    Duration::from_nanos(end.as_nanos().saturating_sub(start.max(since).as_nanos()))
+}
+
 /// A procedure's wait behind the forge's current outage (temper/docs/design/domain/forge/waits.md, 2).
 pub(crate) fn behind(d: &Domain, forge: u16, step: u32, own: Wall) -> Option<Reported> {
     let (_, start) = since(d, forge)?;
@@ -154,7 +159,7 @@ fn start(d: &mut Domain, env: &Env<Limits>, forge: u16, cause: Cause) {
     }
 }
 
-fn end(d: &mut Domain, env: &Env<Limits>, forge: u16, cause: Option<Cause>) {
+fn end(d: &mut Domain, env: &Env<Limits>, forge: u16, cause: Option<Cause>, out: &mut Queue<Request>) {
     let Some(record) = d.outages.get_mut(&forge) else { return };
     let Some((start, held)) = record.current else { return };
     if cause.is_some() && cause != Some(held) {
@@ -162,6 +167,7 @@ fn end(d: &mut Domain, env: &Env<Limits>, forge: u16, cause: Option<Cause>) {
     }
     record.current = None;
     record.ended.push(Span { start, end: Stamp::at(env) }).expect("the current outage's slot");
+    super::resume_changes_after_outage(d, env, forge, start.wall, out);
     crate::waits::outage_edge(d, forge);
 }
 
@@ -171,10 +177,41 @@ pub(super) fn away(d: &mut Domain, env: &Env<Limits>, forge: u16) {
     }
 }
 
-pub(super) fn connection(d: &mut Domain, env: &Env<Limits>, forge: u16, next: &crate::Connection, was_available: bool) {
+pub(super) fn not_connected(d: &mut Domain, env: &Env<Limits>, forge: u16) {
+    if d.connection(forge) != crate::Connection::Connecting {
+        start(d, env, forge, Cause::Disconnected);
+    }
+}
+
+pub(super) fn connection(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    forge: u16,
+    next: &crate::Connection,
+    was_available: bool,
+    out: &mut Queue<Request>,
+) {
     match next {
-        crate::Connection::Connecting => end(d, env, forge, None),
-        crate::Connection::Connected { .. } => end(d, env, forge, Some(Cause::Disconnected)),
+        crate::Connection::Connecting => end(d, env, forge, None, out),
+        crate::Connection::Connected { .. } => {
+            end(d, env, forge, Some(Cause::Disconnected), out);
+            if let Some(active) = &mut d.outage {
+                let mut ready = List::with_capacity(active.writes.len());
+                for (number, retry) in &active.writes {
+                    if retry.access
+                        && let Some(row) = d.entries.get(number)
+                        && row.entry.repository.forge == forge
+                    {
+                        ready.push(*number).expect("bounded recommits");
+                    }
+                }
+                for number in ready.into_boxed() {
+                    let retry = active.writes.get_mut(&number).expect("recommit waiting for connection");
+                    retry.access = false;
+                    retry.wait.at = Some(env.now);
+                }
+            }
+        }
         crate::Connection::NotConnected
         | crate::Connection::NotSetUp
         | crate::Connection::SettingUp { .. }
@@ -208,16 +245,20 @@ impl Wait {
 struct Reading {
     repository: Repository,
     read: Read,
-    asked: Wall,
     wait: Wait,
     outage: bool,
     retry: bool,
 }
 #[derive(Hash, Debug)]
+struct WriteRetry {
+    wait: Wait,
+    access: bool,
+}
+#[derive(Hash, Debug)]
 pub(super) struct State {
     // Their owners bound these maps: one row per pending read or outbox entry.
     reads: Map<Token, Reading>,
-    writes: Map<u64, Wait>,
+    writes: Map<u64, WriteRetry>,
     calls: Map<Token, (Repository, bool)>,
     away: Set<u16>,
     back: Set<u16>,
@@ -245,8 +286,8 @@ impl State {
                 });
             }
         }
-        for (_, wait) in &self.writes {
-            if let Some(at) = wait.at {
+        for (_, retry) in &self.writes {
+            if let Some(at) = retry.wait.at {
                 next = Some(match next {
                     Some(old) => at.min(old),
                     None => at,
@@ -329,10 +370,6 @@ pub(crate) fn reading(d: &Domain, owner: Token) -> bool {
     }
 }
 
-pub(crate) fn exempts_change(d: &Domain, task: u64, owner: Token) -> bool {
-    reading(d, owner) && !super::read_session::waiting_on_record(d, task)
-}
-
 pub(super) fn recommitted(d: &Domain, entry: u64) -> bool {
     match &d.outage {
         Some(state) => state.recommitted(entry),
@@ -360,13 +397,6 @@ pub(super) fn observed(d: &mut Domain, env: &Env<Limits>, forge: u16, unavailabl
 }
 
 fn riding(d: &Domain, owner: Token) -> bool {
-    // Taking spends its own stall even during an outage (change/opened.md, 4).
-    if let Some(pending) = d.steps.get(&owner)
-        && let Some(row) = d.changes.get(&pending.task)
-        && super::taking::active(&row.change.state)
-    {
-        return false;
-    }
     d.steps.contains_key(&owner)
         || d.lost.contains_key(&owner)
         || d.pending_ci.contains_key(&owner)
@@ -376,7 +406,7 @@ fn riding(d: &Domain, owner: Token) -> bool {
         || crate::unmade::reader(d, owner).is_some()
 }
 /// Remember the exact fresh read, not a reconstruction from facts that may move.
-pub(super) fn track(d: &mut Domain, env: &Env<Limits>, event: &Event) {
+pub(super) fn track(d: &mut Domain, env: &Env<Limits>, event: &Event, out: &mut Queue<Request>) {
     match event {
         Event::Read { owner, repository, read } => {
             activate(d, &env.limits);
@@ -388,7 +418,6 @@ pub(super) fn track(d: &mut Domain, env: &Env<Limits>, event: &Event) {
                     Reading {
                         repository: *repository,
                         read: read.clone(),
-                        asked: env.wall,
                         wait: Wait::new(&env.limits),
                         outage: false,
                         retry,
@@ -406,9 +435,7 @@ pub(super) fn track(d: &mut Domain, env: &Env<Limits>, event: &Event) {
             }
             match result {
                 Err(Error::NotConnected) => {
-                    if d.connection(repository.forge) != crate::Connection::Connecting {
-                        start(d, env, repository.forge, Cause::Disconnected);
-                    }
+                    not_connected(d, env, repository.forge);
                 }
                 Err(Error::Unavailable | Error::Timeout) => {
                     if d.client.keeping_call(*call) {
@@ -436,7 +463,7 @@ pub(super) fn track(d: &mut Domain, env: &Env<Limits>, event: &Event) {
                     | Error::InvalidAnswer,
                 ) => {
                     observed(d, env, repository.forge, false);
-                    end(d, env, repository.forge, Some(Cause::Away));
+                    end(d, env, repository.forge, Some(Cause::Away), out);
                 }
             }
         }
@@ -455,13 +482,7 @@ pub(super) fn track(d: &mut Domain, env: &Env<Limits>, event: &Event) {
     }
 }
 /// An outage has no terminal at the procedure boundary. Its pending row stays put.
-pub(super) fn read_ended(
-    d: &mut Domain,
-    env: &Env<Limits>,
-    owner: Token,
-    result: &Result<Answer, Error>,
-    out: &mut Queue<Request>,
-) -> bool {
+pub(super) fn read_ended(d: &mut Domain, env: &Env<Limits>, owner: Token, result: &Result<Answer, Error>) -> bool {
     let Some(active) = &mut d.outage else { return false };
     let Some(mut reading) = active.reads.remove(&owner) else { return false };
     let outage = match result {
@@ -499,38 +520,19 @@ pub(super) fn read_ended(
         state(d).reads.insert(owner, reading).expect("retains its pending read");
         return false;
     }
-    let change = match d.steps.get(&owner) {
-        Some(pending) if !super::read_session::waiting_on_record(d, pending.task) => Some(pending.task),
-        Some(_) | None => None,
-    };
     let capacity = *result == Err(Error::Busy) && (reading.outage || d.pending_ci.contains_key(&owner));
     if !d.stopping && reading.retry && riding(d, owner) && (outage || capacity) {
-        if let Some(task) = change {
-            super::read_session::pause(d, task);
-            crate::waits::changed(d, task);
-        }
         reading.outage |= outage;
         reading.wait.again(env, outage);
         state(d).reads.insert(owner, reading).expect("retains its pending read");
         return true;
     }
-    if reading.outage
-        && let Some(task) = change
-    {
-        super::read_session::ended(d, env, task, env.wall, out);
-        crate::waits::changed(d, task);
-        if let Some(row) = d.changes.get_mut(&task) {
-            // Only the unavailable part of this read chain is excluded.
-            let start = reading.asked.max(row.change.since);
-            let elapsed = env.wall.as_nanos().saturating_sub(start.as_nanos());
-            row.change.since = Wall::from_nanos(row.change.since.as_nanos().saturating_add(elapsed));
-        }
-    }
     false
 }
 
-/// Only Failed(Unavailable) is known never sent. Uncertain and Timeout keep
-/// the client's find; the existing entry number and effect identity do not move.
+/// Keep the existing entry number and effect identity. Only a failed,
+/// unavailable entry is known never sent; a taking make retains any attempt
+/// it must find again.
 pub(super) fn outcome(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -538,12 +540,6 @@ pub(super) fn outcome(
     outcome: Outcome,
     out: &mut Queue<Request>,
 ) -> bool {
-    if let Some(entry) = d.entries.get(&number)
-        && let Some(row) = d.changes.get(&entry.entry.task)
-        && super::taking::active(&row.change.state)
-    {
-        return false;
-    }
     if outcome == Outcome::Failed(Error::Unavailable) || outcome == Outcome::Failed(Error::Timeout) {
         activate(d, &env.limits);
     }
@@ -562,22 +558,42 @@ pub(super) fn outcome(
     if outcome == Outcome::Failed(Error::Timeout) {
         active.observed(row.entry.repository.forge, true);
     }
-    if outcome != Outcome::Failed(Error::Unavailable) || d.stopping {
+    let taking = match d.changes.get(&row.entry.task) {
+        Some(change) => super::taking::active(&change.change.state),
+        None => false,
+    };
+    let unavailable = outcome == Outcome::Failed(Error::Unavailable);
+    let access = taking && outcome == Outcome::Failed(Error::NotConnected);
+    let retry = unavailable || access || taking && outcome == Outcome::Failed(Error::Timeout);
+    if !retry || d.stopping {
         if outcome != Outcome::Uncertain && outcome != Outcome::Queued {
             active.writes.remove(&number);
         }
         return false;
     }
     let mut entry = row.entry.clone();
-    active.observed(entry.repository.forge, true);
+    if !access {
+        active.observed(entry.repository.forge, true);
+    }
     entry.start = None;
-    entry.attempt = None;
+    if unavailable {
+        entry.attempt = None;
+    }
     entry.failures = 0;
     entry.queued = false;
     if !active.writes.contains_key(&number) {
-        active.writes.insert(number, Wait::new(&env.limits)).expect("one wait per retained entry");
+        active
+            .writes
+            .insert(number, WriteRetry { wait: Wait::new(&env.limits), access })
+            .expect("one wait per retained entry");
     }
-    active.writes.get_mut(&number).expect("retained write wait").again(env, true);
+    let retry = active.writes.get_mut(&number).expect("retained write wait");
+    retry.access = access;
+    if access {
+        retry.wait.at = None;
+    } else {
+        retry.wait.again(env, true);
+    }
     erase_flight(d, entry.task, number, out);
     save_entry_progress(d, entry, None, out);
     true
@@ -614,8 +630,8 @@ pub(super) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
     }
     let Some(active) = &mut d.outage else { return };
     let mut entry = None;
-    for (number, wait) in &active.writes {
-        if let Some(at) = wait.at
+    for (number, retry) in &active.writes {
+        if let Some(at) = retry.wait.at
             && at <= env.now
         {
             entry = Some(*number);
@@ -623,7 +639,7 @@ pub(super) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
         }
     }
     if let Some(number) = entry {
-        active.writes.get_mut(&number).expect("due write").at = None;
+        active.writes.get_mut(&number).expect("due write").wait.at = None;
         if let Some(row) = d.entries.get_mut(&number) {
             row.handoff = Handoff::Uncommitted;
             let entry = row.entry.clone();

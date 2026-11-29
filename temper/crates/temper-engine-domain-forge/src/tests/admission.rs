@@ -227,7 +227,43 @@ fn change_reads_ride_outages_with_capped_waits_and_reset_on_an_answer() {
 }
 
 #[test]
-fn a_change_waiting_on_the_write_record_keeps_its_bound_through_an_outage() {
+fn the_reads_own_count_survives_twice_its_stall_away() {
+    use temper_engine_domain_forge_change::{Cause, Decision};
+    let mut d = gathering();
+    let mut clock = fixtures::gather_clock();
+    let bound = d.inspection_change_read_bound(fixtures::CHANGE).expect("the gather is counting");
+    let (call, op) = fixtures::next_at(&mut d, &clock);
+    fixtures::advance(&mut d, &mut clock, Duration::from_secs(10));
+    fixtures::answer_at(&mut d, &clock, call, Err(skein_forge::api::Error::Unavailable));
+    let gap = clock.limits.change_policy.stall.saturating_add(clock.limits.change_policy.stall);
+    let away = fixtures::advance(&mut d, &mut clock, gap);
+    assert_eq!(d.inspection_change_read_bound(fixtures::CHANGE), None);
+    assert!(!has_stall(&away));
+    let (retry, same) = fixtures::next_at(&mut d, &clock);
+    assert_eq!(same, op);
+    fixtures::answer_at(&mut d, &clock, retry, Ok(Answer::Commit(fixtures::HEAD)));
+    let moved = Wall::from_nanos(bound.as_nanos() + gap.as_nanos());
+    assert_eq!(d.inspection_change_read_bound(fixtures::CHANGE), Some(moved));
+    let left = moved.as_nanos() - clock.wall.as_nanos();
+    assert!(!has_stall(&fixtures::advance(&mut d, &mut clock, Duration::from_nanos(left - 1))));
+    let due = fixtures::advance(&mut d, &mut clock, Duration::from_nanos(1));
+    assert!(has_stall(&due), "expected {:?} at {moved:?}: {due:?}", Decision::Hold(Cause::Stalled));
+}
+
+fn has_stall(out: &Queue<Request>) -> bool {
+    use temper_engine_domain_forge_change::{Cause, Decision};
+    for request in out {
+        if let Request::ChangeDecision { task: fixtures::CHANGE, decision: Decision::Hold(Cause::Stalled), .. } =
+            request
+        {
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+fn a_change_waiting_on_the_write_record_moves_its_bound_by_the_outage_gap() {
     use temper_engine_domain_forge_change as change;
     use temper_engine_domain_forge_vocabulary::writes::Operation;
 
@@ -277,7 +313,16 @@ fn a_change_waiting_on_the_write_record_keeps_its_bound_through_an_outage() {
             call = next;
         }
         fixtures::answer_at(&mut d, &env, call, Err(skein_forge::api::Error::Unavailable));
-        assert_eq!(d.inspection_change_read_bound(task), Some(bound), "the outage cannot move the wait's bound");
+        assert_eq!(d.inspection_change_read_bound(task), None, "there is no bound while the forge is away");
+        let gap = env.limits.change_policy.stall.saturating_add(env.limits.change_policy.stall);
+        fixtures::advance(&mut d, &mut env, gap);
+        assert!(d.inspection_outage(REPO.forge).is_some());
+        assert!(!matches!(d.change(task).expect("caller").change.state, change::State::Held { .. }));
+        let (call, retry) = fixtures::next_at(&mut d, &env);
+        assert_eq!(retry, op);
+        fixtures::answer_at(&mut d, &env, call, Ok(Answer::Commit(observed)));
+        let bound = Wall::from_nanos(bound.as_nanos() + gap.as_nanos());
+        assert_eq!(d.inspection_change_read_bound(task), Some(bound), "the same count resumes");
 
         let remaining = bound.as_nanos() - env.wall.as_nanos();
         fixtures::advance(&mut d, &mut env, Duration::from_nanos(remaining - 1));

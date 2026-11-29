@@ -299,6 +299,22 @@ pub fn next_at(d: &mut Domain, env: &Env<Limits>) -> (Token, skein_forge::api::O
     panic!("one forge call at {:?}", env.now)
 }
 
+/// A separate read whose answer can end an outage without advancing the waiting procedure.
+pub fn outage_probe(d: &mut Domain, clock: &Env<Limits>) -> Token {
+    use skein_forge::api::{Op, Read};
+    const PROBE: Token = Token::new(17);
+    let read = Read::Branch { branch: b"outage-probe".as_slice().into() };
+    let event = Event::Client(skein_forge_client::Event::Read { owner: PROBE, repository: REPO, read: read.clone() });
+    step(d, clock, event, &mut Queue::uncapped());
+    for _ in 0..clock.limits.client.calls {
+        let (call, op) = next_at(d, clock);
+        if op == Op::Read(read.clone()) {
+            return call;
+        }
+    }
+    panic!("an independent forge read should be admitted");
+}
+
 pub fn answer_at(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -314,17 +330,6 @@ pub fn answer_at(
     );
     d.reclaim();
     out
-}
-
-/// A separate read whose answer can end an outage without advancing the waiting procedure.
-pub fn outage_probe(d: &mut Domain, clock: &Env<Limits>) -> Token {
-    const PROBE: Token = Token::new(17);
-    let read = skein_forge::api::Read::Branch { branch: b"outage-probe".as_slice().into() };
-    let event = Event::Client(skein_forge_client::Event::Read { owner: PROBE, repository: REPO, read: read.clone() });
-    step(d, clock, event, &mut Queue::uncapped());
-    let (call, op) = next_at(d, clock);
-    assert_eq!(op, skein_forge::api::Op::Read(read));
-    call
 }
 
 pub fn connection_at(d: &mut Domain, clock: &Env<Limits>, state: Connection) -> Box<[Request]> {

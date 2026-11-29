@@ -129,6 +129,31 @@ pub(crate) fn change_policy(
     keep_change(d, row.task, seen);
 }
 
+pub(crate) fn live_change_step(d: &Domain, row: &crate::ChangeRow) -> Option<u32> {
+    change::live_step(d, row)
+}
+
+pub(crate) fn timed_change(d: &Domain, env: &Env<Limits>, row: &crate::ChangeRow) -> Option<Reported> {
+    use jig_domain_core_vocabulary::waits::{ReportedBound, WaitKind};
+    let phase = change::live_step(d, row)?;
+    let wait = change::own_wait(d, env, row, phase)?;
+    if wait.kind == WaitKind::Step
+        && let ReportedBound::At { .. } = wait.bound
+    {
+        return Some(wait);
+    }
+    None
+}
+
+pub(crate) fn move_stall(d: &mut Domain, task: u64, prior: Wall, moved: Wall) {
+    if let Some(seen) = d.wait_reports.changes.get_mut(&task)
+        && let Some(change::PolicyWait::PlainChecking { since }) = &mut seen.policy
+        && *since == prior
+    {
+        *since = moved;
+    }
+}
+
 fn keep_change(d: &mut Domain, task: u64, seen: change::Observed) {
     if !seen.is_empty() {
         d.wait_reports.changes.insert(task, seen).expect("observations of bounded changes");

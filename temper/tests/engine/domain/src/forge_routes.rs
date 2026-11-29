@@ -371,6 +371,7 @@ pub struct StoryLimits {
     pub call_records: Option<u32>,
     pub brief: Option<engine::BriefLimits>,
     pub stall: Option<Duration>,
+    pub news: Option<Duration>,
     pub spec_bytes: Option<u32>,
     pub result_bytes: Option<u32>,
     pub forge_charter: Option<u32>,
@@ -777,6 +778,7 @@ impl World {
             procedure_batch,
             brief,
             stall,
+            news,
             spec_bytes,
             result_bytes,
             authority_batch,
@@ -1390,6 +1392,9 @@ impl World {
             }
             if let Some(stall) = stall {
                 limits.forge.change_policy.stall = stall;
+            }
+            if let Some(news) = news {
+                limits.waits.news = news;
             }
             limits.notes.scopes = 3 + limits.authority.grants;
             if stock.is_some() {

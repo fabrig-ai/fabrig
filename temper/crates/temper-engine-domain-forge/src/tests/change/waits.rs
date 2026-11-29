@@ -395,23 +395,31 @@ fn a_live_asker_and_the_held_change_report_none() {
 }
 
 #[test]
-fn forge_connection_loss_clears_the_wait_until_recovery() {
+fn forge_connection_loss_reports_the_outage_until_recovery() {
     let mut d = started();
-    outputs(&mut d, Event::Change { row: fixtures::opening_row() });
+    let mut clock = env();
+    let mut row = fixtures::opening_row();
+    row.change.since = earlier();
+    outputs(&mut d, Event::Change { row });
     let forge = REPO.forge;
-    let lost = outputs(&mut d, Event::Connection { forge, state: Connection::NotConnected });
-    let found = outputs(
+    let lost = outputs_at(&mut d, &clock, Event::Connection { forge, state: Connection::NotConnected });
+    let start = clock.wall;
+    let gap = Duration::from_secs(20);
+    fixtures::advance(&mut d, &mut clock, gap);
+    let found = outputs_at(
         &mut d,
+        &clock,
         Event::Connection { forge, state: Connection::Connected { id: 7, login: b"bot".as_slice().into() } },
     );
-    assert_eq!(wait_report(&lost, CHANGE), Some([].as_slice()));
+    assert_eq!(wait_report(&lost, CHANGE), Some([outage_wait(code::CHANGE_OPENING, start)].as_slice()));
+    let moved = Wall::from_nanos(earlier().as_nanos() + gap.as_nanos());
     assert_eq!(
         wait_report(&found, CHANGE),
         Some(
             [step_wait(
                 code::CHANGE_OPENING,
-                env().wall,
-                at(env().wall, LIMITS.change_policy.stall, AtBound::Hold),
+                moved,
+                at(moved, LIMITS.change_policy.stall, AtBound::Hold),
                 &[Thing { what: code::THING_ENTRY, number: OPEN, owner: Some(CHANGE) }],
             )]
             .as_slice()
@@ -419,25 +427,33 @@ fn forge_connection_loss_clears_the_wait_until_recovery() {
     );
 }
 
+fn outage_wait(phase: u32, since: Wall) -> WaitReport {
+    step_wait(phase, since, ReportedBound::None(Unbounded::Outage), &[wait_thing(code::THING_FORGE, 1)])
+}
+
 #[test]
-fn an_unreachable_repository_clears_its_gathers_wait() {
+fn an_unreachable_repository_reports_its_gather_behind_the_outage() {
     let mut d = started();
-    outputs(&mut d, Event::Change { row: opened(State::Checking { head: HEAD }) });
+    outputs(&mut d, Event::Change { row: opened(State::Opening { requested: true }) });
     fixtures::step_change(&mut d);
     let (call, _) = fixtures::next_call(&mut d);
-    let lost = fixtures::answer_once(&mut d, call, Err(Error::Unavailable));
     let mut clock = env();
+    let started = clock.wall;
+    fixtures::advance(&mut d, &mut clock, EARLIER);
+    clock.limits.client.read_attempts = 1;
+    let lost = take(fixtures::answer_at(&mut d, &clock, call, Err(Error::Unavailable)));
+    assert_eq!(wait_report(&lost, CHANGE), Some([outage_wait(code::CHANGE_OPENING, clock.wall)].as_slice()));
     fixtures::advance(&mut d, &mut clock, LIMITS.client.backoff);
-    let found = answer_gather(&mut d, &clock, Some(RunState::Running));
-    assert_eq!(wait_report(&lost, CHANGE), Some([].as_slice()));
+    let (retry, _) = fixtures::next_at(&mut d, &clock);
+    let recovered = take(fixtures::answer_at(&mut d, &clock, retry, Ok(Answer::Commit(HEAD))));
     assert_eq!(
-        wait_report(&found, CHANGE),
+        wait_report(&recovered, CHANGE),
         Some(
             [step_wait(
-                code::CHANGE_CHECKING,
-                clock.wall,
-                at(clock.wall, LIMITS.change_policy.stall, AtBound::Hold),
-                &[wait_thing(code::THING_PULL, PULL), wait_thing(code::THING_RUN, RUN)],
+                code::CHANGE_OPENING,
+                started,
+                at(started, LIMITS.change_policy.stall.saturating_add(LIMITS.client.backoff), AtBound::Hold),
+                &[wait_thing(code::THING_PULL, PULL)],
             )]
             .as_slice()
         )

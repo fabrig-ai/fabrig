@@ -88,7 +88,10 @@ fn change_wait(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) -> 
             }
         }
         wakes.extend(view.read_wakes(task));
-        if let Some(due) = view.forge.inspection_change_due(task) {
+        let forge = row.repository.forge;
+        if view.forge.inspection_outage(forge).is_some() {
+            wakes.push(Wake::Party(format!("forge {forge} to answer")));
+        } else if let Some(due) = view.forge.inspection_change_due(task) {
             wakes.push(Wake::Timer(Time::from_nanos(due.as_nanos())));
         }
         if let Some(due) = view.forge.inspection_step_retry(task) {
@@ -396,7 +399,11 @@ fn bound(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) -> Option
     // A stored start belongs to a stall only while the procedure is waiting;
     // root turns, room, holds, and a live non-gate agent are not stall time.
     view.forge.inspection_change_due(row.task)?;
-    if row.room.is_some() || view.forge.inspection_access_wait(row.task).is_some() || !row.questions.open.is_empty() {
+    if row.room.is_some()
+        || view.forge.inspection_outage(row.repository.forge).is_some()
+        || view.forge.inspection_access_wait(row.task).is_some()
+        || !row.questions.open.is_empty()
+    {
         return None;
     }
     if !matches!(

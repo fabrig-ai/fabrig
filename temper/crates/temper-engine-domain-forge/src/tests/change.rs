@@ -412,6 +412,134 @@ fn a_ci_outage_excludes_unanswered_time_but_keeps_prior_stall_time() {
     assert_eq!(d.change(fixtures::CHANGE).expect("still waiting").change.since, since);
 }
 
+fn unadvanced_change(clock: &Env<Limits>) -> Domain {
+    use temper_engine_domain_forge_change as c;
+    let mut d = fixtures::adopted_domain();
+    let mut row = fixtures::opening_row();
+    row.pending = None;
+    row.effect = c::EffectResult::None;
+    row.pull = Some(1);
+    row.title = Box::new([]);
+    row.change.state = c::State::Producing { requested: true };
+    row.change.since = clock.wall;
+    outputs(&mut d, Event::Change { row });
+    fixtures::settle_home_reads(&mut d, clock, fixtures::BASE);
+    d
+}
+
+fn decide_without_a_title(d: &mut Domain, clock: &Env<Limits>) -> temper_engine_domain_forge_change::Decision {
+    use skein_forge::api::Answer;
+    let mut out = Queue::uncapped();
+    step(d, clock, fixtures::change_step(), &mut out);
+    for answer in [
+        Answer::Commit(fixtures::HEAD),
+        Answer::Commit(fixtures::BASE),
+        Answer::Pull(fixtures::open_pull()),
+        fixtures::checks(skein_forge::api::Check::Passed),
+        Answer::Commits { commits: Box::new([]), more: false },
+        Answer::Reviews { reviews: Box::new([]), more: false, cut: false },
+    ] {
+        let (call, _) = fixtures::next_at(d, clock);
+        out = fixtures::answer_ordinary_at(d, clock, call, Ok(answer));
+    }
+    for request in &out {
+        if let Request::ChangeDecision { task: fixtures::CHANGE, decision, .. } = request {
+            return *decision;
+        }
+    }
+    panic!("the gather should decide: {out:?}");
+}
+
+fn away_and_back(d: &mut Domain, clock: &mut Env<Limits>, elapsed: Duration) {
+    use skein_forge::api::{Answer, Error};
+    let lost = fixtures::outage_probe(d, clock);
+    fixtures::answer_at(d, clock, lost, Err(Error::Unavailable));
+    assert_eq!(d.inspection_outage(1), Some(clock.wall));
+    fixtures::advance(d, clock, elapsed);
+    let found = fixtures::outage_probe(d, clock);
+    fixtures::answer_at(d, clock, found, Ok(Answer::Commit(fixtures::BASE)));
+    assert_eq!(d.inspection_outage(1), None);
+}
+
+#[test]
+fn an_away_wait_keeps_the_stall_time_already_counted() {
+    use temper_engine_domain_forge_change::{Cause, Decision};
+    let mut clock = fixtures::gather_clock();
+    let mut d = unadvanced_change(&clock);
+    let counted = Duration::from_secs(10);
+    fixtures::advance(&mut d, &mut clock, counted);
+    away_and_back(&mut d, &mut clock, Duration::from_secs(100));
+    let remaining = clock.limits.change_policy.stall.as_nanos() - counted.as_nanos();
+    let bound = Wall::from_nanos(clock.wall.as_nanos() + remaining);
+    fixtures::advance(&mut d, &mut clock, Duration::from_nanos(remaining - 1));
+    assert_eq!(decide_without_a_title(&mut d, &clock), Decision::Wait { until: Some(bound) });
+    fixtures::advance(&mut d, &mut clock, Duration::from_nanos(1));
+    assert_eq!(decide_without_a_title(&mut d, &clock), Decision::Hold(Cause::Stalled));
+}
+
+#[test]
+fn a_blinking_forge_still_bounds_a_stall() {
+    use temper_engine_domain_forge_change::{Cause, Decision};
+    let mut clock = fixtures::gather_clock();
+    let stall = Duration::from_secs(12 * 60);
+    clock.limits.change_policy.stall = stall;
+    let mut d = unadvanced_change(&clock);
+    let started = clock.wall;
+    for _ in 0_u32..3 {
+        let Decision::Wait { .. } = decide_without_a_title(&mut d, &clock) else {
+            panic!("the stall is still counting through the blinks");
+        };
+        fixtures::advance(&mut d, &mut clock, Duration::from_secs(60));
+        away_and_back(&mut d, &mut clock, Duration::from_secs(60));
+        fixtures::advance(&mut d, &mut clock, Duration::from_secs(3 * 60));
+    }
+    assert_eq!(clock.wall, Wall::from_nanos(started.as_nanos() + stall.as_nanos() * 5 / 4));
+    assert_eq!(decide_without_a_title(&mut d, &clock), Decision::Hold(Cause::Stalled));
+}
+
+#[test]
+fn taking_keeps_its_stall_through_an_away_forge() {
+    use skein_forge::api::{Answer, Error, Op, Read};
+    use temper_engine_domain_forge_change::{Cause, State};
+    let mut clock = fixtures::gather_clock();
+    let mut d = fixtures::adopted_domain();
+    let mut row = fixtures::opening_row();
+    let branch = b"pushed".as_slice();
+    row.source = Some(ChangeSource { branch: branch.into(), at: None });
+    row.change.state = State::Taking { requested: false };
+    row.change.since = clock.wall;
+    row.pending = None;
+    outputs(&mut d, Event::Change { row });
+    fixtures::settle_home_reads(&mut d, &clock, fixtures::BASE);
+    let mut out = Queue::uncapped();
+    step(&mut d, &clock, fixtures::change_step(), &mut out);
+    let (call, op) = fixtures::next_at(&mut d, &clock);
+    assert_eq!(op, Op::Read(Read::Branch { branch: branch.into() }));
+    let counted = Duration::from_secs(10);
+    fixtures::advance(&mut d, &mut clock, counted);
+    let lost = collected(fixtures::answer_at(&mut d, &clock, call, Err(Error::Unavailable)));
+    let behind = step_wait(
+        temper_client_protocol_wire::waits::CHANGE_TAKING,
+        clock.wall,
+        ReportedBound::None(jig_domain_core_vocabulary::waits::Unbounded::Outage),
+        &[wait_thing(temper_client_protocol_wire::waits::THING_FORGE, 1)],
+    );
+    assert_eq!(wait_report(&lost, fixtures::CHANGE), Some([behind].as_slice()));
+    let gap = Duration::from_secs(100);
+    fixtures::advance(&mut d, &mut clock, gap);
+    assert!(matches!(d.change(fixtures::CHANGE).unwrap().change.state, State::Taking { .. }));
+    let probe = fixtures::outage_probe(&mut d, &clock);
+    fixtures::answer_at(&mut d, &clock, probe, Ok(Answer::Commit(fixtures::BASE)));
+    let remaining = clock.limits.change_policy.stall.as_nanos() - counted.as_nanos();
+    fixtures::advance(&mut d, &mut clock, Duration::from_nanos(remaining - 1));
+    assert!(matches!(d.change(fixtures::CHANGE).unwrap().change.state, State::Taking { .. }));
+    fixtures::advance(&mut d, &mut clock, Duration::from_nanos(1));
+    assert!(matches!(
+        d.change(fixtures::CHANGE).unwrap().change.state,
+        State::Held { hold: temper_engine_domain_forge_change::Hold { cause: Cause::Stalled, .. }, .. }
+    ));
+}
+
 #[test]
 #[expect(clippy::too_many_lines, reason = "the connection wait and resumed stall share one read session")]
 fn a_connection_wait_excludes_unanswered_time_but_keeps_prior_stall_time() {
