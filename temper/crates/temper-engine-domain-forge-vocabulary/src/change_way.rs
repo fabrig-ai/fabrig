@@ -1,9 +1,11 @@
-//! The rule a change keeps from its work (temper/docs/design/domain/ways/README.md, 7).
+//! The rule and share a change keeps from its work (temper/docs/design/domain/ways/README.md, 7;
+//! temper/docs/design/domain/landing-share-contracts.md, 2).
 use alloc::boxed::Box;
 use jig_domain_tasks::{CharterRef, CharterScope, Executor, LlmChoice};
 use temper_engine_domain_forge_change as change;
 
 use crate::{Touched, settings::RuleApproval};
+pub use temper_engine_domain_forge_landing::Combine as LandingCombine;
 
 /// Bytes parameter carrying the resolved change text.
 pub const WAY_CHANGE: u32 = 21;
@@ -22,6 +24,17 @@ pub struct ChangeWay {
     pub landing: WayRequirements,
     pub gates: Box<[WayGate]>,
     pub rules: Box<[WayPathRule]>,
+    pub way: Option<Box<[u8]>>,
+    pub priority: Option<u32>,
+    pub share: Option<ChangeShare>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChangeShare {
+    pub alone: bool,
+    pub with: Option<Box<[Box<[u8]>]>>,
+    pub at_most: Option<u16>,
+    pub combine: Option<LandingCombine>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -141,6 +154,17 @@ pub(crate) fn owned_bytes(way: Option<&ChangeWay>) -> Option<u64> {
         .checked_add(u64::try_from(size_of_val(way.landing.approvals.as_ref())).ok()?)?
         .checked_add(u64::try_from(size_of_val(way.gates.as_ref())).ok()?)?
         .checked_add(u64::try_from(size_of_val(way.rules.as_ref())).ok()?)?;
+    if let Some(name) = &way.way {
+        size = size.checked_add(skein_lib::len_u64(name.len()))?;
+    }
+    if let Some(share) = &way.share
+        && let Some(names) = &share.with
+    {
+        size = size.checked_add(u64::try_from(size_of_val(names.as_ref())).ok()?)?;
+        for name in names {
+            size = size.checked_add(skein_lib::len_u64(name.len()))?;
+        }
+    }
     if let Some(producer) = &way.producer {
         size = size.checked_add(charter_bytes(producer)?)?;
     }
@@ -239,6 +263,9 @@ mod tests {
             landing,
             gates: Box::new([]),
             rules: Box::new([rule.clone(), WayPathRule { unless_only: true, ..rule }]),
+            way: None,
+            priority: None,
+            share: None,
         };
         let known = Touched { sets: 0, way_rules: 0, whole: true };
         let docs: Box<[u8]> = b"docs/a.md".as_slice().into();

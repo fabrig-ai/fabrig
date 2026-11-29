@@ -9867,8 +9867,83 @@ pub fn way_path_rule_to_domain(record: crate::v25::WayPathRule) -> temper_engine
     }
 }
 
+pub fn change_share_to_record(value: &temper_engine_domain_forge_vocabulary::change_way::ChangeShare) -> Result<crate::v25::ChangeShare, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::change_way::ChangeShare { alone: field_000000, with: field_000001, at_most: field_000002, combine: field_000003 } = value;
+    Ok(crate::v25::ChangeShare {
+        alone: *field_000000,
+        with: match field_000001 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::CHANGE_SHARE_WITH.problem(skein_codec::Reason::Bound)) };
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.as_ref() {
+                        let converted = item.clone();
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    translated
+                };
+                Some(converted)
+            }
+            None => None,
+        },
+        at_most: match field_000002 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        combine: match field_000003 {
+            Some(item) => {
+                let converted = landing_combine_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+#[must_use]
+pub fn change_share_to_domain(record: crate::v25::ChangeShare) -> temper_engine_domain_forge_vocabulary::change_way::ChangeShare {
+    let crate::v25::ChangeShare { alone: field_000000, with: field_000001, at_most: field_000002, combine: field_000003 } = record;
+    temper_engine_domain_forge_vocabulary::change_way::ChangeShare {
+        alone: field_000000,
+        with: match field_000001 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = item;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                };
+                Some(converted)
+            }
+            None => None,
+        },
+        at_most: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        combine: match field_000003 {
+            Some(item) => {
+                let converted = landing_combine_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 pub fn change_way_to_record(value: &temper_engine_domain_forge_vocabulary::change_way::ChangeWay) -> Result<crate::v25::ChangeWay, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::change_way::ChangeWay { producer: field_000000, landing: field_000001, gates: field_000002, rules: field_000003 } = value;
+    let temper_engine_domain_forge_vocabulary::change_way::ChangeWay { producer: field_000000, landing: field_000001, gates: field_000002, rules: field_000003, way: field_000004, priority: field_000005, share: field_000006 } = value;
     Ok(crate::v25::ChangeWay {
         producer: match field_000000 {
             Some(item) => {
@@ -9897,13 +9972,34 @@ pub fn change_way_to_record(value: &temper_engine_domain_forge_vocabulary::chang
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
+        },
+        way: match field_000004 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        priority: match field_000005 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        share: match field_000006 {
+            Some(item) => {
+                let converted = change_share_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 #[must_use]
 pub fn change_way_to_domain(record: crate::v25::ChangeWay) -> temper_engine_domain_forge_vocabulary::change_way::ChangeWay {
-    let crate::v25::ChangeWay { producer: field_000000, landing: field_000001, gates: field_000002, rules: field_000003 } = record;
+    let crate::v25::ChangeWay { producer: field_000000, landing: field_000001, gates: field_000002, rules: field_000003, way: field_000004, priority: field_000005, share: field_000006 } = record;
     temper_engine_domain_forge_vocabulary::change_way::ChangeWay {
         producer: match field_000000 {
             Some(item) => {
@@ -9932,6 +10028,27 @@ pub fn change_way_to_domain(record: crate::v25::ChangeWay) -> temper_engine_doma
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)
+        },
+        way: match field_000004 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        priority: match field_000005 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        share: match field_000006 {
+            Some(item) => {
+                let converted = change_share_to_domain(item);
+                Some(converted)
+            }
+            None => None,
         }
     }
 }

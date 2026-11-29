@@ -66,6 +66,7 @@ mod fuzzy {
     mod history;
     mod lagging;
     pub(super) mod landing_batches;
+    mod landing_shares;
     mod member_message;
     mod opened;
     mod pull_cutoff;

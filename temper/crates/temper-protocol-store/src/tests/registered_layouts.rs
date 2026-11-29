@@ -255,6 +255,26 @@ fn a_change_cold_at_the_previous_way_layout_keeps_the_old_gate_and_path_rules() 
     assert_eq!(read_earlier_way_layout(&before, &stored), fixtures::change_cold(row));
 }
 
+#[test]
+fn a_change_cold_at_the_layout_before_shares_defaults_all_three_way_fields_to_none() {
+    use super::fixtures;
+    use temper_engine_domain_forge_change::State;
+
+    let current = way_layout();
+    let share = current.lines().find(|line| line.starts_with("record ChangeShare {")).unwrap();
+    let line = current.lines().find(|line| line.starts_with("record ChangeWay {")).unwrap();
+    let (fields, _) = line.split_once(" way: option").unwrap();
+    let before = current.replacen(&[share, "\n"].concat(), "", 1).replacen(line, &[fields, " }"].concat(), 1);
+    let mut row = fixtures::change_row(State::Ended);
+    row.way_policy = Some(Box::new(fixtures::recorded_way_policy()));
+    let stored = fixtures::change_cold(row.clone());
+    let way = row.way_policy.as_mut().unwrap();
+    way.way = None;
+    way.priority = None;
+    way.share = None;
+    assert_eq!(read_earlier_way_layout(&before, &stored), fixtures::change_cold(row));
+}
+
 fn way_layout() -> &'static str {
     crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current
 }

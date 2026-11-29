@@ -80,6 +80,9 @@ pub fn read(
         landing: landing(raw.landing.ci, raw.landing.up_to_date, raw.landing.approvals),
         gates: gates.into_boxed(),
         rules: rules.into_boxed(),
+        way: None,
+        priority: None,
+        share: None,
     };
     Some(RecordedChange { way: Box::new(way), route, producing_llm })
 }
