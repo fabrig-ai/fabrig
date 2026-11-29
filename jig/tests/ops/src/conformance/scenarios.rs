@@ -75,7 +75,7 @@ impl State {
         self.workers.clear();
         self.turns.clear();
     }
-    pub(super) fn agent(&mut self, request: host::ToAgent) -> Inputs {
+    pub(super) fn agent(&mut self, request: host::ToAgent) -> Vec<host::FromAgent> {
         match request {
             host::ToAgent::Start { owner, start } => {
                 let mut assignment = self.starts.pop_front().expect("released host assignment");
@@ -94,15 +94,12 @@ impl State {
                 }
                 script.push(workers::Script::Finish { report: Box::new([]) });
                 let mut worker = workers::Worker::new(0, 1, vec![script.into_boxed_slice()]);
-                // The root's hub has said hello. This script stands in for its agent only.
+                // The own worker's hub has said hello. This script stands in for its agent only.
                 assert!(matches!(worker.tick(Time::ZERO).as_slice(), [workers::Up::Hello { .. }]));
                 worker.assign(assignment);
                 self.workers.insert(owner, worker);
                 self.turns.insert(owner, 0);
-                vec![
-                    Input::Event(root::Event::Agent(host::FromAgent::Decoded { owner, contract: 1 })),
-                    Input::Event(root::Event::Agent(host::FromAgent::Started { owner, agent: owner })),
-                ]
+                vec![host::FromAgent::Decoded { owner, contract: 1 }, host::FromAgent::Started { owner, agent: owner }]
             }
             host::ToAgent::Message { agent, name, words, .. } => {
                 if let Some(worker) = self.workers.get_mut(&agent) {
@@ -123,7 +120,7 @@ impl State {
                     self.spent += worker.actual_spent;
                     self.acknowledged += worker.turn_acks;
                 }
-                vec![Input::Event(root::Event::Agent(host::FromAgent::Gone { owner: agent, detail: Box::new([]) }))]
+                vec![host::FromAgent::Gone { owner: agent, detail: Box::new([]) }]
             }
             host::ToAgent::AcknowledgePart { .. }
             | host::ToAgent::Renewals { .. }
@@ -131,7 +128,7 @@ impl State {
             | host::ToAgent::Answer { .. } => Vec::new(),
         }
     }
-    pub(super) fn poll(&mut self, clock: Clock) -> Inputs {
+    pub(super) fn poll(&mut self, clock: Clock) -> Vec<host::FromAgent> {
         let mut events = Vec::new();
         for (&owner, worker) in &mut self.workers {
             for up in worker.tick(Time::from_nanos(clock.now)) {
@@ -176,7 +173,7 @@ impl State {
                     | workers::Up::Text { .. }
                     | workers::Up::Call { .. } => unreachable!("inline turn and result script"),
                 };
-                events.push(Input::Event(root::Event::Agent(report)));
+                events.push(report);
             }
         }
         events
@@ -343,7 +340,6 @@ impl ScenarioApplication for Ops {
         config.limits.core.fleet.engine_slots = 4;
         config.limits.core.fleet.slots = 4;
         std::rc::Rc::make_mut(&mut config.configuration).core.defaults.workers[0].places = 4;
-        config.limits.host.slots = 4;
         config.limits.infrastructure.retry_after_seconds = 1;
         Some(config)
     }
@@ -755,9 +751,7 @@ impl ScenarioApplication for Ops {
 pub(super) fn delivered(peers: &mut Peers, store: &Store, output: &root::Output) {
     let Some(state) = &mut peers.scenario else { return };
     match output {
-        root::Output::ToChild(root::Released::Host(host::Event::Down(host::LinkDown::Assign {
-            assignment, ..
-        }))) => {
+        root::Output::Host { output: root::HostOutput::Link(host::LinkDown::Assign { assignment }), .. } => {
             let task = assignment.assignment.run.raw();
             let attempt = assignment.assignment.attempt.raw();
             let snapshot = super::observations::snapshot(store);
@@ -810,7 +804,7 @@ pub(super) fn delivered(peers: &mut Peers, store: &Store, output: &root::Output)
         | root::Output::Infrastructure(_)
         | root::Output::ReadResult { .. }
         | root::Output::Read { .. }
-        | root::Output::Agent(_)
+        | root::Output::Host { .. }
         | root::Output::ToChild(_)
         | root::Output::Stop => {}
     }

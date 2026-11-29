@@ -1,5 +1,6 @@
 //! Root admission by variant and backlog (skein/docs/foundation/programming-model.md, 7.1–7.2).
 use crate::{Domain, Event, Limits, step};
+use jig_domain_core::engine::host;
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
 use skein_lib::Env;
@@ -14,20 +15,19 @@ pub fn class(event: &Event) -> Class {
         Event::Timer(timer) => Class::of(timer.new_work()),
         Event::Observability(event) => observability_class(event),
         Event::Infrastructure(event) => infrastructure_class(event),
-        Event::Host(event) => Class::of(event.new_work()),
-        Event::Agent(event) => Class::of(event.new_work()),
+        Event::Host { input, .. } => match input {
+            host::In::Up(up) => Class::of(up.new_work()),
+            host::In::Hello { .. } | host::In::Mismatch | host::In::Lost | host::In::Answer { .. } => Class::Admitted,
+        },
         Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
         | Event::Effect { .. } => Class::New,
         Event::Restart { .. }
-        | Event::AgentContent { .. }
         | Event::Store(..)
         | Event::Released(..)
         | Event::ObservabilityTimer
         | Event::InfrastructureTimer
-        | Event::TurnTimer
-        | Event::ResultRead { .. }
         | Event::ConnectorRead { .. }
         | Event::CallAnswered { .. } => Class::Admitted,
     }
@@ -186,17 +186,13 @@ fn split(domain: &Domain, env: &Env<Limits>, event: Event) -> (Event, Option<Eve
         | Event::Core(..)
         | Event::Observability(..)
         | Event::Infrastructure(..)
-        | Event::Host(..)
-        | Event::Agent(..)
-        | Event::AgentContent { .. }
+        | Event::Host { .. }
         | Event::Store(..)
         | Event::Released(..)
         | Event::Restart { .. }
         | Event::Timer(..)
         | Event::ObservabilityTimer
         | Event::InfrastructureTimer
-        | Event::TurnTimer
-        | Event::ResultRead { .. }
         | Event::ConnectorRead { .. }
         | Event::CallAnswered { .. }
         | Event::Effect { .. } => unreachable!("only a mixed fact is split"),

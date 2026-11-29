@@ -64,31 +64,7 @@ pub fn root_for(seed: u64, environment_chat: bool) -> (Config, Limits) {
         core: core_limits,
         infrastructure: crate::infrastructure_limits(),
         observability: crate::limits(),
-        host: host::Limits {
-            drain_grace: jig_protocol_config::DEFAULT_DRAIN_GRACE,
-            application_ask_bytes: 64,
-            application_answer_bytes: 64,
-            slots: 1,
-            accounts: 1,
-            program_sources: 12,
-            source_interval: skein_lib::Duration::from_secs(60),
-            source_timeout: skein_lib::Duration::from_secs(10),
-            charter_bytes: 65536,
-            transcript_bytes: 32768,
-            delivery_evidence_bytes: 0,
-            turn_bytes: 8192,
-            outcome_bytes: 512,
-            detail_bytes: 64,
-            held: 2,
-            inbox: 4,
-            event_bytes: 8192,
-            run_calls: 4,
-            facts: 2,
-            told: 2,
-            turns: 32,
-            turn_queue_bytes: 32768,
-            piece_bytes: 4096,
-        },
+        charter_bytes: 65536,
         charter: smith_charter::v5::CEILINGS,
         endpoints: 1,
         release: 128,
@@ -98,7 +74,6 @@ pub fn root_for(seed: u64, environment_chat: bool) -> (Config, Limits) {
     let mut config = Config {
         environment_closed_reason: jig_ops_domain::ENVIRONMENT_CLOSED_REASON.into(),
         environment_close_grace: jig_ops_domain::ENVIRONMENT_CLOSE_GRACE,
-        agent_bounds: super::agent_bounds(),
         tools: crate::protocol::tools(Duration::from_secs(30)),
         core: jig_test_profile::config(seed).core,
         triage_templates: Box::new([jig_ops_domain_observability::TriageTemplate {
@@ -116,6 +91,7 @@ pub fn root_for(seed: u64, environment_chat: bool) -> (Config, Limits) {
             name: Box::from(&b"fake"[..]),
         }]),
     };
+    config.core.hub_turns = 32;
     config.core.own_worker = Some(1);
     config.core.defaults.workers[0].digest = None;
     limits.observability.answer_bytes = 2048;
@@ -147,6 +123,34 @@ pub fn root_for(seed: u64, environment_chat: bool) -> (Config, Limits) {
     config.core.defaults.charters[0].policy.turns = 32;
     config.core.defaults.charters[0].policy.time = Duration::from_secs(7200);
     (config, limits)
+}
+
+pub(crate) fn own_worker_limits(limits: &Limits, turns: u32) -> host::Limits {
+    host::Limits {
+        drain_grace: jig_protocol_config::DEFAULT_DRAIN_GRACE,
+        application_ask_bytes: 64,
+        application_answer_bytes: 64,
+        slots: limits.core.fleet.engine_slots,
+        accounts: 1,
+        program_sources: 12,
+        source_interval: skein_lib::Duration::from_secs(60),
+        source_timeout: skein_lib::Duration::from_secs(10),
+        charter_bytes: limits.charter_bytes,
+        transcript_bytes: 32768,
+        delivery_evidence_bytes: 0,
+        turn_bytes: 8192,
+        outcome_bytes: 512,
+        detail_bytes: 64,
+        held: 2,
+        inbox: 4,
+        event_bytes: 8192,
+        run_calls: 4,
+        facts: 2,
+        told: 2,
+        turns,
+        turn_queue_bytes: 32768,
+        piece_bytes: 4096,
+    }
 }
 
 pub fn root(seed: u64) -> (Config, Limits) {
