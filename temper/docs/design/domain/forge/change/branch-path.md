@@ -140,7 +140,8 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   `unless_only` one among them, their small words "by path", since the
   text keeps their patterns and not their sets' names.
 - **What a way's stop opens:** an agent's stop, the way's recipe by its
-  name; a stop the work's rule alone asks, the recipe whose text asks it;
+  name, a producer's its change recipe, whose text names its charter; a
+  stop the work's rule alone asks, the recipe whose text asks it;
   a stop the covering rules ask too, theirs, as 2 says. An agent's card
   is its stop's, its `name` the recipe's charter's name, its facts
   "Charter", `NAME, the project's`, `NAME, the deployment's` or
