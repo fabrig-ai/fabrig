@@ -19,6 +19,11 @@
     closes (`../landing-prepare.md`, 1.1);
   - a goal's own branch: `temper/<root>/g<task>`, the goal's number, in
     its project's home, held by the goal (1);
+  - an agent's copy and its offer: `temper/<root>/p<task>` and
+    `temper/<root>/o<task>`, the copy holder's number, in its project's
+    home, both made at the landing branch's tip as its hold is taken,
+    held by the holder, and deleted as it closes, whatever their state
+    (`../copies/README.md`, 2);
   - an agent's task's own branch, for runs that push outside a change,
     as a chat making a small fix does:
     `temper/<root>/r<task>`, in each repository its runs may write, the

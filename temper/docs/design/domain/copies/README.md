@@ -41,10 +41,10 @@ keeps a copy's records, as it keeps a change's.
 
 ## 2. The copy and its offer
 
-- **Its repository:** the one its start names, or the project's only
-  writable one: a repository the work may write, adopted with a role
-  that pushes. A start that names none where several are writable is
-  refused naming them; one where none is, refused saying so.
+- **Its repository:** the project's home, as a goal's own branch's is
+  (`../forge/branches.md`, 1): a project with no home adopted, or whose
+  home its work may not write, holds no copy, and its start is refused
+  saying so.
 - **Its names,** under the repository's prefix and the work's root, as
   temper's other branches (`../forge/branches.md`): the copy
   `<prefix><root>/p<task>`, the offer `<prefix><root>/o<task>`, the task
@@ -53,9 +53,16 @@ keeps a copy's records, as it keeps a change's.
   symbol, which the connector resolves into the two refs' holdings as a
   goal's symbol resolves into its branch's (`../forge/branches.md`, 1),
   exclusive. Both are made at the repository's landing branch's tip as
-  the hold is taken, the taking's effect, and the copy's record keeps
-  that commit as the copy's **base**. A make that errors is retried as a
-  goal branch's is, and held past its bound.
+  the hold is taken, the taking's effect, from one read, and the copy's
+  record keeps that commit as the copy's **base**. A make that errors is
+  retried as a goal branch's is, and held past its bound. No turn is
+  assigned until both are made.
+- **Its record,** the forge's, keyed by the holder's task: the
+  repository; the base; the copy's head and the offer's, as their
+  settled writes leave them; the last save, its outcome and when; its
+  offers (`offers.md`, 2); its change and the offer that change landed
+  (`offers.md`, 3); a repair's or a replay's due start (`offers.md`, 5
+  and 6); and its asks.
 - **Written by its holder's runs alone,** one at a time, through the
   host (3, *Saved*; `offers.md`, 2), and by the move after landing
   (`offers.md`, 6). The engine admits a push to the copy from its
@@ -96,16 +103,19 @@ keeps a copy's records, as it keeps a change's.
 - **Its participant** is its requester alone, the person who started
   it: another party's words to it are refused, naming that person
   (jig's `domain/tasks/messages.md`, 5).
-- **Its assignment:** the copy's repository, its start the copy's head
-  as the record keeps it, its push destination the copy and its offer
-  destination the offer, each with its expected head, its saved-work
-  destination the copy, and its check's baseline, `refs/temper/landing`,
-  the copy's base. A turn that starts after its change landed, or while
-  its change waits for its repair, starts as `offers.md`, 5 and 6 say.
+- **Its assignment** (`../worker/hosted-runs.md`, 1.1): the copy's
+  repository, marked a copy's; its start the copy's head as the record
+  keeps it; its push destination the copy and its offer destination the
+  offer, each with the head the record keeps as expected; its saved-work
+  destination the copy itself, in place of a task's `s` branch; and its
+  check's baseline, `refs/temper/landing`, pinned at the copy's base. A
+  turn that starts after its change landed, or while its change waits
+  for its repair, starts as `offers.md`, 6 and 5 say.
 - **Warm between turns:** the worker's workspace for the holder's
-  workstream (`../worker/checkouts.md`, 1) is taken as it stands where
-  its head is the copy's head and it holds no tracked edit; anywhere
-  else it is reset to the copy's head. Either way its ignored files are
+  workstream (`../worker/checkouts.md`, 1) is reused, never rebuilt
+  empty as a saved start's is (`../worker/checkouts-push.md`, 8): its
+  start fetched, its tracked files reset to it and its ordinary
+  untracked files removed, as a branch start's are, but its ignored files
   kept, so a build's outputs outlive a turn. Placement prefers the
   worker that has it, as for any workstream. Its person's own checkout
   is never touched.
@@ -113,13 +123,13 @@ keeps a copy's records, as it keeps a change's.
   the step-7 save of saved work (`../worker/hosted-runs.md`, 1.2): the
   files a `save` takes and no others, committed as saved and pushed
   unchecked to the copy under its lease, after the run's session, and so
-  its jobs, have ended. A turn that changed nothing saves nothing. A
-  save refused (a conflict marker), failed or stale keeps the last saved
-  copy: the copy's record keeps the outcome and when, `task show` says
-  that the edits since are on that worker alone, and the holder's next
-  run is told so in its opening, as it is told of a save's answer
-  (`../worker/checkouts-push.md`, 8). Starting a copy agrees to these
-  saves: its way's line says so.
+  its jobs, have ended. A turn that changed nothing saves nothing. The
+  run's answer says how the save went (`../worker/hosted-runs.md`, 1.2,
+  step 9). A save refused (a conflict marker), failed or stale keeps the
+  last saved copy: the copy's record keeps the outcome and when, `task
+  show` says that the edits since are on that worker alone, and the
+  holder hears it as news kept for its next turn. Starting a copy
+  agrees to these saves: its way's line says so.
 - **Its history** resumes from the transcript, compacted as smith
   compacts (smith's `domain/session-context.md`, 1); a fresh start, on
   any worker, prepares the copy from its ref, and the offer, its state

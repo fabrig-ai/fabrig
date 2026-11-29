@@ -42,3 +42,61 @@ deletes this file and its status.
 - **A copy holder's template:** `flags.conversation` and `flags.listed`
   true, `flags.ended_by` `EndedBy::Result`, no tracking, resources
   naming `COPY_SYMBOL`, and an authority that allows no task beneath it.
+
+## 3. The forge
+
+- **The refs:** `tree_branch(home, root, b'p', task, None, …)` for the
+  copy and `b'o'` for the offer, in the project's home; each a write
+  holding of kind 1, exclusive, resolved from `COPY_SYMBOL` by
+  `temper-engine-domain-translate`'s `Holdings::prepare`.
+- **The copy's record:** a new live store family, the next unused live
+  family byte at the change's base (54 at this goal's base), keyed
+  `Key::Copy(u64)`, the holder's task, its value `Stored::Copy(CopyRecord)`
+  in `temper-engine-domain-forge-vocabulary`, registered in
+  `temper-protocol-store`'s schema, maps, keys and owner set, saved and
+  restored as `LimitHold` is. Its first members, the refs' change's:
+  `repository` (the home's tag), `base`, `copy_head` and `offer_head`,
+  each `fixed 32`. Later members, each added with its default: `saved:
+  option CopySave = none` (`at`, a time, and `outcome`, the worker's
+  `Landing`); `next_offer: u32 = 1`; `offer: option CopyOffer = none`
+  (`number: u32`, `commit`, `base`, `finish: FinishHook`, `title: bytes
+  256`, `body: bytes 16384`, `repairs: option CopyRepair = none` with
+  `change: u64` and `head`, and `state`: `standing`, `superseded`,
+  `landed` or `retired`); `change: option CopyChange = none` (`task:
+  u64`, `offer: u32`, `landed: bool = false`, `onto: option fixed 32`);
+  `due: option CopyDue = none` (`replay { from, onto }` or `repair {
+  change: u64, head }`); `asks: list 4 u64 = []`, hold revisions.
+- **Change parameter 20:** a number parameter on a handed change, the
+  holder's task; no other change carries it. Parameter 19 holds
+  `OFFERREF:COMMIT` as an opened change's source does.
+- **A change held for its copy:** hold cause `Cause::Copy { holder: u64 }`
+  in `temper-engine-domain-forge-change`'s boundary.
+
+## 4. The worker's wire
+
+`temper-protocol-worker-wire/schema/worker-wire-v1.schema`, family 12,
+its version frozen; each addition appended, with its default:
+
+- `record Target { branch: bytes 1024 expected: option fixed 32 }`.
+- `Writable` gains `offer: option Target = none`, the offer destination.
+- `Repository` gains `copy: bool = false`: a copy's repository, whose
+  prepare keeps ignored files, whose checked delivery after a save takes
+  the saved commit, which pushes a checked delivery to `offer` after
+  `push`, and whose push may rewind under its lease only from a replay
+  start.
+- `record Replay { branch: bytes 1024 from: fixed 32 onto: fixed 32 }`,
+  and `Start` gains `replay: Replay`.
+- `enum FinishHook { same, other, none }` and `record OfferFacts { title:
+  bytes 256 body: bytes 16384 finish: FinishHook }`; `Admit` gains
+  `offer: option OfferFacts = none`, sent only on a checked delivery's
+  push to `offer`, and `rewind: bool = false`, sent only on a replay's
+  push.
+- `Left` gains `replayed: list 64 Replayed = []`, `record Replayed {
+  tag: u64 conflicts: Files }`, a replay that conflicted.
+- **The finish job,** kind 5, declared by a worker that runs it: its
+  workspace items one repository, its start `commit` at the offer's
+  commit, `Writable.pin` the offer's base, and `push` the change's
+  branch with `expected` the repair's start head where it pushes; its
+  request `record FinishRequest { hook: bool push: bool }`; its answer
+  `enum FinishAnswer { passed: Pushed, refused: Diagnostic, changed:
+  Files, stale }`, `record Pushed { commit: option fixed 32 }`.

@@ -49,6 +49,12 @@ lands. The change itself is temper's change procedure
   no `.temper/hooks/` and one check stands for both moments; `none`
   where `.temper/hooks/` holds no `finish`; `other` otherwise, a file of
   its own, though its bytes be `deliver`'s ([../../draft/hooks.md](../../draft/hooks.md), 3.1).
+- **How the host hears it:** the offer's push is admitted as any push
+  is (`../forge/writes.md`, 2), its ask carrying the delivery's title and
+  body and the finish relation, which only the worker's checked path
+  sends; the engine admits a push to the offer with them alone, and from
+  the holder's attempt alone. The offer is kept as that push's write
+  settles at the commit, and dropped where it doesn't.
 - **The host keeps it** on the copy's record, numbered from 1 per copy:
   its commit; the copy's base it was checked against; the finish hook's
   relation; the change it repairs and the head that repair started
@@ -181,19 +187,22 @@ it (`../worker/jobs.md`):
   the copy, all made against the old base, is retired; the next needs a
   fresh delivery.
 - **The copy moves at the next turn:** the holder's next turn starts
-  with the copy's commits after the last offer the change landed, merge
-  commits dropped, replayed in order onto the landing branch's tip, not
-  merged, so that what a repair dropped or a squash rewrote doesn't come
-  back. With none after it, the copy is that tip. The worker pushes the
-  replayed copy under its lease at the copy's head, the one push temper
-  forces, on a ref its holder alone writes and no one builds on
-  (`../../README.md`, 5), and the copy's record takes the tip as its
-  base.
+  with a replay: the copy's commits after the last offer the change
+  landed, merge commits dropped, replayed in order onto the landing
+  branch's head the record took as the change landed, an exact commit,
+  not merged, so that what a repair dropped or a squash rewrote doesn't
+  come back. With none after it, the copy is that commit. As it
+  prepares, the worker pushes the replayed copy under its lease at the
+  copy's head, the one push temper forces, admitted as a replay's alone,
+  on a ref its holder alone writes and no one builds on
+  (`../../README.md`, 5), and the copy's record takes that commit as its
+  base once the write settles.
 - **A conflict** keeps the old copy and its base: the turn starts from
-  it, the replay is not tried again, and the conflict, naming its files,
-  goes to the holder as news kept for its next turn and to `task show`.
-  Its later offers are made against the old base, and their change's
-  queue settles them as any change's.
+  it, the run's answer names the files, and the replay is not tried
+  again; the conflict goes to the holder as news kept for its next turn
+  and to `task show`. Its later offers are made against the old base,
+  and their change's queue settles them as any change's. A run whose
+  answer never comes leaves the replay due, and the next turn tries it.
 - **A copy closed before its next turn** moves nothing: its refs go.
 
 ## 7. Its states

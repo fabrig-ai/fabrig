@@ -66,6 +66,17 @@ smith's agent processes, and declares in its hello the kinds it runs:
   its items name as writable, as a fast-forward onto that branch through
   the checkout's push (`checkouts.md`), as a run's delivery is; a push refused
   fails the job as undelivered.
+- **The finish job, kind 5** (`../copies/offers.md`, 4), runs no tooling
+  command: its checkout is the offer's commit exactly, `refs/temper/landing`
+  pinned at the offer's base; where its request asks, it runs the tree's
+  `.temper/hooks/finish` as smith runs a check (smith's
+  `domain/run-delivery.md`, 1.1), bounded by the tree's hook timeout
+  within the project's ceiling; a run that leaves a tracked file changed
+  is refused, naming the files; and where its request asks, on a pass,
+  it pushes the commit to the branch its items name as writable under
+  the lease of their expected head. The worker writes its answer itself:
+  passed, with the pushed commit where it pushed; refused, with the
+  output's tail; changed; or stale, the branch not at the expected head.
 
 ## 2. Limits and command requests
 
