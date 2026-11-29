@@ -9,7 +9,7 @@ use smith_domain_session::llm::Failure;
 use smith_domain_session::{Budget, Dimension, End, Limits, Spec, Yield};
 use smith_domain_tools::{self as tools, Authority, Grants};
 use smith_session_world::recorded;
-use smith_session_world::{BUDGET, Count, Ended, Settings, Span, World, noisy, spec, submit_noisily};
+use smith_session_world::{BUDGET, Count, Ended, Settings, Span, World, campaign_noisy, noisy, spec, submit_noisily};
 
 const ITERATIONS: u32 = 100_000;
 
@@ -74,6 +74,27 @@ fn a_session_runs_its_tool_rounds_and_yields_with_the_providers_answer() {
     assert_eq!((end(&world, opener), turns(&world, opener)), (End::Closed, 3));
     let stats = world.stats();
     assert_eq!((stats.calls, stats.provider_calls, stats.results, stats.closes), (3, 3, 2, 1));
+}
+
+#[test]
+fn noisy_gate_settings_stay_short_and_campaign_settings_draw_more_room() {
+    let mut one_cell = false;
+    let mut shell_only = false;
+    for seed in 0..1000 {
+        let gate = noisy(seed);
+        assert_eq!(gate.agent.tools.jobs, 4, "seed {seed}");
+        assert!(!gate.job_heavy, "seed {seed}: the gate grants all three families");
+        assert!((1..=6).contains(&gate.agent.budget.turns), "seed {seed}: too many gate turns");
+        assert!(gate.provider.tool_rounds <= 5, "seed {seed}: too many gate tool rounds");
+        assert_eq!(gate.serving, Span::millis(10, 3_000), "seed {seed}: gate delegation latency");
+
+        let campaign = campaign_noisy(seed);
+        assert_eq!(campaign, campaign_noisy(seed), "seed {seed}: the campaign settings replay");
+        one_cell |= campaign.agent.tools.jobs == 1;
+        shell_only |= campaign.job_heavy;
+    }
+    assert!(one_cell, "some campaign worlds have one cell");
+    assert!(shell_only, "some campaign worlds grant only shell and job");
 }
 
 #[test]
