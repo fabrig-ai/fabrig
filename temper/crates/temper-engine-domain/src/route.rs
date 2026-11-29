@@ -502,6 +502,7 @@ pub(crate) fn route_engine_requests(
                 ways::saved(domain, &record);
                 limit_settings::saved(domain, env, decision, &record);
                 keep_produced_title(domain, &record);
+                forge_route::delegate_record::saved(domain, env, decision, &record);
                 dependencies_met(domain, env, decision, &record);
                 if let core::Record::Tasks(tasks::Stored::Ended(child)) = &record
                     && let tasks::Party::Task(requester) = child.requester

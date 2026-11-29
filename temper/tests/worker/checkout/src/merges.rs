@@ -1690,6 +1690,7 @@ pub fn a_refused_prefix_keeps_the_prefix_before_it() {
         head: translate::commit(head),
         message: b"Combine".as_slice().into(),
         squash_message: b"Combine".as_slice().into(),
+        squash: false,
         head_trailers: false,
     };
     let mut spec = merge_spec(&world, Case::Clean);
@@ -1705,7 +1706,6 @@ pub fn a_refused_prefix_keeps_the_prefix_before_it() {
             base,
             from: base,
             upstream: None,
-            squash: false,
             members: Box::new([member(1, world.ours), member(2, second)]),
         }),
     };

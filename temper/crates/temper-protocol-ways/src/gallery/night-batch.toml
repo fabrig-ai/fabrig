@@ -1,0 +1,31 @@
+format = 1
+headline = "A batch of small goals, landing together in turns"
+start = "batch"
+
+[tasks.batch]
+executor = "gathering"
+gathers = "goal"
+
+[tasks.goal]
+executor = { agent = "goal", model = "claude-sonnet-5-5", effort = "medium" }
+contract = "report"
+holds = ["branch"]
+lands = "whole"
+into = "base"
+priority = 900
+deadline = 259200
+gates = []
+landing = { ci = true, up_to_date = true }
+share = { with = ["night-batch"], at_most = 4, combine = "squash" }
+delegates = { change = { at_most = 10 } }
+
+[tasks.change]
+executor = "change"
+into = "parent"
+producer = "build"
+gates = []
+landing = { ci = false, up_to_date = false }
+
+[tasks.build]
+executor = { agent = "implementer", model = "gpt-6.2-sol", effort = "medium" }
+contract = "change"

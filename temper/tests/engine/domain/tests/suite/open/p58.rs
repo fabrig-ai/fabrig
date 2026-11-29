@@ -1,10 +1,11 @@
-//! A no-test repair regates without a person's release.
+//! A landing repair's verdict regates without a person's release.
 //! temper/docs/design/domain/forge/change/repairs.md, A landing repair.
 use super::*;
 use crate::forge_routes::{landing::produced_turn_change_with, reviews::finish_review};
 
 // Includes the prepare, gate, repair delivery and one new gate dispatch.
 const SETTLE_TICKS: u32 = 1200;
+const GATES_WITH_REGATE: usize = 2; // The failed gate and its one fresh dispatch.
 
 fn dispatches(world: &World) -> usize {
     world.writes.iter().filter(|write| matches!(write, skein_forge::api::Write::Dispatch { .. })).count()
@@ -18,11 +19,12 @@ fn finish_no_test(world: &mut World, repair: &engine::Assignment) {
     });
 }
 
-#[test]
-fn a_repair_whose_tests_pass_regates_by_itself() {
+fn landing_repair(named_tests: bool) -> (World, u64, engine::Assignment) {
     let (mut world, task) = produced_turn_change_with(&StoryLimits {
         turn: true,
         dispatch_passes: Some(0),
+        dispatch_by_test: named_tests,
+        dispatch_tests: named_tests.then_some(b"file".as_slice()),
         spec_bytes: Some(4096),
         ..StoryLimits::default()
     });
@@ -37,7 +39,12 @@ fn a_repair_whose_tests_pass_regates_by_itself() {
             }
         }
     }
-    let repair = repair.expect("failed landing gate assigns a repair");
+    (world, task, repair.expect("failed landing gate assigns a repair"))
+}
+
+#[test]
+fn a_repair_whose_tests_pass_regates_by_itself() {
+    let (mut world, task, repair) = landing_repair(false);
     assert!(
         task_row(&world, repair.task)
             .expect("repair task")
@@ -66,26 +73,87 @@ fn a_repair_whose_tests_pass_regates_by_itself() {
         change_row(&world, task).change.state
     );
     assert!(!matches!(task_row(&world, task).expect("change").phase, tasks::Phase::Held { .. }));
-    // This fixture keeps the gate red. Settle the measurement and the round's cleanup
-    // before the world's restart oracle (which compares quiescent rows).
+    one_repair_after_the_regate(&mut world, task, repair.task);
+    world.close();
+}
+
+fn one_repair_after_the_regate(world: &mut World, task: u64, repair: u64) {
+    // The gate stays red. Settle its measurement and cleanup before the restart oracle.
     for _ in 0..SETTLE_TICKS {
         world.prepare_tick();
-        if matches!(task_row(&world, task).expect("change").phase, tasks::Phase::Held { .. })
-            && landing_rows(&world).iter().all(|landing| {
-                task_row(&world, landing.landing.task).is_none_or(|row| matches!(row.phase, tasks::Phase::Ended(_)))
+        if matches!(task_row(world, task).expect("change").phase, tasks::Phase::Held { .. })
+            && landing_rows(world).iter().all(|landing| {
+                task_row(world, landing.landing.task).is_none_or(|row| matches!(row.phase, tasks::Phase::Ended(_)))
             })
         {
             break;
         }
     }
-    let row = change_row(&world, task);
+    let row = change_row(world, task);
     assert!(matches!(
         row.change.state,
         change::State::Held { hold: change::Hold { cause: change::Cause::RedStands, .. }, .. }
     ));
-    assert_eq!(row.repair_tasks.as_ref(), [repair.task]);
-    assert_eq!(dispatches(&world), before + 1);
-    let held_task = task_row(&world, task).expect("held change");
-    assert!(matches!(held_task.phase, tasks::Phase::Held { .. }));
+    assert_eq!(row.repair_tasks.as_ref(), [repair]);
+    assert_eq!(row.change.repairs, 1, "one original repair; the regate spends none");
+    assert_eq!(dispatches(world), GATES_WITH_REGATE);
+    assert!(matches!(task_row(world, task).expect("held change").phase, tasks::Phase::Held { .. }));
+}
+
+fn pause_pull_read(world: &mut World, task: u64) -> engine::Request {
+    world.hold_read_for = Some(task);
+    world.held_reads = Some(Vec::new());
+    for _ in 0..SETTLE_TICKS {
+        world.prepare_tick();
+        let Some(read) = world.held_reads.as_mut().expect("capturing a change read").pop() else { continue };
+        world.held_reads = None;
+        if matches!(
+            read,
+            engine::Request::Forge { op: skein_forge::api::Op::Read(skein_forge::api::Read::Pull { .. }), .. }
+        ) {
+            world.hold_read_for = None;
+            return read;
+        }
+        // The repair's ending needs the branch read, not the pull read.
+        world.out.push(read);
+        world.collect();
+        world.held_reads = Some(Vec::new());
+    }
+    panic!("the change did not gather its pull");
+}
+
+#[test]
+fn a_flake_verdict_restarts_the_already_due_change() {
+    const WORDS: &[u8] = b"The test passed again at the unchanged head";
+    let (mut world, task, repair) = landing_repair(true);
+    let pending_read = pause_pull_read(&mut world, task);
+    let offered = world.root.tasks().procedure_due(task).expect("change has a due step");
+    finish_review(
+        &mut world,
+        &repair,
+        tasks::TaskResult::Verdict { code: forge::REPAIR_FLAKE, fields: Box::new([]), words: WORDS.into() },
+    );
+    for _ in 0..SETTLE_TICKS {
+        world.prepare_tick();
+        if task_row(&world, repair.task).is_some_and(|row| matches!(row.phase, tasks::Phase::Ended(_))) {
+            break;
+        }
+    }
+    let phase = &task_row(&world, repair.task).expect("repair ended").phase;
+    assert!(
+        matches!(
+            phase,
+            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Verdict { code: forge::REPAIR_FLAKE, .. }))
+        ),
+        "repair phase: {phase:?}"
+    );
+    assert_eq!(world.root.tasks().procedure_due(task), Some(offered));
+    let row = change_row(&world, task);
+    assert_eq!(row.delegate, None, "the ending reaches the due change before its old read answers");
+    assert!(row.delegate_flake, "the verdict is kept for the fresh branch read");
+
+    world.out.push(pending_read);
+    world.collect();
+    one_repair_after_the_regate(&mut world, task, repair.task);
     world.close();
 }

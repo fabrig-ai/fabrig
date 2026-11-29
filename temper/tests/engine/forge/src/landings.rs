@@ -326,98 +326,106 @@ impl Trains {
             loop {
                 let held: Vec<_> = self.held.iter().map(|(task, _)| *task).collect();
                 let units = world.top.waiting_units(repository, &branch, &held, &self.dependencies, world.wall());
-                let selection = world.top.select_waiting(repository, &branch, &units);
-                if let Some(index) = selection.hold.first() {
-                    let unit = &units[*index as usize];
-                    self.held.push((unit.task, world.top.unit_words(&unit.changes)));
-                    continue;
-                }
-                if selection.take.is_empty() {
+                if !self.judge_units(world, repository, &branch, &units) {
                     break;
                 }
-                let selected: Vec<u64> =
-                    selection.take.iter().flat_map(|index| units[*index as usize].changes.iter().copied()).collect();
-                match world.top.landing_admits(PROJECT, &selected) {
-                    Ok(()) => {}
-                    Err(top::LandingRefusal::Landings) => {
-                        if !world
-                            .top
-                            .forming_refusal(repository, &branch)
-                            .is_some_and(|(refusal, _)| refusal.cause == top::FormingRefusal::Landings)
-                        {
-                            world.event(top::Event::TrainRefusal {
-                                repository,
-                                branch: branch.clone(),
-                                cause: Some(top::FormingRefusal::Landings),
-                            });
-                        }
-                        break;
-                    }
-                    Err(_) => break,
-                }
-                self.next = self.next.max(LANDING);
-                let task = units[selection.take[0] as usize].changes[0];
-                let mut row = landing_row(world.change(task));
-                row.landing.task = self.next;
-                row.landing.round =
-                    landing::Round::new(format!("temper/{0}/l{0}", self.next).into_bytes().into_boxed_slice());
-                let mut members = Vec::new();
-                for (number, index) in selection.take.iter().enumerate() {
-                    for change in &units[*index as usize].changes {
-                        let mut member = landing_row(world.change(*change)).landing.members[0].clone();
-                        let gates = if world
-                            .top
-                            .repository(repository)
-                            .expect("adopted train repository")
-                            .settings
-                            .default_branch
-                            == row.landing.branch
-                        {
-                            world
-                                .top
-                                .repository_gates(PROJECT, repository)
-                                .map_or(0, |configured| configured.gates.len())
-                        } else {
-                            0
-                        };
-                        member.gates = vec![
-                            landing::GateProof {
-                                proof: landing::Proof::Unkeyed,
-                                posted: landing::Posted::Nothing,
-                                faults: 0
-                            };
-                            gates
-                        ]
-                        .into_boxed_slice();
-                        member.unit = u16::try_from(number).expect("unit count");
-                        member.branch = if members.is_empty() {
-                            row.landing.round.branch.clone()
-                        } else {
-                            format!("temper/{0}/l{0}-{1}", self.next, members.len() + 1).into_bytes().into_boxed_slice()
-                        };
-                        members.push(member);
-                    }
-                }
-
-                row.landing.members = members.into_boxed_slice();
-                let branches: Vec<_> = row.landing.members.iter().map(|member| member.branch.clone()).collect();
-                world.event(top::Event::Landing { row });
-                for branch in branches {
-                    world.event(top::Event::Hold {
-                        entry: 0,
-                        task: self.next,
-                        resource: top::Name {
-                            forge: repository.forge,
-                            repository: repository.repository,
-                            what: top::What::Branch(branch.split(|byte| *byte == b'/').map(Into::into).collect()),
-                        },
-                        from: None,
-                    });
-                }
-                self.next += 1;
             }
         }
     }
+
+    /// Judge a queue of sealed units, including units supplied directly by a scenario.
+    /// True if a landing formed or a refusal held a unit.
+    pub fn judge_units(
+        &mut self,
+        world: &mut World,
+        repository: skein_forge::api::Repository,
+        branch: &[u8],
+        units: &[top::WaitingUnit],
+    ) -> bool {
+        let selection = world.top.select_waiting(repository, branch, units);
+        if let Some(index) = selection.hold.first() {
+            let unit = &units[*index as usize];
+            self.held.push((unit.task, world.top.unit_words(&unit.changes)));
+            return true;
+        }
+        if selection.take.is_empty() {
+            return false;
+        }
+        let selected: Vec<u64> =
+            selection.take.iter().flat_map(|index| units[*index as usize].changes.iter().copied()).collect();
+        match world.top.landing_admits(PROJECT, &selected) {
+            Ok(()) => {}
+            Err(top::LandingRefusal::Landings) => {
+                if !world
+                    .top
+                    .forming_refusal(repository, branch)
+                    .is_some_and(|(refusal, _)| refusal.cause == top::FormingRefusal::Landings)
+                {
+                    world.event(top::Event::TrainRefusal {
+                        repository,
+                        branch: branch.into(),
+                        cause: Some(top::FormingRefusal::Landings),
+                    });
+                }
+                return false;
+            }
+            Err(_) => return false,
+        }
+        self.next = self.next.max(LANDING);
+        let task = units[selection.take[0] as usize].changes[0];
+        let mut row = landing_row(world.change(task));
+        row.landing.task = self.next;
+        row.landing.round = landing::Round::new(format!("temper/{0}/l{0}", self.next).into_bytes().into_boxed_slice());
+        let mut members = Vec::new();
+        for (number, index) in selection.take.iter().enumerate() {
+            for change in &units[*index as usize].changes {
+                let mut member = landing_row(world.change(*change)).landing.members[0].clone();
+                let gates =
+                    if world.top.repository(repository).expect("adopted train repository").settings.default_branch
+                        == row.landing.branch
+                    {
+                        world.top.repository_gates(PROJECT, repository).map_or(0, |configured| configured.gates.len())
+                    } else {
+                        0
+                    };
+                member.gates = vec![
+                    landing::GateProof {
+                        proof: landing::Proof::Unkeyed,
+                        posted: landing::Posted::Nothing,
+                        faults: 0
+                    };
+                    gates
+                ]
+                .into_boxed_slice();
+                member.unit = u16::try_from(number).expect("unit count");
+                member.branch = if members.is_empty() {
+                    row.landing.round.branch.clone()
+                } else {
+                    format!("temper/{0}/l{0}-{1}", self.next, members.len() + 1).into_bytes().into_boxed_slice()
+                };
+                members.push(member);
+            }
+        }
+
+        row.landing.members = members.into_boxed_slice();
+        let branches: Vec<_> = row.landing.members.iter().map(|member| member.branch.clone()).collect();
+        world.event(top::Event::Landing { row });
+        for branch in branches {
+            world.event(top::Event::Hold {
+                entry: 0,
+                task: self.next,
+                resource: top::Name {
+                    forge: repository.forge,
+                    repository: repository.repository,
+                    what: top::What::Branch(branch.split(|byte| *byte == b'/').map(Into::into).collect()),
+                },
+                from: None,
+            });
+        }
+        self.next += 1;
+        true
+    }
+
     pub fn ready(&mut self, world: &mut World, task: u64, branch: &[u8]) {
         ready_change(world, task, branch);
         self.judge(world);
@@ -439,6 +447,17 @@ impl Trains {
 
 /// A change into a goal's branch, still proved and merged by its landing.
 pub fn ready_on(world: &mut World, task: u64, branch: &[u8], base: &[u8]) {
+    ready_on_with_way(world, task, branch, base, None);
+}
+
+/// Seed a change with a recorded way, without running the way reader.
+pub fn ready_on_with_way(
+    world: &mut World,
+    task: u64,
+    branch: &[u8],
+    base: &[u8],
+    way_policy: Option<Box<top::change_way::ChangeWay>>,
+) {
     world.produce_on(branch, base);
     let pull = world.open_pull(branch, base);
     let head = crate::translate::commit(world.branch(branch));
@@ -452,6 +471,7 @@ pub fn ready_on(world: &mut World, task: u64, branch: &[u8], base: &[u8]) {
     row.change.ready_since = Some(world.wall());
     row.change.last_head = Some(head);
     row.pull = Some(pull);
+    row.way_policy = way_policy;
     world.event(top::Event::Change { row });
 }
 

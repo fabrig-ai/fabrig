@@ -1,5 +1,6 @@
-//! Sealed, indivisible units selected in queue order (domain/landing.md, 4.1, domain/landing-turn.md, 2).
-use crate::{ChangeDependencies, Domain};
+//! Sealed, indivisible units selected in queue order (temper/docs/design/domain/landing.md, 4.1;
+//! temper/docs/design/domain/landing-share.md, 3).
+use crate::{ChangeDependencies, Domain, change_way::ChangeWay};
 use alloc::boxed::Box;
 use skein_lib::{List, Wall};
 use temper_engine_domain_forge_change as change;
@@ -21,6 +22,10 @@ pub struct Selection {
 /// The first may pass batch, but no unit or landing may pass `landing_members`.
 #[must_use]
 pub fn select_units(units: &[WaitingUnit], batch: u16, landing_members: u32) -> Selection {
+    pack(units, batch, landing_members, None)
+}
+
+fn pack(units: &[WaitingUnit], batch: u16, landing_members: u32, shares: Option<&Domain>) -> Selection {
     let capacity = u32::try_from(units.len()).expect("bounded waiting units");
     let mut take = List::with_capacity(capacity);
     let mut hold = List::with_capacity(capacity);
@@ -33,8 +38,15 @@ pub fn select_units(units: &[WaitingUnit], batch: u16, landing_members: u32) -> 
             continue;
         }
         let next = count.saturating_add(size);
-        if count != 0 && (next > u32::from(batch) || next > landing_members) {
-            break;
+        if count != 0 {
+            if next > u32::from(batch) || next > landing_members {
+                break;
+            }
+            if let Some(domain) = shares
+                && !fits_shares(domain, units, take.as_slice(), unit, next)
+            {
+                break;
+            }
         }
         take.push(index).expect("one position per unit");
         count = next;
@@ -44,6 +56,55 @@ pub fn select_units(units: &[WaitingUnit], batch: u16, landing_members: u32) -> 
     }
     Selection { take: take.into_boxed(), hold: hold.into_boxed() }
 }
+
+fn fits_shares(domain: &Domain, units: &[WaitingUnit], taken: &[u32], joining: &WaitingUnit, count: u32) -> bool {
+    for change in &joining.changes {
+        let policy = recorded_way(domain, *change);
+        if !fits_count(policy, count) {
+            return false;
+        }
+        // Compare across units only; the members of a sealed unit must land together.
+        for index in taken {
+            let unit = units.get(skein_lib::usize_of(*index)).expect("selected unit");
+            for accepted in &unit.changes {
+                let other = recorded_way(domain, *accepted);
+                if !fits_count(other, count) || !admits(other, policy) || !admits(policy, other) {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
+fn recorded_way(domain: &Domain, change: u64) -> Option<&ChangeWay> {
+    domain.change(change)?.way_policy.as_deref()
+}
+
+fn fits_count(policy: Option<&ChangeWay>, count: u32) -> bool {
+    if let Some(way) = policy
+        && let Some(share) = &way.share
+    {
+        return !share.alone && count <= u32::from(share.at_most.unwrap_or(u16::MAX));
+    }
+    true
+}
+
+fn admits(policy: Option<&ChangeWay>, other: Option<&ChangeWay>) -> bool {
+    if let Some(way) = policy
+        && let Some(share) = &way.share
+        && let Some(names) = &share.with
+    {
+        if let Some(other_way) = other
+            && let Some(name) = &other_way.way
+        {
+            return names.contains(name);
+        }
+        return false;
+    }
+    true
+}
+
 impl Domain {
     /// Waiting closures ordered by their first queue candidate. Every member must wait;
     /// task holds and pending task work are supplied by the root, not stored here.
@@ -97,10 +158,14 @@ impl Domain {
         branch: &[u8],
         units: &[WaitingUnit],
     ) -> Selection {
-        let selection = select_units(units, self.train_batch(repository, branch), self.landing.limits.landing_members);
         if self.landing.limits.landing_members == 0 || !self.train_free(repository, branch) {
             return Selection { take: Box::new([]), hold: Box::new([]) };
         }
+        let shares = match self.repository(repository) {
+            Some(repo) if repo.landing.as_ref() == branch => Some(self),
+            Some(_) | None => None,
+        };
+        let selection = pack(units, self.train_batch(repository, branch), self.landing.limits.landing_members, shares);
         let Some(index) = selection.take.first() else { return selection };
         let Some(unit) = units.get(skein_lib::usize_of(*index)) else { return selection };
         let Some(first) = unit.changes.first() else { return selection };

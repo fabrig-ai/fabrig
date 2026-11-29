@@ -4,7 +4,6 @@ use crate::domain;
 use hearth_domain_builder::vocabulary::{Call, Request};
 use hearth_domain_render::{revision::Oid, vocabulary::Request as RenderRequest};
 use hearth_test_render::golden;
-use skein_scratch::paths;
 use std::collections::BTreeSet;
 
 /// Session 47 compares three generated repositories through eight pipe schedules.
@@ -107,10 +106,9 @@ const FLEET_MODES: &[(&str, u32)] =
     &[("tasks/desktop/tree/usr/local/bin/desktop-user.j2", 0o755), ("tasks/locale/tree/etc/localtime", 0o120_000)];
 #[must_use]
 pub fn files(repository: Repository) -> Vec<File> {
-    let hearth = paths::tree();
     match repository {
         Repository::Thin => super::THIN.to_vec(),
-        Repository::Fleet => super::goldens::fixture_files(&hearth.join("tests/render/fleet"), FLEET_MODES),
+        Repository::Fleet => super::goldens::fixture_files(&golden::directory("fleet"), FLEET_MODES),
         Repository::Resolution => super::files_of(&super::resolution_golden().tree),
     }
 }
