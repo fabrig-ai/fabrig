@@ -1088,44 +1088,17 @@ impl World {
                         }
                     }
                     rules.ceiling.grants = grants.into_boxed();
-                    let stock = temper_engine_service_stock::stock::with_models(
-                        Box::new([jig_domain_core::settings::CatalogueModel {
-                            number: 1,
-                            model: walking::charter().policy.model,
-                            first_read: None,
-                            shown: None,
-                            description: None,
-                            picker: true,
-                            withdrawn: false,
-                            source: jig_domain_core::settings::ModelSource::Stock,
-                            estimated: false,
-                        }]),
-                        limits.tasks.result_bytes,
-                    );
                     // Keep stock's job and procedure ceiling; this world offers three charters and one role.
-                    rules.ceiling.delegation.kinds = stock
-                        .rules
-                        .ceiling
-                        .delegation
-                        .kinds
-                        .into_vec()
-                        .into_iter()
+                    rules.ceiling.delegation.kinds = temper_engine_service_stock::stock::DELEGATED_EXECUTORS
+                        .iter()
+                        .copied()
                         .filter(|kind| match kind {
                             authority::Executor::Charter(number) => [1, 2, 4].contains(number),
                             authority::Executor::Role(number) => *number == 0,
+                            authority::Executor::Job(number) if *number == 1 => !refuse_prepare,
                             authority::Executor::Procedure(_) | authority::Executor::Job(_) => true,
                         })
                         .collect();
-                    if refuse_prepare {
-                        rules.ceiling.delegation.kinds = rules
-                            .ceiling
-                            .delegation
-                            .kinds
-                            .into_vec()
-                            .into_iter()
-                            .filter(|kind| *kind != authority::Executor::Job(1))
-                            .collect();
-                    }
                     limits.authority.executors = crate::kinds::STOCK_EXECUTORS;
                     limits.tasks.executor_kinds = crate::kinds::STOCK_EXECUTORS;
                     policy.ceiling = rules.ceiling.clone();
