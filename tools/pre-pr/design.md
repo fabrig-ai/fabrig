@@ -594,9 +594,13 @@ failure, when observed, in the Git directory’s `temper/repair-trial-result.jso
    enforces the design size limit for `tools/citations/sized.txt`'s trees,
    and refuses a design document that crosses the 48 KB mark since that
    base (`DESIGN.md`, 5; `tools/citations/README.md`). It reads the base's
-   tree from the checkout's own objects, which the snapshot's repository
-   borrows for it whether or not its index was seeded from the
-   checkout's, and fetches nothing. A docs-only delivery runs no formatter, counted baseline or clippy,
+   trees and the base sizes of changed documents the mark could refuse,
+   from the checkout's own objects, which the snapshot's repository
+   borrows whether or not its index was seeded from the checkout's. It
+   fetches nothing. If the checkout lacks a document's base blob, the
+   checker warns and holds the document to the limit alone: the deliveries
+   into the goal held the mark against their own bases. A docs-only
+   delivery runs no formatter, counted baseline or clippy,
    and check 4 over the boundary packages alone (section 3), before this
    check. A code-only delivery runs no full citation checker; smith's
    counted `comment:dead_citation` baseline still checks Markdown path
@@ -940,7 +944,8 @@ cause.
   A broken citation or an oversized design document in that snapshot refuses
   delivery. The 48 KB mark is judged against the check's base, so a
   crossing it refuses is always the delivery's own, and none is inherited.
-  Check 5 needs no history but its base's tree.
+  Check 5 needs no history beyond its base; it reads the base's trees
+  and the sizes needed for the mark.
 
 - **The base's worktree** is `<git dir>/temper-pre-pr/base`, a detached
   worktree (`git worktree add --detach --force`), made at the first

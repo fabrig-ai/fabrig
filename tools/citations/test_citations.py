@@ -1,4 +1,5 @@
 """Regression checks for the citation checker, on small repositories built per test."""
+import os
 from pathlib import Path
 import runpy
 import subprocess
@@ -37,9 +38,9 @@ class Citations(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-qm", message)
 
-    def run_check(self, *args):
-        return subprocess.run((sys.executable, "-I", "-B", str(SCRIPT), *args), cwd=self.root,
-                              capture_output=True, text=True)
+    def run_check(self, *args, cwd=None, env=None):
+        return subprocess.run((sys.executable, "-I", "-B", str(SCRIPT), *args), cwd=cwd or self.root,
+                              env=env, capture_output=True, text=True)
 
     def since_base(self):
         return self.run_check("--base", "HEAD~1")
@@ -612,6 +613,74 @@ class Citations(unittest.TestCase):
         self.assertIn(f"{DESIGN}/c.md:1: path missing.md", result.stdout)
         self.assertIn("over the 65,536-byte limit", result.stdout)
         self.assertEqual(self.run_check("--base", "HEAD").returncode, 0)
+
+    def blobless_checkout(self, *, grow=False, rename=False):
+        self.write("tools/citations/sized.txt", "skein\n")
+        self.write(f"{DESIGN}/c.md", "# c\n\n" + "x" * 47_994 + "\n")
+        self.write(f"{DESIGN}/already-over.md", "y" * 49_206)
+        self.write("outside.py", "value = 1\n")
+        self.write("outside.md", "# Base\n")
+        self.commit("base sizes")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.write("outside.py", "value = 2\n")
+        self.write("outside.md", "# Head\n")
+        if grow:
+            self.write(f"{DESIGN}/c.md", "# c\n\n" + "x" * 49_200 + "\n")
+        if rename:
+            self.git("mv", f"{DESIGN}/c.md", f"{DESIGN}/renamed.md")
+        self.commit("head sizes")
+        self.git("config", "uploadpack.allowFilter", "true")
+        clone = self.root / "blobless"
+        env = dict(os.environ, GIT_ALLOW_PROTOCOL="file", GIT_NO_LAZY_FETCH="0")
+        subprocess.run(("git", "clone", "--quiet", "--no-checkout", "--filter=blob:none",
+                        self.root.as_uri(), str(clone)), env=env, check=True, capture_output=True)
+        subprocess.run(("git", "checkout", "--quiet", "--detach", "HEAD"), cwd=clone,
+                       env=env, check=True, capture_output=True)
+        offline = dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="")
+        return clone, base, offline
+
+    def assert_blob_absent(self, clone, base, rel, env):
+        blob = self.git("rev-parse", f"{base}:{rel}").strip()
+        result = subprocess.run(("git", "cat-file", "-e", blob), cwd=clone, env=env, capture_output=True)
+        self.assertNotEqual(result.returncode, 0, f"{base}:{rel} is present in the blob-less clone")
+
+    def test_unchanged_documents_need_no_base_sizes_in_a_blobless_checkout(self):
+        clone, base, offline = self.blobless_checkout()
+        trace = self.root / "git-trace"
+        result = self.run_check("--all", "--mark-base", base, cwd=clone,
+                                env=dict(offline, GIT_TRACE=str(trace)))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr, "citations: 0 broken in HEAD\n")
+        self.assertNotIn("git cat-file -s", trace.read_text())
+        for rel in ("outside.py", "outside.md"):
+            self.assert_blob_absent(clone, base, rel, offline)
+
+    def test_missing_base_size_in_a_blobless_checkout_warns(self):
+        clone, base, offline = self.blobless_checkout(grow=True)
+        rel = f"{DESIGN}/c.md"
+        self.assert_blob_absent(clone, base, rel, offline)
+        result = self.run_check("--all", "--mark-base", base, cwd=clone, env=offline)
+        self.assert_mark_warning(result, rel, base)
+        self.assert_blob_absent(clone, base, rel, offline)
+
+    def test_unreadable_rename_in_a_blobless_checkout_warns(self):
+        clone, base, offline = self.blobless_checkout(grow=True, rename=True)
+        self.assert_blob_absent(clone, base, f"{DESIGN}/c.md", offline)
+        result = self.run_check("--all", "--mark-base", base, cwd=clone, env=offline)
+        self.assert_mark_warning(result, f"{DESIGN}/renamed.md", base)
+
+    def assert_mark_warning(self, result, rel, base):
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr,
+                         f"citations: {rel}: its size at {base} isn't in this checkout; held to the limit alone\n"
+                         "citations: 0 broken in HEAD\n")
+
+    def test_an_unknown_mark_base_fails_even_without_candidates(self):
+        result = self.run_check("--all", "--mark-base", "refs/heads/missing")
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("refs/heads/missing", result.stderr)
 
     def test_a_sized_tree_refuses_a_document_crossing_the_limit(self):
         self.write("tools/citations/sized.txt", "skein  # sized\n")

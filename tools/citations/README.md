@@ -74,12 +74,17 @@ python3 -I -B tools/citations/test_citations.py
   design edit, so an agent that may not edit design asks the goal's designer or coordinator
   for it`, BASE as given. `--mark-base` goes with `--all` alone, and with `--base` it is a
   usage error. `tools/pre-pr` gives it the check's base, at a change's delivery and at the
-  goal's close (`tools/pre-pr/design.md`, 4, check 5). The landing's gate
-  (`.forgejo/scripts/gate_scope.py`) runs `--all` with no base, and so holds the limit alone,
-  as does any check run without one. A merge whose two sides add up past the mark fails where
-  it is next checked with a base: the merge's own delivery, against the branch's head before
-  it, or the goal's close. Nothing fails at an opening past 8 KB, nor at the mark with no base:
-  `status.py` lists those files.
+  goal's close (`tools/pre-pr/design.md`, 4, check 5). With `--all --mark-base`, the checker
+  reads the base's trees, not its archive. It reads base sizes only for changed files the mark
+  could refuse at the head, looking for renames only if a candidate's path is absent. It fetches
+  nothing. If a base size can't be read, as when a blob-less checkout lacks the base blob, the
+  file is held to the limit alone, with the warning
+  `citations: <path>: its size at <base> isn't in this checkout; held to the limit alone`.
+  The landing's gate (`.forgejo/scripts/gate_scope.py`) runs `--all` with no base, and so holds
+  the limit alone, as does any check run without one. A merge whose two sides add up past the
+  mark fails when checked with a readable base size: at the merge's own delivery, against the
+  branch's head before it, or at the goal's close. Nothing fails at an opening past 8 KB, nor
+  at the mark with no base: `status.py` lists those files.
 - **The fixed page:** in the trees `sized.txt` lists, a tree's `docs/design/STATUS.md` whose
   text isn't, byte for byte, the page `status.py --page TREE` prints fails `--all`, and fails
   the gate whatever the base's page holds, with the line `PATH: STATUS.md is a fixed page

@@ -13,8 +13,14 @@ Both check committed trees (`git archive`), never the working tree, and skip wha
 `tools/citations/allow.txt` lists. In the trees `tools/citations/sized.txt` lists, a design
 document over LIMIT bytes fails too: under `--base`, only one that crossed the limit or grew
 while over it. `--base` and `--all --mark-base` also refuse documents crossing MARK bytes
-since BASE, except drafts and status, notes and execution files. Each sized tree's STATUS.md
-must match status.py's fixed page in both modes.
+since BASE, except drafts and status, notes and execution files. `--all --mark-base` reads
+BASE's trees and the base sizes of changed candidates over the mark, looking for renames
+only when a candidate path is absent. It fetches nothing. If a candidate's base size can't
+be read, it warns:
+
+    citations: <path>: its size at <base> isn't in this checkout; held to the limit alone
+
+Each sized tree's STATUS.md must match status.py's fixed page in both modes.
 Exit 0 clean, 1 findings, 2 usage or git failure.
 """
 import collections
@@ -593,10 +599,13 @@ def sized_trees(root):
     return set(names)
 
 
+def sized_document(rel, trees):
+    return rel.endswith(".md") and tree_of(rel) in trees and rel.split("/")[1:3] == ["docs", "design"]
+
+
 def sizes(root, tracked, trees):
     """Bytes of each Markdown file under the given trees' docs/design/."""
-    return {rel: os.path.getsize(os.path.join(root, rel)) for rel in tracked
-            if rel.endswith(".md") and tree_of(rel) in trees and rel.split("/")[1:3] == ["docs", "design"]}
+    return {rel: os.path.getsize(os.path.join(root, rel)) for rel in tracked if sized_document(rel, trees)}
 
 
 def oversized(head, base=None):
@@ -611,12 +620,15 @@ def show_sizes(big):
               "each piece under 40 KB (DESIGN.md, 5); don't cut text to fit")
 
 
-def crossings(head, base):
-    """Newly past MARK; a crossing past LIMIT always gets the limit's line instead."""
+def mark_candidates(head):
+    """Design documents the mark could refuse; past LIMIT gets the limit's line instead."""
     return sorted((rel, size) for rel, size in head.items()
-                  if MARK < size <= LIMIT and base.get(rel, 0) <= MARK
-                  and rel.split("/", 4)[3] != "draft"
+                  if MARK < size <= LIMIT and rel.split("/", 4)[3] != "draft"
                   and not rel.endswith((".status.md", ".notes.md", ".execution.md")))
+
+
+def crossings(head, base):
+    return [(rel, size) for rel, size in mark_candidates(head) if base.get(rel, 0) <= MARK]
 
 
 def show_crossings(crossed, base):
@@ -649,30 +661,77 @@ def fixed_pages(root, tracked, trees):
     return wrong
 
 
-def git(*args):
-    return subprocess.run(("git", *args), check=True, capture_output=True, text=True).stdout
+def git(*args, env=None, text=True):
+    return subprocess.run(("git", *args), env=env, check=True, capture_output=True, text=text).stdout
 
 
-def extract(rev, into):
+def extract(rev, into, *, env=None):
     """Extract the checked contents of a commit and return all its tracked paths."""
-    names = git("ls-tree", "-r", "--name-only", rev).splitlines()
+    names = git("ls-tree", "-r", "--name-only", rev, env=env).splitlines()
     # git archive refuses a pathspec that matches nothing
     present = [f":(glob)**/*{ext}" for ext in (".md",) + CODE_EXT if any(n.endswith(ext) for n in names)]
     present += [name for name in (ALLOW, SIZED) if name in names]
-    archive = subprocess.run(("git", "archive", "--format=tar", rev, "--", *present),
-                             check=True, capture_output=True).stdout
+    archive = git("archive", "--format=tar", rev, "--", *present, env=env, text=False)
     subprocess.run(("tar", "-x", "-C", into), input=archive, check=True)
     return set(names)
 
 
-def renames(base, head):
+def renames(base, head, *, env=None):
     """Old path → new path for files renamed between base and head."""
     moved = {}
-    for line in git("diff", "-M", "--name-status", base, head).splitlines():
+    for line in git("diff", "-M", "--name-status", base, head, env=env).splitlines():
         parts = line.split("\t")
         if parts[0].startswith("R") and len(parts) == 3:
             moved[parts[1]] = parts[2]
     return moved
+
+
+def tree_blobs(rev, trees, env):
+    """Blob IDs of the sized design files, without opening the blobs."""
+    blobs = {}
+    entries = git("ls-tree", "-r", "-z", "--full-tree", "--end-of-options", rev, env=env, text=False)
+    for entry in entries.split(b"\0")[:-1]:
+        info, path = entry.split(b"\t", 1)
+        _, kind, oid = info.split()
+        rel = os.fsdecode(path)
+        if kind == b"blob" and sized_document(rel, trees):
+            blobs[rel] = oid.decode("ascii")
+    return blobs
+
+
+def mark_base_crossings(base, head, head_sizes, trees, env):
+    candidates = mark_candidates(head_sizes)
+    base_blobs = tree_blobs(base, trees, env)  # An unreadable base tree is a check failure.
+    if not candidates:
+        return []
+    head_blobs = tree_blobs(head, trees, env)
+    sources = {}
+    if any(rel not in base_blobs for rel, _ in candidates):
+        try:
+            sources = {new: old for old, new in renames(base, head, env=env).items()}
+        except subprocess.CalledProcessError:
+            sources = None  # Only candidates that need a rename lookup are affected.
+
+    crossed = []
+    for rel, size in candidates:
+        oid = base_blobs.get(rel)
+        if oid is None and sources is not None:
+            oid = base_blobs.get(sources.get(rel))
+        if oid == head_blobs[rel]:
+            continue
+        if oid is None:
+            base_size = 0 if sources is not None else None
+        else:
+            try:
+                base_size = int(git("cat-file", "-s", oid, env=env))
+            except subprocess.CalledProcessError:
+                base_size = None
+        if base_size is None:
+            print(f"citations: {rel}: its size at {base} isn't in this checkout; held to the limit alone",
+                  file=sys.stderr)
+        elif base_size <= MARK:
+            crossed.append((rel, size))
+    return crossed
 
 
 def keys(findings, allow, moved=None):
@@ -717,12 +776,15 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     base_rev = args.get("--base", args.get("--mark-base"))
+    mark_only = "--mark-base" in args
+    offline = dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="") if mark_only else None
     base_sizes = None
+    crossed = []
     try:
         with tempfile.TemporaryDirectory(prefix="citations-") as tmp:
             head_root = os.path.join(tmp, "head")
             os.mkdir(head_root)
-            head_tracked = extract(args["--head"], head_root)
+            head_tracked = extract(args["--head"], head_root, env=offline)
             allow = allowed(head_root)
             head = check(head_root, head_tracked)
             head_keys = keys(head, allow)
@@ -736,15 +798,17 @@ def main(argv):
                 print("citations: print each fixed page with "
                       "python3 -I -B tools/citations/status.py --page TREE", file=sys.stderr)
             new = head_keys
-            if base_rev is not None:
+            if mark_only:
+                crossed = mark_base_crossings(base_rev, args["--head"], head_sizes, trees, offline)
+            elif base_rev is not None:
                 base_root = os.path.join(tmp, "base")
                 os.mkdir(base_root)
                 base_tracked = extract(base_rev, base_root)
                 moved = renames(base_rev, args["--head"])
-                if not all_mode:
-                    new = head_keys - keys(check(base_root, base_tracked), allow, moved)
+                new = head_keys - keys(check(base_root, base_tracked), allow, moved)
                 base_sizes = {moved.get(rel, rel): size
                               for rel, size in sizes(base_root, base_tracked, trees).items()}
+                crossed = crossings(head_sizes, base_sizes)
     except (subprocess.CalledProcessError, ValueError) as error:
         detail = getattr(error, "stderr", None) or error
         print(f"citations: {detail}", file=sys.stderr)
@@ -765,7 +829,6 @@ def main(argv):
         if big:
             print(f"citations: {len(big)} design documents crossed or grew past the size limit; move their "
                   "concepts into documents of their own with tools/citations/move.py.", file=sys.stderr)
-    crossed = crossings(head_sizes, base_sizes) if base_sizes is not None else []
     show_crossings(crossed, base_rev)
     return 1 if total or big or crossed or wrong_pages else 0
 
