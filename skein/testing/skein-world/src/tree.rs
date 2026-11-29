@@ -22,7 +22,8 @@ use std::io::{Read, Seek, Write};
 #[cfg(target_os = "linux")]
 use std::os::fd::AsRawFd;
 #[cfg(target_os = "linux")]
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 use skein_io::kernel::{Complete, Done, Error, Fd, Op, Resources, Signal, Submit, Target, Usage};
 use skein_lib::{Duration, Queue, Token};
@@ -223,6 +224,14 @@ pub(crate) enum Tree {
 }
 
 impl Tree {
+    pub(crate) fn cpu_pressure(&self) -> Option<PathBuf> {
+        match self {
+            #[cfg(target_os = "linux")]
+            Self::Linux(tree) => tree.cgroup.as_ref().map(|group| group.binary.join("cpu.pressure")),
+            Self::Group(_) => None,
+        }
+    }
+
     pub(crate) fn watch(&self, deadline: &mut Deadline) {
         match self {
             #[cfg(target_os = "linux")]

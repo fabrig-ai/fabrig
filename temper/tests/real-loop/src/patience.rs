@@ -7,7 +7,7 @@ use crate::{
 };
 use skein_lib::{Duration, Time};
 use skein_shell::Host;
-use skein_world::Expired;
+use skein_world::{Controls, Expired, Starved};
 use std::fmt::Write;
 
 #[derive(Debug)]
@@ -16,19 +16,20 @@ pub(crate) struct Patience {
     deadline: Option<Deadline>,
     figures: Option<String>,
     report: Option<String>,
-    deferred: bool,
+    starved: Option<Starved>,
+    controls: Option<Controls>,
     #[cfg(test)]
     forced: bool,
 }
 
 enum Verdict {
-    Starved,
+    Starved(Starved),
     Failed(String),
 }
 
 fn verdict(expired: Expired) -> Verdict {
     match expired {
-        Expired::Starved(_) => Verdict::Starved,
+        Expired::Starved(starved) => Verdict::Starved(starved),
         Expired::Failed(figures) => Verdict::Failed(figures.to_string()),
     }
 }
@@ -43,11 +44,16 @@ impl Patience {
             deadline: None,
             figures: None,
             report: None,
-            deferred: false,
+            starved: None,
+            controls: None,
             #[cfg(test)]
             forced: false,
         }
     }
+    pub(crate) fn in_world(patience: Duration, controls: Controls) -> Self {
+        Self { controls: Some(controls), ..Self::new(patience) }
+    }
+
     #[cfg(test)]
     pub(crate) fn scripted(patience: Duration, start: Time) -> Self {
         let mut guard = Self::new(patience);
@@ -61,7 +67,7 @@ impl Patience {
     }
 
     fn due_with(&mut self, now: Time, arm: fn(&'static str, Duration, Time) -> Deadline) -> bool {
-        if self.deferred {
+        if self.starved.is_some() {
             return false;
         }
         #[cfg(test)]
@@ -69,7 +75,10 @@ impl Patience {
             return self.handle(Verdict::Failed("forced failed deadline figures".into()));
         }
         let Some(deadline) = &self.deadline else {
-            self.deadline = Some(arm("the temper judge's verdict", self.after, now));
+            self.deadline = Some(match &self.controls {
+                Some(world) => Deadline::arm_in(world, "the temper judge's verdict", self.after),
+                None => arm("the temper judge's verdict", self.after, now),
+            });
             return false;
         };
         let Some(expired) = deadline.expiration(now) else {
@@ -83,9 +92,9 @@ impl Patience {
     }
     fn handle(&mut self, verdict: Verdict) -> bool {
         match verdict {
-            Verdict::Starved => {
-                self.defer();
-                false
+            Verdict::Starved(starved) => {
+                self.starved = Some(starved);
+                true
             }
             Verdict::Failed(figures) => {
                 self.figures = Some(figures);
@@ -93,12 +102,15 @@ impl Patience {
             }
         }
     }
-    /// The world owns process teardown and the final starvation verdict.
-    pub(crate) fn defer(&mut self) {
-        self.deferred = true;
+    /// The world tears down its owned processes before returning this verdict.
+    pub(crate) fn take_starved(&mut self) -> Option<Starved> {
+        self.starved.take()
+    }
+    pub(crate) fn is_starved(&self) -> bool {
+        self.starved.is_some()
     }
     pub(crate) fn deadline(&self) -> Option<Time> {
-        if self.deferred { None } else { self.deadline.as_ref().map(Deadline::until) }
+        self.deadline.as_ref().map(Deadline::until)
     }
     pub(crate) fn capture(&mut self, mut report: String) {
         writeln!(report, "{}", self.figures.as_ref().expect("failed deadline figures")).expect("string writer");
@@ -222,7 +234,7 @@ pub(crate) fn describe(id: usize, proc: &mut Proc, now: Time, out: &mut String) 
 
 #[cfg(test)]
 mod tests {
-    use super::{Deadline, Patience, Verdict, check_overdue, verdict};
+    use super::{Deadline, Patience, check_overdue, verdict};
     use skein_io::kernel::Fd;
     use skein_lib::{Duration, Time, Wall};
     use skein_shell::Host;
@@ -255,19 +267,6 @@ mod tests {
 
     fn armed_guard() -> Patience {
         Patience::scripted(Duration::from_secs(20), ARM_AT)
-    }
-
-    #[test]
-    fn a_starved_loop_leaves_both_deadline_moments_to_the_world() {
-        let mut guard = armed_guard();
-        let early = guard.deadline().expect("armed deadline");
-        assert!(!guard.handle(Verdict::Starved));
-        for now in [early, early.saturating_add(Duration::from_secs(1))] {
-            assert!(!guard.due_with(now, Deadline::scripted), "the world's patience owns the starved verdict");
-            assert_eq!(guard.deadline(), None, "the early deadline cannot keep waking the loop");
-            assert_eq!(guard.overdue(), None);
-            check_overdue(now, guard.overdue()).expect("starved loop has no finding");
-        }
     }
 
     #[test]
