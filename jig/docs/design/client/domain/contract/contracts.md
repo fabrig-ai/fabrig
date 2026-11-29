@@ -10,7 +10,7 @@ The shapes goal S1 of `temper/docs/design/draft/steady-pages.execution.md`'s cha
 |---|---|---|
 | `Digest` (new) | `record Digest { bytes: fixed 32 }` | the digest's change (5) |
 | `Open` | `holds: option Digest`: the digest of the document the client holds for that subject and window, none on a first opening | the digest's change |
-| `Delivery` | `digest: Digest`: the digest of the document as the client holds it once taken (4) | the digest's change |
+| `Delivery` | `digest: fixed 32 = 0x00…00` (32 zero bytes): the digest of the document as the client holds it once taken (4). A plain field, since the codec takes no default for a record; the same bytes as `Digest`'s | the digest's change |
 | `StreamEvent` | `unchanged: Unchanged`, `record Unchanged { watch: u64 }`: a reopened watch's first answer, its document the one the client named | the digest's change |
 | `RowPart` | `nothing`: the part has nothing to be made from (`parts.md`, 3) | the busy part's change |
 | `SubjectInbox` | `project: option u32` (`cards.md`, 2) | the inbox's change |
