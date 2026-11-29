@@ -79,7 +79,7 @@ fn each_floor_refuses_one_below_the_stocks_need() {
     let charter_words = format!("the stock offers {charters} charters");
     let rows: &[(&[u8], u64, Setting, &str)] = &[
         // Each policy authority includes the standing roles' charter executors.
-        (b"core.policy_bytes", 6519, Setting::Policy(1), "the stock's policy 1 needs 6519 bytes"),
+        (b"core.policy_bytes", 6551, Setting::Policy(1), "the stock's policy 1 needs 6551 bytes"),
         (b"core.run_bytes", run.0, run.1, ""),
         (b"authority.grants", 15, Setting::Rules, "the stock's rules need 15 grants"),
         // The standing charters, procedures, jobs and roles are delegation targets.
@@ -171,7 +171,7 @@ fn a_stock_policy_past_its_limit_is_refused_while_naming_files() {
     // The ceiling and standing roles include the prepare job.
     assert_eq!(
         crate::startup::lines(&found).as_ref(),
-        b"engine.limits.overrides.core.policy_bytes: core.policy_bytes is 100; the stock's policy 1 needs 6519 bytes; raise it in engine.limits.overrides\n"
+        b"engine.limits.overrides.core.policy_bytes: core.policy_bytes is 100; the stock's policy 1 needs 6551 bytes; raise it in engine.limits.overrides\n"
     );
 }
 
@@ -411,7 +411,7 @@ fn a_standard_document_admits_stock_policy_one_without_seeding_a_project() {
     let policy = defaults.policies.get(&1).unwrap();
     let snapshot = jig_domain_core::policy_snapshot(&policy.policy, &policy.permissions, &policy.templates).unwrap();
     let bytes = jig_domain_people::policy_bytes(&snapshot).unwrap();
-    assert_eq!(bytes, 6519);
+    assert_eq!(bytes, 6551);
     assert_eq!(policy.policy.ceiling.delegation.kinds, defaults.rules.ceiling.delegation.kinds);
     assert!(bytes <= engine.limits.core.policy_bytes, "snapshot {bytes}, limit {}", engine.limits.core.policy_bytes);
     assert_eq!(

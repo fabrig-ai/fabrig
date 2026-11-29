@@ -310,7 +310,7 @@ One change of moves, after the preparation (`../draft/archive/crate-graph.md`, 5
   `temper-client-domain`'s lint profile, by `tools/lints/lints.py --set`.
 - **The checks follow:** the size check's exception for `temper-client-domain` goes
   (`tools/crates/design.md`, 3.1), each piece under the bound; the `temper` binary's packages in
-  `tests/boundary/tests/binaries.rs` name the two new pieces; `.config/gate/wasm32.txt` names them
+  `tests/boundary/tests/repository/binaries.rs` name the two new pieces; `.config/gate/wasm32.txt` names them
   beside `temper-client-domain`; `.config/fixture-readers.toml` follows (4.4).
 - **Out of the way of plans in flight:** it lands between other landings in the crate, as
   `../draft/archive/crate-graph.md`, 5.3 says, and goes before none that was marked first. Main is read afresh

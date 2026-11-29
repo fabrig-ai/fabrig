@@ -292,6 +292,7 @@ fn reason(why: c::Cause) -> Box<[u8]> {
         c::Cause::Runner => b"runner".as_slice(),
         c::Cause::RedStands => b"red_stands".as_slice(),
         c::Cause::CloseRefused => b"close_refused".as_slice(),
+        c::Cause::GoalBase => b"goal_base".as_slice(),
         c::Cause::Questions => b"questions".as_slice(),
         c::Cause::Authority(_) => b"authority".as_slice(),
     })

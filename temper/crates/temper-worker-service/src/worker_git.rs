@@ -85,6 +85,7 @@ pub(crate) fn identity(op: &git::Op) -> Option<u32> {
         | git::Op::Fetch { identity, .. }
         | git::Op::Counts { identity, .. }
         | git::Op::Create { identity, .. }
+        | git::Op::ProjectHead { identity, .. }
         | git::Op::Commit { identity, .. }
         | git::Op::Push { identity, .. }
         | git::Op::PushLeased { identity, .. } => Some(*identity),
@@ -128,7 +129,7 @@ pub(crate) fn pick(
         | git::Op::Push { at, account, .. }
         | git::Op::PushLeased { at, account, .. } => (at.repository.as_ref(), account),
         git::Op::Commit { at, snapshot: Some(snapshot), .. } => (at.repository.as_ref(), &snapshot.account),
-        git::Op::Commit { snapshot: None, .. } => {
+        git::Op::Commit { snapshot: None, .. } | git::Op::ProjectHead { .. } => {
             return Ok(Some(component::Identity {
                 token: skein_lib::Secret::new(Box::default()),
                 login: login.clone(),

@@ -34,10 +34,10 @@ Split from [ways.md](ways.md), its section 3, on 2026-11-27, and part of that dr
 | `contract` | an agent, a person | what counts as done: `report`, `verdict` or `change` | an agent's `report`, a person's `verdict` |
 | `labels` | a verdict | its closed list | `approve`, `request-changes` |
 | `lens`, `advisory`, `freshness` | an agent judging as a gate (3) | what it judges by; whether its verdict only advises; `exact` or `clean` | none; blocking; `clean` |
-| `holds` | an agent, a gathering | `branch`, a branch of its own; `copy`, an agent's alone: a copy and an offer ref of its own and a warm checkout, which never land ([pair.md](pair.md), 3.1) | none |
+| `holds` | an agent, a gathering | `branch`, a branch of its own; `copy`, an agent's alone: a copy and an offer ref of its own and a warm checkout, which never land ([archive/pair.md](archive/pair.md), 3.1) | none |
 | `conversation` | an agent | whether its requester talks with it | `false` |
 | `delegates` | an agent | which of the way's tasks it may start, each with `at_most` | none; `at_most` left out is the policy's task bound |
-| `offers` | an agent holding a copy | the change recipe its offers open: an edge only its requester crosses, by "Land this", making a change rooted at them, not the agent's delegate ([pair.md](pair.md), 3.5) | none |
+| `offers` | an agent holding a copy | the change recipe its offers open: an edge only its requester crosses, by "Land this", making a change rooted at them, not the agent's delegate ([archive/pair.md](archive/pair.md), 3.5) | none |
 | `wakes` | an agent | when it runs: `results`, `questions`, `news`, `words`, `timers` | the charter's wake policy |
 | `budget`, `deadline`, `priority`, `tracked` | every task | its spend asked for, a span from its start in whole seconds, its place in its queue, and whether it is tracked | the template's |
 | `lands`, `into`, `landing`, `gates`, `share`, `catch_up` | a task holding a branch | how its branch lands (3) | `"whole"`, `"base"`, the defaults (`ways.md`, 5.3), `"when-needed"` |
@@ -60,7 +60,7 @@ Split from [ways.md](ways.md), its section 3, on 2026-11-27, and part of that dr
 A task with `executor = "change"` is temper's change procedure, code and no agent:
 
 - `into`: `"parent"`, the branch its requester holds, or `"base"`, the repository's landing branch.
-- `producer`: which of the way's tasks writes it, an agent with `contract = "change"`; or `"handed"`, a head its requester hands in, as a pair's "Land this" hands in its offer ([pair.md](pair.md), 3.5; `../domain/forge/change/opened.md`).
+- `producer`: which of the way's tasks writes it, an agent with `contract = "change"`; or `"handed"`, a head its requester hands in, as a pair's "Land this" hands in its offer ([archive/pair.md](archive/pair.md), 3.5; `../domain/forge/change/opened.md`).
 - `gates`: which of the way's tasks judge it, each an agent recipe with `contract = "verdict"` and its `lens`, `advisory` and `freshness` (2). `[]` is none.
 - `landing`: `ci` and `up_to_date`, booleans, and `approvals`, a list of `{ role, people, freshness }`, `role` a project role by its name in the project's policy, `owner` the stock's role 0, as a landing rule's own fields without the pattern and path sets that say which changes a rule covers (`../protocol/configuration/settings-kinds.md`, section 1). With `gates`, it makes the work's own rule (`ways.md`, 5.4). An approval is checked as a landing rule's is when it's set: a way or a piece of work asking more people of a role than can sign on the forge, or an enforcing approval on a playground, is refused at its start or amendment, never left to wait for ever (`../protocol/configuration/settings-kinds.md`, section 1).
 - `questions`: `up` or `none`, how its producer's questions travel.
@@ -151,7 +151,7 @@ contract = "change"
 
   | Entry | What it shows | Needs |
   |---|---|---|
-  | `pair` | you and one agent in its own copy, "Land this" by code, no review since you're there; one in place, by the agent's own sub-agent, if you ask | [pair.md](pair.md) |
+  | `pair` | you and one agent in its own copy, "Land this" by code, no review since you're there; one in place, by the agent's own sub-agent, if you ask | [archive/pair.md](archive/pair.md) |
   | `hand-it-over` | you describe it, an agent builds it, review and CI land it | this draft |
   | `owner-approved-milestone` | design first, goals on their own branches, each landing on an owner's approval; one milestone stricter | this draft |
   | `docs-fast-lane` | a `ways.toml` default across ways: a change touching only documentation skips CI, any other waits for it | a default rule `unless_only` a set (`ways.md`, 5.3), which path sets can't say today |

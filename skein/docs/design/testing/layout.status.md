@@ -1,7 +1,6 @@
 # layout: status
 
-2026-11-24. Where the tree's code lags or departs from [layout.md](layout.md).
-
+2026-11-29. Where the tree's code lags or departs from [layout.md](layout.md).
 
 
 - **Departs:** 1: step tests belong in `src/tests.rs` and `src/tests/`, but

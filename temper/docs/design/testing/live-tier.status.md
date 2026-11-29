@@ -44,7 +44,7 @@
   development; `live-tier.md` names the first, and
   `bin/temper-box/tests/suite/forge_land.rs` holds it. The user's request
   of 11-04 makes `AGENTS.md`, 1 absolute and says fabrig names nothing
-  outside plan directories, but `tests/boundary/tests/outward.rs`
+  outside plan directories, but `tests/boundary/tests/repository/outward.rs`
   matches the `~/` form alone, so these pass it. They stay because the
   scripts' behaviour held but for their build wrapper, and no step of
   that request moves them.

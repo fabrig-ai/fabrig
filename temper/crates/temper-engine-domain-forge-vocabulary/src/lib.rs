@@ -176,6 +176,9 @@ pub const MERGE_KIND: u32 = 3;
 pub const CLOSE_KIND: u32 = 4;
 /// The finish job (temper/docs/design/domain/copies/offers.md, 4).
 pub const FINISH_KIND: u32 = 5;
+
+/// The job that prepares a goal landing (temper/docs/design/domain/worker/jobs.md, 2).
+pub const HEAD_KIND: u32 = 6;
 /// Connector configuration (temper/docs/design/protocol/configuration/engine.md, Config).
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -389,6 +392,7 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::Milestone(row) => Key::Milestone(row.task),
         Stored::ProjectFacts(row) => Key::ProjectFacts { project: row.project },
         Stored::DotTemperRevision(row) => Key::DotTemperRevision { project: row.project },
+        Stored::GoalPlan(row) => Key::GoalPlan { goal: row.goal },
         Stored::PersonBrief(row) => Key::PersonBrief { party: row.party, project: row.project },
         Stored::Device(row) => Key::Device { party: row.party, number: row.number },
         Stored::LandedDraft(row) => Key::LandedDraft { repository: row.repository, path: row.path.clone() },
@@ -921,6 +925,17 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             }
             Some(held)
         }
+        Stored::GoalPlan(row) => match &row.state {
+            GoalPlanState::Reading => Some(0),
+            GoalPlanState::Kept { files, .. } => {
+                let mut held =
+                    skein_lib::len_u64(files.len()).checked_mul(u64::try_from(size_of::<GoalPlanFile>()).ok()?)?;
+                for file in files {
+                    held = held.checked_add(bytes(&file.name))?.checked_add(bytes(&file.bytes))?;
+                }
+                Some(held)
+            }
+        },
         Stored::DotTemperRevision(row) => {
             let mut held = match &row.refused {
                 Some(refused) => bytes(&refused.words),
@@ -1008,6 +1023,10 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         }
         Stored::Change(row) => skein_lib::len_u64(row.signed.len())
             .checked_add(match &row.source {
+                Some(source) => bytes(source),
+                None => 0,
+            })?
+            .checked_add(match &row.opened_source {
                 Some(source) => bytes(&source.branch),
                 None => 0,
             })?
@@ -1140,6 +1159,10 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             .ok()?
             .checked_add(change_way::owned_bytes(row.way_policy.as_deref())?)?
             .checked_add(match &row.source {
+                Some(source) => bytes(source),
+                None => 0,
+            })?
+            .checked_add(match &row.opened_source {
                 Some(source) => bytes(&source.branch),
                 None => 0,
             })?

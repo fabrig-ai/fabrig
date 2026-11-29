@@ -1,6 +1,6 @@
 # README: status
 
-2026-11-23. Where temper's code lags or departs from [README.md](README.md).
+2026-11-29. Where temper's code lags or departs from [README.md](README.md).
 
 - **Not yet:** 10: `temper-box`'s suite still launches the binary for
   each row of its table (`temper/bin/temper-box/tests/suite/table.rs`),

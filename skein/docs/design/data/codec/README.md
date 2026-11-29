@@ -103,11 +103,15 @@ records kept in files or stores.
 - **A consumer's codec crate** holds a family's generated record code,
   `src/generated/<stem>.rs` (section 4), and depends
   on lib and `skein-codec` alone; its dev-dependencies are free,
-  `skein-codegen` among them. The family's **owner**, the crate that
-  keeps it, holds the rest: its schema texts and maps file
-  (`command.md`, 1), its drift test (`golden.md`, section 1), and the
-  translation between its records and a domain, with the domain's crates
-  as its dependencies. So the generated
+  `skein-codegen` among them. It holds the family's schema texts too,
+  and their drift test (`golden.md`, section 1): a drift test runs in
+  the crate holding the code it checks, with the texts that code is
+  generated from beside it, and a codec crate's test can't name an owner
+  that depends on it. It exports each text, which the owner re-exports
+  at its own path. The family's **owner**, the crate that keeps it,
+  holds the rest: its maps file (`command.md`, 1) and the translation
+  between its records and a domain, with the domain's crates as its
+  dependencies. So the generated
   code compiles beside the domains rather than after them, and only a
   change of schema recompiles it (temper's `draft/archive/crate-graph.md`, 4.1).
 - **A codec crate is named for its owner,** `<owner>-codec`, in a

@@ -285,6 +285,7 @@ impl Component {
             | git::Op::Fetch { .. }
             | git::Op::Counts { .. }
             | git::Op::Create { .. }
+            | git::Op::ProjectHead { .. }
             | git::Op::Commit { .. }
             | git::Op::Push { .. }
             | git::Op::PushLeased { .. } => true,
@@ -636,6 +637,7 @@ impl Component {
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
                     | git::Op::Merge { .. }
+                    | git::Op::ProjectHead { .. }
                     | git::Op::Contents { .. }
                     | git::Op::Push { .. }
                     | git::Op::PushLeased { .. } => unreachable!("scan sequence"),

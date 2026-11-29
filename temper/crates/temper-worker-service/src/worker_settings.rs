@@ -349,6 +349,17 @@ pub fn finish_bound() -> jig_domain_link::JobBound {
     }
 }
 
+/// The worker's head kind (temper/docs/design/domain/worker/jobs.md, 2).
+#[must_use]
+pub fn head_bound() -> jig_domain_link::JobBound {
+    jig_domain_link::JobBound {
+        kind: temper_worker_domain::tooling::HEAD_KIND,
+        spec: 4_096,
+        result: 512,
+        deadline: skein_lib::Duration::from_secs(600),
+    }
+}
+
 /// The worker's declared kinds, ascending (protocol/services.md, 5).
 #[must_use]
 pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
@@ -369,5 +380,6 @@ pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
             verb: b"finish".as_slice().into(),
             delivers: false,
         },
+        temper_worker_domain::tooling::Kind { bound: head_bound(), verb: b"head".as_slice().into(), delivers: true },
     ])
 }

@@ -3,7 +3,7 @@
 Provisional, 2026-11-28, revised 2026-11-29, from
 `../draft/ways-recipes.md`, sections 1 to 4, `../draft/ways.md`, 5.2,
 5.3 and 7.3, and `../draft/ways-temper-dir.md`, sections 1 to 3
-(`../draft/ways.execution.md`, W4, W5, W6, W7 and W8). What a way's file
+(`../draft/ways.execution.md`, W4, W5, W6, W7, W8 and W12). What a way's file
 `.temper/ways/NAME.toml` says, what `ways.toml` adds for the project's
 defaults across its ways, the stock ways' own files, the checks they
 add to the judgement of `.temper/` (`temper-dir.md`, 8), and the lines
@@ -65,14 +65,14 @@ hold:
 | `wakes` | an agent | an array of `results`, `questions`, `news`, `words` and `timers`, none twice | the charter's wake policy |
 | `budget` | every recipe | an amount in the deployment's unit, as a start's `--budget` takes it (`../client/ctl/areas-goals.md`) | the layers' (`../domain/ways/README.md`, 3) |
 | `deadline` | every recipe | whole seconds from its start, 60 to 31,536,000 | the layers' |
-| `priority` | a tracked agent or person, a gathering (3.2) | a whole number, 0 to 4,294,967,295 | the layers' |
+| `priority` | a tracked agent or person, a gathering (3.2); a change, its own place in its queue (4.1) | a whole number, 0 to 4,294,967,295 | the layers' |
 | `tracked` | an agent, a person | a boolean | derived (3.2) |
 | `lens` | a gate, an agent with `contract = "verdict"` | what its review judges by: UTF-8, 1 to 120 bytes, no control character | none |
 | `advisory` | a gate | a boolean: `true`, its verdict only advises | `false`, blocking |
 | `freshness` | a gate | `"exact"` or `"clean"`, the heads its verdict counts at, as a landing rule's gate's (`../domain/forge/change/gates.md`, 1) | `"clean"` |
-| `lands`, `into`, `landing`, `gates` | an agent holding a branch | 4.2 | 4.2 |
+| `lands`, `into`, `landing`, `gates`, `share` | an agent holding a branch | 4.2 | 4.2 |
 | `gathers` | a gathering | a recipe of the way | a fault |
-| `into`, `producer`, `gates`, `landing`, `questions` | a change | 4.1 | 4.1 |
+| `into`, `producer`, `gates`, `landing`, `questions`, `share` | a change | 4.1 | 4.1 |
 
 A member a row gives to another executor than the recipe's is a fault
 naming both: ``.temper/ways/fast.toml:9: `gathers`: only a gathering
@@ -150,10 +150,8 @@ gathers; `build` is an agent``.
   work has a priority (`../domain/ways/README.md`, 3):
   ``.temper/ways/fast.toml:12: `priority`: only tracked work has a
   priority; `review` isn't tracked``.
-- **Later goals' members,** refused by name until the build that reads them: `share`, and `priority` on a
-  change, its own place in its queue (W12): ``.temper/ways/hotfix.toml:9:
-  `priority`: this temper-engine orders a change by its goal's
-  priority``; `catch_up`,
+- **Later goals' members,** refused by name until the build that reads
+  them: `catch_up`,
   and `holds` on a gathering (W13).
 
 ### 3.3 The guardrails
@@ -188,6 +186,8 @@ gathers; `build` is an agent``.
 | `gates` | an array of agent recipes with `contract = "verdict"`, none twice; `[]` none | the defaults' for its `into` (6) |
 | `landing` | 4.3 | the defaults' for its `into` |
 | `questions` | `"up"` or `"none"`, how its producer's questions travel | the defaults' |
+| `priority` | its own place in its queue, as 3's (`../domain/forge/queues.md`) | the layers' (`../domain/ways/README.md`, 3), else its goal's, as a change of no way |
+| `share` | 4.4 | none: it packs as today |
 
 ### 4.2 A branch
 
@@ -199,6 +199,11 @@ closer (`../domain/forge/branches-closer.md`):
 | `lands` | `"whole"` | `"whole"` |
 | `into` | `"parent"` or `"base"`, as a change's | `"base"` |
 | `gates`, `landing` | as a change's, for the branch's landing | the defaults' for its `into` |
+| `share` | 4.4, for the branch's landing | none |
+
+A branch's `priority` is its holder's own, a tracked agent's (3), which
+its landing follows as a goal's change does: a branch's landing has no
+priority of its own.
 
 ### 4.3 `landing`
 
@@ -214,6 +219,29 @@ of at most 4 tables `{ role, people, freshness }`:
 - A member left out takes the layer below (`../domain/ways/README.md`,
   3); a `landing` table written whole still leaves the members it omits
   to the layer below.
+
+### 4.4 `share`
+
+How a change, or a branch's landing, shares a landing in a project that
+lands by turn (`../domain/landing-share.md`). A table, each member left
+out leaving the layer below:
+
+| Member | Its value | Absent |
+|---|---|---|
+| `alone` | a boolean: `true`, a landing of its own | `false` |
+| `with` | 1 to 16 ways' names (`temper-dir.md`, 4), none twice: the ways whose changes may share its landing, its own only where named | every change, of any way or of none |
+| `at_most` | a whole number, 1 to 65,535, as `batch` (`configuration/engine.md`): the most changes its landing holds | the project's `batch` |
+| `combine` | `"merge"` or `"squash"`: how its own prefix is made | the train's `combine` |
+
+- **Refused as contradicting:** `alone = true` beside `with` or
+  `at_most`, ``.temper/ways/nightly.toml:14: `share`: `alone` lands on
+  its own; `with` and `at_most` share a landing``; an empty table.
+- **Each name in `with`** is a way of the tree, judged with its charters
+  (9).
+- **The floor bounds it:** `batch`, `landing_members` and `by` hold
+  whatever a share says; it only narrows a landing
+  (`../domain/landing-share.md`, 2). Into a branch a task holds, a
+  landing takes one unit, so only `combine` applies there.
 
 ## 5. `[reaches]`
 
@@ -339,7 +367,14 @@ back by the same reader to the same values:
     `{ patterns, unless_only, ci, up_to_date, approvals, gates }`, its
     `gates` the names of `[[gates]]` entries from `"defaults"`, and
     `unless_only = true` written only where true and read as false where
-    left out.
+    left out;
+  - `priority`, a change's alone, its own place in its queue: the
+    start's `--priority` where the change is the work's start recipe,
+    else its recipe's (`../domain/ways/README.md`, 3); written only
+    where one is set, and read as none where left out;
+  - `[share]`, as 4.4, written only where the recipe has one, each
+    member only where the recipe writes it, `alone` only where true;
+    read as no share where left out.
 - **Kept reading** as format 1's files are (`temper-dir.md`, 7): a
   record written by one build is read by every later one.
 
@@ -375,7 +410,7 @@ each a whole line from its first byte:
 - **One table of the names the reader takes,** from
   `../draft/ways-recipes.md`, 5: for each place, a way's file, a recipe,
   an agent's executor and its sub-agents and `later`, a change, a
-  branch, a `landing` and its approvals, `[reaches]` and its narrow
+  branch, a `landing` and its approvals, a `share`, `[reaches]` and its narrow
   items, `ways.toml`, its `[default]`, `[defaults]`, a default set and
   rule and `[tasks]`, and a role's grant's lines and values (7.2), a row
   a name: the executors it is for, its values and bound, what leaving it
@@ -402,7 +437,7 @@ each a whole line from its first byte:
   over's change takes `gates = ["review"]` and its own `review` recipe;
   Milestone's goal lands `into = "base"` with `gates = []`, as Draft
   first's landing; its change lands `into = "parent"`.
-- **Pair** is `../draft/pair.md`, 4's file whole, with no model: its
+- **Pair** is `../draft/archive/pair.md`, 4's file whole, with no model: its
   `pair` recipe an agent of the `pair` charter holding a copy, in a
   conversation, with `contract = "report"` and `offers = "land"`; its
   `land` recipe a change `into = "base"`, `producer = "handed"`, `gates
@@ -430,7 +465,10 @@ In `temper-dir.md`, 8's order, a file's lines in order:
   file: .temper/charters/careful-implementer.md``, since a project's way
   never runs the stock's words (`../draft/ways-charters.md`, 1); and
   each `settings` a charter the deployment offers, as a charter file's
-  is (`temper-dir.md`, 8). No model is judged against the catalogue
+  is (`temper-dir.md`, 8); then each way a `share`'s `with` names, a
+  way's file of the tree, ``.temper/ways/night-batch.toml:24:
+  `share.with` names `nightly`, which has no file:
+  .temper/ways/nightly.toml``. No model is judged against the catalogue
   (3.1).
 
 ## 10. Testing
@@ -471,6 +509,13 @@ Focused, with fuzzy where it says, in the reader's crate.
   model no catalogue holds judged with no fault; a recipe's models text
   and a change text with a producer's and a gate's models read back to
   the same values, fuzzy over any choice within the bounds.
+- **A share and a change's priority** (4.1, 4.2, 4.4): each member read
+  as written and left out, on a change and on a branch; each fault (a
+  member on another executor, `alone` beside `with` or `at_most`, an
+  empty table, a name twice, a seventeenth name, `at_most` 0 or past
+  65,535, a `with` naming no way of the tree); a change text with and
+  without them read back to the same values, fuzzy over any share and
+  priority within the bounds.
 
 ## 11. Upgrades
 
@@ -489,6 +534,10 @@ Focused, with fuzzy where it says, in the reader's crate.
   them refuses each by name (3.2, 6), so a project landing one keeps its
   last good revision on that build. A change text the build before
   wrote, holding none of them, reads as that build judged it (7.1).
+- **`share` and a change's `priority`** are format 1's too, read first by
+  the build of W12; the build before refused each by name as a later
+  build's, so its last good revision holds. A change text written before holds neither,
+  and reads as no share and no priority of its own.
 - **dev.fabrig.ai** needs no step: fabrig's `.temper/` holds no
   `ways.toml`.
 - **Pair's members** (`holds = ["copy"]`, `offers`, `producer =
@@ -499,7 +548,6 @@ Focused, with fuzzy where it says, in the reader's crate.
 
 ## 12. Later
 
-- **`share` and a change's `priority`** (W12),
-  **a gathering's branch and `catch_up`** (W13), and **Pair's members**
+- **A gathering's branch and `catch_up`** (W13), and **Pair's members**
   when its draft lands.
 - **A role's name** beyond `owner`, with the pages' pass.

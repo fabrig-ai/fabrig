@@ -1,8 +1,8 @@
 # An agent's copy
 
-Provisional, 2026-11-29, from `../../draft/pair.md`, sections 3 to 5,
+Provisional, 2026-11-29, from `../../draft/archive/pair.md`, sections 3 to 5,
 and `../../draft/ways-recipes.md`, sections 2 and 3
-(`../../draft/pair.execution.md`, P1). An agent in a conversation with
+(`../../draft/archive/pair.execution.md`, P1). An agent in a conversation with
 its person may hold a **copy** of a repository of its own: a branch and
 an offer ref on the forge, and a warm checkout on a worker, kept between
 its turns and saved at each one's end. It edits and runs there as an
@@ -241,6 +241,6 @@ Focused, with fuzzy where it says; a story in temper's world.
 ## 9. Later
 
 - **Handing over from a copy** to another way, with moves between ways
-  (`../../draft/pair.md`, 6).
+  (`../../draft/archive/pair.md`, 6).
 - **One copy, one change,** closed at landing, as a way of its own.
 - **The pages:** "Land this?", the diff and the states, the UX pass's.

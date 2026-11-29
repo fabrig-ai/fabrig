@@ -15,6 +15,7 @@ skein-lib.workspace = true
 skein-io.workspace = true
 skein-shell.workspace = true
 skein-conformance.workspace = true
+skein-process-fixture.workspace = true
 skein-scratch.workspace = true
 skein-world.workspace = true
 libc.workspace = true

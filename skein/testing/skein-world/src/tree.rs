@@ -1,5 +1,5 @@
 //! A binary's tree keeper (examples.md, section 6). It keeps delegated cgroup
-//! paths, discovered pidfds, or a process group ID, and the pre-spawn usage
+//! paths, discovered pidfds, or a process group ID and its pre-spawn usage
 //! baseline, never service state. `prepare` chooses containment, `refresh` finds adopted children,
 //! and `finish` kills leftovers, settles every owned pidfd and returns counts.
 //! An abandoned keeper performs the same settlement before releasing its paths.
@@ -36,8 +36,8 @@ mod kept;
 #[cfg(target_os = "macos")]
 use kept::KeptProcesses;
 
-// The harness runs on one thread. A walk uses the process-wide reaped-child
-// counter, so another observer cannot share that accounting interval.
+// The harness runs on one thread. Linux's walk claims adopted children,
+// so it cannot share the observer with another keeper.
 std::thread_local! {
     static ACTIVE: Cell<u32> = const { Cell::new(0) };
     static WALK_ACTIVE: Cell<bool> = const { Cell::new(false) };
@@ -82,7 +82,7 @@ pub enum Method {
 pub enum PeakScope {
     /// All members resident at the same time, measured by the cgroup.
     Tree,
-    /// The largest single process; prior reaped children may establish this baseline.
+    /// The largest single process; a group measurement can carry a prior child's peak.
     LargestProcess { baseline_bytes: u64 },
 }
 
@@ -244,9 +244,9 @@ impl Tree {
         match prepare_choice(containment)? {
             Choice::Group => Ok(Self::Group(GroupTree::prepare(baseline))),
             #[cfg(target_os = "linux")]
-            Choice::Best => LinuxTree::prepare(false, baseline).map(Self::Linux),
+            Choice::Best => LinuxTree::prepare(false).map(Self::Linux),
             #[cfg(target_os = "linux")]
-            Choice::Walk => LinuxTree::prepare(true, baseline).map(Self::Linux),
+            Choice::Walk => LinuxTree::prepare(true).map(Self::Linux),
             #[cfg(not(target_os = "linux"))]
             Choice::Walk => {
                 WALK_ACTIVE.set(true);
@@ -656,7 +656,6 @@ enum LeaderWait {
 #[derive(Debug)]
 pub(crate) struct LinuxTree {
     cgroup: Option<Cgroup>,
-    baseline: Resources,
     ignored: BTreeSet<u32>,
     children: BTreeMap<u32, Fd>,
     // Descendants still parented beneath the leader cannot be waited on yet.
@@ -699,7 +698,7 @@ impl LinuxTree {
         }
     }
 
-    pub(crate) fn prepare(walk: bool, baseline: Usage) -> Result<Self, Error> {
+    fn prepare(walk: bool) -> Result<Self, Error> {
         if WALK_ACTIVE.get() {
             return Err(Error::Other(16));
         }
@@ -718,7 +717,6 @@ impl LinuxTree {
         WALK_ACTIVE.set(cgroup.is_none());
         Ok(Self {
             cgroup,
-            baseline: baseline.children,
             ignored,
             children: BTreeMap::new(),
             members: BTreeMap::new(),
@@ -752,10 +750,14 @@ impl LinuxTree {
                     Err(error) => crate::fail(&format!("opening tree member {pid}: {error:?}")),
                 },
             };
-            // Direct children remain unreaped on this single thread. A wait
-            // probe also validates a retained descendant after its adoption.
-            let ours = skein_shell::keeper::poll_child(descriptor, false).is_ok()
-                && self.cgroup.as_ref().is_none_or(|group| in_cgroup(pid, &group.binary));
+            // The process-wide listing includes other parts' direct spawns.
+            // Check ownership before even probing a wait. The probe then
+            // validates the opened identity, including after adoption.
+            let spawned = skein_shell::keeper::spawned_here(descriptor)
+                .unwrap_or_else(|error| crate::fail(&format!("checking ownership of child {pid}: {error:?}")));
+            let ours = !spawned
+                && self.cgroup.as_ref().is_none_or(|group| in_cgroup(pid, &group.binary))
+                && skein_shell::keeper::poll_child(descriptor, false).is_ok();
             if ours {
                 self.children.insert(pid, descriptor);
             } else {
@@ -920,6 +922,7 @@ impl LinuxTree {
                 &deadline,
             ))?;
         }
+        let mut usage = Resources::ZERO;
         // Reaping adopted children may expose another generation. Scan after every
         // batch, including an empty batch while cgroup.events remains populated.
         loop {
@@ -942,6 +945,9 @@ impl LinuxTree {
                     ))?;
                 }
                 call(&mut kernel, Op::Wait { pidfd: descriptor, reap: false }, &deadline)?;
+                if self.cgroup.is_none() {
+                    count_child(&mut usage, descriptor)?;
+                }
                 call(&mut kernel, Op::Wait { pidfd: descriptor, reap: true }, &deadline)?;
                 call(&mut kernel, Op::Close { fd: descriptor }, &deadline)?;
                 self.children.remove(&pid);
@@ -963,6 +969,9 @@ impl LinuxTree {
             }
         }
         if wait != LeaderWait::Retain {
+            if self.cgroup.is_none() {
+                count_child(&mut usage, leader)?;
+            }
             call(&mut kernel, Op::Wait { pidfd: leader, reap: true }, &deadline)?;
             self.leader_reaped = true;
         }
@@ -971,18 +980,13 @@ impl LinuxTree {
         }
         let counts = match &self.cgroup {
             Some(group) => group.counts()?,
-            None => {
-                let Done::Usage(usage) = call(&mut kernel, Op::Usage, &deadline)? else {
-                    unreachable!("Usage returns usage")
-                };
-                Counts {
-                    method: Method::Walk,
-                    user: difference(usage.children.user, self.baseline.user),
-                    system: difference(usage.children.system, self.baseline.system),
-                    peak_rss_bytes: usage.children.peak_rss_bytes,
-                    peak_scope: PeakScope::LargestProcess { baseline_bytes: self.baseline.peak_rss_bytes },
-                }
-            }
+            None => Counts {
+                method: Method::Walk,
+                user: usage.user,
+                system: usage.system,
+                peak_rss_bytes: usage.peak_rss_bytes,
+                peak_scope: PeakScope::LargestProcess { baseline_bytes: 0 },
+            },
         };
         self.finished = true;
         if let Some(group) = self.cgroup.take() {
@@ -1099,6 +1103,17 @@ impl LinuxTree {
         };
         survivors.and(removal)
     }
+}
+
+#[cfg(target_os = "linux")]
+fn count_child(total: &mut Resources, pidfd: Fd) -> Result<(), String> {
+    let usage = skein_shell::keeper::child_usage(pidfd)
+        .map_err(|error| format!("reading usage for exited child {pidfd:?}: {error:?}"))?
+        .expect("the wait already observed this child's exit");
+    total.user = total.user.checked_add(usage.user).expect("tree user time fits");
+    total.system = total.system.checked_add(usage.system).expect("tree system time fits");
+    total.peak_rss_bytes = total.peak_rss_bytes.max(usage.peak_rss_bytes);
+    Ok(())
 }
 
 // Read only retained identities and descendants whose opened parent still

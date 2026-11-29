@@ -1,6 +1,6 @@
 # accounts: status
 
-2026-11-11. Where the tree's code lags or departs from [accounts.md](accounts.md).
+2026-11-29. Where the tree's code lags or departs from [accounts.md](accounts.md).
 
 - **Departs:**  the nonce-less profile gap remains `README.status.md`, 2.2.
    `skein/docs/foundation/programming-model.md`, 5.4 asks

@@ -404,15 +404,9 @@ impl World {
 
     pub(in crate::composed) fn workload_fault_tick(&mut self) -> Result<(), String> {
         let Some(mut f) = self.workload_faults.take() else { return Ok(()) };
-        let mut waiting = Vec::new();
-        for (at, reply) in f.read_replies.drain(..) {
-            if at <= self.env.now {
-                self.root_events.push_back(reply);
-            } else {
-                waiting.push((at, reply));
-            }
+        for (_, reply) in f.read_replies.extract_if(.., |(at, _)| *at <= self.env.now) {
+            self.root_events.push_back(reply);
         }
-        f.read_replies = waiting;
         for goal in &self.workload().goals {
             if self.workload_names().task(&goal.name).is_some_and(|task| {
                 self.root
@@ -420,7 +414,11 @@ impl World {
                     .task(task)
                     .is_some_and(|row| !matches!(row.phase, crate::composed::tasks::Phase::Waiting))
             }) {
-                *f.steps.entry(goal.name.clone()).or_default() += 1;
+                if let Some(steps) = f.steps.get_mut(&goal.name) {
+                    *steps += 1;
+                } else {
+                    f.steps.insert(goal.name.clone(), 1);
+                }
             }
         }
         self.copy_workload_forge_faults(&mut f);

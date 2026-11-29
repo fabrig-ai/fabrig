@@ -1,8 +1,5 @@
 //! Given listeners survive exec, retain their backlog and remain the parent's.
 
-#[path = "../support/given_listener.rs"]
-mod support;
-
 #[path = "../support/deadline.rs"]
 pub(super) mod deadlines;
 
@@ -13,6 +10,7 @@ use std::path::Path;
 use skein_io::kernel::{Exit, Fd, Pipe, Spawn, Way};
 use skein_io::{self as io, Event, Request};
 use skein_lib::{Duration, Token};
+use skein_process_fixture::given_listener as support;
 use skein_shell::{Backend, Clock, Config, Kernel, Wait};
 use skein_world::Expired;
 

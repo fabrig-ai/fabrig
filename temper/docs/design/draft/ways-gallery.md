@@ -6,7 +6,7 @@ Draft, 2026-11-27, part of [ways.md](ways.md): each entry of the gallery ([ways-
 
 ### 1.1 Pair
 
-You and one agent in its own copy, saved as it goes; when it delivers checked work, "Land this" opens its change, by code. No review: you're there, and the agent can open a sub-agent for a review in place when you ask. Needs [pair.md](pair.md)'s goal, released by W9 once it lands; its model choice is W6's. It adds no gate: a floor's review still holds.
+You and one agent in its own copy, saved as it goes; when it delivers checked work, "Land this" opens its change, by code. No review: you're there, and the agent can open a sub-agent for a review in place when you ask. Needs [archive/pair.md](archive/pair.md)'s goal, released by W9 once it lands; its model choice is W6's. It adds no gate: a floor's review still holds.
 
 ```toml
 # .temper/ways/pair.toml

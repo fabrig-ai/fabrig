@@ -35,7 +35,11 @@ fn judged_way_records_resolve_twice_and_round_trip() {
         let models = text(&recipe(&work, b"goal").parameters, RECIPE_LLM);
         assert_eq!(read_llm(models).as_ref(), Ok(expected), "seed {seed}");
         assert_eq!(write_llm(expected).as_ref(), models, "seed {seed}");
-        assert_eq!(recipe(&work, b"goal").template.tracked, case.priority.or(room.shapes[2].tracked), "seed {seed}");
+        assert_eq!(
+            recipe(&work, b"goal").template.tracked,
+            case.values.priority.or(case.priority).or(room.shapes[2].tracked),
+            "seed {seed}"
+        );
         let classes = text(&work.recipes.parameters, WORK_CLASSES);
         let expected_classes = case.way.reaches.as_ref().unwrap();
         assert_eq!(read_classes(classes).as_ref(), Ok(expected_classes), "seed {seed}");
@@ -103,6 +107,15 @@ fn generated_way(seed: u64) -> Case {
     if let Some(priority) = priority {
         way_text = way_text.replace("holds = [\"branch\"]", &format!("holds = [\"branch\"]\npriority = {priority}"));
     }
+    let change_priority = rng.chance(500).then(|| u32::try_from(rng.below(1_u64 << 32)).unwrap());
+    let start_priority = rng.chance(500).then(|| u32::try_from(rng.below(1_u64 << 32)).unwrap());
+    let priority_line = change_priority.map(|priority| format!("priority = {priority}\n"));
+    let (branch_share_line, branch_share) = generated_share(&mut rng);
+    let (change_share_line, change_share) = generated_share(&mut rng);
+    let priority_line = priority_line.as_deref().unwrap_or_default();
+    way_text = way_text
+        .replace("[tasks.goal]\n", &format!("[tasks.goal]\n{branch_share_line}"))
+        .replace("[tasks.change]\n", &format!("[tasks.change]\n{change_share_line}{priority_line}"));
     let reaches = format!(
         "[reaches]\nwording = \"{class}\"\n[[reaches.narrow]]\nkind = \"findings\"\nwords = \"repair {seed}\"\nclass = \"decide\"\n"
     );
@@ -140,8 +153,9 @@ contract = "verdict"
 {default_gate}"#
     );
     let defaults = read_ways_toml(defaults.as_bytes()).expect("seed generates judged defaults");
-    let values = WorkValues { ci: explicit_ci, up_to_date: explicit_up_to_date, ..WorkValues::EMPTY };
-    let expected = |into, producer| {
+    let values =
+        WorkValues { ci: explicit_ci, up_to_date: explicit_up_to_date, priority: start_priority, ..WorkValues::EMPTY };
+    let expected = |into, producer, priority, share| {
         let replaces_default = way_members && into == Into::Base;
         let default = WayGate {
             from: GateFrom::Defaults,
@@ -190,6 +204,8 @@ contract = "verdict"
                 approvals: Box::new([approval]),
                 gates: Box::new([name(b"review")]),
             }]),
+            priority,
+            share,
         }
     };
     Case {
@@ -198,7 +214,29 @@ contract = "verdict"
         values,
         priority,
         offers,
-        base: expected(Into::Base, None),
-        held: expected(Into::Parent, Some(charter(b"build", CharterScope::Composed))),
+        base: expected(Into::Base, None, None, branch_share),
+        held: expected(Into::Parent, Some(charter(b"build", CharterScope::Composed)), change_priority, change_share),
+    }
+}
+
+fn generated_share(rng: &mut Rng) -> (Box<str>, Option<Share>) {
+    match rng.below(3) {
+        0 => ("".into(), None),
+        1 => {
+            ("share = { alone = true }\n".into(), Some(Share { alone: true, with: None, at_most: None, combine: None }))
+        }
+        _ => {
+            let at_most = u16::try_from(rng.below(u64::from(u16::MAX)).saturating_add(1)).unwrap();
+            let (word, combine) = if rng.chance(500) { ("merge", Combine::Merge) } else { ("squash", Combine::Squash) };
+            (
+                format!("share = {{ with = ['release'], at_most = {at_most}, combine = '{word}' }}\n").into_boxed_str(),
+                Some(Share {
+                    alone: false,
+                    with: Some(Box::new([name(b"release")])),
+                    at_most: Some(at_most),
+                    combine: Some(combine),
+                }),
+            )
+        }
     }
 }

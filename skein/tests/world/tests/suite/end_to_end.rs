@@ -648,6 +648,71 @@ fn a_walk_keeps_an_existing_parts_child_untouched() {
 // A cgroup, the subreaper and `/proc` are Linux's (examples.md, 6; runtime/shell.md, 8).
 #[cfg(target_os = "linux")]
 #[test]
+fn a_tree_leaves_a_child_spawned_after_start_to_its_owner() {
+    use skein_io::kernel::{Done, Spawn, Submit};
+    use skein_lib::Token;
+    use skein_shell::{Config, Kernel, Wait, keeper};
+    use skein_world::end_to_end::Expectation;
+    use std::os::unix::ffi::OsStrExt;
+
+    for containment in [Containment::Walk, Containment::Best] {
+        let mut binary =
+            Binary::start_contained(fixture("escape-exit"), Mode::Pipes, 4096, Expectation::Measure, containment)
+                .expect("the escaped-descendant fixture starts");
+        let mut kernel = Kernel::open(Config { operations: 1 }).expect("the other part opens a kernel");
+        let mut deadline = Deadline::arm("the separately owned child's operations", WORLD_PATIENCE);
+        deadline.watch(&binary);
+        let mut call = |kind| {
+            let mut submissions = Queue::with_capacity(1);
+            submissions.push(Submit { op: Token::new(1), kind });
+            let mut completions = Queue::with_capacity(1);
+            loop {
+                kernel.submit(&mut submissions, Wait::Until(deadline.until()));
+                kernel.reap(&mut completions);
+                if let Some(complete) = completions.pop() {
+                    break complete.result.expect("the other part owns its child's operations");
+                }
+                assert!(!deadline.passed(), "the other part's operation completes");
+            }
+        };
+        let root = skein_shell::open_root(std::path::Path::new("/tmp")).expect("the other part holds its directory");
+        let Done::Spawned { pidfd, .. } = call(Op::Spawn {
+            spawn: Box::new(Spawn {
+                root,
+                dir: Box::new([]),
+                program: fixture("usage-memory").program.as_os_str().as_bytes().into(),
+                args: Box::new([Box::from(&b"usage-memory"[..])]),
+                env: Box::new([]),
+                pipes: Box::new([]),
+                reach: None,
+            }),
+        }) else {
+            panic!("the other part starts its child after the keeper's initial snapshot");
+        };
+        assert_eq!(call(Op::Close { fd: root }), Done::Nothing);
+        assert_eq!(call(Op::Wait { pidfd, reap: false }), Done::Exit(Exit::Code(0)));
+        let other_usage = keeper::child_usage(pidfd).expect("the other part can count its child").expect("exited");
+        // Let the keeper discover children while the direct child is still
+        // waitable. Then its owner reaps it before the keeper tries to settle.
+        let now = Clock::new().now();
+        binary.iterate(now.now, now.wall);
+        assert_eq!(call(Op::Wait { pidfd, reap: true }), Done::Exit(Exit::Code(0)));
+        assert_eq!(call(Op::Close { fd: pidfd }), Done::Nothing);
+
+        let outcome = drive_tree(binary, false);
+        let child = tree_child(&outcome);
+        assert_eq!(keeper::process_live(descendant(child.stderr())), Ok(false), "the adopted grandchild was reaped");
+        assert_tree_counted(child, containment);
+        assert!(
+            child.counts().expect("the tree settled").peak_rss_bytes < other_usage.peak_rss_bytes,
+            "the other part's higher peak does not enter the tree's counts"
+        );
+    }
+}
+
+// A cgroup, the subreaper and `/proc` are Linux's (examples.md, 6; runtime/shell.md, 8).
+#[cfg(target_os = "linux")]
+#[test]
 fn a_walk_refuses_another_observer_during_its_accounting_interval() {
     let child = Binary::start_with_tree(
         fixture("fork-live"),
