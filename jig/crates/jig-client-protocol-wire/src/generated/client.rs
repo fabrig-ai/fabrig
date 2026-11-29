@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x48, 0x59, 0xdc, 0x9d, 0x53, 0x2c, 0x19, 0x99, 0xa4, 0x2a, 0xcb, 0x69, 0xdf, 0xfa, 0xb7, 0xe8, 0x96, 0x83, 0xe9,
-    0x6c, 0x14, 0x0d, 0xb3, 0x31, 0x04, 0x5a, 0xe6, 0x7f, 0x99, 0x7b, 0x0a, 0x7a,
+    0x49, 0xb1, 0x77, 0xe0, 0x1c, 0x3f, 0xf2, 0xfa, 0xf2, 0x5f, 0x6d, 0x93, 0xf5, 0xde, 0x83, 0x9f, 0x37, 0xee, 0xf1,
+    0x8b, 0x00, 0xee, 0x24, 0x9f, 0x11, 0xdf, 0x85, 0xe5, 0x95, 0x12, 0x69, 0x78,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -43403,6 +43403,7 @@ pub enum RowPart {
     NotServed(NotServed),
     Unknown,
     Failed(PartFailed),
+    Nothing,
 }
 
 // Record: RowPart.
@@ -43412,7 +43413,8 @@ impl RowPart {
         skein_codec::bounds::Node::Named("NotServed"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("PartFailed"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -43446,6 +43448,7 @@ impl Record for RowPart {
             Self::NotServed(value) => { field::put(out, &[1], paths::ROW_PART_TAG)?; value.write(limits, out) },
             Self::Unknown => field::put(out, &[2], paths::ROW_PART_TAG),
             Self::Failed(value) => { field::put(out, &[3], paths::ROW_PART_TAG)?; value.write(limits, out) },
+            Self::Nothing => field::put(out, &[4], paths::ROW_PART_TAG),
         }
     }
 
@@ -43456,7 +43459,8 @@ impl Record for RowPart {
             1 => Ok(Self::NotServed(NotServed::read(limits, reader)?)),
             2 => Ok(Self::Unknown),
             3 => Ok(Self::Failed(PartFailed::read(limits, reader)?)),
-            4..=u8::MAX => Err(Problem { path: paths::ROW_PART_TAG, reason: skein_codec::Reason::Tag }),
+            4 => Ok(Self::Nothing),
+            5..=u8::MAX => Err(Problem { path: paths::ROW_PART_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

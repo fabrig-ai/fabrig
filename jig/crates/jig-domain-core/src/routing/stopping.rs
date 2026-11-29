@@ -259,6 +259,7 @@ impl Core {
         self.views.reclaim();
         self.view_names.reclaim();
         self.loads.reclaim();
+        crate::reads::parts::retry::reclaimed(self);
     }
 
     /// Discard expendable child observations without changing a decision.
@@ -288,6 +289,7 @@ impl Core {
         self.counters.dirty()
             || (self.draining == Some(true) && self.watch_flights() == 0)
             || !self.changed_views.is_empty()
+            || !self.part_retries.is_empty()
             || projections::owed(self)
             || routing::view::marks::retention_owed(self)
             || routing::view::marks::endings_owed(self)

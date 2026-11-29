@@ -63,6 +63,7 @@ fn row_parts(value: &skein_lib::List<w::RowPart>) -> Result<skein_lib::List<c::R
                 c::RowPart::NotServed(c::NotServed { owner: client::owner_to_domain(why.owner.clone()) })
             }
             w::RowPart::Unknown => c::RowPart::Unknown,
+            w::RowPart::Nothing => c::RowPart::Nothing,
             w::RowPart::Failed(why) => c::RowPart::Failed(client::part_failure_to_domain(why.why.clone())),
         };
         parts.push(part).expect("same part count");
@@ -86,7 +87,7 @@ pub(crate) fn check_rows(
                         return Err(super::Undecodable::Malformed);
                     }
                 }
-                c::RowPart::Unknown | c::RowPart::Failed(_) | c::RowPart::NotServed(_) => (),
+                c::RowPart::Nothing | c::RowPart::Unknown | c::RowPart::Failed(_) | c::RowPart::NotServed(_) => (),
             }
         }
     }

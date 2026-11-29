@@ -218,6 +218,14 @@ fn chat_parts_keep_the_first_non_work_note_and_follow_its_edits() {
     assert_eq!(document(watched(&driver)).as_deref(), Some(b"Edited document".as_slice()));
 }
 #[test]
+fn a_non_milestone_has_nothing_for_a_milestone_part() {
+    let (mut driver, run) = fixture();
+    let page = read(&mut driver, query(wire::MILESTONE_PART));
+    let row = page.live.iter().find(|row| row.chip.number == run.task).expect("the live chat's row");
+    assert_eq!(row.parts.as_slice(), [d::RowPart::Nothing]);
+}
+
+#[test]
 fn milestone_encoding_keeps_a_sixteen_goal_prefix_within_its_bytes() {
     let (mut driver, _) = fixture();
     let page = read(&mut driver, query(wire::GOAL_PART));

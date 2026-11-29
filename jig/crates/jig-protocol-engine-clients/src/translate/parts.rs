@@ -72,6 +72,7 @@ pub(crate) fn row(value: &List<d::RowPart>, slots: &List<Slot>) -> Result<List<w
                     record: skein_lib::bytes::copy_of(bytes),
                 }),
                 d::RowPart::Unknown => w::RowPart::Unknown,
+                d::RowPart::Nothing => w::RowPart::Nothing,
                 d::RowPart::Failed(why) => {
                     w::RowPart::Failed(w::PartFailed { why: mapped::part_failure_to_record(why) })
                 }

@@ -619,6 +619,29 @@ fn task_queries_carry_parts_and_pages_return_opaque_values_and_the_ended_mark() 
 }
 
 #[test]
+fn a_nothing_part_round_trips_apart_from_an_unreadable_part() {
+    let mut query = fixtures::part_query();
+    query.parts.truncate(2);
+    let mut h = fixtures::Harness::with_hello(&fixtures::limits());
+    let exchange = h.read(Readable::Jig(c::Read::Tasks { query, live: None, ended: None }));
+    let parts = skein_lib::List::from_boxed(Box::new([
+        w::RowPart::Nothing,
+        w::RowPart::Failed(w::PartFailed { why: w::PartFailure::Unreadable }),
+    ]));
+    h.answer(exchange, &fixtures::jig_read_value_answer(&w::ReadValue::Tasks(fixtures::part_page(parts))));
+    let Some(Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(page)))) = h.read_answered() else {
+        panic!("task page")
+    };
+    let c::EndedGroup::Rows { rows, .. } = &page.ended else { panic!("ended rows") };
+    for rows in [&page.live, rows] {
+        assert_eq!(
+            rows.get(0).unwrap().parts.as_slice(),
+            [c::RowPart::Nothing, c::RowPart::Failed(c::PartFailure::Unreadable)]
+        );
+    }
+}
+
+#[test]
 fn mismatched_row_part_counts_and_value_envelopes_make_reads_malformed() {
     for (parts, asks) in fixtures::malformed_row_parts() {
         let mut query = fixtures::part_query();

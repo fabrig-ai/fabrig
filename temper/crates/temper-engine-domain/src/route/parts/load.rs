@@ -10,6 +10,9 @@ use jig_domain_core::engine::store as engine_store;
 pub(crate) fn failed(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, waiter: Token, why: PartFailure) {
     let Some(Read::Parts(mut flight)) = crate::archive::take_read(domain, waiter) else { return };
     flight.phase = Phase::Making;
+    if why == PartFailure::Busy {
+        flight.refused.loads = true;
+    }
     push(&mut flight, MadePart::Failed(why));
     drive(domain, env, decision, Some(waiter), flight);
 }
@@ -25,7 +28,7 @@ pub(crate) fn loaded(
 ) {
     let Some(Read::Parts(mut flight)) = crate::archive::take_read(domain, waiter) else { return };
     let phase = ::core::mem::replace(&mut flight.phase, Phase::Making);
-    let result = if cut.is_some() { Err(PartFailure::Unreadable) } else { ordinary(domain, phase, rows, next) };
+    let result = if cut.is_some() { unread() } else { ordinary(domain, phase, rows, next) };
     continue_read(domain, env, decision, waiter, flight, result);
 }
 fn continue_read(
@@ -34,7 +37,7 @@ fn continue_read(
     decision: &mut Decision,
     waiter: Token,
     mut flight: Box<Flight>,
-    result: Result<Option<(Phase, Range)>, PartFailure>,
+    result: Result<Option<(Phase, Range)>, MadePart>,
 ) {
     match result {
         Ok(Some((phase, range))) => {
@@ -43,11 +46,15 @@ fn continue_read(
             emit(decision, &env.limits, Delivery::Load { waiter, range, after: None });
         }
         Ok(None) => drive(domain, env, decision, Some(waiter), flight),
-        Err(why) => {
-            push(&mut flight, MadePart::Failed(why));
+        Err(part) => {
+            push(&mut flight, part);
             drive(domain, env, decision, Some(waiter), flight);
         }
     }
+}
+
+fn unread() -> Result<Option<(Phase, Range)>, MadePart> {
+    Err(MadePart::Failed(PartFailure::Unreadable))
 }
 
 fn ordinary(
@@ -55,19 +62,19 @@ fn ordinary(
     phase: Phase,
     rows: Box<[Record]>,
     next: Option<Key>,
-) -> Result<Option<(Phase, Range)>, PartFailure> {
+) -> Result<Option<(Phase, Range)>, MadePart> {
     match phase {
         Phase::Index(mut read) => {
             let mut last = read.after;
             for row in rows {
                 let Record::Core(core::Record::Notes(notes::Record::Line(line))) = row else {
-                    return Err(PartFailure::Unreadable);
+                    return unread();
                 };
                 if line.scope != (notes::Scope::Goal { project: read.project, goal: read.task })
                     || Some(line.name) <= last
                     || !notes::valid_line(&line, &domain.limits.notes)
                 {
-                    return Err(PartFailure::Unreadable);
+                    return unread();
                 }
                 last = Some(line.name);
                 if read.kept.document.is_none() && !line.description.starts_with(b"work:") {
@@ -78,7 +85,7 @@ fn ordinary(
                 }
             }
             if next.is_some() && last == read.after {
-                return Err(PartFailure::Unreadable);
+                return unread();
             }
             read.after = last;
             read.next = next.is_some();
@@ -86,16 +93,16 @@ fn ordinary(
         }
         Phase::Note(mut read, name) => {
             if next.is_some() || rows.len() != 1 {
-                return Err(PartFailure::Unreadable);
+                return unread();
             }
             let Some(Record::Core(core::Record::Notes(notes::Record::Entry(entry)))) = rows.into_iter().next() else {
-                return Err(PartFailure::Unreadable);
+                return unread();
             };
             if entry.name != name
                 || entry.scope != (notes::Scope::Goal { project: read.project, goal: read.task })
                 || !notes::valid_entry(&entry, &domain.limits.notes)
             {
-                return Err(PartFailure::Unreadable);
+                return unread();
             }
             if let Some(headline) = entry.description.strip_prefix(b"report: ") {
                 let key = (entry.changed, entry.name);
@@ -110,14 +117,20 @@ fn ordinary(
             Ok(notes_next(domain, read))
         }
         Phase::Milestone { project, task } => {
+            if next.is_none() && rows.is_empty() {
+                return Err(MadePart::Nothing);
+            }
             if next.is_some() || rows.len() != 1 {
-                return Err(PartFailure::Unreadable);
+                return unread();
             }
             let Some(Record::Core(core::Record::Tasks(tasks::Stored::Ended(row)))) = rows.into_iter().next() else {
-                return Err(PartFailure::Unreadable);
+                return unread();
             };
-            if row.project != project || row.number != task || !tasks::gathering::executor(row.executor) {
-                return Err(PartFailure::Unreadable);
+            if row.project != project || row.number != task {
+                return unread();
+            }
+            if !tasks::gathering::executor(row.executor) {
+                return Err(MadePart::Nothing);
             }
             let totals = MilestoneTotals {
                 task,
@@ -142,7 +155,7 @@ fn ordinary(
             });
             Ok(None)
         }
-        Phase::Making | Phase::Delegates { .. } => Err(PartFailure::Unreadable),
+        Phase::Making | Phase::Delegates { .. } => unread(),
     }
 }
 fn notes_next(domain: &mut Domain, mut read: NoteLoad) -> Option<(Phase, Range)> {
@@ -226,13 +239,12 @@ pub(crate) fn joined(
                 domain.parts.entry(project, task).ended = Some(ended);
                 Ok(None)
             } else {
-                Err(PartFailure::Unreadable)
+                unread()
             }
         }
-        engine_store::Answer::Failed(engine_store::Failure::Busy) => Err(PartFailure::Busy),
-        engine_store::Answer::Rows(_) | engine_store::Answer::Cut { .. } | engine_store::Answer::Failed(_) => {
-            Err(PartFailure::Unreadable)
-        }
+        // A joined-store terminal is a failed load, not a refusal by either
+        // admission pool that this connector can track for Freed.
+        engine_store::Answer::Rows(_) | engine_store::Answer::Cut { .. } | engine_store::Answer::Failed(_) => unread(),
     };
     continue_read(domain, env, decision, waiter, flight, result);
 }

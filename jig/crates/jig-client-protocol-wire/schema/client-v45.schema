@@ -668,7 +668,7 @@ record ConversationRead { seen: u64 unread: Count }
 record PhaseCounts { waiting: u32 idle: u32 starting: u32 running: u32 backing_off: u32 closing: u32 held: u32 done: u32 failed: u32 cancelled: u32 }
 enum PartFailure { busy, too_large, unreadable }
 record PartFailed { why: PartFailure }
-enum RowPart { value: Owned, not_served: NotServed, unknown, failed: PartFailed }
+enum RowPart { value: Owned, not_served: NotServed, unknown, failed: PartFailed, nothing }
 record TaskSourceStateUntil { until: option u64 }
 enum TaskSourcePlace { directory, file }
 enum TaskSourceUnread { unreadable, refused, failed, stalled, too_large }

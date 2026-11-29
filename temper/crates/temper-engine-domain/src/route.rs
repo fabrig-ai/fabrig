@@ -630,7 +630,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             break;
         };
         match work {
-            Work::PartsFailed { waiter } => parts::failed(domain, env, decision, waiter, core::PartFailure::Busy),
+            Work::PartsFailed { waiter, why } => parts::failed(domain, env, decision, waiter, why),
             Work::PartsLoaded { waiter, result } => parts::joined(domain, env, decision, waiter, result),
             Work::EngineResume(resume) => {
                 let routed = forge_route::step_engine(domain, env, In::Resume(resume));

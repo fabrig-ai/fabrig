@@ -13,6 +13,8 @@ use temper_engine_domain_forge::{MilestoneTotals, parts as encode};
 
 mod load;
 mod milestones;
+#[cfg(test)]
+mod tests;
 pub(crate) use load::{failed, joined, loaded};
 use milestones::{delegates, milestone};
 
@@ -23,7 +25,19 @@ pub(crate) struct Memory {
     tick: u64,
     epoch: u64,
     entries: Map<u64, Entry>,
+    refused: Refused,
 }
+// Accumulate the pools that refused parts, but only advertise room after their
+// Lines answers are in the core's queue.
+#[derive(Hash, Debug)]
+struct Refused {
+    archive: bool,
+    loads: bool,
+}
+impl Refused {
+    const NONE: Self = Self { archive: false, loads: false };
+}
+
 #[derive(Hash, Debug)]
 struct Entry {
     project: u32,
@@ -46,7 +60,7 @@ struct Ended {
 }
 impl Memory {
     pub(crate) fn new() -> Self {
-        Self { tick: 0, epoch: 0, entries: Map::with_capacity(KEPT) }
+        Self { tick: 0, epoch: 0, entries: Map::with_capacity(KEPT), refused: Refused::NONE }
     }
     fn entry(&mut self, project: u32, task: u64) -> &mut Entry {
         self.tick = self.tick.checked_add(1).expect("part use counter");
@@ -75,6 +89,7 @@ pub(crate) struct Flight {
     connector: u16,
     ask: core::PartsAsk,
     made: List<MadePart>,
+    refused: Refused,
     row: u32,
     kind: u32,
     phase: Phase,
@@ -112,17 +127,39 @@ pub(super) fn ask(
     connector: u16,
     ask: core::PartsAsk,
 ) {
-    let flight = Flight { connector, ask, made: List::uncapped(), row: 0, kind: 0, phase: Phase::Making };
+    let flight = Flight {
+        connector,
+        ask,
+        made: List::uncapped(),
+        refused: Refused::NONE,
+        row: 0,
+        kind: 0,
+        phase: Phase::Making,
+    };
     drive(domain, env, decision, None, Box::new(flight));
 }
 
 fn answer(domain: &mut Domain, flight: Flight) {
     use jig_domain_contract::{Connector, Up, parts};
+    domain.parts.refused.archive |= flight.refused.archive;
+    domain.parts.refused.loads |= flight.refused.loads;
     domain.work.push(Work::Connector(
         Connector(flight.connector),
         Up::Parts(parts::Up::Lines { token: flight.ask.token, parts: flight.made }),
     ));
 }
+pub(crate) fn reclaimed(domain: &mut Domain) {
+    let refused = &domain.parts.refused;
+    if !(refused.archive || refused.loads)
+        || (refused.archive && domain.archive_reads.is_full())
+        || (refused.loads && !domain.loads.has_room())
+    {
+        return;
+    }
+    domain.parts.refused = Refused::NONE;
+    super::forge_up(domain, jig_domain_contract::Up::Parts(jig_domain_contract::parts::Up::Freed));
+}
+
 fn push(flight: &mut Flight, part: MadePart) {
     flight.made.push(part).expect("ask shape");
     flight.kind = flight.kind.checked_add(1).expect("bounded kinds");
@@ -157,7 +194,11 @@ fn drive(
             Making::Load(phase, range) => (phase, Some(range), None),
             Making::Joined(phase, range) => (phase, None, Some(range)),
         };
-        if waiter.is_none() && (domain.archive_reads.is_full() || !domain.loads.has_room()) {
+        let archive_full = domain.archive_reads.is_full();
+        let loads_full = !domain.loads.has_room();
+        if waiter.is_none() && (archive_full || loads_full) {
+            flight.refused.archive |= archive_full;
+            flight.refused.loads |= loads_full;
             push(&mut flight, MadePart::Failed(PartFailure::Busy));
             continue;
         }
@@ -185,6 +226,9 @@ fn encoded(value: Option<Box<[u8]>>) -> Making {
         Some(bytes) => MadePart::Made(bytes),
         None => MadePart::Failed(PartFailure::TooLarge),
     })
+}
+fn nothing() -> Making {
+    Making::Made(MadePart::Nothing)
 }
 fn unreadable() -> Making {
     Making::Made(MadePart::Failed(PartFailure::Unreadable))

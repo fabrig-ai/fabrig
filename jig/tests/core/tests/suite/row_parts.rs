@@ -297,6 +297,126 @@ fn pending_parts_hold_load_slots_and_a_closed_watch_drops_its_late_answer() {
             if *reply == ReplyTo::new(Token::new(504)))));
 }
 
+fn freed(world: &mut World, connector: u16) {
+    world.send(root::Event::connector_up(connector, jig::Up::Parts(jig::parts::Up::Freed)));
+}
+
+#[test]
+fn a_busy_watch_retries_when_core_read_slots_are_reclaimed_without_a_commit() {
+    let mut w = world(1226);
+    w.domain.script_parts();
+    read(&mut w, 500, query(&[1], true));
+    read(&mut w, 501, query(&[1], true));
+    let (connector, first) = w.domain.take_parts().expect("first held read");
+    let (_, second) = w.domain.take_parts().expect("second held read");
+    let commit = w.domain.core().counters.deployment().commits;
+    open(&mut w, 600, query(&[1, 99], true));
+    let row = lines(&w, 600).lines.get(0).expect("busy watch row");
+    let task = row.chip.number;
+    assert_eq!(row.parts.as_slice(), [core::RowPart::Failed(core::PartFailure::Busy), core::RowPart::Unknown]);
+    ack(&mut w, 600);
+    freed(&mut w, connector);
+    assert!(w.domain.take_parts().is_none(), "no making while core slots are full");
+    assert_eq!(count(&w, 600), 1);
+
+    answer(&mut w, connector, &first);
+    let (source, retry) = w.domain.take_parts().expect("reclaim marks the busy watch without a commit");
+    assert_eq!(source, connector);
+    assert!(w.domain.take_parts().is_none());
+    answer(&mut w, source, &retry);
+    assert_eq!(count(&w, 600), 2);
+    let row = lines(&w, 600).lines.get(0).expect("retried watch row");
+    assert_eq!(row.chip.number, task);
+    assert_eq!(row.parts.as_slice(), [core::RowPart::Made(Box::from(task.to_le_bytes())), core::RowPart::Unknown]);
+    ack(&mut w, 600);
+    answer(&mut w, connector, &second);
+    assert!(w.domain.take_parts().is_none(), "a successful making no longer waits on core slots");
+    assert_eq!(w.domain.core().counters.deployment().commits, commit);
+}
+
+fn answer_part(world: &mut World, connector: u16, ask: &core::PartsAsk, part: core::MadePart) {
+    assert_eq!((ask.rows.len(), ask.kinds.len()), (1, 1));
+    world.send(root::Event::connector_up(
+        connector,
+        jig::Up::Parts(jig::parts::Up::Lines { token: ask.token, parts: List::from_boxed(Box::new([part])) }),
+    ));
+}
+
+#[test]
+fn connector_freed_marks_only_its_busy_watch_even_with_a_shared_subject() {
+    let mut w = world(1227);
+    w.domain.script_parts();
+    let commit = w.domain.core().counters.deployment().commits;
+    let ask = query(&[1, 3], true);
+    open(&mut w, 600, ask.clone());
+    let (one, first) = w.domain.take_parts().expect("busy watch's other connector");
+    let (two, busy) = w.domain.take_parts().expect("refusing connector");
+    assert_ne!(one, two);
+    answer(&mut w, two, &busy);
+    open(&mut w, 601, ask);
+    let (one_again, healthy_one) = w.domain.take_parts().expect("same query's first connector");
+    let (two_again, healthy_two) = w.domain.take_parts().expect("same query's second connector");
+    assert_eq!((one_again, two_again), (one, two));
+    answer(&mut w, one, &healthy_one);
+    let made = core::MadePart::Made(Box::from([9]));
+    answer_part(&mut w, two, &healthy_two, made.clone());
+    ack(&mut w, 601);
+
+    assert_eq!(count(&w, 600), 0, "the first making still awaits its other connector");
+    answer(&mut w, one, &first);
+    let row = lines(&w, 600).lines.get(0).expect("partial delivery");
+    assert_eq!(row.parts.get(1), Some(&core::RowPart::Failed(core::PartFailure::Busy)));
+    ack(&mut w, 600);
+    assert!(w.domain.take_parts().is_none(), "no new making before Freed");
+    freed(&mut w, one);
+    assert!(w.domain.take_parts().is_none(), "another connector cannot free the refusal");
+
+    freed(&mut w, two);
+    let (one_again, retry_one) = w.domain.take_parts().expect("Freed marks the busy watch");
+    let (two_again, retry_two) = w.domain.take_parts().expect("the busy part is remade");
+    assert_eq!((one_again, two_again), (one, two));
+    assert!(w.domain.take_parts().is_none(), "no making for the healthy watch on that same query");
+    answer(&mut w, one, &retry_one);
+    answer_part(&mut w, two, &retry_two, made);
+    let row = lines(&w, 600).lines.get(0).expect("retried watch row");
+    assert_eq!(row.parts.get(1), Some(&core::RowPart::Made(Box::from([9]))));
+    ack(&mut w, 600);
+    freed(&mut w, two);
+    assert!(w.domain.take_parts().is_none(), "neither watch is waiting after success");
+    assert_eq!((count(&w, 600), count(&w, 601)), (2, 1));
+    assert_eq!(w.domain.core().counters.deployment().commits, commit);
+}
+
+#[test]
+fn connector_freed_does_not_remake_a_completed_read() {
+    let mut w = world(1228);
+    w.domain.script_parts();
+    read(&mut w, 500, query(&[3], true));
+    let (connector, ask) = w.domain.take_parts().expect("read asks the connector once");
+    answer(&mut w, connector, &ask);
+    assert!(w.domain.take_parts().is_none(), "a busy read must not ask again");
+    assert_eq!(page(&w, 500).live.get(0).unwrap().parts.as_slice(), [core::RowPart::Failed(core::PartFailure::Busy)]);
+    let deliveries_before = deliveries(&w).len();
+    freed(&mut w, connector);
+    assert!(w.domain.take_parts().is_none());
+    assert_eq!(deliveries(&w).len(), deliveries_before);
+}
+
+#[test]
+fn a_nothing_part_is_distinct_from_a_failed_load() {
+    let mut w = world(1229);
+    w.domain.script_parts();
+    read(&mut w, 500, query(&[5, 4], true));
+    let (connector, ask) = w.domain.take_parts().expect("one connector for both parts");
+    let mut parts = root::parts::make(&ask);
+    *parts.get_mut(1).unwrap() = core::MadePart::Failed(core::PartFailure::Unreadable);
+    w.send(root::Event::connector_up(connector, jig::Up::Parts(jig::parts::Up::Lines { token: ask.token, parts })));
+    assert_eq!(
+        page(&w, 500).live.get(0).unwrap().parts.as_slice(),
+        [core::RowPart::Nothing, core::RowPart::Failed(core::PartFailure::Unreadable)]
+    );
+}
+
 pub(super) fn note(world: &mut World, task: u64, name: u64, recalled: Option<u32>) {
     world.send(root::Event::Core(core::Event::Notes(notes::Event::Write {
         owner: Token::new(800 + name),

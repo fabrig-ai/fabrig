@@ -1285,6 +1285,7 @@ fn view_new_work(event: &views::Event) -> bool {
         views::Event::Watch { .. } => true,
         views::Event::EndWatch { .. }
         | views::Event::Changed { .. }
+        | views::Event::WatchChanged { .. }
         | views::Event::Made { .. }
         | views::Event::Delivered { .. }
         | views::Event::StreamDelivered { .. }

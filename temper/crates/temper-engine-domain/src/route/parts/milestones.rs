@@ -1,16 +1,19 @@
 //! Compose live lines, kept ended lines and exact totals (temper/docs/design/client/forge/parts.md, 3).
 use super::{
     Box, CoreRange, Domain, Ended, Env, Limits, List, Making, Map, Phase, Range, TaskLine, core, d, encode, encoded,
-    note_load, tasks, unreadable,
+    note_load, nothing, tasks, unreadable,
 };
 
 pub(super) fn milestone(domain: &mut Domain, env: &Env<Limits>, party: u64, row: &TaskLine) -> Making {
     let task = row.chip.number;
     let record = domain.engine.core().tasks.task(task);
-    if let Some(live) = record
-        && (live.project != row.project || !tasks::gathering::executor(live.executor))
-    {
-        return unreadable();
+    if let Some(live) = record {
+        if live.project != row.project {
+            return unreadable();
+        }
+        if !tasks::gathering::executor(live.executor) {
+            return nothing();
+        }
     }
     let totals = super::super::milestones::read(domain, row.project, task);
     let count = match &totals {

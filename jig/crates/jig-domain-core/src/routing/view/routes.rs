@@ -383,7 +383,7 @@ fn open_follow(
     let view_window = views::Window { rows: window.rows, after: None };
     let watcher = core.fly(crate::routing::flight::Flight::Watch {
         watcher,
-        binding: WatchBinding { party, sign_in, subject: name, window },
+        binding: WatchBinding { party, sign_in, subject: name, window, parts: crate::reads::parts::retry::Wait::None },
     });
     if let Subject::Terminal { terminal, .. } = core.view_names.get(name).expect("admitted subject").subject {
         core.accounts.offer_terminal(party, watcher, terminal);
@@ -483,6 +483,7 @@ fn withdraw_terminal(core: &mut Core, watcher: Token) {
     }
 }
 fn forget_watch(core: &mut Core, watcher: Token) {
+    let _marked = core.part_retries.remove(&watcher);
     withdraw_terminal(core, watcher);
     let Some(crate::routing::flight::Flight::Watch { binding, .. }) =
         core.land_kind(watcher, crate::routing::flight::Kind::Watch)

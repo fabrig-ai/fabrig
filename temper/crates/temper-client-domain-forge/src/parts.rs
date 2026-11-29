@@ -25,7 +25,7 @@ fn value(line: &c::TaskLine) -> Option<&[u8]> {
                 None
             }
         }
-        RowPart::Unknown | RowPart::NotServed(_) | RowPart::Failed(_) => None,
+        RowPart::Nothing | RowPart::Unknown | RowPart::NotServed(_) | RowPart::Failed(_) => None,
     }
 }
 

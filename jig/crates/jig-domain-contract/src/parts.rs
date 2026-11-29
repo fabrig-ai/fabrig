@@ -127,12 +127,14 @@ pub enum RowPart {
     Made(Box<[u8]>),
     Unknown,
     Failed(PartFailure),
+    Nothing,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum MadePart {
     Made(Box<[u8]>),
     Failed(PartFailure),
+    Nothing,
 }
 
 /// Row-major request; each row's kinds retain the query's order.
@@ -314,6 +316,8 @@ pub enum Up {
         token: Token,
         parts: List<MadePart>,
     },
+    /// Unasked: the loads that refused parts busy have room again.
+    Freed,
     /// A public document, if available.
     Public {
         reply: ReplyTo,

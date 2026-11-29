@@ -106,7 +106,13 @@ fn watched(subject: Subject) -> (Core, Token) {
     let name = core.view_names.insert(WatchedSubject { subject, watchers: 1 }).unwrap();
     let watcher = core.fly(crate::routing::flight::Flight::Watch {
         watcher: Token::new(90),
-        binding: WatchBinding { party: PARTY, sign_in: 10, subject: name, window: window() },
+        binding: WatchBinding {
+            party: PARTY,
+            sign_in: 10,
+            subject: name,
+            window: window(),
+            parts: crate::reads::parts::retry::Wait::None,
+        },
     });
     (core, watcher)
 }

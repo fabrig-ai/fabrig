@@ -150,6 +150,7 @@ pub(crate) struct WatchBinding {
     pub(crate) subject: Id<WatchedSubject>,
     /// The requested bounded window.
     pub(crate) window: documents::Window,
+    pub(crate) parts: super::parts::retry::Wait,
 }
 
 /// A concrete subject shared by watches, with its opaque child name.

@@ -1158,7 +1158,13 @@ fn a_progress_count_leaves_due_task_watches_unmarked() {
         core.view_names.insert(WatchedSubject { subject: Subject::Task { task: TASK }, watchers: 1 }).unwrap();
     core.fly(flight::Flight::Watch {
         watcher: Token::new(99),
-        binding: WatchBinding { party: 1, sign_in: 10, subject, window: window() },
+        binding: WatchBinding {
+            party: 1,
+            sign_in: 10,
+            subject,
+            window: window(),
+            parts: crate::reads::parts::retry::Wait::None,
+        },
     });
     step(
         &mut core,

@@ -199,6 +199,8 @@ pub struct Core {
     /// Subjects owned by the parent; the child echoes each watch token.
     pub(crate) view_names: skein_lib::Slab<WatchedSubject>,
     pub(crate) changed_views: skein_lib::Set<skein_lib::Id<WatchedSubject>>,
+    pub(crate) part_retries: skein_lib::Set<skein_lib::Token>,
+    pub(crate) part_load_limit: Option<u32>,
     pub(crate) loads: loads::Loads,
     /// Retained dependency results held for preparation.
     pub(crate) dependency_results: Map<u64, Box<[RetainedResult]>>,
@@ -480,6 +482,8 @@ impl Core {
             seed_projects: config.seed_projects,
             view_names: skein_lib::Slab::with_capacity(limits.views.watchers),
             changed_views: skein_lib::Set::with_capacity(limits.views.watchers),
+            part_retries: skein_lib::Set::with_capacity(limits.views.watchers),
+            part_load_limit: None,
             loads: loads::Loads::new(limits.load_slots.saturating_add(2), limits.load_slots, limits.tasks.tasks),
             part_kinds: config.parts,
             ended_groups: ended_groups::Marks::new(limits.tasks.tasks),

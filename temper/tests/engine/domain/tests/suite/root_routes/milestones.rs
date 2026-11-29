@@ -249,7 +249,7 @@ fn milestone_parts_join_live_and_ended_goals_and_keep_their_totals() {
     let jig_domain_core::reads::EndedGroup::Rows { rows, .. } = &page.ended else { panic!("goals") };
     assert_eq!(
         rows.get(0).expect("milestone part fixture").parts.get(0),
-        Some(&jig_domain_core::documents::RowPart::Failed(jig_domain_core::PartFailure::Unreadable))
+        Some(&jig_domain_core::documents::RowPart::Nothing)
     );
 }
 
