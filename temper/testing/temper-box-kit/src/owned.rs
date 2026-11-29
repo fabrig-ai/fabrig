@@ -169,7 +169,8 @@ pub fn scripted(directory: &Path) -> Programs {
             r#"#!/bin/sh
 if [ "$1" = --version ]; then echo '{version}'; exit; fi
 if [ "$1" = web ] || [ "$3" = daemon ] || [ "$5" = web ]; then
-    {{ echo $$; printf '%s\n' "$@"; echo ENVIRONMENT; env; }} > '{directory}/{program}.marker'
+    {{ echo $$ && printf '%s\n' "$@" && echo ENVIRONMENT && env; }} > '{directory}/{program}.marker.part' &&
+        /bin/mv '{directory}/{program}.marker.part' '{directory}/{program}.marker' || exit 1
     exec sleep 60
 fi
 if [ "$1" = --work-path ]; then shift 4; fi
@@ -307,22 +308,24 @@ impl Programs {
     pub fn marker(&self, program: &str, child: &mut std::process::Child, within: Duration) -> Marker {
         let mut deadline = Deadline::arm("the scripted process's exec marker", within);
         deadline.watch_process(child.id());
+        let path = self.directory.join(format!("{program}.marker"));
         loop {
-            if let Ok(text) = fs::read_to_string(self.directory.join(format!("{program}.marker"))) {
+            // The first read identifies the process; parse the record only after exec.
+            if let Ok(probe) = fs::read_to_string(&path)
+                && let Some(pid) = probe.lines().next().and_then(|line| line.parse::<u32>().ok())
+                && execed_asleep(pid)
+            {
+                let text = fs::read_to_string(&path).expect("marker after exec");
                 let mut lines = text.lines();
-                if let Some(pid) = lines.next().and_then(|line| line.parse::<u32>().ok())
-                    && execed_asleep(pid)
-                {
-                    let arguments =
-                        lines.by_ref().take_while(|line| *line != "ENVIRONMENT").map(String::from).collect();
-                    // macOS's /bin/sh (bash) adds SHLVL and _ itself; Linux's list stays exact.
-                    #[cfg(not(target_os = "linux"))]
-                    let lines = lines.filter(|line| !line.starts_with("SHLVL=") && !line.starts_with("_="));
-                    let environment = lines.map(String::from).collect();
-                    let mut descriptors = descriptors(pid);
-                    descriptors.sort_unstable();
-                    return Marker { pid, arguments, environment, descriptors };
-                }
+                assert_eq!(lines.next().and_then(|line| line.parse().ok()), Some(pid), "exec marker PID");
+                let arguments = lines.by_ref().take_while(|line| *line != "ENVIRONMENT").map(String::from).collect();
+                // macOS's /bin/sh (bash) adds SHLVL and _ itself; Linux's list stays exact.
+                #[cfg(not(target_os = "linux"))]
+                let lines = lines.filter(|line| !line.starts_with("SHLVL=") && !line.starts_with("_="));
+                let environment = lines.map(String::from).collect();
+                let mut descriptors = descriptors(pid);
+                descriptors.sort_unstable();
+                return Marker { pid, arguments, environment, descriptors };
             }
             assert!(
                 child.try_wait().expect("fixture child status").is_none(),
