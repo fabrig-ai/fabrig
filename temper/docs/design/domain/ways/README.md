@@ -172,7 +172,9 @@ as well, every time.
   recipes take (3); the work's own values (3); the charters of the project's
   set at that revision (5); the work's person requester, the person who
   starts it or a standing role's person; and the deployment's forge
-  connector.
+  connector. A proposal view draws the path with the proposal's settings
+  laid over the project's; a read past `root.loads.loads` proposal views
+  in flight is answered busy.
 - **Its output,** the work's recipes as jig keeps them
   (`jig/docs/design/domain/tasks/recipes.md`, 2):
   - the way's name; its source, ``acme/shop at 1a2b3c4d5e6f`` as a set's

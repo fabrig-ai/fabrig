@@ -127,7 +127,9 @@
   change is queued takes it out of the queue until it has its verdict.
   The rules' gates (3) are not copied into a change when it is made,
   but taken at each step from the rules the forge holds then, every rule
-  covering the branch adding its own, enforced or not; a gate a changed
+  covering the branch adding its own, enforced or not. A change that
+  requires more than `forge.change_policy.gates` is refused, naming
+  the limit and the configured and required counts. A gate a changed
   rule drops is no longer waited on, and a review already running for it
   reports as an advisory one.
 - **Valid at a head, and carried over clean updates.** A verdict is given

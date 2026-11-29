@@ -62,10 +62,11 @@
   its subject ended and left the engine; the party lost the right to see
   it; signed out; or its owner's version not served. `Unwatch`
   ends a handle with no `Ended`.
-- **Bounded:** handles, the engine's watches, and the bytes of each
-  document held (`README.md`, section 11). A `Watch` past them ends at once, refused
-  by the client's limit. One of the engine's watches is always the
-  stream's `me` (2), so the application's take at most one fewer.
+- **Bounded:** `handles`, `watches` and the bytes of each document held
+  (`README.md`, section 11). A `Watch` past either count ends at once,
+  refused by the client's limit. An existing handle reuses its place,
+  and joining an open watch takes no new watch place. One watch is
+  reserved for the stream's `me` (2).
 
 ## 2. The link
 

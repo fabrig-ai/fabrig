@@ -1,7 +1,11 @@
 # keeping-up: status
 
-2026-11-27. Where the tree's code lags or departs from [keeping-up.md](keeping-up.md).
+2026-11-29. Where the tree's code lags or departs from [keeping-up.md](keeping-up.md).
 
+
+- **Not yet:** 1: at `forge.client.resources` pull observations, a new
+  pull observation gets no refusal; the connector saves no row and
+  publishes no pull news.
 
 - **Not yet:** 1: follows own watches too [in flight: change 105].
 

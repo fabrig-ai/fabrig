@@ -70,7 +70,9 @@ Serving the browser's page and bundle is split from [the browser overview](READM
 - **Ordinary calls wait for jig's mapping's room** (jig's
   `protocol/client/default-http.md`, 4). Each waiting head stays under the listener's
   connection bound and stall deadline, with no body read until admitted;
-  a closed connection drops its head. The small profile's six calls,
+  a closed connection drops its head. At `server.connections`, the server
+  closes an idle connection before admitting the new socket, or rejects
+  the socket if none is idle. The small profile's six calls,
   four ordinary exchanges beside its two streams, therefore serve one
   page's concurrent requests in turn. Public reads retain their separate busy response (jig's
   `protocol/client/default-http.md`, 5); stopping refuses waiting ordinary calls.

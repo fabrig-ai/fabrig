@@ -131,7 +131,9 @@ gathers; `build` is an agent``.
 - **At most 8 recipes,** and **a tree at most 4 deep:** from `start`, the
   first level, along `delegates` and `gathers` alone; a change's
   producer and gates are its procedure's, no level (`../draft/ways-recipes.md`,
-  2). A cycle is deeper than 4.
+  2). A cycle is deeper than 4. The reader refuses a file with an
+  overfull recipe, gate-recipe, path-set or rule table (6), naming the
+  table and its bound.
 - **Executors, contracts, holdings and procedures are temper's:** the
   table of 3 and no other.
 - **A gate is an agent with a verdict; an approval is a person's on the

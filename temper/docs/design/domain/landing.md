@@ -467,11 +467,14 @@ Three kinds join `forge/effects.md`'s section 1, each a row of its own:
   `batch`, each member a branch the landing holds;
   `gates`, test gates per repository; `receipts_per_gate`;
   `ignored_paths`, per gate, each within a branch name's bounds; and
-  `inputs`, within skein's `INPUTS`. A landing that would pass one is
-  refused at its forming (`landing-forming.md`, 2.3), naming the limit;
-  its changes stay ready and wait for room. A full `landings` is a
+  `inputs`, within skein's `INPUTS`. Repository settings past
+  `forge.gates` or `forge.ignored_paths` are refused when judged,
+  naming the limit (`landing-settings.md`, 1). A landing with too many
+  members is refused at its forming (`landing-forming.md`, 2.3),
+  naming `forge.landing_members`. A full `landings` is a
   refusal that may pass, stored on its train and naming the landings
-  holding it (`landing-forming.md`, 3). Entrance constraints
+  holding it; its changes stay ready and wait for room
+  (`landing-forming.md`, 3). Entrance constraints
   and representable counts are checked by the forge's `valid`.
 
 ## 13. Settings

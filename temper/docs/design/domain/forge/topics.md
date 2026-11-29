@@ -66,6 +66,10 @@ LLM:
   landing wakes it, and so lifts it, when one of its files lies under a
   prefix, or with none named, or when the overlap is unknown.
 
+A new topic subscription at `forge.subscriptions`, or one naming more
+than `forge.paths_per_subscription` path prefixes, is refused, naming
+the limit and the configured and required counts.
+
 The files are read from the forge (a pull request's files by their paths
 alone, `PullFiles` without `sides`, or the comparison of the branch's
 old and new tips, by names alone: skein's `forge/vocabulary.md`, 1.2 and

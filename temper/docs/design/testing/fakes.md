@@ -25,7 +25,8 @@ skein's (skein's `testing/fakes/llm.md`):
   2.3), so that a story drives an account's state; and its observations
   say which credential a call used, never a value.
 - **As a process,** `temper-box fake llm --document FILE`
-  (../protocol/setup/playground.md) records what each agent was told when
+  (../protocol/setup/playground.md) answers `Overloaded` when all eight
+  call places are taken. It records what each agent was told when
   given `--observations FILE`, so that the reference case's oracle
   reads a process's queries as it reads a hosted peer's (`reference-case.md`): FILE is
   written as the fake forge's is, created new at 0o600, a checkpoint
@@ -54,7 +55,8 @@ skein's (skein's `testing/fakes/llm.md`):
   input selects rather than the one its count reaches; and a turn its
   pieces, held by name (skein's `testing/fakes/llm.md`, 2.2), which the
   process's `control` releases, a loopback listener of the test's
-  alone. A hold without a `control` is refused at the start.
+  alone. The listener rejects a new connection while it holds one.
+  A hold without a `control` is refused at the start.
 - **Its issuer,** skein's fake issuer (`skein-fake-oauth`; skein's
   `oauth/README.md`, section 5), for sign-ins with an LLM provider; the test
   drives the redirect to the engine's loopback listener as a browser
@@ -229,7 +231,8 @@ loopback (skein's `testing/fakes/forge.md`, section 5). temper's worlds add:
   files and checks (`scenarios.md`, 1.1).
 - **Its costs.** The protocol layer counts the requests it serves, by
   route, which the engine's cost checks hold to ceilings
-  (../protocol/forge/README.md, section 9).
+  (../protocol/forge/README.md, section 9). In `temper-box fake forge` a
+  call that finds all eight call places taken answers `Unavailable`.
 - **Its deliveries** go to the engine's webhooks' listener: the world
   writes each on a connection to it, as Forgejo sends one
   (../protocol/forge/README.md, section 4), and the forge peer does so in the real
@@ -357,15 +360,19 @@ loopback (skein's `testing/fakes/forge.md`, section 5). temper's worlds add:
   the accounts (`login`, `id`, `kind`), each account's installation
   (`all` its repositories, or the names of some) or none, and
   `token_life_seconds`, GitHub's hour, 3600, unless the scenario says.
+  When `installations.tokens` fills, minting first drops expired tokens;
+  if the table is still full, it returns `Full`, served as HTTP 503
+  `Server Error`.
   The repositories are the document's own, as for Forgejo, each with its
   owner an account. Its `--observations` file holds, beside the forge's
   observations, the layer's record of its git calls (skein's
   `testing/fakes/github.md`, 1.1): the installation and
   mint of the token that authenticated it, whether it wrote, and its
-  status, never a token. Each new call is written as it appears; at the
-  layer's `limits.git_records` bound, the stream ends with a git-call
-  record-full observation and the fake exits non-zero before an eviction
-  can go unnoticed. Its ready line names its address, which the
+  status, never a token. It also records installation creations and
+  deletions. At `limits.git_records` calls or 128 installation changes,
+  the stream marks the respective record full (`git_calls_full` or
+  `installations_full`) and the fake exits non-zero; no loss goes
+  unnoticed. Its ready line names its address, which the
   engine's document gives as the forge's `api`, `git` and `web` (`real-loop.md`).
 - **A repository's id and tree, as a process:** in `temper-box fake forge
   --document FILE`'s repositories, each may name `id`, its id on the
@@ -552,7 +559,8 @@ its own:
   anything, and panics on it at its top (`scenarios.md`, 1.2). A test of
   the order reads the finding. A write (a push, a branch made, a commit, a merge or a commit's
   tree stored) is made once, never again by a replay. A command's calls
-  share one connection.
+  share one connection. A command that needs more than 1,024 runs,
+  counting the first, exits 125 with `temper fake git: broken: runs`.
 - **Its network is io's:** the core makes each call through skein's
   HTTP client on the kernel's sockets, as it reads files, and never
   blocks, so a ring that hosts both the program and the forge peer, as
