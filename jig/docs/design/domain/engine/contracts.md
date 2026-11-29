@@ -17,6 +17,11 @@ pub enum In {                            // In::Host(channel, ..)
     Hello { worker: u32, hello: link::Hello },  // the worker's position, as the channel accepted it
     Up(link::LinkUp),                    // what the host said; a root keeps its application's
                                          // own (temper's guides) and gives the rest
+    Receipted {                          // an answer or job answer the root keeps parts beside
+        up: link::LinkUp,                // LinkUp::Answer or LinkUp::JobAnswer
+        receipt: Token,                  // the root's own token, echoed by Down::Answer or Dropped
+        invalid: bool,                   // its parts past their bounds: the fleet reads it Failed
+    },
     Mismatch,                            // what the engine said could not be sent in the agreed layouts
     Lost,
     Answer {                             // the root's reading of Down::Answer, by its payload
@@ -58,8 +63,10 @@ pub enum Down {                          // Peer::Host(channel, ..), held or now
     TurnBusy { run: Token, attempt: Token, turn: u32 },
     PartBusy { run: Token, attempt: Token, part: u32 },
     Refuse { hello: Option<fleet::HelloRefused> },
-    Answer { payload: Token, run: Token, attempt: Token, ending: Ending, end: Option<tasks::End> },
-}                                        // Answer is now: the engine's reading, none for a finished run
+    Answer { payload: Token, run: Token, attempt: Token, ending: Ending, end: Option<tasks::End>,
+             receipt: Option<Token> },   // now: the engine's reading, none for a finished run
+    Dropped { receipt: Token },          // now: a receipted answer forgot, never handed out
+}
 
 pub enum Ending { Run(Box<link::Ending>), Job(Box<link::JobEnding>) }   // as the host said it
 
@@ -76,6 +83,17 @@ pub enum Peer { /* vocabulary.md, 2.6's */ Host(host::Channel, host::Down) }
   `Request::ReadResult`, a finished run's, whose outcome bytes are in its `link::Ending`. A
   root that judges nothing gives `end` back as it came, or the result its protocol layer read,
   with `saved: None` and `invalid_saved: false`.
+- **A receipt** is for a root that keeps parts beside an answer (temper's pushed heads and saved
+  resources) and must know when to forget them. `Receipted` is taken as `Up` would take its
+  answer, but that with `invalid` the fleet reads it `Failed { turned: None }`, as temper's root
+  marks it before the fleet today. Each receipt is answered once, now: by the fenced
+  `Down::Answer` carrying it, or by `Dropped` wherever the engine forgets that answer otherwise
+  (the fleet's drop of a duplicate or a stale one, a refusal, a link's loss). A `Receipted`
+  carrying anything but an answer is taken as `Up`, and `Dropped` said at once. `Up`'s answers
+  carry `receipt: None`; a root that keeps nothing beside its answers sends no receipt.
+  Decided by the goal's coordinator, 2026-11-29, answering change 23631: temper's parts cannot be
+  matched by run and attempt alone, since the fleet keeps one answer per attempt and drops later
+  ones without a word.
 - A host's live pieces (`LinkUp::Piece`) reach the core as `jig-domain-hub-link`'s `up` makes
   them today, counted the same way when dropped.
 
@@ -97,7 +115,10 @@ pub enum Peer { /* vocabulary.md, 2.6's */ Host(host::Channel, host::Down) }
   `Hosting::Assembled`), `Held::SettledCall` (answered by `Hosting::Answered` once the root has
   done what it does with it), `Now::Call` (a call to decode), `Now::Ask` (an application's ask),
   and `Now::DropAssignment`, which tells a root to forget what it keeps beside a run that never
-  started; the engine forgets its own copy itself.
+  started; the engine forgets its own copy itself. So does `LinkNow::RefusedPayload` whose
+  request is no payload the engine keeps (temper's forge follow, refused at admission): it leaves
+  unchanged, and the engine gives the core nothing for it, as a refusal with no payload is nothing
+  to the core (`route_refused_payload`).
 - **Bytes:** the bodies the engine keeps for hosts count in `Core::transcript_bytes`.
 
 ## 3. The engine's own worker
@@ -126,6 +147,6 @@ pub own_worker: Option<u32>,   // the engine's own worker, by its number; none: 
 - **Routes** `Peer::Host` to its protocol layer: `Link`, `TurnBusy`, `PartBusy` and `Refuse` to
   the workers' channel as today's held and now outputs went; `Assign`, `AssignJob`, `Message` and
   `Relayed` to be encoded, as the hub link's `Assigned`, `AssignedJob`, `Message` and `Relayed`
-  requests were; `Answer` to its reading.
+  requests were; `Answer` to its reading, and `Dropped` to forget what it kept by that receipt.
 - **Keeps** its own tokens (the hub link's `fresh`) and continuations (its read calls, its topic
   calls) in its own state, and names `jig-domain-hub-link` no more.

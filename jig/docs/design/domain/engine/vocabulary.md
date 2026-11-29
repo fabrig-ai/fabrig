@@ -597,7 +597,10 @@ pub enum Peer { /* ... */ Host(host::Channel, host::Down) }
   `Peer::Host`'s `Answer`, with its reading, or none for a finished run, whose result only the
   protocol layer decodes. The root gives back the run's end, with what its parts say the run
   saved, as `In::Host`'s `Answer`: an application may judge a run's end by its parts, as
-  temper's forge judges a review's (`temper/docs/design/domain/root.md`, 4). This hand-out and
+  temper's forge judges a review's (`temper/docs/design/domain/root.md`, 4). A root that keeps
+  parts beside an answer gives it with a receipt of its own, and whether those parts are within
+  their bounds; the engine answers each receipt once, on the fenced answer or by saying it
+  dropped that answer, so the root forgets its parts with the engine's copy. This hand-out and
   a run's call to be decoded (`Now::Call`) stay until the protocol layer decodes them at its
   edge (`temper/docs/design/draft/jig-domain-api.md`, 8).
 - **The engine's own slots** are a worker of its process: their hello on their link admits the

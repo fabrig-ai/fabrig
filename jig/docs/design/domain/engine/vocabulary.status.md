@@ -55,7 +55,9 @@
   (3). Decided by the goal's designer, 2026-11-29.
 - **Design departs:** 2.7: a fenced run's answer is handed to the root
   and read back with the application's parts (`Peer::Host`'s and
-  `In::Host`'s `Answer`), and the root's own hand-backs cross as
+  `In::Host`'s `Answer`), an answer the root keeps parts beside crossing
+  with the root's receipt, answered once (`host::In::Receipted`,
+  `Down::Dropped`), and the root's own hand-backs cross as
   `In::Hosting`, neither in the draft's 4.2. Why: an application judges a
   run's end and what it saved by its own parts (temper's forge, its
   review policy and saved work), which the engine cannot read, and a
