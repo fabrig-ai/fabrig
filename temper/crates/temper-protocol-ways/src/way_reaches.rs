@@ -1,5 +1,6 @@
 //! Ways' classes and the canonical work text (temper/docs/design/protocol/way-file.md, 5 and 7.1).
-use crate::way_toml::{File, line, unknown};
+use crate::way_names::{Name, Place};
+use crate::way_toml::{File, line};
 use crate::{Fault, way_record};
 use alloc::boxed::Box;
 use skein_lib::List;
@@ -16,20 +17,7 @@ pub(crate) fn reaches(file: &mut File, value: Value) -> Option<Classes> {
 
 fn classes(file: &mut File, value: Value, narrows: u32, bound: &[u8]) -> Option<Classes> {
     let table = file.table(value, b"reaches", b"a classes table")?;
-    for i in file.entries(table) {
-        let entry = file.entry(table, i);
-        let key = file.key(entry);
-        if key == b"narrow" {
-            continue;
-        }
-        if let Some(kind) = Kind::named(key)
-            && !kind.fixed()
-        {
-            continue;
-        }
-        let why = unknown(key);
-        file.faults.add(line(entry.line), why);
-    }
+    file.keys(table, Place::Reaches);
     let mut items = List::with_capacity(7_u32.saturating_add(narrows));
     for kind in Kind::ALL {
         if kind.fixed() {
@@ -56,7 +44,7 @@ fn classes(file: &mut File, value: Value, narrows: u32, bound: &[u8]) -> Option<
 
 fn narrow(file: &mut File, value: Value) -> Option<Item> {
     let table = file.table(value, b"narrow", b"a table with kind, words and class")?;
-    file.keys(table, &[b"kind", b"words", b"class"]);
+    file.keys(table, Place::Narrow);
     let at = line(value.line);
     let kind = read_kind(file, table, at);
     let mut words = None;
@@ -72,11 +60,11 @@ fn narrow(file: &mut File, value: Value) -> Option<Item> {
 
 fn read_kind(file: &mut File, table: Table, at: u32) -> Option<Kind> {
     let value = file.required(table, b"kind", at)?;
-    if let Some(name) = file.string(value)
-        && let Some(kind) = Kind::named(name)
-        && !kind.fixed()
-    {
-        return Some(kind);
+    if let Some(name) = file.string(value) {
+        match Place::Reaches.named(name) {
+            Some(Name::Kind(kind)) => return Some(kind),
+            Some(Name::Key(_) | Name::Command(_) | Name::GrantLine(_) | Name::GrantValue(_)) | None => {}
+        }
     }
     file.bad(value, b"kind", b"one of wording, retry, implementation, tests, dependency, departure or findings");
     None
@@ -140,7 +128,7 @@ pub fn read_classes(text: &[u8]) -> Result<Classes, Box<[Fault]>> {
         Err(faults) => return Err(faults.boxed(PATH)),
     };
     let root = file.doc.root();
-    file.keys(root, &[b"reaches"]);
+    file.record_keys(root, &[b"reaches"]);
     let mut read = None;
     if let Some(raw) = file.required(root, b"reaches", 0) {
         read = classes(&mut file, raw, RECORD_NARROWS, b"an array of at most 20 narrow items");

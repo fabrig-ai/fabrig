@@ -89,7 +89,7 @@ pub const HOW_TEMPER_BUILDS_TEMPER: Page = Page {
 
 /// `index`, then the concepts, walks, recipes, ways and reference pages, each by name.
 #[expect(clippy::disallowed_macros, reason = "pages compile their single Markdown source as static data")]
-pub static PAGES: [Page; 80] = [
+pub static PAGES: [Page; 81] = [
     Page {
         name: "index",
         kind: Kind::Index,
@@ -636,6 +636,13 @@ pub static PAGES: [Page; 80] = [
         title: "Settings fields",
         summary: "JSON types, bounds and effects for settings files and `settings show`.",
         text: include_str!("../../../docs/help/reference/settings-fields.md"),
+    },
+    Page {
+        name: "way-file",
+        kind: Kind::Reference,
+        title: "A way's parts",
+        summary: "Read the keys and values for way files, project defaults and standing roles' grants.",
+        text: include_str!("../../../docs/help/reference/way-file.md"),
     },
     Page {
         name: "way-gallery",
