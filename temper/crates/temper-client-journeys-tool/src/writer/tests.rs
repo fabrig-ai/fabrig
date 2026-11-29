@@ -313,7 +313,7 @@ fn quiet(arguments: &[&str], code: i32) -> Step {
 }
 
 fn warning(option: &str) -> String {
-    format!("journey-pages.sh: {option} has no effect: temper-client-walk pages walks no box\n")
+    format!("journey-pages: {option} has no effect: temper-client-walk pages walks no box\n")
 }
 
 #[test]

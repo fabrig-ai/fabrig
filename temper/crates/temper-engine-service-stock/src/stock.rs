@@ -861,8 +861,11 @@ fn pair(models: &[CatalogueModel]) -> Charter {
     value
 }
 
+/// Instructions for the stock reviewer (charter 4).
+pub const REVIEW_INSTRUCTIONS: &str = include_str!("stock/review.txt");
+
 fn reviewer(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(4, WORK_TURNS, WORK_TIME, include_bytes!("stock/review.txt"), models, FIRST_CHOICES);
+    let mut value = charter(4, WORK_TURNS, WORK_TIME, REVIEW_INSTRUCTIONS.as_bytes(), models, FIRST_CHOICES);
     value.policy.modify = false;
     value.policy.agents = false;
     value

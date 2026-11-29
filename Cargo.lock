@@ -5902,6 +5902,7 @@ dependencies = [
  "temper-config-shell",
  "temper-engine-domain-forge",
  "temper-engine-service",
+ "temper-engine-service-stock",
  "temper-engine-service-vocabulary",
  "temper-engine-shell",
  "temper-fake",
@@ -5927,7 +5928,6 @@ dependencies = [
 name = "temper-box-machine"
 version = "0.0.0"
 dependencies = [
- "jig-boundary",
  "jig-protocol-config",
  "skein-fake-machine",
  "skein-io",
@@ -5937,6 +5937,7 @@ dependencies = [
  "skein-sim",
  "skein-world",
  "temper-forge-setup",
+ "toml",
 ]
 
 [[package]]
