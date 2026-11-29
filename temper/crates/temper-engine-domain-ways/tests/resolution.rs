@@ -245,6 +245,7 @@ from = "way"
 name = "review"
 charter = "reviewer"
 scope = "deployment"
+freshness = "clean"
 "#,
     );
     assert_eq!(
