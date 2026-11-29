@@ -298,8 +298,9 @@ fast-forward never forced. Its repository's other writes are as before.
   head, checked again, never "branch moved".
 - **Its brief says so**: one line, that `deliver` pushes the
   checkout's Markdown straight to the goal branch, merging its moved tip
-  first, and that code goes through `change`; and a second where the
-  goal holds no `.goal/` of its own (`goal-plan.md`, 2). A delivery
+  first, and that code goes through `change`; and a second naming the
+  goal's plan, or saying the goal holds none, where g's hold records
+  whose `.goal/` is (`goal-plan.md`, 2). A delivery
   under `.goal/` meets that directory's bounds (`goal-plan.md`, 3).
 - **The goal's own runs alone.** A designer the goal makes besides
   itself stays a change (`../../draft/goal-as-designer.md`, section 2): its
