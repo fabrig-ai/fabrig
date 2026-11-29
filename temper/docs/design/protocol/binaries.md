@@ -275,14 +275,15 @@ internal  temper-agent AGENT.json
 ## 4. Each binary's closure
 
 The dependency rule (`../draft/deployment-binaries.md`, sections 4 and
-10) is one table test, `tests/boundary/tests/binaries.rs`, in the
+10) is one table test, `tests/boundary/tests/repository/binaries.rs`, in the
 repository's boundary tests: a row per deployment binary's package,
 saying, tree by tree, which of the workspace's crates its closure may
 hold, and its exceptions, each with its reason.
 
-- **A row's closure** is `cargo tree --locked --offline -p PACKAGE -e
-  normal --prefix none --format {p}` at the workspace's root: the
-  package's normal dependencies, with that package's features alone. A
+- **A row's closure** is its package's normal dependencies from `cargo tree`
+  at the workspace's root. The test reads the four packages in one call
+  and separates the closures by root and feature context. If it cannot
+  recover them separately, it reads one package per call. A
   crate's tree is the first directory of its manifest's path under the
   root (`skein`, `smith`, `jig`, `temper`); a crate from outside the
   workspace has none, and no row excludes it.
@@ -299,8 +300,8 @@ hold, and its exceptions, each with its reason.
     normal -i CRATE` gives it;
   - an exception names a crate the closure no longer holds, or one no
     rule excludes: it is dropped, so that the list only shrinks.
-- **The rules' matching** is held without cargo by a table test beside
-  it, over closures the test writes: a name and a prefix, `only` and
+- **The rules' matching** is held without cargo by a table test in
+  `tests/boundary/tests/binaries.rs`, over closures the test writes: a name and a prefix, `only` and
   `not`, a tree no rule names, an exception kept, one gone and one no
   rule excludes, an empty closure and one lacking its package.
 

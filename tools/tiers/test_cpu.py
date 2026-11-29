@@ -153,6 +153,89 @@ class OneProcessTests(unittest.TestCase):
         self.results['processes'][3]['instructions'] = 0
         self.assertEqual(self.summary()['trees'][0]['instructions'], 157)
 
+    def test_repository_step_has_its_own_figures_and_does_not_raise_a_budget_red(self):
+        step, checks = 'fabrig-boundary::repository', 'fabrig-boundary::sizes'
+        self.results.update(counting=dict(counted=True, why=None), selected_layers=['checks'],
+            processes=[self.process(['step'], binary_id=step, tree='repository', layer='repository-step',
+                                    instructions=2000, wall_s=3.0, checks={'seed': 50}),
+                       self.process(['check'], binary_id=checks, tree='repository', layer='checks',
+                                    user_s=0.75, system_s=0.25, instructions=100, checks={'seed': 2})],
+            tests=[self.entry('step', binary_id=step), self.entry('check', binary_id=checks, process=1)],
+            workspace=[dict(binary_id=binary, tree='repository', layer=layer, listed=True)
+                       for binary, layer in [(step, 'repository-step'), (checks, 'checks')]])
+        self.limits = {'default': {'cpu_suite_s': 2},
+                       'gate': {'default': {'repository': {'checks': {'cpu_s': 2}}}}}
+        main = dict(ledger=7, profile='default', moves=[], budgets={}, binaries={
+            checks: self.ledger_entry([1], tree='repository', layer='checks', tests={'check': [0.1]},
+                                      counts=[dict(commit=None, instructions=100)], checks={'seed': 2}),
+            step: self.ledger_entry([10], tree='repository', layer='checks', tests={'gone': [1]},
+                                    alone={'gone': [0.1, 0.3, 0.2]}, checks={'seed': 1000},
+                                    counts=[dict(commit=None, instructions=5000)]),
+        })
+        self.results['references'] = [dict(binary_id=step, test_name='step', why='new', cpu_s=100)]
+        self.limits['gate']['default']['reasons'] = [dict(binary=step, test='step', cpu_s=1, why='legacy')]
+        result = self.summary(self.limits, gate=True, ledger=main)
+        self.assertEqual(result['verdict'], 'within budget')
+        self.assertEqual(result['over_budget'], [])
+        self.assertEqual(result['warnings'], [])
+        self.assertEqual(result['references'], [])
+        self.assertEqual(result['swings'], [])
+        self.assertEqual(result['checks'], {checks: {'seed': 2}})
+        self.assertEqual(tuple(result['suite'][key] for key in ('cpu_s', 'user_s', 'system_s')), (1, 0.75, 0.25))
+        self.assertEqual(result['suite']['tests'], 2)
+        layer, = result['layers']
+        tree, = result['trees']
+        self.assertEqual((layer['tree'], layer['layer']), ('repository', 'checks'))
+        self.assertEqual(tree['tree'], 'repository')
+        for row in (layer, tree):
+            self.assertEqual(tuple(row[k] for k in ('cpu_s', 'instructions', 'main_s', 'main_instructions')),
+                             (1, 100, 1, 100))
+        self.assertEqual(set(CPU['fold_ledger'](self.directory, result, self.limits, main)['binaries']), {checks})
+
+        def printed(result):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                CPU['print_summary'](result)
+            return output.getvalue().splitlines()
+
+        self.assertEqual(result['step'], dict(cpu_s=1.5, instructions=2000, wall_s=3.0))
+        lines = printed(result)
+        tree_index = next(i for i, line in enumerate(lines) if line.startswith('tree repository:'))
+        self.assertEqual(lines[tree_index + 1], 'repository step: 1.50 CPU s, 2000 instructions, 3.00 s wall')
+        self.results['processes'].insert(1, self.process(['other'], binary_id=step, tree='repository',
+            layer='repository-step', kind='fresh', user_s=0.25, system_s=0.25, wall_s=1.0))
+        self.results['tests'][1]['process'] = 2
+        self.results['tests'].append(self.entry('other', binary_id=step, process=1))
+        self.results['selected'] = 3
+        result = self.summary(self.limits, gate=True, ledger=main)
+        self.assertEqual(result['step'], dict(cpu_s=2.0, instructions=None, wall_s=4.0))
+        self.assertIn('repository step: 2.00 CPU s, none instructions, 4.00 s wall', printed(result))
+        self.assertEqual(result['layers'][0]['instructions'], 100)
+
+    def test_repository_step_is_not_carried_from_an_old_ledger(self):
+        step = 'fabrig-boundary::repository'
+        self.limits = {'gate': {'default': {'repository': {'checks': {'cpu_s': 2}}}}}
+        main = dict(ledger=7, profile='default', moves=[], budgets={}, binaries={
+            step: self.ledger_entry([10], tree='repository', layer='checks', tests={'unrun': [1]},
+                                    counts=[dict(commit=None, instructions=5000)], checks={'seed': 5}),
+        })
+        self.results['workspace'].append(dict(binary_id=step, tree='repository', layer='repository-step', listed=False))
+        self.results['selected_layers'] = None
+        for unobserved in (False, True):
+            with self.subTest(unobserved=unobserved):
+                if unobserved:
+                    self.results.update(selected=3, cancelled='wall-hard',
+                                        unobserved=[dict(binary_id=step, test_name='unrun')])
+                    self.results['workspace'][-1]['listed'] = True
+                result = self.summary(self.limits, gate=True, ledger=main)
+                self.assertIsNone(result['step'])
+                self.assertEqual([row['tree'] for row in result['trees']], ['temper'])
+                self.assertNotIn(step, CPU['fold_ledger'](self.directory, result, self.limits, main)['binaries'])
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    CPU['print_summary'](result)
+                self.assertNotIn('repository step:', output.getvalue())
+
     def test_before_counts_reads_as_uncounted(self):
         result = self.summary()
         self.assertIsNone(result['counting'])

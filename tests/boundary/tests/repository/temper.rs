@@ -1,10 +1,8 @@
-//! temper's client crates carry `temper-client-` (jig's crate-names.md, 1).
+//! The repository step's temper checks (tools/repository-step/design.md, 2).
 
 #[test]
 fn client_crates_carry_the_client_prefix() {
-    // Tests run from their package's directory, `tests/client`.
-    let root = std::env::current_dir().expect("package directory").join("../..");
-    let root = root.canonicalize().expect("temper's root");
+    let root = skein_scratch::paths::workspace().join("temper");
     // The playground composes the engine, worker and visitor (temper/docs/design/playground.md, 3).
     let breaches = jig_boundary::client_names::breaches(
         &root,

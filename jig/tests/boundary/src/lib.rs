@@ -2,13 +2,13 @@
 
 pub mod client_names;
 pub mod manifest;
+pub mod repository;
 
-#[cfg(test)]
+mod accounts;
 mod names;
-#[cfg(test)]
-mod tests;
-#[cfg(test)]
 mod tools;
 
 #[cfg(test)]
-mod accounts;
+use repository as tree;
+#[cfg(test)]
+mod tests;

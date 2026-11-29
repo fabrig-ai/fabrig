@@ -3,19 +3,23 @@ from collections import defaultdict
 from pathlib import Path
 
 
-# Tests which read the repository's landed files. Other cases in each binary still run.
+# Step tests which read the repository's landed files. All other cases still run.
 LANDED_CASES = {
-    'client_layouts': ('client_versions_are_frozen',),
-    'formats': ('released_format_fixtures_are_frozen',),
-    'host_tools': ('host_tool_contract_history_is_kept',),
+    'repository': (
+        'client_layouts::client_versions_are_frozen',
+        'formats::released_format_fixtures_are_frozen',
+        'host_tools::host_tool_contract_history_is_kept',
+    ),
 }
 
 
 def workspace_filter(packages):
     if 'fabrig-boundary' not in packages:
         return []
-    cases = ' | '.join(f'test(={case})' for names in LANDED_CASES.values() for case in names)
-    return ['-E', f'default() & not (package(=fabrig-boundary) & ({cases}))']
+    landed = ' | '.join(
+        f'(binary(={binary}) & (' + ' | '.join(f'test(={case})' for case in cases) + '))'
+        for binary, cases in LANDED_CASES.items())
+    return ['-E', f'default() & not (package(=fabrig-boundary) & ({landed}))']
 
 
 def package_plan(root, paths, packages, layers, also=()):
