@@ -359,7 +359,7 @@ binary-table and dependency-boundary tests are included too.
 | same | `usage_refuses_unmoved_names_and_output_inside_either_root_even_through_links` | 0.038 |
 | same | `submit_on_a_textbox_links_by_its_act` | 0.643 |
 | `temper-client-walk` / suite | `the_binary_answers_its_table_and_refuses_unknown_commands` | 0.219 |
-| `fabrig-boundary` / journey_walk | `the_walk_binarys_normal_closure_has_no_browser_or_journeys_tool` | 0.107 |
+| `fabrig-boundary` / `repository` | `journey_walk::the_walk_binarys_normal_closure_has_no_browser_or_journeys_tool` | 0.107 |
 
 All twelve passed. The first tool-test attempt was externally killed
 by the enclosing shell's 120 s deadline, not by nextest or a test
@@ -408,8 +408,8 @@ nextest's per-test elapsed seconds, not CPU or build time:
 | same | `tui_ancestors_marks_are_skipped_and_stop_restarts_the_terminal` | 0.634 |
 
 All eight passed. The named dependency-boundary test,
-`fabrig-boundary` / `journey_walk` /
-`the_walk_binarys_normal_closure_has_no_browser_or_journeys_tool`,
+`fabrig-boundary` / `repository` /
+`journey_walk::the_walk_binarys_normal_closure_has_no_browser_or_journeys_tool`,
 also passed alone (0.125 s). No budget, timeout, nextest setting or
 reference was added or raised.
 
