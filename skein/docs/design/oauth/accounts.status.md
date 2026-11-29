@@ -1,7 +1,8 @@
 # accounts: status
 
-2026-11-11. Where the tree's code lags or departs from [accounts.md](accounts.md).
+2026-11-29. Where the tree's code lags or departs from [accounts.md](accounts.md).
 
+- **Not yet:** 4: `schema/oauth-v3.schema` is still skein-oauth's, not its codec crate's. [in flight: change 24554]
 - **Departs:**  the nonce-less profile gap remains `README.status.md`, 2.2.
    `skein/docs/foundation/programming-model.md`, 5.4 asks
   for one explicit state enum per lifecycle, each state holding exactly
