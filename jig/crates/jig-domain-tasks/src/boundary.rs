@@ -12,10 +12,10 @@ use crate::{Authority, Class, Funder, Numbers, Tries};
 use crate::{HoldKind, ResourceKind};
 use alloc::boxed::Box;
 pub use jig_domain_contract::ops::{
-    Active, Bound, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline, Ending, Exceeded, Executor,
+    Active, Bound, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline, End, Ending, Exceeded, Executor,
     FieldRule, Hold, HoldSource, JobSpec, Message, MessageKind, New, NoticeState, Parameter, Party, PersonAddress,
-    Phase, RecurringOverlap, RecurringTemplate, ResultField, ResultKind, ResultsWake, Spec, Stage, TaskResult, Verdict,
-    WakePolicy, WakeRule, Was, Word,
+    Phase, RecurringOverlap, RecurringTemplate, ResultField, ResultFollowups, ResultKind, ResultsWake, Spec, Stage,
+    SuspendWhy, Suspended, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word,
 };
 pub use jig_domain_contract::procedures::{ProcedureDecision, ProcedureEnd, ProcedureMessage};
 pub use jig_domain_contract::resources::{Holding, Name};
@@ -145,74 +145,12 @@ pub struct Stub {
     pub result: skein_lib::Token,
 }
 
-/// Root-to-tasks activation terminal, fenced by task/attempt; a terminal may park or retry without
-/// ending the task. (domain/tasks/lifecycle.md, section 2, and domain/tasks/lifecycle-holds.md, section 1, and domain/tasks/lifecycle.md, section 7).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum End {
-    /// A configured bound refused the run's model call (domain/hosts/hub.md, 3).
-    Exceeded(Exceeded),
-    /// Proposed final result; valid finishing with live delegates requires cancelling them or is
-    /// refused without admission.
-    Finished {
-        /** Owned proposed result; invalid bounded shapes consume an `Invalid` failure, while oversized priced terminals refuse before charging. */
-        result: TaskResult,
-        /** Whether to cancel live descendant work; otherwise a valid finish with live delegates is refused and its attempt remains live. */
-        cancel_delegates: bool,
-    },
-    /// A checked verdict whose follow-up batch is part of the result decision.
-    FinishedWithFollowups {
-        /// Verdict checked against the task's current result contract.
-        result: TaskResult,
-        /// Either immediately admitted delegates or one proposal for the whole batch.
-        followups: ResultFollowups,
-    },
-    /// Successful activation park; clears retry/refusal counters and leaves the task idle until words wake it.
-    Parked,
-    /// Count one classified failure, then back off or hold beyond the configured retry allowance.
-    Failed(/** Reported failure category whose counter/backoff policy applies. */ Class),
-    /// A classified failure whose bounded cause reaches the retry notice and hold (domain/tasks/lifecycle-holds.md, 1).
-    FailedWithReason { class: Class, reason: Box<[u8]> },
-    /// Pre-execution refusal pause using the transient delay policy, without spending a failure
-    /// try.
-    Refused,
-    /// Pre-execution refusal with a bounded operator reason and no failure try.
-    RefusedWithReason { reason: Box<[u8]> },
-    /// Its source or checked placement requires a fresh check; release the run without a try or timer.
-    Recheck,
-    /// Its worker stopped or restarted; release without a try (domain/engine/executors.md, 6).
-    Suspended(Suspended),
-}
-
-/// Why an attempt's worker cut it (domain/engine/executors.md, 6.1).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum SuspendWhy {
-    Stopped,
-    Restarted,
-}
-
-/// A worker's interruption, with the restart window at the end's decision.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct Suspended {
-    pub worker: u32,
-    pub why: SuspendWhy,
-    pub window: Duration,
-}
-
 /// The task's open suspension on the engine's wall clock (domain/engine/executors.md, 6.2).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Suspension {
     pub worker: u32,
     pub since: Wall,
     pub until: Wall,
-}
-
-/// Root-authorized follow-ups from one verdict, admitted with its result.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum ResultFollowups {
-    /// A whole batch within the finishing task's authority and allotment.
-    Delegates(Box<[New]>),
-    /// One pending proposal for a whole batch beyond that authority.
-    Proposal(Box<crate::Proposal>),
 }
 
 /// The most bytes a wait source can carry.
@@ -260,6 +198,13 @@ pub struct SettingsRevision {
     pub task: u32,
     /// The revision its agent run was prepared under; none between attempts.
     pub run: Option<u32>,
+}
+
+/// A parked `news` interval (domain/engine/waits.md, 3).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct NewsWait {
+    pub since: Wall,
+    pub quiet_wakes: u32,
 }
 
 /// Owned durable task state emitted to root storage; root uses `RunContext` for preparation and
@@ -328,6 +273,7 @@ pub struct TaskRecord {
     pub changed: Wall,
     /// Injected wall time at which the current lifecycle phase began.
     pub phase_since: Wall,
+    pub news_wait: Option<NewsWait>,
     /// When the present hold first wrote its line; older rows fall back to `phase_since`.
     pub held_since: Option<Wall>,
     /// First matching task start report: root reports placement or adoption, not agent or tool start.

@@ -52,6 +52,8 @@ cleanup wait the same way, in the same line.
   not in the line is behind every waiter in it. An entry already in the
   outbox takes no new room: one made again after a hold, committed
   again after an outage or a restart, or saved with its progress.
+  `forge.client.entries` is at least `forge.entries`, so a handoff
+  never finds the client's write slots full.
 - **Room frees** as an entry leaves the outbox, by its write's outcome,
   its withdrawal or its settling as not made, and as a reservation ends
   without an entry.

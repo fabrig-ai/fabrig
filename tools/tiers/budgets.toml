@@ -7,6 +7,11 @@
 # Suite paths are quoted keys, e.g. [tools."tools/tiers/test_run.py"].
 # Accepted levels (accepted_instructions): the user's weekly growth allowance for the cheap layers, step, machine, protocol, io and
 # domain, at main's count plus 5%, renewed each week by temper/draft/store (the user, 11-23); simulated, system and slower layers get none.
+# Exception: fuzzy temper simulated's level, and default temper domain's at 826.2 G, are the user's figures of 11-28 for jig's run
+# preparation in the engine, whose designed activation writes one more durable commit per run. Default temper domain's at 837 G,
+# fuzzy temper domain's at 463 G and fuzzy temper system's at 153 G are the user's figures of 11-29 for a goal's own plan, whose
+# close, landing and checkout worlds the gate's suites gain. Default temper domain's at 885 G is the user's figure of 11-29 for
+# the pair goal's copy and landing stories and the ways gallery's hotfix and night-batch stories, to be profiled down later.
 [tools]
 
 # Removed checks (section 13; none used a measured check counter):
@@ -298,7 +303,7 @@ ideal_instructions = 189_800_000_000
 [gate.default.temper.domain]
 cpu_s = 136
 instructions = 641_400_000_000
-accepted_instructions = 813_600_000_000
+accepted_instructions = 885_000_000_000
 ideal_s = 20
 ideal_instructions = 89_800_000_000
 
@@ -622,12 +627,12 @@ accepted_instructions = 268_000_000_000
 [gate.fuzzy.temper.domain]
 cpu_s = 78
 instructions = 366_600_000_000
-accepted_instructions = 458_200_000_000
+accepted_instructions = 463_000_000_000
 
 [gate.fuzzy.temper.system]
 cpu_s = 13
 instructions = 71_700_000_000
-accepted_instructions = 149_500_000_000
+accepted_instructions = 153_000_000_000
 
 [gate.fuzzy.temper.machine]
 cpu_s = 2
@@ -640,6 +645,7 @@ instructions = 7_800_000_000
 [gate.fuzzy.temper.simulated]
 cpu_s = 196
 instructions = 966_800_000_000
+accepted_instructions = 180_300_000_000
 
 [gate.fuzzy.temper.real-loop]
 cpu_s = 198

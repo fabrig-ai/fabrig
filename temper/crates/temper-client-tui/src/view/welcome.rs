@@ -1,7 +1,7 @@
 //! The box's welcome and the browser's steps followed (temper/docs/design/client/tui/box.md).
-use super::{foot, front, text};
+use super::{download, foot, front, text};
 use crate::{
-    BoxStage, Tui, look,
+    Tui, look,
     words::{Word, Words},
 };
 use alloc::boxed::Box;
@@ -24,8 +24,8 @@ pub(crate) struct Welcome {
     pub unkept: Option<Box<[u8]>>,
     pub signed_in: bool,
     pub printed: Option<Box<[u8]>>,
-    pub failed: Option<(Box<[u8]>, Style)>,
-    pub failed_hint: Option<Box<[u8]>>,
+    pub row: Option<download::Row>,
+    pub failed: Option<Box<[u8]>>,
     pub steps: List<StepLine>,
     pub notes: foot::Notes,
 }
@@ -35,6 +35,12 @@ pub(crate) struct StepLine {
     pub style: Style,
     pub detail: Option<Box<[u8]>>,
     pub detail_style: Style,
+}
+
+impl Welcome {
+    pub(super) fn tick(&self) -> Option<Wall> {
+        if let Some(row) = &self.row { row.tick() } else { None }
+    }
 }
 
 pub(crate) fn shown(root: &Domain, tui: &Tui) -> bool {
@@ -141,7 +147,7 @@ fn model_detail(root: &Domain, words: &Words) -> Option<Box<[u8]>> {
     })
 }
 #[expect(clippy::manual_map, reason = "step code reads the optional printed link without a closure")]
-pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, _wall: Wall) -> Welcome {
+pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Welcome {
     let at = match welcome::decision(root) {
         Some(welcome::FirstRun::Empty) => Some(Step::Welcome),
         Some(welcome::FirstRun::Unfinished { step }) => Some(step),
@@ -183,6 +189,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, _wall: Wall) -> Welc
             })
             .expect("four steps");
     }
+    let signed_in = welcome::signed_in(root);
+    let before_link = !signed_in && tui.printed().is_none();
     Welcome {
         address: tui.address().clone(),
         plain: tui.plain(),
@@ -193,43 +201,35 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, _wall: Wall) -> Welc
             None
         },
         unkept: if tui.unkept() { Some(words.say(Word::NotKept, &[])) } else { None },
-        signed_in: welcome::signed_in(root),
+        signed_in,
         printed: match tui.printed() {
             Some(link) => Some(forge::words::lossy(link.expose())),
             None => None,
         },
-        failed: match tui.box_stage() {
-            BoxStage::Failed { .. } => front::stage(tui, words),
-            BoxStage::Finding
-            | BoxStage::Fetching { .. }
-            | BoxStage::Starting
-            | BoxStage::Running
-            | BoxStage::Stopping
-            | BoxStage::Ended { .. } => None,
-        },
-        failed_hint: if tui.printed().is_none()
-            && let BoxStage::Failed { .. } = tui.box_stage()
-        {
-            Some(words.say(Word::FailedBoxHint, &[]))
-        } else {
-            None
-        },
+        row: if before_link { download::read(tui, words, wall, 2) } else { None },
+        failed: if before_link { front::failure(tui, words) } else { None },
         steps,
         notes: foot::read_notes(root, tui, words),
     }
 }
 fn before(b: &mut Builder, part: &Welcome, words: &Words) {
-    text(b, Role::Paragraph, &words.say(Word::WelcomeOpen, &[]), None);
+    let lead = if part.printed.is_some() { Word::WelcomeOpen } else { Word::WelcomePending };
+    text(b, Role::Paragraph, &words.say(lead, &[]), None);
     if let Some(link) = &part.printed {
         text(b, Role::Paragraph, link, None);
         text(b, Role::Paragraph, &words.say(Word::LinkOnce, &[]), Some(look::HINT));
-    } else if let Some((line, style)) = &part.failed {
-        text(b, Role::Paragraph, line, Some(*style));
-        if let Some(hint) = &part.failed_hint {
-            text(b, Role::Paragraph, hint, Some(look::HINT));
-        }
+    } else if let Some(line) = &part.failed {
+        text(b, Role::Paragraph, line, Some(look::REFUSED));
+        text(b, Role::Paragraph, &words.say(Word::FailedBoxHint, &[]), Some(look::HINT));
     } else {
-        text(b, Role::Paragraph, &words.say(Word::LinkPending, &[]), Some(look::HINT));
+        b.open(Role::Region);
+        b.region(look::BOX_ROW);
+        b.open(Role::Paragraph);
+        if let Some(row) = &part.row {
+            row.draw(b, false);
+        }
+        b.close();
+        b.close();
         text(b, Role::Paragraph, &words.say(Word::LinkOnce, &[]), Some(look::HINT));
     }
     b.open(Role::Paragraph);

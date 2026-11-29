@@ -2,15 +2,15 @@
 
 Kind: reference
 
-Ways: list a project's ways, copy a stock way, or move work to the newest revision.
+Ways: list a project's ways, copy a gallery way, or move work to the newest revision.
 
 ## way copy
 
 ```
 way copy NAME [--into DIR]
-  NAME (name): text, at most 1048576 bytes; required. The stock way's name
+  NAME (name): text, at most 1048576 bytes; required. The way's name in the gallery
   --into DIR: text, at most 1048576 bytes; optional. The destination directory; the working directory when absent
-Copy a stock way and its missing charters into a project
+Copy a way of temper's gallery and its missing charters into a project
 Prints: Each path written and its length in bytes
 --json: the record way_files.
 Key: none.

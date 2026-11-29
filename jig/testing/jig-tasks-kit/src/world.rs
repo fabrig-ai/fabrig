@@ -1529,6 +1529,9 @@ impl World {
     }
 
     fn activate(&mut self, context: RunContext) {
+        if self.domain.procedure_due(context.task).is_some() {
+            self.domain.offer_procedure(&context);
+        }
         *self.activation_counts.entry(context.task).or_default() += 1;
         self.activations.insert(context.task);
         self.contexts.insert(context.task, context);

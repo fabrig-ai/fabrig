@@ -1,5 +1,5 @@
-//! The starting screen follows a box set up before (temper/docs/design/client/tui/box.md, The starting screen).
-use super::{foot, front, text};
+//! The starting screen follows a box set up before (temper/docs/design/client/tui/box-startup.md, 2).
+use super::{download, foot, front, text};
 use crate::{
     BoxStage, Tui, look,
     words::{Word, Words},
@@ -7,7 +7,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_client::{Link, NotSignedIn};
 use skein_lib::{
-    List,
+    List, Wall,
     bytes::{concat, copy_of},
 };
 use skein_ui::{Builder, Role, Run, Style};
@@ -20,6 +20,7 @@ pub(crate) struct Starting {
     version: Box<[u8]>,
     steps: List<Step>,
     failure: Option<Box<[u8]>>,
+    row: Option<download::Row>,
     notes: foot::Notes,
 }
 #[derive(Debug)]
@@ -27,6 +28,12 @@ struct Step {
     words: Box<[u8]>,
     style: Style,
     detail: Option<Box<[u8]>>,
+}
+
+impl Starting {
+    pub(super) fn tick(&self) -> Option<Wall> {
+        if let Some(row) = &self.row { row.tick() } else { None }
+    }
 }
 
 pub(crate) fn shown(root: &Domain, tui: &Tui) -> bool {
@@ -61,34 +68,23 @@ fn step(words: &Words, ahead: Word, now: Word, done: Word, underway: bool, finis
     };
     Step { words: words.say(word, &[]), style, detail: None }
 }
-pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words) -> Starting {
+pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Starting {
     let mut steps = List::with_capacity(4);
-    let (box_done, failed) = match tui.box_stage() {
-        BoxStage::Finding | BoxStage::Fetching { .. } | BoxStage::Starting => (false, false),
-        BoxStage::Running | BoxStage::Stopping | BoxStage::Ended { .. } => (true, false),
-        BoxStage::Failed { .. } => (false, true),
+    let box_done = match tui.box_stage() {
+        BoxStage::Finding | BoxStage::Fetching { .. } | BoxStage::Starting | BoxStage::Failed { .. } => false,
+        BoxStage::Running | BoxStage::Stopping | BoxStage::Ended { .. } => true,
     };
-    let stage = front::stage(tui, words);
-    let failure = if failed {
-        Some(stage.expect("a failed box has its failure line").0)
-    } else {
+    let row = download::read(tui, words, wall, 6);
+    let failure = front::failure(tui, words);
+    if box_done {
         steps
-            .push(if box_done {
-                Step {
-                    words: words.say(Word::BoxStarted, &[]),
-                    style: look::STEP_DONE,
-                    detail: Some(concat(&[&words.say(Word::BoxLog, &[]), &lossy(tui.box_log())])),
-                }
-            } else {
-                Step {
-                    words: stage.expect("a box not yet running has a stage line").0,
-                    style: look::STEP_NOW,
-                    detail: None,
-                }
+            .push(Step {
+                words: words.say(Word::BoxStarted, &[]),
+                style: look::STEP_DONE,
+                detail: Some(concat(&[&words.say(Word::BoxLog, &[]), &lossy(tui.box_log())])),
             })
             .expect("four starting steps");
-        None
-    };
+    }
     let temper_done = box_done && answered(root);
     let signed_in = temper_done && root.client().link().state == Link::Live && root.client().link().party.is_some();
     steps
@@ -106,6 +102,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words) -> Starting {
         version: copy_of(tui.version()),
         steps,
         failure,
+        row,
         notes: foot::read_notes(root, tui, words),
     }
 }
@@ -125,6 +122,12 @@ pub(crate) fn draw(b: &mut Builder, part: &Starting, words: &Words) {
         text(b, Role::Paragraph, &words.say(Word::FailedBoxHint, &[]), Some(look::HINT));
     }
     b.open(Role::List);
+    if let Some(row) = &part.row {
+        b.open(Role::Item);
+        b.style(look::BOX_STEP);
+        row.draw(b, true);
+        b.close();
+    }
     for step in &part.steps {
         b.open(Role::Item);
         b.style(step.style);

@@ -6,6 +6,10 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Name, bytes};
 
+mod recipe;
+
+pub use recipe::{recipe_choice, recorded_models, start_recipe_choice};
+
 type Ignored = Box<[Box<[u8]>]>;
 
 #[must_use]

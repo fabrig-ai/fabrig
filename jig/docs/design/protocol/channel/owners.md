@@ -50,11 +50,12 @@ holds, and neither of its components reads them.
   (below).
 - **A run's result** is encoded on the worker as smith's result, in its
   charter's version, before the hub keeps the answer.
-  `jig-protocol-charter`'s reader decodes it in the engine's protocol
-  layer, for runs on workers and in the engine alike, by the path of
-  host tools' calls (1.3): the core hands an answer's result out once
-  the fleet has fenced it, and the typed result comes back. A result
-  that does not decode fails its attempt as invalid.
+  `jig-protocol-charter`'s reader, or the application's own, decodes it
+  in the engine's protocol layer as the answer arrives, for runs on
+  workers and in the engine alike, and the answer reaches the engine
+  with its typed end, which the fleet then fences
+  (`../../domain/engine/decoding.md`, 5). A result that does not decode
+  fails its attempt as invalid.
 - **An assignment whose charter, transcript or a committed call's name
   does not decode** is refused as invalid by the worker's root, naming
   which, before the agent is started (`../../domain/hosts/hub.md`, 8). One
@@ -63,9 +64,9 @@ holds, and neither of its components reads them.
 - **Calls committed since a resumed run's last turn** cross with their
   answers as the engine kept them, so the run is told of them, not asked
   them again (`../../domain/engine/executors-tools.md`, 1).
-- **In the engine's own hub,** nothing crosses this channel: the engine's
-  root hands its hub's payloads out the same way, so the core holds the
-  same bytes from either kind of host.
+- **The engine's own slots** are a worker on this channel, at an
+  in-process address (`../../domain/hosts/README.md`, section 3), so the
+  core holds the same bytes from every host.
 
 ### 1.2 The application's parts
 
@@ -89,17 +90,17 @@ holds, and neither of its components reads them.
   `README.md`, section 6 gives it, the tool's name as the charter declared it, whether
   it writes, and its input, the JSON the LLM wrote, checked by smith only
   to be an object within its bound (smith's `domain/run.md`, 5.2).
-- **The fleet fences it first,** as any call: one from an attempt that is
-  not its task's live one is dropped. The core then hands the admitted
-  call out for decoding, and the engine's protocol layer decodes its input
-  with the decoder written beside the tool's schema: `jig-protocol-tools`'
-  for the core's own tools, the application's for its connectors' reads
-  and effects (`../../domain/hosts/charters.md`). The typed request goes
-  back to the root; an input that does not decode is answered at once as
-  an error naming what is wrong, and decides nothing.
+- **Decoded as it arrives, then fenced** (`../../domain/engine/decoding.md`,
+  2 and 3): the engine's protocol layer decodes its name and input with
+  the decoder written beside the tool's schema, `jig-protocol-tools`' for
+  the core's own tools, the application's for its own and its connectors'
+  reads and effects (`../../domain/hosts/charters.md`), before the fleet
+  fences it as any call: one from an attempt that is not its task's live
+  one is answered unavailable. An input that does not decode arrives as
+  its error, answered once the fleet admits the call, and decides nothing.
 - **Calls from runs in the engine** take the same path: the engine's own
-  hub relays them to the fleet, and the protocol layer decodes them, so no
-  domain parses a call's input.
+  slots are a worker on this channel, and the protocol layer decodes their
+  calls, so no domain parses a call's input.
 - **An answer crosses as the engine's text** for the LLM, with whether it
   is an error, rendered in the engine's protocol layer, by the same crates,
   from the core's part and the connector's (`../../domain/root.md`,

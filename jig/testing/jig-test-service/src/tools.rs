@@ -1,18 +1,23 @@
 //! Decode attested calls and render their terminals outside the root (protocol/channel/owners.md, 1.3).
 use alloc::boxed::Box;
+use core::engine::{
+    In,
+    host::{self, Hosting},
+};
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
 use jig_domain_host::Assignment;
+use jig_domain_host::LinkUp;
 use jig_domain_tasks as tasks;
 use jig_protocol_charter::{self as charter, EndpointName};
 use jig_protocol_tools as kit;
 use jig_test_domain as root;
 use skein_lib::{Map, ReplyTo, Token};
 
-type CallName = (Box<[u8]>, Box<[u8]>);
+type CallName = (Token, Box<[u8]>, Box<[u8]>);
 #[derive(Debug)]
 pub(super) struct Tools {
     limits: kit::Limits,
+    name_bytes: u64,
     calls: Map<core::CallKey, CallName>,
 }
 impl Tools {
@@ -24,31 +29,82 @@ impl Tools {
                 batch: limits.tasks.batch,
                 depth: 16,
             },
+            name_bytes: limits.fleet.call_name_bytes,
             calls: Map::with_capacity(limits.call_records),
         }
     }
-    pub fn decode(&mut self, to: ReplyTo, run: Token, attempt: Token, call: &fleet::Call) -> root::Event {
-        let Some(name) = jig_protocol_charter::call_key(&call.name, attempt.raw()) else {
-            return invalid(to, call, b"name", kit::Why::Malformed);
-        };
-        let key = core::CallKey {
-            task: run.raw(),
-            attempt: attempt.raw(),
-            completion: name.completion,
-            position: name.position,
-        };
-        if self.calls.len() == self.calls.capacity() && self.calls.get(&key).is_none() {
-            return invalid(to, call, b"call", kit::Why::TooLarge);
+    pub fn arrival(&mut self, channel: Token, up: LinkUp) -> host::In {
+        match up {
+            LinkUp::Ask { run, attempt, number, bytes } => host::In::Ask(Box::new(host::Ask {
+                run,
+                attempt,
+                number,
+                decoded: host::Asked::Answered(jig_domain_link::AskAnswer::Bytes(bytes)),
+            })),
+            LinkUp::Call { run, attempt, call: name, tool, writes, input, deadline, contract: _ } => {
+                let decoded = self.decode(channel, (run, attempt), &name, &tool, &input);
+                host::In::Call(Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded }))
+            }
+            LinkUp::Answer { run, attempt, answer } => {
+                let end = if let jig_domain_link::Ending::Ended { outcome, .. } = &answer.ending {
+                    Some(result(outcome))
+                } else {
+                    None
+                };
+                ended(run, attempt, host::Answer::Run(Box::new(answer)), end)
+            }
+            LinkUp::JobAnswer { run, attempt, answer } => {
+                ended(run, attempt, host::Answer::Job(Box::new(answer)), None)
+            }
+            up @ (LinkUp::Guides { .. }
+            | LinkUp::Paused { .. }
+            | LinkUp::Draining
+            | LinkUp::Usage { .. }
+            | LinkUp::UsageRead { .. }
+            | LinkUp::ListRead { .. }
+            | LinkUp::Piece { .. }
+            | LinkUp::Logins { .. }
+            | LinkUp::SignedOut { .. }
+            | LinkUp::Activity { .. }
+            | LinkUp::Unauthorized { .. }
+            | LinkUp::Limited { .. }
+            | LinkUp::AccountRefused { .. }
+            | LinkUp::Part { .. }
+            | LinkUp::Turn { .. }) => host::In::Up(up),
         }
-        let event = match kit::decode(&call.tool, &call.input, &self.limits) {
-            kit::Decoded::Action(action) => core::Event::NamedAction { to, key, action },
-            kit::Decoded::Delegate(batch) => core::Event::Delegate { to, key, batch },
-            kit::Decoded::Settings { .. } => return invalid(to, call, b"set", kit::Why::Range),
-            kit::Decoded::Problem(problem) => return invalid(to, call, problem.field, problem.why),
-            kit::Decoded::NotMine => return invalid(to, call, b"tool", kit::Why::Range),
+    }
+    fn decode(
+        &mut self,
+        channel: Token,
+        (run, attempt): (Token, Token),
+        name: &[u8],
+        tool: &[u8],
+        input: &[u8],
+    ) -> host::Decoded {
+        if skein_lib::length::len_u64(name.len()) > self.name_bytes {
+            // The fleet will refuse this envelope; do not parse its name or input.
+            return host::Decoded::Answered(core::SettledAnswer::Host { error: true, body: Box::new([]) });
+        }
+        let Some(parts) = jig_protocol_charter::call_key(name, attempt.raw()) else {
+            return invalid(tool, b"name", kit::Why::Malformed);
         };
-        self.calls.insert(key, (call.name.clone(), call.tool.clone())).expect("admitted call correlation");
-        root::Event::Core(event)
+        let completion = parts.completion;
+        let position = parts.position;
+        let key = core::CallKey { task: run.raw(), attempt: attempt.raw(), completion, position };
+        if self.calls.len() == self.calls.capacity() && self.calls.get(&key).is_none() {
+            return invalid(tool, b"call", kit::Why::TooLarge);
+        }
+        let decoded = match kit::decode(tool, input, &self.limits) {
+            kit::Decoded::Action(action) => host::Decoded::Action { completion, position, action },
+            kit::Decoded::Delegate(batch) => host::Decoded::Delegate { completion, position, batch },
+            kit::Decoded::Settings { .. } => return invalid(tool, b"set", kit::Why::Range),
+            kit::Decoded::Problem(problem) => return invalid(tool, problem.field, problem.why),
+            kit::Decoded::NotMine => return invalid(tool, b"tool", kit::Why::Range),
+        };
+        if !self.calls.contains_key(&key) {
+            self.calls.insert(key, (channel, name.into(), tool.into())).expect("bounded call correlation");
+        }
+        decoded
     }
     pub fn settings_answer(
         &mut self,
@@ -56,7 +112,7 @@ impl Tools {
         key: core::CallKey,
         answer: &core::SettingsAnswer,
     ) -> Option<root::Event> {
-        let (_, tool) = self.calls.remove(&key)?;
+        let (_, _, tool) = self.calls.remove(&key)?;
         let rendered = kit::settings_answer(answer);
         Some(root::Event::CallAnswered {
             to,
@@ -74,7 +130,7 @@ impl Tools {
         key: core::CallKey,
         answer: &core::ProposalRead,
     ) -> Option<root::Event> {
-        let (_, tool) = self.calls.remove(&key)?;
+        let (_, _, tool) = self.calls.remove(&key)?;
         let rendered = kit::proposal_read(answer);
         Some(root::Event::CallAnswered {
             to,
@@ -93,7 +149,7 @@ impl Tools {
         part: &core::CallPart,
         durable: bool,
     ) -> Option<root::Event> {
-        let (name, tool) = self.calls.remove(&key)?;
+        let (_, _, tool) = self.calls.remove(&key)?;
         let rendered = kit::render(part);
         let call = core::SettledCall {
             serial: 0,
@@ -101,40 +157,55 @@ impl Tools {
             answer: core::SettledAnswer::Host { error: rendered.error, body: rendered.text },
         };
         Some(if durable {
-            root::Event::Core(core::Event::SettledCall { to, key, name, call })
+            root::Event::Engine(In::Hosting(Hosting::Rendered { to, key, call }))
         } else {
             root::Event::CallAnswered { to, call }
         })
     }
-    pub fn forget_name(&mut self, name: &[u8]) {
-        let mut found = None;
-        for (key, (candidate, _)) in &self.calls {
-            if candidate.as_ref() == name {
-                found = Some(*key);
-                break;
-            }
+    pub fn forget_name(&mut self, channel: Token, run: Token, attempt: Token, name: &[u8]) {
+        if skein_lib::length::len_u64(name.len()) > self.name_bytes {
+            return;
         }
-        if let Some(key) = found {
-            drop(self.calls.remove(&key));
+        let Some(parts) = jig_protocol_charter::call_key(name, attempt.raw()) else { return };
+        let key = core::CallKey {
+            task: run.raw(),
+            attempt: attempt.raw(),
+            completion: parts.completion,
+            position: parts.position,
+        };
+        if let Some((kept_channel, candidate, _)) = self.calls.get(&key)
+            && *kept_channel == channel
+            && candidate.as_ref() == name
+        {
+            self.forget(key);
         }
+    }
+    #[cfg(test)]
+    pub fn tracks(&self, key: core::CallKey) -> bool {
+        self.calls.contains_key(&key)
     }
     pub fn forget(&mut self, key: core::CallKey) {
         drop(self.calls.remove(&key));
     }
 }
-fn invalid(to: ReplyTo, call: &fleet::Call, field: &'static [u8], why: kit::Why) -> root::Event {
-    let rendered = kit::problem(&call.tool, &kit::Problem { field, why });
-    root::Event::CallAnswered {
-        to,
-        call: core::SettledCall {
-            serial: 0,
-            tool: call.tool.clone(),
-            answer: core::SettledAnswer::Host { error: rendered.error, body: rendered.text },
-        },
-    }
+fn invalid(tool: &[u8], field: &'static [u8], why: kit::Why) -> host::Decoded {
+    let rendered = kit::problem(tool, &kit::Problem { field, why });
+    host::Decoded::Answered(core::SettledAnswer::Host { error: rendered.error, body: rendered.text })
 }
-pub(super) fn result(payload: Token, bytes: &[u8]) -> root::Event {
-    let end = match jig_protocol_charter::result(bytes) {
+fn ended(run: Token, attempt: Token, answer: host::Answer, end: Option<tasks::End>) -> host::In {
+    host::In::Ended(Box::new(host::Ended {
+        run,
+        attempt,
+        answer,
+        end,
+        saved: None,
+        invalid_saved: false,
+        invalid: false,
+        part: None,
+    }))
+}
+fn result(bytes: &[u8]) -> tasks::End {
+    match jig_protocol_charter::result(bytes) {
         Ok(jig_protocol_charter::RunResult::Report { words }) => {
             tasks::End::Finished { result: tasks::TaskResult::Report { words }, cancel_delegates: false }
         }
@@ -143,8 +214,7 @@ pub(super) fn result(payload: Token, bytes: &[u8]) -> root::Event {
         }
         Ok(jig_protocol_charter::RunResult::Verdict { label, fields, words }) => verdict(label, fields, words),
         Err(_) => tasks::End::Failed(tasks::Class::Invalid),
-    };
-    root::Event::ResultRead { payload, end }
+    }
 }
 fn verdict(label: Box<[u8]>, fields: Box<[jig_protocol_charter::Field]>, words: Box<[u8]>) -> tasks::End {
     let Some(code) = number(&label) else {
@@ -173,6 +243,20 @@ pub(super) fn number(bytes: &[u8]) -> Option<u32> {
     }
     Some(value)
 }
+pub(super) fn charter_room(engine: &jig_protocol_config::Engine) -> charter::Room {
+    let mut room = charter::Room::new(charter::limits(), &engine.limits.core, engine.limits.hub.charter_bytes);
+    for endpoint in &engine.llm.endpoints {
+        room.endpoint(&endpoint.name);
+    }
+    for declaration in kit::declarations() {
+        let family = family(declaration.name);
+        if family != 0 {
+            room.tool(family, declaration.name, declaration.description, declaration.schema);
+        }
+    }
+    room
+}
+
 pub(super) fn charter(value: root::Assignment, names: &[EndpointName], deployment: &[u8; 16]) -> Option<Assignment> {
     let tools = declarations(value.run.policy.call_timeout, value.run.authority.tools.0)?;
     let parts = charter::RootParts { tools, endpoints: names, deployment, limits: &charter::limits() };

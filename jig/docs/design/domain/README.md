@@ -89,10 +89,12 @@ an application's engine
 │   ├── jig-domain-notes        notes
 │   └── jig-domain-views        parties' watches
 ├── <connector>…                the application's (connectors.md, connectors-effects.md, connectors-facts.md, connectors-procedures.md)
-├── jig-domain-host             hosted runs on the engine's slots, if it runs agents (hosts.md)
-├── jig-domain-hub-link         the link between the core's fleet and that hub (hosts/hub.md, 1)
-├── smith-inline-agent          their agent, smith's: its domains in this process
 └── …                           the application's own child domains
+
+the engine's own slots, if it runs agents in the engine: a worker in its process (hosts/README.md, 3)
+<application>-engine-slots      the worker's root: the application's
+├── jig-domain-host             hosted runs on the engine's slots (hosts.md)
+└── smith-inline-agent          their agent, smith's: its domains in this process
 
 an application's worker, if it has workers
 <application>-worker            the worker's root: the application's
@@ -212,8 +214,8 @@ The domain's worlds and their kits are in `testing.md` and `testing-fakes.md`.
 | projection, home | what a connector writes of a goal for people to read; where, per project |
 | owned, participating | an object the application writes alone; one it writes among others: the objects behind a resource's roles (model.md, 8.2) |
 | drift | a change the application did not make to what it owns and relies on |
-| host, hub | where a run runs: the engine's own slots, or a worker; `jig-domain-host`, the one hub hosting runs on either (hosts/hub.md) |
-| agent capability | the hub's agent, one of smith's two crates speaking smith's parent face: `smith-host-domain`, agent processes, one per run (hosts/README.md, 5.1); or `smith-inline-agent`, smith's domains in the host's process, the engine's hub's agent and a worker's by its root's choice (hosts/README.md, 5.2) |
+| host, hub | where a run runs: a worker, the engine's own slots a worker in its process; `jig-domain-host`, the one hub hosting runs on every worker (hosts/hub.md) |
+| agent capability | the hub's agent, one of smith's two crates speaking smith's parent face: `smith-host-domain`, agent processes, one per run (hosts/README.md, 5.1); or `smith-inline-agent`, smith's domains in the host's process, the engine's own slots' agent and another worker's by its root's choice (hosts/README.md, 5.2) |
 | smith's payloads | the charter, a resumed run's transcript, turns' bodies, call names and results: typed in smith's agent capabilities, bytes in the hub, translated by hand-out to the root's protocol layer; smith's facts are decoded the same way into jig's typed activity (hosts/hub.md, 8) |
 | workspace, item | what a run works in; what a connector names for it to hold |
 | workstream | the key a workspace is cached under: the holding task's number |

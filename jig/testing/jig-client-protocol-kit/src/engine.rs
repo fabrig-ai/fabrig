@@ -375,13 +375,14 @@ impl Engine {
                 }
                 root::Delivery::Link { .. }
                 | root::Delivery::ProjectMade { .. }
+                | root::Delivery::Host { .. }
                 | root::Delivery::CallBusy { .. }
                 | root::Delivery::Projection { .. }
                 | root::Delivery::Message { .. }
                 | root::Delivery::CallAnswer { .. }
                 | root::Delivery::AssignedJob { .. }
                 | root::Delivery::Assigned { .. }
-                | root::Delivery::Fleet(_)
+                | root::Delivery::Hosting(_)
                 | root::Delivery::System { .. }
                 | root::Delivery::LostRead { .. }
                 | root::Delivery::Store(_)
@@ -455,7 +456,6 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::Application { .. }
         | core::Event::ApplicationPart { .. }
         | core::Event::ProjectionSettled { .. }
-        | core::Event::SettledCall { .. }
         | core::Event::EffectStart { .. }
         | core::Event::EffectDeadline
         | core::Event::SignIn { .. }
@@ -468,20 +468,11 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::RunGuides { .. }
         | core::Event::Tasks(_)
         | core::Event::StartRecurring { .. }
-        | core::Event::WorkspacePrepared { .. }
-        | core::Event::ClaimPrepared { .. }
-        | core::Event::ClaimRefused { .. }
         | core::Event::ConnectorRepair { .. }
         | core::Event::PersonTask { .. }
         | core::Event::Period { .. }
         | core::Event::People(_)
         | core::Event::Fleet(_)
-        | core::Event::PartPayload { .. }
-        | core::Event::TurnPayload { .. }
-        | core::Event::AnswerPayload { .. }
-        | core::Event::AcceptedTurn { .. }
-        | core::Event::RefusedPayload { .. }
-        | core::Event::Activate { .. }
         | core::Event::NamedAnswer { .. }
         | core::Event::SubscribeTopic { .. }
         | core::Event::NamedAction { .. }

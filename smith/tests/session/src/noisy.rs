@@ -1,7 +1,8 @@
 //! Random settings and sessions: small limits, a provider that fails and
 //! answers slowly or badly, tools that fail, openers that abandon, cancel
 //! and close twice; and sessions opened at random, with budgets of every
-//! size, some too large and some spent before they start.
+//! size, some too large and some spent before they start
+//! (smith/docs/design/domain/session-world.md).
 
 use skein_fake_llm_domain::Config;
 use skein_lib::{Duration, Rng, Time};
@@ -9,20 +10,30 @@ use skein_world::streams::{Stream, Streams};
 use smith_domain_session::{Budget, Limits, Spec};
 use smith_domain_tools as tools;
 
+use crate::provider::MenuStyle;
 use crate::{BUDGET, Count, Settings, Span, World, spec};
 
-/// Leave enough tool rounds within a session's turn budget to fill its job cells.
-const NOISY_TURNS: u64 = 20;
+/// Campaigns leave enough turns and tool rounds to fill a session's job cells.
+const CAMPAIGN_TURNS: u64 = 20;
+const GATE_TURNS: u64 = 6;
+const GATE_TOOL_ROUNDS: u64 = 5;
 
-/// Some worlds offer only shell and job tools, with room to poll a job again after its end.
-fn job_heavy(seed: u64) -> bool {
-    Streams::new(seed).rng(Stream::Workload, "tool-grants").chance(125)
-}
-
-/// Settings drawn from `seed`: small limits, faults, latencies that race the
-/// deadlines, and an opener that nudges, dawdles and abandons.
+/// Short noisy settings for the gate and fixed scenarios.
 #[must_use]
 pub fn noisy(seed: u64) -> Settings {
+    draw(seed, false)
+}
+
+/// Wider noisy settings for a campaign's case and its replay.
+#[must_use]
+pub fn campaign_noisy(seed: u64) -> Settings {
+    draw(seed, true)
+}
+
+fn draw(seed: u64, campaign: bool) -> Settings {
+    let (turns, rounds) = if campaign { (CAMPAIGN_TURNS, CAMPAIGN_TURNS) } else { (GATE_TURNS, GATE_TOOL_ROUNDS) };
+    let serving_ms = if campaign { 6_000 } else { 3_000 };
+    let job_heavy = campaign && Streams::new(seed).rng(Stream::Workload, "tool-grants").chance(125);
     let mut rng = Rng::new(seed);
     let calm = Settings::calm(seed);
     let mut millis = |low: u64, high: u64| Duration::from_millis(rng.between(low, high));
@@ -45,7 +56,7 @@ pub fn noisy(seed: u64) -> Settings {
             completion_blocks: 16,
             failure_bytes: 512,
             delegated_result_bytes: 16_384,
-            budget: Budget { turns: pick(1, NOISY_TURNS), time: session_timeout, ..BUDGET },
+            budget: Budget { turns: pick(1, turns), time: session_timeout, ..BUDGET },
             retries: pick(0, 4),
             backoff_base: Duration::from_millis(50),
             backoff_max: Duration::from_secs(2),
@@ -82,7 +93,7 @@ pub fn noisy(seed: u64) -> Settings {
             answer_tokens: pick(1, 40),
             calls_per_answer: pick(1, 3),
             malformed: pick(0, 200),
-            tool_rounds: pick(0, NOISY_TURNS),
+            tool_rounds: pick(0, rounds),
             ..calm.provider
         },
         tool: Span::millis(10, 3_000),
@@ -95,8 +106,9 @@ pub fn noisy(seed: u64) -> Settings {
         double_close: pick(0, 500),
         serve: pick(0, 800),
         granule: Duration::from_millis((pick(0, 1) * pick(100, 1_000)).into()),
-        // Leave delegated answers in flight long enough for withdrawal to race them.
-        serving: Span::millis(10, 6_000),
+        // Campaigns leave delegated answers in flight longer so withdrawal can race them.
+        serving: Span::millis(10, serving_ms),
+        job_heavy,
         ..calm
     };
     // The 2000..8000 draw pressures retained payload; provider/result credit
@@ -107,9 +119,9 @@ pub fn noisy(seed: u64) -> Settings {
         .history_bytes
         .checked_add(crate::reservation_envelope(&settings.agent).expect("bounded scripted credits"))
         .expect("bounded pressure plus credit envelope");
-    // Keep the job-cell draw in place and draw the workspace limits after it.
-    settings.agent.tools.jobs = pick(1, u64::from(calm.agent.tools.jobs));
-    if job_heavy(seed) {
+    // Keep workspace draws at the same positions even when the gate uses four cells.
+    let cells = pick(1, u64::from(calm.agent.tools.jobs));
+    if job_heavy {
         settings.provider.calls_per_answer = 1;
     } else {
         // An entrance refusal can suppress a later write in a multi-call
@@ -121,17 +133,24 @@ pub fn noisy(seed: u64) -> Settings {
         // Keep a low-refusal tail for multi-turn reads, lists, and searches.
         settings.provider.malformed += if settings.provider.malformed < 35 { 200 } else { 780 };
     }
-    vary_workspace(&mut settings, pick);
+    vary_workspace(&mut settings, if campaign { 10 } else { 5 }, pick);
+    // Give the least refusal-prone ordinary gate worlds room to draw follow-up calls.
+    if !campaign && settings.menu == MenuStyle::Ordinary && (200..215).contains(&settings.provider.malformed) {
+        settings.menu = MenuStyle::FollowResults;
+    }
+    if campaign {
+        settings.agent.tools.jobs = cells;
+    }
     settings
 }
 
-fn vary_workspace(settings: &mut Settings, mut pick: impl FnMut(u64, u64) -> u32) {
-    settings.rewrite_heavy = pick(0, 15) == 0 && !job_heavy(settings.seed);
-    if settings.rewrite_heavy {
+fn vary_workspace(settings: &mut Settings, rewrite_rounds: u32, mut pick: impl FnMut(u64, u64) -> u32) {
+    if pick(0, 15) == 0 && !settings.job_heavy {
+        settings.menu = MenuStyle::Rewrites;
         // Some worlds can follow a file across several short tool turns.
         settings.provider.calls_per_answer = 1;
         settings.provider.malformed = settings.provider.malformed.min(200);
-        settings.provider.tool_rounds = settings.provider.tool_rounds.max(10);
+        settings.provider.tool_rounds = settings.provider.tool_rounds.max(rewrite_rounds);
         settings.tool.max = settings.tool.max.min(settings.agent.tools.file_timeout);
     }
     settings.reference = pick(0, 3) == 0;
@@ -158,7 +177,7 @@ fn limit_payload(tools: &mut tools::Limits, bound: u32) {
 /// short answers only.
 pub fn submit_noisily(world: &mut World, settings: &Settings, seed: u64) {
     let mut rng = Rng::new(seed.wrapping_add(2));
-    let job_heavy = job_heavy(seed);
+    let job_heavy = settings.job_heavy;
     let (cache_read, cache_write) = if job_heavy { (1_200, 512) } else { (600, 80) };
     let most = settings.agent.budget;
     for _ in 0..rng.between(1, 8) {
@@ -193,7 +212,7 @@ pub fn submit_noisily(world: &mut World, settings: &Settings, seed: u64) {
         if job_heavy {
             opening.authority.grants = tools::Grants { inspect: false, modify: false, shell: true };
         }
-        if settings.rewrite_heavy {
+        if settings.menu == MenuStyle::Rewrites {
             // Keep invalid and exhausted openings; otherwise the opener can
             // follow results into later turns in this share of worlds.
             if budget.turns > 0 && budget.turns <= most.turns && budget.time != Duration::ZERO {

@@ -51,5 +51,5 @@ pub(crate) fn public_start(
         In::Core(core::Event::PublicRead { reply, read }),
         &mut out,
     );
-    route_engine(domain, env, decision, out, work);
+    route_engine(domain, decision, out, work);
 }

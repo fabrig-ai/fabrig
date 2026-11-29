@@ -471,6 +471,7 @@ impl World {
             if !self.frozen_cut && self.events.front().is_some_and(|(due, _)| *due <= self.iteration) {
                 let (_, event) = self.events.pop_front().expect("one due outside event");
                 self.trace.push(format!("input {event:?}"));
+                let event = self.protocol.arrival(event, &self.domain, &self.environment.limits);
                 if let Err(event) = engine::try_step(&mut self.domain, &self.environment, event) {
                     self.queue(event, 1);
                 }

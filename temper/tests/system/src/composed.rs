@@ -1238,9 +1238,7 @@ impl World {
                 self.root_events.push_back(engine::Event::Party(engine::PartyInput::StreamDelivered { watcher }));
             }
             engine::Request::Stop => panic!("engine stopped: {:?}", self.root.start_stop()),
-            other @ (engine::Request::Worker(
-                engine::WorkerRequest::Host(_) | engine::WorkerRequest::ReadResult { .. },
-            )
+            other @ (engine::Request::Worker(engine::WorkerRequest::Host(_))
             | engine::Request::Party(
                 engine::PartyRequest::SignInRefused { .. } | engine::PartyRequest::WatchRefused { .. },
             )
@@ -1279,7 +1277,6 @@ impl World {
             // than the engine world's scripted read terminal.
             request @ engine::Request::Store(engine::StoreRequest::Engine(_)) => return Err(Box::new(request)),
             engine::Request::Worker(engine::WorkerRequest::Host(host_request)) => match *host_request {
-                engine::HostRequest::Decode { to, call, .. } => self.decode_close_call(to, &call),
                 engine::HostRequest::SettingsNote { to, call, body } => {
                     return Ok(vec![temper_engine_service_vocabulary::tools::settings_note(
                         to,
@@ -1287,29 +1284,6 @@ impl World {
                         &body,
                         &self.root.catalogue(),
                     )]);
-                }
-                engine::HostRequest::Dropped { .. } => return Ok(Vec::new()),
-                engine::HostRequest::Ask { channel, run, attempt, number, bytes } => {
-                    let asking = engine::wire::Asking { channel, run, attempt, number };
-                    if let Some(event) = temper_engine_domain_world::protocol::push_ask(asking, &bytes) {
-                        return Ok(vec![event]);
-                    }
-                    let limits = &temper_protocol_worker_wire::v1::CEILINGS;
-                    let Some(ask) = temper_engine_service_vocabulary::translate::ask(&bytes, limits) else {
-                        panic!("unscripted application ask");
-                    };
-                    let answer = match ask {
-                        engine::wire::Ask::Results(results) => {
-                            self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::CheckResults {
-                                run,
-                                attempt,
-                                results,
-                            }));
-                            engine::wire::Answer::Kept
-                        }
-                        ask => engine::wire::answer(&self.root, run.raw(), attempt.raw(), ask),
-                    };
-                    temper_engine_service_vocabulary::translate::asked(asking, answer, limits)
                 }
             },
             engine::Request::Worker(engine::WorkerRequest::Deliver(Delivery::Host(delivery))) => match *delivery {
@@ -1382,18 +1356,6 @@ impl World {
                     panic!("unscripted delivery answer: {other:?}")
                 }
             },
-            engine::Request::Worker(engine::WorkerRequest::ReadResult { payload, outcome }) => {
-                engine::WorkerInput::ResultRead {
-                    payload,
-                    end: match self.root.change_resource(payload) {
-                        Some((connector, kind, resource)) => link::end_with(
-                            &outcome,
-                            Some(temper_engine_smith::ChangeResource { connector, kind, resource }),
-                        ),
-                        None => link::end(&outcome),
-                    },
-                }
-            }
             other @ (engine::Request::Store(_)
             | engine::Request::Worker(_)
             | engine::Request::Party(_)
@@ -1678,7 +1640,7 @@ impl World {
             | Delivery::TakeForgeAdoption { .. }
             | Delivery::ForgeCall { .. }
             | Delivery::Bound { .. }
-            | Delivery::Relay { .. }
+            | Delivery::Hosting(_)
             | Delivery::Fleet(_)
             | Delivery::PartLoad { .. }
             | Delivery::PartBusy { .. }
@@ -2083,7 +2045,36 @@ impl World {
                 self.absence.outbound.push_back(link);
                 return;
             }
+            let link = match link {
+                engine::Link::Up { up: up @ (host::LinkUp::Answer { .. } | host::LinkUp::JobAnswer { .. }), parts } => {
+                    temper_engine_service_vocabulary::tools::answer(&self.root, up, parts)
+                }
+                other => other,
+            };
             let channel = self.lanes[at].channel;
+            if let engine::Link::Up {
+                up: host::LinkUp::Call { run, attempt, call, tool, input, writes, deadline, contract: _ },
+                ..
+            } = link
+            {
+                let decoded = self.decode_close_call(&call, &tool, &input);
+                self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::Call {
+                    channel,
+                    call: Box::new(engine::IncomingCall { run, attempt, name: call, tool, writes, deadline, decoded }),
+                }));
+                return;
+            }
+            if let engine::Link::Up { up: host::LinkUp::Ask { run, attempt, number, bytes }, .. } = &link {
+                let asking = engine::wire::Asking { channel, run: *run, attempt: *attempt, number: *number };
+                self.root_events.push_back(engine::Event::Worker(
+                    temper_engine_service_vocabulary::translate::incoming_ask(
+                        asking,
+                        bytes,
+                        &temper_protocol_worker_wire::v1::CEILINGS,
+                    ),
+                ));
+                return;
+            }
             if let engine::Link::Up { up: host::LinkUp::Guides { run, attempt, bytes }, .. } = link {
                 let guides = temper_engine_service_vocabulary::translate::guides(
                     &bytes,

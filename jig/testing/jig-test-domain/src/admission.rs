@@ -15,10 +15,17 @@ pub fn class(event: &Event) -> Class {
         Event::Engine(input) => Class::of(input.new_work()),
         Event::Timer(timer) => Class::of(timer.new_work()),
         Event::Link { link, .. } => match link {
-            crate::link::Event::Hello { .. } | crate::link::Event::Lost => Class::Admitted,
+            crate::link::Event::Call(_) | crate::link::Event::Ask(_) => Class::New,
+            crate::link::Event::Hello { .. }
+            | crate::link::Event::Lost
+            | crate::link::Event::Mismatch
+            | crate::link::Event::Ended(_) => Class::Admitted,
             crate::link::Event::Up(record) => Class::of(record.new_work()),
         },
-        Event::Connector { event, .. } => connector_class(event),
+        Event::Connector { event, .. } => match event.admission_class() {
+            Some(class) => class,
+            None => unreachable!("settings routing: apps-world"),
+        },
         Event::WriterRead { event, .. } => match event {
             connector::SystemEvent::Fact { origin: connector::Origin::Other, .. } => Class::Mixed,
             connector::SystemEvent::Fact { origin: connector::Origin::Own, .. }
@@ -39,7 +46,6 @@ pub fn class(event: &Event) -> Class {
         | Event::TopicCall { .. }
         | Event::EffectCall { .. } => Class::New,
         Event::Store(_)
-        | Event::ResultRead { .. }
         | Event::Stop
         | Event::ConnectorTimer { .. }
         | Event::ConnectorPage { .. }
@@ -50,75 +56,6 @@ pub fn class(event: &Event) -> Class {
         | Event::Answer { .. }
         | Event::Committed { .. }
         | Event::Failed { .. } => Class::Admitted,
-    }
-}
-
-fn connector_class(event: &connector::Event) -> Class {
-    match event {
-        connector::Event::SettingsDefaults
-        | connector::Event::RestoreSettings { .. }
-        | connector::Event::ForgetReplaced { .. }
-        | connector::Event::JudgeSettings { .. }
-        | connector::Event::KeepSettings { .. }
-        | connector::Event::KeepProposalSettings { .. }
-        | connector::Event::DropProposalSettings { .. }
-        | connector::Event::SaveSettingsDefaults { .. }
-        | connector::Event::ReadSetting { .. } => unreachable!("settings routing: apps-world"),
-        connector::Event::System(event) => match event {
-            connector::SystemEvent::Fact { origin: connector::Origin::Other, .. } => Class::Mixed,
-            connector::SystemEvent::Fact { origin: connector::Origin::Own, .. }
-            | connector::SystemEvent::Settle { .. }
-            | connector::SystemEvent::Applied { .. }
-            | connector::SystemEvent::Looked { .. } => Class::Admitted,
-            connector::SystemEvent::Drift { .. }
-            | connector::SystemEvent::News { .. }
-            | connector::SystemEvent::Unavailable { .. }
-            | connector::SystemEvent::Pool { .. } => Class::New,
-        },
-        connector::Event::Ask(_)
-        | connector::Event::Released(_)
-        | connector::Event::StageEffect { .. }
-        | connector::Event::WriterRead { .. }
-        | connector::Event::DocumentPrepare { .. }
-        | connector::Event::DocumentForget { .. }
-        | connector::Event::Document { .. }
-        | connector::Event::ReadDocument { .. }
-        | connector::Event::ApplicationPrepare { .. }
-        | connector::Event::ApplicationDrop { .. }
-        | connector::Event::Application { .. }
-        | connector::Event::ApplicationCore { .. }
-        | connector::Event::Close { .. }
-        | connector::Event::EffectDecision { .. }
-        | connector::Event::Judge { .. }
-        | connector::Event::Procedure { .. }
-        | connector::Event::StepMade { .. }
-        | connector::Event::StepRefused { .. }
-        | connector::Event::Read { .. }
-        | connector::Event::Gather { .. }
-        | connector::Event::Cut { .. }
-        | connector::Event::Items { .. }
-        | connector::Event::HandOver { .. }
-        | connector::Event::CatchUp { .. }
-        | connector::Event::WaitsRefused { .. }
-        | connector::Event::Restart(..)
-        | connector::Event::Names { .. }
-        | connector::Event::Unnamed { .. }
-        | connector::Event::Adopt { .. }
-        | connector::Event::DescribeTopic { .. }
-        | connector::Event::Subscribe { .. }
-        | connector::Event::Unsubscribe { .. }
-        | connector::Event::Describe { .. }
-        | connector::Event::Keep { .. }
-        | connector::Event::DescribeProposal { .. }
-        | connector::Event::KeepProposal { .. }
-        | connector::Event::DropProposal { .. }
-        | connector::Event::Drop { .. }
-        | connector::Event::Make { .. }
-        | connector::Event::Resolve { .. }
-        | connector::Event::Withdraw { .. }
-        | connector::Event::ReleaseProject { .. }
-        | connector::Event::RestoredPage { .. }
-        | connector::Event::Restore { .. } => Class::Admitted,
     }
 }
 
@@ -152,7 +89,6 @@ pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<
             Ok(())
         }
         event @ (Event::Link { .. }
-        | Event::ResultRead { .. }
         | Event::Stop
         | Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
@@ -236,7 +172,6 @@ fn split(domain: &mut Domain, event: Event) -> (Event, Option<Event>) {
             (Event::WriterRead { connector: number, resource, event: settle }, rest)
         }
         Event::Link { .. }
-        | Event::ResultRead { .. }
         | Event::Stop
         | Event::WatchApplication { .. }
         | Event::ReadApplication { .. }

@@ -17,21 +17,22 @@
   process, a name and a secret authenticating the worker, and the
   wires both speak checked at the opening (`channel/wires.md`, 3).
 - **The hub's vocabulary on both ends of the channel,** so the engine's
-  root routes a worker's link as it routes its own hub (`channel/README.md`,
-  section 1).
+  root gives every worker's link to the engine's hosts' port unchanged,
+  the engine's own slots' too (`channel/README.md`, section 1).
 - **The worker's link policy is its component's:** dialling, redialling
   with backoff, liveness and the grace's clock; its stop bound counted
   from the engine's view of the link (`channel/worker-link.md`, 1.1).
-- **Host tools' calls decoded in the protocol layer,** after the fleet has
-  fenced them, by `jig-protocol-tools` for the core's tools and by the
-  application's code for its connectors' (`channel/owners.md`, 1.3). It is a
-  deliberate exception to decoding before the domain
-  (skein/docs/foundation/programming-model.md, section 4): smith's domain carries a host tool's
-  input as the LLM wrote it, so a call from a run in the engine is inside
-  the domain before anything could decode it, and only the fleet can tell
-  a live attempt's call from a stale one. One path serves both shapes:
-  fenced, then handed out to be decoded, and handed back typed. A run's
-  result takes the same path (`channel/owners.md`, 1.1).
+- **Host tools' calls decoded in the protocol layer as they arrive,**
+  before the fleet fences them, by `jig-protocol-tools` for the core's
+  tools and by the application's code for its own and its connectors'
+  (`channel/owners.md`, 1.3; `../domain/engine/decoding.md`, 2), as
+  structure is decoded before the domain
+  (skein/docs/foundation/programming-model.md, section 4). The engine's own slots are a worker on
+  the channel, so every call reaches the engine's protocol layer as a
+  record, and the fleet fences what was decoded: a stale attempt's call
+  costs its decoding, and nothing is handed out to be decoded. A run's
+  result is decoded the same way, as its answer arrives
+  (`channel/owners.md`, 1.1).
 - **A run's text keeps one contract,** by turn, retry and offset,
   whatever its source (`../domain/hosts/hub.md`, 5): a host that drains
   `smith-inline-agent`'s content, or agent processes on a smith channel

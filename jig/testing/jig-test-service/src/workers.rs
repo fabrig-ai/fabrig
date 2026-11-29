@@ -12,6 +12,7 @@ use skein_lib::{List, Queue, Time, Token};
 pub(super) struct Workers {
     pub(super) host: kit::host::Workers,
     deployment: [u8; 16],
+    charter_bytes: u64,
     endpoints: List<jig_protocol_charter::EndpointName>,
 }
 /// Immutable channel setup; each reader starts with empty peer caches.
@@ -68,11 +69,11 @@ impl Workers {
                 })
                 .expect("endpoint count");
         }
-        Ok(Self { host, deployment, endpoints })
+        Ok(Self { host, deployment, charter_bytes: u64::from(limits.sizes.charter), endpoints })
     }
-    pub fn down(&mut self, now: Time, event: kit::Event, events: &mut Queue<root::Event>) {
+    pub fn down(&mut self, now: Time, event: kit::Event, calls: &mut tools::Tools, events: &mut Queue<root::Event>) {
         self.host.down(now, event);
-        self.pull(events);
+        self.pull(calls, events);
     }
     pub fn assignment(
         &mut self,
@@ -80,11 +81,12 @@ impl Workers {
         channel: Token,
         value: root::Assignment,
         values: &Values,
+        calls: &mut tools::Tools,
         events: &mut Queue<root::Event>,
     ) {
         let (task, attempt) = (value.task, value.attempt);
         match self.encoded_assignment(now, channel, value, values) {
-            Some(event) => self.down(now, event, events),
+            Some(event) => self.down(now, event, calls, events),
             None => events.push(root::Event::Answer {
                 channel,
                 task,
@@ -103,12 +105,15 @@ impl Workers {
         value: root::Assignment,
         values: &Values,
     ) -> Option<kit::Event> {
-        Some(delivery(
-            now,
-            channel,
-            host::LinkDown::Assign { assignment: tools::charter(value, self.endpoints.as_slice(), &self.deployment)? },
-            values,
-        ))
+        // A missing endpoint binding or an invalid field (for example,
+        // non-UTF-8 text) still prevents encoding after the room check.
+        let assignment = tools::charter(value, self.endpoints.as_slice(), &self.deployment)?;
+        // Provider lists can update the catalogue inside the core without
+        // an application refusal. Keep the room backstop for such settings.
+        if skein_lib::len_u64(assignment.assignment.charter.len()) > self.charter_bytes {
+            return None;
+        }
+        Some(delivery(now, channel, host::LinkDown::Assign { assignment }, values))
     }
     pub fn send(
         &mut self,
@@ -116,31 +121,38 @@ impl Workers {
         channel: Token,
         down: host::LinkDown,
         values: &Values,
+        calls: &mut tools::Tools,
         events: &mut Queue<root::Event>,
     ) {
-        self.down(now, delivery(now, channel, down, values), events);
+        self.down(now, delivery(now, channel, down, values), calls, events);
     }
-    pub fn up(&mut self, now: Time, event: io::Event, events: &mut Queue<root::Event>) -> bool {
+    pub fn up(
+        &mut self,
+        now: Time,
+        event: io::Event,
+        calls: &mut tools::Tools,
+        events: &mut Queue<root::Event>,
+    ) -> bool {
         let seen = self.host.up(now, event);
-        self.pull(events);
+        self.pull(calls, events);
         match seen {
             kit::host::Seen::Taken | kit::host::Seen::ListenerClosed { .. } => true,
             kit::host::Seen::Unknown => false,
         }
     }
-    pub fn iterate(&mut self, now: Time, events: &mut Queue<root::Event>) {
+    pub fn iterate(&mut self, now: Time, calls: &mut tools::Tools, events: &mut Queue<root::Event>) {
         self.host.iterate(now);
-        self.pull(events);
+        self.pull(calls, events);
     }
-    pub fn abort(&mut self, now: Time, events: &mut Queue<root::Event>) {
+    pub fn abort(&mut self, now: Time, calls: &mut tools::Tools, events: &mut Queue<root::Event>) {
         self.host.abort(now);
-        self.pull(events);
+        self.pull(calls, events);
     }
-    pub fn close(&mut self, now: Time, events: &mut Queue<root::Event>) {
+    pub fn close(&mut self, now: Time, calls: &mut tools::Tools, events: &mut Queue<root::Event>) {
         self.host.close(now);
-        self.pull(events);
+        self.pull(calls, events);
     }
-    fn pull(&mut self, events: &mut Queue<root::Event>) {
+    fn pull(&mut self, calls: &mut tools::Tools, events: &mut Queue<root::Event>) {
         for _ in 0..self.host.pending() {
             match self.host.output() {
                 Some(kit::host::Output::Convert) => {
@@ -171,16 +183,14 @@ impl Workers {
                 }
                 Some(kit::host::Output::Up { channel, up, parts }) => {
                     drop(parts);
-                    events.push(root::Event::Link { channel, link: root::link::Event::Up(up) });
+                    events.push(root::Event::Link { channel, link: calls.arrival(channel, up) });
                 }
                 Some(kit::host::Output::Lost { channel }) => {
                     events.push(root::Event::Link { channel, link: root::link::Event::Lost });
                 }
                 Some(kit::host::Output::Unsent { channel, unsent, .. }) => {
                     if unsent.mismatches() {
-                        events.push(root::Event::Core(jig_domain_core::Event::Fleet(
-                            jig_domain_fleet::Event::Mismatch { channel },
-                        )));
+                        events.push(root::Event::Link { channel, link: root::link::Event::Mismatch });
                     }
                 }
                 Some(

@@ -30,13 +30,9 @@ use crate::{
         effect::note::route_notes,
         party::people::{route_people, sign_in},
         run::{
-            calls::{named_action, route_named_answer, route_refused_payload},
+            calls::{named_action, route_named_answer},
             delegation::{delegate, route_period, route_start_recurring},
-            payloads::{route_answer_payload, route_turn_payload},
-            preparation::{
-                plan_brief, route_activate, route_claim_prepared, route_claim_refused, route_preparation_failed,
-                start_brief, workspace_prepared,
-            },
+            preparation::{plan_brief, route_activate, route_preparation_failed, start_brief, workspace_ready},
         },
         task::{route_connector_repair, route_person_task, route_tasks, tag_task_outputs},
         view::routes::{open, route_view},
@@ -54,8 +50,6 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
-
-use crate::routing::run::turns::route_accepted_turn;
 
 /// Only a widening replaces the funder (jig/docs/design/domain/authority-budgets.md, 1).
 pub(crate) fn amendment_funder(
@@ -422,7 +416,7 @@ pub(crate) fn step_connector(
     decide(core, env, Work::Connector(connector, up))
 }
 
-fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Request> {
+pub(crate) fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Request> {
     let oldest = core.current.oldest;
     core.run_now = env.now;
     core.run_wall = env.wall;
@@ -430,26 +424,7 @@ fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Request> {
     let remaining = env.limits.routes.checked_sub(1).expect("sibling_routes_drained");
     let mut work = Queue::uncapped();
     let mut out = step_work(core, env, first, &mut work);
-    out.raise(u32::MAX);
-    for _ in 0..remaining {
-        // A resumed preparation may be stale or need no notes operation.
-        // Drain its continuations before waking the next waiter while notes is idle.
-        if work.is_empty() && !core.stopping && !core.settling {
-            effect::note::resume_brief(core, &mut work);
-        }
-        let Some(next) = work.pop() else { break };
-        let mut batch = step_work(core, env, next, &mut work);
-        if out.is_empty() {
-            batch.raise(out.capacity());
-            out = batch;
-        } else {
-            for _ in 0..batch.len() {
-                let request = batch.pop().expect("core route output count");
-                out.push(request);
-            }
-        }
-    }
-    assert!(work.is_empty(), "sibling_routes_drained");
+    drain_siblings(core, env, &mut work, &mut out, remaining, true);
     crate::loads::resume_waiting(core, &env.limits, &mut out);
     crate::runs::waits::alarm::refresh(core, env);
     core.finish_extent(oldest, &mut out);
@@ -459,6 +434,36 @@ fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Request> {
     }
     core.judgements.issued(&out);
     out
+}
+
+pub(crate) fn drain_siblings(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    out: &mut Queue<Request>,
+    remaining: u32,
+    resume_notes: bool,
+) {
+    out.raise(u32::MAX);
+    for _ in 0..remaining {
+        // A resumed preparation may be stale or need no notes operation.
+        // Drain its continuations before waking the next waiter while notes is idle.
+        if resume_notes && work.is_empty() && !core.stopping && !core.settling {
+            effect::note::resume_brief(core, work);
+        }
+        let Some(next) = work.pop() else { break };
+        let mut batch = step_work(core, env, next, work);
+        if out.is_empty() {
+            batch.raise(out.capacity());
+            *out = batch;
+        } else {
+            for _ in 0..batch.len() {
+                let request = batch.pop().expect("core route output count");
+                out.push(request);
+            }
+        }
+    }
+    assert!(work.is_empty(), "sibling_routes_drained");
 }
 
 /// Want every configured account once, after the restart has restored the core's own ranges.
@@ -550,12 +555,19 @@ pub fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
 
 fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Work>) -> Queue<Request> {
     match next {
-        Work::StartBrief { .. } | Work::BriefNotes { .. } | Work::PreparationFailed { .. }
+        Work::StartBrief { .. }
+        | Work::BriefNotes { .. }
+        | Work::PreparationFailed { .. }
+        | Work::WorkspaceReady { .. }
             if core.stopping || core.settling =>
         {
             stopping::empty()
         }
+        Work::Answer { run, attempt, worker, terminal } => {
+            run::payloads::route_answer(core, &env.limits, work, run, attempt, *terminal, worker)
+        }
         Work::Event(event) => step_one(core, env, event, work),
+        Work::Activate(context) => route_activate(core, env, work, context),
         Work::Connector(connector, up) => connectors::step(core, env, work, connector, up),
         Work::Store(event) => match event {
             crate::engine::store::In::Loaded { load, result } => crate::loads::loaded(core, env, work, load, result),
@@ -577,6 +589,7 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
             crate::admission::deletion::advance(core, env, &mut out);
             out
         }
+        Work::WorkspaceReady { task } => workspace_ready(core, env, work, task),
         Work::StartBrief { task } => start_brief(core, env, work, task),
         Work::BriefNotes { task, lines, more } => plan_brief(core, env, work, task, lines, more),
         Work::PreparationFailed { task, failure } => route_preparation_failed(core, work, task, failure),
@@ -628,15 +641,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             core.settling = true;
             stopping::empty()
         }
-        Event::WorkspacePrepared { .. }
-        | Event::ClaimPrepared { .. }
-        | Event::ClaimRefused { .. }
-        | Event::StartRecurring { .. }
-        | Event::Period { .. }
-            if core.settling =>
-        {
-            stopping::empty()
-        }
+        Event::StartRecurring { .. } | Event::Period { .. } if core.settling => stopping::empty(),
         Event::Stopping => stopping::start(core, env),
         Event::Act { reply_to, connector, key, act, carried } => party::deployment_acts::start(
             core,
@@ -663,9 +668,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             )
         }
         Event::ApplicationPart { request, ask } => application_routes::part(core, env, work, request, *ask),
-        Event::SettledCall { to, key, name, call } => {
-            crate::runs::conversation::settle(core, &env.limits, to, key, name, call)
-        }
         Event::EffectStart { owner, connector, origin } => crate::effects::start(core, env, owner, connector, origin),
         Event::SubscribeTopic { to, key, connector, topic, resources } => {
             effect::topics::subscribe(core, env, work, to, key, (connector, topic), &resources)
@@ -726,20 +728,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Event::StartRecurring { project, authority, template } => {
             route_start_recurring(core, work, project, authority, template)
         }
-        Event::WorkspacePrepared { task, attempt, writes, holds, credentials, guide_limit, workspace } => {
-            workspace_prepared(
-                core,
-                env,
-                work,
-                task,
-                attempt,
-                run::preparation::Prepared { writes, holds, credentials, guide_limit, workspace },
-            )
-        }
-        Event::ClaimPrepared { task, attempt, budget, writes } => {
-            route_claim_prepared(core, env, work, task, attempt, budget, writes)
-        }
-        Event::ClaimRefused { task } => route_claim_refused(core, work, task),
         Event::PersonTask { seed, executor, llm, spec, contract } => {
             route_person_task(core, work, seed, executor, llm, spec, contract)
         }
@@ -753,57 +741,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             crate::admission::deletion::advance(core, env, &mut out);
             out
         }
-        Event::PartPayload { record } => core.keep_part(record),
-        Event::TurnPayload { run, attempt, turn, body, read, cumulative, refused } => {
-            route_turn_payload(core, work, run, attempt, crate::TurnProof { turn, cumulative, read }, body, refused)
-        }
-        Event::AnswerPayload {
-            run,
-            attempt,
-            payload,
-            cumulative,
-            end,
-            saved,
-            invalid_saved,
-            unusable_history,
-            untooled,
-            read,
-            refused,
-        } => route_answer_payload(
-            core,
-            &env.limits.tasks,
-            work,
-            run,
-            attempt,
-            run::payloads::Answer {
-                payload,
-                cumulative,
-                end,
-                saved,
-                invalid_saved,
-                unusable_history,
-                untooled,
-                read,
-                refused,
-            },
-        ),
-        Event::AcceptedTurn { task, attempt, turn, accepted, cumulative, read, transcript, opens_window } => {
-            let record = crate::TurnRecord {
-                task,
-                attempt,
-                turn,
-                spent: cumulative,
-                read,
-                transcript,
-                opens_window,
-                at: env.wall,
-            };
-            route_accepted_turn(core, env, accepted, record)
-        }
-        Event::RefusedPayload { request, problem, payload } => {
-            route_refused_payload(core, work, request, problem, payload)
-        }
-        Event::Activate { context, ready } => route_activate(core, env, work, context, ready),
         Event::NamedAnswer { to, key, part } => route_named_answer(core, to, key, part),
         Event::NamedAction { to, key, action } => named_action(core, env, work, to, key, action),
         Event::Delegate { to, key, batch } => delegate(core, env, work, to, key, batch),
@@ -842,6 +779,10 @@ pub fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Request> 
     }
     let oldest = core.current.oldest;
     let mut out = match timer {
+        Timer::Activate => {
+            let Some(context) = core.take_due(env.now, env.wall) else { return stopping::empty() };
+            return decide(core, env, Work::Activate(context));
+        }
         Timer::People => {
             let mut out = Queue::uncapped();
             step::fire_people(core, env, &mut out);
@@ -876,7 +817,11 @@ pub fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Request> 
         Timer::Brief => {
             let mut out = Queue::uncapped();
             step::fire_brief(core, env, &mut out);
-            run::briefs::tag(core, env, out)
+            let mut work = Queue::uncapped();
+            let mut requests = run::briefs::tag(core, env, &mut work, out);
+            let remaining = env.limits.routes.checked_sub(1).expect("sibling_routes_drained");
+            drain_siblings(core, env, &mut work, &mut requests, remaining, false);
+            requests
         }
         Timer::Retention => {
             let mut out = Queue::uncapped();

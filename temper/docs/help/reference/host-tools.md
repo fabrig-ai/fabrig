@@ -80,10 +80,14 @@ Track one goal from a way, or only for work to agree first (set agree) or a read
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
 
-- `recipe`: text. Delegated agent recipe in a way; omit if only one. Never for advisors.
+- `way`: text. Role: way named in your grant.
+- `ci`: boolean. Role: CI for base landings.
+- `up_to_date`: boolean. Role: up to date for base landings.
+- `approvals`: array. Role: base approvals. Empty for none. the `approvals` form, under Shared forms.
+- `recipe`: text. Delegated agent recipe, not for advisors.
 - `words`: text; required. Complete brief.
 - `advisor`: boolean. Only from a goal: survey, change nothing.
-- `agree`: boolean. Only from chat: ask the person to agree the plan before changes.
+- `agree`: boolean. Ask the requester to agree first.
 
 ## change
 
@@ -92,6 +96,10 @@ Write a change, open a pull request, check and merge it; hear what happened.
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
 
+- `way`: text. Standing role only: start a way named in your grant.
+- `ci`: boolean. Standing role only: require CI for base landings, within your grant.
+- `up_to_date`: boolean. Standing role only: require up-to-date base landings, within your grant.
+- `approvals`: array. Standing role only: approvals for base landings, within your grant. Empty for none. the `approvals` form, under Shared forms.
 - `recipe`: text. Delegated change recipe in a way; omit if only one.
 - `words`: text. Change's complete brief.
 - `repository`: text. owner/name; omit if sole writable.
@@ -103,6 +111,10 @@ Offered where the run's charter names the delegate family and its authority hold
 - `producer`: integer >=1. Producer charter; omit: forge default.
 - `llm`: object. producer/review:{main:{model,effort,speed},sub_agents:[{model,effort,speed}]}; speed by name or standard.
 - `changes`: array. Batch: put all options inside each item.
+  - `way`: text. Standing role only: start a way named in your grant.
+  - `ci`: boolean. Standing role only: require CI for base landings, within your grant.
+  - `up_to_date`: boolean. Standing role only: require up-to-date base landings, within your grant.
+  - `approvals`: array. Standing role only: approvals for base landings, within your grant. Empty for none. the `approvals` form, under Shared forms.
   - `recipe`: text. Delegated change recipe in a way; omit if only one.
   - `words`: text; required. Change's complete brief.
   - `repository`: text. owner/name; omit if sole writable.
@@ -588,6 +600,11 @@ one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits
 - `segments`: array; required.
 - `terminal`: text; required. the `terminal` form, under Shared forms.
 - `last`: text; required.
+
+### approvals
+
+- `role`: any value or integer; required.
+- `people`: integer [1, 16]; required.
 
 ### words
 

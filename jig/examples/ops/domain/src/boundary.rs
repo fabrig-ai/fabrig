@@ -3,12 +3,12 @@
 use crate::{Range, Write};
 use alloc::boxed::Box;
 use jig_domain_core as core;
+use jig_domain_core::engine::host::{self, Channel, Hosting};
 use jig_domain_fleet as fleet;
-use jig_domain_host as host;
-use jig_domain_tasks as tasks;
+use jig_domain_link::LinkDown;
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
-use skein_lib::{Queue, ReplyTo, Token, Wall};
+use skein_lib::{Duration, Queue, ReplyTo, Token, Wall};
 
 /// One store response, belonging to its named owner.
 #[derive(Debug)]
@@ -30,18 +30,34 @@ pub enum Store {
 pub enum Released {
     /// A core continuation.
     Core(core::Event),
-    /// A fleet continuation named by the core.
-    Fleet(fleet::Event),
     /// One infrastructure entry may now be made.
     Infrastructure(infrastructure::Event),
     /// One observability entry may now be made.
     Observability(observability::Event),
-    /// The engine's own run hub, over its permanent link.
-    Host(host::Event),
+    /// A claimed run or job assembled for placement.
+    Hosting(Hosting),
+    /// Charter encoding failed for the committed assignment.
+    Unencodable { channel: Channel, run: Token, attempt: Token },
     /// A durable engine output for a numbered connector.
     Connector(jig_domain_contract::Connector, jig_domain_contract::Released),
     /// Resume the start after its decision is durable.
     Resume(core::engine::Resume),
+}
+
+/// The application's part of a host call, kept inert until the fleet admits it.
+#[derive(Debug)]
+pub enum CallBody {
+    Read(observability::Read),
+    Effect { effect: infrastructure::Effect, proposal: Option<Box<[u8]>> },
+}
+
+#[derive(Debug)]
+pub struct StagedCall {
+    pub key: core::CallKey,
+    pub name: Box<[u8]>,
+    pub tool: Box<[u8]>,
+    pub deadline: Duration,
+    pub body: CallBody,
 }
 
 /// Inputs to the reference root; protocol adapters supply typed child values.
@@ -56,7 +72,12 @@ pub enum Event {
         window: core::documents::Window,
     },
     /// Read a typed connector document without a key.
-    ReadApplication { reply: ReplyTo, sign_in: u64, scope: jig_domain_people::ApplicationScope, subject: ClientSubject },
+    ReadApplication {
+        reply: ReplyTo,
+        sign_in: u64,
+        scope: jig_domain_people::ApplicationScope,
+        subject: ClientSubject,
+    },
     /// A decoded infrastructure request with its protocol encoding's digest.
     Application {
         reply_to: ReplyTo,
@@ -72,34 +93,44 @@ pub enum Event {
     Observability(observability::Event),
     /// Infrastructure's typed protocol input.
     Infrastructure(infrastructure::Event),
-    /// The host's agent or engine-side input.
-    Host(host::Event),
-    /// What the hub's agent capability reports. Ops runs no agent in its
-    /// engine; whoever hosts its runs' agents answers the hub's requests.
-    Agent(host::FromAgent),
-    /// What a run's agent streams while a completion is in flight, for the
-    /// run's followers (client/domain/contract/watches.md, 1.3).
-    AgentContent { owner: Token, content: AgentContent },
+    /// One input from the workers' channel or its answer reader.
+    Host {
+        channel: Channel,
+        input: host::In,
+    },
+    StagedCall {
+        channel: Channel,
+        call: Box<StagedCall>,
+    },
     /// A typed store terminal or page.
     Store(Store),
     /// A child-addressed output released by the journal.
     Released(Released),
     /// Begin the core's cold-start script.
-    Restart { pending: bool },
+    Restart {
+        pending: bool,
+    },
     /// One due core timer.
     Timer(core::Timer),
     /// One observability retry deadline.
     ObservabilityTimer,
     /// One infrastructure retry deadline.
     InfrastructureTimer,
-    /// One due backoff for the engine hub's retained turn.
-    TurnTimer,
-    /// A result read by the protocol layer after the fleet fenced its answer.
-    ResultRead { payload: Token, end: tasks::End },
     /// A connector read decoded outside the root, with its authenticated task.
-    ConnectorRead { to: ReplyTo, task: u64, name: Box<[u8]>, tool: Box<[u8]>, read: observability::Read },
+    ConnectorRead {
+        to: ReplyTo,
+        task: u64,
+        name: Box<[u8]>,
+        tool: Box<[u8]>,
+        read: observability::Read,
+    },
+    /// A rendered answer returns by the engine's hosts port.
+    Hosting(Hosting),
     /// A rendered no-record answer, for a read or an undecodable call.
-    CallAnswered { to: ReplyTo, call: core::SettledCall },
+    CallAnswered {
+        to: ReplyTo,
+        call: core::SettledCall,
+    },
     /// A decoded infrastructure effect with the core's caller envelope.
     Effect {
         to: ReplyTo,
@@ -110,13 +141,13 @@ pub enum Event {
     },
 }
 
-/// A run's live content, named by the hub's owner of its agent.
+/// One delivery to a host on the workers' channel.
 #[derive(Debug)]
-pub enum AgentContent {
-    /// Text at `offset` of the completion `turn`'s `retry`; empty as it begins.
-    Text { turn: u32, retry: u32, offset: u32, text: Box<[u8]> },
-    /// A call the completion makes.
-    Call(jig_domain_views::Call),
+pub enum HostOutput {
+    Link(LinkDown),
+    TurnBusy { run: Token, attempt: Token, turn: u32 },
+    PartBusy { run: Token, attempt: Token, part: u32 },
+    Refuse { hello: Option<fleet::HelloRefused> },
 }
 
 /// A timer retains its owner's identity through the root's admission.
@@ -128,8 +159,6 @@ pub enum Timer {
     Observability,
     /// Infrastructure's retry deadline.
     Infrastructure,
-    /// The engine hub's retained turn backoff.
-    Turn,
 }
 
 /// The journal is the only source of root outputs.
@@ -162,12 +191,10 @@ pub enum Output {
     Observability(observability::SystemRequest),
     /// One request to the shared production's infrastructure API.
     Infrastructure(infrastructure::SystemRequest),
-    /// An ended answer whose result the protocol layer reads after the fence.
-    ReadResult { payload: Token, outcome: Box<[u8]> },
     /// A bounded read answer, with no state-changing effect.
     Read { owner: Token, bytes: Box<[u8]> },
-    /// A request to the hub's agent capability, after its commit.
-    Agent(host::ToAgent),
+    /// An encoded delivery or channel notice to a host.
+    Host { channel: Channel, output: HostOutput },
     /// Feed this released continuation back as an event.
     ToChild(Released),
     /// A failed journal commit or refused restart stopped this engine.

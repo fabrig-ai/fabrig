@@ -141,7 +141,9 @@ fn call_room_counts_pending_calls_and_allows_retained_replay_at_capacity() {
     for key in [ROOM_NEXT, ROOM_FRESH] {
         let out = watch_outputs(&mut core, &limits, action(key));
         let [Request::Now(now)] = out.as_ref() else { panic!("busy with no writes for {key:?}: {out:?}") };
-        let Now::CallBusy { to } = now.as_ref() else { panic!("named call {key:?} is busy") };
+        let Now::Host(host_work::HostWork::CallBusy { to }) = now.as_ref() else {
+            panic!("named call {key:?} is busy")
+        };
         assert_eq!(*to, ReplyTo::new(ROOM_REPLY));
     }
     let out = watch_outputs(&mut core, &limits, action(ROOM_CALL));
@@ -164,18 +166,20 @@ fn a_decision_keeps_its_place_until_the_turn_retires_it() {
     assert_retained(&core, ROOM_CALL, CallPart::Introduced);
     assert!(!core.reserve_connector_call(ROOM_FRESH), "moving a place doesn't free it");
 
-    let out = watch_outputs(
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let out = crate::routing::run::turns::route_accepted_turn(
         &mut core,
-        &limits,
-        Event::AcceptedTurn {
+        &env,
+        tasks::Accepted::New,
+        TurnRecord {
             task: ROOM_CALL.task,
             attempt: ROOM_CALL.attempt,
             turn: ROOM_NEXT.completion,
-            accepted: tasks::Accepted::New,
-            cumulative: 0,
+            spent: 0,
             read: None,
             transcript: b"turn carrying the call answer".as_slice().into(),
             opens_window: false,
+            at: env.wall,
         },
     );
     let mut erased = List::with_capacity(limits.call_records);
@@ -690,6 +694,7 @@ pub(crate) fn config(seed: u64) -> Config {
         seed,
         build: "test-build".into(),
         workers_in_process: false,
+        own_worker: None,
         hub_turns: 2,
         grants: Box::new([]),
         owners: Box::new([people::InitialOwner {
@@ -1227,7 +1232,7 @@ fn tree_core_with_declarations(
     assert_eq!(declaration.connector, jig_domain_contract::Connector(2));
     declaration.resources = resources;
     for declaration in &mut connectors {
-        declaration.sections = sections.contains(&declaration.connector.0);
+        declaration.plans = sections.contains(&declaration.connector.0);
     }
     let mut core = seeded_core_with_declarations(config, &connectors, &limits).expect("fixture core configuration");
     core.counters.deployment.projects = 1;
@@ -1303,8 +1308,13 @@ pub(crate) fn make_tree() -> (Core, Limits) {
     (make_tree_in(core, &limits), limits)
 }
 
-fn make_tree_in(mut core: Core, limits: &Limits) -> Core {
-    let root = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, Some(4));
+fn make_tree_in(core: Core, limits: &Limits) -> Core {
+    make_tree_with_holds(core, limits, Box::new([]))
+}
+
+fn make_tree_with_holds(mut core: Core, limits: &Limits, holdings: Box<[tasks::Holding]>) -> Core {
+    let mut root = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, Some(4));
+    root.holdings = holdings;
     send_task(
         &mut core,
         limits,
@@ -2726,6 +2736,12 @@ pub(crate) fn connector_step(core: &mut Core, env: &Env<Limits>, connector: u16,
 
 fn watch_connector_outputs(core: &mut Core, limits: &Limits, connector: u16, up: contract::Up) -> Box<[Request]> {
     watch_decision(connector_step(core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }, connector, up))
+}
+
+// Some step fixtures place tasks directly in the child, bypassing its activation request.
+fn fire_activation(core: &mut Core, limits: &Limits, task: u64) -> Box<[Request]> {
+    crate::routing::children::remember_due(core, task, false);
+    watch_decision(fire(core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }, Timer::Activate))
 }
 
 fn watch_outputs(core: &mut Core, limits: &Limits, event: Event) -> Box<[Request]> {
@@ -4162,16 +4178,71 @@ fn verdict_documents_preserve_machine_field_rules_and_values_whole() {
     assert_eq!(result_from_row(&core, &smaller, 1, &row, Wall::EPOCH), Err(Missing::TooLarge));
 }
 
+fn terminal_fixture(outcome: jig_domain_fleet::Outcome) -> Box<jig_domain_fleet::Terminal> {
+    Box::new(jig_domain_fleet::Terminal {
+        outcome,
+        cumulative: 0,
+        saved: None,
+        invalid_saved: false,
+        unusable_history: false,
+        untooled: false,
+        read: None,
+        refused: Box::new([]),
+        part: None,
+        bytes: 0,
+    })
+}
+
+/// The decoded terminal at the core route, for tests of that route without the fleet.
+struct FencedAnswer {
+    run: Token,
+    attempt: Token,
+    cumulative: u64,
+    end: tasks::End,
+    saved: Option<Box<[tasks::SavedResource]>>,
+    invalid_saved: bool,
+    unusable_history: bool,
+    untooled: bool,
+    read: Option<u64>,
+    refused: Box<[u64]>,
+}
+
+fn step_answer(core: &mut Core, env: &Env<Limits>, answer: FencedAnswer) -> Queue<Request> {
+    let FencedAnswer { run, attempt, cumulative, end, saved, invalid_saved, unusable_history, untooled, read, refused } =
+        answer;
+    core.start_input();
+    crate::routing::decide(
+        core,
+        env,
+        Work::Answer {
+            run,
+            attempt,
+            worker: None,
+            terminal: Box::new(jig_domain_fleet::Terminal {
+                outcome: jig_domain_fleet::Outcome::End(end),
+                cumulative,
+                read,
+                refused,
+                saved,
+                invalid_saved,
+                unusable_history,
+                untooled,
+                part: None,
+                bytes: 0,
+            }),
+        },
+    )
+}
+
 #[test]
-fn an_answer_payload_for_a_replaced_attempt_is_dropped() {
+fn a_fenced_answer_for_a_replaced_proof_decides_nothing() {
     let (mut core, limits) = watch_core();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    let event = Event::AnswerPayload {
+    let event = FencedAnswer {
         read: None,
         refused: Box::new([]),
         run: Token::new(1),
         attempt: Token::new(6),
-        payload: Token::new(91),
         cumulative: 0,
         end: tasks::End::Parked,
         saved: None,
@@ -4179,10 +4250,7 @@ fn an_answer_payload_for_a_replaced_attempt_is_dropped() {
         unusable_history: false,
         untooled: false,
     };
-    let mut out = step(&mut core, &env, event);
-    let Request::Now(answer) = out.pop().unwrap() else { panic!("payload drop") };
-    let Now::Link(LinkNow::DropPayload { payload }) = *answer else { panic!("drop stale answer") };
-    assert_eq!(payload, Token::new(91));
+    assert!(step_answer(&mut core, &env, event).is_empty());
     assert!(core.current_proof(1, 7), "the replacement proof remains current");
 }
 

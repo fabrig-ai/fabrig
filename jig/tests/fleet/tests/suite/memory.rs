@@ -43,8 +43,16 @@ impl Measured {
     }
 
     fn with_needs(limits: Limits, needs: impl FnOnce() -> jig_domain_fleet::Needs) -> Measured {
+        Self::for_worker(limits, needs, None)
+    }
+
+    fn for_worker(
+        limits: Limits,
+        needs: impl FnOnce() -> jig_domain_fleet::Needs,
+        own_worker: Option<u32>,
+    ) -> Measured {
         let meter = Meter::new();
-        let domain = jig_fleet_world::fixtures::domain(&limits, needs());
+        let domain = jig_fleet_world::fixtures::domain_for(&limits, needs(), own_worker);
         let out = Queue::uncapped();
         Measured { domain, env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, out, meter, names: 0 }
     }
@@ -184,25 +192,11 @@ fn fill(limits: Limits) -> (Measured, Vec<(Token, Token, Token)>, Vec<ReplyTo>) 
         });
     }
     let mut calls = Vec::new();
-    for (nth, &(channel, run, attempt)) in placed.iter().enumerate().take(limits.calls as usize) {
-        let call = Token::new(nth as u64);
-        let up = fleet.step(Event::Relay {
-            channel,
-            run,
-            attempt,
-            call: jig_domain_fleet::Call {
-                contract: 1,
-                name: vec![7; usize::try_from(limits.call_name_bytes).expect("fits")].into_boxed_slice(),
-                tool: Box::new([]),
-                writes: false,
-                input: Box::from(call.raw().to_be_bytes()),
-                deadline: Duration::ZERO,
-            },
-        });
-        let Some(Request::Relay { reply_to, .. }) = up.into_iter().next() else {
-            panic!("a call relayed up");
-        };
-        calls.push(reply_to);
+    for &(channel, run, attempt) in placed.iter().take(limits.calls as usize) {
+        let name = vec![7; usize::try_from(limits.call_name_bytes).expect("fits")];
+        let to = jig_domain_fleet::admit_call(&mut fleet.domain, &limits, channel, (run, attempt), &name, false, true)
+            .expect("a call relayed up");
+        calls.push(to);
     }
     assert_eq!(fleet.domain.workers(), limits.workers);
     assert_eq!(fleet.domain.attempts(), limits.attempts);
@@ -229,32 +223,28 @@ fn a_full_fleet_refuses_new_work_and_drains() {
         assignment: jig_domain_fleet::Assignment { turns: Token::new(0), answered: Token::new(0) },
     });
     assert!(matches!(refused[..], [Request::Refused { .. }]), "{refused:?}");
-    let up = fleet.step(Event::Relay {
-        channel: placed[5].0,
-        run: placed[5].1,
-        attempt: placed[5].2,
-        call: jig_domain_fleet::Call {
-            contract: 1,
-            name: Box::from(Token::new(9).raw().to_be_bytes()),
-            tool: Box::new([]),
-            writes: false,
-            input: Box::from(Token::new(9).raw().to_be_bytes()),
-            deadline: Duration::ZERO,
-        },
-    });
-    assert!(matches!(up[..], [Request::RelayBusy { .. }]), "a call beyond the room is busy: {up:?}");
+    let (channel, run, attempt) = placed[5];
+    let up = jig_domain_fleet::admit_call(
+        &mut fleet.domain,
+        &fleet.env.limits,
+        channel,
+        (run, attempt),
+        b"extra",
+        false,
+        true,
+    );
+    assert_eq!(up, Err(jig_domain_fleet::CallRefused::Busy));
     // Drained: every call answered, every attempt answered or lost.
-    for (nth, to) in calls.into_iter().enumerate() {
-        let down = fleet.step(Event::Relayed { to, answer: Token::new(100 + nth as u64) });
-        assert!(matches!(down[..], [Request::Relayed { .. }]), "{down:?}");
+    for to in calls {
+        assert!(jig_domain_fleet::answer_call(&mut fleet.domain, to).is_some());
     }
     // Each attempt answered, and its answer made durable, frees a slot for
     // one waiting.
     let mut out = placed;
     while !out.is_empty() {
         for (channel, run, attempt) in out {
-            let payload = Token::new(200 + attempt.raw());
-            fleet.step(Event::Answer { channel, run, attempt, answer: Answer::Ended, payload });
+            let terminal = jig_fleet_world::fixtures::terminal(Answer::Ended, Token::new(200 + attempt.raw()));
+            fleet.step(Event::Answer { channel, run, attempt, answer: Answer::Ended, terminal });
             fleet.step(Event::Acknowledge { run, attempt });
         }
         out = self::placed(&fleet.settle());
@@ -263,7 +253,6 @@ fn a_full_fleet_refuses_new_work_and_drains() {
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "one measured lifecycle keeps adoption, relay and teardown in order")]
 fn every_entry_point_preserves_its_lifecycle() {
     let mut fleet = Measured::new(LIMITS);
     // Hellos: a worker with strays and answers it holds, before the parent
@@ -271,8 +260,13 @@ fn every_entry_point_preserves_its_lifecycle() {
     let (r1, a1, r2, a2) = (fleet.name(), fleet.name(), fleet.name(), fleet.name());
     let listed = fleet.hello(channel(0), jig_fleet_world::fixtures::hosting_pair(r1, a1, r2, a2));
     assert!(matches!(listed[..], [Request::Listed { .. }, Request::Listed { .. }]), "{listed:?}");
-    let answer =
-        Event::Answer { channel: channel(0), run: r2, attempt: a2, answer: Answer::Ended, payload: Token::new(1) };
+    let answer = Event::Answer {
+        channel: channel(0),
+        run: r2,
+        attempt: a2,
+        answer: Answer::Ended,
+        terminal: jig_fleet_world::fixtures::terminal(Answer::Ended, Token::new(1)),
+    };
     fleet.step(answer);
     fleet.step(Event::Loaded);
     fleet.step(Event::Adopt {
@@ -304,28 +298,11 @@ fn every_entry_point_preserves_its_lifecycle() {
     let placed = placed(&fleet.settle());
     assert_eq!(placed.len(), 1);
     // Calls, answers, inbound events and facts.
-    let up = fleet.step(Event::Relay {
-        channel: placed[0].0,
-        run: r3,
-        attempt: a3,
-        call: jig_domain_fleet::Call {
-            contract: 1,
-            name: Box::from(Token::new(1).raw().to_be_bytes()),
-            tool: Box::new([]),
-            writes: false,
-            input: Box::from(Token::new(2).raw().to_be_bytes()),
-            deadline: Duration::ZERO,
-        },
-    });
-    let Some(Request::Relay { reply_to, .. }) = up.into_iter().next() else {
-        panic!("a call relayed up");
-    };
-    fleet.step(Event::Relayed { to: reply_to, answer: Token::new(3) });
-    fleet.step(Event::Inbound {
-        run: r3,
-        attempt: a3,
-        message: jig_domain_fleet::Message { name: Token::new(4), sender: Token::new(4), words: Token::new(4) },
-    });
+    let to =
+        jig_domain_fleet::admit_call(&mut fleet.domain, &fleet.env.limits, placed[0].0, (r3, a3), b"one", false, true)
+            .expect("a call relayed up");
+    assert!(jig_domain_fleet::answer_call(&mut fleet.domain, to).is_some());
+    fleet.step(Event::Inbound { run: r3, attempt: a3, message: jig_fleet_world::fixtures::message(4) });
 
     fleet.step(Event::Observe {
         channel: placed[0].0,
@@ -336,8 +313,13 @@ fn every_entry_point_preserves_its_lifecycle() {
     fleet.step(Event::Cancel { run: r1, attempt: a1 });
     // A busy refusal, placed again.
     let (channel_of, ..) = placed[0];
-    let busy =
-        Event::Answer { channel: channel_of, run: r3, attempt: a3, answer: Answer::Busy, payload: Token::new(6) };
+    let busy = Event::Answer {
+        channel: channel_of,
+        run: r3,
+        attempt: a3,
+        answer: Answer::Busy,
+        terminal: jig_fleet_world::fixtures::terminal(Answer::Busy, Token::new(6)),
+    };
     fleet.step(busy);
     fleet.settle();
     // A worker lost, back on another channel, and lost for good.
@@ -350,7 +332,7 @@ fn every_entry_point_preserves_its_lifecycle() {
             run: r3,
             attempt: a3,
             answer: Answer::Failed { turned: None },
-            payload: Token::new(raw),
+            terminal: jig_fleet_world::fixtures::terminal(Answer::Failed { turned: None }, Token::new(raw)),
         };
         fleet.step(answer);
     }
@@ -358,11 +340,11 @@ fn every_entry_point_preserves_its_lifecycle() {
     fleet.at(30);
     fleet.settle();
     assert_eq!((fleet.domain.attempts(), fleet.domain.calls()), (0, 0));
-    fleet.hello(Token::new(0), Vec::new());
     for number in 10..=10 + LIMITS.history {
         fleet.hello(channel(number), Vec::new());
+        // Another link at the same position churns the refusal history.
+        fleet.hello(channel(number + LIMITS.configured_workers), Vec::new());
         fleet.step(Event::Lost { channel: channel(number) });
-        fleet.hello(Token::new(0), Vec::new());
     }
     assert!(fleet.domain.host_history_lost() > 0);
     assert!(fleet.domain.hello_history_lost() > 0);
@@ -381,12 +363,17 @@ fn held_turns_refuse_overflow_and_release_after_adoption() {
     let (run, attempt) = (fleet.name(), fleet.name());
     fleet.hello(channel(0), vec![Hosting { run, attempt, phase: Phase::Active }]);
     for turn in 1..=limits.turns {
-        let out =
-            fleet.step(Event::Turn { channel: channel(0), run, attempt, turn, body: Token::new(u64::from(turn)) });
+        let out = fleet.step(Event::Turn {
+            channel: channel(0),
+            run,
+            attempt,
+            turn: jig_fleet_world::fixtures::turn(turn, u64::from(turn)),
+        });
         assert!(out.is_empty(), "a stray holds its turn for adoption");
     }
-    let refused = fleet.step(Event::Turn { channel: channel(0), run, attempt, turn: 9, body: Token::new(9) });
-    assert!(matches!(refused[..], [Request::TurnBusy { .. }, Request::Drop { .. }]));
+    let refused =
+        fleet.step(Event::Turn { channel: channel(0), run, attempt, turn: jig_fleet_world::fixtures::turn(9, 9) });
+    assert!(matches!(refused[..], [Request::TurnBusy { .. }]));
     fleet.step(Event::Adopt {
         kept_part: 0,
         worker: None,
@@ -405,11 +392,17 @@ fn held_turns_refuse_overflow_and_release_after_adoption() {
         fleet.step(Event::TurnKept { run, attempt, turn });
     }
     // Parent pressure frees the remaining admission for retry as well.
-    fleet.step(Event::Turn { channel: channel(0), run, attempt, turn: 9, body: Token::new(90) });
+    fleet.step(Event::Turn { channel: channel(0), run, attempt, turn: jig_fleet_world::fixtures::turn(9, 90) });
     fleet.step(Event::TurnBusy { run, attempt, turn: 9 });
-    fleet.step(Event::Turn { channel: channel(0), run, attempt, turn: 9, body: Token::new(91) });
+    fleet.step(Event::Turn { channel: channel(0), run, attempt, turn: jig_fleet_world::fixtures::turn(9, 91) });
     fleet.step(Event::TurnKept { run, attempt, turn: 9 });
-    fleet.step(Event::Answer { channel: channel(0), run, attempt, answer: Answer::Ended, payload: Token::new(99) });
+    fleet.step(Event::Answer {
+        channel: channel(0),
+        run,
+        attempt,
+        answer: Answer::Ended,
+        terminal: jig_fleet_world::fixtures::terminal(Answer::Ended, Token::new(99)),
+    });
     fleet.step(Event::Acknowledge { run, attempt });
     fleet.settle();
     assert_eq!(fleet.domain.attempts(), 0);
@@ -418,13 +411,14 @@ fn held_turns_refuse_overflow_and_release_after_adoption() {
 #[test]
 fn two_standing_refusals_with_no_history_retain_no_additional_heap() {
     let limits = Limits { needs_bytes: 4096, engine_slots: 1, history: 0, ..LIMITS };
-    let mut world = Measured::with_needs(limits, || jig_domain_fleet::Needs {
-        message_bytes: 10,
-        ..jig_fleet_world::fixtures::model_needs()
-    });
+    let mut world = Measured::for_worker(
+        limits,
+        || jig_domain_fleet::Needs { message_bytes: 10, ..jig_fleet_world::fixtures::model_needs() },
+        Some(8),
+    );
     let hello = |channel, bounds| Event::Hello {
         channel,
-        worker: 0,
+        worker: if channel == Token::new(7) { 7 } else { 0 },
         hello: Hello {
             fresh: false,
             reads_usage: true,
@@ -442,7 +436,7 @@ fn two_standing_refusals_with_no_history_retain_no_additional_heap() {
         Bounds { program_endpoints: Box::new([0, 0]), ..jig_fleet_world::fixtures::bounds() },
     ));
     let before = world.meter.held();
-    for channel in [Token::new(0), Token::new(1), Token::new(2)] {
+    for channel in [Token::new(7), Token::new(1), Token::new(2)] {
         world.step(hello(channel, Bounds { message_bytes: 9, ..jig_fleet_world::fixtures::bounds() }));
     }
     assert_eq!(world.meter.held(), before, "standing refusals retain no heap beyond the warmed queues");
@@ -455,10 +449,10 @@ fn two_standing_refusals_with_no_history_retain_no_additional_heap() {
 fn full_endpoint_metadata_including_engine_fits_its_accounted_channels() {
     let mut limits = LIMITS;
     limits.engine_slots = 1;
-    let mut world = Measured::new(limits);
-    world.hello(Token::new(0), Vec::new());
-    for worker in 1..=limits.workers {
+    let mut world = Measured::for_worker(limits, jig_fleet_world::fixtures::needs, Some(8));
+    world.hello(Token::new(7), Vec::new());
+    for worker in 1..limits.workers {
         world.hello(Token::new(u64::from(worker)), Vec::new());
     }
-    assert_eq!(world.domain.program_endpoint(Token::new(0), 0), Some(true));
+    assert_eq!(world.domain.program_endpoint(Token::new(7), 0), Some(true));
 }

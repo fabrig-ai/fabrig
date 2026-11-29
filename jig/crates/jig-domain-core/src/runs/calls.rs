@@ -133,6 +133,9 @@ impl Core {
         self.start_runtime_input();
         self.release_pending_call(key);
         assert!(self.new_call_room(key), "named call {key:?} must be new with room to be retained");
+        if self.tasks.quiet_wake(key.task).is_some() && takes_step(self, key.task, &part) {
+            self.tasks.break_quiet_wake(key.task, key.attempt);
+        }
         let prior = self.call_parts.insert(key, part);
         assert!(prior == Ok(None), "named call {key:?} takes its retained place once");
     }
@@ -218,5 +221,72 @@ impl Core {
             }
         }
         retired.into_boxed()
+    }
+}
+
+// Recorded reads and refusals don't change the task's work. Unsubscribe is
+// judged at its terminal, which still knows the removed subscription's kind.
+fn takes_step(core: &Core, task: u64, part: &CallPart) -> bool {
+    match part {
+        CallPart::Effect { .. }
+        | CallPart::Connector { .. }
+        | CallPart::Controlled
+        | CallPart::PassedUp { .. }
+        | CallPart::Revised { .. }
+        | CallPart::Proposed { .. }
+        | CallPart::Sent { .. }
+        | CallPart::Introduced
+        | CallPart::Delegated(_)
+        | CallPart::NoteWritten { .. }
+        | CallPart::NoteDeleted { .. } => true,
+        CallPart::WordsRecorded { recorded, .. } => !recorded.is_empty(),
+        CallPart::EscalationDecided { outcome, .. } => match outcome {
+            jig_domain_tasks::EscalationOutcome::Released
+            | jig_domain_tasks::EscalationOutcome::Rejected
+            | jig_domain_tasks::EscalationOutcome::Passed { .. } => true,
+            jig_domain_tasks::EscalationOutcome::Stale
+            | jig_domain_tasks::EscalationOutcome::NoFurther
+            | jig_domain_tasks::EscalationOutcome::Limit => false,
+        },
+        CallPart::ProposalDecided { outcome, .. } => match outcome {
+            jig_domain_tasks::ProposalOutcome::Accepted
+            | jig_domain_tasks::ProposalOutcome::Rejected
+            | jig_domain_tasks::ProposalOutcome::Passed
+            | jig_domain_tasks::ProposalOutcome::Withdrawn => true,
+            jig_domain_tasks::ProposalOutcome::Stale => false,
+        },
+        CallPart::Subscribed { subscription } => {
+            if let Some(row) = core.tasks.task(task) {
+                for interest in &row.subscriptions {
+                    if interest.number == *subscription {
+                        return match interest.kind {
+                            jig_domain_tasks::SubscriptionKind::Timer { .. } => false,
+                            jig_domain_tasks::SubscriptionKind::Task { .. }
+                            | jig_domain_tasks::SubscriptionKind::Topic { .. } => true,
+                        };
+                    }
+                }
+            }
+            true
+        }
+        CallPart::Unsubscribed
+        | CallPart::NoteRecalled { .. }
+        | CallPart::Unavailable
+        | CallPart::Moved { .. }
+        | CallPart::Again { .. }
+        | CallPart::HoldOwner { .. }
+        | CallPart::SettingsRefused(_)
+        | CallPart::EffectRefused(_)
+        | CallPart::EffectDenied { .. }
+        | CallPart::ToolDenied { .. }
+        | CallPart::EscalationRefused(_)
+        | CallPart::ProposalRefused(_)
+        | CallPart::ControlRefused(_)
+        | CallPart::ControlDenied { .. }
+        | CallPart::MessageRefused(_)
+        | CallPart::SubscriptionRefused(_)
+        | CallPart::DelegationDenied { .. }
+        | CallPart::DelegationRefused(_)
+        | CallPart::NoteRefused(_) => false,
     }
 }

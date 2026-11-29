@@ -13,10 +13,14 @@ jig-domain-people.workspace = true
 jig-domain-core-vocabulary.workspace = true
 jig-domain-tasks.workspace = true
 temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
+temper-protocol-ways.workspace = true
 temper-protocol-reaches.workspace = true
 skein-lib.workspace = true
 temper-engine-domain-forge-vocabulary.workspace = true
 temper-engine-domain-forge-change.workspace = true
+
+[dev-dependencies]
+jig-test-profile.workspace = true
 
 [lints]
 workspace = true

@@ -145,27 +145,16 @@ fn a_workers_call_waits_at_the_watermark() {
     driver.fill_to_watermark();
     let env = driver.env();
     let event = root::try_step(&mut driver.domain, &env, call(task, attempt)).expect_err("a call is new work");
-    let root::Event::Link {
-        channel,
-        link:
-            root::link::Event::Up(host::LinkUp::Call {
-                contract: 1,
-                run,
-                attempt: retained,
-                call,
-                tool,
-                writes,
-                input,
-                deadline,
-            }),
-    } = &event
-    else {
+    let root::Event::Link { channel, link: root::link::Event::Call(call) } = &event else {
         panic!("the worker's call returns unchanged")
     };
-    assert_eq!((*channel, run.raw(), retained.raw()), (WORKER, task, attempt));
+    assert_eq!((*channel, call.run.raw(), call.attempt.raw()), (WORKER, task, attempt));
     assert_eq!(
-        (call.as_ref(), tool.as_ref(), *writes, input.as_ref(), *deadline),
-        (b"held call".as_slice(), b"read".as_slice(), false, b"{}".as_slice(), Duration::from_secs(1))
+        (call.name.as_ref(), call.tool.as_ref(), call.writes, call.deadline),
+        (b"held call".as_slice(), b"read".as_slice(), false, Duration::from_secs(1))
+    );
+    assert!(
+        matches!(&call.decoded, core::engine::host::Decoded::Answered(core::SettledAnswer::Host { error: true, body }) if body.as_ref() == b"malformed")
     );
     driver.drain();
     let env = driver.env();
@@ -270,7 +259,7 @@ fn check_settlement_and_drift(driver: &mut World, rest: root::Event) {
             .released
             .iter()
             .filter(|request| matches!(request,
-        root::Request::Deliver(root::Delivery::Core(core::Held::Cancel { channel: WORKER, run, .. }))
+        root::Request::Deliver(root::Delivery::Link { channel: WORKER, down: host::LinkDown::Cancel { run, .. } })
         if run.raw() == task))
             .count(),
         ONCE,
@@ -338,16 +327,18 @@ fn answer(task: u64, attempt: u64) -> root::Event {
 fn call(task: u64, attempt: u64) -> root::Event {
     root::Event::Link {
         channel: WORKER,
-        link: root::link::Event::Up(host::LinkUp::Call {
-            contract: 1,
+        link: root::link::Event::Call(Box::new(core::engine::host::Call {
             run: Token::new(task),
             attempt: Token::new(attempt),
-            call: b"held call".as_slice().into(),
+            name: b"held call".as_slice().into(),
             tool: b"read".as_slice().into(),
             writes: false,
-            input: b"{}".as_slice().into(),
             deadline: Duration::from_secs(1),
-        }),
+            decoded: core::engine::host::Decoded::Answered(core::SettledAnswer::Host {
+                error: true,
+                body: b"malformed".as_slice().into(),
+            }),
+        })),
     }
 }
 
@@ -355,23 +346,16 @@ fn worker_notices(driver: &World) -> Vec<Option<u32>> {
     driver
         .released
         .iter()
-        .filter_map(|request| {
-            if let root::Request::Deliver(root::Delivery::Core(core::Held::AcknowledgeTurn {
+        .filter_map(|request| match request {
+            root::Request::Deliver(root::Delivery::Link {
                 channel: WORKER,
-                turn,
-                ..
-            })) = request
-            {
-                Some(Some(*turn))
-            } else if let root::Request::Deliver(root::Delivery::Core(core::Held::Acknowledge {
+                down: host::LinkDown::TurnKept { turn, .. },
+            }) => Some(Some(*turn)),
+            root::Request::Deliver(root::Delivery::Link {
                 channel: WORKER,
-                ..
-            })) = request
-            {
-                Some(None)
-            } else {
-                None
-            }
+                down: host::LinkDown::Acknowledge { .. },
+            }) => Some(None),
+            _ => None,
         })
         .collect()
 }

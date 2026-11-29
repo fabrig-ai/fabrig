@@ -92,6 +92,7 @@ pub fn fields_mut(line: &mut Line) -> Vec<(&mut Box<[u8]>, Framing)> {
         Line::Found(bytes) => bytes.iter_mut().map(|bytes| (bytes, Text)).collect(),
         Line::Lend { name: bytes, .. }
         | Line::BoxLog(bytes)
+        | Line::Site(bytes)
         | Line::BoxLine(bytes)
         | Line::BoxStage(bytes)
         | Line::Version(bytes)
@@ -198,6 +199,7 @@ pub fn originals(lines: &[Line], given: &[Box<[u8]>]) -> Originals {
             | Line::SetUp
             | Line::BoxStage(_)
             | Line::BoxLog(_)
+            | Line::Site(_)
             | Line::Local
             | Line::Noted(_)
             | Line::Note(_)

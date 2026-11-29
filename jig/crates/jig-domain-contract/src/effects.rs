@@ -371,6 +371,16 @@ pub enum Writer {
     Other,
 }
 
+/// One workspace resource and its connector-verified writer relationship, admitted under run write/name
+/// limits. (domain/authority-checks.md, section 1.3).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Write {
+    /// Written resource and required connector kind, including saved workspace writes.
+    pub effect: Effect,
+    /// Connector-verified current writer hold.
+    pub held: Writer,
+}
+
 /// What the engine asks of an effect connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {

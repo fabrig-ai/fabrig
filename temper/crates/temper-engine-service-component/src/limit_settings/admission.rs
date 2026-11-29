@@ -179,13 +179,29 @@ pub(crate) fn party(
     Err(Box::new(jig_protocol_engine_clients::Event::Reply { to: reply_to, reply: people::Reply::Refused(why) }))
 }
 
-pub(crate) fn host(state: Option<&LimitSettings>, input: root::Event) -> root::Event {
+fn proposal_refusal(state: Option<&LimitSettings>, tool: &root::Tool) -> Option<Box<[u8]>> {
     if let Some(state) = state
-        && let root::Event::Worker(root::WorkerInput::DecodedHostCall { body, .. }) = &input
-        && let root::Tool::ProposeSettings { items, kinds, .. } = &body.tool
+        && let root::Tool::ProposeSettings { items, kinds, .. } = tool
         && let Some(people::Refusal::Judged { why, .. }) = state.check(items, kinds)
     {
-        let root::Event::Worker(root::WorkerInput::DecodedHostCall { to, .. }) = input else {
+        return Some(why);
+    }
+    None
+}
+
+pub(crate) fn arrival(state: Option<&LimitSettings>, call: &mut root::IncomingCall, answer_bytes: u32) {
+    if let root::CallInput::Tool(body) = &call.decoded
+        && let Some(why) = proposal_refusal(state, &body.tool)
+    {
+        call.decoded = root::CallInput::Answered(crate::tools::bounded_answer(&call.tool, answer_bytes, why, true));
+    }
+}
+
+pub(crate) fn host(state: Option<&LimitSettings>, input: root::Event) -> root::Event {
+    if let root::Event::Worker(root::WorkerInput::DecodedSettingsNote { body, .. }) = &input
+        && let Some(why) = proposal_refusal(state, &body.tool)
+    {
+        let root::Event::Worker(root::WorkerInput::DecodedSettingsNote { to, .. }) = input else {
             unreachable!("only decoded proposals are checked")
         };
         return root::Event::Worker(root::WorkerInput::RenderedHostCall {

@@ -22,7 +22,23 @@ use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo};
 
-pub(crate) fn tag_task_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<tasks::Request>) -> Queue<Request> {
+pub(crate) fn tag_task_outputs(core: &mut Core, env: &Env<Limits>, child: Queue<tasks::Request>) -> Queue<Request> {
+    tag_outputs(core, env, child, &mut None)
+}
+
+pub(super) const TURN_ADMISSION: skein_lib::Token = skein_lib::Token::new(0);
+
+struct TurnAdmission {
+    record: crate::TurnRecord,
+    accepted: Option<Result<tasks::Accepted, ()>>,
+}
+
+fn tag_outputs(
+    core: &mut Core,
+    env: &Env<Limits>,
+    mut child: Queue<tasks::Request>,
+    turn: &mut Option<TurnAdmission>,
+) -> Queue<Request> {
     let mut pending = Queue::uncapped();
     for _ in 0..child.len() {
         pending.push(child.pop().expect("task output count"));
@@ -30,7 +46,7 @@ pub(crate) fn tag_task_outputs(core: &mut Core, env: &Env<Limits>, mut child: Qu
     let mut out = Queue::uncapped();
     for _ in 0..env.limits.routes {
         let Some(next) = pending.pop() else { break };
-        tag_tasks(core, env, next, &mut pending, &mut out);
+        tag_tasks(core, env, next, &mut pending, &mut out, turn);
     }
     let holders = core.tasks.live_agent_tasks();
     if holders != core.settings_holders {
@@ -44,6 +60,26 @@ pub(crate) fn tag_task_outputs(core: &mut Core, env: &Env<Limits>, mut child: Qu
     }
     assert!(pending.is_empty(), "task_routes_drained");
     out
+}
+
+/// Only this decision holds the transcript; the tasks child sees its accounting, not its body.
+pub(crate) fn admit_turn(
+    core: &mut Core,
+    env: &Env<Limits>,
+    event: tasks::Event,
+    record: crate::TurnRecord,
+) -> (Queue<Request>, bool) {
+    let mut child = Queue::uncapped();
+    super::step::step_tasks(core, env, event, &mut child);
+    let mut turn = Some(TurnAdmission { record, accepted: None });
+    let mut out = tag_outputs(core, env, child, &mut turn);
+    let TurnAdmission { record, accepted } = turn.expect("local turn admission");
+    let Ok(accepted) = accepted.expect("turn admission answers synchronously") else { return (out, false) };
+    let mut kept = super::run::turns::route_accepted_turn(core, env, accepted, record);
+    for _ in 0..kept.len() {
+        out.push(kept.pop().expect("accepted turn output count"));
+    }
+    (out, true)
 }
 
 #[expect(clippy::result_large_err, reason = "preserve the exact binding refusal for each task route")]
@@ -254,9 +290,9 @@ pub(crate) fn route_tasks(
     event: tasks::Event,
 ) -> Queue<Request> {
     if let tasks::Event::Claim { task, attempt, .. } = &event
-        && !super::run::preparation::claim_fits(core, *task, *attempt)
+        && !super::run::claim::fits(core, *task, *attempt)
     {
-        return super::run::preparation::route_claim_refused(core, work, *task);
+        return super::run::claim::refused(core, work, *task);
     }
     route_batch(core, env, work, event, None)
 }
@@ -490,6 +526,7 @@ fn tag_tasks(
     next: tasks::Request,
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Request>,
+    turn: &mut Option<TurnAdmission>,
 ) {
     match next {
         tasks::Request::ProcedureRefused { task, step, problem } => {
@@ -585,13 +622,31 @@ fn tag_tasks(
         tasks::Request::Acknowledged { reply_to, task, attempt, parked, .. } => {
             terminals::acknowledged(core, reply_to, task, attempt, parked, out);
         }
-        tasks::Request::TurnAcknowledged { reply_to, task, attempt, turn, accepted } => {
-            terminals::turn_acknowledged(reply_to, task, attempt, turn, accepted, out);
+        tasks::Request::TurnAcknowledged { reply_to, task, attempt, turn: number, accepted } => {
+            let request = reply_to.into_token();
+            if let Some(turn) = turn {
+                assert!(request == TURN_ADMISSION, "turn admission's terminal");
+                let record = &turn.record;
+                assert!((task, attempt, number) == (record.task, record.attempt, record.turn), "admitted turn");
+                assert!(turn.accepted.is_none(), "one turn admission terminal");
+                turn.accepted = Some(Ok(accepted));
+            }
         }
         tasks::Request::Ended { task, requester, ending, wake } => {
             lifecycle::ended(core, env, task, (requester, wake), ending, pending, out);
         }
-        tasks::Request::Refused { reply_to, problem } => refused::refused(core, env, reply_to, problem, pending, out),
+        tasks::Request::Refused { reply_to, problem } => {
+            if let Some(turn) = turn
+                && reply_to == ReplyTo::new(TURN_ADMISSION)
+            {
+                let _refused = reply_to.into_token();
+                assert!(problem.task == Some(turn.record.task), "refused turn's task");
+                assert!(turn.accepted.is_none(), "one turn admission terminal");
+                turn.accepted = Some(Err(()));
+            } else {
+                refused::refused(core, env, reply_to, problem, pending, out);
+            }
+        }
         tasks::Request::PersonStallDue { task } => notices::person_stall_due(core, env, task, pending),
         tasks::Request::PersonStallRestored { task } => notices::person_stall_restored(core, env, task, pending),
         tasks::Request::QuestionOwedDue { task } => notices::question_owed_due(core, env, task, pending),
@@ -614,7 +669,7 @@ fn tag_tasks(
         tasks::Request::Timer { task, subscription } => notices::timer(core, env, task, subscription, pending),
         tasks::Request::Close { task, ending } => lifecycle::close(core, env, task, ending, pending, out),
         tasks::Request::Release { task, ending } => lifecycle::release(core, env, task, ending, pending, out),
-        tasks::Request::Activate { context } => lifecycle::activate(core, context, out),
+        tasks::Request::Activate { context } => lifecycle::activate(core, context.task),
     }
 }
 

@@ -302,10 +302,11 @@ What follows holds under either question route.
   them from the record, a change holding words to pass having its next
   step due at once. Each is passed once.
 - **Bounded.** The record keeps at most 16 words to pass. Words taken
-  past them are not kept: the requester is answered at once, in words,
+  past them are refused, in words to the requester:
   `Not passed: 16 words already wait to reach this change's producer;
-  send yours again once they are passed.`, as fallback feedback is,
-  where the step has message room.
+  send yours again once they are passed.` If the step has no message
+  room, the change keeps the refusal on its record and sends it at the
+  next step with room.
 - **An amendment reaches its live producer.** An amendment of the
   change (jig's `domain/tasks/changes.md`), by whoever may amend it,
   taken at a step while the change has a live producer whose spec

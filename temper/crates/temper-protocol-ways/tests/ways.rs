@@ -1,16 +1,21 @@
-//! Way file values and stock defaults (temper/docs/design/protocol/way-file.md, 2–8).
+//! Way file values, stock defaults and role grants (temper/docs/design/protocol/way-file.md, 2–8 and 10).
 #![cfg(test)]
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,
-    reason = "ordinary tests build TOML examples and compare their values"
+    reason = "test fixtures build and compare way and grant values with ordinary Rust"
 )]
 use jig_domain_tasks::Reasons;
 use temper_protocol_reaches::{Class, Kind, Subject};
 use temper_protocol_ways::{
-    AgentCharter, Approval, ContractKind, Edge, Executor, Freshness, Into, Landing, Questions, Recipe, Wake, read_way,
-    stock_defaults, stock_ways,
+    AgentCharter, Approval, ContractKind, Edge, Executor, Fault, Freshness, Grant, GrantValue,
+    GrantValue::{Approvals, Ci, Deadline, Llm, Priority, Producer, UpToDate},
+    GrantedValue, Into, Landing, Questions, Recipe, Wake, read_grant, read_way, read_ways_toml, stock_defaults,
+    stock_ways, write_grant,
 };
+
+#[path = "gallery/mod.rs"]
+mod gallery;
 
 const BASE: &str = "headline = 'Fast'\nstart = 'build'\n[tasks.build]\nexecutor = { agent = 'implementer' }\n";
 
@@ -19,7 +24,7 @@ fn task<'a>(tasks: &'a [Recipe], name: &[u8]) -> &'a Recipe {
 }
 
 fn agent(name: &[u8]) -> Executor {
-    Executor::Agent { charter: AgentCharter::Named(name.into()), settings: None }
+    Executor::Agent { charter: AgentCharter::Named(name.into()), settings: None, llm: None }
 }
 
 fn bare(name: &[u8], executor: Executor) -> Recipe {
@@ -36,6 +41,9 @@ fn bare(name: &[u8], executor: Executor) -> Recipe {
         deadline: None,
         priority: None,
         tracked: None,
+        lens: None,
+        advisory: None,
+        freshness: None,
         gathers: None,
         into: None,
         producer: None,
@@ -94,7 +102,8 @@ fn recipes_preserve_written_members_and_omissions() {
     assert_eq!(way.start.as_ref(), b"lead");
     assert_eq!(way.reaches, None);
     let lead = task(&way.tasks, b"lead");
-    let Executor::Agent { charter: AgentCharter::Composed { instructions, parts }, settings } = &lead.executor else {
+    let Executor::Agent { charter: AgentCharter::Composed { instructions, parts }, settings, .. } = &lead.executor
+    else {
         panic!("the composed executor must not become a named executor");
     };
     assert_eq!(instructions.as_ref(), [Box::from(b"implementer".as_slice()), Box::from(b"reviewer".as_slice())]);
@@ -150,7 +159,7 @@ fn recipes_preserve_written_members_and_omissions() {
     assert_eq!(way.tasks.as_ref(), [bare(b"build", agent(b"implementer"))]);
     assert_eq!(way.line, None);
     let text = format!(
-        "line = '{}'\n{}budget = 184467440737095516.15\ndeadline = 31536000\npriority = 0\n",
+        "line = '{}'\n{}budget = 184467440737095516.15\ndeadline = 31536000\npriority = 0\ntracked = true\n",
         "z".repeat(480),
         BASE.replace("'Fast'", &format!("'{}'", "é".repeat(60)))
     );
@@ -159,6 +168,90 @@ fn recipes_preserve_written_members_and_omissions() {
     assert_eq!((recipe.budget, recipe.deadline, recipe.priority), (Some(u64::MAX), Some(31_536_000), Some(0)));
     assert_eq!(limit.headline.len(), 120);
     assert_eq!(limit.line.as_deref().unwrap().len(), 480);
+}
+
+#[test]
+fn way_and_default_gates_preserve_written_members_and_omissions() {
+    const WAY: &str = "headline = 'Fast'\nstart = 'land'\n[tasks.land]\nexecutor = 'change'\nproducer = 'build'\ngates = ['safety']\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n";
+    const DEFAULTS: &str = "offer = ['fast']\n[defaults.gates]\nbase = ['safety']\n[[defaults.sets]]\nname = 'docs'\npatterns = ['docs/**']\n[[defaults.rules]]\nsets = ['docs']\nci = true\n";
+    const SAFETY: &str = "[tasks.safety]\nexecutor = { agent = 'reviewer' }\ncontract = 'verdict'\n";
+    const LENS_CHARACTERS: usize = 60; // 120 bytes of two-byte UTF-8 characters.
+    let longest = "é".repeat(LENS_CHARACTERS);
+    let gate_at_limit = format!("lens = '{longest}'\nadvisory = false\nfreshness = 'clean'\n");
+    for (members, rule, expected_lens, expected_advisory, expected_freshness, expected_unless_only) in [
+        (
+            "lens = 'data safety'\nadvisory = true\nfreshness = 'exact'\n",
+            "unless_only = true\n",
+            Some("data safety"),
+            Some(true),
+            Some(Freshness::Exact),
+            Some(true),
+        ),
+        ("", "", None, None, None, None),
+        (
+            gate_at_limit.as_str(),
+            "unless_only = false\n",
+            Some(longest.as_str()),
+            Some(false),
+            Some(Freshness::Clean),
+            Some(false),
+        ),
+    ] {
+        let way = read_way(b"fast", format!("{WAY}{SAFETY}{members}").as_bytes()).unwrap();
+        let defaults = read_ways_toml(format!("{DEFAULTS}{rule}{SAFETY}{members}").as_bytes()).unwrap();
+        for gate in [task(&way.tasks, b"safety"), task(&defaults.tasks, b"safety")] {
+            assert_eq!(gate.lens.as_deref(), expected_lens.map(str::as_bytes));
+            assert_eq!(gate.advisory, expected_advisory);
+            assert_eq!(gate.freshness, expected_freshness);
+        }
+        assert_eq!(defaults.defaults.rules[0].unless_only, expected_unless_only);
+    }
+}
+
+#[test]
+fn priority_is_read_only_for_tracked_recipes() {
+    for (name, text, expected) in [
+        (
+            b"fast".as_slice(),
+            [BASE, "priority = 0\n"].concat(),
+            Fault {
+                path: b".temper/ways/fast.toml".as_slice().into(),
+                line: 5,
+                why: b"`priority`: only tracked work has a priority; `build` isn't tracked".as_slice().into(),
+            },
+        ),
+        (
+            b"fast".as_slice(),
+            "headline = 'Fast'\nstart = 'review'\n[tasks.review]\nexecutor = 'person'\ntracked = false\npriority = 9\n".to_owned(),
+            Fault {
+                path: b".temper/ways/fast.toml".as_slice().into(),
+                line: 6,
+                why: b"`priority`: only tracked work has a priority; `review` isn't tracked".as_slice().into(),
+            },
+        ),
+        (
+            b"hotfix".as_slice(),
+            "headline = 'Hotfix'\nstart = 'ship'\n[tasks.ship]\nexecutor = 'change'\nproducer = 'build'\npriority = 2\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n".to_owned(),
+            Fault {
+                path: b".temper/ways/hotfix.toml".as_slice().into(),
+                line: 6,
+                why: b"`priority`: this temper-engine orders a change by its goal's priority".as_slice().into(),
+            },
+        ),
+    ] {
+        assert_eq!(read_way(name, text.as_bytes()).unwrap_err().as_ref(), [expected]);
+    }
+    let way = read_way(
+        b"fast",
+        b"headline = 'Fast'\nstart = 'review'\n[tasks.review]\nexecutor = 'person'\npriority = 0\ntracked = true\n[tasks.build]\nexecutor = { agent = 'implementer' }\npriority = 9\nholds = ['branch']\n[tasks.collect]\nexecutor = 'gathering'\npriority = 4294967295\ngathers = 'build'\n",
+    )
+    .unwrap();
+    for (name, priority, tracked) in
+        [(b"review".as_slice(), 0, Some(true)), (b"build", 9, None), (b"collect", u32::MAX, None)]
+    {
+        let row = task(&way.tasks, name);
+        assert_eq!((row.priority, row.tracked), (Some(priority), tracked));
+    }
 }
 
 #[test]
@@ -226,4 +319,213 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
     }
     assert!(reaches.items[..7].iter().all(|item| item.words.is_empty()));
     assert_eq!(reaches.items[7].words.as_ref(), b"a repair goal for a routine red after landing");
+}
+
+const EXAMPLE_WORDS: &[u8] =
+    b"Keep CI green.\n\nWays: hand-it-over, milestone\nMay set: llm\nMay tighten: ci, approvals\n";
+const EXAMPLE_LINES: &[u8] = b"Ways: hand-it-over, milestone\nMay set: llm\nMay tighten: ci, approvals\n";
+const SIXTEEN_WAYS: &str = "a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p";
+const EIGHT_VALUES: &str = "ci, up_to_date, approvals, llm, producer, questions, priority, deadline";
+const NAME_BYTES: usize = 32; // protocol/temper-dir.md, 4
+const LONG_NAME: &str = "abcdefghijklmnopqrstuvwxyz0123-4";
+
+fn grant(ways: &[&str], set: &[GrantValue], tighten: &[GrantValue]) -> Grant {
+    let values = set
+        .iter()
+        .map(|&value| GrantedValue { value, tighten: false })
+        .chain(tighten.iter().map(|&value| GrantedValue { value, tighten: true }))
+        .collect();
+    Grant { ways: ways.iter().map(|way| way.as_bytes().into()).collect(), values }
+}
+
+fn example_grant() -> Grant {
+    grant(&["hand-it-over", "milestone"], &[Llm], &[Ci, Approvals])
+}
+
+#[test]
+fn malformed_grants_report_their_line_and_reason() {
+    let too_many_ways = format!("Ways: {SIXTEEN_WAYS}, q\n");
+    let too_many_values = format!("Ways: a\nMay set: {EIGHT_VALUES}, ci\n");
+    let name_too_long = format!("{LONG_NAME}a");
+    let long_way = format!("Ways: {name_too_long}\n");
+    let long_way_why =
+        format!("`{name_too_long}` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter");
+    for (words, line, why) in [
+        (
+            "Do reviews.\nWays: Review\n",
+            2,
+            "`Review` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter",
+        ),
+        (&long_way, 1, &long_way_why),
+        ("Ways: , a", 1, "`` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter"),
+        ("Prose\nWays: a, a\n", 2, "`Ways:` names `a` twice"),
+        (&too_many_ways, 1, "`Ways:`: 1 to 16 ways"),
+        ("Ways:", 1, "`Ways:`: 1 to 16 ways"),
+        ("Ways: a\nMay set: model\n", 2, "`May set:` names unknown value `model`"),
+        (
+            "Ways: a\n\nKeep CI green.\n\nOnly tighter.\nMay tighten: llm\n",
+            6,
+            "`May tighten:` names `llm`, which only `May set:` gives",
+        ),
+        ("Ways: a\nMay set: ci, ci\n", 2, "`May set:` names `ci` twice"),
+        ("Ways: a\nMay set: ci\nMay tighten: ci\n", 3, "`May tighten:` names `ci`, which `May set:` already names"),
+        ("May tighten: ci\n\nMay set: ci\nWays: a\n", 3, "`May set:` names `ci`, which `May tighten:` already names"),
+        ("Ways: a\n\nWays: b\n", 3, "`Ways:` is written twice"),
+        ("Ways: a\nMay set: ci\nMay set: llm\n", 3, "`May set:` is written twice"),
+        ("Ways: a\nMay tighten: ci\nMay tighten: approvals\n", 3, "`May tighten:` is written twice"),
+        ("Do reviews.\nMay set: ci\n", 2, "`May set:` needs a `Ways:` line"),
+        ("May tighten: ci\n", 1, "`May tighten:` needs a `Ways:` line"),
+        (&too_many_values, 2, "`May set:`: 1 to 8 values"),
+        ("Ways: a\nMay set: \n", 2, "`May set:`: 1 to 8 values"),
+        ("Ways: a\nMay tighten: \n", 2, "`May tighten:`: 1 to 8 values"),
+    ] {
+        let expected: Box<[Fault]> = Box::new([Fault { path: Box::default(), line, why: why.as_bytes().into() }]);
+        assert_eq!(read_grant(words.as_bytes()), Err(expected), "{words:?}");
+    }
+}
+
+#[test]
+fn grant_lines_in_prose_read_in_their_contract_order() {
+    let largest = format!("Ways: {SIXTEEN_WAYS}\nMay set: {EIGHT_VALUES}\n");
+    let longest = format!("Ways: {LONG_NAME}");
+    for (words, expected) in [
+        (EXAMPLE_WORDS, example_grant()),
+        (b"Ways:  a ,b", grant(&["a", "b"], &[], &[])),
+        (
+            b"Own reviews.\nMay tighten: approvals, up_to_date\n\nWays: a\nMay set: producer, ci\nKeep the queue clear.",
+            grant(&["a"], &[Producer, Ci], &[Approvals, UpToDate]),
+        ),
+        (
+            largest.as_bytes(),
+            grant(
+                &["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p"],
+                &[Ci, UpToDate, Approvals, Llm, Producer, GrantValue::Questions, Priority, Deadline],
+                &[],
+            ),
+        ),
+        (longest.as_bytes(), grant(&[LONG_NAME], &[], &[])),
+    ] {
+        assert_eq!(read_grant(words), Ok(Some(expected)), "{words:?}");
+    }
+}
+
+#[test]
+fn unmarked_lines_do_not_grant_any_ways() {
+    for words in [
+        "",
+        "Ways of working\nKeep CI green.",
+        "  Ways: a\n  May set: ci\n",
+        "Keep `Ways: a` in the example.\nways: a\n",
+    ] {
+        assert_eq!(read_grant(words.as_bytes()), Ok(None), "{words:?}");
+    }
+}
+
+#[test]
+fn writer_emits_only_the_grants_canonical_lines() {
+    for (grant, lines) in [
+        (example_grant(), EXAMPLE_LINES),
+        (grant(&["a"], &[Llm], &[]), b"Ways: a\nMay set: llm\n"),
+        (grant(&["a"], &[], &[Ci]), b"Ways: a\nMay tighten: ci\n"),
+        (grant(&["a"], &[], &[]), b"Ways: a\n"),
+    ] {
+        assert_eq!(write_grant(&grant).as_ref(), lines);
+    }
+}
+
+#[test]
+fn gives_distinguishes_free_tighten_only_and_absent_values() {
+    let grant = example_grant();
+    for (value, expected) in [(Llm, Some(false)), (Ci, Some(true)), (Priority, None)] {
+        assert_eq!(grant.gives(value), expected, "{value:?}");
+    }
+}
+
+#[expect(clippy::disallowed_types, reason = "fixtures build grant values and arbitrary prose in Vecs")]
+mod fuzzy {
+    use super::*;
+    use skein_lib::Rng;
+
+    const SEEDS: u64 = 256;
+    const MAX_WAYS: usize = 16; // protocol/way-file.md, 7.2
+    const PROSE_BYTES: u64 = 1_024;
+    const SUFFIX_BYTES: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789-";
+
+    #[test]
+    fn grants_appended_to_arbitrary_words_round_trip_twice() {
+        for seed in 0..SEEDS {
+            let mut rng = Rng::new(seed);
+            let grant = random_grant(&mut rng);
+            let mut words = prose(&mut rng);
+            words.extend_from_slice(&write_grant(&grant));
+            let expected = Ok(Some(grant));
+            assert_eq!(read_grant(&words), expected, "seed {seed}");
+            assert_eq!(read_grant(&words), expected, "seed {seed} replay");
+        }
+    }
+
+    fn random_grant(rng: &mut Rng) -> Grant {
+        let count = index(rng, 1, MAX_WAYS);
+        let mut ways = Vec::with_capacity(count);
+        for _ in 0..count {
+            let way = random_way(rng);
+            if !ways.contains(&way) {
+                ways.push(way);
+            }
+        }
+        let mut values = [Ci, UpToDate, Approvals, Llm, Producer, GrantValue::Questions, Priority, Deadline];
+        let last = values.len().saturating_sub(1);
+        for at in 0..last {
+            let next = index(rng, at, last);
+            values.swap(at, next);
+        }
+        let mut set = Vec::new();
+        let mut tighten = Vec::new();
+        for value in values {
+            let modes = match value {
+                Ci | UpToDate | Approvals => 3,
+                Llm | Producer | GrantValue::Questions | Priority | Deadline => 2,
+            };
+            match rng.below(modes) {
+                0 => (),
+                1 => set.push(GrantedValue { value, tighten: false }),
+                _ => tighten.push(GrantedValue { value, tighten: true }),
+            }
+        }
+        set.extend(tighten);
+        Grant { ways: ways.into_boxed_slice(), values: set.into_boxed_slice() }
+    }
+
+    fn random_way(rng: &mut Rng) -> Box<[u8]> {
+        let len = index(rng, 1, NAME_BYTES);
+        let mut way = Vec::with_capacity(len);
+        let initial = u8::try_from(rng.between(u64::from(b'a'), u64::from(b'z'))).expect("a lowercase ASCII byte");
+        way.push(initial);
+        for _ in 1..len {
+            let last = SUFFIX_BYTES.len().saturating_sub(1);
+            let next = index(rng, 0, last);
+            way.push(*SUFFIX_BYTES.get(next).expect("an index within the name alphabet"));
+        }
+        way.into_boxed_slice()
+    }
+
+    fn index(rng: &mut Rng, first: usize, last: usize) -> usize {
+        let first = u64::try_from(first).expect("first index fits u64");
+        let last = u64::try_from(last).expect("last index fits u64");
+        usize::try_from(rng.between(first, last)).expect("an index between two usizes")
+    }
+
+    fn prose(rng: &mut Rng) -> Vec<u8> {
+        // Start each prose line with a non-marker byte, leaving the rest arbitrary.
+        let mut words = vec![b'>'];
+        for _ in 0..rng.between(0, PROSE_BYTES) {
+            let byte = u8::try_from(rng.below(256)).expect("a byte from its full range");
+            words.push(byte);
+            if byte == b'\n' {
+                words.push(b'>');
+            }
+        }
+        words.extend_from_slice(b"\n\n");
+        words
+    }
 }

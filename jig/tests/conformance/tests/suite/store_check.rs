@@ -27,7 +27,7 @@ fn a_shared_story_checks_its_kept_commit_at_the_end_and_replays_it() {
     let outcome = scenarios::run::<Testing>(STORY, Cut::None, SEED).expect("shared story passes").expect("bound story");
     assert_eq!(outcome.checked, 1);
 
-    for (seed, kept) in [(SEED, 5), (SEED, 5), (OTHER_SEED, 9)] {
+    for (seed, kept) in [(SEED, 13), (SEED, 13), (OTHER_SEED, 9)] {
         let world = replay::fresh(STORY, Cut::None, seed, false).expect("shared story passes");
         assert_eq!(world.outcome().checked, 1);
         assert_eq!(

@@ -164,10 +164,11 @@ impl Referee {
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
+            | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Assigned { .. }
-            | root::Delivery::Fleet(_)
+            | root::Delivery::Hosting(_)
             | root::Delivery::System { .. }
             | root::Delivery::LostRead { .. }
             | root::Delivery::Store(_)

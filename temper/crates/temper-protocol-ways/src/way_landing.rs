@@ -1,4 +1,5 @@
 //! Landing values shared by recipes, defaults and work texts (temper/docs/design/protocol/way-file.md, 4 and 6–7).
+use crate::way_names::Place;
 use crate::way_toml::{File, line, member};
 use crate::{Approval, Freshness, Into, Landing, Questions};
 use alloc::boxed::Box;
@@ -6,11 +7,9 @@ use skein_lib::{List, Set, bytes};
 use skein_toml::{Table, Value};
 use temper_protocol_reaches::well_formed;
 
-pub(crate) const LANDING_KEYS: &[&[u8]] = &[b"ci", b"up_to_date", b"approvals"];
-
 pub(crate) fn landing(file: &mut File, value: Value, key: &[u8]) -> Option<Landing> {
     let table = file.table(value, key, b"a table of landing requirements")?;
-    file.keys(table, LANDING_KEYS);
+    file.keys(table, Place::Landing);
     Some(landing_fields(file, table))
 }
 
@@ -39,7 +38,7 @@ fn approvals(file: &mut File, table: Table) -> Option<Box<[Approval]>> {
 
 fn approval(file: &mut File, value: Value, roles: &mut Set<u32>) -> Option<Approval> {
     let table = file.table(value, b"approvals", b"an approval table with role, people and freshness")?;
-    file.keys(table, &[b"role", b"people", b"freshness"]);
+    file.keys(table, Place::Approval);
     let at = line(value.line);
     let mut role = None;
     if let Some(raw) = file.required(table, b"role", at) {
@@ -59,17 +58,25 @@ fn approval(file: &mut File, value: Value, roles: &mut Set<u32>) -> Option<Appro
         people = file.whole(raw, b"people", 1, 16, b"a whole number from 1 to 16");
     }
     let freshness = match file.value(table, b"freshness") {
-        Some(raw) => match file.string(raw) {
-            Some(b"exact") => Some(Freshness::Exact),
-            Some(b"clean") => Some(Freshness::Clean),
-            Some(_) | None => {
-                file.bad(raw, b"freshness", b"`exact` or `clean`");
-                None
-            }
-        },
-        None => Some(Freshness::Clean),
+        Some(raw) => freshness(file, raw)?,
+        None => Freshness::Clean,
     };
-    Some(Approval { role: role?, people: people?, freshness: freshness? })
+    Some(Approval { role: role?, people: people?, freshness })
+}
+
+pub(crate) fn freshness(file: &mut File, raw: Value) -> Option<Freshness> {
+    match file.string(raw) {
+        Some(b"exact") => Some(Freshness::Exact),
+        Some(b"clean") => Some(Freshness::Clean),
+        Some(_) | None => {
+            file.bad(raw, b"freshness", b"`exact` or `clean`");
+            None
+        }
+    }
+}
+
+pub(crate) fn lens(file: &mut File, raw: Value) -> Option<Box<[u8]>> {
+    file.text(raw, b"lens", 120, b"1 to 120 bytes of text with no control character")
 }
 
 pub(crate) fn into(file: &mut File, value: Value) -> Option<Into> {
@@ -112,7 +119,7 @@ pub(crate) fn patterns(file: &mut File, value: Value, max: u32, why: &[u8]) -> O
 }
 
 pub(crate) fn require_landing_fields(file: &mut File, table: Table, at: u32) {
-    for key in LANDING_KEYS {
+    for key in [b"ci".as_slice(), b"up_to_date", b"approvals"] {
         if file.value(table, key).is_none() {
             file.faults.add(at, member(key, b"required in the work's landing record"));
         }

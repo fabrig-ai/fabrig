@@ -691,6 +691,7 @@ pub(super) fn wait_held(world: &mut World, task: u64, goal: u64) {
 #[test]
 fn a_closers_failed_close_change_holds_it_and_its_release_retries() {
     let (mut world, goal, branch) = goal_world(true, true);
+    world.pace_forge_resume_on_tick();
     let closer = make_closer(&mut world, &goal, 93);
     let mut close = None;
     for _ in 0..=world.env.limits.tasks.retries.permanent.retries {

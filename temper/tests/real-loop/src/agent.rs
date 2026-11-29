@@ -142,7 +142,7 @@ mod tests {
         let address = ([127, 0, 0, 1], 9).into();
         let (agent, mut deployment) = fixtures::documents(data, address, address);
         let providers = jig_protocol_config::llm::provider_values(&crate::settings::configuration(&deployment).llm);
-        let setting = temper_agent_fixtures::compose_setting(&mut deployment, &agent, &providers);
+        let setting = temper_agent_fixtures::compose_setting(&mut deployment, &agent, &providers, data);
         let shape = temper_config_shell::Shape::Standalone;
         let file = temper_config_shell::render(&fixtures::file::standalone(&deployment), shape);
         let facts =

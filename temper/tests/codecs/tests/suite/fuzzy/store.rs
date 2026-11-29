@@ -620,7 +620,7 @@ fn verification_row(
         opened_source: None,
         source: None,
         base_repair: false,
-        way_policy: None,
+        way_policy: way_policy(rng),
         producing_charter: 1,
         review_charter: 2,
         producing_llm: None,
@@ -634,6 +634,41 @@ fn verification_row(
         report: Box::new([]),
     }));
     row_and_key(mutations, &row, rng, bounds);
+}
+
+fn way_policy(rng: &mut Rng) -> Option<Box<forge::change_way::ChangeWay>> {
+    use forge::change_way::{ChangeWay, WayCharter, WayGate, WayRequirements};
+    use jig_domain_tasks::{LlmChoice, ModelEffort};
+
+    let variant = rng.below(8);
+    if variant > 1 {
+        return None;
+    }
+    let llm = if variant == 0 {
+        None
+    } else {
+        Some(LlmChoice {
+            account: None,
+            main: ModelEffort { model: 0, effort: Some(1), speed: None },
+            subagents: Box::new([ModelEffort { model: 1, effort: None, speed: None }]),
+            later: None,
+        })
+    };
+    Some(Box::new(ChangeWay {
+        producer: None,
+        landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
+        gates: Box::new([WayGate {
+            name: b"review".as_slice().into(),
+            defaults: false,
+            charter: WayCharter::Deployment(2),
+            path_only: false,
+            llm,
+            blocking: variant == 0,
+            freshness: temper_engine_domain_forge_change::Freshness::Exact,
+            lens: None,
+        }]),
+        rules: Box::new([]),
+    }))
 }
 
 fn optional_goal_words(rng: &mut Rng) -> Option<Box<[u8]>> {

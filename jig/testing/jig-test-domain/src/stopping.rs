@@ -1,6 +1,7 @@
 //! Routing the engine's drain without deciding connector work (domain/engine/restart.md, 5).
 use crate::{Domain, Event, Request, Work};
 use alloc::boxed::Box;
+use jig_domain_core::engine::{In, host::Hosting};
 use skein_lib::{Queue, ReplyTo};
 
 pub(super) fn defer(domain: &mut Domain, event: Event) -> Result<Event, ()> {
@@ -19,7 +20,6 @@ pub(super) fn defer(domain: &mut Domain, event: Event) -> Result<Event, ()> {
             Err(())
         }
         event @ (Event::Link { .. }
-        | Event::ResultRead { .. }
         | Event::Stop
         | Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
@@ -44,8 +44,8 @@ pub(super) fn release(domain: &mut Domain, out: &mut Queue<Request>) {
         out.push(Request::Busy { event: domain.busy.pop().expect("returned connector input") });
     }
 }
-pub(super) fn call(domain: &mut Domain, to: ReplyTo, work: &mut Queue<Work>) {
-    crate::link::route(domain, skein_lib::Time::ZERO, jig_domain_hub_link::Event::Busy { to }, work);
+pub(super) fn call(to: ReplyTo, work: &mut Queue<Work>) {
+    work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer: None })));
 }
 
 impl Domain {

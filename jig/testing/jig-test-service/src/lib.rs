@@ -302,6 +302,7 @@ impl Service {
             self.ended = Some(End::Aborted);
             if let Some(engine) = &mut self.engine {
                 engine.end = Some(End::Aborted);
+                engine.abort_if_ended();
             }
             for index in 0..self.workers.len() {
                 let worker = self.workers.get_mut(index).expect("worker index");
@@ -587,7 +588,7 @@ fn route_events(service: &mut Service, now: Time) {
                     engine.end = Some(End::Stopped(Stop::Listener { component: Some("clients"), error }));
                 }
             } else if let Some(workers) = &mut engine.workers {
-                if !workers.up(now, event, &mut engine.events) {
+                if !workers.up(now, event, &mut engine.tools, &mut engine.events) {
                     engine.end = Some(End::Stopped(Stop::Listener { component: Some("workers"), error }));
                 }
             } else {

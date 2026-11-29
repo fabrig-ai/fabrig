@@ -195,6 +195,9 @@ fn ask_engine(
                     out.push(Out::Up(jig::Up::Requests(requests::Up::Decided { request, outcome: Err(Again::Busy) })));
                 }
             }
+            requests::Ask::Call { .. } | requests::Ask::Asked { .. } => {
+                unreachable!("the root takes up staged calls and asks")
+            }
             requests::Ask::Drop { owner } => step_system(domain, env, Event::ApplicationDrop { owner }, system),
             requests::Ask::PartAnswered { .. } => {}
         },
@@ -283,6 +286,8 @@ fn resources(
             return;
         }
         resources::Ask::Hold { .. }
+        | resources::Ask::Left { .. }
+        | resources::Ask::Forget { .. }
         | resources::Ask::Lost { .. }
         | resources::Ask::RepairRefused { .. }
         | resources::Ask::DelegateRefused { .. } => return,
@@ -393,7 +398,9 @@ fn documents(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, out: &mut 
         | parts::Ask::Abandon { .. }
         | parts::Ask::Gather { .. }
         | parts::Ask::Cut { .. }
-        | parts::Ask::Drop { .. } => return,
+        | parts::Ask::Drop { .. }
+        | parts::Ask::Claim { .. }
+        | parts::Ask::Claimed { .. } => return,
         parts::Ask::DropDocument { subject } => {
             domain.client_subjects.remove(&subject);
             domain.port.documents.remove(&subject);

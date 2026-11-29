@@ -109,7 +109,7 @@ fn toml_worker_claude_wins_then_path_then_fetched_in_written_configuration() {
             .expect("worker part");
             let unknown = temper_worker_service::figures::apply(&mut part, stock_figures()).expect("applied figures");
             assert!(unknown.is_empty());
-            let bytes = worker::configuration_with(&part, &directories, || {
+            let bytes = worker::configuration_with(&part, &directories, &read.file.programs, || {
                 worker::find_claude_with(&environment, |candidate| candidate == found)
             })
             .expect("agent configuration");
@@ -248,6 +248,33 @@ fn a_boxs_demo_endpoint_keeps_its_name_and_uses_smiths_openai_provider() {
     assert_eq!(written["endpoints"][3]["provider"], "openai");
     let _decoded = agent::decoded_bytes(&bytes).expect("smith reads every box endpoint");
 }
+#[test]
+fn figures_write_the_given_programs_directory() {
+    let bytes = agent::figures::configuration_in(&stock_figures(), None, Path::new("/lent/logins"), &[])
+        .expect("written agent");
+    let written: serde_json::Value = serde_json::from_slice(&bytes).expect("agent JSON");
+    assert_eq!(written["programs"]["claude_code"]["directory"], "/lent/logins");
+}
+
+#[test]
+fn worker_alone_writes_the_configured_programs_directory_or_defaults_to_data() {
+    let root = Path::new(ROOT);
+    let directories = super::configuration::directories(root);
+    for (table, expected) in
+        [("", root.join("programs")), ("[programs]\ndirectory = \"/lent/logins\"\n", "/lent/logins".into())]
+    {
+        let text = format!("engine = \"127.0.0.1:7200\"\n{table}");
+        let read = super::configuration::parse(text.as_bytes(), temper_config_shell::Shape::WorkerAlone);
+        let mut part =
+            worker::part_with(&directories, &read.document, &[], &read.file.programs, || None).expect("worker part");
+        temper_worker_service::figures::apply(&mut part, stock_figures()).expect("applied figures");
+        let bytes =
+            worker::configuration_with(&part, &directories, &read.file.programs, || None).expect("written agent");
+        let written: serde_json::Value = serde_json::from_slice(&bytes).expect("agent JSON");
+        assert_eq!(written["programs"]["claude_code"]["directory"], serde_json::json!(expected));
+    }
+}
+
 #[test]
 fn written_figures_decode_as_the_stock_agent_and_keep_machine_members() {
     let scratch = skein_scratch::Scratch::new("written-agent");

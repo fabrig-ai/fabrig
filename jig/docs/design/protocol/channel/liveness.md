@@ -101,8 +101,8 @@
   it still needs it reads again. A program that resumes its own session
   is given the same words as user messages (smith's
   `protocol/programs-claude-code.md`, 1.8), so its session goes on from where its
-  work stood. An assignment that fits whole, a job, and a start in the
-  engine's own hub, which crosses no link, are never cut. Only an
+  work stood. An assignment that fits whole and a job are never cut,
+  on the engine's own slots' link as on any. Only an
   assignment still past the room with every host answer cut is refused
   as above, its words naming the frame so cut. The cut is the link's:
   the core keeps every call as committed, and retires them at the run's
@@ -113,7 +113,8 @@
   predecessor: fleet has already received that predecessor's first inventory
   before it sends the replacement list. The held snapshot is priced.
 - **Facts take only the reserve.** The worker's side sends a fact only
-  while the queue leaves the rest of the cap free; a long operation's
+  while the queue leaves the rest of the cap free; otherwise it drops
+  and counts the fact, leaving room for turns. A long operation's
   beginning and end are facts too.
 - **A link that fills its cap anyway** is lost: with caps sized so, only a
   peer that stopped reading can fill one, and the stall deadline closes

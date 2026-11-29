@@ -120,7 +120,7 @@ fn raw_writers_refuse_unknown_people_before_any_child_changes() {
             while let Some(request) = out.pop() {
                 match request {
                     Request::Now(now) => {
-                        if let Now::Link(LinkNow::RefusedPayload { problem, .. }) = *now {
+                        if let Now::RequestRefused { problem, .. } = *now {
                             refused = Some(problem);
                         }
                     }

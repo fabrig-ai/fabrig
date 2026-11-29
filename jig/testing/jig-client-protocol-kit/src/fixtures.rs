@@ -326,9 +326,9 @@ pub const TURN_TEXT: &[u8] = b"abc";
 // Its loaded row carriers include the saved main endpoint.
 // The task owner's open suspension, accumulated gap and restarted mark occupy 48 inline bytes.
 // The worker proof adds eight bytes to each of Row's two record slots and its charged record carrier.
-// The task owner includes its work stamp and charter binding. The 3,259-byte
-// turn with its owner fits exactly; the activity join needs another 264 bytes.
-pub const TURN_OVERLAP_BYTES: u64 = 3_259;
+// The task owner includes its work stamp, charter binding and news wait.
+// The turn with its owner fits at 3,283 bytes; the activity join needs another 264 bytes.
+pub const TURN_OVERLAP_BYTES: u64 = 3_290;
 #[must_use]
 pub fn turn_overlap_limits() -> jig_test_domain::Limits {
     let mut limits = owner_limits();

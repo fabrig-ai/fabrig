@@ -27,6 +27,7 @@ pub struct Store {
     files: BTreeMap<Vec<u8>, Vec<u8>>,
     lengths: BTreeMap<u64, u64>,
     log_lengths: BTreeMap<u64, u64>,
+    settled_prefix: u64,
 }
 #[derive(Debug)]
 pub enum Observed {
@@ -149,6 +150,14 @@ impl Store {
         self.files.retain(|path, _| store_file(path).is_none());
         self.crash();
     }
+    /// Read the drained engine's rows afresh without reporting old commits as new receipts.
+    pub(crate) fn recovering_settled(&mut self) {
+        self.settled_prefix = self.applied;
+        self.recovering();
+    }
+    pub(crate) fn settled_prefix_recovered(&self) -> bool {
+        self.recovered.contains(&self.settled_prefix)
+    }
     pub fn crash(&mut self) {
         self.pending.clear();
         self.recovered.clear();
@@ -188,7 +197,8 @@ impl Store {
                     if let Some(bytes) = self.files.get(&path) {
                         self.recovered.extend(check_frames(bytes, 0)?.into_iter().map(|(number, _)| number));
                     }
-                    committed.extend(self.durable(&path, limits, names, connector)?);
+                    let replayed = self.durable(&path, limits, names, connector)?;
+                    committed.extend(replayed.into_iter().filter(|commit| commit.number > self.settled_prefix));
                 }
                 Observed::Snapshot(path) => {
                     if let Some(bytes) = self.files.get(&path)
@@ -198,10 +208,17 @@ impl Store {
                         let commit = self.commit(number, &ops, limits, names, connector)?;
                         self.apply(&commit, limits)?;
                         self.recovered.extend(1..=number);
-                        committed.push(commit);
+                        if number > self.settled_prefix {
+                            committed.push(commit);
+                        }
                     }
                 }
                 Observed::Sync(path) if is_log(&path) => {
+                    if self.applied < self.settled_prefix {
+                        return Err(String::from(
+                            "the drained prefix is read back before the restarted engine commits",
+                        ));
+                    }
                     committed.extend(self.durable(&path, limits, names, connector)?);
                 }
                 Observed::Sync(_) | Observed::Recovered(_) => {}

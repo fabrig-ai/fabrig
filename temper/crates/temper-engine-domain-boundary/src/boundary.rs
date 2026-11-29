@@ -95,8 +95,8 @@ pub use temper_engine_domain_forge::workspace::{ForgeRepository, ForgeStart, For
 pub use temper_engine_domain_store::{DocumentAction, FindingToolAnswer, FollowToolAnswer, RedToolAnswer};
 pub use temper_engine_domain_translate::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, EscalationChoice,
-    FindingCall, FollowCall, KindValue, MessageForm, ProposalChoice, ProposedAction, RedCall, RememberAction, Tool,
-    asking, no_workspace,
+    FindingCall, FollowCall, KindValue, MessageForm, ProposalChoice, ProposedAction, RedCall, RememberAction, RoleWork,
+    Tool, asking, no_workspace,
 };
 
 /// A setup result contains no credential (protocol/credentials.md, 1).
@@ -198,8 +198,8 @@ pub enum StoreInput {
     Engine(engine_store::In),
 }
 
-/// The three inputs of a worker channel, in the hub's vocabulary (jig's
-/// `domain/hosts/README.md`, 2, and `domain/hosts/hub.md`, 4).
+/// A worker channel's lifecycle and records, in the link's vocabulary
+/// (jig's `domain/hosts/README.md`, 2, and `domain/hosts/hub.md`, 4).
 #[derive(Hash, Debug)]
 pub enum Link {
     Mismatch,
@@ -210,6 +210,11 @@ pub enum Link {
     /// One hub record; temper's parts ride beside an answer and are empty otherwise.
     Up {
         up: host::LinkUp,
+        parts: Parts,
+    },
+    /// A protocol-decoded answer and the part the root will stage for its connector.
+    Ended {
+        ended: Box<core::engine::host::Ended>,
         parts: Parts,
     },
     Lost,
@@ -229,6 +234,16 @@ pub struct Parts {
 }
 
 impl Parts {
+    /// Both of the answer's variable-length application parts fit their owners' limits.
+    #[must_use]
+    pub fn within(&self, saved: u32, pushed: u32) -> bool {
+        let saved = match &self.saved {
+            Some(tags) => tags.len() <= skein_lib::usize_of(saved),
+            None => true,
+        };
+        saved && self.pushed.len() <= skein_lib::usize_of(pushed)
+    }
+
     /// A record that carries no application part.
     #[must_use]
     pub fn none() -> Parts {
@@ -396,24 +411,22 @@ pub enum Fact {
     expect(clippy::large_enum_variant, reason = "decoded calls carry LLM choices with inline speed names")
 )]
 pub enum WorkerInput {
-    /// A decoded push admission ask from jig's live attempt fence.
-    Admit { asking: crate::wire::Asking, tag: u64, branch: Box<[u8]>, expected: Option<[u8; 32]>, commit: [u8; 32] },
-    /// A decoded check report from a fenced worker ask (domain/forge/reds.md, 5.6).
-    CheckResults { run: Token, attempt: Token, results: crate::wire::CheckResults },
+    /// An application ask decoded at the protocol boundary. `None` is a decode refusal.
+    Ask { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },
     /// A worker's prepared guide report, preceding its retained answer.
     Guides { channel: Token, run: Token, attempt: Token, guides: Box<[jig_domain_tasks::Guide]> },
     /// The protocol encoded the root's application answer, sent through the fleet's fence.
-    Asked { channel: Token, run: Token, attempt: Token, number: u64, answer: jig_domain_link::AskAnswer },
+    Asked { asking: crate::wire::Asking, answer: jig_domain_link::AskAnswer },
     /// An authenticated opening, kept independently of the worker's hello (protocol/wires.md, 10.1).
     Opened { worker: Box<str>, statement: crate::WorkerStatement },
     /// A worker channel's hello, record or loss.
     Link { channel: Token, link: Link },
-    /// The protocol decoded a relayed call into the engine's tool vocabulary.
-    DecodedHostCall { to: ReplyTo, body: Call },
+    /// The protocol read a host call on its way in.
+    Call { channel: Token, call: Box<crate::IncomingCall> },
+    /// A kept settings proposal's authorized note, decoded under its original key.
+    DecodedSettingsNote { to: ReplyTo, body: Call },
     /// The protocol rendered a decided call's answer for its host.
     RenderedHostCall { to: ReplyTo, answer: jig_domain_core::SettledAnswer },
-    /// The protocol read an ended answer's opaque outcome after the fleet fenced it.
-    ResultRead { payload: Token, end: tasks::End },
 }
 /// A keyed request owned by the root, or forwarded to the forge (client/engine.md).
 /// A row made by the root, joining the child's trial to jig's next-run wait
@@ -892,11 +905,6 @@ pub enum StoreRequest {
 pub enum WorkerRequest {
     Settings(Box<[core::settings::WorkerSetting]>),
     Host(Box<HostRequest>),
-    /// Read an ended answer's opaque outcome in the protocol routing.
-    ReadResult {
-        payload: Token,
-        outcome: Box<[u8]>,
-    },
     Deliver(Delivery),
 }
 #[derive(PartialEq, Eq, Hash, Debug)]
@@ -958,7 +966,7 @@ pub fn delivery_output(delivery: Delivery) -> Request {
         | Delivery::ForgeCommitted { .. }
         | Delivery::TakeForgeAdoption { .. }
         | Delivery::Fleet(_)
-        | Delivery::Relay { .. }
+        | Delivery::Hosting(_)
         | Delivery::Resume(_)
         | Delivery::EngineStore(
             engine_store::Out::Switch | engine_store::Out::Load { range: engine_store::Range::Start { .. }, .. },

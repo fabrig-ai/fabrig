@@ -778,16 +778,20 @@ fn wait_report_held(world: &mut World, goal: u64) -> u64 {
     closer
 }
 
-fn restart_closing(world: &mut World) {
+fn restart_closing_at_cut(world: &mut World) {
     for _ in 0..STEPS {
         if temper_engine_domain_world::tier_runs::restart_cut(world) {
             world.restart_same();
-            world.until(Until::Ready);
             return;
         }
         world.tick();
     }
     panic!("closer did not reach a durable restart cut");
+}
+
+fn restart_closing(world: &mut World) {
+    restart_closing_at_cut(world);
+    world.until(Until::Ready);
 }
 
 fn assert_report_hold_words(world: &World, closer: u64) {
@@ -1401,7 +1405,16 @@ fn a_released_close_does_not_measure_unchanged_tips_again() {
         release(&mut world, &run, close, call);
         if call == 94 {
             park_goal(&mut world, &run);
-            restart_closing(&mut world);
+            restart_closing_at_cut(&mut world);
+            // The replay can wake another goal run. Wait for the local start,
+            // not for that hosted run's own timers to go quiet.
+            for _ in 0..STEPS {
+                if world.root.ready() {
+                    break;
+                }
+                world.tick();
+            }
+            assert!(world.root.ready(), "the restarted root opens");
         }
         wait_held(&mut world, close, run.task);
         world.advance_ticks(100);

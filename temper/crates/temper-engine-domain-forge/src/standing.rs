@@ -136,17 +136,25 @@ impl Domain {
             if !way.covers_gate(gate, touched) {
                 continue;
             }
-            if let Some((alias, number)) = shared
-                && index == alias
+            if let Some(alias) = shared
+                && index == alias.index
             {
                 for prior in all.iter_mut() {
-                    if prior.number == number {
-                        prior.blocking = true;
-                        prior.freshness = change::Freshness::Exact;
+                    if prior.number != alias.number {
+                        continue;
+                    }
+                    prior.blocking |= gate.blocking;
+                    if prior.blocking {
+                        prior.freshness =
+                            if alias.floor_exact || (gate.blocking && gate.freshness == change::Freshness::Exact) {
+                                change::Freshness::Exact
+                            } else {
+                                change::Freshness::Clean
+                            };
                     }
                 }
             } else {
-                all.push(way_gate(way_gate_number(index))).ok()?;
+                all.push(way_gate(way_gate_number(index), gate)).ok()?;
             }
         }
         Some(all.into_boxed())
@@ -393,12 +401,16 @@ impl Domain {
             if !up_to_date {
                 let shared = shared_review(way, row.review_charter, &rules, repository, &row.base, touched);
                 for (index, gate) in way.gates.iter().enumerate() {
-                    if way.covers_gate(gate, touched) {
+                    if gate.blocking && way.covers_gate(gate, touched) {
                         let number = match shared {
-                            Some((alias, number)) if index == alias => number,
+                            Some(alias) if index == alias.index => alias.number,
                             Some(_) | None => way_gate_number(index),
                         };
-                        criteria.push(Criterion::WayGate { number }).expect("bounded way gates");
+                        let freshness = match gate.freshness {
+                            change::Freshness::Exact => JudgeFreshness::Exact,
+                            change::Freshness::Clean => JudgeFreshness::Clean,
+                        };
+                        criteria.push(Criterion::WayGate { number, freshness }).expect("bounded way gates");
                     }
                 }
             }
@@ -567,8 +579,15 @@ impl Domain {
     }
 }
 
-// Pick the first covering floor agent gate. A check with the same number
-// is not judged by kind 3 and cannot stand in for the way's review.
+#[derive(Clone, Copy)]
+struct SharedReview {
+    index: usize,
+    number: u64,
+    floor_exact: bool,
+}
+
+// Pick the first scheduled floor agent gate, not a check. Only an enforcing,
+// blocking floor count makes a shared blocking review exact.
 fn shared_review(
     way: &ChangeWay,
     reviewer: u32,
@@ -576,18 +595,27 @@ fn shared_review(
     repository: &Repository,
     branch: &[u8],
     touched: Touched,
-) -> Option<(usize, u64)> {
+) -> Option<SharedReview> {
     let index = way.shared_gate(reviewer)?;
+    let mut shared: Option<SharedReview> = None;
     for held in held {
-        if gates::covers(&held.rule, repository, branch, touched) {
-            for gate in &held.rule.gates {
-                if repository.ci || !repository.checks.contains(&gate.number) {
-                    return Some((index, u64::from(gate.number)));
-                }
+        if !gates::covers(&held.rule, repository, branch, touched) {
+            continue;
+        }
+        for gate in &held.rule.gates {
+            if !repository.ci && repository.checks.contains(&gate.number) {
+                continue;
+            }
+            let number = u64::from(gate.number);
+            let exact = held.rule.enforce && gate.blocking && gate.freshness == JudgeFreshness::Exact;
+            match &mut shared {
+                Some(alias) if alias.number == number => alias.floor_exact |= exact,
+                Some(_) => {}
+                None => shared = Some(SharedReview { index, number, floor_exact: exact }),
             }
         }
     }
-    None
+    shared
 }
 
 fn way_landing_criteria(rule: &WayRequirements, up_to_date: bool, criteria: &mut List<Criterion>) {

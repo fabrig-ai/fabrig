@@ -26,6 +26,7 @@ mod encode;
 mod hosted;
 mod identity;
 mod result;
+mod room;
 #[cfg(test)]
 mod tests;
 
@@ -40,6 +41,7 @@ pub use encode::{EndpointName, encode};
 pub use hosted::{RootParts, hosted, message, now_title};
 pub use identity::run_identity;
 pub use result::{Field, RunResult, Unreadable, result};
+pub use room::{Room, Unfit};
 pub use smith_domain_run::Mode;
 
 /// The encoding ceilings already owned by this kit (protocol/channel/owners.md, 1.1).

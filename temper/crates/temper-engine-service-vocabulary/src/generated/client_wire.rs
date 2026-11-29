@@ -1300,26 +1300,6 @@ pub fn path_step_to_record(value: &temper_engine_domain::ways::Step) -> temper_c
 }
 
 #[must_use]
-pub fn opens_to_record(value: &temper_engine_domain::ways::Opens) -> temper_client_protocol_wire::v1::Opens {
-    match value {
-        temper_engine_domain::ways::Opens::Nothing => temper_client_protocol_wire::v1::Opens::Nothing,
-        temper_engine_domain::ways::Opens::Charter(held) => temper_client_protocol_wire::v1::Opens::Charter(temper_client_protocol_wire::v1::OpensCharter { charter: *held }),
-        temper_engine_domain::ways::Opens::Rule { kind: field_000000, scope: field_000001, number: field_000002 } => temper_client_protocol_wire::v1::Opens::Rule(temper_client_protocol_wire::v1::OpensRule {
-            kind: *field_000000,
-            scope: *field_000001,
-            number: *field_000002
-        }),
-        temper_engine_domain::ways::Opens::Gate { number: field_000000, charter: field_000001 } => temper_client_protocol_wire::v1::Opens::Gate(temper_client_protocol_wire::v1::OpensGate {
-            number: *field_000000,
-            charter: *field_000001
-        }),
-        temper_engine_domain::ways::Opens::Tier(held) => temper_client_protocol_wire::v1::Opens::Tier(temper_client_protocol_wire::v1::OpensTier { name: held.clone() }),
-        temper_engine_domain::ways::Opens::Queue => temper_client_protocol_wire::v1::Opens::Queue,
-        temper_engine_domain::ways::Opens::Turn => temper_client_protocol_wire::v1::Opens::Turn,
-    }
-}
-
-#[must_use]
 pub fn fact_to_record(value: &temper_engine_domain::ways::Fact) -> temper_client_protocol_wire::v1::Fact {
     let temper_engine_domain::ways::Fact { label: field_000000, value: field_000001 } = value;
     temper_client_protocol_wire::v1::Fact {
@@ -1354,7 +1334,7 @@ pub fn stop_to_record(value: &temper_engine_domain::ways::Stop) -> Result<temper
         words: field_000002.clone(),
         needed: *field_000003,
         over: field_000004.clone(),
-        opens: opens_to_record(field_000005),
+        opens: crate::family::opens_to_record(field_000005),
         card: card_to_record(field_000006)?
     })
 }
@@ -2507,8 +2487,50 @@ pub fn landing_line_to_record(value: &temper_engine_domain_forge::LandingLine) -
     })
 }
 
+pub fn refused_train_cause_to_record(value: &temper_engine_domain_forge::RefusedTrainCause) -> Result<temper_client_protocol_wire::v1::RefusedTrainCause, temper_client_protocol_wire::v1::Problem> {
+    Ok(match value {
+        temper_engine_domain_forge::RefusedTrainCause::Landings { landings: field_000000, holders: field_000001 } => temper_client_protocol_wire::v1::RefusedTrainCause::Landings(temper_client_protocol_wire::v1::RefusedTrainLandings {
+            landings: *field_000000,
+            holders: {
+                let source = field_000001;
+                let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::REFUSED_TRAIN_LANDINGS_HOLDERS.problem(skein_codec::Reason::Bound)) };
+                let mut translated = skein_lib::List::with_capacity(count);
+                for item in source.as_ref() {
+                    let converted = *item;
+                    assert!(translated.push(converted).is_ok(), "one output per source item");
+                }
+                translated
+            }
+        }),
+        temper_engine_domain_forge::RefusedTrainCause::Jig { make: field_000000, why: field_000001, retry: field_000002 } => temper_client_protocol_wire::v1::RefusedTrainCause::Jig(temper_client_protocol_wire::v1::RefusedTrainJig {
+            make: *field_000000,
+            why: field_000001.clone(),
+            retry: skein_codec::convert::wall_to_record(field_000002)
+        }),
+    })
+}
+
+pub fn refused_train_to_record(value: &temper_engine_domain_forge::RefusedTrain) -> Result<temper_client_protocol_wire::v1::RefusedTrain, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::RefusedTrain { train: field_000000, since: field_000001, cause: field_000002, changes: field_000003 } = value;
+    Ok(temper_client_protocol_wire::v1::RefusedTrain {
+        train: crate::family::train_to_record(field_000000),
+        since: skein_codec::convert::wall_to_record(field_000001),
+        cause: refused_train_cause_to_record(field_000002)?,
+        changes: {
+            let source = field_000003;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::REFUSED_TRAIN_CHANGES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = *item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
 pub fn landings_panel_to_record(value: &temper_engine_domain_forge::LandingsView) -> Result<temper_client_protocol_wire::v1::LandingsPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::LandingsView { now: field_000000, turn_since: field_000001, project: field_000002, turn: field_000003, landings: field_000004 } = value;
+    let temper_engine_domain_forge::LandingsView { now: field_000000, turn_since: field_000001, project: field_000002, turn: field_000003, landings: field_000004, refused: field_000005, refused_more: field_000006 } = value;
     Ok(temper_client_protocol_wire::v1::LandingsPanel {
         now: skein_codec::convert::wall_to_record(field_000000),
         turn_since: match field_000001 {
@@ -2535,7 +2557,18 @@ pub fn landings_panel_to_record(value: &temper_engine_domain_forge::LandingsView
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
-        }
+        },
+        refused: {
+            let source = field_000005;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::LANDINGS_PANEL_REFUSED.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = refused_train_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        refused_more: *field_000006
     })
 }
 

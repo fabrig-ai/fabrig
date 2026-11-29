@@ -16,6 +16,8 @@ use skein_lib::{Duration, Time};
 mod ended;
 #[path = "../peers/facts.rs"]
 mod facts;
+#[path = "../peers/gathering_proposals.rs"]
+mod gathering_proposals;
 
 fn party(subject: u64, role: Role, first: u64) -> Party {
     Party::new(1, role, first, Box::new([Act::SignIn { provider: 0, subject: subject.to_be_bytes().into() }]))
@@ -25,7 +27,7 @@ fn scripted(seed: u64, scripts: Vec<Box<[Script]>>, engine: bool) -> World {
     let (config, limits) = fixture(seed, u32::from(engine));
     let workers = if engine {
         vec![
-            Worker::new(0, 1, scripts),
+            Worker::new(jig_core_world::peers::ENGINE_CHANNEL, 1, scripts),
             Worker::new(7, 1, Vec::new()),
             Worker::new(8, 1, Vec::new()),
             Worker::new(9, 1, Vec::new()),
@@ -91,7 +93,7 @@ fn a_scripted_worker_takes_turns_answers_calls_and_finishes_with_acknowledgement
 
 fn three_workers_and_the_engines_own_slot_use_the_same_host_scripts() {
     let (config, limits) = fixture(202, 1);
-    let workers = [0, 7, 8, 9]
+    let workers = [jig_core_world::peers::ENGINE_CHANNEL, 7, 8, 9]
         .into_iter()
         .map(|channel| {
             Worker::new(

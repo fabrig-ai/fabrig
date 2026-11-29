@@ -153,7 +153,7 @@ fn an_engine_claim_is_settled_at_once_instead_of_waiting_for_a_worker() {
         let mut record = record;
         if let root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof))) = &mut record {
             proof.host = fleet::HostKind::Engine;
-            proof.placement = Some(Token::new(0));
+            proof.placement = Some(Token::new(jig_core_world::peers::ENGINE_CHANNEL));
             seeded.push(record);
         }
     }
@@ -262,32 +262,25 @@ fn a_refused_claim_keeps_the_conversation_for_the_next_resume() {
     let root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(saved))) = &world.store.rows[&key] else {
         panic!("durable proof")
     };
-    let limits = jig_test_profile::limits().core;
-    let mut core =
-        jig_test_profile::new_core(jig_test_profile::config(120).core, &limits).expect("fixture core configuration");
-    core.replaced.insert(task, saved.clone()).expect("one durable replacement");
-    let mut pending = saved.clone();
-    pending.attempt += 1;
-    pending.conversation = pending.attempt;
-    core.proofs.insert(task, pending.clone()).expect("one pending proof");
-    core.claiming
-        .insert(
-            task,
-            jig_domain_core::PendingClaim {
-                attempt: pending.attempt,
-                offered: tasks::Reasons::ALL,
-                session_end: None,
-                fresh: None,
-                sources: None,
-            },
-        )
-        .expect("one pending claim");
-    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits };
-    let _decision = core::step(&mut core, &env, core::Event::ClaimRefused { task });
-    assert_eq!(core.proofs.get(&task), Some(saved));
-    assert!(core.replaced.is_empty());
-    core.begin_transcript(task, saved.attempt, saved.window.map(|window| (window.attempt, window.turn)));
-    assert_eq!(core.transcripts.get(&task).expect("next resume").from, saved.conversation);
+    let saved = saved.clone();
+    world.domain.refuse_next_claim();
+    world.say(122);
+    let retry = world.domain.core().tasks.task(task).expect("paused chat");
+    assert_eq!(retry.attempt, saved.attempt);
+    assert!(matches!(retry.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
+    assert_eq!(retry.tries, tasks::Tries::NONE);
+    assert_eq!(world.domain.core().proofs.get(&task), Some(&saved));
+    assert!(world.domain.core().replaced.is_empty());
+    let root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(kept))) = &world.store.rows[&key] else {
+        panic!("refusal keeps the durable proof")
+    };
+    assert_eq!(kept, &saved);
+    let deadline = world.domain.core().tasks.next_deadline().expect("claim retry timer");
+    world.advance(deadline.saturating_since(world.clocks().0));
+    let resumed = world.assigned.as_ref().expect("next resume");
+    assert!(resumed.attempt > saved.attempt);
+    assert_eq!(resumed.conversation, saved.conversation);
+    assert!(resumed.transcript.iter().any(|turn| turn.as_ref() == b"durable conversation"));
 }
 
 #[test]
@@ -457,11 +450,16 @@ fn stop_with_late_words(world: &mut World, expected: usize, name: &str) {
     world.stop();
     assert_eq!(world.cancellations.len(), cancellations, "{name}: stop tells the host nothing");
     assert_eq!(world.commits.len(), decisions + expected, "{name}: one stop decision");
-    let drained_before_commit = world.stop_deliveries.iter().any(|held| matches!(held, core::Held::Drained));
+    let drained_before_commit =
+        world.stop_deliveries.iter().any(|held| matches!(held, root::Delivery::Core(core::Held::Drained)));
     world.release_commits();
     assert_eq!(interrupted(world, task, attempt), expected, "{name}: terminal at stop");
     assert_eq!(drained_before_commit, expected == 0, "{name}: drain waits for terminal");
-    assert_eq!(world.stop_deliveries.iter().filter(|held| matches!(held, core::Held::Drained)).count(), 1, "{name}");
+    assert_eq!(
+        world.stop_deliveries.iter().filter(|held| matches!(held, root::Delivery::Core(core::Held::Drained))).count(),
+        1,
+        "{name}"
+    );
     let commits = world.store.applied;
     world.turn(2, 3, None, b"late turn");
     world.end(tasks::End::Parked, 3);
@@ -546,25 +544,23 @@ fn a_contact_cancellation_after_restart_resumes_without_spending_a_try() {
         Box::new([Hosting { run: Token::new(task), attempt: Token::new(attempt), phase: Phase::Active }]),
     );
     account(&mut world);
-    world.send(root::Event::Link {
-        channel: Token::new(7),
-        link: root::link::Event::Up(host::LinkUp::Answer {
-            run: Token::new(task),
-            attempt: Token::new(attempt),
-            answer: host::RunAnswer {
-                read: None,
-                refused: Box::new([]),
-                turns: 1,
-                spent: 3,
-                ending: host::Ending::Failed {
-                    failure: host::Failure::Cancelled(host::Reason::Contact),
-                    detail: Box::new([]),
-                    work: host::Work { left: None, saved: None },
-                    model: None,
-                },
+    world.answer_run(
+        Token::new(7),
+        Token::new(task),
+        Token::new(attempt),
+        host::RunAnswer {
+            read: None,
+            refused: Box::new([]),
+            turns: 1,
+            spent: 3,
+            ending: host::Ending::Failed {
+                failure: host::Failure::Cancelled(host::Reason::Contact),
+                detail: Box::new([]),
+                work: host::Work { left: None, saved: None },
+                model: None,
             },
-        }),
-    });
+        },
+    );
     assert_eq!(restored_task(&world, task).tries, tries);
     let resumed = world.assigned.as_ref().expect("immediate resumed assignment");
     assert!(resumed.attempt > attempt);
@@ -738,7 +734,9 @@ fn a_restart_restores_unread_results_and_chat_totals() {
 fn both_kinds_engine_fixture(seed: u64) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = jig_core_world::world::fixture(seed, false);
     config.core.defaults.charters[0].hosts = fleet::Kinds::Both;
+    jig_core_world::peers::own_worker(&mut config, 2);
     limits.core.fleet.engine_slots = 2;
+    limits.core.fleet.workers = 2;
     limits.core.fleet.slots = 1;
     (config, limits)
 }
@@ -751,7 +749,7 @@ fn a_restart_settles_an_engine_claim_of_a_both_kinds_charter_at_once() {
     let task = assignment.task;
     let attempt = assignment.attempt;
     world.send(root::Event::Turn {
-        channel: Token::new(0),
+        channel: Token::new(jig_core_world::peers::ENGINE_CHANNEL),
         task,
         attempt,
         turn: 1,
@@ -909,7 +907,10 @@ fn a_settled_stop_keeps_the_word_before_saying_it_and_draining() {
     say_restart(&mut world);
     assert_eq!(restart_header(&world).restart_wait_ms, Some(1_200_000), "the held completion has applied its decision");
     assert!(
-        !world.stop_deliveries.iter().any(|held| matches!(held, core::Held::Restarting { .. } | core::Held::Drained))
+        !world
+            .stop_deliveries
+            .iter()
+            .any(|held| matches!(held, root::Delivery::Core(core::Held::Restarting { .. } | core::Held::Drained)))
     );
     world.release_commits();
     let header = restart_header(&world);
@@ -918,10 +919,10 @@ fn a_settled_stop_keeps_the_word_before_saying_it_and_draining() {
     let terminals: Vec<_> = world
         .stop_deliveries
         .iter()
-        .filter(|held| matches!(held, core::Held::Restarting { .. } | core::Held::Drained))
+        .filter(|held| matches!(held, root::Delivery::Core(core::Held::Restarting { .. } | core::Held::Drained)))
         .collect();
     assert!(
-        matches!(terminals.as_slice(), [core::Held::Restarting { wait }, core::Held::Drained] if *wait == Duration::from_secs(1200))
+        matches!(terminals.as_slice(), [root::Delivery::Core(core::Held::Restarting { wait }), root::Delivery::Core(core::Held::Drained)] if *wait == Duration::from_secs(1200))
     );
 }
 
@@ -937,7 +938,12 @@ fn only_a_settled_stop_with_outliving_workers_and_a_wait_says_restart() {
         }
         world.stop();
         assert_eq!(restart_header(&world).restart_wait_ms, None);
-        assert!(!world.stop_deliveries.iter().any(|held| matches!(held, core::Held::Restarting { .. })));
+        assert!(
+            !world
+                .stop_deliveries
+                .iter()
+                .any(|held| matches!(held, root::Delivery::Core(core::Held::Restarting { .. })))
+        );
     }
 }
 
@@ -998,12 +1004,9 @@ fn repeated_restarts_and_a_crash_never_shorten_the_longest_word() {
     world.stop_deliveries.clear();
     say_restart(&mut world);
     assert_eq!(restart_header(&world).restart_wait_ms, Some(1_200_000));
-    assert!(
-        world
-            .stop_deliveries
-            .iter()
-            .any(|held| matches!(held, core::Held::Restarting { wait } if *wait == Duration::from_secs(10)))
-    );
+    assert!(world.stop_deliveries.iter().any(
+        |held| matches!(held, root::Delivery::Core(core::Held::Restarting { wait }) if *wait == Duration::from_secs(10))
+    ));
     world.restart_with(worker_configuration(2405, false));
     world.advance(Duration::from_secs(1559));
     assert_eq!(restored_task(&world, task).tries.lost, lost);

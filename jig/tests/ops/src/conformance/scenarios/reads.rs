@@ -149,9 +149,8 @@ pub(crate) fn load(store: &Store, output: &root::Output) -> Option<root::Event> 
         | root::Output::Now(_)
         | root::Output::Observability(_)
         | root::Output::Infrastructure(_)
-        | root::Output::ReadResult { .. }
         | root::Output::Read { .. }
-        | root::Output::Agent(_)
+        | root::Output::Host { .. }
         | root::Output::ToChild(_)
         | root::Output::Store(
             engine_store::Out::Switch

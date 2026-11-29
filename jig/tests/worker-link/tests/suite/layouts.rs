@@ -711,21 +711,19 @@ fn written_items_refusal_sends_no_frame_and_answers_untranslated() {
         .position(|request| matches!(request, engine::Request::Up { .. }))
         .expect("refusal request");
     let engine::Request::Up { channel, up, .. } = world.engine_root.remove(request) else { panic!("refusal request") };
-    retry_on_another_channel(channel, up, hello(&world).expect("worker hello"));
+    retry_on_another_channel(channel, &up, hello(&world).expect("worker hello"));
     world.finish();
 }
 
-fn retry_on_another_channel(channel: Token, up: host::LinkUp, hello: &link::Hello) {
-    use jig_domain_core_vocabulary as core;
+fn retry_on_another_channel(channel: Token, up: &host::LinkUp, hello: &link::Hello) {
     use jig_domain_fleet as fleet;
-    use jig_domain_hub_link as hub_link;
     use skein_lib::{Env, Queue, ReplyTo, Time, Wall};
 
     let limits = jig_protocol_config_fixtures::small().core.fleet;
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let needs =
         fleet::Needs { charters: Box::new([]), spend: 0, message_bytes: 0, start_messages: 0, unacknowledged: 0 };
-    let mut fleet = fleet::Domain::new(&limits, 0, needs.clone());
+    let mut fleet = fleet::Domain::new(&limits, 0, needs.clone(), None);
     let names = [
         link::Member { number: 1, name: b"first".as_slice().into(), places: 1, withdrawn: false },
         link::Member { number: 2, name: b"second".as_slice().into(), places: 1, withdrawn: false },
@@ -774,11 +772,34 @@ fn retry_on_another_channel(channel: Token, up: host::LinkUp, hello: &link::Hell
         })
     };
     assert_eq!(place(&mut fleet, ATTEMPT, &mut out), Some(channel));
-    let mut hub =
-        hub_link::Link::new(hub_link::Limits { assignments: 2, payloads: 2, turns: 2 }, Rng::new(fixtures::SEED_ONE));
-    hub.connect(channel);
-    let Some(core::Event::Fleet(answer)) = hub_link::up(&mut hub, channel, up) else { panic!("fleet answer") };
-    fleet::step(&mut fleet, &env, answer, &mut out);
+    let host::LinkUp::JobAnswer { run, attempt, answer: host::JobEnding::Refused(host::JobRefusal::Untranslated(_)) } =
+        up
+    else {
+        panic!("expected an untranslated job answer");
+    };
+    fleet::step(
+        &mut fleet,
+        &env,
+        fleet::Event::Answer {
+            channel,
+            run: *run,
+            attempt: *attempt,
+            answer: fleet::Answer::Untranslated,
+            terminal: Box::new(fleet::Terminal {
+                outcome: fleet::Outcome::Stopped,
+                cumulative: 0,
+                read: None,
+                refused: Box::new([]),
+                saved: None,
+                invalid_saved: false,
+                unusable_history: false,
+                untooled: false,
+                part: None,
+                bytes: 0,
+            }),
+        },
+        &mut out,
+    );
     fleet::step(&mut fleet, &env, fleet::Event::Acknowledge { run: RUN, attempt: ATTEMPT }, &mut out);
     let other = Token::new(2);
     fleet::step(&mut fleet, &env, fleet::Event::Hello { worker: 1, channel: other, hello: announce() }, &mut out);

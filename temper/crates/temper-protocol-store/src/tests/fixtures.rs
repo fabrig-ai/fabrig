@@ -884,6 +884,48 @@ pub fn client_rows() -> List<top::Stored> {
 pub fn change_hot(row: top::ChangeRow) -> top::Stored {
     top::Stored::ChangeHot(Box::new(row.split().1))
 }
+pub(super) fn recorded_way_policy() -> top::change_way::ChangeWay {
+    use top::change_way::{ChangeWay, WayCharter, WayGate, WayPathRule, WayRequirements};
+    let landing = WayRequirements {
+        ci: true,
+        up_to_date: false,
+        approvals: Box::new([top::settings::RuleApproval {
+            role: 0,
+            people: 1,
+            freshness: top::JudgeFreshness::Exact,
+        }]),
+    };
+    ChangeWay {
+        producer: Some(WayCharter::Project(b"implementer".as_slice().into())),
+        landing: landing.clone(),
+        gates: Box::new([WayGate {
+            name: b"review".as_slice().into(),
+            defaults: true,
+            path_only: true,
+            llm: Some(jig_domain_tasks::LlmChoice {
+                main: jig_domain_tasks::ModelEffort {
+                    model: 2,
+                    effort: Some(1),
+                    speed: Some(skein_lib::Name::from_checked(b"fast").unwrap()),
+                },
+                subagents: Box::new([jig_domain_tasks::ModelEffort { model: 0, effort: None, speed: None }]),
+                account: None,
+                later: None,
+            }),
+            blocking: false,
+            freshness: temper_engine_domain_forge_change::Freshness::Clean,
+            lens: Some(b"data safety".as_slice().into()),
+            charter: WayCharter::Composed { way: b"test".as_slice().into(), recipe: b"review".as_slice().into() },
+        }]),
+        rules: Box::new([WayPathRule {
+            patterns: Box::new([b"docs/**".as_slice().into()]),
+            landing,
+            unless_only: true,
+            gates: Box::new([b"review".as_slice().into()]),
+        }]),
+    }
+}
+
 pub fn change_cold(row: top::ChangeRow) -> top::Stored {
     top::Stored::ChangeCold(Box::new(row.split().0))
 }

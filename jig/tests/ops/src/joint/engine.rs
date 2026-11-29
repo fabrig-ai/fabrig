@@ -296,7 +296,6 @@ impl Application for OpsApplication {
             | root::Output::Application { .. }
             | root::Output::Commit { .. }
             | root::Output::ConnectorLoad(_)
-            | root::Output::ReadResult { .. }
             | root::Output::CoreLoad(_)
             | root::Output::Store(_)
             | root::Output::Core(_)
@@ -304,7 +303,7 @@ impl Application for OpsApplication {
             | root::Output::Observability(_)
             | root::Output::Infrastructure(_)
             | root::Output::Read { .. }
-            | root::Output::Agent(_)
+            | root::Output::Host { .. }
             | root::Output::ToChild(_)
             | root::Output::ProjectMade { .. }
             | root::Output::Stop => {}
@@ -338,10 +337,9 @@ impl Application for OpsApplication {
                 | core::Held::PublicRead { .. }
                 | core::Held::PublicWait { .. }
                 | core::Held::Applied { .. }
-                | core::Held::SettledCall { .. }
+                | core::Held::Claimed(_)
                 | core::Held::Assign { .. }
                 | core::Held::Grant { .. }
-                | core::Held::Relayed { .. }
                 | core::Held::Inbound { .. }
                 | core::Held::Relay { .. }
                 | core::Held::CallAnswer { .. }
@@ -373,31 +371,22 @@ impl Application for OpsApplication {
                 | core::Held::NotesDeleted { .. },
             )
             | root::Output::Now(
-                core::Now::Link(_)
+                core::Now::Host(_)
                 | core::Now::EffectAnswer { .. }
                 | core::Now::TaskRead { .. }
                 | core::Now::ProposalRead { .. }
                 | core::Now::SettingsAnswer { .. }
                 | core::Now::PersonAnswer { .. }
                 | core::Now::SettledCallRefused { .. }
-                | core::Now::Ask { .. }
-                | core::Now::Call { .. }
-                | core::Now::RelayBusy { .. }
-                | core::Now::CallBusy { .. }
-                | core::Now::DropCall { .. }
-                | core::Now::Undelivered { .. }
                 | core::Now::Account(_)
                 | core::Now::NotesIndexed { .. }
                 | core::Now::NotesRecalled { .. }
                 | core::Now::NotesRefused { .. }
                 | core::Now::NoteBusy { .. }
                 | core::Now::DropAssignment { .. }
-                | core::Now::Activate { .. }
-                | core::Now::WorkspaceRequest { .. }
-                | core::Now::RunPreparationFailed { .. }
                 | core::Now::BriefFailed { .. }
-                | core::Now::RunPrepared { .. }
                 | core::Now::PartBusy { .. }
+                | core::Now::RequestRefused { .. }
                 | core::Now::RecipesMoved { .. }
                 | core::Now::ProjectChartersRefused { .. }
                 | core::Now::RestoreRefused,
@@ -405,13 +394,12 @@ impl Application for OpsApplication {
             | root::Output::IncidentAssociationRefused { .. }
             | root::Output::Commit { .. }
             | root::Output::ConnectorLoad(_)
-            | root::Output::ReadResult { .. }
             | root::Output::CoreLoad(_)
             | root::Output::Store(_)
             | root::Output::Observability(_)
             | root::Output::Infrastructure(_)
             | root::Output::Read { .. }
-            | root::Output::Agent(_)
+            | root::Output::Host { .. }
             | root::Output::ToChild(_)
             | root::Output::ProjectMade { .. }
             | root::Output::Stop => false,

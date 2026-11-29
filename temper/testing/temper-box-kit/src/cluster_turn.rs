@@ -46,7 +46,7 @@ pub fn prepare(
     let engine_data = cluster.dir("engine").join("data");
     let engine = support::limit_settings::configuration(&engine_config);
     let agent = temper_agent_fixtures::at(&engine, &engine_data);
-    let engine = compose_engine(engine, &agent);
+    let engine = compose_engine(engine, &agent, &engine_data);
     engine.agents.lay(&engine_data);
     support::limit_settings::remember(&engine_config, &engine.configuration);
     cluster.bind("story.change_spend", &engine.change_spend().to_string());
@@ -90,12 +90,12 @@ impl Engine {
 
 /// Compose the edits both cluster boundaries lay over the rendered engine.
 #[must_use]
-pub fn compose_engine(mut engine: temper_playground::documents::Configuration, agent: &Value) -> Engine {
+pub fn compose_engine(mut engine: temper_playground::documents::Configuration, agent: &Value, data: &Path) -> Engine {
     engine.jig_over("people.words", 512);
     let turn = support::configuration::turn_bounds::turn_body(agent);
     support::configuration::turn_bounds::apply(&mut engine, turn);
     let providers = temper_agent_fixtures::providers::take(&mut engine).expect("fixture providers");
-    let agents = temper_agent_fixtures::compose_setting(&mut engine, agent, &providers);
+    let agents = temper_agent_fixtures::compose_setting(&mut engine, agent, &providers, data);
     support::configuration::cluster_agent_limits(&mut engine, &agents.figures);
     let configured = temper_real_loop_world::settings::configuration(&engine);
     let stock = temper_service::stock::defaults(&configured.llm, configured.limits.core.tasks.result_bytes);

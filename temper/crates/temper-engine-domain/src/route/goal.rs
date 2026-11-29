@@ -133,21 +133,63 @@ pub(super) fn leaf_holdings(domain: &Domain, parent: u64, words: &[u8]) -> bool 
     domain.tasks().work(parent).is_some() && words.ends_with(ADVISOR_SCOPE)
 }
 
+pub(super) enum Standing {
+    Delegate(Box<Delegate>),
+    Propose { batch: Box<[Delegate]>, reason: Box<[u8]> },
+}
+
 pub(super) fn standing(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut super::Decision,
     task: u64,
     context: &tasks::DelegationContext,
-    words: Box<[u8]>,
-    agree: bool,
-) -> Result<Delegate, ChangeRefused> {
-    let words = if agree { skein_lib::bytes::concat(&[&words, b"\n\n", GOAL_AGREED]) } else { words };
-    let call = work::tool::creation(context.project, crate::WorkCommand::Goal, words);
+    goal: super::tools::GoalTool,
+    grant: Option<&temper_protocol_ways::Grant>,
+) -> Result<Standing, ChangeRefused> {
+    let super::tools::GoalTool { words, work, agree, .. } = goal;
+    let mut call = work::tool::creation(context.project, crate::WorkCommand::Goal, words);
+    work::tool::apply(&mut call, &work);
+    let mut member = work::tool::prepare(domain, env, decision, task, &mut call, grant)?;
+    if call.command == crate::WorkCommand::Milestone {
+        let reason = milestone_reason(&member, skein_lib::usize_of(env.limits.tasks.message_bytes))?;
+        return Ok(Standing::Propose { batch: Box::new([member]), reason });
+    }
+    if agree {
+        member.spec.words = skein_lib::bytes::concat(&[&member.spec.words, b"\n\n", GOAL_AGREED]);
+    }
+    member.spec.asks = agree;
     let spend = goal_spend(context).or(Err(ChangeRefused::Refusal(tasks::Refusal::Funding)))?;
-    let mut delegate = work::tool::start(domain, env, decision, task, call, spend)?;
-    delegate.spec.asks = agree;
-    Ok(delegate)
+    Ok(Standing::Delegate(Box::new(work::tool::task_member(member, spend))))
+}
+
+fn milestone_reason(member: &Delegate, bound: usize) -> Result<Box<[u8]>, ChangeRefused> {
+    use skein_lib::bytes;
+    let recipes = member.recipes.as_ref().expect("a milestone way carries its recipes");
+    let revision = Decimal::of(recipes.revision);
+    let prefix = bytes::concat(&[
+        b"Start `",
+        &recipes.name,
+        b"` (",
+        &recipes.source,
+        b", revision ",
+        revision.as_bytes(),
+        b") for ",
+    ]);
+    let amount = Decimal::of(member.authority.budget.spend);
+    let funding = match member.budget {
+        jig_domain_people::Budget::Named => {
+            bytes::concat(&[b", funded from your pool at the way's amount of ", amount.as_bytes(), b" microdollars"])
+        }
+        jig_domain_people::Budget::AsAllowed { .. } => b", funded as allowed from your pool".as_slice().into(),
+    };
+    let room = bound
+        .checked_sub(prefix.len().saturating_add(funding.len()))
+        .ok_or(ChangeRefused::Refusal(tasks::Refusal::Read))?;
+    let words = &member.spec.words;
+    let line = words.get(..bytes::find(words, b"\n").unwrap_or(words.len())).expect("first line within the words");
+    let title = bytes::utf8_prefix(line.strip_suffix(b"\r").unwrap_or(line), room);
+    Ok(bytes::concat(&[&prefix, title, &funding]))
 }
 
 pub(super) fn select(domain: &Domain, task: u64, recipe: Option<&[u8]>, advisor: bool) -> Result<(), ChangeRefused> {
@@ -193,7 +235,7 @@ pub(super) fn member(
     let spend = goal_spend(context).or(Err(ChangeRefused::Refusal(tasks::Refusal::Funding)))?;
     call.values.budget = Some(tasks::TemplateBudget::Amount(spend));
     let values = work::Making { call: &call, requester: work::Requester::Task(task) };
-    match work::make(domain, task, recipe, values) {
+    match work::make(domain, env.wall, task, recipe, values) {
         Ok(mut member) => {
             member.delegate.spec.asks = agreed;
             Ok(member.delegate)

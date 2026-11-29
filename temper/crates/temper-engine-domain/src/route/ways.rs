@@ -69,7 +69,7 @@ pub(crate) fn inputs(
     }
     let mut agents = List::<ways::Agent>::uncapped();
     let goal = match start {
-        ways::Start::Chat => None,
+        ways::Start::Chat | ways::Start::Way(_) => None,
         ways::Start::Goal { charter, .. } => Some(charter),
     };
     for number in [Some(charters.change), Some(charters.review), goal].into_iter().flatten() {

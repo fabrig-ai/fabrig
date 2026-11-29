@@ -8,7 +8,13 @@ fn procedure() -> Harness {
     let mut row = task(1, &[]);
     row.executor = Executor::Procedure { connector: 1, code: 1 };
     h.make([row].into());
+    offer(&mut h);
     h
+}
+
+fn offer(h: &mut Harness) {
+    let context = h.domain.run_context(1).expect("due procedure context");
+    h.domain.offer_procedure(&context);
 }
 
 fn wait(h: &mut Harness) -> Box<[crate::Request]> {
@@ -33,6 +39,7 @@ fn changed_facts_during_a_step_wake_once_after_its_wait() {
     }
     wait(&mut h);
     assert_eq!(h.domain.task(1).expect("procedure").phase, Phase::Active(Active::Due));
+    offer(&mut h);
     wait(&mut h);
     assert_eq!(h.domain.task(1).expect("procedure").phase, Phase::Active(Active::Idle));
 }
@@ -43,6 +50,8 @@ fn restart_reoffers_the_due_steps_changed_facts() {
     h.send(Event::WakeProcedure { task: 1 });
     h.restart();
     assert_eq!(h.domain.task(1).expect("restored procedure").phase, Phase::Active(Active::Due));
+    assert_eq!(h.domain.procedure_offered(1), None);
+    offer(&mut h);
     wait(&mut h);
     assert_eq!(h.domain.task(1).expect("procedure").phase, Phase::Active(Active::Idle));
 }

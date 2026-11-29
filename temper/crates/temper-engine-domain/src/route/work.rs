@@ -1,6 +1,7 @@
 //! Start and move work at the project's repository revision (temper/docs/design/domain/ways/README.md, 2, 4 and 9).
 mod members;
 mod offers;
+pub(super) mod role_control;
 pub(super) mod tool;
 
 use super::{Decision, Domain, Env, Limits, Work, core, forge, forge_route, people, tasks};
@@ -9,16 +10,18 @@ use alloc::boxed::Box;
 use skein_lib::{Duration, List, Queue, Token, bytes};
 use temper_engine_domain_ways::{Resolved, Resolving, WorkValues, resolve};
 use temper_protocol_temper_dir::{self as method, Command, Way};
+use temper_protocol_ways::Grant;
 
+use temper_engine_domain_ways::work::offers::Origin;
 pub(crate) use temper_engine_domain_ways::work::{Refusal, Requester};
 use temper_engine_domain_ways::work::{bounded_text, landing_values, move_words, party, unresolved, words};
 
 pub(crate) use members::{Making, Member, make};
 pub(super) use offers::ways;
 
-pub(crate) enum Prepared {
-    Party { ask: Box<people::Ask>, description: forge::WorkDescription },
-    Task { delegate: Box<core::Delegate>, description: forge::WorkDescription },
+struct Prepared {
+    ask: Box<people::Ask>,
+    description: forge::WorkDescription,
 }
 
 #[derive(Clone, Copy, Debug, Hash)]
@@ -37,9 +40,9 @@ pub(super) fn admitted(
     call: Start,
 ) {
     let project = call.project;
-    let prepared = start(domain, env, decision, Requester::Person(person), call);
+    let prepared = start(domain, env, decision, person, call);
     match prepared {
-        Ok(Prepared::Party { ask, description }) => {
+        Ok(Prepared { ask, description }) => {
             let mut out = Queue::uncapped();
             let ready = domain.forge.work_creation(
                 &crate::translate::environment_forge(env),
@@ -54,50 +57,70 @@ pub(super) fn admitted(
                 domain.work.push(Work::Core(core::Event::ApplicationPart { request: admission.request, ask }));
             }
         }
-        Ok(Prepared::Task { .. }) => unreachable!("a person's start is a party ask"),
         Err(why) => refuse(domain, env, decision, admission, project, why),
     }
 }
 
-/// Resolve a start once. A party's creation belongs to its application part; a task's
-/// creation belongs to its authenticated tool call, not to a new sign-in or key.
-pub(crate) fn start(
+/// Resolve a party's start once for its application part.
+fn start(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    person: u64,
+    call: Start,
+) -> Result<Prepared, Refusal> {
+    let project = call.project;
+    let requester = Requester::Person(person);
+    if let Some(parent) = call.milestone {
+        if call.command != Command::Goal || call.way.is_some() {
+            return Err(words(b"a milestone's way decides the goal; do not name a way beside the milestone"));
+        }
+        let Member { delegate, symbols, ignored } =
+            make(domain, env.wall, parent, None, Making { call: &call, requester })?;
+        let description = description(domain.engine.core().work(parent).expect("member of a work"), ignored);
+        let batch = Box::new([party(delegate, symbols)?]);
+        return Ok(Prepared { ask: Box::new(people::Ask::Delegate { project, task: parent, batch }), description });
+    }
+    let catalog = offers::catalog(domain, project)?;
+    let way = offers::select(domain, project, &catalog, call.way.as_deref(), call.command)?;
+    let selection = Selection { person, way, origin: catalog.origin(), grant: None };
+    let Member { delegate, symbols, ignored } = root_member(domain, env, decision, requester, &call, selection)?;
+    let description = description(delegate.recipes.as_ref().expect("a way start has its recipes"), ignored);
+    Ok(Prepared {
+        ask: Box::new(people::Ask::Create { project, batch: Box::new([party(delegate, symbols)?]) }),
+        description,
+    })
+}
+
+struct Selection<'a> {
+    person: u64,
+    way: Way,
+    origin: Origin,
+    grant: Option<&'a Grant>,
+}
+
+fn root_member(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
     requester: Requester,
-    call: Start,
-) -> Result<Prepared, Refusal> {
-    let project = call.project;
-    let person = person(domain, project, requester)?;
-    if let Some(parent) = call.milestone {
-        if call.command != Command::Goal || call.way.is_some() || requester != Requester::Person(person) {
-            return Err(words(b"a milestone's way decides the goal; do not name a way beside the milestone"));
-        }
-        let Member { delegate, symbols, ignored } = make(domain, parent, None, Making { call: &call, requester })?;
-        let description = description(domain.engine.core().work(parent).expect("member of a work"), ignored);
-        let batch = Box::new([party(delegate, symbols)?]);
-        return Ok(Prepared::Party {
-            ask: Box::new(people::Ask::Delegate { project, task: parent, batch }),
-            description,
-        });
-    }
-    let catalog = offers::catalog(domain, project)?;
-    let way = offers::select(domain, project, &catalog, call.way.as_deref(), call.command)?;
-    let origin = catalog.origin();
-    let resolved = resolution(domain, env, decision, project, person, origin, &way, &call.values)?;
+    call: &Start,
+    selection: Selection<'_>,
+) -> Result<Member, Refusal> {
+    let resolved = resolution(domain, env, decision, call.project, selection, &call.values)?;
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
-    let member = members::fill(domain, requester, None, &resolved.recipes, recipe, &call)?;
-    let description = description(&resolved.recipes, member.ignored);
-    let mut delegate = member.delegate;
-    delegate.recipes = Some(Box::new(resolved.recipes));
-    match requester {
-        Requester::Person(_) => Ok(Prepared::Party {
-            ask: Box::new(people::Ask::Create { project, batch: Box::new([party(delegate, member.symbols)?]) }),
-            description,
-        }),
-        Requester::Task(_) => Ok(Prepared::Task { delegate: Box::new(delegate), description }),
+    if call.values.priority.is_some() && recipe.template.tracked.is_none() {
+        return Err(Refusal::Words(bytes::concat(&[
+            b"--priority: `",
+            &recipe.name,
+            b"`, the start of way `",
+            &resolved.recipes.name,
+            b"`, isn't tracked; only tracked work has a priority",
+        ])));
     }
+    let mut member = members::fill(domain, env.wall, requester, None, &resolved.recipes, recipe, call)?;
+    member.delegate.recipes = Some(Box::new(resolved.recipes));
+    Ok(member)
 }
 
 fn description(recipes: &tasks::Recipes, ignored: Box<[Box<[u8]>]>) -> forge::WorkDescription {
@@ -121,18 +144,15 @@ fn person(domain: &Domain, project: u32, requester: Requester) -> Result<u64, Re
     }
 }
 
-#[expect(clippy::too_many_arguments, reason = "the selected way, its revision and the work's own values are separate")]
 fn resolution(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
     project: u32,
-    person: u64,
-    catalog: temper_engine_domain_ways::work::offers::Origin,
-    way: &Way,
+    selection: Selection<'_>,
     values: &WorkValues,
 ) -> Result<Resolved, Refusal> {
-    let temper_engine_domain_ways::work::offers::Origin { revision, source, ways } = catalog;
+    let Selection { person, way, origin: Origin { revision, source, ways }, grant } = selection;
     forge_route::project_charters::ensure(domain, env, decision, project, revision);
     let engine = domain.engine.core();
     let mut charters = List::uncapped();
@@ -156,15 +176,17 @@ fn resolution(
         }
     }
     let mut shapes = List::with_capacity(3);
-    for number in [1, 2, 8] {
-        let Some(shape) = engine.current.template(number) else {
-            return Err(words(b"the deployment lacks the chat, goal or milestone template"));
-        };
-        if let tasks::Contract::Report { .. } = shape.contract {
-            shapes.push(shape.clone()).expect("the three creation shapes");
-        } else {
-            return Err(words(b"the deployment's chat, goal and milestone templates must report"));
+    for shape in engine.project_templates(project) {
+        if let 1 | 2 | 8 = shape.number {
+            if let tasks::Contract::Report { .. } = shape.contract {
+                shapes.push(shape).expect("the three creation shapes");
+            } else {
+                return Err(words(b"the deployment's chat, goal and milestone templates must report"));
+            }
         }
+    }
+    if shapes.len() != 3 {
+        return Err(words(b"the deployment lacks the chat, goal or milestone template"));
     }
     let classes = domain.forge.project_classes(project);
     let questions = match domain.forge.project_questions(project) {
@@ -172,7 +194,7 @@ fn resolution(
         super::forge_change::Route::Up => method::Questions::Up,
     };
     let input = Resolving {
-        way,
+        way: &way,
         ways: ways.as_deref(),
         stock: ways.is_none(),
         name: way.name.clone(),
@@ -195,6 +217,11 @@ fn resolution(
     };
     if let Some(why) = super::kinds::work_signers(domain, project, &resolved.approvals) {
         return Err(Refusal::Approval(why));
+    }
+    if let Some(grant) = grant
+        && let Some(why) = temper_engine_domain_ways::loosens(&input, grant)
+    {
+        return Err(Refusal::Words(why));
     }
     Ok(resolved)
 }
@@ -262,7 +289,8 @@ fn moving(
     let way = offers::select(domain, project, &catalog, Some(&held.name), command)?;
     let values = landing_values(&held.parameters)?;
     let origin = catalog.origin();
-    let resolved = resolution(domain, env, decision, project, person, origin, &way, &values)?;
+    let selection = Selection { person, way, origin, grant: None };
+    let resolved = resolution(domain, env, decision, project, selection, &values)?;
     Ok(Box::new(resolved.recipes))
 }
 

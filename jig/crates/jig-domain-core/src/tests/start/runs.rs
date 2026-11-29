@@ -1,7 +1,7 @@
 //! Adoption fits and opening use the same state (domain/engine/restart.md, domain/engine/fleet.md).
 use crate::tests::new_core;
 use crate::{
-    CoreRecord, Event, PendingClaim, RunProof, fleet, people,
+    CoreRecord, Event, RunProof, fleet, people,
     start::{Continuation, LiveSet},
     tests::start::{
         Action, Core, Env, Failure, Key, Phase, Queue, Request, SweepInput, Time, Wall, config, step_phase, tasks,
@@ -179,7 +179,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
         let _action = core.start_done(&env, Phase::AdoptRuns, &mut out);
         open(&mut core, &env, &mut out);
 
-        // The root has prepared another claim, but has not handed it to the fleet.
+        // The engine is making another claim, before any fleet handoff.
         crate::tests::send_task(
             &mut core,
             &env.limits,
@@ -188,22 +188,80 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
         core.proofs
             .insert(DUE, RunProof::claimed(DUE, ATTEMPT, ATTEMPT, None, fleet::HostKind::Worker))
             .expect("pending proof");
-        core.claiming
+        let context = core.tasks.run_context(DUE).expect("prepared task context");
+        let version = core.charter_version(DUE).unwrap();
+        let run = crate::RunCharter {
+            revision: version.revision,
+            ended_by: context.ended_by,
+            sources: Box::new([]),
+            accounts: Box::new([]),
+            placement: fleet::PlacementConstraint { channel: Token::new(7), kind: fleet::HostKind::Worker },
+            policy: core.charter_of(DUE).policy.clone(),
+            contract: context.contract,
+            authority: context.authority,
+            budget: 1,
+        };
+        let assignment = Box::new(crate::Assignment {
+            task: DUE,
+            attempt: ATTEMPT,
+            conversation: ATTEMPT,
+            charter: version.charter,
+            live: crate::LiveAsk { text: false, reasoning: false, input: false },
+            run: Box::new(run),
+            brief: Box::new([]),
+            messages: Box::new([]),
+            transcript: Box::new([]),
+            parts: Box::new([]),
+            answered: Box::new([]),
+            grants: Box::new([]),
+        });
+        let pending = crate::routing::run::claim::Pending::new(
+            ATTEMPT,
+            tasks::Reasons::ALL,
+            None,
+            None,
+            crate::ClaimedRun::Agent {
+                assignment,
+                saved: context.saved,
+                unrendered: Box::new([]),
+                version,
+                kinds: fleet::Kinds::Workers,
+            },
+        );
+        core.brief_workspaces
             .insert(
                 DUE,
-                PendingClaim {
-                    attempt: ATTEMPT,
-                    offered: tasks::Reasons::ALL,
-                    session_end: None,
-                    fresh: None,
-                    sources: None,
+                crate::routing::run::briefs::Workspace {
+                    parts: Box::new([]),
+                    holds: Box::new([]),
+                    credentials: Box::new([]),
+                    writes: Box::new([]),
+                    guide_limit: 0,
+                    unprepared: false,
                 },
             )
-            .expect("pending claim");
+            .expect("pending workspace");
+        core.brief_sections
+            .insert(DUE, crate::routing::run::briefs::Sections::Complete(Box::new([])))
+            .expect("pending brief");
+        core.claiming.insert(DUE, pending).expect("pending claim");
         let mut writes = crate::step(
             &mut core,
             &env,
-            Event::ClaimPrepared { task: DUE, attempt: ATTEMPT, budget: 1, writes: Box::new([]) },
+            Event::Tasks(tasks::Event::Claim {
+                task: DUE,
+                attempt: ATTEMPT,
+                budget: 1,
+                session_end: None,
+                offered: tasks::Reasons::ALL,
+                reasons: tasks::Reasons::FIRST,
+                account: None,
+                reply_to: skein_lib::ReplyTo::new(Token::new(DUE)),
+                resumed: false,
+                fresh: None,
+                writes: Box::new([]),
+                sources: None,
+            }),
         );
         assert_eq!(core.tasks.task(DUE).expect("prepared task").tries, tasks::Tries::NONE);
 
@@ -281,14 +339,12 @@ fn due_agent_preparation_waits_until_open() {
         })),
     ));
     crate::tests::runs::run_choice::host(&mut core, &env.limits, Token::new(7), &[b"scripted"]);
-    let context = core.tasks.run_context(DUE).expect("due agent");
-    let before = crate::step(&mut core, &env, Event::Activate { context, ready: true });
+    assert!(core.due.contains_key(&DUE), "restoration remembers the due task");
+    let before = crate::fire(&mut core, &env, crate::Timer::Activate);
     assert!(before.is_empty());
     let _action = core.start_done(&env, Phase::AdoptRuns, &mut out);
     open(&mut core, &env, &mut out);
-    let context = core.take_due().expect("next Resume takes due agent");
-    assert_eq!(context.task, DUE);
-    let after = crate::step(&mut core, &env, Event::Activate { context, ready: true });
+    let after = crate::fire(&mut core, &env, crate::Timer::Activate);
     assert_eq!(core.tasks.task(DUE).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
     assert!(core.contexts.contains_key(&DUE));
     assert!(!after.is_empty(), "due agent begins its brief");

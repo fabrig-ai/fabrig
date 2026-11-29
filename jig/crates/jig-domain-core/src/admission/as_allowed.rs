@@ -1,10 +1,31 @@
-//! Resolve a task's batch against its own remaining allotment (domain/authority-budgets.md, 1).
+//! Resolve a batch against its funder's remaining allotment (domain/authority-budgets.md, 1).
 use crate::{Core, Delegate};
 use alloc::boxed::Box;
-use jig_domain_people::Budget;
+use jig_domain_authority as authority;
+use jig_domain_people::{self as people, Budget};
 use jig_domain_tasks as tasks;
 
 impl Core {
+    /// Both a direct party creation and an accepted proposal draw from the same live pool.
+    pub(crate) fn person_as_allowed(
+        &self,
+        ask: &authority::PersonAsk,
+        named: u64,
+        cap: Option<u64>,
+    ) -> Result<u64, people::Refusal> {
+        let amount = authority::as_allowed(&self.authority, ask, named, cap);
+        if amount == 0 {
+            return Err(people::Refusal::Authority {
+                lacking: people::Lack::Budget {
+                    needs: named.saturating_add(1),
+                    left: authority::as_allowed(&self.authority, ask, 0, None),
+                },
+                proposable: None,
+            });
+        }
+        Ok(amount)
+    }
+
     pub(crate) fn task_as_allowed(&self, task: u64, batch: &mut [Delegate]) -> Result<(), tasks::Refusal> {
         let mut allowed = false;
         for member in batch.iter() {

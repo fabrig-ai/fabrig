@@ -454,18 +454,19 @@ impl Checkout {
         }
     }
 
-    /// Pure snapshot of every regular file, including git metadata, in global
-    /// path order. Borrows bytes; does not follow links (testing/fakes/checkout.md, section 2).
+    /// Borrow each regular file in global path order, including git metadata,
+    /// without following links (testing/fakes/checkout.md, section 2).
+    pub fn regular_files(&self) -> impl Iterator<Item = (&[u8], &[u8])> {
+        self.nodes.iter().filter_map(|(path, node)| match node {
+            Node::File { content, .. } => Some((path.as_slice(), content.as_slice())),
+            Node::Directory | Node::Link { .. } | Node::Special => None,
+        })
+    }
+
+    /// Pure snapshot of the same regular files, keyed by global path.
     #[must_use]
     pub fn files(&self) -> BTreeMap<&[u8], &[u8]> {
-        let mut files = BTreeMap::new();
-        for (path, node) in &self.nodes {
-            match node {
-                Node::File { content, .. } => drop(files.insert(path.as_slice(), content.as_slice())),
-                Node::Directory | Node::Link { .. } | Node::Special => {}
-            }
-        }
-        files
+        self.regular_files().collect()
     }
 
     /// Pure owned snapshot of regular files strictly beneath `at`, keyed by

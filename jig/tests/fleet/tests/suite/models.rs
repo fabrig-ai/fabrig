@@ -7,7 +7,7 @@ use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};
 const FIRST: Token = Token::new(1);
 const SECOND: Token = Token::new(2);
 const SUITABLE: Token = Token::new(3);
-const ENGINE: Token = Token::new(0);
+const ENGINE: Token = Token::new(7);
 const RUN: Token = Token::new(10);
 const ATTEMPT: Token = Token::new(11);
 const WORKSTREAM: u64 = 7;
@@ -21,7 +21,7 @@ impl Fleet {
     fn new() -> Self {
         let limits = fleet::Limits { engine_slots: 1, ..jig_fleet_world::LIMITS };
         Self {
-            domain: jig_fleet_world::fixtures::domain(&limits, model_needs()),
+            domain: jig_fleet_world::fixtures::domain_for(&limits, model_needs(), Some(8)),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
         }
     }
@@ -184,7 +184,13 @@ fn a_busy_refusal_keeps_the_runs_model_requirements() {
     fleet.start(MODEL_CHARTER);
     fleet.settle();
     fleet.hello(SECOND, &[b"main"]);
-    fleet.send(Event::Answer { channel: FIRST, run: RUN, attempt: ATTEMPT, answer: Answer::Busy, payload: RUN });
+    fleet.send(Event::Answer {
+        channel: FIRST,
+        run: RUN,
+        attempt: ATTEMPT,
+        answer: Answer::Busy,
+        terminal: jig_fleet_world::fixtures::terminal(Answer::Busy, RUN),
+    });
     assert_eq!(fleet.settle().len(), 0);
     assert_eq!(fleet.domain.waiting(), 1);
     fleet.hello(SUITABLE, &[b"main", b"alternative"]);

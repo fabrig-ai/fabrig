@@ -1,14 +1,15 @@
 //! Each variant fixes its destination. Replace connector arms when copying;
-//! retain the journal marks and engine's permanent host link (domain/root.md, 5).
+//! retain the journal marks and the engine's ports (domain/root.md, 5).
 use crate::domain::{Work, child, held, now, write};
-use crate::{Domain, Event, Key, Limits, Output, Record, Released, Store, Write};
+use crate::{CallBody, Domain, Event, Key, Limits, Output, Record, Released, Store, Write};
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, In, Out, Peer, application, store};
-use jig_domain_fleet as fleet;
-use jig_domain_host as host;
-use jig_domain_hub_link::Event as LinkEvent;
+use jig_domain_core::engine::{
+    self, In, Out, Peer, application,
+    host::{self, Hosting},
+    store,
+};
 use jig_domain_tasks as tasks;
 use jig_ops_domain_connectors::Connector;
 use jig_ops_domain_infrastructure as infrastructure;
@@ -25,6 +26,17 @@ pub(crate) fn work(
     match item {
         Work::Event(event) => event_in(domain, env, decision, event, work),
         Work::Core(event) => {
+            let event = match domain.charter_room.settings(&domain.engine.core().current, event) {
+                Ok(event) => event,
+                Err((to, at, setting, failure)) => {
+                    let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
+                    held(
+                        decision,
+                        Output::Core(core::Held::PeopleReply { to, reply: jig_domain_people::Reply::Refused(why) }),
+                    );
+                    return;
+                }
+            };
             let mut out = Queue::uncapped();
             engine::step(&mut domain.engine, &env.with(env.limits.core), In::Core(event), &mut out);
             engine_out(domain, env, decision, out, work);
@@ -38,9 +50,6 @@ pub(crate) fn work(
         Work::ResumeFleet => {
             let requests = core::resume_fleet(domain.engine.core_mut(), &env.with(env.limits.core));
             core_out(domain, env, decision, requests, work);
-            let mut hub_out = Queue::uncapped();
-            host::resume(&mut domain.host, &env.with(env.limits.host), &mut hub_out);
-            crate::link::host_out(domain, env, decision, &mut hub_out, work);
         }
         Work::Infrastructure(event) => {
             let mut out = Queue::uncapped();
@@ -57,11 +66,6 @@ pub(crate) fn work(
                 let request = out.pop().expect("connector output count");
                 observability_out(domain, decision, request, work);
             }
-        }
-        Work::Host(event) => {
-            let mut out = Queue::uncapped();
-            host::step(&mut domain.host, &env.with(env.limits.host), event, &mut out);
-            crate::link::host_out(domain, env, decision, &mut out, work);
         }
     }
 }
@@ -119,7 +123,7 @@ fn event_in(
         Event::Core(event) => work.push(Work::Core(event)),
         Event::Infrastructure(event) => work.push(Work::Infrastructure(event)),
         Event::Observability(event) => work.push(Work::Observability(event)),
-        Event::Host(event) => work.push(Work::Host(event)),
+        Event::Host { channel, input } => work.push(Work::Engine(In::Host(channel, input))),
         Event::Restart { pending } => {
             work.push(Work::Engine(In::Store(store::In::Opened { pending })));
         }
@@ -130,8 +134,10 @@ fn event_in(
         },
         Event::Released(released) => match released {
             Released::Core(event) => work.push(Work::Core(event)),
-            Released::Fleet(event) => work.push(Work::Core(core::Event::Fleet(event))),
-            Released::Host(event) => work.push(Work::Host(event)),
+            Released::Hosting(input) => work.push(Work::Engine(In::Hosting(input))),
+            Released::Unencodable { channel, run, attempt } => {
+                work.push(Work::Engine(crate::link::invalid_assignment(channel, run, attempt)));
+            }
             Released::Infrastructure(event) => work.push(Work::Infrastructure(event)),
             Released::Observability(event) => work.push(Work::Observability(event)),
             Released::Resume(resume) => work.push(Work::Engine(In::Resume(resume))),
@@ -145,11 +151,35 @@ fn event_in(
                 None => unreachable!("configured connector"),
             },
         },
-        Event::ResultRead { payload, end } => {
-            crate::link::route(domain, env, decision, LinkEvent::ResultRead { payload, end }, false, work);
+        Event::StagedCall { channel, call } => {
+            let crate::StagedCall { key, name, tool, deadline, body } = *call;
+            let (connector, writes) = match &body {
+                CallBody::Read(_) => (Connector::Observability, false),
+                CallBody::Effect { .. } => (Connector::Infrastructure, true),
+            };
+            let owner = domain.token();
+            domain.staged_calls.insert(owner, (tool.clone(), body)).expect("one call staged for its fence");
+            work.push(Work::Engine(In::Host(
+                channel,
+                host::In::Call(Box::new(host::Call {
+                    run: Token::new(key.task),
+                    attempt: Token::new(key.attempt),
+                    name,
+                    tool,
+                    writes,
+                    deadline,
+                    decoded: host::Decoded::Staged {
+                        completion: key.completion,
+                        position: key.position,
+                        connector: jig::Connector(jig_ops_domain_connectors::number(connector)),
+                        owner,
+                    },
+                })),
+            )));
         }
+        Event::Hosting(input) => work.push(Work::Engine(In::Hosting(input))),
         Event::CallAnswered { to, call } => {
-            crate::link::route(domain, env, decision, LinkEvent::SettledCall { to, call }, false, work);
+            work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer: Some(call) })));
         }
         Event::ConnectorRead { to, task, name: _, tool, read } => {
             crate::assemble::connector_read(domain, env, to, task, tool, read, work);
@@ -172,7 +202,6 @@ fn event_in(
             engine::fire(&mut domain.engine, &env.with(env.limits.core), timer, &mut out);
             engine_out(domain, env, decision, out, work);
         }
-        Event::TurnTimer => crate::link::fire(domain, env, decision, work),
         Event::InfrastructureTimer => {
             let mut out = Queue::uncapped();
             infrastructure::fire(&mut domain.infrastructure, &env.with(env.limits.infrastructure), &mut out);
@@ -189,10 +218,6 @@ fn event_in(
                 observability_out(domain, decision, request, work);
             }
         }
-        Event::Agent(report) => work.push(Work::Host(host::Event::Agent(report))),
-        Event::AgentContent { owner, content } => {
-            crate::link::agent_content(domain, env, decision, work, owner, content);
-        }
     }
 }
 
@@ -205,11 +230,19 @@ fn engine_out(
 ) {
     for _ in 0..out.len() {
         match out.pop().expect("engine output count") {
-            Out::Core(request) => core_request(domain, env, decision, request, work),
-            Out::Write(write) => core_request(domain, env, decision, core::Request::Write(write), work),
+            Out::Core(request) => core_request(domain, decision, request, work),
+            Out::Write(write) => core_request(domain, decision, core::Request::Write(write), work),
             Out::Now(Peer::Application(report)) => match report {
                 application::Out::Numbered { commits } => domain.restored_commits = Some(commits),
                 application::Out::Start { phase } => {
+                    if domain.start_phase() == Some(core::start::Phase::LoadCore)
+                        && phase != Some(core::start::Phase::LoadCore)
+                        && let Err(failure) = domain.charter_room.current(&domain.engine.core().current)
+                    {
+                        domain.start_failure = Some((core::start::Phase::LoadCore, failure.restore_failure()));
+                        domain.journal.stop();
+                        return;
+                    }
                     domain.start = crate::domain::StartState::Reported(phase);
                     #[cfg(test)]
                     if let Some(phase) = phase {
@@ -221,10 +254,32 @@ fn engine_out(
                     domain.journal.stop();
                 }
             },
+            Out::Now(Peer::Host(channel, down)) => {
+                let output = crate::link::delivery(domain, env, channel, down);
+                now(domain, output);
+            }
+            Out::Held(Peer::Host(channel, down)) => held(decision, crate::link::delivery(domain, env, channel, down)),
             Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
                 unreachable!("engine port output mark")
             }
             Out::Held(Peer::Resume(resume)) => child(decision, Released::Resume(resume)),
+            Out::Ask(_, jig::Ask::Requests(jig::requests::Ask::Call { owner, to, key, deadline })) => {
+                let (tool, body) = domain.staged_calls.remove(&owner).expect("the engine takes up one staged call");
+                if domain.engine.core().stopping() || domain.engine.core().settling() {
+                    work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer: None })));
+                } else {
+                    match body {
+                        CallBody::Read(read) => {
+                            crate::assemble::connector_read(domain, env, to, key.task, tool, read, work);
+                        }
+                        CallBody::Effect { effect, proposal } => {
+                            work.push(Work::Event(Event::Effect { to, key, effect, deadline, proposal }));
+                        }
+                    }
+                }
+            }
+            Out::Ask(_, jig::Ask::Requests(jig::requests::Ask::Drop { owner }))
+                if domain.staged_calls.remove(&owner).is_some() => {}
             Out::Ask(number, ask) => match jig_ops_domain_connectors::connector(number.0) {
                 Some(Connector::Infrastructure) => work.push(Work::Infrastructure(infrastructure::Event::Ask(ask))),
                 Some(Connector::Observability) => work.push(Work::Observability(observability::Event::Ask(ask))),
@@ -245,14 +300,13 @@ pub(crate) fn core_out(
     requests: Queue<core::Request>,
     work: &mut Queue<Work>,
 ) {
-    let mut out = Queue::with_capacity(requests.len());
-    engine::append(requests, &mut out);
+    let mut out = Queue::uncapped();
+    engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
     engine_out(domain, env, decision, out, work);
 }
 
-pub(crate) fn core_request(
+fn core_request(
     domain: &mut Domain,
-    env: &Env<Limits>,
     decision: &mut Decision<Write, Output>,
     request: core::Request,
     work: &mut Queue<Work>,
@@ -272,28 +326,13 @@ pub(crate) fn core_request(
             write(domain, decision, Write::Save(Record::Core(record)));
         }
         core::Request::Write(core::Write::Erase(key)) => write(domain, decision, Write::Erase(Key::Core(key))),
-        core::Request::Held(value) => core_held(domain, env, decision, *value, work),
-        core::Request::Now(value) => core_now(domain, env, decision, *value, work),
-        core::Request::Ask { connector, ask } => core_ask(domain, env, decision, connector, ask, work),
+        core::Request::Held(value) => core_held(domain, decision, *value, work),
+        core::Request::Now(value) => core_now(domain, *value),
+        core::Request::Ask { connector: _, ask } => core_ask(ask),
         core::Request::ProjectMade { project } => held(decision, Output::ProjectMade { project }),
     }
 }
-#[expect(clippy::too_many_lines, reason = "one dispatcher preserves the full held output vocabulary")]
-fn core_held(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision<Write, Output>,
-    value: core::Held,
-    work: &mut Queue<Work>,
-) {
-    let value = match jig_domain_hub_link::down(&mut domain.hub_link, value) {
-        Ok((channel, value)) => {
-            assert!(channel == Token::new(0), "ops engine's permanent link");
-            child(decision, Released::Host(host::Event::Down(value)));
-            return;
-        }
-        Err(value) => value,
-    };
+fn core_held(domain: &mut Domain, decision: &mut Decision<Write, Output>, value: core::Held, work: &mut Queue<Work>) {
     if let core::Held::PublicRead { .. } = value {
         return;
     }
@@ -324,82 +363,8 @@ fn core_held(
         held(decision, Output::Application { to, outcome });
         return;
     }
-    if let core::Held::Assign { channel, run, attempt, .. } = value {
-        crate::link::route(domain, env, decision, LinkEvent::Assign { channel, run, attempt }, true, work);
-        return;
-    }
-    if let core::Held::SettledCall { to, key: _, call } = value {
-        crate::link::route(domain, env, decision, LinkEvent::SettledCall { to, call }, false, work);
-        return;
-    }
-    if let core::Held::Relayed { channel, run, attempt, call, answer } = value {
-        crate::link::route(
-            domain,
-            env,
-            decision,
-            LinkEvent::Relayed { channel, run, attempt, call, answer },
-            true,
-            work,
-        );
-        return;
-    }
-    if let core::Held::Inbound { channel, run, attempt, message } = value {
-        crate::link::route(domain, env, decision, LinkEvent::Inbound { channel, run, attempt, message }, true, work);
-        return;
-    }
-    if let core::Held::Relay { task, attempt, word, .. } = value {
-        let name = Token::new(word.number);
-        let words = domain.hub_link.retain(jig_domain_hub_link::Payload::InboxWord(word));
-        child(
-            decision,
-            Released::Fleet(fleet::Event::Inbound {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                message: fleet::Message { name, sender: Token::new(0), words },
-            }),
-        );
-        return;
-    }
-    if let core::Held::TaskPartKept { key } = value {
-        child(
-            decision,
-            Released::Fleet(fleet::Event::PartKept {
-                run: Token::new(key.task),
-                attempt: Token::new(key.attempt),
-                part: key.number,
-            }),
-        );
-        return;
-    }
-    if let core::Held::TaskTurnKept { task: run, attempt, turn } = value {
-        child(
-            decision,
-            Released::Fleet(fleet::Event::TurnKept { run: Token::new(run), attempt: Token::new(attempt), turn }),
-        );
-        return;
-    }
-    if let core::Held::TurnBusy { channel, run, attempt, turn } = value
-        && channel == Token::new(0)
-    {
-        crate::link::route(
-            domain,
-            env,
-            decision,
-            LinkEvent::TurnBusy { run, attempt, turn, retained: domain.host.has_turn(run, attempt, turn) },
-            false,
-            work,
-        );
-        return;
-    }
-    if let core::Held::StopRun { task, attempt } = value {
-        child(decision, Released::Fleet(fleet::Event::Cancel { run: Token::new(task), attempt: Token::new(attempt) }));
-        return;
-    }
-    if let core::Held::TaskTerminalAcknowledged { task, attempt } = value {
-        child(
-            decision,
-            Released::Fleet(fleet::Event::Acknowledge { run: Token::new(task), attempt: Token::new(attempt) }),
-        );
+    if let core::Held::Claimed(claimed) = value {
+        child(decision, Released::Hosting(Hosting::Assembled(crate::assemble::assemble(*claimed))));
         return;
     }
     if let core::Held::CallAnswer { .. }
@@ -412,21 +377,7 @@ fn core_held(
     | core::Held::Result { .. }
     | core::Held::Drained
     | core::Held::Restarting { .. }
-    | core::Held::Grant { .. }
-    | core::Held::AcknowledgeTurn { .. }
-    | core::Held::AcknowledgePart { .. }
-    | core::Held::PartBusy { .. }
-    | core::Held::Cancel { .. }
-    | core::Held::Acknowledge { .. }
-    | core::Held::ReadUsage { .. }
-    | core::Held::ReadList { .. }
-    | core::Held::Sources { .. }
-    | core::Held::PauseWorker { .. }
-    | core::Held::CheckSource { .. }
-    | core::Held::SignOutSource { .. }
     | core::Held::SourceSignedOut { .. }
-    | core::Held::Refuse { .. }
-    | core::Held::TurnBusy { .. }
     | core::Held::NotesWritten { .. }
     | core::Held::NotesDeleted { .. }
     | core::Held::Acted { .. } = value
@@ -438,46 +389,7 @@ fn core_held(
 }
 
 // The remaining core asks are outside the connectors' port.
-fn core_ask(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision<Write, Output>,
-    number: u16,
-    ask: core::Ask,
-    work: &mut Queue<Work>,
-) {
-    let infrastructure = jig_ops_domain_connectors::connector(number) == Some(Connector::Infrastructure);
-    if let core::Ask::ClaimDone { task, attempt, kinds, version } = ask {
-        if infrastructure {
-            crate::link::route(domain, env, decision, LinkEvent::Start { task, attempt, kinds, version }, true, work);
-        }
-        return;
-    }
-    if let core::Ask::JobClaimed { task, attempt, kind, spec, deadline, result, grants, workspace } = ask {
-        if infrastructure {
-            crate::link::route(
-                domain,
-                env,
-                decision,
-                LinkEvent::StartJob {
-                    job: jig_domain_hub_link::JobStart {
-                        task,
-                        attempt,
-                        workstream: task,
-                        kind,
-                        spec,
-                        deadline,
-                        result,
-                        grants,
-                        workspace,
-                    },
-                },
-                true,
-                work,
-            );
-        }
-        return;
-    }
+fn core_ask(ask: core::Ask) {
     if let core::Ask::Providers(_) | core::Ask::Workers(_) | core::Ask::Catalogue { .. } = ask {
         return;
     }
@@ -536,15 +448,15 @@ fn observability_out(
             | observability::SystemRequest::FindSilence { .. }),
         ) => held(decision, Output::Observability(request)),
         O::Answer { token, bytes } => {
-            if let Some(call) = domain.hub_link.take_read_call(token) {
-                crate::assemble::read_answer(domain, call, false, bytes, work);
+            if let Some(call) = domain.read_calls.remove(&token) {
+                crate::assemble::read_answer(call, false, bytes, work);
             } else {
                 now(domain, Output::Read { owner: token, bytes });
             }
         }
         O::ReadRefused { token } => {
-            if let Some(call) = domain.hub_link.take_read_call(token) {
-                crate::assemble::read_answer(domain, call, true, Box::from(&b"unavailable"[..]), work);
+            if let Some(call) = domain.read_calls.remove(&token) {
+                crate::assemble::read_answer(call, true, Box::from(&b"unavailable"[..]), work);
             }
         }
         O::WatchInterest { task, subscription, topic } => {
@@ -567,113 +479,20 @@ fn observability_out(
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "one exhaustive dispatcher routes the core's immediate outputs")]
-fn core_now(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision<Write, Output>,
-    value: core::Now,
-    work: &mut Queue<Work>,
-) {
+fn core_now(domain: &mut Domain, value: core::Now) {
     match value {
-        core::Now::PartBusy { key } => {
-            work.push(Work::Core(core::Event::Fleet(fleet::Event::PartBusy {
-                run: Token::new(key.task),
-                attempt: Token::new(key.attempt),
-                part: key.number,
-            })));
-        }
-        core::Now::Ask { channel, run, attempt, number, bytes: _ } => {
-            work.push(Work::Core(core::Event::Fleet(jig_domain_fleet::Event::Asked {
-                channel,
-                run,
-                attempt,
-                number,
-                answer: jig_domain_link::AskAnswer::Refused,
-            })));
-        }
-        core::Now::Link(value) => {
-            crate::link::route(domain, env, decision, jig_domain_hub_link::now(value), false, work);
-        }
-        core::Now::Undelivered { message, .. } => drop(domain.hub_link.take_payload(message.words)),
-        core::Now::Activate { context } => {
-            work.push(Work::Core(core::Event::Activate { context, ready: domain.ready() }));
-        }
-        core::Now::WorkspaceRequest { task, attempt, .. } => {
-            work.push(Work::Core(core::Event::WorkspacePrepared {
-                guide_limit: 0,
-                task,
-                attempt,
-                holds: Box::new([]),
-                workspace: None,
-                credentials: Box::new([]),
-                writes: Some(Box::new([])),
-            }));
-        }
-        core::Now::RunPrepared {
-            live,
-            task,
-            attempt,
-            conversation,
-            charter,
-            run,
-            messages,
-            transcript,
-            grants,
-            brief,
-            ..
-        } => {
-            let budget = run.budget;
-            let assignment = jig_domain_hub_link::Assignment {
-                parts: Box::new([]),
-                charter,
-                live,
-                task,
-                attempt,
-                conversation,
-                run,
-                brief,
-                messages,
-                transcript,
-                grants,
-                answered: domain.engine.core().settled_calls(task, attempt),
-            };
-            if crate::assemble::assignment(domain, env, &assignment).is_some() {
-                domain.hub_link.keep_assignment(assignment);
-                work.push(Work::Core(core::Event::ClaimPrepared { task, attempt, budget, writes: Box::new([]) }));
-            } else {
-                work.push(Work::Core(core::Event::ClaimRefused { task }));
-            }
-        }
-        core::Now::BriefFailed { .. } => {}
-        core::Now::RunPreparationFailed { task } | core::Now::DropAssignment { task } => {
-            drop(domain.hub_link.take_assignment(task));
-        }
+        core::Now::RequestRefused { .. } | core::Now::BriefFailed { .. } | core::Now::DropAssignment { .. } => {}
+        core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host work crosses the engine port"),
         core::Now::RestoreRefused => {
             assert!(domain.engine.core().start_failure().is_some(), "a refused row records its start failure");
         }
-        core::Now::RelayBusy { channel, run, attempt, call } => {
-            crate::link::route(
-                domain,
-                env,
-                decision,
-                LinkEvent::RelayBusy { channel, run, attempt, call },
-                false,
-                work,
-            );
-        }
-        core::Now::DropCall { call } => {
-            crate::link::route(domain, env, decision, LinkEvent::DropCall { call }, false, work);
-        }
-        other @ (core::Now::Call { .. }
-        | core::Now::EffectAnswer { .. }
+        other @ (core::Now::EffectAnswer { .. }
         | core::Now::TaskRead { .. }
         | core::Now::ProposalRead { .. }
         | core::Now::SettingsAnswer { .. }
         | core::Now::PersonAnswer { .. }
         | core::Now::NoteBusy { .. }
         | core::Now::SettledCallRefused { .. }
-        | core::Now::CallBusy { .. }
         | core::Now::SignInRefused { .. }
         | core::Now::WatchRefused { .. }
         | core::Now::Account(_)

@@ -11,6 +11,7 @@ pub(crate) mod goal_of;
 pub(crate) mod person_task;
 pub(crate) mod policy;
 pub(crate) mod projects;
+pub(crate) mod proposal_budget;
 pub(crate) mod proposals;
 pub(crate) mod roles;
 

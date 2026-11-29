@@ -62,6 +62,10 @@ pub(crate) struct Port {
     documents: Map<Token, crate::ClientDocument>,
     parts: Option<Queue<parts::PartsAsk>>,
     brief_failure: Option<parts::Failure>,
+    workspaces: Map<u64, WorkspacePart>,
+    refuse_claim: bool,
+    plans: Map<u64, PendingPlan>,
+    scripted_plans: Option<Queue<Event>>,
     releases: Option<Queue<u32>>,
     delay_reports: Queue<bool>,
     reports: Queue<resources::Up>,
@@ -82,6 +86,10 @@ impl Port {
             documents: Map::with_capacity(limits.values),
             parts: None,
             brief_failure: None,
+            workspaces: Map::with_capacity(limits.tasks),
+            refuse_claim: false,
+            plans: Map::with_capacity(limits.tasks),
+            scripted_plans: None,
             releases: None,
             delay_reports: Queue::uncapped(),
             reports: Queue::uncapped(),
@@ -127,14 +135,33 @@ impl Domain {
         self.port.releases.as_mut()?.pop()
     }
 
-    /// The resource names this connector contributes to a run's workspace preparation.
-    pub fn workspace_holdings(
-        &mut self,
-        project: u32,
-        spec: &ops::Spec,
-        out: &mut Queue<Out>,
-    ) -> Option<Box<[resources::Holding]>> {
-        holdings(self, project, spec, out)
+    /// Hold plan answers until the world releases an answer or the engine abandons it.
+    pub fn script_plans(&mut self) {
+        self.port.scripted_plans = Some(Queue::uncapped());
+    }
+
+    pub fn take_plan(&mut self) -> Option<Event> {
+        self.port.scripted_plans.as_mut()?.pop()
+    }
+
+    /// Refuse the next workspace claim, planning an empty workspace if needed.
+    pub const fn refuse_next_claim(&mut self) {
+        self.port.refuse_claim = true;
+    }
+
+    pub fn keep_workspace(&mut self, task: u64, part: Token, items: Box<[u8]>) {
+        let kept = WorkspacePart { part, items };
+        assert!(
+            self.port.workspaces.insert(task, kept).expect("one workspace per task").is_none(),
+            "a workspace is taken or dropped before its replacement"
+        );
+    }
+
+    pub fn take_workspace(&mut self, task: u64, part: parts::PartRef) -> Box<[u8]> {
+        let kept = self.port.workspaces.remove(&task).expect("take the named workspace once");
+        assert_eq!(kept.part, part.part, "workspace take names the retained token");
+        assert_eq!(skein_lib::len_u64(kept.items.len()), u64::from(part.size), "workspace take names its size");
+        kept.items
     }
 
     /// Delay selected observations, never the judgement that names the holdings.
@@ -179,6 +206,14 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
                     domain.port.effect_tasks.insert(owner, *task).expect("admitted procedure effect");
                 }
                 say_effect(out, effects::Up::Start { owner, origin });
+            }
+        }
+        Event::ReleasePlan { task, attempt } => {
+            if let Some(plan) = domain.port.plans.get(&task)
+                && plan.attempt == attempt
+            {
+                let plan = domain.port.plans.remove(&task).expect("the named delayed plan");
+                answer_plan(domain, task, plan, out);
             }
         }
         Event::WriterRead { resource, event } => {
@@ -399,6 +434,9 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                 role: request_role(role),
                 retention,
             },
+            requests::Ask::Call { .. } | requests::Ask::Asked { .. } => {
+                unreachable!("the root takes up staged calls and asks")
+            }
             requests::Ask::Drop { owner } => Event::ApplicationDrop { owner },
             requests::Ask::PartAnswered { request, outcome } => {
                 Event::ApplicationCore { request, answer: application_answer(outcome) }
@@ -440,6 +478,7 @@ fn resource_ask(
         resources::Ask::Hold { .. } | resources::Ask::RepairRefused { .. } | resources::Ask::DelegateRefused { .. } => {
             return;
         }
+        resources::Ask::Left { .. } | resources::Ask::Forget { .. } => return,
         resources::Ask::Lost { task, attempt, resources } => {
             for resource in resources {
                 let call = SystemRequest::ReadFact { resource: path(resource.path.clone()), observed: env.wall };
@@ -678,21 +717,7 @@ fn part_ask(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, raw: &mut Q
             Event::Document { watcher, scope: scope_of(scope), subject, party, window: window_of(window) }
         }
         parts::Ask::Plan(preparation) => {
-            let task = preparation.task;
-            let sections = match &domain.port.brief_failure {
-                Some(failure) => Box::from([parts::Section {
-                    token: Token::new(task),
-                    kind: 1,
-                    name: failure.section,
-                    size: 0,
-                    limit: preparation.budget,
-                    priority: 0,
-                    required: true,
-                    document: None,
-                }]),
-                None => Box::<[parts::Section]>::from([]),
-            };
-            out.push(Out::Up(jig::Up::Parts(parts::Up::Planned { task, sections })));
+            plan(domain, env, &preparation, out);
             return;
         }
         parts::Ask::Gather { task, section, .. } => {
@@ -700,10 +725,149 @@ fn part_ask(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, raw: &mut Q
             out.push(Out::Up(jig::Up::Parts(parts::Up::Failed { task, section, failure })));
             return;
         }
-        parts::Ask::Abandon { .. } | parts::Ask::Cut { .. } | parts::Ask::Drop { .. } => return,
+        parts::Ask::Abandon { task } => {
+            drop(domain.port.plans.remove(&task));
+            return;
+        }
+        parts::Ask::Claim { task, attempt, part } => {
+            let retained =
+                if let Some(workspace) = domain.port.workspaces.get(&task) { workspace.part == part } else { false };
+            let taken = retained && !core::mem::replace(&mut domain.port.refuse_claim, false);
+            out.push(Out::Up(jig::Up::Parts(parts::Up::Claim { task, attempt, part, taken })));
+            return;
+        }
+        parts::Ask::Drop { task, part } => {
+            if let Some(workspace) = domain.port.workspaces.get(&task)
+                && workspace.part == part
+            {
+                let _previous = domain.port.workspaces.remove(&task);
+            }
+            return;
+        }
+        parts::Ask::Claimed { .. } | parts::Ask::Cut { .. } => return,
         parts::Ask::DropDocument { subject } => Event::DocumentForget { subject },
     };
     crate::step_system(domain, env, event, raw);
+}
+
+#[derive(Hash, Debug)]
+struct WorkspacePart {
+    part: Token,
+    items: Box<[u8]>,
+}
+
+#[derive(Debug)]
+struct PendingPlan {
+    attempt: u64,
+    sections: Box<[parts::Section]>,
+    workspace: parts::Workspace,
+}
+
+fn plan(domain: &mut Domain, env: &Env<Limits>, preparation: &parts::Preparation, out: &mut Queue<Out>) {
+    let task = preparation.task;
+    let attempt = preparation.attempt;
+    let sections = match &domain.port.brief_failure {
+        Some(failure) => Box::from([parts::Section {
+            token: Token::new(0),
+            kind: 1,
+            name: failure.section,
+            size: 0,
+            limit: preparation.budget,
+            priority: 0,
+            required: true,
+            document: None,
+        }]),
+        None => Box::<[parts::Section]>::from([]),
+    };
+    let workspace = match plan_items(domain, &env.limits, preparation, out) {
+        Some(items) if !domain.port.refuse_claim && items.writes.is_empty() && items.credentials.is_empty() => {
+            parts::Workspace::None
+        }
+        Some(items) => parts::Workspace::Items(items),
+        None => parts::Workspace::Unprepared,
+    };
+    let plan = PendingPlan { attempt, sections, workspace };
+    if let Some(script) = &mut domain.port.scripted_plans {
+        assert!(
+            domain.port.plans.insert(task, plan).expect("one plan per live task").is_none(),
+            "a plan is answered or abandoned before its replacement"
+        );
+        script.push(Event::ReleasePlan { task, attempt });
+    } else {
+        answer_plan(domain, task, plan, out);
+    }
+}
+
+fn answer_plan(domain: &mut Domain, task: u64, plan: PendingPlan, out: &mut Queue<Out>) {
+    if let parts::Workspace::Items(items) = &plan.workspace {
+        domain.keep_workspace(task, items.token, Box::new([]));
+    }
+    let PendingPlan { sections, workspace, .. } = plan;
+    out.push(Out::Up(jig::Up::Parts(parts::Up::Planned { task, sections, workspace })));
+}
+
+fn plan_items(
+    domain: &mut Domain,
+    limits: &Limits,
+    preparation: &parts::Preparation,
+    out: &mut Queue<Out>,
+) -> Option<parts::Items> {
+    let project = preparation.project;
+    let mut paths = List::with_capacity(limits.resources_per_task);
+    for parameter in &preparation.spec.parameters {
+        match parameter {
+            ops::Parameter::Resource { connector, resource, .. } if *connector == domain.port.number => {
+                let path = &domain.specification_resource(*resource)?.path;
+                if !paths.as_slice().contains(path) {
+                    paths.push(path.clone()).ok()?;
+                }
+            }
+            ops::Parameter::Resource { .. } | ops::Parameter::Number { .. } | ops::Parameter::Bytes { .. } => {}
+        }
+    }
+    let mut credentials = List::with_capacity(limits.resources_per_task);
+    for item in domain.workspace_items(limits, project, paths.as_slice()) {
+        if let Some(credential) = item.credential
+            && !credentials.as_slice().contains(&credential)
+        {
+            credentials.push(credential).ok()?;
+        }
+    }
+    let mut writes = List::with_capacity(limits.resources_per_task);
+    let mut holds = List::with_capacity(limits.resources_per_task);
+    for holding in holdings(domain, project, &preparation.spec, out)? {
+        match holding {
+            resources::Holding::Write { resource, .. } => {
+                writes
+                    .push(effects::Write {
+                        effect: effects::Effect {
+                            connector: resource.connector,
+                            kind: 5,
+                            name: effects::Name { segments: resource.path.clone() },
+                            state: [0; 32],
+                            price: None,
+                            access: effects::EffectAccess::Owned,
+                            additional: Box::new([]),
+                            guards: Box::new([]),
+                        },
+                        held: effects::Writer::Task,
+                    })
+                    .ok()?;
+                if !holds.as_slice().contains(&resource) {
+                    holds.push(resource).ok()?;
+                }
+            }
+            resources::Holding::Slot { .. } => {}
+        }
+    }
+    Some(parts::Items {
+        guide_limit: 0,
+        token: Token::new(preparation.attempt),
+        size: 0,
+        writes: writes.into_boxed(),
+        holds: holds.into_boxed(),
+        credentials: credentials.into_boxed(),
+    })
 }
 
 fn setting_ask(ask: settings::Ask) -> Event {

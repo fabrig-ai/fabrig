@@ -1,35 +1,68 @@
-//! Worker channels in the hub's link vocabulary (jig's `domain/hosts/README.md`, 2, and `domain/hosts/hub.md`, 4 and 5
-//! ; `jig/docs/design/domain/engine/views.md`; `testing/jig-test-domain/src/link.rs`).
-//! Payloads stay owned here until the fleet asks for or drops them. The
-//! protocol layer alone reads an ended answer's outcome and encodes typed
-//! assignments.
-//! Review run failures follow temper/docs/design/domain/forge/change/gates.md, 1.
-use crate::boundary::{Link, Parts, Payload, Request, Work, WorkerInput, WorkerRequest};
+//! The root's assignment and answer parts beside the engine's hosts' port
+//! (temper/docs/design/domain/root-translation.md, 2; jig/docs/design/domain/engine/vocabulary.md, 2.7).
+use crate::boundary::{Link, Parts, Work};
 use crate::domain::Domain;
+use crate::route::forge_route::job_history;
 use alloc::boxed::Box;
+use jig_domain_contract::Connector;
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
+use jig_domain_core::engine::{In, host as port};
 use jig_domain_host as host;
-use jig_domain_hub_link as hub;
 use jig_domain_tasks as tasks;
-use skein_lib::{Queue, Token};
+use skein_lib::Token;
 use temper_engine_domain_forge as forge;
+pub(crate) use temper_engine_domain_translate::CHANGE_RESULT_ENVELOPE_BYTES;
+use temper_engine_domain_translate::message;
+pub use temper_engine_domain_translate::{inbox_sender, inbox_words};
+
+/// A worker's answer part, inert until the fleet hands the answer on.
+#[derive(Hash, Debug)]
+pub(crate) struct AnswerPart {
+    pushed: Box<[forge::Pushed]>,
+    preparation: Option<crate::Preparation>,
+    diagnostic: Option<Diagnostic>,
+    job: Option<job_history::Answer>,
+}
+
+#[derive(Hash, Debug)]
+enum Diagnostic {
+    RunFailed(crate::RunDiagnostic),
+    RunRefused(crate::RunRefusalDiagnostic),
+    Job { kind: Option<u32>, ending: crate::JobDiagnosticEnding },
+}
+
 impl Domain {
-    /// The unique resource pushed under this fenced answer's authentic writer claim.
+    /// The unique resource pushed under the answer's writer claim.
     #[must_use]
-    pub fn change_resource(&self, payload: Token) -> Option<(u16, u16, u64)> {
-        let Some(Payload::Answer { task, attempt, .. }) = self.hub_link.payload(payload) else {
-            return None;
-        };
-        let parts = self.answer_parts.get(&payload)?;
-        if !self.engine.core().current_proof(*task, *attempt) || !parts_within(parts, &self.limits) {
+    pub fn change_resource(&self, task: u64, attempt: u64, parts: &Parts) -> Option<(u16, u16, u64)> {
+        if !self.engine.core().current_proof(task, attempt) {
             return None;
         }
-        let tasks::Contract::Change { connector, kind, .. } = self.engine.core().tasks.task(*task)?.contract else {
+        let tasks::Contract::Change { connector, kind, .. } = self.engine.core().tasks.task(task)?.contract else {
             return None;
         };
-        let heads = self.forge.reported_heads(&self.limits.forge, *task, *attempt, &parts.pushed);
+        let heads = self.forge.reported_heads(&self.limits.forge, task, attempt, &parts.pushed);
         (connector == self.config.forge_connector).then_some((connector, kind, settled_resource(&heads)?))
+    }
+
+    /// Read the application's typed parts and default review end at arrival.
+    /// A successful run's result codec supplies its end beside these readings.
+    #[must_use]
+    pub fn decode_answer(&self, run: Token, attempt: Token, answer: port::Answer, parts: Parts) -> Link {
+        let invalid = !parts.within(self.limits.tasks.saved_resources, self.limits.forge.resources_per_task);
+        let parts = if invalid { Parts::none() } else { parts };
+        let (saved, invalid_saved) = match &parts.saved {
+            Some(tags) => match crate::route::forge_route::saved_resources(self.config.forge_connector, tags) {
+                Some(resources) => (Some(resources), false),
+                None => (None, true),
+            },
+            None => (None, false),
+        };
+        let end = if invalid { None } else { fail_review(self, run.raw(), attempt.raw(), &answer) };
+        Link::Ended {
+            ended: Box::new(port::Ended { run, attempt, answer, end, saved, invalid_saved, invalid, part: None }),
+            parts,
+        }
     }
 }
 
@@ -38,187 +71,85 @@ pub(crate) fn settled_resource(heads: &[(forge::Name, skein_forge::api::Commit, 
     Some(u64::from(name.repository))
 }
 
-/// Translate one channel input into the core's vocabulary. Unkept live pieces
-/// are dropped and counted (jig's `domain/engine/views.md`). Other records return
-/// `None` when the root has no room for their bytes, which admission
-/// ([`crate::try_step`]) hands back first, and their host sends again.
-pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> Option<core::Event> {
-    match link {
-        Link::Mismatch => Some(core::Event::Fleet(fleet::Event::Mismatch { channel })),
-        Link::Hello { worker, hello } => {
-            domain.hub_link.connect(channel);
-            Some(core::Event::Fleet(fleet::Event::Hello { channel, worker, hello }))
+pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> In {
+    let up = match link {
+        Link::Mismatch => port::In::Mismatch,
+        Link::Hello { worker, hello } => port::In::Hello { worker, hello },
+        Link::Lost => port::In::Lost,
+        Link::Up { up, .. } => port::In::Up(up),
+        Link::Ended { mut ended, parts } => {
+            let part = domain.fresh_part();
+            let (task, attempt) = (ended.run.raw(), ended.attempt.raw());
+            let diagnostic = diagnostic(domain, task, attempt, &ended.answer);
+            let job = job_history::answer(task, attempt, &ended.answer);
+            let Parts { pushed, preparation, .. } = parts;
+            domain
+                .answer_parts
+                .insert(part, AnswerPart { pushed, preparation, diagnostic, job })
+                .expect("one part per answer");
+            ended.part = Some((Connector(domain.config.forge_connector), part));
+            port::In::Ended(ended)
         }
-        Link::Lost => {
-            domain.hub_link.disconnect(channel);
-            Some(core::Event::Fleet(fleet::Event::Lost { channel }))
-        }
-        Link::Up { up, parts } => {
-            let bytes = match &up {
-                host::LinkUp::Part { part, .. } => skein_lib::len_u64(part.body.len()),
-                host::LinkUp::Turn { turn, .. } => skein_lib::len_u64(turn.body.len()),
-                host::LinkUp::Guides { .. }
-                | host::LinkUp::Paused { .. }
-                | host::LinkUp::Ask { .. }
-                | host::LinkUp::Draining
-                | host::LinkUp::Usage { .. }
-                | host::LinkUp::UsageRead { .. }
-                | host::LinkUp::ListRead { .. }
-                | host::LinkUp::JobAnswer { .. }
-                | host::LinkUp::Piece { .. }
-                | host::LinkUp::Logins { .. }
-                | host::LinkUp::SignedOut { .. }
-                | host::LinkUp::Activity { .. }
-                | host::LinkUp::Unauthorized { .. }
-                | host::LinkUp::Limited { .. }
-                | host::LinkUp::AccountRefused { .. }
-                | host::LinkUp::Call { .. }
-                | host::LinkUp::Answer { .. } => 0,
-            };
-            let invalid = !parts_within(&parts, &domain.limits);
-            let mut event = hub::up(&mut domain.hub_link, channel, up)?;
-            domain.hold_bytes(bytes);
-            if let core::Event::Fleet(fleet::Event::Answer { payload, answer, .. }) = &mut event {
-                domain.answer_parts.insert(*payload, parts).expect("one application part per answer");
-                if invalid {
-                    *answer = fleet::Answer::Failed { turned: None };
-                }
-            }
-            Some(event)
-        }
-    }
-}
-
-/// Only these protocol answers and worker records can retain a new payload.
-pub(crate) fn keeps_payload(input: &WorkerInput) -> bool {
-    match input {
-        WorkerInput::DecodedHostCall { .. }
-        | WorkerInput::RenderedHostCall { .. }
-        | WorkerInput::Link {
-            link:
-                Link::Up {
-                    up: host::LinkUp::Part { .. } | host::LinkUp::Turn { .. } | host::LinkUp::JobAnswer { .. } | host::LinkUp::Answer { .. },
-                    ..
-                },
-            ..
-        } => true,
-        WorkerInput::Admit { .. }
-        | WorkerInput::CheckResults { .. }
-        | WorkerInput::Guides { .. }
-        | WorkerInput::Asked { .. }
-        | WorkerInput::Opened { .. }
-        | WorkerInput::ResultRead { .. }
-        | WorkerInput::Link { link: Link::Hello { .. } | Link::Lost | Link::Mismatch, .. }
-        | WorkerInput::Link {
-            link:
-                Link::Up {
-                    up:
-                        host::LinkUp::Piece { .. }
-                        | host::LinkUp::UsageRead { .. }
-                        | host::LinkUp::ListRead { .. }
-                        // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
-                        | host::LinkUp::Paused { .. }
-                        | host::LinkUp::Draining
-                        | host::LinkUp::Logins { .. }
-                        | host::LinkUp::SignedOut { .. }
-                        | host::LinkUp::Activity { .. }
-                        | host::LinkUp::Unauthorized { .. }
-                        | host::LinkUp::Usage { .. }
-                        | host::LinkUp::Limited { .. }
-                        | host::LinkUp::AccountRefused { .. }
-                        | host::LinkUp::Guides { .. }
-                        | host::LinkUp::Ask { .. }
-                        | host::LinkUp::Call { .. },
-                    ..
-                },
-            ..
-        } => false,
-    }
-}
-
-/// Whether the root can retain one more payload from a worker or the protocol.
-pub(crate) fn room(domain: &Domain) -> bool {
-    domain.hub_link.payload_count() < crate::limits::payload_slots(&domain.limits).expect("valid payload room")
-}
-
-/// temper's parts within their bounds: the heads a run pushed and the
-/// resources it saved (domain/forge/README.md). Beyond them the answer is invalid.
-fn parts_within(parts: &Parts, limits: &crate::Limits) -> bool {
-    let saved = match &parts.saved {
-        Some(tags) => tags.len() <= skein_lib::usize_of(limits.tasks.saved_resources),
-        None => true,
     };
-    saved && parts.pushed.len() <= skein_lib::usize_of(limits.forge.resources_per_task)
+    In::Host(port::Channel(channel), up)
 }
 
-/// Interpret worker endings with forge parts and the change's failed-review policy.
-pub(crate) fn answer(
-    domain: &mut Domain,
-    run: Token,
-    attempt: Token,
-    payload: Token,
-    worker: Option<u32>,
-    window: skein_lib::Duration,
-) {
-    forget_job_workspace(domain, run.raw(), attempt.raw());
-    if let Some(Payload::Answer { task, end, .. }) = domain.hub_link.payload(payload) {
-        match end {
-            hub::Ending::Link(host::Ending::Failed { failure, detail, .. }) => {
-                domain.run_diagnostics.failed.push(crate::RunDiagnostic {
-                    task: *task,
-                    run: run.raw(),
-                    attempt: attempt.raw(),
-                    failure: *failure,
-                    detail: detail.clone(),
-                });
-            }
-            hub::Ending::Link(host::Ending::Refused(reason)) => {
-                domain.run_diagnostics.refused.push(crate::RunRefusalDiagnostic {
-                    task: *task,
-                    run: run.raw(),
-                    attempt: attempt.raw(),
-                    reason: reason.clone(),
-                });
-            }
-            hub::Ending::Link(host::Ending::Ended { .. } | host::Ending::Parked { .. }) | hub::Ending::Scripted(_) => {}
-            hub::Ending::Job(ending) => {
-                let ending = match ending {
-                    host::JobEnding::Failed { failure, detail, .. } => {
-                        Some(crate::JobDiagnosticEnding::Failed { failure: *failure, detail: detail.clone() })
-                    }
-                    host::JobEnding::Refused(reason) => Some(crate::JobDiagnosticEnding::Refused(reason.clone())),
-                    host::JobEnding::Finished { .. } => None,
-                };
-                if let Some(ending) = ending {
-                    let executor = domain.engine.core().tasks.executor(*task).expect("an accepted answer has a task");
-                    let kind = match executor {
-                        tasks::Executor::Job { kind } => Some(kind),
-                        tasks::Executor::Agent { .. }
-                        | tasks::Executor::Procedure { .. }
-                        | tasks::Executor::Person(_) => None,
-                    };
-                    if let Some(kind) = kind {
-                        domain.run_diagnostics.jobs.push(crate::JobDiagnostic {
-                            task: *task,
-                            run: run.raw(),
-                            attempt: attempt.raw(),
-                            kind,
-                            ending,
-                        });
-                    }
-                }
-            }
+pub(crate) fn now(domain: &mut Domain, channel: port::Channel, down: port::Down) {
+    match down {
+        // A call waiting at the watermark may reach the engine only after
+        // its run's terminal. The worker no longer expects a reply then.
+        port::Down::Relayed { run, attempt, .. } if !domain.worker_fleet().owns_attempt(channel.0, run, attempt) => {}
+        down @ (port::Down::Link(_)
+        | port::Down::Assign(_)
+        | port::Down::AssignJob(_)
+        | port::Down::Message { .. }
+        | port::Down::Relayed { .. }
+        | port::Down::TurnBusy { .. }
+        | port::Down::PartBusy { .. }
+        | port::Down::Refuse { .. }) => {
+            let delivery = delivery(domain, channel, down);
+            assert!(
+                crate::domain::now(domain, crate::boundary::delivery_output(delivery)),
+                "host delivery door reserved"
+            );
         }
     }
-    if match domain.answer_parts.get(&payload) {
-        Some(parts) => !parts_within(parts, &domain.limits),
-        None => false,
-    } {
-        let event = result_event(domain, payload, tasks::End::Failed(tasks::Class::Invalid)).expect("retained answer");
-        domain.work.push(Work::Core(event));
-        return;
+}
+
+fn diagnostic(domain: &Domain, task: u64, attempt: u64, answer: &port::Answer) -> Option<Diagnostic> {
+    match answer {
+        port::Answer::Run(answer) => match &answer.ending {
+            host::Ending::Failed { failure, detail, .. } => Some(Diagnostic::RunFailed(crate::RunDiagnostic {
+                task,
+                run: task,
+                attempt,
+                failure: *failure,
+                detail: detail.clone(),
+            })),
+            host::Ending::Refused(reason) => Some(Diagnostic::RunRefused(crate::RunRefusalDiagnostic {
+                task,
+                run: task,
+                attempt,
+                reason: reason.clone(),
+            })),
+            host::Ending::Ended { .. } | host::Ending::Parked { .. } => None,
+        },
+        port::Answer::Job(ending) => {
+            let ending = match ending.as_ref() {
+                host::JobEnding::Failed { failure, detail, .. } => {
+                    crate::JobDiagnosticEnding::Failed { failure: *failure, detail: detail.clone() }
+                }
+                host::JobEnding::Refused(reason) => crate::JobDiagnosticEnding::Refused(reason.clone()),
+                host::JobEnding::Finished { .. } => return None,
+            };
+            Some(Diagnostic::Job { kind: job_kind(domain, task), ending })
+        }
     }
-    route(domain, hub::Event::AnswerPayload { run, attempt, payload, worker, window });
+}
+
+fn job_kind(domain: &Domain, task: u64) -> Option<u32> {
+    let Some(tasks::Executor::Job { kind }) = domain.engine.core().tasks.executor(task) else { return None };
+    Some(kind)
 }
 
 /// An answered job attempt's items go, as the link forgets its job at its answer.
@@ -230,56 +161,23 @@ fn forget_job_workspace(domain: &mut Domain, task: u64, attempt: u64) {
     }
 }
 
-/// The root applies immediate outputs to its work queue and protocol door.
-pub(crate) fn route(domain: &mut Domain, event: hub::Event) {
-    let mut out = Queue::uncapped();
-    hub::step(&mut domain.hub_link, skein_lib::Time::ZERO, event, &mut out);
-    for _ in 0..out.len() {
-        match out.pop().expect("link output count") {
-            hub::Request::Core(mut event) => {
-                fail_review(domain, &mut event);
-                decorate_answer(domain, &mut event);
-                domain.work.push(Work::Core(event));
-            }
-            hub::Request::ReadResult { payload, outcome } => {
-                let request = Request::Worker(WorkerRequest::ReadResult { payload, outcome });
-                assert!(crate::domain::now(domain, request), "result read door reserved");
-            }
-            hub::Request::AssignedJob { .. }
-            | hub::Request::Assigned { .. }
-            | hub::Request::Down { .. }
-            | hub::Request::Relayed { .. }
-            | hub::Request::Message { .. }
-            | hub::Request::ConnectorCall { .. }
-            | hub::Request::TurnCopy { .. } => {
-                unreachable!("immediate payload routing returns a core event or protocol read")
-            }
-        }
-    }
-}
-
 // A run that cannot judge supplies no verdict (temper/docs/design/domain/forge/change/gates.md, 1).
-fn fail_review(domain: &Domain, event: &mut core::Event) {
-    let core::Event::AnswerPayload { run, attempt, payload, end, .. } = event else { return };
-    if !domain.engine.core().current_proof(run.raw(), attempt.raw()) || !current_review(domain, run.raw()) {
-        return;
+fn fail_review(domain: &Domain, task: u64, attempt: u64, answer: &port::Answer) -> Option<tasks::End> {
+    let port::Answer::Run(answer) = answer else { return None };
+    let host::Ending::Failed { failure: host::Failure::Run(failure), model, .. } = &answer.ending else { return None };
+    if !domain.engine.core().current_proof(task, attempt) || !current_review(domain, task) {
+        return None;
     }
-    let Some(Payload::Answer {
-        end: hub::Ending::Link(host::Ending::Failed { failure: host::Failure::Run(failure), model, .. }),
-        ..
-    }) = domain.hub_link.payload(*payload)
-    else {
-        return;
-    };
     if *failure == host::RunFailure::Model
         && let Some(model) = model
         && model.outage()
     {
-        return;
+        return None;
     }
-    let Some(reason) = review_failure(failure) else { return };
-    *end =
-        tasks::End::Finished { result: tasks::TaskResult::Failure { reason: reason.into() }, cancel_delegates: false };
+    Some(tasks::End::Finished {
+        result: tasks::TaskResult::Failure { reason: review_failure(failure)?.into() },
+        cancel_delegates: false,
+    })
 }
 
 fn current_review(domain: &Domain, task: u64) -> bool {
@@ -323,14 +221,15 @@ fn review_failure(failure: &host::RunFailure) -> Option<&'static [u8]> {
     }
 }
 
-/// Translate link hand-outs through temper's assignment, inbox and tool rendering.
-pub(crate) fn delivery(domain: &mut Domain, event: hub::Event) -> crate::Delivery {
-    let mut out = Queue::uncapped();
-    hub::step(&mut domain.hub_link, skein_lib::Time::ZERO, event, &mut out);
-    assert!(out.len() == 1, "one delivery per link hand-out");
-    match out.pop().expect("link delivery") {
-        hub::Request::Assigned { channel, assignment: value } => {
-            let assignment = assignment(domain, value);
+/// Translate the engine's deliveries through temper's workspace and tool rendering.
+pub(crate) fn delivery(
+    domain: &mut Domain,
+    port::Channel(channel): port::Channel,
+    down: port::Down,
+) -> crate::Delivery {
+    match down {
+        port::Down::Assign(value) => {
+            let assignment = assignment(domain, *value);
             crate::route::forge_route::push_admission::keep(
                 domain,
                 assignment.task,
@@ -340,8 +239,8 @@ pub(crate) fn delivery(domain: &mut Domain, event: hub::Event) -> crate::Deliver
             );
             crate::Delivery::Assigned { channel, assignment }
         }
-        hub::Request::AssignedJob { channel, job } => {
-            // Every offer of the attempt carries its items, a busy refusal's next one included.
+        port::Down::AssignJob(job) => {
+            // A busy offer leaves the workspace for the next host of the same attempt.
             let workspace = match domain.job_workspaces.get_mut(&job.task) {
                 Some(kept) => {
                     assert_eq!(kept.attempt, job.attempt, "the offered attempt's job items");
@@ -354,54 +253,85 @@ pub(crate) fn delivery(domain: &mut Domain, event: hub::Event) -> crate::Deliver
             if let Some(workspace) = &workspace {
                 crate::route::forge_route::push_admission::keep(domain, job.task, job.attempt, workspace, false);
             }
-            crate::Delivery::AssignedJob { channel, workspace, job: hub::job_assignment(job) }
+            let job = job_assignment(*job);
+            crate::Delivery::AssignedJob { channel, workspace, job }
         }
-        hub::Request::Message { channel, run, attempt, word } => {
+        port::Down::Message { run, attempt, word } => {
             crate::Delivery::Link { channel, down: message(run, attempt, &word) }
         }
-        hub::Request::Relayed { channel, run, attempt, call: name, answer } => {
-            let answer = match answer {
-                None => host::Relayed::Busy,
-                Some(mut call) => match hub::settled_answer(call.answer) {
-                    Ok(answer) => answer,
-                    Err(answer) => {
-                        call.answer = answer;
-                        return crate::Delivery::Host(Box::new(crate::HostDelivery::Answer {
-                            channel,
-                            task: run.raw(),
-                            attempt: attempt.raw(),
-                            name,
-                            call,
-                        }));
-                    }
-                },
-            };
-            crate::Delivery::Link { channel, down: host::LinkDown::Relayed { run, attempt, call: name, answer } }
+        port::Down::Relayed { run, attempt, call, answer } => relayed(domain, channel, run, attempt, call, answer),
+        port::Down::Link(down) => crate::Delivery::Link { channel, down },
+        port::Down::TurnBusy { run, attempt, turn } => {
+            crate::Delivery::TurnBusy { channel, task: run.raw(), attempt: attempt.raw(), turn }
         }
-        hub::Request::Down { channel, value } => crate::Delivery::Link { channel, down: value },
-        hub::Request::Core(_)
-        | hub::Request::ReadResult { .. }
-        | hub::Request::ConnectorCall { .. }
-        | hub::Request::TurnCopy { .. } => unreachable!("link hand-out returns one delivery"),
+        port::Down::PartBusy { run, attempt, part } => {
+            crate::Delivery::PartBusy { channel, task: run.raw(), attempt: attempt.raw(), part }
+        }
+        port::Down::Refuse { hello } => crate::Delivery::Refuse { channel, hello },
     }
 }
 
-/// The answer's task terminal, with temper's saved work translated and what
-/// it left on the forge kept for a lost run (domain/forge/README.md).
-pub(crate) fn result_event(domain: &mut Domain, payload: Token, end: tasks::End) -> Option<core::Event> {
-    let mut event = hub::result_event(&domain.hub_link, payload, end)?;
-    decorate_answer(domain, &mut event);
-    Some(event)
+fn job_assignment(job: port::Job) -> host::JobAssignment {
+    host::JobAssignment {
+        run: Token::new(job.task),
+        attempt: Token::new(job.attempt),
+        kind: job.kind,
+        spec: job.spec,
+        deadline: job.deadline,
+        workspace: if job.workspace.is_some() {
+            Some(host::Workspace { workstream: job.workstream, items: Token::new(job.task) })
+        } else {
+            None
+        },
+        grants: job.grants,
+    }
 }
 
-fn decorate_answer(domain: &mut Domain, event: &mut core::Event) {
-    let core::Event::AnswerPayload { run, attempt, payload, saved: saved_out, invalid_saved: invalid_out, .. } = event
-    else {
-        return;
+fn relayed(
+    domain: &Domain,
+    channel: Token,
+    run: Token,
+    attempt: Token,
+    call: Box<[u8]>,
+    answer: Option<core::SettledCall>,
+) -> crate::Delivery {
+    let answer = if domain.settling.active() { None } else { answer };
+    let answer = match answer {
+        None => host::Relayed::Busy,
+        Some(value) => match value.answer {
+            core::SettledAnswer::Host { error, body } => host::Relayed::Answer { error, text: body },
+            core::SettledAnswer::Delivery { .. } => {
+                return crate::Delivery::Host(Box::new(crate::HostDelivery::Answer {
+                    channel,
+                    task: run.raw(),
+                    attempt: attempt.raw(),
+                    name: call,
+                    call: value,
+                }));
+            }
+        },
     };
-    let (task, attempt) = (run.raw(), attempt.raw());
-    let parts = domain.answer_parts.get(payload).expect("worker answer has temper parts").clone();
-    let Parts { saved, pushed, preparation } = if parts_within(&parts, &domain.limits) { parts } else { Parts::none() };
+    crate::Delivery::Link { channel, down: host::LinkDown::Relayed { run, attempt, call, answer } }
+}
+
+pub(crate) fn forget(domain: &mut Domain, part: Token) {
+    drop(domain.answer_parts.remove(&part).expect("the fleet returns each answer part once"));
+}
+
+pub(crate) fn left(domain: &mut Domain, task: u64, attempt: u64, part: Token) -> Option<job_history::Answer> {
+    let AnswerPart { pushed, preparation, diagnostic, job } =
+        domain.answer_parts.remove(&part).expect("the fleet returns each answer part once");
+    forget_job_workspace(domain, task, attempt);
+    match diagnostic {
+        Some(Diagnostic::RunFailed(row)) => domain.run_diagnostics.failed.push(row),
+        Some(Diagnostic::RunRefused(row)) => domain.run_diagnostics.refused.push(row),
+        Some(Diagnostic::Job { kind, ending }) => {
+            if let Some(kind) = kind.or(job_kind(domain, task)) {
+                domain.run_diagnostics.jobs.push(crate::JobDiagnostic { task, run: task, attempt, kind, ending });
+            }
+        }
+        None => {}
+    }
     if let Some(crate::Preparation::Conflicted { tag, head }) = &preparation {
         domain.work.push(Work::Forge(temper_engine_domain_forge::Event::StartConflicted {
             child: task,
@@ -415,18 +345,10 @@ fn decorate_answer(domain: &mut Domain, event: &mut core::Event) {
         domain.facts_lost = domain.facts_lost.saturating_add(1);
     }
     drop(domain.forge_left.insert((task, attempt), pushed));
-    let (saved, invalid_saved) = match saved {
-        Some(tags) => match crate::route::forge_route::saved_resources(domain.config.forge_connector, &tags) {
-            Some(resources) => (Some(resources), false),
-            None => (None, true),
-        },
-        None => (None, false),
-    };
-    *saved_out = saved;
-    *invalid_out = invalid_saved;
+    job
 }
 
-pub(crate) fn assignment(domain: &mut Domain, assignment: hub::Assignment) -> crate::Assignment {
+pub(crate) fn assignment(domain: &mut Domain, assignment: core::Assignment) -> crate::Assignment {
     let parts = domain.assignment_parts.remove(&assignment.task).expect("prepared temper assignment parts");
     crate::Assignment {
         check_timeout: crate::route::forge_route::check_timeout(domain, assignment.task),
@@ -453,358 +375,5 @@ pub(crate) fn assignment(domain: &mut Domain, assignment: hub::Assignment) -> cr
     }
 }
 
-pub(crate) fn take_assignment(domain: &mut Domain, task: u64) -> Option<crate::Assignment> {
-    let value = domain.hub_link.take_assignment(task)?;
-    Some(assignment(domain, value))
-}
-
-pub(crate) use temper_engine_domain_translate::CHANGE_RESULT_ENVELOPE_BYTES;
-use temper_engine_domain_translate::message;
-pub use temper_engine_domain_translate::{inbox_sender, inbox_words};
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn review_failures_leave_cancellation_and_account_waits_to_the_core() {
-        for failure in [
-            host::RunFailure::Cancelled,
-            host::RunFailure::Stale,
-            host::RunFailure::Limited { account: 1, reset: None },
-            host::RunFailure::Refused { account: 1 },
-        ] {
-            assert_eq!(review_failure(&failure), None);
-        }
-        for failure in [host::RunFailure::Model, host::RunFailure::Policy, host::RunFailure::Budget] {
-            assert!(review_failure(&failure).is_some());
-        }
-    }
-
-    #[test]
-    fn current_review_outages_keep_the_infrastructure_end() {
-        use host::{ModelEvidence as E, ModelFailureKind as K};
-        for model in [
-            Some(review_model(K::Unavailable, E::Unsent)),
-            Some(review_model(K::Overloaded, E::Unsent)),
-            Some(review_model(K::Invalid, E::Unsent)),
-            Some(review_model(K::Unavailable, E::Response)),
-            None,
-        ] {
-            let (mut domain, task) = review_root();
-            let outage = match &model {
-                Some(model) => model.outage(),
-                None => false,
-            };
-            let expected = if outage {
-                tasks::End::FailedWithReason {
-                    class: tasks::Class::Infrastructure,
-                    reason: model.as_ref().unwrap().words(),
-                }
-            } else {
-                tasks::End::Finished {
-                    result: tasks::TaskResult::Failure {
-                        reason: b"Review model call failed before giving a verdict".as_slice().into(),
-                    },
-                    cancel_delegates: false,
-                }
-            };
-            let payload = domain.hub_link.retain(Payload::Answer {
-                task,
-                attempt: 1,
-                cumulative: 0,
-                read: None,
-                refused: Box::new([]),
-                end: hub::Ending::Link(host::Ending::Failed {
-                    failure: host::Failure::Run(host::RunFailure::Model),
-                    model,
-                    detail: Box::new([]),
-                    work: host::Work { left: None, saved: None },
-                }),
-            });
-            domain.answer_parts.insert(payload, Parts::none()).unwrap();
-            assert!(current_review(&domain, task));
-            assert!(domain.engine.core().current_proof(task, 1));
-            route(
-                &mut domain,
-                hub::Event::AnswerPayload {
-                    run: Token::new(task),
-                    attempt: Token::new(1),
-                    payload,
-                    worker: None,
-                    window: skein_lib::Duration::ZERO,
-                },
-            );
-            let Some(Work::Core(core::Event::AnswerPayload { end, .. })) = domain.work.pop() else {
-                panic!("core answer")
-            };
-            assert_eq!(end, expected);
-        }
-    }
-
-    fn review_model(kind: host::ModelFailureKind, evidence: host::ModelEvidence) -> host::ModelFailure {
-        host::ModelFailure {
-            endpoint: b"anthropic".as_slice().into(),
-            model: b"claude-opus-5-5".as_slice().into(),
-            kind,
-            evidence,
-            status: Some(403),
-            refusal: None,
-        }
-    }
-
-    // A worker that answers a job busy has the same attempt offered again, and
-    // that offer needs the same items: on 2026-11-25 the second offer found none
-    // and the engine aborted (jig's `domain/engine/executors.md`, 5).
-    #[test]
-    fn every_offer_of_a_job_attempt_carries_its_items_until_it_answers() {
-        let (mut domain, task) = review_root();
-        let mut out = Queue::uncapped();
-        hub::step(
-            &mut domain.hub_link,
-            skein_lib::Time::ZERO,
-            hub::Event::StartJob {
-                job: hub::JobStart {
-                    task,
-                    attempt: 1,
-                    workstream: task,
-                    kind: jig_domain_link::JobKind(4),
-                    spec: Box::from(b"spec".as_slice()),
-                    deadline: skein_lib::Duration::from_secs(600),
-                    result: 64,
-                    grants: Box::new([]),
-                    workspace: Some(Box::from(b"items".as_slice())),
-                },
-            },
-            &mut out,
-        );
-        let items = crate::ForgeWorkspace { hook_timeout_max_seconds: 1_800, ..crate::ForgeWorkspace::default() };
-        let kept = crate::boundary::JobWorkspace { attempt: 1, workspace: items.clone(), offered: false };
-        domain.job_workspaces.insert(task, kept).unwrap();
-        assert!(!domain.job_workspaces_offered(), "a job not yet offered is unfinished work");
-        for channel in [Token::new(1), Token::new(2)] {
-            let event = hub::Event::Assign { channel, run: Token::new(task), attempt: Token::new(1) };
-            let crate::Delivery::AssignedJob { channel: offered, workspace, .. } = delivery(&mut domain, event) else {
-                panic!("job offer")
-            };
-            assert_eq!((offered, workspace.as_ref()), (channel, Some(&items)), "each offer carries the items");
-        }
-        assert!(domain.job_workspaces_offered(), "an offered job awaits its worker's answer");
-        let payload = domain.hub_link.retain(Payload::Answer {
-            task,
-            attempt: 1,
-            cumulative: 0,
-            read: None,
-            refused: Box::new([]),
-            end: hub::Ending::Job(host::JobEnding::Finished {
-                result: Box::from(b"{}".as_slice()),
-                work: host::Work { left: None, saved: None },
-            }),
-        });
-        domain.answer_parts.insert(payload, Parts::none()).unwrap();
-        answer(&mut domain, Token::new(task), Token::new(1), payload, None, skein_lib::Duration::ZERO);
-        assert!(domain.job_workspaces.get(&task).is_none(), "the answered attempt's items go");
-    }
-
-    fn review_root() -> (Domain, u64) {
-        use crate::tests::{live_task, resume_fixture};
-        let (source, env, task) = live_task(None, tasks::Executor::Agent { charter: 1 });
-        let mut child = source.engine.core().tasks.task(task).unwrap().clone();
-        let mut parent = child.clone();
-        parent.number = 7;
-        child.requester = tasks::Party::Task(7);
-        child.depth = 1;
-        let (mut domain, _) = resume_fixture::root_with_records(
-            resume_fixture::config(7),
-            &env.limits,
-            &[
-                crate::Record::Core(core::Record::Tasks(tasks::Stored::Ledger(
-                    *source.engine.core().tasks.funding(child.funder).unwrap(),
-                ))),
-                crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(parent)))),
-                crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(child)))),
-            ],
-        );
-        domain
-            .engine
-            .core_mut()
-            .proofs
-            .insert(
-                task,
-                core::RunProof {
-                    kept_part: 0,
-                    worker: None,
-                    task,
-                    attempt: 1,
-                    conversation: 1,
-                    endpoint: None,
-                    credentials: Box::new([]),
-                    accounts: Box::new([]),
-                    placement: Some(Token::new(7)),
-                    account_failure: None,
-                    account_terminal: false,
-                    window: None,
-                    crossed: false,
-                    host: jig_domain_fleet::HostKind::Worker,
-                    offered: None,
-                    outstanding: Box::new([]),
-                    turn: None,
-                    terminal: None,
-                },
-            )
-            .unwrap();
-        domain.forge.restore_begin(env.wall);
-        temper_engine_domain_forge::step(
-            &mut domain.forge,
-            &crate::translate::environment_forge(&env),
-            temper_engine_domain_forge::Event::Restore {
-                record: temper_engine_domain_forge::Stored::Change(Box::new(review_change(task))),
-            },
-            &mut Queue::uncapped(),
-        );
-        (domain, task)
-    }
-
-    fn review_change(task: u64) -> temper_engine_domain_forge::ChangeRow {
-        use temper_engine_domain_forge_change as change;
-        let mut row = crate::tests::change_row::change_row(Some(7));
-        row.change.state = change::State::Gating { head: [7; 32], asked: Box::new([1]) };
-        row.change.gates = Box::new([change::Gate {
-            number: 1,
-            kind: change::GateKind::Agent,
-            blocking: true,
-            freshness: change::Freshness::Clean,
-            eager: true,
-        }]);
-        row.change.last_head = Some([7; 32]);
-        row.delegate = Some((task, change::Delegate::Gate { number: 1, head: [7; 32] }));
-        row.producing_charter = 1;
-        row.review_charter = 1;
-        row
-    }
-
-    #[test]
-    fn text_pieces_reach_the_core_with_their_identity_and_offsets() {
-        let (mut domain, _) = crate::tests::resume_fixture::root();
-        let run = Token::new(31);
-        let attempt = Token::new(932);
-        for offset in [0, u32::MAX] {
-            let event = receive(
-                &mut domain,
-                Token::new(7),
-                Link::Up {
-                    up: host::LinkUp::Piece {
-                        run,
-                        attempt,
-                        piece: host::Piece {
-                            turn: 3,
-                            retry: 2,
-                            kind: host::LiveKind::Text,
-                            offset: u64::from(offset),
-                            bytes: Box::from(&b"words"[..]),
-                        },
-                    },
-                    parts: Parts::none(),
-                },
-            );
-            let Some(core::Event::RunText {
-                run: actual_run,
-                attempt: actual_attempt,
-                turn,
-                retry,
-                offset: actual_offset,
-                text,
-                call,
-            }) = event
-            else {
-                panic!("text reaches core")
-            };
-            assert_eq!((actual_run, actual_attempt, turn, retry, actual_offset), (run, attempt, 3, 2, offset));
-            assert_eq!(text.as_ref(), b"words");
-            assert_eq!(call, None);
-        }
-        assert_eq!(domain.pieces_dropped(), 0);
-    }
-
-    #[test]
-    fn input_pieces_reach_the_core_with_their_provider_identity_and_offsets() {
-        let (mut domain, _) = crate::tests::resume_fixture::root();
-        let run = Token::new(31);
-        let attempt = Token::new(932);
-        for offset in [0, u32::MAX] {
-            let event = receive(
-                &mut domain,
-                Token::new(7),
-                Link::Up {
-                    up: host::LinkUp::Piece {
-                        run,
-                        attempt,
-                        piece: host::Piece {
-                            turn: 3,
-                            retry: 2,
-                            kind: host::LiveKind::Input {
-                                call: Box::from(b"call".as_slice()),
-                                tool: Box::from(b"tool".as_slice()),
-                            },
-                            offset: u64::from(offset),
-                            bytes: Box::from(b"{}".as_slice()),
-                        },
-                    },
-                    parts: Parts::none(),
-                },
-            );
-            let Some(core::Event::RunInput {
-                run: actual_run,
-                attempt: actual_attempt,
-                turn,
-                retry,
-                offset: actual_offset,
-                id,
-                tool,
-                input,
-            }) = event
-            else {
-                panic!("input reaches core")
-            };
-            assert_eq!((actual_run, actual_attempt, turn, retry, actual_offset), (run, attempt, 3, 2, offset));
-            assert_eq!(
-                (id.as_ref(), tool.as_ref(), input.as_ref()),
-                (b"call".as_slice(), b"tool".as_slice(), b"{}".as_slice())
-            );
-        }
-        assert_eq!(domain.pieces_dropped(), 0);
-    }
-
-    #[test]
-    fn unkept_piece_kinds_and_offsets_are_dropped_and_counted() {
-        let (mut domain, _) = crate::tests::resume_fixture::root();
-        for (index, (kind, offset)) in [
-            (host::LiveKind::Reasoning, 0),
-            (
-                host::LiveKind::Input { call: Box::from(&b"call"[..]), tool: Box::from(&b"tool"[..]) },
-                u64::from(u32::MAX) + 1,
-            ),
-            (host::LiveKind::Text, u64::from(u32::MAX) + 1),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            assert!(
-                receive(
-                    &mut domain,
-                    Token::new(7),
-                    Link::Up {
-                        up: host::LinkUp::Piece {
-                            run: Token::new(31),
-                            attempt: Token::new(932),
-                            piece: host::Piece { turn: 3, retry: 2, kind, offset, bytes: Box::from(&b"words"[..]) }
-                        },
-                        parts: Parts::none(),
-                    }
-                )
-                .is_none()
-            );
-            assert_eq!(domain.pieces_dropped(), u64::try_from(index + 1).expect("three cases"));
-        }
-    }
-}
+mod tests;

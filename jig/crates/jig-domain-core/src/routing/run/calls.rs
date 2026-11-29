@@ -3,14 +3,14 @@
 //! are separate families so each route file stays under 1,500 lines.
 
 use super::{Call, Proposing};
+use crate::host_work::HostWork;
 use crate::{
     CallHolder, CallKey, CallPart, CallRecord, Core, CoreRecord, EscalationChoice, Event, Held, Limits, NamedAction,
-    PayloadRefusal, ProposalChoice, Record, Request, RoutedCall, ToolKind, Write,
+    Now, ProposalChoice, Record, Request, RoutedCall, ToolKind, Write,
     routing::{NoteRoute, Work, run::delegation::propose_batch},
 };
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
-use jig_domain_fleet as fleet;
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token};
@@ -48,7 +48,7 @@ pub(crate) fn admit_named_call(
         return None;
     }
     if !core.reserve_call(key, CallHolder::Routed) {
-        out.push(Request::Now(Box::new(crate::Now::CallBusy { to })));
+        out.push(Request::Now(Box::new(Now::Host(HostWork::CallBusy { to }))));
         return None;
     }
     Some(to)
@@ -110,7 +110,9 @@ pub(crate) fn named_proposal_accept(
     if crate::routing::party::proposal_revisions::call(core, work, token, key, &proposal) {
         return Queue::uncapped();
     }
-    if let Err(problem) = core.check_proposal_recipes(&env.limits, proposal.proposer, &proposal.action) {
+    if let Err(problem) =
+        core.check_proposal_recipes(&env.limits, tasks::Party::Task(proposal.proposer), &proposal.action)
+    {
         let mut out = Queue::uncapped();
         call_decision(core, &mut out, to, key, CallPart::ProposalRefused(problem));
         return out;
@@ -296,8 +298,14 @@ pub(crate) fn named_proposal_decide(
         ProposalChoice::Accept => return named_proposal_accept(core, env, work, to, key, pending),
         ProposalChoice::Reject { reason } => tasks::ProposalDecision::Reject { reason },
         ProposalChoice::Pass => {
-            let Some(holder) = core.proposal_holder(&env.limits, proposer, &pending.action, Some(current), env.wall)
-            else {
+            let Some(holder) = core.proposal_holder(
+                &env.limits,
+                proposer,
+                &pending.action,
+                pending.as_holder,
+                Some(current),
+                env.wall,
+            ) else {
                 return proposal_refused(core, to, key, tasks::Refusal::Reference);
             };
             tasks::ProposalDecision::Pass { holder }
@@ -369,7 +377,7 @@ pub(crate) fn named_propose(
     if let Err(why) = core.proposal_admit_action(context.project, &action, env.wall) {
         return proposal_refused(core, to, key, why);
     }
-    let Some(holder) = core.proposal_holder(&env.limits, key.task, &action, None, env.wall) else {
+    let Some(holder) = core.proposal_holder(&env.limits, key.task, &action, as_holder, None, env.wall) else {
         return proposal_refused(core, to, key, tasks::Refusal::Reference);
     };
     if !crate::acts::bounds::proposal_has_recipient(core, holder) {
@@ -661,7 +669,7 @@ pub(crate) fn named_action(
             })));
         }
         NamedAction::Unsubscribe { subscription } => {
-            let mut route = RoutedCall::Unsubscribe { key, subscription, topic: None };
+            let mut route = RoutedCall::Unsubscribe { key, subscription, topic: None, timer: false };
             if let Some(task) = core.tasks.task(key.task) {
                 for interest in &task.subscriptions {
                     if interest.number == subscription {
@@ -669,6 +677,10 @@ pub(crate) fn named_action(
                             key,
                             subscription: interest.number,
                             topic: connector_topic(interest.kind),
+                            timer: match interest.kind {
+                                tasks::SubscriptionKind::Timer { .. } => true,
+                                tasks::SubscriptionKind::Task { .. } | tasks::SubscriptionKind::Topic { .. } => false,
+                            },
                         };
                         break;
                     }
@@ -947,6 +959,11 @@ pub(crate) fn named_tool_kind(action: &NamedAction) -> ToolKind {
         NamedAction::DecideEscalation { .. }
         | NamedAction::WithdrawProposal { .. }
         | NamedAction::DecideProposal { .. } => ToolKind::Decide,
+        NamedAction::ProposeBatch { batch, as_holder, .. }
+            if crate::admission::proposal_budget::proposed_gathering(batch, *as_holder).is_some() =>
+        {
+            ToolKind::Delegate
+        }
         NamedAction::Propose { .. } | NamedAction::ProposeBatch { .. } | NamedAction::ProposeGoal { .. } => {
             ToolKind::Propose
         }
@@ -975,52 +992,6 @@ pub(crate) fn route_pending_answer(core: &mut Core, to: ReplyTo, key: CallKey, p
     let mut out = Queue::uncapped();
     call_decision(core, &mut out, to, key, part);
     out
-}
-
-pub(crate) fn route_refused_payload(
-    core: &mut Core,
-    work: &mut Queue<Work>,
-    request: Token,
-    problem: tasks::Problem,
-    payload: Option<PayloadRefusal>,
-) -> Queue<Request> {
-    match payload {
-        Some(PayloadRefusal::Turn { task, attempt, turn }) if problem.task == Some(task) => {
-            work.push(Work::Event(Event::Fleet(fleet::Event::TurnBusy {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                turn,
-            })));
-        }
-        Some(PayloadRefusal::Answer { task, attempt })
-            if problem.task == Some(task) && core.current_proof(task, attempt) =>
-        {
-            if core.committed_terminal(task, attempt).is_some() {
-                return Queue::uncapped();
-            }
-            let proof = core.proofs.get_mut(&task).expect("answer proof reserved");
-            proof.terminal = Some(crate::TerminalRecord {
-                task,
-                attempt,
-                cumulative: match proof.turn {
-                    Some(turn) => turn.cumulative,
-                    None => 0,
-                },
-                end: tasks::End::Failed(tasks::Class::Invalid),
-            });
-            work.push(Work::Event(Event::Tasks(tasks::Event::Activation {
-                reads_project: false,
-                reply_to: ReplyTo::new(request),
-                task,
-                attempt,
-                end: tasks::End::Failed(tasks::Class::Invalid),
-                saved: None,
-                cause: tasks::Cause::Unpriced,
-            })));
-        }
-        Some(PayloadRefusal::Turn { .. } | PayloadRefusal::Answer { .. }) | None => {}
-    }
-    Queue::uncapped()
 }
 
 pub(crate) struct AgentAmend {

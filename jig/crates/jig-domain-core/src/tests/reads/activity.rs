@@ -8,37 +8,58 @@
 )]
 use crate::tests::*;
 
-/// Execute the ordinary root's immediate accepted-turn callback before committing
-/// this decision; retain every ended row for identity/order assertions.
+fn claim(attempt: u64, resumed: bool) -> Event {
+    Event::Tasks(tasks::Event::Claim {
+        task: 1,
+        attempt,
+        resumed,
+        budget: 10,
+        reply_to: ReplyTo::new(Token::new(1)),
+        session_end: None,
+        fresh: None,
+        account: None,
+        reasons: tasks::Reasons::FIRST,
+        offered: tasks::Reasons::ALL,
+        writes: Box::new([]),
+        sources: None,
+    })
+}
+
 fn activity_decision(core: &mut Core, env: &Env<Limits>, event: Event) -> Vec<Record> {
-    let turn_input = match &event {
-        Event::TurnPayload { read, cumulative, .. } => Some((*read, *cumulative)),
-        _ => None,
-    };
-    let mut out = step(core, env, event);
+    records(step(core, env, event))
+}
+
+fn activity_answer(core: &mut Core, env: &Env<Limits>, answer: FencedAnswer) -> Vec<Record> {
+    records(step_answer(core, env, answer))
+}
+
+fn activity_turn(core: &mut Core, env: &Env<Limits>, turn: jig_domain_link::Turn) -> Vec<Record> {
+    let (out, _) = crate::routing::run::payloads::route_turn(core, env, Token::new(1), Token::new(7), turn);
+    records(out)
+}
+
+fn turn(number: u32, spent: u64, read: Option<u64>, refused: Option<u64>) -> jig_domain_link::Turn {
+    jig_domain_link::Turn {
+        turn: number,
+        spent,
+        read: read.map(Token::new),
+        refused: refused
+            .map(|name| jig_domain_link::Refused {
+                name: Token::new(name),
+                reason: jig_domain_link::MessageRefusal::Ending,
+            })
+            .into_iter()
+            .collect(),
+        opens_window: false,
+        body: b"a committed turn".as_slice().into(),
+    }
+}
+
+fn records(mut out: Queue<Request>) -> Vec<Record> {
     let mut records = Vec::new();
     while let Some(request) = out.pop() {
         match request {
             Request::Write(Write::Save(record)) => records.push(record),
-            Request::Now(now) => {
-                if let Now::Link(LinkNow::AcceptedTurn { task, attempt, turn, accepted, .. }) = *now {
-                    let (read, cumulative) = turn_input.expect("callback belongs to the offered turn");
-                    records.extend(activity_decision(
-                        core,
-                        env,
-                        Event::AcceptedTurn {
-                            opens_window: false,
-                            task,
-                            attempt,
-                            turn,
-                            accepted,
-                            cumulative,
-                            read,
-                            transcript: Box::from(&b"a committed turn"[..]),
-                        },
-                    ));
-                }
-            }
             Request::Write(
                 Write::Erase(_)
                 | Write::Wires
@@ -46,6 +67,7 @@ fn activity_decision(core: &mut Core, env: &Env<Limits>, event: Event) -> Vec<Re
                 | Write::DropHistory { .. }
                 | Write::DropTranscript { .. },
             )
+            | Request::Now(_)
             | Request::Ask { .. }
             | Request::Held(_)
             | Request::ProjectMade { .. } => {}
@@ -89,31 +111,9 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
     let mut records =
         activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
     core.proofs.insert(1, RunProof::claimed(1, 7, 7, None, jig_domain_fleet::HostKind::Worker)).unwrap();
-    core.claiming
-        .insert(
-            1,
-            PendingClaim { attempt: 7, offered: tasks::Reasons::ALL, session_end: None, fresh: None, sources: None },
-        )
-        .unwrap();
-    records.extend(activity_decision(
-        &mut core,
-        &env,
-        Event::ClaimPrepared { task: 1, attempt: 7, budget: 10, writes: Box::new([]) },
-    ));
+    records.extend(activity_decision(&mut core, &env, claim(7, false)));
     records.extend(activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Started { task: 1, attempt: 7 })));
-    records.extend(activity_decision(
-        &mut core,
-        &env,
-        Event::TurnPayload {
-            refused: Box::new([]),
-            run: Token::new(1),
-            attempt: Token::new(7),
-            turn: 1,
-            body: Token::new(11),
-            read: None,
-            cumulative: 2,
-        },
-    ));
+    records.extend(activity_turn(&mut core, &env, turn(1, 2, None, None)));
     let word = tasks::Word {
         number: 1,
         from: tasks::Party::Person(1),
@@ -137,19 +137,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
     }
     core.proofs.get_mut(&1).unwrap().offered = Some(1);
     core.proofs.get_mut(&1).unwrap().outstanding = Box::new([1]);
-    records.extend(activity_decision(
-        &mut core,
-        &env,
-        Event::TurnPayload {
-            refused: Box::new([]),
-            run: Token::new(1),
-            attempt: Token::new(7),
-            turn: 2,
-            body: Token::new(12),
-            read: Some(1),
-            cumulative: 5,
-        },
-    ));
+    records.extend(activity_turn(&mut core, &env, turn(2, 5, Some(1), None)));
     let result = tasks::Word {
         number: 2,
         from: tasks::Party::Task(2),
@@ -164,15 +152,14 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
         &env,
         Event::Tasks(tasks::Event::DelegateResult { task: 1, word: result.clone(), wake: true }),
     ));
-    records.extend(activity_decision(
+    records.extend(activity_answer(
         &mut core,
         &env,
-        Event::AnswerPayload {
+        FencedAnswer {
             read: None,
             refused: Box::new([]),
             run: Token::new(1),
             attempt: Token::new(7),
-            payload: Token::new(13),
             cumulative: 6,
             end: tasks::End::Parked,
             saved: None,
@@ -214,15 +201,14 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
     };
     assert_eq!(document.activity, first + 6);
     let before = document.activity;
-    let repeated = activity_decision(
+    let repeated = activity_answer(
         &mut core,
         &env,
-        Event::AnswerPayload {
+        FencedAnswer {
             read: None,
             refused: Box::new([]),
             run: Token::new(1),
             attempt: Token::new(7),
-            payload: Token::new(13),
             cumulative: 6,
             end: tasks::End::Parked,
             saved: None,
@@ -259,17 +245,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
     );
     activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
     core.proofs.insert(1, RunProof::claimed(1, 8, 7, Some(3), jig_domain_fleet::HostKind::Worker)).unwrap();
-    core.claiming
-        .insert(
-            1,
-            PendingClaim { attempt: 8, offered: tasks::Reasons::ALL, session_end: None, fresh: None, sources: None },
-        )
-        .unwrap();
-    let resumed = activity_decision(
-        &mut core,
-        &env,
-        Event::ClaimPrepared { task: 1, attempt: 8, budget: 10, writes: Box::new([]) },
-    );
+    let resumed = activity_decision(&mut core, &env, claim(8, true));
     assert!(resumed.iter().any(|row| match row {
         Record::Tasks(tasks::Stored::Activity(row)) =>
             row.line
@@ -302,13 +278,7 @@ fn cumulative_read_core() -> (Core, Env<Limits>) {
     );
     activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
     core.proofs.insert(1, RunProof::claimed(1, 7, 7, None, jig_domain_fleet::HostKind::Worker)).unwrap();
-    core.claiming
-        .insert(
-            1,
-            PendingClaim { attempt: 7, offered: tasks::Reasons::ALL, session_end: None, fresh: None, sources: None },
-        )
-        .unwrap();
-    activity_decision(&mut core, &env, Event::ClaimPrepared { task: 1, attempt: 7, budget: 10, writes: Box::new([]) });
+    activity_decision(&mut core, &env, claim(7, false));
     activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Started { task: 1, attempt: 7 }));
     for number in [1, 2] {
         send_task(
@@ -334,19 +304,7 @@ fn cumulative_read_core() -> (Core, Env<Limits>) {
     }
     core.proofs.get_mut(&1).unwrap().offered = Some(2);
     core.proofs.get_mut(&1).unwrap().outstanding = Box::new([1, 2]);
-    activity_decision(
-        &mut core,
-        &env,
-        Event::TurnPayload {
-            refused: Box::new([1]),
-            run: Token::new(1),
-            attempt: Token::new(7),
-            turn: 1,
-            body: Token::new(11),
-            read: Some(2),
-            cumulative: 1,
-        },
-    );
+    activity_turn(&mut core, &env, turn(1, 1, Some(2), Some(1)));
     (core, env)
 }
 
@@ -355,19 +313,7 @@ fn cumulative_turn_reads_admit_the_last_fence_and_refuse_earlier_names() {
     for (label, read, accepted) in [("same committed fence", Some(2), true), ("earlier retained word", Some(1), false)]
     {
         let (mut core, env) = cumulative_read_core();
-        let records = activity_decision(
-            &mut core,
-            &env,
-            Event::TurnPayload {
-                refused: Box::default(),
-                run: Token::new(1),
-                attempt: Token::new(7),
-                turn: 2,
-                body: Token::new(12),
-                read,
-                cumulative: 2,
-            },
-        );
+        let records = activity_turn(&mut core, &env, turn(2, 2, read, None));
         assert_eq!(core.tasks.task(1).unwrap().turn, if accepted { 2 } else { 1 }, "{label}");
         assert_eq!(
             core.tasks.task(1).unwrap().inbox.iter().map(|word| word.number).collect::<Vec<_>>(),
@@ -416,15 +362,14 @@ fn answer_refusal_core() -> (Core, Env<Limits>) {
 #[test]
 fn an_answers_refusals_are_committed_with_its_terminal() {
     let (mut core, env) = answer_refusal_core();
-    let records = activity_decision(
+    let records = activity_answer(
         &mut core,
         &env,
-        Event::AnswerPayload {
+        FencedAnswer {
             read: Some(2),
             refused: Box::new([3]),
             run: Token::new(1),
             attempt: Token::new(7),
-            payload: Token::new(13),
             cumulative: 1,
             end: tasks::End::Parked,
             saved: None,

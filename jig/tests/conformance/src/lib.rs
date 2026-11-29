@@ -10,7 +10,7 @@ use jig_conformance::{
 };
 use jig_core_kit::Store;
 use jig_core_kit::conformance::Observer;
-use jig_core_kit::peers::Peers;
+use jig_core_kit::peers::{ENGINE_CHANNEL, Peers, own_worker};
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
@@ -72,6 +72,10 @@ impl Config {
         self
     }
 
+    fn engine_worker(self) -> Option<u32> {
+        self.engine.then_some(1)
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "one conformance fixture applies each scenario's limits and default worker settings before making its root"
@@ -80,13 +84,16 @@ impl Config {
         let (mut config, mut limits) = jig_core_kit::peers::fixture(self.seed, u32::from(self.engine));
         config.core.defaults.workers = (0..self.workers)
             .map(|index| jig_domain_core::settings::WorkerSetting {
-                number: index.checked_add(1).expect("fixture worker number"),
+                number: index.checked_add(1 + u32::from(self.engine)).expect("fixture worker number"),
                 name: format!("worker-{index}").into_bytes().into_boxed_slice(),
                 places: 1,
                 digest: Some([7; 32]),
                 withdrawn: false,
             })
             .collect();
+        if let Some(number) = self.engine_worker() {
+            own_worker(&mut config, number);
+        }
         if self.scenario == Some(Scenario::Compound) {
             limits.core.tasks.tasks = 3;
             limits.core.tasks.project_tasks = 3;
@@ -202,16 +209,21 @@ pub enum Delivery {
     Held(root::Delivery),
     /// A root observation that decides nothing.
     Now(core::Now),
+    Staged(jig_domain_contract::requests::Ask),
     /// A connector retains this event until a later engine can take it.
     Busy(Box<root::Event>),
     /// The first request of a start walk (or switch), with its observed phase.
-    Start { phase: core::start::Phase, out: StoreOut },
+    Start {
+        phase: core::start::Phase,
+        out: StoreOut,
+    },
 }
 
 /// The outside correlation state of the application's scripted peers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Neighbours {
     pub peers: Peers,
+    engine_worker: Option<u32>,
     observer: Observer,
     account_ready: bool,
     pub assignments: Vec<(u64, u64)>,
@@ -407,7 +419,7 @@ impl Application for Testing {
         let worker = |number| Worker::new(number, 1, (0..8).map(|_| setup.script.clone()).collect());
         let mut workers: Vec<_> = (0..config.workers).map(|index| worker(7 + u64::from(index))).collect();
         if config.engine {
-            workers.insert(0, worker(0));
+            workers.insert(0, worker(ENGINE_CHANNEL));
         }
         let mut peers = Peers::new(
             workers,
@@ -424,6 +436,7 @@ impl Application for Testing {
         peers.creating = Some(setup.creating.clone());
         Neighbours {
             peers,
+            engine_worker: config.engine_worker(),
             observer: setup.observer.clone(),
             account_ready: false,
             assignments: Vec::new(),
@@ -459,7 +472,7 @@ impl Application for Testing {
 
     fn cold(peers: &mut Neighbours, store: &Store, clock: Clock) -> Result<(), Violation> {
         peers.observer.cold(clock.now, store).map_err(finding)?;
-        peers.peers.restart();
+        peers.peers.restart(peers.engine_worker);
         peers.account_ready = false;
         peers.pending_writes.clear();
         Ok(())
@@ -541,7 +554,8 @@ impl Application for Testing {
                 }
 
                 root::Request::Deliver(delivery) => Output::Deliver(Delivery::Held(delivery)),
-                root::Request::ReadResult { .. } => panic!("scripted results are already typed"),
+
+                root::Request::Staged(ask) => Output::Deliver(Delivery::Staged(ask)),
                 root::Request::Now(now) => Output::Deliver(Delivery::Now(now)),
                 root::Request::Busy { event } => Output::Deliver(Delivery::Busy(event)),
                 root::Request::Stop => Output::Stop,
@@ -581,9 +595,7 @@ impl Application for Testing {
         let delivery = negative::delivery(peers.fault, delivery);
         let Delivery::Held(mut delivery) = delivery else {
             return Ok(match delivery {
-                Delivery::Now(core::Now::Call { to, run, attempt, call }) => {
-                    peers.peers.opaque_answer(to, run, attempt, &call).into_iter().map(Input::Event).collect()
-                }
+                Delivery::Staged(ask) => peers.peers.take_up(ask).into_iter().map(Input::Event).collect(),
                 Delivery::Now(core::Now::SettingsAnswer { to, key, answer }) => peers
                     .peers
                     .protocol
@@ -677,12 +689,12 @@ impl Application for Testing {
                     event: root::procedure_input(&context, code, jig_test_connector_kit::path(1, 1)),
                 })]
             }
-            root::Delivery::Core(core::Held::Sources { channel, sources }) => {
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Sources { sources } } => {
                 assert!(sources.is_empty(), "conformance worker source fixture");
-                vec![Input::Event(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Logins {
+                vec![Input::Event(root::Event::Link {
                     channel,
-                    logins: Box::new([]),
-                })))]
+                    link: root::link::Event::Up(jig_domain_link::LinkUp::Logins { logins: Box::new([]) }),
+                })]
             }
             root::Delivery::Store(load) => {
                 store.ask(StoreOut::Engine(load));
@@ -704,12 +716,13 @@ impl Application for Testing {
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
+            | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Connector(..)
             | root::Delivery::Resume(_)
             | root::Delivery::Message { .. } => Vec::new(),
-            root::Delivery::Fleet(_) => panic!("root consumes fleet continuations"),
+            root::Delivery::Hosting(_) => panic!("root consumes fleet continuations"),
         })
     }
 

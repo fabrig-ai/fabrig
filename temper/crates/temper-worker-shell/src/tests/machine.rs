@@ -108,10 +108,10 @@ impl Disk {
                 let programs = read.file.programs.clone();
                 Ok((read, programs))
             },
-            |part, name, environment| {
+            |part, programs, name, environment| {
                 crate::program_login::from_machine_with(
                     part,
-                    &directories,
+                    programs,
                     name,
                     environment,
                     |path| self.executable(path),

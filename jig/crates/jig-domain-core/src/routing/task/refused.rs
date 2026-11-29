@@ -3,7 +3,7 @@
 
 use crate::vocabulary::connector_ask;
 use crate::{
-    CallPart, Core, Limits, LinkNow, Now, PersonProposalRoute, PersonTaskRoute, Request, RoutedCall,
+    CallPart, Core, Limits, Now, PersonProposalRoute, PersonTaskRoute, Request, RoutedCall,
     routing::{
         children::append_people,
         flight::{Flight, Internal},
@@ -68,17 +68,11 @@ pub(crate) fn refused(
         refuse_flight(core, env, token, flight, problem, pending, out);
         return;
     }
-    if core.claiming.remove(&token.raw()).is_some() {
-        core.restore_replaced_proof(token.raw());
-        out.push(Request::Now(Box::new(Now::DropAssignment { task: token.raw() })));
+    if crate::routing::run::claim::discard(core, token.raw(), out) {
         let mut follow = Queue::uncapped();
         let event = crate::routing::run::preparation::preparation_failure(
             token.raw(),
-            jig_domain_brief::GatherFailure {
-                fate: jig_domain_brief::GatherFate::Capacity,
-                section: b"claim",
-                words: Box::from(b"refused".as_slice()),
-            },
+            crate::routing::run::claim::failure(),
             out,
         );
         crate::routing::step::step_tasks(core, env, event, &mut follow);
@@ -87,7 +81,49 @@ pub(crate) fn refused(
         }
         return;
     }
-    out.push(Request::Now(Box::new(Now::Link(LinkNow::RefusedPayload { request: token, problem }))));
+    out.push(Request::Now(Box::new(Now::RequestRefused { request: token, problem })));
+}
+
+/// A priced terminal declined by tasks becomes an unpriced invalid ending.
+fn answer_refused(
+    core: &mut Core,
+    env: &Env<Limits>,
+    task: u64,
+    attempt: u64,
+    problem: tasks::Problem,
+    pending: &mut Queue<tasks::Request>,
+) {
+    if problem.task == Some(task)
+        && core.current_proof(task, attempt)
+        && core.committed_terminal(task, attempt).is_none()
+    {
+        let proof = core.proofs.get_mut(&task).expect("answer proof reserved");
+        let end = tasks::End::Failed(tasks::Class::Invalid);
+        proof.terminal = Some(crate::TerminalRecord {
+            task,
+            attempt,
+            cumulative: match proof.turn {
+                Some(turn) => turn.cumulative,
+                None => 0,
+            },
+            end: end.clone(),
+        });
+        let token = core.internal(Internal::Acknowledge);
+        super::follow(
+            core,
+            env,
+            tasks::Event::Activation {
+                reads_project: false,
+                reply_to: ReplyTo::new(token),
+                task,
+                attempt,
+                end,
+                saved: None,
+                cause: tasks::Cause::Unpriced,
+            },
+            pending,
+        );
+    }
 }
 
 fn refuse_flight(
@@ -153,8 +189,11 @@ fn refuse_flight(
                 ));
             }
         }
+        Flight::Internal(Internal::Answer { task, attempt }) => {
+            answer_refused(core, env, task, attempt, problem, pending);
+        }
         Flight::Internal(Internal::Admission) => {
-            out.push(Request::Now(Box::new(Now::Link(LinkNow::RefusedPayload { request: token, problem }))));
+            out.push(Request::Now(Box::new(Now::RequestRefused { request: token, problem })));
         }
         Flight::Party { .. }
         | Flight::PartyPart { .. }
@@ -170,7 +209,6 @@ fn refuse_flight(
         | Flight::EffectStaging
         | Flight::Effect { .. }
         | Flight::Note(_)
-        | Flight::Workspace { .. }
         | Flight::ProcedureCreation { .. }
         | Flight::SettingsOffering { .. }
         | Flight::Retired

@@ -263,6 +263,9 @@ impl World {
 
     /// Keep the running connector's declared resource kinds when rebuilding a fixture.
     pub(crate) fn restart_from_fixture(&mut self, mut config: root::Config) {
+        if let Some(peers) = &self.peers {
+            super::constructors::supply_worker_defaults(&mut config, peers.workers.len());
+        }
         config.resource_kinds.clone_from(&self.restart_config.0.resource_kinds);
         self.restart_with(config);
     }
@@ -344,6 +347,7 @@ impl World {
         self.period_started = false;
         self.switch_held = false;
         self.move_provider = config.core.settings.llm_providers.providers.first().map(|provider| provider.number);
+        let own_worker = config.core.own_worker;
         self.domain = root::Domain::new(config, &self.limits);
         if let Some((_, active)) = &mut self.restart_check {
             *active = true;
@@ -363,7 +367,7 @@ impl World {
         self.restore_ranges.clear();
         self.census_ended = 0;
         if let Some(peers) = &mut self.peers {
-            peers.restart();
+            peers.restart(own_worker);
         }
         if !matches!(self.cut, Some(super::Cut::Disk { .. })) {
             self.cut = None;

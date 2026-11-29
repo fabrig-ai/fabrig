@@ -148,6 +148,7 @@ pub(crate) fn refused(
                 crate::routing::effect::note::wait_for_notes(core, work, task, NoteBrief::Operation);
             } else {
                 super::results::clear(core, task);
+                let _attempt = core.preparation_attempts.remove(&task);
                 drop(core.contexts.remove(&task));
                 drop(core.dependency_results.remove(&task));
                 core.discard_transcript(task);

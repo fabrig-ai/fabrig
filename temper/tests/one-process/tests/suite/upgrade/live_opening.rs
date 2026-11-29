@@ -12,8 +12,10 @@ pub(super) fn settled(in_data: bool) -> Machine {
     let files = files![
         "active",
         "generations/1/manifest",
-        "generations/1/secrets/log-00000000000000000001",
-        "generations/1/store/log-00000000000000000001",
+        "generations/1/secrets/log-00000000000000000013",
+        "generations/1/secrets/snapshot",
+        "generations/1/store/log-00000000000000000140",
+        "generations/1/store/snapshot",
         "generations/1/store/logs/0000000000000000/0000000000000002",
         "generations/1/store/logs/0000000000000000/0000000000000003",
         "generations/1/store/logs/0000000000000000/0000000000000004",

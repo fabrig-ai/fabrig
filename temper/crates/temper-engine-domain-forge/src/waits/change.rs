@@ -2,7 +2,7 @@
 use crate::domain::{first_in_queue, read_session};
 use crate::{ChangeRow, Domain, Limits, room};
 use jig_domain_core_vocabulary::waits::{AtBound, Reported, ReportedBound, Thing, Unbounded, WaitKind, WaitObject};
-use skein_lib::{Duration, Env, List, Wall};
+use skein_lib::{Duration, Env, List, Map, Wall};
 use temper_client_protocol_wire::waits as code;
 use temper_engine_domain_forge_change::{self as change, State};
 
@@ -46,23 +46,49 @@ pub(super) fn observe_policy(row: &ChangeRow, decision: change::Decision, execut
 }
 
 pub(super) fn waits(d: &Domain, env: &Env<Limits>, task: u64) -> List<Reported> {
-    let mut waits = List::with_capacity(1);
-    if let Some(row) = d.changes.get(&task)
-        && let Some(wait) = waited(d, env, row)
+    let Some(row) = d.changes.get(&task) else { return List::with_capacity(0) };
+    let Some(phase) = step(&row.change.state) else { return List::with_capacity(0) };
+    // Release cleanup keeps its bound in the top; it is not a change wait.
+    if row.ending.is_some() || d.releases.contains_key(&task) {
+        return List::with_capacity(0);
+    }
+    let mut waits = held_answers(row, phase);
+    if waits.is_empty()
+        && let Some(wait) = waited(d, env, row, phase)
     {
         waits.push(wait).expect("one change wait");
     }
     waits
 }
 
-fn waited(d: &Domain, env: &Env<Limits>, row: &ChangeRow) -> Option<Reported> {
-    let phase = step(&row.change.state)?;
+fn held_answers(row: &ChangeRow, phase: u32) -> List<Reported> {
+    const REPORTS: u32 = 4;
+    let mut ordered = Map::with_capacity(u32::try_from(row.questions.open.len()).expect("bounded open questions"));
+    for open in &row.questions.open {
+        match open.stands {
+            change::Stands::Held { question, blocked: Some(blocked), .. } => {
+                // The ordinal keeps separate records even when a legacy question is zero.
+                let key = (blocked.since, question, ordered.len());
+                let _prior = ordered.insert(key, blocked.dependency).expect("one key per open question");
+            }
+            change::Stands::Held { blocked: None, .. } | change::Stands::Taken | change::Stands::Asked => {}
+        }
+    }
+    let mut waits = List::with_capacity(REPORTS);
+    for ((since, question, _), dependency) in &ordered {
+        waits
+            .push(super::held_answer(phase, row.task, *question, *dependency, *since))
+            .expect("at most four held answers");
+        if waits.room() == 0 {
+            break;
+        }
+    }
+    waits
+}
+
+fn waited(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32) -> Option<Reported> {
     let observed = d.wait_reports.changes.get(&row.task);
     if delegate_live(row, observed) || d.change_access_lost(row) {
-        return None;
-    }
-    // Release cleanup keeps its bound in the top; it is not a change wait.
-    if row.ending.is_some() || d.releases.contains_key(&row.task) {
         return None;
     }
     if let Some(wait) = room::waited(d, &env.limits, row.task, phase) {
@@ -214,8 +240,9 @@ fn step_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32, observe
 fn forming_wait(d: &Domain, step: u32, since: Wall, cause: &crate::FormingRefusal, holders: &[u64]) -> Reported {
     let mut things = List::with_capacity(THINGS);
     match cause {
-        crate::FormingRefusal::Jig { number, .. } => {
+        crate::FormingRefusal::Jig { number, retry, .. } => {
             things.push(thing(code::THING_LANDING_MAKE, *number)).expect("one refused make");
+            things.push(thing(code::THING_TRAIN_RETRY, retry.as_nanos())).expect("one retry after the make");
             record(step, things, since, ReportedBound::None(Unbounded::NoDeadline))
         }
         crate::FormingRefusal::Landings => {

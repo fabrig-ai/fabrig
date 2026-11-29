@@ -18,10 +18,11 @@ exhaustively with no `_` arm (jig's `domain/root.md`, section 6).
   tokens from the core for the forge. It handles subscriptions and
   projections that use its retained work; and prepares catch-up from the
   core's restored tasks. The journal holds effect makes and the answer
-  to project release behind their writes. The hub link, run preparation,
+  to project release behind their writes. Run preparation's assembly,
   start's restore and defaults, application's own acts, and the forge's
   operations on jig's work still use their separate routes (jig's
-  `domain/engine/vocabulary.md`, 2.5).
+  `domain/engine/vocabulary.md`, 2.5); its hosts are the engine's hosts'
+  port's (jig's `domain/engine/vocabulary.md`, 2.7).
 - **Configuration,** `Config`, field by field as
   `../protocol/configuration/engine.md` says: `core` to the core
   whole, with jig's kinds' stock defaults and temper's kinds'
@@ -243,6 +244,13 @@ its bounded retry path.
 
 
 ### 2.4 What a run left
+
+An answer's parts are decoded as the answer arrives (jig's
+`domain/engine/decoding.md`, 5): what they say the run saved goes with the
+answer to the engine, and the rest the root keeps under a token for the
+forge's connector until the engine says the fleet handed the answer on,
+when it keeps what the run left as below, or dropped it, when it forgets
+them.
 
 - **Pushed heads,** from the answer's parts, kept until the core says the
   attempt has ended; then given to the forge against the branches the

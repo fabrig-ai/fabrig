@@ -88,10 +88,17 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 core.judgements.answered(source, Subject::Public(token));
                 crate::public::reads::answered(core, token, answer)
             }
-            parts::Up::Planned { task, sections } => briefs::planned(core, env, source, task, sections),
+            parts::Up::Planned { task, sections, workspace } => {
+                briefs::planned(core, env, work, source, task, briefs::Plan { sections, workspace })
+            }
+            parts::Up::Claim { task, attempt, part, taken } => {
+                core.judgements.answered(source, Subject::Claim { task, attempt, part });
+                super::run::claim::answered(core, env, work, source, (task, attempt, part, taken))
+            }
             parts::Up::Sized { task, section, size } => briefs::step(
                 core,
                 env,
+                work,
                 jig_domain_brief::GatherEvent::Sized {
                     brief: skein_lib::Token::new(task),
                     connector: source,
@@ -102,6 +109,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             parts::Up::Failed { task, section, failure } => briefs::step(
                 core,
                 env,
+                work,
                 jig_domain_brief::GatherEvent::Missing {
                     brief: skein_lib::Token::new(task),
                     connector: source,

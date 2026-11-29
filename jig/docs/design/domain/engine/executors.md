@@ -25,15 +25,19 @@ is due again once its dependencies are done.
    it is offered (a message or an entry that would add to those reasons,
    arriving before the claim, prepares it again: ../tasks/messages.md, 6); gathers its brief (`briefs.md`, section 1), for why it runs; has each
    connector that owns a resource the task
-   names gather its workspace items, and name the application's
-   credentials they need (../connectors.md, section 10); and loads its
+   names plan its workspace items in the same plan, with the writes,
+   holds and application's credentials they need (`preparation.md`, 3;
+   ../connectors.md, section 10); and loads its
    transcript's saved window when it has one, for resuming or for the
    tail of a fresh brief after its window closed (2). An activation
-   that needs this load stays due while the root is busy; one with no
+   that needs this load stays due while no load is free, until the
+   engine's timer takes it (`preparation.md`, 2); one with no
    saved window can prepare its brief then. Either way it is given the calls
    committed after its task's last committed turn: a resumed run as a
    note after the transcript, a fresh one as a section of its brief.
-3. **Commits the claim:** the task claimed, with its new attempt number,
+3. **Commits the claim,** once its workspaces' connectors have taken what
+   they hold and its facts are checked again (`preparation.md`, 4): the task
+   claimed, with its new attempt number,
    the revision its preparation began under (`settings.md`, 3), the host kind it is placed on, the accounts and sources its check
    chose, the task's kept account among them (../accounts-uses.md, 1.3), the
    endpoint its main model runs on, which names its backend (2,
@@ -44,7 +48,7 @@ is due again once its dependencies are done.
 4. **Places it** through the fleet, once the claim is durable, on a host
    its charter allows, where its sources are usable and the host rule
    allows it (`fleet.md`), with an assignment the root puts together
-   (../root.md, section 7):
+   from the claimed run (`preparation.md`, 5; ../root.md, section 7):
    - its run and attempt, the core's names for them, and its
      conversation's first attempt, from which the engine's protocol layer
      derives the run's identity, for the LLM provider's prompt cache,
@@ -318,7 +322,7 @@ pub enum End { /* as before */ Suspended(Suspended) }
 // jig-domain-fleet
 pub enum Request {
     /* as before */
-    Answered { to: ReplyTo, run: Token, attempt: Token, answer: Answer, payload: Token, worker: Option<u32> }, // worker: the answering channel's position, none on an engine host
+    Answered { to: ReplyTo, run: Token, attempt: Token, answer: Answer, worker: Option<u32> }, // with the answer's decoded value (decoding.md, 6); worker: the answering channel's position, none on an engine host
 }
 ```
 

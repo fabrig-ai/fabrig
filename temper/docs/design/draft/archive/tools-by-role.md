@@ -88,7 +88,7 @@ Read on one deployment, 2026-11-16. The declarations' figures are names, descrip
 
 - **The cap stays 65,536** (the user, 11-16): the allowance `fitted_charter` fits a charter to, `min(hub.charter_bytes, the agent's allowance or 65,536)` (`assignment.rs`), is unchanged.
 - **A refusal says what didn't fit.**
-  - **Today:** temper's `assignment::down` and `fitted_charter` (`assignment.rs`), and jig's `translate::down` and `assignment_record` (`jig/crates/jig-protocol-engine-workers/src/translate.rs`), return no reason. `Workers::assignment` (`temper/crates/temper-engine-service-component/src/workers.rs`) and jig's `Component::deliver` (`jig/crates/jig-protocol-engine-workers/src/component.rs`) say only "assignment cannot encode". The hub link's `payload::ending` (`jig/crates/jig-domain-hub-link/src/payload.rs`) turns an invalid start into `Failed(Permanent)` and drops its detail.
+  - **Today:** temper's `assignment::down` and `fitted_charter` (`assignment.rs`), and jig's `translate::down` and `assignment_record` (`jig/crates/jig-protocol-engine-workers/src/translate.rs`), return no reason. `Workers::assignment` (`temper/crates/temper-engine-service-component/src/workers.rs`) and jig's `Component::deliver` (`jig/crates/jig-protocol-engine-workers/src/component.rs`) say only "assignment cannot encode". At this baseline an invalid start became `Failed(Permanent)` and its detail was dropped. Host endings are now read by the engine hosts' `payload::run_end` (`jig/crates/jig-domain-core/src/engine/hosts/payload.rs`).
   - **Wanted:** each refusal on these paths returns a typed reason: the field (for example `charter.fixed_owned`), its figure, the configured bound and the wire's ceiling, keeping the codec's `Problem.path` where there is one. The engine's log prints it whole. The held task's reason carries it: the invalid start becomes `FailedWithReason`, within its 128-byte bound, cut with a marker.
 - **A charter that can't fit is refused when it's applied.**
   - **Today:** `settings apply` checks a charter's rendered room (`temper/crates/temper-engine-domain/src/room.rs`), but not its fixed part's ownership or encoded size, so a charter too large to start is accepted.
@@ -128,7 +128,7 @@ Cheap: focused and fuzzy suites only; walk = false.
   - calls adopted live across a restart under versions 1, 2 and 3, and an old read's name under 3, each answered as its `what`;
   - a `what` missing its required members, answered by naming them;
   - beside the workers' assignment tests (`temper/crates/temper-engine-service-component/src/tests/workers.rs`), a synthetic first assignment over its room is refused naming `charter.fixed_owned` and its figures: shared text 9,910 bytes, parts 11,031, 3,655, 1,597 and 649, the first three joined, 42 tools, a task's models, goal delivery, and a 2,342-byte task section;
-  - the hub link's: a refused start's reason reaches the held task.
+  - the engine hosts' port: a refused start's reason reaches the held task.
 - **Settings:**
   - a charter that can't fit is refused, naming the charter, the wake reason and the figures, with and without a local agent;
   - from T2, one that leaves the brief less than its floor is refused the same way.

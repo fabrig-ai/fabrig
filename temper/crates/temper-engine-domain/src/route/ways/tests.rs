@@ -331,6 +331,7 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
         let (design, close_out) = match expected_start {
             ways::Start::Chat => (false, false),
             ways::Start::Goal { design, close_out, .. } => (design, close_out),
+            ways::Start::Way(_) => unreachable!("the ways document draws no recorded way"),
         };
         assert_eq!(drawn_design, design, "{name}");
         assert_eq!(drawn_close_out, close_out, "{name}");

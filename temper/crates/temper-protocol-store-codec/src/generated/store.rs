@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x1c, 0xd7, 0x97, 0xa4, 0x98, 0xb0, 0x28, 0x2a, 0x48, 0x9d, 0xda, 0x24, 0xa8, 0x67, 0xe6, 0xa8, 0x27, 0x2e, 0x1e,
-    0x9e, 0x29, 0xe7, 0x60, 0xec, 0x49, 0x22, 0x0a, 0x71, 0x83, 0x54, 0xb1, 0x46,
+    0xda, 0x9d, 0x5c, 0x3a, 0x55, 0xa9, 0xa4, 0x38, 0x5d, 0xdd, 0x05, 0x4b, 0x9a, 0x96, 0x43, 0x05, 0x89, 0x14, 0xd0,
+    0xd0, 0x7e, 0x92, 0x68, 0x9a, 0xbe, 0xed, 0x32, 0xb9, 0xd2, 0x0a, 0x7d, 0x64,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -349,6 +349,7 @@ pub struct Limits {
     pub way_composed_recipe: u32,
     pub way_requirements_approvals: u32,
     pub way_gate_name: u32,
+    pub way_gate_lens_some: u32,
     pub way_path_rule_patterns: u32,
     pub way_path_rule_patterns_item: u32,
     pub way_path_rule_gates: u32,
@@ -770,6 +771,7 @@ pub const CEILINGS: Limits = Limits {
     way_composed_recipe: 64,
     way_requirements_approvals: 4,
     way_gate_name: 64,
+    way_gate_lens_some: 120,
     way_path_rule_patterns: 36,
     way_path_rule_patterns_item: 80,
     way_path_rule_gates: 17,
@@ -1191,6 +1193,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "way_composed_recipe",
     "way_requirements_approvals",
     "way_gate_name",
+    "way_gate_lens_some",
     "way_path_rule_patterns",
     "way_path_rule_patterns_item",
     "way_path_rule_gates",
@@ -1616,6 +1619,7 @@ impl Limits {
             self.way_composed_recipe,
             self.way_requirements_approvals,
             self.way_gate_name,
+            self.way_gate_lens_some,
             self.way_path_rule_patterns,
             self.way_path_rule_patterns_item,
             self.way_path_rule_gates,
@@ -2042,6 +2046,7 @@ impl Limits {
             way_composed_recipe: self.way_composed_recipe.min(most),
             way_requirements_approvals: self.way_requirements_approvals.min(most),
             way_gate_name: self.way_gate_name.min(most),
+            way_gate_lens_some: self.way_gate_lens_some.min(most),
             way_path_rule_patterns: self.way_path_rule_patterns.min(most),
             way_path_rule_patterns_item: self.way_path_rule_patterns_item.min(most),
             way_path_rule_gates: self.way_path_rule_gates.min(most),
@@ -2465,6 +2470,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WAY_COMPOSED_RECIPE,
     paths::WAY_REQUIREMENTS_APPROVALS,
     paths::WAY_GATE_NAME,
+    paths::WAY_GATE_LENS,
     paths::WAY_PATH_RULE_PATTERNS,
     paths::WAY_PATH_RULE_PATTERNS,
     paths::WAY_PATH_RULE_GATES,
@@ -3511,6 +3517,7 @@ pub mod paths {
     pub const LANDING_AWAITED_TAG: Path = Path::new("LandingAwaited (tag)");
     pub const LANDING_STUCK_MEMBER_CHANGE: Path = Path::new("LandingStuckMember.change");
     pub const LANDING_STUCK_MEMBER_HELD: Path = Path::new("LandingStuckMember.held");
+    pub const LANDING_STUCK_MEMBER_PARTY: Path = Path::new("LandingStuckMember.party");
     pub const LANDING_STUCK_MEMBER_TAIL: Path = Path::new("LandingStuckMember (tail)");
     pub const LANDING_STUCK_TRAIN_LANDING: Path = Path::new("LandingStuckTrain.landing");
     pub const LANDING_STUCK_TRAIN_TAIL: Path = Path::new("LandingStuckTrain (tail)");
@@ -4436,14 +4443,19 @@ pub mod paths {
     pub const WAY_REQUIREMENTS_UP_TO_DATE: Path = Path::new("WayRequirements.up_to_date");
     pub const WAY_REQUIREMENTS_APPROVALS: Path = Path::new("WayRequirements.approvals");
     pub const WAY_REQUIREMENTS_TAIL: Path = Path::new("WayRequirements (tail)");
+    pub const WAY_GATE_LLM: Path = Path::new("WayGate.llm");
     pub const WAY_GATE_NAME: Path = Path::new("WayGate.name");
     pub const WAY_GATE_DEFAULTS: Path = Path::new("WayGate.defaults");
     pub const WAY_GATE_CHARTER: Path = Path::new("WayGate.charter");
     pub const WAY_GATE_PATH_ONLY: Path = Path::new("WayGate.path_only");
+    pub const WAY_GATE_BLOCKING: Path = Path::new("WayGate.blocking");
+    pub const WAY_GATE_FRESHNESS: Path = Path::new("WayGate.freshness");
+    pub const WAY_GATE_LENS: Path = Path::new("WayGate.lens");
     pub const WAY_GATE_TAIL: Path = Path::new("WayGate (tail)");
     pub const WAY_PATH_RULE_PATTERNS: Path = Path::new("WayPathRule.patterns");
     pub const WAY_PATH_RULE_LANDING: Path = Path::new("WayPathRule.landing");
     pub const WAY_PATH_RULE_GATES: Path = Path::new("WayPathRule.gates");
+    pub const WAY_PATH_RULE_UNLESS_ONLY: Path = Path::new("WayPathRule.unless_only");
     pub const WAY_PATH_RULE_TAIL: Path = Path::new("WayPathRule (tail)");
     pub const CHANGE_WAY_PRODUCER: Path = Path::new("ChangeWay.producer");
     pub const CHANGE_WAY_LANDING: Path = Path::new("ChangeWay.landing");
@@ -22390,6 +22402,7 @@ impl Record for LandingAwaited {
 pub struct LandingStuckMember {
     pub change: u64,
     pub held: bool,
+    pub party: Option<u64>,
 }
 
 // Record: LandingStuckMember.
@@ -22397,11 +22410,13 @@ impl LandingStuckMember {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 18;
 }
 
 impl Record for LandingStuckMember {
@@ -22428,6 +22443,7 @@ impl Record for LandingStuckMember {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.change, limits, out, paths::LANDING_STUCK_MEMBER_CHANGE)?;
         field::write(field::Boolean, &self.held, limits, out, paths::LANDING_STUCK_MEMBER_HELD)?;
+        field::write(field::Optional { item: field::U64 }, &self.party, limits, out, paths::LANDING_STUCK_MEMBER_PARTY)?;
         Ok(())
     }
 
@@ -22435,6 +22451,7 @@ impl Record for LandingStuckMember {
         Ok(Self {
             change: field::read(field::U64, limits, reader, paths::LANDING_STUCK_MEMBER_CHANGE)?,
             held: field::read(field::Boolean, limits, reader, paths::LANDING_STUCK_MEMBER_HELD)?,
+            party: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LANDING_STUCK_MEMBER_PARTY)?,
         })
     }
 }
@@ -22557,7 +22574,7 @@ impl LandingStuck {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
+    pub const ENCODED_AT_ZERO: u64 = 19;
 }
 
 impl Record for LandingStuck {
@@ -22614,7 +22631,7 @@ impl LandingStuckHold {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
+    pub const ENCODED_AT_ZERO: u64 = 19;
 }
 
 impl Record for LandingStuckHold {
@@ -22678,7 +22695,7 @@ impl LandingOwnHold {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 13;
+    pub const ENCODED_AT_ZERO: u64 = 20;
 }
 
 impl Record for LandingOwnHold {
@@ -23508,7 +23525,7 @@ impl LandingState {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 293;
+    pub const ENCODED_AT_ZERO: u64 = 300;
 }
 
 impl Record for LandingState {
@@ -24601,7 +24618,7 @@ impl LandingRow {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 410;
+    pub const ENCODED_AT_ZERO: u64 = 417;
 }
 
 impl Record for LandingRow {
@@ -38293,24 +38310,34 @@ impl Record for WayRequirements {
 // Type: WayGate.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WayGate {
+    pub llm: Option<LlmChoice>,
     pub name: Box<[u8]>,
     pub defaults: bool,
     pub charter: WayCharter,
     pub path_only: bool,
+    pub blocking: bool,
+    pub freshness: Freshness,
+    pub lens: Option<Box<[u8]>>,
 }
 
 // Record: WayGate.
 impl WayGate {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("LlmChoice"),
+        skein_codec::bounds::Node::Option { item: 0 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_gate_name) },
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("WayCharter"),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Named("Freshness"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_gate_lens_some) },
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 5, 6, 7, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 15;
+    pub const ENCODED_AT_ZERO: u64 = 40;
 }
 
 impl Record for WayGate {
@@ -38335,19 +38362,27 @@ impl Record for WayGate {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::WAY_GATE_LLM)?;
         field::write(field::Bytes { limit: limits.way_gate_name.min(CEILINGS.way_gate_name) }, &self.name, limits, out, paths::WAY_GATE_NAME)?;
         field::write(field::Boolean, &self.defaults, limits, out, paths::WAY_GATE_DEFAULTS)?;
         field::write(field::Nested, &self.charter, limits, out, paths::WAY_GATE_CHARTER)?;
         field::write(field::Boolean, &self.path_only, limits, out, paths::WAY_GATE_PATH_ONLY)?;
+        field::write(field::Boolean, &self.blocking, limits, out, paths::WAY_GATE_BLOCKING)?;
+        field::write(field::Nested, &self.freshness, limits, out, paths::WAY_GATE_FRESHNESS)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.way_gate_lens_some.min(CEILINGS.way_gate_lens_some) } }, &self.lens, limits, out, paths::WAY_GATE_LENS)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
+            llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAY_GATE_LLM)?,
             name: field::read(field::Bytes { limit: limits.way_gate_name.min(CEILINGS.way_gate_name) }, limits, reader, paths::WAY_GATE_NAME)?,
             defaults: field::read(field::Boolean, limits, reader, paths::WAY_GATE_DEFAULTS)?,
             charter: field::read(field::Nested, limits, reader, paths::WAY_GATE_CHARTER)?,
             path_only: field::read(field::Boolean, limits, reader, paths::WAY_GATE_PATH_ONLY)?,
+            blocking: field::read(field::Boolean, limits, reader, paths::WAY_GATE_BLOCKING)?,
+            freshness: field::read(field::Nested, limits, reader, paths::WAY_GATE_FRESHNESS)?,
+            lens: field::read(field::Optional { item: field::Bytes { limit: limits.way_gate_lens_some.min(CEILINGS.way_gate_lens_some) } }, limits, reader, paths::WAY_GATE_LENS)?,
         })
     }
 }
@@ -38358,6 +38393,7 @@ pub struct WayPathRule {
     pub patterns: List<Box<[u8]>>,
     pub landing: WayRequirements,
     pub gates: List<Box<[u8]>>,
+    pub unless_only: bool,
 }
 
 // Record: WayPathRule.
@@ -38368,11 +38404,12 @@ impl WayPathRule {
         skein_codec::bounds::Node::Named("WayRequirements"),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_path_rule_gates_item) },
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, way_path_rule_gates), item: 3, size: size_of::<Box<[u8]>>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 14;
+    pub const ENCODED_AT_ZERO: u64 = 15;
 }
 
 impl Record for WayPathRule {
@@ -38400,6 +38437,7 @@ impl Record for WayPathRule {
         field::write(field::Sequence { limit: limits.way_path_rule_patterns.min(CEILINGS.way_path_rule_patterns), minimum: 4, item: field::Bytes { limit: limits.way_path_rule_patterns_item.min(CEILINGS.way_path_rule_patterns_item) } }, &self.patterns, limits, out, paths::WAY_PATH_RULE_PATTERNS)?;
         field::write(field::Nested, &self.landing, limits, out, paths::WAY_PATH_RULE_LANDING)?;
         field::write(field::Sequence { limit: limits.way_path_rule_gates.min(CEILINGS.way_path_rule_gates), minimum: 4, item: field::Bytes { limit: limits.way_path_rule_gates_item.min(CEILINGS.way_path_rule_gates_item) } }, &self.gates, limits, out, paths::WAY_PATH_RULE_GATES)?;
+        field::write(field::Boolean, &self.unless_only, limits, out, paths::WAY_PATH_RULE_UNLESS_ONLY)?;
         Ok(())
     }
 
@@ -38408,6 +38446,7 @@ impl Record for WayPathRule {
             patterns: field::read(field::Sequence { limit: limits.way_path_rule_patterns.min(CEILINGS.way_path_rule_patterns), minimum: 4, item: field::Bytes { limit: limits.way_path_rule_patterns_item.min(CEILINGS.way_path_rule_patterns_item) } }, limits, reader, paths::WAY_PATH_RULE_PATTERNS)?,
             landing: field::read(field::Nested, limits, reader, paths::WAY_PATH_RULE_LANDING)?,
             gates: field::read(field::Sequence { limit: limits.way_path_rule_gates.min(CEILINGS.way_path_rule_gates), minimum: 4, item: field::Bytes { limit: limits.way_path_rule_gates_item.min(CEILINGS.way_path_rule_gates_item) } }, limits, reader, paths::WAY_PATH_RULE_GATES)?,
+            unless_only: field::read(field::Boolean, limits, reader, paths::WAY_PATH_RULE_UNLESS_ONLY)?,
         })
     }
 }
@@ -38462,8 +38501,8 @@ impl Record for ChangeWay {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Optional { item: field::Nested }, &self.producer, limits, out, paths::CHANGE_WAY_PRODUCER)?;
         field::write(field::Nested, &self.landing, limits, out, paths::CHANGE_WAY_LANDING)?;
-        field::write(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 11, item: field::Nested }, &self.gates, limits, out, paths::CHANGE_WAY_GATES)?;
-        field::write(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 14, item: field::Nested }, &self.rules, limits, out, paths::CHANGE_WAY_RULES)?;
+        field::write(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 15, item: field::Nested }, &self.gates, limits, out, paths::CHANGE_WAY_GATES)?;
+        field::write(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 15, item: field::Nested }, &self.rules, limits, out, paths::CHANGE_WAY_RULES)?;
         Ok(())
     }
 
@@ -38471,8 +38510,8 @@ impl Record for ChangeWay {
         Ok(Self {
             producer: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_WAY_PRODUCER)?,
             landing: field::read(field::Nested, limits, reader, paths::CHANGE_WAY_LANDING)?,
-            gates: field::read(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 11, item: field::Nested }, limits, reader, paths::CHANGE_WAY_GATES)?,
-            rules: field::read(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 14, item: field::Nested }, limits, reader, paths::CHANGE_WAY_RULES)?,
+            gates: field::read(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 15, item: field::Nested }, limits, reader, paths::CHANGE_WAY_GATES)?,
+            rules: field::read(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 15, item: field::Nested }, limits, reader, paths::CHANGE_WAY_RULES)?,
         })
     }
 }
@@ -46244,6 +46283,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.way_composed_recipe,
     CEILINGS.way_requirements_approvals,
     CEILINGS.way_gate_name,
+    CEILINGS.way_gate_lens_some,
     CEILINGS.way_path_rule_patterns,
     CEILINGS.way_path_rule_patterns_item,
     CEILINGS.way_path_rule_gates,

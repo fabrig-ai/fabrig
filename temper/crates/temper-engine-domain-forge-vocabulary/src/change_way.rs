@@ -1,6 +1,6 @@
 //! The rule a change keeps from its work (temper/docs/design/domain/ways/README.md, 7).
 use alloc::boxed::Box;
-use jig_domain_tasks::{CharterRef, CharterScope, Executor};
+use jig_domain_tasks::{CharterRef, CharterScope, Executor, LlmChoice};
 use temper_engine_domain_forge_change as change;
 
 use crate::{Touched, settings::RuleApproval};
@@ -37,6 +37,10 @@ pub struct WayGate {
     pub defaults: bool,
     pub charter: WayCharter,
     pub path_only: bool,
+    pub llm: Option<LlmChoice>,
+    pub blocking: bool,
+    pub freshness: change::Freshness,
+    pub lens: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -44,6 +48,7 @@ pub struct WayPathRule {
     pub patterns: Box<[Box<[u8]>]>,
     pub landing: WayRequirements,
     pub gates: Box<[Box<[u8]>]>,
+    pub unless_only: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -99,12 +104,13 @@ impl ChangeWay {
         Some(&self.rules.get(path)?.landing)
     }
 
-    /// The first gate naming the floor's deployment judge may share its report.
+    /// A gate naming the floor's deployment judge may share its report if it has
+    /// neither a lens nor its own model choice.
     /// The choice is stable across path selection; no two way gates share one ID.
     #[must_use]
     pub fn shared_gate(&self, reviewer: u32) -> Option<usize> {
         for (index, gate) in self.gates.iter().enumerate() {
-            if gate.charter == WayCharter::Deployment(reviewer) {
+            if gate.lens.is_none() && gate.llm.is_none() && gate.charter == WayCharter::Deployment(reviewer) {
                 return Some(index);
             }
         }
@@ -139,7 +145,13 @@ pub(crate) fn owned_bytes(way: Option<&ChangeWay>) -> Option<u64> {
         size = size.checked_add(charter_bytes(producer)?)?;
     }
     for gate in &way.gates {
-        size = size.checked_add(skein_lib::len_u64(gate.name.len()))?.checked_add(charter_bytes(&gate.charter)?)?;
+        size = size
+            .checked_add(skein_lib::len_u64(gate.name.len()))?
+            .checked_add(charter_bytes(&gate.charter)?)?
+            .checked_add(crate::llm_bytes(gate.llm.as_ref())?)?;
+        if let Some(lens) = &gate.lens {
+            size = size.checked_add(skein_lib::len_u64(lens.len()))?;
+        }
     }
     for rule in &way.rules {
         size = size.checked_add(u64::try_from(size_of_val(rule.landing.approvals.as_ref())).ok()?)?;
@@ -165,11 +177,16 @@ fn charter_bytes(charter: &WayCharter) -> Option<u64> {
 
 impl WayPathRule {
     fn touches(&self, paths: &[Box<[u8]>]) -> bool {
-        for pattern in &self.patterns {
-            for path in paths {
+        for path in paths {
+            let mut matched = false;
+            for pattern in &self.patterns {
                 if temper_protocol_reaches::matches(pattern, path) {
-                    return true;
+                    matched = true;
+                    break;
                 }
+            }
+            if matched != self.unless_only {
+                return true;
             }
         }
         false
@@ -194,12 +211,47 @@ pub fn way_gate_number(index: usize) -> u64 {
 }
 
 #[must_use]
-pub fn way_gate(number: u64) -> change::Gate {
+pub fn way_gate(number: u64, gate: &WayGate) -> change::Gate {
     change::Gate {
         number,
         kind: change::GateKind::Agent,
-        blocking: true,
-        freshness: change::Freshness::Exact,
+        blocking: gate.blocking,
+        freshness: gate.freshness,
         eager: false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_defaults_path_bit_covers_only_the_paths_its_rule_names() {
+        let landing = WayRequirements { ci: true, up_to_date: false, approvals: Box::new([]) };
+        let rule = WayPathRule {
+            patterns: Box::new([b"docs/**".as_slice().into()]),
+            landing: landing.clone(),
+            gates: Box::new([]),
+            unless_only: false,
+        };
+        let way = ChangeWay {
+            producer: None,
+            landing,
+            gates: Box::new([]),
+            rules: Box::new([rule.clone(), WayPathRule { unless_only: true, ..rule }]),
+        };
+        let known = Touched { sets: 0, way_rules: 0, whole: true };
+        let docs: Box<[u8]> = b"docs/a.md".as_slice().into();
+        let source: Box<[u8]> = b"src/lib.rs".as_slice().into();
+        for (paths, mut touched, expected) in [
+            ([docs.clone()].as_slice(), known, [true, false]),
+            ([docs, source.clone()].as_slice(), known, [true, true]),
+            ([source].as_slice(), known, [false, true]),
+            ([].as_slice(), known, [false, false]),
+            ([].as_slice(), Touched::UNKNOWN, [true, true]),
+        ] {
+            way.touch(paths, &mut touched);
+            assert_eq!([touched.covers_way_rule(0), touched.covers_way_rule(1)], expected, "{paths:?}");
+        }
     }
 }

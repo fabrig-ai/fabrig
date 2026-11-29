@@ -179,7 +179,7 @@ impl Host {
                     | Request::ClientsCatalogue { .. }
                     | Request::Deliver(_)
                     | Request::Now(_) => {}
-                    Request::Busy { .. } | Request::ReadResult { .. } => {
+                    Request::Busy { .. } | Request::Staged(_) => {
                         panic!("start host vocabulary")
                     }
                 }

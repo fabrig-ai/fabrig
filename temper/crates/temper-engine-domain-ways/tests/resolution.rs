@@ -6,10 +6,14 @@
     reason = "ordinary test code builds named fixtures and checks records"
 )]
 
+#[path = "resolution/derivation.rs"]
+mod derivation;
 #[path = "resolution/fuzzy.rs"]
 mod fuzzy;
 #[path = "resolution/landing.rs"]
 mod landing;
+#[path = "resolution/recipe_choice.rs"]
+mod recipe_choice;
 
 use jig_domain_core_vocabulary::{GATHERING, RECURRING, settings::templates::Template};
 use jig_domain_tasks::{
@@ -18,12 +22,13 @@ use jig_domain_tasks::{
 };
 use skein_lib::Duration;
 use temper_engine_domain_ways::{
-    RECIPE_CHANGE, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues, resolve,
+    RECIPE_CHANGE, RECIPE_LLM, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues,
+    resolve,
 };
 use temper_protocol_reaches::{Class, Classes, Kind, Subject, Way as ReachWay};
 use temper_protocol_temper_dir::{
     Approval, CharterScope, Freshness, GateCharter, GateFrom, Into, Name, Questions, ResolvedLanding, Way, WayChange,
-    WayGate, read_change, read_classes, read_way, read_ways_toml, stock_ways, write_classes,
+    WayGate, read_change, read_classes, read_llm, read_way, read_ways_toml, stock_ways, write_classes, write_llm,
 };
 
 const FORGE: u16 = 27;
@@ -80,6 +85,8 @@ impl Room {
         };
         let chat = Template {
             number: 1,
+            deadline: TemplateDeadline::Given,
+            tracked: None,
             label: 101,
             grace: Some(Duration::from_secs(5)),
             flags: Flags { ended_by: EndedBy::Requester, conversation: true, ..Flags::PLAIN },
@@ -88,6 +95,8 @@ impl Room {
         };
         let milestone = Template {
             number: 8,
+            deadline: TemplateDeadline::None,
+            tracked: Some(4),
             label: 108,
             flags: Flags { ended_by: EndedBy::Requester, ..goal.flags },
             ..goal.clone()
@@ -165,6 +174,44 @@ fn stock(name: &[u8]) -> Way {
 }
 
 #[test]
+fn agent_recipes_keep_bounded_models_text_off_the_template() {
+    let room = Room::new();
+    let file = format!(
+        r#"headline = "Choose the models"
+start = "goal"
+[tasks.goal]
+executor = {{ agent = "draft", model = "model-m", effort = "high", speed = "fast", sub_agents = [{{ model = "{}" }}, {{ model = "{}" }}] }}
+delegates = {{ plain = {{}} }}
+[tasks.plain]
+executor = {{ agent = "draft" }}
+"#,
+        "a".repeat(128),
+        "b".repeat(128),
+    );
+    let way = read_way(b"modeled", file.as_bytes()).expect("the way reads");
+    let mut input = Resolving { stock: false, charters: &[name(b"draft")], ..room.input(&way, &WorkValues::EMPTY) };
+    let resolved = resolve(&input).unwrap();
+    let goal = recipe(&resolved, b"goal");
+    assert_eq!(goal.template.llm, None);
+    assert!(recipe(&resolved, b"plain").parameters.is_empty());
+    assert_eq!(RECIPE_LLM, 2);
+    let models = text(&goal.parameters, RECIPE_LLM);
+    let named = read_llm(models).expect("the models text reads");
+    assert_eq!(named.model.as_deref(), Some(b"model-m".as_slice()));
+    assert_eq!(named.effort.as_deref(), Some(b"high".as_slice()));
+    assert_eq!(named.speed.as_deref(), Some(b"fast".as_slice()));
+    assert_eq!(named.sub_agents.len(), 2);
+    assert_eq!(models, write_llm(&named).as_ref());
+
+    let bound = u32::try_from(models.len()).unwrap();
+    assert!(models.len() > text(&resolved.recipes.parameters, WORK_CLASSES).len());
+    input.text_bytes = bound;
+    assert_eq!(resolve(&input), Ok(resolved));
+    input.text_bytes = bound - 1;
+    assert_eq!(resolve(&input), Err(Unresolved::TooLarge));
+}
+
+#[test]
 fn stock_ways_resolve_their_procedures_and_deployment_charters() {
     let room = Room::new();
     let hand = stock(b"hand-it-over");
@@ -181,10 +228,34 @@ fn stock_ways_resolve_their_procedures_and_deployment_charters() {
     }
     assert_eq!(recipe(&work, b"change").template.executor, RecipeExecutor::Procedure { connector: FORGE, code: 2 });
     assert_eq!(
+        text(&recipe(&work, b"change").parameters, RECIPE_CHANGE),
+        br#"into = "base"
+questions = "up"
+rules = []
+
+[producer]
+charter = "implementer"
+scope = "deployment"
+
+[landing]
+ci = true
+up_to_date = true
+approvals = []
+
+[[gates]]
+from = "way"
+name = "review"
+charter = "reviewer"
+scope = "deployment"
+freshness = "clean"
+"#,
+    );
+    assert_eq!(
         change(&work, b"change"),
         WayChange {
             into: Into::Base,
             producer: Some(charter(b"implementer", CharterScope::Deployment)),
+            producer_llm: None,
             questions: Questions::Up,
             landing: ResolvedLanding { ci: true, up_to_date: true, approvals: Box::default() },
             gates: Box::new([WayGate {
@@ -192,6 +263,10 @@ fn stock_ways_resolve_their_procedures_and_deployment_charters() {
                 name: name(b"review"),
                 charter: charter(b"reviewer", CharterScope::Deployment),
                 path_only: false,
+                llm: None,
+                advisory: false,
+                freshness: Freshness::Clean,
+                lens: None,
             }]),
             rules: Box::default(),
         }
@@ -210,6 +285,8 @@ fn stock_ways_resolve_their_procedures_and_deployment_charters() {
     assert_eq!(gathering.template.executor, RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING });
     assert_eq!(gathering.template.flags.ended_by, EndedBy::Requester);
     assert_eq!(gathering.template.label, 108);
+    assert_eq!(gathering.template.tracked, Some(4));
+    assert_eq!(gathering.template.deadline, TemplateDeadline::None);
     assert_eq!(gathering.gathers.as_deref(), Some(b"goal".as_slice()));
     let goal = recipe(&work, b"goal");
     assert_eq!(goal.template.label, GOAL_LABEL);
@@ -221,16 +298,56 @@ fn stock_ways_resolve_their_procedures_and_deployment_charters() {
     let goal = change(&work, b"goal");
     assert_eq!(goal.into, Into::Base);
     assert_eq!(goal.producer, None);
+    assert_eq!(goal.producer_llm, None);
     assert!(goal.landing.ci && goal.landing.up_to_date);
     assert!(goal.gates.is_empty());
     let held = change(&work, b"change");
     assert_eq!(held.into, Into::Parent);
+    assert_eq!(held.producer_llm, None);
     assert!(!held.landing.ci && !held.landing.up_to_date);
     assert!(held.gates.is_empty());
     assert_eq!(
         recipe(&work, b"build").template.executor,
         RecipeExecutor::Agent(RecipeCharter::Deployment(IMPLEMENTER))
     );
+}
+
+#[test]
+fn change_text_keeps_the_producer_and_gate_recipes_models_by_name() {
+    let room = Room::new();
+    let way = PROJECT
+        .replace("producer = \"build\"", "producer = \"build\"\ngates = [\"way-review\"]")
+        .replace("agent = { instructions = [\"draft\"] }", "agent = { instructions = [\"draft\"] }, model = \"builder\", effort = \"high\", speed = \"fast\", sub_agents = [{ model = \"helper\" }]")
+        .replace("agent = \"project-reviewer\"", "agent = \"project-reviewer\", model = \"lens\"");
+    let way = read_way(b"release", way.as_bytes()).unwrap();
+    let defaults = landing::DEFAULTS.replace(
+        "[tasks.paths]\nexecutor = { agent = \"project-reviewer\" }",
+        "[tasks.paths]\nexecutor = { agent = \"project-reviewer\", model = \"path-lens\", effort = \"low\" }",
+    );
+    let ways = read_ways_toml(defaults.as_bytes()).unwrap();
+    let work = resolve(&Resolving {
+        stock: false,
+        ways: Some(&ways),
+        charters: &project_charters(),
+        composed: &composed(),
+        ..room.input(&way, &WorkValues::EMPTY)
+    })
+    .unwrap();
+    let change = change(&work, b"change");
+    let models = read_llm;
+    assert_eq!(
+        change.producer_llm,
+        Some(
+            models(b"model = 'builder'\neffort = 'high'\nspeed = 'fast'\n[[sub_agents]]\nmodel = 'helper'\n").unwrap()
+        )
+    );
+    assert_eq!(change.gates[0].name.as_ref(), b"way-review");
+    assert_eq!(change.gates[0].llm, Some(models(b"model = 'lens'\n").unwrap()));
+    assert_eq!(change.gates[1].name.as_ref(), b"review");
+    assert_eq!(change.gates[1].llm, None);
+    assert_eq!(change.gates[2].name.as_ref(), b"paths");
+    assert_eq!(change.gates[2].from, GateFrom::Defaults);
+    assert_eq!(change.gates[2].llm, Some(models(b"model = 'path-lens'\neffort = 'low'\n").unwrap()));
 }
 
 #[test]
@@ -313,6 +430,41 @@ fn sparse_kind_eight_preserves_twenty_narrows_only_in_work_records() {
 }
 
 #[test]
+fn a_held_goal_takes_its_project_shape_unless_the_way_sets_values() {
+    let mut room = Room::new();
+    let week = TemplateDeadline::Span(Duration::from_secs(7 * 24 * 60 * 60));
+    let goal = &mut room.shapes[2];
+    goal.deadline = week;
+    goal.tracked = Some(3);
+    let body =
+        "headline = 'Release'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'goal' }\nholds = ['branch']\n";
+    for (members, deadline, priority) in
+        [("", week, 3), ("deadline = 600\npriority = 9\n", TemplateDeadline::Span(Duration::from_secs(600)), 9)]
+    {
+        let way = read_way(b"release", [body, members].concat().as_bytes()).unwrap();
+        let work = resolve(&room.input(&way, &WorkValues::EMPTY)).unwrap();
+        let template = &recipe(&work, b"goal").template;
+        assert_eq!((template.deadline, template.tracked), (deadline, Some(priority)));
+    }
+}
+
+#[test]
+fn a_tracked_conversation_uses_its_shape_deadline_and_the_goal_priority() {
+    let mut room = Room::new();
+    let way = read_way(
+        b"talk",
+        b"headline = 'Talk'\nstart = 'chat'\n[tasks.chat]\nexecutor = { agent = 'goal' }\nconversation = true\ntracked = true\n",
+    )
+    .unwrap();
+    for (tracked, expected) in [(Some(7), 7), (None, 1)] {
+        room.shapes[2].tracked = tracked;
+        let work = resolve(&room.input(&way, &WorkValues::EMPTY)).unwrap();
+        let template = &recipe(&work, b"chat").template;
+        assert_eq!((template.deadline, template.tracked), (TemplateDeadline::Given, Some(expected)));
+    }
+}
+
+#[test]
 fn recipes_take_task_values_and_only_the_start_takes_its_overrides() {
     let room = Room::new();
     let text = br#"headline = "A conversation"
@@ -391,7 +543,7 @@ wakes = []
         );
         let plain = &recipe(&work, b"plain").template;
         assert_eq!(plain.budget, TemplateBudget::Given);
-        assert_eq!(plain.deadline, TemplateDeadline::Given);
+        assert_eq!(plain.deadline, TemplateDeadline::Span(Duration::from_secs(420)));
         assert_eq!(plain.tracked, None);
         assert_eq!(
             plain.wake,

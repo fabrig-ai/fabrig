@@ -1,4 +1,4 @@
-//! Provider-to-machine job stories (smith/docs/design/domain/session.md, 10).
+//! Provider-to-machine job stories (smith/docs/design/domain/session-world.md).
 
 use skein_fake_llm_domain::api::{Line, Script, Turn};
 use skein_lib::{Duration, Time};
@@ -9,7 +9,7 @@ use smith_domain_session::{
 use smith_domain_tools::{BytesClamp, Exit, Grants, JobEnd, JobNumber, Outcome, TimeoutClamp};
 use smith_session_world::fixture::{calls, says};
 use smith_session_world::recorded::{Scripted, opening};
-use smith_session_world::shapes::{Answer, Class};
+use smith_session_world::shapes::{Answer, Class, Reference};
 use smith_session_world::{JobCall, Settings, Span, World, bytes, check_job_call, spec, tickets::Tickets, translate};
 
 const SEED: u64 = 1;
@@ -171,6 +171,7 @@ fn another_poll_of_the_read_end_is_consumed() {
     }] if *job == FIRST_JOB.0),
         "{polls:?}"
     );
+    assert!(world.reached().classed(Reference::Job, Class::Consumed));
 }
 
 #[test]
@@ -189,6 +190,7 @@ fn a_poll_of_a_never_issued_number_is_unissued() {
         ),
         "{polls:?}"
     );
+    assert!(world.reached().answered(Answer::UnknownJob));
 }
 
 #[test]
@@ -355,6 +357,7 @@ fn a_fifth_yielding_shell_is_refused_and_close_drains_four() {
     assert_eq!(held.len(), JOB_CELLS);
     assert!(numbers.into_iter().eq(1..=job_cells));
     assert_eq!(world.stats().full_jobs, 1);
+    assert!(world.reached().answered(Answer::JobsFull));
     assert_eq!(world.stats().op_cancels, job_cells, "close cancelled every held command");
     assert_eq!(world.told().jobs_ended, job_cells, "close reported all four unread ends");
 }

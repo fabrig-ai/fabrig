@@ -36,12 +36,12 @@ fn a_busy_job_is_placed_again_and_its_answer_is_acknowledged() {
     h.step(job(R1, A1, JOB, false));
     assert!(h.settle().contains(&Request::AssignJob { channel: C1, run: R1, attempt: A1 }));
     assert_eq!(
-        &*h.step(Event::Answer { channel: C1, run: R1, attempt: A1, answer: Answer::Busy, payload: payload(1) }),
-        &[Request::Drop { payload: payload(1) }]
+        &*h.step(Event::Answer { channel: C1, run: R1, attempt: A1, answer: Answer::Busy, terminal: terminal(1) }),
+        &[Request::Drop { part: Some(test_part(1)) }]
     );
     assert!(h.settle().contains(&Request::AssignJob { channel: C2, run: R1, attempt: A1 }));
     let result =
-        h.step(Event::Answer { channel: C2, run: R1, attempt: A1, answer: Answer::Ended, payload: payload(2) });
+        h.step(Event::Answer { channel: C2, run: R1, attempt: A1, answer: Answer::Ended, terminal: terminal(2) });
     assert_eq!(
         &*result,
         &[Request::Answered {
@@ -49,7 +49,7 @@ fn a_busy_job_is_placed_again_and_its_answer_is_acknowledged() {
             run: R1,
             attempt: A1,
             answer: Answer::Ended,
-            payload: payload(2),
+            terminal: terminal(2),
             worker: Some(1)
         }]
     );
@@ -96,9 +96,10 @@ fn adopting_a_job_drops_a_turn_retained_before_its_claim() {
         hosting: Box::new([Hosting { run: R1, attempt: A1, phase: Phase::Active }]),
     };
     h.step(Event::Hello { channel: C1, worker: 0, hello });
-    assert!(h.step(Event::Turn { channel: C1, run: R1, attempt: A1, turn: 1, body: payload(6) }).is_empty());
+    assert!(h.step(Event::Turn { channel: C1, run: R1, attempt: A1, turn: turn_value(1, 6) }).is_empty());
     h.step(job(R1, A1, JOB, true));
-    assert_eq!(&*h.settle(), &[Request::Drop { payload: payload(6) }]);
+    h.settle();
+    assert_eq!(h.domain.transcript_bytes(), 0, "adopting a job drops the held body");
 }
 /// jig/docs/design/domain/engine/executors.md, 5: a job does not wait on a run's login inventory.
 #[test]
@@ -131,7 +132,7 @@ fn a_disk_pause_and_crossed_busy_recover_the_same_job_attempt() {
         let assignment = Request::AssignJob { channel: C1, run: R1, attempt: A1 };
         assert!(h.settle().contains(&assignment));
         h.step(Event::Paused { channel: C1, state: PauseState::Paused });
-        h.step(Event::Answer { channel: C1, run: R1, attempt: A1, answer: Answer::Busy, payload: payload(1) });
+        h.step(Event::Answer { channel: C1, run: R1, attempt: A1, answer: Answer::Busy, terminal: terminal(1) });
         assert!(h.settle().is_empty());
         if drained {
             h.step(Event::Paused { channel: C1, state: PauseState::Drained });
@@ -170,10 +171,10 @@ fn job_short_reports_the_first_short_bound_in_its_own_unit() {
 #[test]
 fn job_refusals_follow_worker_settings_before_the_engine_not_channel_tokens() {
     use crate::{JobRefusal, JobShort, JobShortfall, job_short};
-    let engine = Token::new(0);
-    let mut h = Harness::new(Limits { engine_slots: 2, ..LIMITS });
+    let engine = ENGINE;
+    let mut h = Harness::with_own_worker(Limits { engine_slots: 2, ..LIMITS }, fixtures::needs());
     assert_eq!(h.domain.job_refusal(R1, JOB), None, "engine not yet admitted");
-    greet(&mut h, engine, 0, Box::new([]));
+    greet(&mut h, engine, OWN_POSITION, Box::new([]));
     let offered = JobBound { deadline: Duration::from_secs(2), ..JOB };
     greet(&mut h, C1, 1, Box::new([]));
     greet(&mut h, C2, 0, Box::new([offered]));
@@ -194,28 +195,16 @@ fn a_live_job_can_ask_but_cannot_call() {
     h.step(job(R1, A1, JOB, false));
     assert!(h.settle().contains(&Request::AssignJob { channel: C1, run: R1, attempt: A1 }));
     for (channel, attempt) in [(C2, A1), (C1, A2)] {
-        assert_eq!(
-            &*h.step(Event::Ask { channel, run: R1, attempt, number: 1, bytes: b"x".as_slice().into() }),
-            &[Request::Asked { channel, run: R1, attempt, number: 1, answer: AskAnswer::Refused }],
-        );
+        assert!(!h.domain.owns_attempt(channel, R1, attempt));
         assert!(h.step(Event::Asked { channel, run: R1, attempt, number: 1, answer: AskAnswer::Refused }).is_empty());
     }
-    assert_eq!(
-        &*h.step(Event::Ask { channel: C1, run: R1, attempt: A1, number: 1, bytes: b"x".as_slice().into() }),
-        &[Request::Ask { channel: C1, run: R1, attempt: A1, number: 1, bytes: b"x".as_slice().into() }],
-    );
+    assert!(h.domain.owns_attempt(C1, R1, A1));
     let answer = AskAnswer::Bytes(b"y".as_slice().into());
     assert_eq!(
         &*h.step(Event::Asked { channel: C1, run: R1, attempt: A1, number: 1, answer: answer.clone() }),
         &[Request::Asked { channel: C1, run: R1, attempt: A1, number: 1, answer }],
     );
-    assert_eq!(
-        &*h.step(Event::Relay { channel: C1, run: R1, attempt: A1, call: host_call(Token::new(1), payload(1)) }),
-        &[Request::DropCall { call: host_call(Token::new(1), payload(1)) }],
-    );
+    assert_eq!(admit_call(&mut h.domain, &LIMITS, C1, (R1, A1), b"call", false, true), Err(CallRefused::Unavailable),);
     h.step(Event::Cancel { run: R1, attempt: A1 });
-    assert_eq!(
-        &*h.step(Event::Ask { channel: C1, run: R1, attempt: A1, number: 2, bytes: b"x".as_slice().into() }),
-        &[Request::Asked { channel: C1, run: R1, attempt: A1, number: 2, answer: AskAnswer::Refused }],
-    );
+    assert!(!h.domain.owns_attempt(C1, R1, A1));
 }

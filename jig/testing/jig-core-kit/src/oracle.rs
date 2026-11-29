@@ -10,6 +10,7 @@ use jig_test_domain as root;
 use std::collections::{BTreeMap, BTreeSet};
 
 type Answers = BTreeMap<(u64, Option<u64>), core::reads::Answer>;
+type CutWaits = BTreeMap<u64, Box<[core::Wait]>>;
 
 /// The documents compared by the closing oracle, keyed by sign-in and optional task.
 #[derive(Debug, PartialEq, Eq)]
@@ -35,6 +36,7 @@ pub(crate) fn configuration(source: &root::Config) -> root::Config {
             seed: core.seed,
             build: core.build.clone(),
             workers_in_process: core.workers_in_process,
+            own_worker: core.own_worker,
             hub_turns: core.hub_turns,
             owners: core.owners.clone(),
             grants: core.grants.clone(),
@@ -131,17 +133,15 @@ impl World {
         let forgotten = self.forgotten_due(&records);
         let (parties, tasks) = self.oracle_read_set(&records);
         let mut before = self.oracle_documents(&parties, &tasks);
+        let before_waits = self.cut_procedure_waits(&before);
         self.restart_configured(configuration(&self.restart_config.0))?;
         self.settle_oracle()?;
         if !self.domain.ready() {
             return Err("restart oracle: decisions did not open".into());
         }
         let mut after = self.oracle_documents(&parties, &tasks);
-        for (key, expected) in &mut before {
-            let found = after.get_mut(key).expect("same oracle read set");
-            durable_answers(expected, found);
-            compare_answer(key, expected, found, &forgotten)?;
-        }
+        let after_waits = self.cut_procedure_waits(&after);
+        compare_documents(&mut before, &mut after, (&before_waits, &after_waits), &forgotten)?;
         let restored = self.store.retained().map_err(|finding| format!("restart oracle readback: {finding:?}"))?;
         let recovered =
             self.store.readback_of(&restored).map_err(|finding| format!("restart oracle readback: {finding:?}"))?;
@@ -338,6 +338,26 @@ impl World {
         self.sign_in = sign_in;
         found
     }
+
+    // A report can push durable delegate lines past the document's cut.
+    fn cut_procedure_waits(&self, answers: &Answers) -> CutWaits {
+        let core = self.domain.core();
+        let mut waits = BTreeMap::new();
+        for answer in answers.values() {
+            if let core::reads::Answer::Document(document) = answer
+                && let Document::Task(task) = document.as_ref()
+                && matches!(task.executor, tasks::Executor::Procedure { .. })
+                && task.wait_count > task.waits.len()
+            {
+                let number = task.chip.number;
+                waits.entry(number).or_insert_with(|| {
+                    let row = core.tasks.task(number).expect("live procedure with waits");
+                    core.inspection_wait_records(row)
+                });
+            }
+        }
+        waits
+    }
 }
 
 fn deployment(records: &BTreeMap<root::Key, root::Record>) -> Result<core::Deployment, String> {
@@ -448,6 +468,24 @@ fn rebuilt(key: &[u8]) -> Option<&'static str> {
     } else {
         None
     }
+}
+
+fn compare_documents(
+    before: &mut Answers,
+    after: &mut Answers,
+    cut: (&CutWaits, &CutWaits),
+    forgotten: &BTreeSet<u64>,
+) -> Result<(), String> {
+    for (key, expected) in before {
+        let found = after.get_mut(key).expect("same oracle read set");
+        let waits = (
+            key.1.and_then(|task| cut.0.get(&task)).map_or(&[][..], Box::as_ref),
+            key.1.and_then(|task| cut.1.get(&task)).map_or(&[][..], Box::as_ref),
+        );
+        durable_answers(expected, found);
+        compare_answer(key, expected, found, forgotten, waits)?;
+    }
+    Ok(())
 }
 
 fn durable_answers(before: &mut core::reads::Answer, after: &mut core::reads::Answer) {
@@ -563,25 +601,60 @@ fn procedure_wait(kind: core::WaitKind) -> bool {
     matches!(kind, core::WaitKind::Step | core::WaitKind::Room | core::WaitKind::Turn | core::WaitKind::SignOff)
 }
 
-// The reported waits and their news fallback come last.
-// A visible report means the durable prefix fits. Keep first and nearest only
-// where each points outside that last group.
-fn without_report(row: &core::documents::Task) -> core::documents::Task {
-    let mut row = row.clone();
-    let reported_group = |kind| procedure_wait(kind) || kind == core::WaitKind::News;
-    if row.wait.as_ref().is_some_and(|wait| reported_group(wait.kind)) {
-        row.wait = None;
+fn report_or_news(kind: core::WaitKind) -> bool {
+    procedure_wait(kind) || kind == core::WaitKind::News
+}
+
+// A cold start may lose a report until its connector catches up (jig/docs/design/domain/engine/waits.md, 7).
+// Drop the report and its news fallback, keeping the durable lines even if a
+// report had pushed them past the cut. Replace only the projections they won.
+fn without_report(row: &core::documents::Task, tail: &[core::Wait]) -> core::documents::Task {
+    use core::documents::WaitsOn;
+    let mut durable = row.clone();
+    durable.waits.truncate(0);
+    let replace_first = row.wait.as_ref().is_some_and(|wait| report_or_news(wait.kind));
+    let replace_nearest = row.nearest.is_some_and(|bound| report_or_news(bound.kind));
+    if replace_first {
+        durable.wait = None;
     }
-    if row.nearest.is_some_and(|bound| reported_group(bound.kind)) {
-        row.nearest = None;
+    if replace_nearest {
+        durable.nearest = durable.wait.as_ref().and_then(wait_bound);
     }
-    let prefix = row.waits.iter().take_while(|wait| !reported_group(wait.kind));
-    row.wait_count = u32::try_from(prefix.count()).expect("bounded wait lines");
-    row.waits.truncate(row.wait_count);
-    if row.waits_on == core::documents::WaitsOn::News {
-        row.waits_on = core::documents::WaitsOn::Nothing;
+    let mut reported = false;
+    let mut delegated = false;
+    for wait in row.waits.iter().chain(tail) {
+        if report_or_news(wait.kind) {
+            reported |= procedure_wait(wait.kind);
+            durable.wait_count -= 1;
+        } else {
+            delegated |= wait.kind == core::WaitKind::Delegate;
+            if replace_first && durable.wait.is_none() {
+                durable.wait = Some(wait.clone());
+            }
+            if replace_nearest
+                && let Some(bound) = wait_bound(wait)
+                && durable.nearest.is_none_or(|nearest| bound.at < nearest.at)
+            {
+                durable.nearest = Some(bound);
+            }
+            if durable.waits.room() > 0 {
+                durable.waits.push(wait.clone()).expect("one durable wait line");
+            }
+        }
     }
-    row
+    if durable.waits_on == WaitsOn::News {
+        durable.waits_on = WaitsOn::Nothing;
+    } else if durable.waits_on == WaitsOn::Nothing && reported && delegated {
+        durable.waits_on = WaitsOn::Delegates;
+    }
+    durable
+}
+
+fn wait_bound(wait: &core::Wait) -> Option<core::Nearest> {
+    match wait.bound {
+        core::Bound::At { at, then } => Some(core::Nearest { at, then, kind: wait.kind }),
+        core::Bound::None(_) => None,
+    }
 }
 
 #[expect(clippy::too_many_lines, reason = "field-level diagnostics enumerate both document contracts")]
@@ -590,6 +663,7 @@ fn compare_answer(
     expected: &core::reads::Answer,
     found: &core::reads::Answer,
     forgotten: &BTreeSet<u64>,
+    waits: (&[core::Wait], &[core::Wait]),
 ) -> Result<(), String> {
     if key.1.is_some_and(|task| forgotten.contains(&task))
         && *expected == core::reads::Answer::None(core::reads::Why::Gone)
@@ -611,8 +685,13 @@ fn compare_answer(
     if let (core::reads::Answer::Document(left), core::reads::Answer::Document(right)) = (expected, found) {
         if let (Document::Task(left), Document::Task(right)) = (&**left, &**right) {
             let durable;
-            let (left, right) = if left.waits.iter().chain(&right.waits).any(|wait| procedure_wait(wait.kind)) {
-                durable = (without_report(left), without_report(right));
+            let tails = (
+                waits.0.get(left.waits.as_slice().len()..).unwrap_or_default(),
+                waits.1.get(right.waits.as_slice().len()..).unwrap_or_default(),
+            );
+            let mut reports = left.waits.iter().chain(tails.0).chain(&right.waits).chain(tails.1);
+            let (left, right) = if reports.any(|wait| procedure_wait(wait.kind)) {
+                durable = (without_report(left, tails.0), without_report(right, tails.1));
                 (&durable.0, &durable.1)
             } else {
                 (left.as_ref(), right.as_ref())

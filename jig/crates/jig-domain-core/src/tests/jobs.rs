@@ -3,6 +3,7 @@ use crate::documents::{TaskRunWait, TaskWaitRefused, run_wait};
 use crate::runs::delegation::job_member;
 use crate::tests::new_core;
 use crate::tests::*;
+use jig_domain_contract::parts;
 use jig_domain_fleet::{JobRefusal, JobShort, JobShortfall};
 use jig_domain_link::{Form, JobBound, JobKind, PauseState};
 
@@ -126,9 +127,17 @@ fn due_job_without_host(holds: Box<[tasks::Name]>) -> (Core, Limits) {
 }
 
 fn make_due_job(holds: Box<[tasks::Name]>, limits: &Limits) -> (Core, Limits) {
+    job_with_planners(holds, limits, &[1])
+}
+
+fn job_with_planners(holds: Box<[tasks::Name]>, limits: &Limits, planners: &[u16]) -> (Core, Limits) {
     let mut config = config(41);
     config.jobs = Box::new([bound()]);
-    let mut core = core_with_config(config, limits);
+    let mut declarations = empty_declarations(&config);
+    for declaration in &mut declarations {
+        declaration.plans = planners.contains(&declaration.connector.0);
+    }
+    let mut core = core_with_declarations(config, limits, &declarations);
     let grant = authority::Grant {
         connector: 1,
         kind: 5,
@@ -192,40 +201,70 @@ fn make_due_job(holds: Box<[tasks::Name]>, limits: &Limits) -> (Core, Limits) {
 #[test]
 fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connectors() {
     let (mut core, limits) = due_job();
-    let context = core.tasks.run_context(1).expect("due job");
-    let out = watch_outputs(&mut core, &limits, Event::Activate { context, ready: true });
+    let out = fire_activation(&mut core, &limits, 1);
     let mut attempt = None;
     for request in out {
         match request {
-            Request::Now(now) => {
-                let Now::WorkspaceRequest { task: 1, attempt: fresh, context } = *now else {
-                    panic!("job emitted agent preparation: {now:?}");
-                };
-                assert_eq!(context.executor, tasks::Executor::Job { kind: 7 });
-                attempt = Some(fresh);
+            Request::Ask { connector: 1, ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Plan(plan))) } => {
+                assert_eq!(plan.task, 1);
+                assert_eq!(plan.executor, tasks::Executor::Job { kind: 7 });
+                assert!(plan.documents.is_empty());
+                assert!(plan.core.is_empty());
+                assert_eq!((plan.slots, plan.budget), (0, 0));
+                attempt = Some(plan.attempt);
             }
             Request::Write(_) => {}
-            other @ (Request::ProjectMade { .. } | Request::Ask { .. } | Request::Held(_)) => {
+            other @ (Request::ProjectMade { .. } | Request::Ask { .. } | Request::Held(_) | Request::Now(_)) => {
                 panic!("unexpected job activation: {other:?}");
             }
         }
     }
-    let attempt = attempt.expect("workspace requested");
+    let attempt = attempt.expect("connector plans a job");
     assert_eq!(core.tasks.task(1).expect("job").phase, tasks::Phase::Active(tasks::Active::Preparing));
     assert!(core.transcripts.is_empty());
-    let out = watch_outputs(
+    let section = Token::new(91);
+    let out = job_plan(
         &mut core,
         &limits,
-        Event::WorkspacePrepared {
-            guide_limit: 0,
-            task: 1,
-            attempt,
-            holds: Box::new([]),
-            writes: Some(Box::new([])),
-            credentials: Box::new([]),
-            workspace: Some(Box::new([1, 2, 3])),
-        },
+        Box::new([parts::Section {
+            token: section,
+            kind: 1,
+            name: b"unused",
+            size: 1,
+            limit: 1,
+            priority: 0,
+            required: true,
+            document: None,
+        }]),
+        job_items(3, Box::new([])),
     );
+    let mut dropped = false;
+    for request in &out {
+        if let Request::Ask {
+            connector: 1,
+            ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Drop { task: 1, part })),
+        } = request
+        {
+            assert_eq!(*part, section);
+            dropped = true;
+        }
+    }
+    assert!(dropped, "a job drops the offered section");
+    let mut asked = false;
+    for request in &out {
+        if let Request::Ask {
+            connector: 1,
+            ask:
+                Ask::Connector(contract::Ask::Parts(parts::Ask::Claim { task: 1, attempt: named, part: JOB_WORKSPACE })),
+        } = request
+        {
+            assert_eq!(*named, attempt);
+            asked = true;
+        }
+    }
+    assert!(asked, "the job's workspace connector judges the claim");
+    assert_eq!(core.tasks.task(1).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
+    let out = accept_job_workspace(&mut core, &limits, 1, attempt);
     let row = core.tasks.task(1).expect("claimed job");
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
     assert_eq!(row.numbers.reserved, 0);
@@ -238,14 +277,29 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
     assert_eq!(proof.placement, None);
     assert_eq!(proof.host, fleet::HostKind::Worker);
     assert!(core.transcripts.is_empty());
-    let mut starts = 0;
+    let mut starts = 0_u32;
     let mut saved = false;
     for request in out {
         match request {
-            Request::Ask { ask, .. } => {
-                let Ask::JobClaimed { task: 1, attempt: named, kind, spec, deadline, result, grants, workspace } = ask
+            Request::Ask {
+                connector: 1,
+                ask:
+                    Ask::Connector(contract::Ask::Parts(parts::Ask::Claimed {
+                        task: 1,
+                        attempt: named,
+                        part: JOB_WORKSPACE,
+                    })),
+            } => assert_eq!(named, attempt),
+            Request::Held(held) => {
+                let Held::Claimed(claimed) = *held else { panic!("claimed job") };
+                let Claimed {
+                    task: 1,
+                    attempt: named,
+                    run: ClaimedRun::Job { kind, spec, deadline, result, grants },
+                    workspace,
+                } = *claimed
                 else {
-                    panic!("unexpected job handoff: {ask:?}");
+                    panic!("unexpected job handoff: {claimed:?}");
                 };
                 assert!(saved, "proof saved before connector handoff");
                 assert_eq!(named, attempt);
@@ -254,35 +308,33 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
                 assert_eq!(deadline, Duration::from_secs(1));
                 assert_eq!(result, 32);
                 assert!(grants.is_empty());
-                assert_eq!(workspace.as_deref(), Some([1, 2, 3].as_slice()));
-                starts += 1;
+                assert_eq!(workspace.as_ref(), [parts::PartRef { connector: 1, part: JOB_WORKSPACE, size: 3 }]);
+                starts = starts.checked_add(1).unwrap();
             }
             Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(_)))) => saved = true,
             Request::Write(_) => {}
-            other @ (Request::ProjectMade { .. } | Request::Held(_) | Request::Now(_)) => {
+            other @ (Request::ProjectMade { .. } | Request::Ask { .. } | Request::Now(_)) => {
                 panic!("unexpected job claim: {other:?}");
             }
         }
     }
-    assert_eq!(starts, core.connectors.len());
-    assert!(core.job_workspaces.is_empty());
+    assert_eq!(starts, 1);
+    assert!(core.brief_workspaces.is_empty());
 }
 
 /// A blocked start remains due, without preparing agent state
 /// (jig/docs/design/domain/engine/executors.md, 5).
 #[test]
 fn a_due_job_is_remembered_until_decisions_open_and_preparation_is_ready() {
-    for opened in [false, true] {
-        let (mut core, limits) = due_job();
-        core.opened = opened;
-        let context = core.tasks.run_context(1).expect("due job");
-        let out = watch_outputs(&mut core, &limits, Event::Activate { context, ready: !opened });
-        assert!(out.is_empty());
-        assert_eq!(core.due.len(), 1);
-        assert!(core.due_ready());
-        assert!(core.contexts.is_empty());
-        assert!(core.transcripts.is_empty());
-    }
+    let (mut core, limits) = due_job();
+    core.opened = false;
+    assert!(fire_activation(&mut core, &limits, 1).is_empty());
+    assert_eq!(core.due.len(), 1);
+    assert!(!core.due_ready(core.run_now, core.run_wall));
+    assert!(core.contexts.is_empty());
+    assert!(core.transcripts.is_empty());
+    core.opened = true;
+    assert!(core.due_ready(core.run_now, core.run_wall));
 }
 
 /// A job waits for its application's credentials, independently of LLM accounts
@@ -290,54 +342,29 @@ fn a_due_job_is_remembered_until_decisions_open_and_preparation_is_ready() {
 #[test]
 fn a_jobs_credential_wait_keeps_it_due_and_its_claim_grants_only_the_application() {
     let (mut core, limits) = due_job();
-    let context = core.tasks.run_context(1).expect("due job");
-    drop(watch_outputs(&mut core, &limits, Event::Activate { context, ready: true }));
-    let attempt = core.workspace_flight(1).expect("workspace flight").1;
-    drop(watch_outputs(
-        &mut core,
-        &limits,
-        Event::WorkspacePrepared {
-            guide_limit: 0,
-            task: 1,
-            attempt,
-            holds: Box::new([]),
-            writes: Some(Box::new([])),
-            credentials: Box::new([7]),
-            workspace: None,
-        },
-    ));
+    drop(fire_activation(&mut core, &limits, 1));
+    let attempt = *core.preparation_attempts.get(&1).unwrap();
+    drop(job_plan(&mut core, &limits, Box::new([]), job_items(0, Box::new([7]))));
     assert_eq!(core.tasks.task(1).expect("waiting job").phase, tasks::Phase::Active(tasks::Active::Due));
     assert!(!core.proofs.contains_key(&1));
-    // The root delivers the new activation from PreparationWaiting.
-    let context = core.tasks.run_context(1).expect("waiting job context");
-    drop(watch_outputs(&mut core, &limits, Event::Activate { context, ready: true }));
     assert_eq!(core.due.len(), 1);
-    assert!(!core.due_ready());
+    assert!(!core.due_ready(core.run_now, core.run_wall));
     drop(watch_outputs(
         &mut core,
         &limits,
         Event::Account(accounts::Event::Credential { number: 7, generation: 1, valid: Duration::from_secs(60) }),
     ));
-    let context = core.take_due().expect("credential releases due job");
-    drop(watch_outputs(&mut core, &limits, Event::Activate { context, ready: true }));
-    let next = core.workspace_flight(1).expect("new workspace flight").1;
+    assert!(core.due_ready(core.run_now, core.run_wall));
+    drop(fire_activation(&mut core, &limits, 1));
+    let next = *core.preparation_attempts.get(&1).unwrap();
     assert!(next > attempt);
-    let out = watch_outputs(
-        &mut core,
-        &limits,
-        Event::WorkspacePrepared {
-            guide_limit: 0,
-            task: 1,
-            attempt: next,
-            holds: Box::new([]),
-            writes: Some(Box::new([])),
-            credentials: Box::new([7]),
-            workspace: None,
-        },
-    );
+    drop(job_plan(&mut core, &limits, Box::new([]), job_items(0, Box::new([7]))));
+    let out = accept_job_workspace(&mut core, &limits, 1, next);
     let mut selected = None;
     for request in &out {
-        let Request::Ask { ask: Ask::JobClaimed { grants, .. }, .. } = request else { continue };
+        let Request::Held(held) = request else { continue };
+        let Held::Claimed(claimed) = held.as_ref() else { continue };
+        let ClaimedRun::Job { grants, .. } = &claimed.run else { continue };
         selected = Some(grants);
     }
     let grants = selected.expect("job start with application grant");
@@ -381,21 +408,21 @@ fn a_jobs_result_notice_preserves_its_bytes() {
 /// Jobs claim their connectors' held names, distinct from authority paths
 /// (jig/docs/design/domain/engine/executors.md, 1, step 3 and 7.5).
 #[test]
-fn a_job_claims_the_names_its_root_prepared() {
+fn a_job_claims_the_names_its_connector_planned() {
     let held = tasks::Name { connector: 1, path: Box::new([Box::from(b"slot".as_slice())]) };
     let checked = tasks::Name { connector: 1, path: Box::new([Box::from(b"authority".as_slice())]) };
     let (mut core, limits) = due_job_with_holds(Box::new([held.clone()]));
-    let context = core.tasks.run_context(1).expect("due job");
-    drop(watch_outputs(&mut core, &limits, Event::Activate { context, ready: true }));
-    let attempt = core.workspace_flight(1).expect("workspace request").1;
-    let out = watch_outputs(
+    drop(fire_activation(&mut core, &limits, 1));
+    let attempt = *core.preparation_attempts.get(&1).unwrap();
+    drop(job_plan(
         &mut core,
         &limits,
-        Event::WorkspacePrepared {
+        Box::new([]),
+        parts::Workspace::Items(parts::Items {
             guide_limit: 0,
-            task: 1,
-            attempt,
-            writes: Some(Box::new([authority::Write {
+            token: JOB_WORKSPACE,
+            size: 0,
+            writes: Box::new([authority::Write {
                 effect: authority::Effect {
                     connector: checked.connector,
                     kind: 5,
@@ -407,12 +434,12 @@ fn a_job_claims_the_names_its_root_prepared() {
                     guards: Box::new([]),
                 },
                 held: authority::Writer::Ancestor,
-            }])),
+            }]),
             holds: Box::new([held.clone(), held.clone()]),
             credentials: Box::new([]),
-            workspace: None,
-        },
-    );
+        }),
+    ));
+    let out = accept_job_workspace(&mut core, &limits, 1, attempt);
     assert_eq!(core.tasks.task(1).expect("job").phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
     assert_eq!(core.tasks.writer(&held).expect("prepared writer slot").writer, tasks::Writer::Run { task: 1, attempt });
     assert!(core.tasks.writer(&checked).is_none(), "authority paths do not name writer slots");
@@ -435,18 +462,17 @@ fn a_full_store_work_lane_does_not_delay_a_job() {
             }
             assert!(!core.loads.room(&limits));
         }
-        let context = core.tasks.run_context(1).expect("due job");
-        let out = watch_outputs(&mut core, &limits, Event::Activate { context, ready: true });
+        let out = fire_activation(&mut core, &limits, 1);
         assert_eq!(core.tasks.task(1).expect("job").phase, tasks::Phase::Active(tasks::Active::Preparing));
         assert!(core.due.is_empty());
         assert!(core.transcripts.is_empty());
         let mut workspaces = 0_u32;
         for request in out {
-            if let Request::Now(now) = request {
-                let Now::WorkspaceRequest { task: 1, context, .. } = *now else {
-                    panic!("only job workspace preparation leaves activation");
-                };
-                assert_eq!(context.executor, tasks::Executor::Job { kind: 7 });
+            if let Request::Ask { connector: 1, ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Plan(plan))) } =
+                request
+            {
+                assert_eq!(plan.task, 1);
+                assert_eq!(plan.executor, tasks::Executor::Job { kind: 7 });
                 workspaces += 1;
             }
         }
@@ -481,24 +507,96 @@ fn job_hello(core: &mut Core, limits: &Limits, channel: Token, worker: u32, jobs
 }
 
 fn activate_job(core: &mut Core, limits: &Limits) {
-    let context = core.tasks.run_context(1).expect("due job");
-    drop(watch_outputs(core, limits, Event::Activate { context, ready: true }));
+    drop(fire_activation(core, limits, 1));
 }
 
-fn prepared_job(core: &mut Core, limits: &Limits, attempt: u64) -> Box<[Request]> {
-    watch_outputs(
+const JOB_WORKSPACE: Token = Token::new(37);
+
+fn job_items(size: u32, credentials: Box<[u32]>) -> parts::Workspace {
+    parts::Workspace::Items(parts::Items {
+        guide_limit: 0,
+        token: JOB_WORKSPACE,
+        size,
+        credentials,
+        writes: Box::new([]),
+        holds: Box::new([]),
+    })
+}
+
+fn job_plan(
+    core: &mut Core,
+    limits: &Limits,
+    sections: Box<[parts::Section]>,
+    workspace: parts::Workspace,
+) -> Box<[Request]> {
+    watch_connector_outputs(core, limits, 1, contract::Up::Parts(parts::Up::Planned { task: 1, sections, workspace }))
+}
+
+fn accept_job_workspace(core: &mut Core, limits: &Limits, connector: u16, attempt: u64) -> Box<[Request]> {
+    watch_connector_outputs(
         core,
         limits,
-        Event::WorkspacePrepared {
-            guide_limit: 0,
-            task: 1,
-            attempt,
-            holds: Box::new([]),
-            writes: Some(Box::new([])),
-            credentials: Box::new([]),
-            workspace: Some(Box::new([1])),
-        },
+        connector,
+        contract::Up::Parts(parts::Up::Claim { task: 1, attempt, part: JOB_WORKSPACE, taken: true }),
     )
+}
+
+fn prepared_job(core: &mut Core, limits: &Limits) -> Box<[Request]> {
+    let attempt = *core.preparation_attempts.get(&1).unwrap();
+    let out = job_plan(core, limits, Box::new([]), job_items(1, Box::new([])));
+    for request in &out {
+        if let Request::Ask { ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Claim { .. })), .. } = request {
+            return accept_job_workspace(core, limits, 1, attempt);
+        }
+    }
+    out
+}
+
+#[test]
+fn a_job_checks_the_combined_workspace_size_before_claim() {
+    for fits in [true, false] {
+        let (mut core, limits) = job_with_planners(Box::new([]), &limits(), &[1, 2]);
+        job_hello(&mut core, &limits, COVERING, 1, Box::new([bound()]));
+        activate_job(&mut core, &limits);
+        let first = job_plan(&mut core, &limits, Box::new([]), job_items(limits.run_bytes, Box::new([])));
+        assert!(first.is_empty(), "a job waits for both plans");
+        let out = watch_connector_outputs(
+            &mut core,
+            &limits,
+            2,
+            contract::Up::Parts(parts::Up::Planned {
+                task: 1,
+                sections: Box::new([]),
+                workspace: job_items(u32::from(!fits), Box::new([])),
+            }),
+        );
+        if fits {
+            let attempt = *core.preparation_attempts.get(&1).unwrap();
+            assert!(accept_job_workspace(&mut core, &limits, 1, attempt).is_empty());
+            let out = accept_job_workspace(&mut core, &limits, 2, attempt);
+            let tasks::Phase::Active(tasks::Active::Claimed { .. }) = core.tasks.task(1).unwrap().phase else {
+                panic!("items at the workspace bound are admitted: {out:?}");
+            };
+        } else {
+            let tasks::Phase::Held { why: tasks::Hold::Effects, .. } = core.tasks.task(1).unwrap().phase else {
+                panic!("together the items are too large: {out:?}");
+            };
+            let mut dropped = List::with_capacity(2);
+            for request in &out {
+                if let Request::Ask {
+                    connector,
+                    ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Drop { task: 1, part })),
+                } = request
+                {
+                    assert_eq!(*part, JOB_WORKSPACE);
+                    dropped.push(*connector).unwrap();
+                }
+            }
+            assert_eq!(dropped.as_slice(), [1, 2]);
+            assert!(!core.proofs.contains_key(&1));
+        }
+        assert!(core.brief_workspaces.is_empty());
+    }
 }
 
 fn start_job(core: &mut Core, limits: &Limits, attempt: u64) {
@@ -525,8 +623,49 @@ fn assert_due(core: &Core, wait: TaskRunWait) {
     let row = core.tasks.task(1).expect("job");
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
     assert_eq!(row.tries, tasks::Tries::NONE);
-    assert!(core.workspace_flight(1).is_none());
+    assert!(!core.preparation_attempts.contains_key(&1));
     assert_eq!(run_wait(core, row), Some(wait));
+}
+
+#[test]
+fn a_finished_job_without_an_application_end_keeps_its_result_bytes() {
+    use crate::engine::{self, Engine, In, host};
+    let (mut core, limits) = due_job();
+    activate_job(&mut core, &limits);
+    let attempt = *core.preparation_attempts.get(&1).unwrap();
+    drop(prepared_job(&mut core, &limits));
+    start_job(&mut core, &limits, attempt);
+    drop(resume_job(&mut core, &limits));
+    let mut engine = Engine::from_core(core);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let bytes = b"job result".as_slice();
+    let answer = host::Ended {
+        run: Token::new(1),
+        attempt: Token::new(attempt),
+        answer: host::Answer::Job(Box::new(jig_domain_link::JobEnding::Finished {
+            result: bytes.into(),
+            work: jig_domain_link::Work { left: None, saved: None },
+        })),
+        end: None,
+        saved: None,
+        invalid_saved: false,
+        invalid: false,
+        part: None,
+    };
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, In::Host(host::Channel(COVERING), host::In::Ended(Box::new(answer))), &mut out);
+    for output in &out {
+        if let engine::Out::Write(Write::Save(Record::Tasks(tasks::Stored::Ended(row)))) = output
+            && row.number == 1
+        {
+            assert_eq!(
+                row.phase,
+                tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Job { bytes: bytes.into() }))
+            );
+            return;
+        }
+    }
+    panic!("the job's durable result: {out:?}");
 }
 
 /// A host must cover the declaration even when this payload needs less
@@ -553,12 +692,12 @@ fn a_job_waits_for_its_declared_kind_and_deadline_then_places_on_the_covering_wo
             }),
         );
         assert!(!core.proofs.contains_key(&1));
-        assert!(core.take_due().is_none());
+        assert!(core.take_due(core.run_now, core.run_wall).is_none());
         job_hello(&mut core, &limits, COVERING, 1, Box::new([bound()]));
-        let context = core.take_due().expect("covering hello makes the job ready");
-        drop(watch_outputs(&mut core, &limits, Event::Activate { context, ready: true }));
-        let attempt = core.workspace_flight(1).unwrap().1;
-        drop(prepared_job(&mut core, &limits, attempt));
+        assert!(core.due_ready(core.run_now, core.run_wall));
+        drop(fire_activation(&mut core, &limits, 1));
+        let attempt = *core.preparation_attempts.get(&1).unwrap();
+        drop(prepared_job(&mut core, &limits));
         assert_eq!(core.tasks.task(1).unwrap().phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
         start_job(&mut core, &limits, attempt);
         let mut assigned = false;
@@ -600,7 +739,7 @@ fn a_job_waits_for_the_only_covering_hosts_room_and_resume() {
     fleet::resume(&mut core.fleet, &env, true, &mut out);
     assert_eq!(out.pop(), Some(fleet::Request::AssignJob { channel: COVERING, run: busy, attempt: busy }));
     assert_due(&core, TaskRunWait::Host);
-    assert!(!core.due_ready());
+    assert!(!core.due_ready(core.run_now, core.run_wall));
     fleet::step(
         &mut core.fleet,
         &env,
@@ -609,19 +748,19 @@ fn a_job_waits_for_the_only_covering_hosts_room_and_resume() {
             run: busy,
             attempt: busy,
             answer: fleet::Answer::Ended,
-            payload: busy,
+            terminal: terminal_fixture(fleet::Outcome::End(tasks::End::Parked)),
         },
         &mut out,
     );
     drop(job_fleet(&mut core, &limits, fleet::Event::Acknowledge { run: busy, attempt: busy }));
-    assert!(core.due_ready(), "free slot releases the due job");
+    assert!(core.due_ready(core.run_now, core.run_wall), "free slot releases the due job");
     for state in [PauseState::Paused, PauseState::Draining, PauseState::Taking] {
         drop(job_fleet(&mut core, &limits, fleet::Event::Paused { channel: COVERING, state }));
         if state == PauseState::Taking {
-            assert!(core.due_ready(), "taking work releases the due job");
+            assert!(core.due_ready(core.run_now, core.run_wall), "taking work releases the due job");
         } else {
             assert_due(&core, TaskRunWait::Host);
-            assert!(!core.due_ready());
+            assert!(!core.due_ready(core.run_now, core.run_wall));
         }
     }
 }
@@ -632,9 +771,9 @@ fn a_job_whose_host_is_lost_goes_due_without_spending_a_try() {
     for claimed in [false, true] {
         let (mut core, limits) = due_job();
         activate_job(&mut core, &limits);
-        let attempt = core.workspace_flight(1).unwrap().1;
+        let attempt = *core.preparation_attempts.get(&1).unwrap();
         if claimed {
-            drop(prepared_job(&mut core, &limits, attempt));
+            drop(prepared_job(&mut core, &limits));
             assert_eq!(core.tasks.task(1).unwrap().phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
             start_job(&mut core, &limits, attempt);
         }
@@ -651,24 +790,28 @@ fn a_job_whose_host_is_lost_goes_due_without_spending_a_try() {
             assert!(dropped);
             assert_eq!(core.fleet.waiting(), 0);
         } else {
-            let out = prepared_job(&mut core, &limits, attempt);
-            let mut returned = false;
+            let out = prepared_job(&mut core, &limits);
+            let mut dropped = false;
             for request in out {
-                if let Request::Now(now) = &request
-                    && let Now::RunPreparationFailed { task: 1 } = **now
+                if let Request::Ask {
+                    ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Drop { task: 1, part: JOB_WORKSPACE })),
+                    ..
+                } = request
                 {
-                    returned = true;
+                    dropped = true;
                 }
-                if let Request::Ask { ask: Ask::JobClaimed { .. }, .. } = request {
-                    panic!("no handoff when the host is lost during preparation");
+                if let Request::Held(held) = request
+                    && let Held::Claimed(_) = *held
+                {
+                    panic!("no handoff after losing placement");
                 }
             }
-            assert!(returned);
+            assert!(dropped);
             assert!(!core.proofs.contains_key(&1));
         }
         assert_due(&core, TaskRunWait::Host);
         activate_job(&mut core, &limits);
-        assert!(core.take_due().is_none());
+        assert!(core.take_due(core.run_now, core.run_wall).is_none());
     }
 }
 
@@ -677,35 +820,22 @@ fn a_job_whose_host_is_lost_goes_due_without_spending_a_try() {
 fn an_untranslated_job_is_due_after_the_pause_and_waits_for_a_new_channel() {
     let (mut core, limits) = due_job();
     activate_job(&mut core, &limits);
-    let attempt = core.workspace_flight(1).expect("prepared job").1;
-    drop(prepared_job(&mut core, &limits, attempt));
+    let attempt = *core.preparation_attempts.get(&1).unwrap();
+    drop(prepared_job(&mut core, &limits));
     start_job(&mut core, &limits, attempt);
     drop(resume_job(&mut core, &limits));
     let run = Token::new(1);
     let attempt = Token::new(attempt);
-    let payload = Token::new(99);
+    let reason = b"the worker's layout cannot keep jig-channel Job.workspace: field".as_slice();
     drop(job_fleet(
         &mut core,
         &limits,
-        fleet::Event::Answer { channel: COVERING, run, attempt, answer: fleet::Answer::Untranslated, payload },
-    ));
-    // The hub link decodes the component's local refusal as RefusedWithReason.
-    let reason = b"the worker's layout cannot keep jig-channel Job.workspace: field".as_slice();
-    drop(watch_outputs(
-        &mut core,
-        &limits,
-        Event::AnswerPayload {
+        fleet::Event::Answer {
+            channel: COVERING,
             run,
             attempt,
-            payload,
-            cumulative: 0,
-            end: tasks::End::RefusedWithReason { reason: reason.into() },
-            saved: None,
-            invalid_saved: false,
-            unusable_history: false,
-            untooled: false,
-            read: None,
-            refused: Box::new([]),
+            answer: fleet::Answer::Untranslated,
+            terminal: terminal_fixture(fleet::Outcome::End(tasks::End::RefusedWithReason { reason: reason.into() })),
         },
     ));
     let row = core.tasks.task(1).unwrap();
@@ -717,11 +847,10 @@ fn an_untranslated_job_is_due_after_the_pause_and_waits_for_a_new_channel() {
         &core,
         TaskRunWait::Refused(TaskWaitRefused::Job { kind: 7, refusal: JobRefusal { worker: Some(2), short: None } }),
     );
-    let context = core.tasks.run_context(1).unwrap();
-    drop(step(&mut core, &env, Event::Activate { context, ready: true }));
-    assert!(!core.due_ready());
+    assert!(fire(&mut core, &env, Timer::Activate).is_empty());
+    assert!(!core.due_ready(core.run_now, core.run_wall));
     drop(job_fleet(&mut core, &limits, fleet::Event::Lost { channel: COVERING }));
     core.reclaim();
     job_hello(&mut core, &limits, SHORT, 1, Box::new([bound()]));
-    assert!(core.take_due().is_some(), "replacement channel has no exclusion");
+    assert!(core.take_due(core.run_now, core.run_wall).is_some(), "replacement channel has no exclusion");
 }

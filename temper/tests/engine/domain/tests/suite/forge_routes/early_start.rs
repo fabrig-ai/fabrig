@@ -612,7 +612,15 @@ fn an_early_start_that_conflicts_waits_for_its_dependency_to_land() {
         producer.attempt,
         engine::Preparation::Conflicted { tag: producer.workspace.repositories[0].tag, head: translate::commit(head) },
     ));
-    ticks(&mut world);
+    for _ in 0..STEPS {
+        world.tick();
+        if world.root.tasks().task(producer.task).is_some_and(|row| matches!(row.phase, tasks::Phase::Closing(_)))
+            && matches!(change_row(&world, c8).change.early, change::Early::Spent(_))
+            && world.store.idle()
+        {
+            break;
+        }
+    }
     let facts: Vec<_> = std::iter::from_fn(|| world.root.pop_fact()).collect();
     assert!(
         facts.contains(&engine::Fact::PreparationFailed {
@@ -727,6 +735,7 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
     use engine::wire::{Answer, Ask, answer};
     let EarlyStory { mut world, goal, branch, base, dependency: c2, change: c3, upstream, producer, head } =
         early_story(b"Add C2", b"Add C3");
+    world.pace_forge_resume_on_tick();
     let dependency_head = translate::commit(head);
     assert_eq!(
         answer(&world.root, producer.task, producer.attempt, Ask::Landed { head: dependency_head }),

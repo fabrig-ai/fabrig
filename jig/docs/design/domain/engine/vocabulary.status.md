@@ -1,6 +1,6 @@
 # vocabulary: status
 
-2026-11-28. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
+2026-11-29. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
 
 - **Departs:**
@@ -34,3 +34,24 @@
   the engine has no query to ask (the draft's 4.1), so the engine says
   each phase as it begins and the opening as none. Decided by the goal's
   designer, 2026-11-28.
+- **Design departs:** 2.7: the hosts' port carries the link's own values
+  (`jig-domain-link`'s `LinkUp` and `LinkDown`) for all a host says but
+  its calls, asks and answers, where the draft's 5.2 has a `host::In` and
+  `host::Down` of the core's own vocabulary. Why: a hello, a turn, a part
+  and a notice cross as the channel decodes them, and a type of the
+  engine's own would copy the link's field for field, a second type
+  adding no meaning; a call, an ask and an answer have their own, where
+  decoding at the edge gives them one (`decoding.md`). Decided by goal
+  19169's designer and narrowed by goal 19170's, 2026-11-29.
+- **Design departs:** 2.7: a claimed run is put together at its claim and
+  given back, `In::Hosting`, where the draft's 10 and 11 have the engine
+  hold the host's assignment and the root put its parts together as it
+  leaves. Why: the fleet's start needs the run's workstream, which only a
+  workspace's connector knows (temper's forge) and the contract's
+  workspace plan does not carry; the move waits for the plan to name it
+  (3). Decided by the goal's designer, 2026-11-29.
+- **Design departs:** 2.7: what a root gives back crosses as
+  `In::Hosting` (a claimed run put together, a call's answer, a recorded
+  call's rendered bytes, an ask's answer), which the draft's 4.2 does not
+  have. Why: none comes from a link, and each finishes work the hosts'
+  port admitted. Decided by goal 19169's designer, 2026-11-29.

@@ -334,6 +334,7 @@ pub fn config(seed: u64) -> engine::Config {
             // The worlds' workers run apart from the engine (domain/root.md, 2).
             build: "test-build".into(),
             workers_in_process: false,
+            own_worker: None,
             jobs: Box::new([]),
             kept_starts: Box::new([]),
 
@@ -755,6 +756,7 @@ impl World {
             if crate::waits_for_start(&self.domain, &event) {
                 self.queue(event, 0);
             } else {
+                let event = self.protocol.arrival(event, &self.domain, &self.environment.limits);
                 engine::step(&mut self.domain, &self.environment, event);
             }
             engine::release(&mut self.domain, &self.environment, &mut self.out);
@@ -1167,7 +1169,7 @@ impl World {
             | Delivery::FindingsOwned { .. }
             | Delivery::ForgeCommitted { .. }
             | Delivery::TakeForgeAdoption { .. }
-            | Delivery::Relay { .. }
+            | Delivery::Hosting(_)
             | Delivery::Load { .. } => {
                 panic!("internal handoff leaked to world")
             }

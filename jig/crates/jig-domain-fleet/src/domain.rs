@@ -11,14 +11,6 @@ use crate::limits::{self, Limits};
 use crate::turn::{self, Pending};
 use alloc::boxed::Box;
 
-/// The engine's construction hello is reserved once heard, even if it fails admission.
-#[derive(Hash, Debug)]
-pub(crate) enum EngineHello {
-    Expected,
-    Heard,
-    Admitted,
-}
-
 /// The fleet's state.
 #[derive(Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "independent settings restore, load, turn and placement readiness")]
@@ -36,7 +28,7 @@ pub struct Domain {
     pub(crate) needs_restored: bool,
     /// One per channel, in hello order; the root bounds channels (domain/engine/fleet.md).
     pub(crate) held_hellos: Queue<channel::HeldHello>,
-    pub(crate) engine_hello: EngineHello,
+    pub(crate) own_position: Option<u32>,
     /// Latest actual refusals, independent of history and cleared only by same-kind admission.
     pub(crate) standing_engine: Option<crate::HelloRefusalRecord>,
     pub(crate) standing_worker: Option<crate::HelloRefusalRecord>,
@@ -56,6 +48,8 @@ pub struct Domain {
     /// Relayed calls the parent has yet to answer.
     pub(crate) calls: Slab<PendingCall>,
     pub(crate) turns: Map<(Id<Attempt>, turn::Kind, u32), Pending>,
+    pub(crate) turn_bytes: u64,
+    pub(crate) answer_bytes: u64,
     pub(crate) turning: bool,
     /// Something changed that may let a waiting attempt be placed: the ready
     /// list.
@@ -86,16 +80,12 @@ impl Domain {
     /// Actual evidence from an admitted hello; the engine follows the same rule.
     #[must_use]
     pub fn program_endpoint(&self, channel: Token, endpoint: u32) -> Option<bool> {
-        if channel == Token::new(0)
-            && match self.engine_hello {
-                EngineHello::Admitted => false,
-                EngineHello::Expected | EngineHello::Heard => true,
-            }
-        {
-            return None;
-        }
         let host = self.channels.get(*self.tokens.get(&channel)?)?;
         Some(host.program_endpoints.contains(&endpoint))
+    }
+
+    pub(crate) fn host_kind(&self, worker: u32) -> HostKind {
+        if self.own_position == Some(worker) { HostKind::Engine } else { HostKind::Worker }
     }
 
     /// Replace the membership with the current worker settings.
@@ -171,39 +161,9 @@ impl Domain {
     }
     /// A domain with room for `limits`.
     #[must_use]
-    pub fn new(limits: &Limits, versions: u32, needs: crate::Needs) -> Domain {
+    pub fn new(limits: &Limits, versions: u32, needs: crate::Needs, own_worker: Option<u32>) -> Domain {
         assert!(crate::needs_fit(limits, versions, &needs).is_ok(), "configured agent needs fit their byte bound");
         let tracked = limits::tracked(limits).expect("validated fleet limits");
-        let channels_count =
-            limits.workers.checked_add(u32::from(limits.engine_slots > 0)).expect("validated fleet limits");
-        let mut channels = Slab::with_capacity(channels_count);
-        let mut tokens = Map::with_capacity(channels_count);
-        if limits.engine_slots > 0 {
-            let engine = Channel {
-                jobs: Box::new([]),
-                evidence: crate::needs::empty_evidence(),
-                program_endpoints: Box::new([]),
-                worker: None,
-                sources: crate::sources::Sources::new(Box::new([]), 0, false),
-                reads_usage: false,
-                eligible: crate::needs::eligibility(&needs, &[]),
-                kind: HostKind::Engine,
-                token: Token::new(0),
-                slots: limits.engine_slots,
-                draining: false,
-                shutting_down: false,
-                pause_mode: jig_domain_link::PauseMode::Resume,
-                pause_state: jig_domain_link::PauseState::Taking,
-                mismatched: false,
-                untranslated: List::uncapped(),
-                untooled: Map::uncapped(),
-                hosts: skein_lib::Set::with_capacity(limits.engine_slots),
-                workstreams: Map::with_capacity(0),
-                uses: 0,
-            };
-            let id = channels.insert(engine).expect("engine slot reserved");
-            tokens.insert(Token::new(0), id).expect("engine token reserved");
-        }
         Domain {
             versions,
             reads: crate::reads::Reads::new(limits.reads),
@@ -215,11 +175,14 @@ impl Domain {
             needs,
             needs_restored: false,
             held_hellos: Queue::uncapped(),
-            engine_hello: EngineHello::Expected,
+            own_position: match own_worker {
+                Some(number) => number.checked_sub(1),
+                None => None,
+            },
             standing_engine: None,
             standing_worker: None,
-            channels,
-            tokens,
+            channels: Slab::with_capacity(limits.workers),
+            tokens: Map::with_capacity(limits.workers),
             attempts: Slab::with_capacity(tracked),
             names: Map::with_capacity(tracked),
             runs: Map::with_capacity(tracked),
@@ -229,6 +192,8 @@ impl Domain {
             alarms: Deadlines::with_capacity(tracked),
             calls: Slab::with_capacity(limits.calls),
             turns: Map::with_capacity(limits.turns),
+            turn_bytes: 0,
+            answer_bytes: 0,
             turning: false,
             placing: false,
             claims: 0,
@@ -246,7 +211,7 @@ impl Domain {
     /// Workers in contact.
     #[must_use]
     pub fn workers(&self) -> u32 {
-        self.tokens.len().saturating_sub(u32::from(self.tokens.contains_key(&Token::new(0))))
+        self.tokens.len()
     }
 
     /// Attempts tracked, closed ones included until they are reclaimed.
@@ -272,6 +237,12 @@ impl Domain {
     #[must_use]
     pub fn turns(&self) -> u32 {
         self.turns.len()
+    }
+
+    /// Bytes of turns, parts and answers awaiting adoption, not those handed to the parent.
+    #[must_use]
+    pub const fn transcript_bytes(&self) -> u64 {
+        self.turn_bytes.checked_add(self.answer_bytes).expect("counted fleet bytes")
     }
 
     /// The kind placement would choose now for this charter; None without an eligible free slot.
@@ -316,17 +287,7 @@ impl Domain {
     pub fn standing_refusal(&self, kinds: crate::Kinds) -> Option<(HostKind, crate::HelloRefusalRecord)> {
         for (_, id) in &self.tokens {
             let host = self.channels.get(*id).expect("connected host");
-            let admitted = match host.kind {
-                HostKind::Worker => true,
-                HostKind::Engine => match self.engine_hello {
-                    EngineHello::Admitted => true,
-                    EngineHello::Expected | EngineHello::Heard => false,
-                },
-            };
-            if admitted
-                && kinds.allows(host.kind)
-                && !(host.draining || host.shutting_down || host.paused() || host.mismatched)
-            {
+            if kinds.allows(host.kind) && !(host.draining || host.shutting_down || host.paused() || host.mismatched) {
                 return None;
             }
         }
@@ -357,20 +318,7 @@ impl Domain {
         let mut engine = None;
         for (_, id) in &self.tokens {
             let host = self.channels.get(*id).expect("connected host");
-            let admitted = match host.kind {
-                HostKind::Worker => true,
-                HostKind::Engine => match self.engine_hello {
-                    EngineHello::Admitted => true,
-                    EngineHello::Expected | EngineHello::Heard => false,
-                },
-            };
-            if !admitted
-                || !kinds.allows(host.kind)
-                || host.draining
-                || host.shutting_down
-                || host.paused()
-                || host.mismatched
-            {
+            if !kinds.allows(host.kind) || host.draining || host.shutting_down || host.paused() || host.mismatched {
                 continue;
             }
             crate::needs::version_shortfall(&self.needs, version, &host.evidence)?;
@@ -409,7 +357,7 @@ impl Domain {
     pub fn placement_available(&self, placement: crate::PlacementConstraint) -> bool {
         channel::constrained(self, placement, crate::Kinds::Both).is_some()
     }
-    /// Worker position of a connected channel; engine hosts have none.
+    /// Worker position of a connected channel.
     #[must_use]
     pub fn channel_worker(&self, channel: Token) -> Option<u32> {
         let id = *self.tokens.get(&channel)?;
@@ -457,7 +405,7 @@ impl Domain {
                 .push(crate::HostView {
                     channel: host.channel,
                     worker: host.worker,
-                    kind: HostKind::Worker,
+                    kind: host.kind,
                     slots: host.slots,
                     used,
                     draining: host.draining,
@@ -670,9 +618,6 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             attempt::start_job(domain, env, reply_to, attempt::Names { run, attempt }, workstream, (job, adopt), out);
         }
         Event::Inbound { run, attempt, message } => call::inbound(domain, run, attempt, message, out),
-        Event::Relay { channel, run, attempt, call } => {
-            call::relay(domain, env, channel, run, attempt, call, out);
-        }
         Event::Adopt { reply_to, run, attempt, kept, kept_part, kind, worked, holds, grants, worker } => match kind {
             HostKind::Engine => {
                 if worked {
@@ -692,7 +637,6 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         }
         Event::Cancel { run, attempt } => attempt::cancel(domain, run, attempt, out),
         Event::Interrupt { run, attempt } => attempt::interrupt(domain, run, attempt, out),
-        Event::Relayed { to, answer } => call::relayed(domain, to, answer, out),
         Event::Acknowledge { run, attempt } => attempt::acknowledge(domain, run, attempt, out),
         Event::Grant { grant } => crate::grants::renew(domain, env, grant, out),
         Event::Unauthorized { channel, run, attempt, account, generation } => {
@@ -732,23 +676,20 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         ),
         Event::Loaded => attempt::loaded(domain, env),
         Event::Hello { channel, worker, hello } => channel::hello(domain, env, channel, worker, hello, out),
-        Event::Ask { channel, run, attempt, number, bytes } => {
-            call::ask(domain, channel, run, attempt, number, bytes, out);
-        }
         Event::Asked { channel, run, attempt, number, answer } => {
             call::asked(domain, channel, run, attempt, number, answer, out);
         }
         Event::Lost { channel } => channel::lost(domain, env, channel, out),
-        Event::Answer { channel, run, attempt, answer, payload } => {
-            attempt::answer(domain, channel, run, attempt, answer, payload, out);
+        Event::Answer { channel, run, attempt, answer, terminal } => {
+            attempt::answer(domain, channel, run, attempt, answer, terminal, out);
         }
-        Event::Part { channel, run, attempt, part, body } => {
-            turn::received(domain, turn::Kind::Part, channel, run, attempt, part, body, out);
+        Event::Part { channel, run, attempt, part } => {
+            turn::received(domain, channel, run, attempt, turn::Piece::Part(part), out);
         }
         Event::PartKept { run, attempt, part } => turn::kept(domain, turn::Kind::Part, run, attempt, part, out),
         Event::PartBusy { run, attempt, part } => turn::busy(domain, turn::Kind::Part, run, attempt, part, out),
-        Event::Turn { channel, run, attempt, turn, body } => {
-            turn::received(domain, turn::Kind::Turn, channel, run, attempt, turn, body, out);
+        Event::Turn { channel, run, attempt, turn } => {
+            turn::received(domain, channel, run, attempt, turn::Piece::Turn(turn), out);
         }
         Event::TurnKept { run, attempt, turn } => turn::kept(domain, turn::Kind::Turn, run, attempt, turn, out),
         Event::TurnBusy { run, attempt, turn } => turn::busy(domain, turn::Kind::Turn, run, attempt, turn, out),

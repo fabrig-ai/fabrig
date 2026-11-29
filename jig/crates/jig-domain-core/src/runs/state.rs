@@ -49,13 +49,17 @@ pub struct Transcript {
 }
 
 impl Core {
-    /// The kept parts' bytes and those run preparations hold or are about to
-    /// hold, for a composing root's byte budget (skein's `programming-model.md`,
+    /// Bytes held for hosts and in kept parts, plus what preparations hold or
+    /// are about to hold, for a composing root's byte budget (skein's `programming-model.md`,
     /// 6.1): each preparation counts at its resume allowance from its start
     /// until its load is in, then at the turn bodies and text it keeps.
     #[must_use]
     pub fn transcript_bytes(&self) -> u64 {
-        let mut bytes = 0_u64;
+        let mut bytes = self
+            .hosting
+            .transcript_bytes()
+            .checked_add(self.fleet.transcript_bytes())
+            .expect("host and fleet bytes fit u64");
         for (_, part) in &self.kept_parts {
             bytes = bytes.checked_add(len_u64(part.body.len())).expect("retained part bytes fit u64");
         }
@@ -77,6 +81,11 @@ impl Core {
     }
 
     pub(crate) fn run_credentials(&self, task: u64) -> &[u32] {
+        if !self.claiming.contains_key(&task)
+            && let Some(workspace) = self.brief_workspaces.get(&task)
+        {
+            return &workspace.credentials;
+        }
         if let Some(credentials) = self.workspace_credentials.get(&task) {
             return credentials;
         }
@@ -94,8 +103,10 @@ impl Core {
         true
     }
     pub(crate) fn run_credentials_check(&self, task: u64, now: Time) -> Box<[bool]> {
-        let mut usable = List::with_capacity(self.accounts.credential_limit());
-        for number in self.run_credentials(task) {
+        let credentials = self.run_credentials(task);
+        let count = u32::try_from(credentials.len()).expect("bounded credentials");
+        let mut usable = List::with_capacity(count.min(self.accounts.credential_limit()));
+        for number in credentials {
             usable.push(self.accounts.credential_usable(*number, now)).expect("credential bound");
         }
         usable.into_boxed()
@@ -104,22 +115,24 @@ impl Core {
     /// connector-translated workspace writes.
     #[must_use]
     pub fn run_admission(&self, task: &tasks::RunContext, wall: Wall, writes: Box<[authority::Write]>) -> RunAdmission {
-        let Some(task) = self.tasks.run_context(task.task) else { return RunAdmission::Wait(crate::RunWait::Host) };
-        let choice = self.run_choice(task.task);
+        let number = task.task;
+        let Some(row) = self.tasks.task(number) else { return RunAdmission::Wait(crate::RunWait::Host) };
+        if let tasks::Executor::Person(_) = row.executor {
+            return RunAdmission::Wait(crate::RunWait::Host);
+        }
+        let choice = self.run_choice(number);
         let reserve = match &choice {
             Ok(choice) => reserve_floor(&choice.policy).unwrap_or(u64::MAX),
-            Err(_) => self.run_reserve(task.task),
+            Err(_) => self.run_reserve(number),
         };
+        let Some(mut ask) = self.run_ask(number, row, reserve, (self.run_now, wall), writes) else {
+            return RunAdmission::Hold(tasks::Hold::Effects);
+        };
+        if let Ok(choice) = &choice {
+            set_run_accounts(&mut ask, choice);
+        }
         let mut findings = Queue::uncapped();
-        let checked = self.run_check(
-            (task.task, task.project, &task.authority, task.numbers),
-            choice.as_ref().ok(),
-            reserve,
-            wall,
-            writes,
-            &mut findings,
-        );
-        match checked {
+        match authority::check_run(&self.authority, &ask, &mut findings) {
             authority::RunAnswer::Allow { spend, accounts } => {
                 let mut choice = choice.expect("authority requires a usable main binding");
                 choice.accounts = accounts;
@@ -135,71 +148,52 @@ impl Core {
         }
     }
 
-    /// `check_run` for a task's current numbers and no writes but `writes`,
-    /// under `choice`'s accounts, or none if there is no choice.
-    fn run_check(
+    /// Read the current facts once for this admission, before any account choice.
+    fn run_ask(
         &self,
-        (number, project, task_authority, task_numbers): (u64, u32, &tasks::Authority, tasks::Numbers),
-        choice: Option<&RunChoice>,
+        number: u64,
+        row: &tasks::TaskRecord,
         reserve: u64,
-        wall: Wall,
+        (now, wall): (Time, Wall),
         writes: Box<[authority::Write]>,
-        findings: &mut Queue<authority::Finding>,
-    ) -> authority::RunAnswer {
-        let mut accounts = List::with_capacity(jig_domain_tasks::MODELS);
-        if let Some(choice) = choice {
-            for binding in &choice.accounts {
-                accounts
-                    .push(authority::AccountCheck { binding: *binding, usable: true, host_eligible: true })
-                    .expect("provider bound");
-            }
+    ) -> Option<authority::RunAsk> {
+        let limits = self.authority.limits();
+        let count = u32::try_from(writes.len()).ok()?;
+        if count > limits.writes {
+            return None;
         }
-        let mut current = List::with_capacity(self.authority.limits().writes);
+        let mut current = List::with_capacity(count);
         for mut write in writes {
-            write.effect = crate::effects::resources::effect(self, project, write.effect);
-            if current.push(write).is_err() {
-                findings.push(authority::Finding::Oversized);
-                return authority::RunAnswer::Refuse;
-            }
+            write.effect = crate::effects::resources::effect(self, row.project, write.effect);
+            current.push(write).expect("checked write bound");
         }
-        let writes = current.into_boxed();
-        let numbers = translate::authority_numbers(self.tasks.claim_numbers(number).unwrap_or(task_numbers));
-        let mut authority = translate::tasks_authority(task_authority);
+        let numbers = translate::authority_numbers(self.tasks.claim_numbers(number).unwrap_or(row.numbers));
+        let mut authority = translate::run_authority(&row.authority, limits, count != 0)?;
         authority.budget.deadline = self.tasks.deadline(number, wall);
         let budget = authority::run_spend(self.authority.rules(), &authority, numbers);
-        authority::check_run(
-            &self.authority,
-            &authority::RunAsk {
-                project,
-                authority,
-                numbers,
-                budget,
-                reserve,
-                wall,
-                main_provider: match choice {
-                    Some(choice) => choice.accounts.first().expect("choice includes main provider").provider,
-                    None => 0,
-                },
-                accounts: accounts.into_boxed(),
-                credentials: self.run_credentials_check(number, self.run_now),
-                writes,
-            },
-            findings,
-        )
+        Some(authority::RunAsk {
+            project: row.project,
+            authority,
+            numbers,
+            budget,
+            reserve,
+            wall,
+            main_provider: 0,
+            accounts: Box::new([]),
+            credentials: self.run_credentials_check(number, now),
+            writes: current.into_boxed(),
+        })
     }
 
     /// Whether a due agent's admission for no writes is anything but a wait
     /// (domain/engine/executors.md, 1), asking the cheaper checks first.
-    pub(crate) fn agent_ready(&self, task: u64) -> bool {
-        if self.unsettled_effect(task) {
-            return false;
-        }
+    pub(crate) fn agent_ready(&self, task: u64, needs_load: bool, now: Time, wall: Wall) -> bool {
         let Some(row) = self.tasks.task(task) else { return false };
-        let current = (task, row.project, &row.authority, row.numbers);
         let policy = self.chosen_policy(task);
         let reserve = reserve_floor(&policy).unwrap_or(u64::MAX);
+        let Some(mut ask) = self.run_ask(task, row, reserve, (now, wall), Box::new([])) else { return true };
         let mut findings = Queue::uncapped();
-        match self.run_check(current, None, reserve, self.run_wall, Box::new([]), &mut findings) {
+        match authority::check_run(&self.authority, &ask, &mut findings) {
             authority::RunAnswer::Allow { .. } => unreachable!("no accounts cannot allow a run"),
             authority::RunAnswer::Wait | authority::RunAnswer::Propose | authority::RunAnswer::Refuse => {}
         }
@@ -211,12 +205,16 @@ impl Core {
         }
         // A choice binds at most one account per provider and fits authority's
         // checked account limit, so it cannot add an oversized hold here.
-        if !self.credentials_ready(task, self.run_now) {
+        if ask.credentials.contains(&false)
+            || (needs_load && !self.loads.room(&self.wait_limits))
+            || !self.window_room(task, &self.wait_limits)
+        {
             return false;
         }
-        let Ok(choice) = self.run_choice_for_policy(task, Some(policy)) else { return false };
-        match self.run_check(current, Some(&choice), reserve, self.run_wall, Box::new([]), &mut findings) {
-            authority::RunAnswer::Allow { .. } => self.window_room(task, &self.wait_limits),
+        let Ok(choice) = self.run_choice_for_policy(task, Some(policy), (now, wall)) else { return false };
+        set_run_accounts(&mut ask, &choice);
+        match authority::check_run(&self.authority, &ask, &mut findings) {
+            authority::RunAnswer::Allow { .. } => true,
             authority::RunAnswer::Wait | authority::RunAnswer::Propose | authority::RunAnswer::Refuse => {
                 match denied(&mut findings, crate::RunWait::Credential) {
                     RunAdmission::Hold(_) | RunAdmission::Allow(_) => true,
@@ -444,7 +442,7 @@ pub enum RoutedCall {
     RecordNote { key: CallKey, name: u64, revision: u32, change: jig_domain_notes::LineChange },
     Introduce(CallKey),
     Subscribe { key: CallKey, subscription: u64, topic: Option<(u16, u64)> },
-    Unsubscribe { key: CallKey, subscription: u64, topic: Option<(u16, u64)> },
+    Unsubscribe { key: CallKey, subscription: u64, topic: Option<(u16, u64)>, timer: bool },
     Control { key: CallKey, target: u64, revised: bool },
 }
 
@@ -457,14 +455,29 @@ pub struct RetainedResult {
 
 #[derive(Hash, Debug)]
 pub struct PendingRelay {
+    pub brings_news: bool,
     pub previous: Option<u64>,
     pub message: u64,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PersonProposalRoute {
-    Deciding { request: Token, proposer: u64, proposal: u64, by: u64, moved: Option<people::Moved> },
-    Accepting { request: Token, person: u64, proposer: u64, proposal: u64, message: u64 },
+    Deciding {
+        request: Token,
+        proposer: u64,
+        proposal: u64,
+        by: u64,
+        moved: Option<people::Moved>,
+        given: Option<people::Given>,
+    },
+    Accepting {
+        request: Token,
+        person: u64,
+        proposer: u64,
+        proposal: u64,
+        message: u64,
+        given: Option<people::Given>,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -498,6 +511,18 @@ impl Core {
         // No spend holds a reserve beyond the numbers' range, so no run of it starts.
         reserve_floor(&self.chosen_policy(task)).unwrap_or(u64::MAX)
     }
+}
+
+fn set_run_accounts(ask: &mut authority::RunAsk, choice: &RunChoice) {
+    let count = u32::try_from(choice.accounts.len()).expect("bounded accounts");
+    let mut accounts = List::with_capacity(count);
+    for binding in &choice.accounts {
+        accounts
+            .push(authority::AccountCheck { binding: *binding, usable: true, host_eligible: true })
+            .expect("provider bound");
+    }
+    ask.main_provider = choice.accounts.first().expect("choice includes main provider").provider;
+    ask.accounts = accounts.into_boxed();
 }
 
 /// Map admission findings with the run's deadline, funding and resource precedence.

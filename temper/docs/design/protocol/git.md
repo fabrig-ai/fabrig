@@ -423,7 +423,9 @@ timeout bounds the end of a killed invocation.
   sweep's reported entries at 64 (`git-sweep.md`, 3). No heap
   sum is a startup condition: `check` refuses a limit set only for the
   operations, stdout, stderr, read and sweep rules above.
-- **Processes:** at most `operations` git process groups at once.
+- **Processes:** at most `operations` git process groups at once. At
+  `git_component.operations` foreground operations in flight, the next
+  request answers `Failed` with `Broken`, spawning nothing.
 - **Time:** an operation ends within its deadline and io's close timeout.
 - **Kernel submissions:** `KERNEL_SUBMISSIONS = 1`, one file operation
   at the queue edge toward skein-io. Internal hand-offs reserve no room.

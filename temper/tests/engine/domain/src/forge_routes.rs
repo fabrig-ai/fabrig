@@ -10,6 +10,7 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_lib::{Duration, Env, List, Queue, ReplyTo, Time, Token, Wall};
+use skein_world::inspect::Inspection;
 use std::collections::{BTreeMap, VecDeque};
 use temper_engine_domain as engine;
 use temper_engine_domain::{Delivery, Key, Record};
@@ -135,7 +136,7 @@ pub struct World {
     pub(crate) workload_deadlines: Option<crate::outcome::Deadlines>,
     restart_calls: Option<Vec<(fake::Event, fake::Config)>>,
     checks: crate::checks::Checks,
-    inspection: skein_world::inspect::Inspection,
+    inspection: Inspection,
     /// Optional bounds sweep, sampled at every checked quiet point.
     pub(crate) bounds: Option<(Vec<skein_world::faults::Kind>, skein_world::faults::FaultLedger)>,
     iteration: u64,
@@ -257,6 +258,7 @@ pub struct World {
     pub held_ancestry_answers: Vec<engine::Event>,
     /// Timeouts before dispatch: the caller cannot know the write was never made.
     pub lose_writes: u32,
+    pub lose_issue_write: Option<Box<[u8]>>,
     /// Lose only merges in transit while other trains and projections continue.
     pub lose_merges: u32,
     /// Pause a merge before it reaches the forge, to race a goal's delivery.
@@ -276,8 +278,11 @@ pub struct World {
     pub busy_calls: u32,
     /// Time per normal tick; short-stall stories can drive reads with less shell latency.
     pub tick_interval: Duration,
+    forge_resume_on_tick: bool,
     /// Opt-in worker answer acknowledgements for settlement stories.
     pub acknowledgements: Option<Vec<(u64, u64)>>,
+    /// Scripted worker terminals retained until the engine acknowledges them.
+    worker_answers: BTreeMap<(u64, u64), (Token, tasks::End)>,
 }
 
 /// Room for a goal, its changes and their foremen (domain/forge/change/questions.md, 1).
@@ -377,6 +382,8 @@ pub struct StoryLimits {
     pub forge_commits: Option<u32>,
     /// Files accumulated by the workload's disjoint edits on main.
     pub forge_files: Option<u32>,
+    /// Collaborators admitted by the fake repository at setup.
+    pub forge_users: Option<u32>,
     /// A complete CI diagnostic and its metadata may exceed the tiny client's answer.
     pub forge_answer_bytes: Option<u32>,
     /// The peer's pull bodies may exceed the issue-projection bound in landing stories.
@@ -1632,6 +1639,105 @@ impl World {
         [(bootstrap, limits), (runtime, limits)]
     }
 
+    fn store_limits(
+        limits: &engine::Limits,
+        timing: &StoryLimits,
+        stock: bool,
+        deployment: Option<&engine::Limits>,
+    ) -> engine::Limits {
+        let StoryLimits { turn, tier, .. } = *timing;
+        // Keep the world's broad page bounds and align its message codec with the root.
+        let mut store_limits = deployment.copied().unwrap_or_else(crate::store::widest);
+        if turn || tier.is_some() {
+            store_limits.tasks.executor_kinds = limits.tasks.executor_kinds;
+            store_limits.tasks.authority_grants = limits.tasks.authority_grants;
+            store_limits.authority.grants = limits.authority.grants;
+            store_limits.authority.executors = limits.authority.executors;
+            store_limits.tasks.result_bytes = limits.tasks.result_bytes;
+        }
+        if let Some(batch) = timing.batch {
+            store_limits.forge.landing_members = store_limits.forge.landing_members.max(u32::from(batch));
+            store_limits.tasks.holdings = store_limits.tasks.holdings.max(u32::from(batch));
+        }
+        store_limits.tasks.authority_grants = store_limits.tasks.authority_grants.max(limits.tasks.authority_grants);
+        store_limits.authority.grants = store_limits.authority.grants.max(limits.authority.grants);
+        store_limits.people.words = limits.people.words;
+        store_limits.tasks.message_bytes = limits.tasks.message_bytes;
+        store_limits.tasks.spec_bytes = limits.tasks.spec_bytes;
+        store_limits.people.spec_bytes = limits.tasks.spec_bytes;
+        store_limits.tasks.result_bytes = limits.tasks.result_bytes;
+        store_limits.tasks.inbox_bytes = limits.tasks.inbox_bytes;
+        store_limits.tasks.executor_kinds = limits.tasks.executor_kinds;
+        store_limits.authority.executors = limits.authority.executors;
+        store_limits.tasks.charters = limits.tasks.charters;
+        store_limits.tasks.contract_choices = limits.tasks.contract_choices;
+        if timing.authority_batch.is_some() {
+            store_limits.authority.batch = limits.authority.batch;
+            store_limits.tasks.tasks = limits.tasks.tasks;
+            store_limits.tasks.project_tasks = limits.tasks.project_tasks;
+            store_limits.tasks.tree_tasks = limits.tasks.tree_tasks;
+            store_limits.tasks.delegates = limits.tasks.delegates;
+            store_limits.tasks.batch = limits.tasks.batch;
+            store_limits.tasks.inbox_messages = limits.tasks.inbox_messages;
+        }
+        if timing.result_bytes.is_some() {
+            store_limits.forge.client.op_bytes = limits.forge.client.op_bytes;
+        }
+        if stock {
+            store_limits.forge.issue_policy = limits.forge.issue_policy;
+            store_limits.forge.client.op_bytes = limits.forge.client.op_bytes;
+            store_limits.forge.client.answer_bytes = limits.forge.client.answer_bytes;
+            store_limits.forge.client.resources = limits.forge.client.resources;
+            store_limits.forge.output = limits.forge.output;
+            store_limits.tasks.holdings = limits.tasks.holdings;
+            store_limits.journal.writes = limits.journal.writes;
+        }
+        if timing.second_project
+            || timing.project_policy.is_some()
+            || timing.settings_owner.is_some()
+            || timing.close_job.is_some()
+            || timing.goal_closer
+            || timing.landing_attempts.is_some()
+        {
+            store_limits = *limits;
+        }
+        if timing.message_bytes.is_some() {
+            // Diagnostic fixtures retain broad history pages with the runtime's task codec.
+            store_limits = temper_engine_domain_world::store::widest();
+            store_limits.tasks = limits.tasks;
+            store_limits.authority = limits.authority;
+        }
+        if timing.inbox_recipients.is_some() {
+            store_limits.people.inbox_recipients = limits.people.inbox_recipients;
+        }
+        if timing.call_records.is_some() {
+            store_limits.call_records = limits.call_records;
+        }
+        if timing.goal_question_room.is_some() {
+            store_limits = question_codec(limits);
+        }
+        if timing.head_job {
+            store_limits = *limits;
+        }
+        store_limits
+    }
+
+    fn plain_store(limits: &engine::Limits, with_read: bool, with_change: bool) -> Store {
+        use crate::store::Layout;
+        use std::sync::OnceLock;
+
+        // Reuse only the admitted codec sizing of the fixed forge fixtures.
+        // A variant with different bounds still goes through full admission.
+        static LAYOUTS: [[OnceLock<Layout>; 2]; 2] = [const { [const { OnceLock::new() }; 2] }; 2];
+        let layout = LAYOUTS[usize::from(with_read)][usize::from(with_change)].get_or_init(|| {
+            let timing = StoryLimits::default();
+            let [(_, root), _] =
+                Self::configurations(with_read, with_change, paths::Gate::default(), None, &timing, None, &[]);
+            Layout::admit(&Self::store_limits(&root, &timing, false, None))
+        });
+        if layout.matches(limits) { Store::with_layout(layout, true) } else { Store::with_limits(limits) }
+    }
+
     #[expect(
         clippy::too_many_arguments,
         clippy::too_many_lines,
@@ -1658,6 +1764,9 @@ impl World {
         }
         if let Some(files) = timing.forge_files {
             fake_config.limits.files = files;
+        }
+        if let Some(users) = timing.forge_users {
+            fake_config.limits.users = users;
         }
         if let Some(branches) = timing.forge_branches {
             fake_config.limits.branches = branches;
@@ -1791,91 +1900,23 @@ impl World {
         } else {
             CHANGE_WRITES
         };
-        // Keep the world's broad page bounds and align its message codec with the root.
-        let mut store_limits = match stock {
-            Some((_, _, Some(deployment))) => *deployment,
-            Some((_, _, None)) | None => temper_engine_domain_world::store::widest(),
-        };
-        if turn || tier.is_some() {
-            store_limits.tasks.executor_kinds = limits.tasks.executor_kinds;
-            store_limits.tasks.authority_grants = limits.tasks.authority_grants;
-            store_limits.authority.grants = limits.authority.grants;
-            store_limits.authority.executors = limits.authority.executors;
-            store_limits.tasks.result_bytes = limits.tasks.result_bytes;
-        }
-        if let Some(batch) = timing.batch {
-            store_limits.forge.landing_members = store_limits.forge.landing_members.max(u32::from(batch));
-            store_limits.tasks.holdings = store_limits.tasks.holdings.max(u32::from(batch));
-        }
-        store_limits.tasks.authority_grants = store_limits.tasks.authority_grants.max(limits.tasks.authority_grants);
-        store_limits.authority.grants = store_limits.authority.grants.max(limits.authority.grants);
-        store_limits.people.words = limits.people.words;
-        store_limits.tasks.message_bytes = limits.tasks.message_bytes;
-        store_limits.tasks.spec_bytes = limits.tasks.spec_bytes;
-        store_limits.people.spec_bytes = limits.tasks.spec_bytes;
-        store_limits.tasks.result_bytes = limits.tasks.result_bytes;
-        store_limits.tasks.inbox_bytes = limits.tasks.inbox_bytes;
-        store_limits.tasks.executor_kinds = limits.tasks.executor_kinds;
-        store_limits.authority.executors = limits.authority.executors;
-        store_limits.tasks.charters = limits.tasks.charters;
-        store_limits.tasks.contract_choices = limits.tasks.contract_choices;
-        if timing.authority_batch.is_some() {
-            store_limits.authority.batch = limits.authority.batch;
-            store_limits.tasks.tasks = limits.tasks.tasks;
-            store_limits.tasks.project_tasks = limits.tasks.project_tasks;
-            store_limits.tasks.tree_tasks = limits.tasks.tree_tasks;
-            store_limits.tasks.delegates = limits.tasks.delegates;
-            store_limits.tasks.batch = limits.tasks.batch;
-            store_limits.tasks.inbox_messages = limits.tasks.inbox_messages;
-        }
-        if timing.result_bytes.is_some() {
-            store_limits.forge.client.op_bytes = limits.forge.client.op_bytes;
-        }
-        if stock.is_some() {
-            store_limits.forge.issue_policy = limits.forge.issue_policy;
-            store_limits.forge.client.op_bytes = limits.forge.client.op_bytes;
-            store_limits.forge.client.answer_bytes = limits.forge.client.answer_bytes;
-            store_limits.forge.client.resources = limits.forge.client.resources;
-            store_limits.forge.output = limits.forge.output;
-            store_limits.tasks.holdings = limits.tasks.holdings;
-            store_limits.journal.writes = limits.journal.writes;
-        }
-        if timing.second_project
-            || timing.project_policy.is_some()
-            || timing.settings_owner.is_some()
-            || timing.close_job.is_some()
-            || timing.goal_closer
-            || timing.landing_attempts.is_some()
-        {
-            store_limits = limits;
-        }
-        if timing.message_bytes.is_some() {
-            // Diagnostic fixtures retain broad history pages with the runtime's task codec.
-            store_limits = temper_engine_domain_world::store::widest();
-            store_limits.tasks = limits.tasks;
-            store_limits.authority = limits.authority;
-        }
-        if timing.inbox_recipients.is_some() {
-            store_limits.people.inbox_recipients = limits.people.inbox_recipients;
-        }
-        if timing.call_records.is_some() {
-            store_limits.call_records = limits.call_records;
-        }
-        if timing.goal_question_room.is_some() {
-            store_limits = question_codec(&limits);
-        }
         if timing.head_job {
             configure_head_job(&mut config, &mut limits);
             fit_close_carriers(&mut limits);
-            store_limits = limits;
             // The head-job fixture opens from the same configuration as its cold root.
             bootstrap = crate::oracle::config::copy(&config);
         }
         if let Some(command) = timing.merge_command {
             crate::oracle::config::landing(&mut config, 1).merge_job = Some(command.into());
         }
-        let store =
-            temper_engine_domain_world::fixtures::restored_over(Store::with_limits(&store_limits), bootstrap, &limits);
+        let deployment = stock.and_then(|(_, _, deployment)| deployment);
+        let store_limits = Self::store_limits(&limits, timing, stock.is_some(), deployment);
+        let store = if stock.is_some() {
+            Store::with_limits(&store_limits)
+        } else {
+            Self::plain_store(&store_limits, with_read, with_change)
+        };
+        let store = crate::fixtures::restored_over(store, bootstrap, &limits);
         if landing_members == Some(0) {
             config.landing_held = true;
         }
@@ -1888,7 +1929,7 @@ impl World {
             workload_deadlines: None,
             restart_calls: None,
             checks,
-            inspection: skein_world::inspect::Inspection::new("engine", temper_engine_inspect::KINDS),
+            inspection: Inspection::new("engine", temper_engine_inspect::KINDS),
             bounds: None,
             iteration: 0,
             ends,
@@ -1976,6 +2017,7 @@ impl World {
             hold_ancestry_answers: false,
             held_ancestry_answers: Vec::new(),
             lose_writes: 0,
+            lose_issue_write: None,
             lose_merges: 0,
             held_merge_calls: None,
             forgejo_merge_divergence: false,
@@ -1988,7 +2030,9 @@ impl World {
             unsettled: Vec::new(),
             busy_calls: 0,
             tick_interval: Duration::from_millis(100),
+            forge_resume_on_tick: false,
             acknowledgements: None,
+            worker_answers: BTreeMap::new(),
             merges: 0,
             writes: Vec::new(),
             repository_writes: Vec::new(),
@@ -2577,7 +2621,14 @@ impl World {
         people::Ask::Create { project, batch }
     }
 
+    /// Keep forge owner continuations in the tick, rather than letting an
+    /// immediate activation pass run them between scripted inputs.
+    pub fn pace_forge_resume_on_tick(&mut self) {
+        self.forge_resume_on_tick = true;
+    }
+
     pub fn send(&mut self, event: engine::Event) {
+        let event = self.protocol.arrival(event, &self.root, &self.env.limits);
         if let engine::Event::Worker(engine::WorkerInput::Link { channel, link: engine::Link::Hello { worker, hello } }) =
             &event
             && self.oracle_peer.as_ref().is_none_or(|peer| peer.channel != *channel)
@@ -2598,6 +2649,22 @@ impl World {
         }
         self.immediate.push_back(event);
         self.flush();
+        // Inputs and an immediately due activation use the same supplied clocks,
+        // but the activation takes its own decision after input hand-offs.
+        for _ in 0..self.env.limits.tasks.tasks {
+            if (self.forge_resume_on_tick && self.root.forge_work_ready())
+                || self.events.iter().any(|event| matches!(event, engine::Event::Released(_)))
+                || self.root.core().due(self.env.now, self.env.wall) != Some(jig_domain_core::Timer::Activate)
+            {
+                break;
+            }
+            let before = self.root.backlog();
+            self.immediate.push_back(engine::Event::Resume);
+            self.flush();
+            if self.root.backlog() == before {
+                break;
+            }
+        }
     }
 
     fn offer_forge_call(&mut self, event: fake::Event, delay: Option<Duration>) {
@@ -2780,8 +2847,15 @@ impl World {
                 .iter()
                 .map(|run| (run.task, run.attempt))
                 .chain(self.jobs.iter().map(|job| (job.run.raw(), job.attempt.raw())))
-                .filter(|&(task, attempt)| self.hosted_attempt(task, attempt))
+                .filter(|&(task, attempt)| {
+                    !self.worker_answers.contains_key(&(task, attempt)) && self.hosted_attempt(task, attempt)
+                })
                 .map(|(task, attempt)| protocol::hosting(task, attempt, jig_domain_link::Phase::Active))
+                .chain(
+                    self.worker_answers
+                        .keys()
+                        .map(|&(task, attempt)| protocol::hosting(task, attempt, jig_domain_link::Phase::Answered)),
+                )
                 .collect();
             let hello = if let Some(peer) = &self.oracle_peer {
                 peer.reconnect(hosting)
@@ -2791,6 +2865,20 @@ impl World {
                 protocol::hello_with(Token::new(7), 0, if with_change { 2 } else { 1 }, bounds, hosting)
             };
             self.events.push_back(hello);
+            self.replay_worker_answers();
+        }
+    }
+
+    pub(crate) fn retain_worker_answer(&mut self, channel: Token, task: u64, attempt: u64, end: tasks::End) {
+        assert!(self.worker_answers.insert((task, attempt), (channel, end.clone())).is_none(), "one worker terminal");
+        let event = self.protocol.answer(channel, task, attempt, 0, end, engine::Parts::none());
+        self.send(event);
+    }
+
+    fn replay_worker_answers(&mut self) {
+        for (&(task, attempt), (channel, end)) in &self.worker_answers {
+            let event = self.protocol.answer(*channel, task, attempt, 0, end.clone(), engine::Parts::none());
+            self.events.push_back(event);
         }
     }
 
@@ -2816,25 +2904,31 @@ impl World {
         config.latency_min = Duration::ZERO;
         config.latency_max = Duration::ZERO;
         let env = self.env.with(config);
+        // A probe may reap already due replies for the engine too. Their
+        // rights remain with the regular fake-output pass.
+        let tag = Token::new(u64::MAX);
+        let mut out = Queue::uncapped();
         fake::step(
             &mut self.fake,
             &env,
-            fake::Event::Call {
-                reply_to: ReplyTo::new(Token::new(10_000)),
-                user,
-                repository: Box::from(repository),
-                op,
-            },
-            &mut self.fake_out,
+            fake::Event::Call { reply_to: ReplyTo::new(tag), user, repository: Box::from(repository), op },
+            &mut out,
         );
         for _ in 0..8 {
             if self.fake.is_due(env.now) {
-                fake::fire(&mut self.fake, &env, &mut self.fake_out);
+                fake::fire(&mut self.fake, &env, &mut out);
             }
-            while let Some(output) = self.fake_out.pop() {
-                if let fake::Request::Reply { result, .. } = output {
-                    return result.expect("external fake call");
+            let mut reply = None;
+            while let Some(output) = out.pop() {
+                match output {
+                    fake::Request::Reply { to, result } if to == ReplyTo::new(tag) => {
+                        assert!(reply.replace(result).is_none(), "one external answer");
+                    }
+                    output => self.fake_out.push(output),
                 }
+            }
+            if let Some(reply) = reply {
+                return reply.expect("external fake call");
             }
         }
         panic!("external fake call did not return")
@@ -3025,9 +3119,16 @@ impl World {
                                 ..
                             })
                         );
-                    if lose_merge || (self.lose_writes > 0 && matches!(op, skein_forge::api::Op::Write(_))) {
+                    let lose_issue = matches!(&op, skein_forge::api::Op::Write(skein_forge::api::Write::CreateIssue { title, .. })
+                        if self.lose_issue_write.as_deref() == Some(title.as_ref()));
+                    if lose_merge
+                        || lose_issue
+                        || (self.lose_writes > 0 && matches!(op, skein_forge::api::Op::Write(_)))
+                    {
                         if lose_merge {
                             self.lose_merges -= 1;
+                        } else if lose_issue {
+                            self.lose_issue_write = None;
                         } else {
                             self.lose_writes -= 1;
                         }
@@ -3253,6 +3354,7 @@ impl World {
                         self.answers.push(answer.clone());
                     }
                     Delivery::Link { down: host::LinkDown::Acknowledge { run, attempt }, .. } => {
+                        self.worker_answers.remove(&(run.raw(), attempt.raw()));
                         if let Some(acknowledgements) = &mut self.acknowledgements {
                             acknowledgements.push((run.raw(), attempt.raw()));
                         }
@@ -3617,7 +3719,8 @@ impl World {
             self.checked_quiet = Some(point);
         }
         if let Some((kinds, ledger)) = &mut self.bounds {
-            // A just-checked snapshot already has the tables the saturation ledger reads.
+            // A just-checked snapshot has the tables the saturation ledger reads.
+            // A previously checked point still takes a fresh saturation sample.
             if checked {
                 self.inspection.reset();
                 temper_engine_inspect::inspect(&self.root, &mut self.inspection);
@@ -4211,7 +4314,7 @@ pub fn change_world_with_result_words(
     }
     let mut bounds = protocol::bounds();
     bounds.message_bytes = bounds.message_bytes.max(world.env.limits.tasks.message_bytes);
-    world.send(protocol::hello_with(Token::new(7), 0, 2, bounds, Box::new([])));
+    world.send(protocol::hello_with(Token::new(7), 0, world.env.limits.fleet.slots, bounds, Box::new([])));
     let ask = if tracked {
         walking::goal_from(
             world.chat(1, b"make the fix"),
@@ -4601,7 +4704,13 @@ impl World {
             self.tick();
             // A hosted attempt may keep a future fleet deadline armed. No
             // timer is fired merely to close a story; all immediate terminals drain.
+            let retry = self.store.has_due_change()
+                && self
+                    .root
+                    .next_deadline(&self.env)
+                    .is_some_and(|due| due <= self.env.now.saturating_add(Duration::from_secs(1)));
             if self.root.ready()
+                && !retry
                 && !self.root.forge_work_ready()
                 && self.root.held_bytes() == 0
                 && self.events.is_empty()

@@ -40,31 +40,22 @@ pub(crate) fn immediate(now: core::Now, admission: &mut Option<Token>) -> Option
         core::Now::RunText { watcher, turn, from, to, text, cut, call, writing } => {
             Some(kit::Event::RunText { watcher, turn, from, to, text, cut, call, writing })
         }
-        core::Now::RelayBusy { .. }
-        | core::Now::CallBusy { .. }
-        | core::Now::Link(_)
-        | core::Now::EffectAnswer { .. }
+        core::Now::EffectAnswer { .. }
         | core::Now::TaskRead { .. }
         | core::Now::ProposalRead { .. }
         | core::Now::SettingsAnswer { .. }
         | core::Now::PersonAnswer { .. }
         | core::Now::SettledCallRefused { .. }
-        | core::Now::Ask { .. }
-        | core::Now::Call { .. }
-        | core::Now::DropCall { .. }
-        | core::Now::Undelivered { .. }
         | core::Now::Account(..)
         | core::Now::NotesIndexed { .. }
         | core::Now::NotesRecalled { .. }
         | core::Now::NotesRefused { .. }
         | core::Now::NoteBusy { .. }
         | core::Now::DropAssignment { .. }
-        | core::Now::Activate { .. }
-        | core::Now::WorkspaceRequest { .. }
-        | core::Now::RunPreparationFailed { .. }
         | core::Now::BriefFailed { .. }
-        | core::Now::RunPrepared { .. }
+        | core::Now::Host(_)
         | core::Now::PartBusy { .. }
+        | core::Now::RequestRefused { .. }
         | core::Now::RecipesMoved { .. }
         | core::Now::ProjectChartersRefused { .. }
         | core::Now::RestoreRefused => None,
@@ -84,6 +75,7 @@ pub(crate) fn application(value: root::Delivery) -> Option<kit::Event> {
         }
         root::Delivery::Link { .. }
         | root::Delivery::ProjectMade { .. }
+        | root::Delivery::Host { .. }
         | root::Delivery::CallBusy { .. }
         | root::Delivery::Projection { .. }
         | root::Delivery::Message { .. }
@@ -91,7 +83,7 @@ pub(crate) fn application(value: root::Delivery) -> Option<kit::Event> {
         | root::Delivery::CallAnswer { .. }
         | root::Delivery::AssignedJob { .. }
         | root::Delivery::Assigned { .. }
-        | root::Delivery::Fleet(..)
+        | root::Delivery::Hosting(..)
         | root::Delivery::System { .. }
         | root::Delivery::LostRead { .. }
         | root::Delivery::Store(_)

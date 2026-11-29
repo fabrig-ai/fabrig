@@ -164,7 +164,7 @@ fn read_answers_keep_completion_arrival_order_under_load() {
 fn turn_kept_precedes_terminal_acknowledgement_under_load() {
     let mut driver = Driver::started(SEED);
     driver.chat();
-    driver.send(root::Event::Host(host::Event::Agent(host::FromAgent::Turn {
+    driver.send_agent(host::FromAgent::Turn {
         owner: driver.owner,
         turn: host::Turn {
             turn: TURN,
@@ -174,17 +174,17 @@ fn turn_kept_precedes_terminal_acknowledgement_under_load() {
             refused: Box::new([]),
             body: TURN_TEXT.into(),
         },
-    })));
-    driver.send(root::Event::Agent(host::FromAgent::Finished {
+    });
+    driver.send_agent(host::FromAgent::Finished {
         owner: driver.owner,
         turns: TURN,
         spent: 1,
         read: None,
         finish: host::Finish::Parked,
-    }));
+    });
     // Finished stops the capability; Gone completes that stop and lets the
     // hub submit its retained terminal, as the real capability would.
-    driver.send(root::Event::Agent(host::FromAgent::Gone { owner: driver.owner, detail: Box::new([]) }));
+    driver.send_agent(host::FromAgent::Gone { owner: driver.owner, detail: Box::new([]) });
     // The first two submissions are the run commits; pressure adds newer ones.
     assert_eq!(driver.pending.len(), RUN_COMMITS, "the turn and terminal each have a withheld commit");
     driver.fill_to_watermark();
@@ -193,8 +193,8 @@ fn turn_kept_precedes_terminal_acknowledgement_under_load() {
         driver.fill_to_watermark();
     }
     let returned = driver.returned;
-    while let Some(event) = driver.events.pop_front() {
-        driver.send_retaining(event);
+    while !driver.callbacks_empty() {
+        driver.drive_inputs_once();
         assert_eq!(
             driver.returned, returned,
             "no admitted continuation is handed back; total refusals: {}",

@@ -83,7 +83,10 @@ pub fn engine_reference_with(out: &mut Writer, introduction: &[u8]) -> Result<()
     out.put(b" watches, and the engine holds clients.streams times that, in all and for one party. Raise clients.streams for more.\n")?;
     let mut limits = temper_service_core::derived::stock();
     temper_service_core::derived::engine(&mut limits, temper_service_core::derived::STOCK).expect("stock carriers fit");
-    let mut owner = "";
+    let mut owner = "store";
+    section(owner, out)?;
+    store_note(out)?;
+    table(out)?;
     for name in &jig_protocol_config::names::NAMES {
         if name.name == "views.watchers" || name.name == "views.watchers_per_party" {
             continue;
@@ -96,6 +99,16 @@ pub fn engine_reference_with(out: &mut Writer, introduction: &[u8]) -> Result<()
         row(name.name, unit, (name.value)(&limits), name.line, name.applies, &mut owner, out)?;
     }
     Ok(())
+}
+
+// The deployment store is laid out from its own base, not the runtime table's limits.
+fn store_note(out: &mut Writer) -> Result<(), Overflow> {
+    let (jig, own) = super::store_base(None, temper_service_core::derived::STOCK).expect("stock store base fits");
+    let root = super::engine_candidate(&jig, &own);
+    let limits = crate::store::layout(&root, &root.forge, &jig.store).expect("stock store layout fits");
+    out.put(b"\nThe store starts a snapshot for each map when the log since its last snapshot started reaches twice the map's encoded size, with a 64 KiB minimum and a ceiling of ")?;
+    figure(limits.store.snapshot_after, out)?;
+    out.put(b" bytes. After a crash, replay can exceed that threshold by the triggering commit and any commits made while the snapshot was in progress. After a settled stop, there is no log to replay.\n")
 }
 
 fn unit(unit: Unit) -> &'static str {
@@ -125,9 +138,8 @@ fn row(
 ) -> Result<(), Overflow> {
     let prefix = name.split('.').next().expect("a dotted limit has an owner");
     if prefix != *owner {
-        out.put(b"\n## ")?;
-        out.put(prefix.as_bytes())?;
-        out.put(b"\n\n| Name | Unit | Stock | Applies | Bounds |\n|---|---|---|---|---|\n")?;
+        section(prefix, out)?;
+        table(out)?;
         *owner = prefix;
     }
     out.put(b"| `")?;
@@ -135,14 +147,7 @@ fn row(
     out.put(b"` | ")?;
     out.put(unit.as_bytes())?;
     out.put(b" | ")?;
-    let digits = Decimal::of(value);
-    let digits = digits.as_bytes();
-    for (index, digit) in digits.iter().enumerate() {
-        if index != 0 && digits.len().saturating_sub(index).is_multiple_of(3) {
-            out.put(b",")?;
-        }
-        out.put(core::slice::from_ref(digit))?;
-    }
+    figure(value, out)?;
     out.put(b" | ")?;
     out.put(match applies {
         Applies::AtOnce => b"at once",
@@ -152,4 +157,26 @@ fn row(
     out.put(b" | ")?;
     out.put(line.as_bytes())?;
     out.put(b" |\n")
+}
+
+fn section(owner: &str, out: &mut Writer) -> Result<(), Overflow> {
+    out.put(b"\n## ")?;
+    out.put(owner.as_bytes())?;
+    out.put(b"\n")
+}
+
+fn table(out: &mut Writer) -> Result<(), Overflow> {
+    out.put(b"\n| Name | Unit | Stock | Applies | Bounds |\n|---|---|---|---|---|\n")
+}
+
+fn figure(value: u64, out: &mut Writer) -> Result<(), Overflow> {
+    let digits = Decimal::of(value);
+    let digits = digits.as_bytes();
+    for (index, digit) in digits.iter().enumerate() {
+        if index != 0 && digits.len().saturating_sub(index).is_multiple_of(3) {
+            out.put(b",")?;
+        }
+        out.put(core::slice::from_ref(digit))?;
+    }
+    Ok(())
 }

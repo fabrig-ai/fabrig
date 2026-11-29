@@ -30,7 +30,24 @@ pub(crate) fn agree(file: &mut File, way: &Way, tasks: Table) {
                 );
             }
         }
+        if let Executor::Agent { llm: Some(llm), .. } = &recipe.executor
+            && llm.later.is_some()
+            && (is_producer(&way.tasks, &recipe.name) || is_gate(&way.tasks, &recipe.name))
+        {
+            let executor = file.table_at(table, b"executor").expect("a model choice has an executor table");
+            if let Some(raw) = file.value(executor, b"later") {
+                crate::way_llm::refuse_later(file, raw);
+            }
+        }
+        if recipe.priority.is_some()
+            && !recipe.is_tracked()
+            && let Executor::Agent { .. } | Executor::Person = recipe.executor
+        {
+            let why = bytes::concat(&[b"only tracked work has a priority; `", &recipe.name, b"` isn't tracked"]);
+            file.faults.add(file.at(table, b"priority"), member(b"priority", &why));
+        }
         check_procedure(file, way, table, recipe);
+        check_gate_members(file, way, table, recipe);
         for edge in recipe.delegates.as_deref().unwrap_or_default() {
             let delegates = file.table_at(table, b"delegates").expect("the recipe has a delegates table");
             link(file, way, recipe, b"delegates", &edge.recipe, file.at(delegates, &edge.recipe));
@@ -80,6 +97,27 @@ fn check_procedure(file: &mut File, way: &Way, table: Table, recipe: &Recipe) {
                 b"`, not an agent with `contract = \"verdict\"` and no labels",
             ]);
             file.faults.add(file.name_line(table, b"gates", name), why);
+        }
+    }
+}
+
+fn check_gate_members(file: &mut File, way: &Way, table: Table, recipe: &Recipe) {
+    if recipe.lens.is_none() && recipe.advisory.is_none() && recipe.freshness.is_none() {
+        return;
+    }
+    if is_gate(&way.tasks, &recipe.name) {
+        return;
+    }
+    let members: &[(&[u8], bool)] = &[
+        (b"lens", recipe.lens.is_some()),
+        (b"advisory", recipe.advisory.is_some()),
+        (b"freshness", recipe.freshness.is_some()),
+    ];
+    for &(key, present) in members {
+        if present {
+            let why =
+                bytes::concat(&[b"`", key, b"`: `", &recipe.name, b"` is not named in a change's or branch's `gates`"]);
+            file.faults.add(file.at(table, key), why);
         }
     }
 }

@@ -168,34 +168,30 @@ fn tool_call(
     position: u32,
     call: crate::RedCall,
 ) -> (crate::CallAnswer, Box<[crate::Write]>) {
-    use crate::route::host_route::{self, Flight, FlightRender};
+    use crate::route::host_route::{self, Staged};
     use crate::{Decision, JournalOutput, Request, WorkerRequest};
     let right = Token::new(99);
+    let owner = Token::new(98);
     domain.limits = env.limits;
     domain
-        .call_renders
+        .staged_calls
         .insert(
-            right,
-            Flight {
-                task,
-                attempt: 1,
-                key: None,
-                note_decoding: false,
-                render: FlightRender::Plain,
+            owner,
+            Staged {
                 name: Box::new([u8::try_from(position).unwrap()]),
                 tool: b"red".as_slice().into(),
-                job: None,
-                page: None,
+                body: crate::Call { completion: 1, position, tool: crate::Tool::Red(call) },
             },
         )
         .unwrap();
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    host_route::decoded(
+    host_route::take_up(
         domain,
         env,
         &mut decision,
+        owner,
         skein_lib::ReplyTo::new(right),
-        crate::Call { completion: 1, position, tool: crate::Tool::Red(call) },
+        crate::CallKey { task, attempt: 1, completion: 1, position },
     );
     crate::route::route_into(domain, env, &mut decision);
     assert!(domain.start_stop().is_none(), "route start failure: {:?}", domain.start_stop());
@@ -445,8 +441,8 @@ fn decide_report(
     results: crate::wire::CheckResults,
 ) -> Box<[crate::Write]> {
     domain.limits = env.limits;
-    domain.work.push(crate::boundary::Work::CheckResults { task, attempt, results });
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::super::reds::check_results(domain, env, &mut decision, task, attempt, results);
     crate::route::route_into(domain, env, &mut decision);
     assert!(domain.start_stop().is_none(), "{:?}", domain.start_stop());
     assert!(domain.work.is_empty());

@@ -196,6 +196,7 @@ pub(crate) fn refused(core: &mut Core, work: &mut Queue<Work>, task: u64, why: n
                 core.pending_note_briefs.insert(task, NoteBrief::Operation).expect("bounded waiting briefs");
             } else {
                 super::results::clear(core, task);
+                let _attempt = core.preparation_attempts.remove(&task);
                 drop(core.contexts.remove(&task));
                 drop(core.dependency_results.remove(&task));
                 core.discard_transcript(task);

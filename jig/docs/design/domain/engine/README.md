@@ -12,6 +12,7 @@ does with all of it is ../root.md. The mechanics are those of skein's
 `../foundation/programming-model.md`. What is still open is listed in section 10.
 
 - [`vocabulary.md`](vocabulary.md): what crosses between the core and the root, and the engine a root calls.
+- [`decoding.md`](decoding.md): a host's calls, asks and answers decoded as they arrive, then fenced, and disposed of on every path.
 - [`waits.md`](waits.md): a task's waits, each a record with its kind, since and bound.
 - [`decisions.md`](decisions.md): decisions, commits and the store.
 - [`world.md`](world.md): the core's domain world and its stories.
@@ -77,8 +78,6 @@ does with all of it is ../root.md. The mechanics are those of skein's
 application root        the journal, routing, translation; faces the protocol layer
 ├── core                tasks, authority, people, fleet, accounts, brief, notes, views
 ├── <connectors>        the application's
-├── jig-domain-host     jig's hub, for runs on the engine's own slots, if the application runs agents there (hosts.md)
-├── smith-inline-agent  the hub's agent capability in the engine: smith's domains in this process, with no workspace
 └── …                   the application's own children
 ```
 
@@ -86,11 +85,12 @@ application root        the journal, routing, translation; faces the protocol la
   Everything the core hears arrives through the root, already in the
   core's vocabulary; everything it asks for leaves through the root,
   which translates it and puts it into the journal (../root.md).
-- **Hosts are reached through the root:** workers over the channel, which
-  the protocol layer carries; the engine's own hub as a sibling the root
-  routes to (../hosts/hub.md, 1), its agent smith's `smith-inline-agent`
-  (../hosts/README.md, section 5). Both speak the same vocabulary. The core's
-  fleet does not tell them apart beyond what placement needs.
+- **Hosts are reached one way:** each by its link over the workers'
+  channel, which the protocol layer carries, through the engine's hosts'
+  port (`vocabulary.md`, 2.7); the engine's own slots are a worker of its
+  process, its hub's agent smith's `smith-inline-agent` (../hosts/README.md,
+  section 3). The core's fleet does not tell them apart beyond what
+  placement and a restart need.
 - **The engine never reads a system** but through its connectors; what a
   workspace holds is for the run to find.
 - **The store is the engine's alone.** Nothing else reads or writes it,
@@ -271,8 +271,13 @@ worst case (skein/docs/foundation/programming-model.md, 6.3):
 - hosts, their runs, and the calls and messages relayed;
 - LLM accounts, with their sources and uses, within the accounts'
   bounds (../accounts.md, 3.6), and an application's credentials;
-- decisions in progress and their hand-offs; loads in flight and their
-  rows;
+- decisions in progress and their hand-offs: a party's pool route past
+  `tasks.tasks` person-to-task flights is answered `Again(Busy)`; a
+  deployment close that finds that count at `people.pending` is refused
+  `Limit`, `LiveTasks`. The core keeps `tasks.tasks` tracked projections;
+  a batch whose tracked tasks would exceed that bound is refused `Live`,
+  and an amendment that needs a new place at the bound is refused `Goals`;
+- loads in flight and their rows;
 - briefs gathering, with the sizes of the connectors' sections, and the
   notes' indexes in use; the preparations waiting for notes, and those
   waiting for their connectors' plans, at most one entry each per live

@@ -1,6 +1,7 @@
 //! Pass-through decisions and timer admission (`jig/docs/design/domain/engine/vocabulary.md`, 2).
 
 mod connectors;
+mod hosts;
 mod start;
 use crate::{
     Config, Core, Event, Limits, Request, Timer,
@@ -110,7 +111,7 @@ fn append_converts_a_load_at_its_place_in_the_batch() {
 
     let mut out = Queue::uncapped();
     out.push(Out::Core(Request::ProjectMade { project: 9 }));
-    engine::append(requests, &mut out);
+    engine::append_core(requests, &mut out);
     let Some(Out::Core(Request::ProjectMade { project: 9 })) = out.pop() else { panic!("existing output first") };
     let Some(Out::Core(Request::ProjectMade { project: 1 })) = out.pop() else { panic!("plain request next") };
     let Some(Out::Held(Peer::Store(load))) = out.pop() else { panic!("load crosses the store port at its place") };

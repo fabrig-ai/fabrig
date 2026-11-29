@@ -110,7 +110,7 @@ impl skein_world::Referee<Proc> for Referee {
         let store = self.store.borrow();
         if matches!(self.story, crate::stories::Story::Providers)
             && self.views.borrow().engine_drained
-            && !store.recovered.is_empty()
+            && store.settled_prefix_recovered()
         {
             let choices = crate::world::provider_choices(&store);
             if !choices.1.is_empty() {
@@ -1259,6 +1259,9 @@ impl Referee {
                     host.service.adopt_store(root, 1000).map_err(|why| format!("restart store directory: {why:?}"))?;
                     host.files.root(root);
                     host.revision.0 += 1_000_000;
+                    if matches!(self.story, crate::stories::Story::Providers) {
+                        self.store.borrow_mut().recovering_settled();
+                    }
                 }
             }
         }

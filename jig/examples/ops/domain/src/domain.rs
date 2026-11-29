@@ -3,16 +3,13 @@
 //! (domain/root.md, 3–4; skein's `programming-model.md`, 7.2).
 use crate::{Event, Limits, Output, Record, Released, Store, Write};
 use alloc::boxed::Box;
-use jig_domain_contract::{self as jig, StartProblem};
+use jig_domain_contract as jig;
 use jig_domain_core as core;
 use jig_domain_core::engine::{self, Admit, Engine, In, store as engine_store};
-use jig_domain_fleet as fleet;
-use jig_domain_host as host;
-use jig_domain_link::{Bounds, Hello};
 use jig_ops_domain_connectors::{Connector, number};
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
-use skein_lib::{Decision, Env, Journal, Queue, Token, length::len_u64};
+use skein_lib::{Decision, Env, Journal, Map, Queue, Token, length::len_u64};
 
 /// Configuration is handed to the child that owns each value.
 #[derive(Clone, Debug)]
@@ -23,8 +20,6 @@ pub struct Config {
     pub environment_close_grace: skein_lib::Duration,
     /// Core rules and its children.
     pub core: core::Config,
-    /// Agent capability supplied by its configuration, checked by the fleet.
-    pub agent_bounds: Bounds,
     /// Observability owns the standing watches' delegate templates.
     pub triage_templates: Box<[observability::TriageTemplate]>,
     /// Observability owns the matching incident lead templates.
@@ -35,6 +30,13 @@ pub struct Config {
     pub tools: Box<[jig_protocol_charter::Tool]>,
     /// Charter codec endpoint names for the configured endpoint identities.
     pub charter_endpoints: Box<[jig_protocol_charter::EndpointName]>,
+}
+
+/// A refused application configuration.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartProblem {
+    Core(jig::StartProblem),
+    CharterRoom(jig_protocol_charter::Unfit),
 }
 
 /// The application's admission gate, distinct from the core's start phase.
@@ -56,11 +58,13 @@ pub struct Domain {
     pub(crate) engine: Engine,
     pub(crate) observability: observability::Domain,
     pub(crate) infrastructure: infrastructure::Domain,
-    pub(crate) host: host::Hub,
     pub(crate) journal: Journal<Write, Output>,
     pub(crate) charter_endpoints: Box<[jig_protocol_charter::EndpointName]>,
     pub(crate) tools: Box<[jig_protocol_charter::Tool]>,
-    pub(crate) hub_link: jig_domain_hub_link::Link,
+    pub(crate) charter_room: jig_protocol_charter::Room,
+    pub(crate) read_calls: Map<Token, crate::assemble::ReadCall>,
+    pub(crate) staged_calls: Map<Token, (Box<[u8]>, crate::CallBody)>,
+    next_token: u64,
     pub(crate) wrote: bool,
     pub(crate) stopped_reported: bool,
     pub(crate) rehearsing: bool,
@@ -78,17 +82,36 @@ impl Domain {
     /// Construct without issuing a request; the caller supplies the first input.
     ///
     /// # Errors
-    /// The engine refuses its worker membership or connector declarations.
+    /// The charter does not fit the hub, or the engine refuses its worker
+    /// membership or connector declarations.
     pub fn new(config: Config, limits: &Limits) -> Result<Self, StartProblem> {
+        let mut charter_room = jig_protocol_charter::Room::new(limits.charter, &limits.core, limits.charter_bytes);
+        for endpoint in &config.charter_endpoints {
+            charter_room.endpoint(&endpoint.name);
+        }
+        for tool in &config.tools {
+            charter_room.tool(0, &tool.name, &tool.description, &tool.schema);
+        }
+        let stock_models;
+        let models = if config.core.defaults.models.is_empty() {
+            stock_models = core::settings::catalogue::defaults(&config.core.settings);
+            stock_models.as_ref()
+        } else {
+            config.core.defaults.models.as_ref()
+        };
+        for charter in &config.core.defaults.charters {
+            if let Err(failure) = charter_room.check(charter, models) {
+                return Err(StartProblem::CharterRoom(failure));
+            }
+        }
         assert!(limits.routes > 0, "nonempty route");
         assert!(config.environment_close_grace <= limits.core.tasks.grace, "environment close grace bound");
-        assert!(limits.host.slots == limits.core.fleet.engine_slots, "engine slot agreement");
         assert!(
             config.charter_endpoints.len() <= skein_lib::length::usize_of(limits.endpoints),
             "bounded codec endpoints"
         );
         for endpoint in &config.charter_endpoints {
-            assert!(len_u64(endpoint.name.len()) <= limits.host.charter_bytes, "endpoint name bound");
+            assert!(len_u64(endpoint.name.len()) <= limits.charter_bytes, "endpoint name bound");
         }
         let mut tool_bytes = 0_u64;
         for tool in &config.tools {
@@ -105,28 +128,18 @@ impl Domain {
                 ))
                 .expect("tool room");
         }
-        assert!(tool_bytes <= limits.host.charter_bytes, "configured tools fit the charter byte bound");
+        assert!(tool_bytes <= limits.charter_bytes, "configured tools fit the charter byte bound");
         let deployment = config.core.deployment;
-        let turn_rng = skein_lib::Rng::new(config.core.seed ^ 0x5455_524E_4255_5359);
-        let mut core_config = config.core;
-        core_config.hub_turns = limits.host.turns;
         let declarations = crate::translate::declarations(config.backend, limits);
-        let mut engine = Engine::new(core_config, &declarations, &limits.core)?;
-        check_engine_hello(&mut engine.core_mut().fleet, &limits.core.fleet, config.agent_bounds, limits.host.slots);
+        let engine = match Engine::new(config.core, &declarations, &limits.core) {
+            Ok(engine) => engine,
+            Err(problem) => return Err(StartProblem::Core(problem)),
+        };
         assert!(
             limits.core.tasks.inbox_messages
                 <= observability::message_capacity(&limits.observability).expect("watch news bound"),
             "offered watch inbox fits owner message bound"
         );
-        let mut hub_link = jig_domain_hub_link::Link::new(
-            jig_domain_hub_link::Limits {
-                assignments: limits.core.tasks.tasks,
-                payloads: limits.core.fleet.turns.checked_add(limits.core.fleet.attempts).expect("payloads"),
-                turns: limits.host.slots.checked_mul(limits.host.turns).expect("hub retained turns"),
-            },
-            turn_rng,
-        );
-        hub_link.connect(Token::new(0));
         let observability = crate::translate::observability(config.triage_templates, config.lead_templates, limits);
         let infrastructure = infrastructure::Domain::new(config.backend, &limits.infrastructure).with_contract(
             jig::Connector(number(Connector::Infrastructure)),
@@ -139,11 +152,13 @@ impl Domain {
             engine,
             observability,
             infrastructure,
-            host: host::Hub::new(&limits.host),
             journal: Journal::uncapped(limits.release, 0),
             charter_endpoints: config.charter_endpoints,
             tools: config.tools,
-            hub_link,
+            charter_room,
+            read_calls: Map::uncapped(),
+            staged_calls: Map::uncapped(),
+            next_token: 1,
             wrote: false,
             stopped_reported: false,
             rehearsing: false,
@@ -193,23 +208,24 @@ impl Domain {
     pub fn quiescent(&self) -> bool {
         self.journal.idle()
             && (!self.ready()
-                || (!self.host.is_ready() && !self.engine.core().due_ready() && !self.engine.core().finish_owed()))
-    }
-
-    /// The protocol timer adapter wakes the root at this hub retry deadline.
-    #[must_use]
-    pub fn next_turn_deadline(&self) -> Option<skein_lib::Time> {
-        jig_domain_hub_link::next_deadline(&self.hub_link)
+                || (engine::due(
+                    &self.engine,
+                    self.engine.core().inspection_now(),
+                    self.engine.core().inspection_wall(),
+                    Admit::All,
+                ) != Some(core::Timer::Activate)
+                    && !self.engine.core().finish_owed()))
     }
 
     /// Reclaim child-retired slots after an iteration.
     pub fn reclaim(&mut self) {
         self.engine.core_mut().reclaim();
-        self.host.reclaim();
     }
 
     pub(crate) fn token(&mut self) -> Token {
-        self.hub_link.fresh()
+        let token = Token::new(self.next_token);
+        self.next_token = self.next_token.checked_add(1).expect("root continuation names");
+        token
     }
 }
 
@@ -223,7 +239,6 @@ pub(crate) enum Work {
     Finish,
     Infrastructure(infrastructure::Event),
     Observability(observability::Event),
-    Host(host::Event),
 }
 
 /// Store terminals update the journal; every other input admits one decision.
@@ -248,21 +263,19 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
         | Event::ReadApplication { .. }
         | Event::Application { .. }
         | Event::ConnectorRead { .. }
+        | Event::Hosting(_)
         | Event::CallAnswered { .. }
         | Event::Core(_)
         | Event::Infrastructure(_)
         | Event::Observability(_)
-        | Event::Host(_)
-        | Event::Agent(_)
-        | Event::AgentContent { .. }
+        | Event::Host { .. }
+        | Event::StagedCall { .. }
         | Event::Store(Store::Loaded(_) | Store::Engine(_))
         | Event::Released(_)
         | Event::Restart { .. }
         | Event::Timer(_)
         | Event::ObservabilityTimer
         | Event::InfrastructureTimer
-        | Event::TurnTimer
-        | Event::ResultRead { .. }
         | Event::Effect { .. }) => decide(domain, env, Work::Event(other)),
     }
 }
@@ -281,8 +294,7 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
         | Work::Engine(_)
         | Work::ResumeFleet
         | Work::Infrastructure(_)
-        | Work::Observability(_)
-        | Work::Host(_) => false,
+        | Work::Observability(_) => false,
     };
     let mut work = Queue::uncapped();
     work.push(first);
@@ -330,7 +342,6 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, timer: crate::Timer) {
         crate::Timer::Core(timer) => Event::Timer(timer),
         crate::Timer::Observability => Event::ObservabilityTimer,
         crate::Timer::Infrastructure => Event::InfrastructureTimer,
-        crate::Timer::Turn => Event::TurnTimer,
     };
     let _waiting = crate::try_step(domain, env, event);
 }
@@ -366,12 +377,10 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) 
         return;
     }
     if domain.journal.idle() && domain.ready() {
-        if let Some(context) = domain.engine.core_mut().take_due() {
-            decide(domain, env, Work::Core(core::Event::Activate { context, ready: true }));
-        } else if domain.host.is_ready()
-            || domain.engine.core().fleet.is_ready()
-            || domain.engine.core().finish_owed()
-            || timers_due(domain, env)
+        let admit = if crate::admission::admits(domain, &env.limits) { Admit::All } else { Admit::Finishing };
+        if engine::due(&domain.engine, env.now, env.wall, admit) == Some(core::Timer::Activate) {
+            decide(domain, env, Work::Event(Event::Timer(core::Timer::Activate)));
+        } else if domain.engine.core().fleet.is_ready() || domain.engine.core().finish_owed() || timers_due(domain, env)
         {
             decide(domain, env, Work::ResumeFleet);
         }
@@ -383,7 +392,6 @@ fn timers_due(domain: &Domain, env: &Env<Limits>) -> bool {
         engine::next_deadline(&domain.engine, env.now, env.wall, Admit::All),
         observability::next_deadline(&domain.observability),
         infrastructure::next_deadline(&domain.infrastructure),
-        domain.next_turn_deadline(),
     ] {
         if let Some(due) = due
             && due <= env.now
@@ -411,26 +419,22 @@ pub(crate) fn now(domain: &mut Domain, value: Output) {
     domain.journal.now(value).expect("bounded door drained by each domain iteration");
 }
 
-fn check_engine_hello(domain: &mut fleet::Domain, limits: &fleet::Limits, agent_bounds: Bounds, slots: u32) {
-    let mut out = Queue::uncapped();
-    fleet::step(
-        domain,
-        &Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: *limits },
-        fleet::Event::Hello {
-            worker: 0,
-            channel: Token::new(0),
-            hello: Hello {
-                fresh: false,
-                reads_usage: true,
-                jobs: Box::default(),
-                slots,
-                stop_bound: skein_lib::Duration::ZERO,
-                workstreams: Box::new([]),
-                hosting: Box::new([]),
-                bounds: agent_bounds,
-            },
-        },
-        &mut out,
-    );
-    assert!(out.is_empty(), "engine agent bounds must hold its configured charters");
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starts_only_with_room_for_the_encoded_charter() {
+        let (config, mut limits) = crate::tests::fixture_configuration(1);
+        let domain = Domain::new(config.clone(), &limits).expect("stock configuration");
+        let charter = &config.core.defaults.charters[0];
+        let models = core::settings::catalogue::entries(&domain.engine.core().current);
+        let bound = domain.charter_room.encoded_bound(charter, &models).expect("stock charter bound");
+        limits.charter_bytes = bound;
+        Domain::new(config.clone(), &limits).expect("the bound fits exactly");
+        let room = bound - 1;
+        limits.charter_bytes = room;
+        let failure = jig_protocol_charter::Unfit { charter: charter.number, bound: Some(bound), room };
+        assert_eq!(Domain::new(config, &limits).unwrap_err(), StartProblem::CharterRoom(failure));
+    }
 }

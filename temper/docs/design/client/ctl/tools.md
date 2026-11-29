@@ -37,7 +37,8 @@
   the usage; written pages use `../../protocol/documentation.md`, 2.1.
   The table's `shown` names are `TASK`,
   `PROJECT`, `FORGE`, `INSTALLATION`, `ACCOUNT`, `PROVIDER`, `ADAPTER`,
-  `SOURCE`, `POSITION`, `NAME` (a program source's), `HOLD` (a placed
+  `SOURCE`, `POSITION`, `NAME` (a program source's), `VALUE` (a role
+  grant's value, `../../protocol/way-file.md`, 7.2), `HOLD` (a placed
   hold's number), `LANDING`, `FINDING`, `REVISION` (a
   settings revision), `REV` (a revision a read printed of the object
   acted on: a spec's, a hold's, a person task's), `PROPOSAL`, `QUESTION`,

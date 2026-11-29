@@ -97,12 +97,16 @@ fn review_production(
 }
 
 fn review_read_budget(pending: u32, reserve: u32) -> (World, engine::Assignment, [u8; 32]) {
+    review_in(review_read_world(pending, reserve))
+}
+
+fn review_read_world(pending: u32, reserve: u32) -> World {
     let world = World::configured_policy(true, true, false, 1000, Gate { agent: true, ..Gate::default() }, None);
     let mut client = world.env.limits.forge.client;
     client.pending = pending;
     client.calls = pending.min(client.calls);
     client.reserve = reserve;
-    review_in(world.with_forge_client(client))
+    world.with_forge_client(client)
 }
 
 #[test]
@@ -415,14 +419,10 @@ fn render_read(
         panic!("forge read decoded")
     };
     let mut event = world.protocol.call(CHANNEL, run.task, run.attempt, u64::from(number), body);
-    let engine::Event::Worker(engine::WorkerInput::Link {
-        link: engine::Link::Up { up: host::LinkUp::Call { tool: declared, .. }, .. },
-        ..
-    }) = &mut event
-    else {
-        panic!("worker call")
+    let engine::Event::Worker(engine::WorkerInput::Call { call, .. }) = &mut event else {
+        panic!("decoded worker call")
     };
-    *declared = tool.into();
+    call.tool = tool.into();
     world.send(event);
     for _ in 0..MAX_TICKS {
         world.tick();
@@ -843,16 +843,21 @@ fn spend_foreground_share(world: &mut World) {
 
 #[test]
 fn reviewer_reads_back_off_for_the_background_reserve() {
-    let (mut world, reviewer, head) = review_read_budget(16, 1);
+    let mut world = review_read_world(16, 1);
+    world.pace_forge_resume_on_tick();
+    let (mut world, reviewer, head) = review_in(world);
     spend_foreground_share(&mut world);
     let before = world.answers.len();
     let busy = world.busy_calls;
-    // A due keeping read must get the reserved request before another fresh read.
-    world.advance_to(world.env.now.saturating_add(world.env.limits.forge.client.poll));
-
+    // Make the keeping read due while the charged window is still current.
+    // Fire without resuming, so the fresh read contends with the due work.
+    let client = world.root.forge().inspection_client();
+    let due = client.next_deadline().expect("keeping poll armed");
+    world.advance_to(world.env.now.max(due));
     for _ in 0..8 {
         engine::fire(&mut world.root, &world.env);
     }
+    assert!(world.root.forge().inspection_client().is_ready(), "keeping read is due");
     assert!(world.pending.len() < world.env.limits.forge.client.pending as usize);
     ask_read(&mut world, &reviewer, 10, forge_world::REPO, Read::Checks { commit: head });
     world.advance_ticks(8);
@@ -1784,6 +1789,8 @@ fn releasing_the_same_rejection_twice_keeps_its_account() {
     .concat();
     let assigned = world.assigned.len();
     for release in 1..=2 {
+        world.signed_in = None;
+        world.sign_in();
         let revision = live_task(&world, task).revisions.hold;
         release_held(&mut world, task, true);
         world.advance_ticks(MAX_TICKS);

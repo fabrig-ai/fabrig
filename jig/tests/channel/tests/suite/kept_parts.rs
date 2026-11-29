@@ -68,25 +68,23 @@ fn a_suspended_workers_parts_return_after_restart_but_not_on_a_fresh_run() {
             );
         }
         world.send(root::Event::Link { channel: Token::new(7), link: root::link::Event::Up(host::LinkUp::Draining) });
-        world.send(root::Event::Link {
-            channel: Token::new(7),
-            link: root::link::Event::Up(host::LinkUp::Answer {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                answer: host::RunAnswer {
-                    turns: 1,
-                    spent: 3,
-                    read: None,
-                    refused: Box::new([]),
-                    ending: host::Ending::Failed {
-                        failure: host::Failure::Cancelled(host::Reason::Shutdown),
-                        detail: Box::new([]),
-                        work: host::Work { left: None, saved: None },
-                        model: None,
-                    },
+        world.answer_run(
+            Token::new(7),
+            Token::new(task),
+            Token::new(attempt),
+            host::RunAnswer {
+                turns: 1,
+                spent: 3,
+                read: None,
+                refused: Box::new([]),
+                ending: host::Ending::Failed {
+                    failure: host::Failure::Cancelled(host::Reason::Shutdown),
+                    detail: Box::new([]),
+                    work: host::Work { left: None, saved: None },
+                    model: None,
                 },
-            }),
-        });
+            },
+        );
         let suspended = world.domain.core().tasks.suspension(task).expect("shutdown suspends");
         assert_eq!(
             world.domain.core().run_choice(task),

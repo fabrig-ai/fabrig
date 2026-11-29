@@ -14,6 +14,7 @@ fn pair() -> (Core, Limits) {
 fn document_matching_line(core: &Core, limits: &Limits, row: &tasks::TaskRecord) -> Task {
     let line = task_line(core, limits, 1, row, None).unwrap();
     let document = task_from_row(core, limits, 1, row, SINCE).unwrap();
+    assert_eq!(document.waits_on, line.waits_on);
     assert_eq!(document.wait, line.wait);
     assert_eq!(document.nearest, line.nearest);
     document
@@ -74,6 +75,64 @@ fn a_task_with_live_delegates_and_no_entries_waits_on_its_delegates() {
     let (core, limits) = pair();
     assert_eq!(core.waits_on(&limits, 1), WaitsOn::Delegates);
     document_matching_line(&core, &limits, core.tasks.task(1).unwrap());
+}
+
+#[test]
+fn an_idle_procedure_names_its_report_before_its_live_delegate() {
+    const PROCEDURE: u64 = 1;
+    const DELEGATE: u64 = 2;
+    const WAIT_COUNT: u32 = 2; // One reported wait and one delegate wait.
+    let (mut core, limits) = pair();
+    let mut parent = core.tasks.task(PROCEDURE).unwrap().clone();
+    parent.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
+    parent.phase = tasks::Phase::Active(tasks::Active::Idle);
+    let child = core.tasks.task(DELEGATE).unwrap().clone();
+    restore(&mut core, &limits, Box::new([parent, child]));
+    let read = |core: &Core| document_matching_line(core, &limits, core.tasks.task(PROCEDURE).unwrap());
+    let env = Env { now: Time::ZERO, wall: SINCE, limits };
+    let send_report = |core: &mut Core, waits| {
+        let out = connector_step(
+            core,
+            &env,
+            1,
+            contract::Up::Procedures(contract::procedures::Up::Waits { task: PROCEDURE, waits }),
+        );
+        assert!(out.is_empty());
+    };
+    let without_report = read(&core);
+    let [delegate] = without_report.waits.as_slice() else { panic!("one delegate wait") };
+    assert_eq!(delegate.kind, WaitKind::Delegate);
+    assert_eq!(delegate.object, WaitObject::Task(DELEGATE));
+    assert_eq!(without_report.wait.as_ref(), Some(delegate));
+    assert_eq!(without_report.waits_on, WaitsOn::Delegates);
+
+    let object = WaitObject::Procedure { step: 1, things: List::with_capacity(0) };
+    let report = Reported {
+        kind: WaitKind::Step,
+        object: object.clone(),
+        since: SINCE,
+        bound: ReportedBound::At { at: SOON, then: AtBound::Hold },
+    };
+    send_report(&mut core, List::from_boxed(Box::new([report])));
+    let document = read(&core);
+    let [reported, still_waiting] = document.waits.as_slice() else {
+        panic!("report and delegate: {:?}", document.waits)
+    };
+    assert_eq!(reported.kind, WaitKind::Step);
+    assert_eq!(reported.object, object);
+    assert_eq!(still_waiting, delegate);
+    assert_eq!(document.wait_count, WAIT_COUNT);
+    assert_eq!(document.wait.as_ref(), Some(reported));
+    assert_eq!(document.nearest, Some(Nearest { kind: WaitKind::Step, at: SOON, then: AtBound::Hold }));
+    assert_eq!(document.waits_on, WaitsOn::Nothing);
+
+    send_report(&mut core, List::with_capacity(0));
+    let cleared = read(&core);
+    assert_eq!(cleared.waits, without_report.waits);
+    assert_eq!(cleared.wait_count, without_report.wait_count);
+    assert_eq!(cleared.wait, without_report.wait);
+    assert_eq!(cleared.nearest, without_report.nearest);
+    assert_eq!(cleared.waits_on, WaitsOn::Delegates);
 }
 
 #[test]

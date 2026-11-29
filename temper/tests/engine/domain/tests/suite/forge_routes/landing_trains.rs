@@ -520,6 +520,7 @@ fn a_goal_train_moving_the_head_ends_an_unstarted_landing_repair_and_lands_afres
         dispatch_tests: Some(b"failures"),
         ..StoryLimits::default()
     });
+    world.pace_forge_resume_on_tick();
     let (first, producer) = goal_landing::producing_into_goal(&mut world, &goal, &branch, 101, b"failures");
     finish_child(&mut world, &producer, b"Break the landing gate");
     await_change(&mut world, first);

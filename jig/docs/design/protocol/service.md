@@ -62,19 +62,22 @@ listed in `service.md`, section 9.
 ```
 <application>-service                 iterate: io ↔ components ↔ root
 ├── <application>-domain              the root, with the journal (../domain/root.md)
-└── the protocol layer
-    ├── jig-protocol-store            commits, loads, transcripts, secrets (store.md)
-    ├── jig-protocol-engine-workers   workers, if any (channel.md)
-    ├── jig-protocol-accounts         LLM accounts' sign-ins, records and table of values, if it runs agents (llm.md)
-    │   └── skein-oauth-accounts
-    ├── smith-protocol-llm            smith-inline-agent's completions, for the engine's own slots (shape 2) (llm.md)
-    │   └── skein-llm-connection
-    ├── <server>                      the clients' listener, its routes, its pages and bundle: the application's, on jig's server part (section 11; browser/serving.md, section 1)
-    ├── jig-protocol-engine-clients-http   jig's default HTTP mapping, its engine end, mounted under the server's prefix (client/default-http.md; browser/serving.md, 1.2)
-    ├── jig-protocol-engine-clients   the clients' component: jig's messages, credentials, the stream's pacing; no HTTP (client.md)
-    ├── <connector>…                  each connector's protocol, and its webhooks' listener: the application's
-    ├── <credentials>                 the application's credentials for runs' workspaces: its table, its sources
-    └── timers                        the root's and every component's deadlines
+├── the protocol layer
+│   ├── jig-protocol-store            commits, loads, transcripts, secrets (store.md)
+│   ├── jig-protocol-engine-workers   every host's link, the engine's own slots' too, if any (channel.md)
+│   ├── jig-protocol-accounts         LLM accounts' sign-ins, records and table of values, if it runs agents (llm.md)
+│   │   └── skein-oauth-accounts
+│   ├── <server>                      the clients' listener, its routes, its pages and bundle: the application's, on jig's server part (section 11; browser/serving.md, section 1)
+│   ├── jig-protocol-engine-clients-http   jig's default HTTP mapping, its engine end, mounted under the server's prefix (client/default-http.md; browser/serving.md, 1.2)
+│   ├── jig-protocol-engine-clients   the clients' component: jig's messages, credentials, the stream's pacing; no HTTP (client.md)
+│   ├── <connector>…                  each connector's protocol, and its webhooks' listener: the application's
+│   ├── <credentials>                 the application's credentials for runs' workspaces: its table, its sources
+│   └── timers                        the root's and every component's deadlines
+└── the engine's own slots            a worker in this process, if it runs agents in the engine (shape 2; section 10)
+    ├── <application>-engine-slots    its root: the hub and smith-inline-agent (../domain/hosts/README.md, 4)
+    ├── jig-protocol-worker-link      its link, dialled to the engine's in-process address (channel.md)
+    └── smith-protocol-llm            smith-inline-agent's completions (llm.md)
+        └── skein-llm-connection
 ```
 
 - **Routing from io:** each io event goes to the component whose token it
@@ -86,28 +89,32 @@ listed in `service.md`, section 9.
   steps the root itself.
 - **Routing from the root to components:** what the journal releases, and
   what leaves through its door, goes to the component it names: a commit
-  or a load to the store; an assignment, a relay's answer, an
-  acknowledgement, a credential grant or a cancel to the channel's
-  component; a party's answer, a read's answer or a watch's delivery to
-  the clients' component; a completion `smith-inline-agent` asks for, or
-  its cancel, to smith's LLM component, with its slot's result contract
-  (`llm.md`, section 3); a source signed in or out, wanted or released,
+  or a load to the store; what the engine says to a host
+  (`../domain/engine/vocabulary.md`, 2.7), an assignment, a relay's
+  answer, an acknowledgement, a credential grant or a cancel, to the
+  channel's component, encoding an assignment, a message or a relay's
+  answer on the way; a party's answer, a read's answer or a watch's delivery to
+  the clients' component; a source signed in or out, wanted or released,
   a key added or removed, a sign-in cancelled, to the accounts'
   (`llm.md`, 5.2); a program source's set, check or sign-out to the
   channel's (`channel/records.md`, 2); an outbox entry to make, to its
   connector's protocol.
-- **Calls decoded, answers rendered, in the routing:** a host tool's call
-  the core hands out is decoded, and an answer rendered, by functions the
-  routing calls, `jig-protocol-tools`' for the core's tools and the
-  application's for its connectors', in the step that routes them
-  (`channel/owners.md`, 1.3); they keep no state.
-- **smith's payloads, decoded and encoded in the routing:** the root
-  hands out each of smith's payloads between its own hub and
-  `smith-inline-agent`, and the routing decodes or encodes it with
-  smith's codecs, the charter against the engine's
-  endpoints, keeping no state, and hands it back (`../domain/hosts/hub.md`,
-  8). As it decodes a charter, it keeps the slot's result contract
-  beside smith's LLM component (`llm.md`, section 3).
+- **Calls decoded as they arrive, answers rendered, in the routing:** a
+  host tool's call is decoded as its record arrives, before the root steps
+  the engine with it, and an answer rendered, by functions the routing
+  calls, `jig-protocol-tools`' for the core's tools and the application's
+  for its own and its connectors', in the step that routes them
+  (`channel/owners.md`, 1.3; `../domain/engine/decoding.md`, 1); they keep
+  no state but a call's name and tool until its answer leaves.
+- **The engine's own slots, a worker's service in the engine's:** their
+  root hands out each of smith's payloads between its hub and
+  `smith-inline-agent`, and their routing decodes or encodes it with
+  smith's codecs, the charter against their agent's endpoints, keeping no
+  state, and hands it back (`../domain/hosts/hub.md`, 8). As it decodes a
+  charter, it keeps the slot's result contract beside smith's LLM
+  component, to which a completion `smith-inline-agent` asks for, or its
+  cancel, goes (`llm.md`, section 3). They reach the engine over their
+  link alone, as section 10's workers do.
 - **Routing between components:** secrets' values go from the accounts'
   table, and from the application's table of its credentials, to the
   components that fill them in (`llm.md`, section 6; `channel/README.md`,
@@ -243,7 +250,9 @@ down:  released and door outputs → components → io submissions
      and their held outputs released, until nothing waits for a commit,
      which the core says.
   4. **Each component closes,** its peers told, and reports closed; the
-     store closes last: `other_store_drivers_closed` holds its root open
+     store closes last, by its settled close, which snapshots both maps
+     before its drivers close, so that the next start replays none of
+     either log (`store/README.md`, 8): `other_store_drivers_closed` holds its root open
      until the other drivers' handles are closed, their io ready and
      their terminal queues empty. The reference service holds this with
      delayed driver completions in `jig-test-service`,
@@ -258,7 +267,8 @@ down:  released and door outputs → components → io submissions
      closed (programming-model.md, 5.2).
 
   A second signal turns the drain into an abort: what is in flight is
-  dropped, which a restart recovers from, as from a crash.
+  dropped, a snapshot the store's settled close asked among them, which
+  a restart recovers from, as from a crash.
 - **Runs in the engine** die with it: a drain has settled its agent
   claims as interrupted (step 2), leaving job claims for the next start
   to settle, since their effects may have happened. After a crash the
@@ -489,6 +499,13 @@ between hosts.
   reference binary does (section 7). Or, as a worker's root's choice, in
   the worker's process with `smith-inline-agent`, with no containment: a
   person's machine accepts that, a shared host does not.
+- **The engine's own slots** (`../domain/hosts/README.md`, section 3)
+  are one such worker in every engine that runs agents in itself, one
+  process or not: their root composes the hub and `smith-inline-agent`
+  with no workspace, their protocol layer holds smith's LLM component,
+  and their link dials the engine's in-process address as the worker
+  the engine names its own (`../domain/engine/fleet.md`, 1), its setting
+  a default with no digest (`configuration-engine.md`, 1, *hosts*).
 - **Credentials as between hosts:** the engine grants them with each
   assignment over the in-process link (`channel/README.md`, section 7).
 - **Starting and ending together:** configuration for all, then the

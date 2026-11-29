@@ -1,6 +1,7 @@
 //! The way and offer readers (temper/docs/design/protocol/way-file.md, 2, 7 and 9).
 use crate::way_checks::{agree, depth, find};
 use crate::way_defaults::defaults;
+use crate::way_names::{Name as SchemaName, Place};
 use crate::way_reaches::reaches;
 use crate::way_recipe::tasks;
 use crate::way_toml::{File, line, name_words, unknown};
@@ -41,7 +42,7 @@ pub fn read_way(name: &[u8], body: &[u8]) -> Result<Way, Box<[Fault]>> {
 /// Read a way at the file stage, retaining ordered faults for judgement.
 pub fn way(file: &mut File, name: &[u8]) -> Way {
     let root = file.doc.root();
-    file.keys(root, &[b"format", b"headline", b"line", b"start", b"tasks", b"reaches"]);
+    file.keys(root, Place::Way);
     let headline = if let Some(raw) = file.required(root, b"headline", 0) {
         file.text(raw, b"headline", 120, b"1 to 120 bytes of text with no control character").unwrap_or_default()
     } else {
@@ -83,7 +84,7 @@ pub fn way(file: &mut File, name: &[u8]) -> Way {
 /// Read the names in `offer` before checking links or reading defaults.
 pub fn offer_names(file: &mut File) -> Box<[Name]> {
     let root = file.doc.root();
-    file.keys(root, &[b"format", b"offer", b"default", b"defaults", b"tasks"]);
+    file.keys(root, Place::Offer);
     if let Some(raw) = file.required(root, b"offer", 0) {
         read_offer(file, raw).unwrap_or_default()
     } else {
@@ -137,12 +138,12 @@ fn read_commands(file: &mut File, raw: Value, offered: &[Name]) -> Option<Box<[(
     for index in file.entries(table) {
         let entry = file.entry(table, index);
         let key = file.key(entry);
-        let command = match key {
-            b"chat" => Command::Chat,
-            b"change" => Command::Change,
-            b"goal" => Command::Goal,
-            b"milestone" => Command::Milestone,
-            _ => {
+        let command = match Place::Command.named(key) {
+            Some(SchemaName::Command(command)) => command,
+            Some(SchemaName::Key(_) | SchemaName::Kind(_) | SchemaName::GrantLine(_) | SchemaName::GrantValue(_)) => {
+                unreachable!("command rows name commands");
+            }
+            None => {
                 let why = unknown(&bytes::concat(&[b"default.", key]));
                 file.faults.add(line(entry.line), why);
                 continue;

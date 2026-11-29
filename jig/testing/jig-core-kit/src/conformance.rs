@@ -3,6 +3,7 @@
 pub mod naming;
 use crate::{Store, referee as r};
 use jig_conformance::core as conformance;
+use jig_domain_core::engine::host::{Decoded, In};
 use jig_test_connector as connector;
 use jig_test_domain as root;
 use std::collections::BTreeMap;
@@ -172,6 +173,17 @@ impl Observer {
         if let root::Event::Core(event) = event {
             self.inner.inbound(|| store_view(store), now, event)?;
         }
+        if let root::Event::Link { link: In::Call(call), .. } = event
+            && let Decoded::Action { completion, position, action } = &call.decoded
+        {
+            let key = jig_domain_core::CallKey {
+                task: call.run.raw(),
+                attempt: call.attempt.raw(),
+                completion: *completion,
+                position: *position,
+            };
+            self.inner.named_call(|| store_view(store), now, key, action)?;
+        }
         if let root::Event::Answer { task, attempt, end, .. } = event {
             for observed in self.inner.intents.terminal(*task, *attempt, end) {
                 self.observe(now, observed)?;
@@ -283,6 +295,7 @@ impl Observer {
                 )?;
             }
             root::Delivery::Core(held) => return self.inner.delivered(now, held),
+            root::Delivery::Link { down, .. } => return self.inner.link_delivered(now, down),
             root::Delivery::CallAnswer { task, attempt, call: settled, writes, .. } => {
                 self.inner.call_answer(*task, *attempt, settled.serial, *writes)?;
             }
@@ -309,13 +322,13 @@ impl Observer {
                     },
                 )?;
             }
-            root::Delivery::Fleet(_)
+            root::Delivery::Hosting(_)
             | root::Delivery::ApplicationDocument { .. }
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Projection { .. }
             | root::Delivery::AssignedJob { .. }
-            | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
+            | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::Store(_)
             | root::Delivery::Connector(..)

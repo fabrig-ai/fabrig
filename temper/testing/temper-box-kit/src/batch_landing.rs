@@ -182,6 +182,8 @@ pub fn compose_message_room(
     value: &mut temper_playground::documents::Configuration,
     mut agent: Value,
     providers: &[jig_protocol_config::ProviderSetting],
+    data: &Path,
+    programs: &temper_config_shell::Programs,
 ) -> temper_agent_fixtures::Setting {
     // The one model call carries three independent change authorities and a latch.
     agent["profile"]["declared"]["tool_payload"] = 63_740.into();
@@ -227,7 +229,7 @@ pub fn compose_message_room(
     }
     value.temper_over("root.loads.read_bytes", 16_777_216);
     value.temper_over("root.journal.transcript_bytes", 8_388_608);
-    temper_agent_fixtures::compose_setting(value, &agent, providers)
+    temper_agent_fixtures::compose_setting_in(value, &agent, providers, data, programs)
 }
 
 fn get(forge: &Throwaway, route: &str) -> Value {

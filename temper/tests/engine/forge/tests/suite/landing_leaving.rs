@@ -131,7 +131,7 @@ fn a_held_member_leaves_and_keeps_its_place_ahead_of_a_later_waiter() {
             job: None,
             outcomes: Box::new([]),
             dependencies: Box::new([]),
-            held: Box::new([CHANGE]),
+            held: Box::new([top::HeldMember { change: CHANGE, party: None }]),
             ended: Box::new([]),
             failure: Box::new([]),
             preparation: Some(landing::Preparation::Idle),

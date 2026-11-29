@@ -1,6 +1,7 @@
 //! Core-owned proposal action checks and nearest-holder routing
 //! (domain/engine/vocabulary.md, 1.4; domain/tasks/proposals.md).
 
+use super::proposal_budget;
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_people as people;
@@ -29,6 +30,7 @@ fn action_for_check(
     action: &tasks::ProposalAction,
     decision: Wall,
     bindings: &[Option<tasks::CharterBinding>],
+    given: Option<people::Given>,
 ) -> Option<authority::Action> {
     match action {
         tasks::ProposalAction::Settings { .. } => None,
@@ -40,12 +42,14 @@ fn action_for_check(
                     tasks::Executor::Procedure { code, .. } => authority::Executor::Procedure(code),
                     tasks::Executor::Job { .. } | tasks::Executor::Person(_) => return None,
                 };
+                let mut authority = super::deadlines::authority(&member.authority, member.deadline, decision);
+                if let Some(given) = given
+                    && member.number == given.task
+                {
+                    authority.budget.spend = given.amount;
+                }
                 members
-                    .push(authority::Delegate {
-                        executor,
-                        authority: super::deadlines::authority(&member.authority, member.deadline, decision),
-                        symbolic: Box::new([]),
-                    })
+                    .push(authority::Delegate { executor, authority, symbolic: Box::new([]) })
                     .expect("bounded proposed batch");
             }
             Some(authority::Action::Batch(members.into_boxed()))
@@ -130,6 +134,7 @@ fn holder(
     bounds: (u32, u32),
     proposer: u64,
     action: &tasks::ProposalAction,
+    as_holder: bool,
     after: Option<tasks::ProposalHolder>,
     decision: Wall,
 ) -> Option<tasks::ProposalHolder> {
@@ -150,7 +155,8 @@ fn holder(
         });
     }
     let context = core.tasks.delegation(proposer)?;
-    let needed = core.proposal_admit_action(context.project, action, decision).ok()?;
+    let mut needed = core.proposal_admit_action(context.project, action, decision).ok()?;
+    let gathering = proposal_budget::root(action, as_holder).is_some();
     let (kind, policy_kind) = kind(action);
     let policy_kind = policy_kind?;
     let mut next = context.requester;
@@ -160,7 +166,7 @@ fn holder(
         match next {
             tasks::Party::Task(task) => {
                 let holder = tasks::ProposalHolder::Task(task);
-                if passed && covers_task(core, &needed, task, distance, context.project) {
+                if passed && !gathering && covers_task(core, &needed, task, distance, context.project) {
                     return Some(holder);
                 }
                 if after == Some(holder) {
@@ -174,7 +180,20 @@ fn holder(
             }
             tasks::Party::Person(person) => {
                 let holder = tasks::ProposalHolder::Person(person);
-                if passed && covers_person(core, bounds, &needed, person, context.project, policy_kind) {
+                let funded = if gathering && passed {
+                    let mut funded = false;
+                    if let Some(role) = core.people.role(person, context.project)
+                        && core.authority.escalations_held(context.project, role.number())
+                        && let Ok(Some(given)) = core.resolve_proposal_budget(action, as_holder, person, role)
+                    {
+                        needed.budget.spend = given.amount;
+                        funded = true;
+                    }
+                    funded
+                } else {
+                    passed
+                };
+                if funded && covers_person(core, bounds, &needed, person, context.project, policy_kind) {
                     return Some(holder);
                 }
                 if after == Some(holder) {
@@ -224,7 +243,9 @@ impl Core {
         action: &tasks::ProposalAction,
         decision: Wall,
     ) -> Result<authority::Authority, tasks::Refusal> {
-        let Some(checked) = action_for_check(self, action, decision, &[]) else { return Err(tasks::Refusal::Executor) };
+        let Some(checked) = action_for_check(self, action, decision, &[], None) else {
+            return Err(tasks::Refusal::Executor);
+        };
         self.admit_checked_proposal(project, action, &checked)
     }
 
@@ -271,7 +292,7 @@ impl Core {
                 Err(tasks::Refusal::HoldOwner { hold: *hold })
             };
         }
-        let checked = self.proposal_action_for_check(limits, proposer, action, decision)?;
+        let checked = self.proposal_action_for_check(limits, tasks::Party::Task(proposer), action, decision, None)?;
         let needed = self.admit_checked_proposal(project, action, &checked)?;
         self.action_accounts(action, tasks::Funder::Task(holder))?;
         let Some(depth) = distance(self, limits, proposer, holder) else { return Err(tasks::Refusal::Reference) };
@@ -293,7 +314,9 @@ impl Core {
                 | tasks::ProposalState::Rejected { .. }
                 | tasks::ProposalState::Withdrawn => continue,
             };
-            let Some(next) = self.proposal_holder(limits, view.number, &proposal.action, None, decision) else {
+            let Some(next) =
+                self.proposal_holder(limits, view.number, &proposal.action, proposal.as_holder, None, decision)
+            else {
                 continue;
             };
             if current != next {
@@ -327,18 +350,14 @@ impl Core {
     pub(crate) fn check_proposal_recipes(
         &self,
         limits: &Limits,
-        proposer: u64,
+        creator: tasks::Party,
         action: &tasks::ProposalAction,
     ) -> Result<(), tasks::Problem> {
         if let tasks::ProposalAction::Batch(batch) = action {
-            let _bindings = self.bind_batch(limits, Some(proposer), batch, None)?;
-            self.tasks.check_recipes(
-                &limits.tasks,
-                tasks::Party::Task(proposer),
-                tasks::RecipeOrigin::Delegate,
-                batch,
-                None,
-            )?;
+            let parent = crate::settings::binding::creator_task(creator);
+            let _bindings = self.bind_batch(limits, parent, batch, None)?;
+            let origin = if parent.is_some() { tasks::RecipeOrigin::Delegate } else { tasks::RecipeOrigin::Party };
+            self.tasks.check_recipes(&limits.tasks, creator, origin, batch, None)?;
         }
         Ok(())
     }
@@ -347,19 +366,20 @@ impl Core {
     pub fn proposal_action_for_check(
         &self,
         limits: &Limits,
-        proposer: u64,
+        creator: tasks::Party,
         action: &tasks::ProposalAction,
         decision: Wall,
+        given: Option<people::Given>,
     ) -> Result<authority::Action, tasks::Refusal> {
         let bindings = if let tasks::ProposalAction::Batch(batch) = action {
-            match self.bind_batch(limits, Some(proposer), batch, None) {
+            match self.bind_batch(limits, crate::settings::binding::creator_task(creator), batch, None) {
                 Ok(bindings) => bindings,
                 Err(problem) => return Err(problem.why),
             }
         } else {
             Box::new([])
         };
-        action_for_check(self, action, decision, &bindings).ok_or(tasks::Refusal::AuthorityShape)
+        action_for_check(self, action, decision, &bindings, given).ok_or(tasks::Refusal::AuthorityShape)
     }
 
     /// Whether one ancestor can decide this proposal.
@@ -400,10 +420,11 @@ impl Core {
         limits: &Limits,
         proposer: u64,
         action: &tasks::ProposalAction,
+        as_holder: bool,
         after: Option<tasks::ProposalHolder>,
         decision: Wall,
     ) -> Option<tasks::ProposalHolder> {
-        holder(self, (limits.tasks.depth, limits.tasks.tree_tasks), proposer, action, after, decision)
+        holder(self, (limits.tasks.depth, limits.tasks.tree_tasks), proposer, action, as_holder, after, decision)
     }
 
     /// Whether a pending proposal has a further covering holder at the core's clock
@@ -412,7 +433,7 @@ impl Core {
     pub fn inspection_proposal_has_further(&self, proposer: u64, proposal: u64) -> bool {
         let Some(row) = self.tasks.proposal(proposer, proposal) else { return false };
         let tasks::ProposalState::Pending { holder: current, .. } = row.state else { return false };
-        holder(self, self.proposal_bounds, proposer, &row.action, Some(current), self.run_wall).is_some()
+        holder(self, self.proposal_bounds, proposer, &row.action, row.as_holder, Some(current), self.run_wall).is_some()
     }
 }
 

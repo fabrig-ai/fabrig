@@ -61,12 +61,14 @@ pub(crate) fn push(
         // The protocol stand supplies the decoded ask of this assigned run.
         send(
             world,
-            engine::Event::Worker(engine::WorkerInput::Admit {
+            engine::Event::Worker(engine::WorkerInput::Ask {
                 asking,
-                tag: item.tag,
-                branch: branch.into(),
-                expected: Some(translate::commit(expected)),
-                commit: translate::commit(commit),
+                decoded: Some(Box::new(engine::wire::Ask::Admit {
+                    tag: item.tag,
+                    branch: branch.into(),
+                    expected: Some(translate::commit(expected)),
+                    commit: translate::commit(commit),
+                })),
             }),
         );
         world.drain_from(started)?;

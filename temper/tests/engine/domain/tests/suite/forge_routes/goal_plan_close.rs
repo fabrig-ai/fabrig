@@ -386,6 +386,8 @@ fn a_whole_landing_is_remade_when_its_source_gains_a_plan() {
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { .. }))
     ));
     let second = super::goal_closer::next_landing(&mut world, closer, 2);
+    // The closer names its next attempt before the forge registers the change.
+    assert_eq!(wait_landing(&mut world, closer), second);
     prepare_and_land(&mut world, second, &branch, tip);
     wait_ended(&mut world, closer);
     world.close();

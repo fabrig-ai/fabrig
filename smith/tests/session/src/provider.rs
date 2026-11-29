@@ -1,4 +1,4 @@
-//! Contracts: smith/docs/design/domain/session.md, 10;
+//! Contracts: smith/docs/design/domain/session-world.md;
 //! skein/docs/foundation/testing-strategy.md, 2.2.
 
 //! Smith application argument menu, separate from Skein's provider-neutral fake.
@@ -24,13 +24,24 @@ pub const UNISSUED_PATH: &[u8] = b"never-issued.txt";
 /// Slot order also determines which slot wins if two delimiters overlap.
 pub const SLOT_NAMES: [&[u8]; 5] = [b"job", b"offset", b"listed", b"found", b"named"];
 
+/// Which regular bodies the session world's provider emphasizes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum MenuStyle {
+    /// The shared menu, with no additional bodies.
+    Ordinary,
+    /// Give the README body more draws to exercise stale reads and writes.
+    Rewrites,
+    /// Give a multi-line path, a yielding shell and the job slot more draws.
+    FollowResults,
+}
+
 /// Complete application-owned bodies and deliberate invalid entries.
 #[must_use]
 pub fn menu() -> Menu {
-    weighted_menu(false)
+    weighted_menu(MenuStyle::Ordinary)
 }
 
-pub(super) fn weighted_menu(rewrites: bool) -> Menu {
+pub(super) fn weighted_menu(style: MenuStyle) -> Menu {
     // Each body declares every field. This shared prefix also ensures that cuts
     // through the common fields are identical across rows.
     const COMMON: &str = r#""wait_seconds":1,"stop":false,"timeout_seconds":4,"output_bytes":32,"depth":2,"glob":"*""#;
@@ -78,7 +89,12 @@ pub(super) fn weighted_menu(rewrites: bool) -> Menu {
         body("{{found}}", "null", "42", "43", NORMAL, FIRST_JOB),
         body("{{named}}", "null", "42", "43", CONTINUE, POLL),
     ];
-    if rewrites {
+    if style == MenuStyle::FollowResults {
+        // A short read leaves a continuation offset; a shell yields a job number.
+        let follow = body("docs/guide.md", "null", "42", "43", NORMAL, POLL);
+        arguments.extend(std::iter::repeat_n(follow, 3));
+    }
+    if style == MenuStyle::Rewrites {
         let rewrite = body("README.md", r#""README.md: generated""#, "generated", "kept", REWRITE, FIRST_JOB);
         // A wider share of one useful body leaves room to draw a read, a
         // rewrite and a dependent write. Tool and body draws stay independent.

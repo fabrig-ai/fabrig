@@ -15,6 +15,7 @@ pub(crate) enum Subject {
     Describe(Token),
     Verdict(Token, effects::Judge),
     Public(Token),
+    Claim { task: u64, attempt: u64, part: Token },
     SettingsJudge(Token),
     SettingsRestore(Token),
 }
@@ -70,6 +71,8 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             }
             resources::Ask::Unname { .. }
             | resources::Ask::Hold { .. }
+            | resources::Ask::Left { .. }
+            | resources::Ask::Forget { .. }
             | resources::Ask::Lost { .. }
             | resources::Ask::RepairRefused { .. }
             | resources::Ask::DelegateRefused { .. } => None,
@@ -96,6 +99,9 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | settings::Ask::ForgetReplaced { .. }
             | settings::Ask::SaveDefaults { .. } => None,
         },
+        contract::Ask::Parts(parts::Ask::Claim { task, attempt, part }) => {
+            Some(Subject::Claim { task: *task, attempt: *attempt, part: *part })
+        }
         contract::Ask::Parts(
             parts::Ask::Document { .. }
             | parts::Ask::Lines(_)
@@ -106,10 +112,15 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | parts::Ask::Abandon { .. }
             | parts::Ask::Gather { .. }
             | parts::Ask::Cut { .. }
-            | parts::Ask::Drop { .. },
+            | parts::Ask::Drop { .. }
+            | parts::Ask::Claimed { .. },
         )
         | contract::Ask::Requests(
-            requests::Ask::Decide { .. } | requests::Ask::Drop { .. } | requests::Ask::PartAnswered { .. },
+            requests::Ask::Decide { .. }
+            | requests::Ask::Call { .. }
+            | requests::Ask::Asked { .. }
+            | requests::Ask::Drop { .. }
+            | requests::Ask::PartAnswered { .. },
         )
         | contract::Ask::Lifecycle(
             lifecycle::Ask::Restore

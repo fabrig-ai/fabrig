@@ -159,13 +159,8 @@ pub enum Delivery {
         connector: u16,
         code: u32,
     },
-    /// Committed words presented to fleet only after their task row commits.
-    Relay {
-        task: u64,
-        attempt: u64,
-        previous: Option<u64>,
-        word: jig_domain_tasks::Word,
-    },
+    /// Pass an assembled claim or settled reply to the engine after durability.
+    Hosting(jig_domain_core::engine::host::Hosting),
     /// A milestone part uses the store's ended-query joins, after preceding commits.
     PartLoad {
         waiter: Token,
@@ -604,12 +599,10 @@ impl Decision {
             }
             Delivery::PlaygroundNote { line } => line.len() <= 256,
             Delivery::Fleet(event) => fleet_delivery_within(event),
-            Delivery::Relay { word, .. } => {
-                word.number != 0 && word.words.len() <= skein_lib::usize_of(limits.transcript_bytes)
-            }
             Delivery::Assigned { assignment, .. } => assignment_within(assignment, limits),
             Delivery::Host(host) => host_within(host, limits),
-            Delivery::LimitSettingsCommitted { .. }
+            Delivery::Hosting(_)
+            | Delivery::LimitSettingsCommitted { .. }
             | Delivery::Providers(..)
             | Delivery::WorkerFigures { .. }
             | Delivery::SourceSignedOut { .. }
@@ -751,11 +744,7 @@ pub fn resume(journal: &mut Journal, out: &mut Queue<Output>) {
             crate::Output::Forge { call, repository, op } => {
                 out.push(Output::Deliver(Delivery::ForgeCall { call, repository, op }));
             }
-            request @ (crate::Output::Worker(
-                crate::WorkerRequest::Settings(_)
-                | crate::WorkerRequest::Host(_)
-                | crate::WorkerRequest::ReadResult { .. },
-            )
+            request @ (crate::Output::Worker(crate::WorkerRequest::Settings(_) | crate::WorkerRequest::Host(_))
             | crate::Output::Party(
                 crate::PartyRequest::Catalogue { .. }
                 | crate::PartyRequest::SignInRefused { .. }
@@ -810,10 +799,8 @@ fn fleet_delivery_within(event: &jig_domain_fleet::Event) -> bool {
         | Event::Start { .. }
         | Event::TurnKept { .. }
         | Event::Acknowledge { .. }
-        | Event::Cancel { .. }
-        | Event::Relayed { .. } => true,
-        Event::Ask { .. }
-        | Event::Asked { .. }
+        | Event::Cancel { .. } => true,
+        Event::Asked { .. }
         | Event::CancelUsage { .. }
         | Event::ReadUsage { .. }
         | Event::ReadList { .. }
@@ -831,7 +818,6 @@ fn fleet_delivery_within(event: &jig_domain_fleet::Event) -> bool {
         | Event::Logins { .. }
         | Event::SignedOut { .. }
         | Event::Inbound { .. }
-        | Event::Relay { .. }
         | Event::Adopt { .. }
         | Event::Cross { .. }
         | Event::Interrupt { .. }

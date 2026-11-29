@@ -56,7 +56,7 @@ read.
 
 - **`ProjectFacts`,** one row a project that has landed anything, or
   that held open findings at a sitting (3, *When*), held in memory,
-  restored whole at the restart step, at most `judge_projects`:
+  restored whole at the restart step, at most `forge.judge_projects`:
   - `landed`, the count of the changes landed, into every landing
     branch of the project. A merge to a goal's branch counts: a change
     that lands on a goal's branch and the goal's own landing on main
@@ -71,9 +71,9 @@ read.
   A landing is counted in the decision that first logs its change in
   the landing log (`../after-landing-storage.md`, section 1), once a change; the
   row is saved and the subject `status` marked there. A project with no
-  repository left in `repositories` counts nothing. Past the bound a
-  landing is not counted, as `Landed`'s are not past theirs
-  (`../../protocol/store.md`, section 7).
+  repository left in `repositories` counts nothing. A project without a
+  row is not counted while the table is full. The `Landed` log has its
+  own bound (`../../protocol/store.md`, section 7).
 - **`Looked`,** one row a party and a project, held in memory, restored
   whole, at most `bindings` times `judge_projects`:
   - `previous` and `latest`, walls: the end of the sitting before this
@@ -387,7 +387,17 @@ no brief or wake (`../../draft/what-reaches-you.md`, sections 4 and 6).
   milestone's requester where that task is a milestone and its
   requester a person (`../milestones.md`, section 5). A
   standing role's requester is its person, so it is that person
-  (`../agent/standing.md`, section 3). Any other caller is answered ask by the root, with nothing
+  (`../agent/standing.md`, section 3). Of a task whose requester is a
+  change, its producer, a repair or a resolution, the change's requester
+  where that is a person and the change is work of a way of the
+  project's own `ways.toml`, its recipes' revision a repository
+  revision, never the stock's 0 (`../ways/README.md`, 4 and 8): a change
+  that person started under one of the file's ways has its builder's
+  decisions judged for them by that way's classes (the requester,
+  2026-11-29); a gate's review keeps none. A route of its own, before
+  the served chat's; a change of
+  no way or of a stock way, and a change a task or a role requested,
+  find none by it, so a project without `ways.toml` asks as before. Any other caller is answered ask by the root, with nothing
   asked of the connector: its questions go to its requester, a task,
   which asks in turn. The root hands over too whether the caller's words
   hold a line `Asks: always`, as `always`.

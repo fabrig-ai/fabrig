@@ -1,12 +1,14 @@
 //! Fleet and account outputs translated for the root, with sibling continuations
 //! (`domain/engine/vocabulary.md`, section 1.4).
 
+use crate::host_work::HostWork;
 use crate::{
-    Core, CoreRecord, Event, Held, Key, Limits, LinkNow, Now, Record, Request, Write,
+    Core, CoreRecord, Event, Held, Key, Limits, Now, Record, Request, Write,
     routing::{Work, task::tag_task_outputs},
 };
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
+use jig_domain_contract::{self as contract, resources};
 use jig_domain_fleet as fleet;
 use jig_domain_link::GrantTable;
 use jig_domain_people as people;
@@ -148,7 +150,10 @@ pub(crate) fn tag_fleet(
             fleet::Request::TurnBusy { channel, run, attempt, turn } => {
                 Request::Held(Box::new(Held::TurnBusy { channel, run, attempt, turn }))
             }
-            fleet::Request::Drop { payload } => Request::Now(Box::new(Now::Link(LinkNow::DropPayload { payload }))),
+            fleet::Request::Drop { part } => {
+                forget_answer_part(part, &mut out);
+                continue;
+            }
             fleet::Request::Listed { run, attempt } => {
                 let claimed = match core.proofs.get(&run.raw()) {
                     Some(proof) => proof.attempt == attempt.raw() && proof.terminal.is_none(),
@@ -343,35 +348,38 @@ pub(crate) fn tag_fleet(
                 }))
             }
             fleet::Request::Inbound { channel, run, attempt, message } => {
-                let deliver = match core.relaying.remove(&run.raw()) {
+                let (deliver, brings_news) = match core.relaying.remove(&run.raw()) {
                     Some(relay) => {
-                        assert!(message.name.raw() == relay.message, "relay name identifies word");
-                        match core.proofs.get(&run.raw()) {
+                        assert!(message.number == relay.message, "relay name identifies word");
+                        let deliver = match core.proofs.get(&run.raw()) {
                             Some(proof) => proof.attempt == attempt.raw() && proof.offered == relay.previous,
                             None => false,
-                        }
+                        };
+                        (deliver, relay.brings_news)
                     }
-                    None => true,
+                    None => (true, true),
                 };
                 if !deliver {
-                    out.push(Request::Now(Box::new(Now::Link(LinkNow::DropPayload { payload: message.words }))));
                     continue;
                 }
                 if !core.stopping
                     && let Some(proof) = core.proofs.get_mut(&run.raw())
                     && proof.attempt == attempt.raw()
                 {
+                    if brings_news {
+                        core.tasks.break_quiet_wake(run.raw(), attempt.raw());
+                    }
                     let mut outstanding = skein_lib::List::with_capacity(env.limits.tasks.run_inbox);
                     for &number in &proof.outstanding {
                         outstanding.push(number).expect("bounded outstanding offers");
                     }
-                    if !proof.outstanding.contains(&message.name.raw()) {
-                        outstanding.push(message.name.raw()).expect("relay reserved run inbox room");
+                    if !proof.outstanding.contains(&message.number) {
+                        outstanding.push(message.number).expect("relay reserved run inbox room");
                     }
                     proof.outstanding = outstanding.into_boxed();
                     proof.offered = Some(match proof.offered {
-                        Some(previous) => previous.max(message.name.raw()),
-                        None => message.name.raw(),
+                        Some(previous) => previous.max(message.number),
+                        None => message.number,
                     });
                     out.push(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone())))));
                 }
@@ -381,32 +389,15 @@ pub(crate) fn tag_fleet(
                 }
                 continue;
             }
-            fleet::Request::Ask { channel, run, attempt, number, bytes } => {
-                Request::Now(Box::new(Now::Ask { channel, run, attempt, number, bytes }))
-            }
             fleet::Request::Asked { channel, run, attempt, number, answer } => {
-                Request::Now(Box::new(Now::Link(LinkNow::Asked { channel, run, attempt, number, answer })))
+                Request::Now(Box::new(Now::Host(HostWork::Send {
+                    channel,
+                    down: jig_domain_link::LinkDown::Asked { run, attempt, number, answer },
+                })))
             }
-            fleet::Request::Relay { reply_to, .. } if core.stopping => {
-                Request::Now(Box::new(Now::CallBusy { to: reply_to }))
-            }
-            fleet::Request::Relay { reply_to, run, attempt, call } => {
-                Request::Now(Box::new(Now::Call { to: reply_to, run, attempt, call }))
-            }
-            fleet::Request::Relayed { channel, run, attempt, call, answer, writes } => {
-                if writes {
-                    Request::Held(Box::new(Held::Relayed { channel, run, attempt, call, answer }))
-                } else {
-                    Request::Now(Box::new(Now::Link(LinkNow::Relayed { channel, run, attempt, call, answer })))
-                }
-            }
-            fleet::Request::RelayBusy { channel, run, attempt, call } => {
-                Request::Now(Box::new(Now::RelayBusy { channel, run, attempt, call }))
-            }
-            fleet::Request::DropCall { call } => Request::Now(Box::new(Now::DropCall { call })),
-            fleet::Request::Undelivered { run, attempt, message, undelivered: _ } => {
+            fleet::Request::Undelivered { run, .. } => {
                 let _pending = core.relaying.remove(&run.raw());
-                Request::Now(Box::new(Now::Undelivered { run, attempt, message }))
+                continue;
             }
             fleet::Request::Unauthorized { run, attempt, account, generation } => {
                 if !claim_source(core, run, attempt, account, false, &mut out) {
@@ -440,25 +431,43 @@ pub(crate) fn tag_fleet(
             fleet::Request::Grant { channel, run, attempt, grant } => {
                 Request::Held(Box::new(Held::Grant { channel, run, attempt, grant }))
             }
-            fleet::Request::Parted { run, attempt, part, body } => {
-                Request::Now(Box::new(Now::Link(LinkNow::PartPayload { run, attempt, part, body })))
+            fleet::Request::Parted { run, attempt, part } => {
+                let mut kept = core.keep_part(crate::PartRecord {
+                    key: crate::PartKey { task: run.raw(), attempt: attempt.raw(), number: part.number },
+                    turn: part.turn,
+                    thread: part.thread,
+                    call: part.call,
+                    kind: part.kind,
+                    body: part.body,
+                });
+                for _ in 0..kept.len() {
+                    out.push(kept.pop().expect("kept part output count"));
+                }
+                continue;
             }
-            fleet::Request::Turned { run, attempt, turn, body } if core.stopping => {
+            fleet::Request::Turned { run, attempt, turn } => {
+                let number = turn.turn;
+                if !core.stopping {
+                    let (mut routed, accepted) = super::run::payloads::route_turn(core, env, run, attempt, turn);
+                    for _ in 0..routed.len() {
+                        out.push(routed.pop().expect("turn output count"));
+                    }
+                    if accepted {
+                        continue;
+                    }
+                }
                 let mut follow = Queue::uncapped();
-                super::step::step_fleet(core, env, fleet::Event::TurnBusy { run, attempt, turn }, &mut follow);
+                super::step::step_fleet(core, env, fleet::Event::TurnBusy { run, attempt, turn: number }, &mut follow);
                 for _ in 0..follow.len() {
                     pending.push(follow.pop().expect("busy turn outputs"));
                 }
-                Request::Now(Box::new(Now::Link(LinkNow::DropPayload { payload: body })))
+                continue;
             }
-            fleet::Request::Turned { run, attempt, turn, body } => {
-                assert!(core.current_proof(run.raw(), attempt.raw()), "current turn has reserved proof");
-                Request::Now(Box::new(Now::Link(LinkNow::TurnPayload { run, attempt, turn, body })))
+            fleet::Request::Answered { terminal, .. } if core.stopping => {
+                forget_answer_part(terminal.part, &mut out);
+                continue;
             }
-            fleet::Request::Answered { payload, .. } if core.stopping => {
-                Request::Now(Box::new(Now::Link(LinkNow::DropPayload { payload })))
-            }
-            fleet::Request::Answered { run, attempt, payload, to, answer, worker } => {
+            fleet::Request::Answered { run, attempt, terminal, to, answer, worker } => {
                 let _answered = to.into_token();
                 let _: Option<u64> = core.unreported_restored.remove(&run.raw());
                 assert!(core.current_proof(run.raw(), attempt.raw()), "current answer has reserved proof");
@@ -470,19 +479,23 @@ pub(crate) fn tag_fleet(
                         append_account(core, env, run_failed(env.now, turned), &mut out);
                     }
                 }
-                Request::Now(Box::new(Now::Link(LinkNow::AnswerPayload {
-                    run,
-                    attempt,
-                    payload,
-                    worker,
-                    window: env.limits.fleet.restart_wait,
-                })))
+                work.push(Work::Answer { run, attempt, worker, terminal });
+                continue;
             }
         };
         out.push(request);
     }
     assert!(pending.is_empty(), "fleet_routes_drained");
     out
+}
+
+pub(crate) fn forget_answer_part(part: Option<(contract::Connector, Token)>, out: &mut Queue<Request>) {
+    if let Some((connector, part)) = part {
+        out.push(crate::vocabulary::connector_ask(
+            connector.0,
+            contract::Ask::Resources(resources::Ask::Forget { part }),
+        ));
+    }
 }
 
 /// A worker's limit reset, a span from its notice, as a time on the
@@ -624,13 +637,15 @@ pub(crate) fn tag_account(
     out
 }
 
-pub(crate) fn remember_due(core: &mut Core, context: Box<tasks::RunContext>) {
-    for task in &core.due {
-        if task.task == context.task {
-            return;
-        }
+pub(crate) fn remember_due(core: &mut Core, task: u64, needs_load: bool) {
+    if let Some(row) = core.tasks.task(task)
+        && row.phase == tasks::Phase::Active(tasks::Active::Due)
+        && core.tasks.recurring_template(task).is_none()
+        && row.executor != (tasks::Executor::Procedure { connector: crate::RECURRING, code: crate::GATHERING })
+    {
+        let needs_load = needs_load || core.due.get(&task) == Some(&true);
+        assert!(core.due.insert(task, needs_load).is_ok(), "one due entry per live task");
     }
-    core.due.push(context);
 }
 
 /// Determine the concerned party before the step removes an ended sign-in.
@@ -869,10 +884,7 @@ pub(crate) fn route_fleet(
         | fleet::Event::ReadList { .. }
         | fleet::Event::ListRead { .. }
         | fleet::Event::Inbound { .. }
-        | fleet::Event::Relay { .. }
-        | fleet::Event::Ask { .. }
         | fleet::Event::Asked { .. }
-        | fleet::Event::Relayed { .. }
         | fleet::Event::Grant { .. }
         | fleet::Event::Unauthorized { .. }
         | fleet::Event::Usage { .. }
@@ -979,10 +991,7 @@ fn host_shape(event: &fleet::Event) -> bool {
         | fleet::Event::Acknowledge { .. }
         | fleet::Event::Answer { .. }
         | fleet::Event::Inbound { .. }
-        | fleet::Event::Relay { .. }
-        | fleet::Event::Ask { .. }
         | fleet::Event::Asked { .. }
-        | fleet::Event::Relayed { .. }
         | fleet::Event::Grant { .. }
         | fleet::Event::Unauthorized { .. }
         | fleet::Event::Usage { .. }
@@ -1086,15 +1095,7 @@ mod tests {
         core.start.phase = Some(crate::start::Phase::AdoptRuns);
         let mut out = Queue::uncapped();
         append_tasks(&mut core, &env, tasks::Event::Restored, &mut out);
-        let mut activated = false;
-        while let Some(request) = out.pop() {
-            if let Request::Now(now) = request
-                && let Now::Activate { context } = *now
-            {
-                assert_eq!(context.task, 1);
-                activated = true;
-            }
-        }
-        assert!(activated, "activation after durable Wires survives while the start is adopting runs");
+        assert!(core.due.contains_key(&1), "durable Wires leaves the task due while adopting runs");
+        assert_ne!(core.due(env.now, env.wall), Some(crate::Timer::Activate));
     }
 }

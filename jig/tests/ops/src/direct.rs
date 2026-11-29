@@ -1,5 +1,6 @@
 //! The real ops root with withheld store commit answers (skein's programming-model.md, 7.2).
 use crate::conformance::store;
+use crate::worker::{self, AgentEvent, Worker};
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
 use jig_domain_host as host;
@@ -25,6 +26,10 @@ pub struct Driver {
     pub events: VecDeque<root::Event>,
     pub returned: u64,
     pub released: Vec<root::Output>,
+    pub agent_requests: Vec<host::ToAgent>,
+    worker: Worker,
+    protocol: crate::protocol::Stand,
+    down: VecDeque<(core::engine::host::Channel, root::HostOutput)>,
     pub pending: VecDeque<u64>,
     /// The store's transactions, in submission order, with answers withheld.
     pub transactions: Vec<(u64, Vec<root::Write>)>,
@@ -57,11 +62,15 @@ impl Driver {
         }
         let mut world = Self {
             start_rows: store::account_rows(&configuration.core.settings.llm_providers),
+            worker: Worker::new(&configuration, &limits),
+            protocol: crate::protocol::Stand::new(limits.core),
             domain: root::Domain::new(configuration, &limits).expect("fixture core configuration"),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             events: VecDeque::new(),
             returned: 0,
             released: Vec::new(),
+            agent_requests: Vec::new(),
+            down: VecDeque::new(),
             pending: VecDeque::new(),
             transactions: Vec::new(),
             notices: Vec::new(),
@@ -114,7 +123,7 @@ impl Driver {
         world
     }
 
-    /// Start a chat with the same account and project as the retained-turn world.
+    /// Start a chat with the configured project and account.
     pub fn chat(&mut self) {
         self.send(root::Event::Core(core::Event::People(people::Event::Ask {
             models: Box::new([]),
@@ -125,18 +134,58 @@ impl Driver {
         })));
         self.settle();
         self.owner = self
-            .released
+            .agent_requests
             .iter()
-            .find_map(|output| {
-                if let root::Output::Agent(host::ToAgent::Start { owner, .. }) = output { Some(*owner) } else { None }
-            })
+            .find_map(|output| if let host::ToAgent::Start { owner, .. } = output { Some(*owner) } else { None })
             .expect("started chat");
-        self.send(root::Event::Agent(host::FromAgent::Decoded { owner: self.owner, contract: 1 }));
-        self.send(root::Event::Agent(host::FromAgent::Started { owner: self.owner, agent: self.owner }));
+        self.send_agent(host::FromAgent::Decoded { owner: self.owner, contract: 1 });
+        self.send_agent(host::FromAgent::Started { owner: self.owner, agent: self.owner });
         self.settle();
         self.released.clear();
+        self.agent_requests.clear();
         self.transactions.clear();
         self.notices.clear();
+    }
+
+    /// Take the agent report at the hub, then offer everything it says to the engine.
+    pub fn send_agent(&mut self, report: host::FromAgent) {
+        self.report(AgentEvent::Report(report));
+    }
+
+    pub fn send_piece(&mut self, owner: Token, piece: host::Piece) {
+        self.report(AgentEvent::Content { owner, piece });
+    }
+
+    fn report(&mut self, report: AgentEvent) {
+        for output in self.worker.agent(self.env.now, report) {
+            match output {
+                worker::Output::Link(value) => {
+                    let event = self.protocol.arrival(worker::input(value));
+                    self.send(event);
+                }
+                worker::Output::Agent(request) => self.agent_requests.push(request),
+            }
+        }
+    }
+
+    /// A pending call from the hub, before the engine's admission step.
+    pub fn worker_call(&mut self, report: host::FromAgent) -> root::Event {
+        self.protocol.arrival(self.worker.call(self.env.now, report))
+    }
+
+    /// Root continuations and host deliveries are both drained by the next iteration.
+    #[must_use]
+    pub fn callbacks_empty(&self) -> bool {
+        self.down.is_empty() && self.events.is_empty()
+    }
+
+    fn worker_outputs(&mut self, outputs: Vec<worker::Output>) {
+        for output in outputs {
+            match output {
+                worker::Output::Link(value) => self.events.push_back(self.protocol.arrival(worker::input(value))),
+                worker::Output::Agent(request) => self.agent_requests.push(request),
+            }
+        }
     }
 
     /// Offer once; a refused input is counted and dropped.
@@ -175,23 +224,19 @@ impl Driver {
                     self.transactions.push((number, transaction));
                     self.pending.push_back(number);
                 }
-                root::Output::ToChild(child) => {
-                    match &child {
-                        root::Released::Host(host::Event::Down(host::LinkDown::TurnKept { run, attempt, turn })) => {
+                root::Output::ToChild(child) => self.events.push_back(root::Event::Released(child)),
+                root::Output::Host { channel, output } => {
+                    self.protocol.forget_relay(channel, &output);
+                    match &output {
+                        root::HostOutput::Link(host::LinkDown::TurnKept { run, attempt, turn }) => {
                             self.notices.push(host::LinkDown::TurnKept { run: *run, attempt: *attempt, turn: *turn });
                         }
-                        root::Released::Host(host::Event::Down(host::LinkDown::Acknowledge { run, attempt })) => {
+                        root::HostOutput::Link(host::LinkDown::Acknowledge { run, attempt }) => {
                             self.notices.push(host::LinkDown::Acknowledge { run: *run, attempt: *attempt });
                         }
-                        root::Released::Core(_)
-                        | root::Released::Fleet(_)
-                        | root::Released::Infrastructure(_)
-                        | root::Released::Observability(_)
-                        | root::Released::Host(_)
-                        | root::Released::Connector(..)
-                        | root::Released::Resume(_) => {}
+                        _ => {}
                     }
-                    self.events.push_back(root::Event::Released(child));
+                    self.down.push_back((channel, output));
                 }
                 root::Output::Store(core::engine::store::Out::Load {
                     load,
@@ -224,9 +269,7 @@ impl Driver {
                 | root::Output::Now(_)
                 | root::Output::Observability(_)
                 | root::Output::Infrastructure(_)
-                | root::Output::ReadResult { .. }
                 | root::Output::Read { .. }
-                | root::Output::Agent(_)
                 | root::Output::ProjectMade { .. }
                 | root::Output::Stop) => self.released.push(other),
             }
@@ -248,6 +291,12 @@ impl Driver {
     /// order until the next new input. A mixed rest stays in place and ends
     /// the pass. Answer no commit.
     pub fn drive_inputs_once(&mut self) {
+        while let Some((channel, down)) = self.down.pop_front() {
+            let outputs = self.worker.deliver(self.env.now, channel, down);
+            self.worker_outputs(outputs);
+        }
+        let outputs = self.worker.poll(self.env.now, self.domain.ready());
+        self.worker_outputs(outputs);
         let arrivals = self.events.len();
         let mut held = false;
         let mut index = 0;
@@ -280,7 +329,7 @@ impl Driver {
                 self.commit_one();
             }
             self.collect();
-            if self.events.is_empty() && self.pending.is_empty() && self.domain.quiescent() {
+            if self.callbacks_empty() && self.pending.is_empty() && self.domain.quiescent() {
                 return;
             }
         }

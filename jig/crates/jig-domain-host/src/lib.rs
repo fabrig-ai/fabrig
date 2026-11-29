@@ -28,35 +28,32 @@ mod facts;
 mod hosted;
 mod jobs;
 mod limits;
-mod link;
 mod live;
-mod model;
-pub use live::{LiveAsk, LiveKind, Piece};
-pub use model::{ModelEvidence, ModelFailure, ModelFailureKind};
 mod refusals;
 pub mod sources;
 #[cfg(test)]
 mod tests;
 mod turns;
 
-pub use activity::AgentActivity;
 pub use boundary::{
-    AgentFailure, AnsweredCall, Ask, Assignment, Bound, CallAnswer, Delivery, DeliveryOutcome, Ending, Event, Exceeded,
-    Failure, Finish, FromAgent, FromJob, Invalid, JobAssignment, JobEnd, JobEnding, JobFailure, JobInvalid, JobRefusal,
-    MessageRefusal, Mismatch, Preparation, Reason, Refusal, Refused, Request, RunAnswer, RunAssignment, RunFailure,
-    SettledAnswer, Start, StartCause, StartMessage, ToAgent, ToJob, Turn, Undecoded, Work, Workspace,
+    Ask, CallAnswer, Delivery, Event, Finish, FromAgent, FromJob, JobEnd, Request, Start, ToAgent, ToJob, Undecoded,
 };
 pub use domain::{Hub, fire_sources, resume, resume_runs, sources_due, step};
 pub use facts::Fact;
 pub use limits::{Limits, valid_hub};
 
-pub use jig_domain_link::AskAnswer;
-pub use link::{LinkDown, LinkUp, Relayed};
+pub use jig_domain_link::{
+    AgentActivity, AgentFailure, AnsweredCall, AskAnswer, Assignment, Bound, DeliveryOutcome, Ending, Exceeded,
+    Failure, Invalid, JobAssignment, JobEnding, JobFailure, JobInvalid, JobRefusal, LinkDown, LinkUp, LiveAsk,
+    LiveKind, MessageRefusal, Mismatch, ModelEvidence, ModelFailure, ModelFailureKind, Piece, Preparation, Reason,
+    Refusal, Refused, Relayed, RunAnswer, RunAssignment, RunFailure, SettledAnswer, StartCause, StartMessage, Turn,
+    Work, Workspace,
+};
 
 use jig_domain_link::{
-    Bounds, CountKind, Form, Grant, Hello, Hosting, JobBound, JobKind, Login, LoginState, Operation, Phase,
-    SignOutResult, SourceFailure, SourceName,
+    Bounds, Form, Grant, Hello, Hosting, JobBound, JobKind, Login, LoginState, Phase, SignOutResult, SourceFailure,
+    SourceName,
 };
 
 #[cfg(test)]
-use jig_domain_link::{Scheme, valid_program_endpoints};
+use jig_domain_link::{CountKind, Scheme, valid_program_endpoints};

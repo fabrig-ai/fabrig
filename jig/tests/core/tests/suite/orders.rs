@@ -194,22 +194,16 @@ fn worker_notices(driver: &World) -> Vec<(u64, u64, Option<u32>)> {
     driver
         .released
         .iter()
-        .filter_map(|request| {
-            if let root::Request::Deliver(root::Delivery::Core(held)) = request {
-                if let core::Held::AcknowledgeTurn { channel, run, attempt, turn } = held
-                    && *channel == WORKER
-                {
-                    Some((run.raw(), attempt.raw(), Some(*turn)))
-                } else if let core::Held::Acknowledge { channel, run, attempt } = held
-                    && *channel == WORKER
-                {
-                    Some((run.raw(), attempt.raw(), None))
-                } else {
-                    None
-                }
-            } else {
-                None
-            }
+        .filter_map(|request| match request {
+            root::Request::Deliver(root::Delivery::Link {
+                channel: WORKER,
+                down: jig_domain_link::LinkDown::TurnKept { run, attempt, turn },
+            }) => Some((run.raw(), attempt.raw(), Some(*turn))),
+            root::Request::Deliver(root::Delivery::Link {
+                channel: WORKER,
+                down: jig_domain_link::LinkDown::Acknowledge { run, attempt },
+            }) => Some((run.raw(), attempt.raw(), None)),
+            _ => None,
         })
         .collect()
 }

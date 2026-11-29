@@ -1,9 +1,10 @@
 //! Provider reads in the fleet's world (jig/docs/design/domain/engine/settings-catalogue.md, 2).
 use jig_domain_fleet::{self as fleet, Event, Request};
 use jig_domain_link::{EndpointBound, Grant, Hello, ListFailure, ListOutcome, Login, LoginState, SourceName};
-use jig_fleet_world::fixtures::{ANALYST, domain, needs};
+use jig_fleet_world::fixtures::{ANALYST, domain_for, needs};
 use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};
 
+const ENGINE: Token = Token::new(7);
 const FIRST: Token = Token::new(101);
 const SECOND: Token = Token::new(102);
 const RETURNED: Token = Token::new(103);
@@ -17,7 +18,7 @@ fn hello(channel: Token, slots: u32, endpoint: u32) -> Event {
 fn hello_endpoints(channel: Token, slots: u32, endpoints: &[u32]) -> Event {
     Event::Hello {
         channel,
-        worker: u32::from(channel == SECOND),
+        worker: if channel == ENGINE { 2 } else { u32::from(channel == SECOND) },
         hello: Hello {
             fresh: false,
             reads_usage: true,
@@ -100,7 +101,7 @@ struct World {
 impl World {
     fn new() -> Self {
         let limits = fleet::Limits { reads: 2, engine_slots: 3, ..jig_fleet_world::LIMITS };
-        Self { fleet: domain(&limits, needs()), env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits } }
+        Self { fleet: domain_for(&limits, needs(), Some(3)), env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits } }
     }
     fn snapshot(&self) -> String {
         // These are the fleet-owned inputs to the deployment's document and capacity history.
@@ -343,10 +344,10 @@ fn reads_wait_place_retry_and_answer_without_attempts() {
                         run: Token::new(10),
                         attempt: Token::new(11),
                         answer: fleet::Answer::Busy,
-                        payload: Token::new(0),
+                        terminal: jig_fleet_world::fixtures::terminal(fleet::Answer::Busy, Token::new(0)),
                     },
                     vec![
-                        Request::Drop { payload: Token::new(0) },
+                        Request::Drop { part: jig_fleet_world::fixtures::answer_part(Token::new(0)) },
                         Request::Refused {
                             to: ReplyTo::new(Token::new(12)),
                             run: Token::new(10),
@@ -359,10 +360,7 @@ fn reads_wait_place_retry_and_answer_without_attempts() {
                 (read(2, NEXT), vec![]),
             ],
         ),
-        (
-            "engine endpoint is never chosen",
-            vec![(hello(Token::new(0), 3, ENDPOINT), vec![]), (read(1, ANALYST), vec![])],
-        ),
+        ("engine endpoint is never chosen", vec![(hello(ENGINE, 3, ENDPOINT), vec![]), (read(1, ANALYST), vec![])]),
     ];
     for (name, steps) in rows {
         let mut world = World::new();

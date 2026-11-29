@@ -1,38 +1,35 @@
 //! Typed host requests and deliveries of the engine root.
 use crate::{Call, SeeAnswer};
 use alloc::boxed::Box;
-use jig_domain_core::SettledCall;
-use jig_domain_fleet as fleet;
-use skein_lib::{ReplyTo, Token};
+use jig_domain_core::{SettledAnswer, SettledCall};
+use skein_lib::{Duration, ReplyTo, Token};
 use temper_engine_domain_see::{ForgePerson, OfferedModel, ProjectPerson, RepositoryIdentity};
 use temper_engine_domain_store::{CallAnswer, CallKey};
 
-/// Root to protocol: a relayed call to decode, or one the fleet dropped.
+/// A call read at the protocol boundary, before the fleet fences it.
+#[derive(Hash, Debug)]
+pub struct IncomingCall {
+    pub run: Token,
+    pub attempt: Token,
+    pub name: Box<[u8]>,
+    pub tool: Box<[u8]>,
+    pub writes: bool,
+    pub deadline: Duration,
+    pub decoded: CallInput,
+}
+
+#[derive(Hash, Debug)]
+#[expect(clippy::large_enum_variant, reason = "the worker input boxes the entire call")]
+pub enum CallInput {
+    Tool(Call),
+    Answered(SettledAnswer),
+}
+
+/// Root to protocol: decode an authorized settings note.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum HostRequest {
-    /// Decode an application ask already fenced by jig.
-    Ask {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        number: u64,
-        bytes: Box<[u8]>,
-    },
-    Decode {
-        to: ReplyTo,
-        task: u64,
-        attempt: u64,
-        call: fleet::Call,
-    },
-    Dropped {
-        call: fleet::Call,
-    },
     /// Decode a whole authorized settings note, without the model call's payload ceiling.
-    SettingsNote {
-        to: ReplyTo,
-        call: Box<Call>,
-        body: Box<[u8]>,
-    },
+    SettingsNote { to: ReplyTo, call: Box<Call>, body: Box<[u8]> },
 }
 
 /// The caller's current asking route, beside its stored judgement

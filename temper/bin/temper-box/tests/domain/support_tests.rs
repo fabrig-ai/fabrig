@@ -348,15 +348,21 @@ fn the_sign_in_fixture_reads_the_initialized_listeners_without_an_llm_member() {
     assert!(document["engine"].get("llm").is_none());
     let drawn = [local(19_001), local(19_002)];
     let mut file = None;
-    let (setting, _, _) =
-        support::sign_in::patch_configuration_with(root, start, drawn, local(19_003), |path, bytes, providers| {
+    let (setting, _, _) = support::sign_in::patch_configuration_with(
+        root,
+        root,
+        start,
+        drawn,
+        local(19_003),
+        |path, bytes, providers| {
             assert_eq!(path, root.join(FILE));
             let kept = support::configuration::parse(bytes, Shape::Standalone);
             file = Some(kept.file);
             let start = json_bytes(&kept.document);
             let agent = temper_agent_fixtures::with_figures(&start, &temper_service::stock::agents(), root, providers);
             (start, agent)
-        });
+        },
+    );
     let file = file.expect("captured fixture file");
     assert_eq!(file.listen, Some(drawn[0]));
     assert!(file.webhooks.is_some());
@@ -531,7 +537,7 @@ fn cluster_turn_with_spend(
         &cluster.dir("engine").join("data"),
         &providers,
     );
-    let composed = cluster_turn_setup::compose_engine(engine, &agent);
+    let composed = cluster_turn_setup::compose_engine(engine, &agent, &cluster.dir("engine").join("data"));
     cluster.bind("story.change_spend", &composed.change_spend().to_string());
     composed.configuration
 }
@@ -942,6 +948,8 @@ fn landing_fixture(root: &Path, profile: Option<support::turn_restart::Profile>)
         Some(&support::limit_settings::figures_bytes(&recipe.configuration)),
     );
     let inputs = Inputs {
+        data: root,
+        programs: &recipe.read_start().file.programs,
         configuration,
         agent: json_bytes(&recipe.agent.bytes),
         native_settings: json_bytes(recipe.landing_settings.as_ref().expect("native settings")),

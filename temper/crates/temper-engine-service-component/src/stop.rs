@@ -23,6 +23,7 @@ pub(crate) fn shutdown(engine: &mut Engine) {
             Some(why) => End::Stopped(why),
             None => End::Aborted,
         });
+        engine.abort_if_ended();
         return;
     }
     engine.drain = Some(Drain {
@@ -34,7 +35,8 @@ pub(crate) fn shutdown(engine: &mut Engine) {
         stopped: None,
         unsettled: skein_lib::List::with_capacity(engine.env.limits.forge.entries),
     });
-    engine.workers.down(engine.env.now, jig_protocol_engine_workers::Event::Stop, &mut engine.events);
+    engine.workers.down(engine.env.now, jig_protocol_engine_workers::Event::Stop, &mut engine.worker_inputs);
+    engine.receive_workers();
     engine.clients.down(jig_protocol_engine_clients::Event::Stop);
     advance(engine);
 }
@@ -53,7 +55,8 @@ pub(crate) fn drained(engine: &mut Engine) {
     } else {
         engine.clients.down(jig_protocol_engine_clients::Event::Close);
     }
-    engine.workers.close(engine.env.now, &mut engine.events);
+    engine.workers.close(engine.env.now, &mut engine.worker_inputs);
+    engine.receive_workers();
     if before_mark(engine) {
         if let Some(accounts) = &mut engine.accounts {
             accounts.abort();
@@ -105,7 +108,7 @@ pub(crate) fn advance(engine: &mut Engine) {
         && engine.events.is_empty()
         && engine.requests.is_empty()
     {
-        engine.store.close();
+        engine.store.close_settled();
         if engine.store.closed() {
             engine.end = Some(match drain.stopped.take() {
                 Some(why) => End::Stopped(why),

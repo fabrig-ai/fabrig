@@ -433,19 +433,10 @@ impl Observer {
         event: &mut core::Event,
     ) -> Result<(), String> {
         self.project_makes.act(event);
-        let reads_row = matches!(
-            event,
-            core::Event::People(people::Event::Ask { .. })
-                | core::Event::ProposeSettings { .. }
-                | core::Event::NamedAction {
-                    action: core::NamedAction::DecideProposal { choice: core::ProposalChoice::Accept, .. },
-                    ..
-                }
-        );
-        if !reads_row {
-            for observed in self.intents.inbound(event) {
-                self.observe(now, observed)?;
-            }
+        if let core::Event::NamedAction { key, action, .. } = event {
+            return self.named_call(store, now, *key, action);
+        }
+        if !matches!(event, core::Event::People(people::Event::Ask { .. }) | core::Event::ProposeSettings { .. }) {
             return Ok(());
         }
         let store = store();
@@ -476,6 +467,22 @@ impl Observer {
                     self.policy_changes.insert((person, *key), (*project, change.clone()));
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Observe the same named action whether it enters in a decoded call or directly.
+    pub fn named_call<'a>(
+        &mut self,
+        store: impl FnOnce() -> Store<'a>,
+        now: u64,
+        key: core::CallKey,
+        action: &core::NamedAction,
+    ) -> Result<(), String> {
+        let store = matches!(action, core::NamedAction::DecideProposal { choice: core::ProposalChoice::Accept, .. })
+            .then(store);
+        for observed in self.intents.named_call(store.as_ref(), key, action) {
+            self.observe(now, observed)?;
         }
         Ok(())
     }
@@ -942,24 +949,7 @@ impl Observer {
             }
         }
         let mut requires = Vec::new();
-        if let core::Held::Cancel { run, attempt, .. } = delivery {
-            self.cancelled.insert((run.raw(), attempt.raw()));
-        } else if let core::Held::AcknowledgeTurn { run, attempt, turn, .. } = delivery {
-            let receipt = if self.crossed.contains(&(run.raw(), attempt.raw())) {
-                r::Receipt::Claim(run.raw(), attempt.raw())
-            } else if self.cancelled.contains(&(run.raw(), attempt.raw()))
-                && self.discarded.contains(&(run.raw(), attempt.raw()))
-            {
-                // A cancelled attempt's discarded body has no Turn row (fleet's turn.rs).
-                requires.push(r::Receipt::Claim(run.raw(), attempt.raw()));
-                r::Receipt::Task(run.raw())
-            } else {
-                r::Receipt::Turn(run.raw(), attempt.raw(), *turn)
-            };
-            requires.push(receipt);
-        } else if let core::Held::Acknowledge { run, attempt, .. } = delivery {
-            requires.extend(self.terminal_receipt(run.raw(), attempt.raw()));
-        } else if let core::Held::CallAnswer { key, .. } = delivery {
+        if let core::Held::CallAnswer { key, .. } = delivery {
             requires.push(call(*key));
         } else if let core::Held::PeopleReply { to, reply } = delivery {
             self.reply_receipts(to, reply, &mut requires)?;
@@ -974,6 +964,31 @@ impl Observer {
         }
         self.observe(now, r::Observed::Released { requires })
     }
+    /// Observe a host link record released by the root.
+    pub fn link_delivered(&mut self, now: u64, down: &jig_domain_link::LinkDown) -> Result<(), String> {
+        use jig_domain_link::LinkDown;
+        let mut requires = Vec::new();
+        if let LinkDown::Cancel { run, attempt } = down {
+            self.cancelled.insert((run.raw(), attempt.raw()));
+        } else if let LinkDown::TurnKept { run, attempt, turn } = down {
+            let receipt = if self.crossed.contains(&(run.raw(), attempt.raw())) {
+                r::Receipt::Claim(run.raw(), attempt.raw())
+            } else if self.cancelled.contains(&(run.raw(), attempt.raw()))
+                && self.discarded.contains(&(run.raw(), attempt.raw()))
+            {
+                // A cancelled attempt's discarded body has no Turn row (fleet's turn.rs).
+                requires.push(r::Receipt::Claim(run.raw(), attempt.raw()));
+                r::Receipt::Task(run.raw())
+            } else {
+                r::Receipt::Turn(run.raw(), attempt.raw(), *turn)
+            };
+            requires.push(receipt);
+        } else if let LinkDown::Acknowledge { run, attempt } = down {
+            requires.extend(self.terminal_receipt(run.raw(), attempt.raw()));
+        }
+        self.observe(now, r::Observed::Released { requires })
+    }
+
     /// A host's independently reported completion charge.
     pub fn completion(&mut self, now: u64, task: u64, attempt: u64, cumulative: u64) -> Result<(), String> {
         if self.claims.contains(&(task, attempt)) {

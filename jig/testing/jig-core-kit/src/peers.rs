@@ -50,11 +50,11 @@ impl Peers {
     }
 
     /// Reconnect the independently retained peers to a cold engine.
-    pub fn restart(&mut self) {
+    pub fn restart(&mut self, own_worker: Option<u32>) {
         self.party_flights.clear();
         self.party_marks.clear();
-        for worker in &mut self.workers {
-            worker.restart_engine();
+        for (position, worker) in self.workers.iter_mut().enumerate() {
+            worker.restart_engine(own_worker == Some(u32::try_from(position + 1).expect("peer worker number")));
         }
         for party in &mut self.parties {
             party.restart_engine();
@@ -191,13 +191,13 @@ impl Peers {
                     messages: assignment.messages.iter().map(|word| word.number).collect(),
                 });
             }
-            root::Delivery::Core(core::Held::AcknowledgeTurn { channel, run, attempt, turn }) => {
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::TurnKept { run, attempt, turn } } => {
                 self.worker(channel.raw()).acknowledge_turn(run.raw(), attempt.raw(), *turn);
             }
-            root::Delivery::Core(core::Held::Acknowledge { channel, run, attempt }) => {
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Acknowledge { run, attempt } } => {
                 self.worker(channel.raw()).acknowledge_answer(run.raw(), attempt.raw());
             }
-            root::Delivery::Core(core::Held::Cancel { channel, run, attempt }) => {
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Cancel { run, attempt } } => {
                 self.worker(channel.raw()).cancel(run.raw(), attempt.raw());
             }
             root::Delivery::Message { channel, task, attempt, word } => {
@@ -209,7 +209,14 @@ impl Peers {
                     self.worker(channel).call_answer(key.task, key.attempt, number, bytes);
                 }
             }
-            root::Delivery::CallAnswer { task, attempt, name, call, .. } => {
+            root::Delivery::CallBusy { channel, task, attempt, name } => {
+                self.protocol.forget_relay(*channel, *task, *attempt, name);
+                if let Some((channel, number)) = self.opaque.remove(&(*task, *attempt, name.clone())) {
+                    self.worker(channel).call_answer(*task, *attempt, number, b"busy".as_slice().into());
+                }
+            }
+            root::Delivery::CallAnswer { channel, task, attempt, name, call, .. } => {
+                self.protocol.forget_relay(*channel, *task, *attempt, name);
                 if let Some((channel, number)) = self.opaque.remove(&(*task, *attempt, name.clone())) {
                     self.worker(channel).call_answer(
                         *task,
@@ -225,14 +232,14 @@ impl Peers {
             root::Delivery::Application { .. }
             | root::Delivery::LostRead { .. }
             | root::Delivery::Core(_)
-            | root::Delivery::Fleet(_)
+            | root::Delivery::Hosting(_)
             | root::Delivery::ApplicationDocument { .. }
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Projection { .. }
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
-            | root::Delivery::CallBusy { .. }
+            | root::Delivery::Host { .. }
             | root::Delivery::System { .. }
             | root::Delivery::Store(_)
             | root::Delivery::Connector(..)
@@ -285,42 +292,13 @@ impl Peers {
         self.workers.iter_mut().find(|worker| worker.channel == channel).expect("configured host")
     }
 
-    /// The world's protocol adapter decodes core tools before application calls.
-    pub fn opaque_answer(&mut self, to: ReplyTo, run: Token, attempt: Token, call: &fleet::Call) -> Vec<root::Event> {
-        let number = self.opaque.get(&(run.raw(), attempt.raw(), call.name.clone())).expect("retained opaque call").1;
-        let key = core::CallKey { task: run.raw(), attempt: attempt.raw(), completion: number, position: 0 };
-        self.call_hosts.remove(&key);
-        let token = to.into_token();
-        if let Some(event) = self.protocol.decode(token, run, attempt, call) {
-            return vec![event];
+    /// Deliver a tool the fixture connector already read at arrival.
+    pub fn take_up(&mut self, ask: jig_domain_contract::requests::Ask) -> Vec<root::Event> {
+        match self.protocol.take_up(ask) {
+            crate::protocol::TakeUp::Echo(events) => events,
+            crate::protocol::TakeUp::Dropped => Vec::new(),
+            crate::protocol::TakeUp::Manual(..) => unreachable!("the scripted worker answers its own fixture calls"),
         }
-        if !call.writes {
-            return vec![root::Event::CallAnswered {
-                to: ReplyTo::new(token),
-                call: core::SettledCall {
-                    serial: 0,
-                    tool: call.tool.clone(),
-                    answer: core::SettledAnswer::Host { error: false, body: call.input.clone() },
-                },
-            }];
-        }
-        vec![
-            root::Event::Core(core::Event::NamedAnswer {
-                to: ReplyTo::new(token),
-                key,
-                part: core::CallPart::Unavailable,
-            }),
-            root::Event::Core(core::Event::SettledCall {
-                to: ReplyTo::new(token),
-                key,
-                name: call.name.clone(),
-                call: core::SettledCall {
-                    serial: 0,
-                    tool: call.tool.clone(),
-                    answer: core::SettledAnswer::Host { error: false, body: call.input.clone() },
-                },
-            }),
-        ]
     }
 
     #[must_use]
@@ -478,6 +456,28 @@ fn end_value(end: workers::End) -> tasks::End {
     }
 }
 
+/// The test channel used by the local host. Its position is configured separately.
+pub const ENGINE_CHANNEL: u64 = 6;
+
+/// Supply the engine's digest-less default worker in a story.
+pub fn own_worker(configuration: &mut root::Config, number: u32) {
+    configuration.core.own_worker = Some(number);
+    let defaults = &mut configuration.core.defaults.workers;
+    if let Some(own) = defaults.iter_mut().find(|worker| worker.number == number) {
+        own.digest = None;
+    } else {
+        let mut workers = defaults.to_vec();
+        workers.push(core::settings::WorkerSetting {
+            number,
+            name: b"engine".as_slice().into(),
+            places: 1,
+            digest: None,
+            withdrawn: false,
+        });
+        *defaults = workers.into_boxed_slice();
+    }
+}
+
 /// Tiny limits with enough roles, hosts and person verdicts for the peer stories.
 #[must_use]
 pub fn fixture(seed: u64, engine_slots: u32) -> (root::Config, root::Limits) {
@@ -502,9 +502,12 @@ pub fn fixture(seed: u64, engine_slots: u32) -> (root::Config, root::Limits) {
     limits.core.authority.roles = 4;
     limits.core.authority.executors = 3;
     limits.core.documents.executors = 3;
-    limits.core.fleet.workers = 3;
+    limits.core.fleet.workers = 3 + u32::from(engine_slots > 0);
     limits.core.fleet.slots = 1;
     limits.core.fleet.engine_slots = engine_slots;
+    if engine_slots > 0 {
+        own_worker(&mut configuration, 1);
+    }
     limits.core.fleet.attempts = 5;
     limits.core.fleet.calls = 5;
     limits.core.brief.briefs = 5;

@@ -226,6 +226,6 @@ pub use views::{
     APPROVALS_SUBJECT, ChangesLanded, ChangesQueue, ChangesQueued, ChangesView, DependencyView, Document,
     FollowLagEntry, FollowView, FollowsView, GateProof, LandingGate, LandingLine, LandingMember, LandingRound,
     LandingSearch, LandingSearchTests, LandingStep, LandingTrain, LandingView, LandingWait, LandingWaitFor,
-    LandingsView, PrefixJudgement, SearchPass, SearchSelection, TrainLanding, changes_subject, follows_subject,
-    landings_subject,
+    LandingsView, PrefixJudgement, RefusedTrain, RefusedTrainCause, SearchPass, SearchSelection, TrainLanding,
+    changes_subject, follows_subject, landings_subject,
 };

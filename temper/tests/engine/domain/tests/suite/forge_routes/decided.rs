@@ -39,7 +39,7 @@ fn start_as(tracked: bool, conversation: bool, ended_by: people::EndedBy, words:
     (world, run)
 }
 
-fn away(world: &mut World, on: bool, until: Option<Wall>) {
+pub(super) fn away(world: &mut World, on: bool, until: Option<Wall>) {
     world.send(engine::Event::Forge(Box::new(forge_top::Event::SetAway {
         request: Token::new(301),
         token: Token::new(302),
@@ -51,7 +51,7 @@ fn away(world: &mut World, on: bool, until: Option<Wall>) {
     world.until(Until::Ready);
 }
 
-fn tool(kind: temper_protocol_reaches::Kind) -> engine::Tool {
+pub(super) fn tool(kind: temper_protocol_reaches::Kind) -> engine::Tool {
     engine::Tool::Decided(forge_top::DecidedCall {
         question: Box::from(b"Which implementation?".as_slice()),
         options: Box::new([Box::from(b"Small".as_slice()), Box::from(b"Broad".as_slice())]),
@@ -63,7 +63,7 @@ fn tool(kind: temper_protocol_reaches::Kind) -> engine::Tool {
     })
 }
 
-fn rows(world: &World) -> Vec<forge_top::Decided> {
+pub(super) fn rows(world: &World) -> Vec<forge_top::Decided> {
     world
         .store
         .rows
@@ -78,7 +78,7 @@ fn rows(world: &World) -> Vec<forge_top::Decided> {
         .collect()
 }
 
-fn reach(
+pub(super) fn reach(
     kind: temper_protocol_reaches::Kind,
     class: temper_protocol_reaches::Class,
     away: bool,
@@ -152,9 +152,13 @@ fn caller(case: &Case) -> (World, engine::Assignment) {
     };
     let tool = match case.caller {
         Caller::Goal | Caller::Chat | Caller::PersonTask | Caller::Standing => return (world, parent),
-        Caller::ServedGoal => {
-            engine::Tool::Goal { recipe: None, words: case.words.into(), advisor: false, agree: false }
-        }
+        Caller::ServedGoal => engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            words: case.words.into(),
+            advisor: false,
+            agree: false,
+        },
         Caller::GoalsChild => {
             let mut child = temper_engine_domain_world::fixtures::report_delegate(case.words, Box::new([]));
             child.authority.tools = parent.run.authority.tools;
@@ -638,7 +642,7 @@ fn a_replayed_decision_reads_how_from_the_caller_now() {
         Box::new([]),
     );
     world.restart_same();
-    world.until(Until::Ready);
+    world.oracle_settle();
     let before = world.store.rows.clone();
     let event = world.protocol.call(
         CHANNEL,
@@ -725,7 +729,13 @@ fn an_advisor_is_beyond_authority() {
     let engine::CallAnswer::Delegated(made) = world.scripted_call(
         &goal,
         93,
-        engine::Tool::Goal { recipe: None, words: Box::from(b"Survey".as_slice()), advisor: true, agree: false },
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            words: Box::from(b"Survey".as_slice()),
+            advisor: true,
+            agree: false,
+        },
     ) else {
         panic!("advisor delegated")
     };

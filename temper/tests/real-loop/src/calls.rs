@@ -444,6 +444,7 @@ pub(crate) struct Caller {
     probing: bool,
     running: Vec<Option<Running>>,
     arm_deadline: fn(&'static str, Duration, Time) -> Deadline,
+    controls: Option<skein_world::Controls>,
     owners: BTreeMap<Token, usize>,
     pub(crate) watching: Option<usize>,
     pub(crate) watched: bool,
@@ -737,6 +738,7 @@ impl Caller {
             probing: false,
             running: Vec::with_capacity(count),
             arm_deadline: Deadline::arm,
+            controls: None,
             owners: BTreeMap::new(),
             watching: None,
             watched: false,
@@ -747,6 +749,18 @@ impl Caller {
             settings_files,
         }
     }
+    pub(crate) fn in_world(mut self, controls: skein_world::Controls) -> Self {
+        self.controls = Some(controls);
+        self
+    }
+
+    fn bound(&self, what: &'static str, after: Duration, now: Time) -> Deadline {
+        match &self.controls {
+            Some(world) => Deadline::arm_in(world, what, after),
+            None => (self.arm_deadline)(what, after, now),
+        }
+    }
+
     fn submit(&mut self, call: usize, kind: Op) {
         self.serial += 1;
         if call < SIGN_IN_HTTP {
@@ -873,8 +887,8 @@ impl Caller {
         call.tries += 1;
         let mut running = Running::default();
         if let Some(Step::Call { argv, .. } | Step::Start { argv, .. }) = self.steps.get(self.next) {
-            running.answer = argv.1.answer.map(|after| (self.arm_deadline)("the temper call's answer", after, now));
-            running.timeout = argv.1.timeout.map(|after| (self.arm_deadline)("the temper call's CLI wait", after, now));
+            running.answer = argv.1.answer.map(|after| self.bound("the temper call's answer", after, now));
+            running.timeout = argv.1.timeout.map(|after| self.bound("the temper call's CLI wait", after, now));
         }
         self.running[index] = Some(running);
         if matches!(self.steps.get(self.next), Some(Step::Start { .. }))
@@ -1377,6 +1391,10 @@ impl Host for Caller {
             self.finish();
         } else if self.released {
             self.advance(now);
+        }
+        if self.is_empty() {
+            // Leave the shared accounting with the world, outside this host's meter.
+            self.controls = None;
         }
     }
     fn completions(&mut self) -> &mut Queue<Complete> {

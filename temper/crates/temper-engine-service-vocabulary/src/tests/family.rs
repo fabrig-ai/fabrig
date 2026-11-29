@@ -2154,6 +2154,8 @@ fn a_landings_view_encodes_to_its_list() {
             repositories: Box::new([Box::from(b"acme/shop".as_slice())]),
             landed: Box::new([[3; 32]]),
         }]),
+        refused: Box::new([]),
+        refused_more: 0,
     };
     let bytes = family::document(forge::Document::Landings(value), &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
     let got = wire::decode_landings_panel(&bytes, &w::CEILINGS).unwrap();
@@ -3285,6 +3287,18 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
         }),
         may_change: true,
     }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "find the changed fixture stop in the domain and wire paths")]
+fn a_recipe_stop_encodes_without_a_client_capability() {
+    let (mut path, _) = ways_path();
+    let producer = path.stops.iter_mut().find(|stop| stop.step == ways::Step::Produce).expect("producer stop");
+    producer.opens = ways::Opens::Recipe(b"change".as_slice().into());
+    let record = family::ways_panel(ways_document(&path), &w::CEILINGS).unwrap();
+    let panel = wire::decode_ways_panel(&record, &w::CEILINGS).unwrap();
+    let producer = panel.own.stops.iter().find(|stop| stop.step == w::PathStep::Produce).expect("producer stop");
+    assert_eq!(producer.opens, w::Opens::Nothing);
 }
 
 #[test]

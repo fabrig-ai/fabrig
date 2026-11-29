@@ -52,6 +52,15 @@ pub(super) fn amend(world: &mut World, requester: &engine::Assignment, change: u
         if live_task(world, change).inbox.is_empty() && world.store.pending.is_empty() {
             return;
         }
+        // The step's gather may have to wait for the next forge rate window.
+        if world.root.quiescent()
+            && world.events.is_empty()
+            && world.pending.is_empty()
+            && world.store.idle()
+            && let Some(due) = world.root.next_deadline(&world.env)
+        {
+            world.advance_to(world.env.now.max(due));
+        }
     }
     panic!("the change takes its amendment: {:?}", live_task(world, change));
 }

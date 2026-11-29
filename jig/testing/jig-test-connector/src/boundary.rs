@@ -572,6 +572,10 @@ pub enum SystemEvent {
 #[derive(Debug)]
 pub enum Event {
     Ask(jig_domain_contract::Ask),
+    ReleasePlan {
+        task: u64,
+        attempt: u64,
+    },
     Released(jig_domain_contract::Released),
     StageEffect {
         owner: Token,
@@ -841,6 +845,82 @@ pub enum Event {
     },
     /// The connector's system reported a change.
     System(SystemEvent),
+}
+
+impl Event {
+    /// Whether this input finishes admitted work, offers new work, or mixes the two.
+    /// Settings routing belongs to the settings application, not this test root.
+    #[must_use]
+    pub const fn admission_class(&self) -> Option<jig_domain_link::Class> {
+        use jig_domain_link::Class as Admission;
+        match self {
+            Self::SettingsDefaults
+            | Self::RestoreSettings { .. }
+            | Self::ForgetReplaced { .. }
+            | Self::JudgeSettings { .. }
+            | Self::KeepSettings { .. }
+            | Self::KeepProposalSettings { .. }
+            | Self::DropProposalSettings { .. }
+            | Self::SaveSettingsDefaults { .. }
+            | Self::ReadSetting { .. } => None,
+            Self::System(event) => match event {
+                SystemEvent::Fact { origin: Origin::Other, .. } => Some(Admission::Mixed),
+                SystemEvent::Fact { origin: Origin::Own, .. }
+                | SystemEvent::Settle { .. }
+                | SystemEvent::Applied { .. }
+                | SystemEvent::Looked { .. } => Some(Admission::Admitted),
+                SystemEvent::Drift { .. }
+                | SystemEvent::News { .. }
+                | SystemEvent::Unavailable { .. }
+                | SystemEvent::Pool { .. } => Some(Admission::New),
+            },
+            Self::Ask(_)
+            | Self::Released(_)
+            | Self::StageEffect { .. }
+            | Self::WriterRead { .. }
+            | Self::DocumentPrepare { .. }
+            | Self::DocumentForget { .. }
+            | Self::Document { .. }
+            | Self::ReadDocument { .. }
+            | Self::ApplicationPrepare { .. }
+            | Self::ApplicationDrop { .. }
+            | Self::Application { .. }
+            | Self::ApplicationCore { .. }
+            | Self::Close { .. }
+            | Self::EffectDecision { .. }
+            | Self::Judge { .. }
+            | Self::Procedure { .. }
+            | Self::StepMade { .. }
+            | Self::StepRefused { .. }
+            | Self::Read { .. }
+            | Self::Gather { .. }
+            | Self::Cut { .. }
+            | Self::Items { .. }
+            | Self::HandOver { .. }
+            | Self::CatchUp { .. }
+            | Self::WaitsRefused { .. }
+            | Self::Restart(..)
+            | Self::Names { .. }
+            | Self::Unnamed { .. }
+            | Self::Adopt { .. }
+            | Self::DescribeTopic { .. }
+            | Self::Subscribe { .. }
+            | Self::Unsubscribe { .. }
+            | Self::Describe { .. }
+            | Self::Keep { .. }
+            | Self::DescribeProposal { .. }
+            | Self::KeepProposal { .. }
+            | Self::DropProposal { .. }
+            | Self::Drop { .. }
+            | Self::Make { .. }
+            | Self::Resolve { .. }
+            | Self::Withdraw { .. }
+            | Self::ReleaseProject { .. }
+            | Self::ReleasePlan { .. }
+            | Self::RestoredPage { .. }
+            | Self::Restore { .. } => Some(Admission::Admitted),
+        }
+    }
 }
 
 /// A live record and the core subscription numbers that refer to it, if any.

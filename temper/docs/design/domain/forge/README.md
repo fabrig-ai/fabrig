@@ -211,6 +211,7 @@ temper-engine-domain-forge              the connector's top: resources and holds
   (roles, what temper may do there), the holds on branches, the topics
   and their subscribers, the changes' procedure states, the issues'
   projection states, and the landing rules' gates and judges' parameters.
+  A new issue projection past `forge.issues` fails; its goal goes on.
   It routes between its children and translates to and from the root.
   It names the client's live resources, owns the effects and their
   identities (`effects.md`, section 1), and hands the client their bytes and its

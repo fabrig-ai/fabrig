@@ -107,6 +107,7 @@
 //! claim, and its alarm) is derived from it in one place after every
 //! transition ([`follow`]).
 
+use alloc::boxed::Box;
 use core::mem;
 
 use skein_lib::{Env, Id, List, Lossy, Queue, ReplyTo, Slab, Time, Token};
@@ -185,7 +186,7 @@ pub(crate) enum State {
     Stray { at: Where, until: Option<Time> },
     /// A stray's answer, kept for its adoption until `until`, as a stray
     /// waits: its worker keeps it, and its slot.
-    Kept { answer: Answer, payload: Token, worker: Option<u32>, at: Where, until: Option<Time> },
+    Kept { answer: Answer, terminal: Box<crate::Terminal>, worker: Option<u32>, at: Where, until: Option<Time> },
     /// Cancelled for good, replaced or not adopted in time: whatever comes
     /// for it is dropped. It holds its run's next attempt back while a
     /// worker may host it.
@@ -216,10 +217,12 @@ pub(crate) struct Implied {
     /// When its alarm falls due.
     deadline: Option<Time>,
     closed: bool,
+    answer_bytes: u64,
 }
 
 /// What nothing implies: an attempt not tracked yet.
-const UNTRACKED: Implied = Implied { on: None, held: false, queued: None, claim: false, deadline: None, closed: false };
+const UNTRACKED: Implied =
+    Implied { on: None, held: false, queued: None, claim: false, deadline: None, closed: false, answer_bytes: 0 };
 
 /// What `state` implies.
 pub(crate) fn implied(state: &State) -> Implied {
@@ -233,7 +236,9 @@ pub(crate) fn implied(state: &State) -> Implied {
         State::Handed { at } => Implied { on: on(*at), ..none },
         State::Acknowledged { until } => Implied { deadline: Some(*until), ..none },
         State::Stray { at, until } => Implied { on: on(*at), held: true, deadline: *until, ..none },
-        State::Kept { at, until, .. } => Implied { on: on(*at), deadline: *until, ..none },
+        State::Kept { at, until, terminal, .. } => {
+            Implied { on: on(*at), deadline: *until, answer_bytes: terminal.bytes, ..none }
+        }
         State::Fenced { at } => Implied { on: on(*at), held: true, deadline: until(*at), ..none },
         State::Closed => Implied { closed: true, ..none },
     }
@@ -467,8 +472,8 @@ pub(crate) fn adopt(
             &mut domain.facts,
             out,
         ),
-        State::Kept { answer, payload, worker, at, until: _ } => {
-            handed(to, answer, payload, worker, at, names, &mut domain.facts, out)
+        State::Kept { answer, terminal, worker, at, until: _ } => {
+            handed(to, answer, terminal, worker, at, names, &mut domain.facts, out)
         }
         State::Waiting { .. }
         | State::Adopted { .. }
@@ -585,8 +590,8 @@ pub(crate) fn cross(
             again(at, false, names, &domain.channels, out);
             State::Crossed { to, at, listed: true, worked }
         }
-        State::Kept { answer: _, payload, worker: _, at, until: _ } => {
-            let state = forgotten(payload, at, names, &domain.channels, &mut domain.facts, out);
+        State::Kept { answer: _, terminal, worker: _, at, until: _ } => {
+            let state = forgotten(terminal.part, at, names, &domain.channels, &mut domain.facts, out);
             let _closed = presumed(to, names, &mut domain.facts, out);
             state
         }
@@ -624,8 +629,8 @@ pub(crate) fn cancel(domain: &mut Domain, run: Token, attempt: Token, out: &mut 
         State::Handed { at } => State::Handed { at },
         State::Acknowledged { until } => State::Acknowledged { until },
         State::Stray { at, until: _ } => fenced(at, names, &domain.channels, &mut domain.facts, out),
-        State::Kept { answer: _, payload, worker: _, at, until: _ } => {
-            forgotten(payload, at, names, &domain.channels, &mut domain.facts, out)
+        State::Kept { answer: _, terminal, worker: _, at, until: _ } => {
+            forgotten(terminal.part, at, names, &domain.channels, &mut domain.facts, out)
         }
         State::Fenced { at } => State::Fenced { at },
         State::Closed => unreachable!("a closed attempt is no longer named"),
@@ -643,7 +648,7 @@ pub(crate) fn interrupt(domain: &mut Domain, run: Token, attempt: Token, out: &m
     let before = implied(&entry.state);
     let state = mem::replace(&mut entry.state, State::Closed);
     match state {
-        State::Kept { payload, .. } => out.push(Request::Drop { payload }),
+        State::Kept { terminal, .. } => out.push(Request::Drop { part: terminal.part }),
         State::Waiting { .. }
         | State::Adopted { .. }
         | State::Claimed { .. }
@@ -662,10 +667,7 @@ pub(crate) fn interrupt(domain: &mut Domain, run: Token, attempt: Token, out: &m
         }
     }
     for key in &turns {
-        match domain.turns.remove(key).expect("selected interrupted turn") {
-            crate::turn::Pending::Held { body } => out.push(Request::Drop { payload: body }),
-            crate::turn::Pending::Handed => {}
-        }
+        drop(crate::turn::remove(domain, key));
     }
     follow(domain, id, before);
 }
@@ -780,7 +782,9 @@ pub(crate) fn listed(
         State::Handed { at: _ } => State::Handed { at: on },
         State::Acknowledged { until: _ } => acknowledged(channel, names, &domain.channels, out),
         State::Stray { at: _, until } => State::Stray { at: on, until },
-        State::Kept { answer, payload, worker, at: _, until } => State::Kept { answer, payload, worker, at: on, until },
+        State::Kept { answer, terminal, worker, at: _, until } => {
+            State::Kept { answer, terminal, worker, at: on, until }
+        }
         State::Fenced { at: _ } => {
             again(on, answered, names, &domain.channels, out);
             State::Fenced { at: on }
@@ -795,18 +799,19 @@ pub(crate) fn listed(
 /// is not in contact; otherwise handed to the parent once if the attempt is
 /// its claim, kept if it is a stray, and acknowledged and dropped if it is
 /// fenced off or not tracked.
+#[expect(clippy::too_many_lines, reason = "every placement accounts for the decoded answer and its part")]
 pub(crate) fn answer(
     domain: &mut Domain,
     channel: Token,
     run: Token,
     attempt: Token,
     answer: Answer,
-    payload: Token,
+    terminal: Box<crate::Terminal>,
     out: &mut Queue<Request>,
 ) {
     let Some(&from) = domain.tokens.get(&channel) else {
         domain.facts.push(Fact::Dropped);
-        out.push(Request::Drop { payload });
+        out.push(Request::Drop { part: terminal.part });
         return;
     };
     if answer == Answer::Untranslated {
@@ -824,22 +829,22 @@ pub(crate) fn answer(
         // never made.
         domain.facts.push(Fact::Duplicate);
         out.push(Request::Acknowledge { channel, run, attempt });
-        out.push(Request::Drop { payload });
+        out.push(Request::Drop { part: terminal.part });
         return;
     };
     let on = Where::On(from);
-    let worker = domain.channels.get(from).expect("answering channel in contact").worker;
+    let worker = domain.channels.get(from).expect("answering channel in contact").external_worker();
     let entry = domain.attempts.get_mut(id).expect("a named attempt is tracked");
     let before = implied(&entry.state);
     let state = mem::replace(&mut entry.state, State::Closed);
     entry.state = match state {
         waiting @ State::Waiting { .. } => {
-            resent(payload, &mut domain.facts, out);
+            resent(terminal.part, &mut domain.facts, out);
             waiting
         }
         State::Adopted { to, until } => match answer {
             Answer::Busy => {
-                resent(payload, &mut domain.facts, out);
+                resent(terminal.part, &mut domain.facts, out);
                 State::Adopted { to, until }
             }
             Answer::Ended
@@ -847,11 +852,11 @@ pub(crate) fn answer(
             | Answer::Failed { .. }
             | Answer::Invalid
             | Answer::Version
-            | Answer::Untranslated => handed(to, answer, payload, worker, on, names, &mut domain.facts, out),
+            | Answer::Untranslated => handed(to, answer, terminal, worker, on, names, &mut domain.facts, out),
         },
         State::Claimed { claiming, at: _ } => match answer {
             Answer::Busy => {
-                refused(payload, &mut domain.facts, out);
+                refused(terminal.part, &mut domain.facts, out);
                 let serial = next_serial(&mut domain.serial);
                 State::Waiting { claiming, serial, fresh: false }
             }
@@ -860,11 +865,11 @@ pub(crate) fn answer(
             | Answer::Failed { .. }
             | Answer::Invalid
             | Answer::Version
-            | Answer::Untranslated => handed(claiming.to, answer, payload, worker, on, names, &mut domain.facts, out),
+            | Answer::Untranslated => handed(claiming.to, answer, terminal, worker, on, names, &mut domain.facts, out),
         },
         State::Cancelled { to, at: _ } => match answer {
             Answer::Busy => {
-                refused(payload, &mut domain.facts, out);
+                refused(terminal.part, &mut domain.facts, out);
                 withdrawn(to, Withdrawal::Cancelled, names, out)
             }
             Answer::Ended
@@ -872,27 +877,31 @@ pub(crate) fn answer(
             | Answer::Failed { .. }
             | Answer::Invalid
             | Answer::Version
-            | Answer::Untranslated => handed(to, answer, payload, worker, on, names, &mut domain.facts, out),
+            | Answer::Untranslated => handed(to, answer, terminal, worker, on, names, &mut domain.facts, out),
         },
         State::Crossed { to, .. } => {
             out.push(Request::Acknowledge { channel, run, attempt });
-            out.push(Request::Drop { payload });
+            out.push(Request::Drop { part: terminal.part });
             presumed(to, names, &mut domain.facts, out)
         }
         State::Handed { at } => {
-            resent(payload, &mut domain.facts, out);
+            resent(terminal.part, &mut domain.facts, out);
             State::Handed { at }
         }
-        State::Stray { at: _, until } => State::Kept { answer, payload, worker, at: on, until },
-        State::Kept { answer: kept, payload: held, worker, at, until } => {
-            resent(payload, &mut domain.facts, out);
-            State::Kept { answer: kept, payload: held, worker, at, until }
+        stray @ State::Stray { .. } if answer == Answer::Busy => {
+            refused(terminal.part, &mut domain.facts, out);
+            stray
+        }
+        State::Stray { at: _, until } => State::Kept { answer, terminal, worker, at: on, until },
+        State::Kept { answer: kept, terminal: held, worker, at, until } => {
+            resent(terminal.part, &mut domain.facts, out);
+            State::Kept { answer: kept, terminal: held, worker, at, until }
         }
         // Acknowledged by the parent, or fenced off: its worker forgets it.
         State::Acknowledged { until: _ } | State::Fenced { at: _ } => {
             domain.facts.push(Fact::Duplicate);
             out.push(Request::Acknowledge { channel, run, attempt });
-            out.push(Request::Drop { payload });
+            out.push(Request::Drop { part: terminal.part });
             State::Closed
         }
         State::Closed => unreachable!("a closed attempt is no longer named"),
@@ -925,7 +934,7 @@ pub(crate) fn adrift(domain: &mut Domain, id: Id<Attempt>, channel: Token, worke
         State::Crossed { to, at: _, listed, worked } => State::Crossed { to, at, listed, worked },
         State::Handed { at: _ } => State::Handed { at },
         State::Stray { at: _, until } => State::Stray { at, until },
-        State::Kept { answer, payload, worker, at: _, until } => State::Kept { answer, payload, worker, at, until },
+        State::Kept { answer, terminal, worker, at: _, until } => State::Kept { answer, terminal, worker, at, until },
         State::Fenced { at: _ } => State::Fenced { at },
         State::Waiting { .. } | State::Adopted { .. } | State::Acknowledged { .. } | State::Closed => {
             unreachable!("only an attempt on a worker takes its slot")
@@ -985,8 +994,8 @@ pub(crate) fn expire(domain: &mut Domain, id: Id<Attempt>, out: &mut Queue<Reque
             }
         }
         State::Stray { at, until: Some(_) } => fenced(at, names, &domain.channels, &mut domain.facts, out),
-        State::Kept { answer: _, payload, worker: _, at, until: Some(_) } => {
-            forgotten(payload, at, names, &domain.channels, &mut domain.facts, out)
+        State::Kept { answer: _, terminal, worker: _, at, until: Some(_) } => {
+            forgotten(terminal.part, at, names, &domain.channels, &mut domain.facts, out)
         }
         State::Acknowledged { until: _ } | State::Fenced { at: Where::Adrift { .. } } => State::Closed,
         State::Waiting { .. }
@@ -1029,8 +1038,8 @@ pub(crate) fn loaded(domain: &mut Domain, env: &Env<Limits>) {
         let state = mem::replace(&mut entry.state, State::Closed);
         entry.state = match state {
             State::Stray { at: on, until: _ } => State::Stray { at: on, until: Some(at) },
-            State::Kept { answer, payload, worker, at: on, until: _ } => {
-                State::Kept { answer, payload, worker, at: on, until: Some(at) }
+            State::Kept { answer, terminal, worker, at: on, until: _ } => {
+                State::Kept { answer, terminal, worker, at: on, until: Some(at) }
             }
             State::Waiting { .. }
             | State::Adopted { .. }
@@ -1255,7 +1264,7 @@ fn acknowledged(channel: Id<Channel>, names: Names, channels: &Slab<Channel>, ou
 /// if it is in contact; otherwise once a hello lists it, as for any attempt
 /// fenced off.
 fn forgotten(
-    payload: Token,
+    part: Option<(jig_domain_contract::Connector, Token)>,
     at: Where,
     names: Names,
     channels: &Slab<Channel>,
@@ -1263,7 +1272,7 @@ fn forgotten(
     out: &mut Queue<Request>,
 ) -> State {
     facts.push(Fact::Forgotten);
-    out.push(Request::Drop { payload });
+    out.push(Request::Drop { part });
     match at {
         Where::On(channel) => acknowledged(channel, names, channels, out),
         Where::Adrift { .. } => State::Fenced { at },
@@ -1272,24 +1281,24 @@ fn forgotten(
 
 /// An answer sent again while the fleet keeps or has handed on the first, or
 /// for an attempt waiting to be placed: dropped, not acknowledged.
-fn resent(payload: Token, facts: &mut Lossy<Fact>, out: &mut Queue<Request>) {
+fn resent(part: Option<(jig_domain_contract::Connector, Token)>, facts: &mut Lossy<Fact>, out: &mut Queue<Request>) {
     facts.push(Fact::Duplicate);
-    out.push(Request::Drop { payload });
+    out.push(Request::Drop { part });
 }
 
-/// A busy refusal: the parent forgets its payload, and the attempt goes on.
-fn refused(payload: Token, facts: &mut Lossy<Fact>, out: &mut Queue<Request>) {
+/// A busy refusal: the parent forgets its terminal, and the attempt goes on.
+fn refused(part: Option<(jig_domain_contract::Connector, Token)>, facts: &mut Lossy<Fact>, out: &mut Queue<Request>) {
     facts.push(Fact::Busy);
-    out.push(Request::Drop { payload });
+    out.push(Request::Drop { part });
 }
 
 /// The answer goes to the parent, ending its call; its worker keeps it until
 /// the parent acknowledges it, unless it is a refusal, which keeps nothing.
-#[expect(clippy::too_many_arguments, reason = "the terminal carries its answering worker with the retained payload")]
+#[expect(clippy::too_many_arguments, reason = "the terminal carries its answering worker with the retained terminal")]
 fn handed(
     to: ReplyTo,
     answer: Answer,
-    payload: Token,
+    terminal: Box<crate::Terminal>,
     worker: Option<u32>,
     at: Where,
     names: Names,
@@ -1297,7 +1306,7 @@ fn handed(
     out: &mut Queue<Request>,
 ) -> State {
     facts.push(Fact::Answered { answer });
-    out.push(Request::Answered { to, run: names.run, attempt: names.attempt, answer, payload, worker });
+    out.push(Request::Answered { to, run: names.run, attempt: names.attempt, answer, terminal, worker });
     match answer {
         Answer::Invalid | Answer::Version | Answer::Untranslated => State::Closed,
         Answer::Ended | Answer::Parked | Answer::Failed { .. } => State::Handed { at },
@@ -1448,6 +1457,12 @@ fn follow(domain: &mut Domain, id: Id<Attempt>, before: Implied) {
     domain.turning = !domain.turns.is_empty();
     let entry = domain.attempts.get(id).expect("an attempt lives until it is reclaimed");
     let after = implied(&entry.state);
+    domain.answer_bytes = domain
+        .answer_bytes
+        .checked_sub(before.answer_bytes)
+        .expect("held answer bytes")
+        .checked_add(after.answer_bytes)
+        .expect("counted answer bytes");
     if !after.held {
         domain.restart_holds.remove(&id);
     }

@@ -328,7 +328,13 @@ fn agreed_goal() -> (World, engine::Assignment) {
     let engine::CallAnswer::Delegated(made) = call(
         &mut world,
         &chat,
-        engine::Tool::Goal { recipe: None, agree: true, words: REQUEST.into(), advisor: false },
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            agree: true,
+            words: REQUEST.into(),
+            advisor: false,
+        },
     ) else {
         panic!("goal delegated");
     };
@@ -375,6 +381,7 @@ fn an_advisor_is_titled_by_the_callers_first_line() {
         &mut world,
         &goal,
         engine::Tool::Goal {
+            work: engine::RoleWork::default(),
             recipe: None,
             agree: false,
             words: b"Inspect widget CSV export.\nRead the code and report a plan; change nothing.".as_slice().into(),

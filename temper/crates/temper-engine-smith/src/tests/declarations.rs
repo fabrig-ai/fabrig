@@ -6,6 +6,8 @@ use super::{ASK_PROPOSE_SETTINGS, PLAN_CHANGE, SPECS, Spec};
 use crate::json::{self, Value};
 use skein_lib::{Duration, List};
 
+const ROLE_START_MEMBERS: [&[u8]; 4] = [b"way", b"ci", b"up_to_date", b"approvals"];
+
 fn declarations() -> Box<[Spec]> {
     let mut specs = List::uncapped();
     for spec in SPECS {
@@ -18,7 +20,9 @@ fn declarations() -> Box<[Spec]> {
 }
 
 fn bytes(spec: &Spec) -> usize {
-    spec.name.len().checked_add(spec.description.len()).unwrap().checked_add(spec.schema.len()).unwrap()
+    let schema =
+        if spec.name == b"goal" { spec.schema.len().max(super::GOAL_NON_STANDING.len()) } else { spec.schema.len() };
+    spec.name.len().checked_add(spec.description.len()).unwrap().checked_add(schema).unwrap()
 }
 
 #[test]
@@ -26,6 +30,29 @@ fn every_declaration_is_within_its_bound() {
     for spec in declarations() {
         let name = core::str::from_utf8(spec.name).unwrap();
         assert!(bytes(&spec) <= 1024, "{name}: {} bytes, bound 1024", bytes(&spec));
+    }
+}
+
+#[test]
+fn only_standing_runs_are_offered_role_start_members() {
+    for plan in [false, true] {
+        for standing in [false, true] {
+            for spec in SPECS {
+                if spec.name != b"goal" && spec.name != b"change" {
+                    continue;
+                }
+                let tool = crate::calls::declaration(spec, Duration::from_secs(1), plan, standing);
+                let schema = json::parse(&tool.schema).unwrap();
+                for member in ROLE_START_MEMBERS {
+                    if plan && tool.name.as_ref() == b"change" {
+                        let more = schema.required(b"description").unwrap().text(b"description").unwrap();
+                        assert_eq!(skein_lib::bytes::find(&more, member).is_some(), standing);
+                    } else {
+                        assert_eq!(has_member(&schema, &[member]), standing);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -74,7 +101,7 @@ fn stock_roles_offers_are_exact_and_within_their_bounds() {
     ] {
         let charter = stock.charters.iter().find(|charter| charter.number == number).unwrap();
         assert_eq!(charter.policy.tools, families);
-        let tools = super::tools_for(Duration::from_secs(1), charter.policy.tools, authority);
+        let tools = super::tools_for(Duration::from_secs(1), charter.policy.tools, authority, false);
         assert_eq!(tools.len(), names.len(), "charter {number}: tool count");
         for name in names {
             let mut present = false;
@@ -98,22 +125,30 @@ fn stock_roles_offers_are_exact_and_within_their_bounds() {
 fn every_declared_form_projects_its_whole_form() {
     for spec in declarations() {
         let name = core::str::from_utf8(spec.name).unwrap();
-        let declared = json::parse(spec.schema).unwrap();
         let whole = json::parse(spec.whole()).unwrap();
-        projection(&declared, &whole, name);
-        if let Some(required) = whole.field(b"required").unwrap() {
-            for member in required.array(b"required").unwrap() {
-                let member = member.text(b"required").unwrap();
-                assert!(
-                    field(declared.required(b"properties").unwrap(), &member).is_some(),
-                    "{name}: required root member {member:?}"
-                );
-            }
+        root_projection(spec.schema, &whole, name, &[]);
+        if spec.name == b"goal" {
+            let tool = super::declaration(spec, Duration::from_secs(1), false, false);
+            root_projection(&tool.schema, &whole, "non-standing goal", &ROLE_START_MEMBERS);
         }
     }
 }
 
-fn projection(declared: &Value, whole: &Value, path: &str) {
+fn root_projection(schema: &[u8], whole: &Value, name: &str, not_offered: &[&[u8]]) {
+    let declared = json::parse(schema).unwrap();
+    projection(&declared, whole, name, not_offered);
+    if let Some(required) = whole.field(b"required").unwrap() {
+        for member in required.array(b"required").unwrap() {
+            let member = member.text(b"required").unwrap();
+            assert!(
+                field(declared.required(b"properties").unwrap(), &member).is_some(),
+                "{name}: required root member {member:?}"
+            );
+        }
+    }
+}
+
+fn projection(declared: &Value, whole: &Value, path: &str, not_offered: &[&[u8]]) {
     for facet in [b"type".as_slice(), b"enum"] {
         if let Some(value) = declared.field(facet).unwrap() {
             assert_eq!(Some(value), whole.field(facet).unwrap(), "{path}: {facet:?}");
@@ -126,7 +161,8 @@ fn projection(declared: &Value, whole: &Value, path: &str) {
     };
     if let Some(Value::Object(whole_properties)) = whole.field(b"properties").unwrap() {
         for (name, _) in whole_properties {
-            if !properties.iter().any(|(key, _)| key == name) {
+            // An unavailable member, unlike an omitted one, need not stay open.
+            if !not_offered.contains(&name.as_ref()) && !properties.iter().any(|(key, _)| key == name) {
                 assert_ne!(
                     declared.field(b"additionalProperties").unwrap(),
                     Some(&Value::Boolean(false)),
@@ -139,10 +175,10 @@ fn projection(declared: &Value, whole: &Value, path: &str) {
         let whole_member = field(whole.required(b"properties").unwrap(), name).unwrap_or_else(|| {
             panic!("{path}: declared member {} absent from whole form", core::str::from_utf8(name).unwrap())
         });
-        projection(member, whole_member, &format!("{path}.{}", core::str::from_utf8(name).unwrap()));
+        projection(member, whole_member, &format!("{path}.{}", core::str::from_utf8(name).unwrap()), &[]);
     }
     if let Some(items) = declared.field(b"items").unwrap() {
-        projection(items, whole.required(b"items").unwrap(), &format!("{path}[]"));
+        projection(items, whole.required(b"items").unwrap(), &format!("{path}[]"), &[]);
     }
     for alternative in [b"oneOf".as_slice(), b"anyOf", b"allOf"] {
         if let Some(variants) = declared.field(alternative).unwrap() {
@@ -150,7 +186,7 @@ fn projection(declared: &Value, whole: &Value, path: &str) {
             let whole_variants = whole.required(alternative).unwrap().array(alternative).unwrap();
             assert_eq!(variants.len(), whole_variants.len(), "{path}: alternatives");
             for (variant, whole_variant) in variants.iter().zip(whole_variants) {
-                projection(variant, whole_variant, path);
+                projection(variant, whole_variant, path, &[]);
             }
         }
     }

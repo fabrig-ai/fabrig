@@ -179,7 +179,9 @@ with the part that makes it true of `main`.
   - `weekly-budget`: a project's period spend, renewed each week.
 - **Reference pages:** `ctl-GROUP` for each group, `commands` for the
   binary's, `host-tools`, `settings-fields`, `configuration` (its
-  members, and which need a restart) and `limits` (the bounds).
+  members, and which need a restart), `limits` (the bounds),
+  `way-file` (every part of a way's file, of `ways.toml` and of a role's
+  grant) and `way-gallery` (the ways temper ships).
 - **The rules:** every group names its concept; a concept may cover
   several groups, or none; a row's name, kind and noun are the table's,
   and the gate holds the directory to the table. A noun, walk or recipe
@@ -312,6 +314,8 @@ in section 2.3's voice.
 | `see` | `see`'s addresses (`temper-engine-smith`; `../domain/agent/ask-temper.md`, 1) | an address: its form, each form the instructions' line brackets a row of its own (`settings charter N`, `task N tree`), a line on what it answers, and the addresses one level down, its `see:` line |
 | `limits` and `limits-engine` | the limits' names: `limits` temper's, those `application.limits.overrides` takes (`temper-service`'s, the setup's `setup.*` and the box's `box.*`), and `limits-engine` jig's, those `engine.limits.overrides` and a worker's `limits.overrides` take (`jig-protocol-config`) | a named limit: its dotted name, its unit (a count, bytes, milliseconds), the stock's value (`configuration/limits.md`, one stock), a line |
 | `configuration` | the file's table, `temper.toml`'s keys (`temper-config-shell`; `configuration/file.md`, 5 and 7), and each binary's own, as its `help config` prints it | a key: its shapes and set, its form and bound, its default, a line; then each member of `temper.json` and where it went, a key or `configuration/moved.md`, section 3's words |
+| `way-file` | the way reader's names (`temper-protocol-ways`; `way-file.md`, 7.3) | a name, under its place: the executors it is for, its values and bound, what leaving it out means, its line, and who else sets its value |
+| `way-gallery` | the gallery's entries (`temper-protocol-ways`; `way-gallery.md`, 2 and 3) | an entry: its kind and what it shows; what a held one needs; a built one's files whole, and how it is taken |
 
 - **`host-tools`' text is the run's:** the page renders the same
   description a run reads beside each tool, at most 160 bytes, and each

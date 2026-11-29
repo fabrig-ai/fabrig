@@ -14,6 +14,7 @@ mod opened;
 pub(crate) mod playground;
 pub(crate) mod standing;
 mod start_report;
+mod worker_asks;
 pub use host_route::{AskHow, HostDelivery, HostRequest};
 mod decided;
 pub(crate) mod document;
@@ -38,10 +39,8 @@ mod tools;
 pub(crate) mod trials;
 pub(crate) mod ways;
 pub(crate) mod work;
-use crate::assemble::take_payload;
 use crate::boundary::{
-    Call, EscalationChoice, Event, ForgeWorkspace, MessageForm, Payload, PreparedWorkspace, ProposalChoice,
-    ProposedAction, Request, Tool, Work,
+    Call, EscalationChoice, Event, ForgeWorkspace, MessageForm, ProposalChoice, ProposedAction, Request, Tool, Work,
 };
 use crate::domain::{
     Domain, close, emit, forge_release_ending, internal, journal_outputs, now, route, save, step_released,
@@ -382,13 +381,6 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                 domain.work.push(Work::EngineStore(store::In::Census(census)));
             }
         }
-        Event::Worker(crate::WorkerInput::Admit { asking, tag, branch, expected, commit }) => {
-            let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-            forge_route::push_admission::ask(domain, env, &mut decision, asking, tag, &branch, expected, commit);
-            route_into(domain, env, &mut decision);
-            close(domain, env, decision, out);
-            return;
-        }
         Event::Worker(crate::WorkerInput::Guides { channel, run, attempt, guides }) => {
             if domain.worker_fleet().owns_attempt(channel, run, attempt) {
                 domain.work.push(Work::Core(core::Event::RunGuides {
@@ -398,32 +390,25 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                 }));
             }
         }
-        Event::Worker(crate::WorkerInput::CheckResults { run, attempt, results }) => {
-            domain.work.push(Work::CheckResults { task: run.raw(), attempt: attempt.raw(), results });
+        Event::Worker(crate::WorkerInput::Ask { asking, decoded }) => {
+            domain.work.push(Work::WorkerAsk { asking, decoded });
         }
-        Event::Worker(crate::WorkerInput::Asked { channel, run, attempt, number, answer }) => {
-            crate::wire::asked(domain, channel, run, attempt, number, answer);
+        Event::Worker(crate::WorkerInput::Asked { asking, answer }) => {
+            worker_asks::answered(domain, asking, answer);
         }
         Event::Worker(crate::WorkerInput::Opened { worker, statement }) => {
             domain.openings.push(crate::WorkerOpening { worker, statement, at: env.wall });
             return;
         }
         Event::Worker(crate::WorkerInput::Link { channel, link }) => {
-            // Admission keeps room for the record's bytes; past it the
-            // record is dropped and its host sends it again after a hello.
-            if let Some(event) = crate::link::receive(domain, channel, link) {
-                domain.work.push(Work::Core(event));
-            }
+            let input = crate::link::receive(domain, channel, link);
+            domain.work.push(Work::Engine(input));
         }
-        Event::Worker(crate::WorkerInput::DecodedHostCall { to, body }) => {
+        Event::Worker(crate::WorkerInput::Call { channel, call }) => host_route::arrival(domain, channel, *call),
+        Event::Worker(crate::WorkerInput::DecodedSettingsNote { to, body }) => {
             domain.work.push(Work::Decoded { to, body });
         }
         Event::Worker(crate::WorkerInput::RenderedHostCall { to, answer }) => host_route::rendered(domain, to, answer),
-        Event::Worker(crate::WorkerInput::ResultRead { payload, end }) => {
-            if let Some(event) = crate::link::result_event(domain, payload, end) {
-                domain.work.push(Work::Core(event));
-            }
-        }
     }
     let decision = route(domain, env);
     close(domain, env, decision, out);
@@ -470,8 +455,8 @@ pub(crate) fn route_core_requests(
     decision: &mut Decision,
     requests: Queue<core::Request>,
 ) {
-    let mut outputs = Queue::with_capacity(requests.len());
-    core::engine::append(requests, &mut outputs);
+    let mut outputs = Queue::uncapped();
+    core::engine::append(&mut domain.engine, &environment_core(env), requests, &mut outputs);
     route_engine_requests(domain, env, decision, outputs);
 }
 
@@ -479,23 +464,16 @@ pub(crate) fn route_engine_requests(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    outputs: Queue<Out>,
-) {
-    route_engine_with_job(domain, env, decision, outputs, None);
-}
-
-fn route_engine_with_job(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
     mut outputs: Queue<Out>,
-    job_answer: Option<forge_route::job_history::Answer>,
 ) {
+    let mut job_answer = None;
     forge_route::limit_holds::reconcile(domain, env, decision);
     standing::saved(domain, env, decision, &outputs);
     let note_projects = parts::note_projects(&outputs);
     for _ in 0..outputs.len() {
-        let Some(request) = engine_output(domain, env, decision, outputs.pop().expect("engine output count")) else {
+        let Some(request) =
+            engine_output(domain, env, decision, outputs.pop().expect("engine output count"), &mut job_answer)
+        else {
             if domain.start_stop.is_some() {
                 return;
             }
@@ -513,9 +491,6 @@ fn route_engine_with_job(
                     && revision.head.number == domain.settings_revision()
                 {
                     domain.give_deployment_charters();
-                }
-                if let core::Record::Core(core::CoreRecord::Part(part)) = &record {
-                    domain.hold_bytes(skein_lib::len_u64(part.body.len()));
                 }
                 parts::saved(domain, &record);
                 forge_route::milestone_saved(domain, &record);
@@ -540,7 +515,9 @@ fn route_engine_with_job(
                     }
                     save_connector_answer(domain, &env.limits, decision, row.key);
                 }
-                let replaced = save(decision, &env.limits, Write::Save(Record::Core(record)));
+                let write = Write::Save(Record::Core(record));
+                domain.hold_bytes(crate::budget::turn_bytes(&write));
+                let replaced = save(decision, &env.limits, write);
                 domain.release_bytes(replaced, "replaced write's turn body was held");
             }
             core::Request::Write(core::Write::DropHistory { task }) => {
@@ -565,7 +542,7 @@ fn route_engine_with_job(
                 let replaced = save(decision, &env.limits, Write::Erase(Key::Core(key)));
                 domain.release_bytes(replaced, "erased write's turn body was held");
             }
-            core::Request::Ask { connector, ask } => asks::application(domain, env, decision, connector, ask),
+            core::Request::Ask { connector: _, ask } => asks::application(domain, env, decision, ask),
             core::Request::Held(output) => {
                 let Some(output) = making::held(domain, *output) else { continue };
                 if let core::Held::PublicRead { reply, answer } = output {
@@ -587,6 +564,7 @@ fn engine_output(
     env: &Env<Limits>,
     decision: &mut Decision,
     output: Out,
+    job_answer: &mut Option<forge_route::job_history::Answer>,
 ) -> Option<core::Request> {
     match output {
         Out::Core(request) => return Some(request),
@@ -595,8 +573,23 @@ fn engine_output(
         Out::Held(Peer::Resume(resume)) => {
             emit(decision, &env.limits, Delivery::Resume(crate::StartResume::Core(resume)));
         }
+        Out::Now(Peer::Host(channel, down)) => crate::link::now(domain, channel, down),
+        Out::Held(Peer::Host(channel, down)) => {
+            let delivery = crate::link::delivery(domain, channel, down);
+            emit(decision, &env.limits, delivery);
+        }
         Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
             unreachable!("engine port marks determine their delivery")
+        }
+        Out::Ask(
+            connector,
+            jig_domain_contract::Ask::Resources(jig_domain_contract::resources::Ask::Left { task, attempt, part }),
+        ) => {
+            if connector.0 == domain.config.forge_connector
+                && let Some(answer) = crate::link::left(domain, task, attempt, part)
+            {
+                assert!(job_answer.replace(answer).is_none(), "one job answer in its decision");
+            }
         }
         Out::Ask(connector, ask) => asks::connector_ask(domain, env, decision, connector, ask),
         Out::Held(Peer::Connector(connector, released)) => {
@@ -641,21 +634,19 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 let routed = forge_route::step_engine(domain, env, In::Resume(resume));
                 route_engine_requests(domain, env, decision, routed);
             }
-            Work::CheckResults { task, attempt, results } => {
-                forge_route::reds::check_results(domain, env, decision, task, attempt, results);
+            Work::Engine(input) => {
+                let routed = forge_route::step_engine(domain, env, input);
+                route_engine_requests(domain, env, decision, routed);
             }
-            Work::Decoded { to, body } => host_route::decoded(domain, env, decision, to, body),
+            Work::WorkerAsk { asking, decoded } => worker_asks::arrival(domain, env, decision, asking, decoded),
+            Work::Decoded { to, body } => host_route::decoded_note(domain, env, decision, to, body),
             Work::ForgeRead { reply, sign_in, scope, query } => {
                 kinds::read(domain, env, decision, reply, sign_in, scope, query);
             }
             Work::Core(event) => {
-                if let core::Event::AcceptedTurn { accepted: tasks::Accepted::Already, transcript, .. } = &event {
-                    domain.release_bytes(skein_lib::len_u64(transcript.len()), "already accepted turn body was held");
-                }
                 let period = if let core::Event::Period { project, .. } = &event { Some(*project) } else { None };
-                let job_answer = forge_route::job_history::answer(domain, &event);
                 let routed = forge_route::step_core(domain, env, event);
-                route_engine_with_job(domain, env, decision, routed, job_answer);
+                route_engine_requests(domain, env, decision, routed);
                 if let Some(project) = period {
                     standing::move_roles(domain, project, None);
                 }
@@ -705,7 +696,6 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             Work::ProjectGoal(goal) => forge_route::project_goal(domain, env, &goal, decision),
             Work::GoalSubscribe(subscriber) => forge_route::goal_subscribed(domain, env, subscriber),
             Work::AgreedGoal(read) => goal::ready(domain, env, *read),
-            Work::Activate { context, ready } => activate(domain, env, decision, context, ready),
             Work::CloserReportReady { task } => forge_route::resume_closer_step(domain, env, decision, task),
             Work::ChangeFromLoaded { task, row } => crate::changes_from::loaded(domain, env, decision, task, row),
         }
@@ -716,25 +706,6 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
     if let Some(ceiling) = counters.connector_candidate_ceiling() {
         counters.retain_connector_candidates(domain.forge.last_change_candidate(ceiling));
     }
-}
-
-/// One activation’s step, with the root’s readiness.
-fn activate(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    context: Box<tasks::RunContext>,
-    ready: bool,
-) {
-    let due = match domain.engine.core().tasks.task(context.task) {
-        Some(task) => task.phase == tasks::Phase::Active(tasks::Active::Due),
-        None => false,
-    };
-    if !domain.engine.core().settling() && ready && due && domain.forge.design_workspace_waiting(context.task) {
-        forge_event(domain, env, decision, forge::Event::GoalReleased { task: context.task });
-    }
-    let routed = crate::engine::step(&mut domain.engine, env, In::Core(core::Event::Activate { context, ready }));
-    route_engine_requests(domain, env, decision, routed);
 }
 
 pub(crate) fn call_answer(domain: &Domain, key: CallKey) -> Option<CallAnswer> {

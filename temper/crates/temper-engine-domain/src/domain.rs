@@ -1,6 +1,6 @@
 //! The admitted step and ordered journal release (jig's domain/root.md, 3).
-use crate::boundary::{BriefConnector, Event, Fact, Payload, Read, Released, Request, Work};
-use crate::limits::{Limits, backlog, core_limits, environment_core, payload_slots, run_policy_bound, valid};
+use crate::boundary::{BriefConnector, Event, Fact, Read, Released, Request, Work};
+use crate::limits::{Limits, backlog, core_limits, environment_core, run_policy_bound, valid};
 use crate::route::{
     forge_route, host_route, policy_translate, route_core_requests, route_engine_requests, route_into, step_routed,
 };
@@ -12,7 +12,6 @@ use jig_domain_authority as authority;
 use jig_domain_contract::StartProblem;
 use jig_domain_core::Core;
 use jig_domain_core::engine::{self, Admit, Engine};
-use jig_domain_fleet as fleet;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Map, Queue, ReplyTo, Slab, Time, Token, Wall};
@@ -101,7 +100,8 @@ pub struct Domain {
     pub(crate) restored_commits: Option<u64>,
     pub(crate) brief_connectors: Map<Token, BriefConnector>,
     pub(crate) brief_document_titles: Map<u64, Box<[Box<[u8]>]>>,
-    pub(crate) run_workspaces: Map<u64, crate::boundary::WorkspacePreparation>,
+    pub(crate) run_workspaces: Map<(u64, Token), forge_route::RunWorkspace>,
+    pub(crate) waiting_workspaces: Map<u64, Box<jig_domain_contract::parts::Preparation>>,
     pub(crate) job_workspaces: Map<u64, crate::boundary::JobWorkspace>,
     pub(crate) push_claims: Map<u64, forge_route::push_admission::Claim>,
     pub(crate) forge: forge::Domain,
@@ -150,16 +150,17 @@ pub struct Domain {
     /// The last quiet forming pass consumes retries at or before its wall time.
     pub(crate) forming_judged: Option<Wall>,
     pub(crate) loads: loads::Loads,
-    pub(crate) hub_link: jig_domain_hub_link::Link,
+    next_part: u64,
     pub(crate) assignment_parts: Map<u64, crate::boundary::AssignmentParts>,
-    pub(crate) answer_parts: Map<Token, crate::boundary::Parts>,
-    pub(crate) refused_calls: Map<Token, Box<[u8]>>,
+    pub(crate) answer_parts: Map<Token, crate::link::AnswerPart>,
     /// Loads of durable rows outside the working set: a run's preparation
     /// (transcript, dependencies, inputs) and historical queries.
     pub(crate) archive_reads: Slab<Option<Read>>,
     /// Ended tasks wait for archive and load room, in the core's read-flight bound (domain/root.md, 7).
     /// Read loads' answers that waited for journal room (jig's `domain/root.md`, 3).
     pub(crate) store_answers: Queue<Event>,
+    pub(crate) staged_calls: Map<Token, host_route::Staged>,
+    pub(crate) staged_asks: Map<Token, Box<crate::wire::Ask>>,
     pub(crate) call_renders: Map<Token, host_route::Flight>,
     pub(crate) work: Queue<Work>,
     pub(crate) openings: Queue<crate::WorkerOpening>,
@@ -233,6 +234,12 @@ impl Domain {
         self.held_bytes
             .checked_add(self.engine.core().transcript_bytes())
             .expect("held transcript and turn bytes fit u64")
+    }
+
+    pub(crate) fn fresh_part(&mut self) -> Token {
+        let token = Token::new(self.next_part);
+        self.next_part = self.next_part.checked_add(1).expect("root part token room");
+        token
     }
 
     pub(crate) fn hold_bytes(&mut self, bytes: u64) {
@@ -409,6 +416,25 @@ impl Domain {
     #[must_use]
     pub fn project_home(&self, project: u32) -> Option<&forge::Repository> {
         self.forge.home(project)
+    }
+
+    /// A work's way over a repository of its project.
+    #[must_use]
+    pub fn work_path(&self, root: u64, party: u64, repository: Option<&[u8]>) -> Option<crate::ways::Path> {
+        let work = self.tasks().work_record(root)?;
+        if work.root != root {
+            return None;
+        }
+        let reviewer = self.core().charter(self.forge.charters().review);
+        let set = self.core().project_charter_set(work.project, work.charters);
+        let start = crate::ways::way_start(&work.recipes, &work.start, reviewer, set)?;
+        let repository = match repository {
+            Some(name) => Some(forge_route::named_repository(self, work.project, Some(name)).ok()?),
+            None => None,
+        };
+        let mut inputs = crate::route::ways::inputs(self, work.project, party, &[], repository.as_ref(), None);
+        inputs.start = crate::ways::Start::Way(Box::new(start));
+        Some(crate::ways::derive(&inputs))
     }
 
     /// The connector's retained method revision for a project.
@@ -630,7 +656,6 @@ impl Domain {
             forge_connector,
             ways_stock: config.ways_stock,
         };
-        let link_rng = skein_lib::Rng::new(config.core.seed);
         config.core.kept_starts = Box::new([
             tasks::KeptStart { connector: forge_connector, code: forge_route::CHANGE_CODE },
             tasks::KeptStart { connector: forge_connector, code: forge_route::GOAL_CLOSER_CODE },
@@ -685,6 +710,7 @@ impl Domain {
             brief_connectors: Map::uncapped(),
             brief_document_titles: Map::with_capacity(limits.tasks.tasks),
             run_workspaces: Map::with_capacity(limits.tasks.tasks),
+            waiting_workspaces: Map::with_capacity(limits.tasks.tasks),
             job_workspaces: Map::with_capacity(limits.tasks.tasks),
             push_claims: Map::with_capacity(limits.tasks.tasks),
             forge,
@@ -737,19 +763,13 @@ impl Domain {
             closer_reports: Map::uncapped(),
             closer_steps: Map::with_capacity(limits.tasks.tasks),
             loads: loads::Loads::new(&limits.loads),
-            hub_link: jig_domain_hub_link::Link::new(
-                jig_domain_hub_link::Limits {
-                    assignments: limits.tasks.tasks,
-                    payloads: payload_slots(limits).expect("valid payload room"),
-                    turns: limits.tasks.tasks,
-                },
-                link_rng,
-            ),
+            next_part: 1,
             assignment_parts: Map::with_capacity(limits.tasks.tasks),
             answer_parts: Map::uncapped(),
-            refused_calls: Map::uncapped(),
             archive_reads: Slab::with_capacity(limits.loads.loads),
             store_answers: Queue::with_capacity(limits.loads.loads.saturating_mul(3).saturating_add(2)),
+            staged_calls: Map::uncapped(),
+            staged_asks: Map::uncapped(),
             call_renders: Map::with_capacity(limits.fleet.calls),
             work: Queue::uncapped(),
             facts: Queue::with_capacity(crate::limits::FACTS),
@@ -886,9 +906,7 @@ impl Domain {
             && self.openings.is_empty()
             && self.assignment_parts.is_empty()
             && self.job_workspaces_offered()
-            && self.hub_link.payload_count() == 0
             && self.answer_parts.is_empty()
-            && self.refused_calls.is_empty()
             && self.archive_reads.is_empty()
             && self.revision_reads.is_empty()
             && self.history_reads.is_empty()
@@ -985,7 +1003,7 @@ impl Domain {
     /// (jig's `domain/hosts/hub.md`, 5; `jig/docs/design/domain/engine/views.md`).
     #[must_use]
     pub const fn pieces_dropped(&self) -> u64 {
-        self.hub_link.pieces_dropped()
+        self.engine.host_pieces_dropped()
     }
 
     /// How many of the root's own facts were dropped for want of room.
@@ -1025,11 +1043,10 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
     domain.scratch = out;
 }
 
-/// Whether a due task may start its preparation: the held transcript and
-/// turn bytes are under the budget (domain/root.md, 4.1). Only an
-/// activation asks; nothing else waits on bytes.
-pub(crate) fn within_budget(domain: &Domain, limits: &Limits) -> bool {
-    domain.held_bytes() < limits.transcript_memory
+/// New engine work waits at both the queue watermark and the transcript budget
+/// (domain/root.md, 4.1). Neither fence holds back finishing timers.
+pub(crate) fn timer_admit(domain: &Domain, limits: &Limits) -> Admit {
+    if admits(domain, limits) && domain.held_bytes() < limits.transcript_memory { Admit::All } else { Admit::Finishing }
 }
 
 pub(crate) fn admits(domain: &Domain, limits: &Limits) -> bool {
@@ -1323,23 +1340,17 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
             close(domain, env, decision, out);
             return;
         }
-        if !domain.settling.active()
-            && within_budget(domain, &env.limits)
-            && let Some(context) = domain.engine.core_mut().take_due()
-        {
-            domain.work.push(Work::Activate { context, ready: true });
-            let decision = route(domain, env);
-            close(domain, env, decision, out);
+        let timer = engine::due(&domain.engine, env.now, env.wall, timer_admit(domain, &env.limits));
+        if !domain.settling.active() && timer == Some(jig_domain_core::Timer::Activate) {
+            fire_activation(domain, env, out);
             return;
         }
-        if !domain.engine.core().fleet.ready_to_resume(!domain.engine.core().settling())
-            && !domain.engine.core().finish_owed()
+        if !(domain.engine.core().fleet.ready_to_resume(!domain.engine.core().settling())
+            || domain.engine.core().finish_owed()
+            || timer.is_some() && domain.start_runtime())
         {
-            let due = match domain.next_deadline(env) {
-                Some(deadline) => deadline <= env.now,
-                None => false,
-            };
-            if !due {
+            let Some(deadline) = domain.deadline(env, false) else { return };
+            if deadline > env.now {
                 return;
             }
         }
@@ -1356,6 +1367,17 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
             }
         }
     }
+}
+
+// An activation takes one decision of its own, including its synchronous
+// hand-offs to the connector (jig's domain/engine/preparation.md, 2).
+fn fire_activation(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    domain.settled = None;
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let routed = crate::engine::fire(&mut domain.engine, env, jig_domain_core::Timer::Activate);
+    route_engine_requests(domain, env, &mut decision, routed);
+    route_into(domain, env, &mut decision);
+    close(domain, env, decision, out);
 }
 
 /// Fire participating child timers through the same barrier; store durability and inputs run before
@@ -1385,9 +1407,10 @@ pub(crate) fn fire_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Queu
     if !admits(domain, &env.limits) {
         return;
     }
-    domain.settled = None;
+    // Activation is admitted in Resume, after released outputs and forge work.
+    let timer = engine::due_deferring_activation(&domain.engine, env.now, env.wall, timer_admit(domain, &env.limits));
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    if let Some(timer) = engine::due(&domain.engine, env.now, env.wall, Admit::All) {
+    if let Some(timer) = timer {
         let routed = crate::engine::fire(&mut domain.engine, env, timer);
         route_engine_requests(domain, env, &mut decision, routed);
     }
@@ -1505,15 +1528,7 @@ fn released_into(
         },
         Delivery::EngineStore(request) => crate::store_route::released(domain, request, out),
         Delivery::Fleet(event) => domain.work.push(Work::Fleet(event)),
-        Delivery::Relay { task, attempt, word, .. } => {
-            let name = Token::new(word.number);
-            let payload = domain.hub_link.retain(Payload::InboxWord(word));
-            domain.work.push(Work::Fleet(fleet::Event::Inbound {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                message: fleet::Message { name, sender: payload, words: payload },
-            }));
-        }
+        Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::In::Hosting(hosting))),
         Delivery::Load { waiter, range, after } => {
             request_load(domain, waiter, range, after, out);
         }

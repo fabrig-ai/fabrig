@@ -1,8 +1,94 @@
 //! The engine's local slots and worker-only charters at the fleet boundary.
 
 use jig_domain_fleet::{self as fleet, Answer, Domain, Event, HostKind, Kinds, Limits, Request};
-use jig_domain_link::{Bounds, Hello};
+use jig_domain_link::{Bounds, Hello, Hosting, Member, Membership, Phase, SourceName};
 use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};
+
+const ENGINE: Token = Token::new(7);
+const OWN_WORKER: u32 = 2;
+const OWN_POSITION: u32 = OWN_WORKER - 1;
+
+fn own_hello(channel: Token, slots: u32, hosting: Box<[Hosting]>) -> Event {
+    Event::Hello {
+        worker: OWN_POSITION,
+        channel,
+        hello: Hello {
+            fresh: false,
+            reads_usage: true,
+            jobs: Box::new([]),
+            slots,
+            stop_bound: Duration::ZERO,
+            bounds: jig_fleet_world::fixtures::bounds(),
+            workstreams: Box::new([]),
+            hosting,
+        },
+    }
+}
+
+fn fleet_with_own_worker(limits: &Limits) -> Domain {
+    jig_fleet_world::fixtures::domain_for(limits, jig_fleet_world::fixtures::needs(), Some(OWN_WORKER))
+}
+
+#[test]
+fn only_the_configured_own_worker_hello_opens_engine_slots() {
+    // Which of the engine's limit, the worker setting and the hello limits admission?
+    for (own_worker, cap, places, offered, expected) in [
+        (Some(OWN_WORKER), 2, 3, 3, Some((HostKind::Engine, 2))),
+        (Some(OWN_WORKER), 2, 1, 3, Some((HostKind::Engine, 1))),
+        (Some(OWN_WORKER), 2, 3, 1, Some((HostKind::Engine, 1))),
+        (Some(OWN_WORKER), 0, 3, 3, None),
+        (None, 2, 3, 3, Some((HostKind::Worker, 3))),
+    ] {
+        let limits = Limits { engine_slots: cap, ..jig_fleet_world::LIMITS };
+        let mut domain = jig_fleet_world::fixtures::domain_for(&limits, jig_fleet_world::fixtures::needs(), own_worker);
+        domain.configure_workers(
+            Membership::new(
+                Box::new([
+                    Member { number: 1, name: b"remote".as_slice().into(), places: 1, withdrawn: false },
+                    Member { number: OWN_WORKER, name: b"local".as_slice().into(), places, withdrawn: false },
+                ]),
+                limits.configured_workers,
+                limits.worker_name_bytes,
+            )
+            .unwrap(),
+        );
+        assert!(domain.host_views().is_empty(), "construction does not admit a host");
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+        let mut out = Queue::uncapped();
+        let source = SourceName::new(b"provider").unwrap();
+        fleet::step(&mut domain, &env, Event::Sources { sources: Box::new([source]) }, &mut out);
+        fleet::step(&mut domain, &env, own_hello(ENGINE, offered, Box::new([])), &mut out);
+        let hosts = domain.host_views();
+        assert_eq!(hosts.get(0).map(|host| (host.kind, host.slots)), expected);
+        match expected {
+            Some((HostKind::Engine, _)) => {
+                assert!(out.is_empty(), "engine host receives no sources");
+                assert!(!domain.awaiting_logins(ENGINE));
+            }
+            Some((HostKind::Worker, _)) => {
+                assert_eq!(out.pop(), Some(Request::Sources { channel: ENGINE, sources: Box::new([source]) }));
+                assert!(domain.awaiting_logins(ENGINE));
+            }
+            None => assert_eq!(
+                out.pop(),
+                Some(Request::Refuse {
+                    channel: ENGINE,
+                    hello: Some(fleet::HelloRefused {
+                        why: fleet::HelloRefusal::Position { worker: OWN_POSITION },
+                        figures: None
+                    }),
+                })
+            ),
+        }
+        let mut external = own_hello(Token::new(0), 1, Box::new([]));
+        let Event::Hello { worker, .. } = &mut external else { unreachable!() };
+        *worker = 0;
+        fleet::step(&mut domain, &env, external, &mut out);
+        assert_eq!(out.pop(), Some(Request::Sources { channel: Token::new(0), sources: Box::new([source]) }));
+        let hosts = domain.host_views();
+        assert_eq!(hosts.get(0).map(|host| (host.channel, host.kind)), Some((Token::new(0), HostKind::Worker)));
+    }
+}
 
 fn step(domain: &mut Domain, limits: Limits, event: Event) -> Vec<Request> {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
@@ -40,8 +126,8 @@ fn place(domain: &mut Domain, limits: Limits) -> Vec<Request> {
 
 #[test]
 fn a_run_placed_on_the_engine_slots_is_settled_as_not_started_by_a_restart_before_its_first_turn() {
-    let limits = Limits { workers: 0, engine_slots: 1, ..jig_fleet_world::LIMITS };
-    let mut domain = jig_fleet_world::fixtures::domain(&limits, jig_fleet_world::fixtures::needs());
+    let limits = Limits { workers: 2, engine_slots: 1, ..jig_fleet_world::LIMITS };
+    let mut domain = fleet_with_own_worker(&limits);
     let task = Token::new(1);
     let attempt = Token::new(2);
     assert_eq!(
@@ -63,11 +149,14 @@ fn a_run_placed_on_the_engine_slots_is_settled_as_not_started_by_a_restart_befor
         .len(),
         0
     );
+    assert_eq!(place(&mut domain, limits), []);
+    assert_eq!(domain.waiting(), 1, "the charter waits for the own worker's hello");
+    assert_eq!(step(&mut domain, limits, own_hello(ENGINE, 1, Box::new([]))), []);
     assert_eq!(
         place(&mut domain, limits),
         vec![
             Request::Assign {
-                channel: Token::new(0),
+                channel: ENGINE,
                 kind: HostKind::Engine,
                 run: task,
                 attempt,
@@ -77,9 +166,25 @@ fn a_run_placed_on_the_engine_slots_is_settled_as_not_started_by_a_restart_befor
             Request::Placed { run: task, attempt },
         ]
     );
-    assert_eq!(step(&mut domain, limits, Event::Lost { channel: Token::new(0) }).len(), 0);
-    assert_eq!(domain.attempts(), 1, "the local host stays until restart");
-    let mut restarted = jig_fleet_world::fixtures::domain(&limits, jig_fleet_world::fixtures::needs());
+    assert_eq!(step(&mut domain, limits, Event::Lost { channel: ENGINE }).len(), 0);
+    assert_eq!(domain.attempts(), 1, "the claim is kept after loss");
+    let until = Time::ZERO.saturating_add(limits.grace);
+    assert_eq!(
+        domain.attempt_views().get(0).unwrap().placement,
+        fleet::Placement::Adrift { channel: Some(ENGINE), until }
+    );
+    let new_link = Token::new(8);
+    assert_eq!(
+        step(
+            &mut domain,
+            limits,
+            own_hello(new_link, 1, Box::new([Hosting { run: task, attempt, phase: Phase::Starting }]))
+        ),
+        []
+    );
+    assert!(domain.owns_attempt(new_link, task, attempt));
+    assert!(!domain.owns_attempt(ENGINE, task, attempt));
+    let mut restarted = fleet_with_own_worker(&limits);
     assert_eq!(
         step(
             &mut restarted,
@@ -99,7 +204,7 @@ fn a_run_placed_on_the_engine_slots_is_settled_as_not_started_by_a_restart_befor
         ),
         vec![Request::NotStarted { to: ReplyTo::new(attempt), run: task, attempt }]
     );
-    let mut restarted_with_work = jig_fleet_world::fixtures::domain(&limits, jig_fleet_world::fixtures::needs());
+    let mut restarted_with_work = fleet_with_own_worker(&limits);
     assert_eq!(
         step(
             &mut restarted_with_work,
@@ -123,8 +228,9 @@ fn a_run_placed_on_the_engine_slots_is_settled_as_not_started_by_a_restart_befor
 
 #[test]
 fn a_charter_for_workers_only_waits_while_only_engine_slots_are_free() {
-    let limits = Limits { workers: 1, engine_slots: 1, ..jig_fleet_world::LIMITS };
-    let mut domain = jig_fleet_world::fixtures::domain(&limits, jig_fleet_world::fixtures::needs());
+    let limits = Limits { workers: 2, engine_slots: 1, ..jig_fleet_world::LIMITS };
+    let mut domain = fleet_with_own_worker(&limits);
+    assert_eq!(step(&mut domain, limits, own_hello(ENGINE, 1, Box::new([]))), []);
     let task = Token::new(3);
     let attempt = Token::new(4);
     assert_eq!(
@@ -188,8 +294,9 @@ fn a_charter_for_workers_only_waits_while_only_engine_slots_are_free() {
 
 #[test]
 fn a_worker_holding_the_workstream_is_preferred_over_a_free_engine_slot() {
-    let limits = Limits { workers: 1, engine_slots: 1, ..jig_fleet_world::LIMITS };
-    let mut domain = jig_fleet_world::fixtures::domain(&limits, jig_fleet_world::fixtures::needs());
+    let limits = Limits { workers: 2, engine_slots: 1, ..jig_fleet_world::LIMITS };
+    let mut domain = fleet_with_own_worker(&limits);
+    assert_eq!(step(&mut domain, limits, own_hello(ENGINE, 1, Box::new([]))), []);
     let task = Token::new(9);
     let attempt = Token::new(10);
     assert_eq!(
@@ -256,16 +363,16 @@ fn a_worker_holding_the_workstream_is_preferred_over_a_free_engine_slot() {
                 run: task,
                 attempt,
                 answer: Answer::Busy,
-                payload: Token::new(12),
+                terminal: jig_fleet_world::fixtures::terminal(Answer::Busy, Token::new(12)),
             }
         ),
-        vec![Request::Drop { payload: Token::new(12) }]
+        vec![Request::Drop { part: jig_fleet_world::fixtures::answer_part(Token::new(12)) }]
     );
     assert_eq!(
         place(&mut domain, limits),
         vec![
             Request::Assign {
-                channel: Token::new(0),
+                channel: ENGINE,
                 kind: HostKind::Engine,
                 run: task,
                 attempt,
@@ -375,16 +482,16 @@ fn startup_and_hello_check_only_the_charters_for_the_host_kind() {
         let expected = applies.then_some(fleet::AgentShortfall::Turns { charter: 1 });
         assert_eq!(fleet::shortfall(&needs, &bounds, kind), expected);
         let limits = Limits { engine_slots: 1, ..jig_fleet_world::LIMITS };
-        let mut domain = jig_fleet_world::fixtures::domain(&limits, needs);
+        let mut domain = jig_fleet_world::fixtures::domain_for(&limits, needs, Some(OWN_WORKER));
         let channel = match kind {
-            HostKind::Engine => Token::new(0),
+            HostKind::Engine => ENGINE,
             HostKind::Worker => Token::new(5),
         };
         let requests = step(
             &mut domain,
             limits,
             Event::Hello {
-                worker: 0,
+                worker: if kind == HostKind::Engine { OWN_POSITION } else { 0 },
                 channel,
                 hello: Hello {
                     fresh: false,

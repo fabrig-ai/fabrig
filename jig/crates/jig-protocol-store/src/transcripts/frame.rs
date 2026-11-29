@@ -8,6 +8,8 @@ use jig_domain_core_vocabulary as core;
 use skein_lib::{Reader, Writer};
 // Leading length, CRC-32C and trailing length, each four bytes (protocol/store/transcripts.md 1).
 pub(crate) const WRAPPER_BYTES: u32 = 12;
+// The runtime codec narrows writes, not committed frames read after a restart.
+pub(crate) const TRANSCRIPT_CEILING: u32 = crate::core_v6::CEILINGS.turn_record_transcript;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Unread {
     Short,
@@ -75,17 +77,16 @@ pub(crate) fn read_body(store: &mut Store, body: &mut [u8]) -> Result<(core::Tur
         .or(Err(Unread::Lengths))?
         .checked_add(WRAPPER_BYTES)
         .ok_or(Unread::Lengths)?;
-    if size > store.limits.store.page.bytes
-        || transcript.len() > skein_lib::usize_of(store.codec_limits.core.turn_record_transcript)
-    {
+    if size > store.limits.store.page.bytes || skein_lib::len_u64(transcript.len()) > u64::from(TRANSCRIPT_CEILING) {
         return Err(Unread::Lengths);
     }
     turn.transcript = Box::from(transcript);
     Ok((turn, size))
 }
 
-/// The generated codec reads the fixed metadata with an empty last field.
-/// Decode the opaque transcript separately, after both heads are mapped.
+/// The generated codec reads the fixed metadata with an empty last field,
+/// so the runtime write bound does not apply here. The opaque transcript
+/// is checked separately after both heads are mapped.
 #[expect(clippy::disallowed_methods, reason = "both metadata slices end at the same checked offset")]
 pub(crate) fn metadata(
     body: &[u8],

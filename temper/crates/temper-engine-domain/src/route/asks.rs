@@ -1,7 +1,7 @@
 //! Route the engine's connector port and temper's application asks
 //! (jig's `domain/root.md`, 5; `examples/ops/domain/src/route.rs`).
 use super::{
-    Decision, Delivery, Domain, Env, Limits, List, Queue, ReplyTo, Work, emit, forge, forge_release_ending, forge_route,
+    Decision, Delivery, Domain, Env, Limits, List, ReplyTo, Work, emit, forge, forge_release_ending, forge_route,
 };
 use alloc::boxed::Box;
 use jig_domain_contract::{
@@ -23,6 +23,9 @@ pub(super) fn connector_ask(
 ) {
     match ask {
         Ask::Parts(parts::Ask::Plan(context)) if connector == domain.config.forge_connector => {
+            if domain.forge.design_workspace_waiting(context.task) {
+                super::forge_event(domain, env, decision, forge::Event::GoalReleased { task: context.task });
+            }
             super::now::plan_brief(domain, env, context);
         }
         Ask::Parts(parts::Ask::Abandon { task }) if connector == domain.config.forge_connector => {
@@ -36,8 +39,17 @@ pub(super) fn connector_ask(
         Ask::Parts(parts::Ask::Cut { task, section, size }) if connector == domain.config.forge_connector => {
             crate::assemble::cut(domain, task, section, size);
         }
-        Ask::Parts(parts::Ask::Drop { task, section }) if connector == domain.config.forge_connector => {
-            crate::assemble::drop_section(domain, task, section);
+        Ask::Parts(parts::Ask::Claim { task, attempt, part }) if connector == domain.config.forge_connector => {
+            let taken = forge_route::claim_workspace(domain, env, decision, task, part);
+            super::forge_up(domain, Up::Parts(parts::Up::Claim { task, attempt, part, taken }));
+        }
+        Ask::Parts(parts::Ask::Claimed { task, attempt, part }) if connector == domain.config.forge_connector => {
+            forge_route::workspace_claimed(domain, env, decision, task, attempt, part);
+        }
+        Ask::Parts(parts::Ask::Drop { task, part }) if connector == domain.config.forge_connector => {
+            if domain.run_workspaces.remove(&(task, part)).is_none() {
+                crate::assemble::drop_section(domain, task, part);
+            }
         }
         Ask::Parts(parts::Ask::Lines(ask)) => {
             super::parts::ask(domain, env, decision, connector, ask);
@@ -261,6 +273,12 @@ pub(super) fn connector_ask(
                 }));
             }
         }
+        Ask::Resources(resources::Ask::Left { .. }) => unreachable!("answer parts join their terminal writes"),
+        Ask::Resources(resources::Ask::Forget { part }) => {
+            if connector == domain.config.forge_connector {
+                crate::link::forget(domain, part);
+            }
+        }
         ask @ Ask::Resources(resources::Ask::Lost { task, attempt, .. }) => {
             if connector == domain.config.forge_connector {
                 forge_route::push_admission::forget(domain, task, attempt);
@@ -387,6 +405,22 @@ pub(super) fn connector_ask(
                 drop(domain.forge_unsubscribing.remove(&request));
             }
         }
+        Ask::Requests(requests::Ask::Call { owner, to, key, deadline: _ }) => {
+            assert_eq!(connector, domain.config.forge_connector, "staged calls name temper's forge connector");
+            super::host_route::take_up(domain, env, decision, owner, to, key);
+        }
+        Ask::Requests(requests::Ask::Asked { owner, channel, run, attempt, number }) => {
+            assert_eq!(connector, domain.config.forge_connector, "staged asks name temper's forge connector");
+            super::worker_asks::take_up(
+                domain,
+                env,
+                decision,
+                owner,
+                crate::wire::Asking { channel, run, attempt, number },
+            );
+        }
+        Ask::Requests(requests::Ask::Drop { owner }) if domain.staged_asks.remove(&owner).is_some() => {}
+        Ask::Requests(requests::Ask::Drop { owner }) if domain.staged_calls.remove(&owner).is_some() => {}
         Ask::Requests(requests::Ask::Drop { owner }) => {
             super::applications::drop(domain, owner);
         }
@@ -441,7 +475,9 @@ pub(super) fn connector_ask(
             | parts::Ask::Abandon { .. }
             | parts::Ask::Gather { .. }
             | parts::Ask::Cut { .. }
-            | parts::Ask::Drop { .. },
+            | parts::Ask::Drop { .. }
+            | parts::Ask::Claim { .. }
+            | parts::Ask::Claimed { .. },
         ) => {}
         Ask::Lifecycle(lifecycle::Ask::CatchUp) => {
             if connector == domain.config.forge_connector {
@@ -531,13 +567,7 @@ pub(super) fn connector_released(
 }
 
 /// Application routes that are not connector capabilities.
-pub(super) fn application(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    connector: u16,
-    ask: core::Ask,
-) {
+pub(super) fn application(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, ask: core::Ask) {
     if let core::Ask::Workers(workers) = ask {
         assert!(
             super::now(domain, crate::Request::Worker(crate::WorkerRequest::Settings(workers))),
@@ -556,74 +586,6 @@ pub(super) fn application(
         );
     } else if let core::Ask::Providers(providers) = ask {
         emit(decision, &env.limits, Delivery::Providers(providers));
-    } else if let core::Ask::ClaimDone { task, attempt, kinds, version } = ask {
-        if connector == domain.config.forge_connector {
-            let workspace = &domain.assignment_parts.get(&task).expect("admitted assignment").workspace;
-            let (writes, designs, holders) = forge_route::claimed_writes(domain, env, task, workspace)
-                .expect("the admitted assignment retains its bounded held forge writes");
-            if !writes.is_empty() || !designs.is_empty() {
-                domain.work.push(Work::Forge(forge::Event::Claim { task, attempt, writes, designs, holders }));
-            }
-            let mut out = Queue::uncapped();
-            jig_domain_hub_link::step(
-                &mut domain.hub_link,
-                env.now,
-                jig_domain_hub_link::Event::Start { task, attempt, kinds, version },
-                &mut out,
-            );
-            for _ in 0..out.len() {
-                let jig_domain_hub_link::Request::Core(core::Event::Fleet(mut event)) = out.pop().expect("link start")
-                else {
-                    unreachable!("a start routes to the fleet")
-                };
-                if let jig_domain_fleet::Event::Start { workstream, .. } = &mut event {
-                    *workstream = domain.assignment_parts.get(&task).expect("temper workspace").workstream;
-                }
-                emit(decision, &env.limits, Delivery::Fleet(event));
-            }
-        }
-    } else if let core::Ask::JobClaimed { task, attempt, kind, spec, deadline, result, grants, workspace } = ask {
-        if connector == domain.config.forge_connector {
-            forge_route::job_history::claimed(domain, task, attempt, kind.0);
-            let crate::boundary::PreparedWorkspace { workspace: prepared, claim_names } =
-                domain.run_workspaces.remove(&task).expect("prepared job workspace").into_prepared();
-            drop(super::now::claim_workspace(domain, env, task, &prepared, claim_names));
-            let (writes, designs, holders) = forge_route::claimed_writes(domain, env, task, &prepared.workspace)
-                .expect("the admitted job retains its bounded held forge writes");
-            if !writes.is_empty() || !designs.is_empty() {
-                domain.work.push(Work::Forge(forge::Event::Claim { task, attempt, writes, designs, holders }));
-            }
-            if workspace.is_some() {
-                let kept = crate::boundary::JobWorkspace { attempt, workspace: prepared.workspace, offered: false };
-                assert!(domain.job_workspaces.insert(task, kept).is_ok(), "one job assignment per task");
-            }
-            let mut out = Queue::uncapped();
-            jig_domain_hub_link::step(
-                &mut domain.hub_link,
-                env.now,
-                jig_domain_hub_link::Event::StartJob {
-                    job: jig_domain_hub_link::JobStart {
-                        task,
-                        attempt,
-                        workstream: prepared.workstream,
-                        kind,
-                        spec,
-                        deadline,
-                        result,
-                        grants,
-                        workspace,
-                    },
-                },
-                &mut out,
-            );
-            for _ in 0..out.len() {
-                let jig_domain_hub_link::Request::Core(core::Event::Fleet(event)) = out.pop().expect("link job start")
-                else {
-                    unreachable!("a job start routes to the fleet")
-                };
-                emit(decision, &env.limits, Delivery::Fleet(event));
-            }
-        }
     } else {
         unreachable!("the engine separates connector asks from application asks: {ask:?}")
     }
@@ -631,7 +593,7 @@ pub(super) fn application(
 
 #[cfg(test)]
 pub(crate) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, connector: u16, ask: Ask) {
-    let mut requests = Queue::with_capacity(1);
+    let mut requests = skein_lib::Queue::with_capacity(1);
     requests.push(core::Request::Ask { connector, ask: core::Ask::Connector(ask) });
     super::route_core_requests(domain, env, decision, requests);
 }

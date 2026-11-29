@@ -1,6 +1,7 @@
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_core as core;
+use jig_domain_core::engine::{In, host::Hosting};
 use jig_domain_link::{Form, Hello, Scheme};
 use jig_domain_link::{JobBound, JobKind};
 use jig_domain_tasks as tasks;
@@ -95,12 +96,7 @@ fn settled_delivery_evidence_survives_restart_and_resume_until_a_turn_carries_it
         tool: b"deliver".as_slice().into(),
         answer: core::SettledAnswer::Delivery { outcome: core::DeliveryOutcome::Delivered, evidence: evidence.clone() },
     };
-    world.send(root::Event::Core(core::Event::SettledCall {
-        to: ReplyTo::new(right),
-        key,
-        name: b"call-name".as_slice().into(),
-        call: settled,
-    }));
+    world.send(root::Event::Engine(In::Hosting(Hosting::Rendered { to: ReplyTo::new(right), key, call: settled })));
     assert_eq!(world.host_answers.len(), 1);
     let saved = world.host_answers[0].1.clone();
     assert_ne!(saved.serial, 0);
@@ -302,31 +298,29 @@ fn settled_answers_resume_in_commit_order_and_a_replay_preserves_exact_bytes() {
             key,
             part: core::CallPart::Unavailable,
         }));
-        world.send(root::Event::Core(core::Event::SettledCall {
+        world.send(root::Event::Engine(In::Hosting(Hosting::Rendered {
             to: ReplyTo::new(right),
             key,
-            name: name.into(),
             call: core::SettledCall {
                 serial: 0,
                 tool: b"read".as_slice().into(),
                 answer: core::SettledAnswer::Host { error: true, body: b"exact original".as_slice().into() },
             },
-        }));
+        })));
     }
     let first = world.host_answers[0].1.clone();
     let key = world.call_key(4);
     let right = world.host_call(b"first", b"read", b"{}", false);
     let before = world.store.applied;
-    world.send(root::Event::Core(core::Event::SettledCall {
+    world.send(root::Event::Engine(In::Hosting(Hosting::Rendered {
         to: ReplyTo::new(right),
         key,
-        name: b"first".as_slice().into(),
         call: core::SettledCall {
             serial: 0,
             tool: b"read".as_slice().into(),
             answer: core::SettledAnswer::Host { error: false, body: b"different rendering".as_slice().into() },
         },
-    }));
+    })));
     assert_eq!(world.host_answers.last().expect("replayed answer").1, first);
     assert_eq!(world.store.applied, before);
     world.park_for_message(0);
@@ -687,25 +681,23 @@ fn untooled_world() -> World {
 
 fn untooled_on(world: &mut World, channel: Token) {
     use jig_domain_host as host;
-    world.send(root::Event::Link {
+    world.answer_run(
         channel,
-        link: root::link::Event::Up(host::LinkUp::Answer {
-            run: Token::new(world.task()),
-            attempt: Token::new(world.attempt()),
-            answer: host::RunAnswer {
-                turns: 0,
-                spent: 0,
-                read: None,
-                refused: Box::new([]),
-                ending: host::Ending::Failed {
-                    failure: host::Failure::Run(host::RunFailure::Untooled),
-                    detail: b"not the task's reason".as_slice().into(),
-                    work: host::Work { left: None, saved: None },
-                    model: None,
-                },
+        Token::new(world.task()),
+        Token::new(world.attempt()),
+        host::RunAnswer {
+            turns: 0,
+            spent: 0,
+            read: None,
+            refused: Box::new([]),
+            ending: host::Ending::Failed {
+                failure: host::Failure::Run(host::RunFailure::Untooled),
+                detail: b"not the task's reason".as_slice().into(),
+                work: host::Work { left: None, saved: None },
+                model: None,
             },
-        }),
-    });
+        },
+    );
 }
 
 fn untooled_hello(world: &mut World, channel: Token, worker: u32) {
@@ -814,20 +806,18 @@ fn transcript_failure() -> jig_domain_host::Ending {
 }
 
 fn host_ending(world: &mut World, ending: jig_domain_host::Ending, spent: u64) {
-    world.send(root::Event::Link {
-        channel: Token::new(7),
-        link: root::link::Event::Up(jig_domain_host::LinkUp::Answer {
-            run: Token::new(world.task()),
-            attempt: Token::new(world.attempt()),
-            answer: jig_domain_host::RunAnswer {
-                read: None,
-                refused: Box::new([]),
-                turns: world.domain.core().tasks.task(world.task()).expect("answer's task").turn,
-                spent,
-                ending,
-            },
-        }),
-    });
+    world.answer_run(
+        Token::new(7),
+        Token::new(world.task()),
+        Token::new(world.attempt()),
+        jig_domain_host::RunAnswer {
+            read: None,
+            refused: Box::new([]),
+            turns: world.domain.core().tasks.task(world.task()).expect("answer's task").turn,
+            spent,
+            ending,
+        },
+    );
 }
 
 /// jig/docs/design/domain/hosts/hub.md, 3: an invalid start names what was wrong.
@@ -1251,11 +1241,11 @@ fn replaced_funding_workspace(old_first: bool) {
     release_funding_task(&mut world, task);
     let current = world.domain.take_workspace().expect("released preparation in flight");
     if old_first {
-        world.send(root::Event::Core(old));
-        world.send(root::Event::Core(current));
+        world.send(old);
+        world.send(current);
     } else {
-        world.send(root::Event::Core(current));
-        world.send(root::Event::Core(old));
+        world.send(current);
+        world.send(old);
     }
     world.advance(skein_lib::Duration::from_secs(1));
     assert_funded_assignment(&world, task);

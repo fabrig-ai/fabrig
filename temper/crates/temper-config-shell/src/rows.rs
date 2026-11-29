@@ -391,6 +391,16 @@ pub static ROWS: &[Row] = &[
         &[],
         No
     ),
+    row!(
+        "programs.directory",
+        Public,
+        &[S, W],
+        AbsolutePath,
+        "programs in the data directory",
+        "the directory holding program source logins",
+        &[],
+        No
+    ),
     row!("programs.forgejo", Public, &[S], AbsolutePath, "fetched at set-up", "the Forgejo executable", &[], No),
     row!("programs.runner", Public, &[S], AbsolutePath, "fetched at set-up", "the Forgejo runner executable", &[], No),
     row!(

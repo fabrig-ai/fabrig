@@ -172,11 +172,13 @@ fn red_goal() -> (World, engine::Assignment, u64) {
     let red = produce(&mut world, &goal, 93, b"failures", tier_runs::FAILURES);
     assert_eq!(task(&world, red).requester, tasks::Party::Task(goal.task));
     assert_eq!(world.fake.branch(b"org/repo", b"main").map(translate::commit), Some(merge(&world, red)));
-    // Take the landing's own news before parking for verification's news.
+    // A kept landing notice can already be in the task's inbox without
+    // having been offered to this run. A turn can acknowledge only its offers.
     world.until(Until::Ready);
-    let taken = task(&world, goal.task).inbox.iter().map(|word| word.number).max();
+    let taken = world.delivered_messages.get(&(goal.task, goal.attempt)).and_then(|messages| messages.last()).copied();
     world.send(protocol::turn(Token::new(7), goal.task, goal.attempt, 1, 0, taken, b"Await main's verdict"));
     world.until(Until::Ready);
+    assert_eq!(task(&world, goal.task).turn, 1, "the waiting turn was accepted");
     park_after_turn(&mut world, &goal, taken, 1);
     until(&mut world, LANDING_TICKS, "goal parked awaiting verification", |world| {
         task(world, goal.task).phase == tasks::Phase::Active(tasks::Active::Idle)

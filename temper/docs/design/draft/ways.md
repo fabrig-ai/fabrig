@@ -106,7 +106,7 @@ From a read-only survey of main at `de275134b0`, 2026-11-26:
 | how questions travel | — | kind 6 | a change's `questions` | a change's `questions` |
 | the charter each agent runs by | a floor's review: kind 3's reviewer (5.4) | kind 3's producer and reviewer, and the templates' charters | a task's `executor.agent` | a change's producer |
 | models, efforts, speeds | the catalogue, and the policy's models | the charter's and the template's choices | a task's `executor` | a start's `--model`, `--effort` and `--speed`, a change's choices |
-| priority, deadline | the template's and the policy's bounds | the template's | a task's `priority`, `deadline` | a start's `--priority`, `--deadline` |
+| priority, deadline | a deadline no later than the parent's and the role's, the project's and the deployment's ceilings, one past them refused, naming the way, the task, the deadline asked, the bound and the remedy; a priority only where the task is tracked | the template's, its policy's override first: a default, never a limit | a task's `priority`, `deadline` | a start's `--priority`, `--deadline`, judged as the way's are |
 | what a task may start | the policy's delegation | the template's | a task's `delegates` | — |
 | when a task wakes | — | the charter's wake policy | a task's `wakes` | an amendment's |
 | sharing a landing | the project's `by` and `batch` | the project's `combine` | a change's `share` | — |
@@ -114,6 +114,8 @@ From a read-only survey of main at `de275134b0`, 2026-11-26:
 | budget | the policy's ceilings | the template's budget | a task's `budget` | a start's `--budget` |
 
 Each row already has its default and, mostly, its per-work choice. A way adds the middle layer, and the work gains the landing rows.
+
+A deadline past its bound is refused, never cut to it, and the project's template gives a deadline and a priority by default without bounding either (the milestone's owner, 2026-11-29).
 
 ### 5.3 The defaults, in `ways.toml`
 
@@ -131,7 +133,7 @@ Each row already has its default and, mostly, its per-work choice. A way adds th
 
 - **The work's own rule:** a change's recorded `landing` values make one more enforcing rule, covering that change alone. It joins the floor's covering rules everywhere they are computed: the gates scheduled, the checks and reviews selected, the queue's and a turn's admission, requirements 5 and 6 at the merge, and the sign-offs counted (`../protocol/configuration/settings.md`, section 3; `../domain/forge/change/gates.md`, sections 1 to 3; `../domain/landing-turn.md`, section 1). It is the plan-added gates' generalisation, filled from the way.
 - **It can only add.** Rules combine as today: any refusal wins, else any wait wins (`../domain/forge/change/gates.md`, section 2). The work's rule adds a gate, a wait or an approval, and never removes one the floor asks for.
-- **A floor's review is the owners':** an agent review a floor rule requires runs kind 3's reviewer, the deployment's charter, never a charter from the repository, whatever the way's gates say. A way's own gate judges only the review the way adds.
+- **A floor's review is the owners':** an agent review a floor rule requires runs kind 3's reviewer, the deployment's charter, never a charter from the repository, whatever the way's gates say. A way's own gate judges only the review the way adds. A way's gate whose charter is the deployment's reviewer word for word is judged by the floor's review (`../domain/ways/README.md`, section 7).
 - **A goal's direct writes:** the goal's agent writes its design straight into the goal's branch, outside any change (`../domain/forge/branches.md`, section 3). The `landing` of the changes into that branch covers them. The floor judges what the branch brings at its landing whole.
 - **Who may set a work's value:** its requester, for its own work. A person may set any value the floor leaves free, lower than the way's included (the user, 2026-11-27). A standing role may set only what its grant allows (section 7). An amendment re-steps a change that is queued or being proved, and the evidence it had counts only where it was gathered for the same criteria at the same head.
 

@@ -143,10 +143,10 @@ fn a_run_whose_result_does_not_decode_fails_its_attempt_as_invalid() {
     use jig_ops_domain as root;
     let mut world = result_world();
     let (task, attempt) = world.peers.assignments[0];
-    let event = world.peers.finish_result(b"not a smith result");
-    world.send(event);
+    for event in world.peers.finish_result(world.clock(), b"not a smith result") {
+        world.send(event);
+    }
     world.drain().expect("invalid result is answered");
-    assert_eq!(world.peers.read_results.len(), 1, "the protocol routing read the fenced result");
     let Some(root::Record::Core(core::Record::Core(core::CoreRecord::Terminal(terminal)))) =
         world.store.rows.get(&root::Key::Core(core::Key::Core(core::CoreKey::Terminal { task, attempt })))
     else {
@@ -156,23 +156,43 @@ fn a_run_whose_result_does_not_decode_fails_its_attempt_as_invalid() {
 }
 
 #[test]
-fn a_stale_attempts_answer_is_fenced_before_its_result_is_read() {
+fn a_stale_attempts_decoded_answer_is_fenced_and_decides_nothing() {
     use jig_domain_core as core;
-    use jig_domain_fleet as fleet;
+    use jig_domain_host as host;
+    use jig_domain_tasks as tasks;
     use jig_ops_domain as root;
     use skein_lib::Token;
-    let mut world = jig_ops_world::conformance::alert(175, Cut::None);
-    let (task, attempt) = world.peers.assignments[0];
-    let read = world.peers.read_results.len();
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Answer {
-        channel: Token::new(0),
+    let mut world = result_world();
+    let (task, live) = world.peers.assignments[0];
+    let attempt = live.checked_sub(1).expect("earlier attempt");
+    world.drain().expect("the live assignment is settled before the stale answer arrives");
+    let live_key = root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)));
+    let terminal = |attempt| root::Key::Core(core::Key::Core(core::CoreKey::Terminal { task, attempt }));
+    let before = world.store.rows.get(&live_key).expect("live task").clone();
+    let before_terminal = world.store.rows.get(&terminal(live)).cloned();
+    let answer = world.peers.host_up(host::LinkUp::Answer {
         run: Token::new(task),
         attempt: Token::new(attempt),
-        answer: fleet::Answer::Ended,
-        payload: Token::new(99_999),
-    })));
+        answer: host::RunAnswer {
+            read: None,
+            refused: Box::new([]),
+            turns: 0,
+            spent: 0,
+            ending: host::Ending::Ended {
+                outcome: b"stale result".as_slice().into(),
+                work: host::Work { left: None, saved: None },
+            },
+        },
+    });
+    let jig_ops_domain::Event::Host { input: jig_domain_core::engine::host::In::Ended(ended), .. } = &answer else {
+        panic!("result decoded at arrival");
+    };
+    assert_eq!(ended.end, Some(jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid)));
+    world.send(answer);
     world.drain().expect("stale answer discarded at the fleet fence");
-    assert_eq!(world.peers.read_results.len(), read);
+    assert_eq!(world.store.rows.get(&live_key), Some(&before));
+    assert!(!world.store.rows.contains_key(&terminal(attempt)));
+    assert_eq!(world.store.rows.get(&terminal(live)), before_terminal.as_ref());
 }
 
 #[test]
@@ -180,8 +200,11 @@ fn an_ops_call_that_does_not_decode_is_answered_naming_the_field() {
     let mut world = result_world();
     let answers = world.peers.call_answers.len();
     let commits = world.outcome().commits;
-    let event = world.peers.tool_call(b"effect_restart", br#"{"environment":"production","operation":77}"#, true);
-    world.send(event);
+    for event in
+        world.peers.tool_call(world.clock(), b"effect_restart", br#"{"environment":"production","operation":77}"#, true)
+    {
+        world.send(event);
+    }
     for _ in 0..128 {
         world.iterate().expect("undecodable effect answered");
         if world.peers.call_answers.len() > answers {
@@ -201,12 +224,14 @@ fn an_ops_call_that_does_not_decode_is_answered_naming_the_field() {
 fn an_ops_read_is_decoded_outside_the_root_and_answered() {
     let mut world = result_world();
     let answers = world.peers.call_answers.len();
-    let event = world.peers.tool_call(
+    for event in world.peers.tool_call(
+        world.clock(),
         b"read_logs",
         br#"{"environment":"production","service":"checkout","from":0,"through":0,"max_bytes":256,"filter":""}"#,
         false,
-    );
-    world.send(event);
+    ) {
+        world.send(event);
+    }
     world.drain().expect("decoded read answered");
     let (error, text) = &world.peers.call_answers[answers];
     assert!(!error, "the authenticated task admits its connector read");

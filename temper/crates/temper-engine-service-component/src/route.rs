@@ -129,7 +129,7 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
             let drain = engine.drain.as_mut().expect("settling follows the service’s stop");
             drain.unsettled.push(write).expect("at most one unfinished write per forge entry");
         }
-        root::Request::Restarting { wait } => engine.workers.restarting(wait, &mut engine.events),
+        root::Request::Restarting { wait } => engine.workers.restarting(wait, &mut engine.worker_inputs),
         root::Request::Drained => stop::drained(engine),
         root::Request::Stop => stop::root(engine),
         root::Request::Worker(request) => worker(engine, request),
@@ -151,7 +151,7 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
                     None
                 }
                 root::PartyRequest::Deliver(root::Delivery::WorkerFigures { agents, revision }) => {
-                    engine.workers.figures(engine.env.now, agents, revision, &mut engine.events);
+                    engine.workers.figures(engine.env.now, agents, revision, &mut engine.worker_inputs);
                     None
                 }
                 root::PartyRequest::Deliver(root::Delivery::PlaygroundNote { line }) => {
@@ -301,6 +301,7 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
             }
         }
     }
+    engine.receive_workers();
 }
 
 fn store(engine: &mut Engine, request: root::StoreRequest) {
@@ -319,19 +320,10 @@ fn worker(engine: &mut Engine, request: root::WorkerRequest) {
             engine.workers.down(
                 engine.env.now,
                 jig_protocol_engine_workers::Event::Workers(workers),
-                &mut engine.events,
+                &mut engine.worker_inputs,
             );
         }
         root::WorkerRequest::Host(request) => host_request(engine, *request),
-        root::WorkerRequest::ReadResult { payload, outcome } => {
-            let change = match engine.domain.change_resource(payload) {
-                Some((connector, kind, resource)) => {
-                    Some(temper_engine_smith::ChangeResource { connector, kind, resource })
-                }
-                None => None,
-            };
-            engine.events.push(crate::tools::result(payload, &outcome, change));
-        }
         root::WorkerRequest::Deliver(delivery) => worker_delivery(engine, delivery),
     }
 }
@@ -341,8 +333,8 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
         root::Delivery::AssignedJob { channel, job, workspace } => {
             let (run, attempt) = (job.run, job.attempt);
             match job_assignment(engine, channel, job, workspace.as_ref()) {
-                Some(event) => engine.workers.down(engine.env.now, event, &mut engine.events),
-                None => engine.events.push(root::Event::Worker(root::WorkerInput::Link {
+                Some(event) => engine.workers.down(engine.env.now, event, &mut engine.worker_inputs),
+                None => engine.worker_inputs.push(root::Event::Worker(root::WorkerInput::Link {
                     channel,
                     link: root::Link::Up {
                         up: jig_domain_host::LinkUp::JobAnswer {
@@ -362,11 +354,11 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
         root::Delivery::Assigned { channel, assignment } => {
             // Take the restored deployment id, as the forge binds it at restore (domain/root-restart.md, 1.1).
             engine.workers.encoding.deployment = engine.domain.deployment().id;
-            engine.workers.assignment(engine.env.now, channel, assignment, &engine.values, &mut engine.events);
+            engine.workers.assignment(engine.env.now, channel, assignment, &engine.values, &mut engine.worker_inputs);
         }
         root::Delivery::Link { channel, down } => {
             // Includes addressed retryable capacity refusals, without a retained call flight.
-            engine.workers.send(engine.env.now, channel, down, &engine.values, &mut engine.events);
+            engine.workers.send(engine.env.now, channel, down, &engine.values, &mut engine.worker_inputs);
         }
         root::Delivery::PartBusy { channel, task, attempt, part } => engine.workers.down(
             engine.env.now,
@@ -376,7 +368,7 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
                 attempt: skein_lib::Token::new(attempt),
                 part,
             },
-            &mut engine.events,
+            &mut engine.worker_inputs,
         ),
         root::Delivery::TurnBusy { channel, task, attempt, turn } => engine.workers.down(
             engine.env.now,
@@ -386,11 +378,11 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
                 attempt: skein_lib::Token::new(attempt),
                 turn,
             },
-            &mut engine.events,
+            &mut engine.worker_inputs,
         ),
         root::Delivery::Refuse { channel, hello } => {
             let event = refuse(engine, channel, hello);
-            engine.workers.down(engine.env.now, event, &mut engine.events);
+            engine.workers.down(engine.env.now, event, &mut engine.worker_inputs);
         }
         root::Delivery::Host(delivery) => host_delivery(engine, *delivery),
         root::Delivery::Push(_)
@@ -423,7 +415,7 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
         | root::Delivery::TakeForgeAdoption { .. }
         | root::Delivery::ForgeCall { .. }
         | root::Delivery::Bound { .. }
-        | root::Delivery::Relay { .. }
+        | root::Delivery::Hosting(_)
         | root::Delivery::Fleet(_)
         | root::Delivery::PartLoad { .. }
         | root::Delivery::EngineStore(_)
@@ -437,61 +429,10 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
 
 fn host_request(engine: &mut Engine, request: root::HostRequest) {
     match request {
-        root::HostRequest::Ask { channel, run, attempt, number, bytes } => {
-            let limits = &engine.workers.encoding.limits;
-            let answer = match crate::translate::ask(&bytes, limits) {
-                Some(ask) => {
-                    let answer = match ask {
-                        root::wire::Ask::Admit { tag, branch, expected, commit } => {
-                            let asking = root::wire::Asking { channel, run, attempt, number };
-                            engine.events.push(root::Event::Worker(root::WorkerInput::Admit {
-                                asking,
-                                tag,
-                                branch,
-                                expected,
-                                commit,
-                            }));
-                            return;
-                        }
-                        ask @ (root::wire::Ask::Reds | root::wire::Ask::Landed { .. }) => {
-                            root::wire::answer(&engine.domain, run.raw(), attempt.raw(), ask)
-                        }
-                        root::wire::Ask::Results(results) => {
-                            engine.events.push(root::Event::Worker(root::WorkerInput::CheckResults {
-                                run,
-                                attempt,
-                                results,
-                            }));
-                            root::wire::Answer::Kept
-                        }
-                    };
-                    match crate::translate::answer(answer, limits) {
-                        Ok(bytes) => jig_domain_host::AskAnswer::Bytes(bytes),
-                        Err(_) => jig_domain_host::AskAnswer::Refused,
-                    }
-                }
-                None => jig_domain_host::AskAnswer::Refused,
-            };
-            engine.events.push(root::Event::Worker(root::WorkerInput::Asked { channel, run, attempt, number, answer }));
-        }
-        root::HostRequest::Decode { to, task, attempt, call } => {
-            let event = crate::tools::decode_configured(
-                to,
-                task,
-                attempt,
-                call.contract,
-                &call,
-                engine.domain.models(),
-                &engine.domain.catalogue(),
-                &engine.domain.repository_identities(task),
-            );
-            engine.events.push(crate::limit_settings::admission::host(engine.limits_in_force.as_deref(), event));
-        }
         root::HostRequest::SettingsNote { to, call, body } => {
             let event = crate::tools::settings_note(to, *call, &body, &engine.domain.catalogue());
             engine.events.push(crate::limit_settings::admission::host(engine.limits_in_force.as_deref(), event));
         }
-        root::HostRequest::Dropped { .. } => {}
     }
 }
 
@@ -578,7 +519,7 @@ fn host_delivery(engine: &mut Engine, delivery: root::HostDelivery) {
                 answer: crate::tools::settled(call.answer),
             },
             &engine.values,
-            &mut engine.events,
+            &mut engine.worker_inputs,
         ),
     }
 }

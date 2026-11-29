@@ -13,6 +13,16 @@ pub fn configuration(
     data: &Path,
     environment: &[EnvironmentEntry],
 ) -> Result<Box<[u8]>, String> {
+    configuration_in(figures, claude, &data.join("programs"), environment)
+}
+
+/// Write an agent document with the given programs directory.
+pub fn configuration_in(
+    figures: &Figures,
+    claude: Option<&Path>,
+    programs: &Path,
+    environment: &[EnvironmentEntry],
+) -> Result<Box<[u8]>, String> {
     let mut profile = json!({"name":"standard", "declared":{}, "policy":{}});
     for limit in &figures.agents.profile {
         let name = text(limit.name.as_ref())?;
@@ -71,13 +81,12 @@ pub fn configuration(
         Some(path) => text(path.as_os_str().as_bytes())?,
         None => "fetched",
     };
-    let directory = data.join("programs");
     let mut variables = Vec::new();
     for (name, value) in environment {
         variables.push(json!({"name":text(name)?, "value":text(value)?}));
     }
     serde_json::to_vec(&json!({"profile":profile, "endpoints":endpoints,
-        "programs":{"claude_code":{"path":program,"directory":text(directory.as_os_str().as_bytes())?}},
+        "programs":{"claude_code":{"path":program,"directory":text(programs.as_os_str().as_bytes())?}},
         "environment":variables}))
     .map(Vec::into_boxed_slice)
     .map_err(|why| why.to_string())

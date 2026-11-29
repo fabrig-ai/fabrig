@@ -84,9 +84,12 @@ This document holds git identity credentials, split from [`credentials.md`](cred
 - **On the worker,** `jig-protocol-worker-link` takes the value out into
   the worker's identities' table, by number, at most the two newest
   generations, so that a push in flight across a change ends on the
-  value it began with; the hub hears the name only. temper's worker-side
-  protocol layer hands the git component the identity's value with each
-  operation that names it, for git's HTTPS transport, and the component
+  value it began with; the hub hears the name only. The table holds
+  `peer.forges` distinct numbers. A grant for a new number when the table
+  is full is refused, faulting the link with words naming the git identity
+  table and giving its configured capacity. temper's worker-side protocol
+  layer hands the git component the identity's value with each operation
+  that names it, for git's HTTPS transport, and the component
   holds it only while that operation is in flight; it never reads the
   table itself (git.md, sections 2 and 5). On GitHub the worker picks the
   entry whose account id is the item's; with none, the

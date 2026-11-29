@@ -214,7 +214,9 @@ comes and lands its branch, and the report carries what the run said
     (`change/questions.md`, 1), and the question passed up at a step is
     asked with the number of the credit jig admits that step's
     question with. The goal's answer held here for want of room tells
-    the goal so, and again once it is relayed down; the stored relay
+    the goal so, and again once it is relayed down. With a one-message
+    `tasks.batch`, either relay sends the held answer first and keeps
+    its delivery notice for the next step with room. The stored relay
     keeps since when (`change/notices.md`, 1 and 2).
   - *Reporting waits* while a question stands or waits, or a notice is
     still to send, as for any of the closer's retained messages.

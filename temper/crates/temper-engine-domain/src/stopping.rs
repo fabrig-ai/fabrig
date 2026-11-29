@@ -1,9 +1,8 @@
 //! Routing the engine's drain without deciding connector work (jig's
 //! `domain/engine/restart.md`, 5; `testing/jig-test-domain/src/stopping.rs`).
-use crate::boundary::{Event, Payload, Work};
+use crate::boundary::Event;
 use crate::domain::Domain;
 use alloc::boxed::Box;
-use jig_domain_fleet as fleet;
 use skein_lib::ReplyTo;
 use temper_engine_domain_forge as forge;
 
@@ -30,6 +29,5 @@ pub(crate) fn defer(domain: &Domain, event: Event) -> Result<Event, Box<forge::E
 
 /// The drain answers a relayed call busy; the host retries it after the restart.
 pub(crate) fn call(domain: &mut Domain, to: ReplyTo) {
-    let answer = domain.hub_link.retain(Payload::Busy);
-    domain.work.push(Work::Fleet(fleet::Event::Relayed { to, answer }));
+    crate::route::host_route::answered(domain, to, None);
 }

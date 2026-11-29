@@ -290,6 +290,111 @@ fn role_start_fills_the_named_template() {
         assert_eq!(root.answer(call).unwrap().stdout.as_ref(), b"done: task 41, role\n");
     }
 }
+fn start_with<'a>(budget: &'a str, text: &'a str, flags: &[&'a str]) -> List<&'a str> {
+    f::extended(&["role", "start", "--project", "2", "--budget", budget, text, "--key", "k"], flags)
+}
+
+#[test]
+fn role_start_writes_the_same_grant_in_a_create_and_a_proposal() {
+    let argv = start_with(
+        "5",
+        "Owns the tests\nEach week\n\n",
+        &["--may-tighten", "ci", "--way", "fast", "--may-set", "llm", "--way", "milestone"],
+    );
+    for propose in [false, true] {
+        let mut offered = me();
+        if propose {
+            let creating = offered.projects.get_mut(0).unwrap().creating.as_mut().unwrap();
+            creating.within.budget = 499;
+            creating.beyond = c::Beyond::Proposed { to: c::Recipient::Role { project: 2, role: 9 } };
+        } else {
+            offered.projects.get_mut(0).unwrap().creating.as_mut().unwrap().within.budget = 500;
+        }
+        let mut root = f::choice_root(offered);
+        let call = root.submit(argv.as_slice());
+        let ask = f::act_ask(&root, call);
+        let tasks = if propose {
+            let c::Ask::Propose { project: 2, action: c::ProposeAction::Batch { tasks }, .. } = ask else {
+                panic!("expected the role's proposal: {ask:?}");
+            };
+            tasks
+        } else {
+            let c::Ask::Create { project: 2, tasks } = ask else { panic!("expected the role's create: {ask:?}") };
+            tasks
+        };
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(
+            tasks.get(0).unwrap().spec.words.bytes(),
+            b"Owns the tests\nEach week\n\nWays: fast, milestone\nMay set: llm\nMay tighten: ci\n",
+        );
+        let (outcome, expected) = if propose {
+            (
+                c::DocumentOutcome::Proposed { proposal: 17, to: 9 },
+                b"proposed: p73/17, to role 9 in project 2\n".as_slice(),
+            )
+        } else {
+            (c::DocumentOutcome::Created { first: 41, last: 41, given: None }, b"done: task 41, role\n".as_slice())
+        };
+        root.done(call, c::Outcome::Document(outcome));
+        assert_eq!(root.answer(call).unwrap().stdout.as_ref(), expected);
+    }
+}
+
+#[test]
+fn role_start_keeps_unflagged_words_verbatim() {
+    for text in ["Owns the tests\n\n", "Owns the tests\nWays: fast", "May set: llm\nOwns the tests\nWays: fast  \n\n"] {
+        let argv = start_with("0.50", text, &[]);
+        let mut root = f::choice_root(me());
+        let call = root.submit(argv.as_slice());
+        let c::Ask::Create { tasks, .. } = f::act_ask(&root, call) else { panic!("create") };
+        assert_eq!(tasks.get(0).unwrap().spec.words.bytes(), text.as_bytes());
+    }
+}
+
+#[test]
+fn role_start_refuses_inline_grants_beside_any_grant_flag() {
+    for flag in [["--way", "fast"], ["--may-set", "llm"], ["--may-tighten", "ci"]] {
+        let argv = start_with("0.50", "Owns the tests\nWays: fast", &flag);
+        let mut root = f::choice_root(me());
+        let call = root.submit(argv.as_slice());
+        let answer = root.answer(call).expect("local grant conflict");
+        assert_eq!(answer.status, 1);
+        assert_eq!(answer.stderr.as_ref(), b"give the grant once: use flags or grant lines in TEXT, not both\n");
+        assert!(answer.stdout.is_empty());
+        assert!(root.nothing_sent());
+    }
+}
+
+#[test]
+fn role_start_reports_the_first_grant_fault_before_sending() {
+    for (text, flags, reason) in [
+        (
+            "Owns the tests",
+            &["--way", "fast", "--may-set", "model"][..],
+            "line 4: `May set:` names unknown value `model`\n",
+        ),
+        (
+            "Owns the tests\nEach week\n\n",
+            &["--way", "fast", "--may-tighten", "llm"],
+            "line 5: `May tighten:` names `llm`, which only `May set:` gives\n",
+        ),
+        ("Owns the tests", &["--may-set", "llm"], "line 3: `May set:` needs a `Ways:` line\n"),
+        (
+            "Owns the tests\nWays: fast\nMay set: bogus\nMay tighten: llm",
+            &[],
+            "line 3: `May set:` names unknown value `bogus`\n",
+        ),
+    ] {
+        let argv = start_with("0.50", text, flags);
+        let mut root = f::choice_root(me());
+        let call = root.submit(argv.as_slice());
+        let answer = root.answer(call).expect("local grant fault");
+        assert_eq!((answer.status, answer.stderr.as_ref()), (1, reason.as_bytes()));
+        assert!(answer.stdout.is_empty());
+        assert!(root.nothing_sent());
+    }
+}
+
 fn notes(bodies: &[(u64, &[u8])]) -> c::ReadResult {
     described_notes(b"now", bodies)
 }

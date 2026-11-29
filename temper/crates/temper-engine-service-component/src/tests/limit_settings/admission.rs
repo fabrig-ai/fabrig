@@ -117,28 +117,26 @@ fn names_are_checked_at_entry_even_when_the_start_would_leave_them_out() {
     }
 }
 
-fn call(input: &[u8]) -> root::HostRequest {
-    let name = smith_channel::CallName { activation: 1, completion: 2, position: 1 };
-    let name = name.encode(&smith_channel::CEILINGS).expect("fixed call name");
-    root::HostRequest::Decode {
-        to: ReplyTo::new(REPLY),
-        task: 1,
-        attempt: 1,
-        call: jig_domain_fleet::Call {
-            contract: 1,
-            name,
-            tool: b"propose_settings".as_slice().into(),
-            input: input.into(),
-            writes: true,
-            deadline: skein_lib::Duration::from_secs(1),
-        },
-    }
-}
-fn decode(service: &mut crate::Service, input: &[u8]) -> root::Event {
+fn decode(service: &mut crate::Service, input: &[u8]) -> root::IncomingCall {
     let engine = service.engine.as_mut().unwrap();
-    assert!(engine.events.is_empty());
-    crate::route::request(engine, root::Request::Worker(root::WorkerRequest::Host(Box::new(call(input)))));
-    engine.events.pop().unwrap()
+    let name = smith_channel::CallName { activation: 1, completion: 2, position: 1 };
+    let up = jig_domain_host::LinkUp::Call {
+        run: Token::new(1),
+        attempt: Token::new(1),
+        contract: 1,
+        call: name.encode(&smith_channel::CEILINGS).expect("fixed call name"),
+        tool: b"propose_settings".as_slice().into(),
+        input: input.into(),
+        writes: true,
+        deadline: skein_lib::Duration::from_secs(1),
+    };
+    let event = engine.worker_arrival(root::Event::Worker(root::WorkerInput::Link {
+        channel: REPLY,
+        link: root::Link::Up { up, parts: root::Parts::none() },
+    }));
+    let root::Event::Worker(root::WorkerInput::Call { channel, call }) = event else { panic!("call at arrival") };
+    assert_eq!(channel, REPLY);
+    *call
 }
 fn standalone() -> crate::Service {
     let mut service = fixtures::start_with_store(&[(1, 100)], None);
@@ -155,14 +153,9 @@ fn run_parts_are_checked_separately_before_the_root_holds_them() {
             let (name, value) = if kind == "limits" { ("people.inbox_tasks", 1) } else { ("forge.entries", 0) };
             let input = serde_json::to_vec(&serde_json::json!({"against":1_u32,"reason":"room","more":more,"items":[{"setting":{"kind":kind},"set":[{"name":name,"value":value,"reason":"room"}]}]})).unwrap();
             let event = decode(&mut service, &input);
-            let root::Event::Worker(root::WorkerInput::RenderedHostCall {
-                to,
-                answer: core::SettledAnswer::Host { error, body },
-            }) = event
-            else {
+            let root::CallInput::Answered(core::SettledAnswer::Host { error, body }) = event.decoded else {
                 panic!("tool refusal: {event:?}")
             };
-            assert_eq!(to, ReplyTo::new(REPLY));
             assert!(error);
             let state = service.engine.as_ref().unwrap().limits_in_force().unwrap();
             let overrides = [item(name.as_bytes(), value)];
@@ -175,14 +168,10 @@ fn run_parts_are_checked_separately_before_the_root_holds_them() {
         }
     }
     let event = decode(&mut service, br#"{"against":1,"reason":"room","more":true,"items":[{"setting":{"kind":"limits"},"set":[{"name":"tasks.tasks","value":1024,"reason":"room"}]}]}"#);
-    let root::Event::Worker(root::WorkerInput::DecodedHostCall { .. }) = event else {
-        panic!("valid part stays decoded: {event:?}")
-    };
+    let root::CallInput::Tool(_) = event.decoded else { panic!("valid part stays decoded: {event:?}") };
     // A subsequent part is judged on its own, not merged with this unsaved one.
     let event = decode(&mut service, br#"{"against":1,"reason":"room","more":false,"items":[{"setting":{"kind":"limits"},"set":[{"name":"people.inbox_tasks","value":1536,"reason":"room"}]}]}"#);
-    let root::Event::Worker(root::WorkerInput::DecodedHostCall { .. }) = event else {
-        panic!("valid part stays decoded: {event:?}")
-    };
+    let root::CallInput::Tool(_) = event.decoded else { panic!("valid part stays decoded: {event:?}") };
 }
 
 #[test]

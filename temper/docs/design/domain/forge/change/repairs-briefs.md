@@ -190,7 +190,7 @@ This document holds the gathering of a change's forge brief, split from [`repair
   |---|---|---|
   | `Busy`, still refused at the brief's deadline | capacity | `the forge client is busy` |
   | `NotConnected`: a wait for access, as for a stall (`stalls.md`, 1) | capacity | `the forge is not connected` |
-  | no room for another section or read in the connector | capacity | `the connector has no room for another read` |
+  | section reservations, forge fetches or document fetches at their `forge.brief_sections` bound | capacity | `the connector has no room for another read` |
   | `Unavailable` | transient | `the forge could not be reached` |
   | `Timeout` | transient | `the forge did not answer in time` |
   | `RateLimited` | transient | `the forge is limiting calls` |
