@@ -153,9 +153,11 @@ This document holds the landing turn and its trains, split from [`landing.md`](l
   (`landing-forming.md`, 3), a decision forms its
   next landing: the waiting units in order, each whole, up to the
   project's `batch` changes for a train into a repository's main, and
-  one unit for a train into any other branch (`landing-settings.md`, 1.1). The first unit is
-  always taken, even past `batch`. The first unit that would pass it
-  beside those before it ends the batch and waits, first in line. A refused unit (`landing.md`, 4.1) is held
+  while each fits every change's share in it (`landing-share.md`, 3),
+  and one unit for a train into any other branch (`landing-settings.md`, 1.1). The first unit is
+  always taken, even past `batch` or a share. The first unit that would
+  pass it, or not fit, beside those before it ends the batch and waits,
+  first in line. A refused unit (`landing.md`, 4.1) is held
   and passed over. Forming is judged when the root's work drains, so a
   change in the middle of its step is judged by what it has stored:
   after a change becomes ready, a landing ends or an ended landing's row

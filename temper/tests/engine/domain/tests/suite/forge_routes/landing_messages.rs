@@ -104,22 +104,7 @@ fn delegate(into_main: bool, words: &[u8], head_message: &[u8], long_history: bo
         engine::Parts::none(),
     );
     world.send(answer);
-    for _ in 0..600 {
-        world.tick();
-        if !world.jobs.is_empty() {
-            break;
-        }
-    }
-    assert_eq!(world.jobs.len(), 1, "ready member delegates one prepare: {:?}", landing_rows(&world));
-    let job = &world.jobs[0];
-    assert_eq!(job.kind, jig_domain_link::JobKind(1));
-    let spec = temper_protocol_worker_wire::v1::JobSpec::decode(
-        &temper_protocol_worker_wire::v1::CEILINGS,
-        &mut skein_lib::Reader::new(&job.spec),
-    )
-    .expect("delegated prepare spec");
-    assert_eq!(spec.command.as_ref(), b"");
-    let request: serde_json::Value = serde_json::from_slice(spec.request.as_ref()).expect("prepare request JSON");
+    let request = await_prepare(&mut world);
     let reads = world.forge_reads.take().expect("recorded reads");
     let prefix = request["members"][0]["prefix"].as_str().expect("prepare branch");
     assert_one_containment_page(&reads, prefix.as_bytes(), base, head);
@@ -128,6 +113,25 @@ fn delegate(into_main: bool, words: &[u8], head_message: &[u8], long_history: bo
         String::from_utf8(engine::commit_text(&head).into_vec()).expect("head text")
     );
     Delegated { world, request, change, goal: goal.task }
+}
+
+fn await_prepare(world: &mut World) -> serde_json::Value {
+    for _ in 0..600 {
+        world.tick();
+        if !world.jobs.is_empty() {
+            break;
+        }
+    }
+    assert_eq!(world.jobs.len(), 1, "one delegated prepare: {:?}", landing_rows(world));
+    let job = &world.jobs[0];
+    assert_eq!(job.kind, jig_domain_link::JobKind(1));
+    let spec = temper_protocol_worker_wire::v1::JobSpec::decode(
+        &temper_protocol_worker_wire::v1::CEILINGS,
+        &mut skein_lib::Reader::new(&job.spec),
+    )
+    .expect("delegated prepare spec");
+    assert_eq!(spec.command.as_ref(), b"");
+    serde_json::from_slice(&spec.request).expect("prepare request JSON")
 }
 
 fn assert_one_containment_page(reads: &[(Token, Read)], prefix: &[u8], base: api::Commit, head: api::Commit) {
@@ -190,6 +194,96 @@ fn a_goal_branch_prepare_uses_the_producers_words_without_a_merge_goal_trailer()
 fn a_main_prepare_keeps_the_members_goal_in_both_messages() {
     let delegated = delegate(true, WORDS_WITH_TRAILER, b"", false);
     assert_messages(&delegated, true, "Look-request: squash-trailers", false);
+}
+
+#[test]
+fn a_main_prepare_gives_only_combines_that_differ_and_flags_only_squashes() {
+    use engine::Combine::{Merge, Squash};
+    use forge_top::change_way::{ChangeShare, ChangeWay, WayRequirements};
+
+    for (train, name) in [(Merge, "merge"), (Squash, "squash")] {
+        let mut policy = super::go_live::landing(temper_landing_fixtures::Way::Turn);
+        policy.combine_main = train;
+        policy.batch = 3;
+        policy.repositories = Box::new([]);
+        let mut world = World::configured_limits(
+            true,
+            true,
+            false,
+            1000,
+            Gate::default(),
+            None,
+            StoryLimits {
+                turn: true,
+                slots: Some(4),
+                batch: Some(3),
+                forge_branches: Some(12),
+                spec_bytes: Some(4096),
+                project_landing: Some((1, policy)),
+                ..StoryLimits::default()
+            },
+        )
+        .with_landing_held(true);
+        world.adopt();
+        let mut hello = hello_prepare(4);
+        let engine::Event::Worker(engine::WorkerInput::Link {
+            link: engine::Link::Hello { hello: worker, .. }, ..
+        }) = &mut hello
+        else {
+            panic!("hello")
+        };
+        worker.bounds.message_bytes = 256;
+        world.send(hello);
+        world.manual_prepare_jobs();
+        let ask = adoption_chat(&world);
+        let chat = assigned_chat(&mut world, 92, ask);
+        let mut changes = Vec::new();
+        for key in 95..98 {
+            let (change, producer) = make_change(&mut world, &chat, key, b"org/repo");
+            push_change(&mut world, &producer, b"org/repo");
+            finish_producer(&mut world, &producer, forge_world::REPO);
+            changes.push(change);
+        }
+        world.oracle_settle();
+        world.drain_cut();
+        let mut saves = Vec::new();
+        let mut branches = Vec::new();
+        for (&change, combine) in changes.iter().zip([Some(Squash), Some(Merge), None]) {
+            let mut row = row(&world, change);
+            branches.push(std::str::from_utf8(&row.branch).expect("member branch").to_owned());
+            assert!(row.way_policy.is_none());
+            if let Some(combine) = combine {
+                row.way_policy = Some(Box::new(ChangeWay {
+                    producer: None,
+                    landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
+                    gates: Box::new([]),
+                    rules: Box::new([]),
+                    way: Some(b"implementation".as_slice().into()),
+                    priority: None,
+                    share: Some(ChangeShare { alone: false, with: None, at_most: None, combine: Some(combine) }),
+                }));
+                saves.push(Record::Forge { row: Box::new(forge_top::Stored::Change(Box::new(row))) });
+            }
+        }
+        world.store.seed(saves.into_boxed_slice(), Box::new([]));
+        restart_waiting_batch(&mut world, 3, &changes);
+        let request = await_prepare(&mut world);
+        assert_eq!(request["version"], 1);
+        assert_eq!(request["combine"], name);
+        let members = request["members"].as_array().expect("members");
+        assert_eq!(members.len(), 3);
+        let expected = if train == Merge {
+            [(Some("squash"), Some(true)), (None, None), (None, None)]
+        } else {
+            [(None, Some(true)), (Some("merge"), None), (None, Some(true))]
+        };
+        for (branch, (combine, head_trailers)) in branches.iter().zip(expected) {
+            let member = members.iter().find(|member| member["branch"] == branch.as_str()).expect("member branch");
+            assert_eq!(member.get("combine"), combine.map(serde_json::Value::from).as_ref());
+            assert_eq!(member.get("head_trailers"), head_trailers.map(serde_json::Value::from).as_ref());
+        }
+        world.drain_cut();
+    }
 }
 
 #[test]

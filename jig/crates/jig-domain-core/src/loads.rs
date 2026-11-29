@@ -15,6 +15,13 @@ enum WorkFlight {
     Notes(Token),
 }
 
+/// Each continuation joins behind the loads already waiting.
+#[derive(Hash, Debug)]
+enum Waiting {
+    Result { request: Token, task: u64 },
+    Notes { owner: Token, range: Box<notes::Range> },
+}
+
 #[derive(Hash, Debug)]
 pub(crate) struct Loads {
     read_flights: Map<Token, reads::Pending>,
@@ -23,7 +30,7 @@ pub(crate) struct Loads {
     next_token: u64,
     retired_reads: u32,
     retired_work: bool,
-    waiting: Queue<Point>,
+    waiting: Queue<Waiting>,
     // Project deletion retries the page the child asked for after a local refusal.
     note_retry: Option<(Token, notes::Range)>,
 }
@@ -38,7 +45,8 @@ impl Loads {
             next_token: 0,
             retired_reads: 0,
             retired_work: false,
-            waiting: Queue::with_capacity(result_flights),
+            // One wait per result flight and one for the notes child's single operation.
+            waiting: Queue::with_capacity(result_flights.saturating_add(1)),
             note_retry: None,
         }
     }
@@ -116,12 +124,12 @@ impl Loads {
         Request::Held(Box::new(Held::Store(store::Out::Load { load, range: store::Range::Notes(range) })))
     }
 
-    pub(crate) fn retry_notes(&mut self, owner: Token, range: notes::Range) {
-        assert!(self.note_retry.replace((owner, range)).is_none(), "one notes operation");
+    pub(crate) fn wait_notes(&mut self, owner: Token, range: notes::Range) {
+        self.waiting.push(Waiting::Notes { owner, range: Box::new(range) });
     }
 
-    pub(crate) fn cancel_notes_retry(&mut self) {
-        self.note_retry = None;
+    pub(crate) fn retry_notes(&mut self, owner: Token, range: notes::Range) {
+        assert!(self.note_retry.replace((owner, range)).is_none(), "one notes operation");
     }
 
     pub(crate) fn cancel_window(&mut self, task: u64) {
@@ -228,40 +236,46 @@ pub(crate) fn loaded(
 
 /// A result read already owns one of the bounded result flights.
 pub(crate) fn wait_point(core: &mut Core, request: Token, task: u64) {
-    core.loads.waiting.push(Point::Result { request, task });
+    core.loads.waiting.push(Waiting::Result { request, task });
 }
 
 /// Drop a cancelled result's queued get. An issued get owns its slot until
 /// the store terminal; its result route is already gone.
 pub(crate) fn cancel_waiting_result(core: &mut Core, request: Token) {
     for _ in 0..core.loads.waiting.len() {
-        let point = core.loads.waiting.pop().expect("waiting point count");
-        if !point.is_result(request) {
-            core.loads.waiting.push(point);
+        match core.loads.waiting.pop().expect("waiting load count") {
+            Waiting::Result { request: queued, .. } if queued == request => {}
+            waiting @ (Waiting::Result { .. } | Waiting::Notes { .. }) => core.loads.waiting.push(waiting),
         }
     }
 }
 
-pub(crate) fn discard_waiting_points(core: &mut Core) {
+/// Drop unsent loads on stop, returning any page whose reader needs a terminal.
+pub(crate) fn discard_waiting(core: &mut Core) -> Option<Token> {
+    let mut notes = None;
     for _ in 0..core.loads.waiting.len() {
-        let Point::Result { request, .. } = core.loads.waiting.pop().expect("waiting point count") else {
-            unreachable!("only ended task loads wait")
-        };
-        crate::routing::run::results::discard(core, request);
+        match core.loads.waiting.pop().expect("waiting load count") {
+            Waiting::Result { request, .. } => crate::routing::run::results::discard(core, request),
+            Waiting::Notes { owner, .. } => notes = Some(owner),
+        }
     }
+    core.loads.note_retry = None;
+    notes
 }
 
 pub(crate) fn resume_waiting(core: &mut Core, limits: &Limits, out: &mut Queue<Request>) {
     if core.stopping() {
-        discard_waiting_points(core);
+        assert!(discard_waiting(core).is_none(), "stopping notes do not queue pages");
         return;
     }
     for _ in 0..core.loads.waiting.len() {
         if !core.loads.has_slot(limits) {
             break;
         }
-        let point = core.loads.waiting.pop().expect("waiting point count");
-        send_point(core, out, point);
+        match core.loads.waiting.pop().expect("waiting load count") {
+            Waiting::Result { request, task } => send_point(core, out, Point::Result { request, task }),
+            Waiting::Notes { owner, range } => out.push(core.loads.notes(owner, *range)),
+        }
     }
     if core.loads.room(limits)
         && let Some((owner, range)) = core.loads.note_retry.take()
@@ -270,7 +284,7 @@ pub(crate) fn resume_waiting(core: &mut Core, limits: &Limits, out: &mut Queue<R
     }
 }
 
-/// Immediate loads cannot overtake a queued ended task.
+/// Immediate loads cannot overtake a queued result or notes page.
 pub(crate) fn try_point(core: &mut Core, limits: &Limits, out: &mut Queue<Request>, point: Point) -> bool {
     if !core.loads.room(limits) {
         return false;

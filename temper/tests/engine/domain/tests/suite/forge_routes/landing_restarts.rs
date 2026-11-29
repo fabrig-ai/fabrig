@@ -70,7 +70,7 @@ fn turn_world_with_settings(gate: Gate, landing_gate_latency: Option<Duration>, 
     world
 }
 
-pub(super) fn tick(world: &mut World) {
+pub(in crate::forge_routes) fn tick(world: &mut World) {
     // Decisions take no simulated time; idle waits advance to the next peer or root timer.
     let interval = world.tick_interval;
     world.tick_interval = Duration::ZERO;
