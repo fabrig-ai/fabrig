@@ -7,8 +7,8 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
 - **What the client keeps** of what needs the person: in `Pages`, not on
   a page, for this session, gone on reload or on sign-out, none of it a
   stored record, and at most 64 each of the cards marked later, the answered
-  lines, the refused answers and the proposals of settings, the oldest going
-  first, a line still held never:
+  lines and the refused answers, the oldest going first, a line still held
+  never:
   - *The needs' rows,* `Inbox::rows`, beside its cards: every row of the
     needs' groups its address selects, read a page at a time through to
     the last (jig's `domain/people/README.md`, section 5, *Bounded*), at
@@ -21,9 +21,9 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     whether they were cut, stand until the new read's last page has
     answered with its value, so no count falls back or gains a "+" while
     it reads (`README.md`'s opening: a page redraws from whole answers
-    alone). The read is *cut* where its list is: where it stops at 64 rows
-    with a page still after them, or where a page it answered says `cut`
-    (jig's `InboxPage::cut`); `Inbox::cut`'s needs' half says so, and
+    alone). The read is *cut* where its list is: if rows remain in the
+    last page or another page follows when it stops at 64 rows, or if a
+    page says `cut` (jig's `InboxPage::cut`); `Inbox::cut`'s needs' half says so, and
     nothing else sets it. A page that answers without its value (busy,
     unreachable, refused, past the client's reads, its watch ended) is no
     answer: the read stops there, and the rows, their cards and their cut

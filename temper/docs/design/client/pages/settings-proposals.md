@@ -25,11 +25,15 @@ This document holds proposals of settings, split from [`settings.md`](settings.m
   application's items and project's policies from the proposal's review, and
   those values from the forge's read of a proposal's items under the review's
   `key`, which takes a role in the deployment
-  (`../../protocol/configuration/settings-kinds.md`, 1). Until those values arrive, kinds
-  6, 7 and 8 are named as `temper ctl` names them. With no review, no application
-  or project-policy rows can be recovered from the heads. A decided card has
-  no review: it keeps the kind 6, 7 and 8 values it read in this session, and
-  otherwise draws its heads alone. Then
+  (`../../protocol/configuration/settings-kinds.md`, 1). The client keeps
+  16 proposals' items reads; a new one past that room drops the oldest,
+  even if its read is pending, and ignores its late answer. It reads the
+  items afresh if that proposal still has a review and comes up for a read
+  among the page's last 16 cards. Until those values arrive, kinds 6, 7 and 8
+  are named as `temper ctl` names them. With no review, no application or
+  project-policy rows can be recovered from the heads. A decided card has
+  no review: it uses any kind 6, 7 and 8 values still held, and otherwise
+  draws its heads alone. Then
   "Accept", primary, jig's `Decide` with running work staying, and "Change
   something", quiet: it focuses the composer, brings it into view and sets its
   placeholder to "What should change?", until something is sent or the proposal

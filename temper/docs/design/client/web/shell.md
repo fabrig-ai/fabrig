@@ -18,7 +18,10 @@ The browser's shell and its host are split from [the browser overview](README.md
     the page with temper's look; the DOM) and the turn of skein's
     `ui/web/README.md`, 4.2; and, as jig's reference shell has it, the test
     address `/test/panic`, at which the shell panics at start, for
-    skein's `panic` story (`testing.md`, 1);
+    skein's `panic` story (`testing.md`, 1). The fetch slots are sized
+    from `EXCHANGES`, plus one for the private page. When all slots
+    are held, no fetch starts: the private exchange is reported lost,
+    or the public read failed;
   - `host`: the client host: temper's client root and view, and the
     view's patch queue, reserved at start at the view's limit on
     patches and drained each turn (skein's `ui/web/README.md`, 4.2); the root's
@@ -36,9 +39,13 @@ The browser's shell and its host are split from [the browser overview](README.md
     and their reports back to the root, the root settled once per report
     before its requests are carried (jig's `client/domain/root.md`,
     section 3), a batch's answer read a piece at a time as the stream is
-    (jig's `protocol/client/default-http.md`, section 6); and the wake, skein's timer
-    set at the earlier of the root's deadline and the instant the
-    view's words next change (`../view.md`, 6); its seam, a report
+    (jig's `protocol/client/default-http.md`, section 6). When the
+    client's `exchanges` are all in use, held work waits for an exchange
+    to end and free its place. Each private exchange has a deadline:
+    past it the shell abandons the fetch and reports the exchange lost
+    once, freeing its place. The wake is skein's timer, set at the earliest of those
+    deadlines, the root's deadline and the instant the view's words
+    next change (`../view.md`, 6); its seam, a report
     given and the duties asked back, a turn's drawing and its deadline,
     the shell's turn and the journeys' replay call alike
     (`journeys.md`, section 2);
