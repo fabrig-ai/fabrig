@@ -137,8 +137,10 @@ Focused, with fuzzy where it says.
   rules by path alone ask, only where the run made it; and nothing taken
   that it doesn't draw.
   - `hand-it-over`: a change reviewed and checked, then merged.
-  - `second-opinion`: the floor's review once and `safety` by its
-    charter, its lens in its review's words.
+  - `second-opinion`: two reviews: the floor's, which judges the way's
+    `review` too, its `reviewer` the deployment's word for word
+    (`../domain/ways/README.md`, 7), and `safety` by its charter, its
+    lens in its review's words.
   - `careful-newcomer`: a producer's decision of a kind Hand it over
     decides reaching its requester, away.
   - `milestone`: a goal's change into its branch, then the branch

@@ -1,6 +1,6 @@
 # ways: status
 
-2026-11-27. Where the design lags or departs from [ways.md](ways.md). Its sections 3, 6 and 8 moved to [ways-recipes.md](ways-recipes.md), [ways-charters.md](ways-charters.md) and [ways-temper-dir.md](ways-temper-dir.md), each with its own status.
+2026-11-29. Where the design lags or departs from [ways.md](ways.md). Its sections 3, 6 and 8 moved to [ways-recipes.md](ways-recipes.md), [ways-charters.md](ways-charters.md) and [ways-temper-dir.md](ways-temper-dir.md), each with its own status.
 
 - **Design lags:**
   - 4: `../protocol/configuration/settings.md`, section 8: a project applies one stock way, shown as the first whose path matches, which brings standing roles. `../protocol/configuration/settings-kinds.md`, section 1: kind 7's `way` is one preferred goal template; kind 11 holds a template's `design` and `close_out`. No piece of work records a way, and `../client/ctl/areas.md` has no `--way` and no `change start` from words. `../domain/milestones.md`, sections 4, 5 and 10: a milestone's goals are template 2's and take nothing from it but funds and its deadline.
