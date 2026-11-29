@@ -68,23 +68,24 @@
 6. **domain/session.md:** one conversation with an LLM: turns, transcripts,
    providers, prices, sub-agents.
 7. **domain/session-context.md:** admission against the window, compaction, and keeping context small.
-8. **domain/tools.md:** what a session does to the workspace.
-9. **domain/host.md:** the other side: what a host owes a run and is owed, the
+8. **domain/session-world.md:** the session's world: the fake provider and scripted opener, its stories, its referee and its fuzzy suite.
+9. **domain/tools.md:** what a session does to the workspace.
+10. **domain/host.md:** the other side: what a host owes a run and is owed, the
    channel, supervising agent processes, the local host, and one process
    through the inline agent.
-10. **domain/turn-parts.md:** a turn told in parts for a host that keeps a
+11. **domain/turn-parts.md:** a turn told in parts for a host that keeps a
    run's place across its restart: the answer and each call's result as
    they come, a drain at the answer, and a cut turn resumed.
-11. **protocol/limits.md:** declared quantities, startup checks, memory and what happens at a limit.
-12. **protocol/limits-derivation.md:** how each layer's limits and a window's room are derived.
-13. **protocol/programs.md:** choosing and signing in to a program backend, and what it promises.
-14. **protocol/programs-claude-code.md:** running Claude Code, from the command and tools to its stream and sub-agents.
-15. **benchmarks/README.md:** what benchmarks measure, when they run, and how tasks and suites are laid out.
-16. **benchmarks/agents.md:** agent adapters and model tiers.
-17. **benchmarks/results.md:** the result schema and statistics.
-18. **benchmarks/isolation.md:** isolating attempts, logins, and process trees.
-19. **testing.md:** the testing strategy, fakes, scenarios, checks, and layout.
-20. **testing-tiers.md:** the tiers, including simulated worlds, the real loop, and end to end.
-21. **drawn-agent.md:** what the fake model says in smith's worlds: a body for every tool, the slots, the refusals it targets, its weights.
-22. **shapes.md:** the words in which smith's worlds count the shapes their completions reached.
-23. **parks.md:** a session's states at a park, as kinds smith's worlds draw, with what each becomes if the run resumes or ends.
+12. **protocol/limits.md:** declared quantities, startup checks, memory and what happens at a limit.
+13. **protocol/limits-derivation.md:** how each layer's limits and a window's room are derived.
+14. **protocol/programs.md:** choosing and signing in to a program backend, and what it promises.
+15. **protocol/programs-claude-code.md:** running Claude Code, from the command and tools to its stream and sub-agents.
+16. **benchmarks/README.md:** what benchmarks measure, when they run, and how tasks and suites are laid out.
+17. **benchmarks/agents.md:** agent adapters and model tiers.
+18. **benchmarks/results.md:** the result schema and statistics.
+19. **benchmarks/isolation.md:** isolating attempts, logins, and process trees.
+20. **testing.md:** the testing strategy, fakes, scenarios, checks, and layout.
+21. **testing-tiers.md:** the tiers, including simulated worlds, the real loop, and end to end.
+22. **drawn-agent.md:** what the fake model says in smith's worlds: a body for every tool, the slots, the refusals it targets, its weights.
+23. **shapes.md:** the words in which smith's worlds count the shapes their completions reached.
+24. **parks.md:** a session's states at a park, as kinds smith's worlds draw, with what each becomes if the run resumes or ends.

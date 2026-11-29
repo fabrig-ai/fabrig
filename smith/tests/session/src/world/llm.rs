@@ -1,4 +1,4 @@
-//! Render, guard and submit the world's LLM effects (smith/docs/design/domain/session.md, 10).
+//! Render, guard and submit the world's LLM effects (smith/docs/design/domain/session-world.md).
 
 use smith_domain::{Below, Event};
 
