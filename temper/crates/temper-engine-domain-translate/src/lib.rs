@@ -22,6 +22,7 @@ pub mod change_llm;
 pub mod document;
 pub mod landing_result;
 pub mod prepare;
+pub mod project_settings;
 #[cfg(test)]
 mod tests;
 

@@ -258,13 +258,20 @@ mod tests {
     use super::*;
     use forge::{CopyChange, CopyOfferState as State, LandRefusal as Why};
 
-    fn refusal(person: u64, ask: u32, offer: Option<State>, live: bool, busy: bool, why: Why) {
+    fn selected(
+        person: u64,
+        ask: u32,
+        state: Option<State>,
+        live: bool,
+        busy: bool,
+        repairs: Option<forge::CopyRepair>,
+    ) -> Result<forge::HandedOffer, Why> {
         let executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
         let (mut domain, env, _) = crate::tests::live_task(None, executor);
         let task = crate::tests::make_task(&mut domain, &env, None, executor, tasks::Party::Person(1));
         let project = domain.tasks().task(task).unwrap().project;
         let task = if live { task } else { task.checked_add(1).expect("fixture task") };
-        if let Some(state) = offer {
+        if let Some(state) = state {
             let mut row = forge::CopyRecord::new(task, 1, [1; 32]);
             row.next_offer = 3;
             row.offer = Some(forge::CopyOffer {
@@ -274,13 +281,12 @@ mod tests {
                 finish: forge::FinishHook::None,
                 title: Box::new([]),
                 body: Box::new([]),
-                repairs: None,
+                repairs,
                 state,
             });
             if busy {
                 row.change = Some(CopyChange { task: 88, offer: 1, commit: Some([3; 32]), landed: false, onto: None });
             }
-            domain.forge.restore_begin(env.wall);
             domain.forge.restore_begin(env.wall);
             forge::step(
                 &mut domain.forge,
@@ -290,7 +296,11 @@ mod tests {
             );
         }
         let call = forge::LandOffer { project, task, offer: ask, budget: forge::OpenBudget::AsAllowed };
-        let Err(reason) = select(&domain, &env, person, call) else { panic!("selected an offer") };
+        select(&domain, &env, person, call)
+    }
+
+    fn refusal(person: u64, ask: u32, offer: Option<State>, live: bool, busy: bool, why: Why) {
+        let Err(reason) = selected(person, ask, offer, live, busy, None) else { panic!("selected an offer") };
         assert_eq!(reason, why);
     }
 
@@ -298,32 +308,8 @@ mod tests {
     fn a_repair_of_the_live_change_passes_the_busy_check() {
         let change = 88;
         for (repairing, wanted) in [(change, Ok(change)), (89, Err(Why::Busy { change }))] {
-            let executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
-            let (mut domain, env, _) = crate::tests::live_task(None, executor);
-            let task = crate::tests::make_task(&mut domain, &env, None, executor, tasks::Party::Person(1));
-            let project = domain.tasks().task(task).unwrap().project;
             let repairs = forge::CopyRepair { change: repairing, head: [4; 32] };
-            let mut row = forge::CopyRecord::new(task, 1, [1; 32]);
-            row.change = Some(CopyChange { task: change, offer: 1, commit: Some([4; 32]), landed: false, onto: None });
-            row.offer = Some(forge::CopyOffer {
-                number: 2,
-                commit: [5; 32],
-                base: [1; 32],
-                finish: forge::FinishHook::None,
-                title: Box::new([]),
-                body: Box::new([]),
-                repairs: Some(repairs),
-                state: State::Standing,
-            });
-            domain.forge.restore_begin(env.wall);
-            forge::step(
-                &mut domain.forge,
-                &env.with(env.limits.forge),
-                forge::Event::Restore { record: forge::Stored::Copy(row) },
-                &mut Queue::uncapped(),
-            );
-            let call = forge::LandOffer { project, task, offer: 2, budget: forge::OpenBudget::AsAllowed };
-            let selected = match select(&domain, &env, 1, call) {
+            let selected = match selected(1, 2, Some(State::Standing), true, true, Some(repairs)) {
                 Ok(offer) => Ok(offer.offer.repairs.unwrap().change),
                 Err(why) => Err(why),
             };

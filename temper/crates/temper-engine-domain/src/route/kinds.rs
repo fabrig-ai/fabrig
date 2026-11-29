@@ -11,10 +11,7 @@ use skein_lib::{Decimal, Env, List, Queue};
 use temper_engine_domain_forge::settings;
 
 use crate::{Decision, Domain, Limits, Work};
-mod dependencies;
-mod follows;
-mod landing;
-pub(super) use landing::restored as restored_repairs;
+use temper_engine_domain_translate::project_settings::{self, dependency_words, follow_words, owner_refusal_words};
 
 pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, ask: application::Ask) {
     let mut out = Queue::uncapped();
@@ -118,10 +115,10 @@ fn restore(
                 }),
             },
             settings::Judged::Refuse(why) if item.kind == 13 => {
-                application::Judged::Refuse { why: dependencies::words(item.number, &[&why.words()]) }
+                application::Judged::Refuse { why: dependency_words(item.number, &[&why.words()]) }
             }
             settings::Judged::Refuse(why) if item.kind == 12 => {
-                application::Judged::Refuse { why: follows::words(item.number, &[&why.words()]) }
+                application::Judged::Refuse { why: follow_words(item.number, &[&why.words()]) }
             }
             settings::Judged::Accept { .. } | settings::Judged::Same | settings::Judged::Refuse(_) => {
                 judgement(answer.clone())
@@ -134,10 +131,11 @@ fn restore(
             let asked = settings::Asked { kind: key.kind, scope: key.scope, number: key.number, edit: edit.clone() };
             let why = match way_refusal(domain, None, &asked) {
                 Some(_) => Some(settings::Refusal::Way.words()),
-                None => follows::refusal(domain, &asked)
-                    .or(dependencies::refusal(domain, &asked))
-                    .or(landing::refusal(domain, &asked))
-                    .or(owner_refusal_words(domain, &settings::Bounds { roles: owner_roles, ..*bounds }, &asked)),
+                None => project_refusal(domain, &asked).or(owner_refusal_words(
+                    domain.core(),
+                    &settings::Bounds { roles: owner_roles, ..*bounds },
+                    &asked,
+                )),
             };
             if let Some(why) = why {
                 answer = application::Judged::Refuse { why };
@@ -192,25 +190,82 @@ fn judge(
     let answer = answers.first().expect("one forge judgement per item").clone();
     match answer {
         settings::Judged::Refuse(why) if asked.kind == 13 => {
-            application::Judged::Refuse { why: dependencies::words(asked.number, &[&why.words()]) }
+            application::Judged::Refuse { why: dependency_words(asked.number, &[&why.words()]) }
         }
         settings::Judged::Refuse(why) if asked.kind == 12 => {
-            application::Judged::Refuse { why: follows::words(asked.number, &[&why.words()]) }
+            application::Judged::Refuse { why: follow_words(asked.number, &[&why.words()]) }
         }
         settings::Judged::Refuse(_) => judgement(answer),
         settings::Judged::Accept { .. } | settings::Judged::Same => {
             match way_refusal(domain, Some(owner), &asked)
                 .or(approval_refusal(domain, &asked))
-                .or(follows::refusal(domain, &asked))
-                .or(dependencies::refusal(domain, &asked))
-                .or(landing::refusal(domain, &asked))
-                .or(owner_refusal_words(domain, &settings::Bounds { roles: owner_roles, ..*bounds }, &asked))
+                .or(project_refusal(domain, &asked))
+                .or(owner_refusal_words(domain.core(), &settings::Bounds { roles: owner_roles, ..*bounds }, &asked))
             {
                 Some(why) => application::Judged::Refuse { why },
                 None => judgement(answer),
             }
         }
     }
+}
+
+fn project_refusal(domain: &Domain, asked: &settings::Asked) -> Option<Box<[u8]>> {
+    let settings::Edit::Set(value) = &asked.edit else { return None };
+    let core = domain.core();
+    let forge = &domain.forge;
+    let standing_owner = if let settings::Value::Follow(follow) = &value.value
+        && let settings::FollowOwner::Task(owner) = follow.owner
+        && let Some(row) = core.tasks.task(owner)
+    {
+        row.label == 3 && super::findings::stands(domain, asked.scope, &settings::AreaOwner::Task(owner)).is_some()
+    } else {
+        false
+    };
+    if let settings::Value::Landing(landing) = &value.value {
+        if let Some(why) = project_settings::turn_refusal(
+            landing,
+            domain.config.prepare_kind.is_some(),
+            domain.config.prepare_capacity,
+            domain.config.turn_capacity,
+        ) {
+            return Some(why);
+        }
+        if landing.temper_dir_sign_off
+            && let Some(why) = sign_off_refusal(domain, asked.scope)
+        {
+            return Some(why);
+        }
+        if let Some(repairs) = &landing.repairs {
+            return project_settings::repair_refusal(core, &crate::limits::core_limits(&domain.limits), repairs);
+        }
+        return None;
+    }
+    project_settings::refusal(core, forge, asked, standing_owner)
+}
+
+fn sign_off_refusal(domain: &Domain, project: u32) -> Option<Box<[u8]>> {
+    let owner = jig_domain_people::Role::Owner.number();
+    for (forge, host) in domain.forge.writable_forges(project) {
+        if fake_forge(domain, forge) {
+            return Some(b"temper_dir_sign_off: the playground's forge has no accounts".as_slice().into());
+        }
+        if eligible_people(domain, project, forge, owner) == 0 {
+            return Some(skein_lib::bytes::concat(&[
+                b"temper_dir_sign_off: no eligible project owner on forge ",
+                host,
+            ]));
+        }
+    }
+    None
+}
+
+pub(super) fn restored_repairs(domain: &mut Domain, spec_bytes: u32) {
+    project_settings::restored_repairs(
+        domain.engine.core(),
+        &mut domain.forge,
+        &crate::limits::core_limits(&domain.limits),
+        spec_bytes,
+    );
 }
 
 fn way_refusal(domain: &Domain, owner: Option<skein_lib::Token>, asked: &settings::Asked) -> Option<Box<[u8]>> {
@@ -499,7 +554,7 @@ fn typed(domain: &Domain, proposal: Option<u64>, item: &application::Item) -> Op
         application::Edit::Remove => settings::Edit::Remove,
         application::Edit::Reset => settings::Edit::Reset,
     };
-    follows::defaults(domain, &mut edit);
+    project_settings::follow_defaults(&domain.forge, &mut edit);
     Some(settings::Asked { kind: item.kind, scope: item.scope, number: item.number, edit })
 }
 
@@ -839,78 +894,6 @@ fn revision_value(
         }
     }
     crate::ForgeReadAnswer::Setting { value, revision: Some(record.head.number) }
-}
-
-fn owner_refusal_words(domain: &Domain, bounds: &settings::Bounds, asked: &settings::Asked) -> Option<Box<[u8]>> {
-    match owner_refusal(domain, bounds, asked) {
-        Some(why) => Some(why.words()),
-        None => None,
-    }
-}
-fn owner_refusal(domain: &Domain, bounds: &settings::Bounds, asked: &settings::Asked) -> Option<settings::Refusal> {
-    let value = match &asked.edit {
-        settings::Edit::Set(value) => &value.value,
-        settings::Edit::Remove | settings::Edit::Reset => return None,
-    };
-    match value {
-        settings::Value::ProjectAreas(value) => {
-            for area in &value.areas {
-                if !owner_of_project(domain, bounds, asked.scope, &area.owner) {
-                    let mut name = List::uncapped();
-                    for part in [b"area ".as_slice(), area.name.as_ref()] {
-                        for &byte in part {
-                            name.push(byte).expect("bounded area name");
-                        }
-                    }
-                    return Some(settings::Refusal::Owner { name: name.into_boxed(), owner: area.owner.clone() });
-                }
-            }
-            None
-        }
-        settings::Value::ProjectTriager(value) => {
-            if owner_of_project(domain, bounds, asked.scope, &value.owner) {
-                None
-            } else {
-                Some(settings::Refusal::Owner { name: b"triager".as_slice().into(), owner: value.owner.clone() })
-            }
-        }
-        settings::Value::Landing(_)
-        | settings::Value::Gates(_)
-        | settings::Value::Rule(_)
-        | settings::Value::Charter(_)
-        | settings::Value::Questions(_)
-        | settings::Value::Ways(_)
-        | settings::Value::Classes(_)
-        | settings::Value::Goal(_)
-        | settings::Value::CharterWords(_)
-        | settings::Value::ProjectWords(_)
-        | settings::Value::Dependency(_)
-        | settings::Value::Follow(_)
-        | settings::Value::AgentFigures(_)
-        | settings::Value::Welcome(_)
-        | settings::Value::Limits(_) => None,
-    }
-}
-fn owner_of_project(domain: &Domain, bounds: &settings::Bounds, project: u32, owner: &settings::AreaOwner) -> bool {
-    match owner {
-        settings::AreaOwner::Task(number) => {
-            let Some(task) = domain.engine.core().tasks.task(*number) else { return false };
-            if task.project != project {
-                return false;
-            }
-            match task.phase {
-                jig_domain_tasks::Phase::Ended(_) => false,
-                jig_domain_tasks::Phase::Closing(_)
-                | jig_domain_tasks::Phase::Waiting
-                | jig_domain_tasks::Phase::Active(_)
-                | jig_domain_tasks::Phase::Held { .. } => true,
-            }
-        }
-        settings::AreaOwner::Party(number) => domain.engine.core().people.role(*number, project).is_some(),
-        settings::AreaOwner::Role(number) => *number < bounds.roles,
-        settings::AreaOwner::Charter(number) => *number > 0 && *number <= jig_domain_people::NUMBERS,
-        settings::AreaOwner::CharterNamed(name) => jig_domain_people::is_name(name),
-    }
 }
 
 fn history_begin(

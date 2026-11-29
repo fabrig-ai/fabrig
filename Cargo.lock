@@ -7122,6 +7122,7 @@ version = "0.0.0"
 dependencies = [
  "jig-domain-authority",
  "jig-domain-core",
+ "jig-domain-core-vocabulary",
  "jig-domain-host",
  "jig-domain-notes",
  "jig-domain-people",
@@ -7130,6 +7131,7 @@ dependencies = [
  "skein-forge",
  "skein-json",
  "skein-lib",
+ "temper-client-protocol-wire",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-room",

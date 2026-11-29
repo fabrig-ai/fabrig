@@ -1,6 +1,6 @@
 use crate::{
     contract::{Bound, Exceeded, HoldCategory as H, HoldFailure, Phase, WaitsOn},
-    words::{self, WaitingWord, Word},
+    words::{self, RefusalWord, WaitingWord, Word},
 };
 use skein_ui::phrases::{Form, Hole, Language, PhraseLimits, Phrasebook, PluralClass, Segment};
 const TEXT: u32 = 32;
@@ -63,17 +63,25 @@ const HOLDS: &[(H, &[u8])] = &[
 ];
 fn book(languages: Box<[Language]>) -> Phrasebook {
     let mut segments = 0_u32;
+    let mut text_bytes = 0_u32;
     for language in &languages {
         for phrase in &language.phrases {
             for form in &phrase.forms {
                 segments = segments
                     .checked_add(u32::try_from(form.segments.len()).expect("bounded phrase segments"))
                     .expect("bounded language fixtures");
+                for segment in &form.segments {
+                    if let Segment::Text(bytes) = segment {
+                        text_bytes = text_bytes
+                            .checked_add(u32::try_from(bytes.len()).expect("bounded phrase text"))
+                            .expect("bounded language text");
+                    }
+                }
             }
         }
     }
     let limits =
-        PhraseLimits { languages: 2, phrases: words::PHRASES, holes: 3, segments, text_bytes: 8192, hole_bytes: TEXT };
+        PhraseLimits { languages: 2, phrases: words::PHRASES, holes: 3, segments, text_bytes, hole_bytes: TEXT };
     Phrasebook::load(words::phrase_shapes(TEXT), languages, &limits).expect("bounded public words")
 }
 #[test]
@@ -117,6 +125,10 @@ fn an_application_s_language_overrides_one_word_and_keeps_the_others() {
     let book = book(Box::new([words::english(), language]));
     assert_eq!(book.say(1, Word::Phase(Phase::Held).id(), &[]).unwrap().text.as_ref(), b"On hold");
     assert_eq!(book.say(1, Word::Phase(Phase::Running).id(), &[]).unwrap().text.as_ref(), b"Running");
+    assert_eq!(
+        book.say(1, Word::Refusal(RefusalWord::NotRequester).id(), &[Hole::Number(TASK)]).unwrap().text.as_ref(),
+        b"Only person 7 talks with this task."
+    );
 }
 
 const PHASES: &[(Phase, &[u8])] = &[

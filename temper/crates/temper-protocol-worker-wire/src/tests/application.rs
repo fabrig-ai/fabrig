@@ -125,7 +125,7 @@ fn temper_roots_round_trip_in_their_carried_directions() {
     let mut text = wire::TEXT.replace("account: option u64 save:", "dropped account: option u64 = none save:");
     for end in [
         "hook_timeout_max_seconds: u32 = 3600 }",
-        "landed: list 64 Landed }",
+        "replayed: list 64 Replayed = [] }",
         "record Guides { guides: list 64 Guide }",
         "repositories: list 64 SavedRepository }",
         "record Tag { tag: u64 }",

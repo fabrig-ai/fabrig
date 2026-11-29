@@ -4,7 +4,7 @@ use crate::{Limits, Text};
 use alloc::boxed::Box;
 use skein_lib::Decimal;
 
-pub const INTRO: &[u8] = b"`settings show KIND N`: read/edit/set whole. Refusals: shape/count/reference/rules/budget/grace/owner/linked/accounts. Spend: deployment model-price units. uN:unsigned 0..2^N-1, bool:true/false, t[N]/h[N]:text/lowercase hex <=N bytes, ns:nanoseconds, [N] T:<=N entries. ? optional, ! required, |null nullable, A|B alternatives, choice JSON strings below. set=setting.kind; project-policy=policy. Names: lowercase letters/digits/-, letter first; stock names stay.";
+pub const INTRO: &[u8] = b"`settings show KIND N`: read/edit/set whole. Refusals: shape/count/reference/rules/budget/grace/owner/linked/accounts. Spend: deployment model-price units. uN:unsigned 0..2^N-1, bool:true/false, t[N]/h[N]:text/lowercase hex <=N bytes, ns:nanoseconds, [N] T:<=N entries. ? optional, ! required, |null nullable, A|B alternatives. Choices: JSON strings. set=setting.kind; project-policy=policy. Names: lowercase letters/digits/-, letter first; stock names stay.";
 
 #[must_use]
 pub fn page(limits: &Limits) -> Box<[u8]> {
@@ -27,7 +27,7 @@ pub(super) fn page_of(forms: &[Form], fields: &[Field], limits: &Limits, formats
 }
 
 fn write(forms: &[Form], fields: &[Field], limits: &Limits, out: &mut Text) {
-    out.put(b"# Settings fields\n\nKind: reference\n\nJSON settings: types, bounds, effects.\n");
+    out.put(b"# Settings fields\n\nKind: reference\n\nJSON types, bounds and effects for settings files and `settings show`.\n");
     out.put(b"\n");
     out.put(INTRO);
     out.put(b"\n");

@@ -1398,21 +1398,7 @@ pub(crate) fn run_workspace(
                 }
             };
             if let Some(held) = held {
-                writes
-                    .push(authority::Write {
-                        effect: authority::Effect {
-                            connector: domain.config.forge_connector,
-                            kind: 2,
-                            name: resource_name(repository, &name.what, env.limits.authority.segments)?,
-                            state: [0; 32],
-                            price: None,
-                            access: effect_access(repository, &name.what, 2),
-                            additional: Box::new([]),
-                            guards: Box::new([]),
-                        },
-                        held,
-                    })
-                    .ok()?;
+                writes.push(workspace_write(domain, env, repository, &name.what, held)?).ok()?;
                 if item.landing.as_ref() == push.as_ref() {
                     designs.push(name).ok()?;
                 } else {
@@ -1432,21 +1418,7 @@ pub(crate) fn run_workspace(
             if workspace_holder(domain, &env.limits, &name) != Some(context.task) {
                 return None;
             }
-            writes
-                .push(authority::Write {
-                    effect: authority::Effect {
-                        connector: domain.config.forge_connector,
-                        kind: 2,
-                        name: resource_name(repository, &name.what, env.limits.authority.segments)?,
-                        state: [0; 32],
-                        price: None,
-                        access: effect_access(repository, &name.what, 2),
-                        additional: Box::new([]),
-                        guards: Box::new([]),
-                    },
-                    held: authority::Writer::Task,
-                })
-                .ok()?;
+            writes.push(workspace_write(domain, env, repository, &name.what, authority::Writer::Task)?).ok()?;
             names.push(name).ok()?;
         }
         repositories.push(workspace_repository(item, push, save)?).ok()?;
@@ -1462,6 +1434,28 @@ pub(crate) fn run_workspace(
         names: names.into_boxed(),
         designs: designs.into_boxed(),
         own_holds: own_holds.into_boxed(),
+    })
+}
+
+fn workspace_write(
+    domain: &Domain,
+    env: &Env<Limits>,
+    repository: &forge::Repository,
+    what: &forge::What,
+    held: authority::Writer,
+) -> Option<authority::Write> {
+    Some(authority::Write {
+        effect: authority::Effect {
+            connector: domain.config.forge_connector,
+            kind: 2,
+            name: resource_name(repository, what, env.limits.authority.segments)?,
+            state: [0; 32],
+            price: None,
+            access: effect_access(repository, what, 2),
+            additional: Box::new([]),
+            guards: Box::new([]),
+        },
+        held,
     })
 }
 
@@ -3543,37 +3537,13 @@ fn change_delegate(
             Some(update) => (update.hook, true),
             None => (true, false),
         };
-        return Some(super::Delegate {
-            recipe: None,
-            recipes: None,
-            charter: None,
-            charter_scope: jig_domain_tasks::CharterScope::Project,
-            executor: tasks::Executor::Job { kind: forge::FINISH_KIND },
-            spec: tasks::Spec {
-                job: Some(Box::new(tasks::JobSpec {
-                    bytes: forge::jobs::finish(bound.spec, bound.result, hook, push)?,
-                    deadline: skein_lib::Duration::from_secs(u64::from(hook_timeout_max_seconds(
-                        domain,
-                        context.project,
-                    ))),
-                })),
-                asks: false,
-                words: Box::new([]),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Job { bytes: bound.result },
-            authority: close::authority(&context),
-            deadline: tasks::Deadline::Named,
-            tracked: None,
-            label: 0,
-            flags: tasks::Flags::PLAIN,
-            budget: people::Budget::Named,
-            symbolic_grants: Box::new([]),
-            dependencies: Box::new([]),
-            wake: Some(tasks::WakePolicy::DEFAULT),
-            llm: None,
-        });
+        return Some(hook_delegate(
+            forge::FINISH_KIND,
+            forge::jobs::finish(bound.spec, bound.result, hook, push)?,
+            bound.result,
+            hook_timeout_max_seconds(domain, context.project),
+            close::authority(&context),
+        ));
     }
     let mut authority =
         if kind == forge_change::Delegate::Close { close::authority(&context) } else { child_authority(&context)? };
@@ -3596,73 +3566,25 @@ fn change_delegate(
         let repository = domain.forge.repository(row.repository)?;
         let head = from.or(catch_up_head)?;
         let fallback = domain.forge.merge_job(repository.project);
-        return Some(super::Delegate {
-            recipe: None,
-            recipes: None,
-            charter: None,
-            charter_scope: jig_domain_tasks::CharterScope::Project,
-            executor: tasks::Executor::Job { kind: forge::MERGE_KIND },
-            spec: tasks::Spec {
-                job: Some(Box::new(tasks::JobSpec {
-                    bytes: forge::jobs::merge(&repository.name, fallback, &head, &base, bound.spec)?,
-                    deadline: skein_lib::Duration::from_secs(u64::from(hook_timeout_max_seconds(
-                        domain,
-                        repository.project,
-                    ))),
-                })),
-                asks: false,
-                words: Box::new([]),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Job { bytes: bound.result },
+        return Some(hook_delegate(
+            forge::MERGE_KIND,
+            forge::jobs::merge(&repository.name, fallback, &head, &base, bound.spec)?,
+            bound.result,
+            hook_timeout_max_seconds(domain, repository.project),
             authority,
-            deadline: tasks::Deadline::Named,
-            tracked: None,
-            label: 0,
-            flags: tasks::Flags::PLAIN,
-            budget: people::Budget::Named,
-            symbolic_grants: Box::new([]),
-            dependencies: Box::new([]),
-            wake: Some(tasks::WakePolicy::DEFAULT),
-            llm: None,
-        });
+        ));
     }
     if kind == forge_change::Delegate::Close {
         let bound = domain.config.close_kind?;
         let repository = domain.forge.repository(row.repository)?;
         let fallback = domain.forge.close_job(repository.project);
-        return Some(super::Delegate {
-            recipe: None,
-            recipes: None,
-            charter: None,
-            charter_scope: jig_domain_tasks::CharterScope::Project,
-            executor: tasks::Executor::Job { kind: forge::CLOSE_KIND },
-            spec: tasks::Spec {
-                job: Some(Box::new(tasks::JobSpec {
-                    bytes: forge::jobs::close(&repository.name, fallback, row.close.as_deref()?, bound.spec)?,
-                    deadline: skein_lib::Duration::from_secs(u64::from(hook_timeout_max_seconds(
-                        domain,
-                        repository.project,
-                    ))),
-                })),
-                asks: false,
-                words: Box::new([]),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Job { bytes: bound.result },
+        return Some(hook_delegate(
+            forge::CLOSE_KIND,
+            forge::jobs::close(&repository.name, fallback, row.close.as_deref()?, bound.spec)?,
+            bound.result,
+            hook_timeout_max_seconds(domain, repository.project),
             authority,
-            deadline: tasks::Deadline::Named,
-            tracked: None,
-            label: 0,
-            flags: tasks::Flags::PLAIN,
-            budget: people::Budget::Named,
-            symbolic_grants: Box::new([]),
-            dependencies: Box::new([]),
-            wake: Some(tasks::WakePolicy::DEFAULT),
-            llm: None,
-        });
+        ));
     }
     let mut parameters = List::with_capacity(env.limits.tasks.parameters);
     parameters
@@ -3812,6 +3734,43 @@ fn change_delegate(
         wake: Some(tasks::WakePolicy::DEFAULT),
         llm,
     })
+}
+
+fn hook_delegate(
+    kind: u32,
+    spec: Box<[u8]>,
+    result: u32,
+    seconds: u32,
+    authority: tasks::Authority,
+) -> super::Delegate {
+    super::Delegate {
+        recipe: None,
+        recipes: None,
+        charter: None,
+        charter_scope: tasks::CharterScope::Project,
+        executor: tasks::Executor::Job { kind },
+        spec: tasks::Spec {
+            job: Some(Box::new(tasks::JobSpec {
+                bytes: spec,
+                deadline: skein_lib::Duration::from_secs(u64::from(seconds)),
+            })),
+            asks: false,
+            words: Box::new([]),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+        },
+        contract: tasks::Contract::Job { bytes: result },
+        authority,
+        deadline: tasks::Deadline::Named,
+        tracked: None,
+        label: 0,
+        flags: tasks::Flags::PLAIN,
+        budget: people::Budget::Named,
+        symbolic_grants: Box::new([]),
+        dependencies: Box::new([]),
+        wake: Some(tasks::WakePolicy::DEFAULT),
+        llm: None,
+    }
 }
 
 /// The producer's brief: the change's words, then its scope, if the spec's

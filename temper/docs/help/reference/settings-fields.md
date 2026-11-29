@@ -2,9 +2,9 @@
 
 Kind: reference
 
-JSON settings: types, bounds, effects.
+JSON types, bounds and effects for settings files and `settings show`.
 
-`settings show KIND N`: read/edit/set whole. Refusals: shape/count/reference/rules/budget/grace/owner/linked/accounts. Spend: deployment model-price units. uN:unsigned 0..2^N-1, bool:true/false, t[N]/h[N]:text/lowercase hex <=N bytes, ns:nanoseconds, [N] T:<=N entries. ? optional, ! required, |null nullable, A|B alternatives, choice JSON strings below. set=setting.kind; project-policy=policy. Names: lowercase letters/digits/-, letter first; stock names stay.
+`settings show KIND N`: read/edit/set whole. Refusals: shape/count/reference/rules/budget/grace/owner/linked/accounts. Spend: deployment model-price units. uN:unsigned 0..2^N-1, bool:true/false, t[N]/h[N]:text/lowercase hex <=N bytes, ns:nanoseconds, [N] T:<=N entries. ? optional, ! required, |null nullable, A|B alternatives. Choices: JSON strings. set=setting.kind; project-policy=policy. Names: lowercase letters/digits/-, letter first; stock names stay.
 
 ## file
 `settings apply`/`settings propose` file.
@@ -560,15 +560,15 @@ Classes by kind and path set; absent: Agents review's table.
 ## class-item
 Kind/set, optional words, class; one wordless item per subject. Money, irreversible, rules and other always wait, with no item.
 - kind:`wording|retry|implementation|tests|dependency|departure|findings`;Exactly one of kind or set.
-- set:u8;set in this table, from 1 to 6; exactly one of kind or set.
+- set:u8;Set in this table, 1..6; exactly one of kind or set.
 - words:t[120];? item wording; absent=empty.
 - class:choice;Wait is never a table class. `decide`: Agents decide and list it. `ask`: Ask the person; Away may decide. `ask-away`: Ask the person even when away.
 
 ## path-set
 Repository-relative path patterns, uniquely numbered 1 to 6.
-- number:u8;Distinct within the table, from 1 to 6.
+- number:u8;Distinct in this table, 1..6.
 - name:t[40];nonempty name.
-- patterns:[6] t[80];Nonempty repository-relative patterns: * within segments, ** for a whole segment.
+- patterns:[6] t[80];Nonempty repo-relative patterns: * within segments, ** as a segment.
 
 ## charter-words
 Purpose by charter number: 1-120 UTF-8 bytes, no controls; default: instructions' first sentence.
@@ -590,12 +590,12 @@ Landing: next start. Copy bounds: live.
 - flakes:landing-flakes;? default rerun at checkout.rerun_processes.
 - check_timeout_ms:u64;? 1000..86400000; default none.
 - hook_timeout_max_seconds:u32;? 1..86400; default 3600.
-- temper_dir_sign_off:bool;? true needs an eligible owner on each writable repo's forge; default false.
+- temper_dir_sign_off:bool;? true needs an eligible owner per writable repo's forge; default false.
 - copy_idle_ask_seconds:u32;? 3600..31536000 s before idle copy asks to stay; default 259200.
 - live_copies_per_person:u16;? 1..1024 live copies/person/project; default 16.
 - gate_timeout_ms:u64;? 60000..86400000; default 3600000.
 - verification_bound_ms:u64;? default 7200000.
-- merge_job:t[4096];? relative, no NUL or .. segments; see configured merge command.
+- merge_job:t[4096];? relative, no NUL or .. segments; see merge command in configuration.
 - close_job:t[4096];? relative, no NUL or .. segments.
 - repairs:repairs;? default none; needs wait landed.
 

@@ -201,10 +201,10 @@ fn largest_parts_are_the_generated_encoded_bounds() {
     // Merged adds a list length and 64 full ids in place of Merge's base id.
     // Five prefix branches fit the channel's 1 MiB Items ceiling; six do not.
     let largest = v1::Items::encoded_bound(&v1::CEILINGS).expect("ceiling bound");
-    // At ceilings: 64 * 15,434-byte repositories, a four-byte list length, the two-byte version,
+    // At ceilings: 64 * 15,435-byte repositories (including the copy flag), a four-byte list length, the two-byte version,
     // the five-byte optional rerun bound (a one-byte tag and a four-byte value), and the
     // four-byte hook_timeout_max_seconds ceiling field.
-    assert_eq!(largest, 987_791);
+    assert_eq!(largest, 987_855);
     assert!(largest <= 1_048_576);
     let one_more =
         largest + u64::from(v1::CEILINGS.items_repositories) * (4 + u64::from(v1::CEILINGS.prefixes_branches_item));
@@ -218,7 +218,10 @@ fn largest_writable_items_count_the_own_delivery_head() {
     use skein_lib::bytes::zeroed;
     let limits = v1::Limits { prefixes_branches: 0, merged_heads: 0, ..fixtures::limits() };
     let writable = v1::Writable {
-        offer: None,
+        offer: Some(v1::Target {
+            branch: zeroed(usize::try_from(limits.target_branch).unwrap()),
+            expected: Some([3; 32]),
+        }),
         push: zeroed(usize::try_from(limits.writable_push).unwrap()),
         expected: Some([1; 32]),
         landing: Some(zeroed(usize::try_from(limits.writable_landing_some).unwrap())),
@@ -235,9 +238,10 @@ fn largest_writable_items_count_the_own_delivery_head() {
         name: zeroed(usize::try_from(limits.repository_name).unwrap()),
         remote: zeroed(usize::try_from(limits.repository_remote).unwrap()),
         git: Some(zeroed(usize::try_from(limits.repository_git_some).unwrap())),
-        start: v1::Start::Merge(v1::Merge {
-            branch: zeroed(usize::try_from(limits.merge_branch).unwrap()),
-            base: [1; 32],
+        start: v1::Start::Replay(v1::Replay {
+            branch: zeroed(usize::try_from(limits.replay_branch).unwrap()),
+            from: [1; 32],
+            onto: [2; 32],
         }),
         access: v1::Access::Writable(writable),
         identity: 1,
