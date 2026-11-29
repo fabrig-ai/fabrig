@@ -2,7 +2,7 @@
 use crate::{Origin, joined};
 use alloc::boxed::Box;
 use skein_forge::forgejo::pin::Binary;
-use skein_lib::{Decimal, Queue, Writer, sha256::Sha256};
+use skein_lib::{Decimal, Queue, Writer, bytes::copy_of, sha256::Sha256};
 
 /// A pinned binary's progress name (protocol/setup/owned.md, 6).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -132,14 +132,19 @@ pub fn hex(digest: &[u8; 32]) -> Box<[u8]> {
     }
     out.finish()
 }
+/// The site as it stands in its HTTPS URLs.
+#[must_use]
+pub fn authority(origin: &Origin) -> Box<[u8]> {
+    if origin.port == 443 {
+        copy_of(&origin.host)
+    } else {
+        joined(&[&origin.host, b":", Decimal::of(u64::from(origin.port)).as_bytes()])
+    }
+}
 /// The whole URL, with a port only when it differs from HTTPS's default.
 #[must_use]
 pub fn url(origin: &Origin, path: &[u8]) -> Box<[u8]> {
-    if origin.port == 443 {
-        joined(&[b"https://", &origin.host, path])
-    } else {
-        joined(&[b"https://", &origin.host, b":", Decimal::of(u64::from(origin.port)).as_bytes(), path])
-    }
+    joined(&[b"https://", &authority(origin), path])
 }
 /// Answers from the host; file effects finish before the next demand.
 #[derive(Clone, PartialEq, Eq, Debug)]

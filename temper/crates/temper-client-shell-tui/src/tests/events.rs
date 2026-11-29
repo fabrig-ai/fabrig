@@ -397,7 +397,11 @@ fn log_is_a_front_only_command() {
         let (mut host, _, _) = signed_host(true);
         let passed = {
             if front {
-                host.tell(temper_client_tui::Told::Front { set_up: false, box_log: Box::default() });
+                host.tell(temper_client_tui::Told::Front {
+                    set_up: false,
+                    box_log: Box::default(),
+                    site: b"fabrig.ai".as_slice().into(),
+                });
             }
             typed(&mut host, b"/log");
             let before = host.state().box_written();

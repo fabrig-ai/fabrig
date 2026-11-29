@@ -68,7 +68,7 @@ fn a_build_refused_replaces_every_page_without_bindings_or_a_tick() {
             assert_eq!(f::text(tree, left).as_ref(), "● Refused".as_bytes());
             assert_eq!(left.styles.as_slice(), &[look::DOWN]);
             assert_eq!(f::text(tree, right).as_ref(), b"Ctrl+C to quit");
-            tui.step(Told::Front { set_up: false, box_log: Box::default() });
+            tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
             assert!(!crate::refused(&root, &tui), "front keeps the welcome, {page}");
         }
     }
