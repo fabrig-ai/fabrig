@@ -7,6 +7,8 @@
 # Suite paths are quoted keys, e.g. [tools."tools/tiers/test_run.py"].
 # Accepted levels (accepted_instructions): the user's weekly growth allowance for the cheap layers, step, machine, protocol, io and
 # domain, at main's count plus 5%, renewed each week by temper/draft/store (the user, 11-23); simulated, system and slower layers get none.
+# Exception: fuzzy temper simulated's level, and default temper domain's at 826.2 G, are the user's figures of 11-28 for jig's run
+# preparation in the engine, whose designed activation writes one more durable commit per run.
 [tools]
 
 # Removed checks (section 13; none used a measured check counter):
@@ -298,7 +300,7 @@ ideal_instructions = 189_800_000_000
 [gate.default.temper.domain]
 cpu_s = 136
 instructions = 641_400_000_000
-accepted_instructions = 813_600_000_000
+accepted_instructions = 826_200_000_000
 ideal_s = 20
 ideal_instructions = 89_800_000_000
 
@@ -640,6 +642,7 @@ instructions = 7_800_000_000
 [gate.fuzzy.temper.simulated]
 cpu_s = 196
 instructions = 966_800_000_000
+accepted_instructions = 180_300_000_000
 
 [gate.fuzzy.temper.real-loop]
 cpu_s = 198

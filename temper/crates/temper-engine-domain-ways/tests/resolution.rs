@@ -80,6 +80,8 @@ impl Room {
         };
         let chat = Template {
             number: 1,
+            deadline: TemplateDeadline::Given,
+            tracked: None,
             label: 101,
             grace: Some(Duration::from_secs(5)),
             flags: Flags { ended_by: EndedBy::Requester, conversation: true, ..Flags::PLAIN },
@@ -88,6 +90,8 @@ impl Room {
         };
         let milestone = Template {
             number: 8,
+            deadline: TemplateDeadline::None,
+            tracked: Some(4),
             label: 108,
             flags: Flags { ended_by: EndedBy::Requester, ..goal.flags },
             ..goal.clone()
@@ -213,6 +217,8 @@ fn stock_ways_resolve_their_procedures_and_deployment_charters() {
     assert_eq!(gathering.template.executor, RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING });
     assert_eq!(gathering.template.flags.ended_by, EndedBy::Requester);
     assert_eq!(gathering.template.label, 108);
+    assert_eq!(gathering.template.tracked, Some(4));
+    assert_eq!(gathering.template.deadline, TemplateDeadline::None);
     assert_eq!(gathering.gathers.as_deref(), Some(b"goal".as_slice()));
     let goal = recipe(&work, b"goal");
     assert_eq!(goal.template.label, GOAL_LABEL);
@@ -316,6 +322,41 @@ fn sparse_kind_eight_preserves_twenty_narrows_only_in_work_records() {
 }
 
 #[test]
+fn a_held_goal_takes_its_project_shape_unless_the_way_sets_values() {
+    let mut room = Room::new();
+    let week = TemplateDeadline::Span(Duration::from_secs(7 * 24 * 60 * 60));
+    let goal = &mut room.shapes[2];
+    goal.deadline = week;
+    goal.tracked = Some(3);
+    let body =
+        "headline = 'Release'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'goal' }\nholds = ['branch']\n";
+    for (members, deadline, priority) in
+        [("", week, 3), ("deadline = 600\npriority = 9\n", TemplateDeadline::Span(Duration::from_secs(600)), 9)]
+    {
+        let way = read_way(b"release", [body, members].concat().as_bytes()).unwrap();
+        let work = resolve(&room.input(&way, &WorkValues::EMPTY)).unwrap();
+        let template = &recipe(&work, b"goal").template;
+        assert_eq!((template.deadline, template.tracked), (deadline, Some(priority)));
+    }
+}
+
+#[test]
+fn a_tracked_conversation_uses_its_shape_deadline_and_the_goal_priority() {
+    let mut room = Room::new();
+    let way = read_way(
+        b"talk",
+        b"headline = 'Talk'\nstart = 'chat'\n[tasks.chat]\nexecutor = { agent = 'goal' }\nconversation = true\ntracked = true\n",
+    )
+    .unwrap();
+    for (tracked, expected) in [(Some(7), 7), (None, 1)] {
+        room.shapes[2].tracked = tracked;
+        let work = resolve(&room.input(&way, &WorkValues::EMPTY)).unwrap();
+        let template = &recipe(&work, b"chat").template;
+        assert_eq!((template.deadline, template.tracked), (TemplateDeadline::Given, Some(expected)));
+    }
+}
+
+#[test]
 fn recipes_take_task_values_and_only_the_start_takes_its_overrides() {
     let room = Room::new();
     let text = br#"headline = "A conversation"
@@ -394,7 +435,7 @@ wakes = []
         );
         let plain = &recipe(&work, b"plain").template;
         assert_eq!(plain.budget, TemplateBudget::Given);
-        assert_eq!(plain.deadline, TemplateDeadline::Given);
+        assert_eq!(plain.deadline, TemplateDeadline::Span(Duration::from_secs(420)));
         assert_eq!(plain.tracked, None);
         assert_eq!(
             plain.wake,

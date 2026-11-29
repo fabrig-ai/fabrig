@@ -1,9 +1,9 @@
 # A way's file, and `ways.toml`'s defaults
 
 Provisional, 2026-11-28, revised 2026-11-29, from
-`../draft/ways-recipes.md`, sections 1 to 4, `../draft/ways.md`, 5.3,
-and `../draft/ways-temper-dir.md`, sections 1 to 3
-(`../draft/ways.execution.md`, W4 and W8). What a way's file
+`../draft/ways-recipes.md`, sections 1 to 4, `../draft/ways.md`, 5.2 and
+5.3, and `../draft/ways-temper-dir.md`, sections 1 to 3
+(`../draft/ways.execution.md`, W4, W7 and W8). What a way's file
 `.temper/ways/NAME.toml` says, what `ways.toml` adds for the project's
 defaults across its ways, the stock ways' own files, and the checks
 they add to the judgement of `.temper/` (`temper-dir.md`, 8). How a way
@@ -62,7 +62,7 @@ hold:
 | `wakes` | an agent | an array of `results`, `questions`, `news`, `words` and `timers`, none twice | the charter's wake policy |
 | `budget` | every recipe | an amount in the deployment's unit, as a start's `--budget` takes it (`../client/ctl/areas-goals.md`) | the layers' (`../domain/ways/README.md`, 3) |
 | `deadline` | every recipe | whole seconds from its start, 60 to 31,536,000 | the layers' |
-| `priority` | every recipe | a whole number, 0 to 4,294,967,295 | the layers' |
+| `priority` | a tracked agent or person, a gathering (3.2) | a whole number, 0 to 4,294,967,295 | the layers' |
 | `tracked` | an agent, a person | a boolean | derived (3.2) |
 | `lens` | a gate, an agent with `contract = "verdict"` | what its review judges by: UTF-8, 1 to 120 bytes, no control character | none |
 | `advisory` | a gate | a boolean: `true`, its verdict only advises | `false`, blocking |
@@ -101,10 +101,11 @@ gathers; `build` is an agent``.
 - **Derived:** an agent holding a branch is tracked and ended by its
   closer (`../domain/forge/branches-closer.md`, 1); an agent in a
   conversation is listed and ended by its requester; any other agent or
-  person is ended by its result; a gathering is ended by its requester.
-  `tracked` left out is `true` for an agent holding a branch and
-  `false` for any other; `tracked = false` on one holding a branch is a
-  fault.
+  person is ended by its result; a gathering is tracked, as template 8
+  is (`../domain/milestones.md`, 2), and ended by its requester; a
+  change is not tracked. `tracked` left out is `true` for an agent
+  holding a branch and `false` for any other agent or person; `tracked
+  = false` on one holding a branch is a fault.
 - **Refused as contradicting** (`../draft/ways-recipes.md`, 2): `lands`
   without `holds = ["branch"]`; a conversation holding a branch; `gathers`
   anywhere but a gathering; a change's `producer` naming a recipe that
@@ -115,10 +116,17 @@ gathers; `build` is an agent``.
   agent with `contract = "verdict"`, or on one no change's or branch's
   `gates` names; `delegates` or `gathers` naming a recipe not in the
   file, or a change's producer or gate; a change with `into = "parent"`
-  started by a recipe that holds no branch.
+  started by a recipe that holds no branch; `priority` on an agent or a
+  person that isn't tracked, as written or derived, since only tracked
+  work has a priority (`../domain/ways/README.md`, 3):
+  ``.temper/ways/fast.toml:12: `priority`: only tracked work has a
+  priority; `review` isn't tracked``.
 - **Pair's and later goals' members,** refused by name until the build
   that reads them: `holds = ["copy"]`, `offers` and `producer = "handed"`
-  ([`../draft/pair.md`](../draft/pair.md)); `share` (W12); `catch_up`,
+  ([`../draft/pair.md`](../draft/pair.md)); `share`, and `priority` on a
+  change, its own place in its queue (W12): ``.temper/ways/hotfix.toml:9:
+  `priority`: this temper-engine orders a change by its goal's
+  priority``; `catch_up`,
   and `holds` on a gathering (W13).
 
 ### 3.3 The guardrails
@@ -366,6 +374,7 @@ Focused, with fuzzy where it says, in the reader's crate.
 
 ## 12. Later
 
-- **Models in a way** (W6), **`share`** (W12), **a gathering's branch
-  and `catch_up`** (W13), and **Pair's members** when its draft lands.
+- **Models in a way** (W6), **`share` and a change's `priority`** (W12),
+  **a gathering's branch and `catch_up`** (W13), and **Pair's members**
+  when its draft lands.
 - **A role's name** beyond `owner`, with the pages' pass.

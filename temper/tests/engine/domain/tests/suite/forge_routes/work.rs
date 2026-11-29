@@ -294,18 +294,58 @@ fn work_starts_return_jigs_words_for_ended_dependencies() {
 // These walls are in the simulated world's time, not the clock of the runner.
 const CEILING: Wall = Wall::from_nanos(Duration::from_secs(120).as_nanos());
 const EARLIER: Wall = Wall::from_nanos(Duration::from_secs(30).as_nanos());
+const ROLE_CEILING: Wall = Wall::from_nanos(Duration::from_secs(1_796_083_200).as_nanos()); // 2026-12-01T00:00:00Z
+const RECIPE_SPAN: Duration = Duration::from_secs(60);
+
+fn bounded_defaults(ceiling: Wall) -> core::settings::Defaults {
+    let mut defaults = goal_branch::stock_defaults();
+    let policy = &mut defaults.policies.get_mut(&1).expect("stock policy").policy;
+    for role in &mut policy.roles {
+        role.authority.budget.deadline = Some(ceiling);
+    }
+    defaults
+}
+
+fn goal_with_span(world: World) -> World {
+    let deliver = [GOAL, b"deadline = 60\n"].concat();
+    method_world(
+        world,
+        &[
+            (WAY_FILE, b"offer = ['deliver', 'talk']\n"),
+            (CHARTER, CHARTER_WORDS),
+            (b".temper/ways/deliver.toml", &deliver),
+            (b".temper/ways/talk.toml", TALK),
+        ],
+    )
+}
+
+#[test]
+fn a_way_start_uses_the_projects_goal_deadline_and_priority() {
+    let mut defaults = bounded_defaults(CEILING);
+    let span = Duration::from_secs(60);
+    for inherited in [true, false] {
+        if !inherited {
+            defaults.policies.get_mut(&1).expect("stock policy").templates = Box::new([people::TemplateOverride {
+                template: 2,
+                executor: None,
+                budget: None,
+                deadline: Some(people::TemplateDeadline::Span(span)),
+                priority: Some(3),
+            }]);
+        }
+        let mut world = method_world(unadopted_with(&defaults), METHOD);
+        let (task, _, _) = started(start(&mut world, 151, call(Command::Goal, None)), b"deliver");
+        let row = live_task(&world, task);
+        let (deadline, priority) =
+            if inherited { (CEILING, 1) } else { (Wall::from_nanos(row.created_at.as_nanos() + span.as_nanos()), 3) };
+        assert_eq!((row.authority.budget.deadline, row.tracked), (Some(deadline), Some(priority)));
+        world.close();
+    }
+}
 
 #[test]
 fn work_starts_take_the_requested_absolute_or_no_deadline() {
-    let goal_with_span = [GOAL, b"deadline = 60\n"].concat();
-    let mut world = method_world(
-        unadopted(),
-        &[
-            (WAY_FILE, b"offer = ['deliver']\n"),
-            (CHARTER, CHARTER_WORDS),
-            (b".temper/ways/deliver.toml", &goal_with_span),
-        ],
-    );
+    let mut world = goal_with_span(unadopted());
     let span = Duration::from_secs(30);
     for (key, deadline, wall, from_creation) in [
         (151, WorkDeadline::At(CEILING), Some(CEILING), None),
@@ -324,29 +364,67 @@ fn work_starts_take_the_requested_absolute_or_no_deadline() {
 }
 
 #[test]
-fn work_starts_remain_subject_to_jigs_deadline_ceiling() {
-    let mut defaults = goal_branch::stock_defaults();
-    let policy = &mut defaults.policies.get_mut(&1).expect("stock policy").policy;
-    for role in &mut policy.roles {
-        role.authority.budget.deadline = Some(CEILING);
+fn way_starts_refuse_late_or_missing_deadlines() {
+    let mut world = goal_with_span(unadopted_with(&bounded_defaults(ROLE_CEILING)));
+    let mut goal = call(Command::Goal, None);
+    goal.values.deadline =
+        Some(WorkDeadline::At(Wall::from_nanos(ROLE_CEILING.as_nanos() + Duration::from_secs(1).as_nanos())));
+    let before = world.root.deployment().tasks;
+    for (key, request, asks) in [
+        (151, goal, "way `deliver`'s `goal` asks 2026-12-01T00:00:01Z"),
+        (152, call(Command::Chat, Some(b"talk")), "way `talk`'s `talk` asks no deadline"),
+    ] {
+        let words = format!(
+            "deadline: {asks}, later than 2026-12-01T00:00:00Z, the latest your role allows; start it with --deadline no later than that"
+        );
+        assert_eq!(
+            start(&mut world, key, request),
+            ApplicationAnswer::Work(WorkOutcome::Refused { words: words.into_bytes().into_boxed_slice() })
+        );
+        assert_eq!(world.root.deployment().tasks, before, "the refused start makes no task");
     }
-    let mut world = method_world(unadopted_with(&defaults), METHOD);
-    let mut request = call(Command::Goal, None);
-    request.values.deadline = Some(WorkDeadline::At(CEILING));
-    started(start(&mut world, 151, request.clone()), b"deliver");
-    request.values.deadline = Some(WorkDeadline::At(Wall::from_nanos(CEILING.as_nanos() + 1)));
-    assert!(matches!(
-        start(&mut world, 152, request),
-        ApplicationAnswer::Adopt(ApplicationOutcome::CoreRefused(people::Refusal::Authority {
-            lacking: people::Lack::Deadline,
-            ..
-        }))
-    ));
+}
+
+#[test]
+fn way_starts_keep_deadlines_at_or_within_the_bound() {
+    let mut world = goal_with_span(unadopted_with(&bounded_defaults(ROLE_CEILING)));
+    for (key, wall) in [(151, Some(ROLE_CEILING)), (152, None)] {
+        let mut request = call(Command::Goal, None);
+        request.values.deadline = wall.map(WorkDeadline::At);
+        let (task, _, _) = started(start(&mut world, key, request), b"deliver");
+        let row = live_task(&world, task);
+        let expected = wall.unwrap_or_else(|| Wall::from_nanos(row.created_at.as_nanos() + RECIPE_SPAN.as_nanos()));
+        assert_eq!(row.authority.budget.deadline, Some(expected));
+    }
+}
+
+#[test]
+fn a_milestone_refuses_a_goal_deadline_past_its_own() {
+    let gather = [GATHER, b"deadline = 300\n"].concat();
+    let mut world = method_world(
+        unadopted_with(&bounded_defaults(ROLE_CEILING)),
+        &[(WAY_FILE, b"offer = ['gather']\n"), (CHARTER, CHARTER_WORDS), (b".temper/ways/gather.toml", &gather)],
+    );
+    let mut milestone = call(Command::Milestone, None);
+    milestone.values.deadline = Some(WorkDeadline::At(CEILING));
+    let (parent, _, _) = started(start(&mut world, 151, milestone), b"gather");
+    let mut child = call(Command::Goal, None);
+    child.milestone = Some(parent);
+    world.advance_to(Time::from_nanos(EARLIER.as_nanos()));
+    let before = world.root.deployment().tasks;
+    let words = format!(
+        "deadline: way `gather`'s `goal` asks 1970-01-01T00:05:30Z, later than 1970-01-01T00:02:00Z, when task {parent} ends; its recipe's deadline must end by then"
+    );
+    assert_eq!(
+        start(&mut world, 152, child),
+        ApplicationAnswer::Work(WorkOutcome::Refused { words: words.into_bytes().into_boxed_slice() })
+    );
+    assert_eq!(world.root.deployment().tasks, before, "the refused goal makes no task");
 }
 
 #[test]
 fn a_milestones_later_goal_does_not_take_start_overrides() {
-    let mut world = installed();
+    let mut world = method_world(unadopted_with(&bounded_defaults(ROLE_CEILING)), METHOD);
     let live = prerequisite(&mut world, 151);
     let mut milestone = call(Command::Milestone, Some(b"gather"));
     milestone.values.budget = Some(tasks::TemplateBudget::Amount(400));
@@ -360,6 +438,29 @@ fn a_milestones_later_goal_does_not_take_start_overrides() {
     let row = live_task(&world, task);
     assert!(row.dependencies.is_empty());
     assert_eq!(row.authority.budget.deadline, Some(CEILING), "jig inherits the parent ceiling, not the override");
+}
+
+#[test]
+fn priority_is_refused_for_an_untracked_start_and_used_for_a_tracked_start() {
+    let mut world = world();
+    let task_rows =
+        |world: &World| world.store.rows.keys().filter(|key| matches!(key, Key::Core(core::Key::Tasks(_)))).count();
+    let before = task_rows(&world);
+    let mut request = call(Command::Change, None);
+    request.values.priority = Some(3);
+    let answer = start(&mut world, 151, request);
+    let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("{answer:?}") };
+    assert_eq!(
+        words.as_ref(),
+        b"--priority: `change`, the start of way `hand-it-over`, isn't tracked; only tracked work has a priority"
+    );
+    assert_eq!(task_rows(&world), before);
+
+    let mut request = call(Command::Milestone, Some(b"milestone"));
+    request.values.priority = Some(0);
+    let (task, _, _) = started(start(&mut world, 152, request), b"milestone");
+    assert_eq!(live_task(&world, task).tracked, Some(0));
+    world.close();
 }
 
 #[test]

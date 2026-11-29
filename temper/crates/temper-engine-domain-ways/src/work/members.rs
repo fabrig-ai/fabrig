@@ -83,7 +83,10 @@ fn deadline(
     }
     match template {
         TemplateDeadline::Span(span) => tasks::Deadline::Span(span),
-        TemplateDeadline::None => tasks::Deadline::Named,
+        TemplateDeadline::None => {
+            authority.budget.deadline = None;
+            tasks::Deadline::Named
+        }
         TemplateDeadline::Given => match asked {
             Some(WorkDeadline::Span(span)) => tasks::Deadline::Span(span),
             Some(WorkDeadline::Named | WorkDeadline::At(_) | WorkDeadline::None) | None => tasks::Deadline::Named,
