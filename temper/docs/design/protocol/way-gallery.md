@@ -81,8 +81,11 @@ In this order, the stock three first:
 - **Hand it over's and Milestone's** files are the stock's, one text
   each, never a copy.
 - **A held entry joins** the built ones, its files with it, with the
-  goal that lands what it needs: Pair with `../draft/pair.md`'s, hotfix
-  and night-batch with W12, one-landing-milestone with W13.
+  goal that lands what it needs: hotfix and night-batch with W12,
+  one-landing-milestone with W13. Pair stays held whatever `pair.md`'s
+  goal lands: it becomes the stock landing exit `land`, built by the
+  one-door draft's C1 (its section 11, main, 2026-11-29), and no
+  gallery adds it.
 - **Names** are `temper-dir.md`, 4's, unique among the entries.
 
 ## 3. Known to Ask temper
