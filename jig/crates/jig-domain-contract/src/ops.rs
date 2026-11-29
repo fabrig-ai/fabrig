@@ -2,6 +2,7 @@
 
 mod activation;
 mod admission;
+pub mod notes;
 pub mod party;
 mod waits;
 
@@ -24,6 +25,14 @@ use crate::resources::{Holding, Name};
 use crate::topics::NewsClass;
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Duration, Wall};
+
+/// One bounded standing task, timer or topic interest.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SubscriptionKind {
+    Task { target: u64, held: bool, result: bool },
+    Timer { at: Wall, period: Option<Duration> },
+    Topic { connector: u16, topic: u64 },
+}
 
 /// Application-made agent goal delegated by a live task (jig/docs/design/domain/authority.md, 6.3).
 #[derive(Hash, Debug)]

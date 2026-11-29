@@ -33,6 +33,21 @@ fn new(name: u64, description: &[u8]) -> New {
     }
 }
 
+#[test]
+fn note_payloads_share_the_contracts_types() {
+    use jig_domain_contract::ops::notes::{New as ContractNew, Refusal as ContractRefusal, Scope as ContractScope};
+
+    const NOTE: u64 = 1;
+    const FIRST_LINE: u32 = 1;
+    const INSERTION: u32 = 0;
+
+    drop::<ContractNew>(new(NOTE, b"description"));
+    drop::<ContractScope>(Scope::Deployment);
+    let _: jig_domain_contract::ops::notes::LineRange =
+        crate::LineRange { first: FIRST_LINE, remove: INSERTION, join: false };
+    let _: ContractRefusal = Refusal::Missing;
+}
+
 fn rows(records: &[Record]) -> Rows {
     rows_with_capacity(records, 2)
 }

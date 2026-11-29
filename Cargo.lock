@@ -1551,6 +1551,7 @@ dependencies = [
 name = "jig-domain-notes"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-contract",
  "skein-lib",
 ]
 

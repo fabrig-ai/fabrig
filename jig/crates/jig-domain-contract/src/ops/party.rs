@@ -1,5 +1,27 @@
 //! Party operations and their retained outcomes, distinct from task admission facts.
 
+mod amendment;
+mod batch;
+mod llm;
+mod policy;
+mod requests;
+mod templates;
+
+pub use amendment::{
+    AddressChange, Amendment, Authority, Delegation, Executor, Grant, Last, Parameter, Pattern, ResourceScope,
+    ResultsWake, Spec, Tracking, WakePolicy, WakeRule,
+};
+pub use batch::{
+    Action, Closer, Contract, Deadline, Dependency, EndedBy, FieldRule, Flags, Member, Retention, Verdict,
+};
+pub use llm::{LlmChoice, LlmLater, ModelEffort, Models};
+pub use policy::{Guard, PermissionRole, PolicyChange, PolicyRole, Requirement};
+pub use requests::{
+    AccountChange, AccountHolder, EscalationDecision, Holding, LoginExit, NoteChange, NoteScope, PersonResult,
+    ProposalDecision, Running, Use,
+};
+pub use templates::{TemplateExecutor, TemplateOverride};
+
 use super::Role;
 use crate::lifecycle::Adoption;
 use alloc::boxed::Box;

@@ -5,8 +5,9 @@
 
 pub use jig_domain_contract::lifecycle::{Adoption, ResourceName, ResourceRole};
 pub use jig_domain_contract::ops::party::{
-    AccountHostFailure, AccountHostWhy, Act, ActStatus, EntryKind, EscalationChoice, Outcome, OutcomeFamily,
-    ProposalChoice, Proposer, Whom,
+    AccountChange, AccountHolder, AccountHostFailure, AccountHostWhy, Act, ActStatus, EntryKind, EscalationChoice,
+    EscalationDecision, Holding, LoginExit, NoteChange, NoteScope, Outcome, OutcomeFamily, PersonResult,
+    ProposalChoice, ProposalDecision, Proposer, Use, Whom,
 };
 
 use crate::{Refusal, ReplyRef, Seen};
@@ -67,15 +68,6 @@ pub enum Kind {
     Service,
 }
 
-/// Whose LLM account a party's account request is for (domain/accounts.md, 3.2).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum AccountHolder {
-    /// The asking person's own; a service holds no account.
-    Own,
-    /// The deployment's, decided by its first owners (domain/people/README.md, section 3).
-    Deployment,
-}
-
 /// Root-configured first-owner grant used only when this identity's party record is first made;
 /// bootstrap matches are bounded. (domain/people/README.md, section 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -86,14 +78,6 @@ pub struct InitialOwner {
     pub identity: IdentityKey,
 }
 
-/// One person's authoritative project role; a roles record permits at most one holding per person.
-/// (domain/people/README.md, section 4).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct Holding {
-    /// Deployment person number, checked for restored references when restoration finishes.
-    pub person: u64,
-    pub role: Role,
-}
 /// One connector-known party mapped to a project role at adoption.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Seed {
@@ -117,30 +101,6 @@ pub struct Counts {
     pub needs: u32,
     pub unread: u32,
     pub more_unread: bool,
-}
-
-/// Note scope named by a party; the parent translates it to the notes child.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum NoteScope {
-    /// Shared deployment guidance.
-    Deployment,
-    /// Guidance for one project.
-    Project,
-    /// Guidance for one goal in the request's project.
-    Goal { goal: u64 },
-    /// Guidance for one connector resource pattern in the request's project.
-    Resources { connector: u16, pattern: crate::Pattern },
-    /// A person's own preferences, in no project (domain/engine/briefs.md, 2.1).
-    Party { party: u64 },
-}
-
-/// A person's correction or deletion of a recalled note revision.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum NoteChange {
-    /// Replace an entry's bounded description, body and task references.
-    Correct { description: Box<[u8]>, body: Box<[u8]>, references: Box<[u64]>, recalled: u32 },
-    /// Delete the entry at the revision the person saw.
-    Delete { recalled: u32 },
 }
 
 /// Authenticated keyed requests admitted by the people child and routed by
@@ -524,42 +484,6 @@ impl Ask {
             | Self::AccountChange { .. } => None,
         }
     }
-}
-
-/// A person's answer to a report, choice or failure contract; root translates it for tasks.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum PersonResult {
-    /// Approve the exact opaque state shown by this person task contract.
-    Approved { state: Box<[u8]>, words: Option<Box<[u8]>> },
-    /// Freeform words for a report contract.
-    Report { words: Box<[u8]> },
-    /// One named choice with optional explanation.
-    Verdict { code: u32, words: Box<[u8]> },
-    /// The person could not complete the task.
-    Failure { reason: Box<[u8]> },
-}
-
-/// Keyed person's choice for a pending proposal.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum ProposalDecision {
-    Accept,
-    Reject { reason: Box<[u8]> },
-    Pass,
-}
-
-/// Authenticated person's held-chat choice. Rejection words are bounded by
-/// people words; root also checks child/journal bounds (domain/people/acts.md, section 1).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum EscalationDecision {
-    /// Lift the held chat's cause and rejudge it under current conditions.
-    Release,
-    /// Decide once while preserving the hold.
-    Reject {
-        /// Bounded reason saved with the ask and held task.
-        reason: Box<[u8]>,
-    },
-    /// Move from requester to final policy role; no further pass from that role.
-    Pass,
 }
 
 /// Child-to-client answer routed by the parent; state-changing answers are withheld externally
@@ -998,96 +922,9 @@ pub struct ProjectRole {
 /// Maximum explicit account uses (domain/accounts-uses.md, 1.2).
 pub const USES: u32 = 16;
 
-/// A payer an LLM account may serve (domain/accounts-uses.md, 1.2).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Use {
-    Party(u64),
-    Project(u32),
-}
-
-/// Holder changes to LLM accounts (domain/accounts.md, section 5).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum AccountChange {
-    LoginProgram {
-        provider: u32,
-        name: Box<[u8]>,
-    },
-    CancelLogin {
-        number: u32,
-    },
-    LoginEnded {
-        number: u32,
-        exit: LoginExit,
-    },
-    ReadLists {
-        provider: u32,
-    },
-    DeclareProgram {
-        provider: u32,
-        join: Option<u32>,
-        name: Box<[u8]>,
-    },
-    CheckProgram {
-        source: u32,
-    },
-    AddKey {
-        provider: u32,
-        join: Option<u32>,
-        digest: [u8; 32],
-    },
-    ReplaceKey {
-        source: u32,
-        digest: [u8; 32],
-    },
-    RemoveKey {
-        source: u32,
-    },
-    Resume {
-        source: u32,
-    },
-    Remove {
-        account: u32,
-    },
-    MoveAccount {
-        account: u32,
-        place: u32,
-    },
-    MoveSource {
-        account: u32,
-        source: u32,
-        place: u32,
-    },
-    SetUses {
-        account: u32,
-        uses: Option<Box<[Use]>>,
-    },
-    MoveOut {
-        account: u32,
-    },
-    Written {
-        number: u32,
-    },
-    MoveIn {
-        digest: [u8; 32],
-    },
-    /// Finish the party's sign-in under `source`, carrying its browser's address as a key is (domain/accounts.md, section 5).
-    FinishSignIn {
-        source: u32,
-        digest: [u8; 32],
-    },
-}
-
 /// The live sign-in's party (domain/people/README.md, 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Signer {
     pub identity: Identity,
     pub kind: Kind,
-}
-
-/// A program's terminal status (domain/terminal-login.md, 4).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum LoginExit {
-    Exited { code: u8 },
-    Killed { signal: u8 },
-    NotStarted,
 }
