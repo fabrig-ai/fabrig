@@ -86,6 +86,12 @@ fn cause(
     placed: Option<&crate::PlacedHold>,
     since: Wall,
 ) {
+    if crate::gathering::executor(row.executor)
+        && let Some(HoldSource::Preparation { words }) = source
+    {
+        note.put(words);
+        return;
+    }
     match why {
         Hold::Exceeded(value) => {
             let (bound, unit): (&[u8], &[u8]) = match value.bound {

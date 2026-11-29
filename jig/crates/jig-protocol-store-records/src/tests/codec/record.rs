@@ -49,6 +49,18 @@ fn a_live_task_round_trips_its_parked_result() {
     }
 }
 
+#[test]
+fn live_and_ended_application_delegates_keep_their_origin() {
+    let mut record = current_record();
+    record.application_delegate = true;
+    let live = live_record(record.clone());
+    assert_eq!(saved_tasks(&live), Ok(live));
+    record.phase =
+        domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report { words: b"closed".as_slice().into() }));
+    let ended = domain::Stored::Ended(Box::new(record));
+    assert_eq!(saved_tasks(&ended), Ok(ended));
+}
+
 fn a_task_records_label_flags_and_last_activity_read_back() {
     for (ended_by, conversation) in [(domain::EndedBy::Result, false), (domain::EndedBy::Requester, true)] {
         let mut record = current_record();

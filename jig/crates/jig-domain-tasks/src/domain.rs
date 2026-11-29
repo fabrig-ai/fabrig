@@ -522,6 +522,29 @@ impl Domain {
         Some(&record(self, task)?.recurring.as_ref()?.template)
     }
 
+    pub(crate) fn is_gathering(&self, task: u64) -> bool {
+        let Some(row) = record(self, task) else { return false };
+        crate::gathering::executor(row.executor)
+    }
+
+    /// A gathering reports party delegates, while its tree includes the application's work too.
+    #[must_use]
+    pub fn live_delegate_count(&self, row: &TaskRecord) -> u32 {
+        if !crate::gathering::executor(row.executor) {
+            return u32::try_from(row.delegates.len()).expect("live delegates bounded by u32");
+        }
+        let mut count = 0_u32;
+        for &delegate in &row.delegates {
+            if let Some(child) = record(self, delegate)
+                && child.application_delegate
+            {
+                continue;
+            }
+            count = count.checked_add(1).expect("live delegates bounded by u32");
+        }
+        count
+    }
+
     /// Next fenced step for a due procedure, or none when it is not ready to step.
     #[must_use]
     pub fn procedure_due(&self, task: u64) -> Option<(u16, u32, u64)> {
@@ -1611,7 +1634,7 @@ pub(crate) fn make(
     {
         return crate::capacity::refused(domain, env, to, problem, out);
     }
-    let numbers = make_admitted(domain, env, creator, batch, bindings, out);
+    let numbers = make_admitted(domain, env, creator, maker, batch, bindings, out);
     if let Some(person) = maker {
         for &number in &numbers {
             crate::control::history(domain, number, env.wall, Party::Person(person), crate::Change::Made, &[], out);
@@ -1660,7 +1683,7 @@ fn make_result_followups(
         return crate::capacity::refused(domain, env, to, problem, out);
     }
     remember_result_followups(domain, &env.limits, proposer, &batch);
-    let numbers = make_admitted(domain, env, Party::Task(proposer), batch, bindings, out);
+    let numbers = make_admitted(domain, env, Party::Task(proposer), None, batch, bindings, out);
     out.push(Request::Made { reply_to: to, tasks: numbers });
 }
 
@@ -1681,6 +1704,7 @@ pub(crate) fn make_admitted(
     domain: &mut Domain,
     env: &Env<Limits>,
     creator: Party,
+    maker: Option<u64>,
     batch: Box<[New]>,
     bindings: &[Option<crate::CharterBinding>],
     out: &mut Queue<Request>,
@@ -1697,6 +1721,11 @@ pub(crate) fn make_admitted(
         Party::Task(number) => Some(number),
         Party::Person(_) | Party::Deployment { .. } => None,
     };
+    let application_delegate = maker.is_none()
+        && match parent {
+            Some(number) => domain.is_gathering(number),
+            None => false,
+        };
     let inherited_work = match parent {
         Some(number) => record(domain, number).expect("creator admitted").work,
         None => 0,
@@ -1829,6 +1858,7 @@ pub(crate) fn make_admitted(
             recipe: new.recipe,
             recipe_counts: Box::new([]),
             concluded: None,
+            application_delegate,
             session: None,
             talk: None,
             activation_open: false,
