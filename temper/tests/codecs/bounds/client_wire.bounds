@@ -31,8 +31,8 @@ AreaRow: ceilings encoded=567 decoded=544; at_most(3) encoded=33 decoded=9
 AreaTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Asked: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 AuthorityHold: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
-AwayRow: ceilings encoded=38 decoded=0; at_most(3) encoded=38 decoded=0
-Aways: ceilings encoded=38918 decoded=57344; at_most(3) encoded=120 decoded=168
+AwayRow: ceilings encoded=46 decoded=0; at_most(3) encoded=46 decoded=0
+Aways: ceilings encoded=47110 decoded=65536; at_most(3) encoded=144 decoded=192
 BlameStrength: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 BlamedGate: ceilings encoded=74 decoded=0; at_most(3) encoded=74 decoded=0
 BlamedGoal: ceilings encoded=26 decoded=0; at_most(3) encoded=26 decoded=0
@@ -387,7 +387,7 @@ ProjectClasses: ceilings encoded=5866 decoded=6912; at_most(3) encoded=137 decod
 ProjectGates: ceilings encoded=1114244 decoded=1114240; at_most(3) encoded=7 decoded=3
 ProjectLanding: ceilings encoded=550915 decoded=555136; at_most(3) encoded=293 decoded=366
 ProjectQuestions: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-ProjectStatus: ceilings encoded=1899 decoded=1824; at_most(3) encoded=84 decoded=9
+ProjectStatus: ceilings encoded=1932 decoded=1824; at_most(3) encoded=117 decoded=9
 ProjectTriager: ceilings encoded=37 decoded=32; at_most(3) encoded=9 decoded=3
 ProjectWays: ceilings encoded=7 decoded=0; at_most(3) encoded=7 decoded=0
 ProjectWords: ceilings encoded=608 decoded=600; at_most(3) encoded=14 decoded=6
@@ -488,7 +488,7 @@ StartWork: ceilings encoded=23003 decoded=22928; at_most(3) encoded=159 decoded=
 Started: ceilings encoded=14144 decoded=14160; at_most(3) encoded=47 decoded=63
 StartedDraft: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 StartsWith: ceilings encoded=8261 decoded=8448; at_most(3) encoded=26 decoded=57
-StatusBrief: ceilings encoded=824 decoded=800; at_most(3) encoded=30 decoded=6
+StatusBrief: ceilings encoded=832 decoded=800; at_most(3) encoded=38 decoded=6
 StatusSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Step: ceilings encoded=262310 decoded=262656; at_most(3) encoded=59 decoded=57
 StockWay: ceilings encoded=10520936 decoded=10525896; at_most(3) encoded=439 decoded=1020

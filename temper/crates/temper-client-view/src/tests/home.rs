@@ -2822,8 +2822,13 @@ const BRIEF_LEDE: &str =
 
 fn brief_parts(landed: u64, lede: &str, at: u64) -> w::ProjectStatus {
     let mut parts = status_parts();
-    parts.brief =
-        Some(w::StatusBrief { sentence: BRIEF_SENTENCE.as_bytes().into(), lede: lede.as_bytes().into(), at, landed });
+    parts.brief = Some(w::StatusBrief {
+        sentence: BRIEF_SENTENCE.as_bytes().into(),
+        lede: lede.as_bytes().into(),
+        at,
+        landed,
+        main: landed,
+    });
     parts
 }
 

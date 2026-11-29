@@ -3,6 +3,7 @@ use super::*;
 use crate::tests::project_released;
 use jig_domain_contract as contract;
 use jig_domain_people::ApplicationScope;
+use skein_forge::api::Repository;
 
 const PARTY: u64 = 7;
 const OTHER_PARTY: u64 = 8;
@@ -13,13 +14,22 @@ const LOOKS: u32 = 8;
 const BEFORE: Wall = Wall::from_nanos(10_000_000_000_000);
 
 fn facts(project: u32, landed: u64) -> ProjectFacts {
-    ProjectFacts { project, landed, last_landed: BEFORE }
+    ProjectFacts { project, landed, last_landed: BEFORE, main: landed, last_main: BEFORE }
 }
 fn person(party: u64, project: u32) -> PersonBrief {
     PersonBrief { party, project, brief: None, running: None, unpaid: None }
 }
 fn look_row(party: u64, project: u32) -> Looked {
-    Looked { party, project, previous: Some(Wall::EPOCH), latest: BEFORE, seen: 1, next_seen: 2 }
+    Looked {
+        party,
+        project,
+        previous: Some(Wall::EPOCH),
+        latest: BEFORE,
+        seen: 1,
+        next_seen: 2,
+        seen_main: 0,
+        next_seen_main: 1,
+    }
 }
 fn restore(d: &mut Domain, env: &Env<Limits>, row: Stored) {
     d.restore_begin(Wall::EPOCH);
@@ -137,28 +147,88 @@ fn a_landing_counts_once_and_at_either_site() {
         assert!(repeated.is_empty());
         assert_eq!(
             d.project_facts.get(&PROJECT),
-            Some(&ProjectFacts { project: PROJECT, landed: 1, last_landed: env().wall })
+            Some(&ProjectFacts {
+                project: PROJECT,
+                landed: 1,
+                last_landed: env().wall,
+                main: 1,
+                last_main: env().wall
+            })
         );
         add_change(&mut d, SECOND, b"main");
         merged(&mut d, SECOND, FIRST);
-        assert_eq!(view(&d, PARTY).landed, 2);
+        let shown = view(&d, PARTY);
+        assert_eq!((shown.landed, shown.main), (2, 2));
     }
 }
 #[test]
 fn a_goal_branch_landing_counts() {
     let mut d = configured_domain(&[]);
-    add_change(&mut d, CHANGE, b"temper/goal/1");
-    let out = merged(&mut d, CHANGE, FIRST);
+    let out = log_change(&mut d, 10, b"main", None, REPO, BEFORE);
     assert!(contains(&out, &marked()));
-    assert_eq!(view(&d, PARTY).landed, 1);
+    let shown = view(&d, PARTY);
+    assert_eq!((shown.landed, shown.main, shown.last_main), (1, 1, Some(BEFORE)));
+
+    log_change(&mut d, 11, b"temper/goal/5", Some(5), REPO, after(1));
+    let shown = view(&d, PARTY);
+    assert_eq!((shown.landed, shown.main, shown.last_main), (2, 1, Some(BEFORE)));
+    assert_eq!(shown.last_landed, Some(after(1)));
+
+    log_change(&mut d, 12, b"main", Some(5), REPO, after(2));
+    let shown = view(&d, PARTY);
+    assert_eq!((shown.landed, shown.main, shown.last_main), (3, 2, Some(after(2))));
+}
+
+fn log_change(
+    d: &mut Domain,
+    task: u8,
+    branch: &[u8],
+    goal: Option<u64>,
+    repository: Repository,
+    now: Wall,
+) -> Queue<Request> {
+    add_change(d, u64::from(task), branch);
+    let row = d.changes.get_mut(&u64::from(task)).unwrap();
+    row.goal = goal;
+    row.repository = repository;
+    let mut out = Queue::uncapped();
+    landing_log::landed(d, now, [task; 32], u64::from(task), Box::new([]), &mut out);
+    out
+}
+
+#[test]
+fn a_goal_counts_once_while_its_main_landings_are_retained() {
+    let mut d = configured_domain(&[]);
+    d.landing.limits.landings_kept = 1;
+    log_change(&mut d, 12, b"main", Some(7), REPO, BEFORE);
+    log_change(&mut d, 13, b"main", Some(7), REPO, after(1));
+    let shown = view(&d, PARTY);
+    assert_eq!((shown.landed, shown.main, shown.last_main), (2, 1, Some(BEFORE)));
+    assert_eq!(d.landing_log(REPO).unwrap().landings[0].commit, [13; 32]);
+
+    log_change(&mut d, 14, b"main", None, REPO, after(2));
+    assert_eq!(view(&d, PARTY).main, 2);
+    assert_eq!(d.landing_log(REPO).unwrap().landings[0].commit, [14; 32]);
+    log_change(&mut d, 15, b"main", Some(7), REPO, after(3));
+    let shown = view(&d, PARTY);
+    assert_eq!((shown.landed, shown.main, shown.last_main), (4, 3, Some(after(3))));
 }
 #[test]
 fn a_first_look_has_no_previous_and_nothing_new() {
     let mut d = configured_domain(&[]);
-    restore(&mut d, &env(), Stored::ProjectFacts(facts(PROJECT, 3)));
+    restore(&mut d, &env(), Stored::ProjectFacts(ProjectFacts { main: 2, ..facts(PROJECT, 3) }));
     let now = BEFORE;
     let out = look(&mut d, PARTY, now);
-    let row = Looked { party: PARTY, project: PROJECT, previous: None, latest: now, seen: 3, next_seen: 3 };
+    let row = Looked {
+        party: PARTY,
+        project: PROJECT,
+        previous: None,
+        latest: now,
+        seen: 3,
+        next_seen: 3,
+        seen_main: 2,
+        next_seen_main: 2,
+    };
     assert_eq!(
         rows(out).as_ref(),
         [
@@ -171,6 +241,7 @@ fn a_first_look_has_no_previous_and_nothing_new() {
     assert_eq!(d.application_answer(ANSWER), Some(Answered::Looked(LookedAnswer::Looked)));
     let shown = view(&d, PARTY);
     assert_eq!((shown.previous, shown.landed.checked_sub(shown.seen)), (None, Some(0)));
+    assert_eq!(shown.main.checked_sub(shown.seen_main), Some(0));
 }
 #[test]
 fn a_look_within_a_sitting_moves_latest_alone() {
@@ -179,7 +250,7 @@ fn a_look_within_a_sitting_moves_latest_alone() {
     look(&mut d, PARTY, now);
     assert_eq!(
         d.looked.get(&(PARTY, PROJECT)),
-        Some(&Looked { latest: now, next_seen: 3, ..look_row(PARTY, PROJECT) })
+        Some(&Looked { latest: now, next_seen: 3, next_seen_main: 3, ..look_row(PARTY, PROJECT) })
     );
 }
 #[test]
@@ -189,7 +260,15 @@ fn a_look_at_thirty_minutes_starts_a_sitting() {
     look(&mut d, PARTY, now);
     assert_eq!(
         d.looked.get(&(PARTY, PROJECT)),
-        Some(&Looked { previous: Some(BEFORE), latest: now, seen: 2, next_seen: 3, ..look_row(PARTY, PROJECT) })
+        Some(&Looked {
+            previous: Some(BEFORE),
+            latest: now,
+            seen: 2,
+            next_seen: 3,
+            seen_main: 1,
+            next_seen_main: 3,
+            ..look_row(PARTY, PROJECT)
+        })
     );
 }
 #[test]
@@ -198,6 +277,7 @@ fn a_change_landed_between_sittings_reads_as_new() {
     look(&mut d, PARTY, after(1800));
     let shown = view(&d, PARTY);
     assert_eq!(shown.landed.checked_sub(shown.seen), Some(1));
+    assert_eq!(shown.main.checked_sub(shown.seen_main), Some(2));
 }
 #[test]
 fn a_clock_behind_stays_in_the_sitting() {
@@ -206,7 +286,7 @@ fn a_clock_behind_stays_in_the_sitting() {
     look(&mut d, PARTY, now);
     assert_eq!(
         d.looked.get(&(PARTY, PROJECT)),
-        Some(&Looked { latest: now, next_seen: 3, ..look_row(PARTY, PROJECT) })
+        Some(&Looked { latest: now, next_seen: 3, next_seen_main: 3, ..look_row(PARTY, PROJECT) })
     );
 }
 #[test]
@@ -231,14 +311,19 @@ fn the_document_is_the_asking_partys_own() {
         at: BEFORE,
         landed: 3,
         findings: None,
+        main: 2,
     };
-    let running = StatusRunning { task: Some(TIER_TASK), landed: 3, since: BEFORE, findings: None };
+    let running = StatusRunning { task: Some(TIER_TASK), landed: 3, since: BEFORE, findings: None, main: 3 };
     let row = PersonBrief { brief: Some(brief.clone()), running: Some(running), ..person(PARTY, PROJECT) };
     restore(&mut d, &env(), Stored::PersonBrief(row.clone()));
     assert_eq!(d.person_briefs.get(&(PARTY, PROJECT)), Some(&row));
     assert_eq!((view(&d, PARTY).previous, view(&d, PARTY).seen), (Some(Wall::EPOCH), 1));
     assert_eq!((view(&d, OTHER_PARTY).previous, view(&d, OTHER_PARTY).seen), (None, 3));
-    assert_eq!(view(&d, PARTY).brief, Some(brief));
+    let ours = view(&d, PARTY);
+    assert_eq!((ours.main, ours.last_main, ours.seen_main), (3, Some(BEFORE), 0));
+    assert_eq!(ours.main.checked_sub(ours.seen_main), Some(3), "an old look starts from the upgrade");
+    assert_eq!(view(&d, OTHER_PARTY).seen_main, 3);
+    assert_eq!(ours.brief, Some(brief));
     for scope in [ApplicationScope::Own, ApplicationScope::Deployment, ApplicationScope::Project(PROJECT + 1)] {
         assert_eq!(d.document(status_subject(PROJECT), scope, PARTY, env().wall, &LIMITS), None);
     }
@@ -291,6 +376,7 @@ fn no_home_has_no_branch_and_no_red() {
     d.changes.get_mut(&CHANGE).unwrap().base_repair = true;
     let shown = view(&d, PARTY);
     assert_eq!((shown.landed, shown.last_landed, shown.brief, shown.previous, shown.seen), (0, None, None, None, 0));
+    assert_eq!((shown.main, shown.last_main, shown.seen_main), (0, None, 0));
     assert!(shown.branch.is_empty());
     assert!(!shown.red);
 }
@@ -383,11 +469,11 @@ fn a_project_past_the_facts_bound_is_not_counted() {
         restore(&mut d, &env(), Stored::ProjectFacts(facts(project, 3)));
     }
     let mut out = Queue::uncapped();
-    status::landed(&mut d, BEFORE, REPO, &mut out);
+    status::landed(&mut d, BEFORE, REPO, true, &mut out);
     assert!(out.is_empty());
     assert_eq!(view(&d, PARTY).landed, 0);
     d.repositories.get_mut(&REPO).unwrap().project = 0;
-    status::landed(&mut d, BEFORE, REPO, &mut out);
+    status::landed(&mut d, BEFORE, REPO, true, &mut out);
     assert_eq!(d.project_facts.get(&0).unwrap().landed, 4);
 }
 
@@ -396,7 +482,7 @@ fn a_repository_removed_counts_no_landing() {
     let mut d = configured_domain(&[]);
     d.repositories.remove(&REPO);
     let mut out = Queue::uncapped();
-    status::landed(&mut d, BEFORE, REPO, &mut out);
+    status::landed(&mut d, BEFORE, REPO, true, &mut out);
     assert!(out.is_empty());
     assert!(d.project_facts.is_empty());
 }
@@ -564,7 +650,7 @@ fn findings_only_runs_obey_the_hour_and_the_run_in_flight() {
         restore(&mut d, &env(), Stored::Finding(high_a()));
         if let Some(task) = task {
             d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().running =
-                Some(StatusRunning { task, landed: 3, since: after(seconds), findings: None });
+                Some(StatusRunning { task, landed: 3, since: after(seconds), findings: None, main: 3 });
         }
         assert_eq!(asks_run(look(&mut d, PARTY, after(seconds))).is_some(), expected, "{seconds}, {task:?}");
     }
@@ -626,9 +712,11 @@ fn findings_make_facts_for_a_project_that_has_landed_nothing_only_with_room() {
         assert_eq!(runs, usize::from(expected));
         let row = d.project_facts.get(&PROJECT);
         assert_eq!(row.is_some(), expected);
-        assert_eq!((view(&d, PARTY).landed, view(&d, PARTY).last_landed), (0, None));
+        let shown = view(&d, PARTY);
+        assert_eq!((shown.landed, shown.last_landed, shown.main, shown.last_main), (0, None, 0, None));
         if expected {
-            let initial = ProjectFacts { project: PROJECT, landed: 0, last_landed: after(7200) };
+            let initial =
+                ProjectFacts { project: PROJECT, landed: 0, last_landed: after(7200), main: 0, last_main: Wall::EPOCH };
             assert!(out.contains(&Request::Save {
                 record: Stored::ProjectFacts(initial),
                 release: None,
@@ -661,11 +749,11 @@ fn asks_run(out: Queue<Request>) -> Option<Box<[u8]>> {
     None
 }
 fn brief(at: Wall, landed: u64) -> Brief {
-    Brief { sentence: b"Earlier".as_slice().into(), lede: Box::new([]), at, landed, findings: None }
+    Brief { sentence: b"Earlier".as_slice().into(), lede: Box::new([]), at, landed, findings: None, main: landed }
 }
 fn running(d: &mut Domain, task: u64, since: Wall) {
     d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().running =
-        Some(StatusRunning { task: Some(task), landed: 3, since, findings: None });
+        Some(StatusRunning { task: Some(task), landed: 3, since, findings: None, main: 2 });
 }
 fn status_heard(d: &mut Domain, task: u64, report: Option<&[u8]>) -> Box<[Request]> {
     outputs(
@@ -685,7 +773,7 @@ fn a_new_sitting_with_something_new_asks_a_run() {
     assert!(asks_run(look(&mut d, PARTY, after(1800))).is_some());
     assert_eq!(
         d.person_briefs.get(&(PARTY, PROJECT)).unwrap().running,
-        Some(StatusRunning { task: None, landed: 3, since: after(1800), findings: None })
+        Some(StatusRunning { task: None, landed: 3, since: after(1800), findings: None, main: 3 })
     );
     let out = outputs(&mut d, Event::StatusTask { project: PROJECT, party: PARTY, task: TIER_TASK });
     let row = d.person_briefs.get(&(PARTY, PROJECT)).unwrap();
@@ -696,6 +784,36 @@ fn a_new_sitting_with_something_new_asks_a_run() {
         read_afresh: None
     }));
 }
+#[test]
+fn only_main_landings_or_findings_make_news_for_the_brief() {
+    let mut d = configured_domain(&[]);
+    restore(&mut d, &env(), Stored::Looked(look_row(PARTY, PROJECT)));
+    restore(
+        &mut d,
+        &env(),
+        Stored::ProjectFacts(ProjectFacts { main: 0, last_main: Wall::EPOCH, ..facts(PROJECT, 2) }),
+    );
+    let earlier = Brief { main: 0, ..brief(Wall::EPOCH, 2) };
+    let row = PersonBrief { brief: Some(earlier), ..person(PARTY, PROJECT) };
+    restore(&mut d, &env(), Stored::PersonBrief(row));
+
+    assert!(asks_run(look(&mut d, PARTY, after(1800))).is_none());
+    log_change(&mut d, 10, b"temper/goal/5", Some(5), REPO, after(2000));
+    assert_eq!(view(&d, PARTY).last_main, None);
+    assert!(asks_run(look(&mut d, PARTY, after(3600))).is_none());
+    log_change(&mut d, 11, b"main", Some(5), REPO, after(4000));
+    let words = asks_run(look(&mut d, PARTY, after(5400))).unwrap();
+    assert!(skein_lib::bytes::find(&words, b"1 piece of work landed into main.\n").is_some());
+    let running = d.person_briefs.get(&(PARTY, PROJECT)).unwrap().running.as_ref().unwrap();
+    assert_eq!((running.landed, running.main), (4, 1));
+
+    let mut d = configured_domain(&[]);
+    restore(&mut d, &env(), Stored::Looked(look_row(PARTY, PROJECT)));
+    restore(&mut d, &env(), Stored::Finding(high_a()));
+    let words = asks_run(look(&mut d, PARTY, after(1800))).unwrap();
+    assert!(skein_lib::bytes::find(&words, b"0 pieces of work landed into main.\n").is_some());
+}
+
 #[test]
 fn a_first_look_asks_none() {
     let mut d = restored();
@@ -712,6 +830,7 @@ fn nothing_new_asks_none() {
         let mut d = restored();
         let row = d.project_facts.get_mut(&PROJECT).unwrap();
         row.landed = landed;
+        row.main = landed;
         d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief =
             if landed == 0 { None } else { Some(brief(Wall::EPOCH, landed)) };
         assert!(asks_run(look(&mut d, PARTY, after(1800))).is_none());
@@ -733,7 +852,7 @@ fn a_run_in_flight_asks_none() {
     for task in [None, Some(TIER_TASK)] {
         let mut d = restored();
         d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().running =
-            Some(StatusRunning { task, landed: 3, since: BEFORE, findings: None });
+            Some(StatusRunning { task, landed: 3, since: BEFORE, findings: None, main: 3 });
         assert!(asks_run(look(&mut d, PARTY, after(3600))).is_none());
     }
 }
@@ -760,12 +879,21 @@ fn a_report_splits_into_sentence_and_lede() {
         let mut d = restored();
         running(&mut d, TIER_TASK, BEFORE);
         // A landing made while the agent runs belongs to a later brief.
-        d.project_facts.get_mut(&PROJECT).unwrap().landed = 4;
+        let facts = d.project_facts.get_mut(&PROJECT).unwrap();
+        facts.landed = 4;
+        facts.main = 3;
         let out = status_heard(&mut d, TIER_TASK, Some(report));
         let row = d.person_briefs.get(&(PARTY, PROJECT)).unwrap();
         assert_eq!(
             row.brief,
-            Some(Brief { sentence: sentence.into(), lede: lede.into(), at: env().wall, landed: 3, findings: None })
+            Some(Brief {
+                sentence: sentence.into(),
+                lede: lede.into(),
+                at: env().wall,
+                landed: 3,
+                findings: None,
+                main: 2
+            })
         );
         assert_eq!(row.running, None);
         assert!(out.contains(&marked()));
@@ -830,7 +958,7 @@ fn a_late_result_is_dropped() {
 fn a_restored_run_is_still_in_flight() {
     let mut d = restored();
     let row = PersonBrief {
-        running: Some(StatusRunning { task: Some(TIER_TASK), landed: 3, since: BEFORE, findings: None }),
+        running: Some(StatusRunning { task: Some(TIER_TASK), landed: 3, since: BEFORE, findings: None, main: 3 }),
         ..person(PARTY, PROJECT)
     };
     restore(&mut d, &env(), Stored::PersonBrief(row));
@@ -919,7 +1047,7 @@ fn its_signers_are_distinct_in_the_order_the_visible_titles_name_them() {
     restore(&mut d, &restore_env, Stored::LandingLog(LandingLog { repository: REPO, landings: landings.into_boxed() }));
     let mut other = configured_domain(&[]).repositories.get(&REPO).unwrap().clone();
     other.project = PROJECT + 1;
-    let other_repository = skein_forge::api::Repository { forge: REPO.forge, repository: REPO.repository + 1 };
+    let other_repository = Repository { forge: REPO.forge, repository: REPO.repository + 1 };
     d.repositories.insert(other_repository, other).unwrap();
     d.landing_logs
         .insert(
@@ -935,7 +1063,8 @@ fn its_signers_are_distinct_in_the_order_the_visible_titles_name_them() {
 #[expect(clippy::disallowed_methods, reason = "this boundary test reads the status specification as UTF-8")]
 fn its_words_say_what_landed_since_the_brief() {
     let mut d = restored();
-    d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief = Some(brief(BEFORE, 1));
+    d.project_facts.get_mut(&PROJECT).unwrap().landed = 10;
+    d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief = Some(Brief { main: 0, ..brief(BEFORE, 1) });
     let mut landings = List::with_capacity(24);
     for n in 0_u8..24 {
         let mut title = skein_lib::Writer::new(8);
@@ -948,7 +1077,7 @@ fn its_words_say_what_landed_since_the_brief() {
             .push(LoggedLanding {
                 tiers: Box::new([]),
                 commit: [n; 32],
-                branch: b"main".as_slice().into(),
+                branch: if n == 22 { b"temper/goal/5".as_slice() } else { b"main".as_slice() }.into(),
                 at: after(u64::from(n)),
                 changes: Box::new([LoggedChange {
                     fixes: Box::new([]),
@@ -983,7 +1112,7 @@ fn its_words_say_what_landed_since_the_brief() {
     d.tiers.get_mut(&(REPO, Box::from(b"many".as_slice()))).unwrap().record.failing = policy::Failures::Many;
     let words = asks_run(look(&mut d, PARTY, after(7200))).unwrap();
     let words = core::str::from_utf8(&words).unwrap();
-    assert!(words.contains("2 hours; 2 changes landed"), "{words}");
+    assert_eq!(words.lines().next(), Some("Since the last brief: 2 hours; 3 pieces of work landed into main."));
     let mut titles = List::with_capacity(24);
     for line in words.lines() {
         if line.starts_with("- ") {
@@ -993,7 +1122,8 @@ fn its_words_say_what_landed_since_the_brief() {
     let titles = titles.as_slice();
     assert_eq!(titles.len(), 20);
     assert_eq!(titles.first().copied(), Some("- Title 23"));
-    assert_eq!(titles.last().copied(), Some("- Title 04"));
+    assert_eq!(titles.last().copied(), Some("- Title 03"));
+    assert!(!words.contains("Title 22"), "goal-branch landings are not listed");
     assert!(!words.contains("Title 00"));
     assert!(words.contains("Tier browser: 7 failing tests; failing-0; failing-1; failing-2; failing-3; failing-4"));
     assert!(!words.contains("failing-5"));

@@ -1926,7 +1926,7 @@ fn task_reads(out: &Queue<Request>) -> Box<[(u64, Token)]> {
 }
 fn spell(f: &mut Fixture, off: Option<u64>, until: Option<u64>, landed: u64) {
     let mut rows = List::with_capacity(1);
-    rows.push(w::AwayRow { project: f::PROJECT, since: 10, until, off, landed }).unwrap();
+    rows.push(w::AwayRow { project: f::PROJECT, since: 10, until, off, landed, main: landed }).unwrap();
     up(
         &mut f.root,
         Up::FamilyDelivered {

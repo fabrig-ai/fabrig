@@ -537,7 +537,9 @@ impl Story {
                         row: Box::new(forge::Stored::ProjectFacts(forge::ProjectFacts {
                             project,
                             landed: u64::from(project),
+                            main: u64::from(project),
                             last_landed: Wall::EPOCH,
+                            last_main: Wall::EPOCH,
                         })),
                     },
                     Record::Forge {
@@ -547,7 +549,9 @@ impl Story {
                             previous: None,
                             latest: Wall::EPOCH,
                             seen: 0,
+                            seen_main: 0,
                             next_seen: 0,
+                            next_seen_main: 0,
                         })),
                     },
                 ]
@@ -876,7 +880,9 @@ fn an_unpaid_status_run_leaves_home_saying_when_the_last_change_landed_and_why_n
             row: Box::new(forge::Stored::ProjectFacts(forge::ProjectFacts {
                 project: PROJECT,
                 landed: 1,
+                main: 1,
                 last_landed: Wall::EPOCH,
+                last_main: Wall::EPOCH,
             })),
         }]),
         Box::new([]),

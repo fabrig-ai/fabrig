@@ -739,7 +739,7 @@ fn away_uses_the_newest_finished_spell_after_the_latest_look() {
         }
         let mut values = List::with_capacity(w::CEILINGS.aways_rows);
         for &(project, since, off, until) in rows {
-            values.push(w::AwayRow { project, since, off, until, landed: 0 }).unwrap();
+            values.push(w::AwayRow { project, since, off, until, landed: 0, main: 0 }).unwrap();
         }
         let away = fixture.watch(forge::away::watch(&fixture.limits.forge).unwrap());
         fixture.family(away, wire::aways(&w::Aways { rows: values }));

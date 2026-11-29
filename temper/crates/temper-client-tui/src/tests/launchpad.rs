@@ -38,8 +38,11 @@ fn status(brief: bool) -> w::ProjectStatus {
     w::ProjectStatus {
         project: PROJECT,
         landed: 3,
+        main: 3,
         seen: if brief { 0 } else { 3 },
+        seen_main: if brief { 0 } else { 3 },
         last_landed: Some(BRIEF_AT),
+        last_main: Some(BRIEF_AT),
         previous: Some(0),
         queued: 0,
         red: false,
@@ -52,6 +55,7 @@ fn status(brief: bool) -> w::ProjectStatus {
                     lede: LEDE.as_bytes().into(),
                     at: BRIEF_AT,
                     landed: 3,
+                    main: 3,
                 }
             })
         } else {

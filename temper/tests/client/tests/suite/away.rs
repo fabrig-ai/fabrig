@@ -1025,7 +1025,7 @@ fn on_crosses_the_roots_and_reaches_every_device() {
     let row = story.row(CLIENT).expect("the switch delivered its row");
     assert_eq!(row.since, story.env.wall);
     assert_eq!(row.until, Some(Wall::from_nanos(28_800_000_000_000)));
-    assert_eq!((row.landed, row.off), (0, None));
+    assert_eq!((row.landed, row.main, row.off), (0, 0, None));
     assert_eq!(story.row(SECOND_DEVICE), Some(row), "the other device hears the party's watch");
     let stored = story.stored();
     assert_eq!(
@@ -1036,6 +1036,7 @@ fn on_crosses_the_roots_and_reaches_every_device() {
             since: row.since,
             until: row.until,
             landed: row.landed,
+            main: row.main,
             off: row.off,
         }
     );

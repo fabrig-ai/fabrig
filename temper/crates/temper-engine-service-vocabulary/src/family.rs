@@ -1321,6 +1321,7 @@ pub(crate) fn status_brief_to_record(brief: &forge::Brief) -> w::StatusBrief {
         lede: brief.lede.clone(),
         at: convert::wall_to_record(&brief.at),
         landed: brief.landed,
+        main: brief.main,
     }
 }
 
@@ -1440,6 +1441,7 @@ pub(crate) fn away_row_to_record(row: &forge::Away) -> w::AwayRow {
             None => None,
         },
         landed: row.landed,
+        main: row.main,
         off: match &row.off {
             Some(value) => Some(convert::wall_to_record(value)),
             None => None,

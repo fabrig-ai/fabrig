@@ -7915,7 +7915,7 @@ pub fn landing_log_to_domain(record: crate::v25::LandingLog, context: &crate::re
 
 #[must_use]
 pub fn status_brief_to_record(value: &temper_engine_domain_forge_vocabulary::Brief) -> crate::v25::StatusBrief {
-    let temper_engine_domain_forge_vocabulary::Brief { sentence: field_000000, lede: field_000001, at: field_000002, landed: field_000003, findings: field_000004 } = value;
+    let temper_engine_domain_forge_vocabulary::Brief { sentence: field_000000, lede: field_000001, at: field_000002, landed: field_000003, findings: field_000004, main: field_000005 } = value;
     crate::v25::StatusBrief {
         sentence: field_000000.clone(),
         lede: field_000001.clone(),
@@ -7927,13 +7927,14 @@ pub fn status_brief_to_record(value: &temper_engine_domain_forge_vocabulary::Bri
                 Some(converted)
             }
             None => None,
-        }
+        },
+        main: *field_000005
     }
 }
 
 #[must_use]
 pub fn status_brief_to_domain(record: crate::v25::StatusBrief) -> temper_engine_domain_forge_vocabulary::Brief {
-    let crate::v25::StatusBrief { sentence: field_000000, lede: field_000001, at: field_000002, landed: field_000003, findings: field_000004 } = record;
+    let crate::v25::StatusBrief { sentence: field_000000, lede: field_000001, at: field_000002, landed: field_000003, findings: field_000004, main: field_000005 } = record;
     temper_engine_domain_forge_vocabulary::Brief {
         sentence: field_000000,
         lede: field_000001,
@@ -7945,13 +7946,14 @@ pub fn status_brief_to_domain(record: crate::v25::StatusBrief) -> temper_engine_
                 Some(converted)
             }
             None => None,
-        }
+        },
+        main: field_000005
     }
 }
 
 #[must_use]
 pub fn status_running_to_record(value: &temper_engine_domain_forge_vocabulary::StatusRunning) -> crate::v25::StatusRunning {
-    let temper_engine_domain_forge_vocabulary::StatusRunning { task: field_000000, landed: field_000001, since: field_000002, findings: field_000003 } = value;
+    let temper_engine_domain_forge_vocabulary::StatusRunning { task: field_000000, landed: field_000001, since: field_000002, findings: field_000003, main: field_000004 } = value;
     crate::v25::StatusRunning {
         task: match field_000000 {
             Some(item) => {
@@ -7968,13 +7970,14 @@ pub fn status_running_to_record(value: &temper_engine_domain_forge_vocabulary::S
                 Some(converted)
             }
             None => None,
-        }
+        },
+        main: *field_000004
     }
 }
 
 #[must_use]
 pub fn status_running_to_domain(record: crate::v25::StatusRunning) -> temper_engine_domain_forge_vocabulary::StatusRunning {
-    let crate::v25::StatusRunning { task: field_000000, landed: field_000001, since: field_000002, findings: field_000003 } = record;
+    let crate::v25::StatusRunning { task: field_000000, landed: field_000001, since: field_000002, findings: field_000003, main: field_000004 } = record;
     temper_engine_domain_forge_vocabulary::StatusRunning {
         task: match field_000000 {
             Some(item) => {
@@ -7991,27 +7994,32 @@ pub fn status_running_to_domain(record: crate::v25::StatusRunning) -> temper_eng
                 Some(converted)
             }
             None => None,
-        }
+        },
+        main: field_000004
     }
 }
 
 #[must_use]
 pub fn project_facts_to_record(value: &temper_engine_domain_forge_vocabulary::ProjectFacts) -> crate::v25::ProjectFacts {
-    let temper_engine_domain_forge_vocabulary::ProjectFacts { project: field_000000, landed: field_000001, last_landed: field_000002 } = value;
+    let temper_engine_domain_forge_vocabulary::ProjectFacts { project: field_000000, landed: field_000001, last_landed: field_000002, main: field_000003, last_main: field_000004 } = value;
     crate::v25::ProjectFacts {
         project: *field_000000,
         landed: *field_000001,
-        last_landed: skein_codec::convert::wall_to_record(field_000002)
+        last_landed: skein_codec::convert::wall_to_record(field_000002),
+        main: *field_000003,
+        last_main: skein_codec::convert::wall_to_record(field_000004)
     }
 }
 
 #[must_use]
 pub fn project_facts_to_domain(record: crate::v25::ProjectFacts) -> temper_engine_domain_forge_vocabulary::ProjectFacts {
-    let crate::v25::ProjectFacts { project: field_000000, landed: field_000001, last_landed: field_000002 } = record;
+    let crate::v25::ProjectFacts { project: field_000000, landed: field_000001, last_landed: field_000002, main: field_000003, last_main: field_000004 } = record;
     temper_engine_domain_forge_vocabulary::ProjectFacts {
         project: field_000000,
         landed: field_000001,
-        last_landed: skein_codec::convert::wall_to_domain(field_000002)
+        last_landed: skein_codec::convert::wall_to_domain(field_000002),
+        main: field_000003,
+        last_main: skein_codec::convert::wall_to_domain(field_000004)
     }
 }
 
@@ -8077,7 +8085,7 @@ pub fn person_brief_to_domain(record: crate::v25::PersonBrief) -> temper_engine_
 
 #[must_use]
 pub fn looked_to_record(value: &temper_engine_domain_forge_vocabulary::Looked) -> crate::v25::Looked {
-    let temper_engine_domain_forge_vocabulary::Looked { party: field_000000, project: field_000001, previous: field_000002, latest: field_000003, seen: field_000004, next_seen: field_000005 } = value;
+    let temper_engine_domain_forge_vocabulary::Looked { party: field_000000, project: field_000001, previous: field_000002, latest: field_000003, seen: field_000004, next_seen: field_000005, seen_main: field_000006, next_seen_main: field_000007 } = value;
     crate::v25::Looked {
         party: *field_000000,
         project: *field_000001,
@@ -8090,13 +8098,15 @@ pub fn looked_to_record(value: &temper_engine_domain_forge_vocabulary::Looked) -
         },
         latest: skein_codec::convert::wall_to_record(field_000003),
         seen: *field_000004,
-        next_seen: *field_000005
+        next_seen: *field_000005,
+        seen_main: *field_000006,
+        next_seen_main: *field_000007
     }
 }
 
 #[must_use]
 pub fn looked_to_domain(record: crate::v25::Looked) -> temper_engine_domain_forge_vocabulary::Looked {
-    let crate::v25::Looked { party: field_000000, project: field_000001, previous: field_000002, latest: field_000003, seen: field_000004, next_seen: field_000005 } = record;
+    let crate::v25::Looked { party: field_000000, project: field_000001, previous: field_000002, latest: field_000003, seen: field_000004, next_seen: field_000005, seen_main: field_000006, next_seen_main: field_000007 } = record;
     temper_engine_domain_forge_vocabulary::Looked {
         party: field_000000,
         project: field_000001,
@@ -8109,13 +8119,15 @@ pub fn looked_to_domain(record: crate::v25::Looked) -> temper_engine_domain_forg
         },
         latest: skein_codec::convert::wall_to_domain(field_000003),
         seen: field_000004,
-        next_seen: field_000005
+        next_seen: field_000005,
+        seen_main: field_000006,
+        next_seen_main: field_000007
     }
 }
 
 #[must_use]
 pub fn away_to_record(value: &temper_engine_domain_forge_vocabulary::Away) -> crate::v25::Away {
-    let temper_engine_domain_forge_vocabulary::Away { party: field_000000, project: field_000001, since: field_000002, until: field_000003, landed: field_000004, off: field_000005 } = value;
+    let temper_engine_domain_forge_vocabulary::Away { party: field_000000, project: field_000001, since: field_000002, until: field_000003, landed: field_000004, off: field_000005, main: field_000006 } = value;
     crate::v25::Away {
         party: *field_000000,
         project: *field_000001,
@@ -8134,13 +8146,14 @@ pub fn away_to_record(value: &temper_engine_domain_forge_vocabulary::Away) -> cr
                 Some(converted)
             }
             None => None,
-        }
+        },
+        main: *field_000006
     }
 }
 
 #[must_use]
 pub fn away_to_domain(record: crate::v25::Away) -> temper_engine_domain_forge_vocabulary::Away {
-    let crate::v25::Away { party: field_000000, project: field_000001, since: field_000002, until: field_000003, landed: field_000004, off: field_000005 } = record;
+    let crate::v25::Away { party: field_000000, project: field_000001, since: field_000002, until: field_000003, landed: field_000004, off: field_000005, main: field_000006 } = record;
     temper_engine_domain_forge_vocabulary::Away {
         party: field_000000,
         project: field_000001,
@@ -8159,7 +8172,8 @@ pub fn away_to_domain(record: crate::v25::Away) -> temper_engine_domain_forge_vo
                 Some(converted)
             }
             None => None,
-        }
+        },
+        main: field_000006
     }
 }
 

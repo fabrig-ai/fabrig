@@ -22,7 +22,7 @@ AreaTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Attempt: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 AuthorityHold: ceilings encoded=42 decoded=0; at_most(3) encoded=42 decoded=0
 AuthorityLack: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-Away: ceilings encoded=46 decoded=0; at_most(3) encoded=46 decoded=0
+Away: ceilings encoded=54 decoded=0; at_most(3) encoded=54 decoded=0
 BaseMoved: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
 BehindRead: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 BehindWait: ceilings encoded=83 decoded=0; at_most(3) encoded=83 decoded=0
@@ -394,7 +394,7 @@ LoggedMany: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 LoggedRed: ceilings encoded=65815 decoded=66560; at_most(3) encoded=44 decoded=57
 LoggedTier: ceilings encoded=65852 decoded=66592; at_most(3) encoded=52 decoded=60
 LoggedVerdict: ceilings encoded=65816 decoded=66560; at_most(3) encoded=45 decoded=57
-Looked: ceilings encoded=45 decoded=0; at_most(3) encoded=45 decoded=0
+Looked: ceilings encoded=61 decoded=0; at_most(3) encoded=61 decoded=0
 Made: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
 MakeFailure: ceilings encoded=3 decoded=0; at_most(3) encoded=3 decoded=0
 MakeFrom: ceilings encoded=517 decoded=512; at_most(3) encoded=8 decoded=3
@@ -448,7 +448,7 @@ PatternLast: ceilings encoded=4101 decoded=4096; at_most(3) encoded=8 decoded=3
 PendingRelease: ceilings encoded=65556 decoded=65536; at_most(3) encoded=24 decoded=3
 Permission: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 PermissionValue: ceilings encoded=1048589 decoded=1048576; at_most(3) encoded=16 decoded=3
-PersonBrief: ceilings encoded=938 decoded=800; at_most(3) encoded=144 decoded=6
+PersonBrief: ceilings encoded=954 decoded=800; at_most(3) encoded=160 decoded=6
 PersonFact: ceilings encoded=29 decoded=0; at_most(3) encoded=29 decoded=0
 Phase: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Place: ceilings encoded=4626 decoded=4606; at_most(3) encoded=32 decoded=12
@@ -462,7 +462,7 @@ Preparing: ceilings encoded=72 decoded=0; at_most(3) encoded=72 decoded=0
 Producing: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ProjectAreas: ceilings encoded=8916 decoded=9600; at_most(3) encoded=73 decoded=195
 ProjectClasses: ceilings encoded=5866 decoded=6912; at_most(3) encoded=137 decoded=429
-ProjectFacts: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
+ProjectFacts: ceilings encoded=36 decoded=0; at_most(3) encoded=36 decoded=0
 ProjectGates: ceilings encoded=1114244 decoded=1114240; at_most(3) encoded=7 decoded=3
 ProjectLanding: ceilings encoded=550915 decoded=555136; at_most(3) encoded=293 decoded=366
 ProjectQuestions: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -575,8 +575,8 @@ SizedValue: ceilings encoded=1114249 decoded=1114240; at_most(3) encoded=298 dec
 Stands: ceilings encoded=262175 decoded=262144; at_most(3) encoded=34 decoded=3
 StartedFrom: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 Status: ceilings encoded=3145802 decoded=3145728; at_most(3) encoded=83 decoded=9
-StatusBrief: ceilings encoded=857 decoded=800; at_most(3) encoded=63 decoded=6
-StatusRunning: ceilings encoded=58 decoded=0; at_most(3) encoded=58 decoded=0
+StatusBrief: ceilings encoded=865 decoded=800; at_most(3) encoded=71 decoded=6
+StatusRunning: ceilings encoded=66 decoded=0; at_most(3) encoded=66 decoded=0
 StatusesAnswer: ceilings encoded=2097158 decoded=2097152; at_most(3) encoded=9 decoded=3
 Step: ceilings encoded=1048584 decoded=1048576; at_most(3) encoded=11 decoded=3
 Subscriber: ceilings encoded=4726829 decoded=4739072; at_most(3) encoded=118 decoded=84

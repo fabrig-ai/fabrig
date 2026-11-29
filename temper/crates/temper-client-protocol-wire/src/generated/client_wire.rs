@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x5d, 0x32, 0x0f, 0x7d, 0xd7, 0x71, 0xde, 0xc6, 0xcf, 0xd7, 0x65, 0x23, 0x4d, 0xf4, 0x6f, 0x60, 0x1f, 0x5f, 0x28,
-    0x47, 0x85, 0x17, 0xf4, 0x6b, 0xbe, 0x0a, 0x7b, 0xdf, 0x54, 0x40, 0x1f, 0x47,
+    0x7e, 0xeb, 0x85, 0xab, 0x7a, 0xff, 0xe7, 0x6a, 0xf9, 0x29, 0x1b, 0x67, 0x5a, 0xd6, 0xb4, 0xa8, 0xc6, 0x47, 0xe7,
+    0xcc, 0xc0, 0x3b, 0xb2, 0x5b, 0xfd, 0x0c, 0x58, 0xd4, 0xdf, 0x48, 0xac, 0x59,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2406,6 +2406,7 @@ pub mod paths {
     pub const AWAY_ROW_UNTIL: Path = Path::new("AwayRow.until");
     pub const AWAY_ROW_LANDED: Path = Path::new("AwayRow.landed");
     pub const AWAY_ROW_OFF: Path = Path::new("AwayRow.off");
+    pub const AWAY_ROW_MAIN: Path = Path::new("AwayRow.main");
     pub const AWAY_ROW_TAIL: Path = Path::new("AwayRow (tail)");
     pub const AWAYS_ROWS: Path = Path::new("Aways.rows");
     pub const AWAYS_VERSION: Path = Path::new("Aways (version)");
@@ -3537,6 +3538,7 @@ pub mod paths {
     pub const STATUS_BRIEF_LEDE: Path = Path::new("StatusBrief.lede");
     pub const STATUS_BRIEF_AT: Path = Path::new("StatusBrief.at");
     pub const STATUS_BRIEF_LANDED: Path = Path::new("StatusBrief.landed");
+    pub const STATUS_BRIEF_MAIN: Path = Path::new("StatusBrief.main");
     pub const STATUS_BRIEF_TAIL: Path = Path::new("StatusBrief (tail)");
     pub const PROJECT_STATUS_PROJECT: Path = Path::new("ProjectStatus.project");
     pub const PROJECT_STATUS_LANDED: Path = Path::new("ProjectStatus.landed");
@@ -3548,6 +3550,9 @@ pub mod paths {
     pub const PROJECT_STATUS_RED: Path = Path::new("ProjectStatus.red");
     pub const PROJECT_STATUS_BRANCH: Path = Path::new("ProjectStatus.branch");
     pub const PROJECT_STATUS_UNPAID: Path = Path::new("ProjectStatus.unpaid");
+    pub const PROJECT_STATUS_MAIN: Path = Path::new("ProjectStatus.main");
+    pub const PROJECT_STATUS_LAST_MAIN: Path = Path::new("ProjectStatus.last_main");
+    pub const PROJECT_STATUS_SEEN_MAIN: Path = Path::new("ProjectStatus.seen_main");
     pub const PROJECT_STATUS_VERSION: Path = Path::new("ProjectStatus (version)");
     pub const PROJECT_STATUS_TAIL: Path = Path::new("ProjectStatus (tail)");
     pub const WATCHING_WATCH: Path = Path::new("Watching.watch");
@@ -7361,6 +7366,7 @@ pub struct AwayRow {
     pub until: Option<u64>,
     pub landed: u64,
     pub off: Option<u64>,
+    pub main: u64,
 }
 
 // Record: AwayRow.
@@ -7373,11 +7379,12 @@ impl AwayRow {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 38;
+    pub const ENCODED_AT_ZERO: u64 = 46;
 }
 
 impl Record for AwayRow {
@@ -7407,6 +7414,7 @@ impl Record for AwayRow {
         field::write(field::Optional { item: field::U64 }, &self.until, limits, out, paths::AWAY_ROW_UNTIL)?;
         field::write(field::U64, &self.landed, limits, out, paths::AWAY_ROW_LANDED)?;
         field::write(field::Optional { item: field::U64 }, &self.off, limits, out, paths::AWAY_ROW_OFF)?;
+        field::write(field::U64, &self.main, limits, out, paths::AWAY_ROW_MAIN)?;
         Ok(())
     }
 
@@ -7417,6 +7425,7 @@ impl Record for AwayRow {
             until: field::read(field::Optional { item: field::U64 }, limits, reader, paths::AWAY_ROW_UNTIL)?,
             landed: field::read(field::U64, limits, reader, paths::AWAY_ROW_LANDED)?,
             off: field::read(field::Optional { item: field::U64 }, limits, reader, paths::AWAY_ROW_OFF)?,
+            main: field::read(field::U64, limits, reader, paths::AWAY_ROW_MAIN)?,
         })
     }
 }
@@ -7462,14 +7471,14 @@ impl Record for Aways {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::put(out, &VERSION.to_be_bytes(), paths::AWAYS_VERSION)?;
-        field::write(field::Sequence { limit: limits.aways_rows.min(CEILINGS.aways_rows), minimum: 22, item: field::Nested }, &self.rows, limits, out, paths::AWAYS_ROWS)?;
+        field::write(field::Sequence { limit: limits.aways_rows.min(CEILINGS.aways_rows), minimum: 30, item: field::Nested }, &self.rows, limits, out, paths::AWAYS_ROWS)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         field::version(reader, VERSION, paths::AWAYS_VERSION)?;
         Ok(Self {
-            rows: field::read(field::Sequence { limit: limits.aways_rows.min(CEILINGS.aways_rows), minimum: 22, item: field::Nested }, limits, reader, paths::AWAYS_ROWS)?,
+            rows: field::read(field::Sequence { limit: limits.aways_rows.min(CEILINGS.aways_rows), minimum: 30, item: field::Nested }, limits, reader, paths::AWAYS_ROWS)?,
         })
     }
 }
@@ -29576,6 +29585,7 @@ pub struct StatusBrief {
     pub lede: Box<[u8]>,
     pub at: u64,
     pub landed: u64,
+    pub main: u64,
 }
 
 // Record: StatusBrief.
@@ -29585,11 +29595,12 @@ impl StatusBrief {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, status_brief_lede) },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 24;
+    pub const ENCODED_AT_ZERO: u64 = 32;
 }
 
 impl Record for StatusBrief {
@@ -29618,6 +29629,7 @@ impl Record for StatusBrief {
         field::write(field::Bytes { limit: limits.status_brief_lede.min(CEILINGS.status_brief_lede) }, &self.lede, limits, out, paths::STATUS_BRIEF_LEDE)?;
         field::write(field::U64, &self.at, limits, out, paths::STATUS_BRIEF_AT)?;
         field::write(field::U64, &self.landed, limits, out, paths::STATUS_BRIEF_LANDED)?;
+        field::write(field::U64, &self.main, limits, out, paths::STATUS_BRIEF_MAIN)?;
         Ok(())
     }
 
@@ -29627,6 +29639,7 @@ impl Record for StatusBrief {
             lede: field::read(field::Bytes { limit: limits.status_brief_lede.min(CEILINGS.status_brief_lede) }, limits, reader, paths::STATUS_BRIEF_LEDE)?,
             at: field::read(field::U64, limits, reader, paths::STATUS_BRIEF_AT)?,
             landed: field::read(field::U64, limits, reader, paths::STATUS_BRIEF_LANDED)?,
+            main: field::read(field::U64, limits, reader, paths::STATUS_BRIEF_MAIN)?,
         })
     }
 }
@@ -29644,6 +29657,9 @@ pub struct ProjectStatus {
     pub red: bool,
     pub branch: Box<[u8]>,
     pub unpaid: bool,
+    pub main: u64,
+    pub last_main: Option<u64>,
+    pub seen_main: u64,
 }
 
 // Record: ProjectStatus.
@@ -29662,11 +29678,15 @@ impl ProjectStatus {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, project_status_branch) },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 3, 5, 7, 8, 9, 10, 11, 12] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 14 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 3, 5, 7, 8, 9, 10, 11, 12, 13, 15, 16] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 75;
+    pub const ENCODED_AT_ZERO: u64 = 108;
 }
 
 impl Record for ProjectStatus {
@@ -29702,6 +29722,9 @@ impl Record for ProjectStatus {
         field::write(field::Boolean, &self.red, limits, out, paths::PROJECT_STATUS_RED)?;
         field::write(field::Bytes { limit: limits.project_status_branch.min(CEILINGS.project_status_branch) }, &self.branch, limits, out, paths::PROJECT_STATUS_BRANCH)?;
         field::write(field::Boolean, &self.unpaid, limits, out, paths::PROJECT_STATUS_UNPAID)?;
+        field::write(field::U64, &self.main, limits, out, paths::PROJECT_STATUS_MAIN)?;
+        field::write(field::Optional { item: field::U64 }, &self.last_main, limits, out, paths::PROJECT_STATUS_LAST_MAIN)?;
+        field::write(field::U64, &self.seen_main, limits, out, paths::PROJECT_STATUS_SEEN_MAIN)?;
         Ok(())
     }
 
@@ -29718,6 +29741,9 @@ impl Record for ProjectStatus {
             red: field::read(field::Boolean, limits, reader, paths::PROJECT_STATUS_RED)?,
             branch: field::read(field::Bytes { limit: limits.project_status_branch.min(CEILINGS.project_status_branch) }, limits, reader, paths::PROJECT_STATUS_BRANCH)?,
             unpaid: field::read(field::Boolean, limits, reader, paths::PROJECT_STATUS_UNPAID)?,
+            main: field::read(field::U64, limits, reader, paths::PROJECT_STATUS_MAIN)?,
+            last_main: field::read(field::Optional { item: field::U64 }, limits, reader, paths::PROJECT_STATUS_LAST_MAIN)?,
+            seen_main: field::read(field::U64, limits, reader, paths::PROJECT_STATUS_SEEN_MAIN)?,
         })
     }
 }

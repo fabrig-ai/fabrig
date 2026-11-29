@@ -50,9 +50,12 @@ fn status(
     Status::Shown(Box::new(w::ProjectStatus {
         project,
         landed,
+        main: landed,
         seen,
+        seen_main: seen,
         previous,
         last_landed: last,
+        last_main: last,
         queued: 0,
         red,
         branch: b"main".as_slice().into(),
@@ -212,6 +215,7 @@ fn briefs_join_four_sentences_with_strong_project_names() {
                 let brief = w::StatusBrief {
                     at: BRIEF_AT - u64::try_from(i).unwrap() * MINUTE,
                     landed: 1,
+                    main: 1,
                     sentence: b"Never the headline.".as_slice().into(),
                     lede: b"First sentence. Second sentence!".as_slice().into(),
                 };
@@ -433,6 +437,7 @@ fn the_shared_headline_and_joined_brief_are_the_pages_words() {
         let brief = w::StatusBrief {
             at: BRIEF_AT - u64::from(project.project) * MINUTE,
             landed: 1,
+            main: 1,
             sentence: b"A change landed.".as_slice().into(),
             lede: b"Ready for review. More details.".as_slice().into(),
         };
