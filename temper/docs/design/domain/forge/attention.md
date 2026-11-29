@@ -394,7 +394,8 @@ no brief or wake (`../../draft/what-reaches-you.md`, sections 4 and 6).
   revision, never the stock's 0 (`../ways/README.md`, 4 and 8): a change
   that person started under one of the file's ways has its builder's
   decisions judged for them by that way's classes (the requester,
-  2026-11-29). A route of its own, before the served chat's; a change of
+  2026-11-29); a gate's review keeps none. A route of its own, before
+  the served chat's; a change of
   no way or of a stock way, and a change a task or a role requested,
   find none by it, so a project without `ways.toml` asks as before. Any other caller is answered ask by the root, with nothing
   asked of the connector: its questions go to its requester, a task,
