@@ -1,4 +1,4 @@
-//! Party acts enter through the authority table, before any lookup (domain/contracts.md, 4–5).
+//! Party acts enter through the authority table, before any lookup (jig/docs/design/domain/operations.md, 3).
 use crate::routing::{Work, application_routes, settings};
 use crate::{Carrying, Core, Held, Limits, Request, vocabulary::connector_ask};
 use alloc::boxed::Box;
