@@ -9,10 +9,13 @@ impl World {
         if let top::Stored::HistoryChange(index) = &record {
             self.history_by_change.entry(index.change).or_default().insert((index.number, index.project));
         }
-        self.stored.insert(super::key(&record), record).expect("world store capacity");
+        let key = super::key(&record);
+        self.drop_ended_wait_report(&key);
+        self.stored.insert(key, record).expect("world store capacity");
     }
 
     pub(super) fn erase_record(&mut self, key: &top::Key) -> Option<top::Stored> {
+        self.drop_ended_wait_report(key);
         if let top::Key::Entry(number) = key {
             self.forget_synthetic_entry(*number);
         }

@@ -7054,6 +7054,8 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
             let owner = Token::new(d.sequence | (1_u64 << 62));
             let repository = row.repository;
             d.stall_words.remove(&row.task);
+            // The diagnostic reads have their own stall from the first read.
+            arm_gather(d, env, &pending, out);
             d.steps.insert(owner, pending).expect("one step per change");
             gather_read(d, env, owner, repository, skein_forge::api::Read::Checks { commit: head }, out);
             return;
