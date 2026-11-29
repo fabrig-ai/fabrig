@@ -6,6 +6,7 @@ extern crate alloc;
 mod fault;
 mod way_checks;
 mod way_defaults;
+mod way_gallery;
 mod way_grant;
 mod way_landing;
 mod way_llm;
@@ -18,6 +19,7 @@ mod way_types;
 mod ways;
 
 pub use fault::Fault;
+pub use way_gallery::{GalleryEntry, GalleryFile, GalleryKind, gallery, gallery_reference};
 pub use way_grant::{Grant, GrantValue, GrantedValue, read_grant, write_grant};
 pub use way_llm::{read_llm, write_llm};
 pub use way_reaches::{read_classes, write_classes};

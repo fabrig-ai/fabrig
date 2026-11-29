@@ -1,0 +1,41 @@
+headline = "Milestone"
+line = "Design first. Each goal is built on its own branch and lands when done."
+start = "milestone"
+
+[tasks.milestone]
+executor = "gathering"
+gathers = "goal"
+
+[tasks.goal]
+executor = { agent = "goal" }
+contract = "report"
+holds = ["branch"]
+lands = "whole"
+into = "base"
+gates = []
+landing = { up_to_date = true }
+delegates = { change = {} }
+
+[tasks.change]
+executor = "change"
+into = "parent"
+producer = "build"
+landing = { ci = false, up_to_date = false }
+
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+
+[reaches]
+wording = "decide"
+retry = "decide"
+implementation = "ask"
+tests = "decide"
+dependency = "ask"
+departure = "ask"
+findings = "ask"
+
+[[reaches.narrow]]
+kind = "findings"
+words = "a repair goal for a routine red after landing"
+class = "decide"

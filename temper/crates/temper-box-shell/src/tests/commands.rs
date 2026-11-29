@@ -333,6 +333,33 @@ fn the_page_see_is_what_the_addresses_render() {
 }
 
 #[test]
+fn the_page_way_gallery_is_what_the_table_renders() {
+    use skein_lib::Writer;
+    use temper_protocol_ways::gallery_reference;
+
+    let mut measured = Writer::measure(temper_docs::PAGE_BYTES);
+    gallery_reference(&mut measured).expect("way-gallery fits PAGE_BYTES");
+    let len = measured.written();
+    let mut out = Writer::new(len);
+    gallery_reference(&mut out).expect("way-gallery fits its measured length");
+    gallery_reference(&mut Writer::new(len.checked_sub(1).expect("nonempty page"))).expect_err("one byte short");
+    let rendered = String::from_utf8(out.finish().into_vec()).expect("reference UTF-8");
+    let path = skein_scratch::paths::tree().join("docs/help/reference/way-gallery.md");
+    if temper_test_env::rewrite() {
+        std::fs::write(path, &rendered).expect("write way-gallery reference");
+        return;
+    }
+    assert_eq!(
+        std::fs::read_to_string(path).expect("way-gallery reference"),
+        rendered,
+        "the page should be:\n{rendered}; regenerate with SKEIN_CODEGEN_WRITE=1 and this test"
+    );
+    let page = temper_docs::find(b"way-gallery").expect("compiled way-gallery reference");
+    assert_eq!(page.kind, temper_docs::Kind::Reference);
+    assert_eq!(page.text, rendered, "the compiled page should be:\n{rendered}");
+}
+
+#[test]
 fn every_ctl_group_page_is_what_the_table_renders() {
     use temper_client_tools::{help, table::GROUPS};
     let directory = skein_scratch::paths::tree().join("docs/help/reference");

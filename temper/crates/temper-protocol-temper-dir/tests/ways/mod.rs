@@ -5,6 +5,7 @@ use temper_protocol_temper_dir::{
 };
 
 mod faults;
+mod gallery;
 mod models;
 
 const WAY: &str = ".temper/ways/fast.toml";
@@ -23,16 +24,21 @@ fn agent(name: &[u8]) -> Executor {
     Executor::Agent { charter: AgentCharter::Named(name.into()), settings: None, llm: None }
 }
 
+fn stock_deployment() -> DeploymentCharters {
+    let mut deployment = deployment();
+    let mut offered = deployment.offered.into_vec();
+    offered.push(CharterRoom { name: b"goal".as_slice().into(), bytes: Some(1024), parts: 1 });
+    deployment.offered = offered.into();
+    deployment
+}
+
 #[test]
 fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/examples/formats/ways/1");
     let mut tree = Tree::default();
     load_fixture(&mut tree, ROOT, &root);
     let (reading, _) = tree.read(FILE_BYTES);
-    let mut deployment = deployment();
-    let mut offered = deployment.offered.into_vec();
-    offered.push(CharterRoom { name: b"goal".as_slice().into(), bytes: Some(1024), parts: 1 });
-    deployment.offered = offered.into();
+    let deployment = stock_deployment();
     assert_eq!(reading.judge(Home::Here, &deployment), Verdict { method: true, faults: Box::new([]), more: 0 });
     let fixture = std::fs::read(root.join("ways.toml")).unwrap();
     let ways = read_ways_toml(&fixture).expect("the fixture reads standalone too");
