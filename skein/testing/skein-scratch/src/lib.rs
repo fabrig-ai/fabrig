@@ -163,21 +163,27 @@ mod tests {
         assert_eq!(fs::canonicalize(scratch.path()).expect("the scratch directory"), scratch.path());
     }
 
-    const EXPECTED_FILE_MODE: &str = "SKEIN_SCRATCH_EXPECTED_FILE_MODE";
+    // Umask, child temp directory name, and expected mode of a plain file (0666 before masking).
+    const UMASK_CASES: [(&str, &str, u32); 2] =
+        [("022", "skein-scratch-child-022", 0o644), ("777", "skein-scratch-child-777", 0o000)];
     const CHECKED: &str = "checked scratch and control file modes";
 
     #[test]
     #[expect(clippy::disallowed_types, reason = "a child shell sets its own umask without changing the test runner's")]
     fn a_scratch_directory_is_private_whatever_the_umask() {
         let executable = std::env::current_exe().expect("test binary");
-        // Plain files start at 0666; these masks leave 0644 and 0000 respectively.
-        // The second mask also takes away all of the directory's owner bits.
-        for (umask, file_mode) in [("022", "644"), ("777", "000")] {
+        let scratch = Scratch::new("umask-cases");
+        for (umask, dir_name, _) in UMASK_CASES {
+            // The child's dedicated TMPDIR both selects the case and serves as its scratch base.
+            let temp_dir = scratch.path().join(dir_name);
+            fs::create_dir(&temp_dir).expect("child temp directory");
+            fs::set_permissions(&temp_dir, fs::Permissions::from_mode(0o700))
+                .expect("child temp directory permissions");
             let output = std::process::Command::new("/bin/sh")
                 .args(["-c", "umask \"$1\" && shift && exec \"$0\" \"$@\""])
                 .arg(&executable)
                 .args([umask, "--exact", "tests::scratch_mode_in_child", "--nocapture"])
-                .env(EXPECTED_FILE_MODE, file_mode)
+                .env("TMPDIR", &temp_dir)
                 .output()
                 .expect("run scratch mode check in child");
             let stdout = String::from_utf8_lossy(&output.stdout);
@@ -191,12 +197,13 @@ mod tests {
     }
 
     #[test]
-    #[expect(clippy::disallowed_methods, reason = "the isolated test reads the parent's expected file mode")]
     fn scratch_mode_in_child() {
-        let Ok(expected_file_mode) = std::env::var(EXPECTED_FILE_MODE) else {
+        let temp_dir = std::env::temp_dir();
+        let Some(name) = temp_dir.file_name() else { return };
+        let Some((_, _, expected_file_mode)) = UMASK_CASES.into_iter().find(|&(_, dir_name, _)| name == dir_name)
+        else {
             return;
         };
-        let expected_file_mode = u32::from_str_radix(&expected_file_mode, 8).expect("octal mode");
         let scratch = Scratch::new("private");
         let mode = permission_bits(scratch.path());
         assert_eq!(mode, 0o700, "{} has mode {mode:04o}", scratch.path().display());
