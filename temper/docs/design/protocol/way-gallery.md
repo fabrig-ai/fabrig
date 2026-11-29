@@ -34,7 +34,7 @@ In this order, the stock three first:
 
 | Entry | Kind | What it shows | Here |
 |---|---|---|---|
-| `pair` | a way | you and one agent in its own copy, "Land this" by code, no review since you're there | held: a pair's own copy and its "Land this" ([`../draft/pair.md`](../draft/pair.md)) |
+| `pair` | a way | you and one agent in its own copy, "Land this" by code, no review since you're there | held: a pair's own copy and its "Land this" ([`../draft/archive/pair.md`](../draft/archive/pair.md)) |
 | `hand-it-over` | a way | you describe it, an agent builds it, review and CI land it | the stock's file (`way-file.md`, 8) |
 | `milestone` | a way | design first, each goal built on its own branch, landing when it's done | the stock's file |
 | `owner-approved-milestone` | a way | as Milestone, each goal's branch landing on an owner's approval; one milestone stricter, set at its start | built |

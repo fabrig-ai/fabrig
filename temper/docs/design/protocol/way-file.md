@@ -402,7 +402,7 @@ each a whole line from its first byte:
   over's change takes `gates = ["review"]` and its own `review` recipe;
   Milestone's goal lands `into = "base"` with `gates = []`, as Draft
   first's landing; its change lands `into = "parent"`.
-- **Pair** is `../draft/pair.md`, 4's file whole, with no model: its
+- **Pair** is `../draft/archive/pair.md`, 4's file whole, with no model: its
   `pair` recipe an agent of the `pair` charter holding a copy, in a
   conversation, with `contract = "report"` and `offers = "land"`; its
   `land` recipe a change `into = "base"`, `producer = "handed"`, `gates
