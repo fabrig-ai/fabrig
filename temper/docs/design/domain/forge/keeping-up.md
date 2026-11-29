@@ -591,6 +591,28 @@ back. The forge stays connected throughout: connected is its access
   once a read has answered without it past its lifetime: reads that end
   `Unavailable` or `Timeout` are waited out, and neither a runner fault
   nor a retry is spent for them.
+- **The outage is recorded** (2026-11-29, `../../draft/bounded-waits.md`,
+  4.3). The connector keeps, for each forge, whether it is in an
+  outage, since when, and the outages it has had since the engine's
+  start. A forge is in an **outage** while it is away or not connected:
+  - **away:** from a call of its (a read or a write) that ends
+    `Unavailable` or `Timeout` once the client has spent its attempts,
+    to the next call of its that the forge answers, a refusal for the
+    call's inputs or `Missing` among them;
+  - **not connected:** while its calls answer `NotConnected` (stopped,
+    never connected, or its connect failed: `adoption-connection.md`,
+    1), to its `Connected`. A forge connecting, at a start or after,
+    is waited for, as section 1 there has it, and is in no outage.
+
+  A refusal on rate is no outage: the forge's reset bounds it (skein's
+  `forge/client.md`, 6). The record lives in memory alone, as the
+  connection does: a start records again what its own calls find. The
+  outages kept are those since the start, at most 32 a forge; one more
+  joins the oldest two into one that spans both, so a full record
+  counts more time out, never less, and a wait's bound comes later,
+  never earlier. Each wait on that forge is behind its outage while it
+  lasts, and its bound moves later by the outage's time after its
+  clock began (`waits.md`, 2).
 
 ## 6. Open questions
 

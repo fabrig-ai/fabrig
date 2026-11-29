@@ -15,6 +15,13 @@ its own, a goal branch's making and a release's cleanup.
   change, a landing or a closer, the forge tells the core the task's
   waits, at most four, and once for each such live task as it catches
   up after a start.
+- **Behind an outage** (2): while its forge is in an outage, a wait on
+  that forge has no bound and names the outage; when it ends, the wait's
+  bound comes back, moved later by the outage's gap.
+- **The fresh reads are waited on with a bound** (2): after a start, a
+  change or a landing waiting on its repositories' fresh reads takes the
+  step figure from the start, then holds, unless an outage is what holds
+  the reads.
 - **Codes name steps and things** (3): one table, which the client reads
   to name them.
 - **A change's waits** (4) are its stall's: their bound is the instant
@@ -68,6 +75,46 @@ its own, a goal branch's making and a release's cleanup.
   and `waits.sign_off_ms` (jig's `waits.md`, 5): the root gives the forge
   the same values it gives the core, so a bound the forge reports as its
   kind's figure is the instant at which the forge acts on it.
+- **Behind an outage** (2026-11-29, `../../draft/bounded-waits.md`,
+  4.1 and 4.3). A wait on the forge whose bound is a clock of its
+  procedure's or its kind's figure is behind its forge's outage while
+  that forge is in one (`keeping-up.md`, 5): a change's stall and its
+  reads' count, a landing's wait on the forge and its own gate's run, a
+  closer's step, a room wait past its holders' ends, the fresh reads
+  below, and a making's and a release's bounds, which the forge reports
+  to no one (8). While it lasts the wait has no bound, and nothing holds,
+  gives up or fails at it. The forge reports it as kind `step`, its
+  object the procedure's step and the forge (code 8), its *since* the
+  later of the outage's start and the wait's own *since*, its bound none,
+  behind an outage (jig's `waits.md`, 5). So every wait behind one
+  outage shows that outage's age, and a long outage is seen in the waits
+  view (the draft, 9) as one age, not as a hold on each task behind it.
+  A wait behind a task, an operator's hold, one with no deadline, and a
+  sign-off keep their records through it: no clock of the forge's bounds
+  them.
+- **An outage moves a bound by its gap.** When the outage ends, each
+  wait behind it returns to its own record, its *since* as its procedure
+  keeps it, its bound moved later by the outage's time after the wait's
+  clock began (`keeping-up.md`, 5): a wait that had counted 20 minutes
+  of a 30-minute figure before a two-hour outage holds 10 minutes after
+  it ends. An outage's end is no advance, release or step: no clock
+  starts afresh at it, and what a clock counted before the outage stays
+  counted. A bound an outage moved is reported as its instant (`At`),
+  never as a figure the core would count from the *since*, and the
+  procedure's own timer moves with it. A task's deadline is jig's,
+  moved by its worker's suspension alone (jig's
+  `domain/tasks/lifecycle-holds.md`, 1): no outage moves it.
+- **Waiting on the fresh reads** (2026-11-29, the draft, 4.1). After a
+  start, a change or a landing whose step waits on its repositories'
+  fresh reads, or the forge's (`catching-up.md`, 4), reports that wait:
+  kind `step`, its object its step and the forge's fresh reads (code
+  13), its *since* the start (`Domain.restore_started`), its bound the
+  step figure from that *since*, moved by its forge's outages, *hold*.
+  While its forge is in an outage the wait is behind it, as above;
+  once the forge answers and the reads still don't come, it holds at its
+  bound with 9's words. It ends as the reads come in, and the step's own
+  wait follows. A release's cleanup and a making waiting on the fresh
+  reads keep their own bounds (8), the same figure from the same start.
 
 ## 3. Codes
 
@@ -96,6 +143,12 @@ given keeps its meaning; a new one is added, never renumbered.
 | a forge | 8 | its number | `forge N` |
 | the forge's landings (`../landing-forming.md`, 3) | 9 | the deployment's `landings` | `the forge's N landings` |
 | a landing's make jig refused (`../landing-forming.md`, 3) | 10 | the make's number | `landing L's make, refused by jig` |
+| a branch's write record, by its room (`writes.md`, 6) | 11 | its entries' capacity | `branch write record, room for N writes` |
+| one admission order in that record | 12 | its number | `branch write N` |
+| a forge's fresh reads after a start (2, *Waiting on the fresh reads*) | 13 | the forge's number | `forge N's fresh reads` |
+
+A forge (8) names an outage's forge on a wait behind it (2, *Behind an
+outage*), which the bound's reason says.
 
 A code the client does not know is printed as its number.
 
@@ -106,7 +159,8 @@ The first row that holds, in this order:
 | While the change | Kind | Object: step and things | Since | Bound |
 |---|---|---|---|---|
 | has a live agent, its agent's question open, its gate's task live, or is held | none | | | |
-| has its forge not connected or its repository out of reach | none: its stall stands still (`change/stalls.md`, 1), and jig's `news` names what wakes it | | | |
+| has its forge in an outage, at a row below whose bound is a clock or a figure (`room` past its holders' ends, the fresh reads, any other step) | `step` (2, *Behind an outage*) | its step; the forge | the later of the outage's start and that row's *since* | none: behind an outage |
+| waits on its repositories' fresh reads after a start (`catching-up.md`, 4: `step_verified`, `change_facts`, `goal_branch::base_wait`, a read session exempt until they are in) | `step` (2, *Waiting on the fresh reads*) | its step; the forge's fresh reads | the start | the step figure, moved by its forge's outages; *hold* |
 | holds a place in the outbox's line | `room` (7) | | | |
 | is at producing with a pending dependency | `step` | producing; each pending dependency, a task | the stall's origin | none: behind the first pending dependency |
 | is short of a sign-off at its head (`change/branch-path.md`, step 5) | `sign-off` | its step; the rule, then each role that can still sign, at most three | the change's readiness (`Change.ready_since`) | the sign-off figure, *overdue* |
@@ -120,7 +174,11 @@ The first row that holds, in this order:
 
 - **At the bound** the change is held as its stall holds it, with its
   stall's words (`change/stalls.md`, 3 and 4): they name the step, the
-  bound and what it waited on, and at checking what CI last showed.
+  bound and what it waited on, and at checking what CI last showed. At
+  the fresh reads' bound, WHAT is 9's.
+- **A lost forge is an outage** (2026-11-29), the second row: the
+  change reports its wait behind it, so jig's `news` never stands for
+  it and a forge down past `news`'s figure holds no change.
 - **A sign-off past its figure** holds nothing: the change stays out of
   the queue as its sign-off waits (`queues.md`), and the record, past its
   bound, is the overdue entry the views show (the draft, 9). A change
@@ -144,6 +202,8 @@ and room among them:
 |---|---|---|---|---|
 | `release`, held | none | | | |
 | `prepare` | none: its prepare is a live delegate | | | |
+| a row below whose bound is a clock or a figure, its forge in an outage | `step` (2, *Behind an outage*) | the wait; the forge | the later of the outage's start and its last advance | none: behind an outage |
+| a step waiting on its members' repositories' fresh reads after a start (`landing::judge`, a merge deferred: `catching-up.md`, 4) | `step` (2, *Waiting on the fresh reads*) | the wait; the forge's fresh reads | the start | the step figure, moved by its forge's outages; *hold* `read` |
 | `ready`, `judgement` | `step` | the wait; the member's change, a task | its last advance | none: behind that change |
 | `turn` | `turn` | the landing holding the turn | its last advance | none: behind that landing |
 | `receipt` for a run of another landing | `step` | receipt; that landing, a task | its last advance | none: behind that landing |
@@ -152,7 +212,10 @@ and room among them:
 | room | `room` (7) | | | |
 
 The last advance and the bound on a wait on the forge, with its hold's
-words, are `../landing-waits.md`, 3's.
+words, are `../landing-waits.md`, 3's. Its gate's clock is the
+execution clock, which counts no outage (`change/stalls.md`, 2.2). At
+the fresh reads' bound the landing holds `read`, WHAT 9's and WHY `not
+there yet`.
 
 ## 6. A closer's waits
 
@@ -170,6 +233,9 @@ words, are `../landing-waits.md`, 3's.
     reporting, the step figure, *hold*;
   - waiting on its goal branch's making: `step`, its goal branch's making,
     the step figure, *hold*.
+  - any of these with a figure, while its forge is in an outage: behind
+    it (2), its figure counted afterwards from its *since* with the
+    outage's gap added.
 - **At the bound** the closer is held as a closing step's hold is
   (`branches-closer.md`, 1), with 9's words: `no progress at landing for 30
   minutes: waiting for whether main at 89abcdef0123 holds the goal's tip
@@ -188,7 +254,9 @@ release or a making:
   task's, the waiter is behind the oldest such task: that task's own
   waits bound it (the draft, 4.1). Once every holder's owner has ended,
   the waiter takes the room figure from the latest of those ends, or from
-  its *since* where that is later, and holds at it.
+  its *since* where that is later, and holds at it. While its forge is in
+  an outage that figure's wait is behind it (2), and the outage's gap
+  after the figure's start moves its bound.
 - **An owner's end** is when the forge learns that the entry's writer
   closes or ends (its settling, its ending), kept with the entry,
   unstored; an entry restored whose writer is no live task has its end at
@@ -218,6 +286,9 @@ its bound in the top alone, from its last step that advanced, unstored:
   making) with no write in flight, fails as a failed reread fails it, with
   9's words. Past its room's bound (7) it fails the same way. Its
   comment, close or branch deletion, once in flight, is never given up.
+- **Through an outage** of its forge, a making's and a release's bounds
+  stand still: neither gives up nor fails while it lasts, and each bound
+  moves later by the outage's gap after its last advance (2).
 
 ## 9. At the bound
 
@@ -228,7 +299,10 @@ its bound in the top alone, from its last step that advanced, unstored:
   `../landing-waits.md`, 3's terms. STEP is the procedure's step as 3
   names it, `making` for a making and `release` for a release's cleanup.
   A change keeps its stall's words as they are; a landing's are its own
-  (`../landing-waits.md`, 3).
+  (`../landing-waits.md`, 3). For the fresh reads (2), WHAT is `forge
+  N's fresh reads since the start`, with no last answer: `no progress at
+  checking for 30 minutes: waiting for forge 1's fresh reads since the
+  start`.
 - **What a hold keeps** is what any hold keeps today: the task's place in
   the outbox's line, passed over while it is held, and an ask's
   reservation given back (`room.md`, 3); its entries in flight, each with
@@ -249,15 +323,21 @@ its bound in the top alone, from its last step that advanced, unstored:
   last advance, a closer's, a making's and a release's, and a waiter's
   join and its holders' owners' ends, each of which lives in memory: it
   is counted again from the start, as the draft allows for a wait whose
-  place lives in memory (the draft, 3.4).
+  place lives in memory (the draft, 3.4). So are a forge's outages
+  (`keeping-up.md`, 5), recorded again as the start's own calls find
+  them, and the wait on the fresh reads, whose *since* is that start.
 - The core floors each *since* by its kind's floor (jig's `waits.md`, 7).
 
 ## 11. Open questions
 
-- **A wait for access:** no reason of the record's names a forge's
-  outage, so a change or a landing whose forge is lost reports none and
-  shows jig's `news`. Default: so; a reason of its own would move jig's
-  client wire.
+- **A tier's and a follow's wait on the fresh reads** (`catching-up.md`,
+  4) is jig's `news`, as their idle time is (2): the forge reports no
+  wait of theirs. Default: so; their bound is after-landing's
+  (`../after-landing-runs.md`, 2).
+- **A rate refusal is no outage** (`keeping-up.md`, 5): a wait whose
+  reads the forge's reset holds still counts toward its bound, so a reset
+  later than the step figure holds it. Default: so; the reset is a known
+  instant the forge's words name.
 - **A live gate's task or prepare:** jig shows the delegate, not the
   stall that bounds it. Default: so, jig's rule (jig's `waits.md`, 4).
 - **Unstored clocks:** a restart starts a landing's, a closer's, a

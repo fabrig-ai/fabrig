@@ -23,7 +23,7 @@ gives every wait its bound and names what happens at it.
   every one of its own.
 - **Every wait has a bound or a reason** (5): its own clock where it has
   one, else its kind's figure from the `waits` table of the core's
-  limits, else one of four reasons for none.
+  limits, else one of five reasons for none.
 - **A procedure reports its own** (6): its connector tells the core what
   its task waits on, in the same record, and the core lists it as its own.
 - **Old work starts its clock at the upgrade** (7): each kind's floor,
@@ -200,7 +200,14 @@ A closed set, so that every view, test and tool reads the same names.
     party's words;
   - *behind task N:* a wait behind another task, a turn or a room, which
     that task's own waits bound (the draft, 4.1), reported (6);
-  - *an operator's hold:* reported (6).
+  - *an operator's hold:* reported (6);
+  - *behind an outage:* a procedure's wait behind an outage its
+    connector records of what the wait's object names (the draft, 4.1
+    and 4.3), reported (6). Its *since* is the outage's start where the
+    wait began before it, so the views show the outage's age; once the
+    outage ends, the connector reports the wait's own bound again, moved
+    later by the outage's gap. The core keeps no outage of its own, and
+    a task's deadline stays as suspension alone moves it.
 - **What happens at the bound,** by kind:
 
 | At bound | Kinds |
