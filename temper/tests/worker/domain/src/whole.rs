@@ -303,6 +303,8 @@ impl World {
             Request::ResultsIgnored { .. } | Request::AgentStopped { .. } | Request::Unprepared { .. } => {}
             Request::EncodeGuides { .. }
             | Request::JobAnswer { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::Job { .. }
             | Request::CancelRelay { .. } => {
                 panic!("unscripted request")

@@ -122,6 +122,8 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             | Request::Process(_)
             | Request::Encode { .. }
             | Request::Fact { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::CancelIo { .. } => panic!("unexpected prepare request: {request:?}"),
         }
     }

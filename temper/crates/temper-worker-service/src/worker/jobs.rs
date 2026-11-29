@@ -3,6 +3,7 @@
 //! (temper/docs/design/domain/worker/jobs.md, "A command is a process").
 mod files;
 mod hooks;
+mod pre_merge;
 use super::Worker;
 use alloc::boxed::Box;
 use root::tooling::{Event, Exit, Hooks, Request, cut_text, hook_failure, tail_after_line};
@@ -17,6 +18,7 @@ pub(super) struct Jobs {
     processes: Map<Token, Process>,
     files: Map<Token, files::File>,
     checks: Map<Token, hooks::Check>,
+    pre_merges: Map<Token, pre_merge::Hook>,
 }
 #[derive(Debug)]
 struct Process {
@@ -27,6 +29,7 @@ struct Process {
     pipes: [Option<Token>; 2],
     ended: [bool; 2],
     exit: Option<Exit>,
+    signal: Option<u32>,
     told: bool,
     killed: Option<io::kernel::Reason>,
     aborted: bool,
@@ -35,7 +38,7 @@ struct Process {
 }
 #[derive(Debug)]
 struct Timeout {
-    line: Box<[u8]>,
+    line: Option<Box<[u8]>>,
     cut_bytes: u32,
 }
 
@@ -51,6 +54,7 @@ impl Jobs {
             processes: Map::with_capacity(slots),
             files: Map::with_capacity(slots),
             checks: Map::with_capacity(slots),
+            pre_merges: Map::with_capacity(slots),
         }
     }
     pub(super) fn accepts(&self, owner: Token) -> bool {
@@ -62,7 +66,7 @@ impl Jobs {
         false
     }
     pub(super) fn empty(&self) -> bool {
-        self.processes.is_empty() && self.files.is_empty() && self.checks.is_empty()
+        self.processes.is_empty() && self.files.is_empty() && self.checks.is_empty() && self.pre_merges.is_empty()
     }
     pub(super) fn deadline(&self) -> Option<Time> {
         let mut next: Option<Time> = None;
@@ -189,17 +193,27 @@ impl Worker {
             && let Some(command) = remainder.strip_prefix(b"/")
             && let Some((_, hook)) = root::tooling::hook_path(command)
         {
-            let op = self.job_token();
-            match hooks::Check::start(op, deadline, spawn, program, hook, hooks) {
-                Ok((check, kind)) => {
-                    self.jobs.checks.insert(owner, check).expect("root bounds job checks");
-                    self.submitted.push(io::kernel::Submit { op, kind });
-                }
-                Err(tail) => self.job_not_run(owner, Exit::NotRun, tail),
+            if let Err(tail) = self.job_check(owner, spawn, deadline, program, hook, hooks) {
+                self.job_not_run(owner, Exit::NotRun, tail);
             }
         } else {
             self.job_spawn(owner, spawn, deadline, None);
         }
+    }
+    fn job_check(
+        &mut self,
+        owner: Token,
+        spawn: io::kernel::Spawn,
+        deadline: Time,
+        program: &[u8],
+        hook: &[u8],
+        hooks: Hooks,
+    ) -> Result<(), Box<[u8]>> {
+        let op = self.job_token();
+        let (check, kind) = hooks::Check::start(op, deadline, spawn, program, hook, hooks)?;
+        self.jobs.checks.insert(owner, check).expect("root bounds job checks");
+        self.submitted.push(io::kernel::Submit { op, kind });
+        Ok(())
     }
     fn job_spawn(&mut self, owner: Token, spawn: io::kernel::Spawn, deadline: Time, time: Option<Timeout>) {
         let token = self.job_token();
@@ -246,7 +260,12 @@ impl Worker {
             }
         }
         if check.ended() {
-            match self.jobs.checks.remove(&owner).expect("drained hook check").end(&self.path) {
+            let end = self.jobs.checks.remove(&owner).expect("drained hook check").end(&self.path);
+            if self.jobs.pre_merges.contains_key(&owner) {
+                self.pre_merge_checked(owner, end);
+                return Ok(());
+            }
+            match end {
                 hooks::End::Run { spawn, deadline, time } => {
                     let moment = match spawn.args.first() {
                         Some(verb) => verb.as_ref(),
@@ -262,7 +281,7 @@ impl Worker {
                     };
                     let at = now.saturating_add(duration);
                     // At equality the hook owns its time; only an earlier job deadline wins.
-                    let time = if at <= deadline { Some(Timeout { line, cut_bytes }) } else { None };
+                    let time = if at <= deadline { Some(Timeout { line: Some(line), cut_bytes }) } else { None };
                     self.job_spawn(owner, spawn, deadline.min(at), time);
                 }
                 hooks::End::NotRun { exit, tail } => self.job_not_run(owner, exit, tail),
@@ -289,7 +308,14 @@ impl Worker {
         };
         match file.complete(complete, self.aborted.is_some()) {
             files::Next::Run(op) => self.job_file(file, op),
-            files::Next::End(event) => above(&mut self.events, file.owner(), event),
+            files::Next::End(event) => {
+                if self.jobs.pre_merges.contains_key(&file.owner()) {
+                    self.pre_merge_event(file.owner(), event, None);
+                } else {
+                    above(&mut self.events, file.owner(), event);
+                }
+            }
+            files::Next::Removed(removed) => self.pre_merge_removed(file.owner(), removed),
         }
         Ok(())
     }
@@ -305,7 +331,20 @@ impl Worker {
         let token = found.expect("owned job event");
         let process = self.jobs.processes.get_mut(&token).expect("job process");
         let most = self.env.limits.tooling.tail_bytes.min(self.env.limits.host.detail_bytes);
-        if process.up(token, event, most, &mut self.io, &mut self.events) {
+        let owner = process.owner;
+        if self.jobs.pre_merges.contains_key(&owner) {
+            let mut events = Queue::uncapped();
+            let gone = process.up(token, event, most, &mut self.io, &mut events);
+            let signal = process.signal;
+            if gone {
+                drop(self.jobs.processes.remove(&token));
+            }
+            for _ in 0..events.len() {
+                let event = events.pop().expect("each process event is drained once");
+                let root::Event::Job { event, .. } = event else { unreachable!("process produces job events") };
+                self.pre_merge_event(owner, event, signal);
+            }
+        } else if process.up(token, event, most, &mut self.io, &mut self.events) {
             drop(self.jobs.processes.remove(&token));
         }
     }
@@ -355,13 +394,17 @@ fn command_time(time: hooks::CommandTime, moment: &[u8]) -> Timing {
         }
         hooks::CommandTime::Fallback { ceiling } => (usual.min(ceiling), None, None),
     };
-    let number = Decimal::of(u64::from(seconds));
-    let why = joined(&[b"ran past its ", number.as_bytes(), b" s"]);
+    let why = timeout_why(u64::from(seconds));
     let line = match path {
         Some(path) => hook_failure(&path, &why),
         None => joined(&[b"fallback command: ", &why]),
     };
     Timing { duration: Duration::from_secs(u64::from(seconds)), cut, line }
+}
+
+fn timeout_why(seconds: u64) -> Box<[u8]> {
+    let number = Decimal::of(seconds);
+    joined(&[b"ran past its ", number.as_bytes(), b" s"])
 }
 
 fn above(events: &mut Queue<root::Event>, owner: Token, event: Event) {
@@ -413,6 +456,7 @@ impl Process {
             pipes: [None; 2],
             ended: [false; 2],
             exit: None,
+            signal: None,
             told: false,
             killed: None,
             aborted: false,
@@ -497,7 +541,10 @@ impl Process {
                 if self.exit.is_none() {
                     self.exit = Some(match exit {
                         io::kernel::Exit::Code(code) => Exit::Code(code),
-                        io::kernel::Exit::Signal(_) => Exit::Signal,
+                        io::kernel::Exit::Signal(signal) => {
+                            self.signal = Some(signal);
+                            Exit::Signal
+                        }
                     });
                 }
             }
@@ -570,7 +617,9 @@ impl Process {
         let mut tail = core::mem::replace(&mut self.tail, ByteRing::new(0)).tail();
         if exit == Exit::Time {
             let timeout = self.time.take().expect("timed command");
-            tail = tail_after_line(&timeout.line, &tail, most.saturating_sub(timeout.cut_bytes));
+            if let Some(line) = timeout.line {
+                tail = tail_after_line(&line, &tail, most.saturating_sub(timeout.cut_bytes));
+            }
         }
         above(events, self.owner, Event::Exited { owner: self.owner, exit, tail });
     }

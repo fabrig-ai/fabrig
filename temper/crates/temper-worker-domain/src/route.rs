@@ -108,6 +108,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
                 host_step(domain, env, host::Event::Agent(host::FromAgent::Activity { owner, activity }));
             }
         }
+        Event::PreMerge { hold, answer } => checkout_step(domain, env, checkout::Event::PreMerge { hold, answer }),
         Event::Done { owner, done } => checkout_step(domain, env, checkout::Event::Done { owner, done }),
     }
 }
@@ -458,6 +459,8 @@ fn from_checkout(domain: &mut Domain, env: &Env<Limits>, request: checkout::Requ
             note_git(domain, owner, &op, out);
             out.push(Request::Io { owner, op, deadline });
         }
+        checkout::Request::PreMerge { client, hold, op } => jobs::pre_merge(domain, client, hold, op, out),
+        checkout::Request::PreMergeNote { client, note } => jobs::pre_merge_note(domain, client, note, out),
         checkout::Request::Cancel { owner } => out.push(Request::CancelIo { owner }),
     }
 }

@@ -335,6 +335,8 @@ impl World {
                 self.owed.push_back(Event::Done { owner, done });
             }
             Request::JobAnswer { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::Job { .. }
             | Request::CancelRelay { .. }
             | Request::EncodeGuides { .. }

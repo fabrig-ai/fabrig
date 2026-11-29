@@ -150,6 +150,8 @@ impl Harness {
             | Request::CancelRelay { .. }
             | Request::Stop
             | Request::Abandon
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::Job { .. }
             | Request::CancelIo { .. } => return,
         };

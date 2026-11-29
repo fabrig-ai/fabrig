@@ -58,6 +58,17 @@ impl Domain {
         copy_of(b"unknown")
     }
 
+    /// The result ceiling shared by a kind's command and preparatory hook.
+    #[must_use]
+    pub fn result_bound(&self, number: JobKind) -> Option<u32> {
+        for kind in &self.kinds {
+            if kind.bound.kind == number {
+                return Some(kind.bound.result);
+            }
+        }
+        None
+    }
+
     /// The kinds' bounds, for the hello.
     #[must_use]
     pub fn bounds(&self) -> Box<[JobBound]> {

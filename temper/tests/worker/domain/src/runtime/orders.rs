@@ -154,6 +154,8 @@ impl Driver {
                     | Request::Stop
                     | Request::Abandon
                     | Request::Io { .. }
+                    | Request::PreMerge { .. }
+                    | Request::PreMergeNote { .. }
                     | Request::Job { .. }
                     | Request::CancelIo { .. }) => self.requests.push(request),
                 }

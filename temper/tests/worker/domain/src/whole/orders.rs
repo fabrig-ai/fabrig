@@ -112,6 +112,8 @@ fn collect(
             | Request::Process(_)
             | Request::Decode { .. }
             | Request::Encode { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::Job { .. }
             | Request::JobAnswer { .. }
             | Request::EncodeGuides { .. }

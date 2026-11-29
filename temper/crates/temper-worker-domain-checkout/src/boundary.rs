@@ -28,7 +28,29 @@ use alloc::boxed::Box;
 
 use skein_lib::{Time, Token};
 
-use crate::git::{Commit, Done, Missing, Op};
+use crate::git::{Commit, Done, Missing, Op, Place, Trees};
+
+/// A merge job's hook, between checkout and merge (protocol/tooling.md, 4.3).
+#[derive(PartialEq, Eq, Debug)]
+pub enum PreMerge {
+    Check { at: Place },
+    Run { at: Place, head: Commit, base: Commit, seconds: Option<u32> },
+    Stop,
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub enum PreMergeAnswer {
+    Absent,
+    Found { seconds: Option<u32> },
+    Refused { note: PreMergeNote },
+    Ran { trees: Option<Trees>, note: PreMergeNote },
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub enum PreMergeNote {
+    Said { text: Box<[u8]>, stderr: Box<[u8]> },
+    TreesDidNotMerge { stderr: Box<[u8]> },
+}
 
 /// parent -> checkout
 #[derive(PartialEq, Eq, Debug)]
@@ -46,6 +68,10 @@ pub enum Event {
     /// until it releases it. Answered by exactly one `Prepared`, after a
     /// `Held` if it was admitted.
     Prepare { client: Token, spec: Spec },
+    /// A kind-3 job, which may transform the trees of its one merge.
+    PrepareMergeJob { client: Token, spec: Spec },
+    /// The terminal for a pre-merge probe or run, even after `Stop`.
+    PreMerge { hold: Token, answer: PreMergeAnswer },
     /// Commit what each writable repository of the workspace `hold` holds,
     /// exactly as it is, and push it to the repository's push branch.
     /// Answered by exactly one `Pushed`.
@@ -130,6 +156,17 @@ pub enum Request {
     /// `Release`, once nothing touches the workspace.
     Released {
         client: Token,
+    },
+    /// Find or run the merge job's hook in the checked-out head.
+    PreMerge {
+        client: Token,
+        hold: Token,
+        op: PreMerge,
+    },
+    /// What the hook gave (or why its trees were not used).
+    PreMergeNote {
+        client: Token,
+        note: PreMergeNote,
     },
     /// Ask io for `op`, giving up at `deadline`: io runs the race (5.3).
     Io {

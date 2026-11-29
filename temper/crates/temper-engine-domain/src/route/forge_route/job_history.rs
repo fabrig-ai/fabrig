@@ -180,3 +180,14 @@ fn has_left(bytes: &[u8]) -> bool {
     let Some(end) = document.value_end(left) else { return false };
     end.saturating_sub(left) > 2
 }
+
+#[cfg(test)]
+mod tests {
+    use super::has_left;
+
+    #[test]
+    fn a_first_pre_merge_member_does_not_hide_left_paths() {
+        assert!(has_left(br#"{"pre-merge":"settled no maps","settled":[],"left":["CHANGES.txt"]}"#));
+        assert!(!has_left(br#"{"pre-merge":"settled no maps","settled":[],"left":[]}"#));
+    }
+}

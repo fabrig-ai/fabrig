@@ -178,6 +178,9 @@ impl World {
                     | Request::Released { .. }) => {
                         assert!(terminal.replace(answer).is_none(), "one terminal per caller operation");
                     }
+                    Request::PreMerge { .. } | Request::PreMergeNote { .. } => {
+                        panic!("ordinary prepares never probe a hook")
+                    }
                     Request::Results { .. } | Request::ResultsEnd { .. } | Request::Cancel { .. } => {
                         panic!("these scenarios have no outstanding cancellation")
                     }
@@ -270,6 +273,8 @@ impl World {
             | Request::Pushed { .. }
             | Request::Saved { .. }
             | Request::Released { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::Io { .. }
             | Request::Cancel { .. }) => panic!("push/save terminal: {other:?}"),
         }

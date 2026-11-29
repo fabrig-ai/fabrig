@@ -306,6 +306,7 @@ impl Check {
                                 };
                                 Outcome::Hook(match verb {
                                     b"merge" => value.merge,
+                                    b"pre-merge" => value.pre_merge,
                                     b"close" => value.close,
                                     b"deliver" => value.deliver,
                                     b"finish" => value.finish,
