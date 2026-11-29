@@ -5,7 +5,7 @@
 
 pub use jig_domain_contract::lifecycle::{Adoption, ResourceName, ResourceRole};
 pub use jig_domain_contract::ops::party::{
-    AccountChange, AccountHolder, AccountHostFailure, AccountHostWhy, Act, ActStatus, EntryKind, EscalationChoice,
+    AccountChange, AccountHolder, AccountHostFailure, AccountHostWhy, ActStatus, EntryKind, EscalationChoice,
     EscalationDecision, Holding, LoginExit, NoteChange, NoteScope, Outcome, OutcomeFamily, PersonResult,
     ProposalChoice, ProposalDecision, Proposer, Use, Whom,
 };
@@ -13,6 +13,7 @@ pub use jig_domain_contract::ops::party::{
 use crate::{Refusal, ReplyRef, Seen};
 use alloc::boxed::Box;
 pub use jig_domain_contract::ops::Role;
+use jig_domain_contract::ops::{Act, Op};
 use skein_lib::{Duration, List, ReplyTo, Token, Wall};
 
 /// Maximum address bytes retained in an account sign-in answer.
@@ -559,6 +560,13 @@ pub struct ActGrant {
     pub may: Box<[ActKind]>,
 }
 
+/// The scope and operation retained under a deployment key, never its reply address.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DeploymentIntent {
+    pub scope: crate::ApplicationScope,
+    pub op: Op,
+}
+
 /// Logical store key for a people record; the protocol handles bytes and secrets outside this
 /// domain. (domain/people/README.md, sections 3–4 and domain/people/acts.md).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -617,7 +625,7 @@ pub enum Stored {
     /// Kept deletion (jig/docs/design/domain/people/acts.md, 2).
     Deletion { project: u32, step: DeletionStep, grace: Option<Duration> },
     /// Connector-scoped act and its permanent answer (domain/people/acts.md, 3).
-    Acted { key: ActKey, act: Act, outcome: Outcome, at: Wall },
+    Acted { key: ActKey, act: Box<DeploymentIntent>, outcome: Outcome, at: Wall },
     /// Persistent party identity; provider/subject and party numbers must be unique on restore.
     Person {
         /** Stable person number, unique among restored people. */
@@ -724,10 +732,8 @@ pub enum Event {
     CloseProject { project: u32 },
     /// Erase retained project answers and acts (jig/docs/design/domain/people/acts.md, 2).
     ForgetProject { project: u32 },
-    /// Admit a connector's deployment act without a sign-in.
-    Act { reply_to: ReplyTo, connector: u16, key: [u8; 16], act: Box<Act> },
-    /// Admit a deployment act whose answer goes back under the connector’s key.
-    ConnectorAct { key: ActKey, act: Box<Act> },
+    /// Admit an act in the deployment's name without a sign-in.
+    Act { act: Box<Act>, models: Box<[Box<[u8]>]> },
     /// Move a live conversation and start its new requester with nothing read.
     MoveChat { task: u64, project: u32, from: u64, to: u64 },
     /// Authentic committed chat header; live headers replace their previous contribution.
@@ -838,7 +844,7 @@ pub enum Event {
 #[derive(PartialEq, Eq, Debug)]
 pub enum Request {
     /// A deployment flight; the root owes one Decided.
-    Act { request: Token, connector: u16, act: Box<Act> },
+    Act { request: Token, connector: u16, act: Box<DeploymentIntent> },
     /// Terminal answer held by the parent until durable.
     Acted { to: ReplyTo, outcome: Outcome },
     /// Terminal connector answer held by the parent until durable.

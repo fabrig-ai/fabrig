@@ -1313,6 +1313,7 @@ version = "0.0.0"
 dependencies = [
  "jig-domain-accounts",
  "jig-domain-authority",
+ "jig-domain-contract",
  "jig-domain-core-vocabulary",
  "jig-domain-link",
  "jig-domain-notes",
@@ -1947,6 +1948,7 @@ dependencies = [
 name = "jig-people-world"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-contract",
  "jig-domain-people",
  "jig-people-kit",
  "sha2",
@@ -2255,6 +2257,7 @@ version = "0.0.0"
 dependencies = [
  "jig-domain-accounts",
  "jig-domain-authority",
+ "jig-domain-contract",
  "jig-domain-core-vocabulary",
  "jig-domain-fleet",
  "jig-domain-link",
@@ -7090,6 +7093,7 @@ version = "0.0.0"
 dependencies = [
  "jig-domain-accounts",
  "jig-domain-authority",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-link",
  "jig-domain-notes",
@@ -8009,6 +8013,7 @@ dependencies = [
  "jig-conformance",
  "jig-core-kit",
  "jig-domain-accounts",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-people",
  "jig-domain-tasks",

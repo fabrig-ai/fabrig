@@ -208,13 +208,13 @@ fn deleting_a_project_withdraws_a_proposal_naming_its_policy() {
     let kept = proposed(&propose(&mut world, owner, 2, 1, kept_items));
     let review = proposal_document(&mut world, owner, OWNER, kept);
     let closing = world.commits.len();
-    world.send(root::Event::Core(core::Event::Act {
-        reply_to: ReplyTo::new(Token::new(SEED)),
-        connector: 1,
-        key: [3; 16],
-        act: Box::new(people::Act::RemoveProject { project: SECOND, grace: None }),
-        carried: None,
-    }));
+    world.send(root::Event::Core(jig_core_world::fixtures::deployment_event(
+        1,
+        [3; 16],
+        ReplyTo::new(Token::new(SEED)),
+        jig_domain_contract::requests::ApplicationScope::Project(SECOND),
+        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    )));
     let decision = &world.commits[closing];
     assert!(decision.iter().any(|write| matches!(
         write,

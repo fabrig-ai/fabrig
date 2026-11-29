@@ -39,14 +39,14 @@ fn ask(world: &mut World, key: u8, ask: people::Ask) {
     ));
     drain(world);
 }
-fn act(world: &mut World, key: u8, act: people::Act) {
-    world.send(root::Event::Core(core::Event::Act {
-        reply_to: ReplyTo::new(Token::new(9500 + u64::from(key))),
-        connector: 1,
-        key: [key; 16],
-        act: Box::new(act),
-        carried: None,
-    }));
+fn remove_project(world: &mut World, key: u8) {
+    world.send(root::Event::Core(jig_core_kit::fixtures::deployment_event(
+        1,
+        [key; 16],
+        ReplyTo::new(Token::new(9500 + u64::from(key))),
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    )));
     drain(world);
 }
 fn row(world: &World, task: u64) -> &tasks::TaskRecord {
@@ -347,7 +347,7 @@ pub fn remove(world: &mut World) {
             }
         })
         .collect();
-    act(world, 50, people::Act::RemoveProject { project: 1, grace: None });
+    remove_project(world, 50);
     // A cut before the acknowledgement can lose the answer; the kept deletion still ends whole.
     assert!(
         world.peers.acts.contains(&people::Outcome::ProjectRemoved { project: 1 })

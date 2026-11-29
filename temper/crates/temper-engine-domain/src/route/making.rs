@@ -2,6 +2,11 @@
 //! jig/docs/design/domain/people/acts.md, 3).
 use super::{Domain, Work, core, forge, forge_route, people};
 use alloc::boxed::Box;
+use jig_domain_contract::{
+    Connector,
+    ops::{Act, Actor, Op},
+    requests::ApplicationScope,
+};
 use skein_lib::{List, ReplyTo, Token};
 use temper_engine_domain_translate::adoption_refusal_words as refusal_words;
 
@@ -22,11 +27,17 @@ pub(super) fn act(
     domain.next_playground_reply = domain.next_playground_reply.checked_sub(1).expect("internal act reply sequence");
     domain.making_replies.insert(token, key).expect("one act per making row");
     domain.work.push(Work::Core(core::Event::Act {
-        reply_to: ReplyTo::new(token),
-        connector: domain.config.forge_connector,
-        key: act,
-        act: Box::new(people::Act::Adopt { project, adoption }),
-        carried: None,
+        act: Box::new(Act::one(
+            Actor::Deployment {
+                connector: Connector(domain.config.forge_connector),
+                key: act,
+                reply: Some(ReplyTo::new(token)),
+            },
+            ApplicationScope::Project(project),
+            Op::Adopt { adoption },
+        )),
+        carrying: None,
+        models: Box::new([]),
     }));
 }
 

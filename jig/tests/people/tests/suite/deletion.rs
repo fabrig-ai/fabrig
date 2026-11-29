@@ -1,6 +1,11 @@
 //! Deletion progress and retained project keys (jig/docs/design/domain/people/acts.md, 2).
+use jig_domain_contract::{
+    Connector,
+    ops::{Act, Actor, Op},
+    requests::ApplicationScope,
+};
 use jig_domain_people::{
-    self as p, Act, ActGrant, ActKey, ActKind, Ask, DeletionStep, Domain, Event, Holding, KeptDeletion, Key, Outcome,
+    self as p, ActGrant, ActKey, ActKind, Ask, DeletionStep, Domain, Event, Holding, KeptDeletion, Key, Outcome,
     Refusal, Reply, Request, RequestKey, Role, Stored,
 };
 use jig_people_world::{
@@ -61,8 +66,15 @@ impl People {
     fn ask(&mut self, key: u8, ask: Ask) -> Vec<Request> {
         self.send(Event::Ask { reply_to: to(), sign_in: SIGN_IN, key: [key; 16], ask, models: Box::new([]) })
     }
-    fn act(&mut self, key: u8, act: Act) -> Vec<Request> {
-        self.send(Event::Act { reply_to: to(), connector: CONNECTOR, key: [key; 16], act: Box::new(act) })
+    fn act(&mut self, key: u8, (scope, op): (ApplicationScope, Op)) -> Vec<Request> {
+        self.send(Event::Act {
+            act: Box::new(Act::one(
+                Actor::Deployment { connector: Connector(CONNECTOR), key: [key; 16], reply: Some(to()) },
+                scope,
+                op,
+            )),
+            models: Box::new([]),
+        })
     }
 }
 fn to() -> ReplyTo {
@@ -302,19 +314,31 @@ fn forgetting_a_project_erases_its_retained_answers_and_acts() {
         people.send(Event::Decided { request, outcome });
     }
     for (key, act, outcome) in [
-        (1, Act::RemoveProject { project: PROJECT, grace: None }, Outcome::ProjectRemoved { project: PROJECT }),
+        (
+            1,
+            (ApplicationScope::Project(PROJECT), Op::RemoveProject { grace: None }),
+            Outcome::ProjectRemoved { project: PROJECT },
+        ),
         (
             2,
-            Act::MakeProject { maker: PERSON, name: "Made".into(), policy: 1 },
+            (ApplicationScope::Deployment, Op::MakeProject { maker: Some(PERSON), name: "Made".into(), policy: 1 }),
             Outcome::ProjectMade { project: PROJECT },
         ),
-        (3, Act::Adopt { project: OTHER, adoption: adoption() }, Outcome::Adopted { project: OTHER }),
+        (
+            3,
+            (ApplicationScope::Project(OTHER), Op::Adopt { adoption: adoption() }),
+            Outcome::Adopted { project: OTHER },
+        ),
         (
             4,
-            Act::Close { project: PROJECT, task: 1, grace: None, reason: Box::new([]) },
+            (ApplicationScope::Project(PROJECT), Op::Close { task: 1, grace: None, reason: Box::new([]) }),
             Outcome::Refused(Refusal::Unknown),
         ),
-        (5, Act::Adopt { project: PROJECT, adoption: adoption() }, Outcome::Adopted { project: PROJECT }),
+        (
+            5,
+            (ApplicationScope::Project(PROJECT), Op::Adopt { adoption: adoption() }),
+            Outcome::Adopted { project: PROJECT },
+        ),
     ] {
         let request = route(&people.act(key, act));
         people.send(Event::Decided { request, outcome });
@@ -335,7 +359,7 @@ fn forgetting_a_project_erases_its_retained_answers_and_acts() {
         [Request::Reply { reply: Reply::Outcome(Outcome::Renamed { project: OTHER }), .. }]
     ));
     route(&people.ask(1, rename(PROJECT)));
-    route(&people.act(1, Act::RemoveProject { project: PROJECT, grace: None }));
+    route(&people.act(1, (ApplicationScope::Project(PROJECT), Op::RemoveProject { grace: None })));
     assert_eq!(people.send(Event::ForgetProject { project: PROJECT }).len(), 0);
 }
 
@@ -343,7 +367,7 @@ fn forgetting_a_project_erases_its_retained_answers_and_acts() {
 fn a_removal_answer_outlives_its_deletion_only_for_the_owner() {
     for connector in [false, true] {
         let mut people = People::new();
-        let act = Act::RemoveProject { project: PROJECT, grace: None };
+        let act = (ApplicationScope::Project(PROJECT), Op::RemoveProject { grace: None });
         let ask = Ask::RemoveProject { project: PROJECT, grace: None };
         let admitted = if connector { people.act(1, act.clone()) } else { people.ask(1, ask.clone()) };
         let request = route(&admitted);
@@ -416,11 +440,11 @@ fn an_owner_may_ask_to_remove_a_project_and_a_member_may_not() {
 fn remove_project_is_valid_for_a_nonzero_project() {
     let mut people = People::new();
     assert_eq!(
-        people.act(1, Act::RemoveProject { project: 0, grace: None }),
+        people.act(1, (ApplicationScope::Project(0), Op::RemoveProject { grace: None })),
         [Request::Acted { to: to(), outcome: Outcome::Refused(Refusal::Unknown) }]
     );
     for project in [1, u32::MAX] {
-        let request = route(&people.act(1, Act::RemoveProject { project, grace: None }));
+        let request = route(&people.act(1, (ApplicationScope::Project(project), Op::RemoveProject { grace: None })));
         people.send(Event::Decided { request, outcome: Outcome::ProjectRemoved { project } });
         people.send(Event::ForgetProject { project });
     }

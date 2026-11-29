@@ -9,6 +9,30 @@ use jig_test_domain as root;
 use jig_test_profile::fixtures::{CREDENTIAL_RESOURCE, Creating, Goal, account_rows, create_chat, people_member};
 use skein_lib::{Env, Queue, ReplyTo, Token};
 
+/// The application's reply address and a connector-scoped key for a deployment act.
+#[must_use]
+pub fn deployment_event(
+    connector: u16,
+    key: [u8; 16],
+    reply: ReplyTo,
+    scope: jig_domain_contract::requests::ApplicationScope,
+    op: jig_domain_contract::ops::Op,
+) -> core::Event {
+    use jig_domain_contract::{
+        Connector,
+        ops::{Act, Actor},
+    };
+    core::Event::Act {
+        act: Box::new(Act::one(
+            Actor::Deployment { connector: Connector(connector), key, reply: Some(reply) },
+            scope,
+            op,
+        )),
+        carrying: None,
+        models: Box::new([]),
+    }
+}
+
 #[must_use]
 pub fn live_row(world: &crate::world::World, task: u64) -> &jig_domain_tasks::TaskRecord {
     match world

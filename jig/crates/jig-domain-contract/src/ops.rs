@@ -1,6 +1,7 @@
 //! Task and batch values carried by operations (jig/docs/design/domain/connectors.md, 2).
 
 mod activation;
+mod acts;
 mod admission;
 pub mod notes;
 pub mod party;
@@ -11,10 +12,11 @@ pub use activation::{
     PersonOffer, PersonStallNotice, PersonWait, REASON_NAMES, Reasons, RetryNotice, Revisions, RunContext, Scope,
     Tries,
 };
+pub use acts::{Act, Actor, Amending, Batch, NotePlace, Op, Proposed};
 pub use admission::{
     AccountWhy, Capacity, CapacityAction, CapacityCause, LlmFault, Problem, QuestionAnswerer, Refusal, Status,
 };
-pub use party::{Act, Outcome};
+pub use party::Outcome;
 pub use waits::{
     AgentShortfall, AtBound, Figures, HelloRefusal, HostKind, JobRefusal, JobShort, JobShortfall, Place, TaskRunWait,
     TaskSourceState, TaskWaitRefused, TaskWaitWhy, Thing, Unbounded, Unread, WaitKind, WaitObject,

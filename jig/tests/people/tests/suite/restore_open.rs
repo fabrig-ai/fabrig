@@ -1,3 +1,8 @@
+use jig_domain_contract::{
+    Connector,
+    ops::{Act, Actor, Op},
+    requests::ApplicationScope,
+};
 use jig_domain_people::{
     self as people, Ask, Domain, Event, Key, Outcome, Refusal, Reply, Request, RequestKey, Stored, TaskExecutor, fire,
     step,
@@ -94,33 +99,35 @@ fn a_restored_open_answer_replays_its_batch_once() {
 fn acted_rows_restore_without_a_person_or_grant_and_expire() {
     let (mut domain, mut env, mut out) = restoring();
     let key = people::ActKey { connector: 1, key: KEY.key };
-    let act = people::Act::Close { project: PROJECT, task: TASK, reason: Box::new([]), grace: None };
+    let intent = people::DeploymentIntent {
+        scope: ApplicationScope::Project(PROJECT),
+        op: Op::Close { task: TASK, reason: Box::new([]), grace: None },
+    };
+    let act = |reply| {
+        Act::one(
+            Actor::Deployment { connector: Connector(key.connector), key: key.key, reply: Some(reply) },
+            intent.scope,
+            intent.op.clone(),
+        )
+    };
     let outcome = Outcome::Compound { project: PROJECT, operations: 1, first_message: 1 };
     step(
         &mut domain,
         &env,
-        Event::Restore { record: Stored::Acted { key, act: act.clone(), outcome: outcome.clone(), at: Wall::EPOCH } },
+        Event::Restore {
+            record: Stored::Acted { key, act: Box::new(intent.clone()), outcome: outcome.clone(), at: Wall::EPOCH },
+        },
         &mut out,
     );
     complete(&mut domain, &env);
     assert!(domain.ready());
     let to = Token::new(1);
-    step(
-        &mut domain,
-        &env,
-        Event::Act { reply_to: ReplyTo::new(to), connector: key.connector, key: key.key, act: Box::new(act.clone()) },
-        &mut out,
-    );
+    step(&mut domain, &env, Event::Act { act: Box::new(act(ReplyTo::new(to))), models: Box::new([]) }, &mut out);
     assert_eq!(out.pop(), Some(Request::Acted { to: ReplyTo::new(to), outcome }));
     env.now = env.now.saturating_add(LIMITS.request_retention);
     fire(&mut domain, &env, &mut out);
     assert_eq!(out.pop(), Some(Request::Erase { key: Key::Acted(key) }));
-    step(
-        &mut domain,
-        &env,
-        Event::Act { reply_to: ReplyTo::new(to), connector: key.connector, key: key.key, act: Box::new(act) },
-        &mut out,
-    );
+    step(&mut domain, &env, Event::Act { act: Box::new(act(ReplyTo::new(to))), models: Box::new([]) }, &mut out);
     assert_eq!(
         out.pop(),
         Some(Request::Acted { to: ReplyTo::new(to), outcome: Outcome::Refused(Refusal::NotOffered) })
@@ -134,10 +141,12 @@ fn not_ready_acts_are_not_saved() {
         &mut domain,
         &env,
         Event::Act {
-            reply_to: ReplyTo::new(to),
-            connector: 1,
-            key: KEY.key,
-            act: Box::new(people::Act::RemoveAccount { account: 1 }),
+            act: Box::new(Act::one(
+                Actor::Deployment { connector: Connector(1), key: KEY.key, reply: Some(ReplyTo::new(to)) },
+                ApplicationScope::Deployment,
+                Op::RemoveAccount { account: 1 },
+            )),
+            models: Box::new([]),
         },
         &mut out,
     );

@@ -23,44 +23,8 @@ pub use requests::{
 pub use templates::{TemplateExecutor, TemplateOverride};
 
 use super::Role;
-use crate::lifecycle::Adoption;
 use alloc::boxed::Box;
-use skein_lib::{Duration, Token, Wall};
-
-/// One act a connector makes in the deployment's name (domain/people/acts.md, 3).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Act {
-    MakeProject {
-        maker: u64,
-        name: Box<str>,
-        policy: u32,
-    },
-    Close {
-        project: u32,
-        task: u64,
-        grace: Option<Duration>,
-        reason: Box<[u8]>,
-    },
-    /// The value travels beside the act, carried as a client's key is.
-    AddKey {
-        provider: u32,
-        join: Option<u32>,
-        digest: [u8; 32],
-    },
-    RemoveAccount {
-        account: u32,
-    },
-    Adopt {
-        project: u32,
-        adoption: Adoption,
-    },
-    /// Delete a project: closed at once, its tasks ended and erased, then its rows
-    /// (jig/docs/design/domain/people/acts.md, 2). Answered once the project is closed.
-    RemoveProject {
-        project: u32,
-        grace: Option<Duration>,
-    },
-}
+use skein_lib::{Token, Wall};
 
 /// A task-derived recipient, retained only as a bounded inbox reference.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]

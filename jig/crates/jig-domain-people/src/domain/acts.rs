@@ -1,18 +1,22 @@
 //! Connector-scoped deployment flights and retained outcomes (domain/people/acts.md, 3).
 use super::{Domain, Pending, answer_expiry, answer_reservations, deadline};
-use crate::{Act, ActKey, ActKind, Again, Key, LimitKind, Limits, Outcome, OutcomeFamily, Refusal, Request, Stored};
+use crate::{
+    ActKey, ActKind, Again, DeploymentIntent, Key, LimitKind, Limits, Outcome, OutcomeFamily, Refusal, Request, Stored,
+};
 use alloc::boxed::Box;
+use jig_domain_contract::ops::{Act, Actor, Op};
+use jig_domain_contract::requests::ApplicationScope;
 use skein_lib::{Env, Id, List, Queue, ReplyTo, Time, Wall};
 
 #[derive(Hash, Debug)]
 pub(crate) struct PendingAct {
     key: ActKey,
-    act: Act,
+    act: Box<DeploymentIntent>,
     replies: List<ActReply>,
 }
 #[derive(Hash, Debug)]
 pub(crate) struct Acted {
-    act: Act,
+    act: Box<DeploymentIntent>,
     outcome: Outcome,
     at: Wall,
     due: Time,
@@ -41,47 +45,108 @@ impl Acted {
     }
 }
 
-pub(super) fn valid(limits: &Limits, act: &Act) -> Result<(), Refusal> {
-    match act {
-        Act::RemoveProject { project, .. } => {
-            if *project == 0 {
+fn valid(limits: &Limits, scope: ApplicationScope, op: &Op) -> Result<(ActKind, Option<u16>), Refusal> {
+    Ok(match op {
+        Op::RemoveProject { .. } => {
+            if project(scope)? == 0 {
                 return Err(Refusal::Unknown);
             }
+            (ActKind::RemoveProject, None)
         }
-        Act::Close { task, reason, .. } => {
+        Op::Close { task, reason, .. } => {
+            project(scope)?;
             if *task == 0 {
                 return Err(Refusal::Unknown);
             }
             if reason.len() > skein_lib::length::usize_of(limits.words) {
                 return Err(Refusal::Limit { which: LimitKind::Words });
             }
+            (ActKind::Close, None)
         }
-        Act::Adopt { adoption, .. } => {
+        Op::Adopt { adoption } => {
+            project(scope)?;
             if !super::valid_adoption(limits, adoption) {
                 return Err(Refusal::Limit { which: LimitKind::Resource });
             }
+            (ActKind::Adopt, Some(adoption.resource.connector))
         }
-        Act::MakeProject { name, .. } => {
+        Op::MakeProject { maker, name, .. } => {
+            deployment(scope)?;
+            if maker.is_none() {
+                return Err(Refusal::Unknown);
+            }
             if name.len() > crate::NAME_BYTES {
                 return Err(Refusal::Limit { which: LimitKind::Words });
             }
+            (ActKind::MakeProject, None)
         }
-        Act::AddKey { .. } | Act::RemoveAccount { .. } => {}
-    }
-    Ok(())
+        Op::AddKey { .. } => {
+            deployment(scope)?;
+            (ActKind::AddKey, None)
+        }
+        Op::RemoveAccount { .. } => {
+            deployment(scope)?;
+            (ActKind::RemoveAccount, None)
+        }
+        Op::Create { .. }
+        | Op::Delegate { .. }
+        | Op::Conclude { .. }
+        | Op::Message { .. }
+        | Op::Talk { .. }
+        | Op::Leave { .. }
+        | Op::Introduce { .. }
+        | Op::Amend { .. }
+        | Op::Cancel { .. }
+        | Op::Release { .. }
+        | Op::Measure { .. }
+        | Op::Stop { .. }
+        | Op::Move { .. }
+        | Op::MoveToNewest { .. }
+        | Op::Lift { .. }
+        | Op::MarkRead { .. }
+        | Op::Seen { .. }
+        | Op::PauseWorker { .. }
+        | Op::Propose { .. }
+        | Op::Withdraw { .. }
+        | Op::DecideProposal { .. }
+        | Op::DecideEscalation { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::AnswerPerson { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::EditNote { .. }
+        | Op::ChangeSettings { .. }
+        | Op::Restore { .. }
+        | Op::Rename { .. }
+        | Op::SetVisibility { .. }
+        | Op::SetRoles { .. }
+        | Op::SetPool { .. }
+        | Op::ChangePolicy { .. }
+        | Op::MakeService { .. }
+        | Op::ReissueService { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. }
+        | Op::Application { .. } => return Err(Refusal::NotOffered),
+    })
 }
-fn kind(act: &Act) -> ActKind {
-    match act {
-        Act::MakeProject { .. } => ActKind::MakeProject,
-        Act::RemoveProject { .. } => ActKind::RemoveProject,
-        Act::Close { .. } => ActKind::Close,
-        Act::AddKey { .. } => ActKind::AddKey,
-        Act::RemoveAccount { .. } => ActKind::RemoveAccount,
-        Act::Adopt { .. } => ActKind::Adopt,
+
+fn project(scope: ApplicationScope) -> Result<u32, Refusal> {
+    match scope {
+        ApplicationScope::Project(project) => Ok(project),
+        ApplicationScope::Deployment | ApplicationScope::Own => Err(Refusal::Unknown),
     }
 }
+
+fn deployment(scope: ApplicationScope) -> Result<(), Refusal> {
+    if scope == ApplicationScope::Deployment { Ok(()) } else { Err(Refusal::Unknown) }
+}
+
 #[derive(Hash, Debug)]
-pub(super) enum ActReply {
+enum ActReply {
     Root(ReplyTo),
     Connector(ActKey),
 }
@@ -93,20 +158,27 @@ fn answer(to: ActReply, outcome: Outcome, out: &mut Queue<Request>) {
     });
 }
 
-pub(super) fn admit(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    to: ActReply,
-    key: ActKey,
-    act: Act,
-    out: &mut Queue<Request>,
-) {
+pub(super) fn admit(domain: &mut Domain, env: &Env<Limits>, act: Act, out: &mut Queue<Request>) {
+    let Act { by, scope, mut ops } = act;
+    let Actor::Deployment { connector, key, reply } = by;
+    let key = ActKey { connector: connector.0, key };
+    let to = match reply {
+        Some(to) => ActReply::Root(to),
+        None => ActReply::Connector(key),
+    };
     if !domain.ready() {
         return answer(to, Outcome::Again(Again::NotReady), out);
     }
-    if let Err(why) = valid(&env.limits, &act) {
-        return answer(to, Outcome::Refused(why), out);
+    if ops.len() != 1 {
+        return answer(to, Outcome::Refused(Refusal::Limit { which: LimitKind::Operations }), out);
     }
+    let op = ops.swap_remove(0).expect("one deployment operation");
+    let (kind, owning_connector) = match valid(&env.limits, scope, &op) {
+        Ok(valid) => valid,
+        Err(why) => return answer(to, Outcome::Refused(why), out),
+    };
+    // Reply addresses are waiter state, not part of the act's durable identity.
+    let act = Box::new(DeploymentIntent { scope, op });
     if let Some(saved) = domain.acted.get(&key)
         && (answer_expiry(saved.at, &env.limits) <= env.wall || saved.due <= env.now)
     {
@@ -133,7 +205,7 @@ pub(super) fn admit(
     }
     let mut granted = false;
     for grant in &domain.grants {
-        if grant.connector == key.connector && grant.may.contains(&kind(&act)) {
+        if grant.connector == key.connector && grant.may.contains(&kind) {
             granted = true;
         }
     }
@@ -149,8 +221,8 @@ pub(super) fn admit(
     {
         return busy(domain, to, out);
     }
-    if let Act::Adopt { adoption, .. } = &act
-        && adoption.resource.connector != key.connector
+    if let Some(owning_connector) = owning_connector
+        && owning_connector != key.connector
     {
         let outcome = Outcome::Refused(Refusal::NotOffered);
         save(domain, env, key, act, outcome.clone(), env.wall, out);
@@ -166,7 +238,7 @@ pub(super) fn admit(
         .insert(Pending::Act(PendingAct { key, act: act.clone(), replies }))
         .expect("pending room checked");
     assert!(domain.act_flights.insert(key, id) == Ok(None), "one connector key per flight");
-    out.push(Request::Act { request: id.token(), connector: key.connector, act: Box::new(act) });
+    out.push(Request::Act { request: id.token(), connector: key.connector, act });
 }
 
 fn busy(domain: &mut Domain, to: ActReply, out: &mut Queue<Request>) {
@@ -207,7 +279,7 @@ fn save(
     domain: &mut Domain,
     env: &Env<Limits>,
     key: ActKey,
-    act: Act,
+    act: Box<DeploymentIntent>,
     outcome: Outcome,
     at: Wall,
     out: &mut Queue<Request>,
@@ -215,12 +287,12 @@ fn save(
     out.push(Request::Save { record: Stored::Acted { key, act: act.clone(), outcome: outcome.clone(), at } });
     retain(domain, env, key, act, outcome, at);
 }
-fn retain(domain: &mut Domain, env: &Env<Limits>, key: ActKey, act: Act, outcome: Outcome, at: Wall) {
+fn retain(domain: &mut Domain, env: &Env<Limits>, key: ActKey, act: Box<DeploymentIntent>, outcome: Outcome, at: Wall) {
     let due = deadline(env, answer_expiry(at, &env.limits));
     assert!(domain.acted.insert(key, Acted { act, outcome, at, due }).is_ok(), "answer room reserved");
     assert!(domain.act_alarms.arm(key, due).is_ok(), "one alarm per act");
 }
-pub(super) fn load(domain: &mut Domain, key: ActKey, act: Act, outcome: Outcome, at: Wall) {
+pub(super) fn load(domain: &mut Domain, key: ActKey, act: Box<DeploymentIntent>, outcome: Outcome, at: Wall) {
     assert!(domain.acted.insert(key, Acted { act, outcome, at, due: Time::ZERO }).is_ok(), "acted fit checked");
 }
 

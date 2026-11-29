@@ -11,6 +11,7 @@ use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
 use jig_domain_brief as brief;
+use jig_domain_contract::ops;
 use jig_domain_fleet as fleet;
 use jig_domain_link::{SignOutResult, SourceName};
 use jig_domain_notes as notes;
@@ -545,6 +546,16 @@ pub struct CoreBriefBudgets {
     pub now: u32,
 }
 
+/// A value an act names by its digest, kept only while the core decides.
+#[derive(Hash, Debug)]
+pub enum Carrying {
+    Key(Carried),
+    Settings(Box<crate::settings::Change>),
+    Proposed(Box<crate::settings::Proposed>),
+    Model(crate::settings::catalogue::ModelAct),
+    Application { owner: Token, carried: Option<Carried> },
+}
+
 /// One event routed to a child of the core.
 #[derive(Hash, Debug)]
 pub enum Event {
@@ -589,13 +600,11 @@ pub enum Event {
     SettingsCommit {
         room: u32,
     },
-    /// A connector's deployment act, without a party or sign-in (domain/people/acts.md, 3).
+    /// An act made outside a port (domain/operations.md, 1 and 6).
     Act {
-        reply_to: ReplyTo,
-        connector: u16,
-        key: [u8; 16],
-        act: Box<people::Act>,
-        carried: Option<Carried>,
+        act: Box<ops::Act>,
+        carrying: Option<Carrying>,
+        models: Box<[Box<[u8]>]>,
     },
     /// Refuse new decisions while the service drains (domain/engine/restart.md, 5).
     Stopping,
@@ -1180,7 +1189,6 @@ fn fleet_new_work(event: &fleet::Event) -> bool {
 fn people_new_work(event: &people::Event) -> bool {
     match event {
         people::Event::Act { .. }
-        | people::Event::ConnectorAct { .. }
         | people::Event::Seed { .. }
         | people::Event::SignedIn { .. }
         | people::Event::Whose { .. }

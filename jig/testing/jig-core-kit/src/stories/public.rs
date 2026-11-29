@@ -173,13 +173,13 @@ pub fn untrack(world: &mut World, task: u64) {
 }
 
 fn delete_event() -> core::Event {
-    core::Event::Act {
-        reply_to: ReplyTo::new(Token::new(63)),
-        connector: 1,
-        key: [63; 16],
-        act: Box::new(people::Act::RemoveProject { project: 1, grace: None }),
-        carried: None,
-    }
+    crate::fixtures::deployment_event(
+        1,
+        [63; 16],
+        ReplyTo::new(Token::new(63)),
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    )
 }
 
 pub fn delete(world: &mut World) {

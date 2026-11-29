@@ -11,6 +11,7 @@ use jig_core_world::{
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
+use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 use jig_domain_core::{self as core, documents};
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
@@ -181,22 +182,22 @@ fn deleted_world(seed: u64) -> World {
     world
 }
 
-fn act(world: &mut World, key: u8, act: people::Act) {
-    world.send(root::Event::Core(core::Event::Act {
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        connector: 1,
-        key: [key; 16],
-        act: Box::new(act),
-        carried: None,
-    }));
+fn act(world: &mut World, key: u8, (scope, op): (ApplicationScope, Op)) {
+    world.send(root::Event::Core(jig_core_world::fixtures::deployment_event(
+        1,
+        [key; 16],
+        ReplyTo::new(Token::new(u64::from(key))),
+        scope,
+        op,
+    )));
 }
 
 fn remove(world: &mut World, key: u8) {
-    act(world, key, people::Act::RemoveProject { project: PROJECT, grace: None });
+    act(world, key, (ApplicationScope::Project(PROJECT), Op::RemoveProject { grace: None }));
 }
 
 fn remove_graced(world: &mut World) {
-    act(world, REMOVE_GRACED, people::Act::RemoveProject { project: PROJECT, grace: Some(GRACE) });
+    act(world, REMOVE_GRACED, (ApplicationScope::Project(PROJECT), Op::RemoveProject { grace: Some(GRACE) }));
 }
 
 fn deletion() -> root::Key {
@@ -370,12 +371,7 @@ fn people_names(row: &people::Stored, project: u32) -> bool {
         | people::Stored::Policy { project: owner, .. }
         | people::Stored::Deletion { project: owner, .. }
         | people::Stored::Public { project: owner } => *owner == project,
-        people::Stored::Acted { act, .. } => match act {
-            people::Act::Close { project: owner, .. }
-            | people::Act::Adopt { project: owner, .. }
-            | people::Act::RemoveProject { project: owner, .. } => *owner == project,
-            people::Act::MakeProject { .. } | people::Act::AddKey { .. } | people::Act::RemoveAccount { .. } => false,
-        },
+        people::Stored::Acted { act, .. } => act.scope == ApplicationScope::Project(project),
         people::Stored::Answer { ask, .. } => ask_names(ask, project),
         // Every task and conversation in this fixture belongs to the removed project.
         people::Stored::ReadConversation { .. } | people::Stored::EndedRead { .. } => true,
@@ -616,7 +612,11 @@ fn a_roles_answer_survives_restart_during_deletion_then_is_forgotten() {
         person: PARTY,
         key: [SET_ROLES; 16],
     })));
-    act(&mut world, 89, people::Act::Close { project: PROJECT, task: chat, grace: Some(GRACE), reason: Box::new([]) });
+    act(
+        &mut world,
+        89,
+        (ApplicationScope::Project(PROJECT), Op::Close { task: chat, grace: Some(GRACE), reason: Box::new([]) }),
+    );
     assert!(live_row(&world, chat).grace.is_some());
     // The deployment can remove the project while its conversation is still live.
     remove_graced(&mut world);
@@ -830,16 +830,16 @@ fn a_closed_project_refuses_every_entry_as_one_never_made() {
     ));
     for (index, (closed, unknown)) in [
         (
-            people::Act::Close { project: PROJECT, task: chat, grace: None, reason: Box::new([]) },
-            people::Act::Close { project: UNKNOWN, task: chat, grace: None, reason: Box::new([]) },
+            (ApplicationScope::Project(PROJECT), Op::Close { task: chat, grace: None, reason: Box::new([]) }),
+            (ApplicationScope::Project(UNKNOWN), Op::Close { task: chat, grace: None, reason: Box::new([]) }),
         ),
         (
-            people::Act::Adopt { project: PROJECT, adoption: adoption() },
-            people::Act::Adopt { project: UNKNOWN, adoption: adoption() },
+            (ApplicationScope::Project(PROJECT), Op::Adopt { adoption: adoption() }),
+            (ApplicationScope::Project(UNKNOWN), Op::Adopt { adoption: adoption() }),
         ),
         (
-            people::Act::RemoveProject { project: PROJECT, grace: None },
-            people::Act::RemoveProject { project: UNKNOWN, grace: None },
+            (ApplicationScope::Project(PROJECT), Op::RemoveProject { grace: None }),
+            (ApplicationScope::Project(UNKNOWN), Op::RemoveProject { grace: None }),
         ),
     ]
     .into_iter()

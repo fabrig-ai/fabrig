@@ -6,9 +6,6 @@ use h = crate::codec::people
 by hand h
 context crate::people_v17::Limits
 refuses crate::codec::convert::speed_name_to_domain
-refuses h::adoption_to_domain
-refuses h::adoption_to_record
-refuses s::text_to_domain
 refuses h::amendment_to_domain
 refuses h::amendment_to_record
 refuses h::authority_to_domain
@@ -17,8 +14,6 @@ refuses h::digest_to_domain
 refuses h::pattern_to_domain
 refuses h::pattern_to_record
 refuses h::program_name_to_domain
-with context h::adoption_to_domain
-with context h::adoption_to_record
 with context h::amendment_to_domain
 with context h::amendment_to_record
 with context h::authority_to_domain
@@ -355,13 +350,7 @@ record OutcomeAccountLoginAsked
 record OutcomeConcluded
 enum Outcome = p::Outcome { again tuple, refused tuple }
 record ActKey = p::ActKey
-record ActClose { grace via s::duration }
-record ActAddKey
-record ActRemoveAccount
-record ActAdopt
-record ActMakeProject { name via s::text }
-record ActRemoveProject { grace via s::duration }
-enum Act = p::Act
+enum Act by hand
 record StoredActed
 # retained model names are checked.
 record StoredAnswer by hand

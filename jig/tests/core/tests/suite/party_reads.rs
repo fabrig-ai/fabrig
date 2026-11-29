@@ -247,13 +247,13 @@ fn a_person_alone_reads_and_keeps_their_preferences() {
         let [reads::PageRow::Note(note)] = page.rows.as_slice() else { panic!("only project knowledge") };
         assert_eq!(note.number, PROJECT_NOTE);
         assert_eq!(preference_rows(&world), before);
-        world.send(root::Event::Core(core::Event::Act {
-            reply_to: ReplyTo::new(Token::new(90)),
-            connector: 1,
-            key: [90; 16],
-            act: Box::new(people::Act::RemoveProject { project: 1, grace: None }),
-            carried: None,
-        }));
+        world.send(root::Event::Core(jig_core_world::fixtures::deployment_event(
+            1,
+            [90; 16],
+            ReplyTo::new(Token::new(90)),
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        )));
         super::deletion::finish(&mut world);
         assert_eq!(
             world.act_answers.last().expect("project removed").1,

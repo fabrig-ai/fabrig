@@ -1,6 +1,10 @@
 //! The person's playground acts and the deployment's reset (temper/docs/design/protocol/setup/playground.md).
 use super::{Decision, Delivery, Domain, Env, Limits, Work, applications, core, emit, forge, people};
 use alloc::boxed::Box;
+use jig_domain_contract::{
+    Connector,
+    ops::{Act, Actor, Op},
+};
 use skein_lib::{ReplyTo, Token};
 
 /// Temper's chat template (temper/docs/design/protocol/configuration/README.md, 2).
@@ -309,23 +313,28 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
     }
 }
 pub(crate) fn reset(domain: &mut Domain, key: [u8; 16], act: forge::ResetAct) {
+    use jig_domain_contract::requests::ApplicationScope;
     let reply_to = reply_to(domain, Reply::Reset { key, act });
-    let act = match act {
-        forge::ResetAct::RemoveProject { project } => people::Act::RemoveProject {
-            project,
-            grace: match domain.engine.core().current.template(CHAT_TEMPLATE) {
-                Some(template) => template.grace,
-                None => None,
+    let (scope, op) = match act {
+        forge::ResetAct::RemoveProject { project } => (
+            ApplicationScope::Project(project),
+            Op::RemoveProject {
+                grace: match domain.engine.core().current.template(CHAT_TEMPLATE) {
+                    Some(template) => template.grace,
+                    None => None,
+                },
             },
-        },
-        forge::ResetAct::RemoveAccount { account } => people::Act::RemoveAccount { account },
+        ),
+        forge::ResetAct::RemoveAccount { account } => (ApplicationScope::Deployment, Op::RemoveAccount { account }),
     };
     domain.work.push(Work::Core(core::Event::Act {
-        reply_to,
-        connector: domain.config.forge_connector,
-        key,
-        act: Box::new(act),
-        carried: None,
+        act: Box::new(Act::one(
+            Actor::Deployment { connector: Connector(domain.config.forge_connector), key, reply: Some(reply_to) },
+            scope,
+            op,
+        )),
+        carrying: None,
+        models: Box::new([]),
     }));
 }
 pub(crate) fn acted(

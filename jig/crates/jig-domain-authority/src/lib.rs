@@ -39,6 +39,7 @@ mod domain;
 mod holders;
 mod limits;
 mod numbers;
+mod offered;
 mod order;
 mod rules;
 #[cfg(test)]
@@ -70,6 +71,7 @@ pub use check::{
 pub use domain::{Domain, Event, PolicyFact, PolicyRefusal, policy_refusal, step, valid_rules};
 pub use limits::{Limits, name_within, rules_bound, stored_finding_limit};
 pub use numbers::{Numbers, carve, charge, left, run_spend, settle};
+pub use offered::offered;
 pub use order::{
     Implication, Implies, at_most, grant_at_most, grant_covers, pattern_at_most, pattern_covers, resolve_task_grants,
 };

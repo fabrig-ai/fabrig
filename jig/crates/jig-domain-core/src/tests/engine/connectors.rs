@@ -280,6 +280,10 @@ fn held_connector_outputs_reach_the_port_in_order() {
 
 #[test]
 fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
+    use jig_domain_contract::{
+        ops::{Act, Actor, Op},
+        requests::ApplicationScope,
+    };
     let env = environment();
     let mut cfg = config(SEED);
     cfg.grants = Box::new([people::ActGrant { connector: DECLARER.0, may: Box::new([people::ActKind::Close]) }]);
@@ -290,12 +294,17 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
     };
     let mut core = setup();
     let mut engine = Engine::from_core(setup());
-    let act =
-        || Box::new(people::Act::Close { project: 1, task: TASK, grace: None, reason: Box::from(b"close".as_slice()) });
+    let act = |reply| {
+        Box::new(Act::one(
+            Actor::Deployment { connector: DECLARER, key: KEY, reply },
+            ApplicationScope::Project(1),
+            Op::Close { task: TASK, grace: None, reason: Box::from(b"close".as_slice()) },
+        ))
+    };
     let old = crate::step(
         &mut core,
         &env,
-        Event::Act { reply_to: ReplyTo::new(OWNER), connector: DECLARER.0, key: KEY, act: act(), carried: None },
+        Event::Act { act: act(Some(ReplyTo::new(OWNER))), carrying: None, models: Box::new([]) },
     );
     let mut expected = None;
     for request in &old {
@@ -309,7 +318,7 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
     if let people::Outcome::Again(_) | people::Outcome::Refused(_) = expected {
         panic!("act was refused: {expected:?}");
     }
-    let input = In::Connector(DECLARER, Up::Act { key: KEY, act: act(), carried: None });
+    let input = In::Connector(DECLARER, Up::Act { act: act(None), carried: None });
     assert!(input.new_work());
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, input, &mut out);

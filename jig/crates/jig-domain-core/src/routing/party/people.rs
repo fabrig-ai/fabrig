@@ -84,7 +84,6 @@ pub(crate) fn route_people(
         | people::Event::SignedIn { .. }
         | people::Event::Roles { .. }
         | people::Event::Act { .. }
-        | people::Event::ConnectorAct { .. }
         | people::Event::Whose { .. }
         | people::Event::Ask { .. }
         | people::Event::Restore { .. }) => other,

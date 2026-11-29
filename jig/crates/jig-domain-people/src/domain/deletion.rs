@@ -1,6 +1,6 @@
 //! Project closure and retained deletion progress (jig/docs/design/domain/people/acts.md, 2).
 use super::Domain;
-use crate::{Act, Ask, DeletionStep, KeptDeletion, Key, Outcome, OutcomeFamily, Request, Stored};
+use crate::{Ask, DeletionStep, DeploymentIntent, KeptDeletion, Key, Outcome, OutcomeFamily, Request, Stored};
 use skein_lib::{Duration, List, Queue};
 
 pub(super) fn keep(
@@ -131,10 +131,11 @@ pub(super) fn made_project(outcome: &Outcome) -> Option<u32> {
     }
 }
 
-pub(super) fn act_project(act: &Act) -> Option<u32> {
-    match act {
-        Act::Close { project, .. } | Act::Adopt { project, .. } | Act::RemoveProject { project, .. } => Some(*project),
-        Act::MakeProject { .. } | Act::AddKey { .. } | Act::RemoveAccount { .. } => None,
+pub(super) fn act_project(act: &DeploymentIntent) -> Option<u32> {
+    use jig_domain_contract::requests::ApplicationScope;
+    match act.scope {
+        ApplicationScope::Project(project) => Some(project),
+        ApplicationScope::Deployment | ApplicationScope::Own => None,
     }
 }
 

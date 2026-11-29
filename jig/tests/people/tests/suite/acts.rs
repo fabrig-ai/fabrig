@@ -1,4 +1,5 @@
-use jig_domain_people::{Act, ActGrant, ActKind, Again, InitialOwner, LimitKind, Outcome, Refusal, Reply};
+use jig_domain_contract::{ops::Op, requests::ApplicationScope};
+use jig_domain_people::{ActGrant, ActKind, Again, InitialOwner, LimitKind, Outcome, Refusal, Reply};
 use jig_people_world::{
     Settings, World,
     fixtures::{CONNECTOR, OWNER, PROJECT},
@@ -27,8 +28,8 @@ fn grants() -> Box<[ActGrant]> {
         })
         .into()
 }
-fn close() -> Act {
-    Act::Close { project: PROJECT, task: TASK, grace: None, reason: b"finished".as_slice().into() }
+fn close() -> (ApplicationScope, Op) {
+    (ApplicationScope::Project(PROJECT), Op::Close { task: TASK, grace: None, reason: b"finished".as_slice().into() })
 }
 fn world() -> World {
     World::configured(Settings::calm(950), owners(), grants())
@@ -65,20 +66,22 @@ fn any_act_with_no_owner_lacks_the_role_and_is_unsaved() {
     let mut world = World::configured(Settings::calm(952), Box::new([]), grants());
     for act in [
         close(),
-        Act::AddKey { provider: 1, join: None, digest: [7; 32] },
-        Act::RemoveAccount { account: 1 },
-        Act::MakeProject { maker: 1, name: "Tally".into(), policy: 1 },
-        Act::Adopt {
-            project: PROJECT,
-            adoption: jig_domain_people::Adoption {
-                resource: jig_domain_people::ResourceName {
-                    connector: CONNECTOR,
-                    path: Box::new([Box::from(&b"own"[..])]),
+        (ApplicationScope::Deployment, Op::AddKey { provider: 1, join: None, digest: [7; 32] }),
+        (ApplicationScope::Deployment, Op::RemoveAccount { account: 1 }),
+        (ApplicationScope::Deployment, Op::MakeProject { maker: Some(1), name: "Tally".into(), policy: 1 }),
+        (
+            ApplicationScope::Project(PROJECT),
+            Op::Adopt {
+                adoption: jig_domain_people::Adoption {
+                    resource: jig_domain_people::ResourceName {
+                        connector: CONNECTOR,
+                        path: Box::new([Box::from(&b"own"[..])]),
+                    },
+                    role: jig_domain_people::ResourceRole::Owned,
+                    options: Box::new([]),
                 },
-                role: jig_domain_people::ResourceRole::Owned,
-                options: Box::new([]),
             },
-        },
+        ),
     ] {
         let refused = world.act(CONNECTOR, KEY, act);
         answer(&world, refused, Outcome::Refused(Refusal::Role { held: None }));
@@ -133,7 +136,7 @@ fn a_pending_act_joins_and_each_send_is_answered_once() {
 fn another_act_under_the_key_is_a_conflict() {
     let mut world = world();
     world.act(CONNECTOR, KEY, close());
-    let changed = Act::Close { project: PROJECT, task: TASK + 1, grace: None, reason: Box::new([]) };
+    let changed = (ApplicationScope::Project(PROJECT), Op::Close { task: TASK + 1, grace: None, reason: Box::new([]) });
     let pending = world.act(CONNECTOR, KEY, changed.clone());
     answer(&world, pending, Outcome::Refused(Refusal::KeyConflict));
     world.decide_acts(&DECIDED);
@@ -144,14 +147,19 @@ fn another_act_under_the_key_is_a_conflict() {
 #[test]
 fn an_adoption_of_another_connectors_resource_is_not_offered() {
     let mut world = world();
-    let act = Act::Adopt {
-        project: PROJECT,
-        adoption: jig_domain_people::Adoption {
-            resource: jig_domain_people::ResourceName { connector: OTHER, path: Box::new([Box::from(&b"own"[..])]) },
-            role: jig_domain_people::ResourceRole::Owned,
-            options: Box::new([]),
+    let act = (
+        ApplicationScope::Project(PROJECT),
+        Op::Adopt {
+            adoption: jig_domain_people::Adoption {
+                resource: jig_domain_people::ResourceName {
+                    connector: OTHER,
+                    path: Box::new([Box::from(&b"own"[..])]),
+                },
+                role: jig_domain_people::ResourceRole::Owned,
+                options: Box::new([]),
+            },
         },
-    };
+    );
     let call = world.act(CONNECTOR, KEY, act.clone());
     world.commit_all();
     answer(&world, call, Outcome::Refused(Refusal::NotOffered));
@@ -222,14 +230,19 @@ fn acts_share_the_answer_room_and_retention() {
 fn out_of_bounds_acts_are_unsaved_with_the_partys_refusal() {
     let mut world = world();
     for (act, why) in [
-        (Act::Close { project: PROJECT, task: 0, grace: None, reason: Box::new([]) }, Refusal::Unknown),
         (
-            Act::Close {
-                project: PROJECT,
-                task: TASK,
-                grace: None,
-                reason: vec![0; skein_lib::length::usize_of(jig_people_world::LIMITS.words + 1)].into(),
-            },
+            (ApplicationScope::Project(PROJECT), Op::Close { task: 0, grace: None, reason: Box::new([]) }),
+            Refusal::Unknown,
+        ),
+        (
+            (
+                ApplicationScope::Project(PROJECT),
+                Op::Close {
+                    task: TASK,
+                    grace: None,
+                    reason: vec![0; skein_lib::length::usize_of(jig_people_world::LIMITS.words + 1)].into(),
+                },
+            ),
             Refusal::Limit { which: LimitKind::Words },
         ),
     ] {
@@ -239,12 +252,14 @@ fn out_of_bounds_acts_are_unsaved_with_the_partys_refusal() {
     let accepted = world.act(
         CONNECTOR,
         KEY,
-        Act::Close {
-            project: PROJECT,
-            task: TASK,
-            grace: Some(Duration::from_secs(9999)),
-            reason: vec![0; skein_lib::length::usize_of(jig_people_world::LIMITS.words)].into(),
-        },
+        (
+            ApplicationScope::Project(PROJECT),
+            Op::Close {
+                task: TASK,
+                grace: Some(Duration::from_secs(9999)),
+                reason: vec![0; skein_lib::length::usize_of(jig_people_world::LIMITS.words)].into(),
+            },
+        ),
     );
     world.decide_acts(&DECIDED);
     world.commit_all();
@@ -256,13 +271,20 @@ fn adoption_bounds_refuse_before_retaining_a_key() {
     use jig_domain_people::{Adoption, ResourceName, ResourceRole};
     let mut world = world();
     let path_bytes = skein_lib::length::usize_of(jig_people_world::LIMITS.amendment_bytes) - size_of::<Box<[u8]>>();
-    let adoption = |bytes| Act::Adopt {
-        project: PROJECT,
-        adoption: Adoption {
-            resource: ResourceName { connector: CONNECTOR, path: Box::new([vec![0; bytes].into_boxed_slice()]) },
-            role: ResourceRole::Owned,
-            options: Box::new([]),
-        },
+    let adoption = |bytes| {
+        (
+            ApplicationScope::Project(PROJECT),
+            Op::Adopt {
+                adoption: Adoption {
+                    resource: ResourceName {
+                        connector: CONNECTOR,
+                        path: Box::new([vec![0; bytes].into_boxed_slice()]),
+                    },
+                    role: ResourceRole::Owned,
+                    options: Box::new([]),
+                },
+            },
+        )
     };
     let call = world.act(CONNECTOR, KEY, adoption(path_bytes + 1));
     answer(&world, call, Outcome::Refused(Refusal::Limit { which: LimitKind::Resource }));

@@ -1,5 +1,5 @@
 //! Owned representation bounds, independent of admission judgments (jig/docs/design/domain/engine/restart.md).
-use crate::{Act, Ask, Identity, Key, Limits, Outcome, Refusal, RestoreBound, RestoreCause};
+use crate::{Ask, DeploymentIntent, Identity, Key, Limits, Outcome, Refusal, RestoreBound, RestoreCause};
 use alloc::boxed::Box;
 
 fn owned_size(key: &Key, value: Option<usize>, invariant: &str) -> usize {
@@ -241,14 +241,58 @@ pub(super) fn ask(key: &Key, limits: &Limits, value: &Ask) -> Result<(), Restore
     }
 }
 
-pub(super) fn act(key: &Key, limits: &Limits, value: &Act) -> Result<(), RestoreCause> {
-    match value {
-        Act::Close { reason, .. } => within(key, RestoreBound::Words, reason.len(), limits.words),
-        Act::Adopt { adoption: value, .. } => adoption(key, limits, value),
-        Act::MakeProject { name, .. } => {
+pub(super) fn act(key: &Key, limits: &Limits, value: &DeploymentIntent) -> Result<(), RestoreCause> {
+    use jig_domain_contract::ops::Op;
+    match &value.op {
+        Op::Close { reason, .. } => within(key, RestoreBound::Words, reason.len(), limits.words),
+        Op::Adopt { adoption: value } => adoption(key, limits, value),
+        Op::MakeProject { name, .. } => {
             within(key, RestoreBound::NameBytes, name.len(), u32::try_from(crate::NAME_BYTES).expect("name bound fits"))
         }
-        Act::AddKey { .. } | Act::RemoveAccount { .. } | Act::RemoveProject { .. } => Ok(()),
+        Op::AddKey { .. } | Op::RemoveAccount { .. } | Op::RemoveProject { .. } => Ok(()),
+        Op::Create { .. }
+        | Op::Delegate { .. }
+        | Op::Conclude { .. }
+        | Op::Message { .. }
+        | Op::Talk { .. }
+        | Op::Leave { .. }
+        | Op::Introduce { .. }
+        | Op::Amend { .. }
+        | Op::Cancel { .. }
+        | Op::Release { .. }
+        | Op::Measure { .. }
+        | Op::Stop { .. }
+        | Op::Move { .. }
+        | Op::MoveToNewest { .. }
+        | Op::Lift { .. }
+        | Op::MarkRead { .. }
+        | Op::Seen { .. }
+        | Op::PauseWorker { .. }
+        | Op::Propose { .. }
+        | Op::Withdraw { .. }
+        | Op::DecideProposal { .. }
+        | Op::DecideEscalation { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::AnswerPerson { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::EditNote { .. }
+        | Op::ChangeSettings { .. }
+        | Op::Restore { .. }
+        | Op::Rename { .. }
+        | Op::SetVisibility { .. }
+        | Op::SetRoles { .. }
+        | Op::SetPool { .. }
+        | Op::ChangePolicy { .. }
+        | Op::MakeService { .. }
+        | Op::ReissueService { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. }
+        | Op::Application { .. } => unreachable!("acted row holds one deployment operation"),
     }
 }
 

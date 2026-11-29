@@ -1,4 +1,5 @@
 //! A made repository's connector act (temper/docs/design/domain/forge/adoption.md, 9).
+use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 use jig_domain_core as core;
 use jig_domain_people as people;
 use skein_lib::{ReplyTo, Token};
@@ -177,10 +178,10 @@ fn acted_adoptions(d: &Driver) -> usize {
             matches!(
                 row,
                 engine::Record::Core(core::Record::People(people::Stored::Acted {
-                    act: people::Act::Adopt { project: 1, .. },
+                    act,
                     outcome: people::Outcome::Adopted { project: 1 },
                     ..
-                }))
+                })) if act.scope == ApplicationScope::Project(1) && matches!(act.op, Op::Adopt { .. })
             )
         })
         .count()
@@ -201,8 +202,8 @@ fn adopted(d: &Driver) {
     assert!(
         d.store.rows.values().any(|record| matches!(record,
             engine::Record::Core(core::Record::People(people::Stored::Acted {
-                act: people::Act::Adopt { adoption, .. }, ..
-            })) if adoption.options[5].as_ref() == b"main"
+                act, ..
+            })) if matches!(&act.op, Op::Adopt { adoption } if adoption.options[5].as_ref() == b"main")
         )),
         "the act lands on the branch the making returned"
     );
@@ -242,9 +243,10 @@ fn a_restart_during_the_act_joins_it_and_adopts_once() {
         cut = d.store.pending.iter().flat_map(|(_, writes)| writes).find_map(|write| {
             if let engine::Write::Save(engine::Record::Core(core::Record::People(people::Stored::Acted {
                 key,
-                act: people::Act::Adopt { .. },
+                act,
                 ..
             }))) = write
+                && matches!(act.op, Op::Adopt { .. })
             {
                 Some(*key)
             } else {

@@ -1045,15 +1045,59 @@ pub fn record_bytes(record: &Record) -> Option<u64> {
                 jig_domain_people::policy_bytes(value)?.checked_add(skein_lib::len_u64(name.len()))
             }
             jig_domain_people::Stored::Acted { act, outcome, .. } => {
-                let payload = match act {
-                    jig_domain_people::Act::Close { reason, .. } => skein_lib::len_u64(reason.len()),
-                    jig_domain_people::Act::AddKey { .. }
-                    | jig_domain_people::Act::RemoveAccount { .. }
-                    | jig_domain_people::Act::RemoveProject { .. } => 0,
-                    jig_domain_people::Act::Adopt { adoption, .. } => adoption_bytes(adoption)?,
-                    jig_domain_people::Act::MakeProject { .. } => unreachable!("project making is transient"),
+                use jig_domain_contract::ops::Op;
+                let payload = match &act.op {
+                    Op::Close { reason, .. } => skein_lib::len_u64(reason.len()),
+                    Op::AddKey { .. } | Op::RemoveAccount { .. } | Op::RemoveProject { .. } => 0,
+                    Op::Adopt { adoption } => adoption_bytes(adoption)?,
+                    Op::MakeProject { .. } => unreachable!("project making is transient"),
+                    Op::Create { .. }
+                    | Op::Delegate { .. }
+                    | Op::Conclude { .. }
+                    | Op::Message { .. }
+                    | Op::Talk { .. }
+                    | Op::Leave { .. }
+                    | Op::Introduce { .. }
+                    | Op::Amend { .. }
+                    | Op::Cancel { .. }
+                    | Op::Release { .. }
+                    | Op::Measure { .. }
+                    | Op::Stop { .. }
+                    | Op::Move { .. }
+                    | Op::MoveToNewest { .. }
+                    | Op::Lift { .. }
+                    | Op::MarkRead { .. }
+                    | Op::Seen { .. }
+                    | Op::PauseWorker { .. }
+                    | Op::Propose { .. }
+                    | Op::Withdraw { .. }
+                    | Op::DecideProposal { .. }
+                    | Op::DecideEscalation { .. }
+                    | Op::TakePerson { .. }
+                    | Op::HandBackPerson { .. }
+                    | Op::AnswerPerson { .. }
+                    | Op::Subscribe { .. }
+                    | Op::Unsubscribe { .. }
+                    | Op::Note { .. }
+                    | Op::NoteLines { .. }
+                    | Op::EditNote { .. }
+                    | Op::ChangeSettings { .. }
+                    | Op::Restore { .. }
+                    | Op::Rename { .. }
+                    | Op::SetVisibility { .. }
+                    | Op::SetRoles { .. }
+                    | Op::SetPool { .. }
+                    | Op::ChangePolicy { .. }
+                    | Op::MakeService { .. }
+                    | Op::ReissueService { .. }
+                    | Op::AccountSignIn { .. }
+                    | Op::AccountSignOut { .. }
+                    | Op::AccountChange { .. }
+                    | Op::Application { .. } => unreachable!("acted row holds one deployment operation"),
                 };
-                payload.checked_add(program_answer_bytes(outcome)?)
+                skein_lib::len_u64(size_of::<jig_domain_people::DeploymentIntent>())
+                    .checked_add(payload)?
+                    .checked_add(program_answer_bytes(outcome)?)
             }
         },
     }

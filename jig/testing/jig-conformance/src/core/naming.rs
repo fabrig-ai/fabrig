@@ -182,16 +182,15 @@ fn record_names(record: &core::Record, name: &mut r::Naming) {
                     name.outlives = Some(r::Outlives::RemovalAnswer);
                 }
             }
-            people::Stored::Acted { act, .. } => match act {
-                people::Act::Close { project, task, .. } => {
-                    name.project = Some(*project);
+            people::Stored::Acted { act, .. } => {
+                use jig_domain_contract::{ops::Op, requests::ApplicationScope};
+                if let ApplicationScope::Project(project) = act.scope {
+                    name.project = Some(project);
+                }
+                if let Op::Close { task, .. } = &act.op {
                     name.task = Some(*task);
                 }
-                people::Act::Adopt { project, .. } | people::Act::RemoveProject { project, .. } => {
-                    name.project = Some(*project);
-                }
-                people::Act::MakeProject { .. } | people::Act::AddKey { .. } | people::Act::RemoveAccount { .. } => {}
-            },
+            }
             people::Stored::Deleted { .. }
             | people::Stored::Deletion { .. }
             | people::Stored::Public { .. }

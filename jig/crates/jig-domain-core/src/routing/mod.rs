@@ -643,15 +643,9 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         }
         Event::StartRecurring { .. } | Event::Period { .. } if core.settling => stopping::empty(),
         Event::Stopping => stopping::start(core, env),
-        Event::Act { reply_to, connector, key, act, carried } => party::deployment_acts::start(
-            core,
-            env,
-            work,
-            Some(reply_to),
-            people::ActKey { connector, key },
-            act,
-            carried,
-        ),
+        Event::Act { act, carrying, models } => {
+            party::deployment_acts::start(core, env, work, None, act, carrying, models)
+        }
         Event::Key { reply_to, sign_in, key, ask, carried } => {
             party::key_routes::start(core, env, work, party::dispatch::Signed { reply_to, sign_in, key }, *ask, carried)
         }
@@ -735,6 +729,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             route_connector_repair(core, work, seed, executor, spec, contract, holdings)
         }
         Event::Period { project, period, budget, next } => route_period(core, work, project, period, budget, next),
+        Event::People(people::Event::Act { .. }) => unreachable!("outside acts enter through Event::Act or Up::Act"),
         Event::People(event) => route_people(core, env, work, event),
         Event::Fleet(event) => {
             let mut out = route_fleet(core, env, work, event);

@@ -1564,33 +1564,62 @@ fn a_stored_project_name_is_bounded_and_utf8() {
 }
 
 #[test]
-fn acted_rows_round_trip_every_deployment_act() {
-    use jig_domain_people::{Act, ActKey, Adoption, Outcome, Refusal, ResourceName, ResourceRole, Stored};
-    for act in [
-        Act::Close {
-            project: 1,
-            task: u64::MAX,
-            grace: Some(skein_lib::Duration::from_secs(5)),
-            reason: b"closed".as_slice().into(),
-        },
-        Act::AddKey { provider: u32::MAX, join: Some(7), digest: [255; 32] },
-        Act::RemoveAccount { account: u32::MAX },
-        Act::MakeProject { maker: 1, name: "Tally".into(), policy: 1 },
-        Act::Adopt {
-            project: 1,
-            adoption: Adoption {
-                resource: ResourceName { connector: 1, path: Box::new([Box::from(&b"resource"[..])]) },
-                role: ResourceRole::Owned,
-                options: Box::new([Box::from(&b"home"[..])]),
+fn deployment_acts_keep_the_people_v17_bytes() {
+    use jig_domain_contract::{
+        ops::Op,
+        requests::ApplicationScope::{Deployment, Project},
+    };
+    use jig_domain_people::{ActKey, Adoption, Outcome, Refusal, ResourceName, ResourceRole, Stored};
+    // Rows captured from the deployment act encoder. The header and outcome are common to all rows.
+    const HEADER: &[u8] = b"\x00\x11\x08\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff";
+    const TAIL: &[u8] = b"\x1c\x0b\xff\xff\xff\xff\xff\xff\xff\xff";
+    const CLOSE: &[u8] = b"\x01\x00\x00\x00\x01\xff\xff\xff\xff\xff\xff\xff\xff\x01\x00\x00\x00\x01\x2a\x05\xf2\x00\x00\x00\x00\x06closed";
+    const ADD_KEY: &[u8] = b"\x02\xff\xff\xff\xff\x01\x00\x00\x00\x07\
+        \xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\
+        \xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff";
+    const REMOVE_ACCOUNT: &[u8] = b"\x03\xff\xff\xff\xff";
+    const MAKE_PROJECT: &[u8] = b"\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x05Tally\x00\x00\x00\x01";
+    const ADOPT: &[u8] = b"\x04\x00\x00\x00\x01\x00\x01\x00\x00\x00\x10\x00\x00\x00\x0c\x00\x00\x00\x08resource\
+        \x00\x00\x00\x00\x0c\x00\x00\x00\x08\x00\x00\x00\x04home";
+    const REMOVE_PROJECT: &[u8] = b"\x05\xff\xff\xff\xff\x00";
+    const REMOVE_PROJECT_GRACE: &[u8] = b"\x05\xff\xff\xff\xff\x01\x00\x00\x00\x01\x2a\x05\xf2\x00";
+    let grace = Some(skein_lib::Duration::from_secs(5));
+    let limits = people_limits();
+    for (scope, op, recorded) in [
+        (Project(1), Op::Close { task: u64::MAX, grace, reason: b"closed".as_slice().into() }, CLOSE),
+        (Deployment, Op::AddKey { provider: u32::MAX, join: Some(7), digest: [255; 32] }, ADD_KEY),
+        (Deployment, Op::RemoveAccount { account: u32::MAX }, REMOVE_ACCOUNT),
+        (Deployment, Op::MakeProject { maker: Some(1), name: "Tally".into(), policy: 1 }, MAKE_PROJECT),
+        (
+            Project(1),
+            Op::Adopt {
+                adoption: Adoption {
+                    resource: ResourceName { connector: 1, path: Box::new([Box::from(&b"resource"[..])]) },
+                    role: ResourceRole::Owned,
+                    options: Box::new([Box::from(&b"home"[..])]),
+                },
             },
-        },
+            ADOPT,
+        ),
+        (Project(u32::MAX), Op::RemoveProject { grace: None }, REMOVE_PROJECT),
+        (Project(u32::MAX), Op::RemoveProject { grace }, REMOVE_PROJECT_GRACE),
     ] {
-        people_round_trip(Stored::Acted {
-            key: ActKey { connector: u16::MAX, key: [255; 16] },
-            act,
+        let key = ActKey { connector: u16::MAX, key: [255; 16] };
+        let row = Stored::Acted {
+            key,
+            act: Box::new(jig_domain_people::DeploymentIntent { scope, op }),
             outcome: Outcome::Refused(Refusal::NotOffered),
             at: skein_lib::Wall::from_nanos(u64::MAX),
-        });
+        };
+        let len = recorded.len().checked_add(HEADER.len() + TAIL.len()).expect("short fixture");
+        let mut fixture = skein_lib::Writer::new(len);
+        fixture.put(HEADER).expect("fixture header");
+        fixture.put(recorded).expect("fixture act");
+        fixture.put(TAIL).expect("fixture outcome");
+        let bytes = fixture.finish();
+        let encoded = crate::codec::people::encode(&row, &limits, &[]).expect("within people's bounds");
+        assert_eq!(encoded, bytes, "{row:?}");
+        assert_eq!(crate::codec::people::decode(&bytes, &limits, &[]), Ok(row));
     }
 }
 
@@ -1660,11 +1689,16 @@ fn an_owing_reminder_survives_storage_with_small_caller_word_limits() {
 
 #[test]
 fn a_remove_project_act_round_trips() {
-    use jig_domain_people::{Act, ActKey, Outcome, Refusal, Stored};
+    use jig_domain_contract::{ops::Op, requests::ApplicationScope};
+    use jig_domain_people::{ActKey, Outcome, Refusal, Stored};
     for grace in [None, Some(skein_lib::Duration::from_millis(5000))] {
+        let key = ActKey { connector: u16::MAX, key: [255; 16] };
         people_round_trip(Stored::Acted {
-            key: ActKey { connector: u16::MAX, key: [255; 16] },
-            act: Act::RemoveProject { project: u32::MAX, grace },
+            key,
+            act: Box::new(jig_domain_people::DeploymentIntent {
+                scope: ApplicationScope::Project(u32::MAX),
+                op: Op::RemoveProject { grace },
+            }),
             outcome: Outcome::Refused(Refusal::Unknown),
             at: skein_lib::Wall::from_nanos(u64::MAX),
         });

@@ -1,6 +1,7 @@
 //! The start's fixed-time and phase controls (domain/engine/restart.md).
 use super::{LIMITS, fixtures};
 use crate::*;
+use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 use skein_lib::{Duration, Env, Queue, Time, Token, Wall};
 
 fn env() -> Env<Limits> {
@@ -190,7 +191,10 @@ fn explicit_start_skips_all_expired_families_before_live_fit() {
             },
             Stored::Acted {
                 key: ActKey { connector: 0, key: [u8::try_from(number).unwrap(); 16] },
-                act: Act::Close { project: 0, task: 0, reason: Box::new([0; 100]), grace: None },
+                act: Box::new(DeploymentIntent {
+                    scope: ApplicationScope::Project(0),
+                    op: Op::Close { task: 0, reason: Box::new([0; 100]), grace: None },
+                }),
                 outcome: Outcome::SignedOut,
                 at: Wall::EPOCH,
             },
@@ -467,7 +471,10 @@ fn explicit_start_checks_nested_bytes_and_shared_request_capacity() {
         } else {
             Stored::Acted {
                 key: ActKey { connector: 1, key: [1; 16] },
-                act: Act::RemoveAccount { account: 1 },
+                act: Box::new(DeploymentIntent {
+                    scope: ApplicationScope::Deployment,
+                    op: Op::RemoveAccount { account: 1 },
+                }),
                 outcome: Outcome::AccountChanged,
                 at: Wall::EPOCH,
             }
@@ -515,7 +522,10 @@ fn explicit_start_all_families_use_equality_and_keep_identity_after_signin_expir
         ),
         Stored::Acted {
             key: ActKey { connector: 1, key: [1; 16] },
-            act: Act::RemoveAccount { account: 1 },
+            act: Box::new(DeploymentIntent {
+                scope: ApplicationScope::Deployment,
+                op: Op::RemoveAccount { account: 1 },
+            }),
             outcome: Outcome::AccountChanged,
             at: Wall::EPOCH,
         },
@@ -553,7 +563,10 @@ fn explicit_start_live_answer_and_act_expire_only_through_timers_after_open() {
             ),
             Stored::Acted {
                 key: ActKey { connector: 1, key: [1; 16] },
-                act: Act::RemoveAccount { account: 1 },
+                act: Box::new(DeploymentIntent {
+                    scope: ApplicationScope::Deployment,
+                    op: Op::RemoveAccount { account: 1 },
+                }),
                 outcome: Outcome::AccountChanged,
                 at: Wall::EPOCH,
             },
@@ -824,7 +837,10 @@ fn selected_capacity_details_include_the_incoming_row() {
                 ),
                 RestoreBound::Requests => Stored::Acted {
                     key: ActKey { connector: 2, key: [2; 16] },
-                    act: Act::RemoveAccount { account: 0 },
+                    act: Box::new(DeploymentIntent {
+                        scope: ApplicationScope::Deployment,
+                        op: Op::RemoveAccount { account: 0 },
+                    }),
                     outcome: Outcome::AccountChanged,
                     at: Wall::EPOCH,
                 },
@@ -1132,7 +1148,7 @@ fn selected_adoption_owned_bytes_keep_answer_and_act_keys_at_the_bound() {
             let row = if acted {
                 Stored::Acted {
                     key: ActKey { connector: 3, key: [29; 16] },
-                    act: Act::Adopt { project: 1, adoption },
+                    act: Box::new(DeploymentIntent { scope: ApplicationScope::Project(1), op: Op::Adopt { adoption } }),
                     outcome: Outcome::Adopted { project: 1 },
                     at: Wall::EPOCH,
                 }

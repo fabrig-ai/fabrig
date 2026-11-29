@@ -1,4 +1,6 @@
 //! Core deletion decisions and kept-step recovery (jig/docs/design/domain/people/acts.md, 2).
+use jig_domain_contract::{ops::Op, requests::ApplicationScope};
+
 use crate::engine::store as engine_store;
 use crate::tests::new_core;
 use crate::tests::*;
@@ -95,6 +97,10 @@ fn released_connectors(requests: &[Request]) -> Box<[u16]> {
     connectors.into_boxed()
 }
 
+fn project_act(project: u32, op: Op) -> people::DeploymentIntent {
+    people::DeploymentIntent { scope: ApplicationScope::Project(project), op }
+}
+
 #[test]
 fn removing_a_project_closes_it_and_answers_in_one_decision() {
     let (mut core, limits) = closing_tree();
@@ -106,7 +112,7 @@ fn removing_a_project_closes_it_and_answers_in_one_decision() {
         &mut work,
         &mut out,
         Token::new(90),
-        people::Act::RemoveProject { project: 1, grace: None },
+        project_act(1, Op::RemoveProject { grace: None }),
     );
     assert_eq!(outcome(&core, work), people::Outcome::ProjectRemoved { project: 1 });
     assert!(!core.open_project(1));
@@ -326,7 +332,7 @@ fn a_grace_past_the_bound_is_refused_and_nothing_is_deleted() {
                 &mut work,
                 &mut out,
                 Token::new(90),
-                people::Act::RemoveProject { project: 1, grace },
+                project_act(1, Op::RemoveProject { grace }),
             );
         }
         assert_eq!(
@@ -549,7 +555,7 @@ fn removing_an_unknown_or_deleting_project_is_refused_unknown() {
             &mut work,
             &mut out,
             Token::new(90),
-            people::Act::RemoveProject { project, grace: None },
+            project_act(project, Op::RemoveProject { grace: None }),
         );
         assert_eq!(outcome(&core, work), people::Outcome::Refused(people::Refusal::Unknown));
         assert!(out.is_empty());
@@ -613,15 +619,17 @@ fn close_and_adopt_on_a_closed_project_are_refused_unknown() {
     let (mut core, limits) = make_tree();
     let _started = begin(&mut core, &limits, 1, None);
     for act in [
-        people::Act::Close { project: 1, task: 1, grace: None, reason: Box::new([]) },
-        people::Act::Adopt {
-            project: 1,
-            adoption: people::Adoption {
-                resource: people::ResourceName { connector: 1, path: Box::new([]) },
-                role: people::ResourceRole::Context,
-                options: Box::new([]),
+        project_act(1, Op::Close { task: 1, grace: None, reason: Box::new([]) }),
+        project_act(
+            1,
+            Op::Adopt {
+                adoption: people::Adoption {
+                    resource: people::ResourceName { connector: 1, path: Box::new([]) },
+                    role: people::ResourceRole::Context,
+                    options: Box::new([]),
+                },
             },
-        },
+        ),
     ] {
         let mut work = Queue::uncapped();
         let mut out = Queue::uncapped();

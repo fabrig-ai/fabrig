@@ -260,7 +260,10 @@ mod tests {
             })),
             root::Record::Core(core::Record::People(people::Stored::Acted {
                 key: acted,
-                act: people::Act::RemoveProject { project, grace: None },
+                act: Box::new(people::DeploymentIntent {
+                    scope: jig_domain_contract::requests::ApplicationScope::Project(project),
+                    op: jig_domain_contract::ops::Op::RemoveProject { grace: None },
+                }),
                 outcome: people::Outcome::ProjectRemoved { project },
                 at: Wall::EPOCH,
             })),

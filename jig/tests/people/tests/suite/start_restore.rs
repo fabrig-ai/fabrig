@@ -1,3 +1,4 @@
+use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 use jig_domain_people::{Ask, EndedBy, Lack, Outcome, Refusal, Reply, TaskExecutor};
 use jig_people_world::{
     Settings, World,
@@ -64,7 +65,7 @@ fn explicit_world_runs_the_existing_scenario() {
 
 #[test]
 fn explicit_start_one_row_pages_hold_no_expired_keys_as_the_range_grows() {
-    use jig_domain_people::{Act, ActKey, Domain, Event, Request, RequestKey, Stored, step};
+    use jig_domain_people::{ActKey, Domain, Event, Request, RequestKey, Stored, step};
     use jig_people_world::LIMITS;
     use skein_lib::{Env, Queue, Time, Wall};
     use skein_world::domain::heap::Meter;
@@ -101,7 +102,10 @@ fn explicit_start_one_row_pages_hold_no_expired_keys_as_the_range_grows() {
                         },
                         Stored::Acted {
                             key: ActKey { connector: 0, key },
-                            act: Act::RemoveAccount { account: 0 },
+                            act: Box::new(jig_domain_people::DeploymentIntent {
+                                scope: ApplicationScope::Deployment,
+                                op: Op::RemoveAccount { account: 0 },
+                            }),
                             outcome: Outcome::AccountChanged,
                             at: Wall::EPOCH,
                         },

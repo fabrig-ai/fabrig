@@ -1,3 +1,8 @@
+use jig_domain_contract::{
+    Connector,
+    ops::{Act, Actor, Op},
+    requests::ApplicationScope,
+};
 #[path = "ended.rs"]
 mod ended;
 use crate::fixtures::{OWNER, OWNER_RELOGIN, PROJECT, SECOND, SECOND_SIGN_IN, SIGN_IN};
@@ -148,7 +153,7 @@ pub struct World {
     out: Queue<Request>,
     owners: Box<[InitialOwner]>,
     grants: Box<[people::ActGrant]>,
-    pub acts: Vec<(Token, u16, people::Act)>,
+    pub acts: Vec<(Token, u16, people::DeploymentIntent)>,
     records: BTreeMap<Key, Stored>,
     durable_tasks: BTreeMap<RequestKey, u64>,
     ended_chats: BTreeMap<u64, (u64, u64)>,
@@ -462,9 +467,16 @@ impl World {
         self.request(sign_in, key, crate::fixtures::create(words, None))
     }
 
-    pub fn act(&mut self, connector: u16, key: [u8; 16], act: people::Act) -> u64 {
+    pub fn act(&mut self, connector: u16, key: [u8; 16], (scope, op): (ApplicationScope, Op)) -> u64 {
         let (call, reply_to) = self.call();
-        self.send(Event::Act { reply_to, connector, key, act: Box::new(act) });
+        self.send(Event::Act {
+            act: Box::new(Act::one(
+                Actor::Deployment { connector: Connector(connector), key, reply: Some(reply_to) },
+                scope,
+                op,
+            )),
+            models: Box::new([]),
+        });
         call
     }
     pub fn decide_acts(&mut self, outcome: &Outcome) {

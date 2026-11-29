@@ -7,6 +7,7 @@ use jig_domain_core_vocabulary as core;
 use jig_domain_people as domain;
 use skein_lib::{List, Reader, Wall};
 use wire::Record;
+mod acts;
 mod asks;
 mod batch;
 mod compound;
@@ -207,7 +208,7 @@ pub fn encode(
         }),
         domain::Stored::Acted { key, act, outcome, at } => wire::Value::Acted(wire::StoredActed {
             key: wire::ActKey { connector: key.connector, key: key.key },
-            act: mapped::act_to_record(act, limits)?,
+            act: acts::encode(act, limits)?,
             outcome: mapped::outcome_to_record(outcome)?,
             at: at.as_nanos(),
         }),
@@ -285,9 +286,10 @@ pub fn decode(
         wire::Value::Acted(value) => {
             let wire::StoredActed { key, act, outcome, at } = value;
             let wire::ActKey { connector, key } = key;
+            let key = domain::ActKey { connector, key };
             domain::Stored::Acted {
-                key: domain::ActKey { connector, key },
-                act: mapped::act_to_domain(act, limits)?,
+                key,
+                act: Box::new(acts::decode(act, limits)?),
                 outcome: mapped::outcome_to_domain(outcome),
                 at: Wall::from_nanos(at),
             }
