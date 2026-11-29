@@ -75,7 +75,9 @@ pub enum Profile {
 }
 
 /// The native fixture's preceding configuration and startup copies, supplied as values.
-pub struct Inputs {
+pub struct Inputs<'a> {
+    pub data: &'a Path,
+    pub programs: &'a temper_config_shell::Programs,
     pub configuration: Configuration,
     pub agent: Value,
     pub native_settings: Value,
@@ -96,7 +98,12 @@ pub struct Configured {
 }
 
 pub(super) fn configure_at(root: &Path, repository: u64, profile: Profile) -> Configuration {
+    let data = temper_agent_fixtures::data(root);
+    let programs =
+        super::read_file(&root.join(temper_config_shell::FILE), temper_config_shell::Shape::Standalone).programs;
     let inputs = Inputs {
+        data: &data,
+        programs: &programs,
         configuration: super::limit_settings::configuration(root),
         agent: temper_agent_fixtures::read(root),
         native_settings: super::cluster_turn::read(&root.join("native-landing-settings.json")),
@@ -142,7 +149,7 @@ pub fn stage_landing_with(
 
 /// Compose the turn or narrowed-batch fixture through supplied agent and output faces.
 pub fn configure_with(
-    inputs: Inputs,
+    inputs: Inputs<'_>,
     repository: u64,
     profile: Profile,
     mut prepare: impl FnMut(&Setting) -> Prepared,
@@ -153,6 +160,7 @@ pub fn configure_with(
         Profile::NarrowedBatch => 3,
     };
     let mut landing = landing_settings(repository, batch);
+    let (data, programs) = (inputs.data, inputs.programs);
     let mut configured = configure_base(inputs, batch, &landing, &mut prepare, &mut stage);
     let value = &mut configured.configuration;
     if matches!(profile, Profile::NarrowedBatch) {
@@ -169,7 +177,8 @@ pub fn configure_with(
         value.temper_over("forge_component.connections", 8);
     }
     let agent = serde_json::from_slice(&configured.agent.bytes).expect("prepared agent JSON");
-    configured.setting = super::batch_landing::compose_message_room(value, agent, &configured.setting.providers);
+    configured.setting =
+        super::batch_landing::compose_message_room(value, agent, &configured.setting.providers, data, programs);
     configured.agent = prepare(&configured.setting);
     value.agent_bounds(&configured.agent.agent);
     staging_limits(value);
@@ -179,7 +188,7 @@ pub fn configure_with(
 
 /// Compose the bare batch bound, before the full story's message-room edit.
 pub fn configure_batch_with(
-    inputs: Inputs,
+    inputs: Inputs<'_>,
     repository: u64,
     batch: u16,
     mut prepare: impl FnMut(&Setting) -> Prepared,
@@ -223,13 +232,13 @@ pub fn staging_limits(value: &mut temper_playground::documents::Configuration) {
 }
 
 fn configure_base(
-    inputs: Inputs,
+    inputs: Inputs<'_>,
     batch: u16,
     settings: &Value,
     prepare: &mut impl FnMut(&Setting) -> Prepared,
     stage: &mut impl FnMut(Stage<'_>),
 ) -> Configured {
-    let Inputs { configuration: mut config, mut agent, mut native_settings } = inputs;
+    let Inputs { configuration: mut config, mut agent, mut native_settings, data, programs } = inputs;
     stage(Stage::Landing(&serde_json::to_vec(settings).expect("landing settings")));
     // Each member and the train need watched branches
     // (temper/docs/design/protocol/configuration/limits.md, forge.landing_members).
@@ -254,7 +263,7 @@ fn configure_base(
     config.jig_over("core.call_answer_bytes", jig_protocol_config::stock().core.call_answer_bytes);
     super::configuration::turn_bounds::apply(&mut config, super::configuration::turn_bounds::turn_body(&agent));
     let providers = temper_agent_fixtures::providers::take(&mut config).expect("fixture providers");
-    let setting = temper_agent_fixtures::compose_setting(&mut config, &agent, &providers);
+    let setting = temper_agent_fixtures::compose_setting_in(&mut config, &agent, &providers, data, programs);
     let agent = prepare(&setting);
     config.agent_bounds(&agent.agent);
     stage(Stage::Figures(&config));

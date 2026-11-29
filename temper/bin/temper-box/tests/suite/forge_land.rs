@@ -37,6 +37,7 @@ fn the_claude_launcher_refuses_invalid_held_directories() {
         ("forge-land-claude", None, "TEMPER_TEST_LIVE_CLAUDE is required for forge-land-claude"),
         ("forge-land-claude", Some("missing"), "TEMPER_TEST_LIVE_CLAUDE names no directory"),
         ("forge-land-claude", Some("file"), "TEMPER_TEST_LIVE_CLAUDE is not a directory or is a link"),
+        ("forge-land-claude", Some("file/claude-login"), "TEMPER_TEST_LIVE_CLAUDE's parent is not private (0700)"),
         ("forge-land-claude", Some("link"), "TEMPER_TEST_LIVE_CLAUDE is not a directory or is a link"),
         ("forge-land-claude", Some("link/"), "TEMPER_TEST_LIVE_CLAUDE is not a directory or is a link"),
         ("forge-land-claude", Some("public"), "TEMPER_TEST_LIVE_CLAUDE is not 0700"),
@@ -64,25 +65,64 @@ fn the_claude_launcher_refuses_invalid_held_directories() {
 
 #[test]
 fn a_claude_configuration_starts_on_inits_limits() {
-    assert_live_startup("live-claude-startup", configure_claude);
+    use std::path::Path;
+    use support::forge_land::{LiveModel, LiveProfile};
+    use temper_config_shell::{Shape, read};
+
+    let (scratch, paths) = initialized_deployment("live-claude-startup");
+    let logins = scratch.path().join("live-logins");
+    let login = logins.join("claude-gmail");
+    let executable = Path::new("/usr/bin/true");
+    let dirs = temper_agent_fixtures::directories(&paths[0]);
+    let mut expected = read(&dirs, Shape::Standalone).expect("init file").file;
+    configure_claude(&paths[0], &login, executable);
+    let before = login_layout(&logins);
+
+    let start = read(&dirs, Shape::Standalone).expect("Claude deployment file");
+    expected.programs.directory = Some(logins.clone());
+    expected.programs.claude = Some(executable.into());
+    assert_eq!(start.file, expected, "only the login parent and executable change");
+    let profile = LiveProfile::compose(&paths[1], LiveModel::ClaudeCode { login: &login }, executable);
+    assert_eq!(profile.programs.directory, start.file.programs.directory);
+    assert_eq!(profile.programs.claude, start.file.programs.claude);
+
+    let prepared =
+        temper_box_shell::testing::serve::configured_agent(&start.document, &dirs, &[], &start.file.programs)
+            .expect("box's agent preparation")
+            .expect("standalone worker");
+    let program = &prepared.agent.programs[0];
+    assert_eq!(program.directory.as_ref(), logins.as_os_str().as_encoded_bytes());
+    assert_eq!(program.path.as_ref(), executable.as_os_str().as_encoded_bytes());
+    let programs =
+        smith_protocol_program::Programs { directory: program.directory.clone(), claude: program.path.clone() };
+    assert_eq!(
+        smith_protocol_program::configuration_directory(&programs, b"claude-gmail").expect("source directory").as_ref(),
+        login.as_os_str().as_encoded_bytes(),
+    );
+
+    assert_live_startup(scratch.path(), &paths);
+    assert_eq!(login_layout(&logins), before, "both logins and their opaque entries are unchanged");
+    assert!(
+        std::fs::symlink_metadata(paths[1].join("programs"))
+            .is_err_and(|why| why.kind() == std::io::ErrorKind::NotFound),
+        "the default programs directory was not made",
+    );
+    scratch.remove();
 }
 
-fn assert_live_startup(case: &str, configure: fn(&[std::path::PathBuf; 3])) {
+fn assert_live_startup(root: &std::path::Path, paths: &[std::path::PathBuf; 3]) {
     use skein_io::kernel::Exit;
     use skein_lib::Duration;
     use skein_world::end_to_end::Command;
     use support::{boxed, forge_land};
-    let (scratch, paths) = initialized_deployment(case);
-    configure(&paths);
     // Stop at the sign-in line: no person signs in or starts the playground.
-    // There is no login and the configured executable does not exist.
     let outcome = boxed::run_command(
         Command {
             program: skein_scratch::paths::binary("temper-box"),
             arguments: std::iter::once("serve".into())
-                .chain(forge_land::deployment_flags(&paths).into_iter().map(Into::into))
+                .chain(forge_land::deployment_flags(paths).into_iter().map(Into::into))
                 .collect(),
-            directory: scratch.path().into(),
+            directory: root.into(),
             environment: Vec::new(),
         },
         None,
@@ -93,10 +133,6 @@ fn assert_live_startup(case: &str, configure: fn(&[std::path::PathBuf; 3])) {
     assert!(support::printed_link(&outcome.stdout).is_some(), "serve reaches its sign-in line: {stderr}");
     assert_eq!(outcome.exit, Some(Exit::Code(0)), "serve drains: {stderr}");
     assert_eq!(outcome.left, Some(vec![]), "no surviving children: {stderr}");
-    if paths[1].join("programs").exists() {
-        assert!(std::fs::read_dir(paths[1].join("programs")).expect("private programs").next().is_none());
-    }
-    scratch.remove();
 }
 
 fn initialized_deployment(case: &str) -> (support::Scratch, [std::path::PathBuf; 3]) {
@@ -107,18 +143,42 @@ fn initialized_deployment(case: &str) -> (support::Scratch, [std::path::PathBuf;
     (scratch, paths)
 }
 
-fn configure_claude(paths: &[std::path::PathBuf; 3]) {
-    use std::{fs, os::unix::fs::DirBuilderExt, path::Path};
-    fs::DirBuilder::new().mode(0o700).create(paths[1].join("programs")).expect("fresh private programs");
-    support::forge_land::configure_live_model(
-        &paths[0],
-        support::forge_land::LiveModel::ClaudeCode { login: &paths[1].join("programs/claude-login") },
-        Path::new("/usr/bin/true"),
-    );
+fn configure_claude(config: &std::path::Path, login: &std::path::Path, executable: &std::path::Path) {
+    use std::{fs, os::unix::fs::DirBuilderExt};
+    let logins = login.parent().expect("login parent");
+    fs::DirBuilder::new().mode(0o700).create(logins).expect("fresh private programs");
+    for source in [login.to_path_buf(), logins.join("claude-other")] {
+        fs::DirBuilder::new().mode(0o700).create(&source).expect("fresh dummy login");
+        fs::create_dir(source.join("opaque-entry")).expect("one opaque entry");
+    }
+    support::forge_land::configure_live_model(config, support::forge_land::LiveModel::ClaudeCode { login }, executable);
+}
+
+fn login_layout(logins: &std::path::Path) -> [(u64, u64, u32); 5] {
+    use std::{fs, os::unix::fs::MetadataExt};
+    let entries = |directory: &std::path::Path| {
+        let mut names: Vec<_> = fs::read_dir(directory)
+            .expect("fixture directory")
+            .map(|entry| entry.expect("fixture entry").file_name())
+            .collect();
+        names.sort();
+        names
+    };
+    assert_eq!(entries(logins), ["claude-gmail", "claude-other"]);
+    let gmail = logins.join("claude-gmail");
+    let other = logins.join("claude-other");
+    for directory in [&gmail, &other] {
+        assert_eq!(entries(directory), ["opaque-entry"]);
+        assert_eq!(fs::metadata(directory).expect("login mode").mode() & 0o777, 0o700);
+    }
+    [logins.to_path_buf(), gmail.join("opaque-entry"), other.join("opaque-entry"), gmail, other].map(|path| {
+        let meta = fs::symlink_metadata(path).expect("unchanged fixture metadata");
+        (meta.dev(), meta.ino(), meta.mode())
+    })
 }
 
 fn stubbed_launcher(case: &str, body: &str, source: &str) -> (support::Scratch, std::process::Output) {
-    stubbed_story_launcher(case, body, source, "forge-land-claude", false)
+    stubbed_story_launcher(case, body, source, "forge-land-claude", false, 0o700)
 }
 
 fn stubbed_story_launcher(
@@ -127,10 +187,14 @@ fn stubbed_story_launcher(
     source: &str,
     story: &str,
     default_store: bool,
+    parent_mode: u32,
 ) -> (support::Scratch, std::process::Output) {
     use std::{fs, os::unix::fs::PermissionsExt};
     let scratch = support::Scratch::new(case);
-    let login = scratch.path().join(source);
+    let parent = scratch.path().join("live-logins");
+    fs::create_dir(&parent).expect("synthetic login parent");
+    fs::set_permissions(&parent, fs::Permissions::from_mode(parent_mode)).expect("fixture parent mode");
+    let login = parent.join(source);
     fs::create_dir(&login).expect("synthetic held directory");
     fs::set_permissions(&login, fs::Permissions::from_mode(0o700)).expect("private login fixture");
     fs::create_dir(login.join("opaque-entry")).expect("listing fixture only");
@@ -149,6 +213,25 @@ fn stubbed_story_launcher(
     }
     let output = command.output().expect("stubbed launcher");
     (scratch, output)
+}
+
+#[test]
+fn the_claude_launcher_refuses_a_parent_with_group_access_before_building() {
+    let (scratch, output) = stubbed_story_launcher(
+        "live-launcher-public-parent",
+        "touch \"$HOME/built\"; exit 17",
+        "claude-login",
+        "forge-land-claude",
+        false,
+        0o750,
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr).trim(),
+        "TEMPER_TEST_LIVE_CLAUDE's parent is not private (0700)",
+    );
+    assert!(!scratch.path().join("built").exists(), "refusal precedes the build");
+    scratch.remove();
 }
 
 #[test]
@@ -205,7 +288,7 @@ fn the_launcher_gives_each_landing_story_its_own_store() {
         ("forge-land", "a_person_asks_chatgpt_to_land_a_change_on_the_owned_forge", true),
     ] {
         let (scratch, output) =
-            stubbed_story_launcher("live-launcher-stores", body, "claude-login", story, default_store);
+            stubbed_story_launcher("live-launcher-stores", body, "claude-login", story, default_store, 0o700);
         assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stderr));
         let home = std::fs::canonicalize(scratch.path()).expect("resolved home");
         let stores = home.join(if default_store { "src/rust/tmp/live-store" } else { "store" });
@@ -797,7 +880,12 @@ fn an_anthropic_key_is_admitted_by_metadata_without_naming_its_path() {
 #[test]
 fn a_key_configuration_starts_as_init_writes_it() {
     // Provider 2's owner edit belongs to the limits bootstrap, not the init files.
-    assert_live_startup("live-key-startup", |_| {});
+    let (scratch, paths) = initialized_deployment("live-key-startup");
+    assert_live_startup(scratch.path(), &paths);
+    if paths[1].join("programs").exists() {
+        assert!(std::fs::read_dir(paths[1].join("programs")).expect("private programs").next().is_none());
+    }
+    scratch.remove();
 }
 
 #[test]

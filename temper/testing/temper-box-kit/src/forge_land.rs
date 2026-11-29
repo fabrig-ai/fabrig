@@ -1149,7 +1149,7 @@ impl LiveModel<'_> {
                 let hosts = value["accounts"]["program_hosts"].as_array().ok_or("program hosts missing")?;
                 require(
                     hosts.iter().any(|host| {
-                        host["name"] == "worker"
+                        host["name"] == "local"
                             && host["connected"] == true
                             && host["programs"].as_array().is_some_and(|programs| {
                                 programs.iter().any(|program| {
@@ -1177,7 +1177,8 @@ fn declared_program<'a>(value: &'a serde_json::Value, name: &str) -> Result<&'a 
         .ok_or_else(|| "held Claude Code account missing".to_owned())
 }
 
-/// Verify the declared account number returned by ctl, then wait for the host.
+/// Verify the declared account by number. The ctl wait is account-wide;
+/// the following read must pass `LiveModel::ready` for the source on `local`.
 pub fn program_verification(login: &std::path::Path, accounts: &serde_json::Value) -> Result<Vec<Vec<String>>, String> {
     let account = declared_program(accounts, source_name(login))?["number"]
         .as_u64()
@@ -1210,21 +1211,26 @@ pub fn retain_live_model(path: &std::path::Path, name: &str) {
 
 /// Apply a live overlay to the copies native init left, using the fixture writers.
 pub fn configure_live_model(config: &std::path::Path, model: LiveModel<'_>, executable: &std::path::Path) {
-    use temper_agent_fixtures::providers;
+    use temper_agent_fixtures::{agent_figures, providers};
+    use temper_config_shell::{FILE, Shape};
 
     let LiveModel::ClaudeCode { login } = model else { return };
     let data = temper_agent_fixtures::data(config);
-    let mut routes = providers::read(&data);
-    let mut agent = temper_agent_fixtures::read(config);
-    claude_overlay(&mut routes, &mut agent, login, executable);
-    providers::write(&data, &routes);
-    temper_agent_fixtures::install(config, &agent);
+    let path = config.join(FILE);
+    let mut start = super::read_start(&path, Shape::Standalone);
+    set_claude_programs(&mut start.file.programs, login, executable);
+    let mut document = serde_json::from_slice(&start.document).expect("init start");
+    let providers = providers::values(&providers::read(&data));
+    let setting = claude_setting(&mut document, &agent_figures(&data), &data, &providers, &start.file.programs);
+    setting.lay(&data);
+    super::write_file(&path, &start.file, Shape::Standalone);
 }
 
 /// The start and its prospective worker and provider copies, before any native writes.
 pub struct LiveProfile {
     pub document: serde_json::Value,
     pub providers: Box<[jig_protocol_config::ProviderSetting]>,
+    pub programs: temper_config_shell::Programs,
     pub agent: serde_json::Value,
 }
 
@@ -1232,20 +1238,17 @@ impl LiveProfile {
     /// Boxed init with fixed listeners and the landing story's model overlay.
     #[must_use]
     pub fn compose(data: &std::path::Path, model: LiveModel<'_>, executable: &std::path::Path) -> Self {
-        use temper_agent_fixtures::{providers, with_figures};
-
         let mut document = serde_json::from_slice(&temper_config_shell::init_document(true)).expect("init start");
         let mut agents = temper_service::stock::agents();
         let mut providers = temper_service::stock::providers();
+        let mut programs = temper_config_shell::Programs::default();
         if let LiveModel::ClaudeCode { login } = model {
-            let mut agent = with_figures(&document, &agents, data, &providers);
-            let mut routes = providers::flat(&providers);
-            claude_overlay(&mut routes, &mut agent, login, executable);
-            let setting = temper_agent_fixtures::compose_setting(&mut document, &agent, &providers::values(&routes));
+            set_claude_programs(&mut programs, login, executable);
+            let setting = claude_setting(&mut document, &agents, data, &providers, &programs);
             (agents, providers) = (setting.figures, setting.providers);
         }
-        let agent = with_figures(&document, &agents, data, &providers);
-        Self { document, providers, agent }
+        let agent = temper_agent_fixtures::with_figures_in(&document, &agents, data, &providers, &programs);
+        Self { document, providers, programs, agent }
     }
 
     /// Admit the engine with the configured providers and the box's fixed demo route.
@@ -1262,12 +1265,31 @@ impl LiveProfile {
     }
 }
 
-fn claude_overlay(
-    providers: &mut serde_json::Value,
-    agent: &mut serde_json::Value,
+fn set_claude_programs(
+    programs: &mut temper_config_shell::Programs,
     login: &std::path::Path,
     executable: &std::path::Path,
 ) {
+    programs.claude = Some(executable.into());
+    programs.directory = Some(login.parent().expect("held login parent").into());
+}
+
+fn claude_setting(
+    document: &mut serde_json::Value,
+    agents: &temper_client_protocol_wire::v1::AgentFigures,
+    data: &std::path::Path,
+    providers: &[jig_protocol_config::ProviderSetting],
+    programs: &temper_config_shell::Programs,
+) -> temper_agent_fixtures::Setting {
+    use temper_agent_fixtures::{compose_setting_in, providers, with_figures_in};
+
+    let mut agent = with_figures_in(document, agents, data, providers, programs);
+    let mut routes = providers::flat(providers);
+    claude_overlay(&mut routes, &mut agent);
+    compose_setting_in(document, &agent, &providers::values(&routes), data, programs)
+}
+
+fn claude_overlay(providers: &mut serde_json::Value, agent: &mut serde_json::Value) {
     let mut endpoint = agent["endpoints"]
         .as_array()
         .expect("agent endpoints")
@@ -1308,12 +1330,6 @@ fn claude_overlay(
         endpoint["name"] != "openai" && endpoint["name"] != "anthropic" && endpoint["name"] != "anthropic-api"
     });
     endpoints.insert(0, endpoint);
-    if agent["programs"].is_null() {
-        agent["programs"] = serde_json::json!({});
-    }
-    agent["programs"]["claude_code"] = serde_json::json!({
-        "path":executable, "directory":login.parent().expect("held login parent")
-    });
 }
 
 /// A settings change the sitting applies, and its `settings apply`'s key.

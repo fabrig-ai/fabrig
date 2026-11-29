@@ -9,6 +9,31 @@ mod creating;
 mod turn_landing;
 
 #[test]
+#[should_panic(expected = "programs.claude_code.directory")]
+fn an_agent_edit_cannot_change_the_programs_directory() {
+    let data = Path::new("/fixture/data");
+    let mut start =
+        support::configuration::start(&support::configuration::file(), temper_config_shell::Shape::Standalone);
+    let providers = temper_service::stock::providers();
+    let mut agent = temper_agent_fixtures::with_figures(&start, &temper_service::stock::agents(), data, &providers);
+    agent["programs"]["claude_code"]["directory"] = "/fixture/live-logins".into();
+    let _ = temper_agent_fixtures::compose_setting(&mut start, &agent, &providers, data);
+}
+
+#[test]
+#[should_panic(expected = "environment[0].value: the box does not take this from the agent")]
+fn an_agent_edit_cannot_change_the_environment() {
+    let data = Path::new("/fixture/data");
+    let mut file = support::configuration::file();
+    file.environment.push(("FIXTURE".into(), "from-file".into()));
+    let mut start = support::configuration::start(&file, temper_config_shell::Shape::Standalone);
+    let providers = temper_service::stock::providers();
+    let mut agent = temper_agent_fixtures::with_figures(&start, &temper_service::stock::agents(), data, &providers);
+    agent["environment"][0]["value"] = "from-agent".into();
+    let _ = temper_agent_fixtures::compose_setting(&mut start, &agent, &providers, data);
+}
+
+#[test]
 fn the_browsers_client_bounds_are_the_terminals() {
     assert_eq!(
         temper_client_shell_web::limits::client(),
@@ -142,7 +167,13 @@ fn the_process_workers_figures_follow_the_agents_setting() {
         let directories = jig_directories(&support::configuration::directories(&root));
         for payload in [63_740, 8192] {
             agent["profile"]["declared"]["tool_payload"] = payload.into();
-            let setting = temper_agent_fixtures::compose_setting(&mut document, &agent, &providers);
+            let setting = temper_agent_fixtures::compose_setting_in(
+                &mut document,
+                &agent,
+                &providers,
+                &root,
+                &recipe.read_start().file.programs,
+            );
             let setting_bytes = setting.bytes();
             providers = setting.providers;
             let agents = w::AgentFigures::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&setting_bytes))
@@ -404,8 +435,9 @@ fn the_turn_story_profile_declares_prepare_and_fits_its_store() {
     let start = recipe.start_document();
     let providers = recipe.agent_setting().providers.clone();
     let agent = serde_json::from_slice(&recipe.agent.bytes).expect("prospective agent JSON");
+    let programs = recipe.read_start().file.programs.clone();
     let mut value = recipe.configuration;
-    let setting = support::batch_landing::compose_message_room(&mut value, agent, &providers);
+    let setting = support::batch_landing::compose_message_room(&mut value, agent, &providers, root, &programs);
     let agent = temper_agent_fixtures::with_figures(&start, &setting.figures, root, &setting.providers);
     let agent = support::prepare_agent(serde_json::to_vec(&agent).expect("agent JSON").into()).agent;
     value.agent_bounds(&agent);
