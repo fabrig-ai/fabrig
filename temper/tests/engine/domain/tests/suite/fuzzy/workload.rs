@@ -187,12 +187,18 @@ fn the_engines_tables_reach_their_bounds() {
     limits.forge.holds = 9;
     limits.forge.landings = 3;
     {
-        // Seed 130 reaches the two-slot read bound as well as the other
-        // three bounds, with one branch goal and one three-member train.
+        // Seed 130 draws one branch goal and one three-member train.
         let seed = 130;
         eprintln!("the_engines_tables_reach_their_bounds seed {seed}");
-        let run =
-            workload::run_bounds(&Streams::new(seed), &sweep, &limits).expect("world checks and Ends for every goal");
+        // With activation on its own tick, keep forge replies across one more
+        // 100 ms tick so the quiet-point sample sees the overlapping reads.
+        let run = workload::run_bounds_with_reply_delay(
+            &Streams::new(seed),
+            &sweep,
+            &limits,
+            skein_lib::Duration::from_millis(100),
+        )
+        .expect("world checks and Ends for every goal");
         eprintln!("seed {seed}: tables reached {:?}", run.ledger.fell());
         sweep.ran(&run.ledger);
     }

@@ -423,6 +423,7 @@ fn work_refusals_order_offer_fit_resolution_signers_and_admission() {
     assert!(matches!(listed.state, WorkWaysState::Own { revision: listed, .. } if listed == revision));
     assert_eq!(listed.refused, refused_revision.refused.map(|refusal| refusal.words));
     started(start(&mut world, 156, call(Command::Chat, Some(b"talk"))), b"talk");
+    world.oracle_settle();
     let mut world = approval_identity::approval_identity_world(world, false, true, false, true);
     let mut request = call(Command::Change, Some(b"give"));
     request.values.approvals =

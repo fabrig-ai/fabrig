@@ -853,12 +853,15 @@ fn reviewer_reads_back_off_for_the_background_reserve() {
     spend_foreground_share(&mut world);
     let before = world.answers.len();
     let busy = world.busy_calls;
-    // A due keeping read must get the reserved request before another fresh read.
-    world.advance_to(world.env.now.saturating_add(world.env.limits.forge.client.poll));
-
+    // Make the keeping read due while the charged window is still current.
+    // Fire without resuming, so the fresh read contends with the due work.
+    let client = world.root.forge().inspection_client();
+    let due = client.next_deadline().expect("keeping poll armed");
+    world.advance_to(world.env.now.max(due));
     for _ in 0..8 {
         engine::fire(&mut world.root, &world.env);
     }
+    assert!(world.root.forge().inspection_client().is_ready(), "keeping read is due");
     assert!(world.pending.len() < world.env.limits.forge.client.pending as usize);
     ask_read(&mut world, &reviewer, 10, forge_world::REPO, Read::Checks { commit: head });
     world.advance_ticks(8);
