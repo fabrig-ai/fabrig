@@ -99,22 +99,15 @@ fn a_close_job_waits_for_a_worker_with_enough_time() {
 fn a_close_job_wait_survives_a_cold_restart() {
     let short = JobBound { deadline: SHORT_DEADLINE, ..close_bound() };
     let Close { mut world, goal, change, job } = closing(Box::new([short]));
-    let before = refused_close_wait(&mut world, job);
     let issue_writes = world.issue_write_times.len();
-    let mut expected = waiting_rows(&world, job);
-    // Re-stepping the close change updates the goal issue, allocating one connector entry.
-    let key = Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Deployment));
-    let Some(engine::Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(header)))) =
-        expected.get_mut(&key)
-    else {
-        panic!("deployment row")
-    };
-    header.connector_rows += 1;
-    let snapshot = temper_engine_domain_world::oracle::Snapshot::new(&expected, world.env.wall);
+    let before = refused_close_wait(&mut world, job);
+    // The close change's projection is durable by the time the job's wait is observed.
+    assert_eq!(world.issue_write_times.len(), issue_writes + 1, "only the goal's issue projection is written");
+    let snapshot = temper_engine_domain_world::oracle::Snapshot::new(&waiting_rows(&world, job), world.env.wall);
 
     world.restart_same();
     assert_eq!(refused_close_wait(&mut world, job), before);
-    assert_eq!(world.issue_write_times.len(), issue_writes + 1, "only the goal's issue projection is written");
+    assert_eq!(world.issue_write_times.len(), issue_writes + 1, "restart does not duplicate the projection");
     snapshot.compare_rows(&waiting_rows(&world, job)).unwrap_or_else(|finding| panic!("{finding}"));
 
     finish_with_covering_worker(world, goal, change, job);

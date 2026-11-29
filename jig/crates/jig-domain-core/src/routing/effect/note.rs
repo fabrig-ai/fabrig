@@ -364,6 +364,7 @@ pub(crate) fn resume_brief(core: &mut Core, work: &mut Queue<Work>) {
 
 fn defer_brief(core: &mut Core, work: &mut Queue<Work>, task: u64) {
     crate::routing::run::results::clear(core, task);
+    let _attempt = core.preparation_attempts.remove(&task);
     drop(core.contexts.remove(&task));
     drop(core.dependency_results.remove(&task));
     core.discard_transcript(task);

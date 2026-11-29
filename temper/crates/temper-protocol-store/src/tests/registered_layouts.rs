@@ -218,6 +218,49 @@ fn a_change_layout_without_source_or_kept_defaults_both_to_none() {
 }
 
 #[test]
+fn a_change_cold_at_the_previous_way_layout_keeps_the_old_gate_and_path_rules() {
+    use super::fixtures;
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use temper_engine_domain_forge_change::{Freshness, State};
+
+    let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
+    let mut before = family.current.to_owned();
+    for (record, added) in [("record WayGate {", " blocking:"), ("record WayPathRule {", " unless_only:")] {
+        let line = family.current.lines().find(|line| line.starts_with(record)).unwrap();
+        let (fields, _) = line.split_once(added).unwrap();
+        before = before.replacen(line, &[fields, " }"].concat(), 1);
+    }
+    let old = schema::parse(before.as_bytes()).unwrap();
+    let new = schema::parse(family.current.as_bytes()).unwrap();
+    let old_root = old.root(b"Row", Some(b"change_cold")).unwrap();
+    let new_root = new.root(b"Row", Some(b"change_cold")).unwrap();
+    let mut row = fixtures::change_row(State::Producing { requested: true });
+    row.way_policy = Some(Box::new(fixtures::recorded_way_policy()));
+    let stored = fixtures::change_cold(row.clone());
+
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&write_old));
+    let mut earlier = skein_lib::Buffer::with_capacity(4096);
+    write_old.convert(&crate::records::encode(&stored), &mut earlier, &mut work).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("the new fields default");
+    assert!(work.fit(&read_old));
+    let mut current = skein_lib::Buffer::with_capacity(4096);
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+
+    let way = row.way_policy.as_mut().unwrap();
+    way.gates[0].blocking = true;
+    way.gates[0].freshness = Freshness::Exact;
+    way.gates[0].lens = None;
+    way.rules[0].unless_only = false;
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(crate::records::decode(current.as_slice(), &bounds), Ok(fixtures::change_cold(row)));
+}
+
+#[test]
 fn the_current_layout_has_no_whole_change_value_type() {
     let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
     let current = skein_codec::schema::parse(family.current.as_bytes()).unwrap();

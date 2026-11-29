@@ -1403,9 +1403,9 @@ fn abandoning_a_waiting_brief_forgets_its_plan() {
     use jig_domain_contract::parts;
     let (mut domain, env, task, name) = goal_brief_wait();
     assert!(domain.work.is_empty());
-    assert!(domain.run_workspaces.contains_key(&task));
+    assert!(domain.waiting_workspaces.contains_key(&task));
     ask_brief(&mut domain, &env, parts::Ask::Abandon { task });
-    assert!(!domain.run_workspaces.contains_key(&task), "abandon forgets the waiting plan");
+    assert!(!domain.waiting_workspaces.contains_key(&task), "abandon forgets the waiting plan");
     workspace_became_ready(&mut domain, &env, task, name);
     assert!(domain.work.is_empty(), "an abandoned plan never answers");
 }
@@ -1426,16 +1426,7 @@ fn plan_brief(
         let size = u32::try_from(text.len()).unwrap();
         claims.push(parts::Claim { size, limit: *limit, priority: *priority, required: *required }).unwrap();
     }
-    let plan = parts::Preparation {
-        task,
-        project: 1,
-        requester,
-        root,
-        documents: Box::new([]),
-        slots: env.limits.brief.sections.checked_sub(claims.len()).unwrap(),
-        core: claims.into_boxed(),
-        budget: env.limits.brief.brief_bytes,
-    };
+    let plan = crate::tests::brief_plan(env, task, requester, root, claims.into_boxed());
     ask_brief(domain, env, parts::Ask::Plan(Box::new(plan)));
 }
 
@@ -1454,7 +1445,7 @@ fn placed_repair_brief(
     use jig_domain_contract::{Up, ops, parts};
     plan_brief(domain, env, 8, ops::Party::Task(7), 7, core);
     while let Some(work) = domain.work.pop() {
-        if let super::Work::Connector(connector, Up::Parts(parts::Up::Planned { task: 8, sections })) = work {
+        if let super::Work::Connector(connector, Up::Parts(parts::Up::Planned { task: 8, sections, .. })) = work {
             let jig_domain_brief::Placing::Placed { sections, dropped } = jig_domain_brief::place(
                 core,
                 &[],
@@ -1505,7 +1496,7 @@ fn repair_section_order_puts_every_repairs_reason_before_its_pull() {
         let mut partners = List::with_capacity(2);
         let mut request_source = None;
         while let Some(work) = domain.work.pop() {
-            if let Work::Connector(_, Up::Parts(parts::Up::Planned { task: 8, sections })) = work {
+            if let Work::Connector(_, Up::Parts(parts::Up::Planned { task: 8, sections, .. })) = work {
                 gathered = Some(sections);
             } else if let Work::Forge(super::forge::Event::PlanBrief { section, source, partner }) = work {
                 if let super::forge::BriefSource::Request { .. } = source {
@@ -3351,10 +3342,16 @@ fn live_delegate_amendment(
         task_event(&mut domain, &env, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(record)) });
     }
     task_event(&mut domain, &env, tasks::Event::WakeProcedure { task });
+    offer_fixture_procedure(&mut domain, task);
     assert_eq!(domain.engine.core().tasks.restore_failure(), None);
     assert!(domain.engine.core().tasks.task(LIVE_DELEGATE).is_some());
     assert!(domain.engine.core().tasks.procedure_offered(task).unwrap() > 0);
     (domain, env, task)
+}
+
+fn offer_fixture_procedure(domain: &mut super::Domain, task: u64) {
+    let context = domain.engine.core().tasks.run_context(task).expect("due fixture procedure");
+    domain.engine.core_mut().tasks.offer_procedure(&context);
 }
 
 fn live_amendment_step(
@@ -3408,6 +3405,7 @@ fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
         task_event(&mut domain, &env, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(record)) });
     }
     task_event(&mut domain, &env, tasks::Event::WakeProcedure { task });
+    offer_fixture_procedure(&mut domain, task);
     assert_eq!(domain.engine.core().tasks.restore_failure(), None);
     let mut decision = super::ProcedureStep::new(super::StepEnd::Wait);
     decision.messages = Box::new([jig_domain_core::StepMessage {
@@ -6024,6 +6022,7 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
         &mut out,
     );
     assert_eq!(domain.engine.core().tasks.task(task).unwrap().revisions.spec, 1, "{out:?}");
+    offer_fixture_procedure(&mut domain, task);
     let (connector, code, step) = domain.engine.core().tasks.procedure_due(task).unwrap();
     let mut row = task_change_row(task, Some(7));
     row.change.last_head = Some(SHA1);

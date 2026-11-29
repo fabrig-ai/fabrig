@@ -77,12 +77,22 @@ pub fn run_actions(
 
 /// Observe the tables over the unchanged workload, with no parties' acts drawn.
 pub fn run_bounds(streams: &Streams, sweep: &Sweep, limits: &engine::Limits) -> Result<Run, String> {
+    run_bounds_with_reply_delay(streams, sweep, limits, Duration::ZERO)
+}
+
+/// Shift the fake forge's response window without changing the workload or the draw width.
+pub fn run_bounds_with_reply_delay(
+    streams: &Streams,
+    sweep: &Sweep,
+    limits: &engine::Limits,
+    delay: Duration,
+) -> Result<Run, String> {
     run_injected(
         *streams,
         Workload::draw(streams, &ENGINE),
         Vec::new(),
         sweep,
-        Some(limits),
+        Some(TableStory { limits, delay }),
         None,
         &mut |_, _, _, _| {},
     )
@@ -99,12 +109,18 @@ pub fn with_restarts(
     run_injected(*streams, workload, actions, sweep, None, injector, &mut |_, _, _, _| {})
 }
 
+#[derive(Clone, Copy)]
+struct TableStory<'a> {
+    limits: &'a engine::Limits,
+    delay: Duration,
+}
+
 fn run_injected(
     streams: Streams,
     workload: Workload,
     actions: Vec<Action>,
     sweep: &Sweep,
-    bounds: Option<&engine::Limits>,
+    bounds: Option<TableStory<'_>>,
     injector: Option<crate::forge_routes::restarts::Injector>,
     inject: &mut impl FnMut(&mut World, &Names, &mut FaultLedger, u64),
 ) -> Result<Run, String> {
@@ -186,7 +202,7 @@ impl Driver {
         workload: Workload,
         actions: Vec<Action>,
         sweep: &Sweep,
-        bounds: Option<&engine::Limits>,
+        bounds: Option<TableStory<'_>>,
         injector: Option<crate::forge_routes::restarts::Injector>,
     ) -> Result<Self, String> {
         let mut world = setup(streams, &workload, bounds);
@@ -1144,8 +1160,8 @@ fn shared_dependency(goal: &temper_workload::draw::Goal) -> Option<&str> {
     goal.changes.iter().all(|change| change.after.as_slice() == [dependency.as_str()]).then_some(dependency)
 }
 
-fn setup(streams: Streams, workload: &Workload, bounds: Option<&engine::Limits>) -> World {
-    let limits = bounds.copied().unwrap_or_else(crate::forge_routes::box_limits);
+fn setup(streams: Streams, workload: &Workload, bounds: Option<TableStory<'_>>) -> World {
+    let limits = bounds.map_or_else(crate::forge_routes::box_limits, |story| *story.limits);
     let model = crate::walking::charter().policy.model;
     let mut defaults = temper_engine_service_stock::stock::with_models(
         Box::new([core::settings::CatalogueModel {
@@ -1232,8 +1248,9 @@ fn setup(streams: Streams, workload: &Workload, bounds: Option<&engine::Limits>)
         world.bounds = Some((TABLE_BOUNDS.to_vec(), FaultLedger::new()));
     }
     world.manual_prepare_jobs();
-    world.fake_env.limits.latency_min = Duration::from_millis(1);
-    world.fake_env.limits.latency_max = Duration::from_millis(5);
+    let delay = bounds.map_or(Duration::ZERO, |story| story.delay);
+    world.fake_env.limits.latency_min = delay.saturating_add(Duration::from_millis(1));
+    world.fake_env.limits.latency_max = delay.saturating_add(Duration::from_millis(5));
     world
 }
 

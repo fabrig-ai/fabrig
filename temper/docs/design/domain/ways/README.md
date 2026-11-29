@@ -1,8 +1,9 @@
 # A piece of work's way
 
-Provisional, 2026-11-28, revised 2026-11-29, from `../../draft/ways.md`,
-sections 4, 5, 7.3 and 11, and `../../draft/ways-recipes.md`, sections 1
-to 4 (`../../draft/ways.execution.md`, W4 and W7). How a piece of work picks a way
+Provisional, 2026-11-28, revised 2026-11-29, from
+`../../draft/ways.md`, sections 4, 5, 7.3 and 11, and
+`../../draft/ways-recipes.md`, sections 1 to 4
+(`../../draft/ways.execution.md`, W4, W7 and W8). How a piece of work picks a way
 when it starts, how temper resolves that way to the work's recipes at
 the project's repository revision, what the work records and starts
 from that record, the rule its changes add to the floor, and what
@@ -285,14 +286,34 @@ as well, every time.
 - **A way's gates have identities of their own:** each is the change's
   gate of its recipe's name, judged by that recipe's charter, its
   verdict counted for the work's rule alone; the floor's gates keep their
-  numbers and count for the floor alone. A way's gate whose judge is a
+  numbers and count for the floor alone.
+- **Each as its recipe writes it** (`../../protocol/way-file.md`, 3): a
+  way's gate blocks, unless `advisory`, whose verdict is read and
+  reported and holds nothing, as a floor's advisory gate's; its verdict
+  counts at the heads its `freshness` names, `exact` its head alone and
+  `clean` the heads its clean updates lead through
+  (`../forge/change/gates.md`, 1); and its `lens` is a line of its
+  review's words, and of the opening of a repair it asks for, so its
+  judge judges by it whatever its charter says
+  (`../forge/change/gates.md`, 1; `../forge/change/repairs.md`, 1). Only
+  a blocking way's gate adds a criterion to the work's rule.
+- **One review for both:** a way's gate with no lens whose judge is a
   floor gate's, kind 3's reviewer at the deployment's words, is that
   gate: one review, counted for both, so Hand it over in a project
-  without `ways.toml` reviews once.
+  without `ways.toml` reviews once. It blocks where either counts it
+  blocking, and is asked again at a clean update's head where a
+  blocking count of it is `exact`; each count judges the one verdict by
+  its own freshness. A gate with a lens is a review of its own, since
+  its words are not the floor review's.
 - **The defaults' rules** add to a change touching one of their sets,
-  its paths matched against the sets' patterns as kind 8's sets are,
-  a comparison not known covering every set (`../forge/change/gates.md`,
-  2). No way or piece of work lifts one.
+  its paths matched against the sets' patterns as kind 8's sets are;
+  one with `unless_only`, to every change but one whose every path
+  matches its sets' patterns. A comparison not known covers every rule,
+  `unless_only` or not (`../forge/change/gates.md`, 2); a change touching
+  no path is covered by none. No way or piece of work lifts one.
+- **Several approvals** each hold the change: a landing's or a rule's
+  `approvals` are one criterion apiece, beside the floor's of the same
+  role, never merged with them.
 - **A branch's landing,** a goal's held branch landing whole by its
   closer, takes its recipe's parameters: its `into`, its rule and its
   gates (`../forge/branches-closer.md`, 1).
@@ -347,7 +368,11 @@ as well, every time.
 - **No version moves.** jig's tasks family gains the work's recipes and
   each task's recipe, with their defaults
   (`jig/docs/design/domain/tasks/recipes.md`, 7); the change rows gain
-  their rule and their gates' identities, defaulting to none; the
+  their rule and their gates' identities, defaulting to none, and then
+  each way's gate its blocking, freshness and lens and each path rule
+  its `unless_only`, defaulting to what a row before them meant:
+  blocking, exact, no lens, and not `unless_only`
+  (`temper/crates/temper-protocol-store/schema/store-v25.schema`); the
   clients' wire gains the start, the ways read and the move
   (`../../client/ctl/ways.md`), each a field or a request with its
   default (`../../protocol/wires.md`, 9).
@@ -386,6 +411,14 @@ temper's world.
   a way's gate judged by its charter beside the floor's review; Hand it
   over in a stock project reviewed once; a default rule by path; a goal's
   branch landing by its recipe.
+- **The rule, as written:** an advisory way's gate holding nothing; a
+  `clean` one counted at a clean update's head and an `exact` one asked
+  again there; a lens in its review's words and its repair's opening,
+  and a gate with a lens reviewed apart from the floor's review; two
+  approvals of two roles each holding the change; an `unless_only` rule
+  adding to a change touching a path outside its sets and not to one
+  touching only them, and covering when the comparison isn't known. A
+  story from a way's file to a judged change, over the fake forge.
 - **Reaches:** a decision in a way's work judged by its classes, the
   path sets still winning.
 - **Priority and deadline:** a recipe leaving them out taking its
@@ -404,10 +437,14 @@ temper's world.
 
 ## 13. Later
 
-- **A role's grant** (W5), **models in a way** (W6), **gates'
-  lenses, several approvals and `unless_only`** (W8), **the gallery**
-  (W9), **sharing a landing** (W12), **a gathering's branch and
-  catch-ups by way** (W13), **the pages** (W14).
+- **A role's grant** (W5), **models in a way** (W6), **the gallery** (W9),
+  **sharing a landing** (W12), **a gathering's branch
+  and catch-ups by way** (W13), **the pages** (W14), a way's gate shown
+  by its name and lens among them: the clients' wire carries a gate's
+  number, kind, blocking and verdict alone.
+- **An advisory review that fails twice** holds the change, as any
+  review's second failure does (`../forge/change/gates.md`, 1): a
+  failure is no verdict, so `advisory` doesn't reach it.
 - **A work's values amended** after its start, beyond the move to the
   newest revision.
 - **The stock floor for a new project** (`../../draft/ways.md`, 5.5):

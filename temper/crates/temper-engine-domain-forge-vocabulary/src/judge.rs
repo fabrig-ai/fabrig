@@ -29,8 +29,8 @@ pub enum Criterion {
     UpToDate,
     /// One blocking check or agent gate.
     Gate { number: u32, freshness: Freshness },
-    /// A way review, exact at the head and spec revision of its verdict.
-    WayGate { number: u64 },
+    /// A way review at its configured freshness and the current spec revision.
+    WayGate { number: u64, freshness: Freshness },
     /// Distinct approvals by authenticated people in a project role.
     Approval { role: u32, people: u32, freshness: Freshness },
 }
@@ -257,7 +257,7 @@ pub fn judge(
         Criterion::Gate { number, freshness } => {
             gate(u64::from(number), freshness, head, clean, evidence, reviews, false)
         }
-        Criterion::WayGate { number } => gate(number, Freshness::Exact, head, clean, evidence, reviews, true),
+        Criterion::WayGate { number, freshness } => gate(number, freshness, head, clean, evidence, reviews, true),
         Criterion::Approval { role, people, freshness } => {
             approval(role, people, freshness, head, clean, reviewers, evidence.reviews_complete)
         }

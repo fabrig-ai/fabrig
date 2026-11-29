@@ -67,6 +67,13 @@ pub fn due(engine: &Engine, now: Time, wall: Wall, admit: Admit) -> Option<Timer
     }
 }
 
+/// A timer to fire when the root handles activation in a separate pass.
+/// A due activation still takes precedence over every other engine timer.
+#[must_use]
+pub fn due_deferring_activation(engine: &Engine, now: Time, wall: Wall, admit: Admit) -> Option<Timer> {
+    engine.core.due_deferring_activation(now, wall, admit == Admit::All)
+}
+
 /// The core's earliest deadline under the root's admission.
 #[must_use]
 pub fn next_deadline(engine: &Engine, now: Time, wall: Wall, admit: Admit) -> Option<Time> {
@@ -102,6 +109,7 @@ pub fn append(mut requests: Queue<Request>, out: &mut Queue<Out>) {
                 | Held::Delivery { .. }
                 | Held::WatchEnded { .. }
                 | Held::SettledCall { .. }
+                | Held::Claimed(_)
                 | Held::Assign { .. }
                 | Held::ReadUsage { .. }
                 | Held::ReadList { .. }

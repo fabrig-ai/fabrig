@@ -76,6 +76,8 @@ fn fill(h: &mut Harness, target: u64, number: u64) -> Vec<Request> {
 }
 
 fn step(h: &mut Harness, messages: Box<[ProcedureMessage]>) -> Vec<Request> {
+    let context = h.domain.run_context(ASKER).expect("due procedure context");
+    h.domain.offer_procedure(&context);
     let read = h.domain.procedure_offered(ASKER);
     let attempt = h.domain.task(ASKER).expect("fixture task or record").attempt;
     h.send(Event::Procedure {

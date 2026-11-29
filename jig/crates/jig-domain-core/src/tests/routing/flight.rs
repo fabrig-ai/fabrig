@@ -590,28 +590,37 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     assert!(core.flights.is_empty());
 }
 
-#[test]
-fn a_procedure_owner_hears_its_step_before_a_retained_activation() {
+fn due_procedure() -> (Core, Env<Limits>) {
     let (mut core, limits) = tree_core();
+    core.opened = true;
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut parent = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);
     parent.executor = tasks::Executor::Procedure { connector: 2, code: 1 };
-    send_task(
+    drop(step(
         &mut core,
-        &limits,
-        tasks::Event::Make {
+        &env,
+        Event::Tasks(tasks::Event::Make {
             reads_project: false,
             maker: None,
             places: Box::new([]),
             reply_to: ReplyTo::new(Token::new(1)),
             creator: tasks::Party::Person(1),
             batch: Box::new([parent]),
-        },
-    );
-    send_task(&mut core, &limits, tasks::Event::WakeProcedure { task: 1 });
+        }),
+    ));
+    (core, env)
+}
+
+#[test]
+fn a_procedure_owner_hears_its_step_before_a_retained_activation() {
+    let (mut core, env) = due_procedure();
+    assert_eq!(core.due(env.now, env.wall), Some(Timer::Activate));
+    drop(fire(&mut core, &env, Timer::Activate));
+    send_task(&mut core, &env.limits, tasks::Event::WakeProcedure { task: 1 });
     let read = core.tasks.procedure_offered(1);
     let mut out = crate::routing::effect::procedure::apply(
         &mut core,
-        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
+        &env,
         ReplyTo::new(Token::new(u64::MAX)),
         1,
         1,
@@ -620,7 +629,6 @@ fn a_procedure_owner_hears_its_step_before_a_retained_activation() {
     );
     let mut saved = false;
     let mut acknowledged = false;
-    let mut activated = false;
     while let Some(request) = out.pop() {
         if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row)))) = &request
             && row.number == 1
@@ -634,13 +642,63 @@ fn a_procedure_owner_hears_its_step_before_a_retained_activation() {
         {
             assert!(saved, "the owner observes the task writes before its step acknowledgment");
             acknowledged = true;
-        } else if let Request::Now(now) = request
-            && let Now::Activate { context } = now.as_ref()
-            && context.task == 1
-        {
-            assert!(acknowledged, "the owner receives its step before the next activation");
-            activated = true;
         }
     }
-    assert!(activated);
+    assert!(acknowledged, "the owner receives its step before the next activation");
+    assert!(core.due.contains_key(&1));
+}
+
+#[test]
+fn a_procedure_is_offered_the_words_that_arrive_before_its_timer() {
+    let (mut core, env) = due_procedure();
+    send_task(
+        &mut core,
+        &env.limits,
+        tasks::Event::Message {
+            reply_to: ReplyTo::new(Token::new(1)),
+            project: 1,
+            operation: tasks::Message {
+                task: 1,
+                word: tasks::Word {
+                    number: 1,
+                    from: tasks::Party::Person(1),
+                    kind: tasks::MessageKind::Words,
+                    words: b"before hand-off".as_slice().into(),
+                    at: env.wall,
+                    hits: 1,
+                    eligible: true,
+                },
+            },
+        },
+    );
+    send_task(&mut core, &env.limits, tasks::Event::WakeProcedure { task: 1 });
+    assert_eq!(core.tasks.procedure_offered(1), None);
+    assert_eq!(core.due(env.now, env.wall), Some(Timer::Activate));
+    let out = fire(&mut core, &env, Timer::Activate);
+    let mut offered = None;
+    for request in &out {
+        if let Request::Ask {
+            ask: Ask::Connector(contract::Ask::Procedures(contract::procedures::Ask::Start { context, step: 1, .. })),
+            ..
+        } = request
+        {
+            let word = context.inbox.last().expect("the offer includes the word that arrived while due");
+            assert!(offered.replace(word.number).is_none(), "one procedure step");
+        }
+    }
+    assert_eq!(offered, Some(1));
+    assert_eq!(core.tasks.procedure_offered(1), Some(1));
+
+    drop(crate::routing::effect::procedure::apply(
+        &mut core,
+        &env,
+        ReplyTo::new(Token::new(u64::MAX)),
+        1,
+        1,
+        Some(1),
+        tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait),
+    ));
+    assert_eq!(core.tasks.task(1).unwrap().phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert!(core.tasks.task(1).unwrap().inbox.is_empty());
+    assert_ne!(core.due(env.now, env.wall), Some(Timer::Activate));
 }

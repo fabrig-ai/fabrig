@@ -3,7 +3,6 @@
 //! `domain/engine/restart.md` and `domain/engine/executors.md`).
 
 use alloc::boxed::Box;
-use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
 use jig_domain_core::engine::{self, In, Out, Peer, application};
@@ -11,8 +10,6 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use skein_lib::{Decision, Env, List, Queue};
-
-mod workspace;
 
 use crate::{Delivery, Domain, Key, Limits, Record, Work, Write, hold, write};
 
@@ -126,8 +123,8 @@ pub(super) fn route_request(
         }
         core::Request::Write(core::Write::Erase(key)) => write(domain, decision, Write::Erase(Key::Core(key))),
         core::Request::Held(held) => route_held(domain, env, decision, *held, work),
-        core::Request::Now(now) => route_now(domain, env, decision, *now, work),
-        core::Request::Ask { connector, ask } => route_core_ask(domain, env, decision, connector, ask),
+        core::Request::Now(now) => route_now(domain, env, *now, work),
+        core::Request::Ask { connector: _, ask } => route_core_ask(domain, ask),
         core::Request::ProjectMade { project } => hold(decision, Delivery::ProjectMade { project }),
     }
 }
@@ -151,6 +148,9 @@ fn route_held(
             .application_outcome(token)
             .expect("the connector retains every kept people token");
         hold(decision, Delivery::Application { to, number, outcome });
+    } else if let core::Held::Claimed(claimed) = held {
+        let event = crate::assemble::assemble(domain, *claimed);
+        crate::link::held(domain, env.now, decision, event);
     } else if let core::Held::Assign { channel, run, attempt, .. } = held {
         crate::link::held(domain, env.now, decision, jig_domain_hub_link::Event::Assign { channel, run, attempt });
     } else if let core::Held::SettledCall { to, call, .. } = held {
@@ -177,48 +177,7 @@ fn route_held(
     }
 }
 
-fn route_core_ask(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision<Write, Delivery>,
-    number: u16,
-    ask: core::Ask,
-) {
-    if let core::Ask::ClaimDone { task, attempt, kinds, version } = ask {
-        if number == 1 {
-            crate::link::held(
-                domain,
-                env.now,
-                decision,
-                jig_domain_hub_link::Event::Start { task, attempt, kinds, version },
-            );
-        }
-        return;
-    }
-    if let core::Ask::JobClaimed { task, attempt, kind, spec, deadline, result, grants, workspace } = ask {
-        if number == 1 {
-            drop(domain.workspace_writes.remove(&task));
-            crate::link::held(
-                domain,
-                env.now,
-                decision,
-                jig_domain_hub_link::Event::StartJob {
-                    job: jig_domain_hub_link::JobStart {
-                        task,
-                        attempt,
-                        workstream: task,
-                        kind,
-                        spec,
-                        deadline,
-                        result,
-                        grants,
-                        workspace,
-                    },
-                },
-            );
-        }
-        return;
-    }
+fn route_core_ask(domain: &mut Domain, ask: core::Ask) {
     if let core::Ask::Workers(workers) = ask {
         domain.now.push(crate::Request::Workers(workers));
         return;
@@ -236,14 +195,7 @@ fn route_core_ask(
     unreachable!("connector asks cross the engine port: {ask:?}");
 }
 
-#[expect(clippy::too_many_lines, reason = "one exhaustive root continuation boundary")]
-fn route_now(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision<Write, Delivery>,
-    now: core::Now,
-    work: &mut Queue<Work>,
-) {
+fn route_now(domain: &mut Domain, env: &Env<Limits>, now: core::Now, work: &mut Queue<Work>) {
     match now {
         core::Now::PartBusy { key } => work.push(Work::Core(core::Event::Fleet(jig_domain_fleet::Event::PartBusy {
             run: skein_lib::Token::new(key.task),
@@ -279,58 +231,11 @@ fn route_now(
         core::Now::Undelivered { message, .. } => {
             drop(domain.hub_link.take_payload(message.words));
         }
-
-        core::Now::Activate { context } => {
-            work.push(Work::Core(core::Event::Activate { context, ready: domain.ready() }));
-        }
-        core::Now::WorkspaceRequest { task, attempt, context } => {
-            prepare_workspace(domain, env, decision, work, task, attempt, &context);
-        }
-        core::Now::RunPrepared {
-            live,
-            task,
-            attempt,
-            conversation,
-            charter,
-            run,
-            messages,
-            transcript,
-            parts,
-            grants,
-            brief,
-            ..
-        } => {
-            let answered = domain.engine.core().settled_calls(task, attempt);
-            let writes = domain.workspace_writes.remove(&task).expect("assembled workspace writes");
-            crate::link::route(
-                domain,
-                env.now,
-                jig_domain_hub_link::Event::Prepared {
-                    assignment: crate::Assignment {
-                        parts,
-                        live,
-                        task,
-                        attempt,
-                        conversation,
-                        brief,
-                        charter,
-                        run,
-                        messages,
-                        transcript,
-                        answered,
-                        grants,
-                    },
-                    writes,
-                },
-                work,
-            );
-        }
         core::Now::BriefFailed { task, failure } => {
             domain.brief_failures.push((task, failure));
         }
-        core::Now::RunPreparationFailed { task } | core::Now::DropAssignment { task } => {
+        core::Now::DropAssignment { task } => {
             drop(domain.hub_link.take_assignment(task));
-            drop(domain.workspace_writes.remove(&task));
         }
         core::Now::RestoreRefused => {} // The application port carries the typed refusal.
 
@@ -430,88 +335,8 @@ pub(crate) fn declaration(
         resources: Box::from(resources),
         effects: effects.into_boxed(),
         projects_goals: true,
-        sections: true,
+        plans: true,
     }
-}
-
-fn prepare_workspace(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision<Write, Delivery>,
-    work: &mut Queue<Work>,
-    task: u64,
-    attempt: u64,
-    context: &tasks::RunContext,
-) {
-    let checked = workspace_checks(domain, env, decision, context, work);
-    let (holds, credentials, writes) = match checked {
-        Some(WorkspaceChecks { names, writes: checks }) => {
-            let holds = match context.executor {
-                tasks::Executor::Job { .. } => names.clone(),
-                tasks::Executor::Agent { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => {
-                    Box::new([])
-                }
-            };
-            assert!(domain.workspace_writes.insert(task, names).is_ok(), "workspace per task");
-            match workspace::credentials(domain, &env.limits, context.project, &context.spec) {
-                Some(credentials) => (holds, credentials, Some(checks)),
-                None => (holds, Box::<[u32]>::from([]), None),
-            }
-        }
-        None => (Box::<[tasks::Name]>::from([]), Box::<[u32]>::from([]), None),
-    };
-    let event =
-        core::Event::WorkspacePrepared { guide_limit: 0, task, attempt, holds, credentials, writes, workspace: None };
-    if let Some(waiting) = &mut domain.scripted_workspaces {
-        waiting.push(event);
-    } else {
-        work.push(Work::Core(event));
-    }
-}
-
-struct WorkspaceChecks {
-    names: Box<[tasks::Name]>,
-    writes: Box<[authority::Write]>,
-}
-
-fn workspace_checks(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision<Write, Delivery>,
-    context: &tasks::RunContext,
-    work: &mut Queue<Work>,
-) -> Option<WorkspaceChecks> {
-    let mut names = List::with_capacity(env.limits.core.tasks.holdings);
-    let mut checks = List::with_capacity(env.limits.core.authority.writes);
-    for number in [1, 2] {
-        let mut out = Queue::uncapped();
-        let holdings = crate::numbered(domain, number).workspace_holdings(context.project, &context.spec, &mut out);
-        route_connector(domain, decision, number, &mut out, work);
-        for holding in holdings? {
-            match holding {
-                tasks::Holding::Write { resource, .. } => {
-                    checks
-                        .push(authority::Write {
-                            effect: authority::Effect {
-                                connector: resource.connector,
-                                kind: 5,
-                                name: authority::Name { segments: resource.path.clone() },
-                                state: [0; 32],
-                                price: None,
-                                access: authority::EffectAccess::Owned,
-                                additional: Box::new([]),
-                                guards: Box::new([]),
-                            },
-                            held: authority::Writer::Task,
-                        })
-                        .expect("workspace write check room");
-                    names.push(resource).expect("admitted holding count");
-                }
-                tasks::Holding::Slot { .. } => {}
-            }
-        }
-    }
-    Some(WorkspaceChecks { names: names.into_boxed(), writes: checks.into_boxed() })
 }
 
 #[cfg(test)]

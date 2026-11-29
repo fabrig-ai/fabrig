@@ -2,7 +2,7 @@
 
 use alloc::boxed::Box;
 pub use jig_domain_contract::effects::{
-    Answer, Effect, EffectAccess, EffectResource, Finding, Source, Verdict, Writer,
+    Answer, Effect, EffectAccess, EffectResource, Finding, Source, Verdict, Write, Writer,
 };
 
 use skein_lib::Wall;
@@ -72,16 +72,6 @@ pub struct Given {
     pub at: Wall,
     /// The exact effect state the connector was asked to judge.
     pub state: [u8; 32],
-}
-
-/// One workspace resource and its root-verified writer relationship, admitted under run write/name
-/// limits. (domain/authority-checks.md, section 1.3).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Write {
-    /// Written resource and required connector kind, including saved workspace writes.
-    pub effect: Effect,
-    /// Root-verified current writer hold.
-    pub held: Writer,
 }
 
 /// Root-gathered run admission snapshot; no claim, worker, clock or account state is held by this

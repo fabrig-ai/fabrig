@@ -21,12 +21,7 @@ pub(crate) fn done(
     let token = reply_to.into_token();
     match core.land_task(token) {
         Some(flight) => complete(core, env, flight, pending, out),
-        None => {
-            if let Some(prepared) = core.claiming.remove(&token.raw()) {
-                let attempt = prepared.attempt;
-                core.claim_done(token.raw(), attempt, out);
-            }
-        }
+        None => crate::routing::run::claim::done(core, token.raw(), out),
     }
 }
 
@@ -128,7 +123,6 @@ pub(crate) fn complete(
         | Flight::EffectStaging
         | Flight::Effect { .. }
         | Flight::Note(_)
-        | Flight::Workspace { .. }
         | Flight::ProcedureCreation { .. }
         | Flight::SettingsOffering { .. }
         | Flight::Retired => {}

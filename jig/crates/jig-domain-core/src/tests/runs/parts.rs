@@ -110,31 +110,17 @@ fn preparation_offers_person_words_and_keeps_an_uncovered_question() {
     );
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
     core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
+    preparation::begin(&mut core, 1).expect("fixture attempt");
     core.begin_transcript(1, 0, None);
-    plan_fixture(&mut core, &limits, 1);
-    let attempt = core.workspace_flight(1).unwrap().1;
-    let out = watch_outputs(
-        &mut core,
-        &limits,
-        Event::WorkspacePrepared {
-            guide_limit: 0,
-            task: 1,
-            attempt,
-            holds: Box::new([]),
-            writes: Some(Box::new([])),
-            credentials: Box::new([]),
-            workspace: None,
-        },
-    );
+    let reasons = core.contexts.get(&1).unwrap().reasons;
+    let out = plan_fixture(&mut core, &limits, 1);
     let mut prepared = None;
     for request in &out {
-        if let Request::Now(now) = request
-            && let Now::RunPrepared { run, messages, .. } = now.as_ref()
-        {
-            prepared = Some((run, messages));
+        if let Some(Assignment { run, messages, attempt, .. }) = super::briefs::agent_assignment(request) {
+            prepared = Some((run, messages, *attempt));
         }
     }
-    let (run, messages) = prepared.expect("prepared run");
+    let (run, messages, attempt) = prepared.expect("prepared run");
     assert_eq!(run.policy.instructions.as_ref(), b"S\n\nF");
     let mut numbers = List::with_capacity(limits.tasks.run_inbox);
     for word in messages {
@@ -144,22 +130,10 @@ fn preparation_offers_person_words_and_keeps_an_uncovered_question() {
     let proof = core.proofs.get(&1).unwrap();
     assert_eq!(proof.outstanding.as_ref(), [2]);
     assert_eq!(proof.offered, Some(2));
-    let mut work = Queue::uncapped();
-    let reasons = core.contexts.get(&1).unwrap().reasons;
-    preparation::route_claim_prepared(
-        &mut core,
-        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
-        &mut work,
-        1,
-        attempt,
-        run.budget,
-        Box::new([]),
-    );
-    let Some(Work::Event(Event::Tasks(tasks::Event::Claim { offered, reasons: claimed, .. }))) = work.pop() else {
-        panic!("prepared claim");
-    };
-    assert_eq!(claimed, reasons);
-    assert_eq!(offered, Reasons::EMPTY);
+    let claimed = core.tasks.task(1).unwrap();
+    assert_eq!(claimed.attempt, attempt);
+    assert_eq!(claimed.reasons, reasons);
+    assert_eq!(claimed.offered, Reasons::EMPTY);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -168,7 +142,7 @@ enum Arrival {
     DuringResult,
     DuringNotes,
     BeforeComplete,
-    BeforeWorkspace,
+    DuringPlan,
 }
 
 fn preparing_parts(parts: bool, questions: bool) -> (Core, Limits) {
@@ -210,6 +184,7 @@ fn preparing_parts(parts: bool, questions: bool) -> (Core, Limits) {
     runs::run_choice::granted(&mut core, &limits, 1);
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
     core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
+    preparation::begin(&mut core, 1).expect("fixture attempt");
     core.begin_transcript(1, 0, None);
     (core, limits)
 }
@@ -316,32 +291,28 @@ fn finish_brief(core: &mut Core, limits: &Limits, mut owner: Token) {
         }
     }
     assert!(planned, "preparation plans its brief");
+}
+
+fn answer_plan(core: &mut Core, limits: &Limits) {
     watch_connector_outputs(
         core,
         limits,
         SERVING,
         contract::Up::Parts(parts::Up::Planned {
             task: 1,
+            workspace: parts::Workspace::None,
             sections: Box::new([section(b"context", Token::new(19), 1, 128)]),
         }),
     );
 }
 
-fn finish_section(core: &mut Core, limits: &Limits) {
-    let out = watch_connector_outputs(
+fn finish_section(core: &mut Core, limits: &Limits) -> Box<[Request]> {
+    watch_connector_outputs(
         core,
         limits,
         SERVING,
         contract::Up::Parts(parts::Up::Sized { task: 1, section: Token::new(19), size: 1 }),
-    );
-    for request in &out {
-        if let Request::Now(now) = request
-            && let Now::WorkspaceRequest { task: 1, .. } = now.as_ref()
-        {
-            return;
-        }
-    }
-    panic!("completed brief asks the workspace");
+    )
 }
 
 #[test]
@@ -351,7 +322,7 @@ fn arrivals_adding_reasons_invalidate_preparation_and_other_words_follow_parts()
         Arrival::DuringResult,
         Arrival::DuringNotes,
         Arrival::BeforeComplete,
-        Arrival::BeforeWorkspace,
+        Arrival::DuringPlan,
     ] {
         for (name, parts, questions, from, kind, kept) in [
             ("new question", true, true, tasks::Party::Task(2), tasks::MessageKind::Question, false),
@@ -377,13 +348,13 @@ fn arrivals_adding_reasons_invalidate_preparation_and_other_words_follow_parts()
                 let out = last_empty_window_page(&mut core, &limits, 1);
                 owner = Some(notes_load(&out));
             }
-            if arrival == Arrival::BeforeComplete || arrival == Arrival::BeforeWorkspace {
+            if arrival == Arrival::BeforeComplete || arrival == Arrival::DuringPlan {
                 finish_brief(&mut core, &limits, owner.unwrap());
             }
-            if arrival == Arrival::BeforeWorkspace {
-                finish_section(&mut core, &limits);
+            if arrival == Arrival::BeforeComplete {
+                answer_plan(&mut core, &limits);
             }
-            let out = arrive(&mut core, &limits, from, kind);
+            drop(arrive(&mut core, &limits, from, kind));
             assert_eq!(core.contexts.contains_key(&1), kept, "{arrival:?}: {name}: context current");
             if !kept {
                 let row = core.tasks.task(1).unwrap();
@@ -391,16 +362,7 @@ fn arrivals_adding_reasons_invalidate_preparation_and_other_words_follow_parts()
                 assert_eq!(row.refusals, 0);
                 assert_eq!(row.tries, tasks::Tries::NONE);
                 assert!(row.retry_notice.is_none());
-                let mut reactivated = false;
-                for request in &out {
-                    if let Request::Now(now) = request
-                        && let Now::Activate { context } = now.as_ref()
-                        && context.task == 1
-                    {
-                        reactivated = true;
-                    }
-                }
-                assert!(reactivated, "{arrival:?}: {name}: requests a new activation");
+                assert!(core.due.contains_key(&1), "{arrival:?}: {name}: remembers the next activation");
                 assert!(!core.claiming.contains_key(&1));
                 continue;
             }
@@ -416,38 +378,22 @@ fn arrivals_adding_reasons_invalidate_preparation_and_other_words_follow_parts()
                 };
                 owner = Some(notes_load(&out));
             }
-            if arrival != Arrival::BeforeComplete && arrival != Arrival::BeforeWorkspace {
+            if arrival != Arrival::BeforeComplete && arrival != Arrival::DuringPlan {
                 finish_brief(&mut core, &limits, owner.unwrap());
             }
-            if arrival != Arrival::BeforeWorkspace {
-                finish_section(&mut core, &limits);
+            if arrival != Arrival::BeforeComplete {
+                answer_plan(&mut core, &limits);
             }
-            let attempt = core.workspace_flight(1).unwrap().1;
-            let out = watch_outputs(
-                &mut core,
-                &limits,
-                Event::WorkspacePrepared {
-                    guide_limit: 0,
-                    task: 1,
-                    attempt,
-                    holds: Box::new([]),
-                    writes: Some(Box::new([])),
-                    credentials: Box::new([]),
-                    workspace: None,
-                },
-            );
+            let out = finish_section(&mut core, &limits);
             let mut budget = None;
             for request in &out {
-                if let Request::Now(now) = request
-                    && let Now::RunPrepared { run, messages, .. } = now.as_ref()
-                {
+                if let Some(Assignment { run, messages, attempt, .. }) = super::briefs::agent_assignment(request) {
                     assert_eq!(run.policy.instructions.as_ref(), b"S\n\nF", "{arrival:?}: prepared instructions");
                     assert!(messages.is_empty(), "{arrival:?}: kept word absent at start");
-                    budget = Some(run.budget);
+                    budget = Some(*attempt);
                 }
             }
-            let Some(budget) = budget else { panic!("{arrival:?}: prepared run reaches claim") };
-            watch_outputs(&mut core, &limits, Event::ClaimPrepared { task: 1, attempt, budget, writes: Box::new([]) });
+            let Some(attempt) = budget else { panic!("{arrival:?}: prepared run reaches claim") };
             let row = core.tasks.task(1).unwrap();
             assert_eq!(row.attempt, attempt, "{arrival:?}: claim made");
             assert_eq!(row.reasons, prepared.reasons, "{arrival:?}: prepared reasons claimed");
@@ -519,31 +465,17 @@ fn overlay_run_preparation_selects_default_then_overlay_parts() {
     );
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 });
     core.contexts.insert(1, core.tasks.run_context(1).unwrap()).unwrap();
+    preparation::begin(&mut core, 1).expect("fixture attempt");
     core.begin_transcript(1, 0, None);
-    plan_fixture(&mut core, &limits, 1);
-    let attempt = core.workspace_flight(1).unwrap().1;
-    let out = watch_outputs(
-        &mut core,
-        &limits,
-        Event::WorkspacePrepared {
-            guide_limit: 0,
-            task: 1,
-            attempt,
-            holds: Box::new([]),
-            writes: Some(Box::new([])),
-            credentials: Box::new([]),
-            workspace: None,
-        },
-    );
+    let reasons = core.contexts.get(&1).unwrap().reasons;
+    let out = plan_fixture(&mut core, &limits, 1);
     let mut prepared = None;
     for request in &out {
-        if let Request::Now(now) = request
-            && let Now::RunPrepared { run, messages, .. } = now.as_ref()
-        {
-            prepared = Some((run, messages));
+        if let Some(Assignment { run, messages, attempt, .. }) = super::briefs::agent_assignment(request) {
+            prepared = Some((run, messages, *attempt));
         }
     }
-    let (run, messages) = prepared.expect("prepared run");
+    let (run, messages, attempt) = prepared.expect("prepared run");
     assert_eq!(run.policy.instructions.as_ref(), b"S\n\nO\n\nF\n\nOF");
     let mut numbers = List::with_capacity(limits.tasks.run_inbox);
     for word in messages {
@@ -553,20 +485,8 @@ fn overlay_run_preparation_selects_default_then_overlay_parts() {
     let proof = core.proofs.get(&1).unwrap();
     assert_eq!(proof.outstanding.as_ref(), [2]);
     assert_eq!(proof.offered, Some(2));
-    let mut work = Queue::uncapped();
-    let reasons = core.contexts.get(&1).unwrap().reasons;
-    preparation::route_claim_prepared(
-        &mut core,
-        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
-        &mut work,
-        1,
-        attempt,
-        run.budget,
-        Box::new([]),
-    );
-    let Some(Work::Event(Event::Tasks(tasks::Event::Claim { offered, reasons: claimed, .. }))) = work.pop() else {
-        panic!("prepared claim");
-    };
-    assert_eq!(claimed, reasons);
-    assert_eq!(offered, Reasons::EMPTY);
+    let claimed = core.tasks.task(1).unwrap();
+    assert_eq!(claimed.attempt, attempt);
+    assert_eq!(claimed.reasons, reasons);
+    assert_eq!(claimed.offered, Reasons::EMPTY);
 }

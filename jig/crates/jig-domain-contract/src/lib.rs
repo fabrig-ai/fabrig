@@ -31,8 +31,8 @@ pub struct Declaration {
     pub resources: Box<[ResourceKind]>,
     pub effects: Box<[EffectKind]>,
     pub projects_goals: bool,
-    /// Whether this connector plans and holds sections of a run's brief.
-    pub sections: bool,
+    /// Whether this connector plans a run's brief sections or workspace.
+    pub plans: bool,
 }
 
 /// Why the engine refuses construction (jig/docs/design/domain/engine/vocabulary.md, 2.1).
@@ -49,7 +49,7 @@ pub enum StartProblem {
 impl Declaration {
     #[must_use]
     pub fn empty(connector: Connector) -> Declaration {
-        Self { connector, resources: Box::new([]), effects: Box::new([]), projects_goals: false, sections: false }
+        Self { connector, resources: Box::new([]), effects: Box::new([]), projects_goals: false, plans: false }
     }
 }
 

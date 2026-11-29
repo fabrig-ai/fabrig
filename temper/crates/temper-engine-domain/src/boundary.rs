@@ -50,7 +50,6 @@ pub(crate) enum Work {
     ProjectGoal(Box<jig_domain_core::ProjectionFeed>),
     GoalSubscribe(forge::Subscriber),
     AgreedGoal(Box<GoalWords>),
-    Activate { context: Box<tasks::RunContext>, ready: bool },
     CloserReportReady { task: u64 },
     ChangeFromLoaded { task: u64, row: Option<Box<jig_domain_tasks::TaskRecord>> },
 }
@@ -60,37 +59,6 @@ pub(crate) struct BriefConnector {
     pub(crate) task: u64,
     pub(crate) kind: u16,
     pub(crate) gatherable: bool,
-}
-
-/// Preparation waits for the goal branch before its brief and workspace
-/// (temper/docs/design/domain/forge/branches.md, 3).
-#[derive(Hash, Debug)]
-pub(crate) enum WorkspacePreparation {
-    Ready(PreparedWorkspace),
-    Brief(Box<jig_domain_contract::parts::Preparation>),
-    Workspace { attempt: u64, context: Box<jig_domain_tasks::RunContext> },
-}
-
-impl WorkspacePreparation {
-    pub(crate) fn prepared(&self) -> &PreparedWorkspace {
-        match self {
-            Self::Ready(prepared) => prepared,
-            Self::Brief(_) | Self::Workspace { .. } => unreachable!("the workspace was answered before claiming"),
-        }
-    }
-
-    pub(crate) fn into_prepared(self) -> PreparedWorkspace {
-        match self {
-            Self::Ready(prepared) => prepared,
-            Self::Brief(_) | Self::Workspace { .. } => unreachable!("the workspace was answered before claiming"),
-        }
-    }
-}
-
-#[derive(Hash, Debug)]
-pub(crate) struct PreparedWorkspace {
-    pub(crate) workspace: forge_route::RunWorkspace,
-    pub(crate) claim_names: Box<[forge::Name]>,
 }
 
 /// A claimed job's workspace items, kept for every offer of its attempt: a

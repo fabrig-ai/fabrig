@@ -3,7 +3,7 @@
 Provisional, 2026-11-28, revised 2026-11-29, from
 `../draft/ways-recipes.md`, sections 1 to 4, `../draft/ways.md`, 5.2 and
 5.3, and `../draft/ways-temper-dir.md`, sections 1 to 3
-(`../draft/ways.execution.md`, W4 and W7). What a way's file
+(`../draft/ways.execution.md`, W4, W7 and W8). What a way's file
 `.temper/ways/NAME.toml` says, what `ways.toml` adds for the project's
 defaults across its ways, the stock ways' own files, and the checks
 they add to the judgement of `.temper/` (`temper-dir.md`, 8). How a way
@@ -64,6 +64,9 @@ hold:
 | `deadline` | every recipe | whole seconds from its start, 60 to 31,536,000 | the layers' |
 | `priority` | a tracked agent or person, a gathering (3.2) | a whole number, 0 to 4,294,967,295 | the layers' |
 | `tracked` | an agent, a person | a boolean | derived (3.2) |
+| `lens` | a gate, an agent with `contract = "verdict"` | what its review judges by: UTF-8, 1 to 120 bytes, no control character | none |
+| `advisory` | a gate | a boolean: `true`, its verdict only advises | `false`, blocking |
+| `freshness` | a gate | `"exact"` or `"clean"`, the heads its verdict counts at, as a landing rule's gate's (`../domain/forge/change/gates.md`, 1) | `"clean"` |
 | `lands`, `into`, `landing`, `gates` | an agent holding a branch | 4.2 | 4.2 |
 | `gathers` | a gathering | a recipe of the way | a fault |
 | `into`, `producer`, `gates`, `landing`, `questions` | a change | 4.1 | 4.1 |
@@ -109,19 +112,21 @@ gathers; `build` is an agent``.
   isn't an agent with `contract = "change"`; a `gates` entry naming one
   that isn't an agent with `contract = "verdict"`, or one with `labels`;
   a recipe with `contract = "change"` that no change names as its
-  producer; `delegates` or `gathers` naming a recipe not in the file, or
-  a change's producer or gate; a change with `into = "parent"` started by
-  a recipe that holds no branch; `priority` on an agent or a person that
-  isn't tracked, as written or derived, since only tracked work has a
-  priority (`../domain/ways/README.md`, 3): ``.temper/ways/fast.toml:12:
-  `priority`: only tracked work has a priority; `review` isn't
-  tracked``.
+  producer; `lens`, `advisory` or `freshness` on a recipe that isn't an
+  agent with `contract = "verdict"`, or on one no change's or branch's
+  `gates` names; `delegates` or `gathers` naming a recipe not in the
+  file, or a change's producer or gate; a change with `into = "parent"`
+  started by a recipe that holds no branch; `priority` on an agent or a
+  person that isn't tracked, as written or derived, since only tracked
+  work has a priority (`../domain/ways/README.md`, 3):
+  ``.temper/ways/fast.toml:12: `priority`: only tracked work has a
+  priority; `review` isn't tracked``.
 - **Pair's and later goals' members,** refused by name until the build
   that reads them: `holds = ["copy"]`, `offers` and `producer = "handed"`
-  ([`../draft/pair.md`](../draft/pair.md)); `lens`, `advisory`,
-  `freshness` (W8); `share`, and `priority` on a change, its own place
-  in its queue (W12): ``.temper/ways/hotfix.toml:9: `priority`: this
-  temper-engine orders a change by its goal's priority``; `catch_up`,
+  ([`../draft/pair.md`](../draft/pair.md)); `share`, and `priority` on a
+  change, its own place in its queue (W12): ``.temper/ways/hotfix.toml:9:
+  `priority`: this temper-engine orders a change by its goal's
+  priority``; `catch_up`,
   and `holds` on a gathering (W13).
 
 ### 3.3 The guardrails
@@ -215,14 +220,18 @@ What reaches the work's requester, written out
   - `[[defaults.sets]]`, at most 6, each `{ name, patterns }`, a name
     (`temper-dir.md`, 4), unique, and 1 to 6 patterns of at most 80
     bytes, as kind 8's path sets' patterns;
-  - `[[defaults.rules]]`, at most 8, each `{ sets, ci, up_to_date,
-    gates, approvals }`: `sets` 1 to 6 names of `[[defaults.sets]]`, and
+  - `[[defaults.rules]]`, at most 8, each `{ sets, unless_only, ci,
+    up_to_date, gates, approvals }`: `sets` 1 to 6 names of
+    `[[defaults.sets]]`; `unless_only` a boolean, left out `false`; and
     at least one of the rest, as 4.3 and `gates` as above. A rule adds
-    what it says to every change touching one of its sets.
-    `unless_only` is W8's, refused until then.
+    what it says to every change touching one of its sets; with
+    `unless_only = true`, to every change but one touching only its sets
+    ("CI unless only documentation"), a form the floor's rules don't
+    have (`../draft/ways.md`, 5.3).
 - **`[tasks]`**, at most 8 gate recipes, each an agent with `contract =
-  "verdict"` and no other member (3), its `agent` a charter's name and
-  never composed in place, named as a way's tasks are. Only `[defaults]`
+  "verdict"`, its `lens`, `advisory` and `freshness` as a way's gate's
+  (3), and no other member, its `agent` a charter's name and never
+  composed in place, named as a way's tasks are. Only `[defaults]`
   names them.
 - **The stock's defaults,** where `ways.toml` says none, or where the
   repository has none: `landing.base` CI and up to date, `landing.held`
@@ -265,7 +274,8 @@ back by the same reader to the same values:
   - `[producer]`, a change's alone, `{ charter, scope }` as a gate's
     below, its producer recipe's charter;
   - `landing`, as 4.3, `ci`, `up_to_date` and `approvals` each written;
-  - `[[gates]]`, each `{ from, name, charter, scope, path_only }`:
+  - `[[gates]]`, each `{ from, name, charter, scope, path_only,
+    advisory, freshness, lens }`:
     `from` `"way"` or `"defaults"`, so a way's gate and a default's of
     one name are two; `name` its recipe's; `charter` the charter's name,
     and `scope` `"project"`, a charter of the work's set, `"deployment"`,
@@ -277,9 +287,17 @@ back by the same reader to the same values:
     landing's `gates` name and a rule names too is one gate, not
     `path_only`. `path_only` on a gate from `"way"`, or on one no rule
     names, is a fault;
+    `advisory = true`, written only where true and read as false where
+    left out; `freshness`, `"exact"` or `"clean"`, always written, and
+    read as `"exact"` where left out, since every way's gate was judged
+    at its exact head before a recipe could say otherwise; and `lens`,
+    its recipe's, written only where it has one, as a TOML string whose
+    bytes read back the same;
   - `[[rules]]`, each a default rule with its sets' patterns written in:
-    `{ patterns, ci, up_to_date, approvals, gates }`, its `gates` the
-    names of `[[gates]]` entries from `"defaults"`.
+    `{ patterns, unless_only, ci, up_to_date, approvals, gates }`, its
+    `gates` the names of `[[gates]]` entries from `"defaults"`, and
+    `unless_only = true` written only where true and read as false where
+    left out.
 - **Kept reading** as format 1's files are (`temper-dir.md`, 7): a
   record written by one build is read by every later one.
 
@@ -325,7 +343,12 @@ Focused, with fuzzy where it says, in the reader's crate.
 - **Every fault** of 2 to 9: a table of files, one per fault, its words
   and line.
 - **Every member** of 3 and 4 read as written and left out, and the
-  derived flags of 3.2.
+  derived flags of 3.2; a gate's `lens`, `advisory` and `freshness` in a
+  way's file and in `ways.toml`'s `[tasks]`, and a rule's
+  `unless_only`.
+- **The change text** (7.1): each gate's and rule's new members written
+  and read back to the same values, and a text written without them
+  read as blocking, `"exact"`, no lens and not `unless_only`.
 - **The stock ways** read and judge with no fault against the stock's
   charters, and Hand it over's and Milestone's recipes are 8's.
 - **The fixtures:** `../../examples/formats/ways/1/` reads with no
@@ -343,12 +366,17 @@ Focused, with fuzzy where it says, in the reader's crate.
   `ways.toml` as unknown keys (`temper-dir.md`, 3.1), so the last good
   revision holds there; it judged nothing of a way's file but its
   `format`, and no project's work read one.
+- **A gate's `lens`, `advisory` and `freshness`, and a rule's
+  `unless_only`,** are format 1's too: the build before the one reading
+  them refuses each by name (3.2, 6), so a project landing one keeps its
+  last good revision on that build. A change text the build before
+  wrote, holding none of them, reads as that build judged it (7.1).
 - **dev.fabrig.ai** needs no step: fabrig's `.temper/` holds no
   `ways.toml`.
 
 ## 12. Later
 
-- **Models in a way** (W6), **gates' lenses and several approvals with
-  `unless_only`** (W8), **`share` and a change's `priority`** (W12), **a gathering's branch and
-  `catch_up`** (W13), and **Pair's members** when its draft lands.
+- **Models in a way** (W6), **`share` and a change's `priority`** (W12),
+  **a gathering's branch and `catch_up`** (W13), and **Pair's members**
+  when its draft lands.
 - **A role's name** beyond `owner`, with the pages' pass.
