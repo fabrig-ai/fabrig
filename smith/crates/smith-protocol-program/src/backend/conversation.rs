@@ -635,7 +635,8 @@ fn decode(
             | llm::Served::Deliver
             | llm::Served::Host(_)
             | llm::Served::Wait
-            | llm::Served::SubAgent => {}
+            | llm::Served::SubAgent
+            | llm::Served::InspectAgent => {}
         }
     }
     let decoded = protocol::decode(name, input, prompt.tools, &prompt.served, prompt.asker, limits);

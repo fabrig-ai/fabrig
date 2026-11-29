@@ -43,6 +43,7 @@ pub(crate) const FIRST: u64 = 5;
 pub(crate) struct Offered {
     pub(crate) host_tools: Box<[run::HostTool]>,
     pub(crate) main: bool,
+    pub(crate) conversation: bool,
     pub(crate) finish: bool,
     pub(crate) deliver: bool,
     pub(crate) save: bool,
@@ -82,6 +83,7 @@ pub(crate) fn spec(
         workspace,
         budget,
         finish,
+        conversation,
         deliver,
         save,
         families,
@@ -94,6 +96,7 @@ pub(crate) fn spec(
     let authority = authority(workspace, tools)?;
     let offered = Offered {
         main: ordinal == 0,
+        conversation,
         host_tools: host_tools.clone(),
         finish,
         deliver,
@@ -123,7 +126,8 @@ pub(crate) fn spec(
         delegated.push(llm::Descriptor { ticket: SAVE, effect: Effect::Write }).expect("room for save");
     }
     if families.agents {
-        delegated.push(llm::Descriptor { ticket: SUB_AGENT, effect: writes(families) }).expect("room for both");
+        let effect = if conversation { Effect::Read } else { writes(families) };
+        delegated.push(llm::Descriptor { ticket: SUB_AGENT, effect }).expect("room for both");
     }
     let run::Budget { turns, spend: _, time } = budget;
     let spec = Spec {

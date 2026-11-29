@@ -215,6 +215,7 @@ pub fn charter() -> agent::Charter {
     let value = smith_domain_run::Charter {
         check_timeout: None,
         mode: smith_domain_run::Mode::Finite,
+        conversation: false,
         resume: false,
         waiting: Duration::ZERO,
         instructions: Box::new([]),

@@ -219,6 +219,37 @@ fn an_older_agent_keeps_only_charters_without_a_speed() {
 }
 
 #[test]
+fn an_older_agent_keeps_only_charters_without_conversation() {
+    use smith_charter::v5 as charter;
+    let older = parse(&replace(smith_charter::SCHEMA, "    conversation: bool = false\n", ""));
+    let current = parse(smith_charter::SCHEMA);
+    let mut peer = Plans::new(&[crate::SCHEMA, smith_charter::SCHEMA], &List::uncapped())
+        .expect("engine texts")
+        .judge(&[stated(&parse(crate::SCHEMA)), stated(&older)])
+        .expect("worker layout fits");
+    let mut original = Buffer::with_capacity(ROOM);
+    draw(&current, current.find(b"Charter").expect("charter root"), &mut Rng::new(0x0508), &mut original, true);
+    let mut value =
+        charter::Charter::decode(&smith_charter::CEILINGS, &mut Reader::new(original.as_slice())).expect("charter");
+    assert!(!value.conversation);
+    let mut converted = Buffer::with_capacity(ROOM);
+    peer.down(Nested::Charter, original.as_slice(), &mut converted).expect("false can be dropped");
+    let mut restored = Buffer::with_capacity(ROOM);
+    Shim::new(Mode::Read, &older, &current, "Charter")
+        .convert(converted.as_slice(), &mut restored)
+        .expect("older charter reads with its default");
+    let restored = charter::Charter::decode(&smith_charter::CEILINGS, &mut Reader::new(restored.as_slice()))
+        .expect("converted charter");
+    assert_eq!(restored, value);
+    value.conversation = true;
+    let bytes = value.encode(&smith_charter::CEILINGS).expect("current layout holds conversation");
+    let refused = peer.down(Nested::Charter, &bytes, &mut converted).expect_err("true must be kept");
+    assert_eq!(refused.cause, Cause::Field);
+    assert_eq!(&*refused.kept(), b"the worker's layout cannot keep smith-charter Charter.conversation: field");
+    assert!(converted.is_empty());
+}
+
+#[test]
 fn cached_kind_bounds_follow_the_supplied_limits() {
     const ASK_BYTES: u32 = 5;
     // Ask has three u64 fields and a u32 length before its bytes.

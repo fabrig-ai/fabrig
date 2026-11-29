@@ -1655,6 +1655,7 @@ fn a_landing_repair_charter_fit_cuts_pull_contents_and_keeps_its_whole_ci() {
     let instructions = super::repair_words(&row, why, Some(&failure), &[], 4096).unwrap();
     let mut charter = run::Charter {
         mode: run::Mode::Finite,
+        conversation: false,
         resume: false,
         waiting: Duration::ZERO,
         instructions: instructions.clone(),

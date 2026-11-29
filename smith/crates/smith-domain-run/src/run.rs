@@ -2245,7 +2245,7 @@ pub(crate) fn resumed(runs: &Slab<Run>, run: Token) -> bool {
 
 /// One deferred request when the wind-down reaches main, after child settlement.
 fn yield_main(run: &Run, conversations: &Slab<Conversation>, out: &mut Queue<Request>) {
-    match run.charter.mode {
+    match run.charter.reply_mode() {
         Mode::Finite => return,
         Mode::Open => {}
     }

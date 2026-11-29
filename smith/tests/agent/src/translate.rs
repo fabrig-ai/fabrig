@@ -19,7 +19,7 @@ pub fn query(prompt: agent::Prompt) -> provider::Query {
             }
             agent::Served::Deliver => fixed(b"deliver"),
             agent::Served::Finish => fixed(b"finish"),
-            agent::Served::SubAgent => fixed(b"sub_agent"),
+            agent::Served::SubAgent | agent::Served::InspectAgent => fixed(b"sub_agent"),
             agent::Served::Save => fixed(b"save"),
             agent::Served::Wait => fixed(b"wait"),
         };
@@ -214,6 +214,7 @@ pub fn decode(
             | agent::Served::Deliver
             | agent::Served::Finish
             | agent::Served::SubAgent
+            | agent::Served::InspectAgent
             | agent::Served::Save
             | agent::Served::Wait => {}
         }

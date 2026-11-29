@@ -39,7 +39,8 @@ pub fn schemas_for_contract(
             llm::Served::Host(_) => continue,
             llm::Served::Save => saving(),
             llm::Served::Wait => waiting(),
-            llm::Served::SubAgent => sub_agent(stated.host_part),
+            llm::Served::SubAgent => sub_agent(stated.host_part, false),
+            llm::Served::InspectAgent => sub_agent(stated.host_part, true),
             llm::Served::Deliver => delivering(crate::contract::deliver_schema(
                 deliver.ok_or(Error::Invalid { cause: Cause::Smith(Refusal::DeliverContract) })?,
                 maximum,
@@ -76,7 +77,7 @@ fn fixed_namespace_bytes(stated: &crate::Stated, namespace: &tools::Namespace) -
         owned(tools::Tool::Job, b"job", stated, namespace),
         saving(),
         waiting(),
-        sub_agent(stated.host_part),
+        sub_agent(stated.host_part, false),
     ] {
         for field in [&schema.name, &schema.description, &schema.schema] {
             bytes = bytes.checked_add(skein_lib::len_u64(field.len()))?;
@@ -103,20 +104,24 @@ fn waiting() -> ToolSchema {
     )
 }
 
-fn sub_agent(host_part: u64) -> ToolSchema {
+fn sub_agent(host_part: u64, inspect_only: bool) -> ToolSchema {
     let prefix = br#"{"type":"object","properties":{"brief":{"type":"string","maxLength":"#;
-    let suffix = br#"},"tools":{"type":"array","items":{"type":"string","enum":["inspect","modify","shell"]}},"llm":{"type":"string"},"max_turns":{"type":"integer","minimum":1},"max_seconds":{"type":"integer","minimum":1}},"required":["brief","tools"]}"#;
+    let before_families = br#"},"tools":{"type":"array","items":{"type":"string","enum":"#;
+    let families = if inspect_only { br#"["inspect"]"#.as_slice() } else { br#"["inspect","modify","shell"]"# };
+    let suffix = br#"}},"llm":{"type":"string"},"max_turns":{"type":"integer","minimum":1},"max_seconds":{"type":"integer","minimum":1}},"required":["brief","tools"]}"#;
     let decimal = skein_lib::Decimal::of(host_part);
     let bytes = decimal.as_bytes();
     let length = prefix
         .len()
-        .checked_add(bytes.len())
+        .checked_add(bytes.len().saturating_add(before_families.len()).saturating_add(families.len()))
         .expect("fixed prefix and u64")
         .checked_add(suffix.len())
         .expect("fixed suffix");
     let mut writer = skein_lib::Writer::new(length);
     writer.put(prefix).expect("measured prefix");
     writer.put(bytes).expect("measured bound");
+    writer.put(before_families).expect("measured schema before families");
+    writer.put(families).expect("measured families");
     writer.put(suffix).expect("measured suffix");
     ToolSchema { kind: ToolKind::SubAgent, name: Box::from(b"sub_agent".as_slice()),
         description: Box::from(b"Ask a sub-agent to work under the granted tool families and optional model. Optional max_turns and max_seconds ask for a share, clamped to what is left above the finishing reserve. The child is told its effective share. The brief and inherited context fit the stated host part.".as_slice()),

@@ -56,6 +56,10 @@ const REPLYING: &[u8] = b"## Replying\n\nEnd your turn with text to reply; a rep
 
 const SAVE: &[u8] = b"\nYou may call `save` with an empty object to keep work in progress unchecked before a question. It runs no checks and is no result; `deliver` and a finishing change still run their full checks.\n";
 
+const CONVERSATION_REPLY: &[u8] = b"## Replying\n\nEnd your turn with text to reply without finishing. The next messages arrive without a tool result, at once if any came while you worked. Otherwise the run listens and may park until another activation.\n";
+
+const CONVERSATION_CHILDREN: &[u8] = b"Sub-agents take `inspect` alone and may work side by side. ";
+
 const WAIT: &[u8] = b"Call `wait` when you need another message; its result is withheld until messages arrive and returns with them in one request.\n\n";
 
 /// Measure the largest fixed system mechanics and the opening instruction.
@@ -84,9 +88,11 @@ fn render_fixed(text: &mut Text) {
     text.put(b"\n");
     render_checkout(text, &[], &[], b"", None);
     text.put(b"\n");
-    render_agents(text, &[]);
+    render_agents(text, &[], true);
     text.put(b"\n");
     text.put(WAIT);
+    text.put(CONVERSATION_REPLY);
+    text.put(b"\n");
     text.put(SAVE);
     render_finishing(text, &OutcomeSpec { change: None, verdicts: Box::new([]), failure: None, report: None }, false);
     render_answering(text);
@@ -99,6 +105,7 @@ fn render_fixed(text: &mut Text) {
         text,
         Reserve { turns: u32::MAX, time: Duration::from_nanos(u64::MAX) },
         &[],
+        false,
     );
     text.put(&finish_now());
     text.put(&child_final_note());
@@ -224,11 +231,12 @@ pub(crate) fn wind_down_note(
     cause: crate::wind_down::Cause,
     reserve: Reserve,
     tools: &[HostTool],
+    conversation: bool,
 ) -> Box<[u8]> {
     let mut measured = Text::measuring();
-    render_wind_down(mode, cause, &mut measured, reserve, tools);
+    render_wind_down(mode, cause, &mut measured, reserve, tools, conversation);
     let mut text = measured.writing();
-    render_wind_down(mode, cause, &mut text, reserve, tools);
+    render_wind_down(mode, cause, &mut text, reserve, tools, conversation);
     text.finish()
 }
 
@@ -242,7 +250,21 @@ pub(crate) fn last_reply() -> Box<[u8]> {
     skein_lib::bytes::copy_of(b"Reply now with what you have. Use text only; promise no later work.")
 }
 
-fn render_wind_down(mode: Mode, cause: crate::wind_down::Cause, text: &mut Text, reserve: Reserve, tools: &[HostTool]) {
+/// A Finite conversation's last reply reports what remains instead of declaring a result.
+pub(crate) fn last_conversation_reply() -> Box<[u8]> {
+    skein_lib::bytes::copy_of(
+        b"Reply now with what you have and say what is left. Use text only; promise no later work.",
+    )
+}
+
+fn render_wind_down(
+    mode: Mode,
+    cause: crate::wind_down::Cause,
+    text: &mut Text,
+    reserve: Reserve,
+    tools: &[HostTool],
+    conversation: bool,
+) {
     text.put(match cause {
         crate::wind_down::Cause::Budget(_) => b"The ordinary budget is spent. ",
         crate::wind_down::Cause::Host => b"The host requested wind-down. ",
@@ -259,6 +281,9 @@ fn render_wind_down(mode: Mode, cause: crate::wind_down::Cause, text: &mut Text,
             text.put(b" to finish. Use only finish, or deliver when offered, or wait when offered to park until another message");
             render_reserve_tools(text, tools);
             text.put(b".");
+        }
+        Mode::Open if conversation => {
+            text.put(b" to reply and say what is left. Use text only; promise no later work.")
         }
         Mode::Open => text.put(b" to reply. Use text only; promise no later work."),
     }
@@ -380,11 +405,11 @@ pub(crate) fn system(
     let mut measured = Text::measuring();
     render_main_prefix(&mut measured, charter, brief);
     render_system(&mut measured, charter, mounted, found, families, true);
-    render_budget(charter.mode, &mut measured, budget, charter.reserve, families.agents);
+    render_budget(charter.reply_mode(), &mut measured, budget, charter.reserve, families.agents);
     let mut text = measured.writing();
     render_main_prefix(&mut text, charter, brief);
     render_system(&mut text, charter, mounted, found, families, true);
-    render_budget(charter.mode, &mut text, budget, charter.reserve, families.agents);
+    render_budget(charter.reply_mode(), &mut text, budget, charter.reserve, families.agents);
     text.finish()
 }
 
@@ -550,7 +575,7 @@ fn render_system(
         text.put(b"\n");
     }
     if families.agents {
-        render_agents(text, &charter.models);
+        render_agents(text, &charter.models, charter.conversation);
         text.put(b"\n");
     }
     if main {
@@ -558,7 +583,13 @@ fn render_system(
             text.put(WAIT);
         }
         match charter.mode {
-            Mode::Finite => render_finishing(text, &charter.outcome, !found.checks.is_empty()),
+            Mode::Finite => {
+                if charter.conversation {
+                    text.put(CONVERSATION_REPLY);
+                    text.put(b"\n");
+                }
+                render_finishing(text, &charter.outcome, !found.checks.is_empty());
+            }
             Mode::Open => text.put(REPLYING),
         }
         if charter.grants.save {
@@ -588,13 +619,20 @@ fn render_system(
     }
 }
 
-fn render_agents(text: &mut Text, models: &[Llm]) {
+fn render_agents(text: &mut Text, models: &[Llm], conversation: bool) {
     text.put(b"## Sub-agents\n\n");
     text.put(
         b"You can ask for a sub-agent: an LLM of its own, working on a brief you write, with tools no wider than ",
     );
     text.put(b"yours and a share of the ordinary budget above the reserve. Its last message comes back with usage.\n");
-    text.put(b"A child starts cold: give it a focused brief naming paths, decisions and scope. Inspect-only children may work side by side; a writing child works alone.\nIt runs on the ");
+    // Measure the longest form in `render_fixed`: the conversation alternative below.
+    if conversation {
+        text.put(CONVERSATION_CHILDREN);
+        text.put(b"A child starts cold: give it a focused brief naming paths, decisions and scope. A child must stay within the tools granted to main.\n");
+    } else {
+        text.put(b"A child starts cold: give it a focused brief naming paths, decisions and scope. Inspect-only children may work side by side; a writing child works alone.\n");
+    }
+    text.put(b"It runs on the ");
     if models.is_empty() {
         text.put(b"run's main LLM.\n");
         return;

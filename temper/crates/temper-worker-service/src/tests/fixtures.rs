@@ -35,6 +35,7 @@ pub(crate) fn charter() -> smith_domain_run::Charter {
     run::Charter {
         check_timeout: None,
         mode: run::Mode::Finite,
+        conversation: false,
         resume: false,
         waiting: Duration::from_secs(30),
         instructions: Box::default(),

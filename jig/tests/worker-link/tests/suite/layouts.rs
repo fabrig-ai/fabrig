@@ -73,6 +73,7 @@ impl Sample {
             waiting: Duration::ZERO,
             resume: true,
             mode: c::Mode::Finite,
+            conversation: false,
             check_timeout: None,
         };
         charter.encode(&c::CEILINGS).expect("fixture charter")

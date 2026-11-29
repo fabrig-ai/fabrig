@@ -173,3 +173,35 @@ fn a_finish_crossing_queued_messages_offers_them_before_another_completion() {
     assert!(world.message_seen().iter().any(|(_, _, seen)| matches!(seen, Seen::Read { .. })));
     assert!(judge(world.message_seen()).iter().all(|verdict| *verdict == Verdict::Passed));
 }
+
+#[test]
+fn finite_conversation_parks_after_its_text_reply_or_reads_the_queued_message_first() {
+    for crossing in [false, true] {
+        let mut settings = message_settings(919);
+        settings.partner.turn = smith_run_world::Span::millis(100, 100);
+        settings.partner.odd_stops = 0;
+        settings.partner.finishes = 0;
+        settings.partner.yields = 1000;
+        let mut world = World::new(settings);
+        world.finite_conversations(crossing);
+        world.waiting_time(skein_lib::Duration::ZERO);
+        world.run(100_000);
+        let answers: Vec<_> = world.answers().flatten().collect();
+        let [smith_domain_run::Answer::Parked { turns, .. }] = answers.as_slice() else {
+            panic!("one parked answer: {answers:?}")
+        };
+        assert_eq!(*turns, 1 + u32::from(crossing));
+        assert_eq!(world.stats().partner.yields, *turns);
+        if crossing {
+            assert!(
+                world
+                    .message_seen()
+                    .iter()
+                    .any(|(_, _, seen)| matches!(seen, Seen::Read { name } if *name == Token::new(u64::MAX)))
+            );
+        } else {
+            assert_eq!(world.stats().partner.nudged, 0);
+        }
+        assert!(judge(world.message_seen()).iter().all(|verdict| *verdict == Verdict::Passed));
+    }
+}
