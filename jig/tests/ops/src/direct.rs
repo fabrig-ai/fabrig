@@ -28,6 +28,7 @@ pub struct Driver {
     pub released: Vec<root::Output>,
     pub agent_requests: Vec<host::ToAgent>,
     worker: Worker,
+    protocol: crate::protocol::Stand,
     down: VecDeque<(core::engine::host::Channel, root::HostOutput)>,
     pub pending: VecDeque<u64>,
     /// The store's transactions, in submission order, with answers withheld.
@@ -62,6 +63,7 @@ impl Driver {
         let mut world = Self {
             start_rows: store::account_rows(&configuration.core.settings.llm_providers),
             worker: Worker::new(&configuration, &limits),
+            protocol: crate::protocol::Stand::new(limits.core),
             domain: root::Domain::new(configuration, &limits).expect("fixture core configuration"),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             events: VecDeque::new(),
@@ -157,7 +159,10 @@ impl Driver {
     fn report(&mut self, report: AgentEvent) {
         for output in self.worker.agent(self.env.now, report) {
             match output {
-                worker::Output::Link(value) => self.send(worker::input(value)),
+                worker::Output::Link(value) => {
+                    let event = self.protocol.arrival(worker::input(value));
+                    self.send(event);
+                }
                 worker::Output::Agent(request) => self.agent_requests.push(request),
             }
         }
@@ -165,7 +170,7 @@ impl Driver {
 
     /// A pending call from the hub, before the engine's admission step.
     pub fn worker_call(&mut self, report: host::FromAgent) -> root::Event {
-        self.worker.call(self.env.now, report)
+        self.protocol.arrival(self.worker.call(self.env.now, report))
     }
 
     pub fn read_result(&mut self, channel: core::engine::host::Channel, payload: Token, end: jig_domain_tasks::End) {
@@ -181,7 +186,7 @@ impl Driver {
     fn worker_outputs(&mut self, outputs: Vec<worker::Output>) {
         for output in outputs {
             match output {
-                worker::Output::Link(value) => self.events.push_back(worker::input(value)),
+                worker::Output::Link(value) => self.events.push_back(self.protocol.arrival(worker::input(value))),
                 worker::Output::Agent(request) => self.agent_requests.push(request),
             }
         }
@@ -225,6 +230,7 @@ impl Driver {
                 }
                 root::Output::ToChild(child) => self.events.push_back(root::Event::Released(child)),
                 root::Output::Host { channel, output } => {
+                    self.protocol.forget_relay(channel, &output);
                     match &output {
                         root::HostOutput::Link(host::LinkDown::TurnKept { run, attempt, turn }) => {
                             self.notices.push(host::LinkDown::TurnKept { run: *run, attempt: *attempt, turn: *turn });

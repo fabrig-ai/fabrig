@@ -26,6 +26,7 @@ fn the_listener_opens_before_the_restart_begins() {
     assert!(workers.up(
         Time::ZERO,
         io::Event::Listening { owner: Token::new(1_u64 << 60), listener: Token::new(98), addr: address() },
+        &mut engine.tools,
         &mut engine.events
     ));
     engine::iterate(engine, Time::ZERO, Wall::EPOCH);

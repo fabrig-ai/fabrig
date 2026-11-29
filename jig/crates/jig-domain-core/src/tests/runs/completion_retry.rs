@@ -28,7 +28,6 @@ fn current_stream(out: &[Request]) -> &Request {
                 | Now::PersonAnswer { .. }
                 | Now::SettledCallRefused { .. }
                 | Now::Ask { .. }
-                | Now::Call { .. }
                 | Now::SignInRefused { .. }
                 | Now::WatchRefused { .. }
                 | Now::Account(..)
@@ -80,7 +79,6 @@ fn has_watch_end(out: &[Request]) -> bool {
                 | Held::Claimed(_)
                 | Held::Assign { .. }
                 | Held::Grant { .. }
-                | Held::Relayed { .. }
                 | Held::Inbound { .. }
                 | Held::Relay { .. }
                 | Held::Acted { .. }

@@ -163,7 +163,7 @@ fn a_stale_attempts_answer_is_fenced_before_its_result_is_read() {
     let mut world = jig_ops_world::conformance::alert(175, Cut::None);
     let (task, attempt) = world.peers.assignments[0];
     let read = world.peers.read_results.len();
-    world.send(world.peers.host_up(host::LinkUp::Answer {
+    let answer = world.peers.host_up(host::LinkUp::Answer {
         run: Token::new(task),
         attempt: Token::new(attempt),
         answer: host::RunAnswer {
@@ -176,7 +176,8 @@ fn a_stale_attempts_answer_is_fenced_before_its_result_is_read() {
                 work: host::Work { left: None, saved: None },
             },
         },
-    }));
+    });
+    world.send(answer);
     world.drain().expect("stale answer discarded at the fleet fence");
     assert_eq!(world.peers.read_results.len(), read);
 }

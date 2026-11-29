@@ -1,16 +1,18 @@
-//! Call decoding and answer rendering after the fleet authenticates a run.
+//! Call decoding and answer rendering on arrival, before the fleet fences a run.
 use super::tools;
+use core::engine::host;
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
+use jig_domain_host::{LinkDown, LinkUp};
 use jig_ops_domain as root;
 use jig_protocol_tools as protocol;
-use skein_lib::{ReplyTo, Token, Wall};
+use skein_lib::ReplyTo;
 use std::collections::BTreeMap;
 
-type Envelope = (Box<[u8]>, Box<[u8]>);
+type Envelope = (host::Channel, Box<[u8]>, Box<[u8]>);
 
 pub struct Stand {
     limits: protocol::Limits,
+    name_bytes: u64,
     calls: BTreeMap<core::CallKey, Envelope>,
 }
 
@@ -24,6 +26,7 @@ impl Stand {
                 batch: limits.tasks.batch,
                 depth: 16,
             },
+            name_bytes: limits.fleet.call_name_bytes,
             calls: BTreeMap::new(),
         }
     }
@@ -32,58 +35,86 @@ impl Stand {
         self.calls.clear();
     }
 
-    pub fn decode(&mut self, to: ReplyTo, run: Token, attempt: Token, call: &fleet::Call, wall: Wall) -> root::Event {
-        let Some(name) = jig_protocol_charter::call_key(&call.name, attempt.raw()) else {
-            return problem(to, call, protocol::Problem { field: b"name", why: protocol::Why::Malformed });
+    pub fn arrival(&mut self, event: root::Event) -> root::Event {
+        let root::Event::Host {
+            channel,
+            input: host::In::Up(LinkUp::Call { run, attempt, call: name, tool, writes, input, deadline, contract: _ }),
+        } = event
+        else {
+            return event;
         };
+        let mut call = host::Call {
+            run,
+            attempt,
+            name,
+            tool,
+            writes,
+            deadline,
+            decoded: host::Decoded::Answered(core::SettledAnswer::Host { error: true, body: Box::new([]) }),
+        };
+        if call.name.len() as u64 > self.name_bytes {
+            // The fleet refuses this envelope without any decoding.
+            return envelope(channel, call);
+        }
+        let Some(name) = jig_protocol_charter::call_key(&call.name, attempt.raw()) else {
+            call.decoded = problem(&call.tool, protocol::Problem { field: b"name", why: protocol::Why::Malformed });
+            return envelope(channel, call);
+        };
+        let completion = name.completion;
+        let position = name.position;
+        let key = core::CallKey { task: run.raw(), attempt: attempt.raw(), completion, position };
+        call.decoded = match protocol::decode(&call.tool, &input, &self.limits) {
+            protocol::Decoded::Action(action @ core::NamedAction::Settings(_)) if !writes => {
+                host::Decoded::Action { completion, position, action }
+            }
+            protocol::Decoded::Action(action) if writes => host::Decoded::Action { completion, position, action },
+            protocol::Decoded::Delegate(batch) if writes => host::Decoded::Delegate { completion, position, batch },
+            protocol::Decoded::Settings { .. } => {
+                problem(&call.tool, protocol::Problem { field: b"set", why: protocol::Why::Range })
+            }
+            protocol::Decoded::Problem(why) => problem(&call.tool, why),
+            protocol::Decoded::NotMine => match tools::decode(&call.tool, &input) {
+                Ok(tools::Decoded::Read(read)) if !writes => {
+                    return staged(channel, key, call, root::CallBody::Read(read));
+                }
+                Ok(tools::Decoded::Effect { effect, reason }) if writes => {
+                    self.remember(channel, key, &call);
+                    return staged(channel, key, call, root::CallBody::Effect { effect, proposal: reason });
+                }
+                Err(why) => problem(&call.tool, why),
+                Ok(tools::Decoded::Read(_) | tools::Decoded::Effect { .. }) => {
+                    problem(&call.tool, protocol::Problem { field: b"tool", why: protocol::Why::Type })
+                }
+            },
+            protocol::Decoded::Action(_) | protocol::Decoded::Delegate(_) => {
+                problem(&call.tool, protocol::Problem { field: b"tool", why: protocol::Why::Type })
+            }
+        };
+        if matches!(call.decoded, host::Decoded::Action { .. } | host::Decoded::Delegate { .. }) {
+            self.remember(channel, key, &call);
+        }
+        envelope(channel, call)
+    }
+
+    fn remember(&mut self, channel: host::Channel, key: core::CallKey, call: &host::Call) {
+        self.calls.entry(key).or_insert_with(|| (channel, call.name.clone(), call.tool.clone()));
+    }
+
+    pub fn forget_relay(&mut self, channel: host::Channel, output: &root::HostOutput) {
+        let root::HostOutput::Link(LinkDown::Relayed { run, attempt, call, .. }) = output else { return };
+        let Some(name) = jig_protocol_charter::call_key(call, attempt.raw()) else { return };
         let key = core::CallKey {
             task: run.raw(),
             attempt: attempt.raw(),
             completion: name.completion,
             position: name.position,
         };
-        let event = match protocol::decode(&call.tool, &call.input, &self.limits) {
-            protocol::Decoded::Action(core::NamedAction::Settings(read)) if !call.writes => {
-                root::Event::Core(core::Event::NamedAction { to, key, action: core::NamedAction::Settings(read) })
-            }
-            protocol::Decoded::Action(action) if call.writes => {
-                root::Event::Core(core::Event::NamedAction { to, key, action })
-            }
-            protocol::Decoded::Delegate(batch) if call.writes => {
-                root::Event::Core(core::Event::Delegate { to, key, batch })
-            }
-            protocol::Decoded::Settings { .. } => {
-                return problem(to, call, protocol::Problem { field: b"set", why: protocol::Why::Range });
-            }
-            protocol::Decoded::Problem(why) => return problem(to, call, why),
-            protocol::Decoded::NotMine => match tools::decode(&call.tool, &call.input) {
-                Ok(tools::Decoded::Read(read)) if !call.writes => {
-                    return root::Event::ConnectorRead {
-                        to,
-                        task: run.raw(),
-                        name: call.name.clone(),
-                        tool: call.tool.clone(),
-                        read,
-                    };
-                }
-                Ok(tools::Decoded::Effect { effect, reason }) if call.writes => root::Event::Effect {
-                    to,
-                    key,
-                    effect,
-                    deadline: Wall::from_nanos(wall.as_nanos().saturating_add(call.deadline.as_nanos())),
-                    proposal: reason,
-                },
-                Err(why) => return problem(to, call, why),
-                Ok(tools::Decoded::Read(_) | tools::Decoded::Effect { .. }) => {
-                    return problem(to, call, protocol::Problem { field: b"tool", why: protocol::Why::Type });
-                }
-            },
-            protocol::Decoded::Action(_) | protocol::Decoded::Delegate(_) => {
-                return problem(to, call, protocol::Problem { field: b"tool", why: protocol::Why::Type });
-            }
-        };
-        self.calls.insert(key, (call.name.clone(), call.tool.clone()));
-        event
+        if let Some((kept_channel, name, _)) = self.calls.get(&key)
+            && *kept_channel == channel
+            && name == call
+        {
+            self.calls.remove(&key);
+        }
     }
 
     pub fn settings_answer(
@@ -92,13 +123,13 @@ impl Stand {
         key: core::CallKey,
         answer: &core::SettingsAnswer,
     ) -> Option<root::Event> {
-        let (_, tool) = self.calls.remove(&key)?;
+        let (_, _, tool) = self.calls.remove(&key)?;
         let call = jig_conformance::core::peers::settled_answer(tool, protocol::settings_answer(answer));
         Some(root::Event::CallAnswered { to, call })
     }
 
     pub fn answer(&mut self, to: ReplyTo, key: core::CallKey, part: &core::CallPart, durable: bool) -> root::Event {
-        let (name, tool) = self.calls.remove(&key).expect("protocol call envelope");
+        let (_, name, tool) = self.calls.remove(&key).expect("protocol call envelope");
         let call = jig_conformance::core::peers::settled_answer(tool, protocol::render(part));
         if durable {
             root::Event::Core(core::Event::SettledCall { to, key, name, call })
@@ -108,7 +139,7 @@ impl Stand {
     }
 
     pub fn busy(&mut self, to: ReplyTo, key: core::CallKey) -> root::Event {
-        let (_, tool) = self.calls.remove(&key).expect("protocol note envelope");
+        let (_, _, tool) = self.calls.remove(&key).expect("protocol note envelope");
         answered(to, tool, true, b"busy".as_slice().into())
     }
 
@@ -118,9 +149,18 @@ impl Stand {
     }
 }
 
-fn problem(to: ReplyTo, call: &fleet::Call, why: protocol::Problem) -> root::Event {
-    let rendered = protocol::problem(&call.tool, &why);
-    answered(to, call.tool.clone(), rendered.error, rendered.text)
+fn envelope(channel: host::Channel, call: host::Call) -> root::Event {
+    root::Event::Host { channel, input: host::In::Call(Box::new(call)) }
+}
+fn staged(channel: host::Channel, key: core::CallKey, call: host::Call, body: root::CallBody) -> root::Event {
+    root::Event::StagedCall {
+        channel,
+        call: Box::new(root::StagedCall { key, name: call.name, tool: call.tool, deadline: call.deadline, body }),
+    }
+}
+fn problem(tool: &[u8], why: protocol::Problem) -> host::Decoded {
+    let rendered = protocol::problem(tool, &why);
+    host::Decoded::Answered(core::SettledAnswer::Host { error: rendered.error, body: rendered.text })
 }
 fn answered(to: ReplyTo, tool: Box<[u8]>, error: bool, body: Box<[u8]>) -> root::Event {
     root::Event::CallAnswered {

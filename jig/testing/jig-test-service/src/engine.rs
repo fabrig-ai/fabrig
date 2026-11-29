@@ -100,6 +100,7 @@ impl Engine {
             channel,
             down,
             &self.values,
+            &mut self.tools,
             &mut self.events,
         );
     }
@@ -294,7 +295,7 @@ impl Engine {
                         let _unstarted = workers.host.io.pop();
                     }
                 }
-                workers.abort(self.env.now, &mut self.events);
+                workers.abort(self.env.now, &mut self.tools, &mut self.events);
             }
         }
     }
@@ -325,7 +326,7 @@ pub fn iterate(engine: &mut Engine, now: Time, wall: Wall) {
         crate::accounts::iterate(accounts, now, wall, &mut engine.values, &mut engine.events, &mut engine.store);
     }
     if let Some(workers) = &mut engine.workers {
-        workers.iterate(now, &mut engine.events);
+        workers.iterate(now, &mut engine.tools, &mut engine.events);
     }
     let starting = engine.begin || !engine.domain.ready();
     if let Some(clients) = &mut engine.clients {

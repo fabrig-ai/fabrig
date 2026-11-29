@@ -63,6 +63,7 @@ pub struct Domain {
     pub(crate) tools: Box<[jig_protocol_charter::Tool]>,
     pub(crate) charter_room: jig_protocol_charter::Room,
     pub(crate) read_calls: Map<Token, crate::assemble::ReadCall>,
+    pub(crate) staged_calls: Map<Token, (Box<[u8]>, crate::CallBody)>,
     next_token: u64,
     pub(crate) wrote: bool,
     pub(crate) stopped_reported: bool,
@@ -156,6 +157,7 @@ impl Domain {
             tools: config.tools,
             charter_room,
             read_calls: Map::uncapped(),
+            staged_calls: Map::uncapped(),
             next_token: 1,
             wrote: false,
             stopped_reported: false,
@@ -266,6 +268,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
         | Event::Infrastructure(_)
         | Event::Observability(_)
         | Event::Host { .. }
+        | Event::StagedCall { .. }
         | Event::Store(Store::Loaded(_) | Store::Engine(_))
         | Event::Released(_)
         | Event::Restart { .. }

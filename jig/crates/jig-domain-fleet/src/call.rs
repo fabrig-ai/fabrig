@@ -18,10 +18,10 @@
 use alloc::boxed::Box;
 use core::mem;
 
-use skein_lib::{Env, Id, Queue, ReplyTo, Token, length::len_u64};
+use skein_lib::{Id, Queue, ReplyTo, Token, bytes::copy_of, length::len_u64};
 
 use crate::attempt::{Attempt, State, Where};
-use crate::boundary::{Call, Message, Request, Undelivered};
+use crate::boundary::{Message, Request, Undelivered};
 use crate::channel;
 use crate::domain::Domain;
 use crate::facts::Fact;
@@ -119,43 +119,60 @@ pub(crate) fn owned(domain: &Domain, channel: Token, run: Token, attempt: Token)
     }
 }
 
-/// A call is passed through whole, with its bounded name and write flag retained
-/// for the answer. A busy call moves only its name up and drops its input here;
-/// a fenced call or an overlong name is returned whole to its parent.
-pub(crate) fn relay(
-    domain: &mut Domain,
-    env: &Env<crate::limits::Limits>,
-    channel: Token,
-    run: Token,
-    attempt: Token,
-    call: Call,
-    out: &mut Queue<Request>,
-) {
-    let Some(id) = owned(domain, channel, run, attempt) else {
-        domain.facts.push(Fact::Dropped);
-        out.push(Request::DropCall { call });
-        return;
-    };
-    if len_u64(call.name.len()) > env.limits.call_name_bytes {
-        domain.facts.push(Fact::Dropped);
-        out.push(Request::DropCall { call });
-        return;
-    }
-    if domain.calls.is_full() {
-        out.push(Request::RelayBusy { channel, run, attempt, call: call.name });
-        return;
-    }
-    let name = call.name.clone();
-    let id = domain
-        .calls
-        .insert(PendingCall { attempt: id, name, writes: call.writes })
-        .expect("room for a call was checked");
-    out.push(Request::Relay { reply_to: ReplyTo::new(id.token()), run, attempt, call });
+/// A call refused before it takes a slot.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CallRefused {
+    Unavailable,
+    Busy,
 }
 
-/// The parent's answer to a relayed call: passed down to the run's worker,
-/// if its attempt is still the live claim and on a worker in contact.
-pub(crate) fn relayed(domain: &mut Domain, to: ReplyTo, answer: Token, out: &mut Queue<Request>) {
+/// Where the engine sends the answer to a call the fleet stopped keeping.
+#[derive(PartialEq, Eq, Debug)]
+pub struct CallRoute {
+    pub channel: Token,
+    pub run: Token,
+    pub attempt: Token,
+    pub name: Box<[u8]>,
+    pub writes: bool,
+}
+
+/// Fence a call, keeping only what binds its answer.
+///
+/// # Errors
+/// An absent live owner or overlong name is unavailable; a full or closed lane is busy.
+pub fn admit_call(
+    domain: &mut Domain,
+    limits: &crate::Limits,
+    channel: Token,
+    (run, attempt): (Token, Token),
+    name: &[u8],
+    writes: bool,
+    open: bool,
+) -> Result<ReplyTo, CallRefused> {
+    let Some(id) = owned(domain, channel, run, attempt) else {
+        domain.facts.push(Fact::Dropped);
+        return Err(CallRefused::Unavailable);
+    };
+    if len_u64(name.len()) > limits.call_name_bytes {
+        domain.facts.push(Fact::Dropped);
+        return Err(CallRefused::Unavailable);
+    }
+    if !open || domain.calls.is_full() {
+        return Err(CallRefused::Busy);
+    }
+    let id = domain
+        .calls
+        .insert(PendingCall { attempt: id, name: copy_of(name), writes })
+        .expect("room for a call was checked");
+    Ok(ReplyTo::new(id.token()))
+}
+
+/// Retire a pending call once, returning its route only while still live.
+///
+/// # Panics
+/// `to` must be the unconsumed reply from admission.
+#[must_use]
+pub fn answer_call(domain: &mut Domain, to: ReplyTo) -> Option<CallRoute> {
     let id = Id::<PendingCall>::from_token(to.into_token());
     let entry = domain.calls.get_mut(id).expect("the parent answers a call in flight, which is kept until it does");
     let owner = entry.attempt;
@@ -165,11 +182,11 @@ pub(crate) fn relayed(domain: &mut Domain, to: ReplyTo, answer: Token, out: &mut
     match live(domain, owner) {
         Live::On(channel) => {
             let entry = domain.attempts.get(owner).expect("a live claim is tracked");
-            out.push(Request::Relayed { channel, run: entry.run, attempt: entry.token, call: name, answer, writes });
+            Some(CallRoute { channel, run: entry.run, attempt: entry.token, name, writes })
         }
         Live::Adrift | Live::Not => {
             domain.facts.push(Fact::Dropped);
-            out.push(Request::Drop { payload: answer });
+            None
         }
     }
 }

@@ -71,9 +71,9 @@ impl Workers {
         }
         Ok(Self { host, deployment, charter_bytes: u64::from(limits.sizes.charter), endpoints })
     }
-    pub fn down(&mut self, now: Time, event: kit::Event, events: &mut Queue<root::Event>) {
+    pub fn down(&mut self, now: Time, event: kit::Event, calls: &mut tools::Tools, events: &mut Queue<root::Event>) {
         self.host.down(now, event);
-        self.pull(events);
+        self.pull(calls, events);
     }
     pub fn assignment(
         &mut self,
@@ -81,11 +81,12 @@ impl Workers {
         channel: Token,
         value: root::Assignment,
         values: &Values,
+        calls: &mut tools::Tools,
         events: &mut Queue<root::Event>,
     ) {
         let (task, attempt) = (value.task, value.attempt);
         match self.encoded_assignment(now, channel, value, values) {
-            Some(event) => self.down(now, event, events),
+            Some(event) => self.down(now, event, calls, events),
             None => events.push(root::Event::Answer {
                 channel,
                 task,
@@ -120,31 +121,38 @@ impl Workers {
         channel: Token,
         down: host::LinkDown,
         values: &Values,
+        calls: &mut tools::Tools,
         events: &mut Queue<root::Event>,
     ) {
-        self.down(now, delivery(now, channel, down, values), events);
+        self.down(now, delivery(now, channel, down, values), calls, events);
     }
-    pub fn up(&mut self, now: Time, event: io::Event, events: &mut Queue<root::Event>) -> bool {
+    pub fn up(
+        &mut self,
+        now: Time,
+        event: io::Event,
+        calls: &mut tools::Tools,
+        events: &mut Queue<root::Event>,
+    ) -> bool {
         let seen = self.host.up(now, event);
-        self.pull(events);
+        self.pull(calls, events);
         match seen {
             kit::host::Seen::Taken | kit::host::Seen::ListenerClosed { .. } => true,
             kit::host::Seen::Unknown => false,
         }
     }
-    pub fn iterate(&mut self, now: Time, events: &mut Queue<root::Event>) {
+    pub fn iterate(&mut self, now: Time, calls: &mut tools::Tools, events: &mut Queue<root::Event>) {
         self.host.iterate(now);
-        self.pull(events);
+        self.pull(calls, events);
     }
-    pub fn abort(&mut self, now: Time, events: &mut Queue<root::Event>) {
+    pub fn abort(&mut self, now: Time, calls: &mut tools::Tools, events: &mut Queue<root::Event>) {
         self.host.abort(now);
-        self.pull(events);
+        self.pull(calls, events);
     }
-    pub fn close(&mut self, now: Time, events: &mut Queue<root::Event>) {
+    pub fn close(&mut self, now: Time, calls: &mut tools::Tools, events: &mut Queue<root::Event>) {
         self.host.close(now);
-        self.pull(events);
+        self.pull(calls, events);
     }
-    fn pull(&mut self, events: &mut Queue<root::Event>) {
+    fn pull(&mut self, calls: &mut tools::Tools, events: &mut Queue<root::Event>) {
         for _ in 0..self.host.pending() {
             match self.host.output() {
                 Some(kit::host::Output::Convert) => {
@@ -175,7 +183,7 @@ impl Workers {
                 }
                 Some(kit::host::Output::Up { channel, up, parts }) => {
                     drop(parts);
-                    events.push(root::Event::Link { channel, link: root::link::Event::Up(up) });
+                    events.push(root::Event::Link { channel, link: calls.arrival(channel, up) });
                 }
                 Some(kit::host::Output::Lost { channel }) => {
                     events.push(root::Event::Link { channel, link: root::link::Event::Lost });

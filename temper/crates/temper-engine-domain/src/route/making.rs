@@ -205,7 +205,6 @@ pub(super) fn held(domain: &mut Domain, held: core::Held) -> Option<core::Held> 
         | core::Held::SignOutSource { .. }
         | core::Held::SourceSignedOut { .. }
         | core::Held::Grant { .. }
-        | core::Held::Relayed { .. }
         | core::Held::Inbound { .. }
         | core::Held::Relay { .. }
         | core::Held::PeopleReply { .. }

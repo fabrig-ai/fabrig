@@ -2578,6 +2578,7 @@ impl World {
     }
 
     pub fn send(&mut self, event: engine::Event) {
+        let event = self.protocol.arrival(event, &self.env.limits);
         if let engine::Event::Worker(engine::WorkerInput::Link { channel, link: engine::Link::Hello { worker, hello } }) =
             &event
             && self.oracle_peer.as_ref().is_none_or(|peer| peer.channel != *channel)

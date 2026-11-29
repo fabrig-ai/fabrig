@@ -1279,7 +1279,6 @@ impl World {
             // than the engine world's scripted read terminal.
             request @ engine::Request::Store(engine::StoreRequest::Engine(_)) => return Err(Box::new(request)),
             engine::Request::Worker(engine::WorkerRequest::Host(host_request)) => match *host_request {
-                engine::HostRequest::Decode { to, call, .. } => self.decode_close_call(to, &call),
                 engine::HostRequest::SettingsNote { to, call, body } => {
                     return Ok(vec![temper_engine_service_vocabulary::tools::settings_note(
                         to,
@@ -1288,7 +1287,6 @@ impl World {
                         &self.root.catalogue(),
                     )]);
                 }
-                engine::HostRequest::Dropped { .. } => return Ok(Vec::new()),
                 engine::HostRequest::Ask { channel, run, attempt, number, bytes } => {
                     let asking = engine::wire::Asking { channel, run, attempt, number };
                     if let Some(event) = temper_engine_domain_world::protocol::push_ask(asking, &bytes) {
@@ -2085,6 +2083,18 @@ impl World {
                 return;
             }
             let channel = self.lanes[at].channel;
+            if let engine::Link::Up {
+                up: host::LinkUp::Call { run, attempt, call, tool, input, writes, deadline, contract: _ },
+                ..
+            } = link
+            {
+                let decoded = self.decode_close_call(&call, &tool, &input);
+                self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::Call {
+                    channel,
+                    call: Box::new(engine::IncomingCall { run, attempt, name: call, tool, writes, deadline, decoded }),
+                }));
+                return;
+            }
             if let engine::Link::Up { up: host::LinkUp::Guides { run, attempt, bytes }, .. } = link {
                 let guides = temper_engine_service_vocabulary::translate::guides(
                     &bytes,

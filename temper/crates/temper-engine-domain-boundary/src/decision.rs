@@ -803,8 +803,7 @@ fn fleet_delivery_within(event: &jig_domain_fleet::Event) -> bool {
         | Event::Start { .. }
         | Event::TurnKept { .. }
         | Event::Acknowledge { .. }
-        | Event::Cancel { .. }
-        | Event::Relayed { .. } => true,
+        | Event::Cancel { .. } => true,
         Event::Ask { .. }
         | Event::Asked { .. }
         | Event::CancelUsage { .. }
@@ -824,7 +823,6 @@ fn fleet_delivery_within(event: &jig_domain_fleet::Event) -> bool {
         | Event::Logins { .. }
         | Event::SignedOut { .. }
         | Event::Inbound { .. }
-        | Event::Relay { .. }
         | Event::Adopt { .. }
         | Event::Cross { .. }
         | Event::Interrupt { .. }

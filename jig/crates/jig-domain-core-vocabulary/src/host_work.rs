@@ -1,7 +1,5 @@
 //! Work the core queues for the hosts' port (`jig/docs/design/domain/engine/vocabulary.md`, 2.7).
 
-use alloc::boxed::Box;
-use jig_domain_fleet as fleet;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 
@@ -11,14 +9,6 @@ pub enum HostWork {
     Send {
         channel: Token,
         down: jig_domain_link::LinkDown,
-    },
-    /// The host receives a read answer without waiting for a commit (domain/engine/vocabulary.md, 1.4).
-    Relayed {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        call: Box<[u8]>,
-        answer: Token,
     },
     /// Forget an engine-held answer that the fleet no longer needs.
     DropPayload {
@@ -42,16 +32,5 @@ pub enum HostWork {
     /// Answer a host call with busy.
     CallBusy {
         to: ReplyTo,
-    },
-    /// A current host's call found no room; only its name crosses.
-    RelayBusy {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        call: Box<[u8]>,
-    },
-    /// A fenced call or an overlong name changed nothing.
-    DropCall {
-        call: fleet::Call,
     },
 }

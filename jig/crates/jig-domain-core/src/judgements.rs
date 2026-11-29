@@ -114,7 +114,10 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | parts::Ask::Claimed { .. },
         )
         | contract::Ask::Requests(
-            requests::Ask::Decide { .. } | requests::Ask::Drop { .. } | requests::Ask::PartAnswered { .. },
+            requests::Ask::Decide { .. }
+            | requests::Ask::Call { .. }
+            | requests::Ask::Drop { .. }
+            | requests::Ask::PartAnswered { .. },
         )
         | contract::Ask::Lifecycle(
             lifecycle::Ask::Restore

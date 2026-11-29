@@ -522,56 +522,195 @@ fn a_finished_run_hands_out_the_opaque_outcome() {
     panic!("only the protocol reads a finished run: {out:?}");
 }
 
+const CONNECTOR: jig_domain_contract::Connector = jig_domain_contract::Connector(8);
+const OWNER: Token = Token::new(56);
+const DEADLINE: Duration = Duration::from_secs(30);
+
+fn call(attempt: Token, name: &[u8], writes: bool, decoded: host::Decoded) -> host::In {
+    host::In::Call(Box::new(host::Call {
+        run: RUN,
+        attempt,
+        name: name.into(),
+        tool: b"message".as_slice().into(),
+        writes,
+        deadline: DEADLINE,
+        decoded,
+    }))
+}
+
+fn staged(attempt: Token, name: &[u8]) -> host::In {
+    call(attempt, name, false, host::Decoded::Staged { completion: 1, position: 0, connector: CONNECTOR, owner: OWNER })
+}
+
+fn call_key(attempt: Token) -> crate::CallKey {
+    crate::CallKey { task: RUN.raw(), attempt: attempt.raw(), completion: 1, position: 0 }
+}
+
 #[test]
-fn a_host_call_gets_its_answer_or_busy_under_the_same_name() {
-    for (name, answer) in [
-        (b"full".as_slice(), None),
-        (
-            b"ready".as_slice(),
-            Some(SettledCall {
-                serial: 0,
-                tool: b"read".as_slice().into(),
-                answer: SettledAnswer::Host { error: false, body: b"ok".as_slice().into() },
+fn a_decoded_action_is_decided_and_relayed_once() {
+    let (mut engine, env, attempt) = assigned();
+    let key = call_key(attempt);
+    let out = host(
+        &mut engine,
+        &env,
+        FIRST,
+        call(
+            attempt,
+            b"n1",
+            true,
+            host::Decoded::Action {
+                completion: 1,
+                position: 0,
+                action: crate::NamedAction::Message {
+                    target: 1,
+                    kind: tasks::MessageKind::Words,
+                    words: b"hello".as_slice().into(),
+                },
+            },
+        ),
+    );
+    let mut journal = Journal::uncapped(32, 0);
+    let mut decision = journal.decide();
+    let mut writes = 0_u32;
+    for output in out.into_boxed() {
+        match output {
+            Out::Write(write) => {
+                if let crate::Write::Save(Record::Core(CoreRecord::Call(record))) = &write {
+                    assert_eq!(record.key, key);
+                    let crate::CallPart::Sent { .. } = record.part else { panic!("sent: {:?}", record.part) };
+                    writes += 1;
+                }
+                decision.push_write(write);
+            }
+            Out::Core(Request::Held(held)) => {
+                if let Held::CallAnswer { to, key: decided, .. } = *held {
+                    assert_eq!(decided, key);
+                    decision.push_held(to);
+                }
+            }
+            Out::Now(Peer::Host(_, Down::Relayed { .. })) | Out::Held(Peer::Host(_, Down::Relayed { .. })) => {
+                panic!("no relay before the decision commits")
+            }
+            Out::Core(_) | Out::Ask(..) | Out::Held(_) | Out::Now(_) => {}
+        }
+    }
+    assert_eq!(writes, 1);
+    journal.accept(decision);
+    let mut released = Queue::uncapped();
+    journal.release(&mut released);
+    assert!(released.is_empty());
+    let commit = journal.commit().expect("message decision commits");
+    journal.committed(commit.number);
+    journal.release(&mut released);
+    let to = released.pop().expect("one decided call");
+    assert!(released.is_empty());
+    let expected = terminal(false, b"Sent");
+    let out = step(&mut engine, &env, In::Hosting(Hosting::Answered { to, answer: Some(expected.clone()) }));
+    let [Out::Held(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] = &*out.into_boxed()
+    else {
+        panic!("one relayed answer")
+    };
+    assert_eq!((*actual, call.as_ref(), answer.as_ref()), (attempt, b"n1".as_slice(), Some(&expected)));
+}
+
+fn terminal(error: bool, body: &[u8]) -> SettledCall {
+    SettledCall {
+        serial: 0,
+        tool: b"message".as_slice().into(),
+        answer: SettledAnswer::Host { error, body: body.into() },
+    }
+}
+
+#[test]
+fn a_staged_call_is_taken_up_once_with_its_key_and_wall_deadline() {
+    let (mut engine, mut env, attempt) = assigned();
+    env.wall = Wall::from_nanos(109);
+    let out = host(&mut engine, &env, FIRST, staged(attempt, b"n1")).into_boxed();
+    let [
+        Out::Ask(
+            CONNECTOR,
+            jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Call {
+                owner: OWNER,
+                key,
+                deadline,
+                ..
             }),
         ),
-    ] {
-        let (mut engine, env, attempt) = assigned();
+    ] = out.as_ref()
+    else {
+        panic!("one take-up, no drop: {out:?}")
+    };
+    assert_eq!((*key, deadline.as_nanos()), (call_key(attempt), env.wall.as_nanos() + DEADLINE.as_nanos()));
+}
+
+fn assert_refused(engine: &mut Engine, env: &Env<Limits>, attempt: Token, name: &[u8], expected: Option<SettledCall>) {
+    let out = host(engine, env, FIRST, staged(attempt, name)).into_boxed();
+    let [
+        Out::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer })),
+        Out::Ask(
+            CONNECTOR,
+            jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Drop { owner: OWNER }),
+        ),
+    ] = out.as_ref()
+    else {
+        panic!("one reply and one drop, no take-up: {out:?}")
+    };
+    assert_eq!((*actual, call.as_ref(), answer), (attempt, name, &expected));
+}
+
+#[test]
+fn a_staged_call_from_a_stale_attempt_is_unavailable_and_dropped() {
+    let (mut engine, env, attempt) = assigned();
+    assert_refused(&mut engine, &env, Token::new(attempt.raw() + 1), b"n1", Some(terminal(true, b"unavailable")));
+}
+
+#[test]
+fn a_staged_call_with_an_overlong_name_is_unavailable_and_dropped() {
+    let (mut engine, env, attempt) = assigned();
+    let name = skein_lib::bytes::zeroed(usize::try_from(env.limits.fleet.call_name_bytes + 1).unwrap());
+    assert_refused(&mut engine, &env, attempt, &name, Some(terminal(true, b"unavailable")));
+}
+
+#[test]
+fn a_staged_call_beyond_the_call_room_is_busy_and_dropped() {
+    let (mut engine, env, attempt) = assigned();
+    for n in 0..env.limits.fleet.calls {
+        let out = host(&mut engine, &env, FIRST, staged(attempt, &n.to_be_bytes())).into_boxed();
+        let [Out::Ask(CONNECTOR, jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Call { .. }))] =
+            out.as_ref()
+        else {
+            panic!("one admitted call: {out:?}")
+        };
+    }
+    assert_refused(&mut engine, &env, attempt, b"n1", None);
+}
+
+#[test]
+fn a_staged_call_while_stopping_is_busy_and_dropped() {
+    let (mut engine, env, attempt) = assigned();
+    step(&mut engine, &env, In::Core(Event::Stopping));
+    assert_refused(&mut engine, &env, attempt, b"n1", None);
+}
+
+#[test]
+fn an_answer_given_at_decode_is_relayed_only_if_admitted() {
+    let (mut engine, env, attempt) = assigned();
+    let decoded = terminal(true, b"invalid input");
+    for (attempt, expected) in
+        [(attempt, decoded.clone()), (Token::new(attempt.raw() + 1), terminal(true, b"unavailable"))]
+    {
         let out = host(
             &mut engine,
             &env,
             FIRST,
-            host::In::Up(link::LinkUp::Call {
-                run: RUN,
-                attempt,
-                contract: 1,
-                call: name.into(),
-                tool: b"read".as_slice().into(),
-                writes: false,
-                input: b"{}".as_slice().into(),
-                deadline: Duration::from_secs(1),
-            }),
-        );
-        let mut to = None;
-        for output in out.into_boxed() {
-            if let Out::Core(Request::Now(now)) = output
-                && let Now::Call { to: target, run: RUN, attempt: actual, call } = *now
-            {
-                assert_eq!((actual, call.name.as_ref()), (attempt, name));
-                to = Some(target);
-            }
-        }
-        let to = to.expect("one opaque call for the root");
-        let out = step(&mut engine, &env, In::Hosting(Hosting::Answered { to, answer: answer.clone() }));
-        let mut answered = false;
-        for output in &out {
-            if let Out::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer: returned })) =
-                output
-            {
-                assert_eq!((*actual, call.as_ref(), returned), (attempt, name, &answer));
-                answered = true;
-            }
-        }
-        assert!(answered, "one fenced call answer: {out:?}");
+            call(attempt, b"n1", false, host::Decoded::Answered(decoded.answer.clone())),
+        )
+        .into_boxed();
+        let [Out::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] = out.as_ref()
+        else {
+            panic!("one answer, no commit: {out:?}")
+        };
+        assert_eq!((*actual, call.as_ref(), answer.as_ref()), (attempt, b"n1".as_slice(), Some(&expected)));
     }
 }
 

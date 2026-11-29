@@ -5,13 +5,14 @@ use super::{
     Out, Peer, Resume,
     host::{Assembled, Channel, Down, Hosting, In, Job},
 };
-use crate::{Assignment, Event, Limits, SettledCall};
+use crate::{Assignment, Event, Limits};
 use alloc::boxed::Box;
 use jig_domain_fleet as fleet;
 use jig_domain_link as wire;
 use payload::Payload;
 use skein_lib::{Map, Queue, ReplyTo, Token};
 
+pub(super) mod calls;
 mod down;
 mod payload;
 
@@ -37,13 +38,6 @@ impl State {
 }
 
 #[derive(Hash, Debug)]
-struct HostCall {
-    channel: Token,
-    run: Token,
-    attempt: Token,
-}
-
-#[derive(Hash, Debug)]
 pub(super) struct Link {
     runs: Map<u64, Box<Assignment>>,
     jobs: Map<u64, Box<Job>>,
@@ -52,7 +46,6 @@ pub(super) struct Link {
     next_payload: u64,
     bytes: u64,
     pieces_dropped: u64,
-    host_calls: Map<Box<[u8]>, HostCall>,
     channels: Map<Token, ()>,
     continuations: Map<Token, (fleet::Event, u64)>,
     next_resume: u64,
@@ -63,12 +56,12 @@ impl Link {
         Self {
             runs: Map::with_capacity(limits.tasks.tasks),
             jobs: Map::with_capacity(limits.tasks.tasks),
+            // Terminals complete admitted work; the fleet limits new turns and parts.
             payloads: Map::uncapped(),
             receipts: Map::uncapped(),
             next_payload: 1,
             bytes: 0,
             pieces_dropped: 0,
-            host_calls: Map::uncapped(),
             channels: Map::uncapped(),
             continuations: Map::uncapped(),
             // The start script numbers its continuations up from one.
@@ -173,6 +166,7 @@ pub(super) fn input(link: &mut Link, Channel(channel): Channel, input: In, out: 
             fleet::Event::Lost { channel }
         }
         In::Mismatch => fleet::Event::Mismatch { channel },
+        In::Call(_) => unreachable!("decoded calls use their own port"),
         In::Up(up) => return payload::up(link, channel, up, None, out),
         In::Receipted { up, receipt, invalid } => {
             return payload::up(link, channel, up, Some(payload::Receipt { receipt, invalid }), out);
@@ -219,16 +213,8 @@ pub(super) fn hosting(link: &mut Link, input: Hosting) -> Event {
             link.jobs.insert(task, job).expect("one assembled job per claim");
             fleet::Event::StartJob { reply_to: ReplyTo::new(run), run, attempt, workstream, job: bound, adopt: false }
         }
-        Hosting::Answered { to, answer } => relay_answer(link, to, answer),
+        Hosting::Answered { .. } => unreachable!("relayed answers use their own port"),
     })
-}
-
-fn relay_answer(link: &mut Link, to: ReplyTo, answer: Option<SettledCall>) -> fleet::Event {
-    let answer = link.retain(match answer {
-        Some(call) => Payload::SettledCall(call),
-        None => Payload::Busy,
-    });
-    fleet::Event::Relayed { to, answer }
 }
 
 pub(super) use down::{held, now};

@@ -362,23 +362,21 @@ fn a_call_is_decoded_and_one_that_does_not_is_answered_an_error() {
         (b"broken", Some(b"cancel: the input is malformed")),
     ];
     for (input, error) in rows {
-        let event = decode_call(&mut tools, input);
+        let call = decode_call(&mut tools, input);
         match error {
             None => {
-                let jig_test_domain::Event::Core(core::Event::NamedAction { key, action, .. }) = event else {
-                    panic!("named action");
+                let core::engine::host::Decoded::Action { completion, position, action } = call.decoded else {
+                    panic!("named action")
                 };
-                assert_eq!(key, core::CallKey { task: 2, attempt: 3, completion: 7, position: 2 });
+                assert_eq!((call.run.raw(), call.attempt.raw(), completion, position), (2, 3, 7, 2));
                 let core::NamedAction::Control { cancel: Cancel { task: target, .. } } = action else {
-                    panic!("cancel action");
+                    panic!("cancel action")
                 };
                 assert_eq!(target, 3);
             }
             Some(expected) => {
-                let jig_test_domain::Event::CallAnswered { call, .. } = event else {
-                    panic!("call error");
-                };
-                assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: expected.into() });
+                let core::engine::host::Decoded::Answered(answer) = call.decoded else { panic!("call error") };
+                assert_eq!(answer, core::SettledAnswer::Host { error: true, body: expected.into() });
             }
         }
     }
@@ -418,7 +416,14 @@ fn a_missing_charter_endpoint_still_refuses_an_assignment() {
     let (task, attempt) = (assignment.task, assignment.attempt);
     let channel = skein_lib::Token::new(17);
     let mut events = skein_lib::Queue::uncapped();
-    workers.assignment(skein_lib::Time::ZERO, channel, assignment, &fixtures::values(), &mut events);
+    workers.assignment(
+        skein_lib::Time::ZERO,
+        channel,
+        assignment,
+        &fixtures::values(),
+        &mut tools(&config),
+        &mut events,
+    );
     let Some(jig_test_domain::Event::Answer { channel: found, task: run, attempt: tried, end, .. }) = events.pop()
     else {
         panic!("the unencodable charter ends its own attempt");
@@ -612,13 +617,11 @@ fn kernel_operations_are_routed_back_to_their_owner() {
 fn tools(config: &jig_protocol_config::Engine) -> crate::tools::Tools {
     crate::tools::Tools::new(&config.limits.core)
 }
-fn decode_call(tools: &mut crate::tools::Tools, input: &[u8]) -> jig_test_domain::Event {
-    tools.decode(
-        skein_lib::ReplyTo::new(skein_lib::Token::new(11)),
-        skein_lib::Token::new(2),
-        skein_lib::Token::new(3),
-        &fixtures::call(input),
-    )
+fn decode_call(tools: &mut crate::tools::Tools, input: &[u8]) -> core::engine::host::Call {
+    let core::engine::host::In::Call(call) = tools.arrival(skein_lib::Token::new(7), fixtures::call(input)) else {
+        panic!("decoded input")
+    };
+    *call
 }
 #[test]
 fn a_calls_terminal_keeps_its_live_address_only_for_settlement() {
@@ -626,7 +629,7 @@ fn a_calls_terminal_keeps_its_live_address_only_for_settlement() {
     let mut tools = tools(&config);
     let key = core::CallKey { task: 2, attempt: 3, completion: 7, position: 2 };
     for durable in [false, true] {
-        let _decoded = decode_call(&mut tools, br#"{"target":3,"reason":"no longer needed"}"#);
+        let decoded = decode_call(&mut tools, br#"{"target":3,"reason":"no longer needed"}"#);
         let event = tools
             .render(skein_lib::ReplyTo::new(skein_lib::Token::new(11)), key, &core::CallPart::Controlled, durable)
             .expect("rendered terminal");
@@ -639,7 +642,7 @@ fn a_calls_terminal_keeps_its_live_address_only_for_settlement() {
             };
             assert_eq!(to.into_token(), skein_lib::Token::new(11));
             assert_eq!(named, key);
-            assert_eq!(name, fixtures::call(b"").name);
+            assert_eq!(name, decoded.name);
             (call, true)
         };
         assert_eq!(seen, durable);
@@ -1063,16 +1066,18 @@ fn pass_by_run() -> (fixtures::Driven, u64, u64) {
 fn pass_call(task: u64, attempt: u64, name: &[u8]) -> jig_test_domain::Event {
     jig_test_domain::Event::Link {
         channel: PASS_CHANNEL,
-        link: jig_test_domain::link::Event::Up(jig_domain_host::LinkUp::Call {
-            contract: 1,
+        link: jig_test_domain::link::Event::Call(Box::new(core::engine::host::Call {
             run: skein_lib::Token::new(task),
             attempt: skein_lib::Token::new(attempt),
-            call: name.into(),
+            name: name.into(),
             tool: b"read".as_slice().into(),
             writes: false,
-            input: b"{}".as_slice().into(),
             deadline: skein_lib::Duration::from_secs(1),
-        }),
+            decoded: core::engine::host::Decoded::Answered(core::SettledAnswer::Host {
+                error: true,
+                body: b"invalid name".as_slice().into(),
+            }),
+        })),
     }
 }
 
@@ -1153,4 +1158,36 @@ fn the_workers_host_counts_what_it_holds() {
     });
     let debug = format!("{workers:?}");
     assert!(!debug.contains(canary) && !debug.contains(&format!("{:?}", canary.as_bytes())), "{debug}");
+}
+
+#[test]
+fn an_answer_from_the_fence_discards_the_protocol_rendering_address() {
+    use jig_test_domain as root;
+    use skein_lib::Token;
+    let mut service = fixtures::started(&fixtures::engine_document());
+    let engine = fixtures::engine(&mut service);
+    let key = core::CallKey { task: 2, attempt: 3, completion: 7, position: 2 };
+    for busy in [false, true] {
+        let call = decode_call(&mut engine.tools, br#"{"target":3,"reason":"no longer needed"}"#);
+        assert!(engine.tools.tracks(key), "the protocol kept the possible render address");
+        let channel = Token::new(7);
+        let delivery = if busy {
+            root::Delivery::CallBusy { channel, task: key.task, attempt: key.attempt, name: call.name }
+        } else {
+            root::Delivery::CallAnswer {
+                channel,
+                task: key.task,
+                attempt: key.attempt,
+                name: call.name,
+                writes: false,
+                call: core::SettledCall {
+                    serial: 0,
+                    tool: call.tool,
+                    answer: core::SettledAnswer::Host { error: true, body: b"unavailable".as_slice().into() },
+                },
+            }
+        };
+        crate::route::request(engine, root::Request::Deliver(delivery));
+        assert!(!engine.tools.tracks(key), "an answer from the fleet leaves no rendering address (busy = {busy})");
+    }
 }

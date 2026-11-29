@@ -257,7 +257,7 @@ fn a_completion_passes_new_work_held_at_the_watermark() {
             break;
         }
     }
-    engine.step(root::Event::Worker(root::WorkerInput::Link {
+    let event = engine.worker_arrival(root::Event::Worker(root::WorkerInput::Link {
         channel: Token::new(7),
         link: root::Link::Up {
             up: host::LinkUp::Call {
@@ -273,6 +273,7 @@ fn a_completion_passes_new_work_held_at_the_watermark() {
             parts: root::Parts::none(),
         },
     }));
+    engine.step(event);
     assert!(engine.blocked && engine.pending.is_some(), "the worker call waits");
     engine.events.push(root::Event::Worker(root::WorkerInput::ResultRead {
         payload: Token::new(9999),
@@ -285,22 +286,21 @@ fn a_completion_passes_new_work_held_at_the_watermark() {
     // No store answer has yet relieved the initial pressure. The completion
     // must already have passed the held call, rather than waiting for it.
     assert!(engine.events.is_empty(), "the later completion passes the held call");
-    let Some(root::Event::Worker(root::WorkerInput::Link {
-        link: root::Link::Up { up: host::LinkUp::Call { .. }, .. },
-        ..
-    })) = engine.pending.as_deref()
-    else {
-        panic!("the new call still waits");
+    let Some(root::Event::Worker(root::WorkerInput::Call { .. })) = engine.pending.as_deref() else {
+        panic!("the new call still waits")
     };
+    // Drive the store while holding the returned input. Capture its reply at
+    // the root's door; this fixture has no transport channel for that reply.
+    let mut call = engine.pending.take();
     for _ in 0..STARTUP_PASSES {
-        crate::engine::iterate(engine, Time::from_nanos(1), Wall::from_nanos(1));
-        if engine.pending.is_none() {
-            break;
+        let input = call.take().expect("the call is still waiting");
+        match root::try_step(&mut engine.domain, &engine.env, *input) {
+            Ok(()) => break,
+            Err(returned) => call = Some(Box::new(returned)),
         }
+        crate::engine::iterate(engine, Time::from_nanos(1), Wall::from_nanos(1));
     }
-    assert!(engine.pending.is_none(), "the call is taken after the backlog drains");
-    // The chat fixture plays the host directly, so capture its reply before
-    // the service tries sending it to an unconnected transport channel.
+    assert!(call.is_none(), "the call is taken after the backlog drains");
     let mut delivered = skein_lib::Queue::with_capacity(32);
     fixtures::settle_root(&mut service, &mut delivered);
     fixtures::settle_root(&mut service, &mut delivered);

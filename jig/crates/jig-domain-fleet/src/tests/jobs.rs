@@ -210,10 +210,7 @@ fn a_live_job_can_ask_but_cannot_call() {
         &*h.step(Event::Asked { channel: C1, run: R1, attempt: A1, number: 1, answer: answer.clone() }),
         &[Request::Asked { channel: C1, run: R1, attempt: A1, number: 1, answer }],
     );
-    assert_eq!(
-        &*h.step(Event::Relay { channel: C1, run: R1, attempt: A1, call: host_call(Token::new(1), payload(1)) }),
-        &[Request::DropCall { call: host_call(Token::new(1), payload(1)) }],
-    );
+    assert_eq!(admit_call(&mut h.domain, &LIMITS, C1, (R1, A1), b"call", false, true), Err(CallRefused::Unavailable),);
     h.step(Event::Cancel { run: R1, attempt: A1 });
     assert_eq!(
         &*h.step(Event::Ask { channel: C1, run: R1, attempt: A1, number: 2, bytes: b"x".as_slice().into() }),

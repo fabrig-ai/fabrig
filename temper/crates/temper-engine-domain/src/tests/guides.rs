@@ -16,6 +16,10 @@ const ATTEMPT: u64 = 7;
 const CHANNEL: Token = Token::new(8);
 
 fn claimed() -> (Domain, Env<Limits>, u64) {
+    claimed_in(link::Phase::Answered)
+}
+
+fn claimed_in(phase: link::Phase) -> (Domain, Env<Limits>, u64) {
     let (mut root, env, task) = live_task(None, tasks::Executor::Agent { charter: 1 });
     let mut tasks_out = Queue::uncapped();
     for event in [
@@ -98,7 +102,7 @@ fn claimed() -> (Domain, Env<Limits>, u64) {
                 stop_bound: Duration::ZERO,
                 slots: 1,
                 workstreams: Box::new([]),
-                hosting: Box::new([link::Hosting { run, attempt, phase: link::Phase::Answered }]),
+                hosting: Box::new([link::Hosting { run, attempt, phase }]),
             },
         },
     ] {
@@ -222,4 +226,53 @@ fn a_guides_replay_after_the_attempt_closed_is_dropped() {
     ::core::mem::swap(&mut root.engine.core_mut().fleet, &mut before.engine.core_mut().fleet);
     assert!(root.engine.core().fleet.owns_attempt(CHANNEL, Token::new(task), Token::new(ATTEMPT)));
     assert!(send_guides(&mut root, &env, task, CHANNEL).is_none(), "the late report cannot write an attempt row");
+}
+
+fn call(task: u64, attempt: u64, completion: u32) -> Event {
+    Event::Worker(WorkerInput::Call {
+        channel: CHANNEL,
+        call: Box::new(crate::IncomingCall {
+            run: Token::new(task),
+            attempt: Token::new(attempt),
+            name: Box::from(completion.to_be_bytes()),
+            tool: b"settings".as_slice().into(),
+            writes: false,
+            deadline: Duration::from_secs(30),
+            decoded: crate::CallInput::Tool(crate::Call {
+                completion,
+                position: 0,
+                tool: crate::Tool::Settings { read: core::SettingsRead::Inventory, from: 0 },
+            }),
+        }),
+    })
+}
+
+#[test]
+fn a_staged_call_leaves_no_staging_and_only_take_up_makes_a_render_flight() {
+    let (mut root, env, task) = claimed_in(link::Phase::Active);
+    crate::try_step(&mut root, &env, call(task, ATTEMPT + 1, 1)).expect("stale envelope handled");
+    assert!(root.staged_calls.is_empty());
+    assert!(root.call_renders.is_empty(), "a stale call was not taken up");
+    crate::try_step(&mut root, &env, call(task, ATTEMPT, 1)).expect("live envelope handled");
+    assert!(root.staged_calls.is_empty());
+    assert_eq!(root.call_renders.len(), 1, "one render flight");
+    for (_, flight) in &root.call_renders {
+        assert_eq!(flight.key, Some(crate::CallKey { task, attempt: ATTEMPT, completion: 1, position: 0 }));
+    }
+    let calls = env.limits.fleet.calls;
+    for completion in 2..=calls {
+        let _to = fleet::admit_call(
+            &mut root.engine.core_mut().fleet,
+            &env.limits.fleet,
+            CHANNEL,
+            (Token::new(task), Token::new(ATTEMPT)),
+            &completion.to_be_bytes(),
+            false,
+            true,
+        )
+        .expect("fill remaining call room");
+    }
+    crate::try_step(&mut root, &env, call(task, ATTEMPT, calls + 1)).expect("busy envelope handled");
+    assert!(root.staged_calls.is_empty());
+    assert_eq!(root.call_renders.len(), 1, "busy call never became a render flight");
 }

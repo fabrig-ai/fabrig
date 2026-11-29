@@ -616,9 +616,6 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             attempt::start_job(domain, env, reply_to, attempt::Names { run, attempt }, workstream, (job, adopt), out);
         }
         Event::Inbound { run, attempt, message } => call::inbound(domain, run, attempt, message, out),
-        Event::Relay { channel, run, attempt, call } => {
-            call::relay(domain, env, channel, run, attempt, call, out);
-        }
         Event::Adopt { reply_to, run, attempt, kept, kept_part, kind, worked, holds, grants, worker } => match kind {
             HostKind::Engine => {
                 if worked {
@@ -638,7 +635,6 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         }
         Event::Cancel { run, attempt } => attempt::cancel(domain, run, attempt, out),
         Event::Interrupt { run, attempt } => attempt::interrupt(domain, run, attempt, out),
-        Event::Relayed { to, answer } => call::relayed(domain, to, answer, out),
         Event::Acknowledge { run, attempt } => attempt::acknowledge(domain, run, attempt, out),
         Event::Grant { grant } => crate::grants::renew(domain, env, grant, out),
         Event::Unauthorized { channel, run, attempt, account, generation } => {

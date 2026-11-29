@@ -160,6 +160,8 @@ pub enum Request {
     },
     /// Release one output only after its prerequisite commit.
     Deliver(Delivery),
+    /// Take up or drop a typed fixture call in the protocol stand’s connector.
+    Staged(jig_domain_contract::requests::Ask),
     /// An immediate observation with no durability dependency.
     Now(core::Now),
     /// A failed store commit stopped this root.

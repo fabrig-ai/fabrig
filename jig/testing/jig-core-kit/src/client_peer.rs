@@ -134,7 +134,6 @@ impl ClientPeer {
             | core::Now::PersonAnswer { .. }
             | core::Now::SettledCallRefused { .. }
             | core::Now::Ask { .. }
-            | core::Now::Call { .. }
             | core::Now::Account(_)
             | core::Now::NotesIndexed { .. }
             | core::Now::NotesRecalled { .. }

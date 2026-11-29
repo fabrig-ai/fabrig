@@ -481,13 +481,35 @@ struct Open {
     stale: bool,
 }
 
+pub(crate) enum Entrance {
+    Fleet(Event),
+    Call { channel: Token, run: Token, attempt: Token, name: u64, body: u64 },
+    Answer { to: ReplyTo, body: u64 },
+}
+
+enum Output {
+    Fleet(Request),
+    Call {
+        route: Result<ReplyTo, fleet::CallRefused>,
+        channel: Token,
+        run: Token,
+        attempt: Token,
+        name: u64,
+        body: u64,
+    },
+    Answer {
+        route: Option<fleet::CallRoute>,
+        body: u64,
+    },
+}
+
 pub struct World {
     pub(crate) now: Time,
     pub(crate) rng: Rng,
     pub(crate) settings: Settings,
 
     domain: Domain,
-    pub(crate) stage: Stage<Limits, Event, Request>,
+    pub(crate) stage: Stage<Limits, Entrance, Request>,
     /// Counts the engine's restarts: the fleet incarnation.
     pub(crate) epoch: u64,
     /// The parent has loaded its claims in this incarnation: it starts
@@ -595,7 +617,7 @@ impl World {
             world.referee.inject(at, Stimulus::Restart);
         }
         // A first start's cold read finds no claim.
-        world.stage.push(Event::Loaded);
+        world.enqueue(Event::Loaded);
         world
     }
 
@@ -665,15 +687,44 @@ impl World {
         while self.domain.is_ready() {
             fleet::resume(&mut self.domain, &self.stage.env, true, &mut self.stage.out);
         }
+        let mut outputs = Vec::new();
         while let Some(event) = self.stage.next_event() {
-            self.log(format!("fleet <- {}", describe(&event)));
-            self.restart_holds.event(now, self.settings.limits.grace, &event);
-            fleet::step(&mut self.domain, &self.stage.env, event, &mut self.stage.out);
+            match event {
+                Entrance::Fleet(event) => {
+                    self.log(format!("fleet <- {}", describe(&event)));
+                    self.restart_holds.event(now, self.settings.limits.grace, &event);
+                    fleet::step(&mut self.domain, &self.stage.env, event, &mut self.stage.out);
+                }
+                Entrance::Call { channel, run, attempt, name, body } => {
+                    while let Some(request) = self.stage.out.pop() {
+                        outputs.push(Output::Fleet(request));
+                    }
+                    let route = fleet::admit_call(
+                        &mut self.domain,
+                        &self.stage.env.limits,
+                        channel,
+                        (run, attempt),
+                        &name.to_be_bytes(),
+                        false,
+                        true,
+                    );
+                    outputs.push(Output::Call { route, channel, run, attempt, name, body });
+                }
+                Entrance::Answer { to, body } => {
+                    while let Some(request) = self.stage.out.pop() {
+                        outputs.push(Output::Fleet(request));
+                    }
+                    outputs.push(Output::Answer { route: fleet::answer_call(&mut self.domain, to), body });
+                }
+            }
         }
         while self.domain.is_due(now) {
             fleet::fire(&mut self.domain, &self.stage.env, &mut self.stage.out);
         }
         // What the steps asked for, at the end of the iteration.
+        for output in outputs {
+            self.release_output(output);
+        }
         while let Some(request) = self.stage.out.pop() {
             self.log(format!("fleet -> {request:?}"));
             self.request(request);
@@ -686,6 +737,49 @@ impl World {
         self.adopting.clear();
         // The reclaim point.
         self.domain.reclaim();
+    }
+
+    fn release_output(&mut self, output: Output) {
+        match output {
+            Output::Fleet(request) => {
+                self.log(format!("fleet -> {request:?}"));
+                self.request(request);
+            }
+            Output::Call { route, channel, run, attempt, name, body } => {
+                assert_eq!(self.payloads.end(body), Payload::Body { call: name });
+                match route {
+                    Ok(to) => {
+                        self.stats.calls += 1;
+                        let token = to.into_token();
+                        self.relays.open(token.raw(), ());
+                        self.after(
+                            self.settings.serve,
+                            Delivery::Reply { epoch: self.epoch, reply_to: ReplyTo::new(token) },
+                        );
+                    }
+                    Err(fleet::CallRefused::Busy) => {
+                        self.stats.capacity_refusals += 1;
+                        self.sent(run, attempt, Down::Relayed);
+                        self.down(channel, Message::Relayed { run: run.raw(), attempt: attempt.raw(), call: name });
+                    }
+                    Err(fleet::CallRefused::Unavailable) => {}
+                }
+            }
+            Output::Answer { route, body } => {
+                assert_eq!(self.payloads.end(body), Payload::Reply);
+                if let Some(fleet::CallRoute { channel, run, attempt, name, .. }) = route {
+                    self.sent(run, attempt, Down::Relayed);
+                    self.down(
+                        channel,
+                        Message::Relayed {
+                            run: run.raw(),
+                            attempt: attempt.raw(),
+                            call: skein_lib::Reader::new(&name).u64().expect("call token"),
+                        },
+                    );
+                }
+            }
+        }
     }
 
     fn has_work_now(&self) -> bool {
@@ -840,7 +934,7 @@ impl World {
         match delivery {
             Delivery::Logins { channel } => {
                 if self.channels[&channel].open && self.channels[&channel].epoch == self.epoch {
-                    self.stage.push(Event::Logins { channel: Token::new(channel), logins: Box::new([]) });
+                    self.enqueue(Event::Logins { channel: Token::new(channel), logins: Box::new([]) });
                 }
             }
             Delivery::Up { channel, up } => {
@@ -856,7 +950,7 @@ impl World {
             }
             Delivery::Lost { channel } => {
                 if self.channels[&channel].epoch == self.epoch {
-                    self.stage.push(Event::Lost { channel: Token::new(channel) });
+                    self.enqueue(Event::Lost { channel: Token::new(channel) });
                 }
             }
             Delivery::Noticed { worker, channel } => self.noticed(worker, channel),
@@ -876,7 +970,7 @@ impl World {
                     self.relays.end(token.raw());
                     self.stats.replies += 1;
                     let answer = self.payload(Payload::Reply);
-                    self.stage.push(Event::Relayed { to: ReplyTo::new(token), answer });
+                    self.stage.push(Entrance::Answer { to: ReplyTo::new(token), body: answer.raw() });
                 }
             }
             Delivery::Adopt { epoch } => {
@@ -934,19 +1028,14 @@ impl World {
             }
             Up::Relay { run, attempt, call } => {
                 let body = self.payload(Payload::Body { call });
-                Event::Relay {
+                self.stage.push(Entrance::Call {
                     channel: token,
                     run: Token::new(run),
                     attempt: Token::new(attempt),
-                    call: fleet::Call {
-                        contract: 1,
-                        name: Box::from(call.to_be_bytes()),
-                        tool: Box::new([]),
-                        writes: false,
-                        input: Box::from(body.raw().to_be_bytes()),
-                        deadline: Duration::ZERO,
-                    },
-                }
+                    name: call,
+                    body: body.raw(),
+                });
+                return;
             }
 
             Up::Activity { run, attempt } => Event::Observe {
@@ -956,7 +1045,11 @@ impl World {
                 report: fleet::Report::Activity(fleet::Activity::Active),
             },
         };
-        self.stage.push(event);
+        self.enqueue(event);
+    }
+
+    fn enqueue(&mut self, event: Event) {
+        self.stage.push(Entrance::Fleet(event));
     }
 
     /// Sends `down` to the worker of `channel`, after those sent before it.
@@ -980,7 +1073,7 @@ impl World {
             Request::Sources { channel, sources } => {
                 assert!(sources.is_empty(), "worker fixture has no program sources");
                 if self.settings.restart_words == 0 {
-                    self.stage.push(Event::Logins { channel, logins: Box::new([]) });
+                    self.enqueue(Event::Logins { channel, logins: Box::new([]) });
                 } else {
                     self.after(self.settings.latency, Delivery::Logins { channel: channel.raw() });
                 }
@@ -1009,23 +1102,6 @@ impl World {
             | Request::PartBusy { .. } => {
                 unreachable!("this world exercises placement and relays")
             }
-            Request::DropCall { call } => {
-                self.payloads.end(skein_lib::Reader::new(&call.input).u64().expect("body token"));
-            }
-            Request::RelayBusy { channel, run, attempt, call } => {
-                let call = skein_lib::Reader::new(&call).u64().expect("scripted call token");
-                // The world wrote the name and body token; Busy drops the input in the fleet.
-                let body = self
-                    .payloads
-                    .keys()
-                    .copied()
-                    .find(|&body| self.payloads.get(body) == Some(&Payload::Body { call }))
-                    .expect("a busy call still owes its body");
-                assert_eq!(self.payloads.end(body), Payload::Body { call }, "a busy call drops its own body");
-                self.stats.capacity_refusals += 1;
-                self.sent(run, attempt, Down::Relayed);
-                self.down(channel, Message::Relayed { run: run.raw(), attempt: attempt.raw(), call });
-            }
             Request::Grant { channel, run, attempt, grant } => self.record_grant(channel, run, attempt, grant),
             Request::Discharged
             | Request::Unauthorized { .. }
@@ -1045,18 +1121,6 @@ impl World {
             Request::Cancel { channel, run, attempt } => {
                 self.sent(run, attempt, Down::Cancel);
                 self.down(channel, Message::Cancel { run: run.raw(), attempt: attempt.raw() });
-            }
-            Request::Relayed { channel, run, attempt, call, answer, writes: _ } => {
-                assert_eq!(self.payloads.end(answer.raw()), Payload::Reply, "a call's answer goes down as it is");
-                self.sent(run, attempt, Down::Relayed);
-                self.down(
-                    channel,
-                    Message::Relayed {
-                        run: run.raw(),
-                        attempt: attempt.raw(),
-                        call: skein_lib::Reader::new(&call).u64().expect("call token"),
-                    },
-                );
             }
             Request::Acknowledge { channel, run, attempt } => {
                 self.down(channel, Message::Acknowledge { run: run.raw(), attempt: attempt.raw() });
@@ -1092,19 +1156,6 @@ impl World {
                 self.ended(to, run, attempt, end);
             }
             Request::Refused { to, run, attempt, refusal: _ } => self.ended(to, run, attempt, End::Refused),
-            Request::Relay { reply_to, call, .. } => {
-                match self.payloads.end(skein_lib::Reader::new(&call.input).u64().expect("body token")) {
-                    Payload::Body { .. } => {}
-                    Payload::Answer(_) | Payload::Inbound | Payload::Reply => {
-                        panic!("seed {}: a relayed call's payload is its body", self.settings.seed)
-                    }
-                }
-                self.stats.calls += 1;
-                let token = reply_to.into_token();
-                self.relays.open(token.raw(), ());
-                let epoch = self.epoch;
-                self.after(self.settings.serve, Delivery::Reply { epoch, reply_to: ReplyTo::new(token) });
-            }
             Request::Observed { .. } => {
                 self.end("observed");
                 self.stats.observed += 1;
@@ -1176,7 +1227,7 @@ impl World {
         self.stats.starts += 1;
         self.calls.open(attempt, ());
         self.observe(Seen::Started { run, attempt });
-        self.stage.push(match self.settings.job {
+        self.enqueue(match self.settings.job {
             Some(job) => Event::StartJob {
                 reply_to: ReplyTo::new(Token::new(attempt)),
                 run: Token::new(run),
@@ -1222,7 +1273,7 @@ impl World {
             return;
         }
         self.observe(Seen::Cancelled { run, attempt });
-        self.stage.push(Event::Cancel { run: Token::new(run), attempt: Token::new(attempt) });
+        self.enqueue(Event::Cancel { run: Token::new(run), attempt: Token::new(attempt) });
     }
 
     fn give_up(&mut self, item: usize, attempt: u64) {
@@ -1268,7 +1319,7 @@ impl World {
         let run = self.items[item].run;
         self.stats.inbound += 1;
         let event = self.payload(Payload::Inbound);
-        self.stage.push(Event::Inbound {
+        self.enqueue(Event::Inbound {
             run: Token::new(run),
             attempt: Token::new(attempt),
             message: crate::fixtures::message(event.raw()),
@@ -1322,7 +1373,7 @@ impl World {
             return;
         };
         self.observe(Seen::Durable { run, attempt });
-        self.stage.push(Event::Acknowledge { run: Token::new(run), attempt: Token::new(attempt) });
+        self.enqueue(Event::Acknowledge { run: Token::new(run), attempt: Token::new(attempt) });
         let done = match kind {
             Kind::Ended => true,
             Kind::Parked | Kind::Failed | Kind::Busy | Kind::Invalid => false,
@@ -1350,7 +1401,7 @@ impl World {
     /// open, the oldest first, and cancels again those it had cancelled.
     fn adopt(&mut self) {
         if self.settings.restart_words > 0 && self.rng.chance(self.settings.restart_words) {
-            self.stage.push(Event::Restarting { wait: self.settings.limits.restart_wait });
+            self.enqueue(Event::Restarting { wait: self.settings.limits.restart_wait });
         }
         for item in 0..self.items.len() {
             let run = Token::new(self.items[item].run);
@@ -1370,7 +1421,7 @@ impl World {
                 self.adopting.push(attempt);
                 self.calls.open(attempt, ());
                 let token = Token::new(attempt);
-                self.stage.push(match self.settings.job {
+                self.enqueue(match self.settings.job {
                     Some(job) => Event::StartJob {
                         reply_to: ReplyTo::new(token),
                         run,
@@ -1394,7 +1445,7 @@ impl World {
                 });
                 if cancelled {
                     self.observe(Seen::Cancelled { run: run.raw(), attempt });
-                    self.stage.push(Event::Cancel { run, attempt: token });
+                    self.enqueue(Event::Cancel { run, attempt: token });
                 }
                 let at = self.now.saturating_add(self.settings.timeout);
                 self.send(at, Delivery::Timeout { item, attempt });
@@ -1402,7 +1453,7 @@ impl World {
         }
         // The cold read is done: strays' graces run from now, and the parent
         // starts attempts again.
-        self.stage.push(Event::Loaded);
+        self.enqueue(Event::Loaded);
         self.loaded = true;
     }
 }
@@ -1449,12 +1500,10 @@ fn describe(event: &Event) -> String {
         | Event::Cross { .. }
         | Event::Cancel { .. }
         | Event::Interrupt { .. }
-        | Event::Relayed { .. }
         | Event::Lost { .. }
         | Event::Answer { .. }
         | Event::Ask { .. }
         | Event::Asked { .. }
-        | Event::Relay { .. }
         | Event::Observe { .. }
         | Event::Acknowledge { .. }
         | Event::Restarting { .. }

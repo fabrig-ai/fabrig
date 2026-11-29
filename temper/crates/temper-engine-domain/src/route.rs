@@ -410,7 +410,8 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             let input = crate::link::receive(domain, channel, link);
             domain.work.push(Work::Engine(input, None));
         }
-        Event::Worker(crate::WorkerInput::DecodedHostCall { to, body }) => {
+        Event::Worker(crate::WorkerInput::Call { channel, call }) => host_route::arrival(domain, channel, *call),
+        Event::Worker(crate::WorkerInput::DecodedSettingsNote { to, body }) => {
             domain.work.push(Work::Decoded { to, body });
         }
         Event::Worker(crate::WorkerInput::RenderedHostCall { to, answer }) => host_route::rendered(domain, to, answer),
@@ -645,7 +646,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             Work::CheckResults { task, attempt, results } => {
                 forge_route::reds::check_results(domain, env, decision, task, attempt, results);
             }
-            Work::Decoded { to, body } => host_route::decoded(domain, env, decision, to, body),
+            Work::Decoded { to, body } => host_route::decoded_note(domain, env, decision, to, body),
             Work::ForgeRead { reply, sign_in, scope, query } => {
                 kinds::read(domain, env, decision, reply, sign_in, scope, query);
             }

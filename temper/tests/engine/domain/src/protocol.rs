@@ -183,12 +183,9 @@ pub fn push_ask(asking: engine::wire::Asking, bytes: &[u8]) -> Option<engine::Ev
     Some(engine::Event::Worker(engine::WorkerInput::Admit { asking, tag, branch, expected, commit }))
 }
 
-type DecodeAnswer = (bool, Box<[u8]>);
-
 pub type HostReply = (Box<[u8]>, bool, Box<[u8]>);
 
-/// What the world's protocol layer keeps: tool bodies by call name, ended
-/// runs' terminals by outcome bytes, and every typed answer it rendered.
+/// Ended runs' terminals by outcome bytes, and each typed answer rendered.
 #[derive(Hash, Debug, Default)]
 pub struct Protocol {
     pub sign_in_sources: BTreeSet<u32>,
@@ -198,8 +195,6 @@ pub struct Protocol {
     pub(crate) catalogue: Box<[core::settings::CatalogueModel]>,
     /// Catalogue replacements for the clients component joined to this world.
     pub catalogues: Vec<Box<[core::settings::CatalogueModel]>>,
-    calls: BTreeMap<Box<[u8]>, engine::Call>,
-    decode_answers: BTreeMap<Box<[u8]>, DecodeAnswer>,
     ends: BTreeMap<Box<[u8]>, tasks::End>,
     serial: u64,
     /// Each decided call's typed answer, by its opaque call name, in render order.
@@ -229,6 +224,28 @@ pub struct Protocol {
     pub list_reads: std::collections::VecDeque<(Token, u64)>,
 }
 
+fn fixture_call(
+    channel: Token,
+    task: u64,
+    attempt: u64,
+    name: u64,
+    tool: &[u8],
+    decoded: engine::CallInput,
+) -> engine::Event {
+    engine::Event::Worker(engine::WorkerInput::Call {
+        channel,
+        call: Box::new(engine::IncomingCall {
+            run: Token::new(task),
+            attempt: Token::new(attempt),
+            name: name.to_be_bytes().into(),
+            tool: tool.into(),
+            writes: true,
+            deadline: Duration::from_secs(10),
+            decoded,
+        }),
+    })
+}
+
 impl Protocol {
     /// Ask with a fresh link number, as the scripted worker before a push.
     pub fn admit(
@@ -251,21 +268,16 @@ impl Protocol {
 
     /// A run's call that the world's protocol answers as an undecodable tool.
     pub fn undecodable(&mut self, channel: Token, task: u64, attempt: u64, name: u64) -> engine::Event {
-        let call: Box<[u8]> = name.to_be_bytes().into();
-        self.decode_answers.insert(call.clone(), (true, b"unknown tool".as_slice().into()));
-        up(
+        fixture_call(
             channel,
-            host::LinkUp::Call {
-                contract: 1,
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                call,
-                tool: b"unknown".as_slice().into(),
-                writes: true,
-                input: Box::new([]),
-                deadline: Duration::from_secs(10),
-            },
-            engine::Parts::none(),
+            task,
+            attempt,
+            name,
+            b"unknown",
+            engine::CallInput::Answered(core::SettledAnswer::Host {
+                error: true,
+                body: b"unknown tool".as_slice().into(),
+            }),
         )
     }
 
@@ -278,30 +290,40 @@ impl Protocol {
         name: u64,
         text: &[u8],
     ) -> engine::Event {
-        let event = self.undecodable(channel, task, attempt, name);
-        self.decode_answers.insert(name.to_be_bytes().into(), (false, text.into()));
-        event
+        fixture_call(
+            channel,
+            task,
+            attempt,
+            name,
+            b"unknown",
+            engine::CallInput::Answered(core::SettledAnswer::Host { error: false, body: text.into() }),
+        )
     }
 
-    /// A run's call of one engine tool, named `name`; its decoded body waits
-    /// for the root's decode request.
+    /// A named call already read by the protocol stand.
     pub fn call(&mut self, channel: Token, task: u64, attempt: u64, name: u64, body: engine::Call) -> engine::Event {
-        let call: Box<[u8]> = name.to_be_bytes().into();
-        self.calls.insert(call.clone(), body);
-        up(
+        fixture_call(channel, task, attempt, name, b"engine", engine::CallInput::Tool(body))
+    }
+
+    #[must_use]
+    pub fn arrival(&self, event: engine::Event, limits: &engine::Limits) -> engine::Event {
+        let engine::Event::Worker(engine::WorkerInput::Link {
             channel,
-            host::LinkUp::Call {
-                contract: 1,
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                call,
-                tool: b"engine".as_slice().into(),
-                writes: true,
-                input: Box::new([]),
-                deadline: Duration::from_secs(10),
-            },
-            engine::Parts::none(),
-        )
+            link: engine::Link::Up { up: up @ host::LinkUp::Call { .. }, parts: _ },
+        }) = event
+        else {
+            return event;
+        };
+        assert!(self.host_calls, "opaque calls have a protocol decoder in this world");
+        let call = temper_engine_service_vocabulary::tools::decode_configured(
+            up,
+            &self.models,
+            &self.catalogue,
+            &[],
+            limits.fleet.call_name_bytes,
+            limits.call_answer_bytes,
+        );
+        engine::Event::Worker(engine::WorkerInput::Call { channel, call: Box::new(call) })
     }
 
     /// A run's answer: the hub carries its outcome as opaque bytes, which the
@@ -385,35 +407,9 @@ impl Protocol {
                 Ok(Vec::new())
             }
             engine::Request::Worker(engine::WorkerRequest::Host(host_request)) => match *host_request {
-                engine::HostRequest::Decode { to, task, attempt, call } => match self.calls.get(&call.name) {
-                    Some(body) => {
-                        Ok(vec![engine::Event::Worker(engine::WorkerInput::DecodedHostCall { to, body: body.clone() })])
-                    }
-                    None if self.decode_answers.contains_key(&call.name) => {
-                        let (error, body) = self.decode_answers.get(&call.name).expect("registered decode answer");
-                        Ok(vec![engine::Event::Worker(engine::WorkerInput::RenderedHostCall {
-                            to,
-                            answer: core::SettledAnswer::Host { error: *error, body: body.clone() },
-                        })])
-                    }
-                    None if self.host_calls => Ok(vec![temper_engine_service_vocabulary::tools::decode_configured(
-                        to,
-                        task,
-                        attempt,
-                        call.contract,
-                        &call,
-                        &self.models,
-                        &self.catalogue,
-                        &[],
-                    )]),
-                    None => Err(Box::new(engine::Request::Worker(engine::WorkerRequest::Host(Box::new(
-                        engine::HostRequest::Decode { to, task, attempt, call },
-                    ))))),
-                },
                 engine::HostRequest::SettingsNote { to, call, body } => {
                     Ok(vec![temper_engine_service_vocabulary::tools::settings_note(to, *call, &body, &self.catalogue)])
                 }
-                engine::HostRequest::Dropped { .. } => Ok(Vec::new()),
                 engine::HostRequest::Ask { channel, run, attempt, number, bytes } => {
                     let asking = engine::wire::Asking { channel, run, attempt, number };
                     if let Some(event) = push_ask(asking, &bytes) {

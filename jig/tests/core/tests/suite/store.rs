@@ -313,6 +313,7 @@ fn submit_delayed_turn(world: &mut World, task: u64, attempt: u64) {
                 world.store.submit(number, rows.into_boxed_slice(), 500);
             }
             other @ (root::Request::Deliver(_)
+            | root::Request::Staged(_)
             | root::Request::ReadResult { .. }
             | root::Request::Now(_)
             | root::Request::Busy { .. }

@@ -39,6 +39,7 @@ pub struct Engine {
     facts_waiting: bool,
     pub(crate) values: crate::values::Values,
     pub(crate) events: Queue<root::Event>,
+    pub(crate) worker_inputs: Queue<root::Event>,
     pub(crate) requests: Queue<root::Request>,
     pub(crate) end: Option<End>,
     pub(crate) listening: Queue<crate::Note>,
@@ -183,6 +184,7 @@ impl Engine {
             facts_waiting: false,
             values,
             events: Queue::uncapped(),
+            worker_inputs: Queue::uncapped(),
             requests: Queue::uncapped(),
             end: None,
             listening: Queue::with_capacity(3),
@@ -232,6 +234,54 @@ impl Engine {
             state.revision = self.domain.settings_revision();
         }
     }
+    /// Convert new worker records in arrival order before they join root inputs.
+    pub(crate) fn receive_workers(&mut self) {
+        for _ in 0..self.worker_inputs.len() {
+            let event = self.worker_inputs.pop().expect("worker outputs");
+            let event = self.worker_arrival(event);
+            self.events.push(event);
+        }
+    }
+
+    pub(crate) fn worker_arrival(&self, event: root::Event) -> root::Event {
+        let root::Event::Worker(root::WorkerInput::Link {
+            channel,
+            link:
+                root::Link::Up {
+                    up:
+                        jig_domain_host::LinkUp::Call { run, attempt, contract, call: name, tool, writes, input, deadline },
+                    parts: _,
+                },
+        }) = event
+        else {
+            return event;
+        };
+        let answer_bytes = self.env.limits.call_answer_bytes;
+        let name_bytes = self.env.limits.fleet.call_name_bytes;
+        let overlong = skein_lib::length::len_u64(name.len()) > name_bytes;
+        let up = jig_domain_host::LinkUp::Call { run, attempt, contract, call: name, tool, writes, input, deadline };
+        let mut call = if overlong {
+            crate::tools::decode_configured(up, &[], &[], &[], name_bytes, answer_bytes)
+        } else {
+            crate::tools::decode_configured(
+                up,
+                self.domain.models(),
+                &self.domain.catalogue(),
+                &self.domain.repository_identities(run.raw()),
+                name_bytes,
+                answer_bytes,
+            )
+        };
+        crate::limit_settings::admission::arrival(self.limits_in_force.as_deref(), &mut call, answer_bytes);
+        root::Event::Worker(root::WorkerInput::Call { channel, call: Box::new(call) })
+    }
+
+    pub(crate) fn worker_up(&mut self, now: Time, event: skein_io::Event) -> bool {
+        let taken = self.workers.up(now, event, &mut self.worker_inputs);
+        self.receive_workers();
+        taken
+    }
+
     pub(crate) fn step(&mut self, event: root::Event) {
         self.restored_limit_revision();
         let event = match crate::limit_settings::admission::party(self.limits_in_force.as_deref(), event) {
@@ -539,7 +589,8 @@ impl Engine {
             self.aborted = Some(());
             self.store.close();
             self.clients.abort(!self.store.opened);
-            self.workers.abort(self.env.now, &mut self.events);
+            self.workers.abort(self.env.now, &mut self.worker_inputs);
+            self.receive_workers();
             if let Some(accounts) = &mut self.accounts {
                 accounts.abort();
             }
@@ -601,7 +652,8 @@ pub(crate) fn iterate(engine: &mut Engine, now: Time, wall: Wall) {
         crate::setup::advance(engine);
     }
     forge_pass(engine);
-    engine.workers.iterate(now, &mut engine.events);
+    engine.workers.iterate(now, &mut engine.worker_inputs);
+    engine.receive_workers();
     engine.drain_worker_notes();
     let open = engine.start_gate_wait().is_none();
     if open {

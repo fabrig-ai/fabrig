@@ -4,7 +4,6 @@ use super::{Decision, Delivery, Domain, Env, Limits, emit, forge_route, host_rou
 use jig_domain_core as core;
 use jig_domain_core::engine::host::Hosting;
 
-#[expect(clippy::too_many_lines, reason = "one exhaustive dispatcher releases every held core output")]
 pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, held: core::Held) {
     match held {
         core::Held::NeedArrived { party, project, needs, .. } => {
@@ -56,7 +55,6 @@ pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         | core::Held::AcknowledgePart { .. }
         | core::Held::AcknowledgeTurn { .. }
         | core::Held::Cancel { .. }
-        | core::Held::Relayed { .. }
         | core::Held::Inbound { .. }
         | core::Held::Relay { .. }
         | core::Held::Assign { .. }

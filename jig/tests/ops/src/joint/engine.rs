@@ -342,7 +342,6 @@ impl Application for OpsApplication {
                 | core::Held::Claimed(_)
                 | core::Held::Assign { .. }
                 | core::Held::Grant { .. }
-                | core::Held::Relayed { .. }
                 | core::Held::Inbound { .. }
                 | core::Held::Relay { .. }
                 | core::Held::CallAnswer { .. }
@@ -382,7 +381,6 @@ impl Application for OpsApplication {
                 | core::Now::PersonAnswer { .. }
                 | core::Now::SettledCallRefused { .. }
                 | core::Now::Ask { .. }
-                | core::Now::Call { .. }
                 | core::Now::Account(_)
                 | core::Now::NotesIndexed { .. }
                 | core::Now::NotesRecalled { .. }

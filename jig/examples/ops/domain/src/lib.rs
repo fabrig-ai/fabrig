@@ -28,7 +28,10 @@ mod route;
 mod store;
 mod translate;
 pub use admission::{Class, class, try_step};
-pub use boundary::{ClientDocument, ClientMissing, ClientSubject, Event, HostOutput, Output, Released, Store, Timer};
+pub use boundary::{
+    CallBody, ClientDocument, ClientMissing, ClientSubject, Event, HostOutput, Output, Released, StagedCall, Store,
+    Timer,
+};
 pub use domain::{Config, Domain, StartProblem, fire, release, step};
 pub use limits::{ENVIRONMENT_CLOSE_GRACE, ENVIRONMENT_CLOSED_REASON, Limits, Policy, default_watermark};
 pub use store::{Key, Range, Record, Write};

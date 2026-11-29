@@ -4,25 +4,10 @@ const CHILD: u64 = 2;
 const REQUESTER: u64 = 1;
 const EFFECT: u64 = 1;
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
 use jig_test_domain as root;
-use skein_lib::{Duration, Token};
 
 fn relay(world: &mut World, name: &[u8], tool: &[u8], input: &[u8]) {
-    let assignment = world.assigned.as_ref().expect("assigned chat");
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Relay {
-        channel: Token::new(7),
-        run: Token::new(assignment.task),
-        attempt: Token::new(assignment.attempt),
-        call: fleet::Call {
-            contract: 1,
-            name: name.into(),
-            tool: tool.into(),
-            input: input.into(),
-            writes: true,
-            deadline: Duration::from_secs(2),
-        },
-    })));
+    world.relay_call(name, tool, input, true);
 }
 
 fn answer(world: &World) -> &core::SettledAnswer {

@@ -10,7 +10,6 @@
 //! translation.
 
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
 use jig_domain_host as host;
 use jig_domain_tasks as tasks;
 use skein_lib::{Reader, Token};
@@ -117,14 +116,14 @@ pub fn parts(work: &wire::Work, preparation: Option<wire::Preparation>) -> engin
 /// A relayed call decoded into the engine's tool vocabulary: smith's call
 /// name by smith's channel codec, its input by temper's charter translation.
 #[must_use]
-pub fn decode(call: &fleet::Call) -> engine::Call {
-    let mut reader = Reader::new(&call.name);
+pub fn decode(name: &[u8], tool: &[u8], bytes: &[u8]) -> engine::Call {
+    let mut reader = Reader::new(name);
     let name = smith_channel::CallName::decode(&smith_channel::CEILINGS, &mut reader).expect("smith's call name");
     assert!(reader.is_empty(), "one whole call name");
     let name = run::CallName { activation: name.activation, completion: name.completion, position: name.position };
-    let input = run::HostInput::attested(call.input.clone()).expect("bounded host input");
-    let temper_engine_smith::Decoded::Call(body) = temper_engine_smith::call(name, &call.tool, &input)
-        .unwrap_or_else(|error| panic!("tool {:?}: {error:?}, input {:?}", call.tool, call.input))
+    let input = run::HostInput::attested(bytes.into()).expect("bounded host input");
+    let temper_engine_smith::Decoded::Call(body) = temper_engine_smith::call(name, tool, &input)
+        .unwrap_or_else(|error| panic!("tool {tool:?}: {error:?}, input {bytes:?}"))
     else {
         panic!("script tool answered at decode")
     };

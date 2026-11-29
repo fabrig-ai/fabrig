@@ -101,6 +101,12 @@ fn route_engine_outputs(
             Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
                 unreachable!("engine peers use their declared durability class")
             }
+            Out::Ask(
+                jig::Connector(0),
+                jig::Ask::Requests(ask @ (jig::requests::Ask::Call { .. } | jig::requests::Ask::Drop { .. })),
+            ) => {
+                domain.now.push(crate::Request::Staged(ask));
+            }
             Out::Ask(connector, ask) => match connector.0 {
                 1 => work.push(Work::Connector { number: 1, event: connector::Event::Ask(ask) }),
                 2 => work.push(Work::Connector { number: 2, event: connector::Event::Ask(ask) }),
@@ -203,7 +209,6 @@ fn route_now(domain: &mut Domain, now: core::Now, work: &mut Queue<Work>) {
         }
 
         other @ (core::Now::SettledCallRefused { .. }
-        | core::Now::Call { .. }
         | core::Now::EffectAnswer { .. }
         | core::Now::TaskRead { .. }
         | core::Now::ProposalRead { .. }

@@ -399,6 +399,11 @@ pub(super) fn connector_ask(
                 drop(domain.forge_unsubscribing.remove(&request));
             }
         }
+        Ask::Requests(requests::Ask::Call { owner, to, key, deadline: _ }) => {
+            assert_eq!(connector, domain.config.forge_connector, "staged calls name temper's forge connector");
+            super::host_route::take_up(domain, env, decision, owner, to, key);
+        }
+        Ask::Requests(requests::Ask::Drop { owner }) if domain.staged_calls.remove(&owner).is_some() => {}
         Ask::Requests(requests::Ask::Drop { owner }) => {
             super::applications::drop(domain, owner);
         }

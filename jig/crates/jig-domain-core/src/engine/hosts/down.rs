@@ -1,8 +1,8 @@
 //! Consume host continuations and translate the outputs marked by the core.
 
-use super::{Link, Payload, payload, relay_answer};
+use super::{Link, Payload, payload};
 use crate::{
-    Event, Held, Now, PayloadRefusal, Request, SettledAnswer, SettledCall,
+    Event, Held, Now, PayloadRefusal, Request,
     engine::{
         Out, Peer,
         host::{Channel, Down},
@@ -52,7 +52,6 @@ pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue
             };
             (channel, down)
         }
-        Held::Relayed { channel, run, attempt, call, answer } => (channel, relayed(link, run, attempt, call, answer)),
         Held::Inbound { channel, run, attempt, message } => (channel, Down::Message { run, attempt, word: message }),
         Held::Relay { task, attempt, word, .. } => {
             let bytes = skein_lib::length::len_u64(word.words.len());
@@ -150,7 +149,6 @@ pub(in crate::engine) fn now(link: &mut Link, value: Box<Now>, pending: &mut Que
         | Now::ProposalRead { .. }
         | Now::EffectAnswer { .. }
         | Now::SettledCallRefused { .. }
-        | Now::Call { .. }
         | Now::SignInRefused { .. }
         | Now::WatchRefused { .. }
         | Now::NoteBusy { .. }
@@ -164,55 +162,13 @@ pub(in crate::engine) fn now(link: &mut Link, value: Box<Now>, pending: &mut Que
     }
 }
 
-fn relayed(link: &mut Link, run: Token, attempt: Token, call: Box<[u8]>, answer: Token) -> Down {
-    link.host_calls.remove(&call);
-    let answer = match link.take(answer).expect("retained relay answer") {
-        Payload::Busy => None,
-        Payload::SettledCall(call) => Some(call),
-        Payload::Answer(_) => {
-            unreachable!("relay answer family")
-        }
-    };
-    Down::Relayed { run, attempt, call, answer }
-}
-
 fn work(link: &mut Link, value: HostWork, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
     let event = match value {
-        HostWork::CallBusy { to } => Event::Fleet(relay_answer(link, to, None)),
-        HostWork::RelayBusy { channel, run, attempt, call } => {
-            link.host_calls.remove(&call);
-            out.push(Out::Now(Peer::Host(Channel(channel), Down::Relayed { run, attempt, call, answer: None })));
-            return;
-        }
-        HostWork::DropCall { call } => {
-            if let Some(binding) = link.host_calls.remove(&call.name) {
-                out.push(Out::Now(Peer::Host(
-                    Channel(binding.channel),
-                    Down::Relayed {
-                        run: binding.run,
-                        attempt: binding.attempt,
-                        call: call.name,
-                        answer: Some(SettledCall {
-                            serial: 0,
-                            tool: call.tool,
-                            answer: SettledAnswer::Host {
-                                error: true,
-                                body: skein_lib::bytes::copy_of(b"unavailable"),
-                            },
-                        }),
-                    },
-                )));
-            }
-            return;
-        }
+        HostWork::CallBusy { .. } => unreachable!("call answers go directly to the fleet"),
         HostWork::Send { channel, down } => {
             if link.connected(channel) {
                 out.push(Out::Now(Peer::Host(Channel(channel), Down::Link(down))));
             }
-            return;
-        }
-        HostWork::Relayed { channel, run, attempt, call, answer } => {
-            out.push(Out::Now(Peer::Host(Channel(channel), relayed(link, run, attempt, call, answer))));
             return;
         }
         HostWork::DropPayload { payload } => {
@@ -226,9 +182,6 @@ fn work(link: &mut Link, value: HostWork, pending: &mut Queue<Event>, out: &mut 
                 Some(Payload::Answer(answer)) => {
                     link.drop_receipt(answer.channel, request, out);
                     Some(PayloadRefusal::Answer { task: answer.task, attempt: answer.attempt })
-                }
-                Some(Payload::Busy | Payload::SettledCall(_)) => {
-                    unreachable!("host terminal")
                 }
                 None => {
                     out.push(Out::Core(Request::Now(Box::new(Now::RequestRefused { request, problem }))));

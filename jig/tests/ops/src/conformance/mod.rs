@@ -445,6 +445,7 @@ impl Application for Ops {
                 vec![Input::Event(root::Event::Released(child))]
             }
             root::Output::Host { channel, output } => {
+                peers.protocol.forget_relay(channel, &output);
                 if let root::HostOutput::Link(jig_domain_host::LinkDown::Assign { assignment }) = &output {
                     let task = assignment.assignment.run.raw();
                     let attempt = assignment.assignment.attempt.raw();
@@ -636,9 +637,6 @@ impl Application for Ops {
                 let event = systems.observability(call);
                 observations::fact(&mut peers.observed, &event);
                 vec![Input::Event(root::Event::Observability(obs::Event::System(event)))]
-            }
-            root::Output::Now(core::Now::Call { to, run, attempt, call }) => {
-                vec![Input::Event(peers.protocol.decode(to, run, attempt, &call, Wall::from_nanos(clock.now)))]
             }
             root::Output::Core(core::Held::CallAnswer { to, key, part }) => {
                 if peers.scenario.is_some() {

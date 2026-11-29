@@ -1,17 +1,43 @@
-//! Protocol routing stand-in: bytes enter here after the fleet's fence.
+//! Protocol routing stand-in: bytes enter here before the fleet's fence.
+use core::engine::host;
+use jig_domain_contract::{Connector, requests};
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
 use jig_protocol_tools as tools;
 use jig_test_domain as root;
 use skein_lib::{Duration, ReplyTo, Token};
 use smith_channel::Record;
 use std::collections::BTreeMap;
 
-type Envelope = (Box<[u8]>, Box<[u8]>);
+type Envelope = (Token, Box<[u8]>, Box<[u8]>);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ObservedCall {
+    pub name: Box<[u8]>,
+    pub tool: Box<[u8]>,
+    pub input: Box<[u8]>,
+    pub writes: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Prepared {
+    run: Token,
+    attempt: Token,
+    call: ObservedCall,
+    echo: bool,
+}
+
+pub(crate) enum TakeUp {
+    Manual(Token, u64, u64, ObservedCall),
+    Echo(Vec<root::Event>),
+    Dropped,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stand {
     limits: tools::Limits,
+    name_bytes: u64,
+    prepared: BTreeMap<Token, Prepared>,
+    next_owner: u64,
     calls: BTreeMap<core::CallKey, Envelope>,
     settings_limits: jig_protocol_store::settings_v3::Limits,
     models: Box<[core::settings::ModelName]>,
@@ -34,24 +60,56 @@ impl Stand {
                 depth: 16,
             },
             calls: BTreeMap::new(),
+            name_bytes: limits.fleet.call_name_bytes,
+            prepared: BTreeMap::new(),
+            next_owner: 1,
         }
     }
 
-    pub fn decode(&mut self, to: Token, run: Token, attempt: Token, call: &fleet::Call) -> Option<root::Event> {
-        let to = ReplyTo::new(to);
-        let decoded = tools::decode(&call.tool, &call.input, &self.limits);
+    pub fn arrival(
+        &mut self,
+        channel: Token,
+        run: Token,
+        attempt: Token,
+        call: ObservedCall,
+        fallback: Option<u32>,
+        deadline: Duration,
+    ) -> root::Event {
+        let mut envelope = host::Call {
+            run,
+            attempt,
+            name: call.name,
+            tool: call.tool,
+            writes: call.writes,
+            deadline,
+            decoded: host::Decoded::Answered(core::SettledAnswer::Host { error: true, body: Box::new([]) }),
+        };
+        if envelope.name.len() as u64 <= self.name_bytes {
+            envelope.decoded = match self.decode(channel, &envelope, &call.input) {
+                Some(decoded) => decoded,
+                None if fallback.is_some() && envelope.writes => {
+                    self.stage(&envelope, call.input, fallback.expect("the scripted echo has a completion"), true)
+                }
+                None if fallback.is_some() => {
+                    host::Decoded::Answered(core::SettledAnswer::Host { error: false, body: call.input })
+                }
+                None => unreadable(&envelope.tool, &tools::Problem { field: b"tool", why: tools::Why::Range }),
+            };
+        }
+        input(channel, envelope)
+    }
+
+    fn decode(&mut self, channel: Token, call: &host::Call, input: &[u8]) -> Option<host::Decoded> {
+        let decoded = tools::decode(&call.tool, input, &self.limits);
         if let tools::Decoded::NotMine = decoded {
             return None;
         }
-        let Some(name) = jig_protocol_charter::call_key(&call.name, attempt.raw()) else {
-            return Some(unreadable(to, call, &tools::Problem { field: b"name", why: tools::Why::Malformed }));
+        let Some(name) = jig_protocol_charter::call_key(&call.name, call.attempt.raw()) else {
+            return Some(unreadable(&call.tool, &tools::Problem { field: b"name", why: tools::Why::Malformed }));
         };
-        let key = core::CallKey {
-            task: run.raw(),
-            attempt: attempt.raw(),
-            completion: name.completion,
-            position: name.position,
-        };
+        let completion = name.completion;
+        let position = name.position;
+        let key = core::CallKey { task: call.run.raw(), attempt: call.attempt.raw(), completion, position };
         let event = match decoded {
             tools::Decoded::Settings { against, set, reason } => {
                 let settings_key = core::settings::Key::Proposal {
@@ -65,28 +123,102 @@ impl Stand {
                     &self.models,
                 );
                 let Ok(core::settings::Record::Proposal { value, .. }) = decoded else {
-                    return Some(unreadable(to, call, &tools::Problem { field: b"set", why: tools::Why::Malformed }));
+                    return Some(unreadable(&call.tool, &tools::Problem { field: b"set", why: tools::Why::Malformed }));
                 };
                 if value.against != against {
                     return Some(unreadable(
-                        to,
-                        call,
+                        &call.tool,
                         &tools::Problem { field: b"against", why: tools::Why::Malformed },
                     ));
                 }
-                core::Event::NamedAction {
-                    to,
-                    key,
+                host::Decoded::Action {
+                    completion,
+                    position,
                     action: core::NamedAction::ProposeSettings { against, items: value.items, reason },
                 }
             }
-            tools::Decoded::Action(action) => core::Event::NamedAction { to, key, action },
-            tools::Decoded::Delegate(batch) => core::Event::Delegate { to, key, batch },
-            tools::Decoded::Problem(problem) => return Some(unreadable(to, call, &problem)),
+            tools::Decoded::Action(action) => host::Decoded::Action { completion, position, action },
+            tools::Decoded::Delegate(batch) => host::Decoded::Delegate { completion, position, batch },
+            tools::Decoded::Problem(problem) => return Some(unreadable(&call.tool, &problem)),
             tools::Decoded::NotMine => return None,
         };
-        self.calls.insert(key, (call.name.clone(), call.tool.clone()));
-        Some(root::Event::Core(event))
+        self.calls.entry(key).or_insert_with(|| (channel, call.name.clone(), call.tool.clone()));
+        Some(event)
+    }
+
+    fn stage(&mut self, call: &host::Call, input: Box<[u8]>, completion: u32, echo: bool) -> host::Decoded {
+        let owner = Token::new(self.next_owner);
+        self.next_owner += 1;
+        self.prepared.insert(
+            owner,
+            Prepared {
+                run: call.run,
+                attempt: call.attempt,
+                echo,
+                call: ObservedCall { name: call.name.clone(), tool: call.tool.clone(), writes: call.writes, input },
+            },
+        );
+        host::Decoded::Staged { completion, position: 0, connector: Connector(0), owner }
+    }
+
+    pub(crate) fn manual(&mut self, channel: Token, (run, attempt): (Token, Token), call: ObservedCall) -> root::Event {
+        let mut envelope = host::Call {
+            run,
+            attempt,
+            name: call.name,
+            tool: call.tool,
+            writes: call.writes,
+            deadline: Duration::from_secs(2),
+            decoded: host::Decoded::Answered(core::SettledAnswer::Host { error: true, body: Box::new([]) }),
+        };
+        envelope.decoded = self.stage(&envelope, call.input, 1, false);
+        input(channel, envelope)
+    }
+
+    pub(crate) fn take_up(&mut self, ask: requests::Ask) -> TakeUp {
+        match ask {
+            requests::Ask::Call { owner, to, key, .. } => {
+                let Prepared { run, attempt, call, echo } =
+                    self.prepared.remove(&owner).expect("one prepared fixture call");
+                let token = to.into_token();
+                if !echo {
+                    return TakeUp::Manual(token, run.raw(), attempt.raw(), call);
+                }
+                TakeUp::Echo(vec![
+                    root::Event::Core(core::Event::NamedAnswer {
+                        to: ReplyTo::new(token),
+                        key,
+                        part: core::CallPart::Unavailable,
+                    }),
+                    root::Event::Core(core::Event::SettledCall {
+                        to: ReplyTo::new(token),
+                        key,
+                        name: call.name,
+                        call: core::SettledCall {
+                            serial: 0,
+                            tool: call.tool,
+                            answer: core::SettledAnswer::Host { error: false, body: call.input },
+                        },
+                    }),
+                ])
+            }
+            requests::Ask::Drop { owner } => {
+                self.prepared.remove(&owner).expect("one prepared fixture call");
+                TakeUp::Dropped
+            }
+            requests::Ask::Decide { .. } | requests::Ask::PartAnswered { .. } => unreachable!("fixture calls only"),
+        }
+    }
+
+    pub fn forget_relay(&mut self, channel: Token, task: u64, attempt: u64, name: &[u8]) {
+        let Some(parts) = jig_protocol_charter::call_key(name, attempt) else { return };
+        let key = core::CallKey { task, attempt, completion: parts.completion, position: parts.position };
+        if let Some((kept_channel, kept_name, _)) = self.calls.get(&key)
+            && *kept_channel == channel
+            && kept_name.as_ref() == name
+        {
+            self.calls.remove(&key);
+        }
     }
 
     pub fn settings_answer(
@@ -95,13 +227,13 @@ impl Stand {
         key: core::CallKey,
         answer: &core::SettingsAnswer,
     ) -> Option<root::Event> {
-        let (_, tool) = self.calls.remove(&key)?;
+        let (_, _, tool) = self.calls.remove(&key)?;
         let call = jig_conformance::core::peers::settled_answer(tool, tools::settings_answer(answer));
         Some(root::Event::CallAnswered { to: ReplyTo::new(to), call })
     }
 
     pub fn proposal_read(&mut self, to: Token, key: core::CallKey, answer: &core::ProposalRead) -> Option<root::Event> {
-        let (_, tool) = self.calls.remove(&key)?;
+        let (_, _, tool) = self.calls.remove(&key)?;
         let call = jig_conformance::core::peers::settled_answer(tool, tools::proposal_read(answer));
         Some(root::Event::CallAnswered { to: ReplyTo::new(to), call })
     }
@@ -114,7 +246,7 @@ impl Stand {
         durable: bool,
     ) -> Option<root::Event> {
         let to = ReplyTo::new(to);
-        let (name, tool) = self.calls.remove(&key)?;
+        let (_, name, tool) = self.calls.remove(&key)?;
         let call = jig_conformance::core::peers::settled_answer(tool, tools::render(part));
         Some(if durable {
             root::Event::Core(core::Event::SettledCall { to, key, name, call })
@@ -124,16 +256,13 @@ impl Stand {
     }
 }
 
-fn unreadable(to: ReplyTo, call: &fleet::Call, problem: &tools::Problem) -> root::Event {
-    let rendered = tools::problem(&call.tool, problem);
-    root::Event::CallAnswered {
-        to,
-        call: core::SettledCall {
-            serial: 0,
-            tool: call.tool.clone(),
-            answer: core::SettledAnswer::Host { error: rendered.error, body: rendered.text },
-        },
-    }
+fn input(channel: Token, call: host::Call) -> root::Event {
+    root::Event::Link { channel, link: host::In::Call(Box::new(call)) }
+}
+
+fn unreadable(tool: &[u8], problem: &tools::Problem) -> host::Decoded {
+    let rendered = tools::problem(tool, problem);
+    host::Decoded::Answered(core::SettledAnswer::Host { error: rendered.error, body: rendered.text })
 }
 
 impl crate::world::World {
@@ -177,19 +306,15 @@ impl crate::world::World {
 
     /// Relay an encoded host call through the tool protocol.
     pub fn relay_call(&mut self, name: &[u8], tool: &[u8], input: &[u8], writes: bool) {
-        let assignment = self.assigned.as_ref().expect("assigned chat");
-        self.send(root::Event::Link {
-            channel: Token::new(7),
-            link: root::link::Event::Up(jig_domain_link::LinkUp::Call {
-                run: Token::new(assignment.task),
-                attempt: Token::new(assignment.attempt),
-                contract: 1,
-                call: name.into(),
-                tool: tool.into(),
-                writes,
-                input: input.into(),
-                deadline: Duration::from_secs(2),
-            }),
-        });
+        let assignment = self.assigned.as_ref().expect("assigned run");
+        self.relay_call_from(assignment.task, assignment.attempt, name, tool, input, writes);
+    }
+
+    pub fn relay_call_from(&mut self, run: u64, attempt: u64, name: &[u8], tool: &[u8], input: &[u8], writes: bool) {
+        let call = ObservedCall { name: name.into(), tool: tool.into(), input: input.into(), writes };
+        let protocol = self.peers.as_mut().map_or(&mut self.protocol, |peer| &mut peer.protocol);
+        let event =
+            protocol.arrival(Token::new(7), Token::new(run), Token::new(attempt), call, None, Duration::from_secs(2));
+        self.send(event);
     }
 }

@@ -220,14 +220,6 @@ pub enum Held {
         attempt: Token,
         grant: jig_domain_link::Grant,
     },
-    /// The host receives an answer under its original opaque call name.
-    Relayed {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        call: Box<[u8]>,
-        answer: Token,
-    },
     /// The host receives the same named label and words the root supplied.
     Inbound {
         channel: Token,
@@ -433,13 +425,6 @@ pub enum Now {
         key: CallKey,
         name: Box<[u8]>,
         tool: Box<[u8]>,
-    },
-    /// The protocol layer decodes this attested tool and input at the root boundary.
-    Call {
-        to: ReplyTo,
-        run: Token,
-        attempt: Token,
-        call: fleet::Call,
     },
     /// A sign-in whose core-owned person or session counter is exhausted.
     SignInRefused {
@@ -1248,8 +1233,7 @@ fn fleet_new_work(event: &fleet::Event) -> bool {
         | fleet::Event::Sources { .. }
         | fleet::Event::Check { .. }
         | fleet::Event::SignOut { .. }
-        | fleet::Event::Ask { .. }
-        | fleet::Event::Relay { .. } => true,
+        | fleet::Event::Ask { .. } => true,
         fleet::Event::CancelUsage { .. }
         | fleet::Event::ListRead { .. }
         | fleet::Event::Untooled { .. }
@@ -1265,7 +1249,6 @@ fn fleet_new_work(event: &fleet::Event) -> bool {
         | fleet::Event::Cancel { .. }
         | fleet::Event::Interrupt { .. }
         | fleet::Event::Asked { .. }
-        | fleet::Event::Relayed { .. }
         | fleet::Event::Acknowledge { .. }
         | fleet::Event::Restarting { .. }
         | fleet::Event::Loaded

@@ -15,6 +15,7 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
                 component.down(
                     engine.env.now,
                     jig_protocol_engine_workers::Event::Workers(workers),
+                    &mut engine.tools,
                     &mut engine.events,
                 );
             }
@@ -47,6 +48,7 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
         root::Request::ReadResult { channel, payload, outcome } => {
             engine.events.push(crate::tools::result(channel, payload, &outcome));
         }
+        root::Request::Staged(_) => unreachable!("the live protocol declares no fixture connector"),
         root::Request::Stop => stop::invalid_restore(engine),
     }
 }
@@ -91,11 +93,11 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
             }
         }
         root::Delivery::Link { channel, down } => {
-            if let jig_domain_host::LinkDown::Relayed { call, .. } = &down {
-                engine.tools.forget_name(call);
+            if let jig_domain_host::LinkDown::Relayed { run, attempt, call, .. } = &down {
+                engine.tools.forget_name(channel, *run, *attempt, call);
             }
             if let Some(workers) = &mut engine.workers {
-                workers.send(engine.env.now, channel, down, &engine.values, &mut engine.events);
+                workers.send(engine.env.now, channel, down, &engine.values, &mut engine.tools, &mut engine.events);
             }
         }
         root::Delivery::AssignedJob { channel, job, items } => {
@@ -116,17 +118,25 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
                         parts,
                         values,
                     },
+                    &mut engine.tools,
                     &mut engine.events,
                 );
             }
         }
         root::Delivery::Assigned { channel, assignment } => {
             if let Some(workers) = &mut engine.workers {
-                workers.assignment(engine.env.now, channel, assignment, &engine.values, &mut engine.events);
+                workers.assignment(
+                    engine.env.now,
+                    channel,
+                    assignment,
+                    &engine.values,
+                    &mut engine.tools,
+                    &mut engine.events,
+                );
             }
         }
         root::Delivery::CallBusy { channel, task, attempt, name } => {
-            engine.tools.forget_name(&name);
+            engine.tools.forget_name(channel, Token::new(task), Token::new(attempt), &name);
             send_host(engine, channel, relay_record(task, attempt, name, host::Relayed::Busy));
         }
         root::Delivery::Message { channel, task, attempt, word } => {
@@ -134,7 +144,7 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
         }
         root::Delivery::CallAnswer { channel, task, attempt, name, call, .. } => match call.answer {
             core::SettledAnswer::Host { error, body } => {
-                engine.tools.forget_name(&name);
+                engine.tools.forget_name(channel, Token::new(task), Token::new(attempt), &name);
                 send_host(
                     engine,
                     channel,
@@ -148,7 +158,7 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
 
 fn send_host(engine: &mut Engine, channel: Token, down: host::LinkDown) {
     if let Some(workers) = &mut engine.workers {
-        workers.send(engine.env.now, channel, down, &engine.values, &mut engine.events);
+        workers.send(engine.env.now, channel, down, &engine.values, &mut engine.tools, &mut engine.events);
     }
 }
 
@@ -188,7 +198,6 @@ fn immediate(engine: &mut Engine, now: core::Now) {
                 engine.outputs.push(PartyOutput::Now(value));
             }
         }
-        core::Now::Call { to, run, attempt, call } => engine.events.push(engine.tools.decode(to, run, attempt, &call)),
         value @ core::Now::PersonAnswer { .. } => engine.outputs.push(PartyOutput::Now(value)),
         core::Now::SettingsAnswer { to, key, answer } => {
             if let Some(event) = engine.tools.settings_answer(to, key, &answer) {
@@ -239,7 +248,7 @@ fn host_notice(engine: &mut Engine, channel: core::engine::host::Channel, down: 
         | Down::Dropped { .. } => unreachable!("only host notices below the link records"),
     };
     if let Some(workers) = &mut engine.workers {
-        workers.down(engine.env.now, input, &mut engine.events);
+        workers.down(engine.env.now, input, &mut engine.tools, &mut engine.events);
     }
 }
 

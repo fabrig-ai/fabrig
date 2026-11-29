@@ -195,6 +195,7 @@ fn ask_engine(
                     out.push(Out::Up(jig::Up::Requests(requests::Up::Decided { request, outcome: Err(Again::Busy) })));
                 }
             }
+            requests::Ask::Call { .. } => unreachable!("the root takes up staged calls"),
             requests::Ask::Drop { owner } => step_system(domain, env, Event::ApplicationDrop { owner }, system),
             requests::Ask::PartAnswered { .. } => {}
         },

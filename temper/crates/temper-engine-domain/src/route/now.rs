@@ -24,13 +24,6 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             let _follow = forge_route::follow_make_refused(domain, request.raw(), problem.why);
         }
         core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host continuations belong to the engine"),
-        core::Now::Call { to, run, attempt, call } => {
-            if domain.settling.active() {
-                crate::stopping::call(domain, to);
-            } else {
-                super::host_route::decode(domain, to, run.raw(), attempt.raw(), call);
-            }
-        }
         core::Now::SettledCallRefused { to, tool, .. } => {
             super::host_route::refused(&env.limits, decision, to, tool);
         }

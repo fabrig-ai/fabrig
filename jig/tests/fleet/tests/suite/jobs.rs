@@ -1,5 +1,5 @@
 //! Job hosts in the fleet's scripted world (jig/docs/design/domain/engine/executors.md, 5).
-use jig_domain_fleet::{Answer, Call, Domain, Event, HelloRefusal, Limits, Refusal, Request, Undelivered};
+use jig_domain_fleet::{Answer, Domain, Event, HelloRefusal, Limits, Refusal, Request, Undelivered};
 use jig_domain_link::{Form, Grant, Hello, Hosting, JobBound, JobKind, Phase};
 use jig_fleet_world::{Settings, World, fixtures};
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
@@ -208,26 +208,9 @@ fn a_worker_never_gets_a_message_or_relay_for_a_job() {
         h.step(Event::Inbound { run: R1, attempt: A1, message: message.clone() }),
         &[Request::Undelivered { run: R1, attempt: A1, message, undelivered: Undelivered::Gone }]
     );
-    let call = Call {
-        contract: 1,
-        name: Box::new([]),
-        tool: Box::new([]),
-        writes: false,
-        input: Box::new([]),
-        deadline: Duration::ZERO,
-    };
     assert_eq!(
-        h.step(Event::Relay { channel: C1, run: R1, attempt: A1, call }),
-        &[Request::DropCall {
-            call: Call {
-                contract: 1,
-                name: Box::new([]),
-                tool: Box::new([]),
-                writes: false,
-                input: Box::new([]),
-                deadline: Duration::ZERO
-            }
-        }]
+        jig_domain_fleet::admit_call(&mut h.domain, &LIMITS, C1, (R1, A1), b"call", false, true),
+        Err(jig_domain_fleet::CallRefused::Unavailable),
     );
     assert_eq!(
         h.step(Event::Turn { channel: C1, run: R1, attempt: A1, turn: jig_fleet_world::fixtures::turn(1, 4) }),

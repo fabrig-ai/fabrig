@@ -109,3 +109,5 @@ pub(crate) struct GoalWords {
     pub(crate) position: u64,
     pub(crate) person_words: Box<[u8]>,
 }
+
+pub use temper_engine_domain_boundary::{CallInput, IncomingCall};

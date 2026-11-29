@@ -1,7 +1,8 @@
 //! The engine's in-process hosts' port (`jig/docs/design/domain/engine/vocabulary.md`, 2.7).
 
-use crate::{Assignment, SettledCall};
+use crate::{Assignment, Delegate, NamedAction, SettledAnswer, SettledCall};
 use alloc::boxed::Box;
+use jig_domain_contract::Connector;
 use jig_domain_fleet as fleet;
 use jig_domain_link as link;
 use jig_domain_tasks as tasks;
@@ -15,10 +16,47 @@ pub struct Channel(pub Token);
 pub enum In {
     Hello { worker: u32, hello: link::Hello },
     Up(link::LinkUp),
+    Call(Box<Call>),
     Receipted { up: link::LinkUp, receipt: Token, invalid: bool },
     Mismatch,
     Lost,
     Answer { payload: Token, end: tasks::End, saved: Option<Box<[tasks::SavedResource]>>, invalid_saved: bool },
+}
+
+/// A host call decoded on arrival, ready for the fleet's fence.
+#[derive(Hash, Debug)]
+pub struct Call {
+    pub run: Token,
+    pub attempt: Token,
+    pub name: Box<[u8]>,
+    pub tool: Box<[u8]>,
+    pub writes: bool,
+    pub deadline: Duration,
+    pub decoded: Decoded,
+}
+
+#[derive(Hash, Debug)]
+#[expect(clippy::large_enum_variant, reason = "the complete call is boxed at the hosts port")]
+pub enum Decoded {
+    Action {
+        completion: u32,
+        position: u32,
+        action: NamedAction,
+    },
+    Delegate {
+        completion: u32,
+        position: u32,
+        batch: Box<[Delegate]>,
+    },
+    /// The root keeps the typed request under `owner` until take-up or drop.
+    Staged {
+        completion: u32,
+        position: u32,
+        connector: Connector,
+        owner: Token,
+    },
+    /// The protocol layer answered the call itself, including decode errors.
+    Answered(SettledAnswer),
 }
 
 #[derive(PartialEq, Eq, Hash, Debug)]

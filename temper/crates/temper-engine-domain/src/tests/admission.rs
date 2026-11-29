@@ -73,16 +73,6 @@ fn a_full_fleet_takes_other_records_and_answers_turns_and_parts_busy() {
                 ending: host::Ending::Refused(host::Refusal::Busy),
             },
         },
-        host::LinkUp::Call {
-            contract: 1,
-            run: Token::new(999),
-            attempt: Token::new(999),
-            call: Box::new([]),
-            tool: Box::new([]),
-            writes: false,
-            input: Box::new([]),
-            deadline: skein_lib::Duration::from_secs(1),
-        },
     ] {
         crate::try_step(
             &mut domain,
@@ -93,7 +83,7 @@ fn a_full_fleet_takes_other_records_and_answers_turns_and_parts_busy() {
     }
     assert!(domain.answer_parts.is_empty(), "the engine drops the stale answer's receipt");
     for input in [
-        WorkerInput::DecodedHostCall {
+        WorkerInput::DecodedSettingsNote {
             to: ReplyTo::new(Token::new(8)),
             body: Call { completion: 1, position: 0, tool: Tool::Unavailable },
         },

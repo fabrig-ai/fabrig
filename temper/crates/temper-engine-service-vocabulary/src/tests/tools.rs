@@ -5,23 +5,30 @@ use smith_channel::Record;
 use temper_engine_domain as root;
 
 const TO: ReplyTo = ReplyTo::new(Token::new(9));
-fn call(activation: u64, tool: &[u8], input: &[u8]) -> jig_domain_fleet::Call {
+fn call(activation: u64, tool: &[u8], input: &[u8]) -> host::LinkUp {
     let name = smith_channel::CallName { activation, completion: 2, position: 1 };
     let name = name.encode(&smith_channel::CEILINGS).expect("fixed call name");
-    jig_domain_fleet::Call {
+    host::LinkUp::Call {
         contract: 1,
-        name,
+        run: Token::new(3),
+        attempt: Token::new(activation),
+        call: name,
         tool: tool.into(),
         input: input.into(),
         writes: false,
         deadline: skein_lib::Duration::from_secs(1),
     }
 }
+fn decode(attempt: u64, mut up: host::LinkUp) -> root::IncomingCall {
+    let host::LinkUp::Call { attempt: prior, .. } = &mut up else { panic!("fixture call") };
+    *prior = Token::new(attempt);
+    crate::tools::decode_configured(up, &[], &[], &[], 64, 65536)
+}
 #[test]
 fn a_call_is_decoded_into_the_roots_tool() {
-    let event = crate::tools::decode(TO, 3, 7, &call(7, b"release", br#"{"target":5,"revision":1}"#));
-    let root::Event::Worker(root::WorkerInput::DecodedHostCall { to, body }) = event else { panic!("decoded call") };
-    assert_eq!(to, TO);
+    let event = decode(7, call(7, b"release", br#"{"target":5,"revision":1}"#));
+    let root::CallInput::Tool(body) = event.decoded else { panic!("decoded call") };
+    assert_eq!((event.run.raw(), event.attempt.raw()), (3, 7));
     assert_eq!(
         body,
         root::Call { completion: 2, position: 1, tool: root::Tool::Release { target: 5, revision: 1, again: None } }
@@ -29,11 +36,9 @@ fn a_call_is_decoded_into_the_roots_tool() {
 }
 #[test]
 fn a_call_of_another_activation_is_answered_an_error() {
-    let event = crate::tools::decode(TO, 3, 8, &call(7, b"release", br#"{"target":5,"revision":1}"#));
-    let root::Event::Worker(root::WorkerInput::RenderedHostCall { to, answer }) = event else {
-        panic!("rendered error")
-    };
-    assert_eq!(to, TO);
+    let event = decode(8, call(7, b"release", br#"{"target":5,"revision":1}"#));
+    let root::CallInput::Answered(answer) = event.decoded else { panic!("rendered error") };
+    assert_eq!((event.run.raw(), event.attempt.raw()), (3, 8));
     assert_eq!(answer, core::SettledAnswer::Host { error: true, body: b"malformed host call".as_slice().into() });
 }
 #[test]
@@ -103,10 +108,8 @@ fn each_invalid_call_names_its_problem() {
         (br#"{"target":0}"#, b"host call out of range: target"),
         (oversized.as_ref(), b"host call too large"),
     ] {
-        let event = crate::tools::decode(TO, 3, 7, &call(7, b"release", input));
-        let root::Event::Worker(root::WorkerInput::RenderedHostCall { answer, .. }) = event else {
-            panic!("invalid input {input:?}")
-        };
+        let event = decode(7, call(7, b"release", input));
+        let root::CallInput::Answered(answer) = event.decoded else { panic!("invalid input {input:?}") };
         assert_eq!(answer, core::SettledAnswer::Host { error: true, body: expected.into() }, "{input:?}");
     }
 }
@@ -126,11 +129,10 @@ fn red_wrong_shapes_are_errors_at_decode_naming_the_member() {
         ),
     ] {
         let mut called = call(7, b"red", input);
-        called.contract = temper_engine_smith::wire::VERSION;
-        let event = crate::tools::decode(TO, 3, 7, &called);
-        let root::Event::Worker(root::WorkerInput::RenderedHostCall { answer, .. }) = event else {
-            panic!("refused at decode")
-        };
+        let host::LinkUp::Call { contract, .. } = &mut called else { panic!("fixture call") };
+        *contract = temper_engine_smith::wire::VERSION;
+        let event = decode(7, called);
+        let root::CallInput::Answered(answer) = event.decoded else { panic!("refused at decode") };
         assert_eq!(answer, core::SettledAnswer::Host { error: true, body: expected.into() });
     }
 }
@@ -227,8 +229,8 @@ fn a_flat_forge_read_error_names_its_missing_member() {
             b"host call member belongs in each change, not beside changes: landing",
         ),
     ] {
-        let event = crate::tools::decode(TO, 3, 7, &call(7, tool, input));
-        let root::Event::Worker(root::WorkerInput::RenderedHostCall { answer, .. }) = event else {
+        let event = decode(7, call(7, tool, input));
+        let root::CallInput::Answered(answer) = event.decoded else {
             panic!("read error");
         };
         assert_eq!(answer, core::SettledAnswer::Host { error: true, body: expected.into() });
@@ -259,15 +261,10 @@ fn an_abbreviated_commit_read_explains_the_full_identifier_and_review_head() {
         (b"read_file".as_slice(), br#"{"head":"f471720","path":"README.md"}"#.as_slice()),
         (b"read_compare", br#"{"before":"f471720","after":"f471720"}"#),
     ] {
-        let event = crate::tools::decode(TO, 3, 7, &call(7, tool, input));
-        let root::Event::Worker(root::WorkerInput::RenderedHostCall {
-            to,
-            answer: core::SettledAnswer::Host { error, body },
-        }) = event
-        else {
+        let event = decode(7, call(7, tool, input));
+        let root::CallInput::Answered(core::SettledAnswer::Host { error, body }) = event.decoded else {
             panic!("read refusal")
         };
-        assert_eq!(to, TO);
         assert!(error);
         assert_eq!(body.as_ref(), b"expected a full commit identifier (40 or 64 lowercase hexadecimal digits); use the full head from the review brief");
     }

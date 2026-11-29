@@ -437,8 +437,10 @@ pub enum WorkerInput {
     Opened { worker: Box<str>, statement: crate::WorkerStatement },
     /// A worker channel's hello, record or loss.
     Link { channel: Token, link: Link },
-    /// The protocol decoded a relayed call into the engine's tool vocabulary.
-    DecodedHostCall { to: ReplyTo, body: Call },
+    /// The protocol read a host call on its way in.
+    Call { channel: Token, call: Box<crate::IncomingCall> },
+    /// A kept settings proposal's authorized note, decoded under its original key.
+    DecodedSettingsNote { to: ReplyTo, body: Call },
     /// The protocol rendered a decided call's answer for its host.
     RenderedHostCall { to: ReplyTo, answer: jig_domain_core::SettledAnswer },
     /// The protocol read the fenced outcome, echoing the root's continuation.

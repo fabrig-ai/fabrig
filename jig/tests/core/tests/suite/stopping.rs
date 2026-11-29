@@ -53,19 +53,7 @@ fn a_call_after_the_stop_is_answered_busy() {
     let mut world = World::new(Setup { seed: 163, ..Setup::default() });
     world.stop();
     let commits = world.store.applied;
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Relay {
-        channel: Token::new(7),
-        run: Token::new(world.task()),
-        attempt: Token::new(world.attempt()),
-        call: fleet::Call {
-            contract: 1,
-            name: b"call".as_slice().into(),
-            tool: b"tool".as_slice().into(),
-            writes: true,
-            input: Box::new([]),
-            deadline: Duration::from_secs(2),
-        },
-    })));
+    world.relay_call(b"call", b"tool", b"", true);
     assert_eq!(world.busy_calls, [Box::<[u8]>::from(b"call".as_slice())]);
     assert_eq!(world.store.applied, commits);
 }

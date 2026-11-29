@@ -14,10 +14,8 @@
 //!   [`Request::Acknowledge`], which it does once the parent has made the
 //!   answer durable, or once the answer is for an attempt fenced off; it
 //!   sends it again after every hello until then. A refusal goes once and
-//!   keeps nothing. [`Request::Inbound`], [`Request::Cancel`] and
-//!   [`Request::Relayed`] are notices to the worker hosting an attempt;
-//!   [`Event::Relay`] is a call of the run's, which the fleet passes up and
-//!   whose answer it passes down, at most once. [`Request::Refuse`] turns a worker away
+//!   keeps nothing. [`Request::Inbound`] and [`Request::Cancel`] are notices
+//!   to the worker hosting an attempt. [`Request::Refuse`] turns a worker away
 //!   at its hello, when the fleet has no room for another: its channel is
 //!   to be closed. An answer from a channel not in contact is dropped, and
 //!   not acknowledged. Everything a worker sends names a run and an attempt,
@@ -36,16 +34,15 @@
 //!   told as [`Request::Listed`], and waits to be adopted for the grace from
 //!   then. [`Event::Cancel`] and [`Event::Inbound`] name an attempt, and an
 //!   inbound event that does not reach a worker comes back as
-//!   [`Request::Undelivered`]. A [`Request::Relay`] is a call the parent
-//!   answers with exactly one [`Event::Relayed`].
+//!   [`Request::Undelivered`]. The parent fences host calls through
+//!   [`crate::admit_call`] and takes the route for each answer through [`crate::answer_call`].
 //!
 //! What the fleet passes through and never reads is the parent's. An
 //! assignment (its charter, workspace and transcript) is named by its run and
 //! attempt, and the parent attaches it to the [`Request::Assign`] that
-//! names them. A run's answer and a relayed call's answer are named by a token
-//! the parent issues, echoed in the request that passes it on or in a
-//! [`Request::Drop`] that tells the parent to forget it. Turns, parts and
-//! inbound messages travel by value.
+//! names them. A run's answer is named by a token the parent issues, echoed
+//! in the request that passes it on or in a [`Request::Drop`] that tells the
+//! parent to forget it. Turns, parts and inbound messages travel by value.
 
 pub use jig_domain_contract::ops::{HostKind, Word as Message};
 
@@ -98,22 +95,6 @@ pub struct Assignment {
     pub turns: Token,
     /// The parent's calls settled since its last turn, including opaque delivery evidence.
     pub answered: Token,
-}
-
-/// A named host call (domain/hosts/README.md, section 2). Its name and write flag are kept while
-/// the parent decides it; its other fields are moved into the parent's request.
-#[derive(PartialEq, Eq, Hash, Debug)]
-pub struct Call {
-    /// The charter's host tools contract, carried to decoding (domain/hosts/hub.md, 8).
-    pub contract: u16,
-    /// The run's opaque call name, bounded by the fleet's call-name limit.
-    pub name: Box<[u8]>,
-    /// The host tool's name as declared in the charter.
-    pub tool: Box<[u8]>,
-    pub writes: bool,
-    pub input: Box<[u8]>,
-    /// Time remaining at relay, independent of either host's clock.
-    pub deadline: Duration,
 }
 
 /// parent -> fleet
@@ -245,13 +226,6 @@ pub enum Event {
         attempt: Token,
         message: Message,
     },
-    /// Pass a named host call with its declared tool and input to the parent.
-    Relay {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        call: Call,
-    },
     /// From the parent, a claim restored after restart. A worker may report
     /// it within the grace; an engine-hosted claim is settled at once.
     Adopt {
@@ -296,11 +270,6 @@ pub enum Event {
     Interrupt {
         run: Token,
         attempt: Token,
-    },
-    /// From the parent, the one answer to a `Relay`.
-    Relayed {
-        to: ReplyTo,
-        answer: Token,
     },
     /// From the parent, the one answer to an `Answered`: the answer of the
     /// attempt `attempt` of the run `run` is durable, or not wanted, and its
@@ -530,36 +499,6 @@ pub enum Request {
         run: Token,
         attempt: Token,
         message: Message,
-    },
-    /// Pass a host call to the parent for an answer.
-    Relay {
-        reply_to: ReplyTo,
-        run: Token,
-        attempt: Token,
-        call: Call,
-    },
-    /// Answer a call under the name its agent gave it.
-    Relayed {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        call: Box<[u8]>,
-        answer: Token,
-        /// Whether the original call changes state and its answer must wait for commitment.
-        writes: bool,
-    },
-    /// The current host's call found no room for calls: busy at its original
-    /// channel, run, attempt and name (`call`, as in `Relayed`), which its run
-    /// may ask again. The fleet keeps neither the call nor its input.
-    RelayBusy {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        call: Box<[u8]>,
-    },
-    /// Return a fenced call or one whose name exceeds the bound; the parent owns its bytes.
-    DropCall {
-        call: Call,
     },
     Grant {
         channel: Token,

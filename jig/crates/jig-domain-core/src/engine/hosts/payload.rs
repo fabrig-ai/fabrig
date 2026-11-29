@@ -1,5 +1,5 @@
 //! Owned payloads and link metadata (jig/docs/design/domain/hosts/hub.md, 3–8).
-use super::{HostCall, Link, dropped};
+use super::{Link, dropped};
 use crate::engine::{
     Out,
     host::{Channel, Down, Ending},
@@ -13,9 +13,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::{Duration, List, Queue, Token, length::len_u64};
 #[derive(Hash, Debug)]
 pub(super) enum Payload {
-    Busy,
     Answer(Answer),
-    SettledCall(core::SettledCall),
 }
 
 #[derive(Hash, Debug)]
@@ -40,12 +38,10 @@ enum Reading {
 impl Payload {
     pub(super) fn bytes(&self) -> u64 {
         match self {
-            Self::SettledCall(call) => call.owned_bytes().expect("settled call bytes fit u64"),
             Self::Answer(answer) => match &answer.ending {
                 Reading::Ready(ending) => ending_bytes(ending),
                 Reading::Waiting { .. } | Reading::Read => 0,
             },
-            Self::Busy => 0,
         }
     }
 }
@@ -140,15 +136,7 @@ pub(super) fn up(
         host::LinkUp::SignedOut { name, result } => fleet::Event::SignedOut { channel, name, result },
         host::LinkUp::Turn { run, attempt, turn } => fleet::Event::Turn { channel, run, attempt, turn },
         host::LinkUp::Answer { run, attempt, answer } => answer_event(domain, channel, run, attempt, answer, receipt),
-        host::LinkUp::Call { run, attempt, contract, call, tool, writes, input, deadline } => {
-            domain.host_calls.insert(call.clone(), HostCall { channel, run, attempt }).expect("uncapped relay routes");
-            fleet::Event::Relay {
-                channel,
-                run,
-                attempt,
-                call: fleet::Call { name: call, contract, tool, writes, input, deadline },
-            }
-        }
+        host::LinkUp::Call { .. } => unreachable!("the protocol decodes calls at arrival"),
         host::LinkUp::Unauthorized { run, attempt, account, generation } => {
             fleet::Event::Unauthorized { channel, run, attempt, account, generation }
         }

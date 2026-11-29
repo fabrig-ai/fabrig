@@ -282,10 +282,6 @@ impl World {
                 | Request::Inbound { .. }
                 | Request::Ask { .. }
                 | Request::Asked { .. }
-                | Request::Relay { .. }
-                | Request::Relayed { .. }
-                | Request::RelayBusy { .. }
-                | Request::DropCall { .. }
                 | Request::Undelivered { .. }
                 | Request::Grant { .. }
                 | Request::Unauthorized { .. }

@@ -100,10 +100,7 @@ fn a_crossed_claims_parent_cancel_does_not_end_the_claim() {
 #[test]
 fn a_crossed_claims_call_is_dropped_without_relaying() {
     let mut h = listed_crossed();
-    assert_eq!(
-        &*h.step(Event::Relay { channel: C1, run: R1, attempt: A1, call: host_call(A2, payload(1)) }),
-        &[Request::DropCall { call: host_call(A2, payload(1)) }]
-    );
+    assert_eq!(admit_call(&mut h.domain, &LIMITS, C1, (R1, A1), b"call", false, true), Err(CallRefused::Unavailable),);
 }
 
 #[test]

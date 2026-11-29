@@ -394,23 +394,6 @@ pub(crate) fn tag_fleet(
                     down: jig_domain_link::LinkDown::Asked { run, attempt, number, answer },
                 })))
             }
-            fleet::Request::Relay { reply_to, .. } if core.stopping => {
-                Request::Now(Box::new(Now::Host(HostWork::CallBusy { to: reply_to })))
-            }
-            fleet::Request::Relay { reply_to, run, attempt, call } => {
-                Request::Now(Box::new(Now::Call { to: reply_to, run, attempt, call }))
-            }
-            fleet::Request::Relayed { channel, run, attempt, call, answer, writes } => {
-                if writes {
-                    Request::Held(Box::new(Held::Relayed { channel, run, attempt, call, answer }))
-                } else {
-                    Request::Now(Box::new(Now::Host(HostWork::Relayed { channel, run, attempt, call, answer })))
-                }
-            }
-            fleet::Request::RelayBusy { channel, run, attempt, call } => {
-                Request::Now(Box::new(Now::Host(HostWork::RelayBusy { channel, run, attempt, call })))
-            }
-            fleet::Request::DropCall { call } => Request::Now(Box::new(Now::Host(HostWork::DropCall { call }))),
             fleet::Request::Undelivered { run, .. } => {
                 let _pending = core.relaying.remove(&run.raw());
                 continue;
@@ -895,10 +878,8 @@ pub(crate) fn route_fleet(
         | fleet::Event::ReadList { .. }
         | fleet::Event::ListRead { .. }
         | fleet::Event::Inbound { .. }
-        | fleet::Event::Relay { .. }
         | fleet::Event::Ask { .. }
         | fleet::Event::Asked { .. }
-        | fleet::Event::Relayed { .. }
         | fleet::Event::Grant { .. }
         | fleet::Event::Unauthorized { .. }
         | fleet::Event::Usage { .. }
@@ -1005,10 +986,8 @@ fn host_shape(event: &fleet::Event) -> bool {
         | fleet::Event::Acknowledge { .. }
         | fleet::Event::Answer { .. }
         | fleet::Event::Inbound { .. }
-        | fleet::Event::Relay { .. }
         | fleet::Event::Ask { .. }
         | fleet::Event::Asked { .. }
-        | fleet::Event::Relayed { .. }
         | fleet::Event::Grant { .. }
         | fleet::Event::Unauthorized { .. }
         | fleet::Event::Usage { .. }
