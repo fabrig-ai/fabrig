@@ -54,9 +54,8 @@ Each request the core makes says which of three it is:
   a party's read's answer and a watch's delivery, behind the last commit
   made (`decisions.md`, 1.2);
 - **now:** what decides nothing and shows nothing durable: a run's text
-  streamed to watchers, the answer to a run's read, a run's admitted call
-  handed out to be decoded (1.4), a host's refusal before anything was
-  admitted.
+  streamed to watchers, the answer to a run's read, a host's refusal
+  before anything was admitted.
 
 The root keeps each as the core said (../root.md, section 3); the journal
 releases held ones in order, and the conformance world checks that
@@ -125,10 +124,10 @@ step its last answer arrives.
 | a project's period | authority (its spend within the policy) → tasks (the period's funding opened; recurring tasks' batches; standing allotments renewed) | commit; tasks started |
 | a timer | its child | as its child says |
 
-- **A run's call is fenced, then decoded.** The fleet admits a call only
-  from its task's live attempt; the core hands the admitted call out, and
-  the engine's protocol layer decodes its input and gives the typed
-  request back to the root, which routes it as the rows above say
+- **A run's call is decoded, then fenced** (`decoding.md`, 2 and 3). The
+  engine's protocol layer decodes a call as it arrives; the fleet admits
+  it only from its task's live attempt; the core routes jig's own as the
+  rows above say, and a staged call's connector takes it up
   (`../../protocol/channel/owners.md`, 1.3; ../root.md, section 5). No domain parses a
   call's input.
 - **A budget given `AsAllowed`** is resolved by authority as the batch is
@@ -559,8 +558,9 @@ inputs. `Phase`, `Failure` and `RestoreRange` are the start's (`jig_domain_core:
 ### 2.7 The hosts' port
 
 Every host is reached one way, the engine's own slots too: by its link over the workers' channel
-(`../hosts/README.md`, 3), through one port whose values are the link's
-(`temper/docs/design/draft/jig-domain-api.md`, 5.2 and 9).
+(`../hosts/README.md`, 3), through one port whose values are the link's, but for what the
+protocol layer decodes as it arrives (`decoding.md`; `temper/docs/design/draft/jig-domain-api.md`,
+5.2, 8 and 9).
 
 ```rust
 // jig-domain-core-vocabulary's engine, beside 2.6's cases
@@ -570,7 +570,8 @@ pub enum Peer { /* ... */ Host(host::Channel, host::Down) }
 
 - **What a host says** arrives by its link, `In::Host(channel, ..)`, in the order the workers'
   channel gave it: its hello, at the worker's position; what it says in the link's vocabulary,
-  `LinkUp` (`jig-domain-link`; `../hosts/hub.md`, 1), as the channel decoded it; a mismatch,
+  `LinkUp` (`jig-domain-link`; `../hosts/hub.md`, 1), as the channel decoded it; a call, an
+  application's ask and an answer as the protocol layer decoded them (`decoding.md`); a mismatch,
   what the engine said that the channel could not send in the layouts the two sides agreed
   (`../../protocol/channel/layouts.md`); and its loss. `Channel` is the token the workers'
   channel names the link by. The wire does not change.
@@ -581,37 +582,33 @@ pub enum Peer { /* ... */ Host(host::Channel, host::Down) }
   relayed call's answer; and, said below the hub's vocabulary, a turn or a part answered busy
   and a hello refused (`../../protocol/channel/records.md`, 2).
 - **The engine keeps what its hosts' traffic needs kept:** each claimed run, once its root has
-  put it together, until a host takes it, and a job's until its end is acknowledged; each turn's,
-  answer's, part's, settled call's and message's body, from its arrival until the core takes or
-  drops it, counted among the bytes it holds (`Core::transcript_bytes`); each relayed call's route,
-  by the call's bytes (`../hosts/hub.md`, 1); and the links that said hello. A message to relay,
-  released once its commit is durable, comes back as its continuation, `Peer::Resume` (2.6). A
-  turn or a part it has no room for it answers busy, and its host sends it again; an answer, a
-  settled call and a message always have room, one per attempt or relay in flight. No root keeps
-  a table for a host, translates its link, or steps the fleet.
+  put it together, until a host takes it, and a job's until its end is acknowledged; what its
+  hosts sent, as the values they were decoded to, while the fleet fences them and a stray's until
+  its adoption, counted among the bytes it holds (`Core::transcript_bytes`; `decoding.md`, 6);
+  and the links that said hello. A message to relay, released once its commit is durable, comes
+  back as its continuation, `Peer::Resume` (2.6). A turn or a part beyond the fleet's room it
+  answers busy, and its host sends it again; an answer, a relayed answer and a message always
+  have room, one per attempt or relay in flight. No root keeps a table for a host, translates
+  its link, or steps the fleet.
 - **What a root gives back,** `In::Hosting`, always taken: a claimed run, `Held::Claimed`, once
-  it has put it together (`preparation.md`, 5), and the answer to a relayed call it renders, or
-  finds busy (`../root.md`, 5).
-- **A run's answer, read with its application.** The engine reads the host's ending, the class of
-  a refused start, a failure's and a parked run's, and hands each fenced answer to the root as
-  `Peer::Host`'s `Answer`, with its reading, or none for a finished run, whose result only the
-  protocol layer decodes. The root gives back the run's end, with what its parts say the run
-  saved, as `In::Host`'s `Answer`: an application may judge a run's end by its parts, as
-  temper's forge judges a review's (`temper/docs/design/domain/root.md`, 4). A root that keeps
-  parts beside an answer gives it with a receipt of its own, and whether those parts are within
-  their bounds; the engine answers each receipt once, on the fenced answer or by saying it
-  dropped that answer, so the root forgets its parts with the engine's copy. This hand-out and
-  a run's call to be decoded (`Now::Call`) stay until the protocol layer decodes them at its
-  edge (`temper/docs/design/draft/jig-domain-api.md`, 8).
+  it has put it together (`preparation.md`, 5); the answer to a call it renders, or finds busy;
+  a recorded call's rendered bytes, which the engine keeps (`decoding.md`, 7); and an
+  application's ask's answer (`../root.md`, 5).
+- **A run's answer arrives decoded** (`decoding.md`, 5). The engine reads the host's ending, the
+  class of a refused start, a failure's and a parked run's, or takes the end the application's
+  protocol layer read, a finished run's result or its own reading of a failure, as temper's
+  forge reads a review that could not judge (`temper/docs/design/domain/root.md`, 4). The
+  application's part of an answer its connector keeps or forgets once the fleet hands the answer
+  on or drops it. No answer is handed to the root to be read.
 - **The engine's own slots** are a worker of its process: their hello on their link admits the
   engine's kind of host (`fleet.md`, 1), and nothing else tells them apart.
-- **Admission keeps today's classes:** a host's call or ask is new work, as `LinkUp::new_work`
-  says; every other input of the port finishes admitted work.
-- **Why the engine:** the fleet's owner translates every link and retains its payloads in
-  `jig-domain-core`'s `engine::hosts` module. Each root routes one peer instead of carrying
-  the fleet's vocabulary or stepping the fleet. Why the link's own values:
-  they already cross every channel, so the port adds no vocabulary until decoding at the edge
-  adds the meaning a type of the engine's own would carry.
+- **Admission keeps today's classes:** a host's call or ask is new work; every other input of
+  the port finishes admitted work.
+- **Why the engine:** the fleet's owner translates every link in `jig-domain-core`'s
+  `engine::hosts` module. Each root routes one peer instead of carrying the fleet's vocabulary
+  or stepping the fleet. Why the link's own values: they already cross every channel, so the
+  port has its own only where decoding gives a call, an ask or an answer a meaning the link's
+  lack (`decoding.md`).
 
 ## 3. Later
 
@@ -626,10 +623,8 @@ pub enum Peer { /* ... */ Host(host::Channel, host::Down) }
   `In::Hosting`'s run go. It waits for a workspace's plan to name the workstream its run
   continues, which temper's forge alone knows today and the fleet's start needs (2.7;
   `executors.md`, 1).
-- **A host's traffic decoded at the edge** (`temper/docs/design/draft/jig-domain-api.md`, 8): a
-  turn's and an answer's summaries and a run's calls decoded by the protocol layer as they
-  arrive, the answer's and the call's hand-outs (2.7) gone, and the port's values the engine's
-  own where decoding gives them a meaning the link's lack.
+- **A host's traffic as operations** (`temper/docs/design/draft/jig-domain-api.md`, 7): a run's
+  decoded call an act or a read, and the rest of `decoding.md`, 10.
 - **The public reads' cap.** A public read loads nothing (`../people/public-reading.md`, 9), so
   the cap that temper's root and the test root keep on public reads in flight stays theirs, with
   their public watermark, until the parties' port and admission take it

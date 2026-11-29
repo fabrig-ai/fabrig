@@ -322,7 +322,7 @@ pub enum End { /* as before */ Suspended(Suspended) }
 // jig-domain-fleet
 pub enum Request {
     /* as before */
-    Answered { to: ReplyTo, run: Token, attempt: Token, answer: Answer, payload: Token, worker: Option<u32> }, // worker: the answering channel's position, none on an engine host
+    Answered { to: ReplyTo, run: Token, attempt: Token, answer: Answer, worker: Option<u32> }, // with the answer's decoded value (decoding.md, 6); worker: the answering channel's position, none on an engine host
 }
 ```
 
