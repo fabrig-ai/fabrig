@@ -1954,7 +1954,7 @@ pub(super) fn start_recovered_change(
                 repairs = Some(commit);
             }
             tasks::Parameter::Bytes { name: forge::routing::PREPARED_SOURCE, value } => {
-                prepared_source = Some(value.clone())
+                prepared_source = Some(value.clone());
             }
             tasks::Parameter::Bytes { name: 19, value } => {
                 let Some(value) = change_source(value, env.limits.forge.name_bytes) else { return false };

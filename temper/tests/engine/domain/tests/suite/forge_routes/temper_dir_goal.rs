@@ -60,7 +60,9 @@ fn whole_landing(world: &mut World, goal: &engine::Assignment, branch: &[u8], pr
         // made every new branch:mine landing of a goal-owned plan prepared.
         let mut delegate = prepared::head_delegate(world, goal, branch);
         let mut parameters = delegate.spec.parameters.into_vec();
-        parameters.retain(|parameter| !matches!(parameter, tasks::Parameter::Bytes { name: 21, .. }));
+        parameters.retain(|parameter| {
+            !matches!(parameter, tasks::Parameter::Bytes { name: forge_top::routing::PREPARED_SOURCE, .. })
+        });
         parameters.push(tasks::Parameter::Bytes { name: 3, value: branch.into() });
         parameters.push(tasks::Parameter::Number { name: 11, value: 1 });
         delegate.spec.parameters = parameters.into_boxed_slice();
