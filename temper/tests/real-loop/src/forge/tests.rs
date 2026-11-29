@@ -75,7 +75,6 @@ fn forge_snapshots_retain_initial_state_and_subsequent_changes() {
     assert!(closed.pulls.is_empty());
     assert_eq!(reopened.pulls.as_ref(), &[number]);
     assert_eq!(reopened.at, CHANGED, "an unchanged pass keeps the change's time");
-    crate::git::share(None);
 }
 
 #[test]

@@ -37,7 +37,10 @@ mod scripted;
 mod serve;
 mod served;
 pub mod setup;
-pub use serve::{operations_in_with_limits, prepare_in_with_inputs_and_limits, prepare_in_with_limits};
+pub use serve::{
+    operations_in_with_limits, prepare_in_with_inputs_and_limits, prepare_in_with_limits,
+    prepare_owned_in_with_inputs_and_limits,
+};
 pub use served::Service;
 #[doc(hidden)]
 pub mod testing;
