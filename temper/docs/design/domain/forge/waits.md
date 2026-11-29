@@ -19,7 +19,9 @@ its own, a goal branch's making and a release's cleanup.
   to name them.
 - **A change's waits** (4) are its stall's: their bound is the instant
   the stall, its execution clock or its reads' count would hold it. A
-  sign-off is the one wait that goes overdue rather than holding.
+  sign-off is the one wait that goes overdue rather than holding. An
+  answer its relay holds is its wait even beside a live producer,
+  naming what holds it.
 - **A landing's waits** (5) follow its step's wait
   (`../landing-waits.md`, 2): behind another task, its own gate's clock,
   or a wait on the forge bounded by the stall from its last advance.
@@ -51,7 +53,12 @@ its own, a goal branch's making and a release's cleanup.
   that waits on a live delegate (its agent, its gate's task, its
   prepare, its child change), on its agent's open question, or that is
   held, reports none of these: jig's `delegate`, `question` and `party`
-  waits are its waits then (jig's `waits.md`, 4).
+  waits are its waits then (jig's `waits.md`, 4). The one exception is
+  an answer a change's or a closer's relay holds (4, 6): the task
+  reports it while its delegate lives, and jig lists it before the
+  delegate's wait, so the task's line names it; held behind a dependency
+  the change is kept for, its line names that `dependency` wait first,
+  the same blocker (jig's `waits.md`, 4).
 - **When:** after each step the top takes for the task, and after each
   event that moves one of its waits without a step: it joins or leaves
   the outbox's line, an entry holding its room settles or that entry's
@@ -96,8 +103,15 @@ given keeps its meaning; a new one is added, never renumbered.
 | a forge | 8 | its number | `forge N` |
 | the forge's landings (`../landing-forming.md`, 3) | 9 | the deployment's `landings` | `the forge's N landings` |
 | a landing's make jig refused (`../landing-forming.md`, 3) | 10 | the make's number | `landing L's make, refused by jig` |
+| a branch's write record (`writes.md`, 6) | 11 | its entry capacity | `branch write record, room for N writes` |
+| an admission order within that record (`writes.md`, 6) | 12 | its order | `branch write N` |
+| an answer a relay holds (`change/notices.md`, 2) | 13 | the relay's question it answers, the one its sender answered | `held answer to question Q` |
+| a relay's message room (`change/notices.md`, 1) | 14 | the relay's task | `message room of task T` |
+| a refused train's next try (`../landing-forming.md`, 3) | 15 | its retry, a wall in nanoseconds | `next try at WALL`, WALL as ctl prints a wait's *since* |
 
-A code the client does not know is printed as its number.
+A code the client does not know is printed as its number. Code 15's
+number is an instant, not a count: the client prints it as a time, and
+its JSON keeps the number.
 
 ## 4. A change's waits
 
@@ -105,7 +119,9 @@ The first row that holds, in this order:
 
 | While the change | Kind | Object: step and things | Since | Bound |
 |---|---|---|---|---|
-| has a live agent, its agent's question open, its gate's task live, or is held | none | | | |
+| is held | none | | | |
+| holds an answer for its producer, repair or resolution whose record names its blocker (`change/notices.md`, 2) | `step` | its step; the held answer, then its blocker: the dependency, a task, or its message room; a record each held answer, oldest first, at most four | the blocker's *since* on the record | none: behind that dependency; for message room, none: no deadline, its next step due at once (`change/questions.md`, 1, *Held for message room*) |
+| has a live agent, its agent's question open, or its gate's task live | none | | | |
 | has its forge not connected or its repository out of reach | none: its stall stands still (`change/stalls.md`, 1), and jig's `news` names what wakes it | | | |
 | holds a place in the outbox's line | `room` (7) | | | |
 | is at producing with a pending dependency | `step` | producing; each pending dependency, a task | the stall's origin | none: behind the first pending dependency |
@@ -114,7 +130,7 @@ The first row that holds, in this order:
 | waits quietly for its turn, with no read of its own and no stall counting: queued behind the queue's first (`queues.md`), or ready under turn in no landing while its train's live landing holds it (`../landing-turn.md`, 2) | `step` | its step; that first change, or that landing, a task | the stall's origin | none: behind that task, whose own waits bound it |
 | is ready under turn in no landing, its train free, while changes into its train settle in a cohort (`../landing-turn.md`, 2) | `step` | its step; each settling change, a task, by number, at most four | the stall's origin | none: behind the first settling change, whose next decision ends it |
 | is ready under turn in no landing, its train refused by the forge's `landings` (`../landing-forming.md`, 3) | `room` | its step; the forge's landings, then the landings holding them, oldest first, at most three, each a task | the later of its train's refusal's *since* and the stall's origin | none: behind the oldest holder whose task lives, else behind the oldest holder, whose writes in flight settle within the forge client's bounds |
-| is ready under turn in no landing, its train refused by jig (`../landing-forming.md`, 3) | `step` | its step; the refused make | the later of its train's refusal's *since* and the stall's origin | none: no deadline |
+| is ready under turn in no landing, its train refused by jig (`../landing-forming.md`, 3) | `step` | its step; the refused make, then its train's next try at the refusal's retry | the later of its train's refusal's *since* and the stall's origin | none: no deadline |
 | waits quietly with no task to name: red, waiting for a repair's verdict (`../after-landing.md`, 6) | `step` | its step | the stall's origin | none: no deadline |
 | any other step | `step` | its step; what it waits on: its pending write's entry, its pull request, its CI's newest run where it knows one | the stall's origin, `Change.since`; where its reads' own count runs (`change/stalls.md`, 1), that count's start | the instant at which the change would be held if nothing moved: the stall, or at checking with a reading the earlier of the execution clock's bounds as the clock stands (`change/stalls.md`, 2.3), or its reads' count's end; *hold* |
 
@@ -125,6 +141,14 @@ The first row that holds, in this order:
   the queue as its sign-off waits (`queues.md`), and the record, past its
   bound, is the overdue entry the views show (the draft, 9). A change
   short of a sign-off has no stall (`change/branch-path.md`, step 5).
+- **A held answer** (`change/notices.md`, 1 and 2) is the change's wait
+  from the step that holds it to the step that relays it or drops it,
+  its asker ended. A blocker the record moves (a dependency landed while
+  another is pending; room short once none is) is another wait, since
+  its object and *since* move. A record an earlier build kept, with no
+  blocker until the first step after the start writes one, reports
+  none of its own till then. Its sender's notice and `change show` name
+  the same blocker and *since*: all three read the one record.
 - **A landed change** waiting on its verification reports that wait with
   the bound its design gives it (`../after-landing.md`, 6): its
   verification bound, *give up*, while no verdict has come; none, with no
@@ -159,6 +183,11 @@ words, are `../landing-waits.md`, 3's.
 - **Since** its last step that advanced: a step that kept anything new on
   its row, a release, or the engine's start. The top keeps it unstored.
 - **Its waits:**
+  - holding an answer for its open step's change, for message room
+    (`change/notices.md`, 2): `step`, its step; the held answer, then its
+    message room; since the record's *since*; none: no deadline. A
+    record each held answer, oldest first, at most four, first of its
+    waits, beside its live change;
   - delegating its change, at its close or land step, and waiting for
     that change: none (a live delegate);
   - at its land step, reading its goal's and its base's tips and whether
@@ -243,8 +272,10 @@ its bound in the top alone, from its last step that advanced, unstored:
 
 - **Stored:** a change's stall's origin, `Change.since`, and its
   readiness, a sign-off's *since*; whether a change settles in a cohort
-  (`../landing-turn.md`, 2); a train's refusal with its *since*
-  (`../landing-forming.md`, 3): a start finds the same episode.
+  (`../landing-turn.md`, 2); a train's refusal with its *since* and its
+  retry (`../landing-forming.md`, 3); a held answer's blocker and its
+  *since*, a change's and a closer's (`change/notices.md`, 2): a start
+  finds the same episode.
 - **Started again at the start:** a change's reads' count, a landing's
   last advance, a closer's, a making's and a release's, and a waiter's
   join and its holders' owners' ends, each of which lives in memory: it
@@ -263,11 +294,13 @@ its bound in the top alone, from its last step that advanced, unstored:
 - **Unstored clocks:** a restart starts a landing's, a closer's, a
   release's and a room wait's clock again. Default: so; a stored one
   would let a bound outlive restarts, at the price of a stored field each.
-- **Unbounded quiet waits:** a red change waiting for its repair, and a
-  ready change under turn whose train jig refused, report no deadline,
+- **Unbounded quiet waits:** a red change waiting for its repair, a
+  ready change under turn whose train jig refused, and an answer a
+  relay holds for message room, report no deadline,
   though the draft bounds every wait it names
   (`../../draft/bounded-waits.md`, 4.1). Default: so; a red change's
   repair is its goal's work, after-landing's waits are not this
   milestone's fourth goal's, and jig's room, holdings and funding are
   the deployment's, which no member can move, its train asked again
-  each queue window (`../landing-forming.md`, 3).
+  each queue window (`../landing-forming.md`, 3); a relay short of
+  message room relays at its next step, which has room of its own.

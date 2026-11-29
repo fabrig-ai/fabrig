@@ -16,8 +16,9 @@ pub use reading::{MethodFile, Reading, Unread};
 pub use temper_protocol_ways::{
     AgentCharter, Approval, CharterScope, Command, ComposedPart, ContractKind, DefaultRule, DefaultSet, Defaults, Edge,
     Executor, Fault, Freshness, GateCharter, GateFrom, Into, Landing, Name, Questions, Recipe, ResolvedLanding,
-    StockWay, Wake, Way, WayChange, WayGate, WayRule, WaysToml, read_change, read_classes, read_landing, read_way,
-    read_ways_toml, stock_defaults, stock_ways, write_change, write_classes, write_landing,
+    StockWay, Wake, Way, WayChange, WayGate, WayLlm, WayModel, WayRule, WaysToml, read_change, read_classes,
+    read_landing, read_llm, read_way, read_ways_toml, stock_defaults, stock_ways, write_change, write_classes,
+    write_landing, write_llm,
 };
 
 const ROOT: &[u8] = b".temper";

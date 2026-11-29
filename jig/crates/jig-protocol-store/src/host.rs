@@ -9,6 +9,7 @@ use skein_io::{
     kernel::{Complete, Fd, Submit},
 };
 use skein_lib::{Duration, Env, Map, Queue, Time, Token, Wall};
+mod settled;
 mod wait;
 pub use wait::{Wait, WaitLane};
 
@@ -131,6 +132,10 @@ impl Hosted {
         self.drivers.started
     }
     pub fn ask(&mut self, request: crate::Request) {
+        if self.closing() {
+            settled::refuse(request, &mut self.above);
+            return;
+        }
         match request {
             crate::Request::Secrets { owner, request } => {
                 if let Some(event) = self.secrets(owner, request) {
@@ -158,6 +163,9 @@ impl Hosted {
     }
     /// Get answers stay in this pass; secret writes' terminals are handed to their owner.
     pub fn secrets(&mut self, owner: Token, request: crate::Secrets) -> Option<crate::Event> {
+        if self.closing() {
+            return None;
+        }
         let immediate = match &request {
             crate::Secrets::Get { .. } | crate::Secrets::Load { .. } => true,
             crate::Secrets::Keep { .. }
@@ -214,7 +222,11 @@ impl Hosted {
         !self.secrets.is_empty()
             || !self.sources.is_empty()
             || !self.above.is_empty()
-            || !self.closing && crate::directory::ready(&self.component)
+            || match self.drivers.state {
+                State::Serving => crate::directory::ready(&self.component),
+                State::Snapshotting(snapshots) => snapshots.ready(&self.component),
+                State::Closing => false,
+            }
             || self.drivers.work_pending(now)
     }
     #[must_use]
@@ -229,10 +241,32 @@ impl Hosted {
     pub fn closed(&self) -> bool {
         self.drivers.closed()
     }
+    /// Close without starting or waiting for a snapshot.
     pub fn close(&mut self) {
+        self.stop_serving();
+        self.drivers.close();
+    }
+    /// After the last answered commit, snapshot both maps before closing the drivers.
+    pub fn close_settled(&mut self) {
+        if self.closing() {
+            return;
+        }
+        // Snapshots are for the serving deployment, not an upgrade's source or a rehearsal's copy.
+        let snapshot = self.drivers.adoption == Adoption::Open
+            && self.component.directory.opened == 3
+            && self.component.phase != crate::Phase::Stopped
+            && crate::directory::upgrading(&self.component).is_none();
+        let checkpoint = crate::checkpoints::taking::busy(&self.component);
+        self.stop_serving();
+        if snapshot {
+            self.drivers.snapshot(&mut self.component, &self.env, checkpoint);
+        } else {
+            self.drivers.close();
+        }
+    }
+    fn stop_serving(&mut self) {
         self.closing = true;
         let in_flight = !self.drivers.drivers.get(Lane::Checkpoints.index()).expect("checkpoint lane").io.takes();
-        self.drivers.close();
         self.above = Queue::uncapped();
         crate::checkpoints::taking::cancel(&mut self.component, in_flight, &mut self.above);
         self.component.phase = crate::Phase::Stopped;
@@ -338,6 +372,13 @@ fn seed(drivers: &mut [Driver; 4], value: u64) -> crate::Seeded {
     crate::seed([&mut store.io, &mut secrets.io, &mut transcripts.io, &mut checkpoints.io], value)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum State {
+    Serving,
+    Snapshotting(settled::Snapshots),
+    Closing,
+}
+
 #[expect(clippy::struct_field_names, reason = "the drivers part holds its four file drivers")]
 pub struct Drivers {
     below: Below,
@@ -352,7 +393,7 @@ pub struct Drivers {
     checkpoint_terminal: Option<crate::Event>,
     owner: Token,
     installation: [u8; 16],
-    closing: bool,
+    state: State,
     seeded: crate::Seeded,
 }
 impl core::fmt::Debug for Drivers {
@@ -390,7 +431,7 @@ impl Drivers {
             checkpoint_terminal: None,
             owner: Token::new(0),
             installation: [0; 16],
-            closing: false,
+            state: State::Serving,
             seeded,
         }
     }
@@ -417,7 +458,7 @@ impl Drivers {
         installation: [u8; 16],
         mode: Adoption,
     ) -> Result<(), Fd> {
-        if self.adopted || self.closing {
+        if self.adopted || self.state != State::Serving {
             return Err(fd);
         }
         self.adopted = true;
@@ -515,7 +556,7 @@ impl Drivers {
     }
     fn can_close(&self, index: usize) -> bool {
         // Root closure follows the other drivers’ handles and terminals.
-        self.closing
+        self.state == State::Closing
             && !self.drivers.get(index).expect("driver index").handles.is_empty()
             && (index != 0
                 || self.drivers.get(1).expect("driver index").handles.is_empty()
@@ -530,11 +571,12 @@ impl Drivers {
     }
     #[must_use]
     pub fn closed(&self) -> bool {
-        self.closing && self.idle() && empty_handles(&self.drivers)
+        self.state == State::Closing && self.idle() && empty_handles(&self.drivers)
     }
     #[must_use]
     pub fn idle(&self) -> bool {
-        self.submitted.is_empty()
+        !self.snapshotting()
+            && self.submitted.is_empty()
             && self.below.store.is_empty()
             && self.below.secrets.is_empty()
             && self.below.transcripts.is_empty()
@@ -542,12 +584,48 @@ impl Drivers {
             && idle_drivers(&self.drivers)
     }
     pub fn close(&mut self) {
-        self.closing = true;
+        self.state = State::Closing;
         self.root = None;
         for index in 0..4 {
             for _ in 0..self.queue(index).len() {
                 let _request = self.pop(index);
             }
+        }
+    }
+    fn snapshotting(&self) -> bool {
+        match self.state {
+            State::Snapshotting(_) => true,
+            State::Serving | State::Closing => false,
+        }
+    }
+    fn snapshot(&mut self, component: &mut crate::Store, env: &Env<crate::Limits>, checkpoint: bool) {
+        // Physical close will take the remaining handles. Keep only the map requests,
+        // including any map work already in flight when the drain reached us.
+        self.below.checkpoints.clear();
+        self.below.transcripts.clear();
+        if checkpoint {
+            crate::checkpoints::taking::release(component, true, true, &mut self.below);
+        }
+        self.state = State::Snapshotting(settled::Snapshots::new());
+        for secret in [false, true] {
+            self.snapshot_step(component, env, secret, settled::Input::Ask);
+        }
+    }
+    fn snapshot_step(
+        &mut self,
+        component: &mut crate::Store,
+        env: &Env<crate::Limits>,
+        secret: bool,
+        input: settled::Input,
+    ) {
+        let mut snapshots = match self.state {
+            State::Snapshotting(snapshots) => snapshots,
+            State::Serving | State::Closing => return,
+        };
+        if snapshots.step(component, env, secret, input, &mut self.below) {
+            self.state = State::Snapshotting(snapshots);
+        } else {
+            self.close();
         }
     }
     /// Complete an operation in the driver's local token namespace.
@@ -716,15 +794,24 @@ impl Drivers {
             Adoption::RemoveCheckpoint { name } => crate::Request::RemoveCheckpoint { owner: self.owner, root, name },
         }
     }
+    fn fire(&mut self, component: &mut crate::Store, env: &Env<crate::Limits>, above: &mut Queue<crate::Event>) {
+        match self.state {
+            State::Serving if self.adopted => crate::fire(component, env, above, &mut self.below),
+            State::Snapshotting(_) => {
+                for secret in [false, true] {
+                    self.snapshot_step(component, env, secret, settled::Input::Fire);
+                }
+            }
+            State::Serving | State::Closing => {}
+        }
+    }
     fn iterate_inner(
         &mut self,
         component: &mut crate::Store,
         env: &Env<crate::Limits>,
         above: &mut Queue<crate::Event>,
     ) {
-        if self.adopted && !self.closing {
-            crate::fire(component, env, above, &mut self.below);
-        }
+        self.fire(component, env, above);
         for index in 0..4 {
             let mut submitted = Queue::with_capacity(4);
             let driver = self.drivers.get_mut(index).expect("driver index");
@@ -785,6 +872,12 @@ impl Drivers {
                     }
                     continue;
                 }
+                if self.snapshotting() && index < Lane::Transcripts.index() {
+                    if event.owner() != crate::directory::OWNER {
+                        self.snapshot_step(component, env, index == Lane::Secrets.index(), settled::Input::File(event));
+                    }
+                    continue;
+                }
                 let arrived = crate::Arrived { event, fd };
                 let event = if index == 0 {
                     crate::Io::Store(arrived)
@@ -795,7 +888,8 @@ impl Drivers {
                 } else {
                     crate::Io::Checkpoints(arrived)
                 };
-                if !self.closing || index == Lane::Checkpoints.index() && crate::checkpoints::taking::closing(component)
+                if self.state == State::Serving
+                    || index == Lane::Checkpoints.index() && crate::checkpoints::taking::closing(component)
                 {
                     crate::up(component, env, event, above, &mut self.below);
                 }

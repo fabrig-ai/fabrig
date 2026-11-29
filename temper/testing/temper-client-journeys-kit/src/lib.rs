@@ -98,6 +98,7 @@ impl TuiWorld {
         temper_client_shell_tui::journey::Facts {
             set_up: false,
             box_log: Box::default(),
+            site: Box::default(),
             seed: 7,
             now: Time::ZERO,
             wall: Wall::EPOCH,

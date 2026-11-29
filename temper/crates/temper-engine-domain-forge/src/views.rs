@@ -370,6 +370,7 @@ impl Domain {
                 })
                 .ok()?;
         }
+        let (refused, refused_more) = self.refused_trains_view(project, now);
         Some(LandingsView {
             now,
             project,
@@ -379,6 +380,8 @@ impl Domain {
                 None => None,
             },
             landings: landings.into_boxed(),
+            refused,
+            refused_more,
         })
     }
 }

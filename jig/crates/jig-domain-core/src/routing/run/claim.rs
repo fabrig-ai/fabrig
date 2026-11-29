@@ -231,6 +231,14 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Request>) {
     let _attempt = core.preparation_attempts.remove(&task);
     let workspace = core.brief_workspaces.remove(&task).expect("claimed workspace").parts;
     if let ClaimedRun::Agent { assignment, unrendered, .. } = &mut run {
+        if core.tasks.quiet_wake(task).is_some() {
+            for word in &assignment.messages {
+                if !tasks::own_timer(task, word) {
+                    core.tasks.break_quiet_wake(task, attempt);
+                    break;
+                }
+            }
+        }
         assignment.brief = super::briefs::take_complete(core, task);
         assignment.answered = core.settled_calls(task, attempt);
         *unrendered = core.unrendered_calls(task, attempt);

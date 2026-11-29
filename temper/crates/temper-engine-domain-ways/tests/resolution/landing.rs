@@ -36,12 +36,49 @@ lens = "Read every changed path"
 
 #[test]
 fn recorded_gate_policy_reaches_the_forge_and_keeps_legacy_defaults() {
+    use jig_domain_tasks as tasks;
     use temper_engine_domain_forge_change::Freshness;
     use temper_engine_domain_ways::work::change;
 
     let limits = jig_test_profile::limits().core;
     let config = jig_test_profile::config(1).core;
+    let authority = jig_domain_core_vocabulary::translate::task_authority(
+        &config.seed_projects[0].policy.policy.roles[0].authority,
+    );
     let core = jig_test_profile::new_core(config, &limits).expect("core for reading a project charter reference");
+    let context = tasks::RunContext {
+        session_wake: false,
+        session_kinds: tasks::Reasons::EMPTY,
+        reasons: tasks::Reasons::FIRST,
+        ended_by: EndedBy::Result,
+        llm: None,
+        payer: tasks::Payer::Party(1),
+        task: 1,
+        last_message: 0,
+        inbox: Box::new([]),
+        delegates: Box::new([]),
+        dependencies: Box::new([]),
+        added: Box::new([]),
+        pending: Box::new([]),
+        saved: Box::new([]),
+        previous_attempt: 0,
+        ever_turned: false,
+        tries: tasks::Tries::NONE,
+        invalid_result: None,
+        project: 1,
+        executor: tasks::Executor::Procedure { connector: FORGE, code: 1 },
+        spec: tasks::Spec {
+            job: None,
+            asks: false,
+            words: b"change".as_slice().into(),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+        },
+        contract: Contract::Report { words: RESULT_BYTES },
+        requester: tasks::Party::Person(1),
+        authority,
+        numbers: tasks::Numbers { budget: 20, spent: 0, spent_below: 0, reserved: 0 },
+    };
     let cases = [
         (
             ("advisory = true\nfreshness = \"clean\"\nlens = \"data safety\"", "unless_only = true"),
@@ -72,7 +109,7 @@ gates = []
 {rule_fields}
 "#,
         );
-        let (way, _) = change::read(&core, 1, text.as_bytes()).expect("recorded change policy reads");
+        let way = change::read(&core, &context, text.as_bytes(), None).expect("recorded change policy reads").way;
         let [gate] = way.gates.as_ref() else { panic!("one recorded gate") };
         let [rule] = way.rules.as_ref() else { panic!("one recorded rule") };
         assert_eq!((gate.blocking, gate.freshness, gate.lens.as_deref(), rule.unless_only), expected);

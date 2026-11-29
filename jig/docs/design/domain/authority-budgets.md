@@ -8,6 +8,8 @@
   less the other three, and never below zero. A task is a funder; so is
   each party's pool and each project's spend, per period, whose numbers
   the tasks child domain keeps too, in the store (engine/decisions.md, 1.4).
+  Opening a period or carving a pool that needs a new funder past
+  `tasks.funders` is refused `Busy`, with cause `Funders` and the bound.
 - **Every reservation records its funder:** the task above, a party's
   pool, or a project's period. A batch reserves each delegate's budget
   from its creator in the commit that makes it; an accepted proposal
@@ -142,7 +144,9 @@
   carved again from the project's spend each period, so a watch that
   runs for months never exhausts its allotment of tasks. Its delegates
   keep their reservations in the period that funded them, and return to
-  it.
+  it. A renewal that needs a new funder to archive the old allotment
+  but finds `tasks.funders` full is refused, naming the table and its
+  bound, and leaves the old allotment in place.
 - **What is spent:**
   - *LLM completions,* priced as they are spent, on either backend. A
     run's assignment carries its models' prices (engine/executors.md, 1), from

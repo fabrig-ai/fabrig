@@ -41,7 +41,9 @@ places runs on the workers is `fleet.md`; the channel they open is
   engine's process passes its own worker, as temper's box passes
   `local` (temper's `protocol/cluster.md`, 1); an engine whose workers
   dial in passes none, and an owner adds each. An application that
-  passes no defaults has none either: `jig-protocol-config` reads no
+  passes defaults past `fleet.configured_workers` is refused at start
+  as `Workers { limit }`. An application that passes no defaults has
+  none either: `jig-protocol-config` reads no
   worker from the document, whose `engine.hosts.workers` is refused by
   name (7).
 - **The current workers** are the defaults with the stored changes over

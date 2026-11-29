@@ -748,6 +748,8 @@ mod tests {
             project: 1,
             turn: Some(61),
             landings: Box::new([]),
+            refused: Box::new([]),
+            refused_more: 0,
         };
         let mut after = before.clone();
         after.now = skein_lib::Wall::from_nanos(11);

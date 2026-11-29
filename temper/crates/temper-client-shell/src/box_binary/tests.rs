@@ -101,6 +101,24 @@ fn the_site_is_https_loopback_with_an_explicit_port_or_the_default() {
 }
 
 #[test]
+fn the_front_names_the_fetch_site_as_its_urls_do_or_refuses_it() {
+    for (value, want) in [
+        (None, "fabrig.ai"),
+        (Some("https://127.0.0.1:8443"), "127.0.0.1:8443"),
+        (Some("https://[::1]:8443"), "[::1]:8443"),
+        (Some("https://localhost:443"), "localhost"),
+    ] {
+        let values = value.map_or_else(Vec::new, |value| vec![("TEMPER_INTERNAL_SITE", value)]);
+        assert_eq!(front_site(&environment(&values)).expect("front site").as_ref(), want.as_bytes());
+    }
+    let captured = captured(environment(&[("TEMPER_INTERNAL_SITE", "http://127.0.0.1:8443")]));
+    assert_eq!(
+        front_site(&captured.environment).expect_err("refused before the front starts"),
+        Inputs::new("/cache".into(), &captured).err().expect("same refusal without the front"),
+    );
+}
+
+#[test]
 fn find_uses_the_captured_executable_identity_site_and_trust() {
     let captured =
         captured(environment(&[("TEMPER_INTERNAL_SITE", "https://localhost:8443"), ("SSL_CERT_FILE", "/cert.pem")]));

@@ -171,6 +171,7 @@ fn way_defaults_add_ci_and_select_path_only_gates_at_the_compared_head() {
             defaults: true,
             path_only,
             charter: WayCharter::Project(b"lens".as_slice().into()),
+            llm: None,
             blocking: true,
             freshness: Freshness::Exact,
             lens: None,
@@ -257,6 +258,7 @@ fn review_gate(charter: WayCharter, blocking: bool, freshness: Freshness) -> Way
         blocking,
         freshness,
         lens: None,
+        llm: None,
     }
 }
 
@@ -378,6 +380,7 @@ fn either_review_can_refuse_when_the_floor_and_way_have_different_judges() {
         defaults: false,
         path_only: false,
         charter: WayCharter::Project(b"lens".as_slice().into()),
+        llm: None,
         blocking: true,
         freshness: Freshness::Exact,
         lens: None,
@@ -405,6 +408,26 @@ fn a_lensed_deployment_review_runs_beside_the_floor_review() {
     let gate = &mut row.way_policy.as_mut().unwrap().gates[0];
     gate.charter = WayCharter::Deployment(row.review_charter);
     gate.lens = Some(b"data safety".as_slice().into());
+    for number in [1, way_gate_number(0)] {
+        let kind = change::Delegate::Gate { number, head: HEAD };
+        assert_eq!(gating_decision(&mut d), change::Decision::Delegate(kind));
+        report_review(&mut d, kind, change::Status::Passed);
+    }
+    assert_eq!(gating_decision(&mut d), change::Decision::Ready);
+}
+#[test]
+fn a_deployment_review_with_its_own_model_runs_beside_the_floor_review() {
+    let mut d = gated_change(true, Freshness::Exact);
+    keep(&mut d, 0, 1, floor_gate());
+    let row = d.changes.get_mut(&CHANGE).unwrap();
+    let gate = &mut row.way_policy.as_mut().unwrap().gates[0];
+    gate.charter = WayCharter::Deployment(row.review_charter);
+    gate.llm = Some(jig_domain_tasks::LlmChoice {
+        main: jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None },
+        subagents: Box::new([]),
+        account: None,
+        later: None,
+    });
     for number in [1, way_gate_number(0)] {
         let kind = change::Delegate::Gate { number, head: HEAD };
         assert_eq!(gating_decision(&mut d), change::Decision::Delegate(kind));
@@ -457,6 +480,7 @@ fn the_ways_deployment_reviewer_shares_the_floor_review_but_not_a_check() {
         defaults: false,
         path_only: false,
         charter: WayCharter::Deployment(row.review_charter),
+        llm: None,
         blocking: true,
         freshness: Freshness::Exact,
         lens: None,

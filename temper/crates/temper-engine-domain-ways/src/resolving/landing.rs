@@ -3,7 +3,8 @@ use super::{Resolving, Unresolved, template};
 use alloc::boxed::Box;
 use skein_lib::{List, bytes};
 use temper_protocol_temper_dir::{
-    Defaults, Freshness, GateFrom, Into, Landing, Recipe, ResolvedLanding, WayChange, WayGate, WayRule,
+    Defaults, Executor, Freshness, GateFrom, Into, Landing, Recipe, ResolvedLanding, WayChange, WayGate, WayLlm,
+    WayRule,
 };
 
 pub(super) fn resolve(
@@ -27,12 +28,12 @@ pub(super) fn resolve(
         None => None,
     };
     let questions = row.questions.or(project_questions).unwrap_or(input.questions);
-    let producer = match &row.producer {
+    let (producer, producer_llm) = match &row.producer {
         Some(name) => {
             let producer = named(&input.way.tasks, name)?;
-            Some(template::gate_charter(input, producer, input.stock)?)
+            (Some(template::gate_charter(input, producer, input.stock)?), models(producer))
         }
-        None => None,
+        None => (None, None),
     };
     let mut gates = List::with_capacity(17);
     if let Some(names) = &row.gates {
@@ -75,7 +76,15 @@ pub(super) fn resolve(
             })
             .expect("the reader bounds the rules");
     }
-    Ok(WayChange { into, producer, questions, landing, gates: gates.into_boxed(), rules: rules.into_boxed() })
+    Ok(WayChange {
+        into,
+        producer,
+        producer_llm,
+        questions,
+        landing,
+        gates: gates.into_boxed(),
+        rules: rules.into_boxed(),
+    })
 }
 
 fn landing(input: &Resolving<'_>, into: Into, way: &Landing, defaults: &Landing, stock: &Landing) -> ResolvedLanding {
@@ -122,6 +131,13 @@ fn add_default(
     Ok(())
 }
 
+fn models(recipe: &Recipe) -> Option<WayLlm> {
+    match &recipe.executor {
+        Executor::Agent { llm, .. } => llm.clone(),
+        Executor::Gathering | Executor::Person | Executor::Change => None,
+    }
+}
+
 fn gate(
     input: &Resolving<'_>,
     recipe: &Recipe,
@@ -137,6 +153,7 @@ fn gate(
         advisory: recipe.advisory.unwrap_or(false),
         freshness: recipe.freshness.unwrap_or(Freshness::Clean),
         lens: recipe.lens.clone(),
+        llm: models(recipe),
     })
 }
 

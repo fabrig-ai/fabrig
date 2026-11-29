@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x33, 0xfd, 0x91, 0xbc, 0x83, 0x4e, 0xae, 0x1a, 0xd6, 0x77, 0x7e, 0x93, 0x7b, 0x03, 0x5a, 0x37, 0xa9, 0xbf, 0x8d,
-    0xf3, 0x48, 0x92, 0xec, 0xc7, 0xf6, 0xd9, 0x68, 0x58, 0xa3, 0xd9, 0x08, 0xf9,
+    0x4e, 0x54, 0x7f, 0x2b, 0x53, 0x68, 0xb4, 0x02, 0x29, 0x0b, 0x07, 0x24, 0xbd, 0xa5, 0xcd, 0xe2, 0xa2, 0x30, 0x61,
+    0x07, 0x3b, 0x61, 0x97, 0x42, 0x6e, 0x78, 0xd5, 0x67, 0x96, 0x71, 0x16, 0xc9,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3491,6 +3491,7 @@ pub mod paths {
     pub const LANDING_AWAITED_TAG: Path = Path::new("LandingAwaited (tag)");
     pub const LANDING_STUCK_MEMBER_CHANGE: Path = Path::new("LandingStuckMember.change");
     pub const LANDING_STUCK_MEMBER_HELD: Path = Path::new("LandingStuckMember.held");
+    pub const LANDING_STUCK_MEMBER_PARTY: Path = Path::new("LandingStuckMember.party");
     pub const LANDING_STUCK_MEMBER_TAIL: Path = Path::new("LandingStuckMember (tail)");
     pub const LANDING_STUCK_TRAIN_LANDING: Path = Path::new("LandingStuckTrain.landing");
     pub const LANDING_STUCK_TRAIN_TAIL: Path = Path::new("LandingStuckTrain (tail)");
@@ -4416,6 +4417,7 @@ pub mod paths {
     pub const WAY_REQUIREMENTS_UP_TO_DATE: Path = Path::new("WayRequirements.up_to_date");
     pub const WAY_REQUIREMENTS_APPROVALS: Path = Path::new("WayRequirements.approvals");
     pub const WAY_REQUIREMENTS_TAIL: Path = Path::new("WayRequirements (tail)");
+    pub const WAY_GATE_LLM: Path = Path::new("WayGate.llm");
     pub const WAY_GATE_NAME: Path = Path::new("WayGate.name");
     pub const WAY_GATE_DEFAULTS: Path = Path::new("WayGate.defaults");
     pub const WAY_GATE_CHARTER: Path = Path::new("WayGate.charter");
@@ -22285,6 +22287,7 @@ impl Record for LandingAwaited {
 pub struct LandingStuckMember {
     pub change: u64,
     pub held: bool,
+    pub party: Option<u64>,
 }
 
 // Record: LandingStuckMember.
@@ -22292,11 +22295,13 @@ impl LandingStuckMember {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 18;
 }
 
 impl Record for LandingStuckMember {
@@ -22323,6 +22328,7 @@ impl Record for LandingStuckMember {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.change, limits, out, paths::LANDING_STUCK_MEMBER_CHANGE)?;
         field::write(field::Boolean, &self.held, limits, out, paths::LANDING_STUCK_MEMBER_HELD)?;
+        field::write(field::Optional { item: field::U64 }, &self.party, limits, out, paths::LANDING_STUCK_MEMBER_PARTY)?;
         Ok(())
     }
 
@@ -22330,6 +22336,7 @@ impl Record for LandingStuckMember {
         Ok(Self {
             change: field::read(field::U64, limits, reader, paths::LANDING_STUCK_MEMBER_CHANGE)?,
             held: field::read(field::Boolean, limits, reader, paths::LANDING_STUCK_MEMBER_HELD)?,
+            party: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LANDING_STUCK_MEMBER_PARTY)?,
         })
     }
 }
@@ -22452,7 +22459,7 @@ impl LandingStuck {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
+    pub const ENCODED_AT_ZERO: u64 = 19;
 }
 
 impl Record for LandingStuck {
@@ -22509,7 +22516,7 @@ impl LandingStuckHold {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
+    pub const ENCODED_AT_ZERO: u64 = 19;
 }
 
 impl Record for LandingStuckHold {
@@ -22573,7 +22580,7 @@ impl LandingOwnHold {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 13;
+    pub const ENCODED_AT_ZERO: u64 = 20;
 }
 
 impl Record for LandingOwnHold {
@@ -23403,7 +23410,7 @@ impl LandingState {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 293;
+    pub const ENCODED_AT_ZERO: u64 = 300;
 }
 
 impl Record for LandingState {
@@ -24496,7 +24503,7 @@ impl LandingRow {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 410;
+    pub const ENCODED_AT_ZERO: u64 = 417;
 }
 
 impl Record for LandingRow {
@@ -38188,6 +38195,7 @@ impl Record for WayRequirements {
 // Type: WayGate.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WayGate {
+    pub llm: Option<LlmChoice>,
     pub name: Box<[u8]>,
     pub defaults: bool,
     pub charter: WayCharter,
@@ -38200,6 +38208,8 @@ pub struct WayGate {
 // Record: WayGate.
 impl WayGate {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("LlmChoice"),
+        skein_codec::bounds::Node::Option { item: 0 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_gate_name) },
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("WayCharter"),
@@ -38207,12 +38217,12 @@ impl WayGate {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("Freshness"),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_gate_lens_some) },
-        skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7] },
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 5, 6, 7, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 22;
+    pub const ENCODED_AT_ZERO: u64 = 40;
 }
 
 impl Record for WayGate {
@@ -38237,6 +38247,7 @@ impl Record for WayGate {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::WAY_GATE_LLM)?;
         field::write(field::Bytes { limit: limits.way_gate_name.min(CEILINGS.way_gate_name) }, &self.name, limits, out, paths::WAY_GATE_NAME)?;
         field::write(field::Boolean, &self.defaults, limits, out, paths::WAY_GATE_DEFAULTS)?;
         field::write(field::Nested, &self.charter, limits, out, paths::WAY_GATE_CHARTER)?;
@@ -38249,6 +38260,7 @@ impl Record for WayGate {
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
+            llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAY_GATE_LLM)?,
             name: field::read(field::Bytes { limit: limits.way_gate_name.min(CEILINGS.way_gate_name) }, limits, reader, paths::WAY_GATE_NAME)?,
             defaults: field::read(field::Boolean, limits, reader, paths::WAY_GATE_DEFAULTS)?,
             charter: field::read(field::Nested, limits, reader, paths::WAY_GATE_CHARTER)?,
@@ -38374,7 +38386,7 @@ impl Record for ChangeWay {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Optional { item: field::Nested }, &self.producer, limits, out, paths::CHANGE_WAY_PRODUCER)?;
         field::write(field::Nested, &self.landing, limits, out, paths::CHANGE_WAY_LANDING)?;
-        field::write(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 14, item: field::Nested }, &self.gates, limits, out, paths::CHANGE_WAY_GATES)?;
+        field::write(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 15, item: field::Nested }, &self.gates, limits, out, paths::CHANGE_WAY_GATES)?;
         field::write(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 15, item: field::Nested }, &self.rules, limits, out, paths::CHANGE_WAY_RULES)?;
         Ok(())
     }
@@ -38383,7 +38395,7 @@ impl Record for ChangeWay {
         Ok(Self {
             producer: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_WAY_PRODUCER)?,
             landing: field::read(field::Nested, limits, reader, paths::CHANGE_WAY_LANDING)?,
-            gates: field::read(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 14, item: field::Nested }, limits, reader, paths::CHANGE_WAY_GATES)?,
+            gates: field::read(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 15, item: field::Nested }, limits, reader, paths::CHANGE_WAY_GATES)?,
             rules: field::read(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 15, item: field::Nested }, limits, reader, paths::CHANGE_WAY_RULES)?,
         })
     }

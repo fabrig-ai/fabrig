@@ -156,16 +156,20 @@ pub(super) fn fire_ready(
     dir.at(Phase::SnapIo { log })
 }
 
-fn idle(store: &mut Store, mut dir: Dir, log: Log, env: &Env<Limits>, below: &mut Queue<file::Request>) -> State {
+fn idle(store: &mut Store, dir: Dir, log: Log, env: &Env<Limits>, below: &mut Queue<file::Request>) -> State {
     if dir.close_owner.is_some() {
         super::close_ready(store, dir, log, env, below)
     } else if !store.hold.placed() && dir.log_bytes >= env.limits.snapshot_bound(store.map.live()) {
-        dir.compaction = Compaction::Due { start: store.last.checked_add(1).expect("commit number did not overflow") };
-        below.push(file::Request::Close { owner: IO_OWNER, file: log.file });
-        dir.at(Phase::RolloverClosing)
+        start(store.last, dir, log, below)
     } else {
         dir.at(Phase::Ready { log })
     }
+}
+
+pub(super) fn start(last: u64, mut dir: Dir, log: Log, below: &mut Queue<file::Request>) -> State {
+    dir.compaction = Compaction::Due { start: last.checked_add(1).expect("commit number did not overflow") };
+    below.push(file::Request::Close { owner: IO_OWNER, file: log.file });
+    dir.at(Phase::RolloverClosing)
 }
 
 fn create(start: u64, root: Fd, below: &mut Queue<file::Request>) -> Compaction {

@@ -44,11 +44,10 @@ is its retention class, set from its template when it was made
 
 - **The store reports its fill** with each commit's answer: the map's
   bytes against its budget (skein's `data/kv.md`, section 7).
-- **Above a high-water mark** of that budget (both are limits,
-  `../limits.md`), the domain refuses new work at its
-  entrances: new tasks, new sign-ins. Work under way goes on,
-  and a refusal is never a failed commit. The deployment's document
-  shows the fill.
+- **At or above `core.fill_mark`** (`../limits.md`), the domain
+  answers new task requests busy and refuses new sign-ins. Work under
+  way goes on, and a refusal is never a failed commit. The deployment's
+  document shows the fill.
 - **Transcripts' disk** is the deployment's: retention bounds it, and its
   directory's free space is the operator's.
 

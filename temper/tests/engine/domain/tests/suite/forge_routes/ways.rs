@@ -307,7 +307,7 @@ fn delegate_change(world: &mut World, goal: &engine::Assignment, call: u64, word
     made[0].task
 }
 
-fn produce(
+pub(super) fn produce(
     world: &mut World,
     task: u64,
     producer: &engine::Assignment,

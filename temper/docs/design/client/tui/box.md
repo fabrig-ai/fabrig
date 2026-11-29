@@ -90,20 +90,32 @@ start and stop are this section's own.
   `Log:` line names, is told beside it.
 - **The seam** (`host.md`, 1) gains the front's: `Start.front`, true in
   front, `Start.local` true with it; `Start.set_up`, true in front on a
-  box set up before, and `Start.box_log`, the box's log's path in front
-  and empty out of it:
+  box set up before; `Start.box_log`, the box's log's path in front
+  and empty out of it; and `Start.site`, the fetch's site in front, as
+  its URLs name it (`fabrig.ai`, or `HOST:PORT` for a site on a port
+  other than 443), and empty out of it:
 
   ```rust
   // temper_client_shell_tui::host::Start gains
   pub set_up: bool,                               // in front, on a box set up before
   pub box_log: Box<[u8]>,                         // in front, DATA/box/logs/box.log; else empty
+  pub site: Box<[u8]>,                            // in front, the fetch's site, `fabrig.ai`; else empty
   ```
+
+  `temper-client-shell` resolves the site from the captured environment
+  as the fetch does (`../box-binary.md`, 3, *The site*, and 6), once,
+  before the front starts: a site refused refuses `temper box` there,
+  with the same words and exit as without a terminal, and the fetch the
+  front spawns reads the same environment. The site's name is printed
+  as the fetch's URLs print the origin (`temper_fetch::fetch::url`), so
+  the name and the URLs agree.
 
   `Report::Front(BoxLine)`, a line of
   the box's, read; and `Report::Stage(BoxStage)`, the box's stage, which
-  the host tells the TUI's state. At `Start` in front the host tells the
-  TUI's state it is in front, its stage `Finding`, whether the box was
-  set up before and its log's path. The host's duties
+  the host tells the TUI's state with the turn's wall clock. At `Start`
+  in front the host tells the TUI's state it is in front, its stage
+  `Finding`, whether the box was set up before, its log's path and the
+  fetch's site. The host's duties
   gain the box's stop and its second stop, which the run carries out
   (*Quitting*, below).
 - **The box's lines,** one a line on the lines' pipe
@@ -139,8 +151,8 @@ start and stop are this section's own.
   and says so (*A give up and an end*, below).
 - **Its pages:** on a box set up before, the starting screen until the
   TUI has read `me` (`box-startup.md`, 2); the welcome while
-  `me` names no project, its link's place holding "The link comes here
-  once the box has started." until the box's first `link` line; then the
+  `me` names no project, its link's place holding the box's row
+  (`box-startup.md`, 1) until the box's first `link` line; then the
   launchpad and a chat as `pages/README.md` draws them, with the playground's
   words where the project is the playground's. The sign-in screen only
   where the handed link's sign-in fell back.
@@ -332,9 +344,12 @@ The header says "temper box" in its stead (`pages/README.md`, 3).
 **Its state, events, words and tokens:**
 
 - **The TUI's state** (`pages/README.md`) holds, beside the rest: whether it is in
-  front; whether the box was set up before, and its log's path; whether
-  `me` was read once in its run, which ends the starting screen; the
-  box's stage; the printed link, and whether it is live; the forges
+  front; whether the box was set up before, and its log's path; the
+  fetch's site; whether `me` was read once in its run, which ends the
+  starting screen; the box's stage, and while it downloads, the wall
+  clock of its first report, of its first report with a byte and of its
+  latest report whose DONE grew (`box-startup.md`, 1, *The box's row*);
+  the printed link, and whether it is live; the forges
   document's `linked` as last told; the box's last lines; the
   step restarting; the step given up; the groups starting; whether the
   quit question stands; and whether `/log`'s note and `/web`'s stand.
@@ -370,11 +385,15 @@ The header says "temper box" in its stead (`pages/README.md`, 3).
       pub fn read(words: &[u8]) -> Option<BoxStage>;
   }
   // state::Told gains
-  Told::Stage { stage: BoxStage }
+  Told::Stage { stage: BoxStage, at: Wall }
   ```
 
-  A stage told after `Ended` or `Failed` is ignored, but `Ended` after
-  `Failed`, the box's end once its start failed.
+  `at` is the wall clock of the turn the host tells it in (`Env.wall`),
+  live and in a replay alike, since a recording holds each turn's
+  clocks (`journeys.md`, 3.2); `Told::Front` carries the site beside
+  the box's log's path. A stage told after `Ended` or `Failed` is
+  ignored, but `Ended` after `Failed`, the box's end once its start
+  failed.
 - **Its events,** beside `host.md`, 1's:
 
   | Event | Does |
@@ -403,7 +422,7 @@ The header says "temper box" in its stead (`pages/README.md`, 3).
   the box stopping too, `tui-down` a step given up and the box stopped,
   `tui-refused` the give up's and the end's notes and a failed start,
   and `tui-head`, `tui-hint` and `tui-note` what this section says.
-- **The recording:** the start facts `front`, `set-up` and `box-log`; the record `box-line`, a
+- **The recording:** the start facts `front`, `set-up`, `box-log` and `site`; the record `box-line`, a
   line of the box's as `BoxLine::print` prints it, the secret of a
   `box-line` record's `link` a *link* original (`journeys.md`, 3.2 and
   5); and the record `box-stage`, the stage as `BoxStage::print` prints
@@ -417,19 +436,23 @@ The header says "temper box" in its stead (`pages/README.md`, 3).
   driver still needs are `journeys.md`, 8.3.
 - **Its tests,** beside `../testing.md`'s: golden frames at 80 by 24, dark,
   of the welcome before and after the sign-in, the welcome at each stage
-  before the box's link (finding, fetching with and without a size,
-  starting with a line of the box's, failed), the starting screen with
-  the box starting, with temper starting and Forgejo starting on the
-  quiet line, and failed, the playground's
+  before the box's link (starting, downloading with and without a size,
+  with its estimate and waiting, every byte in, starting with a line of
+  the box's, failed), and downloading at 150 by 39, the starting screen
+  with the box downloading, with temper starting and Forgejo starting
+  on the quiet line, and failed, the playground's
   launchpad, the question, the box's state with `/log`'s note, stopping,
   and an end unasked; rows of the state for each line of the box's, each
   stage and the question, and of `BoxStage`'s and `BoxLine`'s print and read; of the view
   for each step's mark and the forge under way, the starting screen's
-  steps, the box's start on the quiet line, a group starting and its
+  steps, the box's row in each of its parts, at each narrowing and at
+  each of its times, with the TUI's wake, the box's start on the quiet
+  line, a group starting and its
   precedence, the playground's headline
   and quiet line, and `/log` offered in front alone; of the host, for the
   handed link with and without a credential held, each line and stage
-  told, `started` giving its notice, the starting screen giving way to
+  told, a stage with its turn's wall clock, the site told at `Start` in
+  front, `started` giving its notice, the starting screen giving way to
   the launchpad or the welcome at `me` and never standing again, a
   first run never drawing it, Ctrl+C and `/quit` with and without work, while stopping, before
   the box runs and after an end, `/log` sent, the host back at the

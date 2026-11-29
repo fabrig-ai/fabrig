@@ -394,7 +394,7 @@ fn run(seed: u64) -> World {
             };
             let before = world.branch(b"main");
             let mut news = pending.take().unwrap_or_else(|| heard(landing::Preparation::Idle, b""));
-            news.held = trains.held.iter().map(|(task, _)| *task).collect();
+            news.held = trains.held.iter().map(|(task, _)| top::HeldMember { change: *task, party: None }).collect();
             news.ended = prior
                 .members
                 .iter()

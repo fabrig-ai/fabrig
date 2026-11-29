@@ -283,9 +283,11 @@ Each is configured and bounds what enters or is retained:
   provisional turn, each priced from the wire's worst cases at the
   client's limits (`../../../protocol/client/README.md`, section 10);
 - the request table's: requests held, and their bytes, a family's
-  included (skein's `runtime/lib.md`, section 12); the records restored at
-  start, no more than the table holds and the stream's name (`small-store.md`, section 1
-  );
+  included (skein's `runtime/lib.md`, section 12). At start the link
+  refuses the whole kept store as undecodable past `requests.requests`
+  records, with one extra place for the stream's name. For a store within
+  that count, the client drops individual records that do not fit the
+  table and tells how many (`small-store.md`, section 1);
 - backoffs' first and most spans, the heartbeat's tolerance, the
   retention's margin;
 - the family owners the application declares, each once, with its

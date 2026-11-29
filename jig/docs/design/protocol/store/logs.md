@@ -173,10 +173,10 @@ task logs this read has fetched. The jobs' pages read the map alone
   6), so the map and the logs are as the read's runs found them.
 - **Bounds:** a read's fetched rows are bounded by the component's
   `Limits::fetch` bytes (`README.md`, section 8), each row its key and
-  value. A fetch that would
-  pass it fails its read as a read past its bounds fails
-  (`loads.md`, 1 and 3): a party's read cut, a load page refused. A
-  history page's or an activity page's intervals are narrow (positions
+  value. A fetch past it answers a party's read with an empty page and
+  no continuation, refuses a restore page with `RowPastPage` (bytes
+  needed and the bound), and answers a get or load as corrupt. A history
+  page's or an activity page's intervals are narrow (positions
   from its own, `loads.md`, 4), so only a task's whole rows read at once
   (the erasure's pages) can meet it.
 - **A frame the log cannot give** (`LogUnread`) fails the read as a row

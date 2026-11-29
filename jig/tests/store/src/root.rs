@@ -353,6 +353,7 @@ pub fn live_task(number: u64) -> core::Record {
         suspension: None,
         suspended: 0,
         restarted: false,
+        news_wait: None,
         placed: None,
         settings: tasks::SettingsRevision { task: 1, run: None },
         charters: 0,

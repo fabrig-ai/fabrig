@@ -255,6 +255,7 @@ pub fn ended_chat() -> Box<jig_domain_tasks::TaskRecord> {
         suspension: None,
         suspended: 0,
         restarted: false,
+        news_wait: None,
         placed: None,
         settings: tasks::SettingsRevision { task: 1, run: None },
         charters: 0,

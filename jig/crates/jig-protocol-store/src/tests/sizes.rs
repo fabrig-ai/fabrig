@@ -14,6 +14,27 @@ fn settings_value_includes_the_generated_model_names_and_replaced_values() {
 }
 
 #[test]
+fn fill_sizes_the_commit_edges_without_changing_the_snapshot_ceiling() {
+    use crate::sizes::{Sizes, fill};
+
+    const CEILING: u64 = 256; // A profile may snapshot before even one largest commit fits.
+    let sizes = Sizes { key: 24, value: 1_000, ops: 5, commit: 2_048 };
+    let mut kv = skein_kv::Limits { snapshot_after: CEILING, queued: 3, ..fixtures::store_limits().store };
+    let expected = skein_kv::Limits {
+        key: sizes.key,
+        value: sizes.value,
+        ops: sizes.ops,
+        commit: sizes.commit,
+        queued_bytes: 6_144, // Three queued 2,048-byte commits.
+        segment: 4_096,      // Two such commits.
+        chunk: 1_044,        // Key plus value and 20 bytes of framing (skein's data/kv.md, 5).
+        ..kv
+    };
+    fill(&mut kv, &sizes).expect("small sizes fit");
+    assert_eq!(kv, expected);
+}
+
+#[test]
 fn restore_bytes_prices_two_rows_without_u32_truncation() {
     let mut limits = fixtures::store_limits();
     assert_eq!(

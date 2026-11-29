@@ -52,6 +52,7 @@ pub struct WorkWays {
     pub state: WorkWaysState,
     pub refused: Option<Box<[u8]>>,
     pub offered: Box<[OfferedWorkWay]>,
+    pub ignored: Box<[Box<[u8]>]>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -68,6 +69,7 @@ pub struct OfferedWorkWay {
     pub headline: Box<[u8]>,
     pub line: Option<Box<[u8]>>,
     pub default: bool,
+    pub ignored: Box<[Box<[u8]>]>,
 }
 
 #[must_use]

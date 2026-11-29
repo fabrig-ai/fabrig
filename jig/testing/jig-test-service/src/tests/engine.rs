@@ -760,7 +760,7 @@ fn the_store_root_closes_after_delayed_driver_completions() {
     service.submissions = Queue::with_capacity(KERNEL_SLOT);
     fixtures::engine(&mut service).store.adopt(ROOT, 0).expect("fixture deployment root");
     store_kernel_turn(&mut service);
-    fixtures::engine(&mut service).store.close();
+    fixtures::engine(&mut service).store.close_settled();
     for _ in 0..DELAY {
         store_kernel_turn(&mut service);
         assert_eq!(service.submissions.len(), KERNEL_SLOT, "the kernel carrier stays full");

@@ -85,7 +85,7 @@ cancel, from any state ──────────────► stop ─►
 1. **Admit** the assignment, or refuse it at the entrance: busy (every
    slot taken, an answer not yet acknowledged keeping its own; the run
    hosted under another attempt; the host shutting down) or invalid
-   (beyond the limits).
+   (beyond the limits, including more than `hub.accounts` grants).
 2. **Prepare** the workspace from its items (`README.md`, section 6), if the run has
    any and the root has a workspace.
 3. **Start** the agent through the agent capability (`README.md`, section 5), with
@@ -101,7 +101,8 @@ cancel, from any state ──────────────► stop ─►
    - **turns** come up as the run ends each, kept until acknowledged
      (4);
    - **calls** come up, a bounded number per run and one delivery at a
-     time; deliveries are served by the workspace (`README.md`, section 7); every
+     time; a call past `hub.run_calls` or a second delivery is answered busy.
+     Deliveries are served by the workspace (`README.md`, section 7); every
      other call goes to the engine and its answer comes back. A call the
      run withdraws past its own deadline is answered as withdrawn, and
      may be asked again by the same name once its relay has ended;
@@ -333,25 +334,28 @@ pub enum ModelEvidence { Unsent, Unknown, Response }
   isn't offered, by its charter's parts or a pace, is never relayed, so no
   fence takes it (../engine/executors-transcripts.md, 1; ../tasks/messages.md, 6). The core must know of a
   refused message before it commits a turn whose fence passes it, across
-  an engine restart too. No
-  refusal crosses on its own: the hub keeps each, its name and smith's
-  reason, with the run's next turn, or its answer if none follows, and
+  an engine restart too. The hub admits a message only with room in the
+  run's `hub.inbox` refusal table for its refusal; with no room it answers
+  full at once. Otherwise it keeps a refusal, its name and smith's reason,
+  with the run's next turn, or its answer if none follows, and
   the core records them in the commit that takes the turn's read
   messages (../engine/executors-transcripts.md, 1). An agent refuses a message only before a
   fence covers it (smith's `protocol/channel.md`, section 5), and the hub
   makes its own refusals before it relays a later message.
 - **Kept until acknowledged,** like an answer: sent at once, sent again
-  after every hello, and after a backoff when the engine answers it busy.
-  A run may have a bounded number of turns, and bytes, unacknowledged;
-  past it, the hub stops taking the run's turns, and the run waits, its
-  watchdog paused.
+  after every hello, and after a backoff when the engine answers `TurnBusy`
+  or `PartBusy` because `fleet.turns` is full.
+  At the `hub.turns` or `hub.turn_queue_bytes` bound, the hub stages
+  further parts and turns without acknowledging them. The run waits,
+  its watchdog paused, until the engine's acknowledgement frees room;
+  its wall-time bound still holds (`README.md`, 5.1).
 - **The hub holds them, not the agent.** The hub acknowledges a turn to
   its agent capability as soon as it has taken it, and keeps it until the
   engine acknowledges it: for either kind of agent capability, the hub is
   the host that says a turn is safe (smith's `domain/host.md`,
   section 6). Its room is what it lets the agent send: past it, the hub
-  takes no more turns and withholds the agent's acknowledgements, so the
-  run waits.
+  withholds the agent's acknowledgements until it admits the staged
+  records.
 - **Stopping never waits for the engine.** Once a run is stopping, the
   hub takes every turn the agent has sent, past its room if need be,
   since the turns the agent may leave unacknowledged are bounded by its

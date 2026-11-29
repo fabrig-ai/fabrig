@@ -68,7 +68,7 @@ impl Words {
             c::WaitObject::Resource { name, holder } => self.wait_resource(name, *holder),
             c::WaitObject::Run(run) => self.run_wait_object(*run, times, on_box),
             c::WaitObject::News { subscriptions, timer } => self.wait_news(subscriptions, *timer, times),
-            c::WaitObject::Procedure { step, things } => self.wait_procedure(*step, things),
+            c::WaitObject::Procedure { step, things } => self.wait_procedure(*step, things, times),
         }
     }
 
@@ -124,7 +124,7 @@ impl Words {
         if subs.is_empty() { self.say(Word::WaitNewsUnarmed, &[]) } else { subs }
     }
 
-    fn wait_procedure(&self, step: u32, things: &List<c::Thing>) -> Box<[u8]> {
+    fn wait_procedure(&self, step: u32, things: &List<c::Thing>, times: &mut Times) -> Box<[u8]> {
         let mut text = match waits::step_name(step) {
             Some(name) => copy_of(name),
             None => concat(&[b"step ", Decimal::of(u64::from(step)).as_bytes()]),
@@ -136,12 +136,20 @@ impl Words {
                 None => concat(&[b"thing ", Decimal::of(u64::from(thing.what)).as_bytes()]),
             };
             let join = if thing.what == waits::THING_PULL { b" #".as_slice() } else { b" " };
-            let number = Decimal::of(thing.number);
+            let wall;
+            let digits;
+            let number = if waits::thing_is_wall(thing.what) {
+                wall = times.say(self, TimeForm::Clock, Wall::from_nanos(thing.number));
+                wall.as_ref()
+            } else {
+                digits = Decimal::of(thing.number);
+                digits.as_bytes()
+            };
             let owner = match thing.owner {
                 Some(owner) => self.say(Word::WaitThingOwner, &[Hole::Number(owner)]),
                 None => Box::default(),
             };
-            text = concat(&[&text, separator, &name, join, number.as_bytes(), &owner]);
+            text = concat(&[&text, separator, &name, join, number, waits::thing_suffix(thing.what), &owner]);
             separator = b", ";
         }
         text

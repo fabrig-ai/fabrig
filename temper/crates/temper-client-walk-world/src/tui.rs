@@ -175,6 +175,7 @@ impl Terminal {
                 front: false,
                 set_up: false,
                 box_log: Box::default(),
+                site: Box::default(),
             }),
             connection,
         )

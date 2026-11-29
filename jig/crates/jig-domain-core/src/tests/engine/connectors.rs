@@ -645,7 +645,12 @@ fn a_topic_notifies_only_its_connector() {
         let core = engine.core_mut();
         assert!(core.reserve_call(CALL, crate::CallHolder::Routed));
         let route = if remove {
-            crate::RoutedCall::Unsubscribe { key: CALL, subscription: SUBSCRIPTION, topic: Some((EMPTY.0, TOPIC)) }
+            crate::RoutedCall::Unsubscribe {
+                key: CALL,
+                subscription: SUBSCRIPTION,
+                topic: Some((EMPTY.0, TOPIC)),
+                timer: false,
+            }
         } else {
             crate::RoutedCall::Subscribe { key: CALL, subscription: SUBSCRIPTION, topic: Some((EMPTY.0, TOPIC)) }
         };

@@ -113,7 +113,8 @@
   predecessor: fleet has already received that predecessor's first inventory
   before it sends the replacement list. The held snapshot is priced.
 - **Facts take only the reserve.** The worker's side sends a fact only
-  while the queue leaves the rest of the cap free; a long operation's
+  while the queue leaves the rest of the cap free; otherwise it drops
+  and counts the fact, leaving room for turns. A long operation's
   beginning and end are facts too.
 - **A link that fills its cap anyway** is lost: with caps sized so, only a
   peer that stopped reading can fill one, and the stall deadline closes

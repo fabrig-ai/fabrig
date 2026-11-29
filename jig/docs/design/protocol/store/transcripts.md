@@ -210,6 +210,17 @@ it is read, by plans from the registry's texts, as a map value is
   ids are the binary's or keep; another is read on, whole, from the
   bytes already read. A frame converted past the page's bytes is
   unread.
+- **Read at the ceiling.** Every read kind, a turns log's records among
+  them, judges a stored frame's turn against the built-in ceiling,
+  core-v6's `transcript` bound (33,554,432 bytes, 1), never the runtime
+  bound the start installs (`README.md`, 8), which bounds only what a
+  commit writes (2). That bound follows the deployment's models
+  (temper's `protocol/configuration/derived.md`, 5.1), so it moves
+  between starts, and a frame written while it was larger reads back
+  after it shrinks: whole where the read's own bounds hold it (a page's,
+  a party's charge, the resume limit), cut or answered by its size where
+  they don't, as any frame (3). Only a frame past the ceiling or past
+  the page's bytes is unread.
 - **Nothing is written.** The read hands on the converted bytes and the
   file keeps the frame's own, so its lengths, its checksum and the map's
   places stay true, and the frame is converted again at its next read. A

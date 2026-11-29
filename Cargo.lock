@@ -6722,6 +6722,7 @@ name = "temper-codecs-world"
 version = "0.0.0"
 dependencies = [
  "jig-client-protocol-wire",
+ "jig-domain-tasks",
  "jig-protocol-config",
  "jig-protocol-store",
  "sha2",

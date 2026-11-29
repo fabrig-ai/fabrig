@@ -163,6 +163,21 @@ pub struct LandingsView {
     pub project: u32,
     pub turn: Option<u64>,
     pub landings: Box<[LandingLine]>,
+    pub refused: Box<[RefusedTrain]>,
+    pub refused_more: u32,
+}
+/// A train's current forming refusal (temper/docs/design/domain/landing-forming.md, 3).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RefusedTrain {
+    pub train: LandingTrain,
+    pub since: skein_lib::Wall,
+    pub cause: RefusedTrainCause,
+    pub changes: Box<[u64]>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum RefusedTrainCause {
+    Landings { landings: u32, holders: Box<[u64]> },
+    Jig { make: u64, why: Box<[u8]>, retry: skein_lib::Wall },
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingLine {
@@ -324,6 +339,17 @@ impl Document {
             }
             Self::Landings(view) => {
                 size = size.saturating_add(size_of_val(view.landings.as_ref()));
+                size = size.saturating_add(size_of_val(view.refused.as_ref()));
+                for row in &view.refused {
+                    let evidence = match &row.cause {
+                        RefusedTrainCause::Landings { holders, .. } => size_of_val(holders.as_ref()),
+                        RefusedTrainCause::Jig { why, .. } => why.len(),
+                    };
+                    size = size
+                        .saturating_add(train_bytes(Some(&row.train)))
+                        .saturating_add(size_of_val(row.changes.as_ref()))
+                        .saturating_add(evidence);
+                }
                 for row in &view.landings {
                     size = size
                         .saturating_add(phase_bytes(&row.phase))

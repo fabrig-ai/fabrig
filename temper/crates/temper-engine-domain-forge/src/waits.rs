@@ -1,8 +1,9 @@
 //! The forge's replacement wait reports (temper/docs/design/domain/forge/waits.md, 2).
 use crate::{Domain, Limits, Request, room};
 use alloc::boxed::Box;
-use jig_domain_core_vocabulary::waits::{ReportRefusal, Reported};
+use jig_domain_core_vocabulary::waits::{ReportRefusal, Reported, ReportedBound, Unbounded, WaitKind, WaitObject};
 use skein_lib::{Env, List, Map, Queue, Set, Wall};
+use temper_client_protocol_wire::waits as code;
 
 mod change;
 mod closer;
@@ -274,6 +275,22 @@ fn waits_for_landings(waits: &List<Reported>) -> bool {
         | WaitObject::Resource { .. }
         | WaitObject::Run(_)
         | WaitObject::News { .. } => false,
+    }
+}
+
+fn held_answer(step: u32, task: u64, question: u64, dependency: Option<u64>, since: Wall) -> Reported {
+    let mut things = List::with_capacity(2);
+    things.push(change::thing(code::THING_HELD_ANSWER, question)).expect("held answer first");
+    let (blocker, reason) = match dependency {
+        Some(task) => (change::thing(code::THING_TASK, task), Unbounded::Behind(task)),
+        None => (change::thing(code::THING_MESSAGE_ROOM, task), Unbounded::NoDeadline),
+    };
+    things.push(blocker).expect("held answer's blocker second");
+    Reported {
+        kind: WaitKind::Step,
+        object: WaitObject::Procedure { step, things },
+        since,
+        bound: ReportedBound::None(reason),
     }
 }
 

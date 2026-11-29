@@ -270,8 +270,13 @@ worst case (skein/docs/foundation/programming-model.md, 6.3):
 - hosts, their runs, and the calls and messages relayed;
 - LLM accounts, with their sources and uses, within the accounts'
   bounds (../accounts.md, 3.6), and an application's credentials;
-- decisions in progress and their hand-offs; loads in flight and their
-  rows;
+- decisions in progress and their hand-offs: a party's pool route past
+  `tasks.tasks` person-to-task flights is answered `Again(Busy)`; a
+  deployment close that finds that count at `people.pending` is refused
+  `Limit`, `LiveTasks`. The core keeps `tasks.tasks` tracked projections;
+  a batch whose tracked tasks would exceed that bound is refused `Live`,
+  and an amendment that needs a new place at the bound is refused `Goals`;
+- loads in flight and their rows;
 - briefs gathering, with the sizes of the connectors' sections, and the
   notes' indexes in use; the preparations waiting for notes, and those
   waiting for their connectors' plans, at most one entry each per live

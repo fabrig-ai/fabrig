@@ -3,7 +3,7 @@
 Provisional, 2026-11-28, revised 2026-11-29, from
 `../draft/ways-recipes.md`, sections 1 to 4, `../draft/ways.md`, 5.2 and
 5.3, and `../draft/ways-temper-dir.md`, sections 1 to 3
-(`../draft/ways.execution.md`, W4, W7 and W8). What a way's file
+(`../draft/ways.execution.md`, W4, W6, W7 and W8). What a way's file
 `.temper/ways/NAME.toml` says, what `ways.toml` adds for the project's
 defaults across its ways, the stock ways' own files, and the checks
 they add to the judgement of `.temper/` (`temper-dir.md`, 8). How a way
@@ -15,7 +15,8 @@ is resolved and run is `../domain/ways/README.md`.
   recipes, `[tasks.NAME]`, with an optional `[reaches]` table (5).
 - **A recipe** (3) says its executor and, by what that executor is, its
   contract, holdings, edges, wakes and figures, and for a change or a
-  branch, how it lands (4).
+  branch, how it lands (4). An agent's executor may choose its models by
+  the catalogue's names (3.1), judged by their form alone.
 - **`ways.toml`'s defaults** (6): `[defaults]`, what every way takes
   where it says none, and `[tasks]`, the gate recipes the defaults name.
 - **Read by one reader** (7): the judgement, the forge's revision and
@@ -81,6 +82,11 @@ gathers; `build` is an agent``.
 |---|---|---|
 | `agent` | a charter's name; or a table `{ instructions = [FILE, ...], parts = [{ on = [REASON, ...], file = FILE }, ...] }` composing one charter in place | a fault |
 | `settings` | the name of the deployment's charter whose settings it runs by | the named charter's own `settings`; for a composed one, its first file's |
+| `model` | a model by its name in the deployment's catalogue: UTF-8, 1 to 128 bytes, no control character | its settings charter's first model |
+| `effort` | one of that model's efforts by its name: UTF-8, 1 to 32 bytes, no control character | the charter's effort for the model, else the model's default |
+| `speed` | one of that model's speeds by its name, or `standard`: UTF-8, 1 to 32 bytes, no colon and no control character (`../draft/archive/model-speeds.md`, 4) | the charter's speed for the model, else the model's default, else standard |
+| `sub_agents` | an array of at most 8 tables `{ model, effort, speed }`, each member as above and `model` required, no model twice: the models its runs' sub-agents may use | none |
+| `later` | a table of `model`, `effort`, `speed` and `sub_agents`, each as above, for every run after its first activation's (jig's `domain/tasks/README.md`, 3) | none: every run takes the one choice |
 
 - **A charter's name** is a project's charter file `.temper/charters/NAME.md`
   in a project's way, or the deployment's charter of that name in a
@@ -91,10 +97,20 @@ gathers; `build` is an agent``.
   jig names them (`jig/docs/design/domain/tasks/messages.md`, 6). Each
   FILE is a project's charter file, by its name. The charter it makes is
   `../domain/ways/README.md`, 5's.
-- **Later keys:** `model`, `effort`, `speed`, `sub_agents` and `later`
-  are W6's (`../draft/ways.execution.md`), refused until then:
-  ``.temper/ways/hotfix.toml:7: `model`: this temper-engine reads no
-  model in a way; the charter's settings choose``.
+- **Models by the catalogue's names** (`../draft/ways-recipes.md`, 2):
+  `effort` and `speed` are the main model's, the recipe's `model` or
+  else its settings charter's first; in `later`, `later`'s own. A
+  sub-agent's are its own model's. A key of another type or past its
+  bytes is a fault, naming the key and what it must be:
+  ``.temper/ways/hotfix.toml:7: `speed`: a speed's name is 1 to 32
+  bytes with no colon``.
+- **Judged by their form alone:** a model the deployment's catalogue
+  lacks, one the settings charter doesn't offer, and an effort or a
+  speed the model doesn't declare are no fault. Each is dropped where a
+  task is made, and `way list` says so (`../domain/ways/README.md`, 3).
+  The judgement runs on the deployment that reads the home, while a
+  repository's ways run on any deployment that adopts it: a model one
+  deployment lacks would refuse a file another runs whole.
 
 ### 3.2 Derived, and agreeing with itself
 
@@ -116,7 +132,9 @@ gathers; `build` is an agent``.
   agent with `contract = "verdict"`, or on one no change's or branch's
   `gates` names; `delegates` or `gathers` naming a recipe not in the
   file, or a change's producer or gate; a change with `into = "parent"`
-  started by a recipe that holds no branch; `priority` on an agent or a
+  started by a recipe that holds no branch; `later` on a recipe a change
+  names as its producer or among its gates, whose agents take one choice
+  at every run (`../domain/agent/tools-change.md`, 1); `priority` on an agent or a
   person that isn't tracked, as written or derived, since only tracked
   work has a priority (`../domain/ways/README.md`, 3):
   ``.temper/ways/fast.toml:12: `priority`: only tracked work has a
@@ -136,13 +154,17 @@ gathers; `build` is an agent``.
 - **At most 8 recipes,** and **a tree at most 4 deep:** from `start`, the
   first level, along `delegates` and `gathers` alone; a change's
   producer and gates are its procedure's, no level (`../draft/ways-recipes.md`,
-  2). A cycle is deeper than 4.
+  2). A cycle is deeper than 4. The reader refuses a file with an
+  overfull recipe, gate-recipe, path-set or rule table (6), naming the
+  table and its bound.
 - **Executors, contracts, holdings and procedures are temper's:** the
   table of 3 and no other.
 - **A gate is an agent with a verdict; an approval is a person's on the
   forge** (4.3): no agent's recipe meets one.
-- **Words in charters, figures in settings:** a recipe names a charter
-  and its settings charter, never their words or a model (3.1).
+- **Words in charters, figures in settings:** a recipe names a charter,
+  its settings charter and the catalogue's models, by name (3.1); never
+  a charter's words, a model's figures (its prices, its speeds) or a
+  grant, which the catalogue and the policy hold.
 
 ## 4. Changes, branches and landing
 
@@ -229,7 +251,8 @@ What reaches the work's requester, written out
 - **`[tasks]`**, at most 8 gate recipes, each an agent with `contract =
   "verdict"`, its `lens`, `advisory` and `freshness` as a way's gate's
   (3), and no other member, its `agent` a charter's name and never
-  composed in place, named as a way's tasks are. Only `[defaults]`
+  composed in place, its models as 3.1's but `later`, as a change's
+  gate's (3.2), named as a way's tasks are. Only `[defaults]`
   names them.
 - **The stock's defaults,** where `ways.toml` says none, or where the
   repository has none: `landing.base` CI and up to date, `landing.held`
@@ -266,11 +289,19 @@ back by the same reader to the same values:
   work whose classes are kind 8's takes its narrow items whole, and the
   seven kinds' rows sit beside them. The table is the work's alone,
   never sent or stored as a project's classes.
+- **A recipe's models,** for an agent recipe whose executor names any of
+  3.1's model keys, and for no other: TOML holding `model`, `effort` and
+  `speed`, each `[[sub_agents]]` in order, then `[later]` with its own,
+  each as the executor writes it and left out where it does. Names stay
+  names: the text is resolved against the catalogue at each creation,
+  never when it is written (`../domain/ways/README.md`, 3).
 - **A change text,** what a change of the work, or a branch's landing,
   takes from its recipe: TOML holding
   - `into`, as 4.1, and `questions`;
   - `[producer]`, a change's alone, `{ charter, scope }` as a gate's
-    below, its producer recipe's charter;
+    below, its producer recipe's charter, then that recipe's `model`,
+    `effort`, `speed` and `[[producer.sub_agents]]`, as a recipe's
+    models above, where its executor names them;
   - `landing`, as 4.3, `ci`, `up_to_date` and `approvals` each written;
   - `[[gates]]`, each `{ from, name, charter, scope, path_only,
     advisory, freshness, lens }`:
@@ -290,7 +321,9 @@ back by the same reader to the same values:
     read as `"exact"` where left out, since every way's gate was judged
     at its exact head before a recipe could say otherwise; and `lens`,
     its recipe's, written only where it has one, as a TOML string whose
-    bytes read back the same;
+    bytes read back the same. Each entry also holds its recipe's `model`,
+    `effort`, `speed` and `sub_agents`, as the producer's, where its
+    executor names them; `later` in either is a fault;
   - `[[rules]]`, each a default rule with its sets' patterns written in:
     `{ patterns, unless_only, ci, up_to_date, approvals, gates }`, its
     `gates` the names of `[[gates]]` entries from `"defaults"`, and
@@ -332,7 +365,8 @@ In `temper-dir.md`, 8's order, a file's lines in order:
   file: .temper/charters/careful-implementer.md``, since a project's way
   never runs the stock's words (`../draft/ways-charters.md`, 1); and
   each `settings` a charter the deployment offers, as a charter file's
-  is (`temper-dir.md`, 8).
+  is (`temper-dir.md`, 8). No model is judged against the catalogue
+  (3.1).
 
 ## 10. Testing
 
@@ -356,6 +390,13 @@ Focused, with fuzzy where it says, in the reader's crate.
 - **Fuzzy:** any way's file within the bounds is judged within them and
   the same twice; a good file with one member changed to a fault's form
   is judged with that fault.
+- **Models** (3.1): each key read as written and left out, in an
+  executor, a sub-agent and `later`; each form's fault (bytes, a colon
+  in a speed, a ninth sub-agent, a model twice among them, `later`
+  within `later`, `later` on a producer, a gate or a `[tasks]` gate); a
+  model no catalogue holds judged with no fault; a recipe's models text
+  and a change text with a producer's and a gate's models read back to
+  the same values, fuzzy over any choice within the bounds.
 
 ## 11. Upgrades
 
@@ -364,6 +405,11 @@ Focused, with fuzzy where it says, in the reader's crate.
   `ways.toml` as unknown keys (`temper-dir.md`, 3.1), so the last good
   revision holds there; it judged nothing of a way's file but its
   `format`, and no project's work read one.
+- **Models, the same:** 3.1's model keys are format 1's, read first by
+  the build of W6 (`../draft/ways.execution.md`); a build before it
+  refuses each by name, so its last good revision holds. A recipe's
+  models text and a change text's models are written only by that build;
+  a record written before it holds neither, and reads as choosing none.
 - **A gate's `lens`, `advisory` and `freshness`, and a rule's
   `unless_only`,** are format 1's too: the build before the one reading
   them refuses each by name (3.2, 6), so a project landing one keeps its
@@ -374,7 +420,7 @@ Focused, with fuzzy where it says, in the reader's crate.
 
 ## 12. Later
 
-- **Models in a way** (W6), **`share` and a change's `priority`** (W12),
+- **`share` and a change's `priority`** (W12),
   **a gathering's branch and `catch_up`** (W13), and **Pair's members**
   when its draft lands.
 - **A role's name** beyond `owner`, with the pages' pass.

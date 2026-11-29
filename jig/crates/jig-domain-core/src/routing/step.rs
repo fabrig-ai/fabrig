@@ -62,9 +62,10 @@ pub(crate) fn step_tasks_with_charters(
         }
     }
     let park = core.wait_alarms.park_terminal(&mut event);
+    let quiet_news_due = crate::runs::waits::alarm::quiet_news_due(core, &event, env.wall);
     let before = out.len();
     let env = env.with(env.limits.tasks);
-    tasks::step_with_charters(&mut core.tasks, &env, event, bindings, out);
+    tasks::step_with_charters(&mut core.tasks, &env, event, bindings, quiet_news_due, out);
     if let Some(task) = park {
         for request in out.iter().skip(skein_lib::usize_of(before)) {
             if let tasks::Request::Acknowledged {

@@ -547,14 +547,14 @@ fn the_front_states_steps_are_its_table() {
         ("initial", &[], (false, None, &[], BoxState::Running, false, false, 0)),
         (
             "front",
-            &[Told::Front { set_up: false, box_log: Box::default() }],
+            &[Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() }],
             (true, None, &[], BoxState::Running, false, false, 1),
         ),
         (
             "same front",
             &[
-                Told::Front { set_up: false, box_log: Box::default() },
-                Told::Front { set_up: false, box_log: Box::default() },
+                Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() },
+                Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() },
             ],
             (true, None, &[], BoxState::Running, false, false, 1),
         ),
@@ -689,8 +689,8 @@ fn starting_groups_yield_to_box_states_in_order() {
             Told::BoxLine { line: BoxLine::Restarting { step: copy_of(b"serve") } },
             BoxState::Restarting { step: b"serve" },
         ),
-        (Told::Stage { stage: BoxStage::Stopping }, BoxState::Stopping),
-        (Told::Stage { stage: BoxStage::Ended { end } }, BoxState::Stopped { end }),
+        (Told::Stage { stage: BoxStage::Stopping, at: f::NOW }, BoxState::Stopping),
+        (Told::Stage { stage: BoxStage::Ended { end }, at: f::NOW }, BoxState::Stopped { end }),
         (Told::BoxLine { line: BoxLine::GaveUp { step: copy_of(b"serve") } }, BoxState::GaveUp { step: b"serve" }),
     ] {
         tui.step(told);
@@ -838,6 +838,37 @@ fn the_theme_list_steps() {
 }
 
 #[test]
+fn a_download_keeps_each_reports_time_for_its_own_purpose() {
+    use crate::{BoxStage, state::Download};
+    use skein_lib::Wall;
+    let mut tui = Tui::new(f::ADDRESS);
+    let (first, zero, byte, growth, same, stops, after) = (
+        Wall::from_nanos(10),
+        Wall::from_nanos(30),
+        Wall::from_nanos(50),
+        Wall::from_nanos(90),
+        Wall::from_nanos(150),
+        Wall::from_nanos(180),
+        Wall::from_nanos(190),
+    );
+    let timing = |first_byte, last_growth| Some(Download { since: first, first_byte, last_growth });
+    for (at, done, want) in [
+        (first, 0, timing(None, first)),
+        (zero, 0, timing(None, first)),
+        (byte, 3, timing(Some(byte), byte)),
+        (growth, 5, timing(Some(byte), growth)),
+        (same, 5, timing(Some(byte), growth)),
+    ] {
+        tui.step(Told::Stage { stage: BoxStage::Fetching { done, total: None }, at });
+        assert_eq!(tui.download(), want);
+    }
+    tui.step(Told::Stage { stage: BoxStage::Starting, at: stops });
+    assert_eq!(tui.download(), None);
+    tui.step(Told::Stage { stage: BoxStage::Fetching { done: 2, total: None }, at: after });
+    assert_eq!(tui.download(), Some(Download { since: after, first_byte: Some(after), last_growth: after }));
+}
+
+#[test]
 fn the_box_stages_and_terminal_precedence_hold() {
     use crate::{BoxEnd, BoxLine, BoxStage, BoxState};
     use skein_lib::bytes::copy_of;
@@ -853,20 +884,20 @@ fn the_box_stages_and_terminal_precedence_hold() {
         ended.clone(),
     ];
     let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Front { set_up: false, box_log: Box::default() });
+    tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
     for (index, stage) in stages.iter().enumerate() {
-        tui.step(Told::Stage { stage: stage.clone() });
+        tui.step(Told::Stage { stage: stage.clone(), at: f::NOW });
         assert_eq!(tui.box_stage(), stage);
         assert_eq!(tui.revision(), u64::try_from(index).unwrap() + 1);
-        tui.step(Told::Stage { stage: stage.clone() });
+        tui.step(Told::Stage { stage: stage.clone(), at: f::NOW });
         assert_eq!(tui.revision(), u64::try_from(index).unwrap() + 1, "same stage");
     }
     for terminal in [&ended, &failed] {
         for next in stages.iter().chain(core::iter::once(&failed)) {
             let mut tui = Tui::new(f::ADDRESS);
-            tui.step(Told::Stage { stage: terminal.clone() });
+            tui.step(Told::Stage { stage: terminal.clone(), at: f::NOW });
             let revision = tui.revision();
-            tui.step(Told::Stage { stage: next.clone() });
+            tui.step(Told::Stage { stage: next.clone(), at: f::NOW });
             let accepted = terminal == &failed && next == &ended;
             assert_eq!(tui.box_stage(), if accepted { next } else { terminal });
             assert_eq!(tui.revision(), revision + u64::from(accepted));
@@ -874,8 +905,8 @@ fn the_box_stages_and_terminal_precedence_hold() {
     }
     let restarting = Told::BoxLine { line: BoxLine::Restarting { step: copy_of(b"serve") } };
     let gave_up = Told::BoxLine { line: BoxLine::GaveUp { step: copy_of(b"serve") } };
-    let stopping = Told::Stage { stage: BoxStage::Stopping };
-    let end = Told::Stage { stage: ended };
+    let stopping = Told::Stage { stage: BoxStage::Stopping, at: f::NOW };
+    let end = Told::Stage { stage: ended, at: f::NOW };
     for (steps, want, note) in [
         (&[][..], BoxState::Running, None),
         (&[restarting.clone()][..], BoxState::Restarting { step: b"serve" }, None),
@@ -899,7 +930,7 @@ fn the_box_stages_and_terminal_precedence_hold() {
         ),
     ] {
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Front { set_up: false, box_log: Box::default() });
+        tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
         for told in steps {
             tui.step(told.clone());
         }
@@ -911,10 +942,10 @@ fn the_box_stages_and_terminal_precedence_hold() {
     let oversized = [0xff; 513];
     for size in [bound - 1, bound, bound + 1] {
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Stage { stage: BoxStage::Failed { why: copy_of(&oversized[..size]) } });
+        tui.step(Told::Stage { stage: BoxStage::Failed { why: copy_of(&oversized[..size]) }, at: f::NOW });
         assert_eq!(tui.box_stage(), &BoxStage::Failed { why: copy_of(&oversized[..size.min(bound)]) });
     }
     let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Stage { stage: BoxStage::Failed { why: copy_of(b"first\nsecond") } });
+    tui.step(Told::Stage { stage: BoxStage::Failed { why: copy_of(b"first\nsecond") }, at: f::NOW });
     assert_eq!(tui.box_stage(), &BoxStage::Failed { why: copy_of(b"first") });
 }

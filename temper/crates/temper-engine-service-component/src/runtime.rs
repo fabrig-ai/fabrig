@@ -55,21 +55,10 @@ impl engine::Engine {
         settings.jig.limits.clients.wire.keyed_value_some =
             limits::client_value_bytes(&settings.jig.limits, &settings.limits);
         let store_checked = match settings.store_limits {
-            Some(envelope) => {
-                let application = temper_protocol_store::application(&limits.forge, limits.tasks.spec_bytes)
-                    .ok_or(start_problem(b"limits", What::Bound))?;
-                jig_protocol_store::runtime_limits_reusing(
-                    &envelope,
-                    &temper_engine_domain::core_limits(&limits),
-                    application,
-                    limits.journal.transcript_bytes.max(limits.loads.transcript_bytes),
-                    opening,
-                )
-                .or(Err(start_problem(b"limits", What::Bound)))?
-            }
-            None => store::limits_reusing(&limits, &limits.forge, &settings.jig.limits.store, opening)
-                .ok_or(start_problem(b"limits", What::Bound))?,
-        };
+            Some(envelope) => jig_protocol_store::check_reusing(&envelope, opening),
+            None => store::limits_reusing(&limits, &limits.forge, &settings.jig.limits.store, opening),
+        }
+        .ok_or(start_problem(b"limits", What::Bound))?;
         let accounts = accounts_driver(&settings, seeds, accounts, &store_checked.limits().secrets)?;
         let mut values =
             values::Values::new(settings.jig.limits.driver.accounts, values::credential_bytes(&settings.jig));
@@ -135,7 +124,8 @@ impl engine::Engine {
             under_box: box_line_bytes.is_some(),
             playground: playground_config(settings.demo.as_ref(), settings.limits.setup.deadline),
         };
-        let store = store::Store::new(&limits, &store_checked, &config.core.settings.models, seeds);
+        let mut store = store::Store::new(&limits, &store_checked, &config.core.settings.models, seeds);
+        store.install_on_open = settings.store_limits.is_some().then_some(());
         let providers_path = settings
             .directories
             .join(jig_protocol_config::Directory::Data, b"providers.setting")

@@ -162,7 +162,7 @@ fn assemble(
     recipe: method::Recipe,
 ) -> Result<Option<ComposedCharter>, ProjectChartersDiagnostic> {
     let (instructions, parts, settings) = match recipe.executor {
-        Executor::Agent { charter: AgentCharter::Composed { instructions, parts }, settings } => {
+        Executor::Agent { charter: AgentCharter::Composed { instructions, parts }, settings, .. } => {
             (instructions, parts, settings)
         }
         Executor::Agent { charter: AgentCharter::Named(_), .. }

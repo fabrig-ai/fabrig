@@ -73,7 +73,7 @@ temper-box
   named on the box's stderr, and the group answers `failed N record not
   written` and is dormant again.
 - **At a later start,** the box lists `box/groups`, at most `box.groups`
-  files (../configuration/limits.md), and runs each group whose
+  entries (../configuration/limits.md), and runs each group whose
   `started` record exists from its file, in its place, as an unasked
   group, before `temper-box serve`, or just after it when the box signs its
   person in through that forge: a later preparation's source commands
@@ -82,7 +82,10 @@ temper-box
   group with a file and no record stays dormant until asked. A file it cannot read, or a record it cannot look
   at, is named on its stderr, and its group stays dormant; of two
   started groups of one kind, the one of the higher number runs, and the
-  other is named and stays dormant.
+  other is named and stays dormant. An overfull listing is skipped with
+  `box: cannot list box/groups (box.groups bounds the entries)` if io
+  refuses it, or `box: box/groups exceeds box.groups` if it reaches the
+  box as a listing.
 - **A newer build at a later start.** A stopped box's directories start
   with another build installed at the same paths, the files of
   `temper-box`, `fake-claude` beside it and the bundle's directory
@@ -173,7 +176,8 @@ temper-box
   | `removed FORGE` | the box | the group's steps are closed, and its directory, its file and its record removed; the cache is kept |
 
   One ask at a time: a `start` for another forge while a group starts,
-  or while a failed group's steps close, is answered `failed FORGE busy`;
+  while a failed group's steps close, or for a new group when all
+  `box.groups` places are taken, is answered `failed FORGE busy`;
   one for the forge whose group is starting, or whose failed steps
   close, by that group's own lines, its `failed` once they have closed;
   one for a forge with no group, `failed FORGE not asked`; one for a

@@ -53,10 +53,10 @@ fn web_is_offered_only_on_a_running_fronts_pages() {
     }
     assert_eq!(crate::offered_own(&welcome, &front()).first(), Some(&Own::Web));
     let mut starting = front();
-    starting.step(Told::Front { set_up: true, box_log: Box::default() });
+    starting.step(Told::Front { set_up: true, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
     assert!(!crate::offered_own(&connecting, &starting).contains(&Own::Web), "starting screen");
     let mut ordinary = Tui::new(f::ADDRESS);
-    ordinary.step(Told::Stage { stage: BoxStage::Running });
+    ordinary.step(Told::Stage { stage: BoxStage::Running, at: f::NOW });
     assert!(!crate::offered_own(&home, &ordinary).contains(&Own::Web), "out of front");
     for stage in [
         BoxStage::Finding,
@@ -67,7 +67,7 @@ fn web_is_offered_only_on_a_running_fronts_pages() {
         BoxStage::Failed { why: b"failed".as_slice().into() },
     ] {
         let mut tui = front();
-        tui.step(Told::Stage { stage: stage.clone() });
+        tui.step(Told::Stage { stage: stage.clone(), at: f::NOW });
         assert!(!crate::offered_own(&home, &tui).contains(&Own::Web), "{stage:?}");
     }
     let mut gave_up = front();
@@ -340,8 +340,8 @@ fn the_web_note_wraps_the_latest_link_at_its_own_column() {
 
 fn front() -> Tui {
     let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Front { set_up: false, box_log: Box::default() });
-    tui.step(Told::Stage { stage: crate::BoxStage::Running });
+    tui.step(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
+    tui.step(Told::Stage { stage: crate::BoxStage::Running, at: f::NOW });
     tui.step(Told::Size { columns: FULL.columns });
     tui
 }
@@ -381,9 +381,9 @@ fn the_stopping_and_ended_box_views_are_their_goldens() {
     for (_, stage, asked, quiet, style, _) in &rows {
         let mut tui = front();
         if *asked {
-            tui.step(Told::Stage { stage: BoxStage::Stopping });
+            tui.step(Told::Stage { stage: BoxStage::Stopping, at: f::NOW });
         }
-        tui.step(Told::Stage { stage: stage.clone() });
+        tui.step(Told::Stage { stage: stage.clone(), at: f::NOW });
         for line in [b"10:52:01 Stopping".as_slice(), b"10:52:02 serve exited 0"] {
             tui.step(Told::BoxLine { line: BoxLine::Log { line: line.into() } });
         }
@@ -436,7 +436,7 @@ fn the_stopping_and_ended_box_views_are_their_goldens() {
     }
     goldens::check(checks.as_slice());
     let mut tui = front();
-    tui.step(Told::Stage { stage: BoxStage::Ended { end: BoxEnd::Killed { signal: 15 } } });
+    tui.step(Told::Stage { stage: BoxStage::Ended { end: BoxEnd::Killed { signal: 15 } }, at: f::NOW });
     assert_eq!(
         view::front::gave_up_note(&tui, &f::words()).as_deref(),
         Some(b"The box stopped: killed by signal 15. /log shows why; Ctrl+C closes.".as_slice())
@@ -448,13 +448,13 @@ fn stopping_log_bounds() {
     use crate::{BoxEnd, BoxStage};
     let root = launchpad::home(None, &[working(9, b"csv-export", 1)]);
     let mut tui = front();
-    tui.step(Told::Stage { stage: BoxStage::Stopping });
+    tui.step(Told::Stage { stage: BoxStage::Stopping, at: f::NOW });
     tui.step(Told::Log);
     for _ in 0..BOX_LINES {
         tui.step(Told::BoxLine { line: BoxLine::Log { line: Box::new([b'x'; LOG_BYTES]) } });
     }
     for stage in [BoxStage::Stopping, BoxStage::Ended { end: BoxEnd::Killed { signal: 15 } }] {
-        tui.step(Told::Stage { stage });
+        tui.step(Told::Stage { stage, at: f::NOW });
         let mut view = f::view();
         f::build(&mut view, &tui, &root);
         assert_eq!(f::count(view.tree(), Role::Log), 2, "/log keeps its own view while stopping");

@@ -25,6 +25,8 @@ pub(crate) struct Task {
     pub procedure_offered: Option<u64>,
     // Connector facts changed after the current step context was offered.
     pub procedure_woken: bool,
+    // The park a timer interrupted, until an attempt hears news or takes a step.
+    pub quiet_wake: Option<crate::NewsWait>,
     pub observed_hold: Option<crate::Hold>,
     pub observed_phase: Option<Phase>,
 }
@@ -40,6 +42,7 @@ impl Task {
             grace_alarm: None,
             procedure_offered: None,
             procedure_woken: false,
+            quiet_wake: None,
             observed_hold: None,
             observed_phase: None,
         }
@@ -396,6 +399,22 @@ impl Domain {
         record(self, number)
     }
 
+    /// The park an uninterrupted timer activation can carry through its next park.
+    #[must_use]
+    pub fn quiet_wake(&self, number: u64) -> Option<crate::NewsWait> {
+        let id = *self.names.get(&number)?;
+        self.tasks.get(id)?.quiet_wake
+    }
+
+    /// A start or relay brought news, or the run took a step.
+    pub fn break_quiet_wake(&mut self, number: u64, attempt: u64) {
+        if let Some(task) = task_mut(self, number)
+            && crate::run_attempt(&task.record.phase) == Some(attempt)
+        {
+            task.quiet_wake = None;
+        }
+    }
+
     /// The task's deadline, moved by closed suspensions and the open gap at `wall`
     /// (domain/engine/executors.md, 6.3). Authority and ancestor deadlines stay unchanged.
     #[must_use]
@@ -634,7 +653,7 @@ impl Domain {
 /// Root checks authority, fences exact transport replay and commits saves/erases with resulting
 /// effects before external replies.
 pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
-    step_with_charters(domain, env, event, &[], out);
+    step_with_charters(domain, env, event, &[], false, out);
 }
 
 /// Admit an event with the core's resolved charter bindings, in its batch order.
@@ -644,6 +663,7 @@ pub fn step_with_charters(
     env: &Env<Limits>,
     event: Event,
     bindings: &[Option<crate::CharterBinding>],
+    quiet_news_due: bool,
     out: &mut Queue<Request>,
 ) {
     let output_start = out.len();
@@ -965,7 +985,7 @@ pub fn step_with_charters(
                     domain,
                     env,
                     reply_to,
-                    crate::run::Ended { number: task, attempt, end, saved, park: false },
+                    crate::run::Ended { number: task, attempt, end, saved, park: false, quiet_news_due },
                     cumulative,
                     reads_project,
                     bindings,
@@ -973,7 +993,14 @@ pub fn step_with_charters(
                 );
             }
             crate::Cause::Parked { cumulative } => {
-                let ended = crate::run::Ended { number: task, attempt, end: crate::End::Parked, saved, park: true };
+                let ended = crate::run::Ended {
+                    number: task,
+                    attempt,
+                    end: crate::End::Parked,
+                    saved,
+                    park: true,
+                    quiet_news_due: false,
+                };
                 match cumulative {
                     Some(cumulative) => {
                         crate::admission::activation(domain, env, reply_to, ended, cumulative, false, &[], out);
@@ -992,7 +1019,7 @@ pub fn step_with_charters(
                             domain,
                             env,
                             reply_to,
-                            crate::run::Ended { number: task, attempt, end, saved, park: false },
+                            crate::run::Ended { number: task, attempt, end, saved, park: false, quiet_news_due },
                             out,
                         );
                     } else {
@@ -1012,7 +1039,7 @@ pub fn step_with_charters(
                         domain,
                         env,
                         reply_to,
-                        crate::run::Ended { number: task, attempt, end, saved, park: false },
+                        crate::run::Ended { number: task, attempt, end, saved, park: false, quiet_news_due },
                         out,
                     );
                 }
@@ -1816,6 +1843,7 @@ pub(crate) fn make_admitted(
             suspension: None,
             suspended: 0,
             restarted: false,
+            news_wait: None,
             placed: None,
             settings: crate::SettingsRevision { task: domain.newest, run: None },
             charters,

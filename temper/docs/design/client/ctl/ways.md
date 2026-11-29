@@ -2,7 +2,8 @@
 
 Provisional, 2026-11-28, from `../../draft/ways.md`, section 4, and
 `../../draft/ways-temper-dir.md`, section 2
-(`../../draft/ways.execution.md`, W4). How `temper ctl` starts work in a
+(`../../draft/ways.execution.md`, W4; the ways' models, W6,
+2026-11-29). How `temper ctl` starts work in a
 way, lists a project's ways, copies a stock way into a repository, and
 moves running work to its way's newest revision. What a start does is
 `../../domain/ways/README.md`; a way's file is
@@ -59,6 +60,22 @@ moves running work to its way's newest revision. What a start does is
   refused, a line with its words; then a line per offered way, its name,
   the command it fits and its headline, the default of its command
   marked `default`. `--json` prints the read as the wire gives it.
+- **What this deployment drops of the ways' models**
+  (`../../domain/ways/README.md`, 3), the way's file's preview of them
+  (`../../draft/ways-recipes.md`, 2): under each way, a line per recipe
+  whose models it can't run whole, ``  ignored: RECIPE: PART; PART``;
+  and after the first lines, the same for `ways.toml`'s gate recipes,
+  ``ignored: ways.toml: RECIPE: PART``. A PART is `[later ][sub-agent
+  ]KEY VALUE: WHY`, KEY `model`, `effort` or `speed`, WHY one of `the
+  deployment holds no such model`, `charter C's settings offer no such
+  model`, `model M declares no such effort` and `model M declares no
+  such speed`; or `later: charter C resumes, so its runs take one
+  choice`. C is the recipe's settings charter by name; an authority's
+  refusal, a creation's alone, is `the authority allows no such model`.
+  The engine computes them for the newest revision, without the
+  reading party's authority:
+  ``  ignored: build: speed ultrafast: model gpt-6.2-sol declares no
+  such speed``.
 - **Read by** the `Ways` read of the clients' wire (4), by any party with
   a role in the project.
 
@@ -97,6 +114,11 @@ moves running work to its way's newest revision. What a start does is
   and the values ignored, or a refusal, unread among them; the `Ways`
   read; and the `MoveWork` request. A client of the build before sends
   none of them.
+- **The `Ways` read's ignored lines** (2): the read gains `ignored`, the
+  lines for `ways.toml`'s gate recipes, and each offered way its own,
+  each a list of at most 8 lines, one per recipe, `RECIPE: PART; PART`,
+  of at most 480 bytes, cut at a character's end with `…`, defaulting
+  to none. A client of the build before reads the ways without them.
 - **`task show`** prints a task's way, `way: NAME (SOURCE), recipe:
   RECIPE`, from jig's task read (`jig/docs/design/domain/tasks/recipes.md`,
   8), and nothing for work of no way.
@@ -111,7 +133,9 @@ temper's world.
   beside `--way` refused before sending; `change start` with and without
   `--repository`; the landing flags; the answer's `way:` and `ignored:`
   lines.
-- **`way list`,** each state, and `--json`.
+- **`way list`,** each state, and `--json`; a way's and `ways.toml`'s
+  ignored lines, each PART's words, a line cut at 480 bytes, and none
+  for a way whose models all run.
 - **`way copy`:** into an empty directory, beside an existing
   `ways.toml`, over an existing way's file, and a charter file already
   there kept.

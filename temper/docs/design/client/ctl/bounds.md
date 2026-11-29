@@ -36,6 +36,7 @@ terminal's, whose window shows two rows:
 | What | Bound |
 |---|---|
 | rows: a list's page, the inbox's needs and updates together, the activity lines `task show` adds, a conversation's page; the client's rows per window | 32, the most jig's client wire takes in a limit of rows (its schemas' ceilings; jig's `protocol/client/wire.md`, section 1) |
+| calls in flight | `tools.rows`; a call past it is refused at once with `call limit`, exit 1 |
 | a result's text | 80 KiB: a page, and the 16 KiB a result keeps beside it |
 | a page: a turn's part, and the source one `task text` page holds | 64 KiB, 65,536 source bytes |
 | a result's bytes, as JSON | one document's bytes six times, and 1 KiB: JSON may spend six bytes on one source byte, so a page's JSON fits |

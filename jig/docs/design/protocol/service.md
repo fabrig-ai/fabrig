@@ -248,7 +248,9 @@ down:  released and door outputs → components → io submissions
      and their held outputs released, until nothing waits for a commit,
      which the core says.
   4. **Each component closes,** its peers told, and reports closed; the
-     store closes last: `other_store_drivers_closed` holds its root open
+     store closes last, by its settled close, which snapshots both maps
+     before its drivers close, so that the next start replays none of
+     either log (`store/README.md`, 8): `other_store_drivers_closed` holds its root open
      until the other drivers' handles are closed, their io ready and
      their terminal queues empty. The reference service holds this with
      delayed driver completions in `jig-test-service`,
@@ -263,7 +265,8 @@ down:  released and door outputs → components → io submissions
      closed (programming-model.md, 5.2).
 
   A second signal turns the drain into an abort: what is in flight is
-  dropped, which a restart recovers from, as from a crash.
+  dropped, a snapshot the store's settled close asked among them, which
+  a restart recovers from, as from a crash.
 - **Runs in the engine** die with it: a drain has settled its agent
   claims as interrupted (step 2), leaving job claims for the next start
   to settle, since their effects may have happened. After a crash the

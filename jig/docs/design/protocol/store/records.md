@@ -229,6 +229,15 @@ follow from the limits that bound each kind (4).
   within the inbox's messages and bytes. The watermark adds one `u64`
   to the record; each decoded `InboxItem` includes the variant's
   discriminant, eight more inline bytes per slot on a 64-bit target.
+- **A parked task's `news` wait keeps its *since*.** The tasks family's
+  `TaskRun` keeps `news_wait`, an option of `NewsWait { since,
+  quiet_wakes }`: when the task's `news` wait began, a `u64` of wall
+  time as `phase_since` is kept, and the quiet wakes it has been kept
+  across, a `u32` (`../../domain/engine/waits.md`, 3). Each park writes
+  it and a release clears it. It is an added field whose default is
+  none, so no version moves and no patch is written (`layouts.md`), and
+  a record written before it reads with none: its wait is since its
+  park. Whether a live run is quiet so far is not stored.
 - **Fixed-rule values** built in memory from each family's current schema,
   not stored codec bytes (skein's `data/codec/golden.md`, section 1);
   hand-written tests may build generated records by their public fields

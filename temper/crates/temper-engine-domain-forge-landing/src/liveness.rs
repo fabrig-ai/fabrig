@@ -12,7 +12,11 @@ pub(crate) fn members_and_train(before: &Landing, landing: &Landing, facts: &Fac
         }
         let member = members.next().expect("one fact per member");
         if member.left.is_none() && member.landed.is_none() && (fresh.cancelled || fresh.held) {
-            return Some(Stuck::Member { change: member.change, held: !fresh.cancelled });
+            return Some(Stuck::Member {
+                change: member.change,
+                held: !fresh.cancelled,
+                party: if fresh.cancelled { None } else { fresh.held_by },
+            });
         }
     }
     if !landing.round.branch.is_empty()

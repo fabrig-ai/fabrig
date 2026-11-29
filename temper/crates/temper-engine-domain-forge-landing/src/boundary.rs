@@ -109,7 +109,7 @@ pub enum Hold {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Stuck {
     /// An active member whose task is held, or, `held` false, closing, ended or gone.
-    Member { change: u64, held: bool },
+    Member { change: u64, held: bool, party: Option<u64> },
     /// Another live landing holds its train.
     Train { landing: u64 },
     /// Its wait names no wake that can come.
@@ -380,6 +380,8 @@ pub struct MemberFacts {
     pub preparation: Preparation,
     pub record: Status,
     pub held: bool,
+    /// Owner of the member's placed hold, when it belongs to a party.
+    pub held_by: Option<u64>,
     pub judgement: Status,
     /// The member's recorded rule can add gates at the turn's fresh comparison.
     pub judge_at_turn: bool,

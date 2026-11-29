@@ -139,6 +139,7 @@ Which is which, by what `executors.md`, 1 prepares:
 | no brief slot: the brief child's table is full, or this brief is still gathering | capacity | `brief: no brief slot is free` |
 | a connector says it has no room, or that its system admits nothing yet | capacity | the connector's |
 | the core's result reads, its notes or its proofs have no room | capacity | `results: no read flight is free`, `notes: no room for the index`, `run: no room for its proof` |
+| the core's preferences or Now gather table is full (2.2) | capacity | `preferences: no room for the index` or `now: no room for the index` |
 | a claim refused (a host's or a writer's room; ../tasks/lifecycle-holds.md, 1) | capacity | `claim: refused` |
 | a required section with nothing gathered by the brief's deadline | infrastructure | `SECTION: not gathered by its deadline` |
 | a required section whose cut is unanswered at the brief's deadline | infrastructure | `SECTION: not cut by its deadline` |
@@ -482,8 +483,8 @@ prefers. The notes child domain knows scopes, entries and indexes:
   scope, a line per entry, saying how many more there are when they do
   not all fit; a run asks for the entries it wants with `recall`, by name
   or by a search of their descriptions, answered a page at a time.
-  Indexes are kept per scope in use, and evicted least recently used;
-  entries per scope are bounded.
+  With `notes.scopes` indexes kept, loading another evicts the least
+  recently used one not needed by the read; entries per scope are bounded.
 - **A body's bound,** `notes.body_bytes`, is 65,536 bytes in `standard` and
   32,768 in `small`, room for a document a person reads, and what carries a body
   holds one whole: a tool call's input and a host's event, twice the bound and
@@ -529,7 +530,8 @@ Ask temper is the first, its `temper/docs/design/draft/ask-temper.md`, section 7
   run's own `note` and `recall` tools name no party's scope; a requester two
   tasks up, which a delegate works for, is later (`README.md`, section 10).
 - **Read by those runs, whole in their brief:** the core section
-  `preferences` (section 1), present where the run's task's requester is a
+  `preferences` (section 1), gathered within its own room (2.2), present
+  where the run's task's requester is a
   person and the asking family is one its run's charter names and its
   authority holds, as a host family is offered (`executors.md`, 1), so that
   a run whose charter names no asking family reads no person's preferences,
@@ -574,9 +576,11 @@ Ask temper is the first, its `temper/docs/design/draft/ask-temper.md`, section 7
 The notes child serves one operation at a time: a write, a read or a
 project's deletion. A cold index holds it busy while it loads each
 scope it lacks, page by page, until every scope is cached or a load
-fails. A preparation whose brief needs an index (its notes, section 1,
-or its person's preferences, 2.1) while notes is busy waits for it, and
-does not fail:
+fails. The core's preferences and Now gathers each keep up to `brief.briefs`
+texts; a new gather finding its table full pauses for capacity before
+asking notes, and retries after a backoff (1.1). A preparation whose brief
+needs an index while notes is busy is refused busy by notes, but the core
+waits for notes instead of failing the preparation:
 
 - **The wait table.** The core keeps one entry per waiting task, keyed
   by the task: either it waits for notes with its preparation kept, or,
@@ -589,7 +593,7 @@ does not fail:
 - **Its bound is the live tasks' (`tasks.tasks`),** the bound of the
   preparation contexts, and not the briefs gathering (`brief.briefs`):
   every entry is one live task's, and every preparing task may wait at
-  once. A preparation is bounded only by live tasks, and the brief
+  once. The wait table is bounded only by live tasks, and the brief
   child's table counts briefs gathering, a later step whose briefs are
   the costly part. After a restart every due task activates together,
   and the first cold index holds notes busy while the rest arrive: an
