@@ -131,9 +131,10 @@ versioned record ChangePart { attention: option Attention }
 
 - **Asked once per answer** (jig's `domain/engine/views.md`, 2): the
   core's `parts::Ask::Lines` for the forge's connector reaches
-  `temper-engine-domain`'s root, which makes the parts in a module of
-  its own, `route/parts.rs`, and answers `parts::Up::Lines`: in the same
-  decision where all it needs is in memory, else after its loads. It
+  `temper-engine-domain`'s root. Its `temper-engine-domain-views` crate
+  assembles the parts in `src/parts.rs`; the root's `route/parts.rs` routes
+  loads and answers `parts::Up::Lines` in the same decision where all it
+  needs is in memory, else after its loads. The read model
   encodes each record itself, synchronously, through a pure encoding in
   a crate below it (the root can't name the service's vocabulary, which
   names the root): the family's records as `temper-client-protocol-wire`
@@ -145,7 +146,7 @@ versioned record ChangePart { attention: option Attention }
 - **From memory:** the core's live tasks (a goal's requester; a
   milestone's live delegates and their lines; a live milestone's
   `concluded`) and the forge's milestone rows, its totals made as
-  `route/milestones.rs`'s `read` makes the read `Milestone`'s.
+  `temper-engine-domain-views/src/milestones.rs` makes them for `Milestone`.
 - **From loads,** through the root's archive reads (`archive.rs`), as its
   note reads and ended task reads load: a goal's notes by description in
   its scope's index; a chat's notes, its scope's first entries; a

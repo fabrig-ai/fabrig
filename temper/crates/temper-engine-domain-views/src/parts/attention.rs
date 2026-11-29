@@ -1,8 +1,6 @@
 //! Join the row's attention from memory (temper/docs/design/client/forge/parts.md, 4).
-use super::{Domain, List, Map, Queue, TaskLine, Wall, d, encode, live_task, marked_tasks, tasks};
-use skein_lib::Set;
+use super::{Core, List, Map, Memory, Queue, Set, TaskLine, Wall, d, encode, forge, tasks};
 use temper_client_protocol_wire::v1 as w;
-use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as change;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -119,45 +117,52 @@ enum Piece {
     Change,
 }
 
-fn project(domain: &Domain, row: &forge::ChangeRow) -> Option<u32> {
-    Some(domain.forge.repository(row.repository)?.project)
+fn project(forge: &forge::Domain, row: &forge::ChangeRow) -> Option<u32> {
+    Some(forge.repository(row.repository)?.project)
 }
 
-fn change_in(domain: &Domain, task: u64, within: u32) -> Option<&forge::ChangeRow> {
-    let row = domain.forge.change(task)?;
-    if project(domain, row) == Some(within) { Some(row) } else { None }
+fn change_in(forge: &forge::Domain, task: u64, within: u32) -> Option<&forge::ChangeRow> {
+    let row = forge.change(task)?;
+    if project(forge, row) == Some(within) { Some(row) } else { None }
 }
 
-fn join(domain: &Domain, row: &TaskLine, piece: Piece) -> Joined {
+fn join(core: &Core, forge: &forge::Domain, row: &TaskLine, piece: Piece, depth: u32) -> Joined {
     let mut joined = Joined::new();
     let root = row.chip.number;
     let within = row.project;
     let mut pending = Queue::uncapped();
     pending.push(root);
-    while let Some(task) = pending.pop() {
-        let live = live_task(domain, task);
-        if let Some(live) = live
-            && live.project != within
-        {
-            continue;
+    // One pass per possible level of the admitted task tree, including the root.
+    for _ in 0..=depth {
+        if pending.is_empty() {
+            break;
         }
-        let forge_held = if task == root || !is_change(piece) {
-            joined.change(task, change_fact(domain, task, within))
-        } else {
-            false
-        };
-        let Some(live) = live else { continue };
-        if !forge_held && let tasks::Phase::Held { why, .. } = &live.phase {
-            joined.held(live.held_since.unwrap_or(live.phase_since), task, Hold::Task(*why));
-        }
-        for delegate in &live.delegates {
-            pending.push(*delegate);
+        for _ in 0..pending.len() {
+            let task = pending.pop().expect("one pending task at this depth");
+            let live = core.tasks.task(task);
+            if let Some(live) = live
+                && live.project != within
+            {
+                continue;
+            }
+            let forge_held = if task == root || !is_change(piece) {
+                joined.change(task, change_fact(forge, task, within))
+            } else {
+                false
+            };
+            let Some(live) = live else { continue };
+            if !forge_held && let tasks::Phase::Held { why, .. } = &live.phase {
+                joined.held(live.held_since.unwrap_or(live.phase_since), task, Hold::Task(*why));
+            }
+            for delegate in &live.delegates {
+                pending.push(*delegate);
+            }
         }
     }
     // A retained change can name a goal that is no longer in the live tree.
     // It need not fit among the lines displayed by the milestone part.
     if !is_change(piece) {
-        for (task, change) in domain.forge.changes() {
+        for (task, change) in forge.changes() {
             if *task == root {
                 continue;
             }
@@ -166,7 +171,7 @@ fn join(domain: &Domain, row: &TaskLine, piece: Piece) -> Joined {
                 Piece::Milestone => change.milestone == Some(root),
                 Piece::Change => false,
             };
-            if belongs && project(domain, change) == Some(within) && live_task(domain, *task).is_none() {
+            if belongs && project(forge, change) == Some(within) && core.tasks.task(*task).is_none() {
                 joined.change(*task, fact(&change.change));
             }
         }
@@ -181,8 +186,8 @@ fn is_change(piece: Piece) -> bool {
     }
 }
 
-fn change_fact(domain: &Domain, task: u64, within: u32) -> Option<ChangeFact> {
-    fact(&change_in(domain, task, within)?.change)
+fn change_fact(forge: &forge::Domain, task: u64, within: u32) -> Option<ChangeFact> {
+    fact(&change_in(forge, task, within)?.change)
 }
 
 pub(super) fn failed(line: &TaskLine) -> Option<(Wall, u64)> {
@@ -193,18 +198,21 @@ pub(super) fn failed(line: &TaskLine) -> Option<(Wall, u64)> {
     }
 }
 
-pub(super) fn goal(domain: &Domain, row: &TaskLine) -> Option<w::Attention> {
-    let joined = join(domain, row, Piece::Goal);
+pub(super) fn goal(core: &Core, forge: &forge::Domain, row: &TaskLine, depth: u32) -> Option<w::Attention> {
+    let joined = join(core, forge, row, Piece::Goal, depth);
     let failed =
         if let Some((at, _)) = failed(row) { Some(w::AttentionFailed { at: Some(at.as_nanos()) }) } else { None };
-    joined.attention(failed, domain.forge.goal_reds_owed(row.project, row.chip.number))
+    joined.attention(failed, forge.goal_reds_owed(row.project, row.chip.number))
 }
 
+#[expect(clippy::manual_map, reason = "step code matches the optional oldest failure without closures")]
 pub(super) fn milestone(
-    domain: &Domain,
+    core: &Core,
+    forge: &forge::Domain,
     row: &TaskLine,
     oldest_failed: Option<(Wall, u64)>,
     totals: &forge::MilestoneTotals,
+    depth: u32,
 ) -> Option<w::Attention> {
     let failed = if totals.failed != 0 {
         let at = match oldest_failed {
@@ -215,12 +223,12 @@ pub(super) fn milestone(
     } else {
         None
     };
-    join(domain, row, Piece::Milestone).attention(failed, totals.reds)
+    join(core, forge, row, Piece::Milestone, depth).attention(failed, totals.reds)
 }
 
-pub(super) fn change(domain: &Domain, row: &TaskLine) -> Option<w::Attention> {
-    change_in(domain, row.chip.number, row.project)?;
-    join(domain, row, Piece::Change).attention(None, 0)
+pub(super) fn change(core: &Core, forge: &forge::Domain, row: &TaskLine, depth: u32) -> Option<w::Attention> {
+    change_in(forge, row.chip.number, row.project)?;
+    join(core, forge, row, Piece::Change, depth).attention(None, 0)
 }
 
 /// The last saved forge input, for marking transitions even out of attention.
@@ -244,45 +252,52 @@ impl Marks {
     }
 }
 
-fn saved(domain: &Domain, task: u64, change: &change::Change) -> Option<Saved> {
+fn saved(forge: &forge::Domain, task: u64, change: &change::Change) -> Option<Saved> {
     let fact = fact(change)?;
-    let row = domain.forge.change(task)?;
-    Some(Saved { fact, project: project(domain, row)?, goal: row.goal, milestone: row.milestone })
+    let row = forge.change(task)?;
+    Some(Saved { fact, project: project(forge, row)?, goal: row.goal, milestone: row.milestone })
 }
 
-pub(in crate::route) fn restored(domain: &mut Domain) {
+pub fn restored(memory: &mut Memory, forge: &forge::Domain) {
     let mut marks = Marks::new();
-    for (task, row) in domain.forge.changes() {
-        if let Some(kept) = saved(domain, *task, &row.change) {
+    for (task, row) in forge.changes() {
+        if let Some(kept) = saved(forge, *task, &row.change) {
             marks.saved.insert(*task, kept).expect("retained change attention");
         }
     }
-    domain.parts.attention = marks;
+    memory.attention = marks;
 }
 
-pub(in crate::route) fn change_saved(domain: &mut Domain, hot: &forge::ChangeHot) {
-    let next = saved(domain, hot.task, &hot.change);
-    changed(domain, hot.task, next);
+#[must_use]
+pub fn change_saved(
+    memory: &mut Memory,
+    core: &Core,
+    forge: &forge::Domain,
+    depth: u32,
+    hot: &forge::ChangeHot,
+) -> Option<List<u64>> {
+    let next = saved(forge, hot.task, &hot.change);
+    changed(&mut memory.attention, core, depth, hot.task, next)
 }
 
-pub(in crate::route) fn change_erased(domain: &mut Domain, task: u64) {
-    changed(domain, task, None);
+#[must_use]
+pub fn change_erased(memory: &mut Memory, core: &Core, depth: u32, task: u64) -> Option<List<u64>> {
+    changed(&mut memory.attention, core, depth, task, None)
 }
 
-fn changed(domain: &mut Domain, task: u64, next: Option<Saved>) {
-    let old = domain.parts.attention.saved.get(&task).copied();
+fn changed(marks: &mut Marks, core: &Core, depth: u32, task: u64, next: Option<Saved>) -> Option<List<u64>> {
+    let old = marks.saved.get(&task).copied();
     if old == next {
-        return;
+        return None;
     }
     match next {
         Some(saved) => {
-            domain.parts.attention.saved.insert(task, saved).expect("one mark input per retained change");
+            marks.saved.insert(task, saved).expect("one mark input per retained change");
         }
         None => {
-            domain.parts.attention.saved.remove(&task);
+            marks.saved.remove(&task);
         }
     }
-    let depth = domain.limits.tasks.depth;
     // The change, and the old and new goal and milestone and their lineages.
     let capacity = depth.checked_mul(2).expect("bounded depths").checked_add(5).expect("bounded change lineage");
     let mut names = Set::with_capacity(capacity);
@@ -293,7 +308,7 @@ fn changed(domain: &mut Domain, task: u64, next: Option<Saved>) {
         }
         let mut number = task;
         for _ in 0..depth {
-            let Some(live) = live_task(domain, number) else { break };
+            let Some(live) = core.tasks.task(number) else { break };
             if live.project != saved.project {
                 break;
             }
@@ -306,7 +321,7 @@ fn changed(domain: &mut Domain, task: u64, next: Option<Saved>) {
     for number in &names {
         marked.push(*number).expect("each distinct mark");
     }
-    marked_tasks(domain, marked);
+    Some(marked)
 }
 
 #[cfg(test)]

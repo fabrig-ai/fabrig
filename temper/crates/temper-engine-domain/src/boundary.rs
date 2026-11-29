@@ -94,7 +94,7 @@ pub(crate) enum Read {
     ChangeFrom { task: u64 },
     GoalWords(Box<GoalWords>),
     SettingsNote { to: Token, call: Box<Call> },
-    Parts(Box<crate::route::parts::Flight>),
+    Parts(Box<temper_engine_domain_views::parts::Flight>),
     Document(Box<crate::route::document::DocumentRead>),
     CloserReport(Box<forge_route::goal_report::Flight>),
     Remember(Box<crate::route::remember::RememberRead>),

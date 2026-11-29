@@ -5131,7 +5131,15 @@ fn outputs_judging(
                     domain.engine.core_mut().counters.keep_connector_candidate(entry.number);
                 }
                 if let forge::Stored::ChangeHot(hot) = &mut record {
-                    super::parts::attention::change_saved(domain, hot);
+                    if let Some(tasks) = temper_engine_domain_views::parts::change_saved(
+                        &mut domain.parts,
+                        domain.engine.core(),
+                        &domain.forge,
+                        domain.limits.tasks.depth,
+                        hot,
+                    ) {
+                        super::parts::marked_tasks(domain, tasks);
+                    }
                     fill_hold_account(domain, env, hot, out);
                 }
                 if let forge::Stored::Copy(row) = &record {
@@ -5166,8 +5174,15 @@ fn outputs_judging(
                 if let forge::Key::Milestone(task) = &key {
                     super::parts::marked(domain, *task);
                 }
-                if let forge::Key::ChangeHot(task) = &key {
-                    super::parts::attention::change_erased(domain, *task);
+                if let forge::Key::ChangeHot(task) = &key
+                    && let Some(tasks) = temper_engine_domain_views::parts::change_erased(
+                        &mut domain.parts,
+                        domain.engine.core(),
+                        domain.limits.tasks.depth,
+                        *task,
+                    )
+                {
+                    super::parts::marked_tasks(domain, tasks);
                 }
                 super::ways::erased(domain, &key);
                 save(decision, &env.limits, Write::Erase(Key::Forge(key)));

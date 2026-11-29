@@ -258,8 +258,9 @@
   the chat it came from, the root of its lineage where that root is on the
   charter of the project's chat template (`pages.md`, *Changes*); and its
   milestone, its goal's requester where that is a milestone
-  (`../../domain/milestones.md`, section 7). The engine's root knows them
-  from the change's task: from the core's live tasks, held memory-only by
+  (`../../domain/milestones.md`, section 7). The engine's root assembles
+  this provenance in `temper-engine-domain-views/src/changes_from.rs`
+  from the core's live tasks, held memory-only by
   change task, at most 4,096, the least recently used dropped first; for
   a change whose task or an ancestor has ended and isn't held, it loads
   their ended rows, as an ended task read loads, and marks the subject
