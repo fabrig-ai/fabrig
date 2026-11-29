@@ -667,6 +667,7 @@ impl World {
             | Event::ResizePool { .. }
             | Event::ResizePeriod { .. }
             | Event::Make { .. }
+            | Event::MakeApplicationDelegate { .. }
             | Event::MakeResultFollowups { .. }
             | Event::Prepare { .. }
             | Event::Claim { .. }
@@ -789,6 +790,7 @@ impl World {
             | Event::ResizePool { .. }
             | Event::ResizePeriod { .. }
             | Event::Make { .. }
+            | Event::MakeApplicationDelegate { .. }
             | Event::MakeResultFollowups { .. }
             | Event::Prepare { .. }
             | Event::Claim { .. }
