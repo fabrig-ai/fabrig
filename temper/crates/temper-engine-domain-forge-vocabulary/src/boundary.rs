@@ -2395,6 +2395,14 @@ pub struct ChangeDependencies {
     pub pending: Box<[u64]>,
 }
 
+/// The root's interpretation of a held branch's parent destination
+/// (temper/docs/design/domain/ways/contracts.md, 2).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum GoalBase {
+    Parent(Name),
+    Refused(Box<[u8]>),
+}
+
 /// A parent or child input to the connector top.
 #[derive(PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::large_enum_variant, reason = "change admission carries a full row across the root procedure boundary")]
@@ -2802,6 +2810,13 @@ pub enum Event {
         task: u64,
         resource: Name,
         from: Option<u64>,
+    },
+    /// Take a goal branch whose recipe supplies its base rather than the adoption.
+    HoldGoal {
+        entry: u64,
+        task: u64,
+        resource: Name,
+        base: GoalBase,
     },
     /// Claim writer slots for one task's attempt.
     Claim {

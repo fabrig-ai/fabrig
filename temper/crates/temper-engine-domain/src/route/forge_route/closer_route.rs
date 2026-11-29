@@ -154,6 +154,14 @@ pub(crate) fn start_closer_step(
                     return;
                 }
             };
+            if let Some(what) = super::branch_what(&base, env.limits.forge.name_bytes) {
+                let name =
+                    forge::Name { forge: repository.provider.forge, repository: repository.provider.repository, what };
+                if domain.forge.goal_branch_waiting(&name) {
+                    submit(domain, env, row, ProcedureStep::new(StepEnd::Wait), Some(forge::CloserPark::Making(name)));
+                    return;
+                }
+            }
             domain.work.push(Work::Forge(forge::Event::Closer { row }));
             domain.work.push(Work::Forge(forge::Event::CheckCloser {
                 task,
@@ -235,7 +243,7 @@ pub(crate) fn start_closer_step(
             row.closer = stepped.closer;
             let decision = ProcedureStep::new(StepEnd::HoldFrom {
                 why: tasks::Hold::Procedure,
-                source: Box::new(super::holds::source(domain, None, hold_words(domain, &row, hold))),
+                source: Box::new(super::holds::source(domain, None, hold_words(domain, &env.limits, &row, hold))),
             });
             (decision, Some(forge::CloserPark::DelegateOrHeld))
         }
@@ -849,20 +857,8 @@ fn landing<'a>(
     repository: &forge::Repository,
 ) -> Result<BranchLanding<'a>, super::ChangeRefused> {
     let row = domain.tasks().task(goal).ok_or(super::ChangeRefused::Refusal(tasks::Refusal::Unknown))?;
-    if let Some(work) = domain.tasks().work(goal)
-        && let Some(name) = row.recipe.as_deref()
-        && let Some(recipe) = work.named(name)
-        && let Some(text) =
-            super::work_change::change_text(&recipe.parameters, temper_engine_domain_ways::RECIPE_CHANGE)
-    {
-        let Ok(landing) = temper_protocol_temper_dir::read_change(text) else {
-            return Err(super::ChangeRefused::Refusal(tasks::Refusal::Spec));
-        };
-        let parent = match row.requester {
-            tasks::Party::Task(parent) => Some(parent),
-            tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
-        };
-        let base = super::work_change::destination(domain, env, parent, repository, landing.into)?;
+    if let Some(text) = super::work_change::held_recipe(domain, row) {
+        let base = super::work_change::held_destination(domain, env, row, repository, text)?;
         Ok(BranchLanding { base, text: Some(text) })
     } else {
         Ok(BranchLanding { base: repository.landing.clone(), text: None })
@@ -1035,9 +1031,9 @@ fn report_hold_words(closer: &c::Closer) -> Box<[u8]> {
     skein_lib::bytes::concat(&[PREFIX, &line])
 }
 
-fn hold_words(domain: &Domain, closer: &forge::CloserRow, hold: c::Hold) -> Box<[u8]> {
+fn hold_words(domain: &Domain, limits: &Limits, closer: &forge::CloserRow, hold: c::Hold) -> Box<[u8]> {
     let c::Hold::ClosingStep { step, change } = hold;
-    if let Some(words) = catch_up::hold_words(domain, closer, step, change) {
+    if let Some(words) = catch_up::hold_words(domain, limits, closer, step, change) {
         return words;
     }
     let mut words = List::uncapped();

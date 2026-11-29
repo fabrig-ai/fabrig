@@ -148,6 +148,46 @@ pub(super) fn destination(
     }
 }
 
+/// The holder's branch recipe, not the closer's (domain/ways/contracts.md, 2).
+pub(super) fn held_recipe<'a>(domain: &'a Domain, row: &tasks::TaskRecord) -> Option<&'a [u8]> {
+    let work = domain.tasks().work(row.number)?;
+    let recipe = work.named(row.recipe.as_deref()?)?;
+    change_text(&recipe.parameters, temper_engine_domain_ways::RECIPE_CHANGE)
+}
+
+pub(super) fn held_destination(
+    domain: &Domain,
+    env: &Env<Limits>,
+    row: &tasks::TaskRecord,
+    repository: &forge::Repository,
+    text: &[u8],
+) -> Result<Box<[u8]>, ChangeRefused> {
+    let Ok(recipe) = dir::read_change(text) else { return Err(BAD_CHANGE) };
+    let parent = match row.requester {
+        tasks::Party::Task(parent) => Some(parent),
+        tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
+    };
+    destination(domain, env, parent, repository, recipe.into)
+}
+
+/// Supply a goal hold's non-default base to the forge, including on restore.
+pub(super) fn goal_base(domain: &Domain, env: &Env<Limits>, task: u64, name: &forge::Name) -> Option<forge::GoalBase> {
+    let row = domain.tasks().task(task)?;
+    let text = held_recipe(domain, row)?;
+    let repository =
+        domain.forge.repository(skein_forge::api::Repository { forge: name.forge, repository: name.repository })?;
+    let base = match held_destination(domain, env, row, repository, text) {
+        Ok(base) if base == repository.landing => return None,
+        Ok(base) => base,
+        Err(ChangeRefused::Refusal(_)) => {
+            return Some(forge::GoalBase::Refused(b"its branch recipe has no valid base".as_slice().into()));
+        }
+        Err(ChangeRefused::Words(words)) => return Some(forge::GoalBase::Refused(words)),
+    };
+    let what = super::branch_what(&base, env.limits.forge.name_bytes).expect("validated parent branch");
+    Some(forge::GoalBase::Parent(forge::Name { forge: name.forge, repository: name.repository, what }))
+}
+
 struct Setup<'a> {
     task: u64,
     context: &'a tasks::DelegationContext,

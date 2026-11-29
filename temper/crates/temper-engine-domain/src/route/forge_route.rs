@@ -154,6 +154,11 @@ pub(crate) fn restore_page(
     let mut output = Queue::uncapped();
     let convert_branch_writes = domain.convert_branch_writes;
     domain.convert_branch_writes = false;
+    for (name, task) in domain.forge.goal_branch_holds() {
+        if let Some(base) = work_change::goal_base(domain, env, task, &name) {
+            domain.forge.bind_goal_base(name, base);
+        }
+    }
     let linked = domain.forge.restore_finished(
         &forge_env,
         &domain.engine.core().tasks,
@@ -603,6 +608,26 @@ pub(crate) fn task_holdings(
         report_resource(domain, env, project, name);
     }
     holdings
+}
+
+/// The connector cannot read the task's way; give it the parent base with the hold.
+pub(super) fn hold_goal_at_base(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    entry: u64,
+    resource: &tasks::Name,
+) -> bool {
+    let Some(name) = forge::routing::forge_name(domain.config.forge_connector, resource, env.limits.forge.name_bytes)
+    else {
+        return false;
+    };
+    if !domain.forge.is_goal_branch(&name) {
+        return false;
+    }
+    let Some(base) = work_change::goal_base(domain, env, task, &name) else { return false };
+    domain.work.push(Work::Forge(forge::Event::HoldGoal { entry, task, resource: name, base }));
+    true
 }
 
 pub(crate) fn holdings_scope<'a>(domain: &'a Domain, env: &'a Env<Limits>) -> Holdings<'a> {
