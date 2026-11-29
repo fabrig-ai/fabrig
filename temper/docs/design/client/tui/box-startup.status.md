@@ -8,7 +8,7 @@
   link will come, timed by the view, and its lead. The code draws the
   stage's line on the welcome's quiet line, "The link comes here once
   the box has started." in the link's place, and the stage's line as
-  the box's step under way.
+  the box's step under way [in flight: change 23750].
 - **Design departs:** 1, *The box's row*, and 2, *The box's step under
   way*, from the look request `tui-box-download` of 2026-11-27: its
   hand-made 80-column pages draw the row to the window's last column,
