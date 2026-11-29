@@ -114,8 +114,7 @@ all. Then temper's:
     and the forge's row of it, and the status agent's milestones.
 11. **ways/README.md:** a piece of work's way: its start, values in four
     layers, its resolution to the work's recipes, the work's own rule
-    and classes, and running work keeping its way; `ways/contracts.md`,
-    the shapes the ways' models goal's changes share, while it runs.
+    and classes, and running work keeping its way.
 
 ## 2. Structure
 
