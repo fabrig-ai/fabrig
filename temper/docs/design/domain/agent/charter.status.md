@@ -1,7 +1,9 @@
 # charter: status
 
-2026-11-28. Where the tree's code lags or departs from [charter.md](charter.md).
+2026-11-29. Where the tree's code lags or departs from [charter.md](charter.md).
 
+- **Not yet:** 1, *A set of charter files*: the stock's `design.md` holds its words on **Not yet** entries and their tags, not the convention and the goal's plan; the stock's `goal.md`, `designer.md` and `coordinator.md` still ask for lasting documents, the contracts document and its deleting change, and **Design departs**; the stock-set lint admits `.goal/contracts.md` rather than refusing `.goal/`. [in flight: change 24887]
+- **Not yet:** 1, *An overlay's sets*: fabrig's overlay doesn't carry the status, lasting-design and departure rules the stock drops, and no test assembles it. [in flight: change 24887]
 
 - **Not yet:** 4, *How long a check may take*: no run's charter names a
   checks' bound (`temper-engine-smith/src/start.rs`, `charter_with_history`).
