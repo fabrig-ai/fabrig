@@ -4,7 +4,8 @@ Provisional, 2026-11-24. What a task waits for, as records: each wait's
 kind, what it waits for, since when, until when and what happens then,
 and who hears; how the core computes them, how a connector's procedure
 reports its own, and how they read across a restart and an upgrade.
-Written from `temper/docs/design/draft/bounded-waits.md`, 3, 4.1 and 9.
+Written from `temper/docs/design/draft/bounded-waits.md`, 3, 4.1, 5.2
+and 9.
 What happens when a bound comes is the tasks' design for jig's kinds,
 and the application's for a procedure's (the draft, 4.2): this document
 gives every wait its bound and names what happens at it.
@@ -62,12 +63,46 @@ A closed set, so that every view, test and tool reads the same names.
 | `account` | the next run's wait for an account, a source or a credential, as the task's document names it (`../accounts-uses.md`, 1.3), with its reset where one is known | its entry into its phase |
 | `host` | the next run's wait for a host, a worker or a slot, as the document names it | its entry into its phase |
 | `delegate` | the live delegate | its making |
-| `news` | the task's subscriptions by number and its armed timer: what can wake it | its park: its run parked, or its live run waiting as the fleet last observed it |
+| `news` | the task's subscriptions by number and its armed timer: what can wake it | its park: its run parked, or its live run waiting as the fleet last observed it; a run that parks after a quiet wake keeps the *since* of the park before (below) |
 | `step` | a procedure's step, and what it waits on: an effect, a job, a read or a write | reported (6) |
 | `room` | a table's room, and the entries holding it, with their owners | reported |
 | `turn` | the task holding the turn, or the queue's head | reported |
 | `sign-off` | the rule, and the roles that can still sign | reported |
 
+- **A quiet wake keeps `news` running** (the draft, 4.1 and 5.2). A
+  run, everything from the wake that ends a task's park to the run's
+  next park, its retries and continuations included, is **quiet** when:
+  - its task was woken from that park by its own timer alone: every
+    message its attempts' starts carried is a `timer` word of the
+    task's own (`../tasks/messages.md`, 4), and no other message or
+    entry was relayed to them. The `question` and `words` reasons, which
+    stand while a question asked of the task is open or its words are
+    unrecorded (`../tasks/messages.md`, 6), bring nothing new;
+  - and it took no step: no call of its that the core admitted changed
+    anything. Every call is a step but a read, its `wait`, and a
+    subscription to a timer or the end of one; a refused call changes
+    nothing.
+
+  The park that ends a quiet run keeps the `news` wait's *since* from
+  the park before it, and counts one more **quiet wake**. Every other
+  park starts a fresh wait, its *since* the park and no quiet wakes:
+  the first, one after a wake that brought news, and one after a step.
+  A release starts a fresh wait too (the draft, 4.2). So a task that only
+  wakes on its timer reaches its `news` bound, counted from the park
+  before its first quiet wake, and is held there (5), its words counting
+  its quiet wakes (`../tasks/lifecycle-holds.md`, 1); a park past that
+  bound is held at the alarm that follows it, with no wake between. A
+  standing task's or a conversation's `news` keeps its *since* the same
+  way, and still has no bound (5). A live run that waits keeps its
+  observation's *since* (9): what its run brought and did decides its
+  park. *Why the run, not the wake:* a timer wake whose run reads,
+  finds a change and acts on it is a task at work, and only its calls
+  show it.
+- **Where it is kept:** the task's record keeps its `news` wait's
+  *since* and its quiet wakes, written at each park and cleared by a
+  release (`../../protocol/store/records.md`, 1); a record without them
+  reads as its park, as the build before read it. Whether a live run is
+  quiet so far is kept in memory alone (7).
 - **A procedure's things** (`step`, `room`, `sign-off`) are each a code
   of its connector's, a number and the task owning it where one does:
   the connector's codes are its own, as an application's parts' kinds
@@ -217,7 +252,10 @@ A closed set, so that every view, test and tool reads the same names.
   procedure's come back with its connector's report after the start
   (6), their *since* from its own stored facts; a live run's `news`
   starts again from its next observation, since its place lived only in
-  memory.
+  memory. A `news` *since* kept across quiet wakes is the task record's
+  (3), so a start finds it and its count unchanged; whether a live run
+  was quiet lived only in memory, so a run live across a start ends in a
+  fresh wait at its park.
 - **Each kind's floor** is the wall time at which the deployment first
   kept a wait of that kind: for jig's kinds, the first start of a build
   that computes them, set by that start's restore; for a procedure's,
@@ -251,3 +289,8 @@ A closed set, so that every view, test and tool reads the same names.
   kind of section 3 names them, and their bound is their phase's.
 - Bounds learned from how long each kind of wait takes on a deployment,
   rather than fixed figures (the draft, 13).
+- A live run that waits again after each wake of its own timer, and
+  never parks: each of its waits is a fresh `news` wait from its
+  observation (3), which the fleet keeps in memory alone. Keeping the
+  *since* across its quiet waits as a park keeps it would need the
+  core to follow the run's waits as it follows its parks.
