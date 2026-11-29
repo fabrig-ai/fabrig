@@ -23,6 +23,7 @@ The shapes goal S1 of `temper/docs/design/draft/steady-pages.execution.md`'s cha
 
 - `jig_domain_contract::parts`: `RowPart::Nothing` and `MadePart::Nothing`, beside `Made`, `Unknown` and `Failed`; `PartFailure::Unreadable` now means a load it needed failed. `Up::Freed`, unasked and with no fields: the loads of the connector sending it that refused a part `Busy` have room again (`parts.md`, 4). The busy part's change.
 - The core's vocabulary (`jig-domain-core-vocabulary`): `Subject::Inbox { party, project: Option<u32> }`, and `Watched::Inbox`'s the same key, the inbox's change; `parts: List<PartAsk>` on both, the inbox parts' change. Its `InboxEntry` gains `card: Option<Card>`, a `Card` with one variant per object document the core's reads make (`Question`, `Proposal`, `Escalation`, `PersonTask`, `Result`), the inbox's change; and `parts: List<RowPart>`, the inbox parts' change.
+- The core's `documents::DocumentLimits` gains `inbox_bytes: u64`, an inbox document's bytes on the client wire (`cards.md`, 3): the window's clamp is the most rows whose worst case, line, largest card and parts at their bytes, fits it with the document's framing, at least one, at most `rows`; limits where one row passes it are refused where the limits are checked. jig's standard profile sets 1,048,576. temper's web and terminal client limits check their `document_bytes` at least it, where those limits are tested. The inbox's change; the inbox parts' change adds its parts to the row's worst case.
 
 ## 3. The client's contract
 
