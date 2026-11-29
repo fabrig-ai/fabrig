@@ -30,6 +30,24 @@
   is left. A proposal names amounts, since what it needs is known before
   anyone covers it: a proposed batch giving `AsAllowed` is refused as
   not well formed (`authority.md`, section 9).
+
+  One proposal is the exception: one the application makes from its own
+  tool call, its batch carrying recipes and its tasks to be the
+  accepter's (`tasks/recipes.md`, 3; `tasks/proposals.md`, 5). Its root
+  takes its budget from its recipe's template; where that gives none, it
+  is `AsAllowed`, resolved at the acceptance against the accepter as a
+  party's batch is: what their pool has left, capped by their role's
+  spend, with no other cap, figure or bound. Where it waits, it is
+  judged at what that would give at each decision: a holder whose
+  resolution gives nothing does not cover it, and an acceptance that
+  would give nothing is refused as lacking budget, saying what is left.
+  The proposal says which it takes, the recipe's amount or as allowed
+  from the accepter's pool, in its reason, the application's words; the
+  acceptance's answer says what was given. A proposal of jig's
+  `propose` tool, or one carrying no recipes, still names amounts.
+  temper's standing role proposing a gathering to its person is the one
+  such proposal (temper's `temper/docs/design/domain/ways/README.md`,
+  10).
 - **A deadline given as a span.** A batch may give a task's deadline as
   a span: that long after the decision that makes the task, a batch's
   admission or the acceptance of the proposal that asks for it. This

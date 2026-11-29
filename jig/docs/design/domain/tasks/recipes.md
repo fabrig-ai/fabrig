@@ -200,7 +200,10 @@ says.
   the work and its recipe; recipes refused from a client's request; each
   fault of 2 refused, naming the recipe; a proposed gathering carrying
   recipes, accepted as its accepter's, made a work with them, across a
-  restart between its proposal and its acceptance.
+  restart between its proposal and its acceptance, its root funded from
+  its recipe's budget, else as allowed from the accepter's pool
+  (`../authority-budgets.md`, 1), and refused as lacking budget where
+  that pool has nothing left.
 - **Admitted:** along `delegates` and `gathers`; past `at_most`, counting
   ended children; along no edge; not made from its recipe; a leaf with
   none; a procedure's child with none; each path of 4, a batch refused

@@ -337,14 +337,18 @@ W5).
   role's person its person requester, and proposes the one-task batch,
   its recipes with it and its tasks to be the accepter's
   (`jig/docs/design/domain/tasks/proposals.md`, 5), its reason naming
-  the way, its source and its revision. It waits for the role's person,
+  the way, its source and its revision, and how it is funded: the
+  way's amount, or as allowed from the accepter's pool. It waits for the role's person,
   the requester above the role's tree, or past them for the policy's
   roles (`jig/docs/design/domain/tasks/proposals.md`, 3). Accepted, it
   is made as theirs and funded by them, its recipes kept on its root and
   its charters bound from the project's set at the acceptance, as any
   root's (`jig/docs/design/domain/tasks/recipes.md`, 3 and 6); its
-  budget the layers', else as allowed from the accepter
-  (`jig/docs/design/domain/authority-budgets.md`, 1). The call's answer
+  budget its recipe's, the layers' through the way, else as allowed from
+  the accepter's pool at the acceptance, as `milestone new --as-allowed`
+  gives, with no other figure or bound; the acceptance's answer says
+  what was given (`jig/docs/design/domain/authority-budgets.md`, 1, the
+  one proposal it lets give `AsAllowed`). The call's answer
   names the proposal; the role hears its decision as any proposal's.
 - **Its delegation:** where the project's revision holds `ways.toml`, a
   role makes work with `change` and `goal` alone. Its `delegate`, or its
