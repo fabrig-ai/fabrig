@@ -1,13 +1,13 @@
 # A piece of work's way
 
-Provisional, 2026-11-28, revised 2026-11-29, from
-`../../draft/ways.md`, sections 4, 5, 7.3 and 11, and
-`../../draft/ways-recipes.md`, sections 1 to 4
-(`../../draft/ways.execution.md`, W4, W6, W7 and W8). How a piece of work picks a way
-when it starts, how temper resolves that way to the work's recipes at
-the project's repository revision, what the work records and starts
-from that record, the rule its changes add to the floor, and what
-reaches its requester. A way's file is
+Provisional, 2026-11-28, revised 2026-11-29, from `../../draft/ways.md`,
+sections 4, 5, 7 and 11, and `../../draft/ways-recipes.md`, sections 1
+to 4 (`../../draft/ways.execution.md`, W4, W5, W6, W7 and W8). How a piece
+of work picks a way when it starts, how temper resolves that way to the
+work's recipes at the project's repository revision, what the work
+records and starts from that record, the rule its changes add to the
+floor, what reaches its requester, and what a standing role's grant
+lets it start and set. A way's file is
 `../../protocol/way-file.md`; the recipes' admission is jig's
 (`jig/docs/design/domain/tasks/recipes.md`); the terminal's commands
 are `../../client/ctl/ways.md`.
@@ -38,8 +38,9 @@ are `../../client/ctl/ways.md`.
 - **What reaches the requester** (8) is the work's classes.
 - **Running work keeps its way** (9) until its requester moves it to the
   newest revision.
-- **A standing role** (10) starts its command's default way and sets no
-  value, until its grant.
+- **A standing role** (10) starts the ways its grant names and sets the
+  values it gives, its grant lines of its own words; a way starting with
+  a gathering it proposes to its person.
 
 ## 2. A start
 
@@ -191,7 +192,8 @@ as well, every time.
   (`jig/docs/design/domain/people/acts.md`, 1).
 - **Who sets the work's values:** its requester, at its start. A person
   may set any value the floor leaves free, lower than the way's
-  included (the user, 2026-11-27). A standing role sets none (10).
+  included (the user, 2026-11-27). A standing role sets only what its
+  grant gives (10).
 
 ## 4. Resolution
 
@@ -402,15 +404,92 @@ as well, every time.
 
 ## 10. Standing roles
 
-- **Until a role has a grant** (`../../draft/ways.execution.md`, W5), in
-  a project whose revision holds `ways.toml`, a role's `change` call
-  starts a piece of work in the default way of `change start`, and its
-  `goal` call one in the default way of `goal start`, the role its
-  requester (`../agent/standing.md`, 3). It sets no value: a call naming
-  a recipe, a producer, an LLM choice or a questions route is refused,
-  saying that a role asks its person for what its grant doesn't give.
-- **In a project without `ways.toml`,** a role starts work as today.
-- **It never signs off:** an approval asks people on the forge.
+From `../../draft/ways.md`, section 7 (`../../draft/ways.execution.md`,
+W5).
+
+- **A requester, as a person is:** a standing role starts work in a
+  way, the role its requester (`../agent/standing.md`, 3): the work's
+  questions reach it, and it decides or asks its person. It never signs
+  off: an approval asks people on the forge.
+- **Its grant** names the ways it may start and the work's values it may
+  set, each freely or only to tighten. It is lines of the role's own
+  spec's words (`../../protocol/way-file.md`, 7.2), written by whoever
+  starts it (`../../client/ctl/tools-acts.md`, 1), and changed only by an
+  amendment of that spec, which is a party's, its person's or a
+  maintainer's: nothing above the role is a task, so no run widens it.
+  A standing task whose requester is a task has no person and starts no
+  way. A way's name authorizes its recipes as they resolve at each act, later
+  revisions included: whatever lets a change land on the home
+  repository decides what every grant naming the way allows from then
+  on (`../../draft/ways-temper-dir.md`, 6).
+- **Why its words, not its authority:** jig's authority holds no member
+  of the application's, and its grants are a connector's kinds on
+  resources, which every role of every project's policy would need
+  before any person could give one. The words are the role's task's,
+  given by whoever starts it, and in every run's brief, so the role
+  reads what it may start, as a goal's `Asks: always` is its words'
+  (`../../client/pages/goal.md`, 3).
+- **The values it names:** `ci`, `up_to_date` and `approvals`, for the
+  work's landings into `base` (3); `llm`, a change's models, efforts and
+  speeds; `producer` and `questions`, a change's; `priority` and
+  `deadline`. What it spends is its budget's, as today. **Tightening,**
+  for the first three alone: `true` where the layers below give either,
+  `false` only where they give `false`; approvals that keep each one the
+  layers below ask, by role, with at least its people, adding any.
+- **With no grant,** a role starts what a call naming no way starts, and
+  sets no value: where the project's revision holds `ways.toml`, its
+  `change` takes `change start`'s default way and its `goal` `goal
+  start`'s; where it doesn't, its calls run as today.
+- **Its start,** a `change` or `goal` call (`../agent/tools-change.md`,
+  1; `../agent/tools-goal.md`, 1): `way` names the way; left out, the
+  command's default where the project's revision holds `ways.toml`, else
+  no way, as today. A change's way fits `change start`; a goal's, `goal
+  start` or `milestone new` (2). The call's values are the work's own
+  (3), resolved at the project's newest revision. `recipe` is refused: a
+  role is in no work. **Its refusals, in order:** a grant that doesn't
+  read, naming its line; `way` named with no grant; a value its grant
+  doesn't give, naming it; unread (2); a way its grant doesn't name, the
+  call's or the default, naming those it names that fit the command;
+  then 2's from a way not offered on; then a value it may only tighten
+  that loosens the layers below, naming both. Each says that the role
+  asks its person, as for a decision outside its rules
+  (`../agent/standing.md`, 3), or has them start the work.
+- **A way starting with a gathering** is its person's to start: jig
+  admits a gathering only as a party's root
+  (`jig/docs/design/domain/tasks/gatherings.md`, 2). A role's `goal`
+  naming one proposes it: the root resolves it as a start does, the
+  role's person its person requester, and proposes the one-task batch,
+  its recipes with it and its tasks to be the accepter's
+  (`jig/docs/design/domain/tasks/proposals.md`, 5), its reason naming
+  the way, its source and its revision, and how it is funded: the
+  way's amount, or as allowed from the accepter's pool. It waits for the role's person,
+  the requester above the role's tree, or past them for the policy's
+  roles (`jig/docs/design/domain/tasks/proposals.md`, 3). Accepted, it
+  is made as theirs and funded by them, its recipes kept on its root and
+  its charters bound from the project's set at the acceptance, as any
+  root's (`jig/docs/design/domain/tasks/recipes.md`, 3 and 6); its
+  budget its recipe's, the layers' through the way, else as allowed from
+  the accepter's pool at the acceptance, as `milestone new --as-allowed`
+  gives, with no other figure or bound; the acceptance's answer says
+  what was given (`jig/docs/design/domain/authority-budgets.md`, 1, the
+  one proposal it lets give `AsAllowed`). The call's answer
+  names the proposal; the role hears its decision as any proposal's.
+- **Its delegation:** where the project's revision holds `ways.toml`, a
+  role makes work with `change` and `goal` alone. Its `delegate`, or its
+  `propose` of a batch, naming an agent that is no leaf
+  (`jig/docs/design/domain/tasks/recipes.md`, 4) or the forge's change
+  procedure, is refused, naming those tools. Its person tasks, its
+  leaves and the procedures temper's tools make it (a follow,
+  `../forge/follows.md`, 4) are made as today.
+- **Its amendments:** an amendment a role makes of a task of a way's
+  work sets a value only where its grant gives it: an LLM choice needs
+  `llm`, a priority `priority`, a deadline `deadline`. One that sets
+  another is refused, naming it and saying that its person may set it,
+  or accept it proposed: a proposal is its accepter's to decide.
+- **A way brings no standing role:** a way's file names none
+  (`../../protocol/way-file.md`, 3), and a start starts none
+  (`../../draft/ways.md`, 7.4). A project's roles are its own, started
+  with `role start` (`../agent/standing.md`, 6).
 
 ## 11. Upgrades
 
@@ -437,15 +516,25 @@ as well, every time.
 - **Each build talks to the one before:** a client of the build before
   sends no start of a way and reads no ways; a worker sees assembled
   text, as from any charter.
+- **A role's grant** is words: a role an earlier build started holds
+  none and runs as one with no grant (10); a build before this one reads
+  the lines as words alone. The `change` and `goal` tools' new members
+  move the host tools' version, and the engine answers the version
+  before by its adapters, a call of it naming none
+  (`../../protocol/wires.md`, 7). `role start` sends jig's create as
+  before, its words carrying the lines, and a proposal's batch keeps
+  its recipes in the store as jig's tasks family already holds them: no
+  store layout and no client wire moves.
 - **Priority and deadline** add no stored member and no wire field: the
   work's recipes keep the values resolved at its start, so work an
   earlier build started keeps its own, and a start's refusal of an
   untracked `--priority` or of a deadline past its bound is
   `WorkRefused`'s words, a tool's the words of its refusal.
 - **dev.fabrig.ai** needs no step by hand: fabrig's `.temper/` holds no
-  `ways.toml`, so `temper ctl` starts run as today, and nothing starts a
-  way there until fabrig writes its own (`../../draft/ways.execution.md`,
-  section 2).
+  `ways.toml`, so `temper ctl` starts run as today, its roles hold no
+  grant and their calls naming no way run as today, and nothing starts
+  a way there until fabrig writes its own
+  (`../../draft/ways.execution.md`, section 2).
 
 ## 12. Testing
 
@@ -499,10 +588,21 @@ temper's world.
 - **A story:** Hand it over and Milestone started from `temper ctl` in a
   project whose `.temper/` holds them, end to end over the fake forge;
   and the same project without `ways.toml` starting as today.
+- **Roles,** in temper's engine world: a granted way started by `change`
+  and by `goal`, and the default with none named; each refusal of 10 in
+  its order; a value set freely, one tightened and one loosening
+  refused; no grant starting the defaults and setting nothing; a stock
+  way named in a project without `ways.toml`, and a call naming none
+  there as today; another run's `way` refused. A role's `goal` naming
+  Milestone proposed to its person, accepted as theirs with its recipes
+  and a goal added along `gathers`, and rejected. Its `delegate` of an
+  agent refused where `ways.toml` is, a person task and a follow made;
+  its amendment of a work's LLM choice refused without `llm` and taken
+  with it.
 
 ## 13. Later
 
-- **A role's grant** (W5), **the gallery** (W9),
+- **The gallery** (W9),
   **sharing a landing** (W12), **a gathering's branch
   and catch-ups by way** (W13), **the pages** (W14), a way's gate shown
   by its name and lens among them: the clients' wire carries a gate's
@@ -512,6 +612,12 @@ temper's world.
   failure is no verdict, so `advisory` doesn't reach it.
 - **A work's values amended** after its start, beyond the move to the
   newest revision.
+- **A role's further acts** (10): adding a goal to its person's
+  milestone; moving its work to the newest revision; a grant given or
+  changed by a command of its own, beyond an amendment of the role's
+  words; a proposal refused at its acceptance where the project's
+  charters moved since it was made; pairing on a person's behalf
+  (`../../draft/ways.md`, 7.1).
 - **The stock floor for a new project** (`../../draft/ways.md`, 5.5):
   stock rule 1 without its review, and a pattern naming a repository's
   landing branch whatever its name. It waits, since it changes how a

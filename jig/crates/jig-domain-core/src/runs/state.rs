@@ -458,8 +458,22 @@ pub struct PendingRelay {
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PersonProposalRoute {
-    Deciding { request: Token, proposer: u64, proposal: u64, by: u64, moved: Option<people::Moved> },
-    Accepting { request: Token, person: u64, proposer: u64, proposal: u64, message: u64 },
+    Deciding {
+        request: Token,
+        proposer: u64,
+        proposal: u64,
+        by: u64,
+        moved: Option<people::Moved>,
+        given: Option<people::Given>,
+    },
+    Accepting {
+        request: Token,
+        person: u64,
+        proposer: u64,
+        proposal: u64,
+        message: u64,
+        given: Option<people::Given>,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

@@ -186,7 +186,7 @@ fn each_family_needs_both_charter_and_authority() {
         for (charter, authority, allowed) in
             [(family, all, true), (family, tasks::Tools(all.0 & !family.0), false), (tasks::Tools(0), all, false)]
         {
-            let offered = crate::calls::tools_for(Duration::from_secs(1), charter, authority);
+            let offered = crate::calls::tools_for(Duration::from_secs(1), charter, authority, false);
             let mut offered = offered.iter();
             if allowed {
                 for name in names {
@@ -209,7 +209,7 @@ fn asking_charters_keep_their_own_forms_and_require_authority() {
         (2_048, 1_024, &[]),
     ];
     for &(charter, authority, names) in rows {
-        let offered = crate::calls::tools_for(timeout, tasks::Tools(charter), tasks::Tools(authority));
+        let offered = crate::calls::tools_for(timeout, tasks::Tools(charter), tasks::Tools(authority), false);
         assert_eq!(offered.len(), names.len());
         for (tool, name) in offered.iter().zip(names) {
             assert_eq!(tool.name.as_ref(), *name);
@@ -226,7 +226,7 @@ fn asking_charters_keep_their_own_forms_and_require_authority() {
     }
     let all = engine::RunPolicy::EVERY_FAMILY;
     assert!(!engine::asking(all));
-    let offered = crate::calls::tools_for(timeout, all, all);
+    let offered = crate::calls::tools_for(timeout, all, all, false);
     for name in [b"see".as_slice(), b"document", b"remember"] {
         assert!(declaration_named(&offered, name).is_none());
     }
@@ -243,7 +243,7 @@ fn asking_charters_keep_their_own_forms_and_require_authority() {
 
 #[test]
 fn stock_coder_and_goal_offers_follow_their_family_intersection() {
-    let coder = crate::calls::tools_for(Duration::from_secs(1), tasks::Tools(514), tasks::Tools(514));
+    let coder = crate::calls::tools_for(Duration::from_secs(1), tasks::Tools(514), tasks::Tools(514), false);
     assert_eq!(coder.len(), 8);
     for tool in &coder {
         assert!(
@@ -253,7 +253,7 @@ fn stock_coder_and_goal_offers_follow_their_family_intersection() {
                 || tool.name.starts_with(b"read_")
         );
     }
-    let goal = crate::calls::tools_for(Duration::from_secs(1), tasks::Tools(1_023), tasks::Tools(4_007));
+    let goal = crate::calls::tools_for(Duration::from_secs(1), tasks::Tools(1_023), tasks::Tools(4_007), false);
     for name in [b"decide".as_slice(), b"decide_escalation", b"withdraw", b"propose", b"effect_forge"] {
         assert!(declaration_named(&goal, name).is_none(), "{name:?}");
     }
@@ -265,6 +265,7 @@ fn declarations_name_no_asking_tool_the_caller_lacks() {
         Duration::from_secs(10),
         engine::RunPolicy::EVERY_FAMILY,
         tasks::Tools(jig_domain_core::ToolFamilies::JIG.read.0),
+        false,
     );
     let mut decided = None;
     let mut read = None;
@@ -282,6 +283,7 @@ fn declarations_name_no_asking_tool_the_caller_lacks() {
         Duration::from_secs(10),
         engine::RunPolicy::EVERY_FAMILY,
         tasks::Tools(jig_domain_core::ToolFamilies::JIG.control.0),
+        false,
     );
     let decided = declaration_named(&control, b"decided").expect("control declaration");
     assert_eq!(
@@ -1976,6 +1978,7 @@ fn change_decodes_a_plan_member_each() {
             &[engine::ChangeCall {
                 words: b"a".as_slice().into(),
                 recipe: None,
+                work: engine::RoleWork::default(),
                 repository: None,
                 name: Some(b"x".as_slice().into()),
                 landing: Some(expected),
@@ -2177,6 +2180,7 @@ fn change_decodes_several_changes_in_order() {
         &[engine::ChangeCall {
             words: b"a".as_slice().into(),
             recipe: None,
+            work: engine::RoleWork::default(),
             repository: Some(b"work/hello".as_slice().into()),
             name: None,
             landing: Some(engine::ChangeLanding::Branch(b"main".as_slice().into())),
@@ -2466,33 +2470,39 @@ fn change_refuses_words_with_changes_and_empty_members() {
 
 #[test]
 fn change_offers_its_plan_members_only_with_control() {
-    let stock = 1_539;
-    let mut plan_schema = None;
-    for (authority, plan) in [(stock, false), (stock | 0b100, true)] {
-        let mut found = false;
-        for tool in
-            crate::calls::tools_for(Duration::from_secs(10), engine::RunPolicy::EVERY_FAMILY, tasks::Tools(authority))
-        {
+    fn change_offer(tools: Box<[run::HostTool]>) -> run::HostTool {
+        for tool in tools {
             if tool.name.as_ref() == b"change" {
-                found = true;
-                let schema = crate::json::parse(&tool.schema).expect("change schema");
-                let properties = schema.required(b"properties").unwrap();
-                assert_eq!(properties.field(b"changes").unwrap().is_some(), plan);
-                if plan {
-                    plan_schema = Some(tool.schema);
-                }
+                return tool;
             }
         }
-        assert!(found, "change offered");
+        panic!("change offered");
     }
-    let mut found = false;
-    for tool in tools(Duration::from_secs(10)) {
-        if tool.name.as_ref() == b"change" {
-            found = true;
-            assert_eq!(Some(tool.schema), plan_schema, "complete registry includes the plan form");
+    let stock = 1_539;
+    let timeout = Duration::from_secs(10);
+    let registry = change_offer(tools(timeout));
+    let role_pointer = b"way, ci, up_to_date, approvals (role only); ";
+    let start = skein_lib::bytes::find(&registry.schema, role_pointer).expect("standing plan names role members");
+    let (before, rest) = registry.schema.split_at_checked(start).unwrap();
+    let after = rest.strip_prefix(role_pointer).unwrap();
+    let non_standing_plan = skein_lib::bytes::concat(&[before, after]);
+    for standing in [false, true] {
+        for (authority, plan) in [(stock, false), (stock | 0b100, true)] {
+            let tool = change_offer(crate::calls::tools_for(
+                timeout,
+                engine::RunPolicy::EVERY_FAMILY,
+                tasks::Tools(authority),
+                standing,
+            ));
+            let schema = crate::json::parse(&tool.schema).expect("change schema");
+            let properties = schema.required(b"properties").unwrap();
+            assert_eq!(properties.field(b"changes").unwrap().is_some(), plan);
+            if plan {
+                let expected = if standing { &registry.schema } else { &non_standing_plan };
+                assert_eq!(&tool.schema, expected, "plan form with standing = {standing}");
+            }
         }
     }
-    assert!(found, "complete registry includes change");
 }
 
 #[test]
@@ -2738,7 +2748,13 @@ fn goal_decodes_words_and_optional_advisor_and_agree() {
         let call = decided(b"goal", input).expect("goal declared and decoded");
         assert_eq!(
             call.tool,
-            engine::Tool::Goal { recipe: None, words: Box::from(b"plan".as_slice()), advisor, agree }
+            engine::Tool::Goal {
+                work: engine::RoleWork::default(),
+                recipe: None,
+                words: Box::from(b"plan".as_slice()),
+                advisor,
+                agree
+            }
         );
     }
     assert_eq!(decided(b"goal", b"{}"), Err(Problem::Missing(b"words")));
@@ -2753,6 +2769,7 @@ fn goal_and_change_decode_recipe_names() {
     assert_eq!(
         goal.tool,
         engine::Tool::Goal {
+            work: engine::RoleWork::default(),
             words: b"plan".as_slice().into(),
             recipe: Some(b"survey-2".as_slice().into()),
             advisor: false,
@@ -2789,6 +2806,52 @@ mod kinds;
 mod providers;
 #[path = "tests/settings.rs"]
 mod settings;
+#[test]
+fn goal_and_change_decode_role_work_members() {
+    let named = engine::RoleWork {
+        way: Some(b"fast".as_slice().into()),
+        ci: Some(false),
+        up_to_date: Some(true),
+        approvals: Some(Box::new([
+            engine::WorkApproval { role: 0, people: 1, freshness: engine::WorkFreshness::Clean },
+            engine::WorkApproval { role: 42, people: 16, freshness: engine::WorkFreshness::Clean },
+        ])),
+    };
+    let single = br#"{"words":"fix","way":"fast","ci":false,"up_to_date":true,"approvals":[{"role":"owner","people":1},{"role":42,"people":16}]}"#;
+    let goal = decided(b"goal", single).unwrap();
+    let engine::Tool::Goal { work, .. } = goal.tool else { panic!("goal") };
+    assert_eq!(work, named);
+    let batch = skein_lib::bytes::concat(&[br#"{"changes":["#, single, br#",{"words":"other","approvals":[]}]}"#]);
+    for (input, count) in [(single.as_slice(), 1), (batch.as_ref(), 2)] {
+        let engine::Tool::Change { changes } = decided(b"change", input).unwrap().tool else { panic!("change") };
+        assert_eq!(changes.len(), count);
+        assert_eq!(changes[0].work, named);
+        if count == 2 {
+            assert_eq!(
+                changes[1].work,
+                engine::RoleWork { approvals: Some(Box::new([])), ..engine::RoleWork::default() }
+            );
+        }
+    }
+    for (member, value) in [
+        (b"way".as_slice(), br#""fast""#.as_slice()),
+        (b"ci", b"true"),
+        (b"up_to_date", b"false"),
+        (b"approvals", b"[]"),
+    ] {
+        let input = skein_lib::bytes::concat(&[br#"{"changes":[{"words":"fix"}],""#, member, b"\":", value, b"}"]);
+        assert_eq!(decided(b"change", &input), Err(Problem::Beside(member)));
+    }
+    for (value, expected) in [
+        (br#"[{"role":"owner","people":0}]"#.as_slice(), Problem::Range(b"people")),
+        (br#"[{"role":"owner","people":1},{"role":0,"people":2}]"#, Problem::Range(b"approvals")),
+        (br#"[{"role":"another","people":1}]"#, Problem::Range(b"role")),
+    ] {
+        let input = skein_lib::bytes::concat(&[br#"{"words":"fix","approvals":"#, value, b"}"]);
+        assert_eq!(decided(b"change", &input), Err(expected));
+    }
+}
+
 #[test]
 fn a_proposed_release_names_the_placed_hold_and_its_revision() {
     let body =
@@ -3711,8 +3774,12 @@ fn commit_reads_refuse_abbreviated_or_non_hexadecimal_identifiers() {
 fn task_reads_declare_read_effect_and_decode_continuations() {
     for allowed in [false, true] {
         let authority = if allowed { jig_domain_core::ToolFamilies::JIG.read.0 } else { 0 };
-        let tools =
-            crate::calls::tools_for(Duration::from_secs(10), engine::RunPolicy::EVERY_FAMILY, tasks::Tools(authority));
+        let tools = crate::calls::tools_for(
+            Duration::from_secs(10),
+            engine::RunPolicy::EVERY_FAMILY,
+            tasks::Tools(authority),
+            false,
+        );
         let mut found = false;
         for declaration in &tools {
             if declaration.name.as_ref() == b"read_task" {

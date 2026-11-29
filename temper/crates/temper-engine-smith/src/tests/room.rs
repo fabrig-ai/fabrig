@@ -106,6 +106,12 @@ fn the_table_is_smiths_measure() {
                     assert!(expected >= non_brief(&charter(&assignment), &limits));
                     assignment.run.ended_by = tasks::EndedBy::Requester;
                     assert!(expected >= non_brief(&charter(&assignment), &limits));
+                    assignment.run.ended_by = tasks::EndedBy::Standing;
+                    let standing = non_brief(&charter(&assignment), &limits);
+                    assert!(
+                        expected >= standing,
+                        "standing with families {families}, tools {tools:?}: measured {standing}, table {expected}"
+                    );
                 }
             }
         }

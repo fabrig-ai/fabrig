@@ -6420,6 +6420,7 @@ dependencies = [
  "temper-docs",
  "temper-fixtures",
  "temper-protocol-reaches",
+ "temper-protocol-ways",
  "temper-settings-form",
  "temper-test-env",
 ]
@@ -6903,6 +6904,7 @@ dependencies = [
  "temper-protocol-brief",
  "temper-protocol-reaches",
  "temper-protocol-temper-dir",
+ "temper-protocol-ways",
  "temper-protocol-worker-wire",
 ]
 
@@ -7116,6 +7118,7 @@ dependencies = [
  "temper-engine-domain-room",
  "temper-engine-domain-store",
  "temper-protocol-member-message",
+ "temper-protocol-ways",
  "temper-protocol-worker-wire",
 ]
 
@@ -7140,6 +7143,7 @@ dependencies = [
  "temper-engine-domain-forge-vocabulary",
  "temper-protocol-reaches",
  "temper-protocol-temper-dir",
+ "temper-protocol-ways",
 ]
 
 [[package]]

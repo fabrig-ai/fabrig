@@ -177,6 +177,7 @@ fn person_origin_and_task_origin_proposals_choose_their_own_party_reply() {
                 proposal: 3,
                 by: 1,
                 moved: None,
+                given: None,
             });
             (token, true, Proposer::Task(1))
         } else {

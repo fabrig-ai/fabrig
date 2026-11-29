@@ -2532,6 +2532,9 @@ pub(super) fn change_batch(
     changes: &[crate::ChangeCall],
 ) -> Result<ChangePlan, ChangeRefused> {
     let in_way = domain.tasks().work(task).is_some();
+    for change in changes {
+        super::work::tool::outside(&change.work)?;
+    }
     if !in_way {
         for change in changes {
             if change.recipe.is_some() {

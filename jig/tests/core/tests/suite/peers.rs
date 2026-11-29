@@ -16,6 +16,8 @@ use skein_lib::{Duration, Time};
 mod ended;
 #[path = "../peers/facts.rs"]
 mod facts;
+#[path = "../peers/gathering_proposals.rs"]
+mod gathering_proposals;
 
 fn party(subject: u64, role: Role, first: u64) -> Party {
     Party::new(1, role, first, Box::new([Act::SignIn { provider: 0, subject: subject.to_be_bytes().into() }]))

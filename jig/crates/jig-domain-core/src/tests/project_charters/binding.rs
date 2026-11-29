@@ -882,11 +882,11 @@ fn proposal_admission_checks_the_work_edge_after_a_move() {
     parent(&mut core, &env, root);
     child.recipe = Some(b"child".as_slice().into());
     let proposed = tasks::ProposalAction::Batch(Box::new([child]));
-    assert_eq!(core.check_proposal_recipes(&env.limits, PARENT, &proposed), Ok(()));
+    assert_eq!(core.check_proposal_recipes(&env.limits, tasks::Party::Task(PARENT), &proposed), Ok(()));
     set.revision = 2;
     set.recipes[0].delegates = Box::new([]);
     drop(step(&mut core, &env, Event::MoveRecipes { root: PARENT, recipes: Box::new(set) }));
-    let problem = core.check_proposal_recipes(&env.limits, PARENT, &proposed).unwrap_err();
+    let problem = core.check_proposal_recipes(&env.limits, tasks::Party::Task(PARENT), &proposed).unwrap_err();
     assert_eq!(&*problem.words(), b"Work sample, creator recipe start, requested recipe child: no such edge");
     assert!(core.tasks.task(CHILD).is_none());
 }

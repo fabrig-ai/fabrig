@@ -111,7 +111,9 @@ pub(crate) fn named_proposal_accept(
     if crate::routing::party::proposal_revisions::call(core, work, token, key, &proposal) {
         return Queue::uncapped();
     }
-    if let Err(problem) = core.check_proposal_recipes(&env.limits, proposal.proposer, &proposal.action) {
+    if let Err(problem) =
+        core.check_proposal_recipes(&env.limits, tasks::Party::Task(proposal.proposer), &proposal.action)
+    {
         let mut out = Queue::uncapped();
         call_decision(core, &mut out, to, key, CallPart::ProposalRefused(problem));
         return out;
@@ -297,8 +299,14 @@ pub(crate) fn named_proposal_decide(
         ProposalChoice::Accept => return named_proposal_accept(core, env, work, to, key, pending),
         ProposalChoice::Reject { reason } => tasks::ProposalDecision::Reject { reason },
         ProposalChoice::Pass => {
-            let Some(holder) = core.proposal_holder(&env.limits, proposer, &pending.action, Some(current), env.wall)
-            else {
+            let Some(holder) = core.proposal_holder(
+                &env.limits,
+                proposer,
+                &pending.action,
+                pending.as_holder,
+                Some(current),
+                env.wall,
+            ) else {
                 return proposal_refused(core, to, key, tasks::Refusal::Reference);
             };
             tasks::ProposalDecision::Pass { holder }
@@ -370,7 +378,7 @@ pub(crate) fn named_propose(
     if let Err(why) = core.proposal_admit_action(context.project, &action, env.wall) {
         return proposal_refused(core, to, key, why);
     }
-    let Some(holder) = core.proposal_holder(&env.limits, key.task, &action, None, env.wall) else {
+    let Some(holder) = core.proposal_holder(&env.limits, key.task, &action, as_holder, None, env.wall) else {
         return proposal_refused(core, to, key, tasks::Refusal::Reference);
     };
     if !crate::acts::bounds::proposal_has_recipient(core, holder) {
@@ -952,6 +960,11 @@ pub(crate) fn named_tool_kind(action: &NamedAction) -> ToolKind {
         NamedAction::DecideEscalation { .. }
         | NamedAction::WithdrawProposal { .. }
         | NamedAction::DecideProposal { .. } => ToolKind::Decide,
+        NamedAction::ProposeBatch { batch, as_holder, .. }
+            if crate::admission::proposal_budget::proposed_gathering(batch, *as_holder).is_some() =>
+        {
+            ToolKind::Delegate
+        }
         NamedAction::Propose { .. } | NamedAction::ProposeBatch { .. } | NamedAction::ProposeGoal { .. } => {
             ToolKind::Propose
         }

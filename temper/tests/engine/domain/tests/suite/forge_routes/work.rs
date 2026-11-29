@@ -580,6 +580,7 @@ executor = { agent = "careful", model = "second-sol", effort = "low" }
             completion: 1,
             position: 1,
             tool: engine::Tool::Goal {
+                work: engine::RoleWork::default(),
                 recipe: Some(b"child".as_slice().into()),
                 agree: false,
                 advisor: false,

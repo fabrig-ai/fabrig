@@ -24,7 +24,7 @@ fn an_agreed_goals_nested_goal_is_refused_with_its_plan_instruction() {
             &mut world,
             &run,
             NESTED_GOAL_CALL,
-            engine::Tool::Goal { recipe: None, words: WORDS.into(), advisor, agree },
+            engine::Tool::Goal { work: engine::RoleWork::default(), recipe: None, words: WORDS.into(), advisor, agree },
             ASK_PLAN,
         );
         ask_plan_and_wait(&mut world, &chat, &run);
@@ -40,7 +40,13 @@ fn an_answered_agreed_goals_nested_goal_points_to_change() {
         &mut world,
         &run,
         NESTED_GOAL_CALL,
-        engine::Tool::Goal { recipe: None, words: REQUEST.into(), advisor: false, agree: true },
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            words: REQUEST.into(),
+            advisor: false,
+            agree: true,
+        },
         ASK_PLAN,
     );
     let question = ask_plan_and_wait(&mut world, &chat, &run);
@@ -50,7 +56,13 @@ fn an_answered_agreed_goals_nested_goal_points_to_change() {
             &mut world,
             &resumed,
             name,
-            engine::Tool::Goal { recipe: None, words: REQUEST.into(), advisor: false, agree: true },
+            engine::Tool::Goal {
+                work: engine::RoleWork::default(),
+                recipe: None,
+                words: REQUEST.into(),
+                advisor: false,
+                agree: true,
+            },
             b"a goal starts an advisor alone: set advisor, or make the change with change",
         );
     }
@@ -242,7 +254,18 @@ fn send_call(world: &mut World, run: &engine::Assignment, name: u64, tool: engin
 }
 
 fn goal(world: &mut World, run: &engine::Assignment, name: u64, advisor: bool) -> engine::CallAnswer {
-    call(world, run, name, engine::Tool::Goal { recipe: None, agree: false, words: WORDS.into(), advisor })
+    call(
+        world,
+        run,
+        name,
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            agree: false,
+            words: WORDS.into(),
+            advisor,
+        },
+    )
 }
 
 fn live(world: &World, task: u64) -> &tasks::TaskRecord {
@@ -486,7 +509,13 @@ fn running_goal_for_request(agree: bool, request: &[u8]) -> (World, engine::Assi
         &mut world,
         &chat,
         GOAL_CALL,
-        engine::Tool::Goal { recipe: None, words: WORDS.into(), advisor: false, agree },
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            words: WORDS.into(),
+            advisor: false,
+            agree,
+        },
     ));
     world.until(Until::SecondAssignment);
     let run = world.assigned.iter().find(|a| a.task == task).expect("goal assigned").clone();
@@ -579,7 +608,13 @@ fn refused_goal(world: &mut World, run: &engine::Assignment, advisor: bool, expe
         world,
         run,
         NESTED_GOAL_CALL,
-        engine::Tool::Goal { recipe: None, agree: false, words: WORDS.into(), advisor },
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            agree: false,
+            words: WORDS.into(),
+            advisor,
+        },
         expected,
     );
 }
@@ -646,7 +681,7 @@ fn oversized_goal_words_are_refused_as_a_delegate_spec() {
     let (mut world, chat) = chat_world(100, 11, 3);
     let words = vec![b'x'; skein_lib::usize_of(world.env.limits.tasks.spec_bytes) + 1];
     assert!(
-        matches!(call(&mut world, &chat, 93, engine::Tool::Goal { recipe: None, agree: false, words: words.into(), advisor: false }),
+        matches!(call(&mut world, &chat, 93, engine::Tool::Goal { work: engine::RoleWork::default(), recipe: None, agree: false, words: words.into(), advisor: false }),
         engine::CallAnswer::DelegationRefused(p) if p.why == tasks::Refusal::Spec)
     );
 }
@@ -666,7 +701,13 @@ fn advisor_at_spec_edge(extra: usize) -> (World, engine::CallAnswer) {
         &mut world,
         &run,
         NESTED_GOAL_CALL,
-        engine::Tool::Goal { recipe: None, agree: false, words: words.into(), advisor: true },
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            agree: false,
+            words: words.into(),
+            advisor: true,
+        },
     );
     (world, answer)
 }
@@ -691,7 +732,13 @@ fn agree_with_advisor_is_refused_by_name() {
         &mut world,
         &chat,
         NESTED_GOAL_CALL,
-        engine::Tool::Goal { recipe: None, words: WORDS.into(), advisor: true, agree: true },
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            words: WORDS.into(),
+            advisor: true,
+            agree: true,
+        },
         b"an advisor agrees nothing: set agree or advisor, not both",
     );
 }
@@ -703,7 +750,13 @@ fn a_goals_goal_with_agree_is_refused_by_name() {
         &mut world,
         &run,
         NESTED_GOAL_CALL,
-        engine::Tool::Goal { recipe: None, words: WORDS.into(), advisor: false, agree: true },
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            words: WORDS.into(),
+            advisor: false,
+            agree: true,
+        },
         b"a goal starts an advisor alone: set advisor, or make the change with change",
     );
 }
@@ -734,7 +787,13 @@ fn agreed_at_spec_edge(extra: usize, person_words: &[u8]) -> (World, u64, Box<[u
         &mut world,
         &chat,
         GOAL_CALL,
-        engine::Tool::Goal { recipe: None, words: words.clone(), advisor: false, agree: true },
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            words: words.clone(),
+            advisor: false,
+            agree: true,
+        },
     ));
     (world, task, words)
 }
@@ -832,7 +891,13 @@ fn an_agreed_brief_uses_the_persons_newest_consumed_chat_words() {
         &mut world,
         &chat,
         GOAL_CALL,
-        engine::Tool::Goal { recipe: None, words: WORDS.into(), advisor: false, agree: true },
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            words: WORDS.into(),
+            advisor: false,
+            agree: true,
+        },
     ));
     assert_eq!(live(&world, task).spec.words.as_ref(), [WORDS, AGREED_SUFFIX, PERSON_HEADING, NEWEST].concat());
 }
@@ -854,7 +919,13 @@ fn a_held_goal_under_a_chat_waits_in_its_persons_inbox_at_once() {
         &mut world,
         &chat,
         GOAL_CALL,
-        engine::Tool::Goal { recipe: None, words: WORDS.into(), advisor: false, agree: true },
+        engine::Tool::Goal {
+            work: engine::RoleWork::default(),
+            recipe: None,
+            words: WORDS.into(),
+            advisor: false,
+            agree: true,
+        },
     ));
     world.until(Until::SecondAssignment);
     let run = world.assigned.iter().find(|run| run.task == task).expect("goal assigned").clone();

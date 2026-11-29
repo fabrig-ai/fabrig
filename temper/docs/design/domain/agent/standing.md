@@ -126,9 +126,11 @@ the triager first, are charters 14 to 16
   read and spend.
 - **It may** start goals and changes, with `goal` and `change`
   (`tools.md`), under its project's way, so that they are checked,
-  reviewed and landed as any work is; where its project's revision holds
-  `ways.toml`, each in its command's default way, setting no value of
-  the way's until a grant gives it one (`../ways/README.md`, 10): a change of a task with no goal
+  reviewed and landed as any work is; in the ways its grant names,
+  setting the values it gives, and with no grant, where its project's
+  revision holds `ways.toml`, each in its command's default way, setting
+  none; a way starting with a gathering it proposes to its person
+  (`../ways/README.md`, 10): a change of a task with no goal
   branch lands on its repository's landing branch
   (`../forge/change/README.md`); answer its own work's questions, and
   call `decided` where its project's classes let it
@@ -149,9 +151,11 @@ the triager first, are charters 14 to 16
 ## 6. In `temper ctl`
 
 - **`role start`** fills template 7 for a project: its words, its
-  budget, and its charter, 13 unless named; a person whose role may not
-  make it proposes it, as any batch beyond their role
-  (`../../client/ctl/tools-acts.md`, 1).
+  budget, and its charter, 13 unless named; and its grant, the ways it
+  may start and the values it may set, as lines its words end with
+  (`../../protocol/way-file.md`, 7.2; `../ways/README.md`, 10); a person
+  whose role may not make it proposes it, as any batch beyond their
+  role (`../../client/ctl/tools-acts.md`, 1).
 - **`role list`** lists a project's live standing roles, label 3, a line
   each: its number, its charter, its state, what its period's budget has
   left, and its Now's first line (`../../client/ctl/tools-reads.md`, 1).
