@@ -188,6 +188,7 @@ forge, temper adds:
   - `domain/landing-prepare.md`: preparing candidates, rounds and merge trains.
   - `domain/landing-proof.md`: keys, receipts and proof by dispatch.
   - `domain/landing-turn.md`: the landing turn and its trains.
+  - `domain/landing-share.md`: a change's share of a landing, from its way.
   - `domain/after-landing.md`: verdicts and clearing after landing.
   - `domain/after-landing-runs.md`: tier definitions, scheduling and run reports.
   - `domain/after-landing-storage.md`: after-landing effects, reads and durable records.
