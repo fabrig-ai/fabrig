@@ -5900,6 +5900,7 @@ dependencies = [
  "temper-client-shell-cli",
  "temper-client-shell-terminal",
  "temper-config-shell",
+ "temper-docs",
  "temper-engine-domain-forge",
  "temper-engine-service",
  "temper-engine-service-stock",
@@ -7210,6 +7211,7 @@ dependencies = [
  "temper-client-protocol-wire",
  "temper-client-tools",
  "temper-config-shell",
+ "temper-docs",
  "temper-engine-domain",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
@@ -7452,6 +7454,7 @@ dependencies = [
  "temper-client-protocol-wire",
  "temper-client-tools",
  "temper-config-shell",
+ "temper-docs",
  "temper-engine-domain",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-landing",
@@ -7501,6 +7504,7 @@ dependencies = [
  "temper-client-view-kit",
  "temper-client-view-parts",
  "temper-config-shell",
+ "temper-docs",
  "temper-engine-domain",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
@@ -7760,6 +7764,7 @@ dependencies = [
  "temper-init",
  "temper-limits-fixtures",
  "temper-protocol-store",
+ "temper-service-core",
 ]
 
 [[package]]
@@ -7948,6 +7953,7 @@ dependencies = [
  "smith-domain",
  "temper-agent-fixtures",
  "temper-config-shell",
+ "temper-docs",
  "temper-fetch",
  "temper-service-core",
 ]

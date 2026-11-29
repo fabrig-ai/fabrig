@@ -221,7 +221,7 @@ fn assert_reference_authority(old: &jig_domain_authority::Authority, new: &jig_d
 
 fn reference_requirements() -> settings_form::view::Authority {
     use settings_form::view::{SettingEdit, SettingValue};
-    let readme = include_str!("../../../../docs/examples/reference/README.md");
+    let readme = temper_docs::reference::README;
     let json = readme
         .split_once("cat > reference-authority.json <<'JSON'\n")
         .expect("the reference's README documents its authority")

@@ -4,6 +4,8 @@
 
 extern crate alloc;
 
+pub mod reference;
+
 use skein_lib::List;
 
 /// The maximum number of compiled pages.

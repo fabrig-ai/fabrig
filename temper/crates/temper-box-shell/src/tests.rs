@@ -174,7 +174,7 @@ fn ctl_is_configured() {
 #[test]
 fn fixed_sign_in_ports_are_checked_against_the_demo_listener() {
     // Resolve the fixture's data paths as a deployment does.
-    let example = include_bytes!("../../../docs/examples/owned.json");
+    let example = temper_service_core::startup::OWNED.as_bytes();
     let mut value: serde_json::Value = serde_json::from_slice(example).expect("owned JSON");
     // Keep git concurrency at one so the small profile's 48 sockets reach the
     // redirect-port check after this fixture adds an OAuth listener.

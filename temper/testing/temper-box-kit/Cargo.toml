@@ -12,6 +12,7 @@ publish.workspace = true
 doctest = false
 
 [dependencies]
+temper-docs.workspace = true
 temper-config-shell.workspace = true
 rustix.workspace = true
 temper-engine-shell.workspace = true

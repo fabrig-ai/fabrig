@@ -326,7 +326,7 @@ fn configure_example_preserves_stock_landing_gate() {
 
 fn tester_stock() -> jig_domain_core::settings::Defaults {
     let owned: serde_json::Value =
-        serde_json::from_slice(include_bytes!("../../../../docs/examples/owned.json")).expect("owned configuration");
+        serde_json::from_slice(temper_service_core::startup::OWNED.as_bytes()).expect("owned configuration");
     let bytes = serde_json::to_vec(&owned["engine"]).expect("engine JSON");
     let document = jig_protocol_config::document(
         &bytes,

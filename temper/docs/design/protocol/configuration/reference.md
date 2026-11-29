@@ -107,7 +107,7 @@ place (jig's `domain/engine/overlays.md`).
   naming a branch (`branch`, exactly `main`, as above: `settings-kinds.md`, 1), in place
   of the stock's rule 1 over every branch, whose CI and review would
   hold every merge into a goal's branch (`stock.md`).
-  `docs/examples/reference/landing.json` is the document's
+  `temper/crates/temper-docs/reference/landing.json` is the document's
   `application.landing` (`engine.md`), which the walk's document carries:
   project 1's `flakes`, `none`, since
   fabrig's checks run only tests that replay
@@ -132,7 +132,7 @@ place (jig's `domain/engine/overlays.md`).
   defaults.
 - **The profile, whole** (`../../draft/reference-code-production.md`,
   section 14; `../../draft/reference-code-production.notes.md`, N21): a box is set up for the
-  reference from `docs/examples/reference/` and the repository's own
+  reference from `temper/crates/temper-docs/reference/` and the repository's own
   files:
   - the reference's figures as `limits` and `temper-limits` settings over
     the stock (`limit-settings.md`, 2), confirmed through ctl, never merged

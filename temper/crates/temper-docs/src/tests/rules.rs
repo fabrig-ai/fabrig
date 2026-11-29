@@ -260,7 +260,7 @@ fn configure_help_says_how_authority_widens_and_holds_no_recipe_of_the_reference
         "saved whole current `project-policy` settings item",
         "Existing tasks do not gain widened authority automatically",
         "amend or allot their authority explicitly",
-        "`temper/docs/examples/reference/README.md`",
+        "`temper/crates/temper-docs/reference/README.md`",
     ] {
         assert!(text.contains(instruction), "configure help must explain: {instruction}");
     }
@@ -271,7 +271,7 @@ fn configure_help_says_how_authority_widens_and_holds_no_recipe_of_the_reference
 
 #[test]
 fn the_reference_readme_grants_its_tools_and_note_scopes() {
-    let text = include_str!("../../../../docs/examples/reference/README.md");
+    let text = reference::README;
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     for instruction in [
         "Installing charters alone grants no task authority",
