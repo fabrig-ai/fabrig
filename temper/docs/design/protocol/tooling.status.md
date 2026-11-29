@@ -5,7 +5,6 @@
 
 
 
-- **Not yet:** 4.3: no worker runs the `pre-merge` command, merges its trees or writes its member in the merge job's result [in flight: change 24081]
 - **Not yet:** 1, 3 to 6: the `prepare` and `key` commands and their
   contract (`../domain/worker/jobs.md`): no project names one, and the
   worker's prepare kind is temper's own alone, with no key kind,
