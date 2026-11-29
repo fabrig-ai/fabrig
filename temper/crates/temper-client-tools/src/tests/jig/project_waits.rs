@@ -123,6 +123,47 @@ fn project_waits_json_uses_page_time_and_has_no_continuation_after_the_last_row(
 }
 
 #[test]
+fn project_waits_name_what_holds_an_answer_and_keep_the_numeric_things_in_json() {
+    use temper_client_protocol_wire::waits::CHANGE_PRODUCING;
+    let mut rows = List::with_capacity(2);
+    for (task, title, what, number, reason) in [
+        (51, b"Dependency first".as_slice(), 2, 41, c::Unbounded::Behind(41)),
+        (52, b"Room first".as_slice(), 14, 52, c::Unbounded::NoDeadline),
+    ] {
+        let mut chip = f::goal(task, c::WaitsOn::Nothing).chip;
+        chip.title = f::document_text(title);
+        chip.details.details.project = PROJECT_NUMBER;
+        let things = List::from_boxed(Box::new([
+            c::Thing { what: 13, number: 30, owner: None },
+            c::Thing { what, number, owner: None },
+        ]));
+        let wait = c::Wait {
+            task,
+            kind: WaitKind::Step,
+            object: WaitObject::Procedure { step: CHANGE_PRODUCING, things },
+            since: NOW,
+            bound: Bound::None(reason),
+            hears: None,
+        };
+        rows.push(c::WaitRow { chip, wait }).expect("two held answers");
+    }
+    let text = print(PROJECT, rows.clone(), None);
+    let expected = concat!(
+        "51 Dependency first · step at producing: held answer to question 30, task 41 · since 2026-11-26 09:40 UTC · no bound: behind task 41\n",
+        "52 Room first · step at producing: held answer to question 30, message room of task 52 · since 2026-11-26 09:40 UTC · no bound: no deadline\n",
+    );
+    assert_eq!(text.stdout.strip_prefix(HEADING), Some(expected.as_bytes()), "{text:?}");
+    let argv = f::extended(PROJECT, &["--json"]);
+    let json = print(argv.as_slice(), rows, None);
+    for things in [
+        br#""things":[{"what":13,"number":30,"owner":null},{"what":2,"number":41,"owner":null}]"#.as_slice(),
+        br#""things":[{"what":13,"number":30,"owner":null},{"what":14,"number":52,"owner":null}]"#,
+    ] {
+        assert!(f::has(&json, things), "{json:?}");
+    }
+}
+
+#[test]
 fn project_waits_names_a_refused_trains_retry_as_a_wall() {
     const CHANGE: u64 = 51;
     let mut chip = f::goal(CHANGE, c::WaitsOn::Nothing).chip;

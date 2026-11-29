@@ -1098,9 +1098,9 @@ pub(crate) struct AddedDependency {
     pub(crate) dependency: u64,
     pub(crate) change: u64,
     upstream: engine::Assignment,
-    producer: engine::Assignment,
-    question: u64,
-    relay_number: u64,
+    pub(crate) producer: engine::Assignment,
+    pub(crate) question: u64,
+    pub(crate) relay_number: u64,
 }
 
 pub(crate) fn existing_sibling_question() -> AddedDependency {
@@ -1132,7 +1132,7 @@ pub(crate) fn existing_sibling_question() -> AddedDependency {
     story
 }
 
-fn held_since(story: &AddedDependency) -> skein_lib::Wall {
+pub(crate) fn held_since(story: &AddedDependency) -> skein_lib::Wall {
     let change = row(&story.world, story.change);
     let Stands::Held { answer, question, blocked: Some(Blocked { dependency, since }) } =
         &change.questions.open[0].stands
@@ -1169,6 +1169,12 @@ fn assert_answer_held(story: &mut AddedDependency) {
 }
 
 pub(crate) fn land_sibling_and_resume(story: &mut AddedDependency) {
+    let resumed = resume_after_sibling_lands(story);
+    finish_producing(&mut story.world, story.change, &resumed);
+    both_land(&mut story.world, story.change, story.dependency);
+}
+
+pub(crate) fn resume_after_sibling_lands(story: &mut AddedDependency) -> engine::Assignment {
     let since = held_since(story);
     let AddedDependency { world, dependency, change, requester, upstream, producer, question, relay_number } = story;
     let branch = row(world, *dependency).branch.clone();
@@ -1206,8 +1212,7 @@ pub(crate) fn land_sibling_and_resume(story: &mut AddedDependency) {
         .expect("resumed repository");
     // Nothing was pushed or saved: the next attempt starts from the landing branch itself.
     assert_eq!(repository.start, engine::ForgeStart::Base(landing));
-    finish_producing(world, *change, &resumed);
-    both_land(world, *change, *dependency);
+    resumed
 }
 
 // draft/archive/producer-reach.md, 5, story 1; questions.md, 1, Held for a dependency it did not start from.

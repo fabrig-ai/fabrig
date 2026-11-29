@@ -59,6 +59,8 @@ pub const THING_TRAIN_RETRY: u32 = 15;
 pub const THING_WRITE_RECORD: u32 = 11;
 /// One admission order within that record.
 pub const THING_WRITE_ENTRY: u32 = 12;
+pub const THING_HELD_ANSWER: u32 = 13;
+pub const THING_MESSAGE_ROOM: u32 = 14;
 
 #[must_use]
 pub const fn step_name(code: u32) -> Option<&'static [u8]> {
@@ -121,6 +123,8 @@ pub const fn thing_name(code: u32) -> Option<&'static [u8]> {
         THING_TRAIN_RETRY => Some(b"next try at"),
         THING_WRITE_RECORD => Some(b"branch write record, room for"),
         THING_WRITE_ENTRY => Some(b"branch write"),
+        THING_HELD_ANSWER => Some(b"held answer to question"),
+        THING_MESSAGE_ROOM => Some(b"message room of task"),
         _ => None,
     }
 }
