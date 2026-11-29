@@ -12,6 +12,10 @@
   labelled supporting evidence, and the review charter's second
   sentence names the request as revised and the answers [in flight:
   change 6059].
+- **Not yet:** 1, *A review's lens*: no review's words carry a lens,
+  nor a repair's opening [in flight: change 23281].
+- **Not yet:** 2, *A change of a way's work*: its gates are blocking
+  and exact whatever their recipes write [in flight: change 23281].
 
 
 - **Not yet:**
