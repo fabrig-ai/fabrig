@@ -1,6 +1,7 @@
 //! The project's defaults and gate recipes (temper/docs/design/protocol/way-file.md, 6).
 use crate::way_checks::find;
 use crate::way_landing::{landing, landing_fields, patterns, questions};
+use crate::way_names::Place;
 use crate::way_reaches::reaches;
 use crate::way_recipe::gate_names;
 use crate::way_toml::{File, line, member};
@@ -11,16 +12,16 @@ use skein_toml::{Table, Value};
 
 pub(crate) fn defaults(file: &mut File, raw: Value, recipes: &[Recipe], tasks_valid: bool) -> Option<Defaults> {
     let table = file.table(raw, b"defaults", b"a table of project defaults")?;
-    file.keys(table, &[b"landing", b"gates", b"reaches", b"questions", b"sets", b"rules"]);
+    file.keys(table, Place::Defaults);
     let mut result = Defaults::empty();
     if let Some(raw) = file.value(table, b"landing")
-        && let Some(sides) = per_target(file, raw, b"landing")
+        && let Some(sides) = per_target(file, raw, b"landing", Place::LandingTarget)
     {
         result.landing_base = landing_at(file, sides, b"base");
         result.landing_held = landing_at(file, sides, b"held");
     }
     if let Some(raw) = file.value(table, b"gates")
-        && let Some(sides) = per_target(file, raw, b"gates")
+        && let Some(sides) = per_target(file, raw, b"gates", Place::GateTarget)
     {
         result.gates_base = gates_at(file, sides, b"base", recipes, tasks_valid);
         result.gates_held = gates_at(file, sides, b"held", recipes, tasks_valid);
@@ -44,9 +45,9 @@ pub(crate) fn defaults(file: &mut File, raw: Value, recipes: &[Recipe], tasks_va
     Some(result)
 }
 
-fn per_target(file: &mut File, raw: Value, key: &[u8]) -> Option<Table> {
+fn per_target(file: &mut File, raw: Value, key: &[u8], place: Place) -> Option<Table> {
     let table = file.table(raw, key, b"a table of `base` and `held`")?;
-    file.keys(table, &[b"base", b"held"]);
+    file.keys(table, place);
     Some(table)
 }
 
@@ -91,7 +92,7 @@ fn read_sets(file: &mut File, raw: Value) -> Option<Box<[DefaultSet]>> {
 
 fn read_set(file: &mut File, raw: Value, seen: &mut Set<Name>) -> Option<DefaultSet> {
     let table = file.table(raw, b"sets", b"a path set table with `name` and `patterns`")?;
-    file.keys(table, &[b"name", b"patterns"]);
+    file.keys(table, Place::Set);
     let at = line(raw.line);
     let mut name = None;
     if let Some(raw) = file.required(table, b"name", at) {
@@ -168,7 +169,7 @@ fn read_rule(
 
 fn rule_keys(file: &mut File, table: Table, at: u32) {
     const ADDS: &[&[u8]] = &[b"ci", b"up_to_date", b"gates", b"approvals"];
-    file.keys(table, &[b"sets", b"ci", b"up_to_date", b"gates", b"approvals", b"unless_only"]);
+    file.keys(table, Place::Rule);
     for key in ADDS {
         if file.value(table, key).is_some() {
             return;

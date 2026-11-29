@@ -347,12 +347,15 @@ fn a_goal_naming_an_unoffered_charter_is_refused_not_offered() {
 }
 
 fn host_world(seed: u64, kinds: jig_domain_fleet::Kinds) -> World {
-    use jig_core_world::peers::{Peers, fixture};
+    use jig_core_world::peers::{ENGINE_CHANNEL, Peers, fixture};
     use jig_fake_parties::{Act, Ask, Party, Role};
     use jig_fake_workers::{Script, Worker};
     let (mut config, limits) = fixture(seed, 1);
     config.core.defaults.charters[0].hosts = kinds;
-    let workers = [0, 7].into_iter().map(|channel| Worker::new(channel, 1, vec![Box::new([Script::Wait])])).collect();
+    let workers = [ENGINE_CHANNEL, 7]
+        .into_iter()
+        .map(|channel| Worker::new(channel, 1, vec![Box::new([Script::Wait])]))
+        .collect();
     let party = Party::new(
         1,
         Role::Owner,
@@ -393,7 +396,9 @@ fn a_charter_for_the_engine_never_runs_on_a_worker() {
 fn a_restart_settles_an_engine_charters_claim_at_once() {
     let (mut config, mut limits) = jig_core_world::world::fixture(148, false);
     config.core.defaults.charters[0].hosts = jig_domain_fleet::Kinds::Engine;
+    jig_core_world::peers::own_worker(&mut config, 2);
     limits.core.fleet.engine_slots = 1;
+    limits.core.fleet.workers = 2;
     let mut world = World::new(Setup { seed: 148, configuration: Some(config), limits, ..Setup::default() });
     let assignment = world.assigned.as_ref().expect("engine assigned");
     let task = assignment.task;
@@ -401,7 +406,7 @@ fn a_restart_settles_an_engine_charters_claim_at_once() {
     world.send(root::Event::Turn {
         opens_window: false,
         refused: Box::new([]),
-        channel: Token::new(0),
+        channel: Token::new(jig_core_world::peers::ENGINE_CHANNEL),
         task,
         attempt,
         turn: 1,
@@ -413,6 +418,7 @@ fn a_restart_settles_an_engine_charters_claim_at_once() {
         root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof)))
         if proof.task == task && proof.host == jig_domain_fleet::HostKind::Engine)));
     let mut config = jig_core_world::world::fixture(148, false).0;
+    jig_core_world::peers::own_worker(&mut config, 2);
     config.core.defaults.charters[0].hosts = jig_domain_fleet::Kinds::Engine;
     let (now, wall) = world.clocks();
     world.set_clock(now, wall);
@@ -444,7 +450,9 @@ fn worker_with_affinity(world: &mut World, task: u64) {
 fn both_host_world(seed: u64) -> World {
     let (mut config, mut limits) = jig_test_profile::two_charters(seed);
     config.core.defaults.charters[1].hosts = jig_domain_fleet::Kinds::Both;
+    jig_core_world::peers::own_worker(&mut config, 2);
     limits.core.fleet.engine_slots = 1;
+    limits.core.fleet.workers = 2;
     limits.core.fleet.slots = 1;
     let mut world = World::new(Setup { seed, configuration: Some(config), limits, ..Setup::default() });
     world.grant_account(2);

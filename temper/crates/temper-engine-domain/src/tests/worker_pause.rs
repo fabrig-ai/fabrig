@@ -16,10 +16,20 @@ fn a_held_pause_reaches_the_named_link_with_every_mode() {
         for mode in [PauseMode::Resume, PauseMode::Pause, PauseMode::Drain] {
             let (mut domain, env) = root();
             if connected {
-                domain.hub_link.connect(channel);
+                use core::engine::{In, host as port};
+                let _hello = crate::engine::step(
+                    &mut domain.engine,
+                    &env,
+                    In::Host(
+                        port::Channel(channel),
+                        port::In::Hello { worker: 0, hello: super::worker_hello(Box::new([])) },
+                    ),
+                );
             }
             let mut change = Decision::decide(&mut domain.journal, &env.limits.journal);
-            crate::route::held::held(&mut domain, &env, &mut change, core::Held::PauseWorker { channel, mode });
+            let mut requests = Queue::uncapped();
+            requests.push(core::Request::Held(Box::new(core::Held::PauseWorker { channel, mode })));
+            crate::route::route_core_requests(&mut domain, &env, &mut change, requests);
             decision::accept_routed(
                 &mut domain.journal,
                 &mut domain.engine.core_mut().counters,

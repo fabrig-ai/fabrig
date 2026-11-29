@@ -831,6 +831,12 @@ impl Domain {
         }
     }
 
+    /// Coverage of the gates being dispatched, including a landing round's candidate.
+    #[must_use]
+    pub fn review_touched(&self, row: &ChangeRow) -> crate::Touched {
+        gate_touched(self, row, self.touched_at(row))
+    }
+
     pub(crate) fn touched_at(&self, row: &ChangeRow) -> crate::Touched {
         match self.review_heads.get(&row.task) {
             Some(kept) if kept.head == row.change.last_head && !row.frozen() => kept.touched,

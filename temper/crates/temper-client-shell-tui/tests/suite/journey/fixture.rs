@@ -18,6 +18,7 @@ pub(super) fn facts() -> Facts {
     Facts {
         set_up: false,
         box_log: Box::default(),
+        site: Box::default(),
         seed: 7,
         now: Time::ZERO,
         wall: Wall::EPOCH,

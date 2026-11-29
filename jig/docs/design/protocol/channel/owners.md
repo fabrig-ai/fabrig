@@ -63,9 +63,9 @@ holds, and neither of its components reads them.
 - **Calls committed since a resumed run's last turn** cross with their
   answers as the engine kept them, so the run is told of them, not asked
   them again (`../../domain/engine/executors-tools.md`, 1).
-- **In the engine's own hub,** nothing crosses this channel: the engine's
-  root hands its hub's payloads out the same way, so the core holds the
-  same bytes from either kind of host.
+- **The engine's own slots** are a worker on this channel, at an
+  in-process address (`../../domain/hosts/README.md`, section 3), so the
+  core holds the same bytes from every host.
 
 ### 1.2 The application's parts
 

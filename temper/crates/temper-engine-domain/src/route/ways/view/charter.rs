@@ -16,6 +16,7 @@ pub(super) fn draw(domain: &Domain, project: u32, party: u64, number: u32) -> wa
             ways::Opens::Charter(charter) => charter == number,
             ways::Opens::Gate { .. } => stop.step == ways::Step::Review && inputs.reviewer == number,
             ways::Opens::Nothing
+            | ways::Opens::Recipe(_)
             | ways::Opens::Rule { .. }
             | ways::Opens::Tier(_)
             | ways::Opens::Queue

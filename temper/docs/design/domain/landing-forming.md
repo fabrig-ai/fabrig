@@ -6,7 +6,7 @@ landing's row, which makes it its members' landing, and its branches'
 holds saved only once jig holds that task; a refusal that may pass,
 jig's or a full `landings`, forming nothing, stored on its train with
 what it names and when it is tried again, and named in the waits of
-the train's changes and in the engine's log; and
+the train's changes, in `landing list` and in the engine's log; and
 a start over a store that already holds a landing whose task was never
 made ending that landing, so its members wait again. Which units form a
 landing, and when forming is judged, is `landing-turn.md`, section 2; the
@@ -29,7 +29,8 @@ landing task is `landing.md`, 4.2; the restart is `landing.md`, section
   of the make, or the `landings` at their bound with no row that
   yields. Its members stay ready and in no landing, keeping their
   places; the train stays free; the refusal is stored on the train,
-  named in its changes' waits and in the engine's log; a train jig
+  named in its changes' waits, in `landing list` and in the engine's
+  log; a train jig
   refused forms again no sooner than a queue window later, a restart
   included, and one refused by `landings` as soon as a row yields.
 - **A store that already holds one starts** (section 4): the start's
@@ -163,8 +164,34 @@ train passes over the unit (`landing.md`, 4.1).
   first: the live ones and the ended ones that still follow a run for a
   receipt or have an entry in the outbox; it is behind the oldest of
   them whose task lives. Refused by jig, a `step` wait naming the
-  refused make, with no deadline, since the deployment's room is no
-  member's to bound.
+  refused make and the train's next try at its retry, with no deadline,
+  since the deployment's room is no member's to bound. So the waits
+  read and a change's `task show` say when the train is tried again
+  (`../draft/bounded-waits.md`, 9); jig's words are `landing list`'s,
+  since a wait's record names things by number alone.
+- **In `landing list`** (`../client/ctl/tools-reads.md`, 1), after the
+  project's landings, a line for each train refused in a repository
+  whose landings the list shows, oldest refusal first, at most 16, then
+  `… K more refused` where more are:
+
+  ```
+  refused: train OWNER/NAME on forge F into BRANCH · jig refused landing L's make: WHY · since WALL · next try at WALL · its changes C1, C2 wait
+  refused: train OWNER/NAME on forge F into BRANCH · the forge's landings are full, N of N, held by landings L1, L2 · since WALL · its changes C1, C2 wait
+  ```
+
+  the train as a landing's line names it, `L`, `WHY`, `N`, the holders
+  and the changes as the log's lines name them (below), the first WALL
+  the refusal's *since* and the second its retry, each as ctl prints a
+  wait's (`../client/ctl/results.md`, 1, *`waits:`*). A project with no
+  landing still prints `no landings`, its refused trains' lines after
+  it. The JSON adds `refused`, each `{"train": TRAIN, "since": S,
+  "cause": "jig" | "landings", "make": L, "why": WHY, "retry": R,
+  "landings": N, "holders": [L1, L2], "changes": [C1, C2]}`, TRAIN as
+  a landing's `train`, S and R walls in nanoseconds, each field the
+  cause names none of null, `holders` empty for `jig`; and
+  `refused_more`, K or 0. The forge's landings panel carries them as a
+  list with its default, empty, so no wire's version moves; a refusal
+  stored, replaced or cleared marks the project's landings watches.
 - **In the engine's log,** a warning for a train's first refusal since
   it last formed, and for each whose cause differs from the one stored,
   jig's reason included:
@@ -255,6 +282,12 @@ the start's link pass refused that store, a hold linking a missing task.
     members then form a landing and land;
   - the same store with a hold a live task writes under still refuses,
     naming that hold's link.
+- **Focused,** a refused train seen: the forge's landings view lists a
+  train refused by each cause, with its *since*, its cause's fields and
+  its changes, and drops it once cleared; `temper-client-tools` prints
+  `landing list`'s lines and JSON for both causes, and `waits
+  --project` and `task show` name a change's wait on a train jig
+  refused with its next try.
 - **Focused,** `temper-engine-shell`'s lines: the warnings' words; and
   `jig-domain-core`: `RepairRefused`'s `number` and `why`; and
   `temper-protocol-store`: a repository's row with a train's refusal of
@@ -285,7 +318,6 @@ the start's link pass refused that store, a hold linking a missing task.
 - A forming refused for good (a landing's holdings past jig's bound)
   logs once and waits each queue window, its changes' waits with no
   deadline; nothing holds its train for a person.
-- A train's refusal in `landing list` and the waits read, with jig's
-  words: the views are bounded waits' (`../draft/bounded-waits.md`, 9),
-  and they read it from the train's stored refusal and its changes'
-  waits.
+- jig's words in the waits read: a wait's record names things by
+  number alone, so the read names the refused make and its next try,
+  and `landing list` gives the words.

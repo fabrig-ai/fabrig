@@ -142,29 +142,26 @@ impl Own {
         if !working {
             self.resource(core, limits, row);
             self.run(core, limits, row, due_wait);
-            if row.delegates.is_empty() {
-                if let Some(since) = parked {
-                    if let Some(report) = core.reported_waits.get(&row.number) {
-                        for wait in report {
-                            let since = core.wait_since(wait.kind, wait.since);
-                            let bound = super::reports::bound(limits, tasks::deadline(row, core.run_wall), wait, since);
-                            self.push(row.number, wait.kind, wait.object.clone(), since, bound);
-                        }
-                    } else {
-                        self.news(core, limits, row, since);
+            if let Some(since) = parked {
+                if let Some(report) = core.reported_waits.get(&row.number) {
+                    for wait in report {
+                        let since = core.wait_since(wait.kind, wait.since);
+                        let bound = super::reports::bound(limits, tasks::deadline(row, core.run_wall), wait, since);
+                        self.push(row.number, wait.kind, wait.object.clone(), since, bound);
                     }
+                } else if row.delegates.is_empty() {
+                    self.news(core, limits, row, since);
                 }
-            } else {
-                for number in &row.delegates {
-                    let Some(delegate) = core.tasks.task(*number) else { continue };
-                    self.push(
-                        row.number,
-                        WaitKind::Delegate,
-                        WaitObject::Task(*number),
-                        core.wait_since(WaitKind::Delegate, after_release(row, delegate.created_at)),
-                        deadline(core, row),
-                    );
-                }
+            }
+            for number in &row.delegates {
+                let Some(delegate) = core.tasks.task(*number) else { continue };
+                self.push(
+                    row.number,
+                    WaitKind::Delegate,
+                    WaitObject::Task(*number),
+                    core.wait_since(WaitKind::Delegate, after_release(row, delegate.created_at)),
+                    deadline(core, row),
+                );
             }
         }
         if self.records.len() != 0
@@ -331,8 +328,9 @@ fn group(kind: WaitKind) -> u8 {
         WaitKind::Dependency => 2,
         WaitKind::Resource => 3,
         WaitKind::Account | WaitKind::Host => 4,
-        WaitKind::Delegate => 5,
-        WaitKind::News | WaitKind::Step | WaitKind::Room | WaitKind::Turn | WaitKind::SignOff => 6,
+        WaitKind::Step | WaitKind::Room | WaitKind::Turn | WaitKind::SignOff => 5,
+        WaitKind::Delegate => 6,
+        WaitKind::News => 7,
     }
 }
 
@@ -553,7 +551,8 @@ fn party_clock(core: &Core, since: Wall, figure: Duration, deadline: Option<Wall
 
 fn proposal_passes(core: &Core, limits: &Limits, row: &TaskRecord, holder: tasks::ProposalHolder) -> bool {
     let Some(proposal) = &row.proposal else { return false };
-    core.proposal_holder(limits, row.number, &proposal.action, Some(holder), core.run_wall).is_some()
+    core.proposal_holder(limits, row.number, &proposal.action, proposal.as_holder, Some(holder), core.run_wall)
+        .is_some()
 }
 
 // A deadline already passed when the wait begins is due immediately. Keep the

@@ -1,16 +1,7 @@
 //! Content-free best-effort activity (domain/hosts/hub.md, section 5).
-use crate::{CountKind, Operation};
-use crate::{Hub, LinkUp, Phase, Request};
+use crate::{AgentActivity, Hub, LinkUp, Phase, Request};
 use alloc::boxed::Box;
 use skein_lib::{Duration, Queue, Token};
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum AgentActivity {
-    Phase(Phase),
-    Long { operation: Operation, span: Duration },
-    LongDone,
-    Count { kind: CountKind, elapsed: Duration, count: u64 },
-}
 
 pub(crate) fn reported(domain: &mut Hub, owner: Token, activity: AgentActivity) {
     if let Some(hosting) = live(domain, owner) {

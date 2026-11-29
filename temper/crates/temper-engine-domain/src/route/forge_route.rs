@@ -866,6 +866,7 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             | Work::ForgeLimitRelease { .. }
             | Work::StatusAccount { .. }
             | Work::EngineResume(_)
+            | Work::Engine(..)
             | Work::CheckResults { .. }
             | Work::Decoded { .. }
             | Work::Core(_)
@@ -2006,15 +2007,19 @@ pub(super) fn start_recovered_change(
     }
     // With a recipe's change text, an explicit branch is the branch its goal hands over.
     requester_branch |= way_bytes.is_some() && branch.is_some();
+    let review_charter = domain.forge.charters().review;
     let way_policy = if let Some(text) = way_bytes
         && domain.forge.change(task).is_none()
     {
-        let Some((way, questions)) = way_change::read(domain, task, text) else { return false };
-        route = Some(questions);
-        if let Some(forge::change_way::WayCharter::Deployment(number)) = &way.producer {
+        let Some(recorded) = way_change::read(domain, context, text, llm.producer, review_charter) else {
+            return false;
+        };
+        route = Some(recorded.route);
+        llm.producer = recorded.producing_llm;
+        if let Some(forge::change_way::WayCharter::Deployment(number)) = &recorded.way.producer {
             producer = Some(*number);
         }
-        Some(way)
+        Some(recorded.way)
     } else {
         None
     };
@@ -2070,7 +2075,6 @@ pub(super) fn start_recovered_change(
         return false;
     }
     let Some(base_parts) = branch_parts(&base, env.limits.forge.name_bytes) else { return false };
-    let review_charter = domain.forge.charters().review;
     let way = match way_policy.as_deref() {
         Some(policy) => Some((policy, review_charter)),
         None => None,
@@ -2530,6 +2534,9 @@ pub(super) fn change_batch(
     changes: &[crate::ChangeCall],
 ) -> Result<ChangePlan, ChangeRefused> {
     let in_way = domain.tasks().work(task).is_some();
+    for change in changes {
+        super::work::tool::outside(&change.work)?;
+    }
     if !in_way {
         for change in changes {
             if change.recipe.is_some() {
@@ -3536,7 +3543,7 @@ fn change_delegate(
                     ]),
                 },
                 match gate.kind {
-                    forge_change::GateKind::Agent => row.review_llm.clone(),
+                    forge_change::GateKind::Agent => way_change::review_llm(row, number).cloned(),
                     forge_change::GateKind::Check => row.producing_llm.clone(),
                     forge_change::GateKind::Follow => unreachable!("the forge dispatches a follow check"),
                     forge_change::GateKind::Person => None,
@@ -3560,8 +3567,8 @@ fn change_delegate(
         (change.revisions.spec, &change.spec.words),
         context_questions(domain, task, row),
         failure.as_ref(),
-        parameters.as_slice(),
-        env.limits.tasks.spec_bytes,
+        (parameters.as_slice(), env.limits.tasks.spec_bytes),
+        domain.forge.review_touched(row),
     )?;
     Some(super::Delegate {
         charter,

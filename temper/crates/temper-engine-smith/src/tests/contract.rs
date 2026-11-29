@@ -146,7 +146,6 @@ fn v10_note_contract_defaults_records_and_cannot_call_mark_read() {
 #[test]
 fn v12_keeps_release_unchanged_without_admitting_measure() {
     let input = br#"{"target":41,"revision":2}"#;
-    assert_eq!(wire::VERSION, 14);
     assert_eq!(decode(&CONTRACT, 12, b"measure", input).unwrap_err(), Problem::UnknownTool);
     for version in 12..=wire::VERSION {
         assert!(CONTRACT.unchanged(version, b"release"));
@@ -260,5 +259,27 @@ fn kept_decided_calls_preserve_the_current_input() {
             panic!("kept call decodes")
         };
         assert_eq!(kept, current, "version {version}: input unchanged");
+    }
+}
+
+#[test]
+fn version_fourteen_change_and_goal_keep_their_input() {
+    for (tool, input) in [
+        (b"change".as_slice(), br#"{"changes":[{"words":"fix","recipe":"repair","questions":"up"}]}"#.as_slice()),
+        (b"goal", br#"{"words":"plan","recipe":"survey","agree":true}"#),
+    ] {
+        assert!(!CONTRACT.unchanged(14, tool));
+        let Decoded::Call(previous) = decode(&CONTRACT, 14, tool, input).unwrap() else { panic!("v14 call") };
+        let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, tool, input).unwrap() else {
+            panic!("current call")
+        };
+        assert_eq!(previous, current);
+        if tool == b"goal" {
+            let engine::Tool::Goal { work, .. } = previous.tool else { panic!("goal") };
+            assert_eq!(work, engine::RoleWork::default());
+        } else {
+            let engine::Tool::Change { changes } = previous.tool else { panic!("change") };
+            assert_eq!(changes[0].work, engine::RoleWork::default());
+        }
     }
 }

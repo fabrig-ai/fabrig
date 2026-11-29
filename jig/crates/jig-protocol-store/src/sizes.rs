@@ -79,7 +79,8 @@ pub struct Sizes {
     pub commit: u32,
 }
 
-/// What the KV limits take from checked sizes (protocol/store/records.md, 4); the page's bytes are the owner's.
+/// What the KV limits take from checked sizes (protocol/store/records.md, 4).
+/// The page's bytes and the snapshot ceiling are the owner's.
 #[must_use]
 pub fn fill(kv: &mut skein_kv::Limits, sizes: &Sizes) -> Option<()> {
     kv.key = sizes.key;
@@ -88,7 +89,6 @@ pub fn fill(kv: &mut skein_kv::Limits, sizes: &Sizes) -> Option<()> {
     kv.commit = sizes.commit;
     kv.queued_bytes = u64::from(sizes.commit).checked_mul(u64::from(kv.queued))?;
     kv.segment = u64::from(sizes.commit).checked_mul(2)?;
-    kv.snapshot_after = u64::from(sizes.commit);
     kv.chunk = skein_kv::chunk_bytes(sizes.key, sizes.value)?;
     Some(())
 }

@@ -380,15 +380,14 @@ impl Driver {
             let in_chain = goal.after.is_some()
                 || self.workload.goals.iter().any(|later| later.after.as_deref() == Some(&goal.name));
             let task = if goal.train && !in_chain {
-                delegated(self.call(
-                    chat,
-                    engine::Tool::Goal {
-                        recipe: None,
-                        words: goal.name.as_bytes().into(),
-                        advisor: false,
-                        agree: false,
-                    },
-                ))?
+                let tool = engine::Tool::Goal {
+                    work: engine::RoleWork::default(),
+                    recipe: None,
+                    words: goal.name.as_bytes().into(),
+                    advisor: false,
+                    agree: false,
+                };
+                delegated(self.call(chat, tool))?
             } else {
                 let mut ask = self.world.chat(1, goal.name.as_bytes());
                 let people::Ask::Create { batch, .. } = &mut ask else { unreachable!() };

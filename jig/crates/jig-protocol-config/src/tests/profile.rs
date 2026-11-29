@@ -160,6 +160,14 @@ fn stock_figures_cover_development_and_read_cleanly() {
     assert_eq!(engine.limits, limits);
 }
 
+#[test]
+fn standard_caps_both_snapshot_thresholds_at_sixteen_mib() {
+    // protocol/store/README.md, 8: the maps share the stock cap.
+    const CEILING: u64 = 16_777_216;
+    let store = crate::stock().store;
+    assert_eq!((store.store.snapshot_after, store.secrets.snapshot_after), (CEILING, CEILING));
+}
+
 // Development figures and their coupled limits.
 #[test]
 fn standard_holds_fabrig_scale() {

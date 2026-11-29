@@ -546,11 +546,12 @@ fn verb() {
         let directories = crate::directories::tests::given(&directory);
         let data = crate::path(&directories.data);
         fs::create_dir_all(data).expect("fixture data");
-        let agent_value: serde_json::Value =
-            serde_json::from_slice(&crate::tests::configuration::documents(&root, "/fixture/temper").0)
+        let mut agent_value: serde_json::Value =
+            serde_json::from_slice(&crate::tests::configuration::documents(data, "/fixture/temper").0)
                 .expect("agent JSON");
+        agent_value["endpoints"][0]["trust_der"] = serde_json::json!(root.join("root.der"));
         let mut fixture = crate::tests::configuration::check_document(&root);
-        temper_agent_fixtures::apply(&mut fixture, data, &agent_value);
+        temper_agent_fixtures::apply(&mut fixture, data, &agent_value, &temper_config_shell::Programs::default());
         let copy_before = fs::read(data.join("agents.setting")).expect("fixture copy");
         let bytes = document.map(|document| serde_json::to_vec(&document).expect("fixture document"));
         if let Some(bytes) = &bytes {

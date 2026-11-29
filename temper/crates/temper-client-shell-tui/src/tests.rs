@@ -103,6 +103,7 @@ fn start_at(
     host.report(Report::Start(Start {
         set_up: false,
         box_log: Box::default(),
+        site: Box::default(),
         front: false,
         size: Size { columns: 80, rows: 24 },
         scheme: Some(Scheme::Dark),
@@ -231,12 +232,13 @@ fn a_started_group_is_noticed_for_six_seconds_but_a_dormant_group_is_not() {
 }
 
 #[test]
-fn the_fronts_setup_and_log_path_reach_the_tui() {
+fn the_fronts_setup_log_path_and_site_reach_the_tui() {
     for front in [false, true] {
         let mut host = host();
         host.report(Report::Start(Start {
             set_up: true,
             box_log: b"/data/box/logs/box.log".as_slice().into(),
+            site: b"127.0.0.1:8443".as_slice().into(),
             plain: false,
             version: Box::default(),
             front,
@@ -251,8 +253,65 @@ fn the_fronts_setup_and_log_path_reach_the_tui() {
             credential: None,
         }));
         assert_eq!(host.state().set_up(), front);
+        assert_eq!(host.state().site(), if front { b"127.0.0.1:8443".as_slice() } else { b"" });
         assert_eq!(host.state().box_log(), if front { b"/data/box/logs/box.log".as_slice() } else { b"" });
     }
+}
+
+#[test]
+fn box_stages_in_a_live_or_replayed_turn_use_its_wall() {
+    use crate::journey::{Facts, Recorder, Replay};
+    use temper_client_tui::BoxStage;
+    let facts = Facts {
+        seed: 7,
+        now: Time::ZERO,
+        wall: Wall::EPOCH,
+        size: Size { rows: 24, columns: 80 },
+        scheme: Some(Scheme::Dark),
+        background: None,
+        plain: false,
+        version: Box::default(),
+        address: temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
+        local: true,
+        front: true,
+        set_up: false,
+        box_log: Box::default(),
+        site: b"127.0.0.1:8443".as_slice().into(),
+        boxed: true,
+        note: None,
+        kept: Vec::new(),
+        credential: None,
+    };
+    let (mut host, start) = facts.start();
+    let mut recorder = Recorder::new(&facts);
+    let mut frames = Vec::new();
+    for (seconds, report, deadline, want) in [
+        (1_u64, start, None, "Starting the box…"),
+        (6, Report::Stage(BoxStage::Fetching { done: 0, total: None }), Some(7), "Starting the box…"),
+        (7, Report::Due, Some(21), "Downloading temper-box, once for this build  0.0 MB"),
+        (8, Report::Stage(BoxStage::Fetching { done: 12_300_000, total: None }), Some(23), "12.3 MB"),
+        (23, Report::Due, None, "waiting for 127.0.0.1:8443…"),
+    ] {
+        let now = Time::from_nanos(seconds * 1_000_000_000);
+        let wall = Wall::from_nanos((seconds + 5_000) * 1_000_000_000);
+        host.clocks(now, wall);
+        recorder.turn(now, wall);
+        recorder.report(&mut host, report);
+        assert!(text(&mut host).contains(want), "turn at {seconds}s says {want}");
+        let next = host.deadline();
+        assert_eq!(next, deadline.map(|seconds| Time::from_nanos(seconds * 1_000_000_000)));
+        recorder.mark(&mut host);
+        recorder.deadline(next);
+        frames.push(host.frame().print());
+    }
+    let saved = recorder.save(&mut host);
+    let mut replay = Replay::new(&saved).expect("ordered front recording");
+    for frame in frames {
+        let mark = replay.next().expect("the turn uses the same deadline in replay").expect("recorded mark");
+        assert_eq!(mark.frame.print(), frame, "the turn draws the same row in replay");
+    }
+    assert!(replay.next().expect("final replay deadline checked").is_some(), "recorded end");
+    assert!(replay.next().expect("replay ended").is_none());
 }
 
 #[test]
@@ -474,6 +533,7 @@ fn approval_addresses_use_only_the_tuis_authority_and_a_valid_code() {
         let duties = host.report(Report::Start(Start {
             set_up: false,
             box_log: Box::default(),
+            site: Box::default(),
             front: false,
             size: Size { columns: 80, rows: 24 },
             scheme: Some(Scheme::Dark),
@@ -1003,6 +1063,7 @@ fn start_local(host: &mut Host, front: bool, local: bool, credential: Option<Sec
     host.report(Report::Start(Start {
         set_up: false,
         box_log: Box::default(),
+        site: Box::default(),
         front,
         size: Size { columns: 80, rows: 24 },
         scheme: Some(Scheme::Dark),
@@ -1596,6 +1657,7 @@ fn a_kept_theme_starts_the_next_host_in_it() {
             Start {
                 set_up: false,
                 box_log: Box::default(),
+                site: Box::default(),
                 front: false,
                 size: Size { columns: 80, rows: 24 },
                 scheme,
@@ -1810,6 +1872,7 @@ fn the_theme_list_takes_keeps_and_notices_a_choice() {
     restarted.report(Report::Start(Start {
         set_up: false,
         box_log: Box::default(),
+        site: Box::default(),
         front: true,
         size: Size { columns: 80, rows: 24 },
         scheme: None,
@@ -2147,6 +2210,7 @@ fn a_box_set_up_before_starts_then_leaves_the_screen_at_me() {
         let start = host.report(Report::Start(Start {
             set_up: true,
             box_log: b"/srv/temper/box/logs/box.log".as_slice().into(),
+            site: Box::default(),
             front: true,
             size: Size { columns: 80, rows: 24 },
             scheme: Some(Scheme::Dark),
@@ -2381,6 +2445,7 @@ fn the_host_goes_to_the_launchpad_and_follows_the_root() {
                 host.report(Report::Start(Start {
                     set_up: false,
                     box_log: Box::default(),
+                    site: Box::default(),
                     front: false,
                     size: Size { columns: 80, rows: 24 },
                     scheme: Some(if light { Scheme::Light } else { Scheme::Dark }),
@@ -3238,7 +3303,7 @@ fn in_front_quitting_asks_while_work_runs() {
     for (name, front, running, steps) in rows {
         let mut host = if running { home_host(true) } else { signed_host(true).0 };
         if front {
-            host.tell(Told::Front { set_up: false, box_log: Box::default() });
+            host.tell(Told::Front { set_up: false, box_log: Box::default(), site: b"fabrig.ai".as_slice().into() });
             host.report(Report::Stage(BoxStage::Running));
         }
         // Running must clear a known restart, rather than leave an already running box alone.
@@ -3323,6 +3388,7 @@ fn front_stages_wait_for_an_asked_end_and_quits_stop_twice() {
             let duties = host.report(Report::Start(Start {
                 set_up: true,
                 box_log: Box::default(),
+                site: Box::default(),
                 front: true,
                 size: Size { columns: 80, rows: 24 },
                 scheme: Some(Scheme::Dark),

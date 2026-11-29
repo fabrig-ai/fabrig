@@ -5,17 +5,17 @@ impl Peers {
     pub fn worker_event(&mut self, up: workers::Up) -> root::Event {
         self.upstream.push(up.clone());
         match up {
-            workers::Up::Hello { channel, slots, stop_bound, hosting } => {
-                root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+            workers::Up::Hello { channel, slots, stop_bound, hosting } => root::Event::Link {
+                channel: Token::new(channel),
+                link: root::link::Event::Hello {
                     worker: u32::try_from(
                         self.workers
                             .iter()
-                            .filter(|worker| worker.channel != 0)
                             .position(|worker| worker.channel == channel)
                             .expect("configured peer worker"),
                     )
                     .expect("bounded peer membership"),
-                    channel: Token::new(channel),
+
                     hello: Hello {
                         fresh: false,
                         reads_usage: true,
@@ -33,10 +33,10 @@ impl Peers {
                             })
                             .collect(),
                     },
-                }))
-            }
+                },
+            },
             workers::Up::Lost { channel } => {
-                root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(channel) }))
+                root::Event::Link { channel: Token::new(channel), link: root::link::Event::Lost }
             }
             workers::Up::Writing { channel, task, attempt } => {
                 root::Event::Core(core::Event::Fleet(fleet::Event::Observe {
@@ -95,12 +95,19 @@ impl Peers {
             }),
             workers::Call::Opaque { name, tool, input, writes } => {
                 self.opaque.insert((key.task, key.attempt, name.clone()), (channel, number));
-                root::Event::Core(core::Event::Fleet(fleet::Event::Relay {
+                root::Event::Link {
                     channel: Token::new(channel),
-                    run: Token::new(key.task),
-                    attempt: Token::new(key.attempt),
-                    call: fleet::Call { contract: 1, name, tool, input, writes, deadline: Duration::from_secs(1) },
-                }))
+                    link: root::link::Event::Up(jig_domain_link::LinkUp::Call {
+                        run: Token::new(key.task),
+                        attempt: Token::new(key.attempt),
+                        contract: 1,
+                        call: name,
+                        tool,
+                        input,
+                        writes,
+                        deadline: Duration::from_secs(1),
+                    }),
+                }
             }
             workers::Call::ProposeGoal { words, budget, priority } => root::Event::Core(core::Event::NamedAction {
                 to,

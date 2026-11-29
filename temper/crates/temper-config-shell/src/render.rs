@@ -205,6 +205,7 @@ fn values(file: &File) -> Table {
     let mut t = Table::new();
     path(&mut t, "git", file.programs.git.as_deref());
     path(&mut t, "claude", file.programs.claude.as_deref());
+    path(&mut t, "directory", file.programs.directory.as_deref());
     path(&mut t, "forgejo", file.programs.forgejo.as_deref());
     path(&mut t, "runner", file.programs.runner.as_deref());
     if !t.is_empty() {

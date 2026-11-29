@@ -283,7 +283,10 @@ fn reads(mut answers: Vec<Value>) -> Vec<Value> {
     // Compare landing state, not the clock sampled for the read.
     let now = landings.as_object_mut().expect("landing list object").remove("now");
     assert!(now.is_some_and(|value| value.is_u64()), "landing list clock");
-    assert_eq!(*landings, json!({"project":1,"turn":null,"turn_since":null,"landings":[]}));
+    assert_eq!(
+        *landings,
+        json!({"project":1,"turn":null,"turn_since":null,"landings":[],"refused":[],"refused_more":0})
+    );
     assert_eq!(landing["setting"], json!({"kind":"project-landing","project":1}));
     assert_eq!(landing["revision"], 2);
     assert_eq!(landing["value"]["by"], "turn");

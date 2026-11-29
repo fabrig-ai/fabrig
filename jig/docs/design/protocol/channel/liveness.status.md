@@ -1,5 +1,5 @@
 # liveness: status
 
-2026-11-23. Where the tree's code lags or departs from [liveness.md](liveness.md).
+2026-11-29. Where the tree's code lags or departs from [liveness.md](liveness.md).
 
-No gap.
+- **Not yet:** 1: the engine's own slots' link: no crate composes their worker (`../../domain/hosts/README.status.md`).

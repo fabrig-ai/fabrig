@@ -599,16 +599,7 @@ fn budget(core: &Core, creation: &mut Creation) -> Result<Option<(u32, u64)>, pe
     };
     for (at, member) in creation.batch.iter_mut().enumerate() {
         if let people::Budget::AsAllowed { cap } = member.budget {
-            let amount = authority::as_allowed(&core.authority, &ask, named, cap);
-            if amount == 0 {
-                return Err(people::Refusal::Authority {
-                    lacking: people::Lack::Budget {
-                        needs: named.saturating_add(1),
-                        left: authority::as_allowed(&core.authority, &ask, 0, None),
-                    },
-                    proposable: None,
-                });
-            }
+            let amount = core.person_as_allowed(&ask, named, cap)?;
             member.authority.spend = amount;
             return Ok(Some((u32::try_from(at).expect("bounded member"), amount)));
         }

@@ -2,13 +2,13 @@
 //! See temper/docs/design/testing/tiers.md, 1.5 and temper/docs/design/testing/checks.md, 1.
 use crate::schemas::{binary_schemas, current_schemas};
 use jig_protocol_store::core_v6::Record as _;
-use jig_protocol_store::{KeptFamily, Owner, ValueType, keys, registry_v1 as wire};
+use jig_protocol_store::{KeptFamily, KeyRange, Owner, ValueType, keys, registry_v1 as wire};
 use skein_codec::{
     layout::{Misconverted, Plan, Workspace},
     schema::{self, Schema},
 };
 use skein_lib::{Buffer, Reader};
-use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
+use std::{cell::RefCell, collections::BTreeMap, rc::Rc, sync::OnceLock};
 
 struct Decoder {
     from: u16,
@@ -196,22 +196,56 @@ pub(crate) fn serving_row(rows: &BTreeMap<Vec<u8>, Vec<u8>>, key: &[u8]) -> Resu
     Layouts { rows: Rc::new(registry), ..Layouts::default() }.serving(key, value.as_slice().into())
 }
 
-fn resolve(key: &[u8]) -> Option<(&'static KeptFamily, &'static ValueType)> {
-    for set in temper_engine_service::store::OWNER_SETS.sets {
-        let relative = match set.owner {
-            Owner::Application => key.strip_prefix(&[keys::APPLICATION]),
-            Owner::Skein | Owner::Smith | Owner::Jig => Some(key),
-        };
-        let Some(relative) = relative else { continue };
-        for family in set.families {
-            for ty in family.types {
-                if ty.keys.iter().any(|range| relative >= range.from && relative < range.to) {
-                    return Some((family, ty));
+type Resolved = (&'static KeptFamily, &'static ValueType);
+
+struct Entry {
+    range: &'static KeyRange,
+    value: Resolved,
+}
+
+/// Index the binary's disjoint value types by key, in their two key spaces
+/// (jig/docs/design/protocol/store/layouts.md, 2).
+#[derive(Default)]
+struct Ranges {
+    shared: Vec<Entry>,
+    application: Vec<Entry>,
+}
+
+impl Ranges {
+    fn build() -> Self {
+        let mut ranges = Self::default();
+        for set in temper_engine_service::store::OWNER_SETS.sets {
+            let entries = match set.owner {
+                Owner::Application => &mut ranges.application,
+                Owner::Skein | Owner::Smith | Owner::Jig => &mut ranges.shared,
+            };
+            for family in set.families {
+                for ty in family.types {
+                    entries.extend(ty.keys.iter().map(|range| Entry { range, value: (family, ty) }));
                 }
             }
         }
+        for entries in [&mut ranges.shared, &mut ranges.application] {
+            entries.sort_unstable_by_key(|entry| entry.range.from);
+            assert!(entries.windows(2).all(|pair| pair[0].range.to <= pair[1].range.from), "disjoint value types");
+        }
+        ranges
     }
-    None
+
+    fn resolve(&self, key: &[u8]) -> Option<Resolved> {
+        let (entries, relative) = match key.strip_prefix(&[keys::APPLICATION]) {
+            Some(relative) => (&self.application, relative),
+            None => (&self.shared, key),
+        };
+        let end = entries.partition_point(|entry| entry.range.from <= relative);
+        let entry = entries[..end].last()?;
+        (relative < entry.range.to).then_some(entry.value)
+    }
+}
+
+fn resolve(key: &[u8]) -> Option<Resolved> {
+    static RANGES: OnceLock<Ranges> = OnceLock::new();
+    RANGES.get_or_init(Ranges::build).resolve(key)
 }
 #[cfg(test)]
 pub(super) mod tests {
@@ -241,6 +275,18 @@ pub(super) mod tests {
             end: None,
             phases: None,
         }))
+    }
+
+    #[test]
+    fn value_types_end_before_their_unregistered_gap() {
+        // Temper's store has a client row (type 11), then no type at tag 12.
+        // See temper-protocol-store/src/owner_set.rs, temper-store.
+        const CLIENT: u8 = 11;
+        const GAP: u8 = 12;
+        const CLIENT_TYPE: u16 = 11;
+        let key = [keys::APPLICATION, CLIENT];
+        assert_eq!(resolve(&key).map(|(family, ty)| (family.name, ty.number)), Some(("temper-store", CLIENT_TYPE)));
+        assert!(resolve(&[keys::APPLICATION, GAP]).is_none(), "the exclusive end is not registered");
     }
 
     fn layout_key(key: &[u8], id: u16) -> Box<[u8]> {

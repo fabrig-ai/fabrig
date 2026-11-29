@@ -106,10 +106,11 @@ impl ClientPeer {
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
+            | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Assigned { .. }
-            | root::Delivery::Fleet(_)
+            | root::Delivery::Hosting(_)
             | root::Delivery::System { .. }
             | root::Delivery::LostRead { .. }
             | root::Delivery::Store(_)
@@ -125,7 +126,7 @@ impl ClientPeer {
     pub fn immediate(value: &core::Now) -> bool {
         match value {
             core::Now::SignInRefused { .. } | core::Now::WatchRefused { .. } | core::Now::RunText { .. } => true,
-            core::Now::Link(_)
+            core::Now::Host(_)
             | core::Now::EffectAnswer { .. }
             | core::Now::TaskRead { .. }
             | core::Now::ProposalRead { .. }
@@ -134,10 +135,6 @@ impl ClientPeer {
             | core::Now::SettledCallRefused { .. }
             | core::Now::Ask { .. }
             | core::Now::Call { .. }
-            | core::Now::RelayBusy { .. }
-            | core::Now::CallBusy { .. }
-            | core::Now::DropCall { .. }
-            | core::Now::Undelivered { .. }
             | core::Now::Account(_)
             | core::Now::NotesIndexed { .. }
             | core::Now::NotesRecalled { .. }
@@ -146,6 +143,7 @@ impl ClientPeer {
             | core::Now::DropAssignment { .. }
             | core::Now::BriefFailed { .. }
             | core::Now::PartBusy { .. }
+            | core::Now::RequestRefused { .. }
             | core::Now::RecipesMoved { .. }
             | core::Now::ProjectChartersRefused { .. }
             | core::Now::RestoreRefused => false,

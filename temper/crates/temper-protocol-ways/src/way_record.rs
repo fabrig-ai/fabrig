@@ -1,5 +1,7 @@
 //! The work's change and branch texts (temper/docs/design/protocol/way-file.md, 7.1).
 use crate::way_landing::{freshness, into, landing_fields, lens, patterns, questions, require_landing_fields};
+use crate::way_llm::{self, Later, Outer};
+use crate::way_names::Place;
 use crate::way_recipe::gate_names;
 use crate::way_toml::{File, line};
 use crate::{
@@ -15,8 +17,11 @@ use skein_toml::{Limits, Table, Value};
 const RULE_PATTERNS: u32 = 36;
 const RULES: u32 = 8;
 const GATES: u32 = 17; // Eight way recipes, eight defaults recipes, and the stock fallback.
-const RECORD_BYTES: u32 = 160_000;
-const LIMITS: Limits = Limits { input_bytes: RECORD_BYTES, depth: 8, entries: 1024 };
+// In addition to the landing/rules text, each role can write nine triples of
+// bounded names (up to 384 escaped bytes per triple), plus their TOML keys.
+const RECORD_BYTES: u32 = 232_000;
+const LIMITS: Limits = Limits { input_bytes: RECORD_BYTES, depth: 8, entries: 1536 };
+const LANDING_LIMITS: Limits = Limits { input_bytes: 160_000, depth: 8, entries: 1024 };
 const PATH: &[u8] = b"change";
 
 /// Read the resolved text a change or branch landing keeps.
@@ -36,21 +41,22 @@ pub fn read_change(text: &[u8]) -> Result<WayChange, Box<[Fault]>> {
 
 fn extract(file: &mut File) -> Option<WayChange> {
     let root = file.doc.root();
-    file.keys(root, &[b"into", b"questions", b"producer", b"landing", b"gates", b"rules"]);
+    file.record_keys(root, &[b"into", b"questions", b"producer", b"landing", b"gates", b"rules"]);
     let into = if let Some(raw) = file.required(root, b"into", 0) { into(file, raw) } else { None };
     let questions = if let Some(raw) = file.required(root, b"questions", 0) { questions(file, raw) } else { None };
     let mut producer = None;
+    let mut producer_llm = None;
     if let Some(raw) = file.value(root, b"producer")
         && let Some(table) = file.table(raw, b"producer", b"a producer charter table")
     {
-        file.keys(table, &[b"charter", b"scope"]);
+        producer_llm = way_llm::fields(file, table, Outer::Record(&[b"charter", b"scope"]), Later::Procedure);
         producer = charter(file, table, line(raw.line));
     }
     let mut landing = None;
     if let Some(raw) = file.required(root, b"landing", 0)
         && let Some(table) = file.table(raw, b"landing", b"a resolved landing table")
     {
-        file.keys(table, &[b"ci", b"up_to_date", b"approvals"]);
+        file.keys(table, Place::Landing);
         landing = resolved_landing(file, table, line(raw.line));
     }
     let gates = if let Some(raw) = file.required(root, b"gates", 0) { read_gates(file, raw) } else { None };
@@ -61,7 +67,7 @@ fn extract(file: &mut File) -> Option<WayChange> {
     let gates = gates?;
     let rules = rules?;
     check_path_only(file, root, &rules);
-    Some(WayChange { into: into?, questions: questions?, producer, landing: landing?, gates, rules })
+    Some(WayChange { into: into?, questions: questions?, producer, producer_llm, landing: landing?, gates, rules })
 }
 
 fn resolved_landing(file: &mut File, table: Table, at: u32) -> Option<ResolvedLanding> {
@@ -114,7 +120,12 @@ fn read_gates(file: &mut File, raw: Value) -> Option<Box<[WayGate]>> {
 
 fn gate(file: &mut File, raw: Value) -> Option<WayGate> {
     let table = file.table(raw, b"gates", b"a resolved gate table")?;
-    file.keys(table, &[b"from", b"name", b"charter", b"scope", b"path_only", b"advisory", b"freshness", b"lens"]);
+    let llm = way_llm::fields(
+        file,
+        table,
+        Outer::Record(&[b"from", b"name", b"charter", b"scope", b"path_only", b"advisory", b"freshness", b"lens"]),
+        Later::Procedure,
+    );
     let at = line(raw.line);
     let from = if let Some(raw) = file.required(table, b"from", at) {
         match file.string(raw) {
@@ -153,7 +164,16 @@ fn gate(file: &mut File, raw: Value) -> Option<WayGate> {
         let why = bytes::concat(&[b"`path_only` is only for a defaults gate: `", &name, b"`"]);
         file.faults.add(file.at(table, b"path_only"), why);
     }
-    Some(WayGate { from, name, charter: charter?, path_only, advisory, freshness: freshness_value, lens: lens_text })
+    Some(WayGate {
+        from,
+        name,
+        charter: charter?,
+        path_only,
+        advisory,
+        freshness: freshness_value,
+        lens: lens_text,
+        llm,
+    })
 }
 
 fn read_rules(file: &mut File, raw: Value, gates: Option<&[WayGate]>) -> Option<Box<[WayRule]>> {
@@ -170,7 +190,7 @@ fn read_rules(file: &mut File, raw: Value, gates: Option<&[WayGate]>) -> Option<
 
 fn rule(file: &mut File, raw: Value, all: Option<&[WayGate]>) -> Option<WayRule> {
     let table = file.table(raw, b"rules", b"a resolved rule table")?;
-    file.keys(table, &[b"patterns", b"ci", b"up_to_date", b"gates", b"approvals", b"unless_only"]);
+    file.record_keys(table, &[b"patterns", b"ci", b"up_to_date", b"gates", b"approvals", b"unless_only"]);
     let at = line(raw.line);
     let patterns = if let Some(raw) = file.required(table, b"patterns", at) {
         patterns(file, raw, RULE_PATTERNS, b"an array of 1 to 36 path patterns")
@@ -256,6 +276,9 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
     if let Some(producer) = &change.producer {
         text.put(b"\n[producer]\n");
         text.charter(producer);
+        if let Some(llm) = &change.producer_llm {
+            way_llm::write_fields(&mut text, llm, b"\n[[producer.sub_agents]]\n");
+        }
     }
     text.put(b"\n[landing]\n");
     text.landing(change.landing.ci, change.landing.up_to_date, &change.landing.approvals);
@@ -278,6 +301,9 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
         if let Some(lens) = &gate.lens {
             text.quoted(b"lens", lens);
         }
+        if let Some(llm) = &gate.llm {
+            way_llm::write_fields(&mut text, llm, b"\n[[gates.sub_agents]]\n");
+        }
     }
     for rule in &change.rules {
         text.put(b"\n[[rules]]\n");
@@ -296,12 +322,12 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
 /// A malformed landing text does not describe a work's values.
 pub fn read_landing(text: &[u8]) -> Result<crate::Landing, Box<[Fault]>> {
     const WORK: &[u8] = b"landing";
-    let mut file = match File::open_bounded(text, false, &LIMITS) {
+    let mut file = match File::open_bounded(text, false, &LANDING_LIMITS) {
         Ok(file) => file,
         Err(faults) => return Err(faults.boxed(WORK)),
     };
     let root = file.doc.root();
-    file.keys(root, &[WORK]);
+    file.record_keys(root, &[WORK]);
     let parsed = match file.required(root, WORK, 0) {
         Some(raw) => crate::way_landing::landing(&mut file, raw, WORK),
         None => None,

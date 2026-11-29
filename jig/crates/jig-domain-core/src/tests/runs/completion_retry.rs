@@ -20,7 +20,7 @@ fn current_stream(out: &[Request]) -> &Request {
         match request {
             Request::Now(now) => match now.as_ref() {
                 Now::RunText { .. } => return request,
-                Now::Link(_)
+                Now::Host(_)
                 | Now::EffectAnswer { .. }
                 | Now::TaskRead { .. }
                 | Now::ProposalRead { .. }
@@ -29,10 +29,6 @@ fn current_stream(out: &[Request]) -> &Request {
                 | Now::SettledCallRefused { .. }
                 | Now::Ask { .. }
                 | Now::Call { .. }
-                | Now::RelayBusy { .. }
-                | Now::CallBusy { .. }
-                | Now::DropCall { .. }
-                | Now::Undelivered { .. }
                 | Now::SignInRefused { .. }
                 | Now::WatchRefused { .. }
                 | Now::Account(..)
@@ -43,6 +39,7 @@ fn current_stream(out: &[Request]) -> &Request {
                 | Now::DropAssignment { .. }
                 | Now::BriefFailed { .. }
                 | Now::PartBusy { .. }
+                | Now::RequestRefused { .. }
                 | Now::RecipesMoved { .. }
                 | Now::ProjectChartersRefused { .. }
                 | Now::RestoreRefused => {}

@@ -21,7 +21,7 @@ pub use temper_engine_domain_boundary::{
 pub use temper_engine_domain_boundary::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, DocumentAction,
     EscalationChoice, FindingCall, FindingToolAnswer, FollowCall, FollowToolAnswer, KindValue, MessageForm,
-    ProposalChoice, ProposedAction, RedCall, RedToolAnswer, RememberAction, Tool, asking, no_workspace,
+    ProposalChoice, ProposedAction, RedCall, RedToolAnswer, RememberAction, RoleWork, Tool, asking, no_workspace,
 };
 use temper_engine_domain_forge as forge;
 
@@ -32,6 +32,7 @@ pub(crate) enum Work {
     PartsFailed { waiter: Token },
     CheckResults { task: u64, attempt: u64, results: crate::wire::CheckResults },
     EngineResume(jig_domain_core::engine::Resume),
+    Engine(jig_domain_core::engine::In, Option<forge_route::job_history::Answer>),
     Decoded { to: ReplyTo, body: Call },
     ForgeRead { reply: ReplyTo, sign_in: u64, scope: people::ApplicationScope, query: ForgeRead },
     Core(jig_domain_core::Event),
@@ -73,8 +74,6 @@ pub(crate) struct JobWorkspace {
     pub(crate) offered: bool,
 }
 
-pub(crate) use jig_domain_hub_link::Payload;
-
 /// Temper's connector parts beside the link's prepared assignment
 /// (temper/docs/design/domain/root-translation.md, 2.1).
 #[derive(Hash, Debug)]
@@ -84,6 +83,7 @@ pub(crate) struct AssignmentParts {
     pub workstream: u64,
     pub workspace: ForgeWorkspace,
     pub answered: Box<[crate::CallRecord]>,
+    pub transcript_bytes: u64,
 }
 
 #[derive(Hash, Debug)]

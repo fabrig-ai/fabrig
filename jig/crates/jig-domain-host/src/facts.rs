@@ -12,7 +12,7 @@
 
 use skein_lib::{Lossy, Token};
 
-use crate::boundary::Failure;
+use crate::Failure;
 use crate::{AgentActivity, LinkUp, Phase};
 
 /// Something that happened to the hosted run `run`'s attempt `attempt`.

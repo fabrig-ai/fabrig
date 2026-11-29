@@ -330,6 +330,7 @@ impl Core {
                 proposer,
                 proposal,
                 message,
+                given,
             })) => {
                 let token = self.fly_person_proposal(PersonProposalRoute::Deciding {
                     request,
@@ -337,6 +338,7 @@ impl Core {
                     proposal,
                     by: person,
                     moved: None,
+                    given,
                 });
                 MadeRoute::Tasks(Box::new(tasks::Event::DecideProposal {
                     reply_to: skein_lib::ReplyTo::new(token),
@@ -457,7 +459,7 @@ impl Core {
         self.start_input();
         let route = Some(route);
         match route {
-            Some(PersonProposalRoute::Deciding { request: named, proposer: expected, proposal, by, moved })
+            Some(PersonProposalRoute::Deciding { request: named, proposer: expected, proposal, by, moved, given })
                 if expected == proposer && proposal == number =>
             {
                 if let Some(now) = moved {
@@ -465,6 +467,13 @@ impl Core {
                     return Some(people::Event::Decided {
                         request: named,
                         outcome: people::Outcome::Refused(people::Refusal::Moved { now }),
+                    });
+                }
+                if let Some(given) = given {
+                    assert!(outcome == tasks::ProposalOutcome::Accepted, "creation and acceptance commit together");
+                    return Some(people::Event::Decided {
+                        request: named,
+                        outcome: people::Outcome::Created { first: given.task, last: given.task, given: Some(given) },
                     });
                 }
                 let choice = match outcome {

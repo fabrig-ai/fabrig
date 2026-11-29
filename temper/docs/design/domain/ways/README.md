@@ -1,13 +1,13 @@
 # A piece of work's way
 
-Provisional, 2026-11-28, revised 2026-11-29, from
-`../../draft/ways.md`, sections 4, 5, 7.3 and 11, and
-`../../draft/ways-recipes.md`, sections 1 to 4
-(`../../draft/ways.execution.md`, W4, W7 and W8). How a piece of work picks a way
-when it starts, how temper resolves that way to the work's recipes at
-the project's repository revision, what the work records and starts
-from that record, the rule its changes add to the floor, and what
-reaches its requester. A way's file is
+Provisional, 2026-11-28, revised 2026-11-29, from `../../draft/ways.md`,
+sections 4, 5, 7 and 11, and `../../draft/ways-recipes.md`, sections 1
+to 4 (`../../draft/ways.execution.md`, W4, W5, W6, W7 and W8). How a piece
+of work picks a way when it starts, how temper resolves that way to the
+work's recipes at the project's repository revision, what the work
+records and starts from that record, the rule its changes add to the
+floor, what reaches its requester, and what a standing role's grant
+lets it start and set. A way's file is
 `../../protocol/way-file.md`; the recipes' admission is jig's
 (`jig/docs/design/domain/tasks/recipes.md`); the terminal's commands
 are `../../client/ctl/ways.md`.
@@ -20,7 +20,9 @@ are `../../client/ctl/ways.md`.
   today.
 - **Values in four layers** (3): the floor always holds; below it the
   work's own value wins over its way's, and its way's over the
-  project's default.
+  project's default. A way's models are taken at each task's creation
+  as far as the deployment can run them, so a way runs on any
+  deployment.
 - **Resolved once, at the start** (4): the way's file and `ways.toml`
   at the project's repository revision, or the stock's, through the
   layers, to the work's recipes: jig's templates and edges, and
@@ -36,8 +38,9 @@ are `../../client/ctl/ways.md`.
 - **What reaches the requester** (8) is the work's classes.
 - **Running work keeps its way** (9) until its requester moves it to the
   newest revision.
-- **A standing role** (10) starts its command's default way and sets no
-  value, until its grant.
+- **A standing role** (10) starts the ways its grant names and sets the
+  values it gives, its grant lines of its own words; a way starting with
+  a gathering it proposes to its person.
 
 ## 2. A start
 
@@ -97,17 +100,44 @@ as well, every time.
 | what reaches the requester | the path sets' classes, the fixed waits | `[defaults.reaches]`, else kind 8's classes, else Agents review's | `[reaches]` | Always ask, a goal's |
 | how questions travel | — | `[defaults].questions`, else kind 6's | a change's `questions` | the `change` tool's `questions` |
 | the charter an agent runs by | a floor's review: kind 3's reviewer | — | a recipe's `executor` | the `change` tool's `producer` |
-| models, efforts, speeds | the catalogue and the policy's models | the charter's | W6's | a start's `--model`, `--effort` and `--speed`, a tool's `llm` |
+| models, efforts, speeds | the catalogue and the policy's models | the charter's | a recipe's executor (`../../protocol/way-file.md`, 3.1) | a start's `--model`, `--effort` and `--speed`; the `change` tool's `llm` |
 | budget | the policy's ceilings, the parent's bounds | — | a recipe's | a start's flags, a tool's split, as today |
 | deadline | the deadline the task must fit under: its parent's, its role's, the project's and the deployment's ceilings | the project's template of the recipe's shape | a recipe's `deadline` | a start's `--deadline` or `--no-deadline`, for its start recipe |
 | priority | a priority only where the task is tracked | the project's template of the recipe's shape | a recipe's `priority` | a start's `--priority`, for its start recipe |
 | what a task may start | the policy's delegation | — | `delegates`, `gathers` | — |
 | when a task wakes | — | the charter's wake policy | `wakes` | — |
 
-- **A value the work can't use is ignored and said:** a model, effort or
-  speed the recipe's settings charter doesn't offer is dropped from the
-  creation, and the start's or the tool's answer names it; the task runs
-  by its charter's choice.
+- **A way's models, at each creation** (`../../draft/ways-recipes.md`,
+  2): a task made from an agent recipe takes the recipe's models, the
+  work's own over them (below), as far as the catalogue, its settings
+  charter at the newest settings and its authority allow them at that
+  creation (jig's `domain/tasks/README.md`, 3); a change's producer and
+  gates take theirs the same way once, when the change starts, as the
+  `change` tool's roles are taken (6). What none allows is
+  dropped, part by part: a model with its effort and speed; an effort or
+  a speed alone, its model kept; a sub-agent's model; `later` whole on a
+  charter that resumes. The task runs by its charter's choice for what
+  is dropped: a choice keeping only sub-agents or `later` takes the
+  charter's first model as its main, and keeps nothing where that main
+  can't run. It names no choice where nothing is kept, so a way runs
+  on any deployment and no task is refused for a way's model.
+- **Said by `way list`:** what this deployment drops of each offered
+  way's models, at the project's newest revision, the catalogue and
+  each recipe's settings charter as they stand (`../../client/ctl/ways.md`,
+  2). A creation doesn't repeat it: its answer names only what the work
+  set itself.
+- **The work's own over the way's, member by member:** a start's
+  `--model` replaces the start recipe's model with its effort and speed;
+  its `--effort` and `--speed` replace the recipe's own; the recipe's
+  `sub_agents` and `later` stay. A choice a start gives whole in jig's
+  form, and a role the `change` tool's `llm` names, replace the
+  recipe's whole.
+- **A value the work sets that it can't use is ignored and said:** a
+  model, effort or speed the start names that the recipe's settings
+  charter doesn't offer is dropped, and the start's answer names it; a
+  role of the `change` tool's `llm` its charter or authority refuses is
+  dropped, and the tool's answer names it (`../agent/tools-change.md`,
+  1). What is dropped falls to the way's, then the charter's.
 - **Left out is left to the layer below,** member by member: a
   `landing` naming `approvals` alone keeps the defaults' `ci`.
 - **A budget is a request,** reserved at the task's own start against
@@ -162,7 +192,8 @@ as well, every time.
   (`jig/docs/design/domain/people/acts.md`, 1).
 - **Who sets the work's values:** its requester, at its start. A person
   may set any value the floor leaves free, lower than the way's
-  included (the user, 2026-11-27). A standing role sets none (10).
+  included (the user, 2026-11-27). A standing role sets only what its
+  grant gives (10).
 
 ## 4. Resolution
 
@@ -189,7 +220,13 @@ as well, every time.
   the work's person requester. Its contract and labels, its flags as
   `../../protocol/way-file.md`, 3.2 derives them, a branch held as a
   goal's template holds one, its wakes, budget, deadline, priority and
-  tracking are the recipe's through the layers.
+  tracking are the recipe's through the layers. Its LLM choice is none:
+  jig holds every creation from a template to the template's choice
+  exactly (`jig/docs/design/domain/tasks/recipes.md`, 4), so a choice
+  there could be neither replaced by the work's nor dropped where the
+  deployment can't run it. The recipe keeps its models as a text of
+  temper's instead (6), by name, since a model the catalogue lacks has
+  no index.
 - **Approvals that can be met:** each approval the layers leave a
   change's or a branch's landing is checked as a kind 2 rule's
   enforcing approval is when it is set
@@ -223,7 +260,8 @@ as well, every time.
   work moves (9).
 - **A floor's review** is the deployment's reviewer, always
   (`../agent/project-charters.md`, 5); **a way's gate** runs its
-  recipe's charter from the work's set (7).
+  recipe's charter from the work's set, but one whose charter is the
+  deployment's reviewer word for word, which is the floor's review (7).
 
 ## 6. The record, and what the work starts
 
@@ -237,12 +275,25 @@ as well, every time.
   the way file's own form so every later build reads it
   (`../../protocol/way-file.md`, 7.1):
   - *the work's:* its classes (8), a `[reaches]` table written whole;
+  - *an agent's recipe that names models:* its models, as its executor
+    writes them, read at each creation from the recipe (3);
   - *a change's recipe, and an agent's that holds a branch:* a change
     text, what the change procedure takes for what it lands
-    (`../forge/change/README.md`, 1): its `into`, its producer's charter,
-    its questions route, and the work's own rule (7). The root copies it
-    onto each change it makes from the recipe, as one parameter of the
-    change's, in place of the producer's and the route's of today.
+    (`../forge/change/README.md`, 1): its `into`, its producer's charter
+    and models, its questions route, and the work's own rule (7) with
+    each gate's charter and models. The root copies it onto each change
+    it makes from the recipe, as one parameter of the change's, in place
+    of the producer's and the route's of today.
+- **A change's agents take their recipes' models:** when a change of
+  the work starts, its producer recipe's models, taken as 3 says for the
+  producer's charter and the change's authority, become its producer
+  choice where its LLM parameter names none (`../forge/change/README.md`,
+  1), so its producer, repairs, resolutions and checks run by them. Each
+  of the way's own agent gates keeps its recipe's models, taken the same
+  way for its charter, and runs by them where the parameter names no
+  review choice. A way's gate that is the floor's review (7) runs as that
+  review does. A model the deployment drops while the change runs fares
+  as a producer choice the `change` tool gave would.
 - **What the work starts is made from the record,** never from the way
   looked up again: the start's task from the `start` recipe; a goal a
   person adds to the work's gathering, from its `gathers` recipe; a task
@@ -284,8 +335,8 @@ as well, every time.
   any wait; the work's rule adds a gate, a wait or an approval and
   removes none of the floor's (`../../draft/ways.md`, 5.4).
 - **A way's gates have identities of their own:** each is the change's
-  gate of its recipe's name, judged by that recipe's charter, its
-  verdict counted for the work's rule alone; the floor's gates keep their
+  gate of its recipe's name, judged by that recipe's charter at its
+  models (6), its verdict counted for the work's rule alone; the floor's gates keep their
   numbers and count for the floor alone.
 - **Each as its recipe writes it** (`../../protocol/way-file.md`, 3): a
   way's gate blocks, unless `advisory`, whose verdict is read and
@@ -297,14 +348,28 @@ as well, every time.
   judge judges by it whatever its charter says
   (`../forge/change/gates.md`, 1; `../forge/change/repairs.md`, 1). Only
   a blocking way's gate adds a criterion to the work's rule.
-- **One review for both:** a way's gate with no lens whose judge is a
+- **One review for both:** a way's gate with neither a lens nor its own model choice
+  whose judge is a
   floor gate's, kind 3's reviewer at the deployment's words, is that
   gate: one review, counted for both, so Hand it over in a project
-  without `ways.toml` reviews once. It blocks where either counts it
+  without `ways.toml` reviews once. **Its judge is the floor's** where
+  the gate names the deployment's reviewer, or names a project charter
+  whose `settings` name the deployment's reviewer and whose instructions
+  and parts, in the work's set (5), are byte for byte the deployment
+  reviewer's at the deployment's revision when the change records its
+  rule (2026-11-29): copying the stock's `reviewer` into
+  `.temper/charters/` so a way may name it buys no second review. The
+  review still runs kind 3's reviewer, the deployment's charter
+  (`../../draft/ways.md`, 5.4). Words that differ in any byte, a
+  project's own edit or a later release's change to the stock's, are a
+  reviewer of its own, and both run. **The reviews' words say which
+  applied:** the floor's review names the way's gate it judges too, and
+  a way's gate reviewing apart says why: its lens, its own model, or its
+  charter not the deployment's reviewer word for word. It blocks where either counts it
   blocking, and is asked again at a clean update's head where a
   blocking count of it is `exact`; each count judges the one verdict by
-  its own freshness. A gate with a lens is a review of its own, since
-  its words are not the floor review's.
+  its own freshness. A gate with a lens or its own model choice is a
+  review of its own, since it differs from the floor review.
 - **The defaults' rules** add to a change touching one of their sets,
   its paths matched against the sets' patterns as kind 8's sets are;
   one with `unless_only`, to every change but one whose every path
@@ -325,6 +390,12 @@ as well, every time.
   place of the project's (`../forge/attention.md`, 5 and 6): the
   path sets' classes, the fixed waits and Always ask still apply, the
   strictest winning.
+- **A change's builder** is judged for the change's person requester
+  where the change is work of a way of the project's own `ways.toml`
+  (`../forge/attention.md`, 5): a stock way's change, and a project
+  without the file, ask as before (the requester, 2026-11-29).
+- **The classes alone:** who holds a work's escalations, its progress
+  cadence and its push stay later (`../../draft/ways.md`, 14).
 - **`decided`'s `under`** keeps each table's numbering: it names a path
   set's item by its number in the project's classes, as `settings
   project-classes` shows it, and a kind's item by its number in the
@@ -353,15 +424,92 @@ as well, every time.
 
 ## 10. Standing roles
 
-- **Until a role has a grant** (`../../draft/ways.execution.md`, W5), in
-  a project whose revision holds `ways.toml`, a role's `change` call
-  starts a piece of work in the default way of `change start`, and its
-  `goal` call one in the default way of `goal start`, the role its
-  requester (`../agent/standing.md`, 3). It sets no value: a call naming
-  a recipe, a producer, an LLM choice or a questions route is refused,
-  saying that a role asks its person for what its grant doesn't give.
-- **In a project without `ways.toml`,** a role starts work as today.
-- **It never signs off:** an approval asks people on the forge.
+From `../../draft/ways.md`, section 7 (`../../draft/ways.execution.md`,
+W5).
+
+- **A requester, as a person is:** a standing role starts work in a
+  way, the role its requester (`../agent/standing.md`, 3): the work's
+  questions reach it, and it decides or asks its person. It never signs
+  off: an approval asks people on the forge.
+- **Its grant** names the ways it may start and the work's values it may
+  set, each freely or only to tighten. It is lines of the role's own
+  spec's words (`../../protocol/way-file.md`, 7.2), written by whoever
+  starts it (`../../client/ctl/tools-acts.md`, 1), and changed only by an
+  amendment of that spec, which is a party's, its person's or a
+  maintainer's: nothing above the role is a task, so no run widens it.
+  A standing task whose requester is a task has no person and starts no
+  way. A way's name authorizes its recipes as they resolve at each act, later
+  revisions included: whatever lets a change land on the home
+  repository decides what every grant naming the way allows from then
+  on (`../../draft/ways-temper-dir.md`, 6).
+- **Why its words, not its authority:** jig's authority holds no member
+  of the application's, and its grants are a connector's kinds on
+  resources, which every role of every project's policy would need
+  before any person could give one. The words are the role's task's,
+  given by whoever starts it, and in every run's brief, so the role
+  reads what it may start, as a goal's `Asks: always` is its words'
+  (`../../client/pages/goal.md`, 3).
+- **The values it names:** `ci`, `up_to_date` and `approvals`, for the
+  work's landings into `base` (3); `llm`, a change's models, efforts and
+  speeds; `producer` and `questions`, a change's; `priority` and
+  `deadline`. What it spends is its budget's, as today. **Tightening,**
+  for the first three alone: `true` where the layers below give either,
+  `false` only where they give `false`; approvals that keep each one the
+  layers below ask, by role, with at least its people, adding any.
+- **With no grant,** a role starts what a call naming no way starts, and
+  sets no value: where the project's revision holds `ways.toml`, its
+  `change` takes `change start`'s default way and its `goal` `goal
+  start`'s; where it doesn't, its calls run as today.
+- **Its start,** a `change` or `goal` call (`../agent/tools-change.md`,
+  1; `../agent/tools-goal.md`, 1): `way` names the way; left out, the
+  command's default where the project's revision holds `ways.toml`, else
+  no way, as today. A change's way fits `change start`; a goal's, `goal
+  start` or `milestone new` (2). The call's values are the work's own
+  (3), resolved at the project's newest revision. `recipe` is refused: a
+  role is in no work. **Its refusals, in order:** a grant that doesn't
+  read, naming its line; `way` named with no grant; a value its grant
+  doesn't give, naming it; unread (2); a way its grant doesn't name, the
+  call's or the default, naming those it names that fit the command;
+  then 2's from a way not offered on; then a value it may only tighten
+  that loosens the layers below, naming both. Each says that the role
+  asks its person, as for a decision outside its rules
+  (`../agent/standing.md`, 3), or has them start the work.
+- **A way starting with a gathering** is its person's to start: jig
+  admits a gathering only as a party's root
+  (`jig/docs/design/domain/tasks/gatherings.md`, 2). A role's `goal`
+  naming one proposes it: the root resolves it as a start does, the
+  role's person its person requester, and proposes the one-task batch,
+  its recipes with it and its tasks to be the accepter's
+  (`jig/docs/design/domain/tasks/proposals.md`, 5), its reason naming
+  the way, its source and its revision, and how it is funded: the
+  way's amount, or as allowed from the accepter's pool. It waits for the role's person,
+  the requester above the role's tree, or past them for the policy's
+  roles (`jig/docs/design/domain/tasks/proposals.md`, 3). Accepted, it
+  is made as theirs and funded by them, its recipes kept on its root and
+  its charters bound from the project's set at the acceptance, as any
+  root's (`jig/docs/design/domain/tasks/recipes.md`, 3 and 6); its
+  budget its recipe's, the layers' through the way, else as allowed from
+  the accepter's pool at the acceptance, as `milestone new --as-allowed`
+  gives, with no other figure or bound; the acceptance's answer says
+  what was given (`jig/docs/design/domain/authority-budgets.md`, 1, the
+  one proposal it lets give `AsAllowed`). The call's answer
+  names the proposal; the role hears its decision as any proposal's.
+- **Its delegation:** where the project's revision holds `ways.toml`, a
+  role makes work with `change` and `goal` alone. Its `delegate`, or its
+  `propose` of a batch, naming an agent that is no leaf
+  (`jig/docs/design/domain/tasks/recipes.md`, 4) or the forge's change
+  procedure, is refused, naming those tools. Its person tasks, its
+  leaves and the procedures temper's tools make it (a follow,
+  `../forge/follows.md`, 4) are made as today.
+- **Its amendments:** an amendment a role makes of a task of a way's
+  work sets a value only where its grant gives it: an LLM choice needs
+  `llm`, a priority `priority`, a deadline `deadline`. One that sets
+  another is refused, naming it and saying that its person may set it,
+  or accept it proposed: a proposal is its accepter's to decide.
+- **A way brings no standing role:** a way's file names none
+  (`../../protocol/way-file.md`, 3), and a start starts none
+  (`../../draft/ways.md`, 7.4). A project's roles are its own, started
+  with `role start` (`../agent/standing.md`, 6).
 
 ## 11. Upgrades
 
@@ -378,18 +526,35 @@ as well, every time.
   default (`../../protocol/wires.md`, 9).
 - **A store an earlier build wrote** holds no recipes: its work reads as
   having no way and runs as before.
+- **Models (W6):** a recipe's models are a text parameter of temper's on
+  the recipe, which a record written before W6 lacks: its tasks choose
+  none and run as before. The change rows' way gates gain their kept
+  models, defaulting to none; a change's producer choice is the field it
+  had. The clients' wire gains `way list`'s ignored lines, each a field
+  with its default (`../../client/ctl/ways.md`, 4). No worker sees
+  anything new: a task's choice reaches its runs as any task's does.
 - **Each build talks to the one before:** a client of the build before
   sends no start of a way and reads no ways; a worker sees assembled
   text, as from any charter.
+- **A role's grant** is words: a role an earlier build started holds
+  none and runs as one with no grant (10); a build before this one reads
+  the lines as words alone. The `change` and `goal` tools' new members
+  move the host tools' version, and the engine answers the version
+  before by its adapters, a call of it naming none
+  (`../../protocol/wires.md`, 7). `role start` sends jig's create as
+  before, its words carrying the lines, and a proposal's batch keeps
+  its recipes in the store as jig's tasks family already holds them: no
+  store layout and no client wire moves.
 - **Priority and deadline** add no stored member and no wire field: the
   work's recipes keep the values resolved at its start, so work an
   earlier build started keeps its own, and a start's refusal of an
   untracked `--priority` or of a deadline past its bound is
   `WorkRefused`'s words, a tool's the words of its refusal.
 - **dev.fabrig.ai** needs no step by hand: fabrig's `.temper/` holds no
-  `ways.toml`, so `temper ctl` starts run as today, and nothing starts a
-  way there until fabrig writes its own (`../../draft/ways.execution.md`,
-  section 2).
+  `ways.toml`, so `temper ctl` starts run as today, its roles hold no
+  grant and their calls naming no way run as today, and nothing starts
+  a way there until fabrig writes its own
+  (`../../draft/ways.execution.md`, section 2).
 
 ## 12. Testing
 
@@ -421,6 +586,15 @@ temper's world.
   story from a way's file to a judged change, over the fake forge.
 - **Reaches:** a decision in a way's work judged by its classes, the
   path sets still winning.
+- **Models:** a start, a goal tool's task and a gathered goal taking
+  their recipe's models; each part dropped alone where the catalogue,
+  the settings charter or the authority refuses it, `later` on a charter
+  that resumes, and no choice where nothing is kept; the start's flags
+  over the recipe's, member by member, and its ignored flags still said;
+  a change's producer, a repair and a way's gate taking their recipes'
+  models, the `change` tool's roles replacing them; a record without
+  models running as before. Fuzzy: any choice within the bounds, against
+  any catalogue and charter, makes a creation jig admits.
 - **Priority and deadline:** a recipe leaving them out taking its
   shape's template as the project's policy overrides it, of each shape;
   a written value winning, and the start's flags on its start recipe
@@ -434,10 +608,21 @@ temper's world.
 - **A story:** Hand it over and Milestone started from `temper ctl` in a
   project whose `.temper/` holds them, end to end over the fake forge;
   and the same project without `ways.toml` starting as today.
+- **Roles,** in temper's engine world: a granted way started by `change`
+  and by `goal`, and the default with none named; each refusal of 10 in
+  its order; a value set freely, one tightened and one loosening
+  refused; no grant starting the defaults and setting nothing; a stock
+  way named in a project without `ways.toml`, and a call naming none
+  there as today; another run's `way` refused. A role's `goal` naming
+  Milestone proposed to its person, accepted as theirs with its recipes
+  and a goal added along `gathers`, and rejected. Its `delegate` of an
+  agent refused where `ways.toml` is, a person task and a follow made;
+  its amendment of a work's LLM choice refused without `llm` and taken
+  with it.
 
 ## 13. Later
 
-- **A role's grant** (W5), **models in a way** (W6), **the gallery** (W9),
+- **The gallery** (W9),
   **sharing a landing** (W12), **a gathering's branch
   and catch-ups by way** (W13), **the pages** (W14), a way's gate shown
   by its name and lens among them: the clients' wire carries a gate's
@@ -447,6 +632,12 @@ temper's world.
   failure is no verdict, so `advisory` doesn't reach it.
 - **A work's values amended** after its start, beyond the move to the
   newest revision.
+- **A role's further acts** (10): adding a goal to its person's
+  milestone; moving its work to the newest revision; a grant given or
+  changed by a command of its own, beyond an amendment of the role's
+  words; a proposal refused at its acceptance where the project's
+  charters moved since it was made; pairing on a person's behalf
+  (`../../draft/ways.md`, 7.1).
 - **The stock floor for a new project** (`../../draft/ways.md`, 5.5):
   stock rule 1 without its review, and a pattern naming a repository's
   landing branch whatever its name. It waits, since it changes how a

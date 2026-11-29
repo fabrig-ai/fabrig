@@ -24,7 +24,9 @@ fn help_lists_only_the_shapes_public_rows_and_their_defaults_and_lines() {
         );
     }
     let worker = String::from_utf8(help(Shape::WorkerAlone).into_vec()).expect("UTF-8");
-    for key in ["engine", "name", "[programs]", "programs.git", "programs.claude", "[environment]"] {
+    for key in
+        ["engine", "name", "[programs]", "programs.git", "programs.claude", "programs.directory", "[environment]"]
+    {
         assert!(worker.contains(&format!("| `{key}` |")), "worker key {key}");
     }
     assert!(!worker.contains("`listen`"));
@@ -71,6 +73,10 @@ fn configuration_is_the_table_reference() {
     let text = std::str::from_utf8(&rendered).expect("UTF-8");
     assert_eq!(text.matches("restart").count(), 1);
     assert!(text.len() <= temper_docs::PAGE_BYTES);
+    assert!(text.contains(
+        "| `programs.directory` | S W | public | an absolute path, no NUL, at most 1048576 bytes | \
+         programs in the data directory | the directory holding program source logins |"
+    ));
     assert!(text.contains("| S E | internal |"));
     assert!(text.contains("| S E | test |"));
     for row in rows::ROWS {

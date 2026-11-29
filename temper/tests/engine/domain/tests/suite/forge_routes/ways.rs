@@ -163,6 +163,56 @@ fn a_way_adds_an_advisory_second_opinion_unless_only_docs_change() {
     world.close();
 }
 
+#[test]
+fn a_copied_reviewer_draws_only_the_floor_until_one_byte_changes() {
+    use engine::ways::{Opens, Step};
+
+    let defaults = goal_branch::stock_defaults();
+    let reviewer = defaults.charters.iter().find(|charter| charter.name.as_deref() == Some(b"reviewer")).unwrap();
+    let words = &reviewer.policy.instructions;
+    let mut edited_words = words.to_vec();
+    edited_words[0].make_ascii_lowercase();
+    assert_ne!(edited_words.as_slice(), words.as_ref());
+    let copy = charter(b"reviewer", words);
+    let edited = charter(b"reviewer", &edited_words);
+    let hand = stock_way(HAND);
+    let edited_way = std::str::from_utf8(hand).unwrap().replace("agent = \"reviewer\"", "agent = \"edited-reviewer\"");
+    let build = charter(b"implementer", BUILD_WORDS);
+    let mut world = World::configured_stock_limits(
+        &defaults,
+        &stock::box_model(),
+        &temper_engine_domain_world::forge_routes::box_limits(),
+    );
+    world.fake_env.limits.limits.files = 16;
+    world.fake_env.limits.limits.content_bytes = 2048;
+    world = work::method_world(
+        world,
+        &[
+            (b".temper/ways.toml", b"offer = ['hand-it-over', 'edited-review']\n"),
+            (HAND_PATH, hand),
+            (b".temper/ways/edited-review.toml", edited_way.as_bytes()),
+            (b".temper/charters/implementer.md", &build),
+            (b".temper/charters/reviewer.md", &copy),
+            (b".temper/charters/edited-reviewer.md", &edited),
+        ],
+    );
+    let party = world.root.core().people.sign_in_person(world.signed_in.expect("owner session")).expect("owner");
+    let floor = Opens::Gate { number: 1, charter: reviewer.number };
+    for (key, way, expected) in [
+        (101, HAND, vec![floor.clone()]),
+        (102, b"edited-review".as_slice(), vec![floor, Opens::Recipe(b"review".as_slice().into())]),
+    ] {
+        let mut request = start_request(w::Command::Change, 95_000, b"Improve the example");
+        request.way = Some(way.into());
+        let task = start(&mut world, key, request, way);
+        let path = world.root.work_path(task, party, None).expect("work path");
+        let reviews: Vec<_> =
+            path.stops.into_vec().into_iter().filter(|stop| stop.step == Step::Review).map(|stop| stop.opens).collect();
+        assert_eq!(reviews, expected);
+    }
+    world.close();
+}
+
 fn world() -> World {
     let mut world = World::configured_stock_limits_with(
         &goal_branch::stock_defaults(),
@@ -216,7 +266,7 @@ fn stock_way(name: &[u8]) -> &'static [u8] {
     stock_ways().iter().find(|way| way.name == name).expect("stock way").text
 }
 
-fn charter(settings: &[u8], words: &[u8]) -> Box<[u8]> {
+pub(super) fn charter(settings: &[u8], words: &[u8]) -> Box<[u8]> {
     skein_lib::bytes::concat(&[b"+++\nsettings = '", settings, b"'\n+++\n", words, b"\n"])
 }
 
@@ -234,7 +284,7 @@ fn until<T>(world: &mut World, what: &str, observed: impl Fn(&World) -> Option<T
     panic!("did not observe {what}; call errors: {:?}", world.call_errors);
 }
 
-fn application(world: &mut World, key: u8, request: w::Request) -> forge_top::WorkOutcome {
+pub(super) fn application(world: &mut World, key: u8, request: w::Request) -> forge_top::WorkOutcome {
     let tag = Token::new(u64::from(key));
     let scope = if matches!(request, w::Request::MoveWork(_)) {
         people::ApplicationScope::Deployment
@@ -269,7 +319,7 @@ fn application(world: &mut World, key: u8, request: w::Request) -> forge_top::Wo
     outcome
 }
 
-fn start_request(command: w::Command, budget: u64, words: &[u8]) -> w::StartWork {
+pub(super) fn start_request(command: w::Command, budget: u64, words: &[u8]) -> w::StartWork {
     w::StartWork {
         project: PROJECT,
         command,
@@ -307,7 +357,7 @@ fn delegate_change(world: &mut World, goal: &engine::Assignment, call: u64, word
     made[0].task
 }
 
-fn produce(
+pub(super) fn produce(
     world: &mut World,
     task: u64,
     producer: &engine::Assignment,
@@ -338,7 +388,7 @@ fn produce(
     head
 }
 
-fn reviewer(world: &mut World, task: u64, next: usize, expected: &[u8]) -> engine::Assignment {
+pub(super) fn reviewer(world: &mut World, task: u64, next: usize, expected: &[u8]) -> engine::Assignment {
     let run = next_assignment(world, next);
     assert_eq!(live_task(world, run.task).requester, tasks::Party::Task(task));
     assert!(matches!(live_task(world, run.task).contract, tasks::Contract::Verdict { .. }));
@@ -346,7 +396,7 @@ fn reviewer(world: &mut World, task: u64, next: usize, expected: &[u8]) -> engin
     run
 }
 
-fn approve(world: &mut World, run: &engine::Assignment) {
+pub(super) fn approve(world: &mut World, run: &engine::Assignment) {
     finish_run(
         world,
         run,
@@ -354,11 +404,11 @@ fn approve(world: &mut World, run: &engine::Assignment) {
     );
 }
 
-fn floor_words(world: &World) -> Box<[u8]> {
+pub(super) fn floor_words(world: &World) -> Box<[u8]> {
     world.root.core().charter(4).expect("deployment reviewer").policy.instructions.clone()
 }
 
-fn landed(world: &mut World, task: u64) {
+pub(super) fn landed(world: &mut World, task: u64) {
     until(world, &format!("change T{task} landing"), |world| {
         matches!(change_row(world, task).change.state, State::Landed { .. }).then_some(())
     });
@@ -597,6 +647,7 @@ fn assert_unreachable_recipe_refused(world: &mut World, goal: &engine::Assignmen
             completion,
             position: 1,
             tool: Tool::Goal {
+                work: engine::RoleWork::default(),
                 recipe: Some(b"build".as_slice().into()),
                 words: b"Start a nested goal".as_slice().into(),
                 advisor: false,

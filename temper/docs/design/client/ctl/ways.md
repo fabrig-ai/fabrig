@@ -2,8 +2,10 @@
 
 Provisional, 2026-11-28, from `../../draft/ways.md`, section 4, and
 `../../draft/ways-temper-dir.md`, section 2
-(`../../draft/ways.execution.md`, W4). How `temper ctl` starts work in a
-way, lists a project's ways, copies a stock way into a repository, and
+(`../../draft/ways.execution.md`, W4; the ways' models, W6, and the
+gallery's copy, W9, 2026-11-29). How `temper ctl` starts work in a
+way, lists a project's ways, copies a way of the gallery into a
+repository, and
 moves running work to its way's newest revision. What a start does is
 `../../domain/ways/README.md`; a way's file is
 `../../protocol/way-file.md`.
@@ -59,24 +61,51 @@ moves running work to its way's newest revision. What a start does is
   refused, a line with its words; then a line per offered way, its name,
   the command it fits and its headline, the default of its command
   marked `default`. `--json` prints the read as the wire gives it.
+- **What this deployment drops of the ways' models**
+  (`../../domain/ways/README.md`, 3), the way's file's preview of them
+  (`../../draft/ways-recipes.md`, 2): under each way, a line per recipe
+  whose models it can't run whole, ``  ignored: RECIPE: PART; PART``;
+  and after the first lines, the same for `ways.toml`'s gate recipes,
+  ``ignored: ways.toml: RECIPE: PART``. A PART is `[later ][sub-agent
+  ]KEY VALUE: WHY`, KEY `model`, `effort` or `speed`, WHY one of `the
+  deployment holds no such model`, `charter C's settings offer no such
+  model`, `model M declares no such effort` and `model M declares no
+  such speed`; or `later: charter C resumes, so its runs take one
+  choice`. C is the recipe's settings charter by name; an authority's
+  refusal, a creation's alone, is `the authority allows no such model`.
+  The engine computes them for the newest revision, without the
+  reading party's authority:
+  ``  ignored: build: speed ultrafast: model gpt-6.2-sol declares no
+  such speed``.
 - **Read by** the `Ways` read of the clients' wire (4), by any party with
   a role in the project.
 
 ## 3. `way copy`
 
-- **`way copy NAME [--into DIR]`** writes the stock way NAME's file
-  (`../../protocol/way-file.md`, 8) into `.temper/ways/NAME.toml` under
-  DIR, the working directory where it names none, whole, and each
+- **`way copy NAME [--into DIR]`** writes the gallery's way NAME
+  (`../../protocol/way-gallery.md`, 2), Hand it over and Milestone among
+  them, into `.temper/ways/NAME.toml` under DIR, the working directory
+  where it names none, whole; each charter file of the entry's own that
+  `.temper/charters/` lacks, as the gallery holds it; and each other
   charter file its recipes name that `.temper/charters/` lacks, with the
   stock's text as `charter copy` writes it (`tools-reads.md`, 1), so the
   copy resolves; then it names NAME in `offer`: a new `ways.toml` with
   `offer = ["NAME"]` where there is none, else NAME appended to the
   array, every other byte kept. It prints each path written and its
   bytes.
-- **Refused, writing nothing:** a way the stock lacks, naming the stock's;
-  a way's file already there, as `charter copy` refuses one; a
-  `ways.toml` whose `offer` it can't append to in place, saying the line
-  to write. It sends nothing but the reads of the charters' words.
+- **Refused, writing nothing,** in this order: a name the gallery lacks,
+  naming the ways this build holds, ``temper ctl: the gallery has no way
+  named fast; its ways: hand-it-over, milestone,
+  owner-approved-milestone, second-opinion, careful-newcomer``; an entry
+  that is no way, naming what it is and the page that shows it,
+  ``temper ctl: docs-fast-lane is a default of ways.toml, not a way;
+  temper help way-gallery shows its files``, "the floor's settings" and
+  "a standing role's grant" for the other kinds; a held way, naming what
+  it needs, ``temper ctl: way hotfix isn't in this build: it needs a
+  change's own place in its queue``; a way's file already there, as
+  `charter copy` refuses one; a `ways.toml` whose `offer` it can't
+  append to in place, saying the line to write. It sends nothing but the
+  reads of the charters' words.
 - **Why it adds to `offer`:** a copy is the project's to change, and a
   way named in no `offer` runs nowhere; writing a first `ways.toml`
   switches the project to its own ways once it lands
@@ -97,6 +126,11 @@ moves running work to its way's newest revision. What a start does is
   and the values ignored, or a refusal, unread among them; the `Ways`
   read; and the `MoveWork` request. A client of the build before sends
   none of them.
+- **The `Ways` read's ignored lines** (2): the read gains `ignored`, the
+  lines for `ways.toml`'s gate recipes, and each offered way its own,
+  each a list of at most 8 lines, one per recipe, `RECIPE: PART; PART`,
+  of at most 480 bytes, cut at a character's end with `…`, defaulting
+  to none. A client of the build before reads the ways without them.
 - **`task show`** prints a task's way, `way: NAME (SOURCE), recipe:
   RECIPE`, from jig's task read (`jig/docs/design/domain/tasks/recipes.md`,
   8), and nothing for work of no way.
@@ -111,14 +145,18 @@ temper's world.
   beside `--way` refused before sending; `change start` with and without
   `--repository`; the landing flags; the answer's `way:` and `ignored:`
   lines.
-- **`way list`,** each state, and `--json`.
+- **`way list`,** each state, and `--json`; a way's and `ways.toml`'s
+  ignored lines, each PART's words, a line cut at 480 bytes, and none
+  for a way whose models all run.
 - **`way copy`:** into an empty directory, beside an existing
   `ways.toml`, over an existing way's file, and a charter file already
-  there kept.
+  there kept; each built way of the gallery copied into an empty
+  directory and judged with no fault, an entry's own charter written
+  from the gallery; a name the gallery lacks, an entry that is no way
+  and a held way, each refused in its words, writing nothing.
 - **`way update`,** moved and refused.
 
 ## 6. Later
 
 - **The pages' pass** (`../../draft/ways.md`, section 12): the terminal's
-  forms for picking a way, a role's names beyond `owner`, and
-  `way copy` from the gallery (W9).
+  forms for picking a way, and a role's names beyond `owner`.

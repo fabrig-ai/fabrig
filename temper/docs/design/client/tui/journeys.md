@@ -137,6 +137,7 @@ is told from a browser's by its first fact after `clocks`, `screen`.
 | `front` | none | when the TUI is in front of a box (`box.md`, `Start.front`) |
 | `set-up` | none | when the TUI in front is on a box set up before (`box.md`, `Start.set_up`) |
 | `box-log` | the path as bytes | in front, the box's log's path, when the start has one (`box.md`, `Start.box_log`) |
+| `site` | the site's name as bytes | in front, the fetch's site, when the start has one (`box.md`, `Start.site`) |
 | `stored` | a small-store record's key and bytes | one per record loaded (shared) |
 | `credential` | the credential's bytes | when the start held one |
 | `noted` | `until` and nanoseconds, or `signed-out` | the start's note, when it held one (`directory.md`, 1) |

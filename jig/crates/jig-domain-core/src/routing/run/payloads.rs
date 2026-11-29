@@ -1,5 +1,6 @@
 //! Turn and answer admission fences (domain/engine/executors-transcripts.md, 1, and domain/engine/executors.md, 4).
-use crate::{Core, Event, Request, routing::Work};
+use crate::host_work::HostWork;
+use crate::{Core, Event, Now, Request, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
 use skein_lib::{Queue, ReplyTo, Token};
@@ -29,7 +30,7 @@ pub(crate) fn route_answer_payload(
     let refused = refused.as_ref();
     if !core.current_proof(run.raw(), attempt.raw()) {
         let mut out = Queue::uncapped();
-        out.push(Request::Now(Box::new(crate::Now::Link(crate::LinkNow::DropPayload { payload }))));
+        out.push(Request::Now(Box::new(Now::Host(HostWork::DropPayload { payload }))));
         return out;
     }
     let (cumulative, end, saved) = match core.committed_terminal(run.raw(), attempt.raw()) {
@@ -279,7 +280,7 @@ pub(crate) fn route_turn_payload(
     };
     if read < last_read || read > last_read && !proof.outstanding.contains(&read.expect("new read is present")) {
         let mut out = Queue::uncapped();
-        out.push(Request::Now(Box::new(crate::Now::Link(crate::LinkNow::RefusedPayload {
+        out.push(Request::Now(Box::new(Now::Host(HostWork::RefusedPayload {
             request: body,
             problem: tasks::Problem {
                 task: Some(run.raw()),

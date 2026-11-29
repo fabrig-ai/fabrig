@@ -280,7 +280,7 @@ impl Core {
         if self.refuse_numbers() || self.refuse_taken() {
             return false;
         }
-        if let Err(failure) = super::workers::check_defaults(&self.current, self.workers_in_process) {
+        if let Err(failure) = super::workers::check_defaults(&self.current, self.workers_in_process, self.own_worker) {
             let _request = self.refuse_settings(failure);
             return false;
         }
@@ -506,7 +506,7 @@ impl Core {
         }
         let needs = super::fleet_needs::current(self, &env.limits);
         if !self.start_opened()
-            && let Err(past) = fleet::needs_fit(&env.limits.fleet, self.fleet_versions, &needs)
+            && let Err(past) = fleet::needs_fit(&env.limits.fleet, self.hosting.versions, &needs)
         {
             self.refuse_restore(crate::start::Failure::NeedsPastLimit { held: past.held, limit: past.limit });
             return;

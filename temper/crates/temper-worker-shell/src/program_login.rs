@@ -51,10 +51,10 @@ pub fn command(
             let programs = read.programs()?;
             Ok((read, programs))
         },
-        |part, name, environment| {
+        |part, programs, name, environment| {
             let executable = std::env::current_exe().map_err(|why| why.to_string())?;
             let agent = executable.parent().ok_or("worker executable has no directory")?.join("temper-agent");
-            from_machine(part, directories, name, environment, &agent)
+            from_machine(part, programs, super::path(&directories.cache), name, environment, &agent)
         },
     )
 }
@@ -64,7 +64,7 @@ pub(crate) fn command_with(
     name: &OsStr,
     environment: impl IntoIterator<Item = (OsString, OsString)>,
     read_configuration: impl FnOnce(Shape) -> Result<(Read, temper_config_shell::Programs), String>,
-    from_part: impl FnOnce(&WorkerPart, &str, Vec<(OsString, OsString)>) -> Result<std::process::Command, String>,
+    from_part: impl FnOnce(&WorkerPart, &Path, &str, Vec<(OsString, OsString)>) -> Result<std::process::Command, String>,
 ) -> Result<std::process::Command, String> {
     let name = source_name(name)?;
     let environment: Vec<_> = environment.into_iter().collect();
@@ -79,27 +79,22 @@ pub(crate) fn command_with(
         if let Some(claude) = &programs.claude {
             part.claude = Some(claude.as_os_str().as_bytes().into());
         }
-        from_part(&part, name, environment)
+        let directory = programs.directory_in(super::path(&directories.data));
+        from_part(&part, &directory, name, environment)
     })
 }
 
 /// A box and a worker alone use their worker entry, never a retained agent document.
 pub fn from_machine(
     part: &WorkerPart,
-    directories: &directories::Directories,
+    programs: &Path,
+    cache: &Path,
     name: &str,
     environment: Vec<(OsString, OsString)>,
     agent: &Path,
 ) -> Result<std::process::Command, String> {
-    from_machine_with(part, directories, name, environment, is_executable, |programs, program, name| {
-        place_launcher_with(
-            programs,
-            program,
-            super::path(&directories.cache),
-            agent,
-            is_executable,
-            temper_launcher::place,
-        )?;
+    from_machine_with(part, programs, name, environment, is_executable, |programs, program, name| {
+        place_launcher_with(programs, program, cache, agent, is_executable, temper_launcher::place)?;
         smith_agent_document::program::prepare(programs, name)
             .map_err(|why| super::agent::program_directory_refusal(&why))
     })
@@ -124,7 +119,7 @@ fn place_launcher_with(
 /// Build a sign-in command with supplied executable lookups and source preparation.
 pub fn from_machine_with(
     part: &WorkerPart,
-    directories: &directories::Directories,
+    programs: &Path,
     name: &str,
     environment: Vec<(OsString, OsString)>,
     is_executable: impl Fn(&Path) -> bool,
@@ -138,12 +133,11 @@ pub fn from_machine_with(
             super::worker::executable_file(super::path(program), "application.workers[0].claude", &is_executable)?;
             super::path(program).to_path_buf()
         }
-        None => super::worker::find_claude_with(&captured, is_executable).unwrap_or_else(|| {
-            super::agent::launcher(&super::path(&directories.data).join("programs")).expect("programs launcher")
-        }),
+        None => super::worker::find_claude_with(&captured, is_executable)
+            .or_else(|| super::agent::launcher(programs))
+            .ok_or("programs.claude_code.directory: expected a directory with a parent")?,
     };
-    let programs = super::path(&directories.data).join("programs");
-    let source = prepare_source(&programs, &program, name)?;
+    let source = prepare_source(programs, &program, name)?;
     Ok(smith_agent_document::program::sign_in(&program, &source, environment))
 }
 /// Take the terminal immediately before replacing the caller with its prepared command.

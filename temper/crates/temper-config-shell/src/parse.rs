@@ -427,6 +427,7 @@ fn file(value: &Value, mut environment: Vec<(usize, String, String)>) -> File {
         programs: Programs {
             git: path(value, "programs.git"),
             claude: path(value, "programs.claude"),
+            directory: path(value, "programs.directory"),
             forgejo: path(value, "programs.forgejo"),
             runner: path(value, "programs.runner"),
         },

@@ -239,6 +239,8 @@ fn list(turn: Option<u64>, tasks: &[u64]) -> w::LandingsPanel {
         project: 1,
         turn,
         landings,
+        refused: List::with_capacity(0),
+        refused_more: 0,
     }
 }
 fn read_list(panel: &w::LandingsPanel, json: bool) -> jig::Printed {
@@ -293,6 +295,60 @@ fn landing_json_prints_the_panel_record() {
     f::check_golden("landing_json", &read_panel(&panel(w::LandingPhase::Proving), true).stdout);
     f::check_golden("landings_json", &read_list(&list(Some(61), &[60, 61]), true).stdout);
 }
+#[test]
+fn landing_list_shows_refused_trains_even_without_landings() {
+    const SINCE: u64 = 60_000_000_000;
+    const RETRY: u64 = 120_000_000_000;
+    let mut panel = list(None, &[]);
+    let train = w::Train {
+        forge: 1,
+        repository: 9,
+        owner: Box::from(b"work".as_slice()),
+        name: Box::from(b"hello".as_slice()),
+        branch: Box::from(b"release".as_slice()),
+    };
+    panel.refused = List::from_boxed(Box::new([
+        w::RefusedTrain {
+            train: train.clone(),
+            since: SINCE,
+            cause: w::RefusedTrainCause::Jig(w::RefusedTrainJig {
+                make: 40,
+                why: Box::from(b"Live".as_slice()),
+                retry: RETRY,
+            }),
+            changes: List::from_boxed(Box::new([51, 52])),
+        },
+        w::RefusedTrain {
+            train: w::Train { branch: Box::from(b"main".as_slice()), ..train },
+            since: RETRY,
+            cause: w::RefusedTrainCause::Landings(w::RefusedTrainLandings {
+                landings: 2,
+                holders: List::from_boxed(Box::new([40, 41])),
+            }),
+            changes: List::from_boxed(Box::new([53])),
+        },
+    ]));
+    panel.refused_more = 3;
+    assert_eq!(read_list(&panel, false).stdout.as_ref(), concat!(
+        "landings of project 1 · turn: free\nno landings\n",
+        "refused: train work/hello on forge 1 into release · jig refused landing 40's make: Live · since 1970-01-01 00:01 UTC · next try at 1970-01-01 00:02 UTC · its changes 51, 52 wait\n",
+        "refused: train work/hello on forge 1 into main · the forge's landings are full, 2 of 2, held by landings 40, 41 · since 1970-01-01 00:02 UTC · its changes 53 wait\n",
+        "… 3 more refused\n",
+    ).as_bytes());
+    let json = read_list(&panel, true);
+    f::unique_keys(&json.stdout).expect("valid landings JSON");
+    assert!(
+        contains(
+            &json.stdout,
+            concat!(
+                r#""landings":[],"refused":[{"train":{"forge":1,"repository":9,"owner":"work","name":"hello","branch":"release"},"since":60000000000,"cause":"jig","make":40,"why":"Live","retry":120000000000,"landings":null,"holders":[],"changes":[51,52]},"#,
+                r#"{"train":{"forge":1,"repository":9,"owner":"work","name":"hello","branch":"main"},"since":120000000000,"cause":"landings","make":null,"why":null,"retry":null,"landings":2,"holders":[40,41],"changes":[53]}],"refused_more":3"#,
+            )
+        ),
+        "{json:?}"
+    );
+}
+
 #[test]
 fn an_absent_project_reads_the_task_and_a_project_name_resolves_through_me() {
     let mut root = f::signed_in(f::PARTY);

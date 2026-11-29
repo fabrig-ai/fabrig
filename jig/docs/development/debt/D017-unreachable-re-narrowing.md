@@ -4,7 +4,7 @@
 - **Where:**
   - `jig-domain-host/src/hosted.rs`, `jig-domain-host/src/jobs.rs`, `jig-domain-host/src/hosted/start_refused.rs`;
   - `jig-domain-fleet/src/attempt.rs`;
-  - `jig-domain-hub-link/src/lib.rs`, `jig-domain-hub-link/src/payload.rs`;
+  - `jig-domain-core/src/engine/hosts.rs`, `jig-domain-core/src/engine/hosts/down.rs`;
   - `jig-domain-notes/src/read.rs`, `jig-domain-notes/src/domain.rs`, `jig-domain-notes/src/drop_project.rs`;
   - `jig-domain-people/src/domain/inbox.rs`, `jig-domain-people/src/domain/start.rs`, `jig-domain-people/src/scope.rs`;
   - `examples/ops/domain/src/client_documents.rs`;
@@ -43,9 +43,9 @@
 `jig-domain-fleet/src/attempt.rs`) or another step's promise on a shared enum, about 30 of them, and those stay.
 What still re-narrows:
 
-- **A public type would change:** hub-link's one payload map of five families (`jig-domain-hub-link/src/lib.rs`,
-  `payload.rs`; `Payload`, `retain`, `payload` and `take_payload` are read by `temper-engine-domain`, `jig-ops-domain` and
-  `jig-test-domain`); notes' `Rows` (`read.rs`, `domain.rs`, `drop_project.rs`; read by `jig-protocol-store`); people's
+- **An internal type would change:** the engine hosts' module still narrows the stored payload
+  families on taking a payload (`jig-domain-core/src/engine/hosts/down.rs`); no root reads the map.
+- **A public type would change:** notes' `Rows` (`read.rs`, `domain.rs`, `drop_project.rs`; read by `jig-protocol-store`); people's
   `Update` and `Stored` (`domain/inbox.rs`, `domain/start.rs`); `ApplicationScope` (`scope.rs`; ops' `client_documents.rs`);
   accounts' `party_account`, `restore` and `Component::new`; `acts::Creating`; `EffectOrigin::Accept`
   (`jig-domain-core/src/effects.rs`); `reads::Scope` and `Range`.

@@ -224,6 +224,7 @@ fn every_operational_entrance_consumes_input() {
                         proposal: 1,
                         by: 1,
                         moved: None,
+                        given: None,
                     },
                 );
             },

@@ -5,11 +5,11 @@ use crate::Domain;
 use alloc::boxed::Box;
 use jig_domain_brief::{GatherMissing, GatherPlaced};
 use jig_domain_contract::parts::PartRef;
+use jig_domain_core::engine::host::{Assembled, Job};
 use jig_domain_core::{Claimed, ClaimedRun};
-use jig_domain_hub_link::{Event, JobStart};
 use skein_lib::Writer;
 
-pub(crate) fn assemble(domain: &mut Domain, claimed: Claimed) -> Event {
+pub(crate) fn assemble(domain: &mut Domain, claimed: Claimed) -> Assembled {
     let Claimed { task, attempt, workspace, run } = claimed;
     let items = take_workspace(domain, task, &workspace);
     match run {
@@ -21,11 +21,19 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: Claimed) -> Event {
                     *section = GatherPlaced::Missing { connector, kind, why: GatherMissing::Failed };
                 }
             }
-            Event::Start { assignment, kinds, version, workstream: task }
+            Assembled::Run { assignment, kinds, version, workstream: task }
         }
-        ClaimedRun::Job { kind, spec, deadline, result, grants } => Event::StartJob {
-            job: JobStart { task, attempt, workstream: task, kind, spec, deadline, result, grants, workspace: items },
-        },
+        ClaimedRun::Job { kind, spec, deadline, result, grants } => Assembled::Job(Box::new(Job {
+            task,
+            attempt,
+            workstream: task,
+            kind,
+            spec,
+            deadline,
+            result,
+            grants,
+            workspace: items,
+        })),
     }
 }
 

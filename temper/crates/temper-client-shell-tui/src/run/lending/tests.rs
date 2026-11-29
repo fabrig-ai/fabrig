@@ -39,6 +39,7 @@ fn ready(found: bool) -> Run {
             environment: Box::new([]),
             directory: Fd::new(5),
             log: b"/data/box/logs/box.log".as_slice().into(),
+            site: b"localhost:9443".as_slice().into(),
         }),
     };
     let mut run =

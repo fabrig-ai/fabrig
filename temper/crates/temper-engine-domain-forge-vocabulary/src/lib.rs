@@ -156,8 +156,8 @@ pub use views::{
     APPROVALS_SUBJECT, ChangeFrom, ChangesLanded, ChangesQueue, ChangesQueued, ChangesSigned, ChangesView,
     DependencyView, Document, FollowLagEntry, FollowView, FollowsView, GateProof, LandingGate, LandingLine,
     LandingMember, LandingRound, LandingSearch, LandingSearchTests, LandingStep, LandingTrain, LandingView,
-    LandingWait, LandingWaitFor, LandingsView, PrefixJudgement, SearchPass, SearchSelection, TrainLanding,
-    changes_subject, follows_subject, landings_subject,
+    LandingWait, LandingWaitFor, LandingsView, PrefixJudgement, RefusedTrain, RefusedTrainCause, SearchPass,
+    SearchSelection, TrainLanding, changes_subject, follows_subject, landings_subject,
 };
 
 /// The prepare job (temper/docs/design/domain/worker/jobs.md).
@@ -426,6 +426,15 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::Flight { task, entry } => Key::Flight { task: *task, entry: *entry },
     }
 }
+fn llm_bytes(value: Option<&jig_domain_tasks::LlmChoice>) -> Option<u64> {
+    let Some(choice) = value else { return Some(0) };
+    let mut count = skein_lib::len_u64(choice.subagents.len());
+    if let Some(later) = &choice.later {
+        count = count.checked_add(skein_lib::len_u64(later.subagents.len()))?;
+    }
+    count.checked_mul(u64::try_from(size_of::<jig_domain_tasks::ModelEffort>()).ok()?)
+}
+
 /// Checked payload bytes of one connector record for its parent's store page.
 #[must_use]
 #[expect(clippy::too_many_lines, reason = "one exhaustive connector record payload sum")]
@@ -442,14 +451,6 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             total = total.checked_add(bytes(&remark.words))?;
         }
         Some(total)
-    }
-    fn llm(value: Option<&jig_domain_tasks::LlmChoice>) -> Option<u64> {
-        let Some(choice) = value else { return Some(0) };
-        let mut count = skein_lib::len_u64(choice.subagents.len());
-        if let Some(later) = &choice.later {
-            count = count.checked_add(skein_lib::len_u64(later.subagents.len()))?;
-        }
-        count.checked_mul(u64::try_from(size_of::<jig_domain_tasks::ModelEffort>()).ok()?)
     }
     fn questions(value: &change::Questions) -> Option<u64> {
         let mut held =
@@ -1134,8 +1135,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             })?
             .checked_add(bytes(&row.body))?
             .checked_add(bytes(&row.report))?
-            .checked_add(llm(row.producing_llm.as_ref())?)?
-            .checked_add(llm(row.review_llm.as_ref())?)?
+            .checked_add(llm_bytes(row.producing_llm.as_ref())?)?
+            .checked_add(llm_bytes(row.review_llm.as_ref())?)?
             .checked_add(match &row.close {
                 Some(words) => bytes(words),
                 None => 0,

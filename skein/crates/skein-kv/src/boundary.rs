@@ -15,6 +15,7 @@ pub enum Request {
     ReadLog { owner: Token, log: u64, at: u64, direction: Direction, max: u32, rows: u32 },
     Hold { owner: Token },
     Release { owner: Token },
+    Snapshot { owner: Token },
     Close { owner: Token },
 }
 
@@ -115,6 +116,9 @@ pub enum Event {
         segments: Box<[HeldSegment]>,
     },
     Released {
+        owner: Token,
+    },
+    Snapshotted {
         owner: Token,
     },
     Closed {

@@ -74,6 +74,7 @@ fn start_name(host: &mut Host, credential: Option<Secret>, note: Option<Note>) -
     host.report(Report::Start(Start {
         set_up: false,
         box_log: Box::default(),
+        site: Box::default(),
         front: false,
         size: Size { columns: 80, rows: 24 },
         scheme: Some(Scheme::Dark),

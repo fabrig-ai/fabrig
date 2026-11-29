@@ -414,9 +414,7 @@ pub(crate) fn propose_batch(
     if batch.is_empty() || batch.len() > skein_lib::length::usize_of(env.limits.tasks.batch) {
         return proposal_refused(core, to, key, tasks::Refusal::Batch);
     }
-    core.take_models(key.task, &mut batch);
-    core.take_deadline(key.task, &mut batch);
-    if let Err(why) = core.task_as_allowed(key.task, &mut batch) {
+    if let Err(why) = prepare_proposed_batch(core, key.task, as_holder, &mut batch) {
         return proposal_refused(core, to, key, why);
     }
     let root = core.tasks.root(key.task).expect("proposer live");
@@ -510,6 +508,33 @@ pub(crate) fn propose_batch(
         ));
     }
     out
+}
+
+fn prepare_proposed_batch(
+    core: &Core,
+    task: u64,
+    as_holder: bool,
+    batch: &mut [Delegate],
+) -> Result<(), tasks::Refusal> {
+    if let Some(recipe) = crate::admission::proposal_budget::proposed_gathering(batch, as_holder) {
+        let budget = recipe.template.budget;
+        let [member] = batch else { unreachable!("a proposed gathering has one member") };
+        // A party's gathering takes neither the run's authority defaults nor its funds.
+        // Until acceptance, an as-allowed root carries its recipe, not a reserved amount.
+        member.authority.budget.spend = match budget {
+            tasks::TemplateBudget::Amount(amount) => amount,
+            tasks::TemplateBudget::Given | tasks::TemplateBudget::AsAllowed { .. } => 0,
+        };
+        return Ok(());
+    }
+    for member in batch.iter() {
+        if member.budget != jig_domain_people::Budget::Named {
+            return Err(tasks::Refusal::AuthorityShape);
+        }
+    }
+    core.take_models(task, batch);
+    core.take_deadline(task, batch);
+    Ok(())
 }
 
 #[expect(clippy::too_many_lines, reason = "one procedure batch carries its owner and bounded connector handoffs")]

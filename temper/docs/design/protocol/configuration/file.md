@@ -133,6 +133,7 @@ Help lists these.
 | `[[openid.clients]]` `id`, `secret`, `redirect` | S E | as `engine.clients.provider.clients` (jig's `protocol/configuration-engine.md`, section 1): `id` 1 to 255 visible ASCII bytes, `secret` a data path or absent for a public client, `redirect` its redirect URI | none | each client of that provider |
 | `[push]` `key`, `subject` | S E | as `application.push` (`engine.md`) | none: no push | the deployment's push key's file and its subject |
 | `[programs]` `git`, `claude` | S W | an absolute path to an executable | found on `PATH` at each start, or `claude` fetched, as today (`figures.md`, section 6) | a program that isn't found, by its path |
+| `[programs]` `directory` | S W | an absolute path | `programs` in the data directory (`directories.md`) | the agent's programs directory, which holds each program source's login at `<directory>/NAME` (`../credentials-llm-accounts.md`, 1) |
 | `[programs]` `forgejo`, `runner` | S | an absolute path to an executable | fetched at the owned Forgejo's set-up, as today (`../setup/place.md`, 2) | the owned Forgejo's binaries, by their paths |
 | `[environment]` | S W | a table of strings, `NAME = "value"`: names unique, not empty, with no `=` or NUL; values with no NUL | the worker's own `PATH` and `HOME`, appended where absent (`worker.md`, section 1) | variables its agents' programs get, in the file's order |
 
@@ -248,7 +249,7 @@ pub struct File {
     pub sign_in: Option<SignIn>,      // [sign_in.google], [[sign_in.members]], [[sign_in.forges]]
     pub openid: Option<OpenId>,       // [openid], [[openid.clients]]
     pub push: Option<Push>,
-    pub programs: Programs,           // git, claude, forgejo, runner: Option<PathBuf>
+    pub programs: Programs,           // git, claude, directory, forgejo, runner: Option<PathBuf>
     pub environment: Vec<(String, String)>,
     pub internal: Internal,           // bundle: Option<PathBuf>
     pub test: Test,                   // github, google, push_services

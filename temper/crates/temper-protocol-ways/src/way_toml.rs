@@ -1,5 +1,6 @@
 //! Shared TOML navigation, bounds and diagnostics (temper/docs/design/protocol/way-file.md, 2 and 7).
 use crate::fault::Report;
+use crate::way_names::Place;
 use crate::{FAULTS, FILE_BYTES, Fault, Name};
 use alloc::boxed::Box;
 use jig_domain_people::settings::is_name;
@@ -126,11 +127,29 @@ impl File {
         }
     }
 
-    pub(crate) fn keys(&mut self, table: Table, allowed: &[&[u8]]) {
+    pub(crate) fn keys(&mut self, table: Table, place: Place) {
+        self.check_keys(table, Some(place), &[]);
+    }
+
+    pub(crate) fn later_keys(&mut self, table: Table) {
+        // A second `later` receives its own fault after the unknown-key walk.
+        self.check_keys(table, Some(Place::Later), &[b"later"]);
+    }
+
+    pub(crate) fn record_keys(&mut self, table: Table, allowed: &[&[u8]]) {
+        self.check_keys(table, None, allowed);
+    }
+
+    fn check_keys(&mut self, table: Table, place: Option<Place>, extra: &[&[u8]]) {
         for i in self.entries(table) {
             let entry = self.entry(table, i);
             let key = self.key(entry);
-            if !allowed.contains(&key) {
+            if let Some(place) = place
+                && place.recognizes(key)
+            {
+                continue;
+            }
+            if !extra.contains(&key) {
                 let why = unknown(key);
                 self.faults.add(line(entry.line), why);
             }

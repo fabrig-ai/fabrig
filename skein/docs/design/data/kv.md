@@ -51,6 +51,7 @@ The owner's vocabulary (`skein-kv::Request` and `Event`):
 | `ReadLog { log, at, direction, max }` (section 6) | `LogRead { records, next }` or `LogUnread { at }` |
 | `Open { root }` | `Opened { last }` or `OpenFailed` |
 | `Hold`, `Release` (2.3) | `Held { last, snapshot, segments }`, `Released`; or `Refused` |
+| `Snapshot` (section 5) | `Snapshotted`; `Refused` (`Unavailable`); `Failed` (the store stopped before the snapshot finished) |
 | `Close` | `Closed` |
 
 After a fatal file failure, repair reports `Recovered { last }` or
@@ -300,17 +301,51 @@ removes them with its own.
   size, each row's key and value and 8 bytes of lengths, as a snapshot's
   chunks hold them; at least `SNAPSHOT_FLOOR` (64 KiB), so that a tiny
   store does not snapshot on every commit; and at most
-  `Limits::snapshot_after`, which is a ceiling only. The bound holds both
+  `Limits::snapshot_after`, the ceiling. The bound holds both
   the disk a store keeps, its snapshot and less than the bound of log,
-  and the replay a restart does: a store of a few KB keeps under 64 KiB
-  of log, and a larger one whose map churns in place never more than
-  twice its map, whatever its limits. While a snapshot runs, the log
-  before its start stays until it finishes.
+  and the replay a restart after a crash does: a store of a few KB keeps
+  under 64 KiB of log, one whose map churns in place never more than
+  twice its map, and one whose map is past half its ceiling never more
+  than the ceiling, whatever the map's size. While a snapshot runs, the
+  log before its start stays until it finishes.
+- **The ceiling bounds a crash's replay.** A restart after a crash
+  replays the log since the last finished snapshot's start: less than
+  the bound, the commit that passed it, and the commits made while the
+  snapshot that commit started ran, a hold's delay of its rename among
+  them (2.3). temper's stock sets the ceiling at 16 MiB (16,777,216
+  bytes) for both of its stores (jig's `protocol/store/README.md`, 8),
+  where twice the map let a restart replay past 100 MB, at under 1 MB a
+  second, beside a snapshot of 57 MB (dev.fabrig.ai, 2026-11-15 and
+  11-29); the user asked for about 16 MB on 2026-11-29. The price is the
+  snapshots' writes: the whole map once for each ceiling of log, so a
+  map far past the ceiling writes many times its log, about 64 times at
+  a 1 GiB map. The store pays it for a restart in seconds.
 - **Across restarts:** the frames a recovery replays count toward the
   next snapshot's bound, so a store reopened past its bound snapshots
-  once it is open, and restarts never let segments pile up. Closing
-  starts no snapshot, and finishes one already running: a close past
-  the bound stays quick, and the next open counts what it replays.
+  once it is open, and restarts never let segments pile up.
+- **Asked, before a settled stop.** An owner that stops asks `Snapshot`
+  (2) once its last commit is answered, and closes on the answer. If the
+  log since the last snapshot's start holds a frame, the store starts a
+  snapshot at once, whatever the bound, and answers `Snapshotted` once a
+  snapshot holding every commit answered before the ask has finished:
+  renamed over `snapshot` and the segments before its start removed. A
+  snapshot already running finishes first, and another follows it if
+  commits came after its start; a placed hold delays the rename, and so
+  the answer, until its release (2.3). With no frame there it answers at
+  once and writes nothing. One ask waits at a time: another while it
+  waits, and one while closing or not open, is refused `Unavailable`. A
+  settled stop so costs one snapshot, the map written once, a chunk per
+  step, then a sync, a rename and the old segments' removal; the next
+  open reads the snapshot and replays no frame.
+- **`Close` starts no snapshot,** and finishes one already running, so a
+  close that must leave its files as they are, an upgrade's of the
+  generation it copies (jig's `protocol/store/opening.md`, 2), or that
+  must be quick, stays so, and the next open counts what it replays. A
+  stop cut short, by a second signal or a kill, leaves what a crash
+  leaves. The snapshot is a request of its own, not a close that
+  snapshots, because one close serves both an upgrade, which must leave
+  its generation as it was, and a stop, which should leave nothing to
+  replay.
 - **Fuzzy, so nothing is frozen.** Frames carry whole values, puts and
   erases, so applying a frame twice is harmless. A snapshot records the
   next commit number as it starts, S, then writes the live map in key
@@ -612,6 +647,16 @@ failed syncs.
   near the target, not the ceiling; a row past the target goes through a
   snapshot and a recovery alone in its chunk, and a row at the ceiling
   round-trips.
+- **Snapshots asked and the ceiling** (section 5), on the simulated
+  disk: a store whose log holds commits since its last snapshot, asked
+  `Snapshot` and then closed, reopens to the same last commit replaying
+  no frame, its open reading the snapshot alone; an ask with no frame
+  since the start writes nothing; one during a running snapshot is
+  answered after the snapshot that follows it, holding every commit
+  answered before the ask; a hold delays the answer to its release; and
+  the asks refused, closing, waiting or not open. A store whose twice
+  its map is past its ceiling snapshots once its log passes the
+  ceiling, not twice the map.
 - **Holds** (2.3), on the simulated disk: the files a hold names,
   linked into another root, the named end of the segment still
   appended to copied, and recovered there, give the model's map at
@@ -691,7 +736,9 @@ tightens first, then `../draft/redb.md`'s approach or an on-disk index.
   milliseconds covers a burst. The log grows by roughly 10–20 MB a day
   before snapshots fold it.
 - **Restart** reads a snapshot of a few hundred megabytes, about a
-  second from an SSD, and a log of at most twice the map (section 5).
+  second from an SSD, and, after a crash, a log of at most twice the
+  map or the ceiling, the smaller; after a settled stop, none (section
+  5).
 
 ## 11. Where the risk is
 

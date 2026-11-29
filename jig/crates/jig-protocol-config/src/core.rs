@@ -66,6 +66,7 @@ pub fn core(engine: &Engine, deployment: [u8; 16], seed: u64) -> domain::Config 
         seed: engine.deployment.seed.unwrap_or(seed),
         build: Box::from(""),
         workers_in_process,
+        own_worker: None,
         hub_turns: engine.limits.hub.turns,
         owners: engine.owners.clone(),
         grants: engine.acts.clone(),

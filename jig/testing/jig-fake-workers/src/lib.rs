@@ -188,7 +188,7 @@ pub struct Worker {
 }
 
 impl Worker {
-    /// Construct a worker, or an engine host at channel zero.
+    /// Construct a worker on the given channel.
     #[must_use]
     pub fn new(channel: u64, slots: u32, scripts: Vec<Box<[Script]>>) -> Self {
         assert!(slots > 0);
@@ -207,7 +207,7 @@ impl Worker {
             scripts: scripts.into(),
             runs: BTreeMap::new(),
             connected: true,
-            hello_due: channel != 0,
+            hello_due: true,
             disconnected_at: None,
             reconnect: None,
             slow_until: None,
@@ -321,7 +321,6 @@ impl Worker {
     /// Apply a worker fault, reporting link loss independently of the core.
     #[must_use]
     pub fn fault(&mut self, fault: Fault, now: Time) -> Vec<Up> {
-        assert!(self.channel != 0 || matches!(fault, Fault::Slow { .. }), "the engine link is permanent");
         match fault {
             Fault::DropChannel { for_ } => {
                 self.connected = false;
@@ -350,8 +349,8 @@ impl Worker {
 
     /// A new engine process loses its own activations; remote hosts send hello
     /// and all retained traffic again. A vanished host stays absent.
-    pub fn restart_engine(&mut self) {
-        if self.channel == 0 {
+    pub fn restart_engine(&mut self, own_worker: bool) {
+        if own_worker {
             for (key, run) in &self.runs {
                 let expense = self.expenses.get_mut(key).expect("assigned expense");
                 expense.lost = run.spent - run.kept_spent;
@@ -360,7 +359,11 @@ impl Worker {
             }
             self.runs.clear();
             self.notices.clear();
-        } else if !self.vanished {
+            self.connected = true;
+            self.vanished = false;
+            self.reconnect = None;
+        }
+        if !self.vanished {
             self.hello_due = true;
         }
     }

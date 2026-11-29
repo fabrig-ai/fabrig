@@ -1363,6 +1363,7 @@ fn way_prefix(freshness: temper_engine_domain_forge_change::Freshness) {
         defaults: true,
         path_only: true,
         charter: WayCharter::Project(b"lens".as_slice().into()),
+        llm: None,
         blocking: true,
         freshness,
         lens: None,

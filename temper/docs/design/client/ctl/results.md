@@ -134,10 +134,12 @@ digest: task 7c1e09a2b44f0d13
   holds it; the next run's wait as `next run:` prints it; `subscriptions
   S, T` and `timer at WALL`, or `nothing armed`; a procedure's `step S`,
   each thing it names by its connector's words and number, with `of
-  task O` where one owns it. BOUND is as the line's, or `no bound: no
-  deadline`, `no bound: standing`, `no bound: behind task N`, `no
-  bound: an operator's hold` or `no bound: behind an outage`, whose
-  object names the forge as its thing. A holder prints as `requester:` prints a
+  task O` where one owns it, a number the connector's table names an
+  instant printed as a WALL (`../../domain/forge/waits.md`, 3, code 15).
+  BOUND is as the line's, or `no bound: no deadline`, `no bound: standing`,
+  `no bound: behind task N`, `no bound: an operator's hold` or `no bound:
+  behind an outage`, whose object names the forge as its thing. A holder
+  prints as `requester:` prints a
   party, a role as `role R in project P`, a task as `task T`. A document
   that cut its waits to its lines ends them with `  … K more`:
 

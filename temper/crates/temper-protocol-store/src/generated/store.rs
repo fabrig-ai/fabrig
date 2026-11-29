@@ -4013,9 +4013,16 @@ pub fn landing_awaited_to_domain(record: crate::v25::LandingAwaited) -> temper_e
 #[must_use]
 pub fn landing_stuck_to_record(value: &temper_engine_domain_forge_landing::Stuck) -> crate::v25::LandingStuck {
     match value {
-        temper_engine_domain_forge_landing::Stuck::Member { change: field_000000, held: field_000001 } => crate::v25::LandingStuck::Member(crate::v25::LandingStuckMember {
+        temper_engine_domain_forge_landing::Stuck::Member { change: field_000000, held: field_000001, party: field_000002 } => crate::v25::LandingStuck::Member(crate::v25::LandingStuckMember {
             change: *field_000000,
-            held: *field_000001
+            held: *field_000001,
+            party: match field_000002 {
+                Some(item) => {
+                    let converted = *item;
+                    Some(converted)
+                }
+                None => None,
+            }
         }),
         temper_engine_domain_forge_landing::Stuck::Train { landing: field_000000 } => crate::v25::LandingStuck::Train(crate::v25::LandingStuckTrain {
             landing: *field_000000
@@ -4030,10 +4037,17 @@ pub fn landing_stuck_to_record(value: &temper_engine_domain_forge_landing::Stuck
 pub fn landing_stuck_to_domain(record: crate::v25::LandingStuck) -> temper_engine_domain_forge_landing::Stuck {
     match record {
         crate::v25::LandingStuck::Member(held) => {
-            let crate::v25::LandingStuckMember { change: field_000000, held: field_000001 } = held;
+            let crate::v25::LandingStuckMember { change: field_000000, held: field_000001, party: field_000002 } = held;
             temper_engine_domain_forge_landing::Stuck::Member {
                 change: field_000000,
-                held: field_000001
+                held: field_000001,
+                party: match field_000002 {
+                    Some(item) => {
+                        let converted = item;
+                        Some(converted)
+                    }
+                    None => None,
+                }
             }
         },
         crate::v25::LandingStuck::Train(held) => {
@@ -9744,15 +9758,22 @@ pub fn way_requirements_to_domain(record: crate::v25::WayRequirements) -> temper
 
 #[must_use]
 pub fn way_gate_to_record(value: &temper_engine_domain_forge_vocabulary::change_way::WayGate) -> crate::v25::WayGate {
-    let temper_engine_domain_forge_vocabulary::change_way::WayGate { name: field_000000, defaults: field_000001, charter: field_000002, path_only: field_000003, blocking: field_000004, freshness: field_000005, lens: field_000006 } = value;
+    let temper_engine_domain_forge_vocabulary::change_way::WayGate { llm: field_000000, name: field_000001, defaults: field_000002, charter: field_000003, path_only: field_000004, blocking: field_000005, freshness: field_000006, lens: field_000007 } = value;
     crate::v25::WayGate {
-        name: field_000000.clone(),
-        defaults: *field_000001,
-        charter: way_charter_to_record(field_000002),
-        path_only: *field_000003,
-        blocking: *field_000004,
-        freshness: freshness_to_record(field_000005),
-        lens: match field_000006 {
+        llm: match field_000000 {
+            Some(item) => {
+                let converted = crate::records::by_hand::llm_choice_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        name: field_000001.clone(),
+        defaults: *field_000002,
+        charter: way_charter_to_record(field_000003),
+        path_only: *field_000004,
+        blocking: *field_000005,
+        freshness: freshness_to_record(field_000006),
+        lens: match field_000007 {
             Some(item) => {
                 let converted = item.clone();
                 Some(converted)
@@ -9764,15 +9785,22 @@ pub fn way_gate_to_record(value: &temper_engine_domain_forge_vocabulary::change_
 
 #[must_use]
 pub fn way_gate_to_domain(record: crate::v25::WayGate) -> temper_engine_domain_forge_vocabulary::change_way::WayGate {
-    let crate::v25::WayGate { name: field_000000, defaults: field_000001, charter: field_000002, path_only: field_000003, blocking: field_000004, freshness: field_000005, lens: field_000006 } = record;
+    let crate::v25::WayGate { llm: field_000000, name: field_000001, defaults: field_000002, charter: field_000003, path_only: field_000004, blocking: field_000005, freshness: field_000006, lens: field_000007 } = record;
     temper_engine_domain_forge_vocabulary::change_way::WayGate {
-        name: field_000000,
-        defaults: field_000001,
-        charter: way_charter_to_domain(field_000002),
-        path_only: field_000003,
-        blocking: field_000004,
-        freshness: freshness_to_domain(field_000005),
-        lens: match field_000006 {
+        llm: match field_000000 {
+            Some(item) => {
+                let converted = crate::records::by_hand::llm_choice_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        name: field_000001,
+        defaults: field_000002,
+        charter: way_charter_to_domain(field_000003),
+        path_only: field_000004,
+        blocking: field_000005,
+        freshness: freshness_to_domain(field_000006),
+        lens: match field_000007 {
             Some(item) => {
                 let converted = item;
                 Some(converted)

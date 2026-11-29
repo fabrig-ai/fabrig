@@ -901,6 +901,16 @@ pub(super) fn recorded_way_policy() -> top::change_way::ChangeWay {
             name: b"review".as_slice().into(),
             defaults: true,
             path_only: true,
+            llm: Some(jig_domain_tasks::LlmChoice {
+                main: jig_domain_tasks::ModelEffort {
+                    model: 2,
+                    effort: Some(1),
+                    speed: Some(skein_lib::Name::from_checked(b"fast").unwrap()),
+                },
+                subagents: Box::new([jig_domain_tasks::ModelEffort { model: 0, effort: None, speed: None }]),
+                account: None,
+                later: None,
+            }),
             blocking: false,
             freshness: temper_engine_domain_forge_change::Freshness::Clean,
             lens: Some(b"data safety".as_slice().into()),

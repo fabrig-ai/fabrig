@@ -11,14 +11,6 @@ use crate::limits::{self, Limits};
 use crate::turn::{self, Pending};
 use alloc::boxed::Box;
 
-/// The engine's construction hello is reserved once heard, even if it fails admission.
-#[derive(Hash, Debug)]
-pub(crate) enum EngineHello {
-    Expected,
-    Heard,
-    Admitted,
-}
-
 /// The fleet's state.
 #[derive(Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "independent settings restore, load, turn and placement readiness")]
@@ -36,7 +28,7 @@ pub struct Domain {
     pub(crate) needs_restored: bool,
     /// One per channel, in hello order; the root bounds channels (domain/engine/fleet.md).
     pub(crate) held_hellos: Queue<channel::HeldHello>,
-    pub(crate) engine_hello: EngineHello,
+    pub(crate) own_position: Option<u32>,
     /// Latest actual refusals, independent of history and cleared only by same-kind admission.
     pub(crate) standing_engine: Option<crate::HelloRefusalRecord>,
     pub(crate) standing_worker: Option<crate::HelloRefusalRecord>,
@@ -86,16 +78,12 @@ impl Domain {
     /// Actual evidence from an admitted hello; the engine follows the same rule.
     #[must_use]
     pub fn program_endpoint(&self, channel: Token, endpoint: u32) -> Option<bool> {
-        if channel == Token::new(0)
-            && match self.engine_hello {
-                EngineHello::Admitted => false,
-                EngineHello::Expected | EngineHello::Heard => true,
-            }
-        {
-            return None;
-        }
         let host = self.channels.get(*self.tokens.get(&channel)?)?;
         Some(host.program_endpoints.contains(&endpoint))
+    }
+
+    pub(crate) fn host_kind(&self, worker: u32) -> HostKind {
+        if self.own_position == Some(worker) { HostKind::Engine } else { HostKind::Worker }
     }
 
     /// Replace the membership with the current worker settings.
@@ -171,39 +159,9 @@ impl Domain {
     }
     /// A domain with room for `limits`.
     #[must_use]
-    pub fn new(limits: &Limits, versions: u32, needs: crate::Needs) -> Domain {
+    pub fn new(limits: &Limits, versions: u32, needs: crate::Needs, own_worker: Option<u32>) -> Domain {
         assert!(crate::needs_fit(limits, versions, &needs).is_ok(), "configured agent needs fit their byte bound");
         let tracked = limits::tracked(limits).expect("validated fleet limits");
-        let channels_count =
-            limits.workers.checked_add(u32::from(limits.engine_slots > 0)).expect("validated fleet limits");
-        let mut channels = Slab::with_capacity(channels_count);
-        let mut tokens = Map::with_capacity(channels_count);
-        if limits.engine_slots > 0 {
-            let engine = Channel {
-                jobs: Box::new([]),
-                evidence: crate::needs::empty_evidence(),
-                program_endpoints: Box::new([]),
-                worker: None,
-                sources: crate::sources::Sources::new(Box::new([]), 0, false),
-                reads_usage: false,
-                eligible: crate::needs::eligibility(&needs, &[]),
-                kind: HostKind::Engine,
-                token: Token::new(0),
-                slots: limits.engine_slots,
-                draining: false,
-                shutting_down: false,
-                pause_mode: jig_domain_link::PauseMode::Resume,
-                pause_state: jig_domain_link::PauseState::Taking,
-                mismatched: false,
-                untranslated: List::uncapped(),
-                untooled: Map::uncapped(),
-                hosts: skein_lib::Set::with_capacity(limits.engine_slots),
-                workstreams: Map::with_capacity(0),
-                uses: 0,
-            };
-            let id = channels.insert(engine).expect("engine slot reserved");
-            tokens.insert(Token::new(0), id).expect("engine token reserved");
-        }
         Domain {
             versions,
             reads: crate::reads::Reads::new(limits.reads),
@@ -215,11 +173,14 @@ impl Domain {
             needs,
             needs_restored: false,
             held_hellos: Queue::uncapped(),
-            engine_hello: EngineHello::Expected,
+            own_position: match own_worker {
+                Some(number) => number.checked_sub(1),
+                None => None,
+            },
             standing_engine: None,
             standing_worker: None,
-            channels,
-            tokens,
+            channels: Slab::with_capacity(limits.workers),
+            tokens: Map::with_capacity(limits.workers),
             attempts: Slab::with_capacity(tracked),
             names: Map::with_capacity(tracked),
             runs: Map::with_capacity(tracked),
@@ -246,7 +207,7 @@ impl Domain {
     /// Workers in contact.
     #[must_use]
     pub fn workers(&self) -> u32 {
-        self.tokens.len().saturating_sub(u32::from(self.tokens.contains_key(&Token::new(0))))
+        self.tokens.len()
     }
 
     /// Attempts tracked, closed ones included until they are reclaimed.
@@ -316,17 +277,7 @@ impl Domain {
     pub fn standing_refusal(&self, kinds: crate::Kinds) -> Option<(HostKind, crate::HelloRefusalRecord)> {
         for (_, id) in &self.tokens {
             let host = self.channels.get(*id).expect("connected host");
-            let admitted = match host.kind {
-                HostKind::Worker => true,
-                HostKind::Engine => match self.engine_hello {
-                    EngineHello::Admitted => true,
-                    EngineHello::Expected | EngineHello::Heard => false,
-                },
-            };
-            if admitted
-                && kinds.allows(host.kind)
-                && !(host.draining || host.shutting_down || host.paused() || host.mismatched)
-            {
+            if kinds.allows(host.kind) && !(host.draining || host.shutting_down || host.paused() || host.mismatched) {
                 return None;
             }
         }
@@ -357,20 +308,7 @@ impl Domain {
         let mut engine = None;
         for (_, id) in &self.tokens {
             let host = self.channels.get(*id).expect("connected host");
-            let admitted = match host.kind {
-                HostKind::Worker => true,
-                HostKind::Engine => match self.engine_hello {
-                    EngineHello::Admitted => true,
-                    EngineHello::Expected | EngineHello::Heard => false,
-                },
-            };
-            if !admitted
-                || !kinds.allows(host.kind)
-                || host.draining
-                || host.shutting_down
-                || host.paused()
-                || host.mismatched
-            {
+            if !kinds.allows(host.kind) || host.draining || host.shutting_down || host.paused() || host.mismatched {
                 continue;
             }
             crate::needs::version_shortfall(&self.needs, version, &host.evidence)?;
@@ -409,7 +347,7 @@ impl Domain {
     pub fn placement_available(&self, placement: crate::PlacementConstraint) -> bool {
         channel::constrained(self, placement, crate::Kinds::Both).is_some()
     }
-    /// Worker position of a connected channel; engine hosts have none.
+    /// Worker position of a connected channel.
     #[must_use]
     pub fn channel_worker(&self, channel: Token) -> Option<u32> {
         let id = *self.tokens.get(&channel)?;
@@ -457,7 +395,7 @@ impl Domain {
                 .push(crate::HostView {
                     channel: host.channel,
                     worker: host.worker,
-                    kind: HostKind::Worker,
+                    kind: host.kind,
                     slots: host.slots,
                     used,
                     draining: host.draining,

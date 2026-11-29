@@ -82,7 +82,7 @@ pub(crate) fn store(core: &mut Core, env: &Env<Limits>, input: store::In, out: &
         store::In::Fill { .. } | store::In::Census(..) if core.start.port.wait == Wait::Halted => {}
         input @ (store::In::Fill { .. } | store::In::Census(..) | store::In::Loaded { .. }) => {
             let requests = crate::routing::step_store(core, env, input);
-            engine::append(requests, out);
+            engine::append_core(requests, out);
         }
     }
 }
@@ -143,7 +143,7 @@ pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, u
         | Up::Requests(_)
         | Up::Act { .. }) => {
             let requests = crate::routing::step_connector(core, env, number, up);
-            engine::append(requests, out);
+            engine::append_core(requests, out);
         }
     }
 }
@@ -166,7 +166,7 @@ pub(crate) fn resume(core: &mut Core, env: &Env<Limits>, resume: Resume, out: &m
             drive(core, env, action, out);
             return;
         };
-        engine::append(requests, out);
+        engine::append_core(requests, out);
         sweep(core, env, out);
     } else if core.start_phase() == Some(Phase::AdoptRuns) {
         // The continuation activates the restored tasks as it enters this phase.
@@ -210,7 +210,7 @@ fn done(core: &mut Core, env: &Env<Limits>, phase: Phase, out: &mut Queue<Out>) 
 fn append_started(action: &Action, requests: Queue<Request>, out: &mut Queue<Out>) {
     match action {
         Action::Refused(_) => {}
-        Action::Step(_) | Action::Idle | Action::Commit(_) => engine::append(requests, out),
+        Action::Step(_) | Action::Idle | Action::Commit(_) => engine::append_core(requests, out),
     }
 }
 

@@ -16,7 +16,10 @@ pub use pages::{help, reference};
 pub use parse::{parse, patch};
 pub use render::render;
 pub use source::{Keys, Refusal};
-use std::{net::SocketAddr, path::PathBuf};
+use std::{
+    net::SocketAddr,
+    path::{Path, PathBuf},
+};
 pub use temper_service_core::startup::Shape;
 pub use template::substitute;
 
@@ -81,8 +84,16 @@ pub struct Push {
 pub struct Programs {
     pub git: Option<PathBuf>,
     pub claude: Option<PathBuf>,
+    pub directory: Option<PathBuf>,
     pub forgejo: Option<PathBuf>,
     pub runner: Option<PathBuf>,
+}
+impl Programs {
+    /// The directory that holds the program sources' logins on this worker.
+    #[must_use]
+    pub fn directory_in(&self, data: &Path) -> PathBuf {
+        self.directory.clone().unwrap_or_else(|| data.join("programs"))
+    }
 }
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Internal {

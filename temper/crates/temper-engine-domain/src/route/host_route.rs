@@ -1,12 +1,10 @@
 //! Typed host calls cross the protocol boundary before tool decisions and after
 //! their answers (jig's domain/engine/executors-tools.md, 1; jig's domain/hosts/README.md, 2).
-use super::{
-    Call, CallAnswer, CallKey, Decision, Delivery, Domain, Env, Limits, Payload, Request, Work, emit, relay_payload,
-};
+use super::{Call, CallAnswer, CallKey, Decision, Delivery, Domain, Env, Limits, Request, Work, emit, relay_payload};
 use alloc::boxed::Box;
+use jig_domain_core::engine::{In, host::Hosting};
 use jig_domain_core::{SettledAnswer, SettledCall};
 use jig_domain_fleet as fleet;
-use jig_domain_host as host;
 use skein_lib::{Decimal, List, ReplyTo, Token, Writer};
 use temper_engine_domain_see::{ProjectPerson, SeeAnswer, SeeSettings, inventory};
 
@@ -402,16 +400,15 @@ fn admit(domain: &mut Domain, to: ReplyTo, key: CallKey, tool: &crate::Tool) -> 
         },
     );
     let answer = if invalid {
-        Payload::SettledCall(SettledCall {
+        Some(SettledCall {
             serial: 0,
             tool: flight.tool,
             answer: SettledAnswer::Host { error: true, body: Box::from(&b"invalid call"[..]) },
         })
     } else {
-        Payload::Busy
+        None
     };
-    let id = domain.hub_link.retain(answer);
-    domain.work.push(Work::Fleet(fleet::Event::Relayed { to: ReplyTo::new(right), answer: id }));
+    answered(domain, ReplyTo::new(right), answer);
     None
 }
 
@@ -426,7 +423,7 @@ pub(crate) fn render(domain: &mut Domain, limits: &Limits, decision: &mut Decisi
         && let Some(call) = domain.engine.core().call_settled.get(&key).cloned()
     {
         drop(domain.call_renders.remove(&right));
-        settled(domain, limits, decision, to, call);
+        settled(limits, decision, to, call);
         return;
     }
     if let FlightRender::Settings { see: Some(see), from, .. } = &flight.render {
@@ -561,8 +558,7 @@ pub(crate) fn rendered(domain: &mut Domain, to: ReplyTo, answer: SettledAnswer) 
     if fits && recorded {
         domain.work.push(Work::Core(jig_domain_core::Event::SettledCall { to, key, name: flight.name, call }));
     } else {
-        let id = domain.hub_link.retain(Payload::SettledCall(call));
-        domain.work.push(Work::Fleet(fleet::Event::Relayed { to, answer: id }));
+        answered(domain, to, Some(call));
     }
 }
 
@@ -699,54 +695,25 @@ fn answered_at_decode(domain: &mut Domain, to: ReplyTo, flight: Flight, answer: 
     } else {
         SettledAnswer::Host { error: true, body: Box::from(&b"invalid call"[..]) }
     };
-    let id = domain.hub_link.retain(Payload::SettledCall(call));
-    domain.work.push(Work::Fleet(fleet::Event::Relayed { to, answer: id }));
+    answered(domain, to, Some(call));
 }
 
-pub(crate) fn settled(domain: &mut Domain, limits: &Limits, decision: &mut Decision, to: ReplyTo, call: SettledCall) {
-    let id = domain.hub_link.retain(Payload::SettledCall(call));
-    emit(decision, limits, Delivery::Fleet(fleet::Event::Relayed { to, answer: id }));
+pub(crate) fn answered(domain: &mut Domain, to: ReplyTo, answer: Option<SettledCall>) {
+    domain.work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer }), None));
 }
 
-/// Core's refusal supplies its own live address; no settled record is kept.
-pub(crate) fn refused(domain: &mut Domain, limits: &Limits, decision: &mut Decision, to: ReplyTo, name: Box<[u8]>) {
-    let id = domain.hub_link.retain(Payload::Busy);
-    domain.refused_calls.insert(id, name).expect("one refusal per payload");
-    emit(decision, limits, Delivery::Fleet(fleet::Event::Relayed { to, answer: id }));
+pub(crate) fn settled(limits: &Limits, decision: &mut Decision, to: ReplyTo, call: SettledCall) {
+    emit(decision, limits, Delivery::Hosting(Hosting::Answered { to, answer: Some(call) }));
 }
 
-/// Capacity refusal already carries its validated original address; no flight is needed.
-pub(crate) fn busy(channel: Token, run: Token, attempt: Token, name: Box<[u8]>) -> Delivery {
-    Delivery::Link { channel, down: host::LinkDown::Relayed { run, attempt, call: name, answer: host::Relayed::Busy } }
-}
-
-/// Assemble the answer its owner kept; the core chooses its durability route.
-pub(crate) fn relayed(
-    domain: &mut Domain,
-    channel: Token,
-    run: Token,
-    attempt: Token,
-    name: Box<[u8]>,
-    answer: Token,
-) -> Delivery {
-    domain.hub_link.forget_call(&name);
-    if domain.settling.active() {
-        drop(super::take_payload(domain, answer));
-        return busy(channel, run, attempt, name);
-    }
-    if let Some(name) = domain.refused_calls.remove(&answer) {
-        drop(super::take_payload(domain, answer));
-        return Delivery::Link {
-            channel,
-            down: host::LinkDown::Relayed {
-                run,
-                attempt,
-                call: name,
-                answer: host::Relayed::Answer { error: true, text: Box::from(&b"busy"[..]) },
-            },
-        };
-    }
-    crate::link::delivery(domain, jig_domain_hub_link::Event::Relayed { channel, run, attempt, call: name, answer })
+/// No settled record is kept; send the retryable refusal to the original call.
+pub(crate) fn refused(limits: &Limits, decision: &mut Decision, to: ReplyTo, tool: Box<[u8]>) {
+    let call = SettledCall {
+        serial: 0,
+        tool,
+        answer: SettledAnswer::Host { error: true, body: Box::from(b"busy".as_slice()) },
+    };
+    settled(limits, decision, to, call);
 }
 
 /// A read's owned value crosses the journal door before any durable decision.

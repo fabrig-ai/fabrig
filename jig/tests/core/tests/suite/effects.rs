@@ -226,7 +226,9 @@ fn effect_outputs(
         In::Core(event) => core::step(domain.core_mut(), &env, event),
         In::Connector(Connector(connector), up) => answer_connector(domain, &env, connector, up),
         In::Store(_) => unreachable!("effect fixtures take no store inputs"),
-        In::Resume(_) => unreachable!("the effect world drives its own start"),
+        In::Resume(_) | In::Host(..) | In::Hosting(_) => {
+            unreachable!("the effect world does not drive the start or host ports")
+        }
     };
     let mut requests = Vec::new();
     while let Some(request) = out.pop() {

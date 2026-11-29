@@ -2,14 +2,16 @@
 use crate::{Defaults, Recipe, StockWay, read_ways_toml};
 use alloc::boxed::Box;
 
+#[expect(clippy::disallowed_macros, reason = "stock and the gallery share the built-in way text")]
+pub(crate) const HAND_IT_OVER: &[u8] = include_bytes!("stock/hand-it-over.toml");
+#[expect(clippy::disallowed_macros, reason = "stock and the gallery share the built-in way text")]
+pub(crate) const MILESTONE: &[u8] = include_bytes!("stock/milestone.toml");
+
 /// The stock ways, in offer order.
-#[expect(clippy::disallowed_macros, reason = "the design supplies stock ways as build-included TOML texts")]
 #[must_use]
 pub fn stock_ways() -> &'static [StockWay] {
-    const WAYS: &[StockWay] = &[
-        StockWay { name: b"hand-it-over", text: include_bytes!("stock/hand-it-over.toml") },
-        StockWay { name: b"milestone", text: include_bytes!("stock/milestone.toml") },
-    ];
+    const WAYS: &[StockWay] =
+        &[StockWay { name: b"hand-it-over", text: HAND_IT_OVER }, StockWay { name: b"milestone", text: MILESTONE }];
     WAYS
 }
 

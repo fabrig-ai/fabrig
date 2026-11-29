@@ -143,7 +143,8 @@ pub(super) fn deployment(
             },
             None => None,
         };
-        let (programs, programs_cut) = super::programs::logins(core, &limits.documents, value.channel, None);
+        let (programs, programs_cut) =
+            super::programs::logins(core, &limits.documents, value.channel, value.kind, None);
         hosts
             .push(Host {
                 name,

@@ -59,7 +59,7 @@ fn procedure_fixture() -> (Core, Limits, connector::EffectDescription) {
     };
     drop(core.proposal_admit_action(1, &action, Wall::EPOCH).expect("the policy ceiling admits this proposal"));
     assert_eq!(
-        core.proposal_holder(&limits, 1, &action, None, Wall::EPOCH),
+        core.proposal_holder(&limits, 1, &action, false, None, Wall::EPOCH),
         Some(tasks::ProposalHolder::Policy { project: 1, kind: tasks::ProposalKind::Effect })
     );
     (core, limits, description)
@@ -96,7 +96,7 @@ fn inspection_uses_the_stalls_next_holder_rule() {
     assert!(core.inspection_proposal_has_further(1, 10));
     assert_eq!(
         core.inspection_proposal_has_further(1, 10),
-        core.proposal_holder(&limits, 1, &action, Some(current), core.run_wall).is_some()
+        core.proposal_holder(&limits, 1, &action, false, Some(current), core.run_wall).is_some()
     );
     let mut policy = core.authority.policy(1).unwrap().clone();
     policy.ceiling.grants = Box::new([]);
@@ -104,7 +104,7 @@ fn inspection_uses_the_stalls_next_holder_rule() {
     assert!(!core.inspection_proposal_has_further(1, 10));
     assert_eq!(
         core.inspection_proposal_has_further(1, 10),
-        core.proposal_holder(&limits, 1, &action, Some(current), core.run_wall).is_some()
+        core.proposal_holder(&limits, 1, &action, false, Some(current), core.run_wall).is_some()
     );
 }
 

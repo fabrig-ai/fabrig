@@ -1,220 +1,103 @@
-//! Worker channels at the test root (domain/root.md, section 5).
-//! Payloads stay owned here until the fleet asks for or drops them. The
-//! protocol routing alone reads result bytes and encodes typed assignments.
-use crate::{Delivery, Domain, Limits, Request};
+//! Protocol routing of the engine's host deliveries (jig/docs/design/domain/engine/vocabulary.md, 2.7).
+
+use crate::{Delivery, Domain, Request, messages};
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
+use jig_domain_core::engine::{
+    In,
+    host::{Channel, Down, Ending},
+};
 use jig_domain_host as host;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
-use skein_lib::{Env, Queue, ReplyTo, Token, Wall};
+use skein_lib::{Queue, ReplyTo, Token, Wall};
 
-pub(super) use jig_domain_hub_link::Ending;
+pub use jig_domain_core::engine::host::In as Event;
 
-/// The three inputs of a worker channel, in arrival order.
-#[derive(Debug)]
-pub enum Event {
-    Hello { worker: u32, hello: jig_domain_link::Hello },
-    Up(host::LinkUp),
-    Lost,
-}
-
-/// Translate a worker's complete admission report.
-#[must_use]
-pub fn hello(channel: Token, worker: u32, hello: jig_domain_link::Hello) -> core::Event {
-    core::Event::Fleet(fleet::Event::Hello { channel, worker, hello })
-}
-
-/// A channel loss goes through the fleet's grace and fences.
-#[must_use]
-pub fn lost(channel: Token) -> core::Event {
-    core::Event::Fleet(fleet::Event::Lost { channel })
-}
-/// Route opaque worker payloads through jig's link.
-#[must_use]
-pub fn up(domain: &mut Domain, channel: Token, up: host::LinkUp) -> Option<core::Event> {
-    jig_domain_hub_link::up(&mut domain.hub_link, channel, up)
-}
-pub(super) fn receive(domain: &mut Domain, channel: Token, link: Event, work: &mut Queue<Work>) {
-    let event = match link {
-        Event::Hello { worker, hello: value } => {
-            // The port is routing state; the fleet owns admission and its refusal.
-            domain.hub_link.connect(channel);
-            Some(hello(channel, worker, value))
-        }
-        Event::Up(value) => up(domain, channel, value),
-        Event::Lost => {
-            domain.hub_link.disconnect(channel);
-            Some(lost(channel))
-        }
-    };
-    if let Some(event) = event {
-        work.push(Work::Core(event));
-    }
-}
-
-/// Translate complete channel deliveries; typed charters stay handed out.
-/// The scripted worker port continues to receive its original vocabulary.
-#[must_use]
-pub fn down(domain: &mut Domain, delivery: Delivery) -> Delivery {
-    let (channel, down) = match delivery {
-        Delivery::Core(held) => {
-            return match jig_domain_hub_link::down(&mut domain.hub_link, held) {
-                Ok((channel, down)) => Delivery::Link { channel, down },
-                Err(held) => Delivery::Core(held),
+/// Route a host delivery without holding any link state at the root.
+pub(super) fn delivery(Channel(channel): Channel, down: Down, writes: bool) -> Delivery {
+    match down {
+        Down::Link(down) => Delivery::Link { channel, down },
+        Down::Assign(assignment) => Delivery::Assigned { channel, assignment: *assignment },
+        Down::AssignJob(job) => {
+            let core::engine::host::Job {
+                task,
+                attempt,
+                workstream,
+                kind,
+                spec,
+                deadline,
+                grants,
+                workspace,
+                result: _,
+            } = *job;
+            let job = host::JobAssignment {
+                run: Token::new(task),
+                attempt: Token::new(attempt),
+                kind,
+                spec,
+                deadline,
+                grants,
+                workspace: if workspace.is_some() {
+                    Some(host::Workspace { workstream, items: Token::new(task) })
+                } else {
+                    None
+                },
             };
+            Delivery::AssignedJob { channel, job, items: workspace }
         }
-        Delivery::Message { channel, task, attempt, word } if domain.hub_link.connected(channel) => (
-            channel,
-            host::LinkDown::Message {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                name: Token::new(word.number),
-                sender: word.from.sender(),
-                finish_requested: tasks::finish_requested(&word),
-                words: jig_protocol_tools::words(&word),
-            },
-        ),
-        Delivery::CallBusy { channel, task, attempt, name } if domain.hub_link.connected(channel) => (
-            channel,
-            host::LinkDown::Relayed {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                call: name,
-                answer: host::Relayed::Busy,
-            },
-        ),
-        Delivery::CallAnswer { channel, task, attempt, name, mut call, writes }
-            if domain.hub_link.connected(channel) =>
-        {
-            match jig_domain_hub_link::settled_answer(call.answer) {
-                Ok(answer) => (
-                    channel,
-                    host::LinkDown::Relayed { run: Token::new(task), attempt: Token::new(attempt), call: name, answer },
-                ),
-                Err(answer) => {
-                    call.answer = answer;
-                    return Delivery::CallAnswer { channel, task, attempt, name, call, writes };
-                }
-            }
-        }
-        other @ (Delivery::Store(_)
-        | Delivery::Resume(_)
-        | Delivery::ConnectorLoad { .. }
-        | Delivery::AssignedJob { .. }
-        | Delivery::Link { .. }
-        | Delivery::Message { .. }
-        | Delivery::CallBusy { .. }
-        | Delivery::CallAnswer { .. }
-        | Delivery::Assigned { .. }
-        | Delivery::Fleet(_)
-        | Delivery::ApplicationDocument { .. }
-        | Delivery::ApplicationRead { .. }
-        | Delivery::Application { .. }
-        | Delivery::ProjectMade { .. }
-        | Delivery::Connector(..)
-        | Delivery::Projection { .. }
-        | Delivery::System { .. }
-        | Delivery::LostRead { .. }
-        | Delivery::Procedure { .. }) => return other,
-    };
-    Delivery::Link { channel, down }
-}
-
-fn delivery(domain: &mut Domain, value: jig_domain_hub_link::Request, writes: bool) -> Delivery {
-    use jig_domain_hub_link::Request as Output;
-    let value = match value {
-        Output::Core(core::Event::Fleet(event)) => Delivery::Fleet(event),
-        Output::Assigned { channel, assignment } => Delivery::Assigned { channel, assignment },
-        Output::AssignedJob { channel, job } => {
-            let items = job.workspace.clone();
-            Delivery::AssignedJob { channel, items, job: jig_domain_hub_link::job_assignment(job) }
-        }
-        Output::Down { channel, value } => Delivery::Link { channel, down: value },
-        Output::Message { channel, run, attempt, word } => {
+        Down::Message { run, attempt, word } => {
             Delivery::Message { channel, task: run.raw(), attempt: attempt.raw(), word }
         }
-        Output::Relayed { channel, run, attempt, call: name, answer } => match answer {
+        Down::Relayed { run, attempt, call: name, answer } => match answer {
             Some(call) => Delivery::CallAnswer { channel, task: run.raw(), attempt: attempt.raw(), name, call, writes },
             None => Delivery::CallBusy { channel, task: run.raw(), attempt: attempt.raw(), name },
         },
-        Output::Core(_) | Output::ReadResult { .. } | Output::ConnectorCall { .. } | Output::TurnCopy { .. } => {
-            unreachable!("a delivery has no protocol or core hand-out")
+        notice @ (Down::TurnBusy { .. } | Down::PartBusy { .. } | Down::Refuse { .. }) => {
+            Delivery::Host { channel: Channel(channel), down: notice }
         }
-    };
-    down(domain, value)
-}
-pub(super) fn held(
-    domain: &mut Domain,
-    now: skein_lib::Time,
-    decision: &mut skein_lib::Decision<crate::Write, Delivery>,
-    event: jig_domain_hub_link::Event,
-) {
-    let mut out = Queue::uncapped();
-    jig_domain_hub_link::step(&mut domain.hub_link, now, event, &mut out);
-    for _ in 0..out.len() {
-        let value = delivery(domain, out.pop().expect("link output count"), true);
-        crate::hold(decision, value);
+        Down::Answer { .. } => unreachable!("the root reads an answer in its decision"),
+        Down::Dropped { .. } => unreachable!("this root does not keep answer parts"),
     }
 }
-pub(super) fn route(
-    domain: &mut Domain,
-    now: skein_lib::Time,
-    event: jig_domain_hub_link::Event,
-    work: &mut Queue<Work>,
-) {
-    let mut out = Queue::uncapped();
-    jig_domain_hub_link::step(&mut domain.hub_link, now, event, &mut out);
-    for _ in 0..out.len() {
-        match out.pop().expect("link output count") {
-            jig_domain_hub_link::Request::Core(event) => work.push(Work::Core(event)),
-            jig_domain_hub_link::Request::ReadResult { payload, outcome } => {
-                domain.now.push(Request::ReadResult { payload, outcome });
-            }
-            jig_domain_hub_link::Request::ConnectorCall { to, run, attempt, call } => {
-                domain.now.push(Request::Now(core::Now::Call { to, run, attempt, call }));
-            }
-            value @ (jig_domain_hub_link::Request::Message { .. }
-            | jig_domain_hub_link::Request::Down { .. }
-            | jig_domain_hub_link::Request::Assigned { .. }
-            | jig_domain_hub_link::Request::AssignedJob { .. }
-            | jig_domain_hub_link::Request::Relayed { .. }) => {
-                let value = delivery(domain, value, false);
-                domain.journal.now(value).expect("uncapped link delivery door");
-            }
-            jig_domain_hub_link::Request::TurnCopy { .. } => {
-                unreachable!("the test root hosts its agents on worker channels")
-            }
-        }
+
+/// Refuse the private marker on every ordinary link entrance, including `In::Host`.
+pub(super) fn forged_ending(input: &In) -> Option<Channel> {
+    if let In::Host(channel, Event::Up(host::LinkUp::Answer { answer, .. })) = input
+        && let host::Ending::Ended { work, .. } = &answer.ending
+        && messages::scripted(work)
+    {
+        return Some(*channel);
     }
+    None
 }
+
 pub(super) fn answer(
     domain: &mut Domain,
-    run: Token,
-    attempt: Token,
+    channel: Channel,
     payload: Token,
-    worker: Option<u32>,
-    window: skein_lib::Duration,
+    ending: Ending,
+    end: Option<tasks::End>,
     work: &mut Queue<Work>,
 ) {
-    route(
-        domain,
-        skein_lib::Time::ZERO,
-        jig_domain_hub_link::Event::AnswerPayload { run, attempt, payload, worker, window },
-        work,
-    );
+    let end = if let Some(end) = end {
+        end
+    } else if let Ending::Run(ending) = ending
+        && let host::Ending::Ended { outcome, work: result } = *ending
+    {
+        if messages::scripted(&result) {
+            messages::read_ending(&outcome)
+        } else {
+            domain.now.push(Request::ReadResult { channel: channel.0, payload, outcome });
+            return;
+        }
+    } else {
+        unreachable!("only a finished run needs a protocol reading");
+    };
+    work.push(Work::Engine(In::Host(channel, Event::Answer { payload, end, saved: None, invalid_saved: false })));
 }
-pub(super) fn read(domain: &mut Domain, env: &Env<Limits>, payload: Token, end: tasks::End) {
-    if let Some(event) = jig_domain_hub_link::result_event(&domain.hub_link, payload, end) {
-        crate::decide(domain, env, Work::Core(event));
-    }
-}
+
 pub(super) enum Work {
-    Link {
-        channel: Token,
-        link: Event,
-    },
     WatchApplication {
         watcher: Token,
         sign_in: u64,
@@ -252,13 +135,9 @@ pub(super) enum Work {
     ConnectorResume {
         number: u16,
     },
-    CallAnswered {
-        to: ReplyTo,
-        call: core::SettledCall,
-    },
     Timer(core::Timer),
     Core(core::Event),
-    Engine(core::engine::In),
+    Engine(In),
     EngineOutputs(Queue<core::engine::Out>),
     ResumeFleet,
     Finish,
@@ -279,17 +158,6 @@ pub(super) enum Work {
         effect: connector::Effect,
         deadline: Wall,
         proposal: Option<Box<[u8]>>,
-    },
-    Turn {
-        channel: Token,
-        task: u64,
-        attempt: u64,
-        turn: u32,
-        cumulative: u64,
-        read: Option<u64>,
-        opens_window: bool,
-        refused: Box<[u64]>,
-        transcript: Box<[u8]>,
     },
     Answer {
         channel: Token,

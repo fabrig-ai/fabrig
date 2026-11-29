@@ -16,6 +16,7 @@ pub(crate) mod foot;
 pub(crate) mod pane;
 pub(crate) mod talk;
 pub use pane::HALVES;
+mod download;
 pub(crate) mod front;
 pub(crate) mod header;
 pub(crate) mod launchpad;
@@ -472,7 +473,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         let body = if tui.place().is_some() {
             Body::Place(foot::read_notes(root, tui, &view.words))
         } else if starting::shown(root, tui) {
-            Body::Starting(starting::read(root, tui, &view.words))
+            Body::Starting(starting::read(root, tui, &view.words, wall))
         } else if welcome::shown(root, tui) {
             Body::Welcome(welcome::read(root, tui, &view.words, wall))
         } else {
@@ -521,7 +522,9 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
     view.tick = signed.foot.tick;
     let body_tick = match &signed.body {
         Body::Launchpad(part) => part.tick,
-        Body::Place(_) | Body::Chat(_) | Body::Welcome(_) | Body::Starting(_) => None,
+        Body::Welcome(part) => part.tick(),
+        Body::Starting(part) => part.tick(),
+        Body::Place(_) | Body::Chat(_) => None,
     };
     if let Some(tick) = body_tick {
         view.tick = Some(view.tick.unwrap_or(tick).min(tick));

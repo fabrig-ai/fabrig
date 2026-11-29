@@ -298,6 +298,7 @@ fn summary(
     }
     for wait in own.values() {
         match wait.kind {
+            WaitKind::Step | WaitKind::Room | WaitKind::Turn | WaitKind::SignOff => return WaitsOn::Nothing,
             WaitKind::Delegate => return WaitsOn::Delegates,
             WaitKind::News => return WaitsOn::News,
             WaitKind::Party
@@ -305,11 +306,7 @@ fn summary(
             | WaitKind::Dependency
             | WaitKind::Resource
             | WaitKind::Account
-            | WaitKind::Host
-            | WaitKind::Step
-            | WaitKind::Room
-            | WaitKind::Turn
-            | WaitKind::SignOff => {}
+            | WaitKind::Host => {}
         }
     }
     // Closing has no records of its own, but the compatibility view still names live delegates.

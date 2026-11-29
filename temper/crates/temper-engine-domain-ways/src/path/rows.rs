@@ -108,7 +108,7 @@ fn row(inputs: &Inputs, held: &[Held], paths: Box<[u8]>) -> PathRule {
         2.. => bytes::concat(&[&approvals::count_words(reviews), b" agents"]),
     };
     // A row draws the greatest count of its applicable rules, not the line's every-change count.
-    let approvals = approvals::collect(inputs, held, true);
+    let approvals = approvals::collect(inputs, held, true, &[]);
     let mut sign_off = Box::from(b"".as_slice());
     for approval in &approvals {
         sign_off = bytes::concat(&[

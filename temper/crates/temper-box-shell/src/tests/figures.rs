@@ -69,6 +69,39 @@ fn stock_defaults(bytes: &[u8], dirs: &crate::Directories) -> temper_service::st
     }
 }
 #[test]
+fn configured_agent_uses_the_override_or_the_default_without_creating_it() {
+    let scratch = skein_scratch::Scratch::new("configured-programs");
+    let root = scratch.path();
+    let (directories, input) = document(root);
+    let bytes = serde_json::to_vec(&input).expect("JSON");
+    let environment = [(Box::from(crate::scripted::ADDRESS), Box::from(b"127.0.0.1:8370".as_slice()))];
+    let custom = root.join("lent/logins");
+    for (directory, expected) in [(None, root.join("programs")), (Some(custom.clone()), custom)] {
+        let programs = temper_config_shell::Programs { directory, ..Default::default() };
+        let prepared = serve::configured_agent(&bytes, &directories, &environment, &programs)
+            .expect("box startup")
+            .expect("box worker");
+        assert_eq!(prepared.agent.programs[0].directory.as_ref(), expected.as_os_str().as_bytes());
+        assert!(!expected.exists(), "serve must not create the programs directory");
+    }
+}
+
+#[test]
+fn configured_agent_refuses_a_nonprivate_programs_override() {
+    let scratch = skein_scratch::Scratch::new("nonprivate-programs");
+    let root = scratch.path();
+    let (directories, input) = document(root);
+    let bytes = serde_json::to_vec(&input).expect("JSON");
+    let environment = [(Box::from(crate::scripted::ADDRESS), Box::from(b"127.0.0.1:8370".as_slice()))];
+    let directory = root.join("lent-logins");
+    fs::create_dir(&directory).expect("programs directory");
+    fs::set_permissions(&directory, fs::Permissions::from_mode(0o750)).expect("group bits");
+    let programs = temper_config_shell::Programs { directory: Some(directory.clone()), ..Default::default() };
+    let why = serve::configured_agent(&bytes, &directories, &environment, &programs).err().expect("refused at start");
+    assert_eq!(why, format!("programs.claude_code.directory: {}: nonprivate mode bits 0o50", directory.display()));
+}
+
+#[test]
 fn startup_pins_composed_default_file_and_fallback_figures() {
     const PROGRAM: &[u8] = b"box startup agent program fixture\n";
     let scratch = skein_scratch::Scratch::new("startup-figures");

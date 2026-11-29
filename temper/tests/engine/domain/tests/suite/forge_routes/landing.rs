@@ -311,6 +311,14 @@ fn a_refused_landing_forms_nothing_and_retries_after_room_returns() {
         }
     }
     assert_eq!(warnings.len(), 1);
+    let retry = skein_lib::Wall::from_nanos(refusal_at.as_nanos() + world.env.limits.forge.queue_window.as_nanos());
+    let refused = refused_trains(&world);
+    let [line] = refused.as_ref() else { panic!("one refused train: {refused:?}") };
+    assert_eq!(line.train.repository, forge_world::REPO);
+    assert_eq!(line.train.branch.as_ref(), b"main");
+    assert_eq!(line.since, refusal_at);
+    assert_eq!(line.changes.as_ref(), [change]);
+    assert_eq!(line.cause, forge_top::RefusedTrainCause::Jig { make: after, why: Box::from(&b"Live"[..]), retry });
     cancel_filler(&mut world, fillers[0], 190, b"Room for landing");
     world.oracle_settle();
     assert!(landing_rows(&world).is_empty(), "room alone does not skip the queue window");
@@ -319,7 +327,7 @@ fn a_refused_landing_forms_nothing_and_retries_after_room_returns() {
         "cancel replies={:?}",
         world.web_replies
     );
-    world.advance_to(Time::from_nanos(refusal_at.as_nanos() + world.env.limits.forge.queue_window.as_nanos()));
+    world.advance_to(Time::from_nanos(retry.as_nanos()));
     // Let the timer form the landing, but leave activation for its owner Resume.
     for _ in 0..10 {
         world.tick_without_resume();
@@ -329,6 +337,7 @@ fn a_refused_landing_forms_nothing_and_retries_after_room_returns() {
     }
     let landing = landing_rows(&world).first().expect("one returned place admits the landing").landing.task;
     assert!(world.root.tasks().task(landing).is_some());
+    assert!(refused_trains(&world).is_empty(), "forming clears the panel's refusal");
     // The prepare job is a task too; return its own place before activation.
     cancel_filler(&mut world, fillers[1], 191, b"Room for prepare");
     for _ in 0..600 {
@@ -348,6 +357,20 @@ fn a_refused_landing_forms_nothing_and_retries_after_room_returns() {
         world.env.now
     );
     assert!(ended(&world, change));
+}
+
+fn refused_trains(world: &World) -> Box<[forge_top::RefusedTrain]> {
+    let project = 1;
+    let Some(forge_top::Document::Landings(panel)) = world.root.forge().document(
+        forge_top::landings_subject(project, false),
+        people::ApplicationScope::Project(project),
+        1,
+        world.env.wall,
+        &world.env.limits.forge,
+    ) else {
+        panic!("project landings view")
+    };
+    panel.refused
 }
 
 #[test]

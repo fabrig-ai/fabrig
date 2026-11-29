@@ -72,6 +72,7 @@ pub fn core_config(seed: u64, projects: u32) -> jig_domain_core::Config {
         // The worlds' workers run apart from the engine (domain/root.md, 2).
         build: "test-build".into(),
         workers_in_process: false,
+        own_worker: None,
         jobs: Box::new([]),
         kept_starts: Box::new([]),
 

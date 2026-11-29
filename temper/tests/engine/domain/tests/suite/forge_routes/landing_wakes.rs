@@ -168,6 +168,61 @@ fn holding_one_member_wakes_the_landing_for_the_other() {
     world.close();
 }
 
+// A single landing does not remove a held member in its ordinary step, so
+// that member reaches the liveness check (temper/docs/design/domain/landing.md, 12).
+fn single_landing_with_member(hold: Option<tasks::Hold>) -> (World, u64, u64, u64) {
+    let (mut world, goal, change) = news::produced_goal();
+    await_observation(&mut world, "landing formed before preparation", |world| {
+        !landing_rows(world).is_empty() && world.store.pending.is_empty() && world.pending.is_empty()
+    });
+    let mut row = (*landing_rows(&world).first().expect("formed landing")).clone();
+    let landing = row.landing.task;
+    row.landing.round.branch = Box::new([]);
+    let mut saved = vec![Record::Forge { row: Box::new(forge_top::Stored::Landing(row)) }];
+    if let Some(why) = hold {
+        let mut task = Box::new(task_row(&world, change).expect("member change").clone());
+        task.phase = tasks::Phase::Held { was: tasks::Was::Active(tasks::Active::Idle), why, source: None };
+        saved.push(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task))));
+    }
+    world.store.seed(saved.into_boxed_slice(), Box::new([]));
+    world.restart_same();
+    world.until(Until::Ready);
+    (world, goal, change, landing)
+}
+
+fn assert_member_stuck(world: &mut World, goal: u64, landing: u64, reason: &str) {
+    const ONE_VERDICT: usize = 1;
+    await_observation(world, "held member's landing cancellation", |world| {
+        matches!(task_row(world, landing).map(|row| &row.phase), Some(tasks::Phase::Ended(_)))
+    });
+    let tasks::Phase::Ended(tasks::Ending::Cancelled { reason: saved, .. }) =
+        &task_row(world, landing).expect("ended landing task").phase
+    else {
+        panic!("landing cancelled by the liveness check")
+    };
+    assert_eq!(std::str::from_utf8(saved).expect("cancellation reason"), reason);
+    let words = format!("landing {landing}: cancelled: {reason}");
+    let news = news::news(world, goal, landing);
+    assert_eq!(news.iter().filter(|line| **line == words).count(), ONE_VERDICT, "goal heard {news:?}");
+    world.close();
+}
+
+#[test]
+fn a_stopped_member_names_the_party_in_the_landing_verdict() {
+    const OWNER: u64 = 1;
+    let (mut world, goal, change, landing) = single_landing_with_member(None);
+    stop(&mut world, STOP_MEMBER, change);
+    let reason = format!("cannot move: member change {change} is held by party {OWNER}");
+    assert_member_stuck(&mut world, goal, landing, &reason);
+}
+
+#[test]
+fn a_member_held_without_placement_names_no_party() {
+    let (mut world, goal, change, landing) = single_landing_with_member(Some(tasks::Hold::Procedure));
+    let reason = format!("cannot move: member change {change} is held");
+    assert_member_stuck(&mut world, goal, landing, &reason);
+}
+
 fn waiting_review() -> (World, u64, u64, u64, engine::Assignment) {
     let mut world = restarts::turn_world_configured(Gate { agent: true, ..Gate::default() }, None);
     let ask = walking::goal_from(

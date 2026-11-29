@@ -100,7 +100,7 @@ fn an_unknown_done_is_ignored_and_an_unknown_refusal_returns_the_payload() {
         tasks::Request::Refused { reply_to: ReplyTo::new(token), problem: problem.clone() },
     );
     let Some(Request::Now(now)) = out.pop() else { panic!("payload refusal") };
-    let Now::Link(LinkNow::RefusedPayload { request, problem: found }) = *now else {
+    let Now::Host(host_work::HostWork::RefusedPayload { request, problem: found }) = *now else {
         panic!("unknown payload refused")
     };
     assert_eq!(request, token);
@@ -177,6 +177,7 @@ fn person_origin_and_task_origin_proposals_choose_their_own_party_reply() {
                 proposal: 3,
                 by: 1,
                 moved: None,
+                given: None,
             });
             (token, true, Proposer::Task(1))
         } else {

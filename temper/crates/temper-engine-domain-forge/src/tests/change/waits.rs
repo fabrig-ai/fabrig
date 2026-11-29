@@ -396,6 +396,94 @@ fn a_live_asker_and_the_held_change_report_none() {
     assert_eq!(wait_report(&held, CHANGE), Some([].as_slice()));
 }
 
+const RELAY_QUESTION: u64 = 30;
+
+fn held_answer(number: u64, question: u64, blocked: Option<change::Blocked>) -> change::Open {
+    change::Open {
+        asker: CHILD,
+        number,
+        line: b"Which branch?".as_slice().into(),
+        words: b"Which branch?".as_slice().into(),
+        stands: change::Stands::Held { answer: b"Use main".as_slice().into(), question, blocked },
+    }
+}
+
+fn live_producer() -> Domain {
+    let mut d = started();
+    outputs(&mut d, Event::Change { row: row(State::Producing { requested: true }) });
+    outputs(&mut d, Event::Delegated { task: CHANGE, child: CHILD, kind: Delegate::Produce, close_at: None });
+    d
+}
+
+#[test]
+fn a_held_answer_reports_its_current_blocker_beside_the_live_producer() {
+    const NEXT_DEPENDENCY: u64 = DEPENDENCY + 1;
+    let mut d = live_producer();
+    let clock = env();
+    let later = advanced_wall(clock.wall, EARLIER);
+    for (since, dependency, blocker, reason) in [
+        (earlier(), Some(DEPENDENCY), wait_thing(code::THING_TASK, DEPENDENCY), Unbounded::Behind(DEPENDENCY)),
+        (
+            clock.wall,
+            Some(NEXT_DEPENDENCY),
+            wait_thing(code::THING_TASK, NEXT_DEPENDENCY),
+            Unbounded::Behind(NEXT_DEPENDENCY),
+        ),
+        (later, None, wait_thing(14, CHANGE), Unbounded::NoDeadline),
+    ] {
+        // These are the committed relay records from successive steps. The asker's
+        // number (1) and the change's step origin are not the wait's question or since.
+        let questions = change::Questions {
+            open: Box::new([held_answer(1, RELAY_QUESTION, Some(change::Blocked { dependency, since }))]),
+            ..change::Questions::default()
+        };
+        let report =
+            outputs_at(&mut d, &at_wall(&clock, clock.wall.max(since)), Event::Relayed { task: CHANGE, questions });
+        assert_eq!(
+            wait_report(&report, CHANGE),
+            Some(
+                [step_wait(
+                    code::CHANGE_PRODUCING,
+                    since,
+                    ReportedBound::None(reason),
+                    &[wait_thing(13, RELAY_QUESTION), blocker],
+                )]
+                .as_slice()
+            )
+        );
+    }
+    let delivered = outputs_at(
+        &mut d,
+        &at_wall(&clock, later),
+        Event::Relayed { task: CHANGE, questions: change::Questions::default() },
+    );
+    assert_eq!(wait_report(&delivered, CHANGE), Some([].as_slice()));
+}
+
+#[test]
+fn only_the_four_oldest_blocked_answers_are_reported_and_a_held_change_reports_none() {
+    let mut d = live_producer();
+    let legacy = change::Questions { open: Box::new([held_answer(1, 0, None)]), ..change::Questions::default() };
+    assert_eq!(wait_report(&outputs(&mut d, Event::Relayed { task: CHANGE, questions: legacy }), CHANGE), None);
+    let since = env().wall;
+    let held = [(6, since), (5, since), (4, since), (3, since), (2, since), (7, earlier())];
+    let open = held
+        .map(|(question, since)| held_answer(question, question, Some(change::Blocked { dependency: None, since })));
+    let questions = change::Questions { open: Box::new(open), ..change::Questions::default() };
+    let report = outputs(&mut d, Event::Relayed { task: CHANGE, questions: questions.clone() });
+    let expected = [(7, earlier()), (2, since), (3, since), (4, since)].map(|(question, since)| {
+        step_wait(
+            code::CHANGE_PRODUCING,
+            since,
+            ReportedBound::None(Unbounded::NoDeadline),
+            &[wait_thing(13, question), wait_thing(14, CHANGE)],
+        )
+    });
+    assert_eq!(wait_report(&report, CHANGE), Some(expected.as_slice()));
+    let held = outputs(&mut d, Event::RelayRefused { task: CHANGE, questions, words: b"Refused".as_slice().into() });
+    assert_eq!(wait_report(&held, CHANGE), Some([].as_slice()));
+}
+
 #[test]
 fn forge_connection_loss_reports_the_outage_until_recovery() {
     let mut d = started();

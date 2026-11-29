@@ -79,13 +79,16 @@ pub(crate) fn complete(
                 pending,
             );
         }
-        Flight::PersonProposal(PersonProposalRoute::Accepting { request, person, proposer, proposal, message }) => {
+        Flight::PersonProposal(PersonProposalRoute::Accepting {
+            request, person, proposer, proposal, message, ..
+        }) => {
             let token = core.fly_person_proposal(PersonProposalRoute::Deciding {
                 request,
                 proposer,
                 proposal,
                 by: person,
                 moved: None,
+                given: None,
             });
             super::follow(
                 core,

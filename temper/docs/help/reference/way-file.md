@@ -1,0 +1,833 @@
+# A way's parts
+
+Kind: reference
+
+Read the keys and values for way files, project defaults and standing roles' grants.
+
+Keep project ways in `.temper/ways/NAME.toml`, their charters in `.temper/charters/NAME.md` and offers in `.temper/ways.toml`.
+A way and `ways.toml` are TOML files of at most 65,536 bytes each. A way takes its name from its file stem.
+A name is 1 to 32 lowercase ASCII letters, digits or hyphens, starting with a letter. For examples, read temper help way-gallery.
+
+The work's own value wins over the way, then project defaults apply member by member. The floor always applies.
+A start can set its own CI, up-to-date and approval requirements for landings into `base`. Covering rules still add their requirements and gates.
+A goal's Always ask can replace `reaches`. Fixed waits and path-set classes still apply.
+Floor reviews use the project's reviewer.
+A start or the change tool can set models. The catalogue, settings charter and authority limit the choice at creation.
+The file reader accepts model choices by their form. When work starts, choices the deployment cannot use fall back to the charter's.
+
+## A way's file
+
+### `format`
+
+Select the file format.
+
+Form: Integer; this build reads `1`.
+If omitted: `1`.
+
+### `headline`
+
+Name the way for people.
+
+Form: 1 to 120 bytes of text with no control character.
+If omitted: Required.
+
+### `line`
+
+Say what the way does.
+
+Form: 1 to 480 bytes of text with no control character.
+If omitted: No line.
+
+### `start`
+
+Start this recipe when work takes the way.
+
+Form: A name in `tasks`.
+If omitted: Required.
+
+### `tasks`
+
+Define the way's recipes; delegation and gathering may reach at most four levels from `start`.
+
+Form: 1 to 8 named recipe tables.
+If omitted: Required.
+
+### `reaches`
+
+Choose what reaches the requester.
+
+Form: A reaches table, taken whole.
+If omitted: The project default.
+
+## A recipe in `[tasks.NAME]`
+
+### `executor`
+
+For every recipe. Choose who or what carries out the recipe.
+
+Form: `change`, `gathering`, `person` or an agent table.
+If omitted: Required.
+
+### `contract`
+
+For an agent or a person. Choose the form of the result.
+
+Form: `report`, `verdict` or `change`; for a person, only `report` or `verdict`.
+If omitted: An agent's `report` or a person's `verdict`.
+
+### `labels`
+
+For a person's verdict. Give the person the verdicts they can return.
+
+Form: 1 to 8 distinct names.
+If omitted: `["approve", "request-changes"]`.
+
+### `holds`
+
+For an agent. Give the agent a branch it can land whole; the recipe must be tracked and cannot be a conversation.
+
+Form: `["branch"]` or `[]`.
+If omitted: `[]`.
+
+### `conversation`
+
+For an agent. Let the requester end the agent's conversation.
+
+Form: Boolean.
+If omitted: `false`.
+
+### `delegates`
+
+For an agent. Allow starts named here, within what policy allows.
+
+Form: A table of up to 8 recipes of this way, not a producer or gate.
+If omitted: No delegation.
+
+### `wakes`
+
+For an agent. Choose when to wake the agent.
+
+Form: Distinct names from `results`, `questions`, `news`, `words` and `timers`.
+If omitted: The charter's wake policy.
+
+### `budget`
+
+For every recipe. Ask for funds at the task's start, within policy and parent limits. A start flag or tool split can set the work's value.
+
+Form: A nonnegative amount in the deployment's unit, up to 184,467,440,737,095,516.15 with at most two decimals.
+If omitted: The creation's budget.
+
+### `deadline`
+
+For every recipe. Set a deadline within the applicable ceilings. A start can set its own deadline.
+
+Form: 60 to 31,536,000 whole seconds from the task's start.
+If omitted: The project's template for this kind of work.
+
+### `priority`
+
+For a tracked agent or person, or a gathering. Order tracked work. A start can set its own priority.
+
+Form: Integer from 0 to 4,294,967,295.
+If omitted: The project's template for this kind of work.
+
+### `tracked`
+
+For an agent or a person. Track the work and give it a priority.
+
+Form: Boolean.
+If omitted: `true` for an agent holding a branch; `false` otherwise.
+
+### `lens`
+
+For an agent with a verdict named as a gate. Say what the review judges by.
+
+Form: 1 to 120 bytes of text with no control character.
+If omitted: No lens.
+
+### `advisory`
+
+For an agent with a verdict named as a gate. Let the gate advise without blocking landing.
+
+Form: Boolean.
+If omitted: `false`.
+
+### `freshness`
+
+For an agent with a verdict named as a gate. Count a verdict at the head it judged, or also across clean updates from the landing branch.
+
+Form: `exact` or `clean`.
+If omitted: `clean`.
+
+### `gathers`
+
+For a gathering. Choose what the gathering starts.
+
+Form: A recipe of this way, not a producer or gate.
+If omitted: Required.
+
+## A change recipe
+
+### `into`
+
+Land into the repository's landing branch or into the starting task's held branch.
+
+Form: `base` or `parent`.
+If omitted: `base`.
+
+### `producer`
+
+Choose who produces the change. The change tool can set its producer.
+
+Form: An agent recipe of this way with `contract = "change"` and no `later` choice.
+If omitted: Required.
+
+### `gates`
+
+Choose reviews for this landing; `[]` adds none. Covering rules still apply.
+
+Form: Up to 8 distinct names of agent recipes of this way with `contract = "verdict"`.
+If omitted: The defaults' gates for `into`.
+
+### `landing`
+
+Set landing requirements member by member.
+
+Form: A landing table.
+If omitted: The defaults' landing requirements for `into`.
+
+### `questions`
+
+Pass the producer's questions up or keep them from travelling. The change tool can set this too.
+
+Form: `up` or `none`.
+If omitted: The project default.
+
+## An agent recipe holding a branch
+
+### `lands`
+
+Land the held branch as one landing.
+
+Form: `whole`.
+If omitted: `whole`.
+
+### `into`
+
+Land into the repository's landing branch or into the starting task's held branch.
+
+Form: `base` or `parent`.
+If omitted: `base`.
+
+### `gates`
+
+Choose reviews for this landing; `[]` adds none. Covering rules still apply.
+
+Form: Up to 8 distinct names of agent recipes of this way with `contract = "verdict"`.
+If omitted: The defaults' gates for `into`.
+
+### `landing`
+
+Set landing requirements member by member.
+
+Form: A landing table.
+If omitted: The defaults' landing requirements for `into`.
+
+## A `delegates` entry
+
+### `at_most`
+
+Limit the number of starts for this delegated recipe.
+
+Form: Integer from 0 to 4,294,967,295.
+If omitted: No recipe limit on starts.
+
+## An agent's `executor`
+
+### `agent`
+
+Name the agent's words; a project's way uses charter files in its repository.
+
+Form: A charter name or a table composing charter files.
+If omitted: Required.
+
+### `settings`
+
+Choose whose settings the agent runs by.
+
+Form: A charter name offered by the deployment.
+If omitted: The named charter's settings, or the composition's first file's settings.
+
+### `model`
+
+Name a catalogue model for the run.
+
+Form: 1 to 128 bytes of text with no control character.
+If omitted: The settings charter's first model.
+
+### `effort`
+
+Choose how much effort the model uses.
+
+Form: 1 to 32 bytes of text with no control character.
+If omitted: The charter's effort for the model, then the model's default.
+
+### `speed`
+
+Choose a model speed or `standard`.
+
+Form: 1 to 32 bytes of text with no colon or control character.
+If omitted: The charter's speed for the model, then the model's default, then `standard`.
+
+### `sub_agents`
+
+Name models the run's sub-agents may use.
+
+Form: Up to 8 model tables, no model twice.
+If omitted: No sub-agent models set by the recipe.
+
+### `later`
+
+Choose models for runs after the first activation.
+
+Form: A model choice table; not for a producer or gate.
+If omitted: Use the same choice at every run.
+
+## An `executor.agent` table
+
+### `instructions`
+
+Join the files' instructions in the order given.
+
+Form: 1 to 8 charter file names.
+If omitted: Required.
+
+### `parts`
+
+Add instructions selected by the reasons for a run.
+
+Form: Up to 16 part tables.
+If omitted: No parts.
+
+## A charter `parts` entry
+
+Activation reasons: `first`, `question`, `question_answered`, `question_ended`, `question_owed`, `escalation`, `proposal`, `person_stalled`, `result`, `notice`, `nothing_awaited`, `news`, `timer`, `words`.
+
+### `on`
+
+Select these instructions when a run has one of these reasons.
+
+Form: One or more distinct names from the activation reasons above.
+If omitted: Required.
+
+### `file`
+
+Take this part's instructions from the file.
+
+Form: A charter file name.
+If omitted: Required.
+
+## A `later` choice
+
+### `model`
+
+Name a catalogue model for the run.
+
+Form: 1 to 128 bytes of text with no control character.
+If omitted: The settings charter's first model.
+
+### `effort`
+
+Choose how much effort the model uses.
+
+Form: 1 to 32 bytes of text with no control character.
+If omitted: The charter's effort for the model, then the model's default.
+
+### `speed`
+
+Choose a model speed or `standard`.
+
+Form: 1 to 32 bytes of text with no colon or control character.
+If omitted: The charter's speed for the model, then the model's default, then `standard`.
+
+### `sub_agents`
+
+Name models the run's sub-agents may use.
+
+Form: Up to 8 model tables, no model twice.
+If omitted: No sub-agent models set by the recipe.
+
+## A `sub_agents` entry
+
+### `model`
+
+Name a catalogue model for the run.
+
+Form: 1 to 128 bytes of text with no control character.
+If omitted: Required.
+
+### `effort`
+
+Choose how much effort the model uses.
+
+Form: 1 to 32 bytes of text with no control character.
+If omitted: Use the model's default effort.
+
+### `speed`
+
+Choose a model speed or `standard`.
+
+Form: 1 to 32 bytes of text with no colon or control character.
+If omitted: Use the model's default speed or `standard`.
+
+## A `landing` table
+
+### `ci`
+
+Require passing CI to land.
+
+Form: Boolean.
+If omitted: Use the layer below.
+
+### `up_to_date`
+
+Require the head to include the landing branch before landing.
+
+Form: Boolean.
+If omitted: Use the layer below.
+
+### `approvals`
+
+Require approvals by people on the forge. An agent's verdict does not count.
+
+Form: Up to 4 approval tables, no role twice.
+If omitted: Use the layer below.
+
+## An `approvals` entry
+
+### `role`
+
+Choose whose approvals count.
+
+Form: `owner` (role 0) or a role number from 0 to 4,294,967,295.
+If omitted: Required.
+
+### `people`
+
+Set how many distinct people must approve.
+
+Form: Integer from 1 to 16.
+If omitted: Required.
+
+### `freshness`
+
+Count an approval at the head it approved, or also across clean updates from the landing branch.
+
+Form: `exact` or `clean`.
+If omitted: `clean`.
+
+## A `reaches` table
+
+### `wording`
+
+Classify wording choices.
+
+Form: `decide`, `ask` or `ask-away`.
+If omitted: `ask-away` in a written table.
+
+### `retry`
+
+Classify retries.
+
+Form: `decide`, `ask` or `ask-away`.
+If omitted: `ask-away` in a written table.
+
+### `implementation`
+
+Classify implementation choices.
+
+Form: `decide`, `ask` or `ask-away`.
+If omitted: `ask-away` in a written table.
+
+### `tests`
+
+Classify changes to tests.
+
+Form: `decide`, `ask` or `ask-away`.
+If omitted: `ask-away` in a written table.
+
+### `dependency`
+
+Classify dependency choices.
+
+Form: `decide`, `ask` or `ask-away`.
+If omitted: `ask-away` in a written table.
+
+### `departure`
+
+Classify departures from the agreed plan.
+
+Form: `decide`, `ask` or `ask-away`.
+If omitted: `ask-away` in a written table.
+
+### `findings`
+
+Classify findings to act on.
+
+Form: `decide`, `ask` or `ask-away`.
+If omitted: `ask-away` in a written table.
+
+### `narrow`
+
+Classify a worded case within a kind.
+
+Form: Up to 13 narrow items.
+If omitted: No narrow items.
+
+## A `reaches.narrow` entry
+
+### `kind`
+
+Choose which kind the item narrows.
+
+Form: One of the seven kind keys in `reaches`.
+If omitted: Required.
+
+### `words`
+
+Describe the narrower case.
+
+Form: 1 to 120 bytes of text with no control character.
+If omitted: Required.
+
+### `class`
+
+Choose what reaches the requester for this case.
+
+Form: `decide`, `ask` or `ask-away`.
+If omitted: Required.
+
+## The project's `ways.toml`
+
+### `format`
+
+Select the file format.
+
+Form: Integer; this build reads `1`.
+If omitted: `1`.
+
+### `offer`
+
+Offer these ways to the project.
+
+Form: At least one distinct way name.
+If omitted: Required.
+
+### `default`
+
+Choose which way a start uses when it names none.
+
+Form: A table from start command to offered way name.
+If omitted: No command defaults.
+
+### `defaults`
+
+Set defaults shared across the project's ways.
+
+Form: A project defaults table.
+If omitted: Use the stock defaults and project settings.
+
+### `tasks`
+
+Define gates for `defaults` to name.
+
+Form: Up to 8 named default gate recipes.
+If omitted: No project default gate recipes.
+
+## The command choices in `[default]`
+
+### `chat`
+
+Default for chat starts; the way starts with a conversation agent.
+
+Form: A name in `offer`.
+If omitted: No project default for this command.
+
+### `change`
+
+Default for change starts; the way starts with a change.
+
+Form: A name in `offer`.
+If omitted: No project default for this command.
+
+### `goal`
+
+Default for goal starts; the way starts with an agent outside a conversation.
+
+Form: A name in `offer`.
+If omitted: No project default for this command.
+
+### `milestone`
+
+Default for milestone starts; the way starts with a gathering.
+
+Form: A name in `offer`.
+If omitted: No project default for this command.
+
+## The project's `[defaults]`
+
+### `landing`
+
+Set member-by-member landing defaults for each target.
+
+Form: A table of landing tables, keyed by `base` and `held`.
+If omitted: Use the stock's landing requirements.
+
+### `gates`
+
+Choose default reviews for each target.
+
+Form: A table of gate-name lists, keyed by `base` and `held`.
+If omitted: Use the stock's gates.
+
+### `reaches`
+
+Choose what reaches the requester.
+
+Form: A reaches table, taken whole.
+If omitted: The project's classes settings, or Agents review in the stock.
+
+### `questions`
+
+Set how producers' questions travel by default.
+
+Form: `up` or `none`.
+If omitted: The project's change settings, with `up` in the stock.
+
+### `sets`
+
+Name groups of paths for the project's default rules.
+
+Form: Up to 6 named path sets.
+If omitted: No default path sets.
+
+### `rules`
+
+Add landing requirements by path. No way or start can lift a covering rule.
+
+Form: Up to 8 path rules.
+If omitted: No default path rules.
+
+## The targets in `[defaults.landing]`
+
+### `base`
+
+Set defaults for landing into the repository's landing branch.
+
+Form: A landing table.
+If omitted: The stock requires CI and an up-to-date head, with no approvals.
+
+### `held`
+
+Set defaults for landing into a branch held by the starting task.
+
+Form: A landing table.
+If omitted: The stock requires neither CI nor an up-to-date head, with no approvals.
+
+## The targets in `[defaults.gates]`
+
+### `base`
+
+Set default reviews for landing into the repository's landing branch.
+
+Form: Up to 8 distinct gate recipe names from `ways.toml`'s `tasks`.
+If omitted: The stock's `review` gate.
+
+### `held`
+
+Set default reviews for landing into a branch held by the starting task.
+
+Form: Up to 8 distinct gate recipe names from `ways.toml`'s `tasks`.
+If omitted: No stock gates.
+
+## A `defaults.sets` entry
+
+### `name`
+
+Name a path set for rules to refer to.
+
+Form: A name unique among the default path sets.
+If omitted: Required.
+
+### `patterns`
+
+Include paths matching any pattern in the set.
+
+Form: 1 to 6 path patterns, each 1 to 80 bytes.
+If omitted: Required.
+
+## A `defaults.rules` entry
+
+A default path rule needs at least one of `ci`, `up_to_date`, `approvals` and `gates`.
+
+### `sets`
+
+Add requirements to changes touching one of these sets, unless `unless_only` reverses the test.
+
+Form: 1 to 6 distinct names from `defaults.sets`.
+If omitted: Required.
+
+### `unless_only`
+
+Match all changes except those touching only the named sets.
+
+Form: Boolean.
+If omitted: `false`.
+
+### `ci`
+
+Require passing CI to land.
+
+Form: Boolean.
+If omitted: This rule adds no CI requirement.
+
+### `up_to_date`
+
+Require the head to include the landing branch before landing.
+
+Form: Boolean.
+If omitted: This rule adds no up-to-date requirement.
+
+### `approvals`
+
+Require approvals by people on the forge. An agent's verdict does not count.
+
+Form: Up to 4 approval tables, no role twice.
+If omitted: This rule adds no approvals.
+
+### `gates`
+
+Add these gates wherever the rule matches.
+
+Form: Up to 8 distinct gate recipe names from `ways.toml`'s `tasks`.
+If omitted: This rule adds no gates.
+
+## A gate recipe in `ways.toml`'s `[tasks.NAME]`
+
+### `executor`
+
+Choose the agent for a default review.
+
+Form: An agent table with a named charter and no `later`.
+If omitted: Required.
+
+### `contract`
+
+Take the review as a verdict.
+
+Form: `verdict`.
+If omitted: Required.
+
+### `lens`
+
+Say what the review judges by.
+
+Form: 1 to 120 bytes of text with no control character.
+If omitted: No lens.
+
+### `advisory`
+
+Let the gate advise without blocking landing.
+
+Form: Boolean.
+If omitted: `false`.
+
+### `freshness`
+
+Count a verdict at the head it judged, or also across clean updates from the landing branch.
+
+Form: `exact` or `clean`.
+If omitted: `clean`.
+
+## A standing role's grant lines
+
+Write grant lines once each, from the first byte of a line. A value may appear only once across both `May` lines.
+
+### `Ways:`
+
+Let this standing role start the named ways.
+
+Form: 1 to 16 distinct comma-separated way names.
+If omitted: No grant; a `May` line without `Ways:` is a fault.
+
+### `May set:`
+
+Let the standing role set these values within the floor.
+
+Form: 1 to 8 distinct comma-separated grant values.
+If omitted: No values may be set.
+
+### `May tighten:`
+
+Let the standing role add these requirements but not remove them.
+
+Form: Distinct comma-separated names from `ci`, `up_to_date` and `approvals`.
+If omitted: No values may only be tightened.
+
+## A standing role's grant values
+
+### `ci`
+
+Grant control of the requirement for passing CI.
+
+Form: `May set:` or `May tighten:`.
+If omitted: Not granted.
+
+### `up_to_date`
+
+Grant control of the requirement for an up-to-date head.
+
+Form: `May set:` or `May tighten:`.
+If omitted: Not granted.
+
+### `approvals`
+
+Grant control of the required approvals.
+
+Form: `May set:` or `May tighten:`.
+If omitted: Not granted.
+
+### `llm`
+
+Grant the choice of model, effort and speed.
+
+Form: `May set:` only.
+If omitted: Not granted.
+
+### `producer`
+
+Grant the choice of change producer.
+
+Form: `May set:` only.
+If omitted: Not granted.
+
+### `questions`
+
+Grant the choice of how a producer's questions travel.
+
+Form: `May set:` only.
+If omitted: Not granted.
+
+### `priority`
+
+Grant the choice of a task's priority.
+
+Form: `May set:` only.
+If omitted: Not granted.
+
+### `deadline`
+
+Grant the choice of a task's deadline.
+
+Form: `May set:` only.
+If omitted: Not granted.

@@ -791,7 +791,7 @@ fn an_untranslated_job_is_due_after_the_pause_and_waits_for_a_new_channel() {
         &limits,
         fleet::Event::Answer { channel: COVERING, run, attempt, answer: fleet::Answer::Untranslated, payload },
     ));
-    // The hub link decodes the component's local refusal as RefusedWithReason.
+    // The hosts' port decodes the component's local refusal as RefusedWithReason.
     let reason = b"the worker's layout cannot keep jig-channel Job.workspace: field".as_slice();
     drop(watch_outputs(
         &mut core,

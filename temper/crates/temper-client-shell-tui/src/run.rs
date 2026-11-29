@@ -90,6 +90,7 @@ pub struct Front {
     pub directory: Fd,
     /// DATA/box/logs/box.log, for the exit's report.
     pub log: Box<[u8]>,
+    pub site: Box<[u8]>,
 }
 
 struct Handed {
@@ -657,6 +658,7 @@ impl Run {
             front: self.front,
             set_up: self.box_child.as_ref().is_some_and(front::Child::set_up),
             box_log: self.box_child.as_ref().map_or_else(Box::default, front::Child::box_log),
+            site: self.box_child.as_ref().map_or_else(Box::default, front::Child::site),
         };
         if let Some(recording) = &mut self.recording {
             let mut recorder = journey::Recorder::new(&journey::Facts {
@@ -674,6 +676,7 @@ impl Run {
                 front: start.front,
                 set_up: start.set_up,
                 box_log: start.box_log.clone(),
+                site: start.site.clone(),
                 note: start.note,
                 kept: start.kept.clone(),
                 credential: start.credential.clone(),
@@ -1599,6 +1602,7 @@ mod tests {
                 environment: Box::new([]),
                 directory: Fd::new(5),
                 log: b"/data/box/logs/box.log".as_slice().into(),
+                site: b"localhost:9443".as_slice().into(),
             });
             settings.record = Some(Fd::new(8));
             let mut run = Run::new(settings, Fd::new(3), 1000, 7, Fd::new(0), Fd::new(1), Fd::new(4))
@@ -1616,6 +1620,7 @@ mod tests {
             let records = journey::lines(&saved).expect("start records");
             assert_eq!(records.contains(&journey::Line::SetUp), setup == Some(true));
             assert_eq!(records.contains(&journey::Line::BoxLog(log.into())), setup.is_some());
+            assert_eq!(records.contains(&journey::Line::Site(b"localhost:9443".as_slice().into())), setup.is_some());
             assert!(run.box_child.as_ref().is_none_or(|child| child.requests.is_empty()), "facts precede fetching");
         }
     }
@@ -1650,6 +1655,7 @@ mod tests {
             environment: Box::new([]),
             directory: Fd::new(5),
             log: b"/data/box/logs/box.log".as_slice().into(),
+            site: b"localhost:9443".as_slice().into(),
         });
         let mut run =
             Run::new(settings, Fd::new(3), 1000, 7, Fd::new(0), Fd::new(1), Fd::new(4)).expect("synthetic descriptors");

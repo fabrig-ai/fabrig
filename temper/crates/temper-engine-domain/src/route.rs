@@ -38,10 +38,8 @@ mod tools;
 pub(crate) mod trials;
 pub(crate) mod ways;
 pub(crate) mod work;
-use crate::assemble::take_payload;
 use crate::boundary::{
-    Call, EscalationChoice, Event, ForgeWorkspace, MessageForm, Payload, ProposalChoice, ProposedAction, Request, Tool,
-    Work,
+    Call, EscalationChoice, Event, ForgeWorkspace, MessageForm, ProposalChoice, ProposedAction, Request, Tool, Work,
 };
 use crate::domain::{
     Domain, close, emit, forge_release_ending, internal, journal_outputs, now, route, save, step_released,
@@ -409,20 +407,15 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             return;
         }
         Event::Worker(crate::WorkerInput::Link { channel, link }) => {
-            // Admission keeps room for the record's bytes; past it the
-            // record is dropped and its host sends it again after a hello.
-            if let Some(event) = crate::link::receive(domain, channel, link) {
-                domain.work.push(Work::Core(event));
-            }
+            let input = crate::link::receive(domain, channel, link);
+            domain.work.push(Work::Engine(input, None));
         }
         Event::Worker(crate::WorkerInput::DecodedHostCall { to, body }) => {
             domain.work.push(Work::Decoded { to, body });
         }
         Event::Worker(crate::WorkerInput::RenderedHostCall { to, answer }) => host_route::rendered(domain, to, answer),
         Event::Worker(crate::WorkerInput::ResultRead { payload, end }) => {
-            if let Some(event) = crate::link::result_event(domain, payload, end) {
-                domain.work.push(Work::Core(event));
-            }
+            crate::link::result_read(domain, payload, end);
         }
     }
     let decision = route(domain, env);
@@ -470,8 +463,8 @@ pub(crate) fn route_core_requests(
     decision: &mut Decision,
     requests: Queue<core::Request>,
 ) {
-    let mut outputs = Queue::with_capacity(requests.len());
-    core::engine::append(requests, &mut outputs);
+    let mut outputs = Queue::uncapped();
+    core::engine::append(&mut domain.engine, &environment_core(env), requests, &mut outputs);
     route_engine_requests(domain, env, decision, outputs);
 }
 
@@ -514,9 +507,6 @@ fn route_engine_with_job(
                 {
                     domain.give_deployment_charters();
                 }
-                if let core::Record::Core(core::CoreRecord::Part(part)) = &record {
-                    domain.hold_bytes(skein_lib::len_u64(part.body.len()));
-                }
                 parts::saved(domain, &record);
                 forge_route::milestone_saved(domain, &record);
                 forge_route::follow_route::saved(domain, &record);
@@ -540,7 +530,9 @@ fn route_engine_with_job(
                     }
                     save_connector_answer(domain, &env.limits, decision, row.key);
                 }
-                let replaced = save(decision, &env.limits, Write::Save(Record::Core(record)));
+                let write = Write::Save(Record::Core(record));
+                domain.hold_bytes(crate::budget::turn_bytes(&write));
+                let replaced = save(decision, &env.limits, write);
                 domain.release_bytes(replaced, "replaced write's turn body was held");
             }
             core::Request::Write(core::Write::DropHistory { task }) => {
@@ -595,6 +587,11 @@ fn engine_output(
         Out::Held(Peer::Resume(resume)) => {
             emit(decision, &env.limits, Delivery::Resume(crate::StartResume::Core(resume)));
         }
+        Out::Now(Peer::Host(channel, down)) => crate::link::now(domain, channel, down),
+        Out::Held(Peer::Host(channel, down)) => {
+            let delivery = crate::link::delivery(domain, channel, down);
+            emit(decision, &env.limits, delivery);
+        }
         Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
             unreachable!("engine port marks determine their delivery")
         }
@@ -641,6 +638,10 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 let routed = forge_route::step_engine(domain, env, In::Resume(resume));
                 route_engine_requests(domain, env, decision, routed);
             }
+            Work::Engine(input, job) => {
+                let routed = forge_route::step_engine(domain, env, input);
+                route_engine_with_job(domain, env, decision, routed, job);
+            }
             Work::CheckResults { task, attempt, results } => {
                 forge_route::reds::check_results(domain, env, decision, task, attempt, results);
             }
@@ -657,13 +658,9 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                         continue;
                     }
                 }
-                if let core::Event::AcceptedTurn { accepted: tasks::Accepted::Already, transcript, .. } = &event {
-                    domain.release_bytes(skein_lib::len_u64(transcript.len()), "already accepted turn body was held");
-                }
                 let period = if let core::Event::Period { project, .. } = &event { Some(*project) } else { None };
-                let job_answer = forge_route::job_history::answer(domain, &event);
                 let routed = forge_route::step_core(domain, env, event);
-                route_engine_with_job(domain, env, decision, routed, job_answer);
+                route_engine_requests(domain, env, decision, routed);
                 if let Some(project) = period {
                     standing::move_roles(domain, project, None);
                 }

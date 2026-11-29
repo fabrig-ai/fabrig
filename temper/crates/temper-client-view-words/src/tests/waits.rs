@@ -142,6 +142,32 @@ fn a_wait_names_what_each_kind_waits_for() {
 }
 
 #[test]
+fn a_wait_names_formation_refusals_and_the_retry_time() {
+    const MAKE: u64 = 40;
+    const LANDINGS: u64 = 2;
+    let words = f::words();
+    for (kind, things, expected) in [
+        (
+            Kind::Room,
+            List::from_boxed(Box::new([c::Thing { what: waits::THING_LANDINGS, number: LANDINGS, owner: None }])),
+            "ready: the forge's 2 landings",
+        ),
+        (
+            Kind::Step,
+            List::from_boxed(Box::new([
+                c::Thing { what: waits::THING_LANDING_MAKE, number: MAKE, owner: None },
+                c::Thing { what: waits::THING_TRAIN_RETRY, number: TIMER.as_nanos(), owner: None },
+            ])),
+            "ready: landing 40's make, refused by jig, next try at 02:30",
+        ),
+    ] {
+        let wait = wait(kind, Object::Procedure { step: waits::CHANGE_READY, things }, NO_DEADLINE, None);
+        let said = words.wait(&wait, &mut Times::new(NOW), Some(READER), &[], false, false);
+        assert_eq!(said.strip_suffix(" · waiting 2 h · no deadline".as_bytes()), Some(expected.as_bytes()));
+    }
+}
+
+#[test]
 fn a_wait_says_its_age_and_own_bound() {
     const SOON: Wall = Wall::from_nanos(NOW.as_nanos() + 20 * MINUTE);
     const LATER: Wall = Wall::from_nanos(NOW.as_nanos() + 240 * MINUTE);
