@@ -35,6 +35,7 @@ pub fn section(section: &engine::BriefSection) -> run::Section {
             return run::Section { title: title.finish(), text: section_text(&section.body) };
         }
         engine::BriefKind::Forge(engine::ForgeBriefKind::Home) => b"Home",
+        engine::BriefKind::Forge(engine::ForgeBriefKind::Exits) => b"Exits",
         engine::BriefKind::Forge(engine::ForgeBriefKind::Ci) => b"CI",
         engine::BriefKind::Forge(engine::ForgeBriefKind::Reviews) => b"Reviews",
         engine::BriefKind::Forge(engine::ForgeBriefKind::Pull) => b"Pull request",

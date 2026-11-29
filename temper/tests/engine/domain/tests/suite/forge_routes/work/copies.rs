@@ -3,6 +3,9 @@ use super::*;
 use temper_engine_domain_forge_change as change;
 use temper_protocol_worker_wire::v1 as wire;
 
+#[path = "copies/exits.rs"]
+mod exits;
+
 const CHANNEL: Token = Token::new(7);
 const REPO_PATH: &[u8] = b"org/repo";
 

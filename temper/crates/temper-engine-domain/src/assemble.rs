@@ -2,7 +2,7 @@
 //! (jig/docs/design/domain/engine/briefs.md, 1.4; jig/docs/design/domain/root.md, 7).
 use crate::boundary::{BriefBody, BriefConnector, BriefKind, BriefSection, ForgeBriefKind, Work};
 use crate::domain::Domain;
-use crate::limits::{BriefBudgets, Limits};
+use crate::limits::{BriefLimits, Limits};
 use crate::route::{forge_route, forge_up};
 use alloc::boxed::Box;
 use jig_domain_brief::{GatherMissing, GatherPlaced};
@@ -188,7 +188,8 @@ fn numbered_brief_kind(kind: u16) -> ForgeBriefKind {
         2 => ForgeBriefKind::Reviews,
         3 => ForgeBriefKind::Pull,
         4 => ForgeBriefKind::Home,
-        _ => unreachable!("temper's forge connector uses four section kinds"),
+        5 => ForgeBriefKind::Exits,
+        _ => unreachable!("unknown fixed forge section kind"),
     }
 }
 
@@ -324,7 +325,7 @@ fn plan_home_access(
         return;
     }
     let source = forge::BriefSource::Home { repository: home.provider, design };
-    let limit = forge_brief_budget(&ForgeBriefKind::Home, &domain.limits.brief.budgets);
+    let limit = forge_brief_budget(&ForgeBriefKind::Home, &domain.limits.brief);
     plan_forge_section(domain, context.task, source, None, 5, limit, plan);
 }
 
@@ -375,8 +376,14 @@ pub(crate) fn finish_brief_plan(
         ops::Party::Person(_) | ops::Party::Deployment { .. } => None,
     };
     let mut plan =
-        List::with_capacity(u32::try_from(context.documents.len()).expect("bounded documents").saturating_add(3));
+        List::with_capacity(u32::try_from(context.documents.len()).expect("bounded documents").saturating_add(4));
     if let ops::Executor::Agent { .. } = context.executor {
+        // The copy holder identifies both a chat and a Pair from the previous build.
+        if domain.forge.copy(context.task).is_some() {
+            let limit = forge_brief_budget(&ForgeBriefKind::Exits, &domain.limits.brief);
+            let source = forge::BriefSource::Exits { project: context.project };
+            plan_forge_section(domain, context.task, source, None, 5, limit, &mut plan);
+        }
         plan_home_access(domain, env, context, parent, design, &mut plan);
         bind_documents(domain, context, &mut plan);
         if let Some(parent) = parent {
@@ -420,7 +427,7 @@ fn plan_delegate(domain: &mut Domain, context: &parts::Preparation, parent: u64,
     let mut pull_limit = domain.limits.brief.budgets.pull;
     let mut reason = None;
     if let Some(why) = why {
-        let limit = forge_brief_budget(&forge_brief_kind(why), &domain.limits.brief.budgets);
+        let limit = forge_brief_budget(&forge_brief_kind(why), &domain.limits.brief);
         let mut left = context.budget.saturating_sub(limit);
         for claim in &context.core {
             left = left.saturating_sub(claim.size.min(claim.limit));
@@ -438,6 +445,7 @@ fn forge_brief_kind(source: forge::BriefSource) -> ForgeBriefKind {
     match source {
         forge::BriefSource::Document => unreachable!("documents are planned by PlanDocument"),
         forge::BriefSource::Home { .. } => ForgeBriefKind::Home,
+        forge::BriefSource::Exits { .. } => ForgeBriefKind::Exits,
         forge::BriefSource::Ci { .. } => ForgeBriefKind::Ci,
         forge::BriefSource::Reviews { .. } | forge::BriefSource::Request { .. } => ForgeBriefKind::Reviews,
         forge::BriefSource::Pull { .. } => ForgeBriefKind::Pull,
@@ -450,6 +458,7 @@ pub(crate) fn forge_brief_name(kind: u16) -> &'static [u8] {
         2 => b"reviews",
         3 => b"pull",
         4 => b"home",
+        5 => b"exits",
         _ => {
             assert!(kind >= DOCUMENT_KINDS, "forge brief kind");
             b"document"
@@ -461,19 +470,21 @@ fn forge_kind_number(kind: &ForgeBriefKind) -> u16 {
     match kind {
         ForgeBriefKind::Document(_) => unreachable!("document kinds carry their charter index"),
         ForgeBriefKind::Home => 4,
+        ForgeBriefKind::Exits => 5,
         ForgeBriefKind::Ci => 1,
         ForgeBriefKind::Reviews => 2,
         ForgeBriefKind::Pull => 3,
     }
 }
 
-fn forge_brief_budget(kind: &ForgeBriefKind, budgets: &BriefBudgets) -> u32 {
+fn forge_brief_budget(kind: &ForgeBriefKind, brief: &BriefLimits) -> u32 {
     match kind {
-        ForgeBriefKind::Document(_) => budgets.document,
+        ForgeBriefKind::Document(_) => brief.budgets.document,
         ForgeBriefKind::Home => forge::HOME_SECTION_BYTES,
-        ForgeBriefKind::Ci => budgets.ci,
-        ForgeBriefKind::Reviews => budgets.reviews,
-        ForgeBriefKind::Pull => budgets.pull,
+        ForgeBriefKind::Exits => brief.read_bytes,
+        ForgeBriefKind::Ci => brief.budgets.ci,
+        ForgeBriefKind::Reviews => brief.budgets.reviews,
+        ForgeBriefKind::Pull => brief.budgets.pull,
     }
 }
 
@@ -505,19 +516,7 @@ mod tests {
         };
         assert_eq!(left, 0);
         assert_eq!(bytes.len(), usize::try_from(forge::HOME_SECTION_BYTES).expect("section bytes"));
-        let budgets = crate::BriefBudgets {
-            document: 4096,
-            task: 1,
-            dependencies: 1,
-            ci: 1,
-            reviews: 1,
-            pull: 1,
-            attempts: 1,
-            plan: 1,
-            notes: 1,
-            preferences: 1,
-            now: 1,
-        };
-        assert_eq!(forge_brief_budget(&ForgeBriefKind::Home, &budgets), forge::HOME_SECTION_BYTES);
+        let brief = crate::tests::resume_fixture::limits().brief;
+        assert_eq!(forge_brief_budget(&ForgeBriefKind::Home, &brief), forge::HOME_SECTION_BYTES);
     }
 }

@@ -47,6 +47,8 @@ pub enum BriefSource {
     Pull { item: BriefItem, head: BriefCommit },
     /// Why a task reads its project's adopted home without pushing.
     Home { repository: skein_forge::api::Repository, design: bool },
+    /// The chat's exits from the project's newest good ways revision.
+    Exits { project: u32 },
 }
 
 /// The connector's bounded section, or a failed gather.

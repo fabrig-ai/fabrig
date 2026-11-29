@@ -81,6 +81,7 @@ pub enum ForgeBriefKind {
     Reviews,
     Pull,
     Home,
+    Exits,
 }
 
 /// Bytes handed to the worker, or why a section was unavailable.

@@ -9,6 +9,8 @@ use skein_lib::{List, Queue, Token};
 use temper_engine_domain_forge_change as change;
 pub use temper_engine_domain_forge_vocabulary::brief::*;
 
+mod exits;
+
 #[derive(Hash, Debug)]
 pub(crate) struct BriefFetch {
     owner: Token,
@@ -930,7 +932,7 @@ pub(crate) fn gather(
         | BriefSource::Reviews { item, .. }
         | BriefSource::Request { item, .. }
         | BriefSource::Pull { item, .. } => completed_item(domain, item),
-        BriefSource::Document | BriefSource::Home { .. } => false,
+        BriefSource::Document | BriefSource::Home { .. } | BriefSource::Exits { .. } => false,
     };
     if completed {
         drop_section(domain, owner);
@@ -957,6 +959,7 @@ pub(crate) fn gather(
             Some(_) => BriefRead::Failed(bounds()),
             None => BriefRead::Failed(unnamed()),
         }),
+        BriefSource::Exits { project } => Some(exits::read(domain, project, parts, bytes)),
         BriefSource::Ci { item, head } => brief_ci(domain, owner, item, head, parts, bytes, max_job_bytes, out),
         BriefSource::Reviews { item, head } => brief_reviews(domain, owner, item, head, None, parts, bytes, out),
         BriefSource::Request { item, head, reviewed } => {
@@ -984,6 +987,7 @@ pub(super) fn require_read(domain: &mut Domain, section: Token, source: BriefSou
         BriefSource::Reviews { .. } | BriefSource::Request { .. } => "reviews",
         BriefSource::Pull { .. } | BriefSource::Home { .. } => "item",
         BriefSource::Document => "branch",
+        BriefSource::Exits { .. } => unreachable!("exits have no provider read"),
     };
     out.push(Request::BriefReadRefused {
         section,

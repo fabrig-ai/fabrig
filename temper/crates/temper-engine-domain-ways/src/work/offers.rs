@@ -36,6 +36,16 @@ pub fn catalog<'a>(
     Ok(Catalog::Own { ways: Box::new(ways), row, source })
 }
 
+/// Read the offered ways in catalogue order before projecting their chat exits.
+pub fn exits(catalog: &Catalog<'_>) -> Result<Box<[method::Exit]>, Refusal> {
+    let names = names(catalog);
+    let mut offered = List::with_capacity(u32::try_from(names.len()).expect("bounded catalogue"));
+    for name in &names {
+        offered.push(read_way(catalog, name)?).expect("one way per offered name");
+    }
+    Ok(method::exits(offered.as_slice()))
+}
+
 pub fn select(project: &[u8], catalog: &Catalog<'_>, wanted: Option<&[u8]>, command: Command) -> Result<Way, Refusal> {
     let (way, _) = select_start(project, catalog, wanted, command, false)?;
     Ok(way)

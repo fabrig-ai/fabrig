@@ -11,6 +11,7 @@ publish.workspace = true
 skein-codec.workspace = true
 skein-json.workspace = true
 temper-engine-domain-forge-vocabulary.workspace = true
+temper-engine-domain-ways.workspace = true
 skein-push.workspace = true
 temper-engine-domain-forge-closer.workspace = true
 temper-protocol-reaches.workspace = true
@@ -35,7 +36,6 @@ temper-engine-domain-forge-landing = { path = "../temper-engine-domain-forge-lan
 skein-fake-forge-domain.workspace = true
 jig-tasks-kit.workspace = true
 temper-engine-domain-trials.workspace = true
-temper-engine-domain-ways.workspace = true
 temper-protocol-store.workspace = true
 skein-rows.workspace = true
 skein-world.workspace = true
