@@ -67,7 +67,7 @@ temper-engine-domain-forge 1
 temper-engine-domain-world 9
 temper-engine-service-component 3
 temper-engine-service-startup 3
-temper-engine-service-stock 15
+temper-engine-service-stock 16
 temper-engine-service-vocabulary 3
 temper-engine-smith 2
 temper-fake 1
@@ -78,7 +78,7 @@ temper-playground 1
 temper-playground-page 1
 temper-playground-serve-tool 1
 temper-protocol-store 2
-temper-protocol-temper-dir 5
+temper-protocol-temper-dir 4
 temper-service 5
 temper-service-shell 1
 temper-system-world 8
