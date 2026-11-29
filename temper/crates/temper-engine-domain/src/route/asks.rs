@@ -494,8 +494,15 @@ pub(super) fn connector_ask(
                 forward(domain, Ask::Lifecycle(lifecycle::Ask::CatchUp));
             }
         }
+        Ask::Resources(resources::Ask::Hold { task, resource, entry }) => {
+            if connector == domain.config.forge_connector
+                && !forge_route::hold_goal_at_base(domain, env, task, entry, &resource)
+            {
+                forward(domain, Ask::Resources(resources::Ask::Hold { task, resource, entry }));
+            }
+        }
         ask @ (Ask::Lifecycle(lifecycle::Ask::ReleaseProject { .. })
-        | Ask::Resources(resources::Ask::Hold { .. } | resources::Ask::Unname { .. })
+        | Ask::Resources(resources::Ask::Unname { .. })
         | Ask::Effects(effects::Ask::Resolve { .. } | effects::Ask::DropProposal { .. })
         | Ask::Topics(topics::Ask::Ended { .. })
         | Ask::Parts(parts::Ask::DropDocument { .. })
