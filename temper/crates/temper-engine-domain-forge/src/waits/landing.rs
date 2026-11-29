@@ -77,17 +77,11 @@ pub(crate) fn waited(d: &Domain, limits: &Limits, task: u64) -> Option<Reported>
             (LANDING_RECEIPT, Some(member))
         }
         Awaited::Run { member, gate } => {
-            if let Some(flight) = read_wait::gate_flight(d, row, member, gate)
-                && flight.task == task
-                && let Some(clock) = flight.clock
-                && let Some(at) =
-                    flight.gate_deadline(d.landing_gate_timeout(row.landing.project), limits.change_policy.runner_wait)
-            {
-                if let Some(wait) = outage::behind(d, forge, LANDING_RUN, since) {
+            if let Some(flight) = read_wait::clocked_gate(d, row, member, gate) {
+                if let Some(wait) = outage::behind(d, flight.repository.forge, LANDING_RUN, since) {
                     return Some(wait);
                 }
-                let outage = outage::within_wall(d, forge, clock.at, Wall::from_nanos(u64::MAX));
-                let at = super::step_bound(at, outage);
+                let at = read_wait::gate_deadline(d, row, flight)?;
                 let gate = thing(THING_GATE, u64::from(gate));
                 let bound = ReportedBound::At { at, then: AtBound::Hold };
                 return Some(match &flight.run {

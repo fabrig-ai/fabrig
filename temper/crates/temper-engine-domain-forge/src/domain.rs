@@ -1479,6 +1479,7 @@ impl Domain {
             crate::closer::deadline(self),
             release_reads::deadline(self),
             goal_branch::read_deadline(self),
+            self.next_landing_wake(),
         ] {
             next = match (next, *at) {
                 (Some(previous), Some(at)) => Some(previous.min(at)),
@@ -1502,13 +1503,11 @@ impl Domain {
                 });
             }
         }
-        for deadlines in [&self.landing.due, &self.tier_ops.due] {
-            for (_, deadline) in deadlines {
-                next = Some(match next {
-                    Some(previous) => previous.min(*deadline),
-                    None => *deadline,
-                });
-            }
+        for (_, deadline) in &self.tier_ops.due {
+            next = Some(match next {
+                Some(previous) => previous.min(*deadline),
+                None => *deadline,
+            });
         }
         next
     }
@@ -2996,7 +2995,7 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     retry_gathers(d, env, out);
     let mut landings = List::with_capacity(env.limits.landings);
     for (task, when) in &d.landing.due {
-        if *when <= env.wall && landings.room() > 0 {
+        if d.landing_wake_at(*task, *when) <= env.wall && landings.room() > 0 {
             landings.push(*task).expect("bounded due landings");
         }
     }
@@ -6529,7 +6528,7 @@ fn resume_changes_after_outage(
         }
     }
     for task in tasks.into_boxed() {
-        connection_wait::recorded(d, task);
+        let start = connection_wait::through_outage(d, task, start, env.wall);
         resume_change_after_outage(d, env, task, start, out);
     }
 }
@@ -6548,14 +6547,20 @@ fn resume_change_after_outage(
     let elapsed = outage::gap(prior, start, env.wall);
     if timed.is_some() && elapsed > Duration::ZERO {
         let moved = crate::waits::step_bound(prior, elapsed);
-        let row = d.changes.get_mut(&task).expect("known change");
-        row.change.since = moved;
-        // The outage moves the origin of the same wait; it does not start a new one.
-        if let Some(clock) = &mut row.change.clock
+        let mut clock = row.change.clock;
+        if let Some(clock) = &mut clock
             && clock.since == prior
         {
-            clock.since = moved;
+            // Carry forward time spent before the pause, but not the pause
+            // itself, which can last longer than the forge's recorded outage.
+            let before = start.max(clock.at);
+            let gap = outage::within_wall(d, row.repository.forge, clock.at, before);
+            let counted = clock.counted(before, gap);
+            *clock = change::Clock { since: moved, at: env.wall.max(clock.at), ..counted };
         }
+        let row = d.changes.get_mut(&task).expect("known change");
+        row.change.since = moved;
+        row.change.clock = clock;
         if let change::State::Landed { since, .. } = &mut row.change.state {
             *since = crate::waits::step_bound(*since, outage::gap(*since, start, env.wall));
         }

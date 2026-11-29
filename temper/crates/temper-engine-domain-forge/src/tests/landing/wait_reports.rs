@@ -124,6 +124,39 @@ fn a_gate_report_tracks_its_runner_wait_then_its_running_deadline() {
     assert_eq!(wait_report(&out, LANDING), Some([wait(since, advanced_wall(running_at, OUTAGE))].as_slice()));
 }
 
+#[test]
+fn a_gate_holds_at_its_reported_bound_before_its_poll() {
+    use jig_domain_core_vocabulary::waits::AtBound;
+    use skein_forge::api::RunState;
+    // The clocked gate's five-second running bound is strict.
+    const TIMEOUT: Duration = Duration::from_secs(5);
+    const TICK: Duration = Duration::from_nanos(1);
+    const POLL: Duration = Duration::from_secs(10);
+    let (mut d, _, mut run) = clocked_gate();
+    let mut clock = env();
+    clock.limits.client.poll = POLL;
+    run.state = RunState::Running;
+    let (decision, report) = poll_clocked_gate_with_report(&mut d, &clock, &run);
+    let policy::Decision::Wait { until, .. } = decision else { panic!("running gate: {decision:?}") };
+    let deadline = advanced_wall(clock.wall, TIMEOUT.saturating_add(TICK));
+    let report = report.expect("gate wait report");
+    let wake = Request::WakeProcedure { task: LANDING };
+    d.offered_change(fixtures::CHANGE);
+    d.wait_landing(&clock, LANDING, until);
+
+    assert_eq!(until, Some(advanced_wall(clock.wall, POLL)));
+    assert_eq!(report[0].bound, ReportedBound::At { at: deadline, then: AtBound::Hold });
+    assert_eq!(d.next_wall_deadline(), Some(deadline));
+    assert!(!collected(fixtures::advance(&mut d, &mut clock, TIMEOUT)).contains(&wake));
+    assert!(collected(fixtures::advance(&mut d, &mut clock, TICK)).contains(&wake));
+    let (held, report) = poll_clocked_gate_with_report(&mut d, &clock, &run);
+    assert_eq!(held, policy::Decision::Hold(policy::Hold::Timeout { member: 0, gate: 0, run: run.number }));
+    let (held_at, _) = d.landing_advance(LANDING).expect("the hold advanced the landing");
+    assert_eq!(held_at, deadline);
+    assert_eq!(report.as_deref(), Some([].as_slice()));
+    assert_eq!(d.landing_hold_words(LANDING).unwrap().as_ref(), b"gate gate of org/repo: run 8 running past its bound");
+}
+
 fn connection(d: &mut Domain, clock: &Env<Limits>, connected: bool) -> Box<[Request]> {
     let state = if connected {
         Connection::Connected { id: 7, login: b"bot".as_slice().into() }

@@ -460,15 +460,10 @@ pub(super) fn policy_wait(d: &mut Domain, row: &LandingRow, on: policy::Awaited,
             }
         }
         Awaited::Run { member, gate } | Awaited::Receipt { member, gate } => {
-            let flight = gate_flight(d, row, member, gate);
             let exempt = if let Awaited::Run { .. } = on {
-                if let Some(flight) = flight {
-                    flight.task == task && flight.clock.is_some() && flight.outcome.is_none()
-                } else {
-                    false
-                }
+                clocked_gate(d, row, member, gate).is_some()
             } else {
-                shared || if let Some(flight) = flight { flight.task != task } else { false }
+                shared || if let Some(flight) = gate_flight(d, row, member, gate) { flight.task != task } else { false }
             };
             (member, if exempt { None } else { Some(Wait::Poll) })
         }
@@ -514,6 +509,50 @@ pub(crate) fn gate_flight<'a>(
             None => None,
         })?;
     d.landing.flights.get(&super::gate_key(row, member, gate, name, proof)).or(d.landing.faults.get(&position))
+}
+
+pub(crate) fn clocked_gate<'a>(
+    d: &'a Domain,
+    row: &LandingRow,
+    member: u16,
+    gate: u16,
+) -> Option<&'a crate::runs::Follow> {
+    let flight = gate_flight(d, row, member, gate)?;
+    if flight.task != row.landing.task || flight.clock.is_none() || flight.outcome.is_some() {
+        return None;
+    }
+    Some(flight)
+}
+
+pub(crate) fn gate_deadline(d: &Domain, row: &LandingRow, flight: &crate::runs::Follow) -> Option<Wall> {
+    flight.gate_deadline(d, d.landing_gate_timeout(row.landing.project), d.landing.limits.change_policy.runner_wait)
+}
+
+/// A run wait keeps its poll, but must confirm a timeout even if the poll is later.
+pub(super) fn gate_wake(d: &Domain, task: u64) -> Option<Wall> {
+    let row = d.landing.rows.get(&task)?;
+    if !active(d, row) || fresh_wait(d, task).is_some() {
+        return None;
+    }
+    let on = row.waiting?;
+    match on {
+        policy::Awaited::Run { member, gate } => gate_deadline(d, row, clocked_gate(d, row, member, gate)?),
+        policy::Awaited::Ready { .. }
+        | policy::Awaited::Judgement { .. }
+        | policy::Awaited::Prepare
+        | policy::Awaited::Prefixes
+        | policy::Awaited::Open
+        | policy::Awaited::Close
+        | policy::Awaited::Delete { .. }
+        | policy::Awaited::Post { .. }
+        | policy::Awaited::Receipt { .. }
+        | policy::Awaited::Turn
+        | policy::Awaited::Merge
+        | policy::Awaited::Record { .. }
+        | policy::Awaited::Ancestry { .. }
+        | policy::Awaited::Release
+        | policy::Awaited::Read => None,
+    }
 }
 
 fn write_wait(d: &Domain, row: &LandingRow, on: policy::Awaited, top: u16) -> (u16, Option<Wait>) {

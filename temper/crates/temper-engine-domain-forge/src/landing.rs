@@ -912,6 +912,25 @@ impl Domain {
         };
         self.landing.due.insert(task, until).expect("one deadline per admitted landing");
     }
+    pub(crate) fn landing_wake_at(&self, task: u64, poll: Wall) -> Wall {
+        match read_wait::gate_wake(self, task) {
+            Some(bound) => poll.min(bound),
+            None => poll,
+        }
+    }
+
+    pub(crate) fn next_landing_wake(&self) -> Option<Wall> {
+        let mut next: Option<Wall> = None;
+        for (task, poll) in &self.landing.due {
+            let at = self.landing_wake_at(*task, *poll);
+            next = Some(match next {
+                Some(prior) => prior.min(at),
+                None => at,
+            });
+        }
+        next
+    }
+
     pub fn offered_landing(&mut self, task: u64) {
         self.landing.due.remove(&task);
     }
