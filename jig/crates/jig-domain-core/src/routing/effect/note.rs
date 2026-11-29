@@ -18,7 +18,7 @@ use jig_domain_authority as authority;
 use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, List, Queue, ReplyTo, Token};
+use skein_lib::{Env, Id, List, Queue, ReplyTo, Token};
 
 pub(crate) fn route_notes(
     core: &mut Core,
@@ -73,6 +73,10 @@ fn load(
 ) {
     if core.loads.room(&env.limits) {
         out.push(core.loads.notes(owner, range));
+    } else if !core.stopping() && preparation_page(core, owner) {
+        // Local load pressure is not a failure of the index. Keep its reader
+        // and the gathered results while this page takes a turn with point reads.
+        core.loads.wait_notes(owner, range);
     } else if let notes::Range::Project { .. } = range {
         // The child retries deletion on failure. Keep that one retry for the
         // next free slot, rather than feeding it failures in this decision.
@@ -87,6 +91,18 @@ fn load(
         }
     } else {
         work.push(Work::Event(Event::Notes(notes::Event::LoadFailed { owner })));
+    }
+}
+
+fn preparation_page(core: &Core, load: Token) -> bool {
+    let Some(owner) = core.notes.read_owner(load) else { return false };
+    let Some(Flight::Note(route)) = core.flights.get(Id::from_token(owner)) else { return false };
+    match route {
+        NoteRoute::Brief { .. } | NoteRoute::Preferences { .. } | NoteRoute::Now { .. } => true,
+        NoteRoute::Call { .. }
+        | NoteRoute::Person { .. }
+        | NoteRoute::Deletion { .. }
+        | NoteRoute::AbandonedPreparation => false,
     }
 }
 

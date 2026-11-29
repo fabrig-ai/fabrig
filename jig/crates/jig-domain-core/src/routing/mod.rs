@@ -632,7 +632,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             stopping::empty()
         }
         Event::StartRecurring { .. } | Event::Period { .. } if core.settling => stopping::empty(),
-        Event::Stopping => stopping::start(core, env),
+        Event::Stopping => stopping::start(core, env, work),
         Event::Act { act, carrying, models } => match act.by {
             Actor::Party { .. } => party::acts::start(core, env, work, act, carrying, models),
             Actor::Run { .. } => run::calls::act(core, env, work, *act, carrying, &models),

@@ -203,13 +203,13 @@ fn words(
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
         &mut work,
         crate::routing::party::dispatch::Party { request: SAY, person, project: PROJECT, role },
-        List::from_boxed(Box::new([people::Operation::Message { task, words: WORDS.into() }])),
+        List::from_boxed(Box::new([ops::Op::Message { task, kind: ops::MessageKind::Words, words: WORDS.into() }])),
     );
     let event = work.pop().expect("compound returns a decision or a task operation");
     assert!(work.is_empty());
     if let Work::Event(Event::People(people::Event::Decided {
         request: SAY,
-        outcome: people::Outcome::CompoundRefused { at: 0, why },
+        outcome: people::Outcome::Refused(people::Refused { at: Some(0), why: people::Why::Refusal(why) }),
     })) = event
     {
         return Err(why);
