@@ -104,13 +104,13 @@ pair = "default"
 package = "jig-test-service"
 filter = "kind(lib)"
 
-# src/tests/vocabulary.rs includes names.txt.
+# The jig vocabulary check reads names.txt at run time.
 [[fixture]]
 paths = ["jig/tests/boundary/fixtures/*"]
 [[fixture.reader]]
 pair = "default"
-package = "jig-boundary"
-filter = "kind(lib)"
+package = "fabrig-boundary"
+filter = "binary(=repository) & test(=jig::vocabulary::name_fixture_reports_each_file_line_and_breach)"
 
 # Fixture module and its world/suite callers; package filters retain all shared-helper callers.
 [[fixture]]

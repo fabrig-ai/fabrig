@@ -762,6 +762,7 @@ dependencies = [
 name = "jig-boundary"
 version = "0.0.0"
 dependencies = [
+ "skein-scratch",
  "toml",
 ]
 
@@ -6658,7 +6659,6 @@ dependencies = [
 name = "temper-client-world"
 version = "0.0.0"
 dependencies = [
- "jig-boundary",
  "jig-client",
  "jig-client-kit",
  "jig-client-protocol-http",

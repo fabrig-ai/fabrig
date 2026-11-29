@@ -225,7 +225,7 @@ One change of moves, after the preparation (`temper/docs/design/draft/archive/cr
   (`tools/crates/design.md`, 3.1), each piece under the bound; the `temper` binary's packages in
   `tests/boundary/tests/binaries.rs` name the words beside `jig-client-view`;
   `.config/gate/wasm32.txt` names them beside it; jig's crate-graph test
-  (`jig/tests/boundary/src/tests/graph.rs`) names them wherever it names `jig-client-view` as a
+  (`jig/tests/boundary/src/repository/graph.rs`) names them wherever it names `jig-client-view` as a
   dependency a crate may have, and classes them as the view is classed (a client step crate, linking
   no smith crate).
 - **Citations of the moved files follow:** a document or comment naming a file under
