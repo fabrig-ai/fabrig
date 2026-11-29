@@ -6175,6 +6175,7 @@ dependencies = [
  "temper-client-domain",
  "temper-client-protocol-wire",
  "temper-client-shell-terminal",
+ "temper-client-shell-web",
  "temper-client-view",
  "temper-client-view-kit",
  "temper-fixtures",
@@ -6394,6 +6395,7 @@ dependencies = [
  "temper-client-redaction",
  "temper-client-view",
  "temper-client-view-kit",
+ "temper-client-view-words",
  "wasm-bindgen",
  "web-sys",
 ]

@@ -48,13 +48,11 @@ temper-box 2
 temper-box-kit 4
 temper-box-shell 20
 temper-client-bundle 1
-temper-client-gallery-tool 4
+temper-client-gallery-tool 1
 temper-client-journeys-tool 3
 temper-client-shell-tui 1
 temper-client-shell-web 2
 temper-client-tools 8
-temper-client-view 2
-temper-client-view-words 9
 temper-client-walk-lines 1
 temper-client-walk-tool 1
 temper-client-walk-world 1

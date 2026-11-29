@@ -18,6 +18,7 @@ temper-client-view.workspace = true
 temper-client-domain.workspace = true
 temper-client-protocol-wire.workspace = true
 temper-client-shell-terminal.workspace = true
+temper-client-shell-web.workspace = true
 jig-client.workspace = true
 skein-lib.workspace = true
 skein-ui.workspace = true
