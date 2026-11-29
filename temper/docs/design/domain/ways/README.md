@@ -132,10 +132,13 @@ as well, every time.
   tool's task. The bound is the deadline jig judges the creation against
   (`jig/docs/design/domain/authority.md`, 5): the creating offer's, the
   person's role within the project's and the deployment's ceilings, for
-  a start's root; the parent task's for a creation under a task, a
-  milestone's goal among them. The creation's deadline is the start's
-  `--deadline` on its start recipe, which still wins, else its recipe's
-  through the layers: a span counted from now, a wall, or none. One
+  a start's root; the parent task's for a `goal` or `change` tool's task;
+  and for a milestone's goal, the earlier of the milestone's deadline
+  and that of the starting person's creating offer, both of which jig
+  checks (`jig/docs/design/domain/authority-checks.md`, 1.4).
+  The creation's deadline is the start's `--deadline` on its start
+  recipe, which still wins, else its recipe's through the layers: a span
+  counted from now, a wall, or none. One
   later than the bound, or none under a bound, is refused before jig in
   temper's words, never cut to the bound (the milestone's owner,
   2026-11-29), naming the way, the recipe, the deadline asked, the bound
