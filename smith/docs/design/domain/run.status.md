@@ -46,4 +46,5 @@ a silent check still has no output to report (`run.md`, section 13).
   according to the retirement brief. Its landed run proposal read needs
   design coverage reconciliation against `jig/docs/design/domain/engine/executors-tools.md`,
   1; this is a design gap, not an absent implementation.
+- **Not yet:** 1 and 5.3, *In conversation, inspect alone*: a Finite run has no conversation, and its children may take its `modify` and `shell` [in flight: change 23327].
 

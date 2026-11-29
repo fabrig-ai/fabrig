@@ -5,3 +5,4 @@
 
 
 - **Not yet:** 2: a standing task: no `NothingAwaited` notice, a finish parked, its `standing` ending (`standing.md`, section 2).
+- **Not yet:** 2, *Nothing left to await*: a conversation ended by its result is woken as nothing left to await and spends a try [in flight: change 23329].
