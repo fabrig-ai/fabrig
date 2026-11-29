@@ -2,6 +2,8 @@
 
 2026-11-28. Where the tree's code lags or departs from [reference.md](reference.md).
 
+- **Not yet:** 1: the example's files are still under `temper/docs/examples/reference/`, read by path, and `temper-docs` exports none of them [in flight: change 24664].
+
 
 
 

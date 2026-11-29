@@ -5,6 +5,7 @@
 
 - **Not yet:** 2: `work` and `work-drafts` hold no landed draft
   [in flight: change 664].
+- **Not yet:** 1: the gallery builds its stylesheets' and files' paths into `temper-client-shell-web`'s directory itself; the shell exports none [in flight: change 24666].
 
 
 - **Departs:** 3: the gallery's tests exceed their 1 CPU s budget:

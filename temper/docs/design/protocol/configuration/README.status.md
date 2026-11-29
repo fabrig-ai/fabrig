@@ -2,6 +2,8 @@
 
 2026-11-21. Where temper's code lags or departs from [README.md](README.md).
 
+- **Not yet:** 8: the owned example is still `temper/docs/examples/owned.json`, embedded by path, and `temper-service-core` exports no `startup::OWNED` [in flight: change 24664].
+
 
 
 
