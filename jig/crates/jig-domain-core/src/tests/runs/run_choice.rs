@@ -944,7 +944,7 @@ fn an_answer_carries_its_worker_and_the_current_restart_window_to_the_link() {
             child,
         );
         let Some(Request::Now(now)) = out.pop() else { panic!("link answer") };
-        let Now::Link(LinkNow::AnswerPayload { worker: named, window: length, .. }) = *now else {
+        let Now::Host(host_work::HostWork::AnswerPayload { worker: named, window: length, .. }) = *now else {
             panic!("link answer")
         };
         assert_eq!((named, length), (worker, window));
@@ -2131,7 +2131,7 @@ fn a_stale_grants_refusal_drops_its_payload_without_rechecking() {
     let mut out = out;
     assert_eq!(out.len(), 1);
     let Some(Request::Now(now)) = out.pop() else { panic!("drop the stale payload") };
-    let Now::Link(LinkNow::DropPayload { payload }) = *now else { panic!("drop the stale payload") };
+    let Now::Host(host_work::HostWork::DropPayload { payload }) = *now else { panic!("drop the stale payload") };
     assert_eq!(payload, Token::new(99));
     assert!(out.is_empty());
 }
@@ -2841,7 +2841,7 @@ fn an_untranslated_run_claims_again_without_a_try_on_another_channel() {
     );
     let Some(fleet::Request::Answered { answer, .. }) = out.pop() else { panic!("fleet's answer") };
     assert_eq!(answer, fleet::Answer::Untranslated);
-    // The hub link delivers this payload for the fleet's Answered request.
+    // The hosts' port delivers this payload for the fleet's Answered request.
     let reason: Box<[u8]> =
         b"the worker's layout cannot keep smith-charter Charter.check_timeout: field".as_slice().into();
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);

@@ -29,20 +29,10 @@ impl Engine {
         Ok(Self { core })
     }
 
-    /// Take over host links before the first input; roots on the old path do not call this.
-    pub fn use_host_port(&mut self) {
-        if self.core.hosting.port.is_none() {
-            self.core.hosting.port = Some(hosts::Link::new(&self.core.wait_limits));
-        }
-    }
-
     /// Live host pieces that the engine did not deliver as text or input.
     #[must_use]
     pub const fn host_pieces_dropped(&self) -> u64 {
-        match &self.core.hosting.port {
-            Some(port) => port.pieces_dropped(),
-            None => 0,
-        }
+        self.core.hosting.port.pieces_dropped()
     }
 
     /// Shared access to the core while the ports are being introduced.
@@ -61,28 +51,20 @@ impl Engine {
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
     match input {
         In::Core(event) => core_event(engine, env, event, out),
-        In::Host(channel, host::In::Receipted { receipt, .. })
-            if engine.core.hosting.port.is_some() && engine.core.start_failure().is_some() =>
-        {
+        In::Host(channel, host::In::Receipted { receipt, .. }) if engine.core.start_failure().is_some() => {
             out.push(Out::Now(Peer::Host(channel, host::Down::Dropped { receipt })));
         }
         In::Host(channel, input) => {
-            if let Some(link) = &mut engine.core.hosting.port
-                && let Some(event) = hosts::input(link, channel, input, out)
-            {
+            if let Some(event) = hosts::input(&mut engine.core.hosting.port, channel, input, out) {
                 core_event(engine, env, event, out);
             }
         }
         In::Hosting(input) => {
-            if let Some(link) = &mut engine.core.hosting.port {
-                let event = hosts::hosting(link, input);
-                core_event(engine, env, event, out);
-            }
+            let event = hosts::hosting(&mut engine.core.hosting.port, input);
+            core_event(engine, env, event, out);
         }
-        In::Resume(resume) if engine.core.hosting.port.is_some() && resume.0.raw() >= hosts::RESUME_START => {
-            if let Some(link) = &mut engine.core.hosting.port
-                && let Some(event) = link.resume(resume.0)
-            {
+        In::Resume(resume) if resume.0.raw() >= hosts::RESUME_START => {
+            if let Some(event) = engine.core.hosting.port.resume(resume.0) {
                 core_event(engine, env, Event::Fleet(event), out);
             }
         }
@@ -94,21 +76,18 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
 
 fn step_port(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
     let mut batch = Queue::uncapped();
-    let enabled = engine.core.hosting.port.is_some();
-    let port_out = if enabled { &mut batch } else { &mut *out };
     match input {
-        In::Store(event) => port::store(&mut engine.core, env, event, port_out),
-        In::Connector(connector, up) => port::connector(&mut engine.core, env, connector, up, port_out),
-        In::Resume(resume) => port::resume(&mut engine.core, env, resume, port_out),
+        In::Store(event) => port::store(&mut engine.core, env, event, &mut batch),
+        In::Connector(connector, up) => port::connector(&mut engine.core, env, connector, up, &mut batch),
+        In::Resume(resume) => port::resume(&mut engine.core, env, resume, &mut batch),
         In::Core(_) | In::Host(..) | In::Hosting(_) => unreachable!("not a start, store or connector port input"),
     }
-    if let Some(link) = &mut engine.core.hosting.port {
-        let mut pending = Queue::uncapped();
-        for _ in 0..batch.len() {
-            route(link, batch.pop().expect("engine port output count"), &mut pending, out);
-        }
-        drain(engine, env, &mut pending, out);
+    let mut pending = Queue::uncapped();
+    for _ in 0..batch.len() {
+        let output = batch.pop().expect("engine port output count");
+        route(&mut engine.core.hosting.port, output, &mut pending, out);
     }
+    drain(engine, env, &mut pending, out);
 }
 
 fn core_event(engine: &mut Engine, env: &Env<Limits>, event: Event, out: &mut Queue<Out>) {
@@ -155,13 +134,9 @@ pub fn idle(engine: &Engine) -> bool {
 
 /// Append requests from a direct core entrance, keeping every output at its place.
 pub fn append(engine: &mut Engine, env: &Env<Limits>, requests: Queue<Request>, out: &mut Queue<Out>) {
-    if let Some(link) = &mut engine.core.hosting.port {
-        let mut pending = Queue::uncapped();
-        append_host_port(link, requests, &mut pending, out);
-        drain(engine, env, &mut pending, out);
-    } else {
-        append_core(requests, out);
-    }
+    let mut pending = Queue::uncapped();
+    append_host_port(&mut engine.core.hosting.port, requests, &mut pending, out);
+    drain(engine, env, &mut pending, out);
 }
 
 fn append_host_port(
@@ -191,8 +166,7 @@ fn drain(engine: &mut Engine, env: &Env<Limits>, pending: &mut Queue<Event>, out
     for _ in 0..env.limits.routes {
         let Some(event) = pending.pop() else { break };
         let requests = crate::step(&mut engine.core, env, event);
-        let link = engine.core.hosting.port.as_mut().expect("enabled hosts' port");
-        append_host_port(link, requests, pending, out);
+        append_host_port(&mut engine.core.hosting.port, requests, pending, out);
     }
     assert!(pending.is_empty(), "host continuations finish in one decision");
 }

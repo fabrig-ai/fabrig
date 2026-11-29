@@ -141,7 +141,9 @@ fn call_room_counts_pending_calls_and_allows_retained_replay_at_capacity() {
     for key in [ROOM_NEXT, ROOM_FRESH] {
         let out = watch_outputs(&mut core, &limits, action(key));
         let [Request::Now(now)] = out.as_ref() else { panic!("busy with no writes for {key:?}: {out:?}") };
-        let Now::CallBusy { to } = now.as_ref() else { panic!("named call {key:?} is busy") };
+        let Now::Host(host_work::HostWork::CallBusy { to }) = now.as_ref() else {
+            panic!("named call {key:?} is busy")
+        };
         assert_eq!(*to, ReplyTo::new(ROOM_REPLY));
     }
     let out = watch_outputs(&mut core, &limits, action(ROOM_CALL));
@@ -4193,7 +4195,7 @@ fn an_answer_payload_for_a_replaced_attempt_is_dropped() {
     };
     let mut out = step(&mut core, &env, event);
     let Request::Now(answer) = out.pop().unwrap() else { panic!("payload drop") };
-    let Now::Link(LinkNow::DropPayload { payload }) = *answer else { panic!("drop stale answer") };
+    let Now::Host(host_work::HostWork::DropPayload { payload }) = *answer else { panic!("drop stale answer") };
     assert_eq!(payload, Token::new(91));
     assert!(core.current_proof(1, 7), "the replacement proof remains current");
 }

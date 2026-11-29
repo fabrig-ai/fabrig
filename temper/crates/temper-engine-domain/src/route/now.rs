@@ -20,15 +20,10 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             })));
             let _sent = super::now(domain, request);
         }
-        core::Now::Link(core::LinkNow::RefusedPayload { request, problem }) => {
+        core::Now::RequestRefused { request, problem } => {
             let _follow = forge_route::follow_make_refused(domain, request.raw(), problem.why);
         }
-        core::Now::Link(_)
-        | core::Now::PartBusy { .. }
-        | core::Now::RelayBusy { .. }
-        | core::Now::CallBusy { .. }
-        | core::Now::DropCall { .. }
-        | core::Now::Undelivered { .. } => unreachable!("host continuations belong to the engine"),
+        core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host continuations belong to the engine"),
         core::Now::Call { to, run, attempt, call } => {
             if domain.settling.active() {
                 crate::stopping::call(domain, to);

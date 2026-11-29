@@ -19,23 +19,20 @@ pub(super) const RESUME_START: u64 = 1_u64 << 63_u32;
 // A task refusal can name a root continuation or a host payload.
 const PAYLOAD_NAMESPACE: u8 = 15;
 
-/// The host-side configuration and the temporary port switch.
+/// The host-side configuration and the port's volatile state.
 #[derive(Hash, Debug)]
 pub(crate) struct State {
     pub(crate) versions: u32,
-    pub(super) port: Option<Link>,
+    pub(super) port: Link,
 }
 
 impl State {
-    pub(crate) const fn new(versions: u32) -> Self {
-        Self { versions, port: None }
+    pub(crate) fn new(limits: &Limits) -> Self {
+        Self { versions: limits.settings.versions, port: Link::new(limits) }
     }
 
     pub(crate) const fn transcript_bytes(&self) -> u64 {
-        match &self.port {
-            Some(port) => port.bytes,
-            None => 0,
-        }
+        self.port.bytes
     }
 }
 

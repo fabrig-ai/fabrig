@@ -365,70 +365,11 @@ pub enum WatchRefusal {
     Busy,
 }
 
-/// The core's outputs that are the link's (domain/root.md, 5).
-#[derive(Hash, Debug)]
-pub enum LinkNow {
-    Asked {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        number: u64,
-        answer: jig_domain_link::AskAnswer,
-    },
-    /// The host receives a read answer without waiting for a commit (domain/engine/vocabulary.md, 1.4).
-    Relayed {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        call: Box<[u8]>,
-        answer: Token,
-    },
-    /// Forget a root-owned host payload that the fleet no longer needs.
-    DropPayload {
-        payload: Token,
-    },
-    /// Read the root-owned part after the fleet admits it.
-    PartPayload {
-        run: Token,
-        attempt: Token,
-        part: u32,
-        body: Token,
-    },
-    /// Read the root-owned turn payload before routing the charged turn.
-    TurnPayload {
-        run: Token,
-        attempt: Token,
-        turn: u32,
-        body: Token,
-    },
-    /// Read and translate the root-owned answer payload before the task terminal.
-    AnswerPayload {
-        run: Token,
-        attempt: Token,
-        payload: Token,
-        /// Answering worker's fleet position, none on the engine.
-        worker: Option<u32>,
-        /// Fleet restart wait at the answer's decision.
-        window: skein_lib::Duration,
-    },
-    /// Read the root-owned transcript after the task accepts its charge.
-    AcceptedTurn {
-        payload: Token,
-        task: u64,
-        attempt: u64,
-        turn: u32,
-        accepted: tasks::Accepted,
-    },
-    /// Inspect a root-owned host payload after the task child refuses it.
-    RefusedPayload {
-        request: Token,
-        problem: tasks::Problem,
-    },
-}
-
 /// Core output that follows no mutation.
 #[derive(Hash, Debug)]
 pub enum Now {
+    /// Immediate work consumed within the engine, never by a root.
+    Host(crate::host_work::HostWork),
     RecipesMoved {
         root: u64,
         result: Result<u64, jig_domain_tasks::MoveRefusal>,
@@ -450,8 +391,11 @@ pub enum Now {
         number: u64,
         bytes: Box<[u8]>,
     },
-    /// The core's outputs for the link (domain/root.md, 5).
-    Link(LinkNow),
+    /// A task request was refused and has no retained host payload.
+    RequestRefused {
+        request: Token,
+        problem: tasks::Problem,
+    },
     /// A bounded task read has no durable call record (domain/engine/executors-tools.md, 1).
     TaskRead {
         to: ReplyTo,
@@ -477,10 +421,6 @@ pub enum Now {
         key: CallKey,
         answer: Box<crate::reads::ProposalRead>,
     },
-    /// The root answers this host call with its own busy payload.
-    CallBusy {
-        to: ReplyTo,
-    },
     /// An effect wait or capacity refusal changed no durable state.
     EffectAnswer {
         to: ReplyTo,
@@ -500,23 +440,6 @@ pub enum Now {
         run: Token,
         attempt: Token,
         call: fleet::Call,
-    },
-    /// A current host's call found no room; only its name crosses.
-    RelayBusy {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        call: Box<[u8]>,
-    },
-    /// A fenced call or an overlong name changed nothing.
-    DropCall {
-        call: fleet::Call,
-    },
-    /// The host did not take this message; its durable inbox word remains unread.
-    Undelivered {
-        run: Token,
-        attempt: Token,
-        message: fleet::Message,
     },
     /// A sign-in whose core-owned person or session counter is exhausted.
     SignInRefused {
@@ -893,11 +816,11 @@ pub enum Event {
     People(people::Event),
     /// Host, run or attempt.
     Fleet(fleet::Event),
-    /// Root-translated part; its body remains opaque.
+    /// Fenced host part; its body remains opaque.
     PartPayload {
         record: crate::PartRecord,
     },
-    /// Root-translated contents of a host turn payload.
+    /// Contents of a fenced host turn payload.
     TurnPayload {
         run: Token,
         attempt: Token,
@@ -907,7 +830,7 @@ pub enum Event {
         cumulative: u64,
         refused: Box<[u64]>,
     },
-    /// Root-translated contents of a host answer payload.
+    /// Contents of a fenced host answer payload.
     AnswerPayload {
         run: Token,
         attempt: Token,
@@ -923,7 +846,7 @@ pub enum Event {
         read: Option<u64>,
         refused: Box<[u64]>,
     },
-    /// Root-translated accepted turn and its owned transcript.
+    /// Accepted host turn and its owned transcript.
     AcceptedTurn {
         task: u64,
         attempt: u64,
@@ -934,7 +857,7 @@ pub enum Event {
         read: Option<u64>,
         transcript: Box<[u8]>,
     },
-    /// Root-translated host payload for a refused task request.
+    /// Fenced host payload for a refused task request.
     RefusedPayload {
         request: Token,
         problem: tasks::Problem,
@@ -982,7 +905,7 @@ pub enum Event {
         read: Token,
     },
 }
-/// Connector-free shape of a root-owned host payload after refusal.
+/// Connector-free shape of a retained host payload after refusal.
 #[derive(Hash, Debug)]
 pub enum PayloadRefusal {
     /// One rejected host turn.

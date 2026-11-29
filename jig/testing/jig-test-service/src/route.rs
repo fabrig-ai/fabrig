@@ -76,6 +76,7 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
         }
         root::Delivery::Procedure { .. } => stop::unavailable(engine, b"procedures"),
         root::Delivery::Core(held) => core_held(engine, held),
+        root::Delivery::Host { channel, down } => host_notice(engine, channel, down),
         root::Delivery::Store(out) => crate::store::request(engine, jig_test_store::StoreOut::Engine(out)),
         root::Delivery::ConnectorLoad { number, after } => {
             crate::store::request(engine, jig_test_store::StoreOut::ConnectorLoad { number, after });
@@ -204,58 +205,47 @@ fn immediate(engine: &mut Engine, now: core::Now) {
                 engine.events.push(event);
             }
         }
-        core::Now::RelayBusy { channel, run, attempt, call } => {
-            if let Some(workers) = &mut engine.workers {
-                workers.send(
-                    engine.env.now,
-                    channel,
-                    jig_domain_host::LinkDown::Relayed { run, attempt, call, answer: jig_domain_host::Relayed::Busy },
-                    &engine.values,
-                    &mut engine.events,
-                );
-            }
-        }
-        core::Now::DropCall { call } => {
-            engine.tools.forget_name(&call.name);
-        }
         core::Now::TaskRead { key, .. }
         | core::Now::NoteBusy { key, .. }
         | core::Now::SettledCallRefused { key, .. } => engine.tools.forget(key),
-        core::Now::CallBusy { .. }
-        | core::Now::Link(core::LinkNow::Relayed { .. })
-        | core::Now::Undelivered { .. }
-        | core::Now::NotesIndexed { .. }
-        | core::Now::NotesRecalled { .. }
-        | core::Now::NotesRefused { .. } => stop::unavailable(engine, b"accounts"),
-        core::Now::Link(
-            core::LinkNow::Asked { .. }
-            | core::LinkNow::DropPayload { .. }
-            | core::LinkNow::PartPayload { .. }
-            | core::LinkNow::TurnPayload { .. }
-            | core::LinkNow::AnswerPayload { .. }
-            | core::LinkNow::AcceptedTurn { .. }
-            | core::LinkNow::RefusedPayload { .. },
-        )
+        core::Now::NotesIndexed { .. } | core::Now::NotesRecalled { .. } | core::Now::NotesRefused { .. } => {
+            stop::unavailable(engine, b"accounts");
+        }
+        core::Now::RequestRefused { .. }
         | core::Now::Ask { .. }
         | core::Now::DropAssignment { .. }
         | core::Now::BriefFailed { .. }
+        | core::Now::Host(_)
         | core::Now::PartBusy { .. }
         | core::Now::RestoreRefused => stop::invalid_restore(engine),
         core::Now::RecipesMoved { .. } | core::Now::ProjectChartersRefused { .. } => {}
     }
 }
 
+fn host_notice(engine: &mut Engine, channel: core::engine::host::Channel, down: core::engine::host::Down) {
+    use core::engine::host::Down;
+    use jig_protocol_engine_workers::Event as Worker;
+    let channel = channel.0;
+    let input = match down {
+        Down::PartBusy { run, attempt, part } => Worker::PartBusy { channel, run, attempt, part },
+        Down::TurnBusy { run, attempt, turn } => Worker::TurnBusy { channel, run, attempt, turn },
+        Down::Refuse { .. } => Worker::NotAdmitted { channel, text: b"not admitted".as_slice().into() },
+        Down::Link(_)
+        | Down::Assign(_)
+        | Down::AssignJob(_)
+        | Down::Message { .. }
+        | Down::Relayed { .. }
+        | Down::Answer { .. }
+        | Down::Dropped { .. } => unreachable!("only host notices below the link records"),
+    };
+    if let Some(workers) = &mut engine.workers {
+        workers.down(engine.env.now, input, &mut engine.events);
+    }
+}
+
 fn core_held(engine: &mut Engine, held: core::Held) {
     if let core::Held::PublicWait { .. } = held {
         unreachable!("the root consumes its durability callbacks");
-    } else if let core::Held::ReadUsage { .. }
-    | core::Held::ReadList { .. }
-    | core::Held::Sources { .. }
-    | core::Held::PauseWorker { .. }
-    | core::Held::CheckSource { .. }
-    | core::Held::SignOutSource { .. } = held
-    {
-        unreachable!("link translates host-wide source commands")
     } else if let core::Held::Drained = held {
         stop::drained(engine);
     } else if let core::Held::Store(_) = held {
@@ -277,49 +267,10 @@ fn core_held(engine: &mut Engine, held: core::Held) {
         held
     {
         engine.outputs.push(PartyOutput::Held(root::Delivery::Core(held)));
-    } else if let core::Held::PartBusy { channel, run, attempt, part } = held {
-        if let Some(workers) = &mut engine.workers {
-            workers.down(
-                engine.env.now,
-                jig_protocol_engine_workers::Event::PartBusy { channel, run, attempt, part },
-                &mut engine.events,
-            );
-        }
-    } else if let core::Held::TurnBusy { channel, run, attempt, turn } = held {
-        if let Some(workers) = &mut engine.workers {
-            workers.down(
-                engine.env.now,
-                jig_protocol_engine_workers::Event::TurnBusy { channel, run, attempt, turn },
-                &mut engine.events,
-            );
-        }
-    } else if let core::Held::Refuse { channel, .. } = held {
-        if let Some(workers) = &mut engine.workers {
-            workers.down(
-                engine.env.now,
-                jig_protocol_engine_workers::Event::NotAdmitted { channel, text: b"not admitted".as_slice().into() },
-                &mut engine.events,
-            );
-        }
     } else if let core::Held::CallAnswer { to, key, part } = held {
         if let Some(event) = engine.tools.render(to, key, &part, true) {
             engine.events.push(event);
         }
-    } else if let core::Held::Assign { .. }
-    | core::Held::Grant { .. }
-    | core::Held::Relayed { .. }
-    | core::Held::Inbound { .. }
-    | core::Held::Relay { .. }
-    | core::Held::Acknowledge { .. }
-    | core::Held::TaskTerminalAcknowledged { .. }
-    | core::Held::TaskPartKept { .. }
-    | core::Held::AcknowledgePart { .. }
-    | core::Held::TaskTurnKept { .. }
-    | core::Held::AcknowledgeTurn { .. }
-    | core::Held::Cancel { .. }
-    | core::Held::StopRun { .. } = held
-    {
-        stop::unavailable(engine, b"workers");
     } else if let core::Held::SettledCall { .. } | core::Held::NotesWritten { .. } | core::Held::NotesDeleted { .. } =
         held
     {

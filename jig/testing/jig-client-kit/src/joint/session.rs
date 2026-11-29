@@ -685,6 +685,7 @@ impl Session {
             | root::Delivery::Message { .. }
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
+            | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Assigned { .. }

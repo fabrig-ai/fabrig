@@ -33,7 +33,6 @@ fn fresh(jobs: Box<[link::JobBound]>) -> (Engine, Env<Limits>) {
     config.jobs = jobs;
     let declarations = tests::empty_declarations(&config);
     let mut engine = Engine::new(config, &declarations, &env.limits).unwrap();
-    engine.use_host_port();
     fixtures::open_core(engine.core_mut(), &env);
     (engine, env)
 }
@@ -105,21 +104,15 @@ fn first_view(engine: &Engine) -> Option<fleet::HostView> {
     None
 }
 
-fn committed_claim(port: bool) -> (Engine, Env<Limits>, Assembled) {
+fn committed_claim() -> (Engine, Env<Limits>, Assembled) {
     let (mut core, limits) = briefs::tree_with_sections(&[], tests::limits().brief);
     core.fleet = run_choice::placement_fleet(&core, &limits);
     run_choice::account(&mut core, &limits, accounts::Event::Want);
     run_choice::granted(&mut core, &limits, 1);
     let env = Env { now: Time::from_nanos(17), wall: Wall::EPOCH, limits };
-    if !port {
-        run_choice::host(&mut core, &limits, FIRST.0, &[b"scripted"]);
-    }
     let mut engine = Engine::from_core(core);
-    if port {
-        engine.use_host_port();
-        hello(&mut engine, &env, FIRST, 0, Box::new([]));
-        host(&mut engine, &env, FIRST, host::In::Up(link::LinkUp::Logins { logins: Box::new([]) }));
-    }
+    hello(&mut engine, &env, FIRST, 0, Box::new([]));
+    host(&mut engine, &env, FIRST, host::In::Up(link::LinkUp::Logins { logins: Box::new([]) }));
     let mut journal = Journal::uncapped(32, 0);
     let mut decision = journal.decide();
     for out in briefs::finish_index(&mut engine, &env, RUN.raw()) {
@@ -150,7 +143,7 @@ fn committed_claim(port: bool) -> (Engine, Env<Limits>, Assembled) {
 }
 
 fn assigned() -> (Engine, Env<Limits>, Token) {
-    let (mut engine, env, assembled) = committed_claim(true);
+    let (mut engine, env, assembled) = committed_claim();
     let Assembled::Run { assignment, .. } = &assembled else { panic!("an agent claim") };
     let attempt = Token::new(assignment.attempt);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
@@ -167,40 +160,8 @@ fn assigned() -> (Engine, Env<Limits>, Token) {
 }
 
 #[test]
-fn a_committed_claim_leaves_as_the_same_typed_assignment() {
+fn a_committed_claim_leaves_as_the_same_assignment() {
     assigned();
-}
-
-#[test]
-fn without_the_switch_a_placed_run_stays_a_core_held_assign() {
-    let (mut engine, env, assembled) = committed_claim(false);
-    let Assembled::Run { assignment, kinds, version, workstream } = assembled else { panic!("agent claim") };
-    let attempt = Token::new(assignment.attempt);
-    let out = step(
-        &mut engine,
-        &env,
-        In::Core(Event::Fleet(fleet::Event::Start {
-            reply_to: ReplyTo::new(RUN),
-            run: RUN,
-            attempt,
-            workstream,
-            kinds,
-            version,
-            placement: Some(assignment.run.placement),
-            grants: assignment.grants,
-            assignment: fleet::Assignment { turns: RUN, answered: RUN },
-        })),
-    );
-    let following = place(&mut engine, &env);
-    for out in out.iter().chain(&following) {
-        if let Out::Core(Request::Held(held)) = out
-            && let Held::Assign { channel, run: RUN, attempt: actual, .. } = **held
-        {
-            assert_eq!((channel, actual), (FIRST.0, attempt));
-            return;
-        }
-    }
-    panic!("the assignment is not wrapped by the disabled port");
 }
 
 #[test]
@@ -272,7 +233,7 @@ fn resume_from(out: &Queue<Out>) -> Resume {
 }
 
 fn stray() -> (Engine, Env<Limits>, crate::Assignment) {
-    let (mut engine, env, assembled) = committed_claim(true);
+    let (mut engine, env, assembled) = committed_claim();
     let Assembled::Run { assignment, .. } = assembled else { panic!("a durable claim") };
     let attempt = Token::new(assignment.attempt);
     // The fleet has restarted; its worker lists the durable claim before adoption.
@@ -317,7 +278,7 @@ fn a_turn_writes_its_body_before_its_held_acknowledgement() {
     let problem = problem();
     let forwarded = refuse(&mut engine, &env, request, problem.clone());
     let [Out::Core(Request::Now(now))] = forwarded.as_ref() else { panic!("only the root refusal: {forwarded:?}") };
-    let Now::Link(crate::LinkNow::RefusedPayload { request: got, problem: why }) = now.as_ref() else {
+    let Now::RequestRefused { request: got, problem: why } = now.as_ref() else {
         panic!("unchanged root refusal: {now:?}");
     };
     assert_eq!((*got, why), (request, &problem));
@@ -646,7 +607,7 @@ fn problem() -> tasks::Problem {
 
 fn refuse(engine: &mut Engine, env: &Env<Limits>, request: Token, problem: tasks::Problem) -> Box<[Out]> {
     let mut requests = Queue::uncapped();
-    requests.push(Request::Now(Box::new(Now::Link(crate::LinkNow::RefusedPayload { request, problem }))));
+    requests.push(Request::Now(Box::new(Now::Host(crate::host_work::HostWork::RefusedPayload { request, problem }))));
     let mut out = Queue::uncapped();
     engine::append(engine, env, requests, &mut out);
     out.into_boxed()

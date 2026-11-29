@@ -122,10 +122,12 @@ pub use crate::{
     },
     vocabulary::{
         Ask, Assignment, Carried, Claimed, ClaimedRun, CoreBriefBudgets, EscalationChoice, Event, Held,
-        HoldingsRefusal, Limits, LinkNow, NamedAction, Now, PayloadRefusal, ProposalChoice, PublicIndexLimits, Request,
+        HoldingsRefusal, Limits, NamedAction, Now, PayloadRefusal, ProposalChoice, PublicIndexLimits, Request,
         RetentionLimits, StepRefusal, Timer, ToolKind, WatchRefusal, Write,
     },
 };
+
+pub use jig_domain_core_vocabulary::host_work;
 
 pub use jig_domain_core_vocabulary::{
     AtBound, Bound, Config, ConfiguredPolicy, EndpointFacts, Figures, GATHERING, Guide, MadePart, Nearest, PartAsk,
@@ -471,7 +473,7 @@ impl Core {
             opened: false,
             start_pending: false,
             restart_attempts: limits.fleet.attempts,
-            hosting: engine::hosts::State::new(limits.settings.versions),
+            hosting: engine::hosts::State::new(limits),
             counters: Counters::bootstrap(config.deployment),
             seed_owners: config.owners.clone(),
             seed_projects: config.seed_projects,

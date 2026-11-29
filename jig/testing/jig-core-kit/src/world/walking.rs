@@ -67,8 +67,7 @@ impl Walking {
     #[expect(clippy::too_many_lines, reason = "one script handles each externally observed delivery")]
     pub(super) fn delivered(&mut self, world: &mut World, delivery: root::Delivery) {
         match delivery {
-            root::Delivery::Core(core::Held::Sources { channel, sources })
-            | root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Sources { sources } } => {
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Sources { sources } } => {
                 assert!(sources.is_empty(), "walking worker source fixture");
                 world.events.push_back(root::Event::Link {
                     channel,
@@ -236,8 +235,7 @@ impl Walking {
                     },
                 });
             }
-            root::Delivery::Core(core::Held::AcknowledgeTurn { channel, run, attempt, turn })
-            | root::Delivery::Link { channel, down: jig_domain_link::LinkDown::TurnKept { run, attempt, turn } } => {
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::TurnKept { run, attempt, turn } } => {
                 assert_eq!(channel, Token::new(7));
                 assert!(
                     world.store.rows.contains_key(&root::Key::Core(core::Key::Core(core::CoreKey::Turn {
@@ -261,8 +259,7 @@ impl Walking {
                     },
                 });
             }
-            root::Delivery::Core(core::Held::Acknowledge { .. })
-            | root::Delivery::Link { down: jig_domain_link::LinkDown::Acknowledge { .. }, .. } => self.answer_acks += 1,
+            root::Delivery::Link { down: jig_domain_link::LinkDown::Acknowledge { .. }, .. } => self.answer_acks += 1,
             root::Delivery::Core(core::Held::Result { task, words, .. }) => {
                 assert!(world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))));
                 assert_eq!(words.as_ref(), b"done");
@@ -281,6 +278,7 @@ impl Walking {
             other @ (root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
+            | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Core(_)

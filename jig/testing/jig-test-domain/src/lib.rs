@@ -79,6 +79,8 @@ pub enum Delivery {
     ProjectMade { project: u32 },
     /// A typed hub record for a worker channel.
     Link { channel: Token, down: jig_domain_host::LinkDown },
+    /// A refusal or retry notice sent below the link records.
+    Host { channel: Channel, down: host::Down },
     /// The host retries this call after the engine drains.
     CallBusy { channel: Token, task: u64, attempt: u64, name: Box<[u8]> },
     /// A whole connector-owned document released after every reflected commit.
@@ -97,7 +99,7 @@ pub enum Delivery {
     Message { channel: Token, task: u64, attempt: u64, word: tasks::Word },
     /// An engine continuation, released with the writes of its decision.
     Resume(engine::Resume),
-    /// Core-held party, host, task or view output.
+    /// Core-held party, task or view output.
     Core(core::Held),
     /// A connector continuation released back to its owner after the commit.
     Connector(Connector, jig::Released),
@@ -602,8 +604,7 @@ impl Domain {
                 _ => {} // Engine configuration checks the owners.
             }
         }
-        let mut engine = Engine::new(config.core, &declarations, &limits.core).expect("fixture core configuration");
-        engine.use_host_port();
+        let engine = Engine::new(config.core, &declarations, &limits.core).expect("fixture core configuration");
         Domain {
             brief_failures: Queue::uncapped(),
             next_token: 1,
@@ -1006,6 +1007,7 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
             | Delivery::ApplicationDocument { .. }
             | Delivery::AssignedJob { .. }
             | Delivery::Link { .. }
+            | Delivery::Host { .. }
             | Delivery::ApplicationRead { .. }
             | Delivery::Application { .. }
             | Delivery::ProjectMade { .. }

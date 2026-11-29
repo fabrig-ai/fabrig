@@ -603,7 +603,7 @@ fn a_party_amendment_dropping_a_started_from_dependency_is_refused_naming_it() {
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: world.wall_time(), limits: limits.core };
     let mut amendment = unchanged(b"remove prerequisite");
     amendment.dependencies = Some(Box::new([]));
-    // Inspect the core refusal before the engine consumes the legacy payload notice.
+    // Inspect the task refusal before the engine resolves it against the retained host payloads.
     let mut outputs = core::step(
         world.domain.engine_mut().core_mut(),
         &env,
@@ -624,8 +624,8 @@ fn a_party_amendment_dropping_a_started_from_dependency_is_refused_naming_it() {
     let problem = tasks::Problem::naming(Some(procedure), tasks::Refusal::Dependencies, &[dependency]);
     let mut named = false;
     while let Some(output) = outputs.pop() {
-        if let core::Request::Now(now) = output
-            && let core::Now::Link(core::LinkNow::RefusedPayload { problem: refused, .. }) = *now
+        if let core::Request::Now(work) = output
+            && let core::Now::Host(core::host_work::HostWork::RefusedPayload { problem: refused, .. }) = *work
         {
             assert_eq!(refused, problem);
             named = true;

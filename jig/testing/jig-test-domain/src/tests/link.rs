@@ -935,7 +935,7 @@ fn a_worker_cannot_claim_the_scripted_result_marker() {
         domain.journal.committed(commit.number);
     }
     domain.journal.release(&mut out);
-    let Some(Delivery::Core(core::Held::Refuse { channel, hello: None })) = out.pop() else {
+    let Some(Delivery::Host { channel: Channel(channel), down: Down::Refuse { hello: None } }) = out.pop() else {
         panic!("the malformed host input is refused");
     };
     assert_eq!(channel, CHANNEL.0);

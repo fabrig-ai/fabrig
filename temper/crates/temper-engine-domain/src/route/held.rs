@@ -3,7 +3,6 @@
 use super::{Decision, Delivery, Domain, Env, Limits, emit, forge_route, host_route, relay_call};
 use jig_domain_core as core;
 use jig_domain_core::engine::host::Hosting;
-use jig_domain_host as host;
 
 #[expect(clippy::too_many_lines, reason = "one exhaustive dispatcher releases every held core output")]
 pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, held: core::Held) {
@@ -18,57 +17,6 @@ pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         core::Held::PublicRead { .. } => {}
         core::Held::Restarting { wait } => emit(decision, &env.limits, Delivery::Restarting { wait }),
         core::Held::PublicWait { read } => emit(decision, &env.limits, Delivery::PublicWait { read }),
-        // Outputs already in flight can outlive the link. Preserve the root's
-        // release of those notices; the protocol drops them for a closed link.
-        core::Held::ReadUsage { channel, read, source } => {
-            emit(decision, &env.limits, Delivery::Link { channel, down: host::LinkDown::ReadUsage { read, source } });
-        }
-        core::Held::ReadList { channel, read, endpoint, grant } => {
-            emit(
-                decision,
-                &env.limits,
-                Delivery::Link { channel, down: host::LinkDown::ReadList { read, endpoint, grant } },
-            );
-        }
-        core::Held::Sources { channel, sources } => {
-            emit(decision, &env.limits, Delivery::Link { channel, down: host::LinkDown::Sources { sources } });
-        }
-        core::Held::PauseWorker { channel, mode } => {
-            emit(decision, &env.limits, Delivery::Link { channel, down: host::LinkDown::Pause { mode } });
-        }
-        core::Held::CheckSource { channel, name } => {
-            emit(decision, &env.limits, Delivery::Link { channel, down: host::LinkDown::Check { name } });
-        }
-        core::Held::SignOutSource { channel, name } => {
-            emit(decision, &env.limits, Delivery::Link { channel, down: host::LinkDown::SignOut { name } });
-        }
-        core::Held::Grant { channel, run, attempt, grant } => {
-            emit(
-                decision,
-                &env.limits,
-                Delivery::Link { channel, down: host::LinkDown::Grant { run, attempt, grant } },
-            );
-        }
-        core::Held::Acknowledge { channel, run, attempt } => {
-            emit(decision, &env.limits, Delivery::Link { channel, down: host::LinkDown::Acknowledge { run, attempt } });
-        }
-        core::Held::AcknowledgePart { channel, run, attempt, part } => {
-            emit(
-                decision,
-                &env.limits,
-                Delivery::Link { channel, down: host::LinkDown::PartKept { run, attempt, part } },
-            );
-        }
-        core::Held::AcknowledgeTurn { channel, run, attempt, turn } => {
-            emit(
-                decision,
-                &env.limits,
-                Delivery::Link { channel, down: host::LinkDown::TurnKept { run, attempt, turn } },
-            );
-        }
-        core::Held::Cancel { channel, run, attempt } => {
-            emit(decision, &env.limits, Delivery::Link { channel, down: host::LinkDown::Cancel { run, attempt } });
-        }
         core::Held::SourceSignedOut { to, channel, name, result } => {
             emit(decision, &env.limits, Delivery::SourceSignedOut { to, channel, name, result });
         }
@@ -97,7 +45,18 @@ pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
             let assembled = crate::assemble::assemble(domain, *claimed);
             emit(decision, &env.limits, Delivery::Hosting(Hosting::Assembled(assembled)));
         }
-        core::Held::Relayed { .. }
+        core::Held::ReadUsage { .. }
+        | core::Held::ReadList { .. }
+        | core::Held::Sources { .. }
+        | core::Held::PauseWorker { .. }
+        | core::Held::CheckSource { .. }
+        | core::Held::SignOutSource { .. }
+        | core::Held::Grant { .. }
+        | core::Held::Acknowledge { .. }
+        | core::Held::AcknowledgePart { .. }
+        | core::Held::AcknowledgeTurn { .. }
+        | core::Held::Cancel { .. }
+        | core::Held::Relayed { .. }
         | core::Held::Inbound { .. }
         | core::Held::Relay { .. }
         | core::Held::Assign { .. }

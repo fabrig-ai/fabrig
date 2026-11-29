@@ -283,23 +283,7 @@ impl Observer {
                 )?;
             }
             root::Delivery::Core(held) => return self.inner.delivered(now, held),
-            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::TurnKept { run, attempt, turn } } => {
-                return self.inner.delivered(
-                    now,
-                    &mut jig_domain_core::Held::AcknowledgeTurn {
-                        channel: *channel,
-                        run: *run,
-                        attempt: *attempt,
-                        turn: *turn,
-                    },
-                );
-            }
-            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Acknowledge { run, attempt } } => {
-                return self.inner.delivered(
-                    now,
-                    &mut jig_domain_core::Held::Acknowledge { channel: *channel, run: *run, attempt: *attempt },
-                );
-            }
+            root::Delivery::Link { down, .. } => return self.inner.link_delivered(now, down),
             root::Delivery::CallAnswer { task, attempt, call: settled, writes, .. } => {
                 self.inner.call_answer(*task, *attempt, settled.serial, *writes)?;
             }
@@ -331,8 +315,8 @@ impl Observer {
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Projection { .. }
             | root::Delivery::AssignedJob { .. }
-            | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
+            | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::Store(_)
             | root::Delivery::Connector(..)

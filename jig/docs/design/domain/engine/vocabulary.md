@@ -607,9 +607,9 @@ pub enum Peer { /* ... */ Host(host::Channel, host::Down) }
   engine's kind of host (`fleet.md`, 1), and nothing else tells them apart.
 - **Admission keeps today's classes:** a host's call or ask is new work, as `LinkUp::new_work`
   says; every other input of the port finishes admitted work.
-- **Why the engine:** `jig-domain-hub-link` translated every link, in all three roots, and kept
-  its payloads, so each root carried the fleet's vocabulary and stepped the fleet; the fleet's
-  owner now keeps what its hosts need, and a root routes one peer. Why the link's own values:
+- **Why the engine:** the fleet's owner translates every link and retains its payloads in
+  `jig-domain-core`'s `engine::hosts` module. Each root routes one peer instead of carrying
+  the fleet's vocabulary or stepping the fleet. Why the link's own values:
   they already cross every channel, so the port adds no vocabulary until decoding at the edge
   adds the meaning a type of the engine's own would carry.
 

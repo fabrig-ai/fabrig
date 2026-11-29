@@ -2,6 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [hub.md](hub.md).
 
-- **Not yet:** 1: the engine keeping each link's claimed runs, payloads and relayed calls' routes, with `jig-domain-hub-link` gone [in flight: change 23633]
+- **Not yet:** 1: the engine's hosts' module alone keeping each link's claimed runs, payloads and relayed calls' routes [in flight: change 23633]
 - **Not yet:** 5: the inline capability remains `README.status.md`, 3, 5.2 and 9.  held-assignment answers remain `README.status.md`, 4.
   1, 7: the engine's own slots' worker dialling the engine's in-process address: no crate composes it (`README.status.md`, 3).  the test-root message rendering gap remains `charters.status.md` (Not yet, the whole document).  contained agent trees remain `README.status.md`, 8.

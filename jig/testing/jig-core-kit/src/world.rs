@@ -189,7 +189,7 @@ pub struct World {
     pub busy_turns: Vec<(u64, u64, u32)>,
     pub busy_calls: Vec<Box<[u8]>>,
     pub busy_events: Vec<root::Event>,
-    pub stop_deliveries: Vec<core::Held>,
+    pub stop_deliveries: Vec<root::Delivery>,
     pub commits: Vec<Vec<root::Write>>,
     pub list_reads: Vec<crate::lists::Reading>,
     pub worker_pauses: Vec<(Token, jig_domain_link::PauseMode)>,

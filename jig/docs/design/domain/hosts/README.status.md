@@ -37,7 +37,7 @@ takes neither a slot nor a workspace.
 channel or in closing refused starts without an acknowledgement.
 `hub.md`, section 3 and `charters.md` have no known gap in a refused start's class: any
 invalid start but a transcript's spends a permanent try
-(`jig-domain-hub-link`'s `payload::ending`), and an agent's
+(the engine's `engine::hosts::payload::run_end`), and an agent's
 `FromAgent::StartBusy` ends its start refused busy, which jig's test
 worker sends for smith's busy.
 `hub.md`, section 3 has no gap in retaining a pre-admission agent fault and its

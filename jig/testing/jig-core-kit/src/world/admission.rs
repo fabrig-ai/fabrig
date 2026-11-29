@@ -107,8 +107,7 @@ impl World {
                 self.store.ask(StoreOut::Engine(load));
             }
             root::Delivery::Store(load) => self.point_load(load),
-            root::Delivery::Core(core::Held::Sources { channel, sources })
-            | root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Sources { sources } } => {
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Sources { sources } } => {
                 self.events.push_back(root::Event::Link {
                     channel,
                     link: root::link::Event::Up(jig_domain_link::LinkUp::Logins {
@@ -122,6 +121,7 @@ impl World {
             other @ (root::Delivery::ProjectMade { .. }
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
+            | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::ApplicationDocument { .. }
             | root::Delivery::ApplicationRead { .. }

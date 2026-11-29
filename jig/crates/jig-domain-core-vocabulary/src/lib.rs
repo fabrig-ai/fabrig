@@ -12,6 +12,7 @@ pub mod admission;
 pub mod documents;
 pub mod effects;
 pub mod engine;
+pub mod host_work;
 pub mod inbox;
 pub mod limits;
 pub mod numbers;
@@ -78,7 +79,7 @@ pub use crate::{
     },
     translate::{authority_to_people, pattern_to_people, people_authority, requirement_to_authority, task_authority},
     vocabulary::{
-        Ask, Assignment, Carried, CoreBriefBudgets, EscalationChoice, Event, Held, HoldingsRefusal, Limits, LinkNow,
+        Ask, Assignment, Carried, CoreBriefBudgets, EscalationChoice, Event, Held, HoldingsRefusal, Limits,
         NamedAction, Now, PayloadRefusal, ProposalChoice, PublicIndexLimits, Request, RetentionLimits, StepRefusal,
         Timer, ToolKind, WatchRefusal, Write,
     },

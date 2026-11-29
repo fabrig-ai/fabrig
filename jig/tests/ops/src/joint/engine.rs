@@ -374,7 +374,7 @@ impl Application for OpsApplication {
                 | core::Held::NotesDeleted { .. },
             )
             | root::Output::Now(
-                core::Now::Link(_)
+                core::Now::Host(_)
                 | core::Now::EffectAnswer { .. }
                 | core::Now::TaskRead { .. }
                 | core::Now::ProposalRead { .. }
@@ -383,10 +383,6 @@ impl Application for OpsApplication {
                 | core::Now::SettledCallRefused { .. }
                 | core::Now::Ask { .. }
                 | core::Now::Call { .. }
-                | core::Now::RelayBusy { .. }
-                | core::Now::CallBusy { .. }
-                | core::Now::DropCall { .. }
-                | core::Now::Undelivered { .. }
                 | core::Now::Account(_)
                 | core::Now::NotesIndexed { .. }
                 | core::Now::NotesRecalled { .. }
@@ -395,6 +391,7 @@ impl Application for OpsApplication {
                 | core::Now::DropAssignment { .. }
                 | core::Now::BriefFailed { .. }
                 | core::Now::PartBusy { .. }
+                | core::Now::RequestRefused { .. }
                 | core::Now::RecipesMoved { .. }
                 | core::Now::ProjectChartersRefused { .. }
                 | core::Now::RestoreRefused,

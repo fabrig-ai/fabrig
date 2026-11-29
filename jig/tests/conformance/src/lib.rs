@@ -686,8 +686,7 @@ impl Application for Testing {
                     event: root::procedure_input(&context, code, jig_test_connector_kit::path(1, 1)),
                 })]
             }
-            root::Delivery::Core(core::Held::Sources { channel, sources })
-            | root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Sources { sources } } => {
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Sources { sources } } => {
                 assert!(sources.is_empty(), "conformance worker source fixture");
                 vec![Input::Event(root::Event::Link {
                     channel,
@@ -714,6 +713,7 @@ impl Application for Testing {
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
+            | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Connector(..)

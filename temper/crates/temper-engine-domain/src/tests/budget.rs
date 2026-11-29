@@ -65,14 +65,16 @@ fn dropped_and_refused_turn_payloads_release_their_bodies() {
         let token = pending_turn(&mut domain, &env);
         assert_eq!(domain.held_bytes(), 9);
         let output = if refused {
-            core::Now::Link(core::LinkNow::RefusedPayload {
+            core::host_work::HostWork::RefusedPayload {
                 request: token,
                 problem: tasks::Problem::new(Some(1), tasks::Refusal::Read),
-            })
+            }
         } else {
-            core::Now::Link(core::LinkNow::DropPayload { payload: token })
+            core::host_work::HostWork::DropPayload { payload: token }
         };
-        now(&mut domain, &env, &mut decision, output);
+        let mut requests = Queue::uncapped();
+        requests.push(core::Request::Now(Box::new(core::Now::Host(output))));
+        crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
         assert_eq!(domain.held_bytes(), 0);
         domain.reclaim();
         assert_eq!(domain.held_bytes(), 0, "slot reclamation changes no body ownership");
@@ -277,7 +279,7 @@ fn accepted_new_turns_move_the_charge_to_a_write_and_already_turns_release_it() 
         let token = pending_turn(&mut domain, &env);
         assert_eq!(domain.engine.core().transcript_bytes(), 9, "the engine holds the body up to the write");
         let mut requests = Queue::uncapped();
-        requests.push(core::Request::Now(Box::new(core::Now::Link(core::LinkNow::AcceptedTurn {
+        requests.push(core::Request::Now(Box::new(core::Now::Host(core::host_work::HostWork::AcceptedTurn {
             payload: token,
             task: 1,
             attempt: 1,

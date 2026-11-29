@@ -42,7 +42,7 @@ pub enum Assembled {
     Job(Box<Job>),
 }
 
-pub struct Job {                         // jig-domain-hub-link's JobStart, moved here whole
+pub struct Job {                         // a job assembled for the engine's hosts' port
     pub task: u64,
     pub attempt: u64,
     pub workstream: u64,
@@ -75,14 +75,13 @@ pub enum In { /* vocabulary.md, 2.6's */ Host(host::Channel, host::In), Hosting(
 pub enum Peer { /* vocabulary.md, 2.6's */ Host(host::Channel, host::Down) }
 ```
 
-- `Assignment` is the core's (`jig-domain-core-vocabulary`'s `Assignment`, which
-  `jig-domain-hub-link` re-exports today); `SettledCall`, `tasks::Word`, `tasks::End` and
+- `Assignment` is the core's (`jig-domain-core-vocabulary`'s `Assignment`); `SettledCall`,
+  `tasks::Word`, `tasks::End` and
   `tasks::SavedResource` are the core's values as they are.
-- `Down::Answer`'s `end` is what `jig-domain-hub-link`'s `answer`, `payload::ending` and
-  `result_event` make of the host's ending today; `None` where today it asks
-  `Request::ReadResult`, a finished run's, whose outcome bytes are in its `link::Ending`. A
-  root that judges nothing gives `end` back as it came, or the result its protocol layer read,
-  with `saved: None` and `invalid_saved: false`.
+- `Down::Answer`'s `end` is the engine hosts' module's reading of the ending. It is `None`
+  for a finished run, whose outcome bytes are in its `link::Ending`. A root that judges
+  nothing gives `end` back as it came, or the result its protocol layer read, with
+  `saved: None` and `invalid_saved: false`.
 - **A receipt** is for a root that keeps parts beside an answer (temper's pushed heads and saved
   resources) and must know when to forget them. `Receipted` is taken as `Up` would take its
   answer, but that with `invalid` the fleet reads it `Failed { turned: None }`, as temper's root
@@ -94,31 +93,22 @@ pub enum Peer { /* vocabulary.md, 2.6's */ Host(host::Channel, host::Down) }
   Decided by the goal's coordinator, 2026-11-29, answering change 23631: temper's parts cannot be
   matched by run and attempt alone, since the fleet keeps one answer per attempt and drops later
   ones without a word.
-- A host's live pieces (`LinkUp::Piece`) reach the core as `jig-domain-hub-link`'s `up` makes
-  them today, counted the same way when dropped.
+- The engine's hosts' module routes a host's live pieces (`LinkUp::Piece`) to the core and
+  counts those it drops.
 
-## 2. The engine, while the roots move
+## 2. The engine's host routing
 
-- **`Engine::use_host_port(&mut self)`**, called once by a root that has moved, after
-  `Engine::new` and before its first input. An engine whose root has not called it behaves as
-  today: what the core says to a host leaves by `Out::Core` for the root's hub link, and the
-  engine takes `In::Host` and `In::Hosting` from no one. One that has: the core's outputs for
-  a host leave by `Peer::Host`, its payload hand-outs between the core and the link
-  (`LinkNow`'s payloads, `Now::CallBusy`, `Now::RelayBusy`, `Now::DropCall`,
-  `Now::Undelivered`) are its own, `Held::Relay` leaves as `Peer::Resume` and the engine keeps
-  and relays its word when it comes back, and it builds every fleet event a root built from a
-  link. The clean-up removes the method and the old way.
-- **Kept, sized from the engine's limits** as the roots sized `jig_domain_hub_link::Limits`:
-  claimed runs and jobs by `tasks.tasks`; payloads by `fleet.turns` and `fleet.attempts`; call
-  routes and links as the hub link's were, uncapped where its were.
+- **Always active:** host deliveries leave as `Peer::Host`, and a held relay is released as
+  `Peer::Resume`. The engine's hosts' module processes the core's queued host work and its
+  payload hand-outs without taking them to a root.
+- **Kept, sized from the engine's limits:** claimed runs and jobs by `tasks.tasks`; payloads
+  by `fleet.turns` and `fleet.attempts`; call routes and links uncapped.
 - **Stays with the root, by `Out::Core` as today:** `Held::Claimed` (answered by
   `Hosting::Assembled`), `Held::SettledCall` (answered by `Hosting::Answered` once the root has
   done what it does with it), `Now::Call` (a call to decode), `Now::Ask` (an application's ask),
   and `Now::DropAssignment`, which tells a root to forget what it keeps beside a run that never
-  started; the engine forgets its own copy itself. So does `LinkNow::RefusedPayload` whose
-  request is no payload the engine keeps (temper's forge follow, refused at admission): it leaves
-  unchanged, and the engine gives the core nothing for it, as a refusal with no payload is nothing
-  to the core (`route_refused_payload`).
+  started; the engine forgets its own copy itself. `Now::RequestRefused` carries a refusal
+  with no retained host payload (such as temper's forge follow refused at admission).
 - **Bytes:** the bodies the engine keeps for hosts count in `Core::transcript_bytes`.
 
 ## 3. The engine's own worker
@@ -145,8 +135,6 @@ pub own_worker: Option<u32>,   // the engine's own worker, by its number; none: 
 - **Gives the engine** each link's input as `In::Host`, a claimed run once assembled and a relayed
   call's answer as `In::Hosting`, and `Down::Answer`'s reading back as `In::Host`'s `Answer`.
 - **Routes** `Peer::Host` to its protocol layer: `Link`, `TurnBusy`, `PartBusy` and `Refuse` to
-  the workers' channel as today's held and now outputs went; `Assign`, `AssignJob`, `Message` and
-  `Relayed` to be encoded, as the hub link's `Assigned`, `AssignedJob`, `Message` and `Relayed`
-  requests were; `Answer` to its reading, and `Dropped` to forget what it kept by that receipt.
-- **Keeps** its own tokens (the hub link's `fresh`) and continuations (its read calls, its topic
-  calls) in its own state, and names `jig-domain-hub-link` no more.
+  the workers' channel; `Assign`, `AssignJob`, `Message` and `Relayed` to be encoded; `Answer`
+  to its reading, and `Dropped` to forget what it kept by that receipt.
+- **Keeps** its own tokens and continuations (its read calls, its topic calls) in its own state.

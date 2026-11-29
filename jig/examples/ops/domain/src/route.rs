@@ -434,15 +434,8 @@ fn core_now(domain: &mut Domain, value: core::Now, work: &mut Queue<Work>) {
                 answer: jig_domain_link::AskAnswer::Refused,
             })));
         }
-        core::Now::Link(core::LinkNow::RefusedPayload { .. })
-        | core::Now::BriefFailed { .. }
-        | core::Now::DropAssignment { .. } => {}
-        core::Now::Link(_)
-        | core::Now::PartBusy { .. }
-        | core::Now::Undelivered { .. }
-        | core::Now::RelayBusy { .. }
-        | core::Now::CallBusy { .. }
-        | core::Now::DropCall { .. } => unreachable!("host work crosses the engine port"),
+        core::Now::RequestRefused { .. } | core::Now::BriefFailed { .. } | core::Now::DropAssignment { .. } => {}
+        core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host work crosses the engine port"),
         core::Now::RestoreRefused => {
             assert!(domain.engine.core().start_failure().is_some(), "a refused row records its start failure");
         }

@@ -36,7 +36,7 @@ pub(super) fn step_engine(
     work: &mut Queue<Work>,
 ) {
     if let Some(channel) = crate::link::forged_ending(&input) {
-        hold(decision, Delivery::Core(core::Held::Refuse { channel: channel.0, hello: None }));
+        hold(decision, Delivery::Host { channel, down: Down::Refuse { hello: None } });
         return;
     }
     // The connector keeps its document under the construction token, not the party's watcher.
@@ -196,15 +196,8 @@ fn route_now(domain: &mut Domain, now: core::Now, work: &mut Queue<Work>) {
             })));
         }
         core::Now::NoteBusy { to, .. } => crate::stopping::call(to, work),
-        core::Now::Link(core::LinkNow::RefusedPayload { .. })
-        | core::Now::DropAssignment { .. }
-        | core::Now::RestoreRefused => {}
-        core::Now::Link(_)
-        | core::Now::PartBusy { .. }
-        | core::Now::RelayBusy { .. }
-        | core::Now::CallBusy { .. }
-        | core::Now::DropCall { .. }
-        | core::Now::Undelivered { .. } => unreachable!("work belongs to the hosts' port"),
+        core::Now::RequestRefused { .. } | core::Now::DropAssignment { .. } | core::Now::RestoreRefused => {}
+        core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("work belongs to the hosts' port"),
         core::Now::BriefFailed { task, failure } => {
             domain.brief_failures.push((task, failure));
         }

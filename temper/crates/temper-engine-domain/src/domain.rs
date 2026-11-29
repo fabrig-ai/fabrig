@@ -637,7 +637,6 @@ impl Domain {
         ]);
         let declarations = [forge_declaration(forge_connector)];
         let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
-        engine.use_host_port();
         // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
         engine.core_mut().person_answers();
         forge.give_deployment_charters(crate::deployment_charters::snapshot(engine.core(), limits, &config.host_part));

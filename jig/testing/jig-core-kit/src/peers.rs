@@ -191,16 +191,13 @@ impl Peers {
                     messages: assignment.messages.iter().map(|word| word.number).collect(),
                 });
             }
-            root::Delivery::Core(core::Held::AcknowledgeTurn { channel, run, attempt, turn })
-            | root::Delivery::Link { channel, down: jig_domain_link::LinkDown::TurnKept { run, attempt, turn } } => {
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::TurnKept { run, attempt, turn } } => {
                 self.worker(channel.raw()).acknowledge_turn(run.raw(), attempt.raw(), *turn);
             }
-            root::Delivery::Core(core::Held::Acknowledge { channel, run, attempt })
-            | root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Acknowledge { run, attempt } } => {
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Acknowledge { run, attempt } } => {
                 self.worker(channel.raw()).acknowledge_answer(run.raw(), attempt.raw());
             }
-            root::Delivery::Core(core::Held::Cancel { channel, run, attempt })
-            | root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Cancel { run, attempt } } => {
+            root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Cancel { run, attempt } } => {
                 self.worker(channel.raw()).cancel(run.raw(), attempt.raw());
             }
             root::Delivery::Message { channel, task, attempt, word } => {
@@ -235,6 +232,7 @@ impl Peers {
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
+            | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::System { .. }
             | root::Delivery::Store(_)

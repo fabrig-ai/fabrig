@@ -450,11 +450,16 @@ fn stop_with_late_words(world: &mut World, expected: usize, name: &str) {
     world.stop();
     assert_eq!(world.cancellations.len(), cancellations, "{name}: stop tells the host nothing");
     assert_eq!(world.commits.len(), decisions + expected, "{name}: one stop decision");
-    let drained_before_commit = world.stop_deliveries.iter().any(|held| matches!(held, core::Held::Drained));
+    let drained_before_commit =
+        world.stop_deliveries.iter().any(|held| matches!(held, root::Delivery::Core(core::Held::Drained)));
     world.release_commits();
     assert_eq!(interrupted(world, task, attempt), expected, "{name}: terminal at stop");
     assert_eq!(drained_before_commit, expected == 0, "{name}: drain waits for terminal");
-    assert_eq!(world.stop_deliveries.iter().filter(|held| matches!(held, core::Held::Drained)).count(), 1, "{name}");
+    assert_eq!(
+        world.stop_deliveries.iter().filter(|held| matches!(held, root::Delivery::Core(core::Held::Drained))).count(),
+        1,
+        "{name}"
+    );
     let commits = world.store.applied;
     world.turn(2, 3, None, b"late turn");
     world.end(tasks::End::Parked, 3);
@@ -904,7 +909,10 @@ fn a_settled_stop_keeps_the_word_before_saying_it_and_draining() {
     say_restart(&mut world);
     assert_eq!(restart_header(&world).restart_wait_ms, Some(1_200_000), "the held completion has applied its decision");
     assert!(
-        !world.stop_deliveries.iter().any(|held| matches!(held, core::Held::Restarting { .. } | core::Held::Drained))
+        !world
+            .stop_deliveries
+            .iter()
+            .any(|held| matches!(held, root::Delivery::Core(core::Held::Restarting { .. } | core::Held::Drained)))
     );
     world.release_commits();
     let header = restart_header(&world);
@@ -913,10 +921,10 @@ fn a_settled_stop_keeps_the_word_before_saying_it_and_draining() {
     let terminals: Vec<_> = world
         .stop_deliveries
         .iter()
-        .filter(|held| matches!(held, core::Held::Restarting { .. } | core::Held::Drained))
+        .filter(|held| matches!(held, root::Delivery::Core(core::Held::Restarting { .. } | core::Held::Drained)))
         .collect();
     assert!(
-        matches!(terminals.as_slice(), [core::Held::Restarting { wait }, core::Held::Drained] if *wait == Duration::from_secs(1200))
+        matches!(terminals.as_slice(), [root::Delivery::Core(core::Held::Restarting { wait }), root::Delivery::Core(core::Held::Drained)] if *wait == Duration::from_secs(1200))
     );
 }
 
@@ -932,7 +940,12 @@ fn only_a_settled_stop_with_outliving_workers_and_a_wait_says_restart() {
         }
         world.stop();
         assert_eq!(restart_header(&world).restart_wait_ms, None);
-        assert!(!world.stop_deliveries.iter().any(|held| matches!(held, core::Held::Restarting { .. })));
+        assert!(
+            !world
+                .stop_deliveries
+                .iter()
+                .any(|held| matches!(held, root::Delivery::Core(core::Held::Restarting { .. })))
+        );
     }
 }
 
@@ -993,12 +1006,9 @@ fn repeated_restarts_and_a_crash_never_shorten_the_longest_word() {
     world.stop_deliveries.clear();
     say_restart(&mut world);
     assert_eq!(restart_header(&world).restart_wait_ms, Some(1_200_000));
-    assert!(
-        world
-            .stop_deliveries
-            .iter()
-            .any(|held| matches!(held, core::Held::Restarting { wait } if *wait == Duration::from_secs(10)))
-    );
+    assert!(world.stop_deliveries.iter().any(
+        |held| matches!(held, root::Delivery::Core(core::Held::Restarting { wait }) if *wait == Duration::from_secs(10))
+    ));
     world.restart_with(worker_configuration(2405, false));
     world.advance(Duration::from_secs(1559));
     assert_eq!(restored_task(&world, task).tries.lost, lost);

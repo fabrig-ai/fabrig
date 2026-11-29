@@ -2,7 +2,6 @@
 use super::admission_support;
 use jig_core_world::world::World;
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -290,7 +289,10 @@ fn a_fleet_route_finishes_its_follow_ups_within_its_decision() {
         .released
         .iter()
         .position(|request| {
-            matches!(request, root::Request::Deliver(root::Delivery::Core(core::Held::TurnBusy { .. })))
+            matches!(
+                request,
+                root::Request::Deliver(root::Delivery::Host { down: core::engine::host::Down::TurnBusy { .. }, .. })
+            )
         })
         .expect("busy follow-up released");
     let later = driver.released.iter().position(|request| matches!(request,
@@ -323,25 +325,27 @@ fn a_fleet_route_finishes_its_follow_ups_within_its_decision() {
 }
 
 fn reconnect_with_stale_attempt(driver: &mut World, task: u64, attempt: u64) {
-    driver.offer(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: WORKER })));
+    driver.offer(root::Event::Link { channel: WORKER, link: root::link::Event::Lost });
     driver.collect();
-    driver.offer(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
-        worker: WORKER_NUMBER,
+    driver.offer(root::Event::Link {
         channel: RECONNECTED_WORKER,
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: STOP_BOUND,
-            slots: HOSTED,
-            workstreams: Box::new([]),
-            hosting: Box::new([
-                Hosting { run: Token::new(task), attempt: Token::new(attempt), phase: Phase::Active },
-                Hosting { run: STALE_RUN, attempt: STALE_ATTEMPT, phase: Phase::Active },
-            ]),
+        link: root::link::Event::Hello {
+            worker: WORKER_NUMBER,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: STOP_BOUND,
+                slots: HOSTED,
+                workstreams: Box::new([]),
+                hosting: Box::new([
+                    Hosting { run: Token::new(task), attempt: Token::new(attempt), phase: Phase::Active },
+                    Hosting { run: STALE_RUN, attempt: STALE_ATTEMPT, phase: Phase::Active },
+                ]),
+            },
         },
-    })));
+    });
     driver.offer(root::Event::Answer {
         read: None,
         refused: Box::new([]),
@@ -414,12 +418,10 @@ fn busy_turns(driver: &World) -> Vec<(u64, u64, u32)> {
         .released
         .iter()
         .filter_map(|request| {
-            if let root::Request::Deliver(root::Delivery::Core(core::Held::TurnBusy {
-                channel: RECONNECTED_WORKER,
-                run,
-                attempt,
-                turn,
-            })) = request
+            if let root::Request::Deliver(root::Delivery::Host {
+                channel: core::engine::host::Channel(RECONNECTED_WORKER),
+                down: core::engine::host::Down::TurnBusy { run, attempt, turn },
+            }) = request
             {
                 Some((run.raw(), attempt.raw(), *turn))
             } else {
@@ -437,18 +439,16 @@ fn stale_notices_before(driver: &World, end: usize) -> Vec<&'static str> {
     driver.released[..end]
         .iter()
         .filter_map(|request| {
-            if let root::Request::Deliver(root::Delivery::Core(core::Held::Cancel {
+            if let root::Request::Deliver(root::Delivery::Link {
                 channel: RECONNECTED_WORKER,
-                run: STALE_RUN,
-                attempt: STALE_ATTEMPT,
-            })) = request
+                down: jig_domain_link::LinkDown::Cancel { run: STALE_RUN, attempt: STALE_ATTEMPT },
+            }) = request
             {
                 Some("cancel")
-            } else if let root::Request::Deliver(root::Delivery::Core(core::Held::Acknowledge {
+            } else if let root::Request::Deliver(root::Delivery::Link {
                 channel: RECONNECTED_WORKER,
-                run: STALE_RUN,
-                attempt: STALE_ATTEMPT,
-            })) = request
+                down: jig_domain_link::LinkDown::Acknowledge { run: STALE_RUN, attempt: STALE_ATTEMPT },
+            }) = request
             {
                 Some("acknowledge")
             } else {

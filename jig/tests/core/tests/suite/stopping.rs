@@ -39,7 +39,12 @@ fn an_answer_after_the_stop_is_left_unacknowledged() {
     world.stop();
     let commits = world.store.applied;
     world.end(tasks::End::Parked, 0);
-    assert!(!world.stop_deliveries.iter().any(|held| matches!(held, core::Held::Acknowledge { .. })));
+    assert!(
+        !world.stop_deliveries.iter().any(|held| matches!(
+            held,
+            root::Delivery::Link { down: jig_domain_link::LinkDown::Acknowledge { .. }, .. }
+        ))
+    );
     assert_eq!(world.store.applied, commits);
 }
 
@@ -76,7 +81,7 @@ fn a_new_watch_after_the_stop_is_ended_as_stopping() {
         window: documents::Window { rows: 1, after: None },
     }));
     assert!(world.stop_deliveries.iter().any(
-        |held| matches!(held, core::Held::WatchEnded { watcher, why: views::End::Stopping } if watcher.raw() == 801)
+        |held| matches!(held, root::Delivery::Core(core::Held::WatchEnded { watcher, why: views::End::Stopping }) if watcher.raw() == 801)
     ));
 }
 
@@ -134,14 +139,20 @@ fn drained_is_released_once_after_the_last_commit_is_durable() {
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
     request(&mut world, 57, people::Ask::Say { project: 1, task, words: b"before the stop".as_slice().into() });
     world.stop();
-    assert!(!world.stop_deliveries.iter().any(|held| matches!(held, core::Held::Drained)));
+    assert!(!world.stop_deliveries.iter().any(|held| matches!(held, root::Delivery::Core(core::Held::Drained))));
     let number = world.store.release_held().expect("the pending commit");
     assert!(number > commits);
     world.send(root::Event::Committed { number, fill: 0 });
-    assert_eq!(world.stop_deliveries.iter().filter(|held| matches!(held, core::Held::Drained)).count(), 1);
+    assert_eq!(
+        world.stop_deliveries.iter().filter(|held| matches!(held, root::Delivery::Core(core::Held::Drained))).count(),
+        1
+    );
     world.drain();
     assert_eq!(world.store.applied, number);
-    assert_eq!(world.stop_deliveries.iter().filter(|held| matches!(held, core::Held::Drained)).count(), 1);
+    assert_eq!(
+        world.stop_deliveries.iter().filter(|held| matches!(held, root::Delivery::Core(core::Held::Drained))).count(),
+        1
+    );
 }
 
 #[test]
@@ -149,7 +160,10 @@ fn a_second_stop_says_drained_no_second_time() {
     let mut world = World::new(Setup { seed: 170, ..Setup::default() });
     world.stop();
     world.stop();
-    assert_eq!(world.stop_deliveries.iter().filter(|held| matches!(held, core::Held::Drained)).count(), 1);
+    assert_eq!(
+        world.stop_deliveries.iter().filter(|held| matches!(held, root::Delivery::Core(core::Held::Drained))).count(),
+        1
+    );
 }
 
 #[test]
@@ -180,14 +194,12 @@ fn settling_commits_turns_and_answers_but_leaves_a_waiting_task_due() {
     world.turn(1, 1, None, b"a turn while settling");
     assert!(world.store.applied > commits);
     assert_eq!(world.busy_turns.len(), 0);
-    assert!(world.stop_deliveries.iter().any(|held| matches!(held,
-        core::Held::AcknowledgeTurn { run, attempt, turn: 1, .. } if (run.raw(), attempt.raw()) == first
+    assert!(world.stop_deliveries.iter().any(|held| matches!(held, root::Delivery::Link { down: jig_domain_link::LinkDown::TurnKept { run, attempt, turn: 1 }, .. } if (run.raw(), attempt.raw()) == first
     )));
     let commits = world.store.applied;
     jig_core_world::fixtures::finish_chat(&mut world, 1, b"finished while settling");
     assert!(world.store.applied > commits, "the answer commits before it is acknowledged");
-    assert!(world.stop_deliveries.iter().any(|held| matches!(held,
-        core::Held::Acknowledge { run, attempt, .. } if (run.raw(), attempt.raw()) == first
+    assert!(world.stop_deliveries.iter().any(|held| matches!(held, root::Delivery::Link { down: jig_domain_link::LinkDown::Acknowledge { run, attempt }, .. } if (run.raw(), attempt.raw()) == first
     )));
     assert_eq!(world.assignments, [first], "the freed slot places no run");
     assert_eq!(
@@ -196,7 +208,10 @@ fn settling_commits_turns_and_answers_but_leaves_a_waiting_task_due() {
     );
     world.stop();
     world.stop();
-    assert_eq!(world.stop_deliveries.iter().filter(|held| matches!(held, core::Held::Drained)).count(), 1);
+    assert_eq!(
+        world.stop_deliveries.iter().filter(|held| matches!(held, root::Delivery::Core(core::Held::Drained))).count(),
+        1
+    );
 }
 
 #[test]
@@ -281,15 +296,17 @@ fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
         },
     });
     assert!(
-        world.stop_deliveries.iter().any(|held| matches!(held,
-            core::Held::Acknowledge { run, attempt, .. } if (run.raw(), attempt.raw()) == first
+        world.stop_deliveries.iter().any(|held| matches!(held, root::Delivery::Link { down: jig_domain_link::LinkDown::Acknowledge { run, attempt }, .. } if (run.raw(), attempt.raw()) == first
         )),
         "the hosted run's answer is acknowledged and its slot frees"
     );
     assert!(world.jobs.is_empty(), "settling assigns no queued job");
     assert_eq!(live_row(&world, task).phase, phase, "the job stays due after the slot frees");
     world.stop();
-    assert_eq!(world.stop_deliveries.iter().filter(|held| matches!(held, core::Held::Drained)).count(), 1);
+    assert_eq!(
+        world.stop_deliveries.iter().filter(|held| matches!(held, root::Delivery::Core(core::Held::Drained))).count(),
+        1
+    );
 }
 
 #[test]

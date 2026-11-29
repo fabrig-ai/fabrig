@@ -102,8 +102,7 @@ impl Domain {
         assert!(tool_bytes <= limits.charter_bytes, "configured tools fit the charter byte bound");
         let deployment = config.core.deployment;
         let declarations = crate::translate::declarations(config.backend, limits);
-        let mut engine = Engine::new(config.core, &declarations, &limits.core)?;
-        engine.use_host_port();
+        let engine = Engine::new(config.core, &declarations, &limits.core)?;
         assert!(
             limits.core.tasks.inbox_messages
                 <= observability::message_capacity(&limits.observability).expect("watch news bound"),

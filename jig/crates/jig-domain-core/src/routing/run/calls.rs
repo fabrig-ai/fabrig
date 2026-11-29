@@ -3,9 +3,10 @@
 //! are separate families so each route file stays under 1,500 lines.
 
 use super::{Call, Proposing};
+use crate::host_work::HostWork;
 use crate::{
     CallHolder, CallKey, CallPart, CallRecord, Core, CoreRecord, EscalationChoice, Event, Held, Limits, NamedAction,
-    PayloadRefusal, ProposalChoice, Record, Request, RoutedCall, ToolKind, Write,
+    Now, PayloadRefusal, ProposalChoice, Record, Request, RoutedCall, ToolKind, Write,
     routing::{NoteRoute, Work, run::delegation::propose_batch},
 };
 use alloc::boxed::Box;
@@ -48,7 +49,7 @@ pub(crate) fn admit_named_call(
         return None;
     }
     if !core.reserve_call(key, CallHolder::Routed) {
-        out.push(Request::Now(Box::new(crate::Now::CallBusy { to })));
+        out.push(Request::Now(Box::new(Now::Host(HostWork::CallBusy { to }))));
         return None;
     }
     Some(to)

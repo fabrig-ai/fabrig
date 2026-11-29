@@ -1541,19 +1541,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "jig-domain-hub-link"
-version = "0.0.0"
-dependencies = [
- "jig-domain-authority",
- "jig-domain-core-vocabulary",
- "jig-domain-fleet",
- "jig-domain-host",
- "jig-domain-link",
- "jig-domain-tasks",
- "skein-lib",
-]
-
-[[package]]
 name = "jig-domain-link"
 version = "0.0.0"
 dependencies = [
@@ -2757,10 +2744,8 @@ dependencies = [
 name = "jig-worker-link-world"
 version = "0.0.0"
 dependencies = [
- "jig-domain-core-vocabulary",
  "jig-domain-fleet",
  "jig-domain-host",
- "jig-domain-hub-link",
  "jig-domain-link",
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
