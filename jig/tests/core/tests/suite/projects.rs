@@ -10,7 +10,7 @@ use jig_domain_core::{self as core, documents, reads};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
-use skein_lib::{Map, ReplyTo, Token};
+use skein_lib::{Duration, Map, ReplyTo, Token};
 
 const SEED: u32 = 1;
 const MADE: u32 = 2;
@@ -194,6 +194,49 @@ fn a_full_roster_refuses_a_make_even_with_authority_room() {
         refused(people::Refusal::Limit { which: people::LimitKind::Projects })
     );
 }
+fn full_rosters_with_a_stalling_connector() -> (World, u64) {
+    const STALLING_CONNECTOR: u16 = 2; // The second connector in the test profile.
+    const FULL_ROSTERS: u32 = 3; // The seed, one made project and the deployment, with authority room left.
+    let (config, mut limits) = configuration();
+    limits.core.people.projects = FULL_ROSTERS;
+    let (mut world, signed) = start(config, limits);
+    made(&mut world, signed);
+    world.hold_project_releases.push(STALLING_CONNECTOR);
+    (world, signed)
+}
+
+fn remove_waiting_for_release(world: &mut World, signed: u64, key: u8, project: u32) {
+    let _reply = request(world, signed, key, people::Ask::RemoveProject { project, grace: None });
+    world.advance(Duration::from_secs(1));
+    assert_eq!(
+        world.domain.core().people.deletions().get(&project).expect("kept deletion").step,
+        people::DeletionStep::Release
+    );
+}
+
+#[test]
+fn stalled_deletions_hold_places_under_the_people_limit() {
+    let (mut world, signed) = full_rosters_with_a_stalling_connector();
+    let mut replies = Vec::new();
+    for (key, project, name) in [(KEY + 1, SEED, "First replacement"), (KEY + 3, MADE, "Second replacement")] {
+        remove_waiting_for_release(&mut world, signed, key, project);
+        replies.push(request(&mut world, signed, key + 1, make(name, POLICY)));
+    }
+    let full = refused(people::Refusal::Limit { which: people::LimitKind::Projects });
+    assert_eq!(replies, [full.clone(), full]);
+}
+
+#[test]
+fn a_restored_deletion_still_holds_its_project_place() {
+    let (mut world, signed) = full_rosters_with_a_stalling_connector();
+    remove_waiting_for_release(&mut world, signed, KEY + 1, SEED);
+    world.restart_with(configuration().0);
+    assert_eq!(
+        request(&mut world, signed, KEY + 2, make("Replacement", POLICY)),
+        refused(people::Refusal::Limit { which: people::LimitKind::Projects })
+    );
+}
+
 #[test]
 fn a_make_waits_for_first_period_room_without_spending_a_number() {
     let (config, mut limits) = configuration();
