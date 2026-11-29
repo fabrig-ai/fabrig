@@ -525,7 +525,8 @@ It needs no model, as `merge`.
   reads the three trees' files, the head's checked out, and every commit
   and tree of the history from its checkout. Other contents of the
   history may be missing, and its git fetches nothing
-  (`git-operations.md`, 1.13).
+  (`git-operations.md`, 1.13). A failure of that fetch is the job's, as
+  a failure of the merge's own fetch is, tried again within its tries.
 - **`request.json`** is the merge's (4.1), written by the worker before
   the hook runs: `{"version":1,"head":"HEAD","base":"BASE"}`, the head
   merged into and the commit merged in. The hook finds their merge base
