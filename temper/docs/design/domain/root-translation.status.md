@@ -2,7 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [root-translation.md](root-translation.md).
 
-- **Not yet:** 2.4: an answer's parts are kept by a receipt and read with the answer after the fence. [in flight: change 23907]
 
 
 `root-translation.md`, section 2.1 has no known gap in assigning an asking charter no home,

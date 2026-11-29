@@ -55,15 +55,3 @@
   call's rendered bytes, an ask's answer), which the draft's 4.2 does not
   have. Why: none comes from a link, and each finishes work the hosts'
   port admitted. Decided by goal 19169's designer, 2026-11-29.
-- **Not yet:** 2.7: a fenced run's answer is handed to the root and read
-  back with the application's parts (`Peer::Host`'s and `In::Host`'s
-  `Answer`, `host::In::Receipted`, `Down::Dropped`). [in flight: change 23907]
-- **Not yet:** 1.2, 1.4 and 2.7: a run's call is fenced, then handed out
-  to be decoded (`Now::Call`); the engine keeps its route by the call's
-  name. [in flight: change 23897]
-- **Not yet:** 2.7: the engine keeps turns, parts and messages under
-  tokens in its hosts' module's table. [in flight: change 23898]
-- **Not yet:** 2.7: a recorded call's rendered bytes come back as
-  `Event::SettledCall`, not by `In::Hosting`. [in flight: change 23908]
-- **Not yet:** 2.7: an application's ask's answer comes back as a fleet
-  event its root builds, not by `In::Hosting`. [in flight: change 23909]
