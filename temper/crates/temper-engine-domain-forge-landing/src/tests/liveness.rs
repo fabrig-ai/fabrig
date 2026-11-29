@@ -5,6 +5,8 @@ use skein_lib::Wall;
 
 const OLDER: u64 = 41;
 const TRAIN: Stuck = Stuck::Train { landing: OLDER };
+const ONLY_MEMBER: u64 = 1; // The first change in `stack`.
+const STOPPING_PARTY: u64 = 5;
 
 #[test]
 fn a_stacked_landing_ends_if_another_landing_holds_its_train() {
@@ -36,8 +38,14 @@ fn a_single_landing_ends_for_a_held_member_it_did_not_remove() {
     let mut landing = stack(1);
     landing.round.branch = Box::new([]);
     let mut facts = stack_facts(1);
-    facts.members[0].held = true;
-    assert_eq!(decide(&landing, &facts).decision, Decision::End(Stuck::Member { change: 1, held: true }));
+    for party in [Some(STOPPING_PARTY), None] {
+        facts.members[0].held = true;
+        facts.members[0].held_by = party;
+        assert_eq!(
+            decide(&landing, &facts).decision,
+            Decision::End(Stuck::Member { change: ONLY_MEMBER, held: true, party })
+        );
+    }
 }
 
 #[test]
@@ -46,8 +54,13 @@ fn an_ended_member_still_in_the_landing_is_not_a_wake() {
     landing.round.branch = Box::new([]);
     let mut facts = stack_facts(1);
     facts.members[0].cancelled = true;
+    facts.members[0].held = true;
+    facts.members[0].held_by = Some(STOPPING_PARTY);
     let step = Stepped { landing, decision: Decision::Wait { until: None, on: Awaited::Ready { member: 0 } } };
-    assert_eq!(check(&step.landing, &step, &facts), Some(Stuck::Member { change: 1, held: false }));
+    assert_eq!(
+        check(&step.landing, &step, &facts),
+        Some(Stuck::Member { change: ONLY_MEMBER, held: false, party: None })
+    );
 }
 
 #[test]

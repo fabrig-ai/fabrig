@@ -285,6 +285,7 @@ const MERGED_TIP: u8 = 16;
 const CLOSED_PULL: u8 = 32;
 const DEFERRED: u8 = 64;
 const OTHER_LANDING: u64 = 41;
+const STOPPING_PARTY: u64 = 1;
 
 #[derive(Clone, Copy, Debug)]
 enum Readback {
@@ -470,7 +471,9 @@ impl Top {
         {
             self.member_event = None;
             if held {
+                // The first member's stop is placed by the simulated party.
                 self.facts.members[member].held = true;
+                self.facts.members[member].held_by = (member == 0).then_some(STOPPING_PARTY);
                 self.seen |= HELD_MEMBER;
             } else {
                 self.facts.members[member].cancelled = true;
@@ -686,7 +689,8 @@ impl Top {
                 && member.landed.is_none()
                 && (fresh.held || fresh.cancelled)
             {
-                first_bad = Some(Stuck::Member { change: member.change, held: !fresh.cancelled });
+                let party = if fresh.cancelled { None } else { fresh.held_by };
+                first_bad = Some(Stuck::Member { change: member.change, held: !fresh.cancelled, party });
             }
         }
         if let Decision::Landed { member, prefix } = next.decision {

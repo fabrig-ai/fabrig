@@ -2157,18 +2157,39 @@ fn landing_own_holds_keep_their_exact_reasons() {
 #[test]
 fn each_stuck_cause_round_trips_in_an_own_hold() {
     use temper_engine_domain_forge_landing as l;
+    const CHANGE: u64 = 7;
+    const STOPPING_PARTY: u64 = 1;
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     for cause in [
-        l::Stuck::Member { change: 7, held: true },
+        l::Stuck::Member { change: CHANGE, held: true, party: Some(STOPPING_PARTY) },
+        l::Stuck::Member { change: CHANGE, held: true, party: None },
         l::Stuck::Train { landing: 41 },
         l::Stuck::Wake { on: l::Awaited::Post { member: 3, gate: 5 } },
     ] {
-        let mut row = landing_with_clock(None);
-        let forge::Stored::Landing(landing) = &mut row else { unreachable!() };
-        landing.landing.phase = l::Phase::Held { was: Box::new(l::Phase::Proving), why: l::Hold::Stuck(cause) };
+        let row = stuck_landing(cause);
         let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
         assert_eq!(records::row(&key, &records::encode(&row), &bounds), Ok(row));
     }
+}
+
+fn stuck_landing(cause: temper_engine_domain_forge_landing::Stuck) -> forge::Stored {
+    use temper_engine_domain_forge_landing as l;
+    let mut row = landing_with_clock(None);
+    let forge::Stored::Landing(landing) = &mut row else { unreachable!() };
+    landing.landing.phase = l::Phase::Held { was: Box::new(l::Phase::Proving), why: l::Hold::Stuck(cause) };
+    row
+}
+
+#[test]
+fn a_member_hold_from_before_party_attribution_reads_without_a_party() {
+    use temper_engine_domain_forge_landing as l;
+    const CHANGE: u64 = 7;
+    let current = crate::OWNER_SET.families.first().unwrap().current;
+    let first = current.find("record LandingStuckMember ").expect("stuck member record");
+    let past = first + current[first..].find('}').expect("end of stuck member record") + 1;
+    let before = current.replace(&current[first..past], "record LandingStuckMember { change: u64 held: bool }");
+    let row = stuck_landing(l::Stuck::Member { change: CHANGE, held: true, party: None });
+    assert_landing_through_layout(current, &before, false, row);
 }
 
 fn before_landing_stuck(current: &str) -> Box<str> {

@@ -557,16 +557,26 @@ pub(crate) fn start_landing_step(domain: &mut Domain, env: &Env<Limits>, context
     let released = if let landing::Phase::Held { .. } = row.landing.phase { true } else { false };
     let mut held = List::with_capacity(env.limits.forge.landing_members);
     let mut ended = List::with_capacity(env.limits.forge.landing_members);
+    let tasks = &domain.engine.core().tasks;
     for member in &row.landing.members {
         if member.left.is_some() || member.landed.is_some() {
             continue;
         }
-        let phase = match domain.engine.core().tasks.task(member.change) {
+        let phase = match tasks.task(member.change) {
             Some(task) => Some(&task.phase),
             None => None,
         };
         match phase {
-            Some(tasks::Phase::Held { .. }) => held.push(member.change).expect("bounded members"),
+            Some(tasks::Phase::Held { .. }) => {
+                let party = match tasks.placed_on(member.change) {
+                    Some(placement) => match placement.owner {
+                        tasks::Owner::Party { person } => Some(person),
+                        tasks::Owner::Task { .. } => None,
+                    },
+                    None => None,
+                };
+                held.push(forge::HeldMember { change: member.change, party }).expect("bounded members");
+            }
             Some(tasks::Phase::Closing(_) | tasks::Phase::Ended(_)) | None => {
                 ended.push(member.change).expect("bounded members");
             }

@@ -24,14 +24,20 @@ mod wait_reports;
 
 #[test]
 fn a_stuck_landing_names_the_member_train_or_missing_wake() {
+    const CHANGE: u64 = 7;
+    const STOPPING_PARTY: u64 = 1;
     let mut d = domain();
     let row = merge_landing_row(true);
     let task = row.landing.task;
     restore_landing(&mut d, row);
     let cases: &[(policy::Stuck, &[u8])] = &[
         (policy::Stuck::Train { landing: 41 }, b"cannot move: landing 41 holds its train"),
-        (policy::Stuck::Member { change: 7, held: true }, b"cannot move: member change 7 is held"),
-        (policy::Stuck::Member { change: 7, held: false }, b"cannot move: member change 7 has ended"),
+        (
+            policy::Stuck::Member { change: CHANGE, held: true, party: Some(STOPPING_PARTY) },
+            b"cannot move: member change 7 is held by party 1",
+        ),
+        (policy::Stuck::Member { change: CHANGE, held: true, party: None }, b"cannot move: member change 7 is held"),
+        (policy::Stuck::Member { change: CHANGE, held: false, party: None }, b"cannot move: member change 7 has ended"),
         (policy::Stuck::Wake { on: policy::Awaited::Turn }, b"cannot move: its wait has no wake: the turn"),
     ];
     for &(cause, words) in cases {
