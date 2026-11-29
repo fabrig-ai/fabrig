@@ -1,4 +1,8 @@
 //! Deployment values (temper/docs/design/playground.md, 3).
+#[path = "../../../testing/stock_counts.rs"]
+mod stock_counts;
+use temper_service::stock;
+
 pub mod configuration;
 pub use configuration::Configuration;
 mod channel;
@@ -197,6 +201,7 @@ pub fn world_document_with(edit: impl FnOnce(&mut Configuration)) -> Configurati
         value["engine"].as_object_mut().expect("engine").remove(member);
     }
     edit(&mut value);
+    let (charters, _) = stock_counts::stock_counts();
     let figures = [
         // Stock owner authority: 1,187 bytes, plus the longest 31-byte story cue.
         ("people.amendment_bytes", 1218_u32),
@@ -204,7 +209,7 @@ pub fn world_document_with(edit: impl FnOnce(&mut Configuration)) -> Configurati
         ("tasks.funders", 4),
         ("tasks.dependencies", 2),
         // Stock charter words run through number 16.
-        ("tasks.charters", 16),
+        ("tasks.charters", u32::try_from(charters).expect("stock charter count")),
         ("notes.entries_per_scope", 2),
         ("notes.party_entries", 2),
         ("notes.recalled", 2),
@@ -223,6 +228,8 @@ pub fn world_document_with(edit: impl FnOnce(&mut Configuration)) -> Configurati
 /// The chat stories' policy: seed projects on the world's policy 2, delegation depth 4, and the
 /// chat limits.
 pub fn chat_policy(value: &mut Configuration) {
+    let (_, executors) = stock_counts::stock_counts();
+    let executors = u32::try_from(executors).expect("stock executor count");
     for project in value["world_settings"]["policies"].as_array_mut().expect("world policies") {
         project["policy"]["ceiling"]["delegation"]["depth"] = 4.into();
         for role in project["policy"]["roles"].as_array_mut().expect("roles") {
@@ -232,13 +239,11 @@ pub fn chat_policy(value: &mut Configuration) {
     let figures = [
         ("core.policy_bytes", 8192_u32),
         ("authority.grants", 16),
-        // The standing charters, closer procedure and close job are delegation targets.
-        ("authority.executors", 22),
+        ("authority.executors", executors),
         ("authority.segments", 8),
         ("tasks.authority_grants", 15),
         ("tasks.authority_bytes", 75),
-        // The standing charters, closer procedure and close job are delegation targets.
-        ("tasks.executor_kinds", 22),
+        ("tasks.executor_kinds", executors),
         ("tasks.result_bytes", 128),
         ("notes.scopes", 32),
     ];

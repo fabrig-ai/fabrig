@@ -1,4 +1,8 @@
 //! Pure configuration fixtures shared by unit and process tests.
+#[path = "../../stock_counts.rs"]
+mod stock_counts;
+use temper_service::stock;
+
 use std::path::Path;
 use temper_config_shell::{File, Shape};
 
@@ -69,6 +73,7 @@ pub fn documents(directory: &Path, program: &str) -> (Vec<u8>, Vec<u8>) {
 }
 #[must_use]
 pub fn typed_documents(directory: &Path, _program: &str) -> (Vec<u8>, temper_playground::documents::Configuration) {
+    let (charters, executors) = stock_counts::stock_counts();
     let file = file();
     let mut value = temper_playground::documents::Configuration::from_jig(
         serde_json::from_slice(&jig_channel_kit::fixtures::engine_document()).expect("engine JSON"),
@@ -86,13 +91,10 @@ pub fn typed_documents(directory: &Path, _program: &str) -> (Vec<u8>, temper_pla
     value.jig_over("hub.accounts", 4);
     value.jig_over("hub.held", 8);
     value.jig_over("fleet.slots", 4);
-    // The stock carries twelve charters, fourteen grants and twenty-two executor kinds.
-    value.jig_over("tasks.charters", 16);
+    value.jig_over("tasks.charters", charters);
     value.jig_over("core.templates", 7);
-    // The standing charters, closer procedure and close job are delegation targets.
-    value.jig_over("authority.executors", 22);
-    // The standing charters, closer procedure and close job are delegation targets.
-    value.jig_over("tasks.executor_kinds", 22);
+    value.jig_over("authority.executors", executors);
+    value.jig_over("tasks.executor_kinds", executors);
     value.jig_over("authority.grants", 16);
     // A chat copies stock policy 1's fourteen grants into its task authority.
     value.jig_over("tasks.authority_grants", 16);
@@ -148,26 +150,26 @@ pub fn typed_documents(directory: &Path, _program: &str) -> (Vec<u8>, temper_pla
 
 /// Keep a copied fixture's startup members and use temper's stock settings.
 pub fn use_stock(value: &mut temper_playground::documents::Configuration) {
+    let (charters, executors) = stock_counts::stock_counts();
     for member in ["charters", "templates", "policies", "rules"] {
         value["engine"].as_object_mut().expect("engine object").remove(member);
     }
     temper_playground::documents::settings::strip_models(value);
     value.jig_over("authority.roles", 4);
     value.jig_over("core.run_bytes", 32_768);
-    value.jig_over("tasks.charters", 16);
+    value.jig_over("tasks.charters", charters);
     value.jig_over("core.templates", 7);
-    // The standing charters, closer procedure and close job are delegation targets.
-    value.jig_over("authority.executors", 22);
-    // The standing charters, closer procedure and close job are delegation targets.
-    value.jig_over("tasks.executor_kinds", 22);
+    value.jig_over("authority.executors", executors);
+    value.jig_over("tasks.executor_kinds", executors);
     value.jig_over("documents.lines", 12);
 }
 
 /// The cluster's engine figures; workers receive them from their engine.
 #[expect(clippy::too_many_lines, reason = "the three subprocess worlds share one retained numeric fixture")]
 pub fn cluster_limits(value: &mut temper_playground::documents::Configuration, turn: bool, github: bool) {
+    let (charters, executors) = stock_counts::stock_counts();
     for (name, figure) in [
-        ("authority.executors", 22),
+        ("authority.executors", executors),
         ("authority.grants", 15),
         ("authority.projects", 2),
         ("authority.requirements", 3),
@@ -213,11 +215,11 @@ pub fn cluster_limits(value: &mut temper_playground::documents::Configuration, t
         ("tasks.authority_grants", 15),
         ("tasks.authority_segments", 9),
         ("tasks.batch", 1),
-        ("tasks.charters", 16),
+        ("tasks.charters", charters),
         ("tasks.contract_choices", 2),
         ("tasks.delegates", 4),
         ("tasks.dependencies", 1),
-        ("tasks.executor_kinds", 22),
+        ("tasks.executor_kinds", executors),
         ("tasks.exemptions", 8),
         ("tasks.funders", 4),
         ("tasks.hold_bytes", 64),

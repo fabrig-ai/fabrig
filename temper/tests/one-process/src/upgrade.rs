@@ -402,7 +402,10 @@ fn registry_orders(before: &maps::Maps, after: &maps::Maps, layouts: &BTreeSet<V
         let old = if let Some(row) = &old {
             row.layouts.as_slice()
         } else {
-            assert_eq!((family.as_ref(), number), ("jig-store-settings", 7), "only the new type has no order");
+            assert!(
+                matches!((family.as_ref(), number), ("jig-store-settings", 7) | ("temper-store", 54)),
+                "only a new type has no order: {family} {number}"
+            );
             &[]
         };
         let mut expected = old.to_vec();
@@ -422,6 +425,33 @@ fn registry_orders(before: &maps::Maps, after: &maps::Maps, layouts: &BTreeSet<V
     }
     changed
 }
+
+const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
+    (Owner::Jig, "jig-store-people", "answer"),
+    (Owner::Jig, "jig-store-people", "acted"),
+    // Only roots that carry a charter, template or policy have the new setting name.
+    (Owner::Jig, "jig-store-settings", "Default"),
+    (Owner::Jig, "jig-store-settings", "Changed"),
+    (Owner::Jig, "jig-store-settings", "Revision"),
+    (Owner::Jig, "jig-store-settings", "CharterVersion"),
+    (Owner::Jig, "jig-store-settings", "Proposal"),
+    (Owner::Jig, "jig-store-settings", "ProjectCharters"),
+    // Charter bindings and sources are optional additions to kept task records.
+    (Owner::Jig, "jig-store-tasks", "Row"),
+    (Owner::Jig, "jig-store-tasks", "person_proposal"),
+    (Owner::Jig, "jig-store-tasks", "decided_proposal"),
+    (Owner::Jig, "jig-store-tasks", "history"),
+    (Owner::Jig, "jig-store-tasks", "attempt"),
+    (Owner::Jig, "jig-store-tasks", "live_cold"),
+    (Owner::Application, "temper-store", "application"),
+    (Owner::Application, "temper-store", "setting"), // Named area and triager owners.
+    (Owner::Application, "temper-store", "landing"),
+    (Owner::Application, "temper-store", "closer"),
+    (Owner::Application, "temper-store", "subscription"),
+    (Owner::Application, "temper-store", "copy"),
+    (Owner::Application, "temper-store", "change_cold"),
+    (Owner::Application, "temper-store", "writes"),
+];
 
 /// Check the named layout changes, retiring earlier layouts only for unused types.
 fn current_registry_layouts(before: &maps::Maps, after: &maps::Maps, temper_text: [u8; 32]) -> BTreeSet<Vec<u8>> {
@@ -445,28 +475,7 @@ fn current_registry_layouts(before: &maps::Maps, after: &maps::Maps, temper_text
         .expect("people family");
     let people = schema_for(family);
     let mut changed = BTreeSet::new();
-    for (owner, name, root_or_variant) in [
-        (Owner::Jig, "jig-store-people", "answer"),
-        (Owner::Jig, "jig-store-people", "acted"),
-        // Only roots that carry a charter, template or policy have the new setting name.
-        (Owner::Jig, "jig-store-settings", "Default"),
-        (Owner::Jig, "jig-store-settings", "Changed"),
-        (Owner::Jig, "jig-store-settings", "Revision"),
-        (Owner::Jig, "jig-store-settings", "CharterVersion"),
-        (Owner::Jig, "jig-store-settings", "Proposal"),
-        (Owner::Jig, "jig-store-settings", "ProjectCharters"),
-        // Charter bindings and sources are optional additions to kept task records.
-        (Owner::Jig, "jig-store-tasks", "Row"),
-        (Owner::Jig, "jig-store-tasks", "person_proposal"),
-        (Owner::Jig, "jig-store-tasks", "decided_proposal"),
-        (Owner::Jig, "jig-store-tasks", "history"),
-        (Owner::Jig, "jig-store-tasks", "attempt"),
-        (Owner::Jig, "jig-store-tasks", "live_cold"),
-        (Owner::Application, "temper-store", "application"),
-        (Owner::Application, "temper-store", "setting"), // Named area and triager owners.
-        (Owner::Application, "temper-store", "landing"),
-        (Owner::Application, "temper-store", "closer"),
-    ] {
+    for &(owner, name, root_or_variant) in CURRENT_REGISTRY_TYPES {
         let family = CURRENT_SETS
             .sets
             .iter()

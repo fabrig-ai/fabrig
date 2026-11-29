@@ -1,4 +1,8 @@
 //! Real-loop fixtures on kernel-assigned ports (temper/docs/design/protocol/forge/engine.md, 1).
+#[path = "../../../testing/stock_counts.rs"]
+mod stock_counts;
+use temper_service::stock;
+
 pub(crate) mod file;
 mod kept;
 pub(crate) use kept::seed;
@@ -390,6 +394,7 @@ pub(crate) fn take_settings() -> SettingsFiles {
 }
 
 fn stock_document(value: &mut temper_playground::documents::Configuration) {
+    let (charters, executors) = stock_counts::stock_counts();
     let value_own_policy = value["world_settings"]["own_policy"] == true;
     for member in ["charters", "templates", "policies", "rules"] {
         value["engine"].as_object_mut().expect("engine").remove(member);
@@ -407,13 +412,10 @@ fn stock_document(value: &mut temper_playground::documents::Configuration) {
         ("core.policy_bytes", 8192),
         ("core.run_bytes", 32_768),
         ("authority.grants", 16),
-        // The standing charters, closer procedure and close job are delegation targets.
-        ("authority.executors", 22),
-        // The standing charters, closer procedure and close job are delegation targets.
-        ("tasks.executor_kinds", 22),
+        ("authority.executors", executors),
+        ("tasks.executor_kinds", executors),
         ("notes.scopes", 32),
-        // Nine slots hold the stock charters.
-        ("tasks.charters", 16),
+        ("tasks.charters", charters),
         ("core.templates", 7),
     ] {
         let row = jig_protocol_config::names::NAMES.iter().find(|row| row.name == name).expect("jig figure");

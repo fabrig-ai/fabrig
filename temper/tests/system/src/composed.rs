@@ -220,7 +220,7 @@ pub struct World {
     account_generation: Option<u64>,
     account_read: Option<jig_domain_core::reads::Answer>,
     creating: jig_test_profile::fixtures::Creating,
-    chat_ending: tasks::EndedBy,
+    chat_flags: tasks::Flags,
     goal_branch: bool,
     root: engine::Domain,
     env: Env<engine::Limits>,
@@ -373,7 +373,9 @@ impl World {
     /// Start a keyed chat through jig's independently scripted party.
     #[must_use]
     pub fn chat(seed: u64, script: Script) -> Self {
-        Self::configured(seed, script, false)
+        let mut world = Self::configured(seed, script, false);
+        world.chat_flags.conversation = false;
+        world
     }
 
     /// Read a large family design with unequal engine and receiving allowances.
@@ -639,7 +641,7 @@ impl World {
             account_read: None,
             goal_branch: false,
             creating: jig_test_profile::fixtures::Creating::new(&config.core, limits.tasks.tree_tasks),
-            chat_ending: chat_ending(&config),
+            chat_flags: chat_flags(&config),
             root: engine::Domain::new(config, &limits).expect("valid engine configuration"),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             root_out: Queue::uncapped(),
@@ -1040,8 +1042,9 @@ impl World {
             batch[0].tracked = Some(1);
             batch[0].symbols = Box::new([people::Symbol { connector: 1, symbol: 1 }]);
         }
-        // As jig_client::shapes::chat does, copy the template's ending into Create.
-        batch[0].flags.ended_by = match self.chat_ending {
+        // As jig_client::shapes::chat does, copy the chat's flags into Create.
+        batch[0].flags.conversation = self.chat_flags.conversation;
+        batch[0].flags.ended_by = match self.chat_flags.ended_by {
             tasks::EndedBy::Result => people::EndedBy::Result,
             tasks::EndedBy::Requester => people::EndedBy::Requester,
             tasks::EndedBy::Standing => people::EndedBy::Standing,
@@ -2500,6 +2503,6 @@ fn repository_forge(seed: u64) -> Forge {
     forge
 }
 
-fn chat_ending(config: &engine::Config) -> tasks::EndedBy {
-    config.core.defaults.templates.iter().find(|template| template.number == 1).expect("chat template").flags.ended_by
+fn chat_flags(config: &engine::Config) -> tasks::Flags {
+    config.core.defaults.templates.iter().find(|template| template.number == 1).expect("chat template").flags
 }

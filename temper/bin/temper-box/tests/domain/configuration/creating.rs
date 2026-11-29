@@ -116,7 +116,12 @@ fn the_cluster_offers_every_stock_charter_but_the_trial() {
     let mut expected: Vec<_> =
         engine.charters.iter().filter(|charter| charter.number != 10).map(|charter| charter.number).collect();
     expected.sort_unstable();
-    assert_eq!(expected.len(), 11, "stock agents except the trial, including the standing roles");
+    let stock = temper_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
+    assert_eq!(
+        expected.len(),
+        stock.charters.iter().filter(|charter| charter.number != 10).count(),
+        "stock agents except the trial, including the standing roles"
+    );
     assert_eq!(offered(&frame), expected);
     let received = browser_frame(&frame, &jig_protocol_config::clients::models(&engine.llm));
     let words = jig_client::contract::Text::new(b"Hello".as_slice().into(), engine.limits.core.people.words)
@@ -148,7 +153,8 @@ fn the_forgejo_fixture_offers_every_stock_charter_but_the_trial() {
     let recipe = support::recipe(std::path::Path::new("/fixture/forgejo-creating"), &super::fixture_forgejo());
     let value = temper_playground::documents::Configuration::from_jig(recipe.start_document());
     let engine = configured_engine(&value);
-    assert_eq!(engine.charters.len(), 12);
+    let stock = temper_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
+    assert_eq!(engine.charters.len(), stock.charters.len());
     let mut expected: Vec<_> =
         engine.charters.iter().filter(|charter| charter.number != 10).map(|charter| charter.number).collect();
     expected.sort_unstable();

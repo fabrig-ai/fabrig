@@ -5,6 +5,10 @@
 //! directory and the harness starts it in the test's. The first-run demo reserves every listener init wrote
 //! through `temper_fixtures::ports` (temper/docs/design/testing/process-tier.md, Three at a time).
 //! Ctl commits the world's kept providers before a restart (temper/docs/design/protocol/configuration/providers.md, 3, 6).
+#[path = "../../../testing/stock_counts.rs"]
+mod stock_counts;
+use temper_engine_service_stock::stock;
+
 use std::{fs, net::SocketAddr, os::unix::fs::PermissionsExt, path::Path};
 use temper_playground::documents::turn_bounds;
 
@@ -30,6 +34,7 @@ pub(crate) fn typed_documents(
     directory: &Path,
     bundle: &Path,
 ) -> (Box<[u8]>, temper_playground::documents::Configuration) {
+    let (charters, executors) = stock_counts::stock_counts();
     let mut value = temper_playground::documents::Configuration::from_jig(
         serde_json::from_slice(&jig_channel_kit::fixtures::engine_document()).expect("engine JSON"),
     );
@@ -46,15 +51,12 @@ pub(crate) fn typed_documents(
         // Holds charter 5's resolved models, shared instructions and four parts.
         ("core.run_bytes", 32_768),
         ("authority.grants", 16),
-        // The standing charters, closer procedure and close job are delegation targets.
-        ("authority.executors", 22),
+        ("authority.executors", executors),
         ("tasks.authority_grants", 16),
-        // The standing charters, closer procedure and close job are delegation targets.
-        ("tasks.executor_kinds", 22),
+        ("tasks.executor_kinds", executors),
         ("tasks.authority_bytes", 128),
         ("notes.scopes", 32),
-        // Nine slots hold the stock charters.
-        ("tasks.charters", 16),
+        ("tasks.charters", charters),
         ("core.templates", 7),
     ] {
         value.jig_over(name, count);
@@ -96,7 +98,7 @@ pub(crate) fn typed_documents(
     value.jig_over("core.load_slots", 8);
     value.jig_over("documents.rows", 2);
     // The creation offer carries nine stock charters and four procedures.
-    value.jig_over("documents.lines", 11);
+    value.jig_over("documents.lines", charters.saturating_sub(1)); // The trial is not offered.
     value.jig_over("documents.text_bytes", 128);
     value.jig_over("people.sign_ins", 2);
     value["application"] = serde_json::json!({
@@ -863,7 +865,8 @@ mod tests {
         for charter in &engine.charters {
             assert!(u64::from(charter.policy.turns) <= turns, "charter {} exceeds agent turns", charter.number);
         }
-        assert_eq!(engine.charters.len(), 12);
+        let stock = super::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
+        assert_eq!(engine.charters.len(), stock.charters.len());
         assert_eq!(
             usize::try_from(engine.limits.core.documents.lines).expect("line capacity"),
             engine.charters.iter().filter(|charter| charter.number != 10).count()

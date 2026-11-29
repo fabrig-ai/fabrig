@@ -1,4 +1,8 @@
 //! Configuration values and committed overrides.
+#[path = "../../../../testing/stock_counts.rs"]
+mod stock_counts;
+use temper_service::stock;
+
 use crate::support;
 use std::path::{Path, PathBuf};
 use support::configuration_fixture::DOCUMENT;
@@ -74,14 +78,13 @@ fn the_retained_cluster_overrides_name_no_charter_documents() {
 }
 
 pub(super) fn process_engine() -> jig_protocol_config::Engine {
+    let (_, executors) = stock_counts::stock_counts();
     let mut value = support::configuration(Path::new("/fixture/process"), &support::Forge::Unreached);
     // Forge::Unreached omits Forgejo's overrides; include its whole-authority bounds here.
     value.jig_over("authority.grants", 15);
     value.jig_over("tasks.authority_grants", 15);
-    // The standing charters, closer procedure and close job are delegation targets.
-    value.jig_over("authority.executors", 22);
-    // The standing charters, closer procedure and close job are delegation targets.
-    value.jig_over("tasks.executor_kinds", 22);
+    value.jig_over("authority.executors", executors);
+    value.jig_over("tasks.executor_kinds", executors);
     value.jig_over("notes.scopes", 18);
     let bytes = serde_json::to_vec(&value["engine"]).expect("engine JSON");
     let document = jig_protocol_config::document(&bytes, &DOCUMENT).expect("engine document");
