@@ -66,7 +66,9 @@ deletes this file and its status.
   u64`, `offer: u32`, `landed: bool = false`, `onto: option fixed 32`);
   `due: option CopyDue = none` (`replay { from, onto }` or `repair {
   change: u64, head }`); `conflicts: list 64 bytes 4096 = []`, the files
-  of a replay that conflicted; `asks: list 4 u64 = []`, hold revisions.
+  of a replay that conflicted; `asks: list 4 u64 = []`, hold revisions;
+  `saves_after: u32 = 0`, the saves settled since the standing offer's
+  commit, reset by each new offer.
 - **Change parameter 20:** a number parameter on a handed change, the
   holder's task; no other change carries it. Parameter 19 holds
   `OFFERREF:COMMIT` as an opened change's source does.

@@ -152,10 +152,13 @@ it (`../worker/jobs.md`):
 - **The ask:** that hold reaches the person as a hold of a task they
   made does, one entry per hold (jig's `domain/tasks/proposals.md`, 3):
   code asks once, while no turn runs.
-- **Told:** the holder hears of its change through a subscription
-  temper makes for it at "Land this": the change held for it, with what
-  failed and the head, its finish job refused, its landing and its end,
-  each news kept for its next turn, never waking it.
+- **Told:** the holder hears of its copy through a subscription temper
+  makes for it as its copy is made, a topic of the forge's naming the
+  holder (`../forge/topics.md`): its change held for it, with what
+  failed and the head; the finish job refusing its change; its change
+  landed or ended; a replay's conflict; a save refused, failed or stale
+  (`README.md`, 3). Each is news kept for its next turn, never waking
+  it, but the yes below.
 - **The yes:** the person's words to the holder wake it, with the news
   in its inbox; or the person releases the change's hold, and the
   change waits for the holder's repair, held no more, while temper sends
