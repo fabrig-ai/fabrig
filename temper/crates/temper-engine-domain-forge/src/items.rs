@@ -448,6 +448,12 @@ pub(crate) fn goal_branch(name: &crate::Name, prefix: &[u8]) -> Option<(u64, u64
     task_branch(name, prefix, b"g")
 }
 
+pub(crate) fn copy_branch(name: &crate::Name, prefix: &[u8]) -> Option<(u64, u64)> {
+    let crate::What::Branch(parts) = &name.what else { return None };
+    let [b'p' | b'o', ..] = parts.last()?.as_ref() else { return None };
+    crate::routing::copy_ref(prefix, &branch_bytes(name)?)
+}
+
 pub(crate) fn change_branch(name: &crate::Name, prefix: &[u8]) -> Option<(u64, u64)> {
     task_branch(name, prefix, b"c")
 }
@@ -460,9 +466,9 @@ fn task_branch(name: &crate::Name, prefix: &[u8], letter: &[u8]) -> Option<(u64,
     let branch = branch_bytes(name)?;
     let own = branch.strip_prefix(prefix)?;
     let slash = skein_lib::bytes::find(own, b"/")?;
-    let root = decimal(own.get(..slash)?)?;
+    let root = crate::routing::task_number(own.get(..slash)?)?;
     let task = own.get(slash.checked_add(1)?..)?.strip_prefix(letter)?;
-    Some((root, decimal(task)?))
+    Some((root, crate::routing::task_number(task)?))
 }
 
 fn branch_bytes(name: &crate::Name) -> Option<Box<[u8]>> {
@@ -487,18 +493,4 @@ fn branch_bytes(name: &crate::Name) -> Option<Box<[u8]>> {
         }
     }
     Some(branch.into_boxed())
-}
-
-fn decimal(bytes: &[u8]) -> Option<u64> {
-    if bytes.is_empty() || (bytes.len() != 1 && bytes.first() == Some(&b'0')) {
-        return None;
-    }
-    let mut number = 0_u64;
-    for byte in bytes {
-        if !byte.is_ascii_digit() {
-            return None;
-        }
-        number = number.checked_mul(10)?.checked_add(u64::from(byte.checked_sub(b'0')?))?;
-    }
-    Some(number)
 }

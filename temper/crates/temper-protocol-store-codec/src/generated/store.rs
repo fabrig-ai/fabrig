@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x9d, 0x76, 0x6e, 0xec, 0x52, 0xba, 0xfe, 0xcf, 0x09, 0x73, 0x4e, 0x77, 0xf2, 0x07, 0x12, 0x4a, 0x7e, 0x8a, 0x40,
-    0xa6, 0x53, 0x5e, 0xc1, 0xcd, 0x42, 0x62, 0x66, 0x2a, 0x54, 0xd5, 0xaf, 0x9e,
+    0x3f, 0x7d, 0x82, 0x29, 0x1c, 0x6e, 0x97, 0xb6, 0x2a, 0xfe, 0x6e, 0xd8, 0x91, 0xf8, 0x99, 0x50, 0x88, 0x5a, 0x8d,
+    0xdc, 0xd8, 0x99, 0x97, 0xa0, 0xf7, 0xa3, 0x42, 0xcb, 0xc8, 0x39, 0x35, 0xc5,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -169,6 +169,7 @@ pub struct Limits {
     pub under_prefix_owner: u32,
     pub under_prefix_name: u32,
     pub under_prefix_prefix: u32,
+    pub copy_ref_branch: u32,
     pub work_started_way: u32,
     pub work_started_source: u32,
     pub work_started_ignored: u32,
@@ -586,6 +587,7 @@ pub const CEILINGS: Limits = Limits {
     under_prefix_owner: 1_024,
     under_prefix_name: 1_024,
     under_prefix_prefix: 1_024,
+    copy_ref_branch: 1_024,
     work_started_way: 32,
     work_started_source: 256,
     work_started_ignored: 3,
@@ -1003,6 +1005,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "under_prefix_owner",
     "under_prefix_name",
     "under_prefix_prefix",
+    "copy_ref_branch",
     "work_started_way",
     "work_started_source",
     "work_started_ignored",
@@ -1424,6 +1427,7 @@ impl Limits {
             self.under_prefix_owner,
             self.under_prefix_name,
             self.under_prefix_prefix,
+            self.copy_ref_branch,
             self.work_started_way,
             self.work_started_source,
             self.work_started_ignored,
@@ -1846,6 +1850,7 @@ impl Limits {
             under_prefix_owner: self.under_prefix_owner.min(most),
             under_prefix_name: self.under_prefix_name.min(most),
             under_prefix_prefix: self.under_prefix_prefix.min(most),
+            copy_ref_branch: self.copy_ref_branch.min(most),
             work_started_way: self.work_started_way.min(most),
             work_started_source: self.work_started_source.min(most),
             work_started_ignored: self.work_started_ignored.min(most),
@@ -2265,6 +2270,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::UNDER_PREFIX_OWNER,
     paths::UNDER_PREFIX_NAME,
     paths::UNDER_PREFIX_PREFIX,
+    paths::COPY_REF_BRANCH,
     paths::WORK_STARTED_WAY,
     paths::WORK_STARTED_SOURCE,
     paths::WORK_STARTED_IGNORED,
@@ -2649,6 +2655,12 @@ pub mod paths {
     pub const NAMES_RESOURCES: Path = Path::new("Names.resources");
     pub const NAMES_TAIL: Path = Path::new("Names (tail)");
     pub const LIMIT_SET_TAG: Path = Path::new("LimitSet (tag)");
+    pub const COPY_RECORD_TASK: Path = Path::new("CopyRecord.task");
+    pub const COPY_RECORD_REPOSITORY: Path = Path::new("CopyRecord.repository");
+    pub const COPY_RECORD_BASE: Path = Path::new("CopyRecord.base");
+    pub const COPY_RECORD_COPY_HEAD: Path = Path::new("CopyRecord.copy_head");
+    pub const COPY_RECORD_OFFER_HEAD: Path = Path::new("CopyRecord.offer_head");
+    pub const COPY_RECORD_TAIL: Path = Path::new("CopyRecord (tail)");
     pub const LIMIT_HOLD_TASK: Path = Path::new("LimitHold.task");
     pub const LIMIT_HOLD_MEMBER: Path = Path::new("LimitHold.member");
     pub const LIMIT_HOLD_CONFIGURED: Path = Path::new("LimitHold.configured");
@@ -3381,6 +3393,8 @@ pub mod paths {
     pub const UNDER_PREFIX_NAME: Path = Path::new("UnderPrefix.name");
     pub const UNDER_PREFIX_PREFIX: Path = Path::new("UnderPrefix.prefix");
     pub const UNDER_PREFIX_TAIL: Path = Path::new("UnderPrefix (tail)");
+    pub const COPY_REF_BRANCH: Path = Path::new("CopyRef.branch");
+    pub const COPY_REF_TAIL: Path = Path::new("CopyRef (tail)");
     pub const NAME_PAST_BOUND: Path = Path::new("NamePast.bound");
     pub const NAME_PAST_TAIL: Path = Path::new("NamePast (tail)");
     pub const OPEN_REFUSAL_TAG: Path = Path::new("OpenRefusal (tag)");
@@ -6749,6 +6763,72 @@ impl Record for LimitSet {
             10 => Ok(Self::DesignWriters(Name::read(limits, reader)?)),
             11..=u8::MAX => Err(Problem { path: paths::LIMIT_SET_TAG, reason: skein_codec::Reason::Tag }),
         }
+    }
+}
+
+// Type: CopyRecord.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyRecord {
+    pub task: u64,
+    pub repository: u64,
+    pub base: [u8; 32],
+    pub copy_head: [u8; 32],
+    pub offer_head: [u8; 32],
+}
+
+// Record: CopyRecord.
+impl CopyRecord {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 112;
+}
+
+impl Record for CopyRecord {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_RECORD_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyRecord")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyRecord")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::COPY_RECORD_TASK)?;
+        field::write(field::U64, &self.repository, limits, out, paths::COPY_RECORD_REPOSITORY)?;
+        field::write(field::Fixed::<32>, &self.base, limits, out, paths::COPY_RECORD_BASE)?;
+        field::write(field::Fixed::<32>, &self.copy_head, limits, out, paths::COPY_RECORD_COPY_HEAD)?;
+        field::write(field::Fixed::<32>, &self.offer_head, limits, out, paths::COPY_RECORD_OFFER_HEAD)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::COPY_RECORD_TASK)?,
+            repository: field::read(field::U64, limits, reader, paths::COPY_RECORD_REPOSITORY)?,
+            base: field::read(field::Fixed::<32>, limits, reader, paths::COPY_RECORD_BASE)?,
+            copy_head: field::read(field::Fixed::<32>, limits, reader, paths::COPY_RECORD_COPY_HEAD)?,
+            offer_head: field::read(field::Fixed::<32>, limits, reader, paths::COPY_RECORD_OFFER_HEAD)?,
+        })
     }
 }
 
@@ -19998,6 +20078,56 @@ impl Record for UnderPrefix {
     }
 }
 
+// Type: CopyRef.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyRef {
+    pub branch: Box<[u8]>,
+}
+
+// Record: CopyRef.
+impl CopyRef {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_ref_branch) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for CopyRef {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_REF_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyRef")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyRef")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.copy_ref_branch.min(CEILINGS.copy_ref_branch) }, &self.branch, limits, out, paths::COPY_REF_BRANCH)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            branch: field::read(field::Bytes { limit: limits.copy_ref_branch.min(CEILINGS.copy_ref_branch) }, limits, reader, paths::COPY_REF_BRANCH)?,
+        })
+    }
+}
+
 // Type: NamePast.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct NamePast {
@@ -20056,6 +20186,7 @@ pub enum OpenRefusal {
     NotARepository,
     UnderPrefix(UnderPrefix),
     NamePast(NamePast),
+    CopyRef(CopyRef),
 }
 
 // Record: OpenRefusal.
@@ -20066,7 +20197,8 @@ impl OpenRefusal {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("UnderPrefix"),
         skein_codec::bounds::Node::Named("NamePast"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+        skein_codec::bounds::Node::Named("CopyRef"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -20101,6 +20233,7 @@ impl Record for OpenRefusal {
             Self::NotARepository => field::put(out, &[2], paths::OPEN_REFUSAL_TAG),
             Self::UnderPrefix(value) => { field::put(out, &[3], paths::OPEN_REFUSAL_TAG)?; value.write(limits, out) },
             Self::NamePast(value) => { field::put(out, &[4], paths::OPEN_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::CopyRef(value) => { field::put(out, &[5], paths::OPEN_REFUSAL_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -20112,7 +20245,8 @@ impl Record for OpenRefusal {
             2 => Ok(Self::NotARepository),
             3 => Ok(Self::UnderPrefix(UnderPrefix::read(limits, reader)?)),
             4 => Ok(Self::NamePast(NamePast::read(limits, reader)?)),
-            5..=u8::MAX => Err(Problem { path: paths::OPEN_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            5 => Ok(Self::CopyRef(CopyRef::read(limits, reader)?)),
+            6..=u8::MAX => Err(Problem { path: paths::OPEN_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -44635,6 +44769,7 @@ pub enum Value {
     LimitHold(LimitHold),
     Writes(Writes),
     DotTemperRevision(DotTemperRevision),
+    Copy(CopyRecord),
 }
 
 // Record: Value.
@@ -44699,7 +44834,8 @@ impl Value {
         skein_codec::bounds::Node::Named("LimitHold"),
         skein_codec::bounds::Node::Named("Writes"),
         skein_codec::bounds::Node::Named("DotTemperRevision"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58] },
+        skein_codec::bounds::Node::Named("CopyRecord"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 59] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -44782,6 +44918,7 @@ impl Record for Value {
             Self::LimitHold(value) => { field::put(out, &[50], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::Writes(value) => { field::put(out, &[51], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::DotTemperRevision(value) => { field::put(out, &[52], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::Copy(value) => { field::put(out, &[53], paths::VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -44841,7 +44978,8 @@ impl Record for Value {
             50 => Ok(Self::LimitHold(LimitHold::read(limits, reader)?)),
             51 => Ok(Self::Writes(Writes::read(limits, reader)?)),
             52 => Ok(Self::DotTemperRevision(DotTemperRevision::read(limits, reader)?)),
-            53..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            53 => Ok(Self::Copy(CopyRecord::read(limits, reader)?)),
+            54..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -45007,6 +45145,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Condition", nodes: Condition::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyFrom", nodes: CopyFrom::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyIntent", nodes: CopyIntent::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyRecord", nodes: CopyRecord::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyRef", nodes: CopyRef::SHAPE },
     skein_codec::bounds::Declaration { name: "CoreRefused", nodes: CoreRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "CreateBranch", nodes: CreateBranch::SHAPE },
     skein_codec::bounds::Declaration { name: "CreateIssue", nodes: CreateIssue::SHAPE },
@@ -45693,6 +45833,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.under_prefix_owner,
     CEILINGS.under_prefix_name,
     CEILINGS.under_prefix_prefix,
+    CEILINGS.copy_ref_branch,
     CEILINGS.work_started_way,
     CEILINGS.work_started_source,
     CEILINGS.work_started_ignored,

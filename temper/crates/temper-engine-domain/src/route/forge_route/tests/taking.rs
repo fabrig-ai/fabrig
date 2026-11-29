@@ -88,6 +88,41 @@ fn malformed_sources_and_their_excluded_parameters_refuse_the_start() {
 }
 
 #[test]
+fn copy_and_offer_sources_without_a_holder_are_malformed() {
+    for text in [b"temper/7/p7".as_slice(), b"temper/7/o7:aabbccddeeff00112233445566778899aabbccdd"] {
+        let (accepted, domain, task) = start(text, None);
+        assert!(!accepted, "{text:?}");
+        assert!(domain.forge.change(task).is_none());
+        assert!(domain.work.is_empty());
+    }
+}
+
+#[test]
+fn a_run_cannot_hand_in_a_copy_or_offer_branch() {
+    let (domain, env, context) = super::change_start_fixture();
+    let repository = domain.forge.home(context.project).unwrap();
+    for (branch, words) in [
+        (
+            b"temper/7/p7".as_slice(),
+            b"branch temper/7/p7 is a copy ref and cannot be used as a change source.".as_slice(),
+        ),
+        (
+            b"temper/7/o7".as_slice(),
+            b"branch temper/7/o7 is a copy ref and cannot be used as a change source.".as_slice(),
+        ),
+    ] {
+        let mut call = crate::ChangeCall::words(b"Hand in a branch".as_slice().into(), None);
+        call.branch = Some(crate::ChangeBranch::Named(branch.into()));
+        let Err(route::ChangeRefused::Words(refusal)) =
+            route::change_branch(&domain, &env, context.task, repository, &call, &[])
+        else {
+            panic!("named source refusal")
+        };
+        assert_eq!(refusal.as_ref(), words);
+    }
+}
+
+#[test]
 fn taking_accounts_reach_the_task_under_the_existing_stalled_and_effect_failed_holds() {
     let (accepted, mut domain, task) = start(b"docs/x", None);
     assert!(accepted);

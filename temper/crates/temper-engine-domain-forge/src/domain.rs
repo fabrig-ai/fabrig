@@ -24,6 +24,7 @@ mod catching_up;
 mod change_reads;
 mod ci_news;
 pub(crate) mod connection_wait;
+mod copy_branch;
 #[cfg(test)]
 mod frozen;
 #[path = "full.rs"]
@@ -327,6 +328,7 @@ pub struct Domain {
     pub(crate) repositories: Map<skein_forge::api::Repository, Box<Repository>>,
     pub(crate) names: Map<u64, Box<[Name]>>,
     pub(crate) holds: Map<Name, Hold>,
+    pub(crate) copies: Map<u64, crate::CopyRecord>,
     pub(crate) subscriptions: Map<(u64, Topic), Subscriber>,
     pub(crate) goal_files: Map<u64, topics::Files>,
     pub(crate) goal_file_reads: Map<Token, topics::Pending>,
@@ -1188,6 +1190,7 @@ impl Domain {
                     .ok_or(skein_forge::api::Error::TooLarge(skein_forge::api::Excess::unnamed()))?,
             ),
             holds: Map::with_capacity(l.holds),
+            copies: Map::with_capacity(l.tasks),
             subscriptions: Map::with_capacity(l.subscriptions),
             goal_files: Map::with_capacity(l.changes),
             goal_file_reads: Map::with_capacity(l.changes),
@@ -3193,6 +3196,9 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                         }
                         erase_flight(d, task, entry, out);
                     }
+                }
+                if let skein_forge_client::Outcome::Made { made: skein_forge_client::Made::Branch(_), .. } = outcome {
+                    copy_branch::advance(d, env, task, out);
                 }
                 if looked {
                     wake_once(out, task);
@@ -8734,6 +8740,7 @@ fn settle_effects(
         emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Release(row) });
         false
     };
+    copy_branch::end_reads(d, task);
     crate::closer::ended(d, task);
     crate::landing::closing(d, env, task, ending, out);
     crate::tiers::closing(d, env, task, ending, out);
@@ -9002,8 +9009,14 @@ fn continue_release_inner(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
                 release_reads::waiting(d, env, task, release_reads::Read::Making(name));
                 return;
             }
-            if let Some(writer) = writer {
-                let words = release_failure::writing(d, &name, writer);
+            let copy = copy_branch::is_copy(d, &name);
+            let writing = match writer {
+                Some(Writer::Entry(number)) if copy => d.entries.contains_key(&number),
+                Some(_) => true,
+                None => false,
+            };
+            if writing {
+                let words = release_failure::writing(d, &name, writer.expect("live writer"));
                 release_failure::held(d, &mut row, words, out);
                 return;
             }
@@ -9016,7 +9029,7 @@ fn continue_release_inner(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
                     emit(out, Request::Erase { key: Key::Hold(name) });
                     continue;
                 }
-            } else if row.ending == ReleaseEnding::Failed && row.root != task {
+            } else if row.ending == ReleaseEnding::Failed && row.root != task && !copy {
                 let hold = d.holds.get_mut(&name).expect("selected hold");
                 hold.task = row.root;
                 save_hold(out, hold.clone());
@@ -9085,6 +9098,7 @@ fn continue_release_inner(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
         }
         unnamed(d, env, task, true, out);
         end_change(d, env, task, out);
+        copy_branch::released(d, task, out);
         heads::free(d, env, out);
         crate::room::leave(d, crate::room::Waiter::Release(task));
         d.releases.remove(&task);
@@ -11082,6 +11096,9 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
         Stored::Repository(row) => {
             d.repositories.insert(row.provider, Box::new(row)).expect("restored repository within limits");
         }
+        Stored::Copy(row) => {
+            d.copies.insert(row.task, row).expect("restored copy room checked");
+        }
         Stored::Hold(row) => {
             d.holds.insert(row.name.clone(), row).expect("restored hold within limits");
         }
@@ -11935,6 +11952,16 @@ impl Domain {
                 for (key, _) in &self.repositories {
                     if need == Need::Forge(key.forge) {
                         return Key::Repository(*key);
+                    }
+                }
+            }
+            RecordKind::Copy => {
+                for (task, row) in &self.copies {
+                    let (forge, repository) = untag(row.repository).expect("decoded repository tag");
+                    if need.repository(skein_forge::api::Repository { forge, repository })
+                        || need.task(*task, Some(forge))
+                    {
+                        return Key::Copy(*task);
                     }
                 }
             }

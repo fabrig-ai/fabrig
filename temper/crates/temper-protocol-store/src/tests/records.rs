@@ -5,6 +5,26 @@ use skein_lib::Wall;
 use temper_engine_domain_forge as forge;
 
 #[test]
+fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
+    const HOLDER: u64 = 7;
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let copy = forge::CopyRecord {
+        task: HOLDER,
+        repository: forge::tag(5, 23),
+        base: [2; 32],
+        copy_head: [3; 32],
+        offer_head: [4; 32],
+    };
+    let row = forge::Stored::Copy(copy);
+    let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
+    assert_eq!(key.as_ref(), &[54, 0, 0, 0, 0, 0, 0, 0, 7]);
+    let value = records::encode(&row);
+    assert_eq!(records::row(&key, &value, &bounds), Ok(row));
+    let wrong = crate::keys::encode(&forge::Key::Copy(HOLDER + 1), u32::MAX).unwrap();
+    assert_eq!(records::row(&wrong, &value, &bounds), Err(crate::Undecodable::Malformed));
+}
+
+#[test]
 fn a_limit_hold_keeps_its_task_revision_figures_time_and_entrance() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     let row = forge::Stored::LimitHold(forge::LimitHold {

@@ -142,6 +142,7 @@ enum OpenBudget = f::OpenBudget to domain { amount tuple }
 record OpenChange = f::OpenChange to domain
 record SeveralRepositories stands for repositories slice
 record UnderPrefix
+record CopyRef
 record NamePast
 enum OpenRefusal = f::OpenRefusal { several tuple }
 enum Request by hand

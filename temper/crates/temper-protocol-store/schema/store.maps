@@ -83,6 +83,7 @@ record HeadBeside = d::HeadBeside
 record Hold = d::Hold { design_writers slice }
 record Names by hand
 enum LimitSet = d::LimitSet { design_writers tuple }
+record CopyRecord = d::CopyRecord
 record LimitHold = d::LimitHold { at via s::wall }
 record LandingsTopic
 record CiTopic
@@ -294,6 +295,7 @@ record Opened
 record OpenRepository = d::DraftRepository
 record SeveralRepositories by hand
 record UnderPrefix
+record CopyRef
 record NamePast
 enum OpenRefusal = d::OpenRefusal { several tuple }
 record OpenRefused stands for reason

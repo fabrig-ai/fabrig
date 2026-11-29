@@ -1753,6 +1753,27 @@ fn a_follow_refusal_names_the_follow_and_the_failing_member() {
 }
 
 #[test]
+fn follows_refuse_copy_and_offer_refs_by_name() {
+    let (mut domain, env) = follow_root();
+    for (branch, why) in [
+        (b"own/7/p7".as_slice(), b"follow 1: its source own/7/p7 is a copy ref".as_slice()),
+        (b"own/7/o7".as_slice(), b"follow 1: its source own/7/o7 is a copy ref".as_slice()),
+    ] {
+        let mut value = follow_value();
+        let mut source = follow_repository(value.source.repository.repository, forge::Role::Context, false);
+        source.prefix = b"own/".as_slice().into();
+        forge::step(
+            &mut domain.forge,
+            &env.with(env.limits.forge),
+            forge::Event::Restore { record: forge::Stored::Repository(source) },
+            &mut Queue::uncapped(),
+        );
+        value.source.branch = branch.into();
+        assert_eq!(judge_follow(&mut domain, &env, 1, value), connector::Judged::Refuse { why: why.into() });
+    }
+}
+
+#[test]
 fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
     use jig_domain_people::{ApplicationScope, Role};
     let (mut domain, env) = follow_root();

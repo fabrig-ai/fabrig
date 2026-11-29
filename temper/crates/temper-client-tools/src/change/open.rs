@@ -313,6 +313,10 @@ fn refusal(p: &Pending, project: &[u8], why: &w::OpenRefusal, out: &mut Text) {
             out.put(&row.prefix);
             out.put(b": a change lands into one of its landing branches");
         }
+        w::OpenRefusal::CopyRef(row) => {
+            out.put(&row.branch);
+            out.put(b" is a copy ref and cannot be used as a change source");
+        }
         w::OpenRefusal::NamePast(row) => {
             let branch = if u64::try_from(p.request.branch.len()).expect("bounded branch") > u64::from(row.bound) {
                 &p.request.branch

@@ -798,6 +798,7 @@ pub enum OpenRefusal {
     NotARepository,
     UnderPrefix { owner: Box<[u8]>, name: Box<[u8]>, prefix: Box<[u8]> },
     NamePast { bound: u32 },
+    CopyRef { branch: Box<[u8]> },
 }
 /// The repository facts shown by the adoption's terminal (client/forge/records.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -2068,6 +2069,7 @@ pub enum Stored {
     Repository(Repository),
     /// A task held on a configured limit (protocol/configuration/limit-settings.md, 6).
     LimitHold(LimitHold),
+    Copy(CopyRecord),
     /// One held resource.
     Hold(Hold),
     /// A live task's resources, or a kept task's repositories (temper/docs/design/domain/forge/adoption-connection.md, 1).
@@ -2185,6 +2187,16 @@ pub struct LimitHold {
     pub set: LimitSet,
 }
 
+/// A copy holder's durable base and settled heads (temper/docs/design/domain/copies/contracts.md, 3).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct CopyRecord {
+    pub task: u64,
+    pub repository: u64,
+    pub base: skein_forge::api::Commit,
+    pub copy_head: skein_forge::api::Commit,
+    pub offer_head: skein_forge::api::Commit,
+}
+
 /// The occupancy a refused operation would add to; a setting can bound several sets.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum LimitSet {
@@ -2218,6 +2230,7 @@ pub enum Key {
     Repository(skein_forge::api::Repository),
     Hold(Name),
     LimitHold(u64),
+    Copy(u64),
     Names(u64),
     Subscription { task: u64, topic: Topic },
     BranchHead(Name),

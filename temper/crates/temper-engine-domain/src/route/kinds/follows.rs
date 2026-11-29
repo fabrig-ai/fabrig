@@ -31,11 +31,21 @@ pub(super) fn defaults(domain: &Domain, edit: &mut settings::Edit) {
     }
 }
 
+fn copy_source<'a>(domain: &'a Domain, source: &'a settings::FollowSource) -> Option<&'a [u8]> {
+    let repository = domain.forge.repository(source.repository)?;
+    let branch = if source.branch.is_empty() { &repository.landing } else { &source.branch };
+    temper_engine_domain_forge::routing::copy_ref(&repository.prefix, branch)?;
+    Some(branch)
+}
+
 pub(super) fn refusal(domain: &Domain, asked: &settings::Asked) -> Option<Box<[u8]>> {
     let settings::Edit::Set(value) = &asked.edit else { return None };
     let settings::Value::Follow(follow) = &value.value else { return None };
     let source = follow.source.repository;
     let target = follow.target.repository;
+    if let Some(branch) = copy_source(domain, &follow.source) {
+        return Some(words(asked.number, &[b"its source ", branch, b" is a copy ref"]));
+    }
     let project = Decimal::of(u64::from(asked.scope));
     if domain.forge.repository_role(asked.scope, source) != Some(Role::Context) {
         let forge = Decimal::of(u64::from(source.forge));

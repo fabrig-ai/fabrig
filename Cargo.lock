@@ -7126,6 +7126,7 @@ dependencies = [
  "jig-domain-notes",
  "jig-domain-people",
  "jig-domain-tasks",
+ "jig-tasks-kit",
  "skein-forge",
  "skein-json",
  "skein-lib",
@@ -7133,6 +7134,7 @@ dependencies = [
  "temper-engine-domain-forge-change",
  "temper-engine-domain-room",
  "temper-engine-domain-store",
+ "temper-engine-forge-world",
  "temper-protocol-member-message",
  "temper-protocol-worker-wire",
 ]
@@ -7264,6 +7266,7 @@ dependencies = [
  "temper-engine-domain-forge-issues",
  "temper-engine-domain-forge-landing",
  "temper-engine-domain-forge-tiers",
+ "temper-engine-domain-translate",
  "temper-engine-inspect",
  "temper-faults",
  "temper-protocol-member-message",

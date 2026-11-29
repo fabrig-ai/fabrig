@@ -120,6 +120,15 @@ fn opening_wire_preserves_the_request_and_its_typed_outcomes() {
 }
 
 #[test]
+fn opening_a_copy_ref_names_the_branch_on_the_client_wire() {
+    let branch = b"temper/7/o7";
+    let outcome =
+        forge::ApplicationOutcome::OpenRefused(forge::OpenRefusal::CopyRef { branch: branch.as_slice().into() });
+    let w::Outcome::OpenRefused(answer) = encoded(Some(outcome)) else { panic!("open refusal") };
+    assert_eq!(answer.reason, w::OpenRefusal::CopyRef(w::CopyRef { branch: branch.as_slice().into() }));
+}
+
+#[test]
 fn follow_acts_preserve_the_keyed_envelope_commits_reasons_and_answer() {
     use forge::follows::FollowAct as A;
     let after = [0xab; 32];

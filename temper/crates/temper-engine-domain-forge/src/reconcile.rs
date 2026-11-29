@@ -117,6 +117,11 @@ impl Reconciliation {
             Stored::Call { key, .. } => self.task(RecordKind::Call, key.task, None),
             Stored::ProposedEffect(row) => self.entry(RecordKind::ProposedEffect, &row.entry),
             Stored::Repository(row) => self.need(RecordKind::Repository, Need::Forge(row.provider.forge)),
+            Stored::Copy(row) => {
+                let (forge, repository) = crate::untag(row.repository).expect("decoded repository tag");
+                self.repository(RecordKind::Copy, Repository { forge, repository })?;
+                self.task(RecordKind::Copy, row.task, Some(forge))
+            }
             Stored::Hold(row) => {
                 self.name(RecordKind::Hold, &row.name)?;
                 self.task(RecordKind::Hold, row.task, Some(row.name.forge))?;

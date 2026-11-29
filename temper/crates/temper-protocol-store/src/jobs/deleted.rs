@@ -338,6 +338,7 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
         }
         Stored::Writes(_)
         | Stored::LimitHold(_)
+        | Stored::Copy(_)
         | Stored::Names { .. }
         | Stored::Call { .. }
         | Stored::Repository(_)

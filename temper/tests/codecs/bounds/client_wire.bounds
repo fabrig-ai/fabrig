@@ -70,6 +70,7 @@ ConnectStopped: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 Connected: ceilings encoded=1036 decoded=1024; at_most(3) encoded=15 decoded=3
 Connection: ceilings encoded=1037 decoded=1024; at_most(3) encoded=22 decoded=3
 CopyAddresses: ceilings encoded=8260 decoded=8448; at_most(3) encoded=25 decoded=57
+CopyRef: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CoreRefused: ceilings encoded=16777213 decoded=16777209; at_most(3) encoded=7 decoded=3
 CountedReview: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 CreateFailed: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

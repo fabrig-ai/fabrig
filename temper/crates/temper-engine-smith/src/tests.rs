@@ -2089,6 +2089,14 @@ fn change_keeps_branch_repairs_producer_and_llm_together() {
 }
 
 #[test]
+fn a_named_copy_ref_reaches_the_engine_for_its_refusal() {
+    const BRANCH: &[u8] = b"temper/7/p7";
+    let call = decided(b"change", br#"{"words":"a","branch":"temper/7/p7"}"#).expect("the engine judges the prefix");
+    let engine::Tool::Change { changes } = call.tool else { panic!("change") };
+    assert_eq!(changes[0].branch, Some(engine::ChangeBranch::Named(BRANCH.into())));
+}
+
+#[test]
 fn change_refuses_a_branch_other_than_mine() {
     let cases: &[(&[u8], Problem)] = &[
         (br#"{"words":"a","branch":"theirs"}"#, Problem::Range(b"branch")),

@@ -1683,7 +1683,6 @@ fn making_unavailable(row: &tasks::TaskRecord) -> bool {
 }
 
 fn making_held(domain: &Domain, env: &Env<Limits>, row: &tasks::TaskRecord) -> bool {
-    let task = row.number;
     let tasks::Phase::Held { why: tasks::Hold::EffectFailed, source: Some(source), .. } = &row.phase else {
         return false;
     };
@@ -1692,7 +1691,26 @@ fn making_held(domain: &Domain, env: &Env<Limits>, row: &tasks::TaskRecord) -> b
         return false;
     }
     let Some(home) = domain.forge.home(row.project) else { return false };
-    let Some(branch) = tree_branch(home, row.root, b'g', task, None, env.limits.forge.name_bytes) else { return false };
+    for &marker in b"gpo" {
+        if making_account(domain, env, row, home, marker, words) {
+            return true;
+        }
+    }
+    false
+}
+
+fn making_account(
+    domain: &Domain,
+    env: &Env<Limits>,
+    row: &tasks::TaskRecord,
+    home: &forge::Repository,
+    marker: u8,
+    words: &[u8],
+) -> bool {
+    let task = row.number;
+    let Some(branch) = tree_branch(home, row.root, marker, task, None, env.limits.forge.name_bytes) else {
+        return false;
+    };
     let Some(what) = branch_what(&branch, env.limits.forge.name_bytes) else { return false };
     let name = forge::Name { forge: home.provider.forge, repository: home.provider.repository, what };
     let Some(hold) = domain.forge.hold(&name) else { return false };
@@ -2003,6 +2021,12 @@ pub(super) fn start_recovered_change(
     }
     let Some(adopted) = domain.forge.repository(provider) else { return false };
     if adopted.project != context.project || adopted.role == forge::Role::Context || !adopted.kinds.open {
+        return false;
+    }
+    // No supported start carries the handed change's number parameter 20.
+    if let Some(source) = &source
+        && forge::routing::copy_ref(&adopted.prefix, &source.branch).is_some()
+    {
         return false;
     }
     let base = match base {
@@ -2880,6 +2904,16 @@ fn change_landing(
 }
 
 /// Resolve the requester's held branch before building any delegate (domain/forge/change/README.md, 1).
+fn refuse_named_branch(repository: &forge::Repository, change: &crate::ChangeCall) -> Result<(), ChangeRefused> {
+    let Some(crate::ChangeBranch::Named(branch)) = &change.branch else { return Ok(()) };
+    let reason = if forge::routing::copy_ref(&repository.prefix, branch).is_some() {
+        b" is a copy ref and cannot be used as a change source.".as_slice()
+    } else {
+        b": only mine can be handed in as a change branch.".as_slice()
+    };
+    Err(ChangeRefused::Words(skein_lib::bytes::concat(&[b"branch ", branch, reason])))
+}
+
 fn change_branch(
     domain: &Domain,
     env: &Env<Limits>,
@@ -2888,10 +2922,9 @@ fn change_branch(
     change: &crate::ChangeCall,
     earlier: &[super::Delegate],
 ) -> Result<Option<Box<[u8]>>, ChangeRefused> {
-    let choice = match change.branch {
-        None => return Ok(None),
-        Some(crate::ChangeBranch::Mine) => b"mine".as_slice(),
-    };
+    refuse_named_branch(repository, change)?;
+    let Some(crate::ChangeBranch::Mine) = &change.branch else { return Ok(None) };
+    let choice = b"mine";
     if change.branch == Some(crate::ChangeBranch::Mine) && change.landing == Some(crate::ChangeLanding::Goal) {
         return Err(ChangeRefused::Words(Box::from(
             b"branch mine with landing goal: a branch cannot land into itself.".as_slice(),

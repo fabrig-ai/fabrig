@@ -222,7 +222,7 @@ fn link_now(domain: &mut Domain, value: core::LinkNow) {
 }
 
 fn workspace(domain: &mut Domain, env: &Env<Limits>, task: u64, attempt: u64, context: Box<tasks::RunContext>) {
-    if waiting_for_goal_workspace(domain, task, false) {
+    if waiting_for_task_branch(domain, task, false) {
         domain
             .run_workspaces
             .insert(task, WorkspacePreparation::Workspace { attempt, context })
@@ -317,7 +317,10 @@ fn workspace_facts_waiting(domain: &Domain, context: &tasks::RunContext) -> bool
     }
 }
 
-fn waiting_for_goal_workspace(domain: &Domain, task: u64, design_only: bool) -> bool {
+fn waiting_for_task_branch(domain: &Domain, task: u64, design_only: bool) -> bool {
+    if domain.forge.copy_waiting(task) {
+        return true;
+    }
     let Some(context) = domain.engine.core().tasks.run_context(task) else { return false };
     let charter = match context.executor {
         tasks::Executor::Agent { charter } => charter,
@@ -330,7 +333,7 @@ fn waiting_for_goal_workspace(domain: &Domain, task: u64, design_only: bool) -> 
 }
 
 pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<parts::Preparation>) {
-    if waiting_for_goal_workspace(domain, context.task, true) {
+    if waiting_for_task_branch(domain, context.task, true) {
         domain
             .run_workspaces
             .insert(context.task, WorkspacePreparation::Brief(context))
@@ -355,7 +358,7 @@ pub(super) fn resume_workspaces(domain: &mut Domain, env: &Env<Limits>) {
             WorkspacePreparation::Brief(_) => true,
             WorkspacePreparation::Workspace { .. } => false,
         };
-        if !waiting_for_goal_workspace(domain, *task, design_only) {
+        if !waiting_for_task_branch(domain, *task, design_only) {
             ready.push(*task).expect("waiting workspaces bounded by live tasks");
         }
     }

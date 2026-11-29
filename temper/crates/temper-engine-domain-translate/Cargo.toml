@@ -23,5 +23,9 @@ temper-engine-domain-forge-change.workspace = true
 temper-engine-domain-room.workspace = true
 temper-protocol-worker-wire.workspace = true
 temper-protocol-member-message.workspace = true
+[dev-dependencies]
+temper-engine-forge-world = { path = "../../tests/engine/forge" }
+jig-tasks-kit.workspace = true
+
 [lints]
 workspace = true

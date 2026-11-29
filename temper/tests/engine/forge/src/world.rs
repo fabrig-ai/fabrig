@@ -1409,6 +1409,10 @@ impl World {
         self.pending.iter().any(|(_, pending)| pending.generation == self.generation && pending.op == *op)
     }
     #[must_use]
+    pub fn domain(&self) -> &top::Domain {
+        &self.top
+    }
+    #[must_use]
     pub fn stored(&self) -> &Map<top::Key, top::Stored> {
         &self.stored
     }
@@ -2711,6 +2715,7 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::Repository(row) => top::Key::Repository(row.provider),
         top::Stored::Hold(row) => top::Key::Hold(row.name.clone()),
         top::Stored::LimitHold(row) => top::Key::LimitHold(row.task),
+        top::Stored::Copy(row) => top::Key::Copy(row.task),
         top::Stored::Names { task, .. } => top::Key::Names(*task),
         top::Stored::Subscription(row) => top::Key::Subscription { task: row.task, topic: row.topic.clone() },
         top::Stored::BranchHead(row) => top::Key::BranchHead(row.name.clone()),

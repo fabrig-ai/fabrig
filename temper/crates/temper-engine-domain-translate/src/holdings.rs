@@ -18,6 +18,18 @@ pub struct Holdings<'a> {
     pub task_limits: &'a tasks::Limits,
 }
 
+/// Diagnose missing or unwritable homes before the copy holder is created.
+///
+/// # Errors
+/// The words naming why a copy cannot be held in the project.
+pub fn copy_home(forge: &forge::Domain, project: u32) -> Result<&forge::Repository, &'static [u8]> {
+    let home = forge.home(project).ok_or(b"a copy needs a project with an adopted home".as_slice())?;
+    if home.role == forge::Role::Context || !home.kinds.read || !home.kinds.push || !home.kinds.branch {
+        return Err(b"a copy needs a project home its work may write");
+    }
+    Ok(home)
+}
+
 impl Holdings<'_> {
     #[expect(
         clippy::too_many_arguments,
@@ -38,19 +50,26 @@ impl Holdings<'_> {
         let mut holdings = List::with_capacity(self.task_limits.holdings);
         let mut reports = List::with_capacity(self.task_limits.holdings);
         for &symbol in symbols {
-            if symbol != GOAL_BRANCH_SYMBOL || !tracked {
-                return Err(Some(jig_domain_core::HoldingsRefusal::Symbol { symbol }));
-            }
-            let home = self.forge.home(project).ok_or(Some(jig_domain_core::HoldingsRefusal::Symbol { symbol }))?;
-            let branch = tree_branch(home, root, b'g', number, None, self.forge_limits.name_bytes).ok_or(None)?;
-            let name = forge::Name {
-                forge: home.provider.forge,
-                repository: home.provider.repository,
-                what: branch_what(&branch, self.forge_limits.name_bytes).ok_or(None)?,
+            let refused = Some(jig_domain_core::HoldingsRefusal::Symbol { symbol });
+            let (home, markers) = match symbol {
+                GOAL_BRANCH_SYMBOL if tracked => (self.forge.home(project).ok_or(refused)?, b"g".as_slice()),
+                COPY_SYMBOL => {
+                    let Ok(home) = copy_home(self.forge, project) else { return Err(refused) };
+                    (home, b"po".as_slice())
+                }
+                _ => return Err(refused),
             };
-            let holding = write_holding(self.connector, &name, self.task_limits).ok_or(None)?;
-            holdings.push(holding).ok().ok_or(None)?;
-            reports.push(name).ok().ok_or(None)?;
+            for &marker in markers {
+                let branch = tree_branch(home, root, marker, number, None, self.forge_limits.name_bytes).ok_or(None)?;
+                let name = forge::Name {
+                    forge: home.provider.forge,
+                    repository: home.provider.repository,
+                    what: branch_what(&branch, self.forge_limits.name_bytes).ok_or(None)?,
+                };
+                let holding = write_holding(self.connector, &name, self.task_limits).ok_or(None)?;
+                holdings.push(holding).ok().ok_or(None)?;
+                reports.push(name).ok().ok_or(None)?;
+            }
         }
         let implicit = self.implicit_task_holdings(project, root, number, executor, spec, parent, names)?;
         for holding in implicit {

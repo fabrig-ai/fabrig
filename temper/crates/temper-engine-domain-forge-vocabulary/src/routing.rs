@@ -303,6 +303,32 @@ pub fn tree_branch(
     Some(branch)
 }
 
+/// An engine-owned copy or offer ref (temper/docs/design/domain/copies/README.md, 2).
+#[must_use]
+pub fn copy_ref(prefix: &[u8], branch: &[u8]) -> Option<(u64, u64)> {
+    let own = branch.strip_prefix(prefix)?;
+    let slash = skein_lib::bytes::find(own, b"/")?;
+    let root = task_number(own.get(..slash)?)?;
+    let [b'p' | b'o', task @ ..] = own.get(slash.checked_add(1)?..)? else { return None };
+    Some((root, task_number(task)?))
+}
+
+/// A canonical task number in a branch name.
+#[must_use]
+pub fn task_number(bytes: &[u8]) -> Option<u64> {
+    if bytes.is_empty() || (bytes.len() != 1 && bytes.first() == Some(&b'0')) {
+        return None;
+    }
+    let mut number = 0_u64;
+    for byte in bytes {
+        if !byte.is_ascii_digit() {
+            return None;
+        }
+        number = number.checked_mul(10)?.checked_add(u64::from(byte.checked_sub(b'0')?))?;
+    }
+    Some(number)
+}
+
 pub use forge::resources::hub_name;
 
 /// Decode only this connector's branch names when projecting a hub hold.

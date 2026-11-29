@@ -205,6 +205,11 @@ fn forge_refusals_name_projects_repositories_and_the_refused_branch() {
             "temper ctl: change open: temper/x is under o/n's prefix temper/: a change lands into one of its landing branches\n",
         ),
         (
+            w::OpenRefusal::CopyRef(w::CopyRef { branch: b"temper/7/o7".as_slice().into() }),
+            &[],
+            "temper ctl: change open: temper/7/o7 is a copy ref and cannot be used as a change source\n",
+        ),
+        (
             w::OpenRefusal::NamePast(w::NamePast { bound: 4 }),
             &[],
             "temper ctl: change open: docs/x is past the forge's 4-byte name bound\n",

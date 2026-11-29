@@ -466,6 +466,30 @@ pub fn limit_set_to_domain(record: crate::v25::LimitSet, context: &crate::record
 }
 
 #[must_use]
+pub fn copy_record_to_record(value: &temper_engine_domain_forge_vocabulary::CopyRecord) -> crate::v25::CopyRecord {
+    let temper_engine_domain_forge_vocabulary::CopyRecord { task: field_000000, repository: field_000001, base: field_000002, copy_head: field_000003, offer_head: field_000004 } = value;
+    crate::v25::CopyRecord {
+        task: *field_000000,
+        repository: *field_000001,
+        base: *field_000002,
+        copy_head: *field_000003,
+        offer_head: *field_000004
+    }
+}
+
+#[must_use]
+pub fn copy_record_to_domain(record: crate::v25::CopyRecord) -> temper_engine_domain_forge_vocabulary::CopyRecord {
+    let crate::v25::CopyRecord { task: field_000000, repository: field_000001, base: field_000002, copy_head: field_000003, offer_head: field_000004 } = record;
+    temper_engine_domain_forge_vocabulary::CopyRecord {
+        task: field_000000,
+        repository: field_000001,
+        base: field_000002,
+        copy_head: field_000003,
+        offer_head: field_000004
+    }
+}
+
+#[must_use]
 pub fn limit_hold_to_record(value: &temper_engine_domain_forge_vocabulary::LimitHold) -> crate::v25::LimitHold {
     let temper_engine_domain_forge_vocabulary::LimitHold { task: field_000000, member: field_000001, configured: field_000002, needed: field_000003, revision: field_000004, at: field_000005, room: field_000006, set: field_000007, order: field_000008 } = value;
     crate::v25::LimitHold {
@@ -3607,6 +3631,9 @@ pub fn open_refusal_to_record(value: &temper_engine_domain_forge_vocabulary::Ope
         temper_engine_domain_forge_vocabulary::OpenRefusal::NamePast { bound: field_000000 } => crate::v25::OpenRefusal::NamePast(crate::v25::NamePast {
             bound: *field_000000
         }),
+        temper_engine_domain_forge_vocabulary::OpenRefusal::CopyRef { branch: field_000000 } => crate::v25::OpenRefusal::CopyRef(crate::v25::CopyRef {
+            branch: field_000000.clone()
+        }),
     }
 }
 
@@ -3627,6 +3654,12 @@ pub fn open_refusal_to_domain(record: crate::v25::OpenRefusal) -> Result<temper_
             let crate::v25::NamePast { bound: field_000000 } = held;
             temper_engine_domain_forge_vocabulary::OpenRefusal::NamePast {
                 bound: field_000000
+            }
+        },
+        crate::v25::OpenRefusal::CopyRef(held) => {
+            let crate::v25::CopyRef { branch: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::OpenRefusal::CopyRef {
+                branch: field_000000
             }
         },
     })

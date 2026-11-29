@@ -168,8 +168,9 @@ record OpenChange { project: u32 repository: option DraftRepository branch: byte
 record Opened { task: u64 }
 record SeveralRepositories { repositories: list 64 DraftRepository }
 record UnderPrefix { owner: bytes 1024 name: bytes 1024 prefix: bytes 1024 }
+record CopyRef { branch: bytes 1024 }
 record NamePast { bound: u32 }
-enum OpenRefusal { several: SeveralRepositories, no_repository, not_a_repository, under_prefix: UnderPrefix, name_past: NamePast }
+enum OpenRefusal { several: SeveralRepositories, no_repository, not_a_repository, under_prefix: UnderPrefix, name_past: NamePast, copy_ref: CopyRef }
 record OpenRefused { reason: OpenRefusal }
 # Starts and moves of work (temper/docs/design/domain/ways/README.md, 11).
 enum Command { chat, change, goal, milestone }

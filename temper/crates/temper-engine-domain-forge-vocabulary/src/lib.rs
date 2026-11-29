@@ -398,6 +398,7 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::Repository(row) => Key::Repository(row.provider),
         Stored::Hold(row) => Key::Hold(row.name.clone()),
         Stored::LimitHold(row) => Key::LimitHold(row.task),
+        Stored::Copy(row) => Key::Copy(row.task),
         Stored::Names { task, .. } => Key::Names(*task),
         Stored::Subscription(row) => Key::Subscription { task: row.task, topic: row.topic.clone() },
         Stored::BranchHead(row) => Key::BranchHead(row.name.clone()),
@@ -801,6 +802,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             }),
             ApplicationOutcome::OpenRefused(reason) => match reason {
                 OpenRefusal::NoRepository | OpenRefusal::NotARepository | OpenRefusal::NamePast { .. } => Some(0),
+                OpenRefusal::CopyRef { branch } => Some(bytes(branch)),
                 OpenRefusal::UnderPrefix { owner, name, prefix } => {
                     bytes(owner).checked_add(bytes(name))?.checked_add(bytes(prefix))
                 }
@@ -920,7 +922,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         }
         Stored::PullState(row) => name(&row.name),
         Stored::LandedDraft(row) => bytes(&row.path).checked_add(bytes(&row.branch))?.checked_add(bytes(&row.title)),
-        Stored::HistoryChange(_)
+        Stored::Copy(_)
+        | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)
         | Stored::RedNumber { .. }

@@ -105,6 +105,8 @@ CompareAnswer: ceilings encoded=1073746012 decoded=1073758208; at_most(3) encode
 Condition: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=65 decoded=3
 CopyFrom: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 CopyIntent: ceilings encoded=8260 decoded=8448; at_most(3) encoded=25 decoded=57
+CopyRecord: ceilings encoded=112 decoded=0; at_most(3) encoded=112 decoded=0
+CopyRef: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CoreRefused: ceilings encoded=521 decoded=517; at_most(3) encoded=7 decoded=3
 CreateBranch: ceilings encoded=1048612 decoded=1048576; at_most(3) encoded=39 decoded=3
 CreateIssue: ceilings encoded=3145740 decoded=3145728; at_most(3) encoded=21 decoded=9

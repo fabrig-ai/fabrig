@@ -699,6 +699,7 @@ fn change(value: &Value, models: &[engine::Model]) -> Result<engine::ChangeCall,
             let branch = branch.text(b"branch")?;
             Some(match branch.as_ref() {
                 b"mine" => engine::ChangeBranch::Mine,
+                _ if copy_branch_candidate(&branch) => engine::ChangeBranch::Named(branch),
                 _ => return Err(Problem::Range(b"branch")),
             })
         }
@@ -872,6 +873,27 @@ fn change_model_effort(value: &Value, models: &[engine::Model]) -> Result<tasks:
 }
 
 // A catch-up accepts either hexadecimal case; procedure parameters use lowercase.
+// Only the engine knows the adopted prefix. Keep potential copy refs for its refusal.
+fn copy_branch_candidate(branch: &[u8]) -> bool {
+    let mut start = 0;
+    for (index, &byte) in branch.iter().enumerate() {
+        if byte == b'/' {
+            start = index.saturating_add(1);
+        }
+    }
+    let Some(leaf) = branch.get(start..) else { return false };
+    let [b'p' | b'o', number @ ..] = leaf else { return false };
+    if start == 0 || number.is_empty() {
+        return false;
+    }
+    for byte in number {
+        if !byte.is_ascii_digit() {
+            return false;
+        }
+    }
+    true
+}
+
 fn merge_commit(value: &Value) -> Result<[u8; 32], Problem> {
     let text = value.text(b"merge")?;
     if text.len() != 40 && text.len() != 64 {

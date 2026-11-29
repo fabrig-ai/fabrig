@@ -490,7 +490,7 @@ fn forge_fit(failure: &forge::RestoreFit) -> Option<&'static [u8]> {
             R::Entry => Some(b"forge.entries"),
             R::Binding => Some(b"forge.bindings"),
             R::Hold => Some(b"forge.holds"),
-            R::Closer => Some(b"forge.tasks"),
+            R::Closer | R::Copy => Some(b"forge.tasks"),
             R::Repository => Some(b"forge.repositories"),
             R::Forge
             | R::Call
@@ -637,6 +637,7 @@ fn opening_value(
         | forge::Stored::ProposedEffect(_)
         | forge::Stored::Repository(_)
         | forge::Stored::LimitHold(_)
+        | forge::Stored::Copy(_)
         | forge::Stored::Hold(_)
         | forge::Stored::Names { .. }
         | forge::Stored::Subscription(_)

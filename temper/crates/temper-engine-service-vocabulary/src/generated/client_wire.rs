@@ -974,6 +974,9 @@ pub fn open_refusal_to_record(value: &temper_engine_domain_forge::OpenRefusal) -
         temper_engine_domain_forge::OpenRefusal::NamePast { bound: field_000000 } => temper_client_protocol_wire::v1::OpenRefusal::NamePast(temper_client_protocol_wire::v1::NamePast {
             bound: *field_000000
         }),
+        temper_engine_domain_forge::OpenRefusal::CopyRef { branch: field_000000 } => temper_client_protocol_wire::v1::OpenRefusal::CopyRef(temper_client_protocol_wire::v1::CopyRef {
+            branch: field_000000.clone()
+        }),
     })
 }
 

@@ -350,10 +350,12 @@ pub enum ChangeQuestions {
 }
 
 /// A change's branch choice (domain/agent/tools-change.md, 1).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ChangeBranch {
     /// Its requester's held branch: the goal branch it holds in the change's repository.
     Mine,
+    /// A supplied ref, kept only so the selected repository can refuse it by name.
+    Named(Box<[u8]>),
 }
 
 /// A change's dependency within a call (domain/agent/tools-change.md, 1).

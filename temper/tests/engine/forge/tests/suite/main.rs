@@ -9,6 +9,7 @@ mod change_history;
 mod change_reads;
 mod changes;
 mod check_record_open;
+mod copy_branch;
 mod delivered;
 mod exclusions;
 mod follow_check;
