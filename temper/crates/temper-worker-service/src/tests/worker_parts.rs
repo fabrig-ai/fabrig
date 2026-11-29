@@ -198,6 +198,7 @@ fn items_whose_bytes_do_not_decode_are_undecodable() {
 #[test]
 fn left_and_saved_go_up_under_the_tokens_the_answer_names() {
     let work = wire::Work {
+        replayed: Box::new([]),
         landed: Box::new([wire::Landed { tag: 3, commit: [7; 32], checked: false }]),
         saved: Some(Box::new([wire::SavedRepository { tag: 3, from_saved: true, landing: wire::Landing::Moved }])),
     };
@@ -215,14 +216,14 @@ fn left_and_saved_go_up_under_the_tokens_the_answer_names() {
     let saved = v1::Saved::decode(&fixtures::wire_limits(), &mut Reader::new(&parts[1].bytes)).unwrap();
     let row = saved.repositories.get(0).unwrap();
     assert_eq!((row.tag, row.from_saved, &row.landing), (3, true, &v1::Landing::Moved));
-    let (_, saved) = translate::work(&wire::Work { landed: Box::new([]), saved: None });
+    let (_, saved) = translate::work(&wire::Work { replayed: Box::new([]), landed: Box::new([]), saved: None });
     assert_eq!(saved, None);
 }
 
 #[test]
 fn a_permanent_preparation_goes_up_by_tag_and_a_transient_one_not() {
     let limits = fixtures::wire_limits();
-    let work = wire::Work { landed: Box::new([]), saved: None };
+    let work = wire::Work { replayed: Box::new([]), landed: Box::new([]), saved: None };
     for (row, why, expected) in preparation_rows() {
         let answer = fixtures::answer(host::Ending::Failed {
             failure: host::Failure::Unprepared(host::Preparation::Permanent { resource: Some(Token::new(13)) }),
@@ -394,7 +395,7 @@ fn lazy_fetch_routing_selects_the_repository_owners_identity() {
         ])),
     };
     for op in [
-        git::Op::CheckOut { at: at.clone(), commit, clean: true, identity: 3, account: Some(22) },
+        git::Op::CheckOut { keep_ignored: false, at: at.clone(), commit, clean: true, identity: 3, account: Some(22) },
         git::Op::Merge { at, theirs: commit, trees: None, identity: 3, account: Some(22) },
     ] {
         assert_eq!(crate::worker_git::identity(&op), Some(3));

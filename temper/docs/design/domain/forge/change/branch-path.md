@@ -111,6 +111,50 @@ Ask temper's `see ways` and views (`../../agent/ask-temper.md`, 1;
      repeated; the landing branch's bar, its name, as "main", ends the
      path.
 
+### 2.1 A way's path
+
+The path a piece of work of a way takes, derived from its record, the
+recipes jig keeps on its root (`../../ways/README.md`, 6), over its
+project as section 1 gathers it for the reader, the floor as it
+stands then (`../../../draft/ways-recipes.md`, 5):
+
+- **From its start recipe:** a change, or an agent holding no branch
+  that delegates one, draws "you ask", the person, then "produce", its
+  change recipe's producer's; an agent holding a branch, or a gathering
+  of one by `gathers`, draws "draft", the person, then "plan", the
+  agent's, and "produce ×n", its change recipe's producer's, then the
+  goal's segment, the "goal branch" bar and the landing branch's segment
+  for the branch's landing. A way's agent has no template's work (kind
+  11): it plans, and makes no close-out. A start that lands nothing, a
+  person or an agent that delegates no change, has no path.
+- **The work's rule on each segment** (`../../ways/README.md`, 7): the
+  change recipe's text on the segment its `into` names, the goal's
+  branch for `"parent"`, and the goal recipe's on the landing branch's
+  segment after a goal's. It is drawn as one more enforcing rule after
+  the covering rules: its `ci` a "check" where 2 draws one; its gates
+  after the covering rules' gates, in the text's order, a way's gate that
+  is the floor's review (`../../ways/README.md`, 7, *One review for
+  both*) drawn once, as the floor's; its approvals each role's sign-off with the floor's, one stop
+  a role, its count the most any asks; its `up_to_date` the queue's
+  conflict and resolve; and its rules by path as rules by path, an
+  `unless_only` one among them, their small words "by path", since the
+  text keeps their patterns and not their sets' names.
+- **What a way's stop opens:** an agent's stop, the way's recipe by its
+  name, a producer's its change recipe, whose text names its charter; a
+  stop the work's rule alone asks, the recipe whose text asks it;
+  a stop the covering rules ask too, theirs, as 2 says. An agent's card
+  is its stop's, its `name` the recipe's charter's name, its facts
+  "Charter", `NAME, the project's`, `NAME, the deployment's` or
+  `composed for this way`; "Model", the recipe's model's name, where it
+  names one; and for a gate, "Judges by", its lens, where it has one. An
+  advisory gate's `who` is "an agent · advises; holds nothing", as a
+  rule's advisory gate's.
+- **Read by the engine** over a piece of work, for a reader and a
+  repository of its project, the one the ways document takes where none
+  is named. No client's read carries it yet and no `ways` document holds
+  one: the pages that draw it are `../../../draft/ways.execution.md`,
+  W14's.
+
 ## 3. Rules and stops on the path
 
 - **A rule by path** (`../../../draft/what-reaches-you.md`, section 7) is a

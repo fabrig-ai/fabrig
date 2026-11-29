@@ -142,8 +142,14 @@ enum OpenBudget = f::OpenBudget to domain { amount tuple }
 record OpenChange = f::OpenChange to domain
 record SeveralRepositories stands for repositories slice
 record UnderPrefix
+record CopyRef
 record NamePast
 enum OpenRefusal = f::OpenRefusal { several tuple }
+record LandOffer = f::LandOffer to domain
+record OfferRequester
+record SupersededOffer
+record CopyBusy
+enum LandRefusal = f::LandRefusal
 enum Request by hand
 record Requesting by hand
 
@@ -192,7 +198,7 @@ record OpensCharter stands for charter
 record OpensRule
 record OpensGate
 record OpensTier stands for name
-enum Opens = ways::Opens { charter tuple, tier tuple }
+enum Opens by hand
 record Fact = ways::Fact
 record Card = ways::Card { facts slice }
 record Stop = ways::Stop
@@ -281,6 +287,15 @@ enum HistoryReply = history::Reply
 record MilestoneAnswer by hand
 record LimitHold by hand
 enum Read by hand
+# A readable holder and its standing offer (domain/copies/README.md, 6).
+enum CopyState = f::CopyState
+enum CopySaveOutcome = f::CopySaveOutcome
+record CopySaved = f::CopySaveView { at via s::wall }
+record StandingOffer = f::CopyOfferView
+record CopyChange = f::CopyChangeView
+record CopyAsk = f::CopyAsk
+record CopyAnswer = f::CopyView { conflicts slice, asks slice }
+
 enum PlaygroundState by hand
 record PlaygroundAnswer by hand
 record DeploymentAnswer = h::Deployment

@@ -93,6 +93,8 @@ pub(super) fn pushed(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -125,6 +127,8 @@ pub(super) fn pushed(
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
         | Done::Message { .. }
+        | Done::Replayed { .. }
+        | Done::FinishHook { .. }
         | Done::Brings { .. }
         | Done::IsAncestor { .. }
         | Done::Merged
@@ -149,6 +153,8 @@ pub(super) fn pushed(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -177,6 +183,8 @@ pub(super) fn pushed(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -211,6 +219,8 @@ pub(super) fn pushed(
             | Done::Rejected
             | Done::Failed { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::FailedWithOutput { .. } => unreachable!("an ancestry query has its own terminals"),
         },
@@ -221,6 +231,8 @@ pub(super) fn pushed(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Conflicted { .. }
@@ -241,6 +253,8 @@ pub(super) fn pushed(
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -279,6 +293,8 @@ pub(super) fn pushed(
             }
             Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -350,9 +366,14 @@ fn run(
                 super::branch_merge_title(branch),
             )
         }
-        Step::CheckOut => {
-            Op::CheckOut { at, commit: head, clean: true, identity: spec.identity, account: spec.account }
-        }
+        Step::CheckOut => Op::CheckOut {
+            at,
+            commit: head,
+            clean: true,
+            keep_ignored: false,
+            identity: spec.identity,
+            account: spec.account,
+        },
         Step::Paths => Op::DiffPaths { at, before: delivery.tip.expect("fetched tip"), after: head, markdown: false },
         Step::Push => Op::Push {
             at,
@@ -360,6 +381,7 @@ fn run(
             commit: head,
             branch: super::branch_of(spec, &push.to),
             expected: delivery.tip,
+            rewind: false,
             identity: spec.identity,
             account: spec.account,
         },

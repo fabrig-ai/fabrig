@@ -72,6 +72,7 @@ impl Domain {
                 | State::Updating { .. }
                 | State::WaitingProducer { .. }
                 | State::Resolving { .. }
+                | State::WaitingCopy { .. }
                 | State::Repairing { .. }
                 | State::Landed { .. }
                 | State::NoChange { .. }

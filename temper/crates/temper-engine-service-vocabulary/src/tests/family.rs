@@ -120,6 +120,15 @@ fn opening_wire_preserves_the_request_and_its_typed_outcomes() {
 }
 
 #[test]
+fn opening_a_copy_ref_names_the_branch_on_the_client_wire() {
+    let branch = b"temper/7/o7";
+    let outcome =
+        forge::ApplicationOutcome::OpenRefused(forge::OpenRefusal::CopyRef { branch: branch.as_slice().into() });
+    let w::Outcome::OpenRefused(answer) = encoded(Some(outcome)) else { panic!("open refusal") };
+    assert_eq!(answer.reason, w::OpenRefusal::CopyRef(w::CopyRef { branch: branch.as_slice().into() }));
+}
+
+#[test]
 fn follow_acts_preserve_the_keyed_envelope_commits_reasons_and_answer() {
     use forge::follows::FollowAct as A;
     let after = [0xab; 32];
@@ -1564,6 +1573,7 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                         | root::Application::StartWork(_)
                         | root::Application::MoveWork { .. }
                         | root::Application::OpenChange(_)
+                        | root::Application::LandOffer(_)
                         | root::Application::Tier(_)
                         | root::Application::Follow { .. }
                         | root::Application::Try { .. }
@@ -3287,6 +3297,18 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
         }),
         may_change: true,
     }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "find the changed fixture stop in the domain and wire paths")]
+fn a_recipe_stop_encodes_without_a_client_capability() {
+    let (mut path, _) = ways_path();
+    let producer = path.stops.iter_mut().find(|stop| stop.step == ways::Step::Produce).expect("producer stop");
+    producer.opens = ways::Opens::Recipe(b"change".as_slice().into());
+    let record = family::ways_panel(ways_document(&path), &w::CEILINGS).unwrap();
+    let panel = wire::decode_ways_panel(&record, &w::CEILINGS).unwrap();
+    let producer = panel.own.stops.iter().find(|stop| stop.step == w::PathStep::Produce).expect("producer stop");
+    assert_eq!(producer.opens, w::Opens::Nothing);
 }
 
 #[test]

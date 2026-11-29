@@ -52,6 +52,67 @@ fn ctl_a_returned_visit_drains_without_another_process_or_a_poll() {
     support::ctl::read_condition_tests::a_returned_visit_drains_without_another_process_or_a_poll();
 }
 
+#[test]
+fn the_exec_marker_is_published_with_its_complete_environment() {
+    use skein_io::kernel::{Fd, Signal};
+    use skein_world::{Deadline, Expired};
+    use std::{
+        fs,
+        io::{Read, Write},
+        os::{fd::AsRawFd, unix::fs::PermissionsExt},
+        process::{Command, Stdio},
+    };
+
+    let scratch = skein_scratch::Scratch::new("owned-exec-marker");
+    let root = scratch.path();
+    let programs = support::owned::scripted(root);
+    let env = root.join("env");
+    fs::write(&env, b"#!/bin/sh\nprintf S >&2\nIFS= read -r gate || exit 1\nexec /usr/bin/env\n").expect("gated env");
+    fs::set_permissions(env, fs::Permissions::from_mode(0o700)).expect("executable env");
+    let search = format!("{}:/usr/bin:/bin", root.display());
+    let mut command = Command::new(root.join("forgejo"));
+    command
+        .arg("web")
+        .current_dir(root)
+        .env_clear()
+        .env("FIXTURE", "owned")
+        .env("PATH", &search)
+        .env("PWD", root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    let mut owner =
+        support::parent::Guard::new(support::fixture::spawn(&mut command, Signal::Kill).expect("web starts"));
+    let child = owner.child.as_mut().expect("scripted forgejo");
+    let mut deadline = Deadline::arm("the marker writer reaches env", support::WITHIN);
+    deadline.watch_process(child.id());
+    let signal = child.stderr.as_mut().expect("env start pipe");
+    if !skein_shell::keeper::wait_readable(Fd::new(signal.as_raw_fd()), deadline.remaining()).expect("env start wait") {
+        match deadline.expired() {
+            Expired::Starved(starved) => {
+                drop(owner);
+                drop(scratch);
+                starved.pass();
+            }
+            Expired::Failed(figures) => panic!("env starts within bound: {figures}"),
+        }
+    }
+    // The signal comes from env, with the marker's environment still held back by stdin.
+    let mut started = [0];
+    signal.read_exact(&mut started).expect("env start signal");
+    assert_eq!(started, *b"S");
+    let unpublished = !root.join("forgejo.marker").try_exists().expect("marker presence");
+    child.stdin.take().expect("env gate").write_all(b"go\n").expect("release env");
+    let mut marker = programs.marker("forgejo", child, support::WITHIN);
+    drop(owner);
+    marker.environment.sort_unstable();
+    assert!(unpublished, "the marker must not be visible while env is gated");
+    assert_eq!(
+        marker.environment,
+        ["FIXTURE=owned".to_owned(), format!("PATH={search}"), format!("PWD={}", root.display())]
+    );
+}
+
 // The spawning thread, not just its process, is the parent-death owner on Linux.
 #[cfg(target_os = "linux")]
 #[test]

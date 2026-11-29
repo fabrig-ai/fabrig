@@ -329,29 +329,23 @@ pub fn check_set(
 
     for &setting in &names {
         let stored = overlay_value(current, defaults, items, setting).expect("offered setting");
-        let made = match stored {
-            Value::Overlay(_) => {
-                let charter = current.made_charter(setting, stored).ok_or(Failure {
-                    setting,
-                    fault: Fault::Reference,
-                    detail: None,
-                })?;
-                if charter.policy.resume && !charter.parts.is_empty() {
-                    return Err(Failure { setting, fault: Fault::Shape, detail: None });
-                }
-                let value = Value::Charter(Box::new(charter));
-                shape(setting, &value, limits)?;
-                Some(value)
+        let made = if let Setting::Charter(number) = setting
+            && (if let Value::Overlay(_) = stored { true } else { current.inherits_capabilities(number) }
+                || current.inherits_capabilities(number))
+        {
+            let charter = current.made_charter(number, defaults, items).ok_or(Failure {
+                setting,
+                fault: Fault::Reference,
+                detail: None,
+            })?;
+            if charter.policy.resume && !charter.parts.is_empty() {
+                return Err(Failure { setting, fault: Fault::Shape, detail: None });
             }
-            Value::Charter(_)
-            | Value::Template(_)
-            | Value::Policy(_)
-            | Value::Rules(_)
-            | Value::Provider(_)
-            | Value::Limits(_)
-            | Value::Worker(_)
-            | Value::Model(_)
-            | Value::Application(_) => None,
+            let value = Value::Charter(Box::new(charter));
+            shape(setting, &value, limits)?;
+            Some(value)
+        } else {
+            None
         };
         let fault = match made.as_ref().unwrap_or(stored) {
             Value::Charter(charter) => {
@@ -839,10 +833,7 @@ fn template_fault(
     }
     match executor {
         people::TemplateExecutor::Charter(number) => {
-            let charter = match overlay_value(current, defaults, items, Setting::Charter(number)) {
-                Some(value) => current.made_charter(Setting::Charter(number), value),
-                None => None,
-            };
+            let charter = current.made_charter(number, defaults, items);
             let Some(charter) = charter else { return Some(Fault::Reference) };
             if let Some(choice) = &template.llm {
                 let Some(resolved) = super::charters::resolved(&charter, catalogue, limits) else {

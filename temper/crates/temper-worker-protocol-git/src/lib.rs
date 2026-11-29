@@ -8,6 +8,7 @@ mod boundary;
 pub mod capped;
 mod component;
 pub mod contents;
+mod copies;
 mod files;
 pub mod invocation;
 pub mod limits;

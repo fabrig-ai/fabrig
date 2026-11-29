@@ -599,9 +599,6 @@ fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
             ".temper/ways/hand-it-over.toml: missing key `headline`",
             ".temper/ways/hand-it-over.toml:13: `reviewer` has no file: .temper/charters/reviewer.md",
             ".temper/ways/pair.toml: missing key `headline`",
-            ".temper/ways/pair.toml:7: `holds`: this temper-engine reads no copy holding in a way",
-            ".temper/ways/pair.toml:8: `offers`: this temper-engine reads no `offers` in a way",
-            ".temper/ways/pair.toml:12: `producer`: this temper-engine reads no `handed` producer",
         ]
     );
 }

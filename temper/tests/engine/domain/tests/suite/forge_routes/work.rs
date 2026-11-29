@@ -62,7 +62,7 @@ fn put_files(world: &mut World, files: &[(&[u8], &[u8])]) -> u64 {
     tip
 }
 
-fn method_world(mut world: World, files: &[(&[u8], &[u8])]) -> World {
+pub(super) fn method_world(mut world: World, files: &[(&[u8], &[u8])]) -> World {
     // These stories start with an existing method. Read it through real
     // adoption, without booting once against an empty home just for setup.
     let tip = put_files(&mut world, files);
@@ -159,7 +159,7 @@ fn refused(answer: ApplicationAnswer, text: &str) {
     assert!(words.contains(text), "{words:?} should name {text:?}");
 }
 
-fn ways(world: &mut World) -> engine::WorkWays {
+pub(super) fn ways(world: &mut World) -> engine::WorkWays {
     let before = world.ways_reads.len();
     world.send(engine::Event::Party(engine::PartyInput::ForgeRead {
         reply: ReplyTo::new(Token::new(249)),
@@ -830,7 +830,7 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     assert!(available.offered.iter().all(|way| way.ignored.is_empty()));
     assert_eq!(
         available.offered.iter().map(|way| way.name.as_ref()).collect::<Vec<_>>(),
-        [b"hand-it-over".as_slice(), b"milestone"]
+        [b"hand-it-over".as_slice(), b"milestone", b"pair"]
     );
     let (change, source, _) = started(start(&mut world, 151, call(Command::Change, None)), b"hand-it-over");
     assert!(source.starts_with(b"stock at temper-engine "));
@@ -857,6 +857,8 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
         .expect("plain jig creation");
     assert_eq!(world.root.core().work(plain), None);
     let row = live_task(&world, plain);
+    let tasks::Party::Person(person) = row.requester else { panic!("plain creation by a person") };
+    assert!(world.root.work_path(plain, person, None).is_none());
     assert_eq!(row.recipe, None);
     assert_eq!(row.llm, None);
     world.close();
@@ -1020,3 +1022,6 @@ fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart()
 
 #[path = "work/use_tools.rs"]
 mod use_tools;
+
+#[path = "work/copies.rs"]
+mod copies;

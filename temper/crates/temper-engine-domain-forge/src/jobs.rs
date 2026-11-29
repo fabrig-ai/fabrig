@@ -1,4 +1,4 @@
-//! Merge and close job specs ask the worker to find the hook in its checkout
+//! Merge, close and finish job specs ask the worker to find the hook in its checkout
 //! (temper/docs/design/protocol/hooks.md, 4.2; temper/docs/design/protocol/wires.md, 8).
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
@@ -74,4 +74,53 @@ fn encode(spec: &v1::JobSpec, bound: u32) -> Option<Box<[u8]>> {
         return None;
     }
     spec.encode(&v1::CEILINGS).ok()
+}
+
+/// Check the offered commit without a push (temper/docs/design/domain/copies/offers.md, 4).
+#[must_use]
+pub fn finish(bound: u32, result: u32, hook: bool, push: bool) -> Option<Box<[u8]>> {
+    let request = v1::FinishRequest { hook, push }.encode(&v1::CEILINGS).ok()?;
+    encode(
+        &v1::JobSpec {
+            command: Box::from(b".temper/hooks/finish".as_slice()),
+            request,
+            refusal: false,
+            result,
+            outdated: false,
+            find: false,
+            fallback: Box::new([]),
+        },
+        bound,
+    )
+}
+
+pub(crate) enum Finish {
+    Passed(Option<Commit>),
+    Refused(Box<[u8]>),
+    Stale,
+    Invalid,
+}
+
+pub(crate) fn finished(bytes: &[u8]) -> Finish {
+    let mut reader = skein_lib::Reader::new(bytes);
+    let Ok(record) = v1::FinishAnswer::decode(&v1::CEILINGS, &mut reader) else {
+        return Finish::Invalid;
+    };
+    if !reader.is_empty() {
+        return Finish::Invalid;
+    }
+    match record {
+        v1::FinishAnswer::Passed(passed) => Finish::Passed(passed.commit),
+        v1::FinishAnswer::Refused(why) => Finish::Refused(why.output),
+        v1::FinishAnswer::Changed(files) => {
+            let mut words = List::uncapped();
+            crate::routing::append(&mut words, b"finish changed tracked files:");
+            for path in &files.files {
+                crate::routing::append(&mut words, b"\n");
+                crate::routing::append(&mut words, path);
+            }
+            Finish::Refused(words.into_boxed())
+        }
+        v1::FinishAnswer::Stale => Finish::Stale,
+    }
 }

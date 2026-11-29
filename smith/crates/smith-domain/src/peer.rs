@@ -85,7 +85,7 @@ impl Peer {
 
     pub(crate) fn final_choice(&self) -> sllm::ToolChoice {
         assert!(self.offered.main, "only main receives finishing turns");
-        if !self.offered.finish {
+        if !self.offered.finish || self.offered.conversation {
             return sllm::ToolChoice::None;
         }
         let capacity = u32::try_from(self.offered.host_tools.len())
@@ -111,9 +111,13 @@ impl Peer {
         sllm::ToolChoice::Only(tickets.into_boxed())
     }
 
-    /// Open implicit waiting counts only assistant text; the session also copies refusal text.
+    /// A text reply counts only assistant text; the session also copies refusal text.
     pub(crate) fn yielded_text(&self, text: Box<[u8]>) -> Box<[u8]> {
-        if self.offered.main && !self.offered.finish && !self.assistant_text { Box::default() } else { text }
+        if self.offered.main && (!self.offered.finish || self.offered.conversation) && !self.assistant_text {
+            Box::default()
+        } else {
+            text
+        }
     }
 
     /// The tickets it holds.
@@ -328,9 +332,13 @@ impl Peer {
             result.push(Served::Wait).expect("bounded");
         }
         if self.offered.agents {
-            result.push(Served::SubAgent).expect("bounded");
+            result.push(self.sub_agent()).expect("bounded");
         }
         result.into_boxed()
+    }
+
+    fn sub_agent(&self) -> Served {
+        if self.offered.conversation { Served::InspectAgent } else { Served::SubAgent }
     }
 
     /// The ask the session dispatches as `ticket`.
@@ -404,7 +412,7 @@ impl Peer {
             WAIT => Served::Wait,
             DELIVER => Served::Deliver,
             FINISH => Served::Finish,
-            SUB_AGENT => Served::SubAgent,
+            SUB_AGENT => self.sub_agent(),
             ticket => {
                 let index = usize::try_from(ticket.raw().checked_sub(FIRST).expect("host descriptor range"))
                     .expect("bounded host descriptor");
@@ -479,7 +487,7 @@ impl Peer {
                         Served::Save => Box::from(b"save".as_slice()),
                         Served::Deliver => Box::from(b"deliver".as_slice()),
                         Served::Finish => Box::from(b"finish".as_slice()),
-                        Served::SubAgent => Box::from(b"sub_agent".as_slice()),
+                        Served::SubAgent | Served::InspectAgent => Box::from(b"sub_agent".as_slice()),
                         Served::Host(tool) => tool.name,
                     };
                     names.push(name).expect("one name per retained ticket");
@@ -541,6 +549,7 @@ fn save_is_an_exclusive_run_tool_withheld_from_final_choices() {
         let offered = Offered {
             host_tools: Box::new([]),
             main: true,
+            conversation: false,
             finish: true,
             deliver: true,
             save: granted,

@@ -81,11 +81,13 @@ pub(crate) fn identity(op: &git::Op) -> Option<u32> {
         | git::Op::CheckOut { identity, .. }
         | git::Op::Contents { identity, .. }
         | git::Op::Merge { identity, .. }
+        | git::Op::Replay { identity, .. }
         | git::Op::Fetch { identity, .. }
         | git::Op::Counts { identity, .. }
         | git::Op::Create { identity, .. }
         | git::Op::Commit { identity, .. }
-        | git::Op::Push { identity, .. } => Some(*identity),
+        | git::Op::Push { identity, .. }
+        | git::Op::PushLeased { identity, .. } => Some(*identity),
         git::Op::Reds { .. }
         | git::Op::Reset { .. }
         | git::Op::Pack { .. }
@@ -95,7 +97,9 @@ pub(crate) fn identity(op: &git::Op) -> Option<u32> {
         | git::Op::Make { .. }
         | git::Op::Look { .. }
         | git::Op::DiffPaths { .. }
+        | git::Op::Tracked { .. }
         | git::Op::Message { .. }
+        | git::Op::FinishHook { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. } => None,
     }
@@ -117,10 +121,12 @@ pub(crate) fn pick(
         git::Op::CheckOut { at, account, .. }
         | git::Op::Contents { at, account, .. }
         | git::Op::Merge { at, account, .. }
+        | git::Op::Replay { at, account, .. }
         | git::Op::Fetch { at, account, .. }
         | git::Op::Counts { at, account, .. }
         | git::Op::Create { at, account, .. }
-        | git::Op::Push { at, account, .. } => (at.repository.as_ref(), account),
+        | git::Op::Push { at, account, .. }
+        | git::Op::PushLeased { at, account, .. } => (at.repository.as_ref(), account),
         git::Op::Commit { at, snapshot: Some(snapshot), .. } => (at.repository.as_ref(), &snapshot.account),
         git::Op::Commit { snapshot: None, .. } => {
             return Ok(Some(component::Identity {
@@ -139,7 +145,9 @@ pub(crate) fn pick(
         | git::Op::Make { .. }
         | git::Op::Look { .. }
         | git::Op::DiffPaths { .. }
+        | git::Op::Tracked { .. }
         | git::Op::Message { .. }
+        | git::Op::FinishHook { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. } => {
             return Ok(None);

@@ -167,6 +167,7 @@ fn produced(state: &temper_engine_domain_forge_change::State) -> bool {
         | State::Updating { .. }
         | State::WaitingProducer { .. }
         | State::Resolving { .. }
+        | State::WaitingCopy { .. }
         | State::Repairing { .. }
         | State::Landing { .. }
         | State::Held { .. }

@@ -201,7 +201,15 @@ pub(crate) fn keep(
     d.tier_ops.dirty = true;
 }
 pub(crate) fn branch<'a>(d: &'a Domain, row: &'a FollowRow) -> Option<&'a [u8]> {
-    if row.branch.is_empty() { Some(&d.repository(row.source)?.landing) } else { Some(&row.branch) }
+    let repository = d.repository(row.source);
+    let branch = if row.branch.is_empty() { &repository?.landing } else { &row.branch };
+    if let Some(row) = repository
+        && crate::routing::copy_ref(&row.prefix, branch).is_some()
+    {
+        None
+    } else {
+        Some(branch)
+    }
 }
 pub(crate) fn watches(d: &Domain, names: &mut List<Name>) {
     for (_, row) in &d.follow_rows {

@@ -220,7 +220,7 @@ pub struct World {
     account_generation: Option<u64>,
     account_read: Option<jig_domain_core::reads::Answer>,
     creating: jig_test_profile::fixtures::Creating,
-    chat_ending: tasks::EndedBy,
+    chat_flags: tasks::Flags,
     goal_branch: bool,
     root: engine::Domain,
     env: Env<engine::Limits>,
@@ -373,7 +373,9 @@ impl World {
     /// Start a keyed chat through jig's independently scripted party.
     #[must_use]
     pub fn chat(seed: u64, script: Script) -> Self {
-        Self::configured(seed, script, false)
+        let mut world = Self::configured(seed, script, false);
+        world.chat_flags.conversation = false;
+        world
     }
 
     /// Read a large family design with unequal engine and receiving allowances.
@@ -639,7 +641,7 @@ impl World {
             account_read: None,
             goal_branch: false,
             creating: jig_test_profile::fixtures::Creating::new(&config.core, limits.tasks.tree_tasks),
-            chat_ending: chat_ending(&config),
+            chat_flags: chat_flags(&config),
             root: engine::Domain::new(config, &limits).expect("valid engine configuration"),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             root_out: Queue::uncapped(),
@@ -1040,8 +1042,9 @@ impl World {
             batch[0].tracked = Some(1);
             batch[0].symbols = Box::new([people::Symbol { connector: 1, symbol: 1 }]);
         }
-        // As jig_client::shapes::chat does, copy the template's ending into Create.
-        batch[0].flags.ended_by = match self.chat_ending {
+        // As jig_client::shapes::chat does, copy the chat's flags into Create.
+        batch[0].flags.conversation = self.chat_flags.conversation;
+        batch[0].flags.ended_by = match self.chat_flags.ended_by {
             tasks::EndedBy::Result => people::EndedBy::Result,
             tasks::EndedBy::Requester => people::EndedBy::Requester,
             tasks::EndedBy::Standing => people::EndedBy::Standing,
@@ -1238,9 +1241,7 @@ impl World {
                 self.root_events.push_back(engine::Event::Party(engine::PartyInput::StreamDelivered { watcher }));
             }
             engine::Request::Stop => panic!("engine stopped: {:?}", self.root.start_stop()),
-            other @ (engine::Request::Worker(
-                engine::WorkerRequest::Host(_) | engine::WorkerRequest::ReadResult { .. },
-            )
+            other @ (engine::Request::Worker(engine::WorkerRequest::Host(_))
             | engine::Request::Party(
                 engine::PartyRequest::SignInRefused { .. } | engine::PartyRequest::WatchRefused { .. },
             )
@@ -1279,7 +1280,6 @@ impl World {
             // than the engine world's scripted read terminal.
             request @ engine::Request::Store(engine::StoreRequest::Engine(_)) => return Err(Box::new(request)),
             engine::Request::Worker(engine::WorkerRequest::Host(host_request)) => match *host_request {
-                engine::HostRequest::Decode { to, call, .. } => self.decode_close_call(to, &call),
                 engine::HostRequest::SettingsNote { to, call, body } => {
                     return Ok(vec![temper_engine_service_vocabulary::tools::settings_note(
                         to,
@@ -1287,29 +1287,6 @@ impl World {
                         &body,
                         &self.root.catalogue(),
                     )]);
-                }
-                engine::HostRequest::Dropped { .. } => return Ok(Vec::new()),
-                engine::HostRequest::Ask { channel, run, attempt, number, bytes } => {
-                    let asking = engine::wire::Asking { channel, run, attempt, number };
-                    if let Some(event) = temper_engine_domain_world::protocol::push_ask(asking, &bytes) {
-                        return Ok(vec![event]);
-                    }
-                    let limits = &temper_protocol_worker_wire::v1::CEILINGS;
-                    let Some(ask) = temper_engine_service_vocabulary::translate::ask(&bytes, limits) else {
-                        panic!("unscripted application ask");
-                    };
-                    let answer = match ask {
-                        engine::wire::Ask::Results(results) => {
-                            self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::CheckResults {
-                                run,
-                                attempt,
-                                results,
-                            }));
-                            engine::wire::Answer::Kept
-                        }
-                        ask => engine::wire::answer(&self.root, run.raw(), attempt.raw(), ask),
-                    };
-                    temper_engine_service_vocabulary::translate::asked(asking, answer, limits)
                 }
             },
             engine::Request::Worker(engine::WorkerRequest::Deliver(Delivery::Host(delivery))) => match *delivery {
@@ -1382,18 +1359,6 @@ impl World {
                     panic!("unscripted delivery answer: {other:?}")
                 }
             },
-            engine::Request::Worker(engine::WorkerRequest::ReadResult { payload, outcome }) => {
-                engine::WorkerInput::ResultRead {
-                    payload,
-                    end: match self.root.change_resource(payload) {
-                        Some((connector, kind, resource)) => link::end_with(
-                            &outcome,
-                            Some(temper_engine_smith::ChangeResource { connector, kind, resource }),
-                        ),
-                        None => link::end(&outcome),
-                    },
-                }
-            }
             other @ (engine::Request::Store(_)
             | engine::Request::Worker(_)
             | engine::Request::Party(_)
@@ -2006,6 +1971,15 @@ impl World {
             worker::Request::Answer { run, attempt, answer, work, preparation } => {
                 self.worker_answer(at, run, attempt, answer, &work, preparation);
             }
+            worker::Request::EncodeFinish { owner, answer } => {
+                let own = temper_service_core::limits::stock();
+                let limits = temper_worker_service::worker_settings::payload_limits(
+                    &temper_worker_service::worker_settings::Limits::shared(own),
+                )
+                .expect("worker payload limits");
+                let result = temper_worker_service::worker_route::finish_answer(answer, &limits);
+                self.lanes[at].worker_events.push_back(worker::Event::FinishEncoded { owner, result });
+            }
             worker::Request::JobAnswer { run, attempt, answer, work, preparation } => {
                 let parts = link::parts(&work, preparation);
                 self.up_at(at, engine::Link::Up { up: host::LinkUp::JobAnswer { run, attempt, answer }, parts });
@@ -2096,7 +2070,36 @@ impl World {
                 self.absence.outbound.push_back(link);
                 return;
             }
+            let link = match link {
+                engine::Link::Up { up: up @ (host::LinkUp::Answer { .. } | host::LinkUp::JobAnswer { .. }), parts } => {
+                    temper_engine_service_vocabulary::tools::answer(&self.root, up, parts)
+                }
+                other => other,
+            };
             let channel = self.lanes[at].channel;
+            if let engine::Link::Up {
+                up: host::LinkUp::Call { run, attempt, call, tool, input, writes, deadline, contract: _ },
+                ..
+            } = link
+            {
+                let decoded = self.decode_close_call(&call, &tool, &input);
+                self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::Call {
+                    channel,
+                    call: Box::new(engine::IncomingCall { run, attempt, name: call, tool, writes, deadline, decoded }),
+                }));
+                return;
+            }
+            if let engine::Link::Up { up: host::LinkUp::Ask { run, attempt, number, bytes }, .. } = &link {
+                let asking = engine::wire::Asking { channel, run: *run, attempt: *attempt, number: *number };
+                self.root_events.push_back(engine::Event::Worker(
+                    temper_engine_service_vocabulary::translate::incoming_ask(
+                        asking,
+                        bytes,
+                        &temper_protocol_worker_wire::v1::CEILINGS,
+                    ),
+                ));
+                return;
+            }
             if let engine::Link::Up { up: host::LinkUp::Guides { run, attempt, bytes }, .. } = link {
                 let guides = temper_engine_service_vocabulary::translate::guides(
                     &bytes,
@@ -2345,7 +2348,8 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::Fetch { remote, .. }
         | Op::Counts { remote, .. }
         | Op::Create { remote, .. }
-        | Op::Push { remote, .. } => remote,
+        | Op::Push { remote, .. }
+        | Op::PushLeased { remote, .. } => remote,
         Op::Commit { snapshot: Some(snapshot), .. } => &mut snapshot.remote,
         Op::Reds { .. }
         | Op::Reset { .. }
@@ -2353,9 +2357,12 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::Point { .. }
         | Op::Keep { .. }
         | Op::Make { .. }
+        | Op::Replay { .. }
+        | Op::FinishHook { .. }
         | Op::CheckOut { .. }
         | Op::Look { .. }
         | Op::DiffPaths { .. }
+        | Op::Tracked { .. }
         | Op::Message { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. }
@@ -2500,6 +2507,6 @@ fn repository_forge(seed: u64) -> Forge {
     forge
 }
 
-fn chat_ending(config: &engine::Config) -> tasks::EndedBy {
-    config.core.defaults.templates.iter().find(|template| template.number == 1).expect("chat template").flags.ended_by
+fn chat_flags(config: &engine::Config) -> tasks::Flags {
+    config.core.defaults.templates.iter().find(|template| template.number == 1).expect("chat template").flags
 }

@@ -974,7 +974,44 @@ pub fn open_refusal_to_record(value: &temper_engine_domain_forge::OpenRefusal) -
         temper_engine_domain_forge::OpenRefusal::NamePast { bound: field_000000 } => temper_client_protocol_wire::v1::OpenRefusal::NamePast(temper_client_protocol_wire::v1::NamePast {
             bound: *field_000000
         }),
+        temper_engine_domain_forge::OpenRefusal::CopyRef { branch: field_000000 } => temper_client_protocol_wire::v1::OpenRefusal::CopyRef(temper_client_protocol_wire::v1::CopyRef {
+            branch: field_000000.clone()
+        }),
     })
+}
+
+#[must_use]
+pub fn land_offer_to_domain(record: temper_client_protocol_wire::v1::LandOffer) -> temper_engine_domain_forge::LandOffer {
+    let temper_client_protocol_wire::v1::LandOffer { project: field_000000, task: field_000001, offer: field_000002, budget: field_000003 } = record;
+    temper_engine_domain_forge::LandOffer {
+        project: field_000000,
+        task: field_000001,
+        offer: field_000002,
+        budget: open_budget_to_domain(field_000003)
+    }
+}
+
+#[must_use]
+pub fn land_refusal_to_record(value: &temper_engine_domain_forge::LandRefusal) -> temper_client_protocol_wire::v1::LandRefusal {
+    match value {
+        temper_engine_domain_forge::LandRefusal::NoCopy => temper_client_protocol_wire::v1::LandRefusal::NoCopy,
+        temper_engine_domain_forge::LandRefusal::Ended => temper_client_protocol_wire::v1::LandRefusal::Ended,
+        temper_engine_domain_forge::LandRefusal::NotRequester { person: field_000000 } => temper_client_protocol_wire::v1::LandRefusal::NotRequester(temper_client_protocol_wire::v1::OfferRequester {
+            person: *field_000000
+        }),
+        temper_engine_domain_forge::LandRefusal::NoOffer => temper_client_protocol_wire::v1::LandRefusal::NoOffer,
+        temper_engine_domain_forge::LandRefusal::Superseded { newest: field_000000 } => temper_client_protocol_wire::v1::LandRefusal::Superseded(temper_client_protocol_wire::v1::SupersededOffer {
+            newest: *field_000000
+        }),
+        temper_engine_domain_forge::LandRefusal::Retired => temper_client_protocol_wire::v1::LandRefusal::Retired,
+        temper_engine_domain_forge::LandRefusal::Landed => temper_client_protocol_wire::v1::LandRefusal::Landed,
+        temper_engine_domain_forge::LandRefusal::Busy { change: field_000000 } => temper_client_protocol_wire::v1::LandRefusal::Busy(temper_client_protocol_wire::v1::CopyBusy {
+            change: *field_000000
+        }),
+        temper_engine_domain_forge::LandRefusal::HeadMoved { change: field_000000 } => temper_client_protocol_wire::v1::LandRefusal::HeadMoved(temper_client_protocol_wire::v1::CopyBusy {
+            change: *field_000000
+        }),
+    }
 }
 
 #[must_use]
@@ -1300,26 +1337,6 @@ pub fn path_step_to_record(value: &temper_engine_domain::ways::Step) -> temper_c
 }
 
 #[must_use]
-pub fn opens_to_record(value: &temper_engine_domain::ways::Opens) -> temper_client_protocol_wire::v1::Opens {
-    match value {
-        temper_engine_domain::ways::Opens::Nothing => temper_client_protocol_wire::v1::Opens::Nothing,
-        temper_engine_domain::ways::Opens::Charter(held) => temper_client_protocol_wire::v1::Opens::Charter(temper_client_protocol_wire::v1::OpensCharter { charter: *held }),
-        temper_engine_domain::ways::Opens::Rule { kind: field_000000, scope: field_000001, number: field_000002 } => temper_client_protocol_wire::v1::Opens::Rule(temper_client_protocol_wire::v1::OpensRule {
-            kind: *field_000000,
-            scope: *field_000001,
-            number: *field_000002
-        }),
-        temper_engine_domain::ways::Opens::Gate { number: field_000000, charter: field_000001 } => temper_client_protocol_wire::v1::Opens::Gate(temper_client_protocol_wire::v1::OpensGate {
-            number: *field_000000,
-            charter: *field_000001
-        }),
-        temper_engine_domain::ways::Opens::Tier(held) => temper_client_protocol_wire::v1::Opens::Tier(temper_client_protocol_wire::v1::OpensTier { name: held.clone() }),
-        temper_engine_domain::ways::Opens::Queue => temper_client_protocol_wire::v1::Opens::Queue,
-        temper_engine_domain::ways::Opens::Turn => temper_client_protocol_wire::v1::Opens::Turn,
-    }
-}
-
-#[must_use]
 pub fn fact_to_record(value: &temper_engine_domain::ways::Fact) -> temper_client_protocol_wire::v1::Fact {
     let temper_engine_domain::ways::Fact { label: field_000000, value: field_000001 } = value;
     temper_client_protocol_wire::v1::Fact {
@@ -1354,7 +1371,7 @@ pub fn stop_to_record(value: &temper_engine_domain::ways::Stop) -> Result<temper
         words: field_000002.clone(),
         needed: *field_000003,
         over: field_000004.clone(),
-        opens: opens_to_record(field_000005),
+        opens: crate::family::opens_to_record(field_000005),
         card: card_to_record(field_000006)?
     })
 }
@@ -2087,6 +2104,128 @@ pub fn history_reply_to_record(value: &temper_engine_domain_forge::history::Repl
             }
         }),
         temper_engine_domain_forge::history::Reply::Busy => temper_client_protocol_wire::v1::HistoryReply::Busy,
+    })
+}
+
+#[must_use]
+pub fn copy_state_to_record(value: &temper_engine_domain_forge::CopyState) -> temper_client_protocol_wire::v1::CopyState {
+    match value {
+        temper_engine_domain_forge::CopyState::Pairing => temper_client_protocol_wire::v1::CopyState::Pairing,
+        temper_engine_domain_forge::CopyState::Paused => temper_client_protocol_wire::v1::CopyState::Paused,
+        temper_engine_domain_forge::CopyState::AsksYou => temper_client_protocol_wire::v1::CopyState::AsksYou,
+        temper_engine_domain_forge::CopyState::Landing => temper_client_protocol_wire::v1::CopyState::Landing,
+        temper_engine_domain_forge::CopyState::Landed => temper_client_protocol_wire::v1::CopyState::Landed,
+        temper_engine_domain_forge::CopyState::Closed => temper_client_protocol_wire::v1::CopyState::Closed,
+    }
+}
+
+#[must_use]
+pub fn copy_save_outcome_to_record(value: &temper_engine_domain_forge::CopySaveOutcome) -> temper_client_protocol_wire::v1::CopySaveOutcome {
+    match value {
+        temper_engine_domain_forge::CopySaveOutcome::Conflicted => temper_client_protocol_wire::v1::CopySaveOutcome::Conflicted,
+        temper_engine_domain_forge::CopySaveOutcome::Explained => temper_client_protocol_wire::v1::CopySaveOutcome::Explained,
+        temper_engine_domain_forge::CopySaveOutcome::Landed => temper_client_protocol_wire::v1::CopySaveOutcome::Landed,
+        temper_engine_domain_forge::CopySaveOutcome::Moved => temper_client_protocol_wire::v1::CopySaveOutcome::Moved,
+        temper_engine_domain_forge::CopySaveOutcome::Failed => temper_client_protocol_wire::v1::CopySaveOutcome::Failed,
+        temper_engine_domain_forge::CopySaveOutcome::Refused => temper_client_protocol_wire::v1::CopySaveOutcome::Refused,
+        temper_engine_domain_forge::CopySaveOutcome::Unchanged => temper_client_protocol_wire::v1::CopySaveOutcome::Unchanged,
+    }
+}
+
+#[must_use]
+pub fn copy_saved_to_record(value: &temper_engine_domain_forge::CopySaveView) -> temper_client_protocol_wire::v1::CopySaved {
+    let temper_engine_domain_forge::CopySaveView { at: field_000000, outcome: field_000001 } = value;
+    temper_client_protocol_wire::v1::CopySaved {
+        at: skein_codec::convert::wall_to_record(field_000000),
+        outcome: copy_save_outcome_to_record(field_000001)
+    }
+}
+
+#[must_use]
+pub fn standing_offer_to_record(value: &temper_engine_domain_forge::CopyOfferView) -> temper_client_protocol_wire::v1::StandingOffer {
+    let temper_engine_domain_forge::CopyOfferView { number: field_000000, commit: field_000001, title: field_000002, saves_after: field_000003, waits: field_000004 } = value;
+    temper_client_protocol_wire::v1::StandingOffer {
+        number: *field_000000,
+        commit: *field_000001,
+        title: field_000002.clone(),
+        saves_after: *field_000003,
+        waits: match field_000004 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn copy_change_to_record(value: &temper_engine_domain_forge::CopyChangeView) -> temper_client_protocol_wire::v1::CopyChange {
+    let temper_engine_domain_forge::CopyChangeView { task: field_000000, state: field_000001 } = value;
+    temper_client_protocol_wire::v1::CopyChange {
+        task: *field_000000,
+        state: field_000001.clone()
+    }
+}
+
+#[must_use]
+pub fn copy_ask_to_record(value: &temper_engine_domain_forge::CopyAsk) -> temper_client_protocol_wire::v1::CopyAsk {
+    let temper_engine_domain_forge::CopyAsk { task: field_000000, revision: field_000001, words: field_000002 } = value;
+    temper_client_protocol_wire::v1::CopyAsk {
+        task: *field_000000,
+        revision: *field_000001,
+        words: field_000002.clone()
+    }
+}
+
+pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Result<temper_client_protocol_wire::v1::CopyAnswer, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::CopyView { branch: field_000000, head: field_000001, base: field_000002, saved: field_000003, conflicts: field_000004, offer: field_000005, change: field_000006, asks: field_000007, state: field_000008 } = value;
+    Ok(temper_client_protocol_wire::v1::CopyAnswer {
+        branch: field_000000.clone(),
+        head: *field_000001,
+        base: *field_000002,
+        saved: match field_000003 {
+            Some(item) => {
+                let converted = copy_saved_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        conflicts: {
+            let source = field_000004;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::COPY_ANSWER_CONFLICTS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        offer: match field_000005 {
+            Some(item) => {
+                let converted = standing_offer_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        change: match field_000006 {
+            Some(item) => {
+                let converted = copy_change_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        asks: {
+            let source = field_000007;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::COPY_ANSWER_ASKS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = copy_ask_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        state: copy_state_to_record(field_000008)
     })
 }
 

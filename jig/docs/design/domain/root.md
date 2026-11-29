@@ -305,10 +305,11 @@ It inspects nothing it holds. What jig asks of it:
     range it is;
   - the workers' channel to the core, but for what a run's answer says
     it left on resources, which goes to the connectors that own them;
-  - a run's call to the core's fleet, which fences it; the admitted call
-    is handed out to be decoded (`../protocol/channel/owners.md`, 1.3), and its
-    typed request goes to the core, or, for a connector's read or effect,
-    to that connector first (`root.md`, section 9);
+  - a run's call, decoded as it arrives (`engine/decoding.md`, 3), to the
+    core's fleet, which fences it; jig's own the core routes, and a staged
+    call's typed request, kept under its token for the connector it names
+    until the engine takes it up or forgets it, goes to that connector
+    (`root.md`, section 9);
   - clients' requests, reads and watches to the core; what the core
     admits for an application's own object or subject goes, as a
     hand-off, to the connector it names, which decides the request or
@@ -349,11 +350,13 @@ It inspects nothing it holds. What jig asks of it:
   to a host, `Peer::Host`, goes to the protocol layer: in the link's
   vocabulary to the workers' channel, and an assignment, a job's, a
   message or a relayed call's answer to be encoded on its way there. A
-  claimed run the root has put together (section 7), and a relayed call's
-  answer it renders or finds busy, go back to the engine as `In::Hosting`;
-  a fenced run's answer the engine hands out, the root reads with its
-  parts, and gives back its end. The root keeps no table for a host and
-  builds no fleet event: the engine keeps what its hosts' traffic needs.
+  claimed run the root has put together (section 7), a call's answer it
+  renders or finds busy, a recorded call's rendered bytes and an ask's
+  answer go back to the engine as `In::Hosting`. A run's answer arrives
+  decoded, with the application's reading of its end, and its parts are
+  kept or forgotten as the engine says (`engine/decoding.md`, 5). The root
+  keeps no table for a host and builds no fleet event: the engine keeps
+  what its hosts' traffic needs.
 - **The engine's own slots' root** (hosts/README.md, sections 3 and 4) is
   a worker's: it translates between its hub and `smith-inline-agent` with
   the functions every worker's root uses between its hub and either of

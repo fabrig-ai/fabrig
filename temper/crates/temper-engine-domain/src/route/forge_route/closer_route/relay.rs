@@ -29,6 +29,11 @@ pub(super) fn apply(
             continue;
         }
         let tasks::Party::Task(from) = word.from else { continue };
+        // Its inbox prefix may include words from a child the closer can
+        // no longer answer. Do not let a refusal to that child abort the step.
+        if ended(domain, from) {
+            continue;
+        }
         let Some(form) = form(&word.kind) else { continue };
         took_answer |=
             c::relay::take(&mut row.relay, open.as_slice(), row.task, row.goal, from, word.number, &form, &word.words);
@@ -48,6 +53,10 @@ pub(super) fn apply(
         messages.push(message).expect("step messages fit batch");
     }
     for message in relayed.messages {
+        // A reply kept for lack of room can also outlive its recipient.
+        if ended(domain, message.target) {
+            continue;
+        }
         let kind = match message.form {
             Form::Words => tasks::MessageKind::Words,
             Form::Question => tasks::MessageKind::Question,

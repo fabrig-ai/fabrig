@@ -120,6 +120,7 @@ pub(super) fn charter(context_bytes: u64) -> Charter {
     Charter {
         check_timeout: None,
         mode: run::Mode::Finite,
+        conversation: false,
         reserve: run::charter::Reserve { turns: 0, time: TIGHT.run.check_timeout },
         instructions,
         brief: run::Brief { sections: sections.into_boxed_slice() },

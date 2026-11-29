@@ -1,6 +1,6 @@
 # attention: status
 
-2026-11-18. Where the tree's code lags or departs from [attention.md](attention.md).
+2026-11-29. Where the tree's code lags or departs from [attention.md](attention.md).
 
 
 - **Not yet:** 2: a landing is marked the main one by the forge's
@@ -14,6 +14,7 @@
 
 
 - **Not yet:** 5: a standing role's Decided rows for its person and Overturn waking it, held by no story (`../agent/standing.md`, section 3).
+
 
 - **Not yet:** 7.4: mail and the digest: no `Told` row, no `application.mail`, no mail sent; left by N3b, whose push took the six changes it was given.
 

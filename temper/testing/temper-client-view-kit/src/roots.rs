@@ -671,7 +671,8 @@ fn root_at_with_classes_from(
                 | w::Read::ProposalItems(_)
                 | w::Read::ProgramEnvironment
                 | w::Read::View(_)
-                | w::Read::Ways(_) => {}
+                | w::Read::Ways(_)
+                | w::Read::Copy(_) => {}
             }
         }
     }

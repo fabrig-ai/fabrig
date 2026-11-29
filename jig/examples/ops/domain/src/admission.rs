@@ -16,19 +16,22 @@ pub fn class(event: &Event) -> Class {
         Event::Observability(event) => observability_class(event),
         Event::Infrastructure(event) => infrastructure_class(event),
         Event::Host { input, .. } => match input {
-            host::In::Up(up) | host::In::Receipted { up, .. } => Class::of(up.new_work()),
-            host::In::Hello { .. } | host::In::Mismatch | host::In::Lost | host::In::Answer { .. } => Class::Admitted,
+            host::In::Call(_) | host::In::Ask(_) => Class::New,
+            host::In::Up(up) => Class::of(up.new_work()),
+            host::In::Hello { .. } | host::In::Mismatch | host::In::Lost | host::In::Ended(_) => Class::Admitted,
         },
         Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
-        | Event::Effect { .. } => Class::New,
+        | Event::Effect { .. }
+        | Event::StagedCall { .. } => Class::New,
         Event::Restart { .. }
         | Event::Store(..)
         | Event::Released(..)
         | Event::ObservabilityTimer
         | Event::InfrastructureTimer
         | Event::ConnectorRead { .. }
+        | Event::Hosting(_)
         | Event::CallAnswered { .. } => Class::Admitted,
     }
 }
@@ -187,6 +190,7 @@ fn split(domain: &Domain, env: &Env<Limits>, event: Event) -> (Event, Option<Eve
         | Event::Observability(..)
         | Event::Infrastructure(..)
         | Event::Host { .. }
+        | Event::StagedCall { .. }
         | Event::Store(..)
         | Event::Released(..)
         | Event::Restart { .. }
@@ -194,6 +198,7 @@ fn split(domain: &Domain, env: &Env<Limits>, event: Event) -> (Event, Option<Eve
         | Event::ObservabilityTimer
         | Event::InfrastructureTimer
         | Event::ConnectorRead { .. }
+        | Event::Hosting(_)
         | Event::CallAnswered { .. }
         | Event::Effect { .. } => unreachable!("only a mixed fact is split"),
     }

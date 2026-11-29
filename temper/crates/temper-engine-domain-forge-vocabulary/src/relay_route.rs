@@ -138,9 +138,14 @@ pub fn asking_delegate(delegate: Option<(u64, change::Delegate)>, target: u64) -
         Some((child, change::Delegate::Produce | change::Delegate::Repair(_) | change::Delegate::Resolve { .. })) => {
             child == target
         }
-        Some((_, change::Delegate::Gate { .. } | change::Delegate::Merge { .. } | change::Delegate::Close)) | None => {
-            false
-        }
+        Some((
+            _,
+            change::Delegate::Gate { .. }
+            | change::Delegate::Merge { .. }
+            | change::Delegate::Close
+            | change::Delegate::Finish,
+        ))
+        | None => false,
     }
 }
 
@@ -164,6 +169,7 @@ pub fn questions_held(state: &change::State) -> bool {
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
         | change::State::Repairing { .. }
+        | change::State::WaitingCopy { .. }
         | change::State::Landing { .. }
         | change::State::Landed { .. }
         | change::State::Red { .. }

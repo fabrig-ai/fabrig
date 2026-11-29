@@ -122,8 +122,8 @@ pub use crate::{
     },
     vocabulary::{
         Ask, Assignment, Carried, Claimed, ClaimedRun, CoreBriefBudgets, EscalationChoice, Event, Held,
-        HoldingsRefusal, Limits, NamedAction, Now, PayloadRefusal, ProposalChoice, PublicIndexLimits, Request,
-        RetentionLimits, StepRefusal, Timer, ToolKind, WatchRefusal, Write,
+        HoldingsRefusal, Limits, NamedAction, Now, ProposalChoice, PublicIndexLimits, Request, RetentionLimits,
+        StepRefusal, Timer, ToolKind, WatchRefusal, Write,
     },
 };
 
@@ -417,6 +417,7 @@ impl Core {
         let fleet_needs = fleet_needs::configured(&config, limits);
         let mut current = settings::Current::new(config.defaults, limits, &config.kinds);
         current.fixed_providers = config.fixed_providers;
+        current.charter_capabilities = config.charter_capabilities;
         config.settings.models = settings::catalogue::table(&current);
         charters::rebuild(&mut current, limits);
         for project in &config.seed_projects {

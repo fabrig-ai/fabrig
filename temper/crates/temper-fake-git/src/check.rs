@@ -88,6 +88,7 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
     let author = if env.contains_key(b"GIT_AUTHOR_NAME".as_slice()) || env.contains_key(b"GIT_AUTHOR_EMAIL".as_slice())
     {
         match command {
+            Command::Copy(..) => return Err(Refusal::Usage),
             Command::SnapshotHead
             | Command::SnapshotMerge { .. }
             | Command::SnapshotReachable { .. }
@@ -121,6 +122,7 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::Contents(_)
             | Command::TreeMerge(_)
             | Command::DiffPaths { .. }
+            | Command::Tracked { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
             | Command::BringsList { .. }
@@ -238,7 +240,8 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         | Command::FetchCounts { remote, .. }
         | Command::Create { remote, .. }
         | Command::Push { remote, .. } => Some(remote),
-        Command::Reds(_)
+        Command::Copy(..)
+        | Command::Reds(_)
         | Command::SnapshotHead
         | Command::SnapshotMerge { .. }
         | Command::SnapshotReachable { .. }
@@ -266,6 +269,7 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         | Command::CommitTree { .. }
         | Command::Origin { .. }
         | Command::DiffPaths { .. }
+        | Command::Tracked { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
         | Command::BringsList { .. }

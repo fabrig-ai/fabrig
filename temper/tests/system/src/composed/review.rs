@@ -195,31 +195,25 @@ impl World {
     }
 }
 
-pub(super) fn decode(to: skein_lib::ReplyTo, call: &jig_domain_fleet::Call) -> engine::WorkerInput {
+pub(super) fn decode(name_bytes: &[u8], tool: &[u8], bytes: &[u8]) -> engine::CallInput {
     // The world's protocol face refuses malformed reads, as the service does.
-    // Successful calls continue through its existing codec translation.
     let name = smith_domain_run::CallName { activation: 1, completion: 1, position: 1 };
-    let input = smith_domain_run::HostInput::attested(call.input.clone()).expect("bounded script input");
-    match temper_engine_smith::call(name, &call.tool, &input) {
+    let input = smith_domain_run::HostInput::attested(bytes.into()).expect("bounded script input");
+    match temper_engine_smith::call(name, tool, &input) {
         Ok(temper_engine_smith::Decoded::Call(_)) => {
-            engine::WorkerInput::DecodedHostCall { to, body: super::link::decode(call) }
+            engine::CallInput::Tool(super::link::decode(name_bytes, tool, bytes))
         }
         Ok(temper_engine_smith::Decoded::Answered(answer)) => {
             let (body, error) = answer.into_parts();
-            engine::WorkerInput::RenderedHostCall { to, answer: jig_domain_core::SettledAnswer::Host { error, body } }
+            engine::CallInput::Answered(jig_domain_core::SettledAnswer::Host { error, body })
         }
-        Err(temper_engine_smith::Problem::Range(member)) => engine::WorkerInput::RenderedHostCall {
-            to,
-            answer: jig_domain_core::SettledAnswer::Host {
+        Err(temper_engine_smith::Problem::Range(member)) => {
+            engine::CallInput::Answered(jig_domain_core::SettledAnswer::Host {
                 error: true,
                 body: format!("host call out of range: {}", String::from_utf8_lossy(member)).into_bytes().into(),
-            },
-        },
-        Err(other) => panic!(
-            "unscripted decode refusal: {other:?}, tool {:?}, input {:?}",
-            String::from_utf8_lossy(&call.tool),
-            String::from_utf8_lossy(&call.input)
-        ),
+            })
+        }
+        Err(other) => panic!("unscripted decode refusal: {other:?}, tool {tool:?}, input {bytes:?}"),
     }
 }
 

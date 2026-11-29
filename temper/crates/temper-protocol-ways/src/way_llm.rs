@@ -1,4 +1,5 @@
 //! Named models in an executor and in work texts (temper/docs/design/protocol/way-file.md, 3.1 and 7.1).
+use crate::way_names::Place;
 use crate::way_record::Text;
 use crate::way_toml::{File, line, repeated, unknown};
 use crate::{Fault, WayLlm, WayModel};
@@ -18,18 +19,31 @@ pub(crate) enum Later {
     Procedure,
 }
 
-pub(crate) fn fields(file: &mut File, table: Table, outer: &[&[u8]], later: Later) -> Option<WayLlm> {
+pub(crate) enum Outer {
+    Executor,
+    Record(&'static [&'static [u8]]),
+}
+
+impl Outer {
+    fn recognizes(&self, key: &[u8], model: bool) -> bool {
+        match self {
+            Self::Executor => Place::Agent.recognizes(key),
+            Self::Record(keys) => model || keys.contains(&key),
+        }
+    }
+}
+
+pub(crate) fn fields(file: &mut File, table: Table, outer: Outer, later: Later) -> Option<WayLlm> {
     let mut present = false;
     for index in file.entries(table) {
         let entry = file.entry(table, index);
         let key = file.key(entry);
-        match key {
-            b"model" | b"effort" | b"speed" | b"sub_agents" | b"later" => present = true,
-            _ if outer.contains(&key) => {}
-            _ => {
-                let why = unknown(key);
-                file.faults.add(line(entry.line), why);
-            }
+        let model = key == b"later" || Place::Later.recognizes(key);
+        if !outer.recognizes(key, model) {
+            let why = unknown(key);
+            file.faults.add(line(entry.line), why);
+        } else if model {
+            present = true;
         }
     }
     if !present {
@@ -41,7 +55,7 @@ pub(crate) fn fields(file: &mut File, table: Table, outer: &[&[u8]], later: Late
             Later::Allowed => {
                 if let Some(table) = file.table(raw, b"later", b"a table of models for later runs") {
                     // Read its flat fields but never descend into a second `later`.
-                    file.keys(table, &[b"model", b"effort", b"speed", b"sub_agents", b"later"]);
+                    file.later_keys(table);
                     if let Some(nested) = file.value(table, b"later") {
                         file.bad(nested, b"later", b"a later choice cannot name another `later`");
                     }
@@ -99,7 +113,7 @@ fn sub_agents(file: &mut File, table: Table) -> Box<[WayModel]> {
     for index in file.elements(array) {
         let raw = file.element(array, index);
         let Some(table) = file.table(raw, b"sub_agents", b"a sub-agent table") else { continue };
-        file.keys(table, &[b"model", b"effort", b"speed"]);
+        file.keys(table, Place::SubAgent);
         let _required = file.required(table, b"model", line(raw.line));
         let model = model(file, table);
         let effort = effort(file, table);
@@ -124,7 +138,7 @@ pub fn read_llm(text: &[u8]) -> Result<WayLlm, Box<[Fault]>> {
         Err(faults) => return Err(faults.boxed(PATH)),
     };
     let root = file.root();
-    let value = fields(&mut file, root, &[], Later::Allowed);
+    let value = fields(&mut file, root, Outer::Record(&[]), Later::Allowed);
     if file.faults.count() == 0 {
         return Ok(value.unwrap_or(WayLlm {
             model: None,

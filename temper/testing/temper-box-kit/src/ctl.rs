@@ -1357,7 +1357,7 @@ pub(crate) fn run_with_serve(story: Story<'_>, mut serve: skein_world::end_to_en
         pending: String::new(),
         finding: None,
     });
-    world.spawn_with_fds(serve.descriptors(), || Process::Binary(Box::new(serve)));
+    world.spawn_binary(serve, |serve| Process::Binary(Box::new(serve)));
     world.spawn_with_fds(fds, || {
         let mut calls = Calls::new(root, story.steps, Some(&streams), story.forgejo);
         calls.within = story.measured.then_some(WITHIN);
@@ -1683,50 +1683,66 @@ pub mod read_condition_tests {
         assert_eq!(calls.observed_at, [None]);
     }
 
+    struct CleanupJudge<'a> {
+        companion: &'a std::cell::Cell<Option<u32>>,
+    }
+
+    impl Referee<Process> for CleanupJudge<'_> {
+        fn watch(&mut self, _now: Time, procs: &[Process]) -> Result<(), String> {
+            if self.companion.get().is_none()
+                && let [Process::Calls(calls)] = procs
+                && let Some(pid) = calls
+                    .started
+                    .as_ref()
+                    .and_then(|(child, _)| child.pidfd)
+                    .and_then(|fd| skein_shell::keeper::child_id(fd).ok())
+            {
+                self.companion.set(Some(pid));
+            }
+            super::check(procs)
+        }
+
+        fn passed(&self) -> bool {
+            false // The refusal, not a successful settlement, is the expected result.
+        }
+    }
+
     pub fn a_failed_ctl_check_reaches_the_world_after_cleanup() {
-        let scratch = super::super::Scratch::new("ctl-check-cleanup");
-        let root = skein_shell::open_root(scratch.path()).expect("scratch root");
-        let clock = Clock::new();
-        let mut world = real::World::new(Judge {
-            stopped: false,
-            settled: false,
-            deadline: clock.now().now.saturating_add(Duration::from_secs(2)),
-            scratch: scratch.path().into(),
-            token_names: Vec::new(),
-            pending: String::new(),
-            finding: None,
-        });
-        world.spawn_with_fds(vec![root], || {
-            Process::Calls(Box::new(Calls::new(
+        use std::{cell::Cell, os::fd::AsRawFd, path::Path, rc::Rc};
+
+        const WITHIN: Duration = Duration::from_secs(2);
+        // The commands write no files. Lend the directory instead of leaving
+        // scratch behind when a counted pass exits the test process.
+        let directory = std::fs::File::open(std::env::temp_dir()).expect("fixture root");
+        let root = Fd::new(directory.as_raw_fd());
+        let companion = Cell::new(None);
+        let continued = Rc::new(Cell::new(false));
+        let next_step = Rc::clone(&continued);
+        let mut world = real::World::new(CleanupJudge { companion: &companion });
+        world.spawn(|| {
+            let sh = Path::new("/bin/sh");
+            let mut calls = Calls::new(
                 root,
                 vec![
-                    Step::Start(Call::command(
-                        std::path::Path::new("/bin/sh"),
-                        &["-c", "echo $$ > child; exec /bin/sleep 30"],
-                    )),
-                    Step::Until(
-                        Call::command(
-                            std::path::Path::new("/bin/sh"),
-                            &["-c", "while [ ! -f child ]; do :; done; printf refused >&2; exit 2"],
-                        ),
-                        b"ready",
-                    ),
-                    Step::Run(Call::command(std::path::Path::new("/bin/sh"), &["-c", "touch retried"])),
+                    Step::Start(Call::command(sh, &["-c", "exec /bin/sleep 30"])),
+                    Step::Until(Call::command(sh, &["-c", "printf refused >&2; exit 2"]), b"ready"),
+                    Step::ThenIf(Box::new(move |_| {
+                        next_step.set(true);
+                        None
+                    })),
                 ],
                 None,
                 None,
-            )))
+            );
+            calls.hold();
+            Process::Calls(Box::new(calls))
         });
-        let finding = world.try_run(&clock, Duration::from_secs(2)).err().expect("ctl check finding");
+        let finding = world.try_run(&Clock::new(), WITHIN).err().expect("ctl check finding");
         assert!(finding.contains("poll prerequisite"), "{finding}");
         assert!(finding.contains("stderr refused"), "{finding}");
-        assert!(!scratch.path().join("retried").exists(), "no step after a finding");
-        let pid = std::fs::read_to_string(scratch.path().join("child")).expect("companion child pid");
-        assert!(
-            !std::path::Path::new(&format!("/proc/{}", pid.trim())).exists(),
-            "the world reaped its companion child"
-        );
-        scratch.remove();
+        assert!(!continued.get(), "no step after a finding");
+        let pid = companion.get().expect("companion child pid");
+        assert!(!skein_shell::keeper::process_live(pid).expect("companion process status"), "companion child reaped");
     }
 
     struct VisitJudge {

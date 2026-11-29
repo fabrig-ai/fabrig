@@ -1,8 +1,9 @@
 //! The work's change and branch texts (temper/docs/design/protocol/way-file.md, 7.1).
 use crate::way_landing::{freshness, into, landing_fields, lens, patterns, questions, require_landing_fields};
-use crate::way_llm::{self, Later};
+use crate::way_llm::{self, Later, Outer};
+use crate::way_names::Place;
 use crate::way_recipe::gate_names;
-use crate::way_toml::{File, line};
+use crate::way_toml::{File, line, member};
 use crate::{
     Approval, CharterScope, Fault, Freshness, GateCharter, GateFrom, Into, Questions, ResolvedLanding, WayChange,
     WayGate, WayRule,
@@ -40,22 +41,29 @@ pub fn read_change(text: &[u8]) -> Result<WayChange, Box<[Fault]>> {
 
 fn extract(file: &mut File) -> Option<WayChange> {
     let root = file.doc.root();
-    file.keys(root, &[b"into", b"questions", b"producer", b"landing", b"gates", b"rules"]);
+    file.record_keys(root, &[b"into", b"questions", b"producer", b"handed", b"landing", b"gates", b"rules"]);
     let into = if let Some(raw) = file.required(root, b"into", 0) { into(file, raw) } else { None };
     let questions = if let Some(raw) = file.required(root, b"questions", 0) { questions(file, raw) } else { None };
+    let handed = file.boolean(root, b"handed").unwrap_or(false);
+    if handed && into == Some(Into::Parent) {
+        file.faults.add(file.at(root, b"into"), member(b"into", b"a handed change lands into `base`"));
+    }
     let mut producer = None;
     let mut producer_llm = None;
     if let Some(raw) = file.value(root, b"producer")
         && let Some(table) = file.table(raw, b"producer", b"a producer charter table")
     {
-        producer_llm = way_llm::fields(file, table, &[b"charter", b"scope"], Later::Procedure);
+        if handed {
+            file.faults.add(line(raw.line), member(b"producer", b"a handed change has no producer charter"));
+        }
+        producer_llm = way_llm::fields(file, table, Outer::Record(&[b"charter", b"scope"]), Later::Procedure);
         producer = charter(file, table, line(raw.line));
     }
     let mut landing = None;
     if let Some(raw) = file.required(root, b"landing", 0)
         && let Some(table) = file.table(raw, b"landing", b"a resolved landing table")
     {
-        file.keys(table, &[b"ci", b"up_to_date", b"approvals"]);
+        file.keys(table, Place::Landing);
         landing = resolved_landing(file, table, line(raw.line));
     }
     let gates = if let Some(raw) = file.required(root, b"gates", 0) { read_gates(file, raw) } else { None };
@@ -66,7 +74,16 @@ fn extract(file: &mut File) -> Option<WayChange> {
     let gates = gates?;
     let rules = rules?;
     check_path_only(file, root, &rules);
-    Some(WayChange { into: into?, questions: questions?, producer, producer_llm, landing: landing?, gates, rules })
+    Some(WayChange {
+        into: into?,
+        questions: questions?,
+        producer,
+        producer_llm,
+        handed,
+        landing: landing?,
+        gates,
+        rules,
+    })
 }
 
 fn resolved_landing(file: &mut File, table: Table, at: u32) -> Option<ResolvedLanding> {
@@ -122,7 +139,7 @@ fn gate(file: &mut File, raw: Value) -> Option<WayGate> {
     let llm = way_llm::fields(
         file,
         table,
-        &[b"from", b"name", b"charter", b"scope", b"path_only", b"advisory", b"freshness", b"lens"],
+        Outer::Record(&[b"from", b"name", b"charter", b"scope", b"path_only", b"advisory", b"freshness", b"lens"]),
         Later::Procedure,
     );
     let at = line(raw.line);
@@ -189,7 +206,7 @@ fn read_rules(file: &mut File, raw: Value, gates: Option<&[WayGate]>) -> Option<
 
 fn rule(file: &mut File, raw: Value, all: Option<&[WayGate]>) -> Option<WayRule> {
     let table = file.table(raw, b"rules", b"a resolved rule table")?;
-    file.keys(table, &[b"patterns", b"ci", b"up_to_date", b"gates", b"approvals", b"unless_only"]);
+    file.record_keys(table, &[b"patterns", b"ci", b"up_to_date", b"gates", b"approvals", b"unless_only"]);
     let at = line(raw.line);
     let patterns = if let Some(raw) = file.required(table, b"patterns", at) {
         patterns(file, raw, RULE_PATTERNS, b"an array of 1 to 36 path patterns")
@@ -272,7 +289,9 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
     if change.rules.is_empty() {
         text.put(b"rules = []\n");
     }
-    if let Some(producer) = &change.producer {
+    if change.handed {
+        text.put(b"handed = true\n");
+    } else if let Some(producer) = &change.producer {
         text.put(b"\n[producer]\n");
         text.charter(producer);
         if let Some(llm) = &change.producer_llm {
@@ -326,7 +345,7 @@ pub fn read_landing(text: &[u8]) -> Result<crate::Landing, Box<[Fault]>> {
         Err(faults) => return Err(faults.boxed(WORK)),
     };
     let root = file.doc.root();
-    file.keys(root, &[WORK]);
+    file.record_keys(root, &[WORK]);
     let parsed = match file.required(root, WORK, 0) {
         Some(raw) => crate::way_landing::landing(&mut file, raw, WORK),
         None => None,

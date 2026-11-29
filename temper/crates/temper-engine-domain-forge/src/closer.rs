@@ -437,6 +437,7 @@ fn covered(d: &Domain, task: u64) -> Option<(Commit, Commit)> {
         | temper_engine_domain_forge_change::State::Updating { .. }
         | temper_engine_domain_forge_change::State::WaitingProducer { .. }
         | temper_engine_domain_forge_change::State::Resolving { .. }
+        | temper_engine_domain_forge_change::State::WaitingCopy { .. }
         | temper_engine_domain_forge_change::State::Repairing { .. }
         | temper_engine_domain_forge_change::State::Landing { .. }
         | temper_engine_domain_forge_change::State::Held { .. }

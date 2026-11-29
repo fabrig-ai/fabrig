@@ -197,11 +197,9 @@ pub fn held_event(held: core::Held) -> Option<Event> {
         | core::Held::PublicRead { .. }
         | core::Held::PublicWait { .. }
         | core::Held::Applied { .. }
-        | core::Held::SettledCall { .. }
         | core::Held::Claimed(_)
         | core::Held::Assign { .. }
         | core::Held::Grant { .. }
-        | core::Held::Relayed { .. }
         | core::Held::Inbound { .. }
         | core::Held::Relay { .. }
         | core::Held::CallAnswer { .. }
@@ -243,8 +241,6 @@ pub fn now_event(now: core::Now) -> Option<Event> {
         | core::Now::SettingsAnswer { .. }
         | core::Now::PersonAnswer { .. }
         | core::Now::SettledCallRefused { .. }
-        | core::Now::Ask { .. }
-        | core::Now::Call { .. }
         | core::Now::Account(_)
         | core::Now::NotesIndexed { .. }
         | core::Now::NotesRecalled { .. }

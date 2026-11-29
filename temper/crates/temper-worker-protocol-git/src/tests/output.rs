@@ -129,7 +129,14 @@ fn lazy_fetch_failures_are_remote_and_local_failures_stay_broken() {
         (
             Kind::CheckOut,
             Command::CheckOut { commit: fixtures::COMMIT },
-            git::Op::CheckOut { at: fixtures::at(), commit: fixtures::COMMIT, clean: true, identity: 1, account: None },
+            git::Op::CheckOut {
+                keep_ignored: false,
+                at: fixtures::at(),
+                commit: fixtures::COMMIT,
+                clean: true,
+                identity: 1,
+                account: None,
+            },
         ),
         (
             Kind::Merge,

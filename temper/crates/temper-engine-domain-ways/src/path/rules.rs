@@ -1,5 +1,5 @@
 //! Coverage and gate order (temper/docs/design/domain/forge/change/gates.md, 1 and 3 and temper/docs/design/domain/forge/change/branch-path.md).
-use super::{Inputs, scopes::Coverage};
+use super::{Inputs, Opens, scopes::Coverage, way::Landing};
 use alloc::boxed::Box;
 use skein_lib::List;
 use temper_engine_domain_forge_vocabulary::{GateLast, settings::Held};
@@ -70,6 +70,55 @@ pub(super) fn covering(inputs: &Inputs, branch: &[u8]) -> List<Held> {
     result
 }
 
+pub(super) fn opens_rule(held: &Held) -> Opens {
+    Opens::Rule { kind: if held.scope == 0 { 1 } else { 2 }, scope: held.scope, number: held.number }
+}
+
+pub(super) struct Requirements {
+    pub ci: Option<Opens>,
+    pub conflict: Option<Opens>,
+    pub coverage: Coverage,
+}
+
+impl Requirements {
+    fn add_way(&mut self, landing: &Landing, ci: bool, up_to_date: bool, by_path: bool) {
+        if ci {
+            self.coverage.add_way(by_path);
+            if self.ci.is_none() {
+                self.ci = Some(landing.opens());
+            }
+        }
+        if up_to_date && self.conflict.is_none() {
+            self.conflict = Some(landing.opens());
+        }
+    }
+}
+
+pub(super) fn requirements(inputs: &Inputs, held: &[Held], landings: &[Landing]) -> Requirements {
+    let mut requires = Requirements { ci: None, conflict: None, coverage: Coverage::new() };
+    for held in held {
+        if !held.rule.enforce {
+            continue;
+        }
+        if held.rule.ci {
+            requires.coverage.add(inputs, &held.rule);
+            if requires.ci.is_none() {
+                requires.ci = Some(opens_rule(held));
+            }
+        }
+        if held.rule.up_to_date {
+            requires.conflict = Some(Opens::Queue);
+        }
+    }
+    for landing in landings {
+        requires.add_way(landing, landing.change.landing.ci, landing.change.landing.up_to_date, false);
+        for rule in &landing.change.rules {
+            requires.add_way(landing, rule.ci, rule.up_to_date, true);
+        }
+    }
+    requires
+}
+
 pub(super) fn gates(inputs: &Inputs, held: &[Held]) -> List<Gate> {
     let mut gates: List<Gate> = List::uncapped();
     for held in held {
@@ -119,4 +168,24 @@ pub(super) fn gates(inputs: &Inputs, held: &[Held]) -> List<Gate> {
         }
     }
     gates
+}
+
+/// Share with the same floor gate the forge picks over an unknown comparison.
+/// With no floor agent gate the recorded gate stands on its own.
+pub(super) fn share_reviews(gates: &mut List<Gate>, landings: &[Landing]) -> bool {
+    for gate in gates.iter_mut() {
+        if gate.check {
+            continue;
+        }
+        for landing in landings {
+            if let Some(index) = landing.shared_gate
+                && let Some(shared) = landing.change.gates.get(index)
+            {
+                gate.blocking |= !shared.advisory;
+                gate.coverage.add_way(shared.path_only);
+            }
+        }
+        return true;
+    }
+    false
 }

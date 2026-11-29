@@ -389,6 +389,10 @@ impl Workers {
             kit::host::Output::Up { channel, up: host::LinkUp::Guides { run, attempt, bytes }, parts: _ } => {
                 self.received_guides(channel, run, attempt, &bytes, events);
             }
+            kit::host::Output::Up { channel, up: host::LinkUp::Ask { run, attempt, number, bytes }, parts: _ } => {
+                let asking = root::wire::Asking { channel, run, attempt, number };
+                events.push(root::Event::Worker(crate::translate::incoming_ask(asking, &bytes, &self.encoding.limits)));
+            }
             kit::host::Output::Up { channel, up, parts } => self.received(channel, up, &parts, events),
             kit::host::Output::Lost { channel } => {
                 events.push(root::Event::Worker(root::WorkerInput::Link { channel, link: root::Link::Lost }));
@@ -625,7 +629,7 @@ fn derived_limits(settings: &crate::settings::Engine) -> Option<kit::Limits> {
         name: link.name,
         secret: link.secret,
         items: u32::try_from(wire::Items::encoded_bound(&wire)?).ok()?,
-        left: u32::try_from(wire::Left::encoded_bound(&wire)?).ok()?,
+        left: largest.left,
         saved: u32::try_from(wire::Saved::encoded_bound(&wire)?).ok()?,
         evidence: u32::try_from(hub.delivery_evidence_bytes).ok()?,
         resource: u32::try_from(wire::Preparation::encoded_bound(&wire)?).ok()?,

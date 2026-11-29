@@ -177,7 +177,14 @@ pub fn operations() -> Vec<(&'static str, Scenario)> {
         (
             "checkout",
             scenario(
-                git::Op::CheckOut { at: at(), commit: ONE, clean: true, identity: 1, account: None },
+                git::Op::CheckOut {
+                    keep_ignored: false,
+                    at: at(),
+                    commit: ONE,
+                    clean: true,
+                    identity: 1,
+                    account: None,
+                },
                 &["checkout-1", "checkout-2"],
                 Expected::done(git::Done::Succeeded),
             ),
@@ -185,7 +192,14 @@ pub fn operations() -> Vec<(&'static str, Scenario)> {
         (
             "saved checkout",
             scenario(
-                git::Op::CheckOut { at: at(), commit: ONE, clean: false, identity: 1, account: None },
+                git::Op::CheckOut {
+                    keep_ignored: false,
+                    at: at(),
+                    commit: ONE,
+                    clean: false,
+                    identity: 1,
+                    account: None,
+                },
                 &["checkout-1"],
                 Expected::done(git::Done::Succeeded),
             ),
@@ -332,6 +346,7 @@ pub fn commit(merging: bool) -> Scenario {
 pub fn push(lease: bool) -> Scenario {
     scenario(
         git::Op::Push {
+            rewind: false,
             at: at(),
             remote: remote(),
             commit: TWO,

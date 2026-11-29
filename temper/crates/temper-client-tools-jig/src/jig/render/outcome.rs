@@ -1333,6 +1333,7 @@ fn worker_refusal(operation: &Operation, refusal: &c::Refusal, out: &mut Text) -
         | c::Refusal::Concluded { .. }
         | c::Refusal::Judged { .. }
         | c::Refusal::Recipe { .. }
+        | c::Refusal::NotRequester { .. }
         | c::Refusal::SignInRedirect { .. }
         | c::Refusal::Forgotten { .. }
         | c::Refusal::Full(_)
@@ -1632,6 +1633,7 @@ fn ended_refusal(refusal: &c::Refusal, archived: bool) -> bool {
         c::Refusal::Forgotten { .. }
         | c::Refusal::Judged { .. }
         | c::Refusal::Recipe { .. }
+        | c::Refusal::NotRequester { .. }
         | c::Refusal::Stale(_)
         | c::Refusal::Full(_)
         | c::Refusal::AccountMove { .. }

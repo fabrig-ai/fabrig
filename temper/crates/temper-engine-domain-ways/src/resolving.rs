@@ -2,6 +2,7 @@
 mod landing;
 pub use landing::loosens;
 mod template;
+pub(crate) use template::{CHANGE_CODE, GOAL_CLOSER_CODE};
 
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::templates::Template;
@@ -9,7 +10,7 @@ use jig_domain_tasks::{LlmChoice, Parameter, PersonAddress, Recipes, TemplateBud
 use skein_lib::{Duration, List, Wall, usize_of};
 use temper_protocol_reaches::{Classes, Subject};
 use temper_protocol_temper_dir::{
-    Approval, Executor, Landing, Name, Questions, Way, WaysToml, stock_defaults, write_change, write_classes,
+    Approval, Executor, Holding, Landing, Name, Questions, Way, WaysToml, stock_defaults, write_change, write_classes,
     write_landing, write_llm,
 };
 
@@ -17,6 +18,7 @@ pub const WORK_CLASSES: u32 = 1;
 pub const WORK_LANDING: u32 = 2;
 pub const RECIPE_CHANGE: u32 = 1;
 pub const RECIPE_LLM: u32 = 2;
+pub const RECIPE_OFFERS: u32 = 3;
 
 #[derive(Debug)]
 pub struct Resolving<'a> {
@@ -99,7 +101,7 @@ pub fn resolve(input: &Resolving<'_>) -> Result<Resolved, Unresolved> {
     for row in &input.way.tasks {
         let template = template::resolve(input, row)?;
         let mut recipe_parameters = List::with_capacity(2);
-        if row.executor == Executor::Change || row.holds_branch == Some(true) {
+        if row.executor == Executor::Change || row.holds == Some(Holding::Branch) {
             let change = landing::resolve(input, row, &stock, &stock_tasks)?;
             collect(&mut approvals, &change.landing.approvals);
             for rule in &change.rules {
@@ -109,6 +111,9 @@ pub fn resolve(input: &Resolving<'_>) -> Result<Resolved, Unresolved> {
         }
         if let Executor::Agent { llm: Some(llm), .. } = &row.executor {
             recipe_parameters.push(text(input, RECIPE_LLM, write_llm(llm))?).expect("one models text");
+        }
+        if let Some(offers) = &row.offers {
+            recipe_parameters.push(text(input, RECIPE_OFFERS, offers.clone())?).expect("one offer text");
         }
         let mut delegates = List::with_capacity(8);
         for edge in row.delegates.as_deref().unwrap_or_default() {

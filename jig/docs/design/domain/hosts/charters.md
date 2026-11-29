@@ -22,7 +22,7 @@ Every other run has no `deliver`: a verdict's run, and a report's run whose poli
 
 A run granted `deliver` by a change among its outcomes is also granted smith's `save` (smith's `domain/run-delivery.md`, 1.5), so that it can keep its work in progress, unchecked, before it asks a question; a run whose `deliver` its root's `delivers` gave, and every other, is not. Like `deliver`, it is jig's decision, in `charter`.
 
-Its `hosted` puts a run's whole hand-over together from the assignment the engine hands its protocol layer (the core's `Assignment`, `../engine/vocabulary.md`, 2.7), and so reads the brief's placed parts: the brief's sections with their titles, the charter, the start's messages with their senders and words, and the answered calls by their names. What a root gives it is its own: its tools, its endpoints, its deployment and its bounds. A place in the brief that an application offers no section for refuses the assignment. Its `message` puts together, the same way, a task's message to a run under way, with its sender and words. So a root that calls them renders no words, titles or a call's name, and the hub receives the same assignment from each. An application with a tool vocabulary of its own, as temper is (`temper/docs/design/protocol/components.md`), puts its hand-over together itself.
+Its `hosted` puts a run's whole hand-over together from the assignment the engine hands its protocol layer (the core's `Assignment`, `../engine/vocabulary.md`, 2.7), and so reads the brief's placed parts: the brief's sections with their titles, the charter, the start's messages with their senders and words, and the answered calls by their names. What a root gives it is its own: its tools, its endpoints, its deployment and its bounds. A place in the brief that an application offers no section for refuses the assignment. Its `message` puts together, the same way, a task's message to a run under way, with its sender and words. So a root that calls them renders no words, titles or a call's name, and the hub receives the same assignment from each. An application with a tool vocabulary of its own, as temper is (`temper/docs/design/protocol/components.md`), puts its hand-over together itself. An application that calls them checks, at its start and wherever its charters' settings are applied, that each charter it may assemble, its fixed parts under its policy with its brief's budget, fits the room its hosts give a charter, so an assembled charter always encodes (`../engine/decoding.md`, 8).
 
 ## 2. Instructions, tools and contracts
 
@@ -44,9 +44,10 @@ Its `hosted` puts a run's whole hand-over together from the assignment the engin
   function that decodes its calls and the one that renders its answers;
   a call's input is decoded into the core's or the connector's typed
   request, or answered as an error naming what is wrong. The engine's
-  protocol layer decodes every call the fleet has admitted, from every
-  worker, the engine's own slots' too, so no domain parses a call's input
-  (`../../protocol/channel/owners.md`, 1.3).
+  protocol layer decodes every call as it arrives, from every worker, the
+  engine's own slots' too, before the fleet fences it, so no domain parses
+  a call's input (`../../protocol/channel/owners.md`, 1.3;
+  `../engine/decoding.md`, 2).
 - **The engine's tools that act on tasks, `introduce` aside, speak a
   party's operations** (../engine/executors-tools.md, 1; ../people/acts.md, 1). Each host
   tool's input names what its operation names, as the run was shown it:
@@ -135,7 +136,16 @@ Its `hosted` puts a run's whole hand-over together from the assignment the engin
 
 A task's ending (../tasks/lifecycle-endings.md, 2) is smith's mode for its run: a task its
 result ends runs `Finite`, and one its requester ends runs `Open`. An
-Open run is granted the wait and never delivery.
+Open run is granted the wait and never delivery. A task its result ends
+whose flags hold `conversation`, a conversation ended by its result,
+runs `Finite` in conversation: its charter sets smith's `conversation`
+(smith's `protocol/charter.md`, 2), so that its text replies park it as
+an Open run's do while it keeps its Finite tools (temper's
+`temper/docs/design/draft/pair.md`, 3.2). A closer's or a standing task's
+run never is one. A worker whose agent's layout has no `conversation`
+is never sent such a charter: its conversion refuses it, and the run
+waits for a worker that has it, as for `speed`
+(`../../protocol/channel/layouts.md`, 5.1).
 
 An Open task's program path is admitted as a Finite task's is, since
 smith runs an Open run on a program backend, keeping the program across

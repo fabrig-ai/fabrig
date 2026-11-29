@@ -17,6 +17,7 @@ mod reds;
 mod reds_channel;
 mod results;
 mod stop;
+mod tools;
 
 mod workers;
 

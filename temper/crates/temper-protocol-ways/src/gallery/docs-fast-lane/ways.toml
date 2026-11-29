@@ -1,0 +1,19 @@
+format = 1
+offer = ["hand-it-over", "milestone"]
+
+[default]
+change = "hand-it-over"
+milestone = "milestone"
+
+[[defaults.sets]]
+name = "docs"
+patterns = ["**/*.md", "docs/**"]
+
+[defaults.landing.base]
+ci = false                          # ways leave ci out, and inherit this
+up_to_date = true
+
+[[defaults.rules]]
+sets = ["docs"]
+unless_only = true
+ci = true

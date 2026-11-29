@@ -26,6 +26,7 @@ pub(super) fn eligible(holding: &Holding, to: &To, repository: u32, parent: Comm
             Start::Merged { heads, .. } => heads.contains(&parent),
             Start::Base { .. }
             | Start::Branch { .. }
+            | Start::Replay { .. }
             | Start::Commit { .. }
             | Start::Saved { .. }
             | Start::Merge { .. }
@@ -88,6 +89,8 @@ pub(super) fn pushed(
         | Done::Looked { .. }
         | Done::IsAncestor { .. }
         | Done::Message { .. }
+        | Done::Replayed { .. }
+        | Done::FinishHook { .. }
         | Done::Brings { .. }
         | Done::Merged
         | Done::Succeeded
@@ -107,6 +110,8 @@ pub(super) fn pushed(
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
+                | Done::Replayed { .. }
+                | Done::FinishHook { .. }
                 | Done::Brings { .. }
                 | Done::Merged
                 | Done::Succeeded
@@ -132,6 +137,8 @@ pub(super) fn pushed(
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
+                | Done::Replayed { .. }
+                | Done::FinishHook { .. }
                 | Done::Brings { .. }
                 | Done::Merged
                 | Done::Succeeded
@@ -157,6 +164,8 @@ pub(super) fn pushed(
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
+                | Done::Replayed { .. }
+                | Done::FinishHook { .. }
                 | Done::Brings { .. }
                 | Done::Merged
                 | Done::Succeeded
@@ -182,6 +191,8 @@ pub(super) fn pushed(
             | Done::Paths { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::Merged
             | Done::Succeeded
@@ -203,6 +214,8 @@ pub(super) fn pushed(
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
+                | Done::Replayed { .. }
+                | Done::FinishHook { .. }
                 | Done::Brings { .. }
                 | Done::Succeeded
                 | Done::Fetched { .. }
@@ -229,6 +242,8 @@ pub(super) fn pushed(
                 | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
+                | Done::Replayed { .. }
+                | Done::FinishHook { .. }
                 | Done::Brings { .. }
                 | Done::Merged
                 | Done::Succeeded
@@ -278,6 +293,7 @@ fn branch(holding: &Holding, repository: u32) -> Box<[u8]> {
         Start::Merged { branch, .. } => branch.clone(),
         Start::Base { .. }
         | Start::Branch { .. }
+        | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
         | Start::Merge { .. }

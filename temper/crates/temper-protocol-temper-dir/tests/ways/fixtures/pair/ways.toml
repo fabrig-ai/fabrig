@@ -1,0 +1,26 @@
+offer = ["hand-it-over", "milestone", "pair"]
+
+[default]
+change = "hand-it-over"
+milestone = "milestone"
+
+[defaults]
+landing = { base = { ci = true, up_to_date = true, approvals = [{ role = "owner", people = 1 }] }, held = { ci = false } }
+gates = { base = ["review"], held = [] }
+questions = "up"
+
+[defaults.reaches]
+wording = "decide"
+
+[[defaults.sets]]
+name = "public"
+patterns = ["src/public/**"]
+
+[[defaults.rules]]
+sets = ["public"]
+ci = true
+gates = ["review"]
+
+[tasks.review]
+executor = { agent = "reviewer" }
+contract = "verdict"

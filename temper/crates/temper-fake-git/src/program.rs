@@ -101,9 +101,10 @@ impl<T: Transport> Git<T> {
                 jobs.push_back(Job::Input(*pipes.get(&0).expect("commit stdin")));
             }
             match &checked.command {
-                Command::UpdateIndex { .. } | Command::Contents(_) | Command::TreeMerge(_) => {
-                    unreachable!("not admitted by fake git")
-                }
+                Command::Copy(..) => unreachable!("copy sequences use real git fixtures"),
+                Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
+                Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
+                Command::Contents(_) | Command::TreeMerge(_) => unreachable!("not admitted by fake git"),
                 Command::Version
                 | Command::CountObjects { .. }
                 | Command::Repack { .. }
@@ -187,9 +188,9 @@ impl<T: Transport> Git<T> {
             return true;
         }
         match &checked.command {
-            Command::UpdateIndex { .. } | Command::Contents(_) | Command::TreeMerge(_) => {
-                unreachable!("not admitted by fake git")
-            }
+            Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
+            Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
+            Command::Contents(_) | Command::TreeMerge(_) => unreachable!("not admitted by fake git"),
             Command::Version | Command::Origin { .. } | Command::Clone { .. } | Command::Store { .. } => true,
             Command::Clean | Command::Add | Command::SnapshotReset { .. } => {
                 name == b"temper-index" || name == b"temper-conflicts"
@@ -210,6 +211,7 @@ impl<T: Transport> Git<T> {
             | Command::SnapshotHead
             | Command::MergeHistory { .. }
             | Command::SnapshotMerge { .. }
+            | Command::Copy(..)
             | Command::IsAncestor { .. } => false,
             Command::UpdateRef { .. }
             | Command::Fetch { .. }

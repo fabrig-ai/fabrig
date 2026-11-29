@@ -320,6 +320,7 @@ fn a_job_spec_that_does_not_decode_reaches_the_root_undecodable() {
             spec,
             if good {
                 Ok(root::wire::JobSpec {
+                    finish: None,
                     command: b"app/.temper/hooks/close".as_slice().into(),
                     request: b"{}".as_slice().into(),
                     refusal: true,
@@ -533,4 +534,42 @@ fn a_zero_byte_result_bound_reads_no_bytes() {
         close_file(worker);
         assert_eq!(event(worker), Event::Read { owner: JOB, bytes: expected });
     }
+}
+
+#[test]
+fn finish_spec_decodes_and_its_result_keeps_whole_paths_within_the_bound() {
+    use crate::worker_route::{finish_answer, job_spec};
+    use root::{tooling::FINISH_KIND, wire::FinishAnswer};
+    use temper_protocol_worker_wire::v1::{self, Record};
+    let mut spec = v1::JobSpec {
+        command: b"app/.temper/hooks/finish".as_slice().into(),
+        request: v1::FinishRequest { hook: true, push: true }.encode(&v1::CEILINGS).unwrap(),
+        refusal: false,
+        result: 512,
+        outdated: false,
+        find: false,
+        fallback: Box::new([]),
+    };
+    let bytes = spec.encode(&v1::CEILINGS).unwrap();
+    assert_eq!(
+        job_spec(FINISH_KIND, &bytes, &v1::CEILINGS).unwrap().finish,
+        Some(root::wire::FinishRequest { hook: true, push: true })
+    );
+    spec.request = b"\x01\x01\x00".as_slice().into();
+    let bytes = spec.encode(&v1::CEILINGS).unwrap();
+    assert_eq!(job_spec(FINISH_KIND, &bytes, &v1::CEILINGS).unwrap_err(), root::wire::Undecodable);
+
+    let first = Box::from([b'a'; 4096].as_slice());
+    let second = Box::from([b'b'; 4083].as_slice());
+    let files = Box::new([first, second, b"more".as_slice().into()]);
+    let bytes = finish_answer(FinishAnswer::Changed { files }, &v1::CEILINGS).expect("answer with bounded paths");
+    assert_eq!(bytes.len(), 8192, "the exact limit fits, the third path does not");
+    let v1::FinishAnswer::Changed(files) =
+        v1::FinishAnswer::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).unwrap()
+    else {
+        panic!("typed changed answer")
+    };
+    assert_eq!(files.files.len(), 2);
+    assert_eq!(files.files.get(0).unwrap().as_ref(), &[b'a'; 4096]);
+    assert_eq!(files.files.get(1).unwrap().as_ref(), &[b'b'; 4083]);
 }

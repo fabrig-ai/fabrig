@@ -6,19 +6,25 @@ use jig_client_protocol_wire as w;
 use skein_forge::api::{Answer, Entry, EntryKind, Read};
 use skein_io::kernel::Exit;
 use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, Home, Reading, Verdict};
-use temper_protocol_ways::{read_ways_toml, stock_ways};
+use temper_protocol_ways::{gallery, read_ways_toml, stock_ways};
 
 const HAND_IT_OVER: &[u8] = b"hand-it-over";
 const WAY: &[u8] = b".temper/ways/hand-it-over.toml";
 const OFFERS: &[u8] = b".temper/ways.toml";
 const BUILD: &[u8] = b".temper/charters/implementer.md";
 const REVIEW: &[u8] = b".temper/charters/reviewer.md";
+const DESIGN: &[u8] = b".temper/charters/goal.md";
 const REVIEWER: &[u8] = b"reviewer";
+const GOAL: &[u8] = b"goal";
+const SECOND_OPINION: &[u8] = b"second-opinion";
+const DATA_SAFETY: &[u8] = b".temper/charters/data-safety-reviewer.md";
 const REVIEWER_NUMBER: u32 = IMPLEMENTER_NUMBER + 1;
+const GOAL_NUMBER: u32 = REVIEWER_NUMBER + 1;
+const PAIR_NUMBER: u32 = GOAL_NUMBER + 1;
 const COPY: &[&[u8]] = &[b"way", b"copy", HAND_IT_OVER];
 const BUILD_WORDS: &[u8] = b"Build it.\n";
 const REVIEW_WORDS: &[u8] = b"Review it.\n\n## part, on: result\nRead the result.\n";
-const OFFER: &[u8] = b"offer = [\"hand-it-over\"]\n";
+const GOAL_WORDS: &[u8] = b"Design the milestone.\n";
 
 fn implementer() -> Charter {
     Charter {
@@ -35,7 +41,12 @@ fn reviewer() -> Charter {
 }
 
 fn deployment() -> Case {
-    Case::new(implementer()).with_charter(reviewer())
+    Case::new(implementer()).with_charter(reviewer()).with_charter(Charter {
+        name: Some(GOAL),
+        instructions: GOAL_WORDS.trim_ascii_end(),
+        parts: &[],
+        overlay: None,
+    })
 }
 
 fn copy(words: &[&[u8]], case: Case) -> Frame {
@@ -43,27 +54,74 @@ fn copy(words: &[&[u8]], case: Case) -> Frame {
     frame.charter = Some(case);
     frame.answer_sign_in_then_me();
     assert!(frame.act_attempts.is_empty(), "way copy sends no act");
+    let case = frame.charter.as_ref().expect("the checkout");
+    assert_eq!(frame.read_requests(), case.asked.len(), "way copy sends no other reads");
     frame
 }
 
 #[test]
-fn copies_the_stock_way_and_charters_into_an_empty_checkout() {
-    let frame = copy(COPY, deployment());
-    let case = frame.charter.as_ref().expect("the checkout");
-    let stock = stock_ways().iter().find(|way| way.name == HAND_IT_OVER).expect("the stock way");
-    let files = [(WAY, stock.text), (BUILD, BUILD_WORDS), (REVIEW, REVIEW_WORDS), (OFFERS, OFFER)];
-    assert_eq!(frame.exit(), Some(Exit::Code(0)));
-    assert_eq!(case.published, [WAY, BUILD, REVIEW, OFFERS]);
-    assert_eq!(case.tree.len(), files.len());
-    let mut printed = Vec::new();
-    for (path, bytes) in files {
-        assert_eq!(case.tree[path], bytes, "{}", String::from_utf8_lossy(path));
-        printed.extend_from_slice(path);
-        printed.extend_from_slice(format!(" ({} bytes)\n", bytes.len()).as_bytes());
+fn copies_each_built_way_and_its_charters_into_an_empty_checkout() {
+    const BUILD_FILE: (&[u8], &[u8], u32) = (BUILD, BUILD_WORDS, IMPLEMENTER_NUMBER);
+    const REVIEW_FILE: (&[u8], &[u8], u32) = (REVIEW, REVIEW_WORDS, REVIEWER_NUMBER);
+    const GOAL_FILE: (&[u8], &[u8], u32) = (DESIGN, GOAL_WORDS, GOAL_NUMBER);
+    for (name, stock, own) in [
+        (HAND_IT_OVER, [BUILD_FILE, REVIEW_FILE].as_slice(), [].as_slice()),
+        (b"milestone", &[GOAL_FILE, BUILD_FILE], &[]),
+        (b"owner-approved-milestone", &[GOAL_FILE, BUILD_FILE, REVIEW_FILE], &[]),
+        (SECOND_OPINION, &[BUILD_FILE, REVIEW_FILE], &[DATA_SAFETY]),
+        (b"careful-newcomer", &[BUILD_FILE, REVIEW_FILE], &[]),
+    ] {
+        let way = [b".temper/ways/", name, b".toml"].concat();
+        let offer = [b"offer = [\"", name, b"\"]\n"].concat();
+        let entry = gallery().iter().find(|entry| entry.name == name).expect("a built way");
+        let mut files = vec![(way.as_slice(), entry.files[0].text)];
+        for &path in own {
+            let charter = entry.files.iter().find(|file| file.path == path).expect("the gallery charter");
+            files.push((path, charter.text));
+        }
+        files.extend(stock.iter().map(|&(path, words, _)| (path, words)));
+        files.push((OFFERS, &offer));
+        let frame = copy(&[b"way", b"copy", name], deployment());
+        assert_eq!(frame.exit(), Some(Exit::Code(0)), "{}", String::from_utf8_lossy(frame.stderr()));
+        let case = frame.charter.as_ref().expect("the checkout");
+        assert_eq!(case.published, files.iter().map(|&(path, _)| path).collect::<Vec<_>>());
+        assert_eq!(case.tree.len(), files.len());
+        let mut printed = Vec::new();
+        for (path, bytes) in files {
+            assert_eq!(case.tree[path], bytes, "{}", String::from_utf8_lossy(path));
+            printed.extend_from_slice(path);
+            printed.extend_from_slice(format!(" ({} bytes)\n", bytes.len()).as_bytes());
+        }
+        printed.extend_from_slice(b"The project switches to its own ways when .temper/ways.toml lands.\n");
+        assert_eq!(frame.stdout(), printed);
+        assert_eq!(case.asked.len(), 2 * stock.len());
+        assert_eq!(charter_reads(case), stock.iter().map(|&(_, _, number)| number).collect::<Vec<_>>());
+        assert_eq!(judge(case), Verdict { method: true, faults: Box::default(), more: 0 });
     }
-    printed.extend_from_slice(b"The project switches to its own ways when .temper/ways.toml lands.\n");
-    assert_eq!(frame.stdout(), printed);
-    assert_eq!(charter_reads(case), [IMPLEMENTER_NUMBER, REVIEWER_NUMBER]);
+}
+
+#[test]
+fn copies_stock_pair_without_adding_it_to_the_gallery() {
+    const WAY: &[u8] = b".temper/ways/pair.toml";
+    const CHARTER: &[u8] = b".temper/charters/pair.md";
+    let stock = stock_ways().iter().find(|way| way.name == b"pair").expect("stock Pair");
+    let entry = gallery().iter().find(|entry| entry.name == stock.name).expect("held gallery entry");
+    assert!(entry.files.is_empty() && entry.needs.is_some());
+
+    let case = deployment().with_charter(Charter {
+        name: Some(stock.name),
+        instructions: b"Work in your own copy.",
+        parts: &[],
+        overlay: None,
+    });
+    let frame = copy(&[b"way", b"copy", stock.name], case);
+    assert_eq!(frame.exit(), Some(Exit::Code(0)), "{}", String::from_utf8_lossy(frame.stderr()));
+    let case = frame.charter.as_ref().expect("the checkout");
+    assert_eq!(case.published, [WAY, CHARTER, OFFERS]);
+    assert_eq!(case.tree[WAY], stock.text);
+    assert_eq!(case.tree[CHARTER], b"Work in your own copy.\n");
+    assert_eq!(case.tree[OFFERS], b"offer = [\"pair\"]\n");
+    assert_eq!(charter_reads(case), [PAIR_NUMBER]);
     assert_eq!(judge(case), Verdict { method: true, faults: Box::default(), more: 0 });
 }
 
@@ -105,11 +163,42 @@ fn keeps_a_charter_file_already_in_the_checkout() {
 }
 
 #[test]
-fn names_the_stock_when_an_unknown_way_is_refused() {
-    refused(
-        &[b"way", b"copy", b"unknown"],
-        deployment(),
-        b"temper ctl: no stock way is named unknown; stock ways: hand-it-over, milestone\n",
+fn keeps_a_gallery_charter_file_already_in_the_checkout() {
+    const OUR_WORDS: &[u8] = b"+++\nformat = 1\nsettings = \"reviewer\"\n+++\nOur review.\n";
+    let mut case = deployment();
+    case.seed_file(DATA_SAFETY, OUR_WORDS);
+    let frame = copy(&[b"way", b"copy", SECOND_OPINION], case);
+    assert_eq!(frame.exit(), Some(Exit::Code(0)));
+    let case = frame.charter.as_ref().expect("the checkout");
+    assert_eq!(case.tree[DATA_SAFETY], OUR_WORDS);
+    assert_eq!(case.published, [b".temper/ways/second-opinion.toml".as_slice(), BUILD, REVIEW, OFFERS]);
+    assert_eq!(charter_reads(case), [IMPLEMENTER_NUMBER, REVIEWER_NUMBER]);
+}
+
+#[test]
+fn names_only_the_built_ways_when_an_unknown_name_is_refused() {
+    refused_from_gallery(
+        b"fast",
+        b"temper ctl: the gallery has no way named fast; its ways: hand-it-over, milestone, owner-approved-milestone, second-opinion, careful-newcomer\n",
+    );
+}
+
+#[test]
+fn names_the_kind_when_an_entry_is_not_a_way() {
+    for (name, why) in [
+        (b"docs-fast-lane".as_slice(), b"temper ctl: docs-fast-lane is a default of ways.toml, not a way; temper help way-gallery shows its files\n".as_slice()),
+        (b"sensitive-paths", b"temper ctl: sensitive-paths is the floor's settings, not a way; temper help way-gallery shows its files\n"),
+        (b"standing-triage", b"temper ctl: standing-triage is a standing role's grant, not a way; temper help way-gallery shows its files\n"),
+    ] {
+        refused_from_gallery(name, why);
+    }
+}
+
+#[test]
+fn names_what_a_held_way_needs() {
+    refused_from_gallery(
+        b"hotfix",
+        b"temper ctl: way hotfix isn't in this build: it needs a change's own place in its queue\n",
     );
 }
 
@@ -142,7 +231,14 @@ fn refuses_unwritable_words_before_writing_any_file() {
     refused(COPY, case, b"temper ctl: charter 3:2: instructions: a line begins `## part, on:`\n");
 }
 
-fn refused(words: &[&[u8]], case: Case, why: &[u8]) {
+fn refused_from_gallery(name: &[u8], why: &[u8]) {
+    let frame = refused(&[b"way", b"copy", name], deployment(), why);
+    let case = frame.charter.as_ref().expect("the checkout");
+    assert!(!case.destination_opened);
+    assert_eq!(frame.requests(), 0);
+}
+
+fn refused(words: &[&[u8]], case: Case, why: &[u8]) -> Frame {
     let before = case.tree.clone();
     let directories = case.directories().clone();
     let frame = copy(words, case);
@@ -153,6 +249,7 @@ fn refused(words: &[&[u8]], case: Case, why: &[u8]) {
     assert_eq!(case.published, [] as [Vec<u8>; 0]);
     assert_eq!(case.tree, before);
     assert_eq!(*case.directories(), directories);
+    frame
 }
 
 fn charter_reads(case: &Case) -> Vec<u32> {
@@ -171,7 +268,7 @@ fn charter_reads(case: &Case) -> Vec<u32> {
 fn judge(case: &Case) -> Verdict {
     const HEAD: [u8; 32] = [0x53; 32];
     const FILE_BYTES: u32 = 65_536; // temper/docs/design/protocol/temper-dir.md, 3.
-    const CHARTER_FILES: u32 = 2;
+    const CHARTER_FILES: u32 = 3;
     let mut reading = Reading::new(HEAD, FILE_BYTES);
     while let Some(request) = reading.next() {
         let Read::File { head, path, max_bytes } = request else { panic!("not a file read") };
@@ -198,7 +295,7 @@ fn judge(case: &Case) -> Verdict {
         };
         reading.take(&result).expect("checkout answer");
     }
-    let offered = [IMPLEMENTER, REVIEWER].map(|name| CharterRoom {
+    let offered = [IMPLEMENTER, REVIEWER, GOAL, b"pair"].map(|name| CharterRoom {
         name: name.into(),
         bytes: Some(u64::from(FILE_BYTES)),
         parts: 4,

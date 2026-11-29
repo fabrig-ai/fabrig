@@ -115,6 +115,7 @@ fn collect(
             | Request::PreMerge { .. }
             | Request::PreMergeNote { .. }
             | Request::Job { .. }
+            | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::EncodeGuides { .. }
             | Request::Fact { .. }) => panic!("failed prepares have no agent or source requests: {other:?}"),

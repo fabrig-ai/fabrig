@@ -34,19 +34,12 @@ freshness = "exact"
 lens = "Read every changed path"
 "#;
 
-#[test]
-fn recorded_gate_policy_reaches_the_forge_and_keeps_legacy_defaults() {
+fn change_context(config: &jig_domain_core::Config) -> jig_domain_tasks::RunContext {
     use jig_domain_tasks as tasks;
-    use temper_engine_domain_forge_change::Freshness;
-    use temper_engine_domain_ways::work::change;
-
-    let limits = jig_test_profile::limits().core;
-    let config = jig_test_profile::config(1).core;
     let authority = jig_domain_core_vocabulary::translate::task_authority(
         &config.seed_projects[0].policy.policy.roles[0].authority,
     );
-    let core = jig_test_profile::new_core(config, &limits).expect("core for reading a project charter reference");
-    let context = tasks::RunContext {
+    tasks::RunContext {
         session_wake: false,
         session_kinds: tasks::Reasons::EMPTY,
         reasons: tasks::Reasons::FIRST,
@@ -78,7 +71,103 @@ fn recorded_gate_policy_reaches_the_forge_and_keeps_legacy_defaults() {
         requester: tasks::Party::Person(1),
         authority,
         numbers: tasks::Numbers { budget: 20, spent: 0, spent_below: 0, reserved: 0 },
-    };
+    }
+}
+
+#[test]
+fn a_way_records_only_an_exact_project_copy_as_the_deployments_reviewer() {
+    use jig_domain_core::{CharterPart, CoreRecord, ProjectCharter, ProjectCharters, Record, Restore, settings};
+    use jig_domain_tasks::Reasons;
+    use skein_lib::{Env, Time, Wall};
+    use temper_engine_domain_forge_vocabulary::change_way::WayCharter;
+    use temper_engine_domain_ways::work::change;
+
+    let mut config = jig_test_profile::config(1).core;
+    let reviewer = &mut config.defaults.charters[0];
+    let number = reviewer.number;
+    reviewer.name = Some(b"reviewer".as_slice().into());
+    reviewer.policy.instructions = b"Judge the change.\nJudge its tests.".as_slice().into();
+    reviewer.parts = Box::new([CharterPart { on: Reasons::FIRST, instructions: b"Read the brief.".as_slice().into() }]);
+    let context = change_context(&config);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: jig_test_profile::limits().core };
+    let cases = [
+        ("identical", "", "reviewer", "Judge the change.\nJudge its tests.", "Read the brief.", "", true),
+        ("outer LFs", "\n", "reviewer", "Judge the change.\nJudge its tests.", "Read the brief.", "", true),
+        ("one byte", "", "reviewer", "Judge the change.\nJudge its Tests.", "Read the brief.", "", false),
+        ("one part", "", "reviewer", "Judge the change.\nJudge its tests.", "Read the Brief.", "", false),
+        ("another setting", "", "implementer", "Judge the change.\nJudge its tests.", "Read the brief.", "", false),
+        ("trailing space", " \n", "reviewer", "Judge the change.\nJudge its tests.", "Read the brief.", "", false),
+        ("carriage return", "\r\n", "reviewer", "Judge the change.\nJudge its tests.", "Read the brief.", "", false),
+        ("lens", "", "reviewer", "Judge the change.\nJudge its tests.", "Read the brief.", "lens = 'data'", false),
+        (
+            "own model",
+            "",
+            "reviewer",
+            "Judge the change.\nJudge its tests.",
+            "Read the brief.",
+            "model = 'scripted'",
+            false,
+        ),
+    ];
+    for (case, ending, settings, instructions, part, extra, shared) in cases {
+        let mut config = config.clone();
+        let reviewer = &mut config.defaults.charters[0];
+        reviewer.policy.instructions = [&*reviewer.policy.instructions, ending.as_bytes()].concat().into();
+        if case == "outer LFs" {
+            reviewer.parts[0].instructions = b"\nRead the brief.\n".as_slice().into();
+        }
+        let mut core = jig_test_profile::new_core(config, &env.limits).expect("core with reviewer");
+        let set = ProjectCharters {
+            project: context.project,
+            revision: 1,
+            source: Box::new([]),
+            charters: Box::new([ProjectCharter {
+                name: b"project-reviewer".as_slice().into(),
+                settings: settings.as_bytes().into(),
+                instructions: instructions.as_bytes().into(),
+                parts: Box::new([CharterPart { on: Reasons::FIRST, instructions: part.as_bytes().into() }]),
+            }]),
+            composed: Box::new([]),
+        };
+        let _begin = core.start_begin(false, env.wall);
+        let record = Record::Core(CoreRecord::Settings(settings::Record::ProjectCharters(set)));
+        assert_eq!(core.restore(&env, record), Restore::Kept, "{case}: set kept");
+        let text = format!(
+            r#"into = "base"
+questions = "none"
+rules = []
+[landing]
+ci = false
+up_to_date = false
+approvals = []
+[[gates]]
+from = "way"
+name = "review"
+charter = "project-reviewer"
+scope = "project"
+{extra}
+"#,
+        );
+        let way = change::read(&core, &context, text.as_bytes(), None, number).expect("recorded change policy").way;
+        let expected = if shared {
+            WayCharter::Deployment(number)
+        } else {
+            WayCharter::Project(b"project-reviewer".as_slice().into())
+        };
+        assert_eq!(way.gates[0].charter, expected, "{case}");
+        assert_eq!(way.shared_gate(number), shared.then_some(0), "{case}");
+    }
+}
+
+#[test]
+fn recorded_gate_policy_reaches_the_forge_and_keeps_legacy_defaults() {
+    use temper_engine_domain_forge_change::Freshness;
+    use temper_engine_domain_ways::work::change;
+
+    let limits = jig_test_profile::limits().core;
+    let config = jig_test_profile::config(1).core;
+    let context = change_context(&config);
+    let core = jig_test_profile::new_core(config, &limits).expect("core for reading a project charter reference");
     let cases = [
         (
             ("advisory = true\nfreshness = \"clean\"\nlens = \"data safety\"", "unless_only = true"),
@@ -109,7 +198,8 @@ gates = []
 {rule_fields}
 "#,
         );
-        let way = change::read(&core, &context, text.as_bytes(), None).expect("recorded change policy reads").way;
+        let way =
+            change::read(&core, &context, text.as_bytes(), None, REVIEWER).expect("recorded change policy reads").way;
         let [gate] = way.gates.as_ref() else { panic!("one recorded gate") };
         let [rule] = way.rules.as_ref() else { panic!("one recorded rule") };
         assert_eq!((gate.blocking, gate.freshness, gate.lens.as_deref(), rule.unless_only), expected);

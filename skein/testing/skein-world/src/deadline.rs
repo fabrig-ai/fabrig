@@ -1,15 +1,19 @@
 //! Real-clock harness deadlines (skein/docs/design/testing/service-tiers.md, 1;
 //! skein/docs/foundation/testing-strategy.md, 2.8 and 2.10).
 
+use alloc::rc::Rc;
 use alloc::sync::Arc;
 #[cfg(target_os = "linux")]
 use core::cell::Cell;
 use core::fmt;
 use core::fmt::Write;
+use std::path::Path;
 #[cfg(target_os = "linux")]
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+mod owned;
 mod process;
+pub(crate) use owned::Owned;
 pub(crate) mod testing;
 use process::{Boot, Proc, Processes, SampleFiles};
 
@@ -31,6 +35,7 @@ pub struct Deadline {
     until: Time,
     thread: Option<Sched>,
     trees: Vec<TreeWatch>,
+    owned: Option<Rc<owned::Wait>>,
     boot: Option<Boot>,
 }
 
@@ -248,7 +253,14 @@ impl Deadline {
             until: start.saturating_add(patience),
             thread: None,
             trees: Vec::new(),
+            owned: None,
             boot: None,
+        }
+    }
+
+    pub(crate) fn watch_owned(&mut self, owned: &Owned) {
+        if cfg!(target_os = "linux") {
+            self.owned = Some(owned.arm(self.boot, self.start));
         }
     }
 
@@ -396,8 +408,7 @@ impl Deadline {
     }
 
     fn watched_wait(&self, proc: &Proc) -> (Option<Duration>, &'static str) {
-        let mut tree_waited = None;
-        let mut kind = "threads";
+        let (mut tree_waited, mut kind) = self.owned.as_ref().map_or((None, "threads"), |wait| wait.waited());
         for tree in &self.trees {
             let (waited, source_kind) = tree.waited(proc, self.boot);
             if waited.is_some() && (tree_waited.is_none() || waited > tree_waited) {
@@ -427,7 +438,9 @@ impl Deadline {
 }
 
 fn classify(figures: Figures, tree_kind: &'static str) -> Expired {
-    if waited_half(figures.patience, figures.thread_waited) || waited_half(figures.patience, figures.tree_waited) {
+    if waited_half(figures.patience, figures.thread_waited)
+        || (figures.tree_waited != Some(Duration::ZERO) && waited_half(figures.patience, figures.tree_waited))
+    {
         Expired::Starved(Starved { figures, tree_kind })
     } else {
         Expired::Failed(figures)
@@ -468,12 +481,10 @@ fn largest_wait(largest: Option<u64>, delta: Option<Sched>) -> Option<u64> {
     }
 }
 
-#[cfg(target_os = "linux")]
 fn pressure(path: &Path) -> Option<u64> {
     parse_pressure(&std::fs::read_to_string(path).ok()?)
 }
 
-#[cfg(any(target_os = "linux", test))]
 fn parse_pressure(source: &str) -> Option<u64> {
     for line in source.lines() {
         let mut fields = line.split_whitespace();
@@ -585,6 +596,7 @@ mod tests {
             until: Time::from_nanos(1007),
             thread: Some(Sched { cpu: 100, waited: Some(200) }),
             trees: Vec::new(),
+            owned: None,
             boot: None,
         };
         for (waited, expected) in [(49, false), (50, true), (51, true)] {
@@ -615,6 +627,7 @@ mod tests {
             until: Time::from_nanos(107),
             thread: Some(Sched { cpu: 10, waited: None }),
             trees: Vec::new(),
+            owned: None,
             boot: None,
         };
         let end = Some(Sched { cpu: 1010, waited: None });

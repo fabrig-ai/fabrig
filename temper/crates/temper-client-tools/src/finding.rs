@@ -613,6 +613,8 @@ fn answered(
         | w::Outcome::Follow(_)
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)
+        | w::Outcome::OfferLanding(_)
+        | w::Outcome::LandRefused(_)
         | w::Outcome::Tier(_)
         | w::Outcome::DeviceAdded(_)
         | w::Outcome::DeviceRemoved
@@ -673,6 +675,7 @@ fn restored(ask: &Ask, json: bool) -> Option<Pending> {
         | w::Request::Overturn(_)
         | w::Request::SetDraft(_)
         | w::Request::OpenChange(_)
+        | w::Request::LandOffer(_)
         | w::Request::TierAct(_)
         | w::Request::FollowAct(_)
         | w::Request::AddDevice(_)

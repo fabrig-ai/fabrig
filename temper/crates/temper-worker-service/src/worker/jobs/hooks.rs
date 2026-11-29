@@ -299,20 +299,14 @@ impl Check {
                 } else {
                     match answer.result {
                         Ok(Done::Count(0)) => match times(bytes.as_slice()) {
-                            Ok(value) => {
-                                let verb = match self.spawn.args.first() {
-                                    Some(verb) => verb.as_ref(),
-                                    None => b"",
-                                };
-                                Outcome::Hook(match verb {
-                                    b"merge" => value.merge,
-                                    b"pre-merge" => value.pre_merge,
-                                    b"close" => value.close,
-                                    b"deliver" => value.deliver,
-                                    b"finish" => value.finish,
-                                    _ => None,
-                                })
-                            }
+                            Ok(value) => Outcome::Hook(match moment(&self.spawn) {
+                                b"merge" => value.merge,
+                                b"pre-merge" => value.pre_merge,
+                                b"close" => value.close,
+                                b"deliver" => value.deliver,
+                                b"finish" => value.finish,
+                                _ => None,
+                            }),
                             Err(fault) => Outcome::Failed(fault.text(HOOK_CONFIG_READER)),
                         },
                         Ok(Done::Count(count)) => {
@@ -368,6 +362,14 @@ impl Check {
     fn close_directory(&mut self, dir: Fd, outcome: Outcome) -> Op {
         self.phase = Phase::CloseDirectory { outcome };
         Op::Close { fd: dir }
+    }
+}
+
+/// A finish check has no tooling arguments; the other hooks keep their verb.
+pub(super) fn moment(spawn: &Spawn) -> &[u8] {
+    match spawn.args.first() {
+        Some(verb) => verb.as_ref(),
+        None => b"finish",
     }
 }
 

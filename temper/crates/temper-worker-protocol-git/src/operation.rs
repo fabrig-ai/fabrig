@@ -182,20 +182,43 @@ impl Operation {
                         Some(op) => invocation::arguments_for(op, &self.command),
                         None => invocation::arguments(&self.command),
                     },
-                    env: invocation::environment_for(
-                        &settings.home,
-                        kind,
-                        self.identity.as_ref(),
-                        credentials,
-                        self.scan_index.as_deref(),
-                        run_objects,
-                    ),
+                    env: self.spawn_environment(settings, kind, credentials, run_objects),
                     root: settings.root,
                     dir: directory,
                     pipes: pipes.into_boxed(),
                 },
             },
         );
+    }
+    fn spawn_environment(
+        &self,
+        settings: &Settings,
+        kind: Option<git::Kind>,
+        credentials: bool,
+        run_objects: Option<&git::Place>,
+    ) -> Box<[Box<[u8]>]> {
+        let env = invocation::environment_for(
+            &settings.home,
+            kind,
+            self.identity.as_ref(),
+            credentials,
+            self.scan_index.as_deref(),
+            run_objects,
+        );
+        if let Some(git::Op::Tracked { at, .. }) = &self.op
+            && let Command::Tracked { staged: None, .. } = self.command
+        {
+            let count = u32::try_from(env.len()).expect("bounded git environment");
+            let mut entries = skein_lib::List::with_capacity(count.checked_add(1).expect("index path entry"));
+            for entry in env {
+                entries.push(entry).expect("room for the git environment");
+            }
+            let root = settings.home.strip_suffix(b"/home").expect("worker home beneath its root");
+            let index = invocation::joined(&[b"GIT_INDEX_FILE=", root, b"/", &invocation::place(at), b"/.git/index"]);
+            entries.push(index).expect("room for the run's index path");
+            return entries.into_boxed();
+        }
+        env
     }
     /// Name an unnamed failure before it leaves its invocation or task
     /// (temper/docs/design/protocol/git.md, section 6).
@@ -213,6 +236,8 @@ impl Operation {
             | git::Done::IsAncestor { .. }
             | git::Done::Message { .. }
             | git::Done::Brings { .. }
+            | git::Done::Replayed { .. }
+            | git::Done::FinishHook { .. }
             | git::Done::Merged
             | git::Done::Conflicted { .. }
             | git::Done::Succeeded
@@ -239,7 +264,7 @@ impl Operation {
         match self.command {
             Command::SnapshotFetch { .. } => Some(git::Kind::Fetch),
             Command::TreeMerge(Tree::Commit { .. }) => Some(git::Kind::Commit),
-            Command::Clean => None,
+            Command::Clean | Command::Copy(crate::copies::Command::Clean) => None,
             Command::Unmerged if kind == Some(git::Kind::Merge) => None,
             Command::Reds(_)
             | Command::SnapshotHead
@@ -261,6 +286,7 @@ impl Operation {
             | Command::FetchCounts { .. }
             | Command::Create { .. }
             | Command::CheckOut { .. }
+            | Command::Copy(..)
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
             | Command::TreeMerge(
@@ -277,6 +303,7 @@ impl Operation {
             | Command::UpdateIndex { .. }
             | Command::Add
             | Command::DiffPaths { .. }
+            | Command::Tracked { .. }
             | Command::DiffIndex { .. }
             | Command::WriteTree
             | Command::CommitTree { .. }
@@ -314,12 +341,14 @@ impl Operation {
             | Command::FetchCounts { .. }
             | Command::Create { .. }
             | Command::CheckOut { .. }
+            | Command::Copy(..)
             | Command::Clean
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
             | Command::Unmerged
             | Command::Add
             | Command::DiffPaths { .. }
+            | Command::Tracked { .. }
             | Command::DiffIndex { .. }
             | Command::WriteTree
             | Command::MergeBases { .. }
@@ -370,12 +399,14 @@ impl Operation {
             | Command::FetchCounts { .. }
             | Command::Create { .. }
             | Command::CheckOut { .. }
+            | Command::Copy(..)
             | Command::Clean
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
             | Command::Unmerged
             | Command::Add
             | Command::DiffPaths { .. }
+            | Command::Tracked { .. }
             | Command::DiffIndex { .. }
             | Command::WriteTree
             | Command::CommitTree { .. }
@@ -402,15 +433,19 @@ impl Operation {
                     | git::Op::Counts { .. }
                     | git::Op::Create { .. }
                     | git::Op::CheckOut { .. }
+                    | git::Op::Replay { .. }
+                    | git::Op::FinishHook { .. }
                     | git::Op::Look { .. }
                     | git::Op::DiffPaths { .. }
+                    | git::Op::Tracked { .. }
                     | git::Op::Message { .. }
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
                     | git::Op::Contents { .. }
                     | git::Op::Merge { .. }
                     | git::Op::Commit { .. }
-                    | git::Op::Push { .. },
+                    | git::Op::Push { .. }
+                    | git::Op::PushLeased { .. },
                 )
                 | None => Box::from(&b""[..]),
             },
@@ -494,33 +529,47 @@ impl Operation {
                 None => sequence::failed(git::Fault::Broken, &tail, child.stderr.dropped()),
             };
         }
-        let merge_listing = self.command == Command::Unmerged
-            && match &self.op {
-                Some(git::Op::Merge { .. } | git::Op::Commit { .. }) => true,
-                Some(
-                    git::Op::Store { .. }
-                    | git::Op::Keep { .. }
-                    | git::Op::Make { .. }
-                    | git::Op::Look { .. }
-                    | git::Op::Clone { .. }
-                    | git::Op::Reds { .. }
-                    | git::Op::Reset { .. }
-                    | git::Op::Pack { .. }
-                    | git::Op::Point { .. }
-                    | git::Op::Fetch { .. }
-                    | git::Op::Counts { .. }
-                    | git::Op::Create { .. }
-                    | git::Op::CheckOut { .. }
-                    | git::Op::Contents { .. }
-                    | git::Op::DiffPaths { .. }
-                    | git::Op::Message { .. }
-                    | git::Op::Brings { .. }
-                    | git::Op::IsAncestor { .. }
-                    | git::Op::Push { .. },
-                )
-                | None => false,
-            };
+        // A changed answer names a bounded prefix; a cut listing cannot be used to pass a hook.
+        let prefix_listing = if let Command::Tracked { .. } = self.command {
+            true
+        } else {
+            self.command == Command::Unmerged
+                && match &self.op {
+                    Some(git::Op::Merge { .. } | git::Op::Replay { .. } | git::Op::Commit { .. }) => true,
+                    Some(
+                        git::Op::Store { .. }
+                        | git::Op::Keep { .. }
+                        | git::Op::Make { .. }
+                        | git::Op::Look { .. }
+                        | git::Op::Clone { .. }
+                        | git::Op::Reds { .. }
+                        | git::Op::Reset { .. }
+                        | git::Op::Pack { .. }
+                        | git::Op::Point { .. }
+                        | git::Op::Fetch { .. }
+                        | git::Op::Counts { .. }
+                        | git::Op::Create { .. }
+                        | git::Op::CheckOut { .. }
+                        | git::Op::Contents { .. }
+                        | git::Op::FinishHook { .. }
+                        | git::Op::DiffPaths { .. }
+                        | git::Op::Tracked { .. }
+                        | git::Op::Message { .. }
+                        | git::Op::Brings { .. }
+                        | git::Op::IsAncestor { .. }
+                        | git::Op::Push { .. }
+                        | git::Op::PushLeased { .. },
+                    )
+                    | None => false,
+                }
+        };
         let invalid = match self.command {
+            Command::Copy(crate::copies::Command::HookLink { .. }) => {
+                if child.dropped > 0 && child.exited == Some(kernel::Exit::Code(0)) {
+                    return Next::End(git::Done::FinishHook { finish: checkout::FinishHook::Other });
+                }
+                false
+            }
             Command::ReadMessage { .. } => {
                 if child.dropped > 0 && child.exited == Some(kernel::Exit::Code(0)) {
                     return Next::End(git::Done::Message { message: None });
@@ -553,11 +602,21 @@ impl Operation {
             | Command::FetchCounts { .. }
             | Command::Create { .. }
             | Command::CheckOut { .. }
+            | Command::Copy(
+                crate::copies::Command::Clean
+                | crate::copies::Command::Quit
+                | crate::copies::Command::Replay { .. }
+                | crate::copies::Command::Head
+                | crate::copies::Command::Abort { .. }
+                | crate::copies::Command::HookDirectory { .. }
+                | crate::copies::Command::HookEntries { .. },
+            )
             | Command::Clean
             | Command::Unmerged
             | Command::UpdateIndex { .. }
             | Command::Add
             | Command::DiffPaths { .. }
+            | Command::Tracked { .. }
             | Command::DiffIndex { .. }
             | Command::WriteTree
             | Command::CommitTree { .. }
@@ -578,7 +637,7 @@ impl Operation {
                 if child.dropped == 0 {
                     !stdout.is_empty() && stdout.last().copied() != Some(self.delimiter())
                 } else {
-                    !merge_listing
+                    !prefix_listing
                 }
             }
         };
@@ -593,7 +652,10 @@ impl Operation {
                     } else {
                         sequence::after(op, &self.command, code, stdout, &tail, child.stderr.dropped(), checkout)
                     };
-                    if let Next::End(git::Done::Conflicted { cut, .. }) | Next::Scan { cut, .. } = &mut next {
+                    if let Next::End(git::Done::Conflicted { cut, .. })
+                    | Next::Scan { cut, .. }
+                    | Next::Run(Command::Copy(crate::copies::Command::Abort { cut, .. })) = &mut next
+                    {
                         *cut |= child.dropped > 0;
                     }
                     next
@@ -605,7 +667,8 @@ impl Operation {
     }
     fn delimiter(&self) -> u8 {
         match self.command {
-            Command::Unmerged | Command::DiffPaths { .. } => 0,
+            Command::Unmerged | Command::DiffPaths { .. } | Command::Tracked { .. } => 0,
+            Command::Copy(ref command) => command.delimiter(),
             Command::Reds(_)
             | Command::SnapshotHead
             | Command::SnapshotMerge { .. }

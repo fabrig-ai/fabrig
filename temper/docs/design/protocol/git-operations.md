@@ -520,6 +520,12 @@ git push --porcelain --force-with-lease=refs/heads/<branch>:<e> -- <url> <commit
   still at `e`. `--force` and a `+` refspec are never used.
 - **`merge-base` exits** 0 (go on), 1 (`Rejected`), anything else
   `Broken`.
+- **A copy's replay is the one rewind** (`../domain/copies/offers.md`,
+  6): `Push` with `rewind` set, on a copy's repository from a replay
+  start alone, requires its expected head, skips the ancestry check, and
+  pushes under the same lease, so it lands only over the copy's head the
+  engine admitted; its status line's `+` (a forced update) is
+  `Succeeded` for it alone. It never runs without a lease.
 
 The push's status line decides:
 

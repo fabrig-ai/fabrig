@@ -76,7 +76,6 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::Application { .. }
         | core::Event::ApplicationPart { .. }
         | core::Event::ProjectionSettled { .. }
-        | core::Event::SettledCall { .. }
         | core::Event::EffectStart { .. }
         | core::Event::EffectDeadline
         | core::Event::RunCall { .. }
@@ -90,11 +89,6 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::Period { .. }
         | core::Event::People(..)
         | core::Event::Fleet(..)
-        | core::Event::PartPayload { .. }
-        | core::Event::TurnPayload { .. }
-        | core::Event::AnswerPayload { .. }
-        | core::Event::AcceptedTurn { .. }
-        | core::Event::RefusedPayload { .. }
         | core::Event::NamedAnswer { .. }
         | core::Event::NamedAction { .. }
         | core::Event::Delegate { .. }

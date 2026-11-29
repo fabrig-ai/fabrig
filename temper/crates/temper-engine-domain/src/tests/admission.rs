@@ -5,13 +5,12 @@ use jig_domain_host as host;
 use skein_lib::{ReplyTo, Token};
 
 #[test]
-fn a_full_engine_payload_table_takes_records_and_answers_turns_and_parts_busy() {
+fn a_full_fleet_takes_other_records_and_answers_turns_and_parts_busy() {
     use crate::{Delivery, Request, WorkerRequest};
     let mut limits = super::resume_fixture::limits();
     limits.fleet.turns = 0;
-    limits.fleet.attempts = 0;
-    let (mut domain, env) =
-        super::resume_fixture::root_with_config_and_limits(super::resume_fixture::config(7), &limits);
+    let (mut domain, env) = super::budget::turn_root(&limits);
+    super::budget::list_turn_worker(&mut domain, &env);
     let channel = Token::new(7);
     let run = Token::new(1);
     let attempt = Token::new(1);
@@ -54,7 +53,7 @@ fn a_full_engine_payload_table_takes_records_and_answers_turns_and_parts_busy() 
             &env,
             Event::Worker(WorkerInput::Link { channel, link: Link::Up { up, parts: Parts::none() } }),
         )
-        .expect("a full host payload table does not refuse the input");
+        .expect("a full fleet does not refuse the input");
         for _ in 0_u32..2 {
             crate::release(&mut domain, &env, &mut out);
         }
@@ -64,8 +63,8 @@ fn a_full_engine_payload_table_takes_records_and_answers_turns_and_parts_busy() 
     for up in [
         host::LinkUp::Logins { logins: Box::new([]) },
         host::LinkUp::Answer {
-            run,
-            attempt,
+            run: Token::new(999),
+            attempt: Token::new(999),
             answer: host::RunAnswer {
                 read: None,
                 refused: Box::new([]),
@@ -74,27 +73,23 @@ fn a_full_engine_payload_table_takes_records_and_answers_turns_and_parts_busy() 
                 ending: host::Ending::Refused(host::Refusal::Busy),
             },
         },
-        host::LinkUp::Call {
-            contract: 1,
-            run: Token::new(999),
-            attempt: Token::new(999),
-            call: Box::new([]),
-            tool: Box::new([]),
-            writes: false,
-            input: Box::new([]),
-            deadline: skein_lib::Duration::from_secs(1),
-        },
     ] {
-        crate::try_step(
-            &mut domain,
-            &env,
-            Event::Worker(WorkerInput::Link { channel, link: Link::Up { up, parts: Parts::none() } }),
-        )
-        .expect("payload room does not pace these records");
+        let link = if let host::LinkUp::Answer { run, attempt, answer } = up {
+            domain.decode_answer(
+                run,
+                attempt,
+                jig_domain_core::engine::host::Answer::Run(Box::new(answer)),
+                Parts::none(),
+            )
+        } else {
+            Link::Up { up, parts: Parts::none() }
+        };
+        crate::try_step(&mut domain, &env, Event::Worker(WorkerInput::Link { channel, link }))
+            .expect("fleet turn room does not pace these records");
     }
-    assert!(domain.answer_parts.is_empty(), "the engine drops the stale answer's receipt");
+    assert!(domain.answer_parts.is_empty(), "the engine forgets the stale answer's part");
     for input in [
-        WorkerInput::DecodedHostCall {
+        WorkerInput::DecodedSettingsNote {
             to: ReplyTo::new(Token::new(8)),
             body: Call { completion: 1, position: 0, tool: Tool::Unavailable },
         },

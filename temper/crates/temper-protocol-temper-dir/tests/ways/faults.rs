@@ -25,12 +25,23 @@ fn way_file_faults_pin_the_member_and_its_line() {
         ("landing = {}", "`landing`: only a change or an agent holding a branch has this member; `build` is an agent"),
         ("producer = 'build'", "`producer`: only a change has this member; `build` is an agent"),
         ("questions = 'up'", "`questions`: only a change has this member; `build` is an agent"),
-        ("holds = true", "`holds`: `[]` or `[\"branch\"]`"),
+        ("holds = true", "`holds`: `[]`, `[\"branch\"]` or `[\"copy\"]`"),
         ("budget = '1.25'", "`budget`: an amount with at most two decimals, as 130 or 1.25"),
         ("wakes = 'words'", "`wakes`: an array of distinct wake names: results, questions, news, words or timers"),
-        ("holds = ['copy']", "`holds`: this temper-engine reads no copy holding in a way"),
-        ("holds = ['branch', 'branch']", "`holds`: `[]` or `[\"branch\"]`"),
-        ("offers = 'build'", "`offers`: this temper-engine reads no `offers` in a way"),
+        ("holds = ['branch', 'branch']", "`holds`: `[]`, `[\"branch\"]` or `[\"copy\"]`"),
+        ("offers = 'build'", "`offers`: only an agent holding a copy offers; `build` is an agent"),
+        (
+            "lens = 'diff'",
+            "`lens`: only an agent with `contract = \"verdict\"` can set this member; `build` is an agent",
+        ),
+        (
+            "advisory = true",
+            "`advisory`: only an agent with `contract = \"verdict\"` can set this member; `build` is an agent",
+        ),
+        (
+            "freshness = 'clean'",
+            "`freshness`: only an agent with `contract = \"verdict\"` can set this member; `build` is an agent",
+        ),
         ("share = true", "`share`: this temper-engine reads no `share` in a way"),
         ("catch_up = true", "`catch_up`: this temper-engine reads no `catch_up` in a way"),
         ("bogus = true", "unknown key `bogus`"),
@@ -249,11 +260,6 @@ fn agreement_and_depth_faults_pin_the_related_recipe() {
             "`delegates` starts `land` into `parent`, but `lead` holds no branch",
         ),
         (
-            CHANGE.replace("producer = 'build'", "producer = 'handed'"),
-            5,
-            "`producer`: this temper-engine reads no `handed` producer",
-        ),
-        (
             format!("{DEEP}delegates = {{ e = {{}} }}\n[tasks.e]\nexecutor = 'person'\n"),
             2,
             "the task tree is deeper than 4 (a cycle is also too deep)",
@@ -268,6 +274,33 @@ fn agreement_and_depth_faults_pin_the_related_recipe() {
     }
     let (reading, _) = project(DEEP.as_bytes()).read(FILE_BYTES);
     assert!(reading.judge(Home::Here, &deployment()).faults.is_empty(), "level four is admitted");
+}
+
+#[test]
+fn copy_and_handed_faults_pin_each_contradiction_and_its_line() {
+    let copy = format!("{BASE}holds = ['copy']\nconversation = true\n");
+    let offered = format!("{copy}offers = 'land'\n[tasks.land]\nexecutor = 'change'\nproducer = 'handed'\n");
+    for (source, line, why) in [
+        (copy.replace("conversation = true\n", ""), 5, "`holds`: an agent holding a copy must be in a conversation"),
+        (
+            copy.replace("conversation = true", "conversation = false"),
+            6,
+            "`holds`: an agent holding a copy must be in a conversation",
+        ),
+        (format!("{copy}contract = 'verdict'\n"), 7, "`contract`: an agent holding a copy reports"),
+        (format!("{copy}delegates = {{}}\n"), 7, "`delegates`: an agent holding a copy cannot delegate"),
+        (format!("{copy}tracked = true\n"), 7, "`tracked`: an agent holding a copy is untracked"),
+        (format!("{copy}offers = 'build'\n"), 7, "`offers` names `build`, not a change with `producer = \"handed\"`"),
+        (
+            format!("{copy}offers = 'missing'\n"),
+            7,
+            "`offers` names `missing`, not a change with `producer = \"handed\"`",
+        ),
+        (offered.replace("offers = 'land'\n", ""), 9, "`producer`: a handed change must be named by `offers`"),
+        (format!("{offered}into = 'parent'\n"), 11, "`into`: a handed change lands into `base`"),
+    ] {
+        only_fault(&project(source.as_bytes()), (WAY, line, why));
+    }
 }
 
 #[test]

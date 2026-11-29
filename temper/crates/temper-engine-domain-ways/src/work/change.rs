@@ -5,6 +5,7 @@ use temper_protocol_temper_dir as dir;
 
 use forge::change_way::{ChangeWay, WayCharter, WayGate, WayPathRule, WayRequirements};
 use jig_domain_core::Core;
+use jig_domain_core_vocabulary::{Charter, ProjectCharter, ProjectCharters};
 use jig_domain_tasks as tasks;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_forge_vocabulary as forge;
@@ -22,6 +23,21 @@ pub fn read(
     context: &tasks::RunContext,
     text: &[u8],
     producing_llm: Option<tasks::LlmChoice>,
+    reviewer: u32,
+) -> Option<RecordedChange> {
+    read_for(core, context, context.task, text, producing_llm, reviewer)
+}
+
+/// An offer uses the holder's recorded way for its charter references, but
+/// resolves its models within the authority of the new change.
+#[must_use]
+pub fn read_for(
+    core: &Core,
+    context: &tasks::RunContext,
+    policy_task: u64,
+    text: &[u8],
+    producing_llm: Option<tasks::LlmChoice>,
+    reviewer: u32,
 ) -> Option<RecordedChange> {
     let raw = dir::read_change(text).ok()?;
     let route = match raw.questions {
@@ -29,20 +45,23 @@ pub fn read(
         dir::Questions::Up => forge_change::Route::Up,
     };
     let producer = match raw.producer {
-        Some(producer) => Some(charter(core, context.task, producer)?),
+        Some(producer) => Some(charter(core, policy_task, producer)?),
         None => None,
     };
     let producing_llm = match producing_llm {
         Some(choice) => Some(choice),
         None => match &producer {
-            Some(charter) => choice(core, context, charter, raw.producer_llm.as_ref()),
+            Some(charter) => choice(core, context, policy_task, charter, raw.producer_llm.as_ref()),
             None => None,
         },
     };
     let mut gates = List::with_capacity(u32::try_from(raw.gates.len()).ok()?);
+    let reviewer = core.charter(reviewer);
+    let set = charter_set(core, context, policy_task);
     for gate in raw.gates {
-        let charter = charter(core, context.task, gate.charter)?;
-        let llm = choice(core, context, &charter, gate.llm.as_ref());
+        let charter =
+            gate_charter(core, policy_task, reviewer, set, gate.charter, gate.lens.is_some() || gate.llm.is_some())?;
+        let llm = choice(core, context, policy_task, &charter, gate.llm.as_ref());
         gates
             .push(WayGate {
                 name: gate.name,
@@ -82,6 +101,7 @@ pub fn read(
 fn choice(
     core: &Core,
     context: &tasks::RunContext,
+    policy_task: u64,
     charter: &WayCharter,
     named: Option<&dir::WayLlm>,
 ) -> Option<tasks::LlmChoice> {
@@ -89,28 +109,102 @@ fn choice(
     let number = match charter {
         WayCharter::Deployment(number) => *number,
         WayCharter::Project(_) | WayCharter::Composed { .. } => {
-            core.charter_named(settings(core, context, charter)?)?
+            core.charter_named(settings(core, context, policy_task, charter)?)?
         }
     };
     let charter = core.charter(number)?;
     super::models::recipe_choice(&core.tasks, &core.settings.models, charter, context.authority.models, named).0
 }
 
-fn settings<'a>(core: &'a Core, context: &tasks::RunContext, charter: &WayCharter) -> Option<&'a [u8]> {
-    let revision = core.tasks.work_charters(context.task).unwrap_or(core.project_charters(context.project));
-    let set = core.project_charter_set(context.project, revision)?;
+fn settings<'a>(
+    core: &'a Core,
+    context: &tasks::RunContext,
+    policy_task: u64,
+    charter: &WayCharter,
+) -> Option<&'a [u8]> {
+    let set = charter_set(core, context, policy_task)?;
     match charter {
         WayCharter::Deployment(_) => None,
         WayCharter::Composed { way, recipe } => Some(&set.composed_named(way, recipe)?.settings),
-        WayCharter::Project(name) => {
-            for words in &set.charters {
-                if words.name == *name {
-                    return Some(&words.settings);
-                }
-            }
-            None
+        WayCharter::Project(name) => Some(&project_charter(set, name)?.settings),
+    }
+}
+
+fn charter_set<'a>(core: &'a Core, context: &tasks::RunContext, policy_task: u64) -> Option<&'a ProjectCharters> {
+    let revision = core.tasks.work_charters(policy_task).unwrap_or(core.project_charters(context.project));
+    core.project_charter_set(context.project, revision)
+}
+
+#[expect(clippy::manual_find, reason = "step code scans the retained set without a closure")]
+fn project_charter<'a>(set: &'a ProjectCharters, name: &[u8]) -> Option<&'a ProjectCharter> {
+    for charter in &set.charters {
+        if charter.name.as_ref() == name {
+            return Some(charter);
         }
     }
+    None
+}
+
+fn gate_charter(
+    core: &Core,
+    task: u64,
+    reviewer: Option<&Charter>,
+    set: Option<&ProjectCharters>,
+    selected: dir::GateCharter,
+    separate: bool,
+) -> Option<WayCharter> {
+    if let Some(reviewer) = reviewer
+        && copies_reviewer(&selected, reviewer, set, separate)
+    {
+        return Some(WayCharter::Deployment(reviewer.number));
+    }
+    charter(core, task, selected)
+}
+
+/// Compare the words as a project file binds them (temper/docs/design/domain/ways/README.md, 5 and 7).
+pub(crate) fn copies_reviewer(
+    selected: &dir::GateCharter,
+    reviewer: &Charter,
+    set: Option<&ProjectCharters>,
+    separate: bool,
+) -> bool {
+    if separate || selected.scope != dir::CharterScope::Project {
+        return false;
+    }
+    let Some(set) = set else { return false };
+    let Some(project) = project_charter(set, &selected.name) else { return false };
+    if reviewer.name.as_deref() != Some(&project.settings)
+        || trim_outer_lfs(&reviewer.policy.instructions) != project.instructions.as_ref()
+        || reviewer.parts.len() != project.parts.len()
+    {
+        return false;
+    }
+    for (deployment, project) in reviewer.parts.iter().zip(project.parts.iter()) {
+        if deployment.on != project.on || trim_outer_lfs(&deployment.instructions) != project.instructions.as_ref() {
+            return false;
+        }
+    }
+    true
+}
+
+// Match the project charter reader's trimming, not whitespace normalization.
+fn trim_outer_lfs(words: &[u8]) -> &[u8] {
+    let mut start = 0_usize;
+    for byte in words {
+        if *byte != b'\n' {
+            break;
+        }
+        start = start.checked_add(1).expect("leading LF offset");
+    }
+    let body = words.get(start..).expect("words without leading LFs");
+    let mut end = body.len();
+    for byte in body.iter().rev() {
+        if *byte != b'\n' {
+            break;
+        }
+        end = end.checked_sub(1).expect("trailing LF offset");
+    }
+    body.get(..end).expect("words without outer LFs")
 }
 
 fn landing(ci: bool, up_to_date: bool, approvals: Box<[dir::Approval]>) -> WayRequirements {
@@ -162,7 +256,7 @@ pub fn delegate(
                 None
             }
         }
-        forge_change::Delegate::Merge { .. } | forge_change::Delegate::Close => None,
+        forge_change::Delegate::Merge { .. } | forge_change::Delegate::Close | forge_change::Delegate::Finish => None,
     }
 }
 

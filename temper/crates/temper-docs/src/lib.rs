@@ -89,7 +89,7 @@ pub const HOW_TEMPER_BUILDS_TEMPER: Page = Page {
 
 /// `index`, then the concepts, walks, recipes, ways and reference pages, each by name.
 #[expect(clippy::disallowed_macros, reason = "pages compile their single Markdown source as static data")]
-pub static PAGES: [Page; 79] = [
+pub static PAGES: [Page; 81] = [
     Page {
         name: "index",
         kind: Kind::Index,
@@ -543,7 +543,7 @@ pub static PAGES: [Page; 79] = [
         name: "ctl-way",
         kind: Kind::Reference,
         title: "temper ctl way",
-        summary: "Ways: list a project's ways, copy a stock way, or move work to the newest revision.",
+        summary: "Ways: list a project's ways, copy a gallery way, or move work to the newest revision.",
         text: include_str!("../../../docs/help/reference/ctl-way.md"),
     },
     Page {
@@ -636,6 +636,20 @@ pub static PAGES: [Page; 79] = [
         title: "Settings fields",
         summary: "JSON types, bounds and effects for settings files and `settings show`.",
         text: include_str!("../../../docs/help/reference/settings-fields.md"),
+    },
+    Page {
+        name: "way-file",
+        kind: Kind::Reference,
+        title: "A way's parts",
+        summary: "Read the keys and values for way files, project defaults and standing roles' grants.",
+        text: include_str!("../../../docs/help/reference/way-file.md"),
+    },
+    Page {
+        name: "way-gallery",
+        kind: Kind::Reference,
+        title: "The gallery of ways",
+        summary: "Examples of ways, defaults, the floor's settings and standing roles' grants a project can choose to use.",
+        text: include_str!("../../../docs/help/reference/way-gallery.md"),
     },
 ];
 

@@ -214,6 +214,10 @@ impl World {
                     | git::Op::CheckOut { .. }
                     | git::Op::Look { .. }
                     | git::Op::DiffPaths { .. }
+                    | git::Op::Replay { .. }
+                    | git::Op::FinishHook { .. }
+                    | git::Op::Tracked { .. }
+                    | git::Op::PushLeased { .. }
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
                     | git::Op::Contents { .. }
@@ -259,6 +263,7 @@ impl World {
             | Request::Encode { .. }
             | Request::Fact { .. }
             | Request::EncodeGuides { .. }
+            | Request::EncodeFinish { .. }
             | Request::CancelIo { .. } => panic!("unscripted request"),
         }
     }
@@ -268,6 +273,7 @@ impl World {
             .into_iter()
             .enumerate()
             .map(|(index, name)| wire::Repository {
+                copy: false,
                 qualified: None,
                 admit: false,
                 tag: u64::try_from(index).expect("repository tag"),
@@ -278,6 +284,7 @@ impl World {
                 start: wire::Start::Base { branch: b"main".as_slice().into() },
                 access: if name == b"work" && delivers {
                     wire::Access::Writable {
+                        offer: None,
                         push: b"topic".as_slice().into(),
                         landing: None,
                         expected: None,
@@ -293,6 +300,7 @@ impl World {
             .collect();
         let spec = if decoded {
             Ok(wire::JobSpec {
+                finish: None,
                 command: b"home/tools/check".as_slice().into(),
                 request: b"request".as_slice().into(),
                 refusal: false,

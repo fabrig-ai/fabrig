@@ -6,9 +6,11 @@ mod derive;
 mod rows;
 mod rules;
 mod scopes;
+mod way;
 pub use approvals::approval_words;
 pub use rows::{PathRule, PathRules, rules_by_path};
 pub use scopes::{by_path, set_names};
+pub use way::{WayStart, way_start};
 /// Who acts at a stop (domain/forge/change/branch-path.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Actor {
@@ -48,6 +50,7 @@ pub enum Step {
 pub enum Opens {
     Nothing,
     Charter(u32),
+    Recipe(Box<[u8]>),
     /// kind 1 for a rule of scope 0, else kind 2.
     Rule {
         kind: u32,
@@ -134,9 +137,9 @@ impl Path {
     }
 }
 
-/// How work starts on the project (kind 7, its way's template and that template's work).
+/// How work starts: the project's template or the work's own recipes.
 /// See temper/docs/design/domain/forge/change/branch-path.md.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Start {
     Chat,
     /// A goal: its template's charter, and the template's work, kind 11.
@@ -145,6 +148,7 @@ pub enum Start {
         design: bool,
         close_out: bool,
     },
+    Way(Box<WayStart>),
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -188,7 +192,7 @@ pub struct Agent {
     pub asked: Box<[u8]>, // `first_sentence(...)` of its instructions
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Inputs {
     pub branch: Box<[u8]>, // the landing branch, as `main`
     pub repository: Option<Repository>,

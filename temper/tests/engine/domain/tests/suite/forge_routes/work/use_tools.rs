@@ -539,6 +539,14 @@ fn a_role_starts_its_granted_change_goal_and_default() {
     ] {
         let task = delegated(&mut world, &role, call, tool);
         assert_role_work(&world, role.task, task, name);
+        let tasks::Party::Person(person) = live_task(&world, role.task).requester else { panic!("the role's person") };
+        let path = world.root.work_path(task, person, None);
+        if name == b"fast" {
+            let path = path.expect("a role's change has the work's path");
+            assert_eq!(path.stops[1].opens, engine::ways::Opens::Recipe(b"change".as_slice().into()));
+        } else {
+            assert!(path.is_none(), "the role's goal has recipes but lands nothing");
+        }
         let work = world.root.core().work(task).unwrap();
         assert_eq!(work.revision, world.root.project_temper_revision(PROJECT).unwrap().number);
         assert!(work.source.starts_with(b"org/repo at "));

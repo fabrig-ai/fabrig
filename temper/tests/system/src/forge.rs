@@ -338,6 +338,7 @@ impl World {
     /// protocol layer answered at once, as the root's door gives them.
     fn flush(&mut self) {
         while let Some(event) = self.immediate.pop_front() {
+            let event = self.protocol.arrival(event, &self.root, &self.env.limits);
             if let Err(event) = engine::try_step(&mut self.root, &self.env, event) {
                 self.events.push_back(event);
             }
@@ -379,6 +380,8 @@ impl World {
         let (number, event) = self.protocol.admit(
             (crate::world::CHANNEL, run.task, run.attempt),
             worker_wire::Admit {
+                offer: None,
+                rewind: false,
                 tag: item.tag,
                 branch: branch.into(),
                 expected: expected.map(translate::commit),

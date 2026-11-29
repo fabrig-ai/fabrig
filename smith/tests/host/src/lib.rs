@@ -458,6 +458,7 @@ pub fn charter_value(bytes: u64) -> host::Charter {
     let value = run::Charter {
         check_timeout: None,
         mode: run::Mode::Finite,
+        conversation: false,
         reserve: run::charter::Reserve { turns: 0, time: skein_lib::Duration::ZERO },
         resume: false,
         waiting: Duration::ZERO,

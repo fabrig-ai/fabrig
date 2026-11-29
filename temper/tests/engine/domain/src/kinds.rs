@@ -9,6 +9,10 @@ use temper_engine_domain_forge::settings;
 use crate::{direct::Driver, store::Store, walking};
 
 pub const SEED: u64 = 9763;
+/// Kind 9 includes the pair's words at charter 17.
+pub const STOCK_CHARTER_NUMBER: u32 = 17;
+/// Twelve charters, four procedures, four jobs and three roles.
+pub const STOCK_EXECUTORS: u32 = 23;
 
 /// Stock kinds, with the walking world's small agents and deterministic clock.
 #[must_use]
@@ -29,8 +33,7 @@ pub fn configuration(limits: &engine::Limits) -> engine::Config {
 #[must_use]
 pub fn limits() -> engine::Limits {
     let mut limits = walking::limits();
-    // The stock's charter lines, kind 9, run up to charter 16.
-    limits.tasks.charters = 16;
+    limits.tasks.charters = STOCK_CHARTER_NUMBER;
     // A complete duplicate-gate value must reach the forge judge.
     limits.people.amendment_bytes = 2048;
     limits

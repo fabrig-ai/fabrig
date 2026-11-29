@@ -47,8 +47,12 @@ pub fn spawn_of(command: &Command) -> Spawn {
         Command::CheckOut { .. } => Some(git::Kind::CheckOut),
         Command::Merge { .. } | Command::MergeHistory { .. } | Command::TreeMerge(_) => Some(git::Kind::Merge),
         Command::Contents(_) => Some(git::Kind::Contents),
-        Command::DiffPaths { .. } => Some(git::Kind::DiffPaths),
-        Command::Version | Command::Clean | Command::UpdateCounts { .. } | Command::DeleteCounts => None,
+        Command::DiffPaths { .. } | Command::Tracked { .. } => Some(git::Kind::DiffPaths),
+        Command::Copy(..)
+        | Command::Version
+        | Command::Clean
+        | Command::UpdateCounts { .. }
+        | Command::DeleteCounts => None,
         Command::Origin { .. } => Some(git::Kind::Look),
     };
     let mut pipes =

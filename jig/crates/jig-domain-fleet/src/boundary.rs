@@ -14,10 +14,8 @@
 //!   [`Request::Acknowledge`], which it does once the parent has made the
 //!   answer durable, or once the answer is for an attempt fenced off; it
 //!   sends it again after every hello until then. A refusal goes once and
-//!   keeps nothing. [`Request::Inbound`], [`Request::Cancel`] and
-//!   [`Request::Relayed`] are notices to the worker hosting an attempt;
-//!   [`Event::Relay`] is a call of the run's, which the fleet passes up and
-//!   whose answer it passes down, at most once. [`Request::Refuse`] turns a worker away
+//!   keeps nothing. [`Request::Inbound`] and [`Request::Cancel`] are notices
+//!   to the worker hosting an attempt. [`Request::Refuse`] turns a worker away
 //!   at its hello, when the fleet has no room for another: its channel is
 //!   to be closed. An answer from a channel not in contact is dropped, and
 //!   not acknowledged. Everything a worker sends names a run and an attempt,
@@ -36,19 +34,17 @@
 //!   told as [`Request::Listed`], and waits to be adopted for the grace from
 //!   then. [`Event::Cancel`] and [`Event::Inbound`] name an attempt, and an
 //!   inbound event that does not reach a worker comes back as
-//!   [`Request::Undelivered`]. A [`Request::Relay`] is a call the parent
-//!   answers with exactly one [`Event::Relayed`].
+//!   [`Request::Undelivered`]. The parent fences host calls through
+//!   [`crate::admit_call`] and takes the route for each answer through [`crate::answer_call`].
 //!
 //! What the fleet passes through and never reads is the parent's. An
 //! assignment (its charter, workspace and transcript) is named by its run and
 //! attempt, and the parent attaches it to the [`Request::Assign`] that
-//! names them. An inbound event, a relayed call and its answer, a run's
-//! answer, turns and facts are each named by a token the parent issues, and
-//! echoed exactly once: in the request that passes it on, or in a
-//! [`Request::Drop`] that tells the parent to forget it. Tokens of different
-//! families may be equal.
+//! names them. A run's answer is named by a token the parent issues, echoed
+//! in the request that passes it on or in a [`Request::Drop`] that tells the
+//! parent to forget it. Turns, parts and inbound messages travel by value.
 
-pub use jig_domain_contract::ops::HostKind;
+pub use jig_domain_contract::ops::{HostKind, Word as Message};
 
 use alloc::boxed::Box;
 pub(crate) use jig_domain_link::{Grant, GrantTable, Hello, Hosting, Phase};
@@ -101,30 +97,6 @@ pub struct Assignment {
     pub answered: Token,
 }
 
-/// A message's name and the parent's label and words, passed through unchanged.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct Message {
-    pub name: Token,
-    pub sender: Token,
-    pub words: Token,
-}
-
-/// A named host call (domain/hosts/README.md, section 2). Its name and write flag are kept while
-/// the parent decides it; its other fields are moved into the parent's request.
-#[derive(PartialEq, Eq, Hash, Debug)]
-pub struct Call {
-    /// The charter's host tools contract, carried to decoding (domain/hosts/hub.md, 8).
-    pub contract: u16,
-    /// The run's opaque call name, bounded by the fleet's call-name limit.
-    pub name: Box<[u8]>,
-    /// The host tool's name as declared in the charter.
-    pub tool: Box<[u8]>,
-    pub writes: bool,
-    pub input: Box<[u8]>,
-    /// Time remaining at relay, independent of either host's clock.
-    pub deadline: Duration,
-}
-
 /// parent -> fleet
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Event {
@@ -137,14 +109,6 @@ pub enum Event {
     /// The kept word supplied before the start adopts its claims (domain/engine/restart.md, 5).
     Restarting {
         wait: Duration,
-    },
-    /// A worker application's read, fenced as a call (domain/hosts/hub.md, 10).
-    Ask {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        number: u64,
-        bytes: Box<[u8]>,
     },
     /// The root's read answer, sent only while that attempt remains live there.
     Asked {
@@ -254,13 +218,6 @@ pub enum Event {
         attempt: Token,
         message: Message,
     },
-    /// Pass a named host call with its declared tool and input to the parent.
-    Relay {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        call: Call,
-    },
     /// From the parent, a claim restored after restart. A worker may report
     /// it within the grace; an engine-hosted claim is settled at once.
     Adopt {
@@ -305,11 +262,6 @@ pub enum Event {
     Interrupt {
         run: Token,
         attempt: Token,
-    },
-    /// From the parent, the one answer to a `Relay`.
-    Relayed {
-        to: ReplyTo,
-        answer: Token,
     },
     /// From the parent, the one answer to an `Answered`: the answer of the
     /// attempt `attempt` of the run `run` is durable, or not wanted, and its
@@ -387,17 +339,15 @@ pub enum Event {
         run: Token,
         attempt: Token,
         answer: Answer,
-        payload: Token,
+        terminal: Box<Terminal>,
     },
-    /// From the current worker: an opaque turn numbered from one. Its body
-    /// is echoed exactly once by `Turned` or `Drop`; a duplicate before
-    /// commitment is dropped unacknowledged. Strays' turns wait for adoption.
+    /// From the current worker: an opaque saved part numbered from one.
+    /// A duplicate before commitment is dropped unacknowledged.
     Part {
         channel: Token,
         run: Token,
         attempt: Token,
-        part: u32,
-        body: Token,
+        part: jig_domain_link::Part,
     },
     PartKept {
         run: Token,
@@ -409,12 +359,12 @@ pub enum Event {
         attempt: Token,
         part: u32,
     },
+    /// A stray's turn waits for adoption, as does its saved part.
     Turn {
         channel: Token,
         run: Token,
         attempt: Token,
-        turn: u32,
-        body: Token,
+        turn: jig_domain_link::Turn,
     },
     /// The parent committed the prefix through `turn`. Commitments arrive in
     /// order; the worker may forget this turn. Adoption restores the prefix.
@@ -448,13 +398,6 @@ pub enum Request {
     },
     /// Once loaded, none of the start's claims is held for its kept word any more.
     Discharged,
-    Ask {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        number: u64,
-        bytes: Box<[u8]>,
-    },
     Asked {
         channel: Token,
         run: Token,
@@ -542,36 +485,6 @@ pub enum Request {
         attempt: Token,
         message: Message,
     },
-    /// Pass a host call to the parent for an answer.
-    Relay {
-        reply_to: ReplyTo,
-        run: Token,
-        attempt: Token,
-        call: Call,
-    },
-    /// Answer a call under the name its agent gave it.
-    Relayed {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        call: Box<[u8]>,
-        answer: Token,
-        /// Whether the original call changes state and its answer must wait for commitment.
-        writes: bool,
-    },
-    /// The current host's call found no room for calls: busy at its original
-    /// channel, run, attempt and name (`call`, as in `Relayed`), which its run
-    /// may ask again. The fleet keeps neither the call nor its input.
-    RelayBusy {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        call: Box<[u8]>,
-    },
-    /// Return a fenced call or one whose name exceeds the bound; the parent owns its bytes.
-    DropCall {
-        call: Call,
-    },
     Grant {
         channel: Token,
         run: Token,
@@ -625,14 +538,12 @@ pub enum Request {
         run: Token,
         attempt: Token,
     },
-    /// To the parent: this turn's body, once per admission, for commitment.
-    /// The parent owns the body after this request and answers with `TurnKept`
-    /// or `TurnBusy`. An engine restart may hand an uncommitted turn on again.
+    /// To the parent: this saved part, once per admission, for commitment.
+    /// The parent owns the body and answers with `PartKept` or `PartBusy`.
     Parted {
         run: Token,
         attempt: Token,
-        part: u32,
-        body: Token,
+        part: jig_domain_link::Part,
     },
     AcknowledgePart {
         channel: Token,
@@ -646,11 +557,12 @@ pub enum Request {
         attempt: Token,
         part: u32,
     },
+    /// To the parent: this turn, once per admission, for commitment.
+    /// The parent owns the body and answers with `TurnKept` or `TurnBusy`.
     Turned {
         run: Token,
         attempt: Token,
-        turn: u32,
-        body: Token,
+        turn: jig_domain_link::Turn,
     },
     /// To the current worker: this turn is committed or fenced off.
     AcknowledgeTurn {
@@ -660,7 +572,7 @@ pub enum Request {
         turn: u32,
     },
     /// To the current worker: no admission or commitment room; keep this turn
-    /// and retry after a backoff. A received body also gets `Drop`.
+    /// and retry after a backoff.
     TurnBusy {
         channel: Token,
         run: Token,
@@ -694,7 +606,7 @@ pub enum Request {
         run: Token,
         attempt: Token,
         answer: Answer,
-        payload: Token,
+        terminal: Box<Terminal>,
         /// Answering channel's worker position; none for an engine host.
         worker: Option<u32>,
     },
@@ -746,12 +658,33 @@ pub enum Request {
         message: Message,
         undelivered: Undelivered,
     },
-    /// To the parent: forget `payload`, which goes no further: it was for an
-    /// attempt fenced off or gone, a duplicate, or a call the fleet had no
-    /// room for.
+    /// To the parent: the answer was dropped; forget its application part.
     Drop {
-        payload: Token,
+        part: Option<(jig_domain_contract::Connector, Token)>,
     },
+}
+
+/// The answer's values the fleet carries through the fence and holds for adoption.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct Terminal {
+    pub outcome: Outcome,
+    pub cumulative: u64,
+    pub read: Option<u64>,
+    pub refused: Box<[u64]>,
+    pub saved: Option<Box<[jig_domain_contract::resources::SavedResource]>>,
+    pub invalid_saved: bool,
+    pub unusable_history: bool,
+    pub untooled: bool,
+    pub part: Option<(jig_domain_contract::Connector, Token)>,
+    /// Owned bytes in the decoded value (not those held by the connector).
+    pub bytes: u64,
+}
+
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum Outcome {
+    End(jig_domain_contract::ops::End),
+    /// The default reading of shutdown needs the answering worker's position.
+    Stopped,
 }
 
 /// How a run's attempt was answered (jig/docs/design/domain/hosts/README.md, section 2, and jig/docs/design/domain/hosts/hub.md, section 2

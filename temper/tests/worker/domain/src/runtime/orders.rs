@@ -150,6 +150,7 @@ impl Driver {
                     | Request::Hello(_)
                     | Request::Link(_)
                     | Request::Answer { .. }
+                    | Request::EncodeFinish { .. }
                     | Request::JobAnswer { .. }
                     | Request::Stop
                     | Request::Abandon

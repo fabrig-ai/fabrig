@@ -122,7 +122,17 @@ fn contains(ops: &List<Op>, expected: Op) {
 #[test]
 fn checkout_copies_in_chunks_by_rename_and_removes_absent_merge_state() {
     let mut s = Started::new();
-    request(&mut s, git::Op::CheckOut { at: at(), commit: fixtures::COMMIT, clean: false, identity: 1, account: None });
+    request(
+        &mut s,
+        git::Op::CheckOut {
+            keep_ignored: false,
+            at: at(),
+            commit: fixtures::COMMIT,
+            clean: false,
+            identity: 1,
+            account: None,
+        },
+    );
     invocation(&mut s, b"", 0);
     assert_eq!(s.done(), None, "the terminal waits for its view");
     let head = [b'h'; 150];
@@ -271,7 +281,17 @@ fn a_worker_read_failure_is_broken_named_view_without_remaking() {
 #[test]
 fn a_failed_checkout_writes_no_view() {
     let mut s = Started::new();
-    request(&mut s, git::Op::CheckOut { at: at(), commit: fixtures::COMMIT, clean: true, identity: 1, account: None });
+    request(
+        &mut s,
+        git::Op::CheckOut {
+            keep_ignored: false,
+            at: at(),
+            commit: fixtures::COMMIT,
+            clean: true,
+            identity: 1,
+            account: None,
+        },
+    );
     invocation(&mut s, b"", 128);
     let Some((_, git::Done::FailedWithOutput { fault: git::Fault::Broken, .. })) = s.done() else {
         panic!("checkout failed")

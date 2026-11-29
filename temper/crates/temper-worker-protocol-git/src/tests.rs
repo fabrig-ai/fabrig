@@ -1,4 +1,5 @@
 mod component;
+mod copies;
 mod files;
 mod fixtures;
 mod invocation;

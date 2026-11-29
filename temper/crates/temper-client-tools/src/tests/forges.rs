@@ -600,6 +600,22 @@ fn setup_failure_names_the_creation_or_box_step_and_exits_one() {
     }
 }
 #[test]
+fn connected_wait_stays_open_through_reconnect() {
+    let mut root = f::signed_in(f::PARTY);
+    let call = root.submit(&["forge", "list", "--until", "connected:3"]);
+    for first in [w::FirstState::Making, made()] {
+        deliver(&mut root, record_first(w::Connection::Connecting, Some(first_record(first))));
+        assert!(root.answer(call).is_none(), "Connecting must not satisfy the wait");
+    }
+    let connected = w::Connection::Connected(w::Connected { id: 1, login: b"temper".as_slice().into() });
+    deliver(&mut root, record_first(connected, Some(first_record(made()))));
+    let printed = root.answer(call).expect("connected answer");
+    assert_eq!(printed.status, 0);
+    assert!(printed.stdout.ends_with(b"met\n"));
+    assert_eq!(root.closed.len(), 1);
+    assert!(crate::root::next_deadline(&root.root).is_none());
+}
+#[test]
 fn made_wait_requires_the_named_forges_first_repository_to_be_made() {
     let mut root = f::signed_in(f::PARTY);
     let call = root.submit(&["forge", "list", "--until", "made:3"]);
@@ -1326,6 +1342,7 @@ fn lifecycle_answers(words: &[&str], answers: &[(w::Outcome, &[u8], &[u8], u8)])
                 | w::Request::TriageFinding(_)
                 | w::Request::SetDraft(_)
                 | w::Request::OpenChange(_)
+                | w::Request::LandOffer(_)
                 | w::Request::StartWork(_)
                 | w::Request::MoveWork(_)
                 | w::Request::TierAct(_)

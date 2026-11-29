@@ -73,6 +73,7 @@ impl Sample {
             waiting: Duration::ZERO,
             resume: true,
             mode: c::Mode::Finite,
+            conversation: false,
             check_timeout: None,
         };
         charter.encode(&c::CEILINGS).expect("fixture charter")
@@ -785,7 +786,18 @@ fn retry_on_another_channel(channel: Token, up: &host::LinkUp, hello: &link::Hel
             run: *run,
             attempt: *attempt,
             answer: fleet::Answer::Untranslated,
-            payload: Token::new(1),
+            terminal: Box::new(fleet::Terminal {
+                outcome: fleet::Outcome::Stopped,
+                cumulative: 0,
+                read: None,
+                refused: Box::new([]),
+                saved: None,
+                invalid_saved: false,
+                unusable_history: false,
+                untooled: false,
+                part: None,
+                bytes: 0,
+            }),
         },
         &mut out,
     );

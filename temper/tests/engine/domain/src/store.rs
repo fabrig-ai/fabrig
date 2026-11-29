@@ -49,18 +49,21 @@ struct Delayed {
     event: Event,
     delay: u32,
 }
-/// Admitted sizing for a store fixture, with no heap allocations or store state.
-#[derive(Clone, Copy)]
+/// Admitted sizing and codec bounds for a store fixture, without store state.
+#[derive(Clone)]
 pub(crate) struct Layout {
     limits: engine::Limits,
     checked: protocol::Checked,
     application: protocol::sizes::Application,
+    route_bounds: temper_protocol_store::Bounds,
 }
 
 impl Layout {
     pub(crate) fn admit(limits: &engine::Limits) -> Self {
         let (checked, application) = component_limits(limits);
-        Self { limits: *limits, checked, application }
+        let route_bounds =
+            temper_protocol_store::bounds(&limits.forge, limits.tasks.spec_bytes).expect("family bounds");
+        Self { limits: *limits, checked, application, route_bounds }
     }
 
     pub(crate) fn matches(&self, limits: &engine::Limits) -> bool {
@@ -68,16 +71,10 @@ impl Layout {
     }
 }
 
-#[derive(Clone)]
-struct Shape {
-    layout: Layout,
-    route_bounds: temper_protocol_store::Bounds,
-}
-
 /// A kept commit has an independent durable image, but no open component or typed mirror.
 pub(crate) struct Image {
     stores: Stores,
-    shape: Shape,
+    shape: Layout,
     models: Box<[engine::Model]>,
     catalogue: Option<Box<[jig_domain_core::settings::ModelName]>>,
     page_delay: u32,
@@ -117,7 +114,7 @@ pub struct Store {
     component: Option<protocol::Store>,
     files: Files,
     routes: route::Routes,
-    shape: Shape,
+    shape: Layout,
     models: Box<[engine::Model]>,
     catalogue: Option<Box<[jig_domain_core::settings::ModelName]>>,
     mirror: Mirror,
@@ -266,10 +263,6 @@ impl Store {
     }
 
     pub(crate) fn with_layout(layout: &Layout, keep: bool) -> Store {
-        let limits = &layout.limits;
-        let route_bounds =
-            temper_protocol_store::bounds(&limits.forge, limits.tasks.spec_bytes).expect("family bounds");
-        let shape = Shape { layout: *layout, route_bounds };
         let mut stores = Stores {
             store: skein_kv::Store::memory(&layout.checked.limits().store),
             secrets: skein_kv::Store::memory(&layout.checked.limits().secrets),
@@ -277,12 +270,12 @@ impl Store {
         stores.store.keep_reads(keep);
         stores.secrets.keep_reads(keep);
         // The worlds' configured models, in their order (jig's store over a configuration's).
-        let mut store = Self::empty(shape, crate::walking::models());
+        let mut store = Self::empty(layout.clone(), crate::walking::models());
         store.reopen(stores);
         store
     }
 
-    fn empty(shape: Shape, models: Box<[engine::Model]>) -> Store {
+    fn empty(shape: Layout, models: Box<[engine::Model]>) -> Store {
         Store {
             applied: 0,
             pending_generation: false,
@@ -567,7 +560,7 @@ impl Store {
             range: range.clone(),
             after: after.cloned(),
             most,
-            bytes: self.shape.layout.limits.loads.reply_bytes,
+            bytes: self.shape.limits.loads.reply_bytes,
         });
         loop {
             if !self.replies.is_empty() {
@@ -606,12 +599,12 @@ impl Store {
     /// The actual component allowance used by party reads in this world.
     #[must_use]
     pub const fn read_joins(&self) -> u32 {
-        self.shape.layout.checked.limits().joins
+        self.shape.checked.limits().joins
     }
     /// The real transcript driver's page room, derived from the world's limits.
     #[must_use]
     pub const fn transcript_page_bytes(&self) -> u32 {
-        self.shape.layout.checked.limits().store.page.bytes
+        self.shape.checked.limits().store.page.bytes
     }
     /// Read a historical page through the real store and the service's routing.
     #[must_use]
@@ -667,7 +660,7 @@ impl Store {
         let mut below = Queue::uncapped();
         skein_kv::down(
             &mut stores.store,
-            &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: self.shape.layout.checked.limits().store },
+            &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: self.shape.checked.limits().store },
             skein_kv::Request::Get {
                 owner: Token::new(1),
                 key: protocol::keys::encode_own(&protocol::keys::Own::Wires, u32::MAX).expect("component key fits"),
@@ -705,8 +698,7 @@ impl Store {
         self.drive();
     }
     fn reopen(&mut self, stores: Stores) {
-        let mut component =
-            protocol::Store::over(&self.shape.layout.checked, self.shape.layout.application, &self.models, stores);
+        let mut component = protocol::Store::over(&self.shape.checked, self.shape.application, &self.models, stores);
         assert!(component.wires(&temper_engine_service_vocabulary::store::WIRES));
         if let Some(names) = &self.catalogue {
             component.catalogue(names.clone());
@@ -727,7 +719,7 @@ impl Store {
         assert!(!self.failed, "durable stores reopen");
     }
     fn env(&self) -> Env<Limits> {
-        Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *self.shape.layout.checked.limits() }
+        Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *self.shape.checked.limits() }
     }
     fn drive(&mut self) {
         let env = self.env();
@@ -919,10 +911,10 @@ impl Store {
         self.drive();
     }
 }
-fn routes(shape: &Shape) -> route::Routes {
+fn routes(shape: &Layout) -> route::Routes {
     route::Routes::new(
-        shape.layout.limits.loads.loads,
-        &shape.layout.limits,
+        shape.limits.loads.loads,
+        &shape.limits,
         shape.route_bounds.clone(),
         skein_lib::CryptoRng::new(&skein_lib::Secret::new(Box::new([7; 32])), 1).expect("world cryptographic seed"),
     )
@@ -1128,7 +1120,7 @@ mod tests {
         let turns = Range::Core(engine::CoreRange::Turns { task: 1, attempt: 1 });
         assert_eq!(world.page(&turns, None, 1).0.len(), 1, "the main backing serves its turns log");
         let mut stores = world.component.take().expect("live component").into_stores();
-        read_secret_backing(&mut stores.secrets, world.shape.layout.checked.limits().secrets);
+        read_secret_backing(&mut stores.secrets, world.shape.checked.limits().secrets);
         (stores.store.kept_reads(), stores.secrets.kept_reads())
     }
 

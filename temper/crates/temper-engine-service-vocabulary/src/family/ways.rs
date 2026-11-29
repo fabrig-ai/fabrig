@@ -22,6 +22,21 @@ pub(super) fn view_answer(view: &ways::View, limits: &w::Limits) -> Option<Box<[
     answer.encode(limits).ok()
 }
 
+// A recipe has no client capability until clients read a work's path.
+pub(crate) fn opens_to_record(opens: &ways::Opens) -> w::Opens {
+    match opens {
+        ways::Opens::Nothing | ways::Opens::Recipe(_) => w::Opens::Nothing,
+        ways::Opens::Charter(charter) => w::Opens::Charter(w::OpensCharter { charter: *charter }),
+        ways::Opens::Rule { kind, scope, number } => {
+            w::Opens::Rule(w::OpensRule { kind: *kind, scope: *scope, number: *number })
+        }
+        ways::Opens::Gate { number, charter } => w::Opens::Gate(w::OpensGate { number: *number, charter: *charter }),
+        ways::Opens::Tier(name) => w::Opens::Tier(w::OpensTier { name: name.clone() }),
+        ways::Opens::Queue => w::Opens::Queue,
+        ways::Opens::Turn => w::Opens::Turn,
+    }
+}
+
 // A role is a flattened WayRole and its running flag.
 pub(crate) fn way_role_to_record(entry: &ways::WayRoleEntry) -> w::WayRole {
     w::WayRole {

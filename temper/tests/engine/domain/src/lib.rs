@@ -59,6 +59,10 @@ pub(crate) fn waits_for_start(root: &temper_engine_domain::Domain, event: &tempe
         && matches!(
             event,
             temper_engine_domain::Event::Credential { .. }
-                | temper_engine_domain::Event::Worker(temper_engine_domain::WorkerInput::Link { .. })
+                | temper_engine_domain::Event::Worker(
+                    temper_engine_domain::WorkerInput::Link { .. }
+                        | temper_engine_domain::WorkerInput::Call { .. }
+                        | temper_engine_domain::WorkerInput::Ask { .. }
+                )
         )
 }

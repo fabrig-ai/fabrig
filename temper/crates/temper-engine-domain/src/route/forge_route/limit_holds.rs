@@ -136,16 +136,7 @@ pub(crate) fn apply_hold(
         }
     }
     let source = holds::source(domain, None, words);
-    let requests = super::step_core(
-        domain,
-        env,
-        jig_domain_core::Event::Tasks(tasks::Event::HoldFrom {
-            task: row.task,
-            why: tasks::Hold::ResourceUnavailable,
-            source: Box::new(source.clone()),
-        }),
-    );
-    super::super::route_engine_requests(domain, env, decision, requests);
+    holds::apply_from(domain, env, decision, row.task, tasks::Hold::ResourceUnavailable, &source);
     let Some(task) = domain.engine.core().tasks.task(row.task) else { return };
     let tasks::Phase::Held { source: Some(held), .. } = &task.phase else { return };
     if held.as_ref() != &source {

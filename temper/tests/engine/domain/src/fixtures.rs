@@ -315,7 +315,7 @@ pub fn first_start_over(
 ) -> crate::store::Store {
     // First-start rows, then the separate header-and-wires mark (domain/root-restart.md, 1.1).
     const FIRST_START_COMMITS: u64 = 2;
-    let mut driver = Driver::cold(store, config, limits);
+    let mut driver = Driver::bootstrap(store, config, limits);
     driver
         .store_checks(jig_conformance::store_check::StoreChecks::none("bootstrap passes its store to the live world"));
     driver.period_sent = true;

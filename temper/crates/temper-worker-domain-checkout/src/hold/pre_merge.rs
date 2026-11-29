@@ -84,7 +84,9 @@ pub(super) fn git_op(holding: &Holding, repository: u32, phase: Phase) -> Op {
         Phase::Contents { .. } => {
             Op::Contents { at, theirs: tips.merging.expect("pre-merge has a base"), identity, account }
         }
-        Phase::Recheck { .. } => Op::CheckOut { at, commit: tips.head, clean: true, identity, account },
+        Phase::Recheck { .. } => {
+            Op::CheckOut { at, commit: tips.head, clean: true, keep_ignored: false, identity, account }
+        }
         Phase::Check | Phase::Run { .. } => unreachable!("the hook runs outside git's lane"),
     }
 }
@@ -116,6 +118,8 @@ pub(super) fn git_done(holding: &Holding, repository: u32, phase: Phase, done: D
         | Done::Brings { .. }
         | Done::IsAncestor { .. }
         | Done::Merged
+        | Done::Replayed { .. }
+        | Done::FinishHook { .. }
         | Done::Conflicted { .. } => unreachable!("checkout and contents have their own terminals"),
     }
 }

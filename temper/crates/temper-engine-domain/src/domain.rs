@@ -152,14 +152,15 @@ pub struct Domain {
     pub(crate) loads: loads::Loads,
     next_part: u64,
     pub(crate) assignment_parts: Map<u64, crate::boundary::AssignmentParts>,
-    pub(crate) answer_parts: Map<Token, crate::boundary::Parts>,
-    pub(crate) result_reads: Map<Token, crate::link::Reading>,
+    pub(crate) answer_parts: Map<Token, crate::link::AnswerPart>,
     /// Loads of durable rows outside the working set: a run's preparation
     /// (transcript, dependencies, inputs) and historical queries.
     pub(crate) archive_reads: Slab<Option<Read>>,
     /// Ended tasks wait for archive and load room, in the core's read-flight bound (domain/root.md, 7).
     /// Read loads' answers that waited for journal room (jig's `domain/root.md`, 3).
     pub(crate) store_answers: Queue<Event>,
+    pub(crate) staged_calls: Map<Token, host_route::Staged>,
+    pub(crate) staged_asks: Map<Token, Box<crate::wire::Ask>>,
     pub(crate) call_renders: Map<Token, host_route::Flight>,
     pub(crate) work: Queue<Work>,
     pub(crate) openings: Queue<crate::WorkerOpening>,
@@ -417,6 +418,25 @@ impl Domain {
         self.forge.home(project)
     }
 
+    /// A work's way over a repository of its project.
+    #[must_use]
+    pub fn work_path(&self, root: u64, party: u64, repository: Option<&[u8]>) -> Option<crate::ways::Path> {
+        let work = self.tasks().work_record(root)?;
+        if work.root != root {
+            return None;
+        }
+        let reviewer = self.core().charter(self.forge.charters().review);
+        let set = self.core().project_charter_set(work.project, work.charters);
+        let start = crate::ways::way_start(&work.recipes, &work.start, reviewer, set)?;
+        let repository = match repository {
+            Some(name) => Some(forge_route::named_repository(self, work.project, Some(name)).ok()?),
+            None => None,
+        };
+        let mut inputs = crate::route::ways::inputs(self, work.project, party, &[], repository.as_ref(), None);
+        inputs.start = crate::ways::Start::Way(Box::new(start));
+        Some(crate::ways::derive(&inputs))
+    }
+
     /// The connector's retained method revision for a project.
     #[must_use]
     pub fn project_temper_revision(&self, project: u32) -> Option<&forge::DotTemperRevision> {
@@ -602,6 +622,7 @@ impl Domain {
         let mut prepare_kind = None;
         let mut merge_kind = None;
         let mut close_kind = None;
+        let mut finish_kind = None;
         for bound in &config.core.jobs {
             if bound.kind.0 == forge::PREPARE_KIND {
                 prepare_kind = Some(*bound);
@@ -611,6 +632,9 @@ impl Domain {
                     result: temper_protocol_worker_wire::CLOSE_RESULT_BYTES,
                     ..*bound
                 });
+            }
+            if bound.kind.0 == forge::FINISH_KIND {
+                finish_kind = Some(*bound);
             }
             if bound.kind.0 == forge::MERGE_KIND {
                 merge_kind = Some(*bound);
@@ -628,6 +652,7 @@ impl Domain {
             prepare_kind,
             merge_kind,
             close_kind,
+            finish_kind,
             forge_connector,
             ways_stock: config.ways_stock,
         };
@@ -635,6 +660,13 @@ impl Domain {
             tasks::KeptStart { connector: forge_connector, code: forge_route::CHANGE_CODE },
             tasks::KeptStart { connector: forge_connector, code: forge_route::GOAL_CLOSER_CODE },
         ]);
+        for charter in &config.core.defaults.charters {
+            if charter.number == 17 && charter.name.as_deref() == Some(b"pair") {
+                config.core.charter_capabilities =
+                    Some(jig_domain_core::settings::CharterCapabilities { target: 17, source: 2 });
+                break;
+            }
+        }
         let declarations = [forge_declaration(forge_connector)];
         let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
         // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
@@ -741,9 +773,10 @@ impl Domain {
             next_part: 1,
             assignment_parts: Map::with_capacity(limits.tasks.tasks),
             answer_parts: Map::uncapped(),
-            result_reads: Map::uncapped(),
             archive_reads: Slab::with_capacity(limits.loads.loads),
             store_answers: Queue::with_capacity(limits.loads.loads.saturating_mul(3).saturating_add(2)),
+            staged_calls: Map::uncapped(),
+            staged_asks: Map::uncapped(),
             call_renders: Map::with_capacity(limits.fleet.calls),
             work: Queue::uncapped(),
             facts: Queue::with_capacity(crate::limits::FACTS),
@@ -840,19 +873,13 @@ impl Domain {
     /// over the supplied default its runs will read after the release links
     /// (temper/docs/design/domain/agent/room.md, 4.1).
     pub(crate) fn check_room(&self) -> Result<(), crate::room::Refusal> {
-        use jig_domain_core::settings::{Setting, Value, overlaid};
-        let host = self.host_part;
-        for setting in self.engine.core().current.offered().into_boxed() {
-            if let Setting::Charter(number) = setting {
-                if let Some(overlay) = self.engine.core().current.overlay(setting) {
-                    let Some(Value::Charter(default)) = self.engine.core().current.default_value(setting) else {
-                        // Jig refuses a stored overlay whose supplied default is absent.
-                        continue;
-                    };
-                    host.check(&overlaid(default, overlay))?;
-                } else if let Some(charter) = self.engine.core().current.charter(number) {
-                    host.check(charter)?;
-                }
+        use jig_domain_core::settings::Setting;
+        let current = &self.engine.core().current;
+        for setting in current.offered().into_boxed() {
+            if let Setting::Charter(number) = setting
+                && let Some(charter) = current.made_charter(number, false, &[])
+            {
+                self.host_part.check(&charter)?;
             }
         }
         Ok(())
@@ -881,7 +908,6 @@ impl Domain {
             && self.assignment_parts.is_empty()
             && self.job_workspaces_offered()
             && self.answer_parts.is_empty()
-            && self.result_reads.is_empty()
             && self.archive_reads.is_empty()
             && self.revision_reads.is_empty()
             && self.history_reads.is_empty()
@@ -1413,6 +1439,7 @@ pub(crate) fn fire_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Queu
             route_into(domain, env, &mut decision);
         }
         if !domain.engine.core().settling() {
+            forge_route::copy_idle::sweep(domain, env, &mut decision);
             let routed =
                 crate::engine::step(&mut domain.engine, env, engine::In::Core(jig_domain_core::Event::EffectDeadline));
             route_engine_requests(domain, env, &mut decision, routed);
@@ -1503,7 +1530,7 @@ fn released_into(
         },
         Delivery::EngineStore(request) => crate::store_route::released(domain, request, out),
         Delivery::Fleet(event) => domain.work.push(Work::Fleet(event)),
-        Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::In::Hosting(hosting), None)),
+        Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::In::Hosting(hosting))),
         Delivery::Load { waiter, range, after } => {
             request_load(domain, waiter, range, after, out);
         }

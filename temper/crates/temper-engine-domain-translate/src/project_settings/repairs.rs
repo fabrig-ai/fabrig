@@ -1,33 +1,32 @@
 //! Resolve named repair choices when proposed and at each start (domain/red-repairs.md, 7).
-use crate::Domain;
 use alloc::boxed::Box;
+use jig_domain_core::{Core, Limits};
 use jig_domain_core::{
     Model,
     settings::{CatalogueModel, catalogue, charters, check},
 };
 use jig_domain_tasks as tasks;
 use skein_lib::List;
+use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge::settings::{NamedLlm, NamedModel, RepairGoal, RepairSettings, Repairs};
 
-pub(crate) fn restored(domain: &mut Domain, spec_bytes: u32) {
-    let projects = domain.engine.core().projects.clone();
-    for &project in &projects {
-        let Some(landing) = domain.forge.landing_settings(project) else { continue };
+pub fn restored_repairs(core: &Core, forge: &mut forge::Domain, limits: &Limits, spec_bytes: u32) {
+    for &project in &core.projects {
+        let Some(landing) = forge.landing_settings(project) else { continue };
         let Some(settings) = &landing.repairs else { continue };
-        let resolved = match resolve(domain, settings) {
+        let resolved = match resolve(core, limits, settings) {
             Ok(_) if spec_bytes < 8_192 => Err(b"tasks.spec_bytes".as_slice()),
             Ok(repairs) => Ok(repairs),
             Err(field) => Err(field),
         };
-        domain.forge.take_project_repairs(project, resolved);
+        forge.take_project_repairs(project, resolved);
     }
 }
-pub(super) fn resolve(domain: &Domain, v: &RepairSettings) -> Result<Repairs, &'static [u8]> {
-    let charter = domain.engine.core().current.charter(v.goal.charter).ok_or(b"goal.charter".as_slice())?;
-    let entries = catalogue::entries(&domain.engine.core().current);
+pub(super) fn resolve(core: &Core, limits: &Limits, v: &RepairSettings) -> Result<Repairs, &'static [u8]> {
+    let charter = core.current.charter(v.goal.charter).ok_or(b"goal.charter".as_slice())?;
+    let entries = catalogue::entries(&core.current);
     let models = catalogue::rows(&entries);
-    let charter = charters::resolved(charter, &entries, &crate::limits::core_limits(&domain.limits))
-        .ok_or(b"goal.llm".as_slice())?;
+    let charter = charters::resolved(charter, &entries, limits).ok_or(b"goal.llm".as_slice())?;
     let llm = match &v.goal.llm {
         Some(named) => {
             let choice = choice(named, &entries).ok_or(b"goal.llm".as_slice())?;

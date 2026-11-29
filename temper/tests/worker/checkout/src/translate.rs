@@ -70,15 +70,19 @@ pub fn workspace(op: &Op) -> Option<Token> {
         | Op::Counts { at, .. }
         | Op::Create { at, .. }
         | Op::CheckOut { at, .. }
+        | Op::Replay { at, .. }
+        | Op::FinishHook { at, .. }
         | Op::Look { at, .. }
         | Op::DiffPaths { at, .. }
+        | Op::Tracked { at, .. }
         | Op::Message { at, .. }
         | Op::Brings { at, .. }
         | Op::IsAncestor { at, .. }
         | Op::Contents { at, .. }
         | Op::Merge { at, .. }
         | Op::Commit { at, .. }
-        | Op::Push { at, .. } => Some(at.workspace),
+        | Op::Push { at, .. }
+        | Op::PushLeased { at, .. } => Some(at.workspace),
     }
 }
 
@@ -89,12 +93,14 @@ pub fn identity(op: &Op) -> Option<u32> {
         Op::Store { identity, .. }
         | Op::CheckOut { identity, .. }
         | Op::Contents { identity, .. }
+        | Op::Replay { identity, .. }
         | Op::Merge { identity, .. }
         | Op::Fetch { identity, .. }
         | Op::Counts { identity, .. }
         | Op::Create { identity, .. }
         | Op::Commit { identity, .. }
-        | Op::Push { identity, .. } => Some(*identity),
+        | Op::Push { identity, .. }
+        | Op::PushLeased { identity, .. } => Some(*identity),
         Op::Reds { .. }
         | Op::Reset { .. }
         | Op::Pack { .. }
@@ -104,7 +110,9 @@ pub fn identity(op: &Op) -> Option<u32> {
         | Op::Make { .. }
         | Op::Look { .. }
         | Op::DiffPaths { .. }
+        | Op::Tracked { .. }
         | Op::Message { .. }
+        | Op::FinishHook { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. } => None,
     }
@@ -118,7 +126,8 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Fetch { remote, .. }
         | Op::Counts { remote, .. }
         | Op::Create { remote, .. }
-        | Op::Push { remote, .. } => Some(remote),
+        | Op::Push { remote, .. }
+        | Op::PushLeased { remote, .. } => Some(remote),
         Op::Commit { snapshot, .. } => snapshot.as_ref().map(|snapshot| snapshot.remote.as_ref()),
         Op::Reds { .. }
         | Op::Reset { .. }
@@ -129,10 +138,13 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Make { .. }
         | Op::CheckOut { .. }
         | Op::Contents { .. }
+        | Op::Replay { .. }
         | Op::Merge { .. }
         | Op::Look { .. }
         | Op::DiffPaths { .. }
+        | Op::Tracked { .. }
         | Op::Message { .. }
+        | Op::FinishHook { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. } => None,
     }
@@ -147,6 +159,8 @@ pub fn perform(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Chec
 #[expect(clippy::too_many_lines, reason = "the world translates every checkout operation in one table")]
 fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Checkout, op: Op) -> Done {
     match op {
+        Op::Replay { .. } | Op::FinishHook { .. } => panic!("copy sequences are exercised with real git"),
+        Op::Tracked { .. } | Op::PushLeased { .. } => panic!("finish git is scripted at the worker boundary"),
         Op::Keep { workspace, mark } => {
             let path = format!("kept/{}", workspace.raw());
             if let Some(mark) = mark {
@@ -389,7 +403,7 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                 }
             }
         }
-        Op::Push { at, remote, commit, branch, expected, identity: _, account: _ } => {
+        Op::Push { rewind: _, at, remote, commit, branch, expected, identity: _, account: _ } => {
             assert_cloned(disk, &at);
             let pushed = match expected {
                 Some(expected) => {

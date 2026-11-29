@@ -414,6 +414,7 @@ fn plan_delegate(domain: &mut Domain, context: &parts::Preparation, parent: u64,
         | forge_change::Delegate::Merge { .. }
         | forge_change::Delegate::Produce
         | forge_change::Delegate::Close
+        | forge_change::Delegate::Finish
         | forge_change::Delegate::Gate { .. } => None,
     };
     let mut pull_limit = domain.limits.brief.budgets.pull;

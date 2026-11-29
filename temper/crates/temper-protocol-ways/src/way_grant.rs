@@ -1,13 +1,14 @@
 //! Standing roles' grant lines (temper/docs/design/protocol/way-file.md, 7.2).
 
+use crate::way_names::{GrantLine, Name as SchemaName, Place};
 use crate::{Fault, Name, way_toml::name_words};
 use alloc::boxed::Box;
 use jig_domain_people::settings::is_name;
 use skein_lib::{List, Overflow, Writer, bytes};
 
-const WAYS: &[u8] = b"Ways:";
-const SET: &[u8] = b"May set:";
-const TIGHTEN: &[u8] = b"May tighten:";
+const WAYS: &[u8] = GrantLine::Ways.name();
+const SET: &[u8] = GrantLine::Set.name();
+const TIGHTEN: &[u8] = GrantLine::Tighten.name();
 const MAX_WAYS: u32 = 16;
 const MAX_VALUES: u32 = 8;
 
@@ -45,26 +46,17 @@ impl Grant {
 }
 
 impl GrantValue {
-    #[expect(clippy::manual_find, reason = "scan the eight known values without a closure")]
     fn read(name: &[u8]) -> Option<Self> {
-        for value in [
-            Self::Ci,
-            Self::UpToDate,
-            Self::Approvals,
-            Self::Llm,
-            Self::Producer,
-            Self::Questions,
-            Self::Priority,
-            Self::Deadline,
-        ] {
-            if value.name() == name {
-                return Some(value);
+        match Place::GrantValue.named(name) {
+            Some(SchemaName::GrantValue(value)) => Some(value),
+            Some(SchemaName::Key(_) | SchemaName::Command(_) | SchemaName::Kind(_) | SchemaName::GrantLine(_)) => {
+                unreachable!("grant value rows name grant values");
             }
+            None => None,
         }
-        None
     }
 
-    const fn name(self) -> &'static [u8] {
+    pub(crate) const fn name(self) -> &'static [u8] {
         match self {
             Self::Ci => b"ci",
             Self::UpToDate => b"up_to_date",
@@ -77,7 +69,7 @@ impl GrantValue {
         }
     }
 
-    const fn can_tighten(self) -> bool {
+    pub(crate) const fn can_tighten(self) -> bool {
         match self {
             Self::Ci | Self::UpToDate | Self::Approvals => true,
             Self::Llm | Self::Producer | Self::Questions | Self::Priority | Self::Deadline => false,
@@ -109,7 +101,7 @@ struct Reading {
 /// Malformed grants return faults in line order, with no file path.
 pub fn read_grant(words: &[u8]) -> Result<Option<Grant>, Box<[Fault]>> {
     let mut reading = Reading {
-        has_ways: words.starts_with(WAYS) || bytes::find(words, b"\nWays:").is_some(),
+        has_ways: GrantLine::has_ways(words),
         ways: None,
         saw_set: false,
         saw_tighten: false,
@@ -144,21 +136,26 @@ pub fn read_grant(words: &[u8]) -> Result<Option<Grant>, Box<[Fault]>> {
 
 impl Reading {
     fn line(&mut self, at: u32, text: &[u8]) {
-        if let Some(raw) = text.strip_prefix(WAYS) {
-            if self.ways.is_some() {
-                self.fault(at, bytes::copy_of(b"`Ways:` is written twice"));
-            } else {
-                let ways = self.read_ways(at, raw);
-                self.ways = Some(ways);
+        match GrantLine::prefix(text) {
+            Some((GrantLine::Ways, raw)) => {
+                if self.ways.is_some() {
+                    self.fault(at, bytes::copy_of(b"`Ways:` is written twice"));
+                } else {
+                    let ways = self.read_ways(at, raw);
+                    self.ways = Some(ways);
+                }
             }
-        } else if let Some(raw) = text.strip_prefix(SET) {
-            let repeated = self.saw_set;
-            self.saw_set = true;
-            self.may(at, raw, repeated, false);
-        } else if let Some(raw) = text.strip_prefix(TIGHTEN) {
-            let repeated = self.saw_tighten;
-            self.saw_tighten = true;
-            self.may(at, raw, repeated, true);
+            Some((GrantLine::Set, raw)) => {
+                let repeated = self.saw_set;
+                self.saw_set = true;
+                self.may(at, raw, repeated, false);
+            }
+            Some((GrantLine::Tighten, raw)) => {
+                let repeated = self.saw_tighten;
+                self.saw_tighten = true;
+                self.may(at, raw, repeated, true);
+            }
+            None => {}
         }
     }
 

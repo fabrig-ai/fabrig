@@ -264,7 +264,7 @@ impl Worker {
                 run.phase = Phase::Process { exit: None };
                 let deadline = self.env.now.saturating_add(time);
                 // The earlier of the two bounds ends only this preparatory hook.
-                self.job_spawn(owner, spawn, deadline, Some(Timeout { line: None, cut_bytes: 0 }));
+                self.job_spawn(owner, spawn, deadline, Some(Timeout { line: None, cut_bytes: 0 }), false);
             }
             Event::Exited { exit, tail, .. } => {
                 let run = self.pre_merge_running(owner);
@@ -293,9 +293,11 @@ impl Worker {
                 self.pre_merge_cleanup(owner, outcome);
             }
             Event::Spawned { .. } => {}
-            Event::Run { .. } | Event::Prepared { .. } | Event::Stop { .. } | Event::TimeCut { .. } => {
-                unreachable!("not a pre-merge terminal")
-            }
+            Event::Run { .. }
+            | Event::Prepared { .. }
+            | Event::Stop { .. }
+            | Event::TimeCut { .. }
+            | Event::CheckExited { .. } => unreachable!("not a pre-merge terminal"),
         }
     }
 

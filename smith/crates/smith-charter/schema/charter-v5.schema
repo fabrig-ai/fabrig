@@ -68,6 +68,7 @@ versioned record Charter {
     waiting: duration
     resume: bool
     mode: Mode
+    conversation: bool = false
     check_timeout: option duration
 }
 

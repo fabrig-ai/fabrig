@@ -3,32 +3,6 @@
 
 use alloc::boxed::Box;
 
-pub fn start_to_record(value: &temper_engine_domain::ForgeStart) -> Result<temper_protocol_worker_wire::v1::Start, temper_protocol_worker_wire::v1::Problem> {
-    Ok(match value {
-        temper_engine_domain::ForgeStart::Merge { branch: field_000000, base: field_000001 } => temper_protocol_worker_wire::v1::Start::Merge(temper_protocol_worker_wire::v1::Merge {
-            branch: field_000000.clone(),
-            base: *field_000001
-        }),
-        temper_engine_domain::ForgeStart::Base(held) => temper_protocol_worker_wire::v1::Start::Base(temper_protocol_worker_wire::v1::Branch { branch: held.clone() }),
-        temper_engine_domain::ForgeStart::Branch(held) => temper_protocol_worker_wire::v1::Start::Branch(temper_protocol_worker_wire::v1::Branch { branch: held.clone() }),
-        temper_engine_domain::ForgeStart::Commit(held) => temper_protocol_worker_wire::v1::Start::Commit(temper_protocol_worker_wire::v1::Commit { commit: *held }),
-        temper_engine_domain::ForgeStart::Saved(held) => temper_protocol_worker_wire::v1::Start::Saved(temper_protocol_worker_wire::v1::Branch { branch: held.clone() }),
-        temper_engine_domain::ForgeStart::Merged { branch: field_000000, heads: field_000001 } => temper_protocol_worker_wire::v1::Start::Merged(temper_protocol_worker_wire::v1::Merged {
-            branch: field_000000.clone(),
-            heads: {
-                let source = field_000001;
-                let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_protocol_worker_wire::v1::paths::MERGED_HEADS.problem(skein_codec::Reason::Bound)) };
-                let mut translated = skein_lib::List::with_capacity(count);
-                for item in source.as_ref() {
-                    let converted = *item;
-                    assert!(translated.push(converted).is_ok(), "one output per source item");
-                }
-                translated
-            }
-        }),
-    })
-}
-
 #[must_use]
 pub fn landed_to_domain(record: temper_protocol_worker_wire::v1::Landed) -> temper_engine_domain_forge::Pushed {
     let temper_protocol_worker_wire::v1::Landed { tag: field_000000, commit: field_000001, checked: field_000002 } = record;
@@ -109,34 +83,6 @@ pub fn check_results_to_domain(record: temper_protocol_worker_wire::v1::CheckRes
             }
             Box::from(translated)
         }
-    })
-}
-
-pub fn ask_to_domain(record: temper_protocol_worker_wire::v1::Ask) -> Result<temper_engine_domain::wire::Ask, temper_protocol_worker_wire::v1::Problem> {
-    Ok(match record {
-        temper_protocol_worker_wire::v1::Ask::Reds => temper_engine_domain::wire::Ask::Reds,
-        temper_protocol_worker_wire::v1::Ask::Results(held) => temper_engine_domain::wire::Ask::Results(check_results_to_domain(held)?),
-        temper_protocol_worker_wire::v1::Ask::Landed(held) => {
-            let temper_protocol_worker_wire::v1::Head { head: field_000000 } = held;
-            temper_engine_domain::wire::Ask::Landed {
-                head: field_000000
-            }
-        },
-        temper_protocol_worker_wire::v1::Ask::Admit(held) => {
-            let temper_protocol_worker_wire::v1::Admit { tag: field_000000, branch: field_000001, expected: field_000002, commit: field_000003 } = held;
-            temper_engine_domain::wire::Ask::Admit {
-                tag: field_000000,
-                branch: field_000001,
-                expected: match field_000002 {
-                    Some(item) => {
-                        let converted = item;
-                        Some(converted)
-                    }
-                    None => None,
-                },
-                commit: field_000003
-            }
-        },
     })
 }
 

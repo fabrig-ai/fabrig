@@ -103,7 +103,11 @@ pub(crate) fn plan(
     share: Share,
     limits: &Limits,
 ) -> Result<Plan, AskRefusal> {
-    if !families.agents || wanted.agents || !wanted.within(families) {
+    if !families.agents
+        || wanted.agents
+        || !wanted.within(families)
+        || (charter.conversation && (wanted.tools.modify || wanted.tools.shell))
+    {
         return Err(AskRefusal::NotGranted);
     }
     if means.conversations >= limits.run_conversations {

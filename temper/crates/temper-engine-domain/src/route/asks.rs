@@ -190,6 +190,14 @@ pub(super) fn connector_ask(
                 emit(decision, &env.limits, Delivery::Procedure { task, step, connector, code });
             }
         }
+        ask @ Ask::Requests(requests::Ask::PartAnswered { .. }) => {
+            if connector == domain.config.forge_connector {
+                if let Ask::Requests(requests::Ask::PartAnswered { request, outcome }) = &ask {
+                    super::land_offer::creation(domain, env, *request, outcome);
+                }
+                forward(domain, ask);
+            }
+        }
         Ask::Lifecycle(lifecycle::Ask::Adopt { request, project, adoption }) => {
             if connector == domain.config.forge_connector
                 && domain.engine.core().application_part_request(request).is_none()
@@ -271,6 +279,12 @@ pub(super) fn connector_ask(
                     reason,
                     entry,
                 }));
+            }
+        }
+        Ask::Resources(resources::Ask::Left { .. }) => unreachable!("answer parts join their terminal writes"),
+        Ask::Resources(resources::Ask::Forget { part }) => {
+            if connector == domain.config.forge_connector {
+                crate::link::forget(domain, part);
             }
         }
         ask @ Ask::Resources(resources::Ask::Lost { task, attempt, .. }) => {
@@ -399,6 +413,22 @@ pub(super) fn connector_ask(
                 drop(domain.forge_unsubscribing.remove(&request));
             }
         }
+        Ask::Requests(requests::Ask::Call { owner, to, key, deadline: _ }) => {
+            assert_eq!(connector, domain.config.forge_connector, "staged calls name temper's forge connector");
+            super::host_route::take_up(domain, env, decision, owner, to, key);
+        }
+        Ask::Requests(requests::Ask::Asked { owner, channel, run, attempt, number }) => {
+            assert_eq!(connector, domain.config.forge_connector, "staged asks name temper's forge connector");
+            super::worker_asks::take_up(
+                domain,
+                env,
+                decision,
+                owner,
+                crate::wire::Asking { channel, run, attempt, number },
+            );
+        }
+        Ask::Requests(requests::Ask::Drop { owner }) if domain.staged_asks.remove(&owner).is_some() => {}
+        Ask::Requests(requests::Ask::Drop { owner }) if domain.staged_calls.remove(&owner).is_some() => {}
         Ask::Requests(requests::Ask::Drop { owner }) => {
             super::applications::drop(domain, owner);
         }
@@ -475,8 +505,7 @@ pub(super) fn connector_ask(
             settings::Ask::ForgetReplaced { .. }
             | settings::Ask::DropProposal { .. }
             | settings::Ask::SaveDefaults { .. },
-        )
-        | Ask::Requests(requests::Ask::PartAnswered { .. })) => {
+        )) => {
             if connector == domain.config.forge_connector {
                 forward(domain, ask);
             }

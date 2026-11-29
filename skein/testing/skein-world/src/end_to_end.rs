@@ -239,6 +239,10 @@ impl StderrCapture {
 }
 
 impl Binary {
+    pub(crate) const fn leader_handle(&self) -> Option<Fd> {
+        self.pidfd
+    }
+
     pub(crate) fn keeper(&self) -> Option<&Tree> {
         self.tree.as_deref()
     }

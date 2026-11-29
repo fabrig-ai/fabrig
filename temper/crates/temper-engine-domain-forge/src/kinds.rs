@@ -863,16 +863,18 @@ fn held_for_project(held: &settings::HeldRules, project: u32) -> Box<[settings::
     let mut rules = Map::with_capacity(u32::try_from(count).expect("bounded held rules"));
     if project != 0 {
         for rule in &held.every_project {
-            rules.insert(rule.number, settings::Held { scope: project, ..rule.clone() }).expect("bounded given rules");
+            rules.insert(rule.number, (project, rule)).expect("bounded given rules");
         }
         if let Some(own) = held.projects.get(&project) {
             for rule in own {
-                rules.insert(rule.number, rule.clone()).expect("bounded project rules");
+                rules.insert(rule.number, (rule.scope, rule)).expect("bounded project rules");
             }
         }
     }
-    for (_, rule) in &rules {
-        result.push(rule.clone()).expect("bounded held rules");
+    for (_, (scope, rule)) in &rules {
+        result
+            .push(settings::Held { scope: *scope, number: rule.number, rule: rule.rule.clone() })
+            .expect("bounded held rules");
     }
     result.into_boxed()
 }

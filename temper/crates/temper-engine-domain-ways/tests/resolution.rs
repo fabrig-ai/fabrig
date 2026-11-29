@@ -6,6 +6,8 @@
     reason = "ordinary test code builds named fixtures and checks records"
 )]
 
+#[path = "resolution/derivation.rs"]
+mod derivation;
 #[path = "resolution/fuzzy.rs"]
 mod fuzzy;
 #[path = "resolution/landing.rs"]
@@ -20,8 +22,8 @@ use jig_domain_tasks::{
 };
 use skein_lib::Duration;
 use temper_engine_domain_ways::{
-    RECIPE_CHANGE, RECIPE_LLM, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues,
-    resolve,
+    RECIPE_CHANGE, RECIPE_LLM, RECIPE_OFFERS, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING,
+    WorkDeadline, WorkValues, resolve,
 };
 use temper_protocol_reaches::{Class, Classes, Kind, Subject, Way as ReachWay};
 use temper_protocol_temper_dir::{
@@ -35,6 +37,7 @@ const RECIPE_TEXT_BYTES: u32 = 160_000;
 const IMPLEMENTER: u32 = 21;
 const REVIEWER: u32 = 35;
 const GOAL: u32 = 13;
+const PAIR: u32 = 17;
 const GOAL_LABEL: u32 = 102;
 const RESULT_BYTES: u32 = 987;
 const OWNER: Approval = Approval { role: 0, people: 1, freshness: Freshness::Clean };
@@ -59,7 +62,7 @@ contract = "verdict"
 
 struct Room {
     shapes: [Template; 3],
-    deployment: [(Name, u32); 3],
+    deployment: [(Name, u32); 4],
     classes: Classes,
 }
 
@@ -101,7 +104,12 @@ impl Room {
         };
         Self {
             shapes: [milestone, chat, goal],
-            deployment: [(name(b"implementer"), IMPLEMENTER), (name(b"reviewer"), REVIEWER), (name(b"goal"), GOAL)],
+            deployment: [
+                (name(b"implementer"), IMPLEMENTER),
+                (name(b"reviewer"), REVIEWER),
+                (name(b"goal"), GOAL),
+                (name(b"pair"), PAIR),
+            ],
             classes: Classes::stock(ReachWay::AgentsReview),
         }
     }
@@ -251,6 +259,7 @@ freshness = "clean"
     assert_eq!(
         change(&work, b"change"),
         WayChange {
+            handed: false,
             into: Into::Base,
             producer: Some(charter(b"implementer", CharterScope::Deployment)),
             producer_llm: None,
@@ -307,6 +316,69 @@ freshness = "clean"
     assert_eq!(
         recipe(&work, b"build").template.executor,
         RecipeExecutor::Agent(RecipeCharter::Deployment(IMPLEMENTER))
+    );
+}
+
+#[test]
+fn named_pair_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
+    use jig_domain_tasks as tasks;
+    use temper_engine_domain_forge_vocabulary::COPY_SYMBOL;
+    use temper_engine_domain_ways::work::{
+        Refusal, budget,
+        offers::{Catalog, offerings, select},
+    };
+    use temper_protocol_temper_dir::Command;
+    let limits = jig_test_profile::limits().core;
+    let core = jig_test_profile::new_core(jig_test_profile::config(1).core, &limits).expect("stock ways core");
+    let ways = offerings(Ok(Catalog::Stock), None, 480, &core);
+    let pair = ways.offered.iter().find(|way| way.name.as_ref() == b"pair").expect("Pair is offered");
+    assert_eq!(pair.command, Some(Command::Chat));
+    assert!(!pair.default);
+    assert!(matches!(select(b"test", &Catalog::Stock, None, Command::Chat), Err(Refusal::NotOffered(_))));
+    for command in [Command::Goal, Command::Change] {
+        assert!(matches!(select(b"test", &Catalog::Stock, Some(b"pair"), command), Err(Refusal::NotFitting(_))));
+    }
+    let way = select(b"test", &Catalog::Stock, Some(b"pair"), Command::Chat).expect("Pair fits a named chat");
+    let room = Room::new();
+    let work = resolve(&room.input(&way, &WorkValues::EMPTY)).unwrap();
+    assert_eq!(work.start.as_ref(), b"pair");
+    let copy = recipe(&work, b"pair");
+    assert_eq!(copy.template.executor, RecipeExecutor::Agent(RecipeCharter::Deployment(PAIR)));
+    assert_eq!(copy.template.flags.ended_by, EndedBy::Result);
+    assert!(copy.template.flags.conversation && copy.template.flags.listed);
+    assert_eq!(copy.template.tracked, None);
+    assert_eq!(copy.template.resources.as_ref(), [Symbol { connector: FORGE, symbol: COPY_SYMBOL }]);
+    assert_eq!(copy.template.contract, Contract::Report { words: RESULT_BYTES });
+    assert_eq!(text(&copy.parameters, RECIPE_OFFERS), b"land");
+    let mut authority = tasks::Authority {
+        tools: tasks::Tools(514),
+        models: tasks::Models::ALL,
+        grants: Box::default(),
+        delegation: tasks::Delegation {
+            kinds: Box::new([tasks::AuthorityExecutor::Charter(PAIR)]),
+            tasks: 20,
+            depth: u32::MAX,
+        },
+        budget: tasks::Budget { spend: 1234, deadline: None },
+        notes: tasks::Scopes(0),
+        note_resources: Box::default(),
+    };
+    let _budget = budget(&mut authority, copy, None);
+    assert_eq!(authority.delegation.depth, 0, "even a leaf needs one level");
+    let land = recipe(&work, b"land");
+    assert_eq!(land.template.executor, RecipeExecutor::Procedure { connector: FORGE, code: 2 });
+    assert_eq!(
+        change(&work, b"land"),
+        WayChange {
+            into: Into::Base,
+            handed: true,
+            producer_llm: None,
+            producer: None,
+            questions: Questions::Up,
+            landing: ResolvedLanding { ci: true, up_to_date: true, approvals: Box::default() },
+            gates: Box::default(),
+            rules: Box::default(),
+        }
     );
 }
 

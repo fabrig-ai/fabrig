@@ -433,19 +433,10 @@ impl Observer {
         event: &mut core::Event,
     ) -> Result<(), String> {
         self.project_makes.act(event);
-        let reads_row = matches!(
-            event,
-            core::Event::People(people::Event::Ask { .. })
-                | core::Event::ProposeSettings { .. }
-                | core::Event::NamedAction {
-                    action: core::NamedAction::DecideProposal { choice: core::ProposalChoice::Accept, .. },
-                    ..
-                }
-        );
-        if !reads_row {
-            for observed in self.intents.inbound(event) {
-                self.observe(now, observed)?;
-            }
+        if let core::Event::NamedAction { key, action, .. } = event {
+            return self.named_call(store, now, *key, action);
+        }
+        if !matches!(event, core::Event::People(people::Event::Ask { .. }) | core::Event::ProposeSettings { .. }) {
             return Ok(());
         }
         let store = store();
@@ -476,6 +467,22 @@ impl Observer {
                     self.policy_changes.insert((person, *key), (*project, change.clone()));
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Observe the same named action whether it enters in a decoded call or directly.
+    pub fn named_call<'a>(
+        &mut self,
+        store: impl FnOnce() -> Store<'a>,
+        now: u64,
+        key: core::CallKey,
+        action: &core::NamedAction,
+    ) -> Result<(), String> {
+        let store = matches!(action, core::NamedAction::DecideProposal { choice: core::ProposalChoice::Accept, .. })
+            .then(store);
+        for observed in self.intents.named_call(store.as_ref(), key, action) {
+            self.observe(now, observed)?;
         }
         Ok(())
     }

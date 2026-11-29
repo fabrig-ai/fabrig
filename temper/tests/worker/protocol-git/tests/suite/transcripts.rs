@@ -54,7 +54,8 @@ fn each_push_transcript_s_status_line_is_its_git_md_row() {
             b"!\t0000000000000000000000000000000000000001:refs/heads/main\t[rejected] (fetch first)\n".as_slice(),
             Status::FetchFirst,
         ),
-        (b"+\t0000000000000000000000000000000000000001:refs/heads/main\tforced update\n", Status::Other),
+        // Push classifies this separately so only a leased rewind can accept it.
+        (b"+\t0000000000000000000000000000000000000001:refs/heads/main\tforced update\n", Status::ForcedUpdate),
     ] {
         assert_eq!(output::status(bytes, b"main"), Some(expected));
     }

@@ -99,7 +99,12 @@ fn spawn(command: &Command) -> k::Spawn {
             Some(temper_worker_domain_checkout::git::Kind::Merge)
         }
         Command::Contents(_) => Some(temper_worker_domain_checkout::git::Kind::Contents),
-        Command::Version | Command::Clean | Command::UpdateCounts { .. } | Command::DeleteCounts => None,
+        Command::Copy(..)
+        | Command::Version
+        | Command::Clean
+        | Command::UpdateCounts { .. }
+        | Command::DeleteCounts => None,
+        Command::Tracked { .. } => Some(temper_worker_domain_checkout::git::Kind::DiffPaths),
         Command::Origin { .. } => Some(temper_worker_domain_checkout::git::Kind::Look),
     };
     let identity = Identity {

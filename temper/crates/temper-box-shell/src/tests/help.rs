@@ -357,6 +357,7 @@ fn tester_recipe_copies_a_stock_charter_without_landing_tools() {
         run: Box::new(engine::RunCharter {
             revision: 1,
             ended_by: tasks::EndedBy::Result,
+            conversation: false,
             sources: core::iter::once(None).chain(coding.policy.alternatives.iter().map(|_| None)).collect(),
             accounts: Box::new([]),
             placement: jig_domain_fleet::PlacementConstraint {
@@ -447,7 +448,7 @@ fn review_recipe_changes_only_approvals() {
 fn policy_help_allows_other_settings_beside_a_set() {
     for (name, operation, count, combined) in [
         (b"configure".as_slice(), "only `set`", "at most once per file", "may share a file with other settings"),
-        (b"settings-fields", "`set` only", "once per file", "alongside other settings"),
+        (b"settings-fields", "`set` only", "once per file", "with other settings"),
     ] {
         let page = temper_docs::find(name).expect("policy help");
         let text = page.text.split_whitespace().collect::<Vec<_>>().join(" ");

@@ -310,6 +310,7 @@ fn each_command_s_arguments_are_git_md_s_vector() {
             | Command::Create { .. }
             | Command::CheckOut { .. }
             | Command::Clean
+            | Command::Copy(..)
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
             | Command::Unmerged
@@ -317,6 +318,7 @@ fn each_command_s_arguments_are_git_md_s_vector() {
             | Command::Add
             | Command::DiffIndex { .. }
             | Command::DiffPaths { .. }
+            | Command::Tracked { .. }
             | Command::WriteTree
             | Command::CommitTree { .. }
             | Command::MergeBases { .. }
