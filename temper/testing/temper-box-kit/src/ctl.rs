@@ -1357,7 +1357,7 @@ pub(crate) fn run_with_serve(story: Story<'_>, mut serve: skein_world::end_to_en
         pending: String::new(),
         finding: None,
     });
-    world.spawn_with_fds(serve.descriptors(), || Process::Binary(Box::new(serve)));
+    world.spawn_binary(serve, |serve| Process::Binary(Box::new(serve)));
     world.spawn_with_fds(fds, || {
         let mut calls = Calls::new(root, story.steps, Some(&streams), story.forgejo);
         calls.within = story.measured.then_some(WITHIN);
@@ -1684,30 +1684,22 @@ pub mod read_condition_tests {
     }
 
     struct CleanupJudge<'a> {
-        watched: [Option<Fd>; 2],
         companion: &'a std::cell::Cell<Option<u32>>,
     }
 
     impl Referee<Process> for CleanupJudge<'_> {
         fn watch(&mut self, _now: Time, procs: &[Process]) -> Result<(), String> {
-            super::check(procs)
-        }
-
-        fn watch_deadline(&mut self, procs: &[Process], deadline: &mut skein_world::Deadline) {
-            let [Process::Calls(calls)] = procs else { return };
-            let companion = calls.started.as_ref().and_then(|(child, _)| child.pidfd);
-            let poll = calls.child.as_ref().and_then(|child| child.pidfd);
-            for (at, (watched, pidfd)) in self.watched.iter_mut().zip([companion, poll]).enumerate() {
-                if *watched != pidfd {
-                    *watched = pidfd;
-                    if let Some(pid) = pidfd.and_then(|fd| skein_shell::keeper::child_id(fd).ok()) {
-                        deadline.watch_process(pid);
-                        if at == 0 {
-                            self.companion.set(Some(pid));
-                        }
-                    }
-                }
+            if self.companion.get().is_none()
+                && let [Process::Calls(calls)] = procs
+                && let Some(pid) = calls
+                    .started
+                    .as_ref()
+                    .and_then(|(child, _)| child.pidfd)
+                    .and_then(|fd| skein_shell::keeper::child_id(fd).ok())
+            {
+                self.companion.set(Some(pid));
             }
+            super::check(procs)
         }
 
         fn passed(&self) -> bool {
@@ -1726,7 +1718,7 @@ pub mod read_condition_tests {
         let companion = Cell::new(None);
         let continued = Rc::new(Cell::new(false));
         let next_step = Rc::clone(&continued);
-        let mut world = real::World::new(CleanupJudge { watched: [None; 2], companion: &companion });
+        let mut world = real::World::new(CleanupJudge { companion: &companion });
         world.spawn(|| {
             let sh = Path::new("/bin/sh");
             let mut calls = Calls::new(
