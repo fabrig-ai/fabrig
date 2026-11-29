@@ -6,7 +6,11 @@
 mod start_refused;
 pub(crate) use start_refused::{start_busy, start_refused, start_version};
 
-use crate::LinkUp;
+use crate::{
+    AgentFailure, AnsweredCall, Ask, Assignment, CallAnswer, Delivery, Ending, Failure, Finish, Grant, Hosting, LinkUp,
+    MessageRefusal, Phase, Preparation, Reason, Refusal, Refused, Request, RunAssignment, RunFailure, SettledAnswer,
+    Work,
+};
 use alloc::boxed::Box;
 use core::mem;
 
@@ -14,15 +18,11 @@ use skein_lib::bytes::copy_of;
 use skein_lib::{Env, Id, List, Map, Queue, Set, Slab, Token, length::len_u64};
 
 use crate::assignment::{self, len};
-use crate::boundary::{
-    AgentFailure, AnsweredCall, Ask, Assignment, CallAnswer, Delivery, Ending, Failure, Finish, Grant, GrantTable,
-    Hosting, MessageRefusal, Phase, Preparation, Reason, Refusal, Refused, Request, RunAssignment, RunFailure,
-    SettledAnswer, Work,
-};
 use crate::call::{self, Call};
 use crate::domain::Hub;
 use crate::facts::{Fact, Facts};
 use crate::limits::Limits;
+use jig_domain_link::GrantTable;
 
 #[derive(Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "independent assignment flags and run lifecycle state")]
