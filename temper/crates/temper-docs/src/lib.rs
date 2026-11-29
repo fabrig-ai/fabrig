@@ -543,7 +543,7 @@ pub static PAGES: [Page; 80] = [
         name: "ctl-way",
         kind: Kind::Reference,
         title: "temper ctl way",
-        summary: "Ways: list a project's ways, copy a stock way, or move work to the newest revision.",
+        summary: "Ways: list a project's ways, copy a gallery way, or move work to the newest revision.",
         text: include_str!("../../../docs/help/reference/ctl-way.md"),
     },
     Page {
