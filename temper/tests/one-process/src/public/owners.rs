@@ -362,10 +362,10 @@ impl Walk {
                     service::command(
                         caller,
                         &[
-                            "chat",
+                            "goal",
                             "start",
                             "--template",
-                            "chat",
+                            deployment::REPORT_TEMPLATE,
                             "--project",
                             "1",
                             "--key",
@@ -380,9 +380,9 @@ impl Walk {
                 if caller.answers.len() != self.setup_answers() + 1 {
                     return Ok(false);
                 }
-                let answer = caller.answers.last().expect("side conversation answer");
+                let answer = caller.answers.last().expect("side report task answer");
                 if answer.exit != skein_io::kernel::Exit::Code(0) {
-                    return Err(format!("side conversation: {}", String::from_utf8_lossy(&answer.error)));
+                    return Err(format!("side report task: {}", String::from_utf8_lossy(&answer.error)));
                 }
                 if !self.side_report_ready() {
                     return Ok(false);

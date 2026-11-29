@@ -2,7 +2,7 @@
 use crate::{
     ctl::{Caller, Command},
     fixtures,
-    referee::Store,
+    referee::{RunFrame, Store},
     stories,
     world::{self, HarnessProcess, ServiceObserver, Story},
 };
@@ -11,8 +11,9 @@ use serde_json::{Value, json};
 use skein_fake_llm_domain::api::{Finish, Line, Part, Piece, Query, Script, Turn};
 use skein_fake_peers::llm::{Observation, Peer};
 use skein_io::kernel::{Exit, ServiceSignal};
-use skein_lib::{Duration, Time};
+use skein_lib::{Duration, Reader, Time};
 use skein_shell::Host;
+use smith_charter::Record as _;
 use std::{cell::RefCell, rc::Rc};
 use temper_engine_domain::{Key, Record};
 use temper_playground::{
@@ -195,7 +196,7 @@ enum Stage {
     OpenChat,
     WaitTask,
     ReadTask,
-    EndHeldTask,
+    EndTask { answers: usize },
     Stop,
 }
 struct Judge {
@@ -218,18 +219,39 @@ impl Judge {
         }
     }
 
-    fn read(&mut self, now: Time, caller: &mut Caller, peer: &mut Peer) {
-        let answer = &caller.answers[OPEN_ANSWERS + 1];
+    fn parked_attempt(&self) -> Option<u64> {
+        let task = self.task.parse().expect("chat task number");
+        let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(task)));
+        let store = self.store.borrow();
+        match store.rows.get(&key) {
+            Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))))
+                if row.attempt != 0 && row.phase == tasks::Phase::Active(tasks::Active::Idle) =>
+            {
+                Some(row.attempt)
+            }
+            _ => None,
+        }
+    }
+
+    fn read(&mut self, now: Time, caller: &mut Caller, peer: &mut Peer, observer: &ServiceObserver) {
+        let answer = caller.answers.last().expect("task read");
         let read: Value = serde_json::from_slice(&answer.output).expect("task JSON");
         check_activity(&read, self.recover);
         check_queries(peer, self.recover, self.timing, now);
         if self.recover {
             assert!(self.released, "the retry reached the hold before it was released");
-            let report = read
-                .pointer("/task/result/value/report/bytes")
-                .or_else(|| read.pointer("/task/result/ending/done/report/bytes"))
-                .expect("accepted report in the live ending or reclaimed result");
-            assert_eq!(report, REPORT, "accepted result: {read}");
+            // The agent accepted the report; the conversation parks instead of publishing it as a task result.
+            let attempt = self.parked_attempt().expect("the finished chat remains live and idle");
+            let task = self.task.parse().expect("chat task number");
+            let Some(RunFrame::Answer(smith_channel::RunResult::Accepted(accepted))) =
+                observer.wire.run_frames(task, attempt).and_then(<[_]>::last)
+            else {
+                panic!("the parked run returned its accepted report");
+            };
+            let report = smith_charter::RunResult::decode(&smith_charter::CEILINGS, &mut Reader::new(&accepted.result))
+                .expect("accepted report");
+            assert_eq!(report.form, smith_charter::Form::Report);
+            assert_eq!(report.text.as_ref(), REPORT.as_bytes());
         } else {
             let held = &read["task"]["hold"];
             assert_eq!(
@@ -260,10 +282,11 @@ impl Judge {
             assert!(!self.released, "all attempts stayed held through the terminal");
             self.try_release(peer, 4);
             assert!(self.released, "all four attempts reached the hold");
-            call(caller, &["task", "cancel", &self.task, "The failed run was observed", "--key", "end-hung-model"]);
-            call(caller, &["task", "show", &self.task, "--until", "ended"]);
-            self.stage = Stage::EndHeldTask;
         }
+        let reason = if self.recover { "The parked run was observed" } else { "The failed run was observed" };
+        call(caller, &["task", "cancel", &self.task, reason, "--key", "end-hung-model"]);
+        call(caller, &["task", "show", &self.task, "--until", "ended"]);
+        self.stage = Stage::EndTask { answers: self.answers + 2 };
     }
 }
 impl skein_world::Referee<Proc> for Judge {
@@ -281,6 +304,9 @@ impl skein_world::Referee<Proc> for Judge {
         if self.stage == Stage::SignIn
             && let Some(link) = host.service.links().pop()
         {
+            if self.recover {
+                host.observer.wire.keep_run_frames();
+            }
             open(caller, link);
             self.stage = Stage::OpenChat;
         }
@@ -294,27 +320,27 @@ impl skein_world::Referee<Proc> for Judge {
                 .parse::<u64>()
                 .expect("task number");
             self.task = number.to_string();
-            let until = if self.recover { "ended" } else { "held" };
-            call(caller, &["task", "show", &self.task, "--until", until]);
+            if !self.recover {
+                call(caller, &["task", "show", &self.task, "--until", "held"]);
+            }
             self.stage = Stage::WaitTask;
         }
         if self.stage == Stage::WaitTask {
             if self.recover {
                 self.try_release(peer, 2);
             }
-            if self.answers == OPEN_ANSWERS + 1 {
+            let ready = if self.recover { self.parked_attempt().is_some() } else { self.answers == OPEN_ANSWERS + 1 };
+            if ready {
                 // The wait form does not take an activity selector.
                 call(caller, &["task", "show", &self.task, "--activity", "32", "--json"]);
                 self.stage = Stage::ReadTask;
             }
         }
-        if self.stage == Stage::ReadTask && self.answers == OPEN_ANSWERS + 2 {
-            self.read(now, caller, peer);
-            if self.recover {
-                self.stage = Stage::Stop;
-            }
+        let read_answers = if self.recover { OPEN_ANSWERS + 1 } else { OPEN_ANSWERS + 2 };
+        if self.stage == Stage::ReadTask && self.answers == read_answers {
+            self.read(now, caller, peer, &host.observer);
         }
-        if self.stage == Stage::EndHeldTask && self.answers == OPEN_ANSWERS + 4 {
+        if self.stage == (Stage::EndTask { answers: self.answers }) {
             self.stage = Stage::Stop;
         }
         if self.stage == Stage::Stop && !caller.closed {
@@ -355,9 +381,8 @@ fn check_activity(read: &Value, recover: bool) {
     assert_eq!(ended.len(), 1, "exactly one run ended: {read}");
     let (task, run) = ended[0];
     assert_eq!(task, &read["task"]["chip"]["task"], "the ended run belongs to this chat");
-    if !recover {
-        assert_eq!(run["end"], json!({"failed":{"class":"run"}}));
-    }
+    let end = if recover { json!("parked") } else { json!({"failed":{"class":"run"}}) };
+    assert_eq!(run["end"], end);
 }
 
 fn outputs(query: &Query) -> impl Iterator<Item = (&[u8], bool)> {

@@ -756,10 +756,7 @@ const SHAPE_ENDINGS: Promise = Promise::Step("the chat and A report under the ne
 /// or a ctl read of the stored amendment history (a client gap).
 #[must_use]
 pub fn step_5_3(observed: &Observed) -> Vec<Miss> {
-    use super::{
-        MOVER, MOVER_AMENDMENT_REVISION, MOVER_QUESTION, MOVER_QUESTION_NUMBER, MOVER_REPORT, NEW_BRIEF, OLD_BRIEF,
-        SHAPE, SHAPE_REPORT,
-    };
+    use super::{MOVER_AMENDMENT_REVISION, MOVER_QUESTION, MOVER_QUESTION_NUMBER, NEW_BRIEF, OLD_BRIEF};
     let mut misses = Vec::new();
     let ended = task_document(observed, Read::MoverEnded);
     step_check(
@@ -828,20 +825,62 @@ pub fn step_5_3(observed: &Observed) -> Vec<Miss> {
         SHAPE_INSTRUCTIONS,
         "A's numbered question must reach the chat before it amends A",
     );
-    for (read, task, report) in [(Read::MoverEnded, MOVER, MOVER_REPORT), (Read::ShapeEnded, SHAPE, SHAPE_REPORT)] {
-        let ended = task_document(observed, read);
-        step_check(
-            &mut misses,
-            "5.3",
-            number(ended, "/chip/task") == Some(task)
-                && number(ended, "/project") == Some(PROJECT)
-                && text(ended, "/chip/phase") == "ended"
-                && text(ended, "/result/value/report/bytes") == report,
-            SHAPE_ENDINGS,
-            "the original chat and A must end with their reports in the project",
-        );
-    }
+    shape_endings(observed, &mut misses);
     misses
+}
+
+fn shape_endings(observed: &Observed, misses: &mut Vec<Miss>) {
+    use super::{MOVER, MOVER_REPORT, SHAPE, SHAPE_REPORT};
+    let ended = task_document(observed, Read::MoverEnded);
+    step_check(
+        misses,
+        "5.3",
+        number(ended, "/chip/task") == Some(MOVER)
+            && number(ended, "/project") == Some(PROJECT)
+            && text(ended, "/chip/phase") == "ended"
+            && text(ended, "/result/value/report/bytes") == MOVER_REPORT,
+        SHAPE_ENDINGS,
+        "A must end with its report in the project",
+    );
+    let report = document(observed, Read::ShapeReported);
+    let parked = task_document(observed, Read::ShapeParked);
+    let cancelled = task_document(observed, Read::ShapeEnded);
+    step_check(
+        misses,
+        "5.3",
+        finish_reply(report, SHAPE, SHAPE_REPORT)
+            && number(parked, "/chip/task") == Some(SHAPE)
+            && number(parked, "/project") == Some(PROJECT)
+            && text(parked, "/chip/phase") == "idle",
+        SHAPE_ENDINGS,
+        "the original chat must finish with its report and park in the project",
+    );
+    step_check(
+        misses,
+        "5.3",
+        number(cancelled, "/chip/task") == Some(SHAPE)
+            && number(cancelled, "/project") == Some(PROJECT)
+            && text(cancelled, "/chip/phase") == "ended"
+            && cancelled.pointer("/result/ending/task/cancelled").is_some_and(|value| !value.is_null()),
+        SHAPE_ENDINGS,
+        "the original chat must end in the project only after cancel",
+    );
+}
+
+// A conversation's accepted finish publishes the report in its own settled turn.
+fn finish_reply(document: &Value, task: u64, words: &str) -> bool {
+    document.pointer("/activity/rows").and_then(Value::as_array).into_iter().flatten().any(|row| {
+        let Some(turn) = row.pointer("/event/owner/decoded") else { return false };
+        number(turn, "/task") == Some(task)
+            && turn
+                .pointer("/turn/decoded/messages")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter(|message| text(message, "/speaker") == "assistant")
+                .flat_map(|message| message.get("blocks").and_then(Value::as_array).into_iter().flatten())
+                .any(|block| text(block, "/text/text") == words)
+    })
 }
 
 #[cfg(test)]
@@ -865,11 +904,20 @@ mod shape_tests {
             "instructions":{"bytes":NEW_BRIEF,"cut":false},"spec_revision":{"value":MOVER_AMENDMENT_REVISION},
             "result":{"value":{"report":{"bytes":MOVER_REPORT}}}});
         let shape = json!({"chip":{"task":SHAPE,"phase":"ended"},"project":PROJECT,
-            "result":{"value":{"report":{"bytes":SHAPE_REPORT}}}});
+            "result":{"ending":{"task":{"cancelled":{}}}}});
+        let parked = json!({"chip":{"task":SHAPE,"phase":"idle"},"project":PROJECT});
+        let report = json!({"activity":{"rows":[{"event":{"owner":{"decoded":{"task":SHAPE,
+            "turn":{"decoded":{"messages":[{"speaker":"assistant","blocks":[{"text":{"text":SHAPE_REPORT}}]}]}}
+        }}}}]}});
         Observed {
             activity_aliases: std::collections::BTreeSet::new(),
             observed_at: BTreeMap::new(),
-            documents: BTreeMap::from([(Read::MoverEnded, a), (Read::ShapeEnded, shape)]),
+            documents: BTreeMap::from([
+                (Read::MoverEnded, a),
+                (Read::ShapeReported, report),
+                (Read::ShapeParked, parked),
+                (Read::ShapeEnded, shape),
+            ]),
             told: vec![
                 told(Agent::Mover, OLD_BRIEF, &[]),
                 told(
@@ -980,17 +1028,32 @@ mod shape_tests {
     #[test]
     fn both_numbered_tasks_must_report_in_the_project() {
         let passing = met();
-        for read in [Read::MoverEnded, Read::ShapeEnded] {
-            for path in ["/chip/task", "/project", "/chip/phase", "/result/value/report/bytes"] {
+        for (read, extra, what) in [
+            (Read::MoverEnded, Some("/result/value/report/bytes"), "A must end"),
+            (Read::ShapeParked, None, "finish with its report and park"),
+            (Read::ShapeEnded, Some("/result/ending/task/cancelled"), "only after cancel"),
+        ] {
+            for path in ["/chip/task", "/project", "/chip/phase"].into_iter().chain(extra) {
                 let mut observed = passing.clone();
-                *observed.documents.get_mut(&read).expect("ended document").pointer_mut(path).expect("mutated field") =
+                *observed.documents.get_mut(&read).expect("task document").pointer_mut(path).expect("mutated field") =
                     Value::Null;
-                rejects(&observed, SHAPE_ENDINGS, "original chat and A");
+                rejects(&observed, SHAPE_ENDINGS, what);
             }
             let mut observed = passing.clone();
             observed.documents.remove(&read);
-            rejects(&observed, SHAPE_ENDINGS, "original chat and A");
+            rejects(&observed, SHAPE_ENDINGS, what);
         }
+        let mut observed = passing.clone();
+        *observed
+            .documents
+            .get_mut(&Read::ShapeReported)
+            .expect("reply document")
+            .pointer_mut("/activity/rows/0/event/owner/decoded/turn/decoded/messages/0/blocks/0/text/text")
+            .expect("report words") = Value::Null;
+        rejects(&observed, SHAPE_ENDINGS, "finish with its report and park");
+        let mut observed = passing;
+        observed.documents.remove(&Read::ShapeReported);
+        rejects(&observed, SHAPE_ENDINGS, "finish with its report and park");
     }
 }
 

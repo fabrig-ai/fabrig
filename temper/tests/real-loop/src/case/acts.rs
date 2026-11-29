@@ -26,6 +26,8 @@ pub enum Read {
     BenchmarkWaiting,
     BenchmarkEnded,
     BEnded,
+    ShapeReported,
+    ShapeParked,
     ShapeEnded,
     MoverEnded,
     X3Produced,
@@ -257,11 +259,12 @@ pub fn step_5_1() -> Vec<calls::Step> {
 
 // Act 2, step 5.3 (testing/reference-case.md)
 const SHAPE_ENDED: usize = 3;
-pub const READS_5_3: &[(Read, usize)] = &[(Read::MoverEnded, 6), (Read::ShapeEnded, SHAPE_ENDED)];
+pub const READS_5_3: &[(Read, usize)] =
+    &[(Read::MoverEnded, 6), (Read::ShapeReported, 7), (Read::ShapeParked, 8), (Read::ShapeEnded, SHAPE_ENDED)];
 
 #[must_use]
 pub fn step_5_3() -> Vec<calls::Step> {
-    use super::{MOVER, SHAPE, SHAPE_PERSON};
+    use super::{MOVER, SHAPE, SHAPE_PERSON, SHAPE_REPORT};
     vec![
         sign_in(D1),
         call(
@@ -284,6 +287,15 @@ pub fn step_5_3() -> Vec<calls::Step> {
             ],
         ),
         call(D1, argv!["task", "show", number(MOVER), "--until", "ended", "--json"]),
+        // Do not mistake the earlier wait for the park after the report.
+        until(
+            D1,
+            argv!["task", "show", number(SHAPE), "--activity", "32", "--json"],
+            SHAPE_REPORT.as_bytes(),
+            b"\"task\"",
+        ),
+        call(D1, argv!["task", "show", number(SHAPE), "--until", "phase:idle", "--json"]),
+        call(D1, argv!["task", "cancel", number(SHAPE), "The report was read.", "--key", "shape-cancel"]),
         join(SHAPE_ENDED),
     ]
 }
