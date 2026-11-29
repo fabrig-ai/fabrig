@@ -1,7 +1,7 @@
 //! Owned payloads and link metadata (jig/docs/design/domain/hosts/hub.md, 3–8).
 use super::{HostCall, Link, dropped};
 use crate::engine::{
-    Out, Peer,
+    Out,
     host::{Channel, Down, Ending},
 };
 use alloc::boxed::Box;
@@ -14,20 +14,8 @@ use skein_lib::{Duration, List, Queue, Token, length::len_u64};
 #[derive(Hash, Debug)]
 pub(super) enum Payload {
     Busy,
-    Part(core::PartRecord),
-    Turn {
-        task: u64,
-        attempt: u64,
-        turn: u32,
-        cumulative: u64,
-        read: Option<u64>,
-        transcript: Box<[u8]>,
-        opens_window: bool,
-        refused: Box<[u64]>,
-    },
     Answer(Answer),
     SettledCall(core::SettledCall),
-    InboxWord(tasks::Word),
 }
 
 #[derive(Hash, Debug)]
@@ -52,9 +40,6 @@ enum Reading {
 impl Payload {
     pub(super) fn bytes(&self) -> u64 {
         match self {
-            Self::Turn { transcript, .. } => len_u64(transcript.len()),
-            Self::Part(part) => len_u64(part.body.len()),
-            Self::InboxWord(word) => len_u64(word.words.len()),
             Self::SettledCall(call) => call.owned_bytes().expect("settled call bytes fit u64"),
             Self::Answer(answer) => match &answer.ending {
                 Reading::Ready(ending) => ending_bytes(ending),
@@ -120,7 +105,7 @@ pub(super) struct Receipt {
     pub(super) invalid: bool,
 }
 
-/// Retain a worker's bytes and translate only their boundary metadata.
+/// Route a worker's values and retain the answers still named by token.
 #[must_use]
 pub(super) fn up(
     domain: &mut Link,
@@ -141,13 +126,7 @@ pub(super) fn up(
     let event = match up {
         // The owning application receives its own report, not the core's link.
         host::LinkUp::Guides { .. } => return None,
-        host::LinkUp::Part { run, attempt, part } => {
-            if !domain.payload_room() {
-                out.push(Out::Now(Peer::Host(Channel(channel), Down::PartBusy { run, attempt, part: part.number })));
-                return None;
-            }
-            part_event(domain, channel, run, attempt, part)
-        }
+        host::LinkUp::Part { run, attempt, part } => fleet::Event::Part { channel, run, attempt, part },
         host::LinkUp::Ask { run, attempt, number, bytes } => fleet::Event::Ask { channel, run, attempt, number, bytes },
         // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too builds this route.
         host::LinkUp::Paused { state } => fleet::Event::Paused { channel, state },
@@ -159,24 +138,7 @@ pub(super) fn up(
         host::LinkUp::ListRead { read, outcome } => fleet::Event::ListRead { channel, read, outcome },
         host::LinkUp::Logins { logins } => fleet::Event::Logins { channel, logins },
         host::LinkUp::SignedOut { name, result } => fleet::Event::SignedOut { channel, name, result },
-        host::LinkUp::Turn { run, attempt, turn } => {
-            let number = turn.turn;
-            if !domain.payload_room() {
-                out.push(Out::Now(Peer::Host(Channel(channel), Down::TurnBusy { run, attempt, turn: number })));
-                return None;
-            }
-            let body = domain.retain(Payload::Turn {
-                task: run.raw(),
-                attempt: attempt.raw(),
-                turn: number,
-                cumulative: turn.spent,
-                read: read_name(turn.read),
-                transcript: turn.body,
-                opens_window: turn.opens_window,
-                refused: refusals(turn.refused),
-            });
-            fleet::Event::Turn { channel, run, attempt, turn: number, body }
-        }
+        host::LinkUp::Turn { run, attempt, turn } => fleet::Event::Turn { channel, run, attempt, turn },
         host::LinkUp::Answer { run, attempt, answer } => answer_event(domain, channel, run, attempt, answer, receipt),
         host::LinkUp::Call { run, attempt, contract, call, tool, writes, input, deadline } => {
             domain.host_calls.insert(call.clone(), HostCall { channel, run, attempt }).expect("uncapped relay routes");
@@ -391,25 +353,6 @@ fn report(activity: host::AgentActivity) -> fleet::Report {
         host::AgentActivity::LongDone => fleet::Report::Activity(fleet::Activity::Active),
         host::AgentActivity::Count { kind, elapsed, count } => fleet::Report::Count { kind, elapsed, count },
     }
-}
-
-fn part_event(
-    domain: &mut Link,
-    channel: Token,
-    run: Token,
-    attempt: Token,
-    part: jig_domain_link::Part,
-) -> fleet::Event {
-    let number = part.number;
-    let body = domain.retain(Payload::Part(core::PartRecord {
-        key: core::PartKey { task: run.raw(), attempt: attempt.raw(), number },
-        turn: part.turn,
-        thread: part.thread,
-        call: part.call,
-        kind: part.kind,
-        body: part.body,
-    }));
-    fleet::Event::Part { channel, run, attempt, part: number, body }
 }
 
 fn job_answer_event(

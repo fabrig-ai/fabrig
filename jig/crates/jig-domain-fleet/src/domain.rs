@@ -48,6 +48,7 @@ pub struct Domain {
     /// Relayed calls the parent has yet to answer.
     pub(crate) calls: Slab<PendingCall>,
     pub(crate) turns: Map<(Id<Attempt>, turn::Kind, u32), Pending>,
+    pub(crate) turn_bytes: u64,
     pub(crate) turning: bool,
     /// Something changed that may let a waiting attempt be placed: the ready
     /// list.
@@ -190,6 +191,7 @@ impl Domain {
             alarms: Deadlines::with_capacity(tracked),
             calls: Slab::with_capacity(limits.calls),
             turns: Map::with_capacity(limits.turns),
+            turn_bytes: 0,
             turning: false,
             placing: false,
             claims: 0,
@@ -233,6 +235,12 @@ impl Domain {
     #[must_use]
     pub fn turns(&self) -> u32 {
         self.turns.len()
+    }
+
+    /// Bytes of turns and parts awaiting adoption, not those handed to the parent.
+    #[must_use]
+    pub const fn transcript_bytes(&self) -> u64 {
+        self.turn_bytes
     }
 
     /// The kind placement would choose now for this charter; None without an eligible free slot.
@@ -680,13 +688,13 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         Event::Answer { channel, run, attempt, answer, payload } => {
             attempt::answer(domain, channel, run, attempt, answer, payload, out);
         }
-        Event::Part { channel, run, attempt, part, body } => {
-            turn::received(domain, turn::Kind::Part, channel, run, attempt, part, body, out);
+        Event::Part { channel, run, attempt, part } => {
+            turn::received(domain, channel, run, attempt, turn::Piece::Part(part), out);
         }
         Event::PartKept { run, attempt, part } => turn::kept(domain, turn::Kind::Part, run, attempt, part, out),
         Event::PartBusy { run, attempt, part } => turn::busy(domain, turn::Kind::Part, run, attempt, part, out),
-        Event::Turn { channel, run, attempt, turn, body } => {
-            turn::received(domain, turn::Kind::Turn, channel, run, attempt, turn, body, out);
+        Event::Turn { channel, run, attempt, turn } => {
+            turn::received(domain, channel, run, attempt, turn::Piece::Turn(turn), out);
         }
         Event::TurnKept { run, attempt, turn } => turn::kept(domain, turn::Kind::Turn, run, attempt, turn, out),
         Event::TurnBusy { run, attempt, turn } => turn::busy(domain, turn::Kind::Turn, run, attempt, turn, out),

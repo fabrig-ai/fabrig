@@ -1,9 +1,9 @@
 //! Turn and answer admission fences (domain/engine/executors-transcripts.md, 1, and domain/engine/executors.md, 4).
 use crate::host_work::HostWork;
-use crate::{Core, Event, Now, Request, routing::Work};
+use crate::{Core, Event, Limits, Now, Request, TurnRecord, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
-use skein_lib::{Queue, ReplyTo, Token};
+use skein_lib::{Env, List, Queue, ReplyTo, Token};
 
 pub(crate) struct Answer {
     pub payload: Token,
@@ -261,49 +261,50 @@ fn past_batch_bytes(limits: &tasks::Limits, end: &tasks::End) -> bool {
     }
 }
 
-pub(crate) fn route_turn_payload(
+pub(crate) fn route_turn(
     core: &mut Core,
-    work: &mut Queue<Work>,
+    env: &Env<Limits>,
     run: Token,
     attempt: Token,
-    turn: crate::TurnProof,
-    body: Token,
-    refused: Box<[u64]>,
-) -> Queue<Request> {
-    let crate::TurnProof { turn, cumulative, read } = turn;
+    turn: jig_domain_link::Turn,
+) -> (Queue<Request>, bool) {
     assert!(core.current_proof(run.raw(), attempt.raw()), "current turn has reserved proof");
     let proof = core.proofs.get(&run.raw()).expect("current proof");
-    let offered = proof.offered;
     let last_read = match proof.turn {
         Some(turn) => turn.read,
         None => None,
     };
+    let read = match turn.read {
+        Some(name) => Some(name.raw()),
+        None => None,
+    };
     if read < last_read || read > last_read && !proof.outstanding.contains(&read.expect("new read is present")) {
-        let mut out = Queue::uncapped();
-        out.push(Request::Now(Box::new(Now::Host(HostWork::RefusedPayload {
-            request: body,
-            problem: tasks::Problem {
-                task: Some(run.raw()),
-                why: tasks::Refusal::Read,
-                blocked_by: None,
-                recipe: None,
-                capacity: None,
-            },
-        }))));
-        return out;
+        return (Queue::uncapped(), false);
     }
-    // The parent retains the original fence with the accepted-turn payload.
-    let read = if read == last_read { None } else { read };
-    work.push(Work::Event(Event::Tasks(tasks::Event::Turn {
-        reply_to: ReplyTo::new(body),
+    let mut refused = List::with_capacity(u32::try_from(turn.refused.len()).expect("bounded turn refusals"));
+    for word in turn.refused {
+        refused.push(word.name.raw()).expect("one slot per refusal");
+    }
+    let record = TurnRecord {
         task: run.raw(),
         attempt: attempt.raw(),
-        turn,
+        turn: turn.turn,
+        spent: turn.spent,
         read,
-        refused,
-        offered,
+        transcript: turn.body,
+        opens_window: turn.opens_window,
+        at: env.wall,
+    };
+    let admission = tasks::Event::Turn {
+        reply_to: ReplyTo::new(super::super::task::TURN_ADMISSION),
+        task: record.task,
+        attempt: record.attempt,
+        turn: record.turn,
+        read: if read == last_read { None } else { read },
+        refused: refused.into_boxed(),
+        offered: proof.offered,
         outstanding: proof.outstanding.clone(),
-        cumulative,
-    })));
-    Queue::uncapped()
+        cumulative: record.spent,
+    };
+    super::super::task::admit_turn(core, env, admission, record)
 }

@@ -662,10 +662,7 @@ pub(crate) fn interrupt(domain: &mut Domain, run: Token, attempt: Token, out: &m
         }
     }
     for key in &turns {
-        match domain.turns.remove(key).expect("selected interrupted turn") {
-            crate::turn::Pending::Held { body } => out.push(Request::Drop { payload: body }),
-            crate::turn::Pending::Handed => {}
-        }
+        drop(crate::turn::remove(domain, key));
     }
     follow(domain, id, before);
 }

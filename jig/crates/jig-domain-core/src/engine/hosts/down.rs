@@ -53,21 +53,12 @@ pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue
             (channel, down)
         }
         Held::Relayed { channel, run, attempt, call, answer } => (channel, relayed(link, run, attempt, call, answer)),
-        Held::Inbound { channel, run, attempt, message } => {
-            let Some(Payload::InboxWord(word)) = link.take(message.words) else {
-                unreachable!("retained inbox word");
-            };
-            (channel, Down::Message { run, attempt, word })
-        }
+        Held::Inbound { channel, run, attempt, message } => (channel, Down::Message { run, attempt, word: message }),
         Held::Relay { task, attempt, word, .. } => {
-            let name = Token::new(word.number);
-            let body = link.retain(Payload::InboxWord(word));
-            link.hold(
-                fleet::Event::Inbound {
-                    run: Token::new(task),
-                    attempt: Token::new(attempt),
-                    message: fleet::Message { name, sender: body, words: body },
-                },
+            let bytes = skein_lib::length::len_u64(word.words.len());
+            link.hold_counted(
+                fleet::Event::Inbound { run: Token::new(task), attempt: Token::new(attempt), message: word },
+                bytes,
                 out,
             );
             return;
@@ -178,7 +169,7 @@ fn relayed(link: &mut Link, run: Token, attempt: Token, call: Box<[u8]>, answer:
     let answer = match link.take(answer).expect("retained relay answer") {
         Payload::Busy => None,
         Payload::SettledCall(call) => Some(call),
-        Payload::Part(_) | Payload::Turn { .. } | Payload::Answer(_) | Payload::InboxWord(_) => {
+        Payload::Answer(_) => {
             unreachable!("relay answer family")
         }
     };
@@ -214,10 +205,6 @@ fn work(link: &mut Link, value: HostWork, pending: &mut Queue<Event>, out: &mut 
             }
             return;
         }
-        HostWork::Undelivered { message, .. } => {
-            drop(link.take(message.words));
-            return;
-        }
         HostWork::Send { channel, down } => {
             if link.connected(channel) {
                 out.push(Out::Now(Peer::Host(Channel(channel), Down::Link(down))));
@@ -234,37 +221,14 @@ fn work(link: &mut Link, value: HostWork, pending: &mut Queue<Event>, out: &mut 
             }
             return;
         }
-        HostWork::PartPayload { run, attempt, part, body } => {
-            let Some(Payload::Part(record)) = link.take(body) else { unreachable!("admitted part payload") };
-            assert_eq!(
-                record.key,
-                crate::PartKey { task: run.raw(), attempt: attempt.raw(), number: part },
-                "fenced part identity"
-            );
-            Event::PartPayload { record }
-        }
-        HostWork::TurnPayload { run, attempt, turn, body } => {
-            let Some(Payload::Turn { cumulative, read, refused, .. }) = link.payloads.get_mut(&body) else {
-                unreachable!("fleet retained the turn body");
-            };
-            let refused = core::mem::replace(refused, Box::new([]));
-            Event::TurnPayload { run, attempt, turn, body, cumulative: *cumulative, read: *read, refused }
-        }
-        HostWork::AcceptedTurn { payload, task, attempt, turn, accepted } => {
-            let Some(Payload::Turn { cumulative, read, transcript, opens_window, .. }) = link.take(payload) else {
-                unreachable!("accepted turn body");
-            };
-            Event::AcceptedTurn { task, attempt, turn, accepted, opens_window, cumulative, read, transcript }
-        }
         HostWork::RefusedPayload { request, problem } => {
             let payload = match link.take(request) {
-                Some(Payload::Turn { task, attempt, turn, .. }) => Some(PayloadRefusal::Turn { task, attempt, turn }),
                 Some(Payload::Answer(answer)) => {
                     link.drop_receipt(answer.channel, request, out);
                     Some(PayloadRefusal::Answer { task: answer.task, attempt: answer.attempt })
                 }
-                Some(Payload::Busy | Payload::Part(_) | Payload::InboxWord(_) | Payload::SettledCall(_)) => {
-                    unreachable!("turn or terminal")
+                Some(Payload::Busy | Payload::SettledCall(_)) => {
+                    unreachable!("host terminal")
                 }
                 None => {
                     out.push(Out::Core(Request::Now(Box::new(Now::RequestRefused { request, problem }))));

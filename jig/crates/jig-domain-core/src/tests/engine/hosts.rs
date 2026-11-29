@@ -208,18 +208,33 @@ fn check_job(out: &Queue<Out>, following: &Queue<Out>, expected: &Job) -> Channe
     panic!("a held job offer: {out:?} {following:?}");
 }
 
+const TURN_BODY: &[u8] = b"turn body";
+const PART_BODY: &[u8] = b"part body";
+
 fn turn(attempt: Token) -> host::In {
+    numbered_turn(attempt, 1, None)
+}
+
+fn numbered_turn(attempt: Token, number: u32, read: Option<Token>) -> host::In {
     host::In::Up(link::LinkUp::Turn {
         run: RUN,
         attempt,
         turn: link::Turn {
-            turn: 1,
+            turn: number,
             opens_window: true,
-            spent: 1,
-            read: None,
-            body: b"turn body".as_slice().into(),
+            spent: u64::from(number),
+            read,
+            body: TURN_BODY.into(),
             refused: Box::new([]),
         },
+    })
+}
+
+fn part(attempt: Token, number: u32) -> host::In {
+    host::In::Up(link::LinkUp::Part {
+        run: RUN,
+        attempt,
+        part: link::Part { number, turn: 2, thread: 0, call: 0, kind: link::PartKind::Answer, body: PART_BODY.into() },
     })
 }
 
@@ -264,36 +279,59 @@ fn stray() -> (Engine, Env<Limits>, crate::Assignment) {
 
 #[test]
 fn a_turn_writes_its_body_before_its_held_acknowledgement() {
-    let (mut engine, env, assignment) = stray();
-    let attempt = Token::new(assignment.attempt);
+    let (mut engine, env, attempt) = assigned();
     let before = engine.core().transcript_bytes();
-    let waiting = host(&mut engine, &env, FIRST, turn(attempt));
-    assert!(waiting.is_empty(), "the listed run's turn waits for adoption: {waiting:?}");
-    assert_eq!(
-        engine.core().transcript_bytes(),
-        before.checked_add(9).expect("fixture body bytes"),
-        "a turn received before adoption stays charged to the engine"
-    );
-    let request = Token::new(1);
-    let problem = problem();
-    let forwarded = refuse(&mut engine, &env, request, problem.clone());
-    let [Out::Core(Request::Now(now))] = forwarded.as_ref() else { panic!("only the root refusal: {forwarded:?}") };
-    let Now::RequestRefused { request: got, problem: why } = now.as_ref() else {
-        panic!("unchanged root refusal: {now:?}");
-    };
-    assert_eq!((*got, why), (request, &problem));
-    assert_eq!(
-        engine.core().transcript_bytes(),
-        before.checked_add(9).expect("fixture body bytes"),
-        "a root continuation cannot take an engine payload under the same ordinal"
-    );
+    let out = host(&mut engine, &env, FIRST, turn(attempt));
+    let mut journal = Journal::uncapped(32, 0);
+    let mut decision = journal.decide();
+    let mut saw_turn = false;
+    for output in out.into_boxed() {
+        match output {
+            Out::Write(write) => {
+                if let crate::Write::Save(Record::Core(CoreRecord::Turn(row))) = &write {
+                    assert_eq!((row.transcript.as_ref(), row.turn), (TURN_BODY, 1));
+                    saw_turn = true;
+                }
+                decision.push_write(write);
+            }
+            Out::Held(Peer::Resume(resume)) => decision.push_held(resume),
+            Out::Held(Peer::Host(_, Down::Link(link::LinkDown::TurnKept { .. })))
+            | Out::Now(Peer::Host(_, Down::Link(link::LinkDown::TurnKept { .. }))) => {
+                panic!("the turn acknowledgement follows durability");
+            }
+            Out::Core(_) | Out::Ask(..) | Out::Held(_) | Out::Now(_) => {}
+        }
+    }
+    assert!(saw_turn, "the live turn and its body reach the write in the input decision");
+    assert_eq!(engine.core().transcript_bytes(), before, "the body has left in the write");
+    journal.accept(decision);
+    let mut released = Queue::uncapped();
+    journal.release(&mut released);
+    assert!(released.is_empty(), "the turn is not durable yet");
+    let commit = journal.commit().expect("the turn has writes");
+    journal.committed(commit.number);
+    journal.release(&mut released);
+    let resume = released.pop().expect("commit releases the turn acknowledgement continuation");
+    let ack = step(&mut engine, &env, In::Resume(resume));
+    for output in &ack {
+        if let Out::Held(Peer::Host(FIRST, Down::Link(link::LinkDown::TurnKept { run: RUN, attempt: kept, turn: 1 }))) =
+            output
+        {
+            assert_eq!(*kept, attempt);
+            return;
+        }
+    }
+    panic!("held turn acknowledgement: {ack:?}");
+}
+
+fn adopt(engine: &mut Engine, env: &Env<Limits>, assignment: crate::Assignment) -> Queue<Out> {
     step(
-        &mut engine,
-        &env,
+        engine,
+        env,
         In::Core(Event::Fleet(fleet::Event::Adopt {
             reply_to: ReplyTo::new(RUN),
             run: RUN,
-            attempt,
+            attempt: Token::new(assignment.attempt),
             worker: Some(0),
             kept: 0,
             kept_part: 0,
@@ -302,32 +340,96 @@ fn a_turn_writes_its_body_before_its_held_acknowledgement() {
             holds: Box::new([]),
             grants: assignment.grants,
         })),
-    );
-    let out = place(&mut engine, &env);
-    let mut wrote = false;
-    for output in &out {
+    )
+}
+
+fn stray_with_turn_and_part() -> (Engine, Env<Limits>, crate::Assignment, u64) {
+    let (mut engine, env, assignment) = stray();
+    let attempt = Token::new(assignment.attempt);
+    let before = engine.core().transcript_bytes();
+    for input in [turn(attempt), part(attempt, 1)] {
+        let held = host(&mut engine, &env, FIRST, input);
+        assert!(held.is_empty(), "a stray piece awaits adoption: {held:?}");
+    }
+    (engine, env, assignment, before)
+}
+
+#[test]
+fn adoption_moves_a_strays_turn_and_part_into_writes() {
+    let (mut engine, env, assignment, before) = stray_with_turn_and_part();
+    let attempt = Token::new(assignment.attempt);
+    let part_bytes = skein_lib::length::len_u64(PART_BODY.len());
+    let turn_bytes = skein_lib::length::len_u64(TURN_BODY.len());
+    assert_eq!(engine.core().transcript_bytes(), before + turn_bytes + part_bytes);
+    adopt(&mut engine, &env, assignment);
+    let turn_out = place(&mut engine, &env);
+    let mut turn_saved = None;
+    for output in &turn_out {
         if let Out::Write(crate::Write::Save(Record::Core(CoreRecord::Turn(row)))) = output {
-            assert_eq!((row.transcript.as_ref(), row.turn), (b"turn body".as_slice(), 1));
-            wrote = true;
-        }
-        if let Out::Held(Peer::Host(_, Down::Link(link::LinkDown::TurnKept { .. }))) = output {
-            panic!("the turn acknowledgement follows durability");
+            turn_saved = Some(row.transcript.as_ref());
         }
     }
-    assert!(wrote, "kept turn write: {out:?}");
-    assert_eq!(engine.core().transcript_bytes(), before, "the body has left in the write");
-    let ack = step(&mut engine, &env, In::Resume(resume_from(&out)));
-    for output in &ack {
-        if let Out::Held(Peer::Host(
-            FIRST,
-            Down::Link(link::LinkDown::TurnKept { run: RUN, attempt: actual, turn: 1 }),
-        )) = output
-        {
-            assert_eq!(*actual, attempt);
-            return;
+    assert_eq!(turn_saved, Some(TURN_BODY), "adoption hands the turn on: {turn_out:?}");
+    assert_eq!(engine.core().transcript_bytes(), before + part_bytes, "only the stray part is still held");
+    let part_out = place(&mut engine, &env);
+    let mut part_saved = None;
+    for output in &part_out {
+        if let Out::Write(crate::Write::Save(Record::Core(CoreRecord::Part(row)))) = output {
+            part_saved = Some(row.body.as_ref());
         }
     }
-    panic!("held turn acknowledgement: {ack:?}");
+    assert_eq!(part_saved, Some(PART_BODY), "adoption hands the part on: {part_out:?}");
+    assert_eq!(engine.core().fleet.transcript_bytes(), 0, "the fleet has handed both bodies on");
+    assert_eq!(engine.core().transcript_bytes(), before + part_bytes, "only the saved resume part counts now");
+    step(&mut engine, &env, In::Resume(resume_from(&turn_out)));
+    step(&mut engine, &env, In::Resume(resume_from(&part_out)));
+    host(&mut engine, &env, FIRST, numbered_turn(attempt, 2, None));
+    assert_eq!(engine.core().transcript_bytes(), before, "the following admitted turn retires the saved part");
+}
+
+#[test]
+fn fencing_a_stray_releases_its_turn_and_part_without_writes() {
+    let (mut engine, env, assignment, before) = stray_with_turn_and_part();
+    let attempt = Token::new(assignment.attempt);
+    let bytes = skein_lib::length::len_u64(TURN_BODY.len() + PART_BODY.len());
+    assert_eq!(engine.core().transcript_bytes(), before + bytes);
+    let fenced = step(&mut engine, &env, In::Core(Event::Fleet(fleet::Event::Cancel { run: RUN, attempt })));
+    let turn = place(&mut engine, &env);
+    let part = place(&mut engine, &env);
+    for out in [&fenced, &turn, &part] {
+        no_piece_writes(out);
+    }
+    assert_eq!(engine.core().transcript_bytes(), before, "the fence released both bodies");
+}
+
+fn no_piece_writes(out: &Queue<Out>) {
+    for output in out {
+        if let Out::Write(crate::Write::Save(Record::Core(CoreRecord::Turn(_) | CoreRecord::Part(_)))) = output {
+            panic!("a discarded piece cannot reach a write: {output:?}");
+        }
+    }
+}
+
+#[test]
+fn read_task_and_stop_refusals_return_busy_without_retaining_turns() {
+    for (number, read, stopping) in [(1, Some(Token::new(99)), false), (2, None, false), (1, None, true)] {
+        let (mut engine, env, attempt) = assigned();
+        if stopping {
+            step(&mut engine, &env, In::Core(Event::Stopping));
+        }
+        let before = engine.core().transcript_bytes();
+        let out = host(&mut engine, &env, FIRST, numbered_turn(attempt, number, read));
+        let mut busy = None;
+        for output in &out {
+            if let Out::Held(Peer::Host(FIRST, Down::TurnBusy { run: RUN, attempt, turn })) = output {
+                busy = Some((*attempt, *turn));
+            }
+        }
+        assert_eq!(busy, Some((attempt, number)), "the refused turn gets busy: {out:?}");
+        no_piece_writes(&out);
+        assert_eq!(engine.core().transcript_bytes(), before, "no refused body was retained");
+        assert_eq!(engine.core().fleet.turns(), 0, "busy releases the admission");
+    }
 }
 
 fn ending(attempt: Token, ending: link::Ending) -> host::In {
@@ -522,19 +624,37 @@ fn a_held_message_is_retained_until_the_journal_resumes_it() {
 }
 
 #[test]
-fn a_turn_over_host_payload_room_is_busy_and_not_retained() {
+fn an_undelivered_message_releases_its_continuation_bytes() {
     let (mut engine, env, attempt) = assigned();
-    let room = env.limits.fleet.turns.checked_add(env.limits.fleet.attempts).expect("fixture payload room");
-    for number in 1..=room {
-        let out = held_word(&mut engine, &env, attempt, word(u64::from(number)));
-        resume_from(&out);
+    let before = engine.core().transcript_bytes();
+    let message = word(19);
+    let bytes = skein_lib::length::len_u64(message.words.len());
+    let out = held_word(&mut engine, &env, attempt, message);
+    assert_eq!(engine.core().transcript_bytes(), before + bytes);
+    host(&mut engine, &env, FIRST, host::In::Lost);
+    let out = step(&mut engine, &env, In::Resume(resume_from(&out)));
+    for output in &out {
+        if let Out::Held(Peer::Host(_, Down::Message { .. })) | Out::Now(Peer::Host(_, Down::Message { .. })) = output {
+            panic!("the lost host receives no message: {out:?}");
+        }
+    }
+    assert_eq!(engine.core().transcript_bytes(), before, "the undelivered word was dropped");
+}
+
+#[test]
+fn a_turn_over_fleet_room_is_busy_and_not_retained() {
+    let (mut engine, env, assignment) = stray();
+    let attempt = Token::new(assignment.attempt);
+    for number in 1..=env.limits.fleet.turns {
+        let out = host(&mut engine, &env, FIRST, part(attempt, number));
+        assert!(out.is_empty(), "the fleet has room for this stray part: {out:?}");
     }
     let before = engine.core().transcript_bytes();
     let mut out = host(&mut engine, &env, FIRST, turn(attempt));
-    let Some(Out::Now(Peer::Host(FIRST, Down::TurnBusy { run: RUN, attempt: actual, turn: 1 }))) = out.pop() else {
-        panic!("a busy turn hand-out");
+    let Some(Out::Held(Peer::Host(FIRST, Down::TurnBusy { run: RUN, attempt: refused, turn: 1 }))) = out.pop() else {
+        panic!("a busy turn hand-out: {out:?}");
     };
-    assert_eq!(actual, attempt);
+    assert_eq!(refused, attempt);
     assert!(out.is_empty(), "over-room turn produces only busy");
     assert_eq!(engine.core().transcript_bytes(), before, "no body was kept");
 }
@@ -581,22 +701,7 @@ fn the_fenced_answer_returns_its_receipt_and_not_the_duplicates_or_stale_ones() 
         assert_eq!(receipts(&out).as_ref(), &[("dropped", Token::new(id))]);
         assert_no_answer(&out);
     }
-    let adopted = step(
-        &mut engine,
-        &env,
-        In::Core(Event::Fleet(fleet::Event::Adopt {
-            reply_to: ReplyTo::new(RUN),
-            run: RUN,
-            attempt,
-            worker: Some(0),
-            kept: 0,
-            kept_part: 0,
-            kind: fleet::HostKind::Worker,
-            worked: false,
-            holds: Box::new([]),
-            grants: assignment.grants,
-        })),
-    );
+    let adopted = adopt(&mut engine, &env, assignment);
     assert_eq!(receipts(&adopted.into_boxed()).as_ref(), &[("answered", Token::new(1))]);
     assert!(receipts(&place(&mut engine, &env).into_boxed()).is_empty(), "a fenced receipt leaves only once");
 }

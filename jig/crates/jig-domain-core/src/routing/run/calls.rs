@@ -11,7 +11,6 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
-use jig_domain_fleet as fleet;
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token};
@@ -990,13 +989,6 @@ pub(crate) fn route_refused_payload(
     payload: Option<PayloadRefusal>,
 ) -> Queue<Request> {
     match payload {
-        Some(PayloadRefusal::Turn { task, attempt, turn }) if problem.task == Some(task) => {
-            work.push(Work::Event(Event::Fleet(fleet::Event::TurnBusy {
-                run: Token::new(task),
-                attempt: Token::new(attempt),
-                turn,
-            })));
-        }
         Some(PayloadRefusal::Answer { task, attempt })
             if problem.task == Some(task) && core.current_proof(task, attempt) =>
         {
@@ -1023,7 +1015,7 @@ pub(crate) fn route_refused_payload(
                 cause: tasks::Cause::Unpriced,
             })));
         }
-        Some(PayloadRefusal::Turn { .. } | PayloadRefusal::Answer { .. }) | None => {}
+        Some(PayloadRefusal::Answer { .. }) | None => {}
     }
     Queue::uncapped()
 }

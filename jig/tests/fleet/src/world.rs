@@ -1036,11 +1036,8 @@ impl World {
                 self.assignment_sent(channel, run, attempt);
             }
             Request::Inbound { channel, run, attempt, message } => {
-                assert_eq!(
-                    self.payloads.end(message.words.raw()),
-                    Payload::Inbound,
-                    "an inbound event goes down as it is"
-                );
+                assert_eq!(message, crate::fixtures::message(message.number));
+                assert_eq!(self.payloads.end(message.number), Payload::Inbound, "an inbound event goes down as it is");
                 self.stats.delivered += 1;
                 self.sent(run, attempt, Down::Inbound);
                 self.down(channel, Message::Inbound { run: run.raw(), attempt: attempt.raw() });
@@ -1113,7 +1110,8 @@ impl World {
                 self.stats.observed += 1;
             }
             Request::Undelivered { message, undelivered, .. } => {
-                assert_eq!(self.payloads.end(message.words.raw()), Payload::Inbound, "an undelivered event comes back");
+                assert_eq!(message, crate::fixtures::message(message.number));
+                assert_eq!(self.payloads.end(message.number), Payload::Inbound, "an undelivered event comes back");
                 match undelivered {
                     Undelivered::Unplaced | Undelivered::Adrift | Undelivered::Gone => self.end("undelivered"),
                 }
@@ -1273,7 +1271,7 @@ impl World {
         self.stage.push(Event::Inbound {
             run: Token::new(run),
             attempt: Token::new(attempt),
-            message: fleet::Message { name: event, sender: event, words: event },
+            message: crate::fixtures::message(event.raw()),
         });
     }
 

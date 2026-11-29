@@ -32,7 +32,7 @@ use crate::{
         run::{
             calls::{named_action, route_named_answer, route_refused_payload},
             delegation::{delegate, route_period, route_start_recurring},
-            payloads::{route_answer_payload, route_turn_payload},
+            payloads::route_answer_payload,
             preparation::{plan_brief, route_activate, route_preparation_failed, start_brief, workspace_ready},
         },
         task::{route_connector_repair, route_person_task, route_tasks, tag_task_outputs},
@@ -51,8 +51,6 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
-
-use crate::routing::run::turns::route_accepted_turn;
 
 /// Only a widening replaces the funder (jig/docs/design/domain/authority-budgets.md, 1).
 pub(crate) fn amendment_funder(
@@ -744,10 +742,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             crate::admission::deletion::advance(core, env, &mut out);
             out
         }
-        Event::PartPayload { record } => core.keep_part(record),
-        Event::TurnPayload { run, attempt, turn, body, read, cumulative, refused } => {
-            route_turn_payload(core, work, run, attempt, crate::TurnProof { turn, cumulative, read }, body, refused)
-        }
         Event::AnswerPayload {
             run,
             attempt,
@@ -778,19 +772,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
                 refused,
             },
         ),
-        Event::AcceptedTurn { task, attempt, turn, accepted, cumulative, read, transcript, opens_window } => {
-            let record = crate::TurnRecord {
-                task,
-                attempt,
-                turn,
-                spent: cumulative,
-                read,
-                transcript,
-                opens_window,
-                at: env.wall,
-            };
-            route_accepted_turn(core, env, accepted, record)
-        }
         Event::RefusedPayload { request, problem, payload } => {
             route_refused_payload(core, work, request, problem, payload)
         }
