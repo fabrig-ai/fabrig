@@ -945,6 +945,7 @@ Relative paths are the caller's working directory's, the checkout root.
 | `processes` | for each process of a one-process run: `binary_id`, `tests` (its tests' names, in the order they ran), `cpu_s`, `user_s`, `system_s`, `wall_s`, `exit_code` or `signal`, `kind`, `leaked`, `tree`, `layer`, `instructions` (11.4, null where uncounted); empty for a nextest run and for tools |
 | `layers` | for each tree and layer with a process in a one-process run, or with a ledger a figure at the head or at main: `tree`, `layer`, `cpu_s`, `measured_s`, `main_s`, `ceiling_s`, `budget_s`, `main_budget_s`, `lowest_s`, `ideal_s`, `reference_s`, `over`, `main_over`, `grew`, `instructions`, `main_instructions`, `instructions_ceiling`, `instructions_budget`, `instructions_lowest`, `main_instructions_budget`, `main_instructions_lowest`, `ideal_instructions`, `instructions_growth` (`tools/tiers/budgets.md`, 4 and 8). Real pairs have CPU layer rows. Other nextest runs and tools have none |
 | `trees` | for each tree with a row in `layers`: `tree`, `cpu_s`, `main_s`, `ceiling_s`, `budget_s`, `ideal_s`, `instructions`, `main_instructions` (`tools/tiers/budgets.md`, 4 and 8); empty for a nextest run and for tools |
+| `step` | the repository step's `cpu_s`, `instructions` and `wall_s`, summed across its processes, or null where it has no process (`tools/tiers/budgets.md`, 4) |
 | `counting` | a one-process run's decision to count, `{counted, why}` as its `results.json` holds it (11.4, 11.8); null for a run that didn't count by plan or has none, for a nextest run and for tools |
 | `references` | for each test a one-process run ran alone for its reference: `binary_id`, `test_name`, `tree`, `layer`, `why`, `wall_s`, `main_wall_s`, `cpu_s`, `main_cpu_s`, `main_from`, `reference_s`, `line_s`, `limit_s`, `over`, `alone`, `main_alone`, `swinging` (`tools/tiers/references.md`, 6); empty for a nextest run, for tools and for a run that ran none alone |
 | `swings` | for each test of the given ledger whose last three figures alone lie past half again apart: `binary_id`, `test_name`, `tree`, `layer`, `alone` (`tools/tiers/references.md`, 6); empty without a ledger, for a nextest run and for tools |
@@ -968,7 +969,9 @@ only processes have it (section 11). In a one-process run:
   test alone, for its reference) or `"empty"` (its binary selecting no test)
   (`tools/tiers/references.md`, 4), and its `cpu_s` is `user_s` plus `system_s`.
   The suite, layers, binaries and ledger sum `tests` and `fresh` in both
-  measures. The other kinds keep their own process records.
+  measures, excluding the repository step. The other kinds keep their own
+  process records. The step's figures are reported separately; its tests
+  still count as tests of the run (`tools/tiers/budgets.md`, 4).
   A forced kill can leave a started process without a record; its CPU is
   unknown and excluded, so the sum is a lower bound (11.7).
 
@@ -1115,10 +1118,12 @@ Each entry gives the binary's `binary-path`, `cwd`, `binary-id`,
 run, as each binary is placed (`tools/tiers/budgets.md`, 3): for `default`
 and `fuzzy`, by default, those placed `real-loop` or `end-to-end`; with
 `selected_layers`, those outside it (`tools/tiers/layers.md`, 9.1). An
-unplaced binary stays. It passes nextest no filter for it: a caller's
-filter selects within the layers the run runs. Where the run narrows its
-listing to the targets its profiles can select (11.9), it leaves out
-those layers' targets there too.
+unplaced binary stays. The repository step is placed `repository-step` and
+runs wherever `checks` runs; `repository-step` is not a selectable layer
+(`tools/tiers/layers.md`, 9.1). The run passes nextest no filter for layers:
+a caller's filter selects within the layers the run runs. Where the run
+narrows its listing to the targets its profiles can select (11.9), it leaves
+out those layers' targets there too.
 
 An empty selection, nextest's or the one left once the run leaves out
 layers, ends the run as nextest would: `--no-tests=fail`, the
@@ -1388,7 +1393,8 @@ diagnostic, started before the processes still waiting. Passing alone, it is
 labelled `may depend on an earlier test` in the summary and the output, with
 the tests that ran before it in its process; failing alone, it is a failure
 with no label. Either way it stays failed. A rerun the run's cancellation
-stopped labels nothing. A starved test is not rerun.
+stopped labels nothing. Neither a starved test nor a test of the repository
+step is rerun for this diagnostic (`tools/repository-step/design.md`, 5).
 
 ### 11.7 Cancellation
 

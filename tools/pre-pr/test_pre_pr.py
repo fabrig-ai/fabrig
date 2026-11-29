@@ -1483,6 +1483,23 @@ class CloseBudgets(unittest.TestCase):
         self.assertEqual(entry['figures'], [figure])
         self.assertIn('instruction growth over allowance', entry['detail'])
 
+    def test_repository_step_does_not_affect_close_instruction_judgement(self):
+        step, checks = 'fabrig-boundary::repository', 'fabrig-boundary::sizes'
+        for binary, count in ((step, 500 * self.G), (checks, 25 * self.G)):
+            self.profile['binaries'][binary] = dict(self.binary(count, 10), tree='repository', layer='checks')
+        self.publish()  # The old publication included the step in checks.
+        check = self.process(30 * self.G, binary=checks, tree='repository', layer='checks')
+        for layer in ('repository-step', 'checks'):
+            with self.subTest(layer=layer):
+                step_process = self.process(None, binary=step, tree='repository', layer=layer)
+                measured = self.result(check, step_process)
+                uncounted = self.result(step_process, counting=False, why='no counter')
+                error, = self.verdict(measured, uncounted)
+                figure, = error['figures']
+                self.assertEqual((figure['tree'], figure['layer'], figure['base'], figure['head']),
+                                 ('repository', 'checks', 25 * self.G, 30 * self.G))
+                self.assertEqual(figure['binaries'], [dict(binary=checks, growth=5 * self.G)])
+
     def test_the_fuzzy_profile_is_judged_by_its_own_counts(self):
         self.publish(profiles={'default': self.profile, 'fuzzy': json.loads(json.dumps(self.profile))})
         focused, fuzzy = self.result(self.process(25 * self.G)), self.result(self.process(30 * self.G))
