@@ -30,6 +30,15 @@ struct ReadTokens {
     load_owner: Token,
 }
 
+impl Domain {
+    /// The reader whose pending page has this load token.
+    #[must_use]
+    pub fn read_owner(&self, load: Token) -> Option<Token> {
+        let read = self.read.as_ref()?;
+        if read.tokens.load_owner == load { Some(read.tokens.owner) } else { None }
+    }
+}
+
 #[derive(Hash, Debug)]
 enum Pending {
     Named { name: u64 },
