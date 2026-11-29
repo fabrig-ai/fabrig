@@ -39,9 +39,7 @@ impl Intents {
             let person = signed_party(store, *sign_in);
             return person.map_or_else(Vec::new, |person| self.party_proposal(reply_to, person, *key));
         }
-        let mut observed = named::placed_run(store, event);
-        observed.extend(self.inbound(event));
-        observed
+        Vec::new()
     }
     pub fn submitted(&mut self, number: Option<u64>, named: Vec<super::NamedRevision>) {
         self.named.submitted(number, named);
@@ -76,23 +74,24 @@ impl Intents {
         }
     }
 
-    pub fn inbound(&mut self, event: &core::Event) -> Vec<r::Observed> {
-        let observed = named::run(event);
-        if !observed.is_empty() {
-            return observed;
+    pub(super) fn named_call(
+        &mut self,
+        store: Option<&super::Store<'_>>,
+        key: core::CallKey,
+        action: &core::NamedAction,
+    ) -> Vec<r::Observed> {
+        let mut observed = store.map_or_else(Vec::new, |store| named::placed_run(store, action));
+        observed.extend(named::run(action));
+        if matches!(
+            action,
+            core::NamedAction::ProposeSettings { .. }
+                | core::NamedAction::Propose { .. }
+                | core::NamedAction::ProposeBatch { .. }
+                | core::NamedAction::ProposeGoal { .. }
+        ) {
+            observed.extend(self.propose(key));
         }
-        if let core::Event::NamedAction { key, action, .. } = event
-            && matches!(
-                action,
-                core::NamedAction::ProposeSettings { .. }
-                    | core::NamedAction::Propose { .. }
-                    | core::NamedAction::ProposeBatch { .. }
-                    | core::NamedAction::ProposeGoal { .. }
-            )
-        {
-            return self.propose(*key);
-        }
-        Vec::new()
+        observed
     }
 
     pub fn propose(&mut self, key: core::CallKey) -> Vec<r::Observed> {

@@ -317,8 +317,7 @@ impl Protocol {
             let link = match up {
                 host::LinkUp::Answer { run, attempt, answer } if matches!(&answer.ending, host::Ending::Ended { outcome, .. } if self.ends.contains_key(outcome)) =>
                 {
-                    let host::Ending::Ended { outcome, .. } = &answer.ending else { unreachable!() };
-                    let end = self.ends.remove(outcome).expect("the world wrote this outcome");
+                    let end = self.take_end(&answer).expect("the world wrote this outcome");
                     let mut link = domain.decode_answer(run, attempt, Answer::Run(Box::new(answer)), parts);
                     if let engine::Link::Ended { ended, .. } = &mut link
                         && !ended.invalid
@@ -350,6 +349,14 @@ impl Protocol {
             limits.call_answer_bytes,
         );
         engine::Event::Worker(engine::WorkerInput::Call { channel, call: Box::new(call) })
+    }
+
+    /// Read the worker stand's opaque outcome before stepping the root.
+    pub fn take_end(&mut self, answer: &host::RunAnswer) -> Option<tasks::End> {
+        match &answer.ending {
+            host::Ending::Ended { outcome, .. } => self.ends.remove(outcome),
+            _ => None,
+        }
     }
 
     /// A run's answer: the hub carries its outcome as opaque bytes, which the

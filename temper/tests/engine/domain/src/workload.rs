@@ -506,23 +506,18 @@ impl Driver {
 
     fn finish(&mut self, run: &engine::Assignment, result: tasks::TaskResult) {
         self.world.scripted_read_inbox(run);
-        let event = self.world.protocol.answer(
+        self.world.retain_worker_answer(
             CHANNEL,
             run.task,
             run.attempt,
-            0,
             tasks::End::Finished { result, cancel_delegates: false },
-            engine::Parts::none(),
         );
-        self.world.send(event);
         self.completed.insert((run.task, run.attempt));
     }
 
     fn park(&mut self, run: &engine::Assignment) {
         self.world.scripted_read_inbox(run);
-        let event =
-            self.world.protocol.answer(CHANNEL, run.task, run.attempt, 0, tasks::End::Parked, engine::Parts::none());
-        self.world.send(event);
+        self.world.retain_worker_answer(CHANNEL, run.task, run.attempt, tasks::End::Parked);
         self.completed.insert((run.task, run.attempt));
     }
 
@@ -905,20 +900,17 @@ impl Driver {
 
     fn abandon(&mut self, run: &engine::Assignment) {
         self.world.scripted_read_inbox(run);
-        let event = self.world.protocol.answer(
+        self.world.retain_worker_answer(
             CHANNEL,
             run.task,
             run.attempt,
-            0,
             tasks::End::Finished {
                 result: tasks::TaskResult::Report {
                     words: b"The cancelled dependency ends this plan".as_slice().into(),
                 },
                 cancel_delegates: true,
             },
-            engine::Parts::none(),
         );
-        self.world.send(event);
         self.completed.insert((run.task, run.attempt));
     }
 

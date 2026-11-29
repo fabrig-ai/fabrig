@@ -570,14 +570,7 @@ impl World {
         }
         if self.events.front().is_some_and(|(due, _)| *due <= self.iteration) {
             let (_, event) = self.events.pop_front().expect("one due scripted event");
-            if !crate::waits_for_start(&self.domain, &event) {
-                self.trace.push(format!("input {event:?}"));
-            }
-            if crate::waits_for_start(&self.domain, &event) {
-                self.queue(event, 0);
-            } else if let Err(event) = engine::try_step(&mut self.domain, &self.environment, event) {
-                self.queue(event, 1);
-            }
+            self.receive(event);
             engine::release(&mut self.domain, &self.environment, &mut self.out);
             self.observe();
             if self.frozen_cut.is_some() {
@@ -640,6 +633,18 @@ impl World {
             self.clock_offset = 6_000_000_000;
         }
         self.check_quiet();
+    }
+
+    fn receive(&mut self, event: engine::Event) {
+        if crate::waits_for_start(&self.domain, &event) {
+            self.queue(event, 0);
+            return;
+        }
+        self.trace.push(format!("input {event:?}"));
+        let event = self.protocol.arrival(event, &self.domain, &self.environment.limits);
+        if let Err(event) = engine::try_step(&mut self.domain, &self.environment, event) {
+            self.queue(event, 1);
+        }
     }
 
     fn quiet(&self) -> bool {

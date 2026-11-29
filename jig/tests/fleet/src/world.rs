@@ -1016,7 +1016,7 @@ impl World {
                 }
             }
             Up::Answer { run, attempt, said } => {
-                let payload = self.payload(Payload::Answer(said));
+                let owner = self.payload(Payload::Answer(said));
                 let answer = match said.kind {
                     Kind::Ended => Answer::Ended,
                     Kind::Parked => Answer::Parked,
@@ -1024,7 +1024,13 @@ impl World {
                     Kind::Busy => Answer::Busy,
                     Kind::Invalid => Answer::Invalid,
                 };
-                Event::Answer { channel: token, run: Token::new(run), attempt: Token::new(attempt), answer, payload }
+                Event::Answer {
+                    channel: token,
+                    run: Token::new(run),
+                    attempt: Token::new(attempt),
+                    answer,
+                    terminal: crate::fixtures::terminal(answer, owner),
+                }
             }
             Up::Relay { run, attempt, call } => {
                 let body = self.payload(Payload::Body { call });
@@ -1132,8 +1138,10 @@ impl World {
                 }
             }
             Request::Placed { run, attempt } => self.placed(run.raw(), attempt.raw()),
-            Request::Answered { to, run, attempt, answer: _, payload, worker: _ } => {
-                let said = match self.payloads.end(payload.raw()) {
+            Request::Answered { to, run, attempt, answer, terminal, worker: _ } => {
+                let (_, owner) = terminal.part.expect("the worker's answer has an application part");
+                assert_eq!(terminal, crate::fixtures::terminal(answer, owner));
+                let said = match self.payloads.end(owner.raw()) {
                     Payload::Answer(said) => said,
                     Payload::Inbound | Payload::Body { .. } | Payload::Reply => {
                         panic!("seed {}: an answer's payload is the worker's answer", self.settings.seed)
@@ -1167,8 +1175,10 @@ impl World {
                     Undelivered::Unplaced | Undelivered::Adrift | Undelivered::Gone => self.end("undelivered"),
                 }
             }
-            Request::Drop { payload } => {
-                self.payloads.end(payload.raw());
+            Request::Drop { part } => {
+                let (connector, owner) = part.expect("the dropped answer has an application part");
+                assert_eq!(Some((connector, owner)), crate::fixtures::answer_part(owner));
+                assert!(matches!(self.payloads.end(owner.raw()), Payload::Answer(_)));
             }
         }
     }

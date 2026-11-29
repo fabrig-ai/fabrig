@@ -29,6 +29,23 @@ struct Prepared {
     echo: bool,
 }
 
+/// Wrap a host ending whose outcome needs no application decoding.
+pub(crate) fn ended(channel: Token, run: Token, attempt: Token, answer: host::Answer) -> root::Event {
+    root::Event::Link {
+        channel,
+        link: host::In::Ended(Box::new(host::Ended {
+            run,
+            attempt,
+            answer,
+            end: None,
+            saved: None,
+            invalid_saved: false,
+            invalid: false,
+            part: None,
+        })),
+    }
+}
+
 pub(crate) enum TakeUp {
     Manual(Token, u64, u64, ObservedCall),
     Echo(Vec<root::Event>),

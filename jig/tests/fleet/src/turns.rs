@@ -447,7 +447,7 @@ impl World {
             run: RUN,
             attempt: ATTEMPT,
             answer: Answer::Ended,
-            payload: Token::new(9999),
+            terminal: crate::fixtures::terminal(Answer::Ended, Token::new(9999)),
         });
         self.step(Event::Acknowledge { run: RUN, attempt: ATTEMPT });
         self.settle();

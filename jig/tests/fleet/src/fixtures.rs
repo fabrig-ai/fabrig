@@ -18,6 +18,37 @@ pub fn bounds() -> Bounds {
     }
 }
 
+/// The connector part is still identified by its token when a terminal is handed on or dropped.
+#[must_use]
+pub fn answer_part(owner: skein_lib::Token) -> Option<(jig_domain_contract::Connector, skein_lib::Token)> {
+    Some((jig_domain_contract::Connector(1), owner))
+}
+
+/// A decoded, empty outcome for the scripted worker's answer, with its application part.
+#[must_use]
+pub fn terminal(answer: jig_domain_fleet::Answer, owner: skein_lib::Token) -> Box<jig_domain_fleet::Terminal> {
+    use jig_domain_contract::ops::{Class, End, TaskResult};
+    use jig_domain_fleet::{Answer, Outcome, Terminal};
+    let end = match answer {
+        Answer::Ended => End::Finished { result: TaskResult::Report { words: Box::new([]) }, cancel_delegates: false },
+        Answer::Parked => End::Parked,
+        Answer::Failed { .. } | Answer::Busy => End::Failed(Class::Transient),
+        Answer::Invalid | Answer::Version | Answer::Untranslated => End::Failed(Class::Invalid),
+    };
+    Box::new(Terminal {
+        outcome: Outcome::End(end),
+        cumulative: 0,
+        read: None,
+        refused: Box::new([]),
+        saved: None,
+        invalid_saved: false,
+        unusable_history: false,
+        untooled: false,
+        part: answer_part(owner),
+        bytes: 0,
+    })
+}
+
 /// A live run and an answered run named by the memory scenario.
 #[must_use]
 pub fn hosting_pair(

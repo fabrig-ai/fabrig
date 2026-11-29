@@ -243,8 +243,8 @@ fn a_full_fleet_refuses_new_work_and_drains() {
     let mut out = placed;
     while !out.is_empty() {
         for (channel, run, attempt) in out {
-            let payload = Token::new(200 + attempt.raw());
-            fleet.step(Event::Answer { channel, run, attempt, answer: Answer::Ended, payload });
+            let terminal = jig_fleet_world::fixtures::terminal(Answer::Ended, Token::new(200 + attempt.raw()));
+            fleet.step(Event::Answer { channel, run, attempt, answer: Answer::Ended, terminal });
             fleet.step(Event::Acknowledge { run, attempt });
         }
         out = self::placed(&fleet.settle());
@@ -260,8 +260,13 @@ fn every_entry_point_preserves_its_lifecycle() {
     let (r1, a1, r2, a2) = (fleet.name(), fleet.name(), fleet.name(), fleet.name());
     let listed = fleet.hello(channel(0), jig_fleet_world::fixtures::hosting_pair(r1, a1, r2, a2));
     assert!(matches!(listed[..], [Request::Listed { .. }, Request::Listed { .. }]), "{listed:?}");
-    let answer =
-        Event::Answer { channel: channel(0), run: r2, attempt: a2, answer: Answer::Ended, payload: Token::new(1) };
+    let answer = Event::Answer {
+        channel: channel(0),
+        run: r2,
+        attempt: a2,
+        answer: Answer::Ended,
+        terminal: jig_fleet_world::fixtures::terminal(Answer::Ended, Token::new(1)),
+    };
     fleet.step(answer);
     fleet.step(Event::Loaded);
     fleet.step(Event::Adopt {
@@ -308,8 +313,13 @@ fn every_entry_point_preserves_its_lifecycle() {
     fleet.step(Event::Cancel { run: r1, attempt: a1 });
     // A busy refusal, placed again.
     let (channel_of, ..) = placed[0];
-    let busy =
-        Event::Answer { channel: channel_of, run: r3, attempt: a3, answer: Answer::Busy, payload: Token::new(6) };
+    let busy = Event::Answer {
+        channel: channel_of,
+        run: r3,
+        attempt: a3,
+        answer: Answer::Busy,
+        terminal: jig_fleet_world::fixtures::terminal(Answer::Busy, Token::new(6)),
+    };
     fleet.step(busy);
     fleet.settle();
     // A worker lost, back on another channel, and lost for good.
@@ -322,7 +332,7 @@ fn every_entry_point_preserves_its_lifecycle() {
             run: r3,
             attempt: a3,
             answer: Answer::Failed { turned: None },
-            payload: Token::new(raw),
+            terminal: jig_fleet_world::fixtures::terminal(Answer::Failed { turned: None }, Token::new(raw)),
         };
         fleet.step(answer);
     }
@@ -386,7 +396,13 @@ fn held_turns_refuse_overflow_and_release_after_adoption() {
     fleet.step(Event::TurnBusy { run, attempt, turn: 9 });
     fleet.step(Event::Turn { channel: channel(0), run, attempt, turn: jig_fleet_world::fixtures::turn(9, 91) });
     fleet.step(Event::TurnKept { run, attempt, turn: 9 });
-    fleet.step(Event::Answer { channel: channel(0), run, attempt, answer: Answer::Ended, payload: Token::new(99) });
+    fleet.step(Event::Answer {
+        channel: channel(0),
+        run,
+        attempt,
+        answer: Answer::Ended,
+        terminal: jig_fleet_world::fixtures::terminal(Answer::Ended, Token::new(99)),
+    });
     fleet.step(Event::Acknowledge { run, attempt });
     fleet.settle();
     assert_eq!(fleet.domain.attempts(), 0);

@@ -681,25 +681,23 @@ fn untooled_world() -> World {
 
 fn untooled_on(world: &mut World, channel: Token) {
     use jig_domain_host as host;
-    world.send(root::Event::Link {
+    world.answer_run(
         channel,
-        link: root::link::Event::Up(host::LinkUp::Answer {
-            run: Token::new(world.task()),
-            attempt: Token::new(world.attempt()),
-            answer: host::RunAnswer {
-                turns: 0,
-                spent: 0,
-                read: None,
-                refused: Box::new([]),
-                ending: host::Ending::Failed {
-                    failure: host::Failure::Run(host::RunFailure::Untooled),
-                    detail: b"not the task's reason".as_slice().into(),
-                    work: host::Work { left: None, saved: None },
-                    model: None,
-                },
+        Token::new(world.task()),
+        Token::new(world.attempt()),
+        host::RunAnswer {
+            turns: 0,
+            spent: 0,
+            read: None,
+            refused: Box::new([]),
+            ending: host::Ending::Failed {
+                failure: host::Failure::Run(host::RunFailure::Untooled),
+                detail: b"not the task's reason".as_slice().into(),
+                work: host::Work { left: None, saved: None },
+                model: None,
             },
-        }),
-    });
+        },
+    );
 }
 
 fn untooled_hello(world: &mut World, channel: Token, worker: u32) {
@@ -808,20 +806,18 @@ fn transcript_failure() -> jig_domain_host::Ending {
 }
 
 fn host_ending(world: &mut World, ending: jig_domain_host::Ending, spent: u64) {
-    world.send(root::Event::Link {
-        channel: Token::new(7),
-        link: root::link::Event::Up(jig_domain_host::LinkUp::Answer {
-            run: Token::new(world.task()),
-            attempt: Token::new(world.attempt()),
-            answer: jig_domain_host::RunAnswer {
-                read: None,
-                refused: Box::new([]),
-                turns: world.domain.core().tasks.task(world.task()).expect("answer's task").turn,
-                spent,
-                ending,
-            },
-        }),
-    });
+    world.answer_run(
+        Token::new(7),
+        Token::new(world.task()),
+        Token::new(world.attempt()),
+        jig_domain_host::RunAnswer {
+            read: None,
+            refused: Box::new([]),
+            turns: world.domain.core().tasks.task(world.task()).expect("answer's task").turn,
+            spent,
+            ending,
+        },
+    );
 }
 
 /// jig/docs/design/domain/hosts/hub.md, 3: an invalid start names what was wrong.

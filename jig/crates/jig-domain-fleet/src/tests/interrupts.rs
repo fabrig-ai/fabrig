@@ -1,5 +1,5 @@
 //! A stopped engine forgets an attempt without waiting for fleet resumption (jig/docs/design/domain/engine/restart.md, 5).
-use super::{A1, C1, FAILED, Harness, LIMITS, R1, drop, hosted, turn};
+use super::{A1, C1, FAILED, Harness, LIMITS, R1, hosted, turn};
 use crate::{Event, Phase};
 
 #[derive(Clone, Copy, Debug)]
@@ -15,10 +15,9 @@ enum Placement {
 fn interrupt_forgets_placements_and_turns_without_telling_the_host() {
     for placement in [Placement::Waiting, Placement::Hosted, Placement::Adrift, Placement::Answered, Placement::Stray] {
         let mut h = Harness::new(crate::Limits { turns: 2, ..LIMITS });
-        let dropped: Box<[crate::Request]> = match placement {
+        match placement {
             Placement::Waiting => {
                 h.start(R1, A1, 1);
-                Box::new([])
             }
             Placement::Hosted | Placement::Adrift | Placement::Answered => {
                 h.hello(C1, 2, &[], &[]);
@@ -34,19 +33,15 @@ fn interrupt_forgets_placements_and_turns_without_telling_the_host() {
                     Placement::Hosted => {}
                     Placement::Waiting | Placement::Stray => unreachable!("placed row"),
                 }
-                Box::new([])
             }
             Placement::Stray => {
                 h.hello(C1, 2, &[], &[hosted(R1, A1, Phase::Active)]);
                 turn(&mut h, C1, 1, 1);
-                Box::new([drop(1)])
+                assert!(h.domain.transcript_bytes() > 0, "a stray holds its turn until interrupted");
             }
-        };
-        assert_eq!(
-            &*h.step(Event::Interrupt { run: R1, attempt: A1 }),
-            &*dropped,
-            "{placement:?}: only held payloads leave"
-        );
+        }
+        assert!(h.step(Event::Interrupt { run: R1, attempt: A1 }).is_empty(), "{placement:?}: no host notifications");
+        assert_eq!(h.domain.transcript_bytes(), 0, "{placement:?}: held body freed");
         assert_eq!(h.domain.turns(), 0, "{placement:?}: pending turns forgotten without resume");
         assert_eq!(h.domain.attempts(), 0, "{placement:?}");
         assert_eq!(h.domain.waiting(), 0, "{placement:?}");

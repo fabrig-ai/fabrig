@@ -306,10 +306,15 @@ impl World {
 
     /// Answer through the job's host link (jig/docs/design/domain/engine/executors.md, 5).
     pub fn answer_job(&mut self, channel: Token, task: Token, attempt: Token, ending: jig_domain_host::JobEnding) {
-        self.send(root::Event::Link {
-            channel,
-            link: root::link::Event::Up(jig_domain_host::LinkUp::JobAnswer { run: task, attempt, answer: ending }),
-        });
+        use core::engine::host::Answer;
+        self.send(crate::protocol::ended(channel, task, attempt, Answer::Job(Box::new(ending))));
+    }
+
+    /// Send a run's failure, refusal or park through the decoded host port.
+    pub fn answer_run(&mut self, channel: Token, task: Token, attempt: Token, answer: jig_domain_host::RunAnswer) {
+        use core::engine::host::Answer;
+        assert!(!matches!(answer.ending, jig_domain_host::Ending::Ended { .. }), "a finished outcome needs decoding");
+        self.send(crate::protocol::ended(channel, task, attempt, Answer::Run(Box::new(answer))));
     }
 
     /// Supply monotonic time and wall time independently, including wall corrections.

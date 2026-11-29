@@ -558,10 +558,20 @@ fn finish_failed_producer(
     }
     assert!(world.store.rows.contains_key(&ended), "failed worker releases its writer");
     // The normalized terminal and an already-started read may overlap.
-    producer_terminal(world, task, first.task, reason);
+    producer_terminal(world, task, first.task);
 }
 
-fn producer_terminal(world: &mut World, task: u64, child: u64, words: &[u8]) {
+fn producer_terminal(world: &mut World, task: u64, child: u64) {
+    let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(child)));
+    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) = world.store.rows.get(&key)
+    else {
+        panic!("the producer terminal has committed")
+    };
+    let tasks::Phase::Ended(tasks::Ending::Failed { reason }) = &row.phase else {
+        panic!("the producer declared failure")
+    };
+    // Replay the committed terminal, including jig's account for an empty declaration.
+    let words = reason.clone();
     world.send(engine::Event::Forge(Box::new(forge_top::Event::DelegateResult {
         ended_at: None,
         task,
@@ -573,11 +583,11 @@ fn producer_terminal(world: &mut World, task: u64, child: u64, words: &[u8]) {
         failed: true,
         lost: false,
         cancelled: false,
-        words: words.into(),
+        words,
     })));
 }
 
-fn resume_production(world: &mut World, task: u64, first: u64, reason: &[u8]) {
+fn resume_production(world: &mut World, task: u64, first: u64) {
     let reads = pending_reads(world, task);
     release_production(world, task);
     refresh(world, task);
@@ -590,7 +600,7 @@ fn resume_production(world: &mut World, task: u64, first: u64, reason: &[u8]) {
     }
     assert!(change_row(world, task).delegate.is_some(), "release admits a replacement");
     let reads = pending_reads(world, task);
-    producer_terminal(world, task, first, reason);
+    producer_terminal(world, task, first);
     refresh(world, task);
     answer_reads(world, reads);
     world.advance_ticks(20);
@@ -610,7 +620,7 @@ fn a_failed_producer_holds_notifies_and_restarts_on_release() {
         assert!(resumed.messages.iter().any(|word| word.from == tasks::Party::Task(task)
             && word.kind == tasks::MessageKind::Words
             && word.words.as_ref() == words));
-        resume_production(&mut world, task, first.task, reason);
+        resume_production(&mut world, task, first.task);
         replacement_lands(&mut world, task, &first);
         world.close();
     }
@@ -652,7 +662,7 @@ fn a_producer_that_delivers_then_fails_holds_at_producing() {
 #[test]
 fn a_released_failed_producer_with_a_head_makes_a_fresh_one() {
     let (mut world, first, task, _) = pushed_failure();
-    resume_production(&mut world, task, first.task, PUSHED_FAILURE);
+    resume_production(&mut world, task, first.task);
     for _ in 0..STEPS {
         world.tick();
         if world

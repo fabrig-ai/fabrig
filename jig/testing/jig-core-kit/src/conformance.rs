@@ -3,6 +3,7 @@
 pub mod naming;
 use crate::{Store, referee as r};
 use jig_conformance::core as conformance;
+use jig_domain_core::engine::host::{Decoded, In};
 use jig_test_connector as connector;
 use jig_test_domain as root;
 use std::collections::BTreeMap;
@@ -171,6 +172,17 @@ impl Observer {
     pub fn inbound(&mut self, store: &Store, now: u64, event: &mut root::Event) -> Result<(), String> {
         if let root::Event::Core(event) = event {
             self.inner.inbound(|| store_view(store), now, event)?;
+        }
+        if let root::Event::Link { link: In::Call(call), .. } = event
+            && let Decoded::Action { completion, position, action } = &call.decoded
+        {
+            let key = jig_domain_core::CallKey {
+                task: call.run.raw(),
+                attempt: call.attempt.raw(),
+                completion: *completion,
+                position: *position,
+            };
+            self.inner.named_call(|| store_view(store), now, key, action)?;
         }
         if let root::Event::Answer { task, attempt, end, .. } = event {
             for observed in self.inner.intents.terminal(*task, *attempt, end) {

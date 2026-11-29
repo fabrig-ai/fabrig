@@ -224,6 +224,7 @@ impl Driver {
     /// waits ahead of later root inputs (temper-engine-service's `engine.rs:124`,
     /// retried at `engine.rs:320`). Store terminals can still advance durability.
     pub fn send_retaining(&mut self, event: engine::Event) {
+        let event = self.protocol.arrival(event, &self.root, &self.env.limits);
         if crate::waits_for_start(&self.root, &event) {
             self.events.push_back(event);
             return;
