@@ -219,6 +219,9 @@ impl Store {
             let _up = self.routed.pop();
         }
     }
+    pub fn close_settled(&mut self) {
+        self.host.close_settled();
+    }
     /// The opened log handles, including opens completed before a root existed.
     /// Worlds observing a durable write can seed their ordinary completion observer.
     #[must_use]

@@ -302,6 +302,7 @@ impl Service {
             self.ended = Some(End::Aborted);
             if let Some(engine) = &mut self.engine {
                 engine.end = Some(End::Aborted);
+                engine.abort_if_ended();
             }
             for index in 0..self.workers.len() {
                 let worker = self.workers.get_mut(index).expect("worker index");

@@ -78,7 +78,7 @@ pub(super) fn advance(engine: &mut Engine) {
         .expect("three engine components");
         drain.phase = Phase::Closing { waiting };
         if waiting == 0 && engine.store.idle() && engine.events.is_empty() && engine.requests.is_empty() {
-            engine.store.close();
+            engine.store.close_settled();
             if !engine.store.closed() {
                 return;
             }

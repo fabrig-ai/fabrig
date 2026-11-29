@@ -43,6 +43,9 @@ impl Directory {
         let handle = machine.lay(&[]);
         Self::at(machine, handle)
     }
+    pub fn disk(&mut self) -> &mut Machine {
+        &mut self.machine
+    }
     pub fn fork(&self) -> Self {
         let mut machine = self.machine.fork();
         let handle = machine.reopen_root(0);
@@ -120,7 +123,7 @@ impl Directory {
         crate::engine::iterate(engine, Time::from_nanos(1), Wall::from_nanos(1));
         self.io(&mut engine.store);
     }
-    fn io(&mut self, store: &mut Store) {
+    pub fn io(&mut self, store: &mut Store) {
         store.iterate();
         self.sim.submit(self.pid, &mut store.submitted);
         serve(&mut self.machine, &mut self.sim);

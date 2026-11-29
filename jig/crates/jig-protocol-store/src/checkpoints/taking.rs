@@ -288,7 +288,7 @@ fn held(selection: &mut Selection, secret: bool, held: &HoldAnswer) -> Result<u6
         HoldAnswer::Waiting => unreachable!("both hold terminals received"),
     }
 }
-pub(super) fn release(store: &mut Store, main: bool, secret: bool, below: &mut Below) {
+pub(crate) fn release(store: &mut Store, main: bool, secret: bool, below: &mut Below) {
     for (release, secrets) in [(main, false), (secret, true)] {
         if !release {
             continue;
