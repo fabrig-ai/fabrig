@@ -6,8 +6,8 @@ use crate::{Config, Domain, Event, Limits, Output, Released, Store, release, ste
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
-use jig_domain_core::engine::store as engine_store;
-use jig_domain_host as host;
+use jig_domain_core::engine::{host as port, store as engine_store};
+use jig_domain_link as host;
 use jig_domain_link::{Form, Scheme};
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
@@ -28,31 +28,7 @@ fn fixture_with_commits(commits: u32) -> (Domain, Env<Limits>) {
         core: core_limits,
         infrastructure: fixtures::infrastructure_limits(),
         observability: fixtures::limits(),
-        host: host::Limits {
-            drain_grace: jig_protocol_config::DEFAULT_DRAIN_GRACE,
-            application_ask_bytes: 64,
-            application_answer_bytes: 64,
-            slots: 1,
-            accounts: 1,
-            program_sources: 12,
-            source_interval: Duration::from_secs(60),
-            source_timeout: Duration::from_secs(10),
-            charter_bytes: 65536,
-            transcript_bytes: 1024,
-            delivery_evidence_bytes: 0,
-            turn_bytes: 1024,
-            outcome_bytes: 512,
-            detail_bytes: 64,
-            held: 2,
-            inbox: 4,
-            event_bytes: 512,
-            run_calls: 2,
-            facts: 2,
-            told: 2,
-            turns: 2,
-            turn_queue_bytes: 2048,
-            piece_bytes: 4096,
-        },
+        charter_bytes: 65536,
         charter: smith_charter::v5::CEILINGS,
         endpoints: 1,
         release: 128,
@@ -62,7 +38,6 @@ fn fixture_with_commits(commits: u32) -> (Domain, Env<Limits>) {
     let mut config = Config {
         environment_closed_reason: crate::ENVIRONMENT_CLOSED_REASON.into(),
         environment_close_grace: crate::ENVIRONMENT_CLOSE_GRACE,
-        agent_bounds: fixtures::agent_bounds(),
         tools: fixtures::tools(Duration::from_secs(30)),
         core: jig_test_profile::config(17).core,
         triage_templates: Box::new([]),
@@ -350,7 +325,7 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
             | Output::Application { .. }
             | Output::IncidentAssociationRefused { .. }
             | Output::Read { .. }
-            | Output::Agent(_)
+            | Output::Host { .. }
             | Output::ToChild(_)
             | Output::ProjectMade { .. }
             | Output::Stop => panic!("one initial commit"),
@@ -419,7 +394,7 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
                 | Output::Application { .. }
                 | Output::IncidentAssociationRefused { .. }
                 | Output::Read { .. }
-                | Output::Agent(_)
+                | Output::Host { .. }
                 | Output::ProjectMade { .. }
                 | Output::Stop) => panic!("empty restart has no other work: {other:?}"),
             }
@@ -507,7 +482,7 @@ fn settle_with_core_rows(
                 | Output::Application { .. }
                 | Output::IncidentAssociationRefused { .. }
                 | Output::Read { .. }
-                | Output::Agent(_)
+                | Output::Host { .. }
                 | Output::ProjectMade { .. }
                 | Output::Stop) => seen.push(other).unwrap(),
             }
@@ -516,41 +491,42 @@ fn settle_with_core_rows(
     seen.into_boxed()
 }
 
-fn started_chat() -> (Domain, Env<Limits>, Token) {
-    started_chat_with_contract(1)
+const CHANNEL: port::Channel = port::Channel(Token::new(7));
+
+fn host_event(up: host::LinkUp) -> Event {
+    Event::Host { channel: CHANNEL, input: port::In::Up(up) }
 }
 
-fn started_chat_with_contract(contract: u16) -> (Domain, Env<Limits>, Token) {
-    let (mut domain, env, outputs) = chat_attempt(false);
-    let mut started = None;
-    for output in &outputs {
-        match output {
-            Output::Agent(host::ToAgent::Start { owner, .. }) => started = Some(*owner),
-            Output::Agent(_)
-            | Output::Commit { .. }
-            | Output::ConnectorLoad(_)
-            | Output::ReadResult { .. }
-            | Output::CoreLoad(_)
-            | Output::Store(_)
-            | Output::Core(_)
-            | Output::Now(_)
-            | Output::Observability(_)
-            | Output::Infrastructure(_)
-            | Output::ApplicationDocument { .. }
-            | Output::ApplicationRead { .. }
-            | Output::Application { .. }
-            | Output::IncidentAssociationRefused { .. }
-            | Output::Read { .. }
-            | Output::ToChild(_)
-            | Output::ProjectMade { .. }
-            | Output::Stop => {}
+fn started_chat() -> (Domain, Env<Limits>, host::RunAssignment) {
+    let (domain, env, outputs) = chat_attempt(false);
+    for output in outputs {
+        if let Output::Host { channel, output: crate::HostOutput::Link(host::LinkDown::Assign { assignment }) } = output
+        {
+            assert_eq!(channel, CHANNEL);
+            assert!(!assignment.assignment.charter.is_empty(), "the durable assignment carries its encoded charter");
+            return (domain, env, assignment.assignment);
         }
     }
-    let owner = started.expect("the assigned hub run asked its agent to start");
-    step(&mut domain, &env, Event::Agent(host::FromAgent::Decoded { owner, contract }));
-    step(&mut domain, &env, Event::Agent(host::FromAgent::Started { owner, agent: owner }));
-    settle(&mut domain, &env);
-    (domain, env, owner)
+    panic!("the committed assignment leaves for its worker");
+}
+
+fn worker_hello() -> Event {
+    Event::Host {
+        channel: CHANNEL,
+        input: port::In::Hello {
+            worker: 0,
+            hello: host::Hello {
+                slots: 1,
+                fresh: false,
+                reads_usage: true,
+                stop_bound: Duration::ZERO,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+                jobs: Box::new([]),
+                bounds: fixtures::agent_bounds(),
+            },
+        },
+    }
 }
 
 fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
@@ -564,6 +540,8 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
         items.push(engine_store::Item::Record(row)).expect("one item per account row");
     }
     settle_with_core_rows(&mut domain, &env, items.into_boxed());
+    step(&mut domain, &env, worker_hello());
+    settle(&mut domain, &env);
     for event in [
         core::Event::Period { project: 1, period: 1, budget: 1000, next: None },
         core::Event::Account(accounts::Event::Want),
@@ -612,7 +590,7 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
             | Output::Application { .. }
             | Output::IncidentAssociationRefused { .. }
             | Output::Read { .. }
-            | Output::Agent(_)
+            | Output::Host { .. }
             | Output::ToChild(_)
             | Output::ProjectMade { .. }
             | Output::Stop => {}
@@ -647,18 +625,38 @@ fn call_name(activation: u64, completion: u32, position: u32) -> Box<[u8]> {
 }
 
 #[test]
-fn a_committed_chat_assignment_starts_its_agent_through_the_engine_hub() {
+fn a_committed_chat_assignment_leaves_with_its_encoded_charter() {
     started_chat();
 }
 
 #[test]
 fn an_unencodable_charter_ends_the_claimed_attempt_as_invalid() {
-    let (domain, _, outputs) = chat_attempt(true);
-    for output in &outputs {
-        if let Output::Agent(host::ToAgent::Start { .. }) = output {
-            panic!("an unencodable charter never starts an agent");
+    let (mut domain, env, outputs) = chat_attempt(true);
+    let mut read = None;
+    for output in outputs {
+        if let Output::Host { output: crate::HostOutput::Link(host::LinkDown::Assign { .. }), .. } = output {
+            panic!("an unencodable charter never reaches an agent");
+        }
+        if let Output::ReadResult { channel, payload, outcome } = output {
+            assert!(jig_protocol_charter::result(&outcome).is_err(), "the attempt has no encoded result");
+            assert!(read.replace((channel, payload)).is_none(), "one fenced terminal to read");
         }
     }
+    let (channel, payload) = read.expect("fenced terminal from an unencodable assignment");
+    step(
+        &mut domain,
+        &env,
+        Event::Host {
+            channel,
+            input: port::In::Answer {
+                payload,
+                end: jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid),
+                saved: None,
+                invalid_saved: false,
+            },
+        },
+    );
+    settle(&mut domain, &env);
     let row = domain.engine.core().tasks.task(1).expect("claimed chat");
     assert!(row.attempt > 0, "a charter encoding error does not refuse the preparation");
     assert_eq!(row.tries.invalid, 1);
@@ -782,7 +780,7 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
             | Output::Application { .. }
             | Output::IncidentAssociationRefused { .. }
             | Output::Read { .. }
-            | Output::Agent(_)
+            | Output::Host { .. }
             | Output::ToChild(_)
             | Output::ProjectMade { .. }
             | Output::Stop => {}
@@ -829,45 +827,47 @@ fn chat_request(limits: &core::Limits, words: &[u8]) -> jig_domain_people::Ask {
 #[test]
 fn either_start_refusal_cause_assembles_a_permanent_end() {
     for cause in [host::StartCause::Grants, host::StartCause::Other] {
-        let (mut domain, _env) = fixture();
-        let run = Token::new(1);
-        let attempt = Token::new(7);
-        let payload = domain.hub_link.retain(jig_domain_hub_link::Payload::Answer {
-            task: run.raw(),
-            attempt: attempt.raw(),
-            cumulative: 0,
-            end: jig_domain_hub_link::Ending::Link(host::Ending::Refused(host::Refusal::Invalid(
-                host::Invalid::Start { cause, why: Box::from(&b"start refused"[..]) },
-            ))),
-            read: None,
-            refused: Box::new([]),
-        });
-        let mut work = Queue::with_capacity(1);
-        jig_domain_hub_link::step(
-            &mut domain.hub_link,
-            Time::ZERO,
-            jig_domain_hub_link::Event::AnswerPayload { run, attempt, payload, worker: None, window: Duration::ZERO },
-            &mut work,
+        let (mut domain, env, run) = started_chat();
+        step(
+            &mut domain,
+            &env,
+            host_event(host::LinkUp::Answer {
+                run: run.run,
+                attempt: run.attempt,
+                answer: host::RunAnswer {
+                    read: None,
+                    refused: Box::new([]),
+                    turns: 0,
+                    spent: 0,
+                    ending: host::Ending::Refused(host::Refusal::Invalid(host::Invalid::Start {
+                        cause,
+                        why: Box::from(&b"start refused"[..]),
+                    })),
+                },
+            }),
         );
-        let Some(jig_domain_hub_link::Request::Core(core::Event::AnswerPayload {
-            run: answered_run,
-            attempt: answered_attempt,
-            payload: answered_payload,
-            end,
-            ..
-        })) = work.pop()
-        else {
-            panic!("one assembled answer")
-        };
-        assert_eq!((answered_run, answered_attempt, answered_payload), (run, attempt, payload));
-        assert_eq!(
-            end,
-            jig_domain_tasks::End::FailedWithReason {
-                class: jig_domain_tasks::Class::Permanent,
-                reason: Box::from(&b"start refused"[..]),
+        let mut terminals = 0_u32;
+        for output in take(&mut domain, &env) {
+            if let Output::Commit { mut writes, .. } = output {
+                while let Some(write) = writes.pop() {
+                    if let crate::Write::Save(crate::Record::Core(core::Record::Core(core::CoreRecord::Terminal(
+                        row,
+                    )))) = write
+                    {
+                        terminals += 1;
+                        assert_eq!((row.task, row.attempt), (run.run.raw(), run.attempt.raw()));
+                        assert_eq!(
+                            row.end,
+                            jig_domain_tasks::End::FailedWithReason {
+                                class: jig_domain_tasks::Class::Permanent,
+                                reason: Box::from(&b"start refused"[..]),
+                            }
+                        );
+                    }
+                }
             }
-        );
-        assert!(work.is_empty());
+        }
+        assert_eq!(terminals, 1, "one fenced answer makes one terminal");
     }
 }
 
@@ -934,49 +934,6 @@ fn a_new_task_timer_stays_due_at_the_watermark() {
     settle(&mut domain, &env);
     crate::fire(&mut domain, &env, crate::Timer::Core(core::Timer::Tasks));
     assert!(take(&mut domain, &env).is_empty(), "the timer fires only once");
-}
-
-#[test]
-fn a_retained_turn_retry_fires_at_the_watermark() {
-    const RUN: Token = Token::new(1);
-    const ATTEMPT: Token = Token::new(1);
-    const TURN: u32 = 1;
-    let (mut domain, mut env, owner) = started_chat();
-    step(
-        &mut domain,
-        &env,
-        Event::Host(host::Event::Agent(host::FromAgent::Turn {
-            owner,
-            turn: host::Turn {
-                turn: TURN,
-                spent: 1,
-                read: None,
-                opens_window: true,
-                refused: Box::new([]),
-                body: b"kept turn".as_slice().into(),
-            },
-        })),
-    );
-    take(&mut domain, &env);
-    let mut out = Queue::uncapped();
-    jig_domain_hub_link::step(
-        &mut domain.hub_link,
-        env.now,
-        jig_domain_hub_link::Event::TurnBusy {
-            run: RUN,
-            attempt: ATTEMPT,
-            turn: TURN,
-            retained: domain.host.has_turn(RUN, ATTEMPT, TURN),
-        },
-        &mut out,
-    );
-    assert!(out.is_empty());
-    let due = domain.next_turn_deadline().expect("the retained turn has a retry");
-    fill_to_watermark(&mut domain, &env);
-    env.now = due;
-    crate::fire(&mut domain, &env, crate::Timer::Turn);
-    assert_eq!(domain.next_turn_deadline(), None, "an admitted retry timer fires despite the backlog");
-    assert!(take(&mut domain, &env).is_empty(), "retrying the retained turn makes no duplicate commit");
 }
 
 #[test]

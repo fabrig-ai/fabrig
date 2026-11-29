@@ -2,6 +2,7 @@
 mod application;
 pub(crate) mod config;
 pub use config::chat;
+pub(crate) use config::own_worker_limits;
 #[cfg(test)]
 mod creating;
 mod documents;
@@ -14,6 +15,7 @@ pub(crate) use scenarios::reads::point;
 pub(crate) mod store;
 mod systems;
 
+use crate::worker::{self, Worker};
 use jig_conformance::referee as r;
 use jig_conformance::{Application, Clock, Input, Output, core::peers};
 use jig_domain_accounts as accounts;
@@ -154,6 +156,7 @@ pub struct Peers {
     watched_documents: std::collections::BTreeSet<u64>,
     document_rows: Vec<(u64, root::Record)>,
     pending_document_effects: Vec<infra::SystemRequest>,
+    worker: Worker,
     agents: scripts::Agents,
     protocol: crate::protocol::Stand,
     pub call_answers: Vec<(bool, Box<[u8]>)>,
@@ -267,6 +270,7 @@ impl Application for Ops {
             document_rows: Vec::new(),
             lead_commits: Vec::new(),
             pending_document_effects: Vec::new(),
+            worker: Worker::new(&config.configuration, &config.limits),
             agents: {
                 let run = &config.configuration.core.defaults.charters[0].policy;
                 scripts::Agents::new(
@@ -295,6 +299,7 @@ impl Application for Ops {
         peers.account_ready = false;
         peers.asked_accept.clear();
         peers.role_widened = false;
+        peers.worker.cold();
         peers.agents.clear();
         if let Some(state) = &mut peers.scenario {
             state.cold();
@@ -311,7 +316,6 @@ impl Application for Ops {
             root::Event::Timer(core::Timer::Brief),
             root::Event::ObservabilityTimer,
             root::Event::InfrastructureTimer,
-            root::Event::TurnTimer,
         ]
     }
     fn step(domain: &mut root::Domain, config: &Config, clock: Clock, input: Input<root::Event>) {
@@ -373,7 +377,7 @@ impl Application for Ops {
                 | root::Output::Observability(_)
                 | root::Output::Infrastructure(_)
                 | root::Output::Read { .. }
-                | root::Output::Agent(_)
+                | root::Output::Host { .. }
                 | root::Output::ToChild(_)
                 | root::Output::ProjectMade { .. }) => outputs.push(Output::Deliver(Delivery::Root(Box::new(other)))),
             }
@@ -388,12 +392,6 @@ impl Application for Ops {
             let observations = peers.observer.intents.propose(*key);
             peers.application_observed.extend(observations);
         }
-        if let root::Event::Agent(jig_domain_host::FromAgent::Turn { owner, turn }) = event
-            && let Some((task, attempt)) = peers.scenario.as_ref().and_then(|state| state.assigned(*owner))
-        {
-            peers.observer.completion(clock.now, task, attempt, turn.spent).map_err(finding)?;
-        }
-        peers.agents.stepped(event);
         if let Some(observed) = application::requested(store, event) {
             peers.application_requests = true;
             peers.application_observed.push(observed);
@@ -444,11 +442,10 @@ impl Application for Ops {
                 if let root::Released::Connector(_, jig_domain_contract::Released::Answered { outcome, .. }) = &child {
                     peers.close_answers.push(outcome.clone());
                 }
-                if let root::Released::Host(jig_domain_host::Event::Down(jig_domain_host::LinkDown::Assign {
-                    assignment,
-                    ..
-                })) = &child
-                {
+                vec![Input::Event(root::Event::Released(child))]
+            }
+            root::Output::Host { channel, output } => {
+                if let root::HostOutput::Link(jig_domain_host::LinkDown::Assign { assignment }) = &output {
                     let task = assignment.assignment.run.raw();
                     let attempt = assignment.assignment.attempt.raw();
                     let budget = observations::snapshot(store).tasks[&task].run_reserved;
@@ -483,7 +480,9 @@ impl Application for Ops {
                         )
                         .map_err(finding)?;
                 }
-                vec![Input::Event(root::Event::Released(child))]
+                let now = Time::from_nanos(clock.now);
+                let outputs = peers.worker.deliver(now, channel, output);
+                protocol::route(peers, now, outputs)
             }
             root::Output::Store(core::engine::store::Out::Switch) => {
                 vec![Input::Event(store::switched())]
@@ -661,9 +660,9 @@ impl Application for Ops {
             root::Output::Now(core::Now::SettledCallRefused { to, key, name: _, tool }) => {
                 vec![Input::Event(peers.protocol.refused(to, key, tool))]
             }
-            root::Output::ReadResult { payload, outcome } => {
+            root::Output::ReadResult { channel, payload, outcome } => {
                 peers.read_results.push(payload);
-                vec![Input::Event(root::Event::ResultRead { payload, end: crate::protocol::result(&outcome) })]
+                vec![Input::Event(worker::read_result(channel, payload, crate::protocol::result(&outcome)))]
             }
             root::Output::Now(core::Now::Account(accounts::Request::Component(request))) => {
                 peers::account(request, Duration::from_secs(7200))
@@ -764,7 +763,6 @@ impl Application for Ops {
             | root::Output::CoreLoad(_)
             | root::Output::Store(_)
             | root::Output::ProjectMade { .. } => Vec::new(),
-            root::Output::Agent(request) => protocol::agent(peers, request),
             root::Output::Commit { .. } | root::Output::Stop => unreachable!("harness consumed commit/stop"),
         })
     }
@@ -867,11 +865,7 @@ impl Application for Ops {
                 )?);
             }
         }
-        if let Some(state) = &mut peers.scenario {
-            events.extend(state.poll(clock));
-        } else {
-            events.extend(peers.agents.poll(clock));
-        }
+        events.extend(protocol::poll(peers, clock, ready)?);
         Ok(events)
     }
     fn submitted(peers: &mut Peers, store: &Store, _: Clock) -> Result<(), r::Violation> {
@@ -1220,14 +1214,9 @@ impl Peers {
     pub fn has_active_agent(&self) -> bool {
         self.agents.active()
     }
-    /// A scripted active agent finishes with exactly the supplied result bytes.
-    pub fn finish_result(&mut self, outcome: &[u8]) -> root::Event {
-        self.agents.finish_result(outcome)
-    }
 }
 
 mod funding;
-pub mod turn_backoff;
 
 // Recording observers check durable rows and release fences before the harness referee.
 fn finding(why: String) -> r::Violation {

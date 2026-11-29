@@ -264,7 +264,7 @@ pub(super) fn drive(domain: &mut Domain, env: &Env<Limits>, rows: &mut Map<Key, 
                 | Output::Infrastructure(_)
                 | Output::ReadResult { .. }
                 | Output::Read { .. }
-                | Output::Agent(_)
+                | Output::Host { .. }
                 | Output::Stop) => panic!("an empty start only loads and commits: {other:?}"),
             }
         }

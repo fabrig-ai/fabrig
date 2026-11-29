@@ -12,6 +12,7 @@ pub const PROJECT: u32 = 1;
 pub const PARTY: u64 = 7;
 
 mod infrastructure_world;
+mod worker;
 mod world;
 
 pub use infrastructure_world::{InfrastructureWorld, infra_environment, infra_service, infrastructure_limits};

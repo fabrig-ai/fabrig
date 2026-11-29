@@ -304,7 +304,7 @@ impl Application for OpsApplication {
             | root::Output::Observability(_)
             | root::Output::Infrastructure(_)
             | root::Output::Read { .. }
-            | root::Output::Agent(_)
+            | root::Output::Host { .. }
             | root::Output::ToChild(_)
             | root::Output::ProjectMade { .. }
             | root::Output::Stop => {}
@@ -408,7 +408,7 @@ impl Application for OpsApplication {
             | root::Output::Observability(_)
             | root::Output::Infrastructure(_)
             | root::Output::Read { .. }
-            | root::Output::Agent(_)
+            | root::Output::Host { .. }
             | root::Output::ToChild(_)
             | root::Output::ProjectMade { .. }
             | root::Output::Stop => false,
