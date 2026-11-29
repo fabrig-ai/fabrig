@@ -625,7 +625,7 @@ fn prepare_owned_edit(
     providers: &[jig_protocol_config::ProviderSetting],
 ) -> Result<temper_service::Service, String> {
     let mut document = document.clone();
-    let setting = temper_agent_fixtures::compose_setting(&mut document, edited, providers);
+    let setting = temper_agent_fixtures::compose_setting(&mut document, edited, providers, Path::new(OWNED_ROOT));
     let given = temper_agent_fixtures::providers::given_with(setting.providers.clone(), None);
     let agents = temper_box_shell::testing::serve::agents_setting_over(Ok(Some(setting.bytes())), &mut std::io::sink())
         .expect("encoded agent copy");

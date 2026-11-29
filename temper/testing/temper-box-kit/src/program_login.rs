@@ -22,10 +22,7 @@ pub fn configuration(directory: &Path, programs: Option<&Path>, executable: &Pat
         directory,
         skein_scratch::paths::built("temper-box", "temper-box").to_str().expect("a UTF-8 path"),
     );
-    let mut agent: serde_json::Value = serde_json::from_slice(&agent).expect("agent JSON");
-    if let Some(programs) = programs {
-        agent["programs"] = serde_json::json!({"claude_code":{"path":executable,"directory":programs}});
-    }
+    let agent: serde_json::Value = serde_json::from_slice(&agent).expect("agent JSON");
     if programs.is_some() && executable != Path::new("fetched") {
         let bin = directory.join("program-bin");
         fs::create_dir_all(&bin).expect("fixture program directory");

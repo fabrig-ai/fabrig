@@ -173,7 +173,8 @@ sources in its holder's order. temper configures the LLM providers
   whatever signed it in. A person who keeps a signed-in configuration
   directory of the program's, carried from another deployment or held
   for one holder at a time (agents' `logins`), points the programs
-  directory at its parent and declares the source by its name: temper
+  directory at its parent, `temper.toml`'s `[programs]` `directory`
+  (configuration/file.md, 3.1), and declares the source by its name: temper
   neither moves nor reads it, and the host's half checks it as any
   (above). The printed `account declare` act's CONFIG, DATA and CACHE
   are that box's directories. Skip `program-login` where NAME is already

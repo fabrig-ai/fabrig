@@ -133,8 +133,9 @@ pub fn deployment(paths: &[PathBuf; 3]) -> temper_playground::documents::Configu
     super::live_deployment(paths, super::LiveModel::ChatGpt { account: None });
     let config = paths[0].join(temper_config_shell::FILE);
     let value = crate::limit_settings::configuration(&paths[0]);
+    let start = crate::read_start(&config, temper_config_shell::Shape::Standalone);
     let worker = temper_agent_fixtures::read(&paths[0]);
-    let (value, setting) = compose_deployment(value, worker);
+    let (value, setting) = compose_deployment(value, worker, &paths[1], &start.file.programs);
     setting.lay(&paths[1]);
     crate::limit_settings::remember(&paths[0], &value);
     temper_box_shell::operations_in_with_limits(
@@ -142,7 +143,7 @@ pub fn deployment(paths: &[PathBuf; 3]) -> temper_playground::documents::Configu
         &[],
         b"/",
         &deployment_directories(paths),
-        &crate::read_start(&config, temper_config_shell::Shape::Standalone).document,
+        &start.document,
         &temper_service::stock::Given::Stock,
         &value.jig,
         &value.limits,
@@ -170,7 +171,8 @@ pub fn deployment_profile(paths: &[PathBuf; 3]) -> DeploymentProfile {
     let mut value = temper_playground::documents::Configuration::from_jig(start);
     value["world_providers"] = temper_agent_fixtures::providers::flat(&providers);
     super::live_limits(&mut value);
-    let (configuration, setting) = compose_deployment(value, worker);
+    let (configuration, setting) =
+        compose_deployment(value, worker, &paths[1], &temper_config_shell::Programs::default());
     DeploymentProfile { directories: deployment_directories(paths), document, configuration, agents: setting.bytes() }
 }
 
@@ -185,6 +187,8 @@ fn deployment_directories(paths: &[PathBuf; 3]) -> temper_box_shell::directories
 fn compose_deployment(
     mut value: temper_playground::documents::Configuration,
     mut worker: Value,
+    data: &Path,
+    programs: &temper_config_shell::Programs,
 ) -> (temper_playground::documents::Configuration, temper_agent_fixtures::Setting) {
     for table in ["providers", "endpoints"] {
         temper_agent_fixtures::providers::input(&mut value)[table]
@@ -211,7 +215,7 @@ fn compose_deployment(
     assert_eq!(worker["endpoints"][0]["limits"]["output"], 48_000);
     assert_eq!(worker["endpoints"][0]["limits"]["reasoning_item"], 32_768);
     let providers = temper_agent_fixtures::providers::take(&mut value).expect("deployment providers");
-    let setting = temper_agent_fixtures::compose_setting(&mut value, &worker, &providers);
+    let setting = temper_agent_fixtures::compose_setting_in(&mut value, &worker, &providers, data, programs);
     value.jig_over("hub.run_calls", 1);
     (value, setting)
 }

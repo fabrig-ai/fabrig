@@ -398,10 +398,10 @@ fn prepare_agent(
             .map(std::path::Path::to_path_buf)
             .or_else(|| worker::find_claude(environment)),
     };
-    let bytes = agent::figures::configuration(
+    let bytes = agent::figures::configuration_in(
         part.figures.as_ref().expect("box figures"),
         claude.as_deref(),
-        path(&directories.data),
+        &programs.directory_in(path(&directories.data)),
         &part.environment,
     )?;
     agent::prepare_bytes(bytes)

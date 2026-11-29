@@ -2,11 +2,62 @@
 use crate::support;
 use std::path::{Path, PathBuf};
 use support::configuration_fixture::DOCUMENT;
+use temper_agent_fixtures::agent_edit_refusal;
 use temper_box_shell::directories::jig_directories;
 use temper_client_protocol_wire::v1::Record as CodecRecord;
+use temper_config_shell::{FILE, Programs};
 
 mod creating;
 mod turn_landing;
+
+#[test]
+fn an_agent_edit_cannot_change_the_programs_directory() {
+    let data = Path::new("/fixture/data");
+    let start = support::configuration::start(&support::configuration::file(), temper_config_shell::Shape::Standalone);
+    let providers = temper_service::stock::providers();
+    let mut agent = temper_agent_fixtures::with_figures(&start, &temper_service::stock::agents(), data, &providers);
+    let programs = Programs::default();
+    assert_endpoint_and_profile_edits_are_not_refused(&start, agent.clone(), data, &programs);
+    agent["programs"]["claude_code"]["directory"] = "/fixture/live-logins".into();
+    let refusal = agent_edit_refusal(&start, &agent, data, &programs).expect("programs directory edit is refused");
+    assert_eq!(
+        refusal,
+        format!(
+            "agent edit: programs.claude_code.directory: the box does not take this from the agent; give {FILE}'s [programs] directory"
+        ),
+    );
+}
+
+#[test]
+fn an_agent_edit_cannot_change_the_environment() {
+    let data = Path::new("/fixture/data");
+    let mut file = support::configuration::file();
+    file.environment.push(("FIXTURE".into(), "from-file".into()));
+    let start = support::configuration::start(&file, temper_config_shell::Shape::Standalone);
+    let providers = temper_service::stock::providers();
+    let mut agent = temper_agent_fixtures::with_figures(&start, &temper_service::stock::agents(), data, &providers);
+    let programs = Programs::default();
+    assert_endpoint_and_profile_edits_are_not_refused(&start, agent.clone(), data, &programs);
+    agent["environment"][0]["value"] = "from-agent".into();
+    let refusal = agent_edit_refusal(&start, &agent, data, &programs).expect("environment value edit is refused");
+    assert_eq!(
+        refusal,
+        format!(
+            "agent edit: environment[0].value: the box does not take this from the agent; give {FILE}'s [environment]"
+        ),
+    );
+}
+
+fn assert_endpoint_and_profile_edits_are_not_refused(
+    start: &serde_json::Value,
+    mut agent: serde_json::Value,
+    data: &Path,
+    programs: &Programs,
+) {
+    agent["endpoints"][0]["address"] = "127.0.0.1:19001".into();
+    agent["profile"]["policy"]["max_turns"] = 5.into();
+    assert_eq!(agent_edit_refusal(start, &agent, data, programs), None);
+}
 
 #[test]
 fn the_browsers_client_bounds_are_the_terminals() {
@@ -142,7 +193,13 @@ fn the_process_workers_figures_follow_the_agents_setting() {
         let directories = jig_directories(&support::configuration::directories(&root));
         for payload in [63_740, 8192] {
             agent["profile"]["declared"]["tool_payload"] = payload.into();
-            let setting = temper_agent_fixtures::compose_setting(&mut document, &agent, &providers);
+            let setting = temper_agent_fixtures::compose_setting_in(
+                &mut document,
+                &agent,
+                &providers,
+                &root,
+                &recipe.read_start().file.programs,
+            );
             let setting_bytes = setting.bytes();
             providers = setting.providers;
             let agents = w::AgentFigures::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&setting_bytes))
@@ -404,8 +461,9 @@ fn the_turn_story_profile_declares_prepare_and_fits_its_store() {
     let start = recipe.start_document();
     let providers = recipe.agent_setting().providers.clone();
     let agent = serde_json::from_slice(&recipe.agent.bytes).expect("prospective agent JSON");
+    let programs = recipe.read_start().file.programs.clone();
     let mut value = recipe.configuration;
-    let setting = support::batch_landing::compose_message_room(&mut value, agent, &providers);
+    let setting = support::batch_landing::compose_message_room(&mut value, agent, &providers, root, &programs);
     let agent = temper_agent_fixtures::with_figures(&start, &setting.figures, root, &setting.providers);
     let agent = support::prepare_agent(serde_json::to_vec(&agent).expect("agent JSON").into()).agent;
     value.agent_bounds(&agent);
