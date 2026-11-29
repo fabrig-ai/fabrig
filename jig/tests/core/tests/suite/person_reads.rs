@@ -25,7 +25,17 @@ fn a_run_reads_as_its_person_only_with_the_asking_family() {
                 &mut world,
                 signed,
                 102,
-                people::Ask::Amend { project: 1, task, revision, amendment, release: None },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Amend {
+                        task,
+                        revision,
+                        change: jig_domain_contract::ops::Amending::People {
+                            amendment: Box::new(amendment),
+                            release: None,
+                        },
+                    },
+                ),
             );
             assert!(matches!(reply, people::Reply::Outcome(people::Outcome::Amended { .. })), "{reply:?}");
         }
@@ -93,8 +103,13 @@ struct ProjectTasks {
 
 fn create(world: &mut World, signed: u64, project: u32, key: u8, person: bool) -> u64 {
     let mut goal = fixtures::chat(world, 1, b"Work to explain to the person".as_slice().into());
-    let people::Ask::Create { project: owner, batch } = &mut goal else { panic!("goal") };
-    *owner = project;
+    let intent = &mut goal;
+    intent.scope = people::ApplicationScope::Project(project);
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        (intent).ops.get_mut(0)
+    else {
+        panic!("goal")
+    };
     let member = batch.first_mut().expect("one goal");
     member.flags.conversation = false;
     member.flags.listed = true;

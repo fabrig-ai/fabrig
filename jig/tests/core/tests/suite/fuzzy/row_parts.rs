@@ -1,7 +1,6 @@
 use crate::read_support::request;
 use crate::row_parts::{ack, close, lines, note, open, query, world};
 use jig_core_world::fixtures;
-use jig_domain_people as people;
 use skein_lib::Rng;
 use skein_world::{sweep::cases, this_test};
 use std::convert::Infallible;
@@ -36,12 +35,23 @@ fn random_endings_and_notes_keep_marks_monotone_and_each_ending_visible() {
                 greatest = lines(&w, 600).ended_mark;
             }
             if round != 5 {
-                let people::Ask::Create { project, mut batch } = fixtures::chat(&w, 1, b"next".as_slice().into())
+                let intent = fixtures::chat(&w, 1, b"next".as_slice().into());
+                let project = intent.project();
+                let Some(jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(mut batch),
+                }) = intent.ops.into_boxed().into_iter().next()
                 else {
                     panic!("chat")
                 };
                 batch[0].label = u32::from(round) + 1;
-                request(&mut w, 50 + round, people::Ask::Create { project, batch });
+                request(
+                    &mut w,
+                    50 + round,
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(project),
+                        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+                    ),
+                );
             }
         }
         close(&mut w, 600);

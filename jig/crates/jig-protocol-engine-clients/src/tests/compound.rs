@@ -21,11 +21,23 @@ fn compound(project: u32, stop_project: u32) -> w::Ask {
 #[test]
 fn a_compound_reaches_the_people_child_in_order() {
     let mut expected = List::with_capacity(2);
-    expected.push(p::Operation::Message { task: TASK, words: b"words".as_slice().into() }).unwrap();
-    expected.push(p::Operation::Stop { task: TASK, reason: Box::from(b"Parking the task".as_slice()) }).unwrap();
+    expected
+        .push(jig_domain_contract::ops::Op::Message {
+            task: TASK,
+            words: b"words".as_slice().into(),
+            kind: jig_domain_contract::ops::MessageKind::Words,
+        })
+        .unwrap();
+    expected
+        .push(jig_domain_contract::ops::Op::Stop { task: TASK, reason: Box::from(b"Parking the task".as_slice()) })
+        .unwrap();
     assert_eq!(
         asks::ask(compound(PROJECT, PROJECT), &f::models(), &f::wire()),
-        Ok(p::Ask::Compound { project: PROJECT, operations: expected })
+        Ok(jig_domain_people::PartyIntent {
+            scope: jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            ops: expected,
+            compound: true
+        })
     );
 }
 #[test]

@@ -220,7 +220,10 @@ fn cold_engine_restart_keeps_three_entries_live_work_and_reasks_the_inflight_rea
     party_task(
         &mut world,
         191,
-        people::Ask::Stop { project: 2, task: follow_task, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(2),
+            jig_domain_contract::ops::Op::Stop { task: follow_task, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     let second = landing(&mut world, b"src/a.c", b"second");
     heard(&mut world, second);
@@ -253,7 +256,14 @@ fn cold_engine_restart_keeps_three_entries_live_work_and_reasks_the_inflight_rea
     assert_eq!(row(&world).queue[3].before, third);
     session(&mut world);
     let revision = live_task(&world, follow_task).revisions.hold;
-    party_task(&mut world, 192, people::Ask::Release { project: 2, task: follow_task, revision, again: None });
+    party_task(
+        &mut world,
+        192,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(2),
+            jig_domain_contract::ops::Op::Release { task: follow_task, revision, again: None },
+        ),
+    );
     let all = [change(&world, first), change(&world, second), change(&world, third), change(&world, fourth)];
     assert_eq!(all[0], first_change, "the live change survives the restart");
     for pair in all.windows(2) {
@@ -288,13 +298,24 @@ fn cold_engine_restart_keeps_three_entries_live_work_and_reasks_the_inflight_rea
     world.close();
 }
 
-fn party_task(world: &mut World, key: u8, ask: people::Ask) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+fn party_task(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     settle(world);
     world.drain_cut();

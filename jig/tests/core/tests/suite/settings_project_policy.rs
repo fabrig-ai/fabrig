@@ -198,7 +198,15 @@ fn deleting_a_project_withdraws_a_proposal_naming_its_policy() {
     limits.core.people.act_grants = 1;
     let (mut world, owner) = setup_with(config, &limits);
     assert_eq!(
-        ask(&mut world, owner, 1, people::Ask::MakeProject { name: "Second project".into(), policy: 1 }),
+        ask(
+            &mut world,
+            owner,
+            1,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MakeProject { name: "Second project".into(), policy: 1, maker: None }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::ProjectMade { project: SECOND })
     );
     let (member, signed) = party(&mut world, b"member", Some((PROJECT, people::Role::Member)));

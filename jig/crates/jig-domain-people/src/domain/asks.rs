@@ -413,13 +413,13 @@ fn invalid_op(limits: &Limits, op: &Op) -> Refusal {
 mod classifications {
     use super::*;
     use crate::tests::{LIMITS, ask_classes};
-    use crate::{Ask, Domain, Holding, Identity, IdentityKey, Outcome, RequestKey, Role};
+    use crate::{Domain, Holding, Identity, IdentityKey, Outcome, RequestKey, Role};
     use skein_lib::{Env, List, Queue, Time, Wall};
 
     #[test]
     fn ask_classes_keep_all_three_scopes_and_answer_reservations() {
         for (ask, scope, reserved) in ask_classes() {
-            let intent = ask.into_intent();
+            let intent = ask;
             assert_eq!(intent.scope, scope, "{intent:?}");
             let (project, capacity, deletion) = match scope {
                 ApplicationScope::Project(project) => (project, Some(project), Some(project)),
@@ -435,18 +435,17 @@ mod classifications {
 
     #[test]
     #[expect(
-        clippy::wildcard_enum_match_arm,
         clippy::disallowed_methods,
         reason = "step tests use ordinary Rust to read expected roster members from every table row"
     )]
     fn every_ask_only_applies_rosters_with_their_exact_members() {
         for (ask, _, _) in ask_classes() {
-            let expected = match &ask {
-                Ask::SetRoles { project, holdings } => Some((*project, holdings.clone())),
+            let expected = match ask.single() {
+                Some(Op::SetRoles { holdings }) => Some((ask.project(), holdings.clone())),
                 _ => None,
             };
             let expected_roster = expected.as_ref().map(|(project, holdings)| (*project, holdings.as_ref()));
-            let intent = ask.clone().into_intent();
+            let intent = ask.clone();
             assert_eq!(intent.roster(), expected_roster, "{ask:?}");
             let mut domain = Domain::new(&LIMITS, Box::new([]), 2, Box::new([]));
             let env = Env { limits: LIMITS, now: Time::ZERO, wall: Wall::EPOCH };

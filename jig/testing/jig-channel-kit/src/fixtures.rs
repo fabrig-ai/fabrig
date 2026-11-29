@@ -724,7 +724,7 @@ pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
 }
 
 #[must_use]
-pub fn chat(store: &crate::world::Store, project: u32, words: &[u8]) -> jig_domain_people::Ask {
+pub fn chat(store: &crate::world::Store, project: u32, words: &[u8]) -> jig_domain_people::PartyIntent {
     use jig_domain_people as people;
     let mut member = people_member(words, 0);
     let Some(jig_test_domain::Record::Core(jig_domain_core::Record::People(people::Stored::Policy { value, .. }))) =
@@ -746,7 +746,10 @@ pub fn chat(store: &crate::world::Store, project: u32, words: &[u8]) -> jig_doma
         retention: people::Retention::Kept,
     };
     member.label = jig_client_test_records::CHAT;
-    people::Ask::Create { project, batch: Box::new([member]) }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+    )
 }
 
 /// Two numbered providers share an endpoint but require distinct real source grants.

@@ -139,7 +139,14 @@ pub fn escalation(world: &mut World, requester: (u64, u64)) -> u64 {
 /// Release the same held child and let its next attempt exceed its bound again.
 pub fn rehold(world: &mut World, child: u64) {
     let revision = fixtures::live_row(world, child).revisions.hold;
-    fixtures::ask(world, 86, jig_domain_people::Ask::Release { project: 1, task: child, revision, again: None });
+    fixtures::ask(
+        world,
+        86,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: child, revision, again: None },
+        ),
+    );
     let attempt = fixtures::live_row(world, child).attempt;
     world.send(root::Event::Answer {
         channel: Token::new(7),

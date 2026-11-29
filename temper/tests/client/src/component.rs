@@ -659,13 +659,13 @@ impl Composition {
             self.approval_signers.insert(token, client);
             transport.route_reply(token, Reply::SignIn { client });
         } else if let core::Event::SignIn { reply_to, .. }
-        | core::Event::People(
-            people::Event::Ask { reply_to, .. } | people::Event::SignOut { reply_to, .. },
-        )
-        | core::Event::Key { reply_to, .. }
-        | core::Event::ProposeSettings { reply_to, .. }
-        | core::Event::ChangeModel { reply_to, .. }
-        | core::Event::ChangeSettings { reply_to, .. } = &mut event
+        | core::Event::People(people::Event::SignOut { reply_to, .. }) = &mut event
+        {
+            if let Some(reply) = self.pending_reply.take() {
+                transport.route_reply(reply_token(reply_to), reply);
+            }
+        } else if let core::Event::Act { act, .. } = &mut event
+            && let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = &mut act.by
         {
             if let Some(reply) = self.pending_reply.take() {
                 transport.route_reply(reply_token(reply_to), reply);

@@ -1,5 +1,5 @@
 //! A request's canonical original name context and tagged selectors (protocol/store/records.md, 1).
-use crate::{Action, Amendment, Ask, Authority, Member, Operation, PartyIntent, PolicyChange};
+use crate::{Amendment, Authority, Member, PartyIntent, PolicyChange};
 use alloc::boxed::Box;
 pub use jig_domain_contract::ops::party::Models;
 use jig_domain_contract::ops::{Amending, Batch, Op, Proposed};
@@ -44,80 +44,10 @@ fn members(values: &mut [Member], moved: &[u64; 64]) {
     }
 }
 
-/// Canonicalize the producers' ask selectors until they start sending acts.
-pub fn remap_models(ask: &mut Ask, moved: &[u64; 64]) {
-    match ask {
-        Ask::Create { batch, .. } | Ask::Delegate { batch, .. } => members(batch, moved),
-        Ask::Amend { amendment: value, .. } => amendment(value, moved),
-        Ask::Propose { action, .. } => match action {
-            Action::Batch(batch) => members(batch, moved),
-            Action::Amend { amendment: value, .. } => amendment(value, moved),
-            Action::Settings { .. } => {}
-        },
-        Ask::Compound { operations, .. } => {
-            for at in 0..operations.len() {
-                match operations.get_mut(at).expect("bounded operation") {
-                    Operation::Amend { amendment: value, .. } => amendment(value, moved),
-                    Operation::Cancel { .. }
-                    | Operation::Move { .. }
-                    | Operation::Release { .. }
-                    | Operation::Message { .. }
-                    | Operation::Stop { .. } => {}
-                }
-            }
-        }
-        Ask::ChangePolicy { change, .. } => match change {
-            PolicyChange::Role(role) => authority(&mut role.authority, moved),
-            PolicyChange::RoleSpend { .. }
-            | PolicyChange::ProjectSpend { .. }
-            | PolicyChange::Requirements { .. }
-            | PolicyChange::Projections { .. }
-            | PolicyChange::Permissions { .. }
-            | PolicyChange::Templates { .. } => {}
-        },
-        Ask::RemoveProject { .. }
-        | Ask::SetVisibility { .. }
-        | Ask::Restore { .. }
-        | Ask::Rename { .. }
-        | Ask::MakeProject { .. }
-        | Ask::ChangeSettings { .. }
-        | Ask::PauseWorker { .. }
-        | Ask::MoveToNewest { .. }
-        | Ask::MarkSeen { .. }
-        | Ask::Application { .. }
-        | Ask::EditNote { .. }
-        | Ask::MakeService { .. }
-        | Ask::ReissueService { .. }
-        | Ask::Adopt { .. }
-        | Ask::Withdraw { .. }
-        | Ask::Conclude { .. }
-        | Ask::Stop { .. }
-        | Ask::Cancel { .. }
-        | Ask::Lift { .. }
-        | Ask::Measure { .. }
-        | Ask::Release { .. }
-        | Ask::TakePerson { .. }
-        | Ask::HandBackPerson { .. }
-        | Ask::AnswerPerson { .. }
-        | Ask::Move { .. }
-        | Ask::DecideProposal { .. }
-        | Ask::Talk { .. }
-        | Ask::Leave { .. }
-        | Ask::Say { .. }
-        | Ask::AnswerQuestion { .. }
-        | Ask::SetRoles { .. }
-        | Ask::SetPool { .. }
-        | Ask::DecideEscalation { .. }
-        | Ask::AccountSignIn { .. }
-        | Ask::AccountSignOut { .. }
-        | Ask::AccountChange { .. } => {}
-    }
-}
-
-/// Remap an admitted route's selectors. The retained intent keeps the original names and slots.
-pub fn remap_intent_models(intent: &mut PartyIntent, moved: &[u64; 64]) {
-    for at in 0..intent.ops.len() {
-        remap_op(intent.ops.get_mut(at).expect("bounded operation"), moved);
+/// Remap selectors to the slots of the supplied model names.
+pub fn remap_operation_models(ops: &mut skein_lib::List<Op>, moved: &[u64; 64]) {
+    for at in 0..ops.len() {
+        remap_op(ops.get_mut(at).expect("bounded operation"), moved);
     }
 }
 

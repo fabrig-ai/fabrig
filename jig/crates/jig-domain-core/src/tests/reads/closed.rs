@@ -49,15 +49,14 @@ fn two_parties() -> (Core, Limits) {
 }
 
 fn application(project: u32) -> Event {
-    Event::Application {
-        reply_to: ReplyTo::new(Token::new(30)),
-        sign_in: 10,
-        key: [7; 16],
-        scope: ApplicationScope::Project(project),
-        connector: 1,
-        digest: [8; 32],
-        carried: None,
-        owner: Token::new(500),
+    Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(30)), sign_in: 10, key: [7; 16] },
+            ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Application { connector: 1, digest: [8; 32] },
+        )),
+        carrying: Some(Carrying::Application { carried: None, owner: Token::new(500) }),
+        models: Box::new([]),
     }
 }
 

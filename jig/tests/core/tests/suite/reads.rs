@@ -25,7 +25,18 @@ fn a_read_waits_for_the_commit_in_flight_before_it() {
     let number = world.store.applied + 1;
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
     world.cut = Some(Cut::Submitted(number));
-    request(&mut world, 1, people::Ask::Say { project: 1, task, words: b"not yet acknowledged".as_slice().into() });
+    request(
+        &mut world,
+        1,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"not yet acknowledged".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     assert_eq!(world.reached_cut, Some(Cut::Submitted(number)));
     assert!(world.store.applied < number);
     ask(&mut world, 1, reads::Read::Task { task });
@@ -45,7 +56,10 @@ fn a_task_read_after_it_ended_says_how_and_by_whom() {
     request(
         &mut world,
         2,
-        people::Ask::Cancel { project: 1, task, reason: b"withdrawn".as_slice().into(), grace: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task, reason: b"withdrawn".as_slice().into(), grace: None },
+        ),
     );
     world.end(tasks::End::Parked, 0);
     ask(&mut world, 2, reads::Read::Task { task });
@@ -200,7 +214,14 @@ fn a_forgotten_chats_result_leaves_the_updates_index() {
     let mut world = crate::read_support::forgettable_world(781);
     let task = world.assigned.as_ref().expect("chat").task;
     world.turn(1, 1, None, b"reply");
-    request(&mut world, 71, people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } });
+    request(
+        &mut world,
+        71,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
+    );
     world.end(
         tasks::End::Finished {
             result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
@@ -216,7 +237,14 @@ fn a_forgotten_chats_result_leaves_the_updates_index() {
     };
     let through = ended.result_position;
     let reply = world.store.rows.keys().find(|key| matches!(key, root::Key::Core(core::Key::Tasks(tasks::Key::Update { task: number, object: tasks::UpdateObject::Reply { .. }, .. })) if number.value() == task)).expect("reply index").clone();
-    request(&mut world, 70, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+    request(
+        &mut world,
+        70,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+        ),
+    );
     assert!(!world.store.rows.contains_key(&key));
     assert!(world.store.rows.contains_key(&reply));
     let group = reads::Group::Updates;
@@ -339,7 +367,14 @@ fn a_question_read_after_its_task_ended_finds_both_lines_by_key() {
     request(
         &mut world,
         91,
-        people::Ask::AnswerQuestion { project: 1, task, question: message, words: b"the answer".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"the answer".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Answer { question: message },
+            },
+        ),
     );
     // The person answers the recipient today; its requester answer releases
     // the asking task before both runs finish (domain/tasks/lifecycle-endings.md, 1).
@@ -364,14 +399,23 @@ fn an_escalation_read_shows_its_latest_decision_and_its_hold() {
     request(
         &mut world,
         93,
-        people::Ask::DecideEscalation {
-            project: 1,
-            task,
-            revision: 1,
-            decision: people::EscalationDecision::Reject { reason: b"stay stopped".as_slice().into() },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task,
+                revision: 1,
+                decision: people::EscalationDecision::Reject { reason: b"stay stopped".as_slice().into() },
+            },
+        ),
     );
-    request(&mut world, 94, people::Ask::Cancel { project: 1, task, reason: b"end".as_slice().into(), grace: None });
+    request(
+        &mut world,
+        94,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task, reason: b"end".as_slice().into(), grace: None },
+        ),
+    );
     ask(&mut world, 902, reads::Read::Escalation { task });
     let reads::EndedValue::Escalation { decision, hold, .. } = past(&world) else { panic!("escalation") };
     assert_eq!(decision.revision, 1);
@@ -419,12 +463,14 @@ fn an_escalation_at_the_last_holder_keeps_its_overdue_bound_and_can_be_decided()
     request(
         &mut world,
         97,
-        people::Ask::DecideEscalation {
-            project: 1,
-            task,
-            revision,
-            decision: people::EscalationDecision::Reject { reason: b"stay stopped".as_slice().into() },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task,
+                revision,
+                decision: people::EscalationDecision::Reject { reason: b"stay stopped".as_slice().into() },
+            },
+        ),
     );
     assert_eq!(inbox_needs(&mut world, 987, reads::Group::Escalations).as_slice(), &[]);
 }
@@ -788,12 +834,14 @@ fn with_the_switch_off_the_asked_task_answers_as_before() {
     request(
         &mut world,
         96,
-        people::Ask::AnswerQuestion {
-            project: 1,
-            task: director,
-            question: message,
-            words: b"the person's answer".as_slice().into(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: director,
+                words: b"the person's answer".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Answer { question: message },
+            },
+        ),
     );
     let row = jig_core_world::fixtures::live_row(&world, director);
     assert!(row.inbox.iter().any(|word| word.kind == tasks::MessageKind::Answer { question: message }
@@ -845,7 +893,14 @@ fn stored_cut_question(words: &[u8], bound: u32, expected: &[u8]) {
     request(
         &mut world,
         91,
-        people::Ask::AnswerQuestion { project: 1, task, question: message, words: b"Go ahead.".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"Go ahead.".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Answer { question: message },
+            },
+        ),
     );
     finish_chat(&mut world, sender);
     finish_chat(&mut world, task);
@@ -870,7 +925,14 @@ fn the_persons_answer_reaches_the_asking_task() {
     request(
         &mut world,
         99,
-        people::Ask::AnswerQuestion { project: 1, task: director, question, words: b"proceed".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: director,
+                words: b"proceed".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Answer { question },
+            },
+        ),
     );
     let row = jig_core_world::fixtures::live_row(&world, delegate);
     assert!(row.questions.is_empty());
@@ -971,8 +1033,10 @@ fn a_question_to_a_persons_tracked_task_is_the_tasks_to_answer() {
     let seed = 815;
     let (configuration, limits) = jig_core_world::faults::plan_fixture(seed);
     let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
-    let people::Ask::Create { project, mut batch } =
-        jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"coordinate work".as_slice().into())
+    let intent = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"coordinate work".as_slice().into());
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
     else {
         panic!("task creation")
     };
@@ -983,7 +1047,10 @@ fn a_question_to_a_persons_tracked_task_is_the_tasks_to_answer() {
         seed,
         configuration: Some(configuration),
         limits,
-        initial: Some(people::Ask::Create { project, batch }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
         startup: Some(enable_person_answers),
         ..Setup::default()
     });
@@ -1056,7 +1123,14 @@ fn enabling_direct_answers_accepts_an_open_relay_question_after_restart() {
     request(
         &mut world,
         100,
-        people::Ask::AnswerQuestion { project: 1, task: director, question, words: b"proceed".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: director,
+                words: b"proceed".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Answer { question },
+            },
+        ),
     );
     assert!(jig_core_world::fixtures::live_row(&world, delegate).questions.is_empty());
 }
@@ -1096,7 +1170,14 @@ fn an_owing_delegates_early_finish_commits_the_reminder_and_resumes() {
     request(
         &mut world,
         99,
-        people::Ask::AnswerQuestion { project: 1, task: parent, question, words: b"proceed".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: parent,
+                words: b"proceed".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Answer { question },
+            },
+        ),
     );
     finish_chat(&mut world, delegate);
     world.restart(809, false);
@@ -1147,7 +1228,10 @@ fn a_finish_parked_for_its_closer_makes_it_and_numbers_no_notice() {
         seed,
         configuration: Some(configuration),
         limits,
-        initial: Some(people::Ask::Create { project: 1, batch: Box::new([member]) }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+        )),
         ..Setup::default()
     });
     world.hold_procedures = true;

@@ -66,19 +66,22 @@ fn overlay_items(overlay: settings::Overlay) -> Box<[Item]> {
     Box::new([Item { setting: Setting::Charter(CHARTER), edit: Edit::Set(Value::Overlay(Box::new(overlay))) }])
 }
 
-#[expect(clippy::wildcard_enum_match_arm, reason = "the fixture replaces items at the two party settings entrances")]
 fn with_items(input: PartyInput, items: Box<[Item]>) -> PartyInput {
-    match input {
-        PartyInput::ChangeSettings { reply_to, sign_in, key, digest, kinds, mut change } => {
+    let PartyInput::Act { mut act, carrying, kinds, models } = input else { panic!("settings act") };
+    let carrying = match carrying {
+        Some(core::Carrying::Settings(mut change)) => {
             change.items = items;
-            PartyInput::ChangeSettings { reply_to, sign_in, key, digest, kinds, change }
+            let Some(ops::Op::ChangeSettings { projects, .. }) = act.ops.get_mut(0) else { panic!("settings change") };
+            *projects = settings::application::projects(&change.items);
+            core::Carrying::Settings(change)
         }
-        PartyInput::ProposeSettings { reply_to, sign_in, key, digest, kinds, mut change } => {
+        Some(core::Carrying::Proposed(mut change)) => {
             change.items = items;
-            PartyInput::ProposeSettings { reply_to, sign_in, key, digest, kinds, change }
+            core::Carrying::Proposed(change)
         }
         _ => unreachable!("a settings entrance"),
-    }
+    };
+    PartyInput::Act { act, carrying: Some(carrying), models, kinds }
 }
 
 fn items() -> Box<[Item]> {
@@ -88,23 +91,42 @@ fn items() -> Box<[Item]> {
     ])
 }
 fn change() -> PartyInput {
-    PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(REPLY),
-        sign_in: 1,
-        key: [1; 16],
-        digest: [2; 32],
-        kinds: Box::new([]),
-        change: Box::new(settings::Change { against: 1, items: items(), running: settings::Running::Stays }),
+    {
+        let change = Box::new(settings::Change { against: 1, items: items(), running: settings::Running::Stays });
+        PartyInput::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [1; 16] },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [2; 32],
+                    projects: settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }
     }
 }
 fn proposal() -> PartyInput {
-    PartyInput::ProposeSettings {
-        reply_to: ReplyTo::new(REPLY),
-        sign_in: 1,
-        key: [1; 16],
-        digest: [2; 32],
-        kinds: Box::new([]),
-        change: Box::new(settings::Proposed { against: 1, items: items(), reason: b"a charter".as_slice().into() }),
+    {
+        let change =
+            Box::new(settings::Proposed { against: 1, items: items(), reason: b"a charter".as_slice().into() });
+        PartyInput::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [1; 16] },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                ops::Op::Propose {
+                    proposed: ops::Proposed::Settings { against: change.against, digest: [2; 32] },
+                    reason: change.reason.clone(),
+                    as_holder: false,
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Proposed(change)),
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }
     }
 }
 fn refused(input: PartyInput) -> people::Refusal {
@@ -304,22 +326,27 @@ fn a_reset_carries_its_previously_admitted_value() {
     let _changed = settled(&mut root, &env, change());
     // Even the default leaves zero bytes under this new host bound.
     root.host_part = crate::room::HostPart { bound: Some(0), ..HOST };
-    let reply = settled(
-        &mut root,
-        &env,
-        PartyInput::ChangeSettings {
-            reply_to: ReplyTo::new(REPLY),
-            sign_in: 1,
-            key: [3; 16],
-            digest: [4; 32],
+    let reply = settled(&mut root, &env, {
+        let change = Box::new(settings::Change {
+            against: 2,
+            items: Box::new([Item { setting: Setting::Charter(CHARTER), edit: Edit::Reset }]),
+            running: settings::Running::Stays,
+        });
+        PartyInput::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [3; 16] },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [4; 32],
+                    projects: settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
             kinds: Box::new([]),
-            change: Box::new(settings::Change {
-                against: 2,
-                items: Box::new([Item { setting: Setting::Charter(CHARTER), edit: Edit::Reset }]),
-                running: settings::Running::Stays,
-            }),
-        },
-    );
+        }
+    });
     assert_eq!(reply, people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 3 }));
     assert_eq!(root.engine.core().current.charter(CHARTER), Some(&resume_fixture::charter()));
 }
@@ -393,20 +420,29 @@ fn a_settings_decision_replaces_the_forges_deployment_charters() {
     assert_eq!(root.forge.deployment_charters().limit, limits.tasks.charters);
     for (against, name) in [(1_u8, b"implementer".as_slice()), (2, b"renamed".as_slice())] {
         let charter = crate::Charter { number: 33, ..deployment_charter(name) };
-        let input = PartyInput::ChangeSettings {
-            reply_to: ReplyTo::new(REPLY),
-            sign_in: 1,
-            key: [against; 16],
-            digest: [against; 32],
-            kinds: Box::new([]),
-            change: Box::new(settings::Change {
+        let input = {
+            let change = Box::new(settings::Change {
                 against: u32::from(against),
                 items: Box::new([Item {
                     setting: Setting::Charter(charter.number),
                     edit: Edit::Set(Value::Charter(Box::new(charter))),
                 }]),
                 running: settings::Running::Stays,
-            }),
+            });
+            PartyInput::Act {
+                act: Box::new(ops::Act::one(
+                    ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [against; 16] },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [against; 32],
+                        projects: settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(jig_domain_core::Carrying::Settings(change)),
+                models: Box::new([]),
+                kinds: Box::new([]),
+            }
         };
         assert_eq!(
             settled(&mut root, &env, input),
@@ -915,18 +951,20 @@ fn an_accepted_stored_proposal_keeps_its_admitted_charter() {
     let reply = settled(
         &mut root,
         &env,
-        PartyInput::Ask {
-            reply_to: ReplyTo::new(REPLY),
-            sign_in: 1,
-            key: [3; 16],
+        PartyInput::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [3; 16] },
+                jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+                ops::Op::DecideProposal {
+                    proposer: people::Proposer::Party(1),
+                    proposal: number,
+                    decision: people::ProposalDecision::Accept,
+                    running: Some(people::Running::Stays),
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            ask: people::Ask::DecideProposal {
-                project: people::DEPLOYMENT,
-                proposer: people::Proposer::Party(1),
-                proposal: number,
-                decision: people::ProposalDecision::Accept,
-                running: Some(people::Running::Stays),
-            },
+            kinds: Box::new([]),
         },
     );
     let people::Reply::Outcome(people::Outcome::ProposalDecided { choice: people::ProposalChoice::Accepted, .. }) =

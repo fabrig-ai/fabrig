@@ -42,7 +42,10 @@ fn fixture_with_names(names: u32) -> World {
         configuration: Some(config),
         limits,
         rows: Some(Box::new([])),
-        initial: Some(people::Ask::MarkSeen { seen: people::Seen::Results { through: 0 } }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 0 } },
+        )),
         require_assignment: false,
         ..Setup::default()
     });
@@ -103,7 +106,15 @@ fn change_as(
     holder: people::AccountHolder,
     change: people::AccountChange,
 ) -> people::Outcome {
-    ask_as(world, sign_in, key, people::Ask::AccountChange { holder, change });
+    ask_as(
+        world,
+        sign_in,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange { holder, change },
+        ),
+    );
     match world.people_answers.last().expect("account answer") {
         people::Reply::Outcome(outcome) => outcome.clone(),
         people::Reply::Refused(refusal) => people::Outcome::Refused(refusal.clone()),

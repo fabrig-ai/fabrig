@@ -954,6 +954,10 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the fixture checks the same application kind through settings admission and replay"
+)]
 fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
     use jig_domain_core::settings::{self as s, Kind, KindScope};
     use jig_domain_people::{self as people, ApplicationScope};
@@ -1032,25 +1036,30 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
         };
         let against = domain.engine.core().current.newest();
         assert_eq!(
-            room_checks::settled(
-                &mut domain,
-                &env,
-                crate::PartyInput::ChangeSettings {
-                    reply_to: READ_REPLY,
-                    sign_in,
-                    key: [key; 16],
-                    digest: [key; 32],
+            room_checks::settled(&mut domain, &env, {
+                let change = Box::new(s::Change {
+                    against,
+                    items: Box::new([s::Item {
+                        setting: s::Setting::Application { kind, scope: PROJECT, number: 1 },
+                        edit: core_edit,
+                    }]),
+                    running: s::Running::Stays,
+                });
+                crate::PartyInput::Act {
+                    act: Box::new(jig_domain_contract::ops::Act::one(
+                        jig_domain_contract::ops::Actor::Party { reply: READ_REPLY, sign_in, key: [key; 16] },
+                        ApplicationScope::Deployment,
+                        jig_domain_contract::ops::Op::ChangeSettings {
+                            against: change.against,
+                            digest: [key; 32],
+                            projects: application::projects(&change.items),
+                        },
+                    )),
+                    carrying: Some(jig_domain_core::Carrying::Settings(change)),
+                    models: Box::new([]),
                     kinds,
-                    change: Box::new(s::Change {
-                        against,
-                        items: Box::new([s::Item {
-                            setting: s::Setting::Application { kind, scope: PROJECT, number: 1 },
-                            edit: core_edit
-                        }]),
-                        running: s::Running::Stays
-                    }),
                 }
-            ),
+            }),
             jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::SettingsChanged { revision: against + 1 })
         );
         read(&mut domain, expected, revision);

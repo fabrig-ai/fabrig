@@ -142,8 +142,11 @@ fn a_catalogue_replaces_the_models_a_request_names() {
         exchange.send(message());
         exchange.authenticate_until(skein_lib::Wall::from_nanos(u64::MAX));
         let Some(Request::Core(event)) = exchange.out.pop() else { panic!("admitted create") };
-        let core::Event::People(p::Event::Ask { ask: p::Ask::Create { batch, .. }, .. }) = *event else {
-            panic!("create")
+        let core::Event::Act { act, carrying: None, .. } = *event else { panic!("create act") };
+        let [jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }] =
+            act.ops.as_slice()
+        else {
+            panic!("create operation")
         };
         assert_eq!(batch.first().unwrap().llm.as_ref().unwrap().main.model, 2);
         let offered = me_models(&mut exchange, 2);

@@ -79,19 +79,21 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
         project(domain, env, decision);
     } else if let Some(carried) = carried {
         let reply_to = reply_to(domain, Reply::Account);
-        domain.work.push(Work::Core(core::Event::Key {
-            reply_to,
-            sign_in,
-            key: key(original, b"account"),
-            ask: Box::new(people::Ask::AccountChange {
-                holder: people::AccountHolder::Deployment,
-                change: people::AccountChange::AddKey {
-                    provider: domain.playground_provider.expect("configured playground"),
-                    join: None,
-                    digest: carried.digest,
+        domain.work.push(Work::Core(core::Event::Act {
+            act: Box::new(Act::one(
+                Actor::Party { reply: reply_to, sign_in, key: key(original, b"account") },
+                jig_domain_contract::requests::ApplicationScope::Own,
+                Op::AccountChange {
+                    holder: people::AccountHolder::Deployment,
+                    change: people::AccountChange::AddKey {
+                        provider: domain.playground_provider.expect("configured playground"),
+                        join: None,
+                        digest: carried.digest,
+                    },
                 },
-            }),
-            carried,
+            )),
+            carrying: Some(core::Carrying::Key(carried)),
+            models: Box::new([]),
         }));
     } else {
         fail(domain, forge::StartFailure::Account);
@@ -103,13 +105,23 @@ fn progress(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
         super::save(decision, &env.limits, crate::Write::Save(crate::Record::Forge { row: Box::new(row) }));
     }
 }
-fn ask(domain: &mut Domain, phase: Reply, purpose: &[u8], ask: people::Ask) {
+fn act(
+    domain: &mut Domain,
+    phase: Reply,
+    purpose: &[u8],
+    scope: jig_domain_contract::requests::ApplicationScope,
+    op: Op,
+) {
     let start = domain.playground_start.as_ref().expect("active start");
     let context = domain.playground_contexts.get(&start.request).expect("start envelope");
     let sign_in = context.sign_in;
     let key = key(context.key, purpose);
     let reply_to = reply_to(domain, phase);
-    domain.work.push(Work::People(people::Event::Ask { reply_to, sign_in, key, ask, models: Box::new([]) }));
+    domain.work.push(Work::Core(core::Event::Act {
+        act: Box::new(Act::one(Actor::Party { reply: reply_to, sign_in, key }, scope, op)),
+        carrying: None,
+        models: Box::new([]),
+    }));
 }
 fn project(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
     progress(domain, env, decision);
@@ -117,7 +129,13 @@ fn project(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
         fail(domain, forge::StartFailure::Adoption);
         return;
     };
-    ask(domain, Reply::Project, b"project", people::Ask::MakeProject { name: "Demo".into(), policy });
+    act(
+        domain,
+        Reply::Project,
+        b"project",
+        jig_domain_contract::requests::ApplicationScope::Deployment,
+        Op::MakeProject { name: "Demo".into(), policy, maker: None },
+    );
 }
 fn fail(domain: &mut Domain, why: forge::StartFailure) {
     domain.playground_start = None;
@@ -171,11 +189,12 @@ pub(crate) fn reply(
                 start.project = Some(project);
                 let account = start.account.expect("scripted account");
                 progress(domain, env, decision);
-                ask(
+                act(
                     domain,
                     Reply::Uses,
                     b"uses",
-                    people::Ask::AccountChange {
+                    jig_domain_contract::requests::ApplicationScope::Own,
+                    Op::AccountChange {
                         holder: people::AccountHolder::Deployment,
                         change: people::AccountChange::SetUses {
                             account,

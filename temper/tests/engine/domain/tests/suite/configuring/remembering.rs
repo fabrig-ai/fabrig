@@ -58,13 +58,17 @@ fn kept(world: &World) -> notes::Entry {
     entry.clone()
 }
 
-fn delete(entry: &notes::Entry) -> people::Ask {
-    people::Ask::EditNote {
-        project: 0,
-        name: entry.name,
-        scope: Box::new(people::NoteScope::Party { party: OWNER_PERSON }),
-        change: Box::new(people::NoteChange::Delete { recalled: entry.revision }),
-    }
+fn delete(entry: &notes::Entry) -> jig_domain_people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(0),
+        jig_domain_contract::ops::Op::EditNote {
+            name: entry.name,
+            change: Box::new(people::NoteChange::Delete { recalled: entry.revision }),
+            place: Box::new(jig_domain_contract::ops::NotePlace::People(people::NoteScope::Party {
+                party: OWNER_PERSON,
+            })),
+        },
+    )
 }
 
 fn read(world: &mut World, session: u64, query: reads::Read) -> reads::Answer {
@@ -106,12 +110,14 @@ fn a_kept_line_reaches_the_next_chat_and_leaves_with_its_person() {
     world.ask(
         world.owner,
         25,
-        people::Ask::Cancel {
-            project: PROJECT,
-            task: ordinary.task,
-            reason: b"Close the ordinary chat".as_slice().into(),
-            grace: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Cancel {
+                task: ordinary.task,
+                reason: b"Close the ordinary chat".as_slice().into(),
+                grace: None,
+            },
+        ),
     );
     world.driver.answer(CHANNEL, ordinary.task, ordinary.attempt, 0, tasks::End::Parked, engine::Parts::none());
     world.driver.settle();
@@ -145,17 +151,21 @@ fn nobody_reads_another_persons_lines() {
         ),
         reads::Answer::None(reads::Why::Unknown)
     );
-    let correction = people::Ask::EditNote {
-        project: 0,
-        name: entry.name,
-        scope: Box::new(people::NoteScope::Party { party: OWNER_PERSON }),
-        change: Box::new(people::NoteChange::Correct {
-            description: b"Q's correction".as_slice().into(),
-            body: Box::new([]),
-            references: Box::new([first.task]),
-            recalled: entry.revision,
-        }),
-    };
+    let correction = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(0),
+        jig_domain_contract::ops::Op::EditNote {
+            name: entry.name,
+            change: Box::new(people::NoteChange::Correct {
+                description: b"Q's correction".as_slice().into(),
+                body: Box::new([]),
+                references: Box::new([first.task]),
+                recalled: entry.revision,
+            }),
+            place: Box::new(jig_domain_contract::ops::NotePlace::People(people::NoteScope::Party {
+                party: OWNER_PERSON,
+            })),
+        },
+    );
     for (key, ask) in [(21, correction), (22, delete(&entry))] {
         world.ask(q, key, ask);
         assert_eq!(world.reply(key), &people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown)));

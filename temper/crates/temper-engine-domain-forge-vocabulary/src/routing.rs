@@ -45,16 +45,19 @@ pub fn saved_tags(resources: &[tasks::SavedResource], connector: u16) -> Option<
     Some(tags.into_boxed())
 }
 
-/// Build a generic people request from temper's forge repository options.
+/// Build a scoped adoption operation from the forge repository options.
 /// The people child retains only the resource name, role and opaque options.
 #[must_use]
-pub fn adopt_repository_ask(
+pub fn adopt_repository_part(
     adoption: forge::Adoption,
     repository: skein_forge::api::Repository,
     connector: u16,
-) -> Option<people::Ask> {
+) -> Option<people::PartyIntent> {
     let (project, adoption) = adoption_parts(adoption, repository, connector)?;
-    Some(people::Ask::Adopt { project, adoption })
+    Some(jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Adopt { adoption },
+    ))
 }
 
 pub fn adoption_parts(

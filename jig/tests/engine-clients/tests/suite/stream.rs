@@ -286,14 +286,14 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
     while let Some(event) = peer.take_core() {
         drop(core::step(&mut core, &env, event));
     }
-    let ask = |key, change| {
-        core::Event::People(people::Event::Ask {
-            models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(77)),
-            sign_in,
-            key: [key; 16],
-            ask: people::Ask::AccountChange { holder: people::AccountHolder::Own, change },
-        })
+    let ask = |key, change| core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(77)), sign_in, key: [key; 16] },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange { holder: people::AccountHolder::Own, change },
+        )),
+        carrying: None,
+        models: Box::new([]),
     };
     let mut out = core::step(
         &mut core,

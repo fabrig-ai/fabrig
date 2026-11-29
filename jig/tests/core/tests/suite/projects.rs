@@ -83,24 +83,40 @@ fn take_reply(world: &mut World) -> people::Reply {
     };
     reply
 }
-fn event(signed: u64, key: u8, ask: people::Ask) -> root::Event {
-    root::Event::Core(core::Event::People(people::Event::Ask {
+fn event(signed: u64, key: u8, ask: jig_domain_people::PartyIntent) -> root::Event {
+    root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(REPLY),
+                    sign_in: signed,
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(REPLY),
-        sign_in: signed,
-        key: [key; 16],
-        ask,
-    }))
+    })
 }
-fn request(world: &mut World, signed: u64, key: u8, ask: people::Ask) -> people::Reply {
+fn request(world: &mut World, signed: u64, key: u8, ask: jig_domain_people::PartyIntent) -> people::Reply {
     world.send(event(signed, key, ask));
     take_reply(world)
 }
-fn make(name: &str, policy: u32) -> people::Ask {
-    people::Ask::MakeProject { name: name.into(), policy }
+fn make(name: &str, policy: u32) -> jig_domain_people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Deployment,
+        jig_domain_contract::ops::Op::MakeProject { name: name.into(), policy, maker: None },
+    )
 }
-fn rename(project: u32, name: &str) -> people::Ask {
-    people::Ask::Rename { project, name: name.into() }
+fn rename(project: u32, name: &str) -> jig_domain_people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Rename { name: name.into() },
+    )
 }
 fn made(world: &mut World, signed: u64) {
     let _reply = request(world, signed, KEY, make("Tally", POLICY));
@@ -209,7 +225,15 @@ fn full_rosters_with_a_stalling_connector() -> (World, u64) {
 }
 
 fn remove_waiting_for_release(world: &mut World, signed: u64, key: u8, project: u32) {
-    let _reply = request(world, signed, key, people::Ask::RemoveProject { project, grace: None });
+    let _reply = request(
+        world,
+        signed,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        ),
+    );
     world.advance(Duration::from_secs(1));
     assert_eq!(
         world.domain.core().people.deletions().get(&project).expect("kept deletion").step,
@@ -268,11 +292,15 @@ fn a_refused_make_spends_no_project_number() {
 fn a_made_projects_first_period_funds_the_makers_chat() {
     let (mut world, signed) = setup();
     made(&mut world, signed);
-    let people::Ask::Create { batch, .. } = jig_core_world::fixtures::chat(&world, SEED, b"funded".as_slice().into())
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        jig_core_world::fixtures::chat(&world, SEED, b"funded".as_slice().into()).ops.into_boxed().into_iter().next()
     else {
         panic!("chat fixture")
     };
-    let ask = people::Ask::Create { project: MADE, batch };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(MADE),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    );
     let _reply = request(&mut world, signed, KEY + 1, ask);
     let row = jig_core_world::fixtures::live_row(&world, 1);
     assert_eq!(row.project, MADE);

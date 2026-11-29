@@ -160,43 +160,68 @@ impl Driver {
     }
 }
 
-fn request(act: &super::Act, current: &tasks::TaskRecord, world: &World) -> Result<Option<requests::Ask>, String> {
+fn request(
+    act: &super::Act,
+    current: &tasks::TaskRecord,
+    world: &World,
+) -> Result<Option<requests::PartyIntent>, String> {
     let number = current.number;
     let request = if act.kind == people::CANCELS_A_TASK {
-        Some(requests::Ask::Cancel {
-            project: 1,
-            task: number,
-            reason: b"workload cancel".as_slice().into(),
-            grace: None,
-        })
+        Some(requests::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: number,
+                reason: b"workload cancel".as_slice().into(),
+                grace: None,
+            },
+        ))
     } else if act.kind == people::HOLDS_A_TASK {
-        Some(requests::Ask::Stop { project: 1, task: number, reason: Box::from(b"Parking the task".as_slice()) })
+        Some(requests::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: number, reason: Box::from(b"Parking the task".as_slice()) },
+        ))
     } else if act.kind == people::RELEASES_A_TASK {
-        Some(requests::Ask::Release { project: 1, task: number, revision: current.revisions.hold, again: None })
+        Some(requests::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: number, revision: current.revisions.hold, again: None },
+        ))
     } else if act.kind == people::NEVER_ANSWERS {
         None
     } else if [people::ANSWERS_LATE, people::ANSWERS_TWICE, people::ANSWERS_AN_ENDED_RUN].contains(&act.kind) {
-        Some(requests::Ask::AnswerPerson {
-            project: 1,
-            task: number,
-            revision: current.revisions.person,
-            result: requests::PersonResult::Report { words: b"answer".as_slice().into() },
-        })
+        Some(requests::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::AnswerPerson {
+                task: number,
+                revision: current.revisions.person,
+                result: requests::PersonResult::Report { words: b"answer".as_slice().into() },
+            },
+        ))
     } else if act.kind == people::WORDS_AFTER_ITS_RUN_ENDED {
-        Some(requests::Ask::Say { project: 1, task: number, words: b"after the run".as_slice().into() })
+        Some(requests::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: number,
+                words: b"after the run".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ))
     } else if act.kind == open::AMENDS_A_PASSED_DEADLINE || act.kind == open::WIDENS_GOAL_AUTHORITY {
         let mut amendment = jig_test_profile::fixtures::person_unchanged(b"more time");
         let mut authority =
             core::authority_to_people(&core::tasks_authority(&current.authority)).expect("bounded task authority");
         authority.deadline = Some(Wall::from_nanos(world.clocks().1.as_nanos() + 600_000_000_000));
         amendment.authority = Some(authority);
-        Some(requests::Ask::Amend {
-            project: 1,
-            task: number,
-            revision: current.revisions.spec,
-            amendment,
-            release: (act.kind == open::AMENDS_A_PASSED_DEADLINE).then_some(current.revisions.hold),
-        })
+        Some(requests::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: number,
+                revision: current.revisions.spec,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(amendment),
+                    release: (act.kind == open::AMENDS_A_PASSED_DEADLINE).then_some(current.revisions.hold),
+                },
+            },
+        ))
     } else {
         return Err(format!("unimplemented workload act {:?}", act.kind));
     };

@@ -2552,16 +2552,22 @@ impl World {
     }
 
     #[must_use]
-    pub fn chat(&self, project: u32, words: &[u8]) -> people::Ask {
+    pub fn chat(&self, project: u32, words: &[u8]) -> jig_domain_people::PartyIntent {
         walking::configured_chat(&self.creating, &self.store.rows, self.env.limits.tasks.tree_tasks, project, words)
     }
 
     /// Fill stock template 7 with the scripted person's chosen charter and period budget.
     #[must_use]
-    pub fn standing(&self, project: u32, charter: u32, budget: u64, words: &[u8]) -> people::Ask {
+    pub fn standing(&self, project: u32, charter: u32, budget: u64, words: &[u8]) -> jig_domain_people::PartyIntent {
         let template =
             self.restart_config.core.defaults.templates.iter().find(|row| row.number == 7).expect("standing template");
-        let people::Ask::Create { project, mut batch } = self.chat(project, words) else { panic!("creation fixture") };
+        let intent = self.chat(project, words);
+        let project = intent.project();
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+            intent.ops.into_boxed().into_iter().next()
+        else {
+            panic!("creation fixture")
+        };
         let tasks::Contract::Report { words } = template.contract else { panic!("standing report") };
         batch[0].executor = people::TaskExecutor::Agent { charter };
         batch[0].contract = people::Contract::Report { words };
@@ -2576,7 +2582,10 @@ impl World {
         batch[0].budget = people::Budget::Named;
         batch[0].authority.spend = budget;
         // Immediate news isolates routing from the standing charter's batching policy.
-        people::Ask::Create { project, batch }
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )
     }
 
     /// Keep forge owner continuations in the tick, rather than letting an
@@ -4281,12 +4290,23 @@ pub fn change_world_with_result_words(
     } else {
         world.chat(1, &b"make the fix"[..])
     };
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(92)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [92; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(92)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [92; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     let chat = world.assigned[0].clone();

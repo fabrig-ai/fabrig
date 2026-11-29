@@ -56,12 +56,18 @@ fn entry(world: &World, number: u32) -> s::CatalogueModel {
     value.as_ref().clone()
 }
 fn act(world: &mut World, signed: u64, key: u8, act: ModelAct) -> people::Reply {
-    world.send(root::Event::Core(core::Event::ChangeModel {
-        reply_to: ReplyTo::new(Token::new(SEED)),
-        sign_in: signed,
-        key: [key; 16],
-        digest: [key; 32],
-        act,
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(SEED)),
+                sign_in: signed,
+                key: [key; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::ChangeSettings { against: 0, digest: [key; 32], projects: Box::new([]) },
+        )),
+        carrying: Some(core::Carrying::Model(act)),
+        models: Box::new([]),
     }));
     let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
         world.client_peer.as_mut().expect("client peer").delivered.pop().expect("model act delivery")
@@ -89,10 +95,15 @@ fn turning_a_model_off_keeps_the_rest_of_its_value() {
         &mut world,
         signed,
         90,
-        people::Ask::Create {
-            project: 1,
-            batch: Box::new([jig_test_profile::fixtures::people_member(b"held model", 20)]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([jig_test_profile::fixtures::people_member(
+                    b"held model",
+                    20,
+                )])),
+            },
+        ),
     );
     let people::Reply::Outcome(people::Outcome::Created { first: task, .. }) = reply else { panic!("{reply:?}") };
     let held = world.domain.core_mut().charter_of(task).clone();
@@ -153,12 +164,18 @@ fn a_committed_picker_change_refreshes_a_live_me_watch() {
     assert_eq!(initial.len(), 1);
     world.send(root::Event::Core(core::Event::Delivered { watcher }));
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
-    world.send(root::Event::Core(core::Event::ChangeModel {
-        reply_to: ReplyTo::new(Token::new(SEED)),
-        sign_in: signed,
-        key: [41; 16],
-        digest: [41; 32],
-        act: ModelAct::Picker { number: 1, on: false },
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(SEED)),
+                sign_in: signed,
+                key: [41; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::ChangeSettings { against: 0, digest: [41; 32], projects: Box::new([]) },
+        )),
+        carrying: Some(core::Carrying::Model(ModelAct::Picker { number: 1, on: false })),
+        models: Box::new([]),
     }));
     assert!(world.client_peer.as_ref().unwrap().delivered.is_empty(), "me waits for the commit");
     world.release_commits();

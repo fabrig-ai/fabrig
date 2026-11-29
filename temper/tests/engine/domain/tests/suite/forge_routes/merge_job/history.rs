@@ -77,12 +77,26 @@ fn merge_job_attempt_history_names_worker_failures_before_the_retry_and_then_don
         ended(&mut world, task, &first, outcome);
         if let tasks::Phase::Held { .. } = live_task(&world, first.run.raw()).phase {
             let revision = live_task(&world, first.run.raw()).revisions.hold;
-            world.send(engine::Event::Party(engine::PartyInput::Ask {
+            world.send(engine::Event::Party(engine::PartyInput::Act {
+                act: Box::new({
+                    let intent = jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::Release { task: first.run.raw(), revision, again: None },
+                    );
+                    jig_domain_contract::ops::Act {
+                        by: jig_domain_contract::ops::Actor::Party {
+                            reply: ReplyTo::new(Token::new(94)),
+                            sign_in: world.signed_in.expect("owner signed in"),
+                            key: [94; 16],
+                        },
+                        scope: intent.scope,
+                        ops: intent.ops,
+                        compound: intent.compound,
+                    }
+                }),
+                carrying: None,
                 models: Box::new([]),
-                reply_to: ReplyTo::new(Token::new(94)),
-                sign_in: world.signed_in.expect("owner signed in"),
-                key: [94; 16],
-                ask: people::Ask::Release { project: 1, task: first.run.raw(), revision, again: None },
+                kinds: Box::new([]),
             }));
         }
         let retry = next_job(&mut world, task, false);
@@ -160,17 +174,30 @@ fn a_suspended_merge_job_records_no_failure_before_its_returned_attempt_succeeds
 fn cancelling_a_merge_job_without_its_worker_answer_names_cancelled() {
     let (mut world, task, _, _) = pushed_change_in(world(false, true, true).with_merge_job(COMMAND), true, GOAL);
     let job = next_job(&mut world, task, false);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel {
+                    task: job.run.raw(),
+                    reason: b"stop job".as_slice().into(),
+                    grace: Some(Duration::ZERO),
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(95)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [95; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(95)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [95; 16],
-        ask: people::Ask::Cancel {
-            project: 1,
-            task: job.run.raw(),
-            reason: b"stop job".as_slice().into(),
-            grace: Some(Duration::ZERO),
-        },
+        kinds: Box::new([]),
     }));
     // No answer comes back from the cancelled worker; the fleet closes its call at loss.
     world.send(engine::Event::Worker(engine::WorkerInput::Link { channel: CHANNEL, link: engine::Link::Lost }));
@@ -240,12 +267,26 @@ fn a_merge_attempt_end_restarts_before_readback_and_is_written_once() {
         }
     }
     let revision = live_task(&world, first.run.raw()).revisions.hold;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task: first.run.raw(), revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(94)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [94; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(94)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [94; 16],
-        ask: people::Ask::Release { project: 1, task: first.run.raw(), revision, again: None },
+        kinds: Box::new([]),
     }));
     let retry = next_job(&mut world, task, false);
     let merged = push_merge(&mut world, Writer::Job(CHANNEL, &retry), head, base);

@@ -5,7 +5,6 @@
 
 use jig_domain_host as host;
 use jig_domain_link::{Bounds, EndpointBound};
-use jig_domain_people as people;
 use skein_fake_checkout::{Checkout, Exit, Program};
 use skein_fake_llm_domain::api::Script;
 use skein_lib::{Duration, ReplyTo, Token};
@@ -145,12 +144,23 @@ pub fn chat(words: &[u8], job: Job) -> World {
     root.settle();
     root.sign_in();
     root.settle();
-    root.send(engine::Event::Party(engine::PartyInput::Ask {
+    root.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = temper_engine_domain_world::walking::chat(1, words);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(401)),
+                    sign_in: root.session(),
+                    key: [41; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(401)),
-        sign_in: root.session(),
-        key: [41; 16],
-        ask: temper_engine_domain_world::walking::chat(1, words),
+        kinds: Box::new([]),
     }));
     root.settle();
     let assignment = root.last_assignment();
@@ -300,12 +310,23 @@ impl World {
     /// next Smith activation its concrete previous turns.
     pub fn say_and_resume(&mut self, words: &[u8], key: u8, job: Job) {
         let transcript = transcript(&self.agent);
-        self.root.send(engine::Event::Party(engine::PartyInput::Ask {
+        self.root.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(2000 + u64::from(key))),
+                    sign_in: self.root.session(),
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: self.assignment.task,
+                    words: words.into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(2000 + u64::from(key))),
-            sign_in: self.root.session(),
-            key: [key; 16],
-            ask: people::Ask::Say { project: 1, task: self.assignment.task, words: words.into() },
+            kinds: Box::new([]),
         }));
         self.root.settle();
         let assignment = self.root.last_assignment();

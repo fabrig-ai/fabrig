@@ -29,7 +29,7 @@ pub struct Peers {
     pub observations: Vec<Observed>,
     pub protocol: jig_client_kit::joint::referee::Referee,
     /// Whole authenticated requests observed at the actual root boundary.
-    pub keyed_asks: Vec<(u64, [u8; 16], people::Ask)>,
+    pub keyed_asks: Vec<(u64, [u8; 16], jig_domain_people::PartyIntent)>,
     pub application_asks: Vec<(u64, [u8; 16], jig_ops_domain_infrastructure::ApplicationRequest, [u8; 32])>,
     /// Opaque family request bytes that crossed the native component boundary.
     pub application_bytes: Vec<([u8; 16], Box<[u8]>)>,
@@ -237,8 +237,11 @@ impl Application for OpsApplication {
         clock: Clock,
         event: &mut root::Event,
     ) -> Result<(), referee::Violation> {
-        if let root::Event::Core(core::Event::People(people::Event::Ask { sign_in, key, ask, .. })) = event {
-            peers.keyed_asks.push((*sign_in, *key, ask.clone()));
+        if let root::Event::Core(core::Event::Act { act, carrying: None, .. }) = event
+            && let jig_domain_contract::ops::Actor::Party { sign_in, key, .. } = &act.by
+        {
+            let intent = people::PartyIntent { scope: act.scope, ops: act.ops.clone(), compound: act.compound };
+            peers.keyed_asks.push((*sign_in, *key, intent));
         }
         if let root::Event::Application { sign_in, key, value, digest, .. } = event {
             peers.application_asks.push((*sign_in, *key, value.clone(), *digest));

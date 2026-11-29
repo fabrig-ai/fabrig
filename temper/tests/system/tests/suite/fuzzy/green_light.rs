@@ -70,13 +70,20 @@ fn a_green_light_in_the_inbox_lets_the_change_land() {
     assert_eq!(world.task_overview(CHAT).chip.phase, PhaseLine::Active(tasks::Active::Idle));
     let mut operations = skein_lib::List::with_capacity(1);
     operations
-        .push(jig_domain_people::Operation::Cancel {
+        .push(jig_domain_contract::ops::Op::Cancel {
             task: CHAT,
             reason: b"Close the chat.".as_slice().into(),
             grace: None,
         })
         .expect("one close act");
-    let reply = world.notes_act(jig_domain_people::Ask::Compound { project: 1, operations }, [46; 16]);
+    let reply = world.notes_act(
+        jig_domain_people::PartyIntent {
+            scope: jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops: operations,
+            compound: true,
+        },
+        [46; 16],
+    );
     assert!(matches!(reply, jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Compound { .. })));
     world.run();
     assert!(world.ended_task(CHAT).is_some(), "the chat close joins its end");

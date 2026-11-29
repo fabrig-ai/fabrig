@@ -11,6 +11,7 @@ publish.workspace = true
 doctest = false
 
 [dependencies]
+jig-domain-contract.workspace = true
 jig-domain-accounts.workspace = true
 jig-domain-authority.workspace = true
 jig-domain-brief.workspace = true

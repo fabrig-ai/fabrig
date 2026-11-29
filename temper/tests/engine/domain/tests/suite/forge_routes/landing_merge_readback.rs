@@ -147,12 +147,23 @@ fn an_exhausted_turn_holds_only_its_goal_train_with_its_fresh_reads_then_release
 
     let (waiting, producer) = goal_landing::producing_into_goal(&mut world, &goal, &branch, 102, b"waiting");
     finish_producer(&mut world, &producer, forge_world::REPO);
-    let people::Ask::Create { project, mut batch } = super::super::goal_branch::goal_request(&world, true) else {
+    let intent = super::super::goal_branch::goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("goal")
     };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(100) };
     super::super::tiers::sign_in(&mut world);
-    let other = assigned_chat(&mut world, 93, people::Ask::Create { project, batch });
+    let other = assigned_chat(
+        &mut world,
+        93,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let other_branch = format!("temper/{}/g{}", other.task, other.task).into_bytes();
     world.until(Until::Ready);
     let (other_change, producer) = goal_landing::producing_into_goal(&mut world, &other, &other_branch, 103, b"other");
@@ -194,12 +205,26 @@ fn an_exhausted_turn_holds_only_its_goal_train_with_its_fresh_reads_then_release
 
     super::super::tiers::sign_in(&mut world);
     let revision = live_task(&world, task).revisions.hold;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(960)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [96; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(960)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [96; 16],
-        ask: people::Ask::Release { project: 1, task, revision, again: None },
+        kinds: Box::new([]),
     }));
     for _ in 0..STEPS {
         world.tick();

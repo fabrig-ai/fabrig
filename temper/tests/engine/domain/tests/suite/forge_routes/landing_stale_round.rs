@@ -60,12 +60,26 @@ fn a_released_prepare_ending_on_a_stale_base_starts_a_fresh_round() {
     let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"outside", b"new base", 2)
         .expect("main advances while prepare is held");
     let revision = task_row(&world, child).expect("held child").revisions.hold;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task: child, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(94)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [94; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(94)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [94; 16],
-        ask: people::Ask::Release { project: 1, task: child, revision, again: None },
+        kinds: Box::new([]),
     }));
     world.automatic_prepare_jobs();
     for _ in 0..600 {
@@ -76,12 +90,26 @@ fn a_released_prepare_ending_on_a_stale_base_starts_a_fresh_round() {
     }
     assert!(ended(&world, child), "retried prepare ends before its landing resumes");
     let revision = task_row(&world, landing).expect("held landing").revisions.hold;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task: landing, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(95)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [95; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(95)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [95; 16],
-        ask: people::Ask::Release { project: 1, task: landing, revision, again: None },
+        kinds: Box::new([]),
     }));
     for _ in 0..1200 {
         world.tick();

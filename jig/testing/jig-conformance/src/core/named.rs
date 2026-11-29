@@ -7,31 +7,25 @@ fn named(task: u64, revision: r::Revision) -> r::Observed {
     r::Observed::Named { task, revision }
 }
 
-pub(super) fn party(ask: &people::Ask) -> Vec<r::Observed> {
-    if let people::Ask::Amend { task, revision, release, amendment, .. } = ask {
-        let mut observed = spec(*task, *revision, party_priority(amendment));
-        observed.extend(release.map(|r| named(*task, r::Revision::Hold(r))));
-        return observed;
+pub(super) fn party(ops: &[ops::Op], compound: bool) -> Vec<r::Observed> {
+    if !compound {
+        if let [ops::Op::DecideEscalation { task, revision, .. }] = ops {
+            return vec![named(*task, r::Revision::Hold(*revision))];
+        }
+        if let [ops::Op::Propose { proposed: ops::Proposed::Amend { task, revision, amendment }, .. }] = ops {
+            return spec(*task, *revision, party_priority(amendment));
+        }
     }
-    if let people::Ask::Release { task, revision, .. } | people::Ask::DecideEscalation { task, revision, .. } = ask {
-        return vec![named(*task, r::Revision::Hold(*revision))];
-    }
-    if let people::Ask::Propose { action: people::Action::Amend { task, revision, amendment }, .. } = ask {
-        return spec(*task, *revision, party_priority(amendment));
-    }
-    if let people::Ask::Compound { operations, .. } = ask {
-        return operations.iter().flat_map(operation).collect();
-    }
-    Vec::new()
+    ops.iter().flat_map(operation).collect()
 }
 
-fn operation(operation: &people::Operation) -> Vec<r::Observed> {
-    if let people::Operation::Amend { task, revision, release, amendment } = operation {
+fn operation(operation: &ops::Op) -> Vec<r::Observed> {
+    if let ops::Op::Amend { task, revision, change: ops::Amending::People { amendment, release } } = operation {
         let mut observed = spec(*task, *revision, party_priority(amendment));
         observed.extend(release.map(|r| named(*task, r::Revision::Hold(r))));
         return observed;
     }
-    if let people::Operation::Release { task, revision, .. } = operation {
+    if let ops::Op::Release { task, revision, .. } = operation {
         return vec![named(*task, r::Revision::Hold(*revision))];
     }
     Vec::new()
@@ -105,16 +99,16 @@ impl Names {
 
 // A placed-hold revision names releases of the tasks that record currently holds.
 // Derive these names from the peer's explicit ask and the previous durable rows.
-pub(super) fn placed_party(store: &super::super::Store<'_>, ask: &people::Ask) -> Vec<r::Observed> {
-    if let people::Ask::Lift { hold, revision, with_tasks: true } = ask {
+pub(super) fn placed_party(store: &super::super::Store<'_>, op: &ops::Op) -> Vec<r::Observed> {
+    if let ops::Op::Lift { hold, revision, with_tasks: true } = op {
         return placed_names(store, *hold, *revision, None);
     }
-    if let people::Ask::DecideProposal {
+    if let ops::Op::DecideProposal {
         proposer: people::Proposer::Task(proposer),
         proposal,
         decision: people::ProposalDecision::Accept,
         ..
-    } = ask
+    } = op
     {
         return proposal_names(store, *proposer, *proposal);
     }

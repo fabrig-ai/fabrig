@@ -21,6 +21,6 @@ pub(crate) fn resolve(intent: &mut people::PartyIntent, names: &[Box<[u8]>], mod
             return false;
         }
     }
-    people::remap_intent_models(intent, &moved);
+    people::remap_operation_models(&mut intent.ops, &moved);
     true
 }

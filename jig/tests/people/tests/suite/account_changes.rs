@@ -1,4 +1,6 @@
-use jig_domain_people::{AccountChange, AccountHolder, Ask, InitialOwner, Outcome, Refusal, Reply, Role, USES, Use};
+use jig_domain_people::{
+    AccountChange, AccountHolder, InitialOwner, Outcome, PartyIntent, Refusal, Reply, Role, USES, Use,
+};
 use jig_people_world::{
     Settings, World,
     fixtures::{OWNER, PROJECT, SECOND_SIGN_IN, SIGN_IN},
@@ -6,10 +8,13 @@ use jig_people_world::{
 };
 const SERVICE_SIGN_IN: u64 = 12;
 
-fn change(holder: AccountHolder, change: AccountChange) -> Ask {
-    Ask::AccountChange { holder, change }
+fn change(holder: AccountHolder, change: AccountChange) -> PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Own,
+        jig_domain_contract::ops::Op::AccountChange { holder, change },
+    )
 }
-fn llm_key(digest: u8) -> Ask {
+fn llm_key(digest: u8) -> PartyIntent {
     change(AccountHolder::Own, AccountChange::AddKey { provider: 3, join: None, digest: [digest; 32] })
 }
 fn owners() -> World {
@@ -93,7 +98,10 @@ fn a_service_may_not_change_an_account() {
     let service = world.request(
         SIGN_IN,
         [9; 16],
-        Ask::MakeService { project: PROJECT, name: b"build".to_vec().into(), role: Role::Member },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::MakeService { name: b"build".to_vec().into(), role: Role::Member },
+        ),
     );
     world.commit_all();
     let Some(Reply::Outcome(Outcome::ServiceMade { person })) = world.reply(service) else { panic!("service made") };

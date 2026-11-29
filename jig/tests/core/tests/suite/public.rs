@@ -47,14 +47,23 @@ fn a_members_set_visibility_is_refused() {
         story::ask(
             &mut world,
             52,
-            people::Ask::SetRoles {
-                project: 1,
-                holdings: Box::new([people::Holding { person: 1, role: people::Role::Member }]),
-            }
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::SetRoles {
+                    holdings: Box::new([people::Holding { person: 1, role: people::Role::Member }])
+                }
+            )
         ),
         people::Reply::Outcome(people::Outcome::RolesSet { project: 1 })
     );
-    let answer = story::ask(&mut world, 53, people::Ask::SetVisibility { project: 1, public: true });
+    let answer = story::ask(
+        &mut world,
+        53,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetVisibility { public: true },
+        ),
+    );
     assert!(
         matches!(answer, people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { .. }))),
         "{answer:?}"
@@ -168,8 +177,10 @@ fn another_public_projects_task_is_unknown_under_this_projects_identifier() {
     owner.project = 2;
     config.core.owners = Box::new([config.core.owners[0].clone(), owner]);
     let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks);
-    let people::Ask::Create { project, mut batch } =
-        jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"Public goal".as_slice().into())
+    let intent = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"Public goal".as_slice().into());
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
     else {
         unreachable!()
     };
@@ -180,7 +191,10 @@ fn another_public_projects_task_is_unknown_under_this_projects_identifier() {
         seed,
         configuration: Some(config),
         limits,
-        initial: Some(people::Ask::Create { project, batch }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
         ..Setup::default()
     });
     let task = world.assignments[0].0;
@@ -188,7 +202,14 @@ fn another_public_projects_task_is_unknown_under_this_projects_identifier() {
     assert_eq!(private, PublicAnswer::Unknown);
     story::visibility(&mut world, 51, true);
     assert_eq!(
-        story::ask(&mut world, 52, people::Ask::SetVisibility { project: 2, public: true }),
+        story::ask(
+            &mut world,
+            52,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(2),
+                jig_domain_contract::ops::Op::SetVisibility { public: true }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::VisibilitySet { project: 2, public: true })
     );
     assert!(matches!(story::answer(&mut world, 501, story::read(3, Some(task))), PublicAnswer::Document { .. }));

@@ -24,12 +24,10 @@ impl Makes {
             config.defaults.policies.iter().map(|(number, seed)| (*number, seed.policy.clone())).collect();
     }
     pub(super) fn ask(&mut self, store: &Store<'_>, event: &core::Event) {
-        if let core::Event::People(people::Event::Ask {
-            sign_in,
-            key,
-            ask: people::Ask::MakeProject { policy, .. },
-            ..
-        }) = event
+        if let core::Event::Act { act, carrying: None, .. } = event
+            && !act.compound
+            && let Actor::Party { sign_in, key, .. } = &act.by
+            && let [Op::MakeProject { policy, .. }] = act.ops.as_slice()
         {
             let record = store.rows.get(&core::Key::People(people::Key::SignIn(*sign_in)));
             if let Some(core::Record::People(people::Stored::SignIn { person, .. })) = record

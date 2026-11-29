@@ -618,13 +618,23 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     step(
         &mut domain,
         &env,
-        Event::Core(core::Event::People(people::Event::Ask {
+        Event::Core(core::Event::Act {
+            act: Box::new({
+                let intent = chat_request(&env.limits.core, b"find the incident");
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: skein_lib::ReplyTo::new(Token::new(102)),
+                        sign_in,
+                        key: [2; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: skein_lib::ReplyTo::new(Token::new(102)),
-            sign_in,
-            key: [2; 16],
-            ask: chat_request(&env.limits.core, b"find the incident"),
-        })),
+        }),
     );
     let outputs = settle(&mut domain, &env);
     (domain, env, outputs)
@@ -813,7 +823,7 @@ fn assert_service_document(document: crate::ClientDocument) {
     assert_eq!(fact.healthy_replicas, 2);
 }
 
-fn chat_request(limits: &core::Limits, words: &[u8]) -> jig_domain_people::Ask {
+fn chat_request(limits: &core::Limits, words: &[u8]) -> jig_domain_people::PartyIntent {
     let config = jig_test_profile::config(17).core;
     let members = jig_test_profile::fixtures::Creating::new(&config, limits.tasks.tree_tasks);
     jig_test_profile::fixtures::create_chat(&members, 1, 0, words.into())

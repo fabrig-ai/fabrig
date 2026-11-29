@@ -29,8 +29,10 @@ pub fn core(driver: &mut Driver, now: Time, wall: Wall, facts: Facts) {
         .expect("authenticated owner");
     let (configuration, limits, _) = super::b_config::setup(8510, &facts, driver.world.env().limits);
     let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
-    let jig_domain_people::Ask::Create { project, mut batch } =
-        jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"Hello".as_slice().into())
+    let intent = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"Hello".as_slice().into());
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
     else {
         unreachable!("conversation recipe")
     };
@@ -38,7 +40,15 @@ pub fn core(driver: &mut Driver, now: Time, wall: Wall, facts: Facts) {
     batch[0].authority.delegation.tasks = 2;
     batch[0].budget = jig_domain_people::Budget::Named;
     batch[0].contract = jig_domain_people::Contract::Report { words: 32 };
-    jig_core_kit::fixtures::ask_as(&mut driver.world, sign_in, 80, jig_domain_people::Ask::Create { project, batch });
+    jig_core_kit::fixtures::ask_as(
+        &mut driver.world,
+        sign_in,
+        80,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
 }
 pub fn scripted(front: &mut Scripted, facts: Facts) {
     let mut chat = crate::stories::conversations::chat(1, b"Hello", Wall::EPOCH);

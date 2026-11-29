@@ -117,13 +117,15 @@ fn a_runs_limits_proposal_keeps_its_head_and_applies_after_an_owners_decision() 
         &mut world,
         signed,
         2,
-        people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Task(task),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Stays),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(task),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: Some(people::Running::Stays),
+            },
+        ),
     );
     assert!(matches!(reply, people::Reply::Outcome(people::Outcome::ProposalDecided { .. })), "{reply:?}");
     assert_eq!(world.domain.settings().value(s::Setting::Limits), Some(&value()));

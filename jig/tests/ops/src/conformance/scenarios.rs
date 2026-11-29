@@ -233,14 +233,24 @@ fn row(world: &World, task: u64) -> &tasks::TaskRecord {
 fn ended(world: &World, task: u64) -> bool {
     matches!(row(world, task).phase, tasks::Phase::Ended(_))
 }
-fn ask(world: &mut World, key: u8, ask: people::Ask) {
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(6000 + u64::from(key))),
+                    sign_in: world.peers.sign_in.expect("on-call signed in"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(6000 + u64::from(key))),
-        sign_in: world.peers.sign_in.expect("on-call signed in"),
-        key: [key; 16],
-        ask,
-    })));
+    }));
 }
 fn message(world: &mut World, task: u64) {
     let state = state_mut(world);
@@ -427,19 +437,24 @@ impl ScenarioApplication for Ops {
             Action::NarrowPolicy => ask(
                 world,
                 43,
-                people::Ask::ChangePolicy {
-                    project: 1,
-                    change: people::PolicyChange::Requirements {
-                        requirements: Box::new([people::Requirement {
-                            connector: 2,
-                            kind: 1,
-                            pattern: people::Pattern { segments: Box::new([]), last: people::Last::Open(Box::new([])) },
-                            judge: people::Judge { connector: 1, requirement: 2, parameters: 0 },
-                            guard: people::Guard::Guarded,
-                            must_be_guarded: true,
-                        }]),
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::ChangePolicy {
+                        change: people::PolicyChange::Requirements {
+                            requirements: Box::new([people::Requirement {
+                                connector: 2,
+                                kind: 1,
+                                pattern: people::Pattern {
+                                    segments: Box::new([]),
+                                    last: people::Last::Open(Box::new([])),
+                                },
+                                judge: people::Judge { connector: 1, requirement: 2, parameters: 0 },
+                                guard: people::Guard::Guarded,
+                                must_be_guarded: true,
+                            }]),
+                        },
                     },
-                },
+                ),
             ),
             Action::AcceptProposal => {
                 let proposal = world
@@ -456,39 +471,55 @@ impl ScenarioApplication for Ops {
                 ask(
                     world,
                     44,
-                    people::Ask::DecideProposal {
-                        project: 1,
-                        proposer: people::Proposer::Task(parent(world).0),
-                        proposal,
-                        decision: people::ProposalDecision::Accept,
-                        running: None,
-                    },
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::DecideProposal {
+                            proposer: people::Proposer::Task(parent(world).0),
+                            proposal,
+                            decision: people::ProposalDecision::Accept,
+                            running: None,
+                        },
+                    ),
                 );
             }
             Action::Compound | Action::CompoundAgain => {
                 let children = state(world).children.clone();
                 let operations = List::from_boxed(Box::new([
-                    people::Operation::Move { task: children[0], reason: b"continue".as_slice().into() },
-                    people::Operation::Cancel { task: children[1], reason: b"finish".as_slice().into(), grace: None },
-                    people::Operation::Cancel {
+                    jig_domain_contract::ops::Op::Move { task: children[0], reason: b"continue".as_slice().into() },
+                    jig_domain_contract::ops::Op::Cancel {
+                        task: children[1],
+                        reason: b"finish".as_slice().into(),
+                        grace: None,
+                    },
+                    jig_domain_contract::ops::Op::Cancel {
                         task: parent(world).0,
                         reason: b"finish".as_slice().into(),
                         grace: Some(Duration::from_secs(2)),
                     },
                 ]));
-                ask(world, 120, people::Ask::Compound { project: 1, operations });
+                ask(
+                    world,
+                    120,
+                    jig_domain_people::PartyIntent {
+                        scope: jig_domain_contract::requests::ApplicationScope::Project(1),
+                        ops: operations,
+                        compound: true,
+                    },
+                );
             }
             Action::CancelWithGrace => {
                 state_mut(world).grace_until = world.clock().now + 2_000_000_000;
                 ask(
                     world,
                     120,
-                    people::Ask::Cancel {
-                        project: 1,
-                        task: parent(world).0,
-                        reason: b"finish".as_slice().into(),
-                        grace: Some(Duration::from_secs(2)),
-                    },
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::Cancel {
+                            task: parent(world).0,
+                            reason: b"finish".as_slice().into(),
+                            grace: Some(Duration::from_secs(2)),
+                        },
+                    ),
                 );
             }
             Action::Finish => {
@@ -505,21 +536,25 @@ impl ScenarioApplication for Ops {
                 ask(
                     world,
                     42,
-                    people::Ask::Amend {
-                        project: 1,
-                        task: target,
-                        revision: 0,
-                        release: None,
-                        amendment: people::Amendment {
-                            spec: Some(people::Spec {
-                                asks: false,
-                                words: b"party choice".as_slice().into(),
-                                parameters: Box::new([]),
-                                inputs: Box::new([]),
-                            }),
-                            ..jig_test_profile::fixtures::person_unchanged(b"party evidence")
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::Amend {
+                            task: target,
+                            revision: 0,
+                            change: jig_domain_contract::ops::Amending::People {
+                                amendment: Box::new(people::Amendment {
+                                    spec: Some(people::Spec {
+                                        asks: false,
+                                        words: b"party choice".as_slice().into(),
+                                        parameters: Box::new([]),
+                                        inputs: Box::new([]),
+                                    }),
+                                    ..jig_test_profile::fixtures::person_unchanged(b"party evidence")
+                                }),
+                                release: None,
+                            },
                         },
-                    },
+                    ),
                 );
             }
             Action::RunAmend => {
@@ -559,7 +594,12 @@ impl ScenarioApplication for Ops {
                 ask(
                     world,
                     if forgettable { 101 } else { 100 },
-                    people::Ask::Create { project: 1, batch: Box::new([member]) },
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::Create {
+                            batch: jig_domain_contract::ops::Batch::People(Box::new([member])),
+                        },
+                    ),
                 );
             }
             Action::Turn => {
@@ -588,7 +628,12 @@ impl ScenarioApplication for Ops {
                     ask(
                         world,
                         102 + u8::try_from(index).expect("two chats"),
-                        people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } },
+                        jig_domain_people::PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Own,
+                            jig_domain_contract::ops::Op::Seen {
+                                seen: people::Seen::Conversation { task, through: 1 },
+                            },
+                        ),
                     );
                 }
             }
@@ -610,7 +655,14 @@ impl ScenarioApplication for Ops {
                     })
                     .max()
                     .expect("ended result");
-                ask(world, 104, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+                ask(
+                    world,
+                    104,
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Own,
+                        jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+                    ),
+                );
             }
             Action::WatchQuery | Action::EndTask | Action::ReadEnded => reads::action(world, action)?,
             Action::StartStanding => standing(world),

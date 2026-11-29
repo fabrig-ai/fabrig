@@ -1,8 +1,12 @@
 //! A standing role requests, funds and answers its follow (follows.md, 4 and 11).
 use super::*;
 
-fn standing_ask(world: &World, budget: u64) -> people::Ask {
-    let people::Ask::Create { project, mut batch } = world.chat(2, b"Watch the source and answer its ports") else {
+fn standing_ask(world: &World, budget: u64) -> jig_domain_people::PartyIntent {
+    let intent = world.chat(2, b"Watch the source and answer its ports");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("role defaults")
     };
     // Template 7's fields, as status::standing_role fills them for its scripted charter.
@@ -13,7 +17,10 @@ fn standing_ask(world: &World, budget: u64) -> people::Ask {
     role.flags.ended_by = people::EndedBy::Standing;
     role.budget = people::Budget::Named;
     role.authority.spend = budget;
-    people::Ask::Create { project, batch }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    )
 }
 pub(crate) fn standing(world: &mut World, key: u8, budget: u64) -> u64 {
     let ask = standing_ask(world, budget);
@@ -165,28 +172,43 @@ fn role_question_survives_restart_words_answer_nothing_and_answer_resumes_produc
 fn independent(world: &mut World, change: u64) {
     // Make both live changes able to ask at once, without completing either port.
     let revision = live_task(world, change).revisions.spec;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(2),
+                jig_domain_contract::ops::Op::Amend {
+                    task: change,
+                    revision,
+                    change: jig_domain_contract::ops::Amending::People {
+                        amendment: Box::new(people::Amendment {
+                            tracked: None,
+                            addressed: None,
+                            instructions: None,
+                            spec: None,
+                            wake: None,
+                            dependencies: Some(Box::new([])),
+                            authority: None,
+                            llm: None,
+                            reason: b"Exercise independent question credits".as_slice().into(),
+                        }),
+                        release: None,
+                    },
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(155)),
+                    sign_in: world.signed_in.expect("fixture value"),
+                    key: [155; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(155)),
-        sign_in: world.signed_in.expect("fixture value"),
-        key: [155; 16],
-        ask: people::Ask::Amend {
-            project: 2,
-            task: change,
-            revision,
-            release: None,
-            amendment: people::Amendment {
-                tracked: None,
-                addressed: None,
-                instructions: None,
-                spec: None,
-                wake: None,
-                dependencies: Some(Box::new([])),
-                authority: None,
-                llm: None,
-                reason: b"Exercise independent question credits".as_slice().into(),
-            },
-        },
+        kinds: Box::new([]),
     }));
     settle(world);
     assert!(live_task(world, change).waiting_on.is_empty());
@@ -306,31 +328,50 @@ fn an_independently_ended_entry_stays_ended_across_owner_edits_until_start() {
 }
 
 fn amend_funds(world: &mut World, role: u64, budget: u64, key: u8) {
-    let people::Ask::Create { batch, .. } = standing_ask(world, budget) else { panic!("role template") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        standing_ask(world, budget).ops.into_boxed().into_iter().next()
+    else {
+        panic!("role template")
+    };
     let authority = batch[0].authority.clone();
     let revision = live_task(world, role).revisions.spec;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(2),
+                jig_domain_contract::ops::Op::Amend {
+                    task: role,
+                    revision,
+                    change: jig_domain_contract::ops::Amending::People {
+                        amendment: Box::new(people::Amendment {
+                            tracked: None,
+                            addressed: None,
+                            instructions: None,
+                            spec: None,
+                            wake: None,
+                            dependencies: None,
+                            authority: Some(authority),
+                            llm: None,
+                            reason: b"Set the role's available funds".as_slice().into(),
+                        }),
+                        release: None,
+                    },
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("fixture value"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("fixture value"),
-        key: [key; 16],
-        ask: people::Ask::Amend {
-            project: 2,
-            task: role,
-            revision,
-            release: None,
-            amendment: people::Amendment {
-                tracked: None,
-                addressed: None,
-                instructions: None,
-                spec: None,
-                wake: None,
-                dependencies: None,
-                authority: Some(authority),
-                llm: None,
-                reason: b"Set the role's available funds".as_slice().into(),
-            },
-        },
+        kinds: Box::new([]),
     }));
     settle(world);
     idle(world, role);

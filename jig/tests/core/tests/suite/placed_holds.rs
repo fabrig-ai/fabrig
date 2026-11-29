@@ -55,7 +55,10 @@ fn stop(s: &mut Story, sign_in: u64) -> u64 {
         &mut s.world,
         sign_in,
         51,
-        people::Ask::Stop { project: 1, task: s.goal, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: s.goal, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     let hold = live_row(&s.world, s.goal).placed.expect("placed stop");
     for task in [s.goal, s.child] {
@@ -88,7 +91,15 @@ fn hold(s: &Story, number: u64) -> tasks::PlacedHold {
 
 fn release(s: &mut Story, sign_in: u64, key: u8) {
     let revision = live_row(&s.world, s.goal).revisions.hold;
-    ask_as(&mut s.world, sign_in, key, people::Ask::Release { project: 1, task: s.goal, revision, again: None });
+    ask_as(
+        &mut s.world,
+        sign_in,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: s.goal, revision, again: None },
+        ),
+    );
 }
 
 fn owner_refusal(hold: u64, person: u64) -> people::Refusal {
@@ -134,13 +145,15 @@ fn accept(s: &mut Story, proposal: u64) {
         &mut s.world,
         s.owner_sign_in,
         54,
-        people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Task(s.coordinator.0),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(s.coordinator.0),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        ),
     );
     assert!(matches!(
         s.world.people_answers.last(),
@@ -209,7 +222,15 @@ fn a_proposal_of_a_release_is_withdrawn_when_the_hold_is_lifted() {
     let sign_in = s.owner_sign_in;
     let number = stop(&mut s, sign_in);
     let proposal = propose(&mut s, number);
-    ask_as(&mut s.world, sign_in, 55, people::Ask::Lift { hold: number, revision: 1, with_tasks: true });
+    ask_as(
+        &mut s.world,
+        sign_in,
+        55,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Lift { hold: number, revision: 1, with_tasks: true },
+        ),
+    );
     assert_eq!(
         s.world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::Lifted { hold: number, released: 2 }))
@@ -226,11 +247,35 @@ fn a_lift_naming_an_old_revision_or_by_a_maintainer_is_refused() {
     let maintainer = second_party(&mut s.world, b"maintainer", people::Role::Maintainer);
     let sign_in = s.owner_sign_in;
     let number = stop(&mut s, sign_in);
-    ask_as(&mut s.world, sign_in, 56, people::Ask::Lift { hold: number, revision: 0, with_tasks: true });
+    ask_as(
+        &mut s.world,
+        sign_in,
+        56,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Lift { hold: number, revision: 0, with_tasks: true },
+        ),
+    );
     refusal(&s.world, people::Refusal::Moved { now: people::Moved::PlacedHold { revision: 1 } });
-    ask_as(&mut s.world, maintainer, 57, people::Ask::Lift { hold: number, revision: 1, with_tasks: true });
+    ask_as(
+        &mut s.world,
+        maintainer,
+        57,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Lift { hold: number, revision: 1, with_tasks: true },
+        ),
+    );
     refusal(&s.world, owner_refusal(number, s.owner));
-    ask_as(&mut s.world, sign_in, 58, people::Ask::Lift { hold: number, revision: 1, with_tasks: true });
+    ask_as(
+        &mut s.world,
+        sign_in,
+        58,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Lift { hold: number, revision: 1, with_tasks: true },
+        ),
+    );
     resumed(&s, number);
 }
 
@@ -269,12 +314,25 @@ fn a_compound_release_is_refused_whole_by_the_owners_rule() {
     let before = live_row(&s.world, s.goal).clone();
     let mut operations = List::with_capacity(2);
     operations
-        .push(people::Operation::Message { task: s.goal, words: b"resume".as_slice().into() })
+        .push(jig_domain_contract::ops::Op::Message {
+            task: s.goal,
+            words: b"resume".as_slice().into(),
+            kind: jig_domain_contract::ops::MessageKind::Words,
+        })
         .expect("two operations");
     operations
-        .push(people::Operation::Release { task: s.goal, revision: before.revisions.hold, again: None })
+        .push(jig_domain_contract::ops::Op::Release { task: s.goal, revision: before.revisions.hold, again: None })
         .expect("two operations");
-    ask_as(&mut s.world, s.owner_sign_in, 61, people::Ask::Compound { project: 1, operations });
+    ask_as(
+        &mut s.world,
+        s.owner_sign_in,
+        61,
+        jig_domain_people::PartyIntent {
+            scope: jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops: operations,
+            compound: true,
+        },
+    );
     assert_eq!(
         s.world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::CompoundRefused { at: 1, why: owner_refusal(number, 3) }))
@@ -331,9 +389,25 @@ fn a_roleless_hold_owner_is_unknown_and_a_member_outranks_their_former_role() {
         project: 1,
         holdings: Box::new([people::Holding { person: 3, role: people::Role::Member }]),
     })));
-    ask_as(&mut s.world, sign_in, 62, people::Ask::Lift { hold: number, revision: 0, with_tasks: true });
+    ask_as(
+        &mut s.world,
+        sign_in,
+        62,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Lift { hold: number, revision: 0, with_tasks: true },
+        ),
+    );
     refusal(&s.world, people::Refusal::Unknown);
-    ask_as(&mut s.world, member, 63, people::Ask::Lift { hold: number, revision: 1, with_tasks: true });
+    ask_as(
+        &mut s.world,
+        member,
+        63,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Lift { hold: number, revision: 1, with_tasks: true },
+        ),
+    );
     assert_eq!(
         s.world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::Lifted { hold: number, released: 2 }))
@@ -351,13 +425,15 @@ fn rejecting_a_release_proposal_keeps_the_goal_and_delegate_held() {
         &mut s.world,
         sign_in,
         64,
-        people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Task(s.coordinator.0),
-            proposal,
-            decision: people::ProposalDecision::Reject { reason: b"keep it stopped".as_slice().into() },
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(s.coordinator.0),
+                proposal,
+                decision: people::ProposalDecision::Reject { reason: b"keep it stopped".as_slice().into() },
+                running: None,
+            },
+        ),
     );
     for task in [s.goal, s.child] {
         assert_eq!(live_row(&s.world, task).placed, Some(number));
@@ -377,25 +453,40 @@ fn a_maintainer_cannot_release_an_owners_hold_as_part_of_an_amendment() {
         &mut s.world,
         maintainer,
         65,
-        people::Ask::Amend {
-            project: 1,
-            task: s.goal,
-            revision: before.revisions.spec,
-            amendment: amendment.clone(),
-            release: Some(before.revisions.hold),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: s.goal,
+                revision: before.revisions.spec,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(amendment.clone()),
+                    release: Some(before.revisions.hold),
+                },
+            },
+        ),
     );
     refusal(&s.world, owner_refusal(number, s.owner));
     let mut operations = List::with_capacity(1);
     operations
-        .push(people::Operation::Amend {
+        .push(jig_domain_contract::ops::Op::Amend {
             task: s.goal,
             revision: before.revisions.spec,
-            amendment: Box::new(amendment),
-            release: Some(before.revisions.hold),
+            change: jig_domain_contract::ops::Amending::People {
+                amendment: Box::new(amendment),
+                release: Some(before.revisions.hold),
+            },
         })
         .expect("one amendment");
-    ask_as(&mut s.world, maintainer, 66, people::Ask::Compound { project: 1, operations });
+    ask_as(
+        &mut s.world,
+        maintainer,
+        66,
+        jig_domain_people::PartyIntent {
+            scope: jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops: operations,
+            compound: true,
+        },
+    );
     assert_eq!(
         s.world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::CompoundRefused { at: 0, why: owner_refusal(number, s.owner) }))

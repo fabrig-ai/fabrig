@@ -129,12 +129,19 @@ fn new_work_waits_at_the_watermark_and_admitted_work_is_always_taken() {
     use crate::{Event, PartyInput, StoreInput};
     use skein_lib::{ReplyTo, Token};
     fn call() -> Event {
-        Event::Party(PartyInput::Ask {
+        Event::Party(PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(72)),
+                    sign_in: 99,
+                    key: [7; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([]) },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(72)),
-            sign_in: 99,
-            key: [7; 16],
-            ask: jig_domain_people::Ask::SetRoles { project: 1, holdings: Box::new([]) },
+            kinds: Box::new([]),
         })
     }
     let mut limits = resume_fixture::limits();
@@ -152,13 +159,23 @@ fn new_work_waits_at_the_watermark_and_admitted_work_is_always_taken() {
     // This unauthenticated call owns one held refusal, bringing backlog to the mark.
     assert_eq!(crate::limits::backlog(&domain), u64::from(env.limits.watermark));
     let returned = crate::try_step(&mut domain, &env, call()).expect_err("at the mark new work waits");
-    let Event::Party(PartyInput::Ask { reply_to, sign_in, key, ask, models }) = &returned else {
+    let Event::Party(PartyInput::Act { act, carrying: None, models, .. }) = &returned else {
         panic!("the original call is returned");
     };
+    let jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key, .. } = &act.by else {
+        panic!("the original call is returned");
+    };
+    let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops.clone(), compound: act.compound };
     assert_eq!(reply_to, &ReplyTo::new(Token::new(72)));
     assert_eq!((*sign_in, *key), (99, [7; 16]));
     assert!(models.is_empty());
-    assert_eq!(ask, &jig_domain_people::Ask::SetRoles { project: 1, holdings: Box::new([]) });
+    assert_eq!(
+        ask,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([]) }
+        )
+    );
     let released = Event::Released(released(Delivery::Fleet(jig_domain_fleet::Event::TurnKept {
         run: Token::new(1),
         attempt: Token::new(1),
@@ -232,13 +249,12 @@ fn deep_child_rows_and_arbitrary_internal_payloads_are_refused_before_retention(
     let roster_answer = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
         models: Box::new([]),
         key: people::RequestKey { person: 1, key: [1; 16] },
-        intent: Box::new(
-            people::Ask::SetRoles {
-                project: 1,
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles {
                 holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
-            }
-            .into_intent(),
-        ),
+            },
+        )),
         outcome: people::Outcome::RolesSet { project: 1 },
         at: Wall::EPOCH,
     }));
@@ -327,7 +343,10 @@ fn a_retained_model_context_counts_its_owned_names() {
     use jig_domain_people as people;
     let row = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
         key: people::RequestKey { person: 1, key: [1; 16] },
-        intent: Box::new(people::Ask::SetRoles { project: 1, holdings: Box::new([]) }.into_intent()),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([]) },
+        )),
         models: Box::new([Box::from(b"small".as_slice())]),
         outcome: people::Outcome::RolesSet { project: 1 },
         at: Wall::EPOCH,
@@ -342,13 +361,13 @@ fn a_program_declaration_counts_both_retained_names_and_models() {
     let name = b"work-login";
     let row = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
         key: people::RequestKey { person: 1, key: [1; 16] },
-        intent: Box::new(
-            people::Ask::AccountChange {
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
                 holder: people::AccountHolder::Own,
                 change: people::AccountChange::DeclareProgram { provider: 1, join: None, name: name.as_slice().into() },
-            }
-            .into_intent(),
-        ),
+            },
+        )),
         models: Box::new([Box::from(b"small".as_slice())]),
         outcome: people::Outcome::AccountProgramDeclared { source: 1, name: name.as_slice().into() },
         at: Wall::EPOCH,
@@ -374,7 +393,10 @@ fn a_program_sign_out_counts_its_retained_worker_failures() {
     let name = b"worker-a";
     let row = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
         key: people::RequestKey { person: 1, key: [1; 16] },
-        intent: Box::new(people::Ask::AccountSignOut { holder: people::AccountHolder::Own, source: 1 }.into_intent()),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountSignOut { holder: people::AccountHolder::Own, source: 1 },
+        )),
         models: Box::new([]),
         outcome: people::Outcome::AccountSignedOut {
             confirmed: false,

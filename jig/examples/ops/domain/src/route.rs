@@ -105,15 +105,17 @@ fn event_in(
         Event::Application { reply_to, sign_in, key, project, digest, value } => {
             let owner = domain.token();
             work.push(Work::Infrastructure(infrastructure::Event::ApplicationPrepare { owner, value }));
-            work.push(Work::Core(core::Event::Application {
-                reply_to,
-                sign_in,
-                key,
-                scope: jig_domain_people::ApplicationScope::Project(project),
-                connector: jig_ops_domain_connectors::number(Connector::Infrastructure),
-                digest,
-                owner,
-                carried: None,
+            work.push(Work::Core(core::Event::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
+                    jig_domain_people::ApplicationScope::Project(project),
+                    jig_domain_contract::ops::Op::Application {
+                        connector: jig_ops_domain_connectors::number(Connector::Infrastructure),
+                        digest,
+                    },
+                )),
+                carrying: Some(core::Carrying::Application { owner, carried: None }),
+                models: Box::new([]),
             }));
         }
         Event::Core(core::Event::PublicRead { reply, .. }) => {

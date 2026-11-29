@@ -1,19 +1,8 @@
 //! A compound carries the same bounded task operations as standalone asks.
-use crate::{Amendment, LimitKind, Limits, Refusal};
-use alloc::boxed::Box;
+use crate::{LimitKind, Limits, Refusal};
 use jig_domain_contract::ops::{Amending, MessageKind, Op};
-use skein_lib::{Duration, len_u64};
+use skein_lib::len_u64;
 
-/// One task operation, whose project is named once by its compound.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Operation {
-    Cancel { task: u64, reason: Box<[u8]>, grace: Option<Duration> },
-    Move { task: u64, reason: Box<[u8]> },
-    Amend { task: u64, revision: u64, amendment: Box<Amendment>, release: Option<u64> },
-    Release { task: u64, revision: u64, again: Option<bool> },
-    Message { task: u64, words: Box<[u8]> },
-    Stop { task: u64, reason: Box<[u8]> },
-}
 /// Whether an offered party operation can be staged in one atomic compound.
 pub(crate) fn allowed(op: &Op) -> bool {
     match op {

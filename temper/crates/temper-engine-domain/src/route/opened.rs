@@ -32,7 +32,12 @@ pub(super) fn admitted(
     if ready {
         domain.work.push(Work::Core(core::Event::ApplicationPart {
             request,
-            ask: Box::new(people::Ask::Create { project, batch: Box::new([member.expect("prepared opening")]) }),
+            ops: Box::new(jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(Box::new([member.expect("prepared opening")])),
+                },
+            )),
         }));
     }
 }

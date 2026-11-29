@@ -329,7 +329,12 @@ fn every_settings_model_and_effort_is_refused_by_its_name() {
 fn an_amended_choice_reaches_the_people_child_in_configuration_s_order() {
     let l = fixtures::wire();
     let ask = w::Ask::Amend(amend(fixtures::careful_and_quick()));
-    let Ok(p::Ask::Amend { amendment, .. }) = translate::asks::ask(ask, &fixtures::models(), &l) else {
+    let intent = translate::asks::ask(ask, &fixtures::models(), &l).unwrap();
+    let Some(jig_domain_contract::ops::Op::Amend {
+        change: jig_domain_contract::ops::Amending::People { amendment, .. },
+        ..
+    }) = intent.single()
+    else {
         panic!("amendment")
     };
     let expected = p::LlmChoice {
@@ -376,10 +381,10 @@ fn original_selector_names_are_canonical_and_unknowns_reach_retained_key_lookup(
     let models = fixtures::models();
     let a = translate::asks::named(selector_ask(&[b"quick", b"careful"]), &models, &w::CEILINGS).unwrap();
     let b = translate::asks::named(selector_ask(&[b"careful", b"quick"]), &models, &w::CEILINGS).unwrap();
-    assert_eq!(a.ask, b.ask);
-    assert_eq!(a.models, b.models);
+    assert_eq!(a.0, b.0);
+    assert_eq!(a.1, b.1);
     let unknown = translate::asks::named(selector_ask(&[b"removed"]), &models, &w::CEILINGS).unwrap();
-    assert_eq!(unknown.models.as_ref(), &[Box::<[u8]>::from(b"removed".as_slice())]);
+    assert_eq!(unknown.1.as_ref(), &[Box::<[u8]>::from(b"removed".as_slice())]);
     for names in [&[b"quick".as_slice(), b"quick".as_slice()][..], &[b"".as_slice()][..]] {
         translate::asks::named(selector_ask(names), &models, &w::CEILINGS).expect_err("invalid selector");
     }
@@ -391,10 +396,15 @@ fn an_explicit_account_reaches_the_people_child() {
     let mut choice = fixtures::careful_and_quick();
     choice.account = Some(42);
     let ask = w::Ask::Amend(amend(choice));
-    let Ok(p::Ask::Amend { amendment, .. }) = translate::asks::ask(ask, &fixtures::models(), &l) else {
+    let intent = translate::asks::ask(ask, &fixtures::models(), &l).unwrap();
+    let Some(jig_domain_contract::ops::Op::Amend {
+        change: jig_domain_contract::ops::Amending::People { amendment, .. },
+        ..
+    }) = intent.single()
+    else {
         panic!("amendment")
     };
-    assert_eq!(amendment.llm.unwrap().account, Some(42));
+    assert_eq!(amendment.llm.as_ref().unwrap().account, Some(42));
 }
 
 #[test]

@@ -639,11 +639,6 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
                 Err(outcome) => out.push(Request::RolesRefused { project, outcome }),
             }
         }
-        Event::Ask { reply_to, sign_in, key, ask, models } => {
-            // Direct producers keep sending Ask until they switch to Act.
-            let by = jig_domain_contract::ops::Actor::Party { sign_in, key, reply: reply_to };
-            admit_act(domain, env, ask.into_act(by), models, out);
-        }
         Event::Decided { request, outcome } => decided(domain, env, Id::<Pending>::from_token(request), outcome, out),
     }
 }

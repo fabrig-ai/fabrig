@@ -1,9 +1,7 @@
 //! Admission while the engine drains (domain/engine/restart.md, 5).
 use crate::host_work::HostWork;
-use crate::vocabulary::connector_ask;
 use crate::{CallHolder, CallKey, Core, Event, Held, Limits, Now, Request, effects::projections, routing};
 use alloc::boxed::Box;
-use jig_domain_contract as contract;
 use jig_domain_fleet as fleet;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -140,21 +138,7 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         return Ok(event);
     }
     match event {
-        Event::ChangeModel { reply_to, .. }
-        | Event::ChangeSettings { reply_to, .. }
-        | Event::ProposeSettings { reply_to, .. }
-        | Event::SignIn { reply_to, .. } => Err(party(reply_to)),
-        Event::Key { reply_to, carried, .. } => {
-            Err(routing::application_routes::first(Some(carried.number), party(reply_to)))
-        }
-        Event::Application { reply_to, connector, owner, carried, .. } => {
-            let unused = routing::application_routes::number(carried);
-            let mut out = routing::application_routes::first(unused, party(reply_to));
-            if core.connectors.contains(&connector) {
-                out.push(connector_ask(connector, contract::Ask::Requests(contract::requests::Ask::Drop { owner })));
-            }
-            Err(out)
-        }
+        Event::SignIn { reply_to, .. } => Err(party(reply_to)),
         Event::MoveRecipes { root, .. } => {
             let mut out = Queue::uncapped();
             out.push(Request::Now(Box::new(Now::RecipesMoved {
@@ -209,9 +193,7 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
 }
 fn people_gate(event: people::Event) -> Result<Event, Queue<Request>> {
     match event {
-        people::Event::Whose { reply_to, .. }
-        | people::Event::Ask { reply_to, .. }
-        | people::Event::SignOut { reply_to, .. } => Err(party(reply_to)),
+        people::Event::Whose { reply_to, .. } | people::Event::SignOut { reply_to, .. } => Err(party(reply_to)),
         people::Event::ConversationSeen { .. } => Err(empty()),
         event @ (people::Event::ChatState { .. }
         | people::Event::Act { .. }

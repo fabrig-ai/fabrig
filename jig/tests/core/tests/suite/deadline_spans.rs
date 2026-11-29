@@ -58,11 +58,16 @@ fn a_span_past_the_ceiling_is_refused_when_proposed() {
         &mut world,
         sign_in,
         32,
-        p::Ask::Propose {
-            project: 1,
-            reason: b"span".as_slice().into(),
-            action: p::Action::Batch(Box::new([f::span_member()])),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"span".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(Box::new(
+                    [f::span_member()],
+                ))),
+            },
+        ),
     );
     refusal(&world, p::Refusal::Authority { lacking: p::Lack::Shape, proposable: Some(p::Accepter::Nobody) });
 }
@@ -139,13 +144,15 @@ fn holder_rechecks_use_their_own_wall() {
             world,
             owner,
             35,
-            p::Ask::SetRoles {
-                project: f::PROJECT,
-                holdings: Box::new([
-                    p::Holding { person: 1, role: p::Role::Member },
-                    p::Holding { person: 3, role: p::Role::Owner },
-                ]),
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(f::PROJECT),
+                jig_domain_contract::ops::Op::SetRoles {
+                    holdings: Box::new([
+                        p::Holding { person: 1, role: p::Role::Member },
+                        p::Holding { person: 3, role: p::Role::Owner },
+                    ]),
+                },
+            ),
         );
     }
     type Stimulus = fn(&mut jig_core_world::world::World, u64, u64, u64);

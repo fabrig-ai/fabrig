@@ -140,12 +140,23 @@ fn an_unlisted_committed_claim_is_replaced_only_after_the_restart_hold() {
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
     world.held_assignments = Some(Vec::new());
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = world.chat(1, b"a claim before its worker receives it");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(200)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [200; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(200)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [200; 16],
-        ask: world.chat(1, b"a claim before its worker receives it"),
+        kinds: Box::new([]),
     }));
     for _ in 0..200 {
         if world.held_assignments.as_ref().is_some_and(|held| !held.is_empty()) {

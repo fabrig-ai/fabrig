@@ -18,7 +18,10 @@ fn with_service(limits: Limits) -> Test {
     let mut test = Test::new(limits);
     test.signin(OWNER, OWNER_SIGN_IN, identity(0, OWNER));
     set_roles(&mut test, PROJECT, &[(OWNER, Role::Owner)]);
-    let make = Ask::MakeService { project: PROJECT, name: b"build".as_slice().into(), role: Role::Member };
+    let make = PartyIntent::one(
+        ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::MakeService { name: b"build".as_slice().into(), role: Role::Member },
+    );
     let request = route(&test.request(OWNER_SIGN_IN, MAKE, make));
     test.send(Event::MakeService { request, person: SERVICE });
     test.send(Event::Decided { request, outcome: Outcome::ServiceMade { person: SERVICE } });
@@ -45,7 +48,11 @@ fn set_roles(test: &mut Test, project: u32, roles: &[(u64, Role)]) {
 }
 
 fn check_refusal(test: &mut Test, sign_in: u64, party: u64, why: Refusal) {
-    let request = route(&test.request(sign_in, REISSUE, Ask::ReissueService { party }));
+    let request = route(&test.request(
+        sign_in,
+        REISSUE,
+        PartyIntent::one(ApplicationScope::Deployment, jig_domain_contract::ops::Op::ReissueService { party }),
+    ));
     let expected =
         Request::Reply { to: ReplyTo::new(Token::new(test.serial)), reply: Reply::Outcome(Outcome::Refused(why)) };
     assert_eq!(test.send(Event::ReissueService { request }), [expected]);
@@ -62,7 +69,8 @@ fn reissue_erases_every_service_sign_in_before_answering_all_waiters() {
         sign_in_service(&mut test, sign_in);
     }
 
-    let ask = Ask::ReissueService { party: SERVICE };
+    let ask =
+        PartyIntent::one(ApplicationScope::Deployment, jig_domain_contract::ops::Op::ReissueService { party: SERVICE });
     let first = test.request(OWNER_SIGN_IN, REISSUE, ask.clone());
     let request = route(&first);
     let mut expected: Vec<_> = sign_ins.map(|number| Request::Erase { key: Key::SignIn(number) }).collect();

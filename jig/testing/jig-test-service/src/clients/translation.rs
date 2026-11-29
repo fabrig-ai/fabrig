@@ -100,12 +100,20 @@ pub(crate) fn watcher(value: &core::Event) -> Option<Token> {
 }
 
 pub(crate) fn starting(value: core::Event) -> Option<kit::Event> {
-    if let core::Event::ProposeSettings { reply_to, .. }
-    | core::Event::ChangeModel { reply_to, .. }
-    | core::Event::ChangeSettings { reply_to, .. }
-    | core::Event::SignIn { reply_to, .. }
-    | core::Event::People(people::Event::Ask { reply_to, .. } | people::Event::SignOut { reply_to, .. }) = value
+    let value = if let core::Event::Act {
+        act,
+        carrying: None | Some(core::Carrying::Settings(_) | core::Carrying::Proposed(_) | core::Carrying::Model(_)),
+        ..
+    } = value
     {
+        if let jig_domain_contract::ops::Actor::Party { reply, .. } = act.by {
+            return Some(kit::Event::Reply { to: reply, reply: people::Reply::Again(people::Again::NotReady) });
+        }
+        return None;
+    } else {
+        value
+    };
+    if let core::Event::SignIn { reply_to, .. } | core::Event::People(people::Event::SignOut { reply_to, .. }) = value {
         return Some(kit::Event::Reply { to: reply_to, reply: people::Reply::Again(people::Again::NotReady) });
     }
     if let core::Event::PublicRead { reply, .. } = value {

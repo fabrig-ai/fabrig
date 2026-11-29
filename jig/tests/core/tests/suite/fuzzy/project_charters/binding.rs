@@ -93,12 +93,24 @@ fn create(world: &mut World, making: Making) -> u64 {
     delegate.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     match making {
         Making::Party => {
-            let people::Ask::Create { mut batch, .. } = world.initial_ask.clone() else { panic!("initial batch") };
+            let Some(jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(mut batch),
+            }) = world.initial_ask.clone().ops.into_boxed().into_iter().next()
+            else {
+                panic!("initial batch")
+            };
             batch[0].flags.conversation = false;
             batch[0].budget = people::Budget::Named;
             batch[0].authority.spend = 15;
             batch[0].authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-            fixtures::ask(world, 81, people::Ask::Create { project: PROJECT, batch });
+            fixtures::ask(
+                world,
+                81,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                    jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+                ),
+            );
         }
         Making::Agent => {
             let key = world.call_key(1);
@@ -159,13 +171,15 @@ fn create(world: &mut World, making: Making) -> u64 {
             fixtures::ask(
                 world,
                 82,
-                people::Ask::DecideProposal {
-                    project: PROJECT,
-                    proposer: people::Proposer::Task(parent),
-                    proposal,
-                    decision: people::ProposalDecision::Accept,
-                    running: None,
-                },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                    jig_domain_contract::ops::Op::DecideProposal {
+                        proposer: people::Proposer::Task(parent),
+                        proposal,
+                        decision: people::ProposalDecision::Accept,
+                        running: None,
+                    },
+                ),
             );
         }
     }
@@ -188,12 +202,8 @@ fn random_project_sets_and_settings_bind_each_kind_of_creation_and_compose_its_r
                 let against = world.domain.settings().newest();
                 if !added.is_empty() {
                     let signed = world.sign_in.expect("signed in owner");
-                    world.send(root::Event::Core(core::Event::ChangeSettings {
-                        reply_to: ReplyTo::new(Token::new(752)),
-                        sign_in: signed,
-                        key: [83; 16],
-                        digest: [83; 32],
-                        change: Box::new(settings::Change {
+                    world.send(root::Event::Core({
+                        let change = Box::new(settings::Change {
                             against,
                             items: Box::new([settings::Item {
                                 setting: settings::Setting::Charter(target),
@@ -203,7 +213,24 @@ fn random_project_sets_and_settings_bind_each_kind_of_creation_and_compose_its_r
                                 }))),
                             }]),
                             running: settings::Running::Stays,
-                        }),
+                        });
+                        core::Event::Act {
+                            act: Box::new(jig_domain_contract::ops::Act::one(
+                                jig_domain_contract::ops::Actor::Party {
+                                    reply: ReplyTo::new(Token::new(752)),
+                                    sign_in: signed,
+                                    key: [83; 16],
+                                },
+                                jig_domain_contract::requests::ApplicationScope::Deployment,
+                                jig_domain_contract::ops::Op::ChangeSettings {
+                                    against: change.against,
+                                    digest: [83; 32],
+                                    projects: core::settings::application::projects(&change.items),
+                                },
+                            )),
+                            carrying: Some(core::Carrying::Settings(change)),
+                            models: Box::new([]),
+                        }
                     }));
                     assert_ne!(world.domain.settings().newest(), against, "settings edit: {making:?}");
                 }

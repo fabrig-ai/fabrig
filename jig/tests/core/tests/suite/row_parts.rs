@@ -388,7 +388,10 @@ fn delegate_notes_mark_the_requester_and_delegate_lines_touch_its_row() {
     request(
         &mut w,
         42,
-        people::Ask::Stop { project: 1, task: child, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: child, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     assert_eq!(count(&w, 601), 2, "a delegate touched marks its requester's row for delegates");
     ack(&mut w, 600);
@@ -396,7 +399,14 @@ fn delegate_notes_mark_the_requester_and_delegate_lines_touch_its_row() {
     request(
         &mut w,
         43,
-        people::Ask::Cancel { project: 1, task: child, reason: b"end delegate".as_slice().into(), grace: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: child,
+                reason: b"end delegate".as_slice().into(),
+                grace: None,
+            },
+        ),
     );
     assert!(w.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(child)))));
     ack(&mut w, 600);

@@ -160,12 +160,30 @@ fn wait_for_conflict(world: &mut World, task: u64, base: u64, assignments: usize
 
 fn resume(world: &mut World, producer: &engine::Assignment) -> engine::Assignment {
     world.sign_in();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: producer.task,
+                    words: b"Finish".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(950)),
+                    sign_in: world.signed_in.expect("person"),
+                    key: [95; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(950)),
-        sign_in: world.signed_in.expect("person"),
-        key: [95; 16],
-        ask: people::Ask::Say { project: 1, task: producer.task, words: b"Finish".as_slice().into() },
+        kinds: Box::new([]),
     }));
     super::super::reviews::next_assignment(world, 2)
 }
@@ -426,17 +444,30 @@ fn a_producer_displaced_by_a_gate_still_keeps_the_conflict_waiting() {
     wait_for_conflict(&mut world, task, base, assignments);
     assert_eq!(change_row(&world, task).delegate, None, "the producer is no longer the current delegate");
     world.sign_in();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel {
+                    task: producer.task,
+                    reason: b"finish pushing".as_slice().into(),
+                    grace: None,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(951)),
+                    sign_in: world.signed_in.expect("person"),
+                    key: [96; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(951)),
-        sign_in: world.signed_in.expect("person"),
-        key: [96; 16],
-        ask: people::Ask::Cancel {
-            project: 1,
-            task: producer.task,
-            reason: b"finish pushing".as_slice().into(),
-            grace: None,
-        },
+        kinds: Box::new([]),
     }));
     let resolution = super::super::reviews::next_assignment(&mut world, assignments);
     assert!(

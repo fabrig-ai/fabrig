@@ -71,8 +71,7 @@ mod names;
 pub use names::{NAME_BYTES, NameRule, name_rule, same_name};
 mod models;
 pub use models::{
-    MODEL_DESCRIPTION_BYTES, MODEL_NAME_BYTES, Models, remap_intent_models, remap_models, valid_model_context,
-    valid_model_names,
+    MODEL_DESCRIPTION_BYTES, MODEL_NAME_BYTES, Models, remap_operation_models, valid_model_context, valid_model_names,
 };
 mod batch;
 pub use batch::{
@@ -81,13 +80,11 @@ pub use batch::{
 };
 mod boundary;
 mod intent;
-mod legacy;
 pub use intent::PartyIntent;
 mod results;
 pub use results::{Forgettable, ReplyRef, ResultRef, Seen, Update};
 mod capacity;
 mod compound;
-pub use compound::Operation;
 mod decisions;
 mod domain;
 pub use domain::EndedMark;
@@ -108,10 +105,10 @@ pub use amendment::{
 };
 pub use boundary::{
     ADDRESS, AccountChange, AccountHolder, AccountHostFailure, AccountHostWhy, ActGrant, ActKey, ActKind, ActStatus,
-    Adoption, Ask, Counts, DeletionStep, DeploymentIntent, Entry, EntryKind, EscalationChoice, EscalationDecision,
-    Event, Holding, Identity, IdentityKey, InitialOwner, KeptDeletion, Key, Kind, LoginExit, NeedSource, Needs,
-    NoteChange, NoteScope, Outcome, OutcomeFamily, PersonResult, ProjectRole, ProposalChoice, ProposalDecision,
-    Proposer, Reply, Request, RequestKey, ResourceName, ResourceRole, Role, Seed, Signer, Stored, USES, Use, Whom,
+    Adoption, Counts, DeletionStep, DeploymentIntent, Entry, EntryKind, EscalationChoice, EscalationDecision, Event,
+    Holding, Identity, IdentityKey, InitialOwner, KeptDeletion, Key, Kind, LoginExit, NeedSource, Needs, NoteChange,
+    NoteScope, Outcome, OutcomeFamily, PersonResult, ProjectRole, ProposalChoice, ProposalDecision, Proposer, Reply,
+    Request, RequestKey, ResourceName, ResourceRole, Role, Seed, Signer, Stored, USES, Use, Whom,
 };
 pub use capacity::{CapacityAction, CapacityCause, CapacityRefusal};
 pub use decisions::{Bound, Exceeded, FailureClass, HoldReason, Moved};

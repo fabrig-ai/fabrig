@@ -1,14 +1,17 @@
 //! A person's procedure goal retains its executor through the durable request boundary.
 use super::*;
 
-fn goal(budget: u64) -> people::Ask {
+fn goal(budget: u64) -> jig_domain_people::PartyIntent {
     let mut member = jig_test_profile::fixtures::people_member(b"procedure goal", budget);
     member.executor = people::TaskExecutor::Procedure { connector: 1, code: 1 };
     member.flags.listed = true;
     member.label = jig_client_test_records::GOAL;
     member.tracked = Some(7);
     member.authority.deadline = Some(skein_lib::Wall::from_nanos(60_000_000_000));
-    people::Ask::Create { project: 1, batch: Box::new([member]) }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+    )
 }
 
 fn raise_pool_ceiling(world: &mut World, seed: u64) {
@@ -18,53 +21,55 @@ fn raise_pool_ceiling(world: &mut World, seed: u64) {
     ask(
         world,
         92,
-        people::Ask::ChangePolicy {
-            project: 1,
-            change: people::PolicyChange::Role(people::PolicyRole {
-                number: role.number,
-                authority: people::Authority {
-                    tools: authority.tools.0,
-                    models: None,
-                    grants: authority
-                        .grants
-                        .iter()
-                        .map(|grant| people::Grant {
-                            connector: grant.connector,
-                            kind: grant.kind,
-                            pattern: people::Pattern {
-                                segments: grant.pattern.segments.clone(),
-                                last: match &grant.pattern.last {
-                                    authority::Last::Exact(value) => people::Last::Exact(value.clone()),
-                                    authority::Last::Open(value) => people::Last::Open(value.clone()),
-                                },
-                            },
-                        })
-                        .collect(),
-                    delegation: people::Delegation {
-                        kinds: authority
-                            .delegation
-                            .kinds
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::Role(people::PolicyRole {
+                    number: role.number,
+                    authority: people::Authority {
+                        tools: authority.tools.0,
+                        models: None,
+                        grants: authority
+                            .grants
                             .iter()
-                            .map(|kind| match kind {
-                                authority::Executor::Charter(code) => people::Executor::Charter(*code),
-                                authority::Executor::Procedure(code) => people::Executor::Procedure(*code),
-                                authority::Executor::Job(kind) => people::Executor::Job(*kind),
-                                authority::Executor::Role(role) => people::Executor::Role(*role),
+                            .map(|grant| people::Grant {
+                                connector: grant.connector,
+                                kind: grant.kind,
+                                pattern: people::Pattern {
+                                    segments: grant.pattern.segments.clone(),
+                                    last: match &grant.pattern.last {
+                                        authority::Last::Exact(value) => people::Last::Exact(value.clone()),
+                                        authority::Last::Open(value) => people::Last::Open(value.clone()),
+                                    },
+                                },
                             })
                             .collect(),
-                        tasks: authority.delegation.tasks,
-                        depth: authority.delegation.depth,
+                        delegation: people::Delegation {
+                            kinds: authority
+                                .delegation
+                                .kinds
+                                .iter()
+                                .map(|kind| match kind {
+                                    authority::Executor::Charter(code) => people::Executor::Charter(*code),
+                                    authority::Executor::Procedure(code) => people::Executor::Procedure(*code),
+                                    authority::Executor::Job(kind) => people::Executor::Job(*kind),
+                                    authority::Executor::Role(role) => people::Executor::Role(*role),
+                                })
+                                .collect(),
+                            tasks: authority.delegation.tasks,
+                            depth: authority.delegation.depth,
+                        },
+                        spend: authority.budget.spend,
+                        deadline: authority.budget.deadline,
+                        notes: authority.notes.0,
+                        note_resources: Box::new([]),
                     },
-                    spend: authority.budget.spend,
-                    deadline: authority.budget.deadline,
-                    notes: authority.notes.0,
-                    note_resources: Box::new([]),
-                },
-                period_spend: 1000,
-                requests: role.requests.0,
-                decides: role.decides.0,
-            }),
-        },
+                    period_spend: 1000,
+                    requests: role.requests.0,
+                    decides: role.decides.0,
+                }),
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -163,13 +168,15 @@ fn a_procedure_goal_proposal_restores_and_accepts_the_original_executor() {
     ask(
         &mut world,
         91,
-        people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Party(row.proposer),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(row.proposer),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -180,18 +187,27 @@ fn a_procedure_goal_proposal_restores_and_accepts_the_original_executor() {
     );
     assert!(world.procedure_inputs.is_empty(), "current funding is rechecked before acceptance");
     raise_pool_ceiling(&mut world, 216);
-    ask(&mut world, 93, people::Ask::SetPool { project: 1, person: row.proposer, budget: 800 });
+    ask(
+        &mut world,
+        93,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person: row.proposer, budget: 800 },
+        ),
+    );
     assert!(matches!(world.people_answers.last(), Some(people::Reply::Outcome(people::Outcome::PoolSet { .. }))));
     ask(
         &mut world,
         94,
-        people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Party(row.proposer),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(row.proposer),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        ),
     );
     assert!(
         matches!(

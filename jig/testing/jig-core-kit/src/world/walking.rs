@@ -89,8 +89,11 @@ impl Walking {
                 reply: people::Reply::SignedIn { sign_in, .. }, ..
             }) => {
                 self.sign_in = Some(sign_in);
-                let people::Ask::Create { project, mut batch } =
-                    jig_test_profile::fixtures::create_chat(&world.creating, 1, 0, b"hello".as_slice().into())
+                let intent = jig_test_profile::fixtures::create_chat(&world.creating, 1, 0, b"hello".as_slice().into());
+                let project = intent.project();
+                let Some(jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(mut batch),
+                }) = intent.ops.into_boxed().into_iter().next()
                 else {
                     unreachable!()
                 };
@@ -104,14 +107,27 @@ impl Walking {
                     member.budget = people::Budget::Named;
                     member.authority.spend = 100;
                 }
-                let ask = people::Ask::Create { project, batch };
-                world.events.push_back(root::Event::Core(core::Event::People(people::Event::Ask {
+                let ask = jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(project),
+                    jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+                );
+                world.events.push_back(root::Event::Core(core::Event::Act {
+                    act: Box::new({
+                        let intent = ask;
+                        jig_domain_contract::ops::Act {
+                            by: jig_domain_contract::ops::Actor::Party {
+                                reply: ReplyTo::new(Token::new(102)),
+                                sign_in,
+                                key: [5; 16],
+                            },
+                            scope: intent.scope,
+                            ops: intent.ops,
+                            compound: intent.compound,
+                        }
+                    }),
+                    carrying: None,
                     models: Box::new([]),
-                    reply_to: ReplyTo::new(Token::new(102)),
-                    sign_in,
-                    key: [5; 16],
-                    ask,
-                })));
+                }));
             }
             root::Delivery::Core(core::Held::PeopleReply {
                 reply: people::Reply::Outcome(people::Outcome::Created { first: task, .. }),

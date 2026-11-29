@@ -48,7 +48,11 @@ fn chat() -> (World, u64, u64, u64) {
         },
     })));
     let mut chat = fixtures::chat(&world, 1, b"Explain this work".as_slice().into());
-    let people::Ask::Create { batch, .. } = &mut chat else { panic!("chat creation") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        chat.ops.get_mut(0)
+    else {
+        panic!("chat creation")
+    };
     batch[0].authority.tools |= core::ToolFamilies::JIG.ask.0;
     let reply = support::ask(&mut world, p, 101, chat);
     let people::Reply::Outcome(people::Outcome::Created { first, .. }) = reply else { panic!("chat: {reply:?}") };

@@ -35,7 +35,10 @@ fn create(world: &mut World, batch: Box<[people::Member]>) {
         world,
         world.sign_in.expect("member signed in"),
         CREATE_REQUEST,
-        people::Ask::Create { project: PROJECT, batch },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
     );
 }
 #[test]
@@ -326,7 +329,15 @@ fn a_maintainers_dependency_on_any_project_task_is_made() {
     assert_eq!(live_row(&world, FIRST).requester, tasks::Party::Person(OTHER_PARTY));
 }
 fn create_at(world: &mut World, key: u8, batch: Box<[people::Member]>) {
-    ask_as(world, world.sign_in.expect("party signed in"), key, people::Ask::Create { project: PROJECT, batch });
+    ask_as(
+        world,
+        world.sign_in.expect("party signed in"),
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
 }
 
 fn depending(dependencies: &[u64]) -> people::Member {
@@ -426,7 +437,10 @@ fn end_prerequisite(world: &mut World, how: tasks::Status) {
                 world,
                 world.sign_in.expect("party signed in"),
                 202,
-                people::Ask::Cancel { project: PROJECT, task, reason: b"withdrawn".as_slice().into(), grace: None },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                    jig_domain_contract::ops::Op::Cancel { task, reason: b"withdrawn".as_slice().into(), grace: None },
+                ),
             );
             finish(world);
         }
@@ -493,7 +507,17 @@ fn a_partys_new_batch_cannot_reach_an_ended_dependency_in_another_project() {
     let mut world = World::new(Setup { seed: 350, configuration: Some(configuration), limits, ..Setup::default() });
     finish(&mut world);
     let sign_in = world.sign_in.expect("owner signed in");
-    ask_as(&mut world, sign_in, 210, people::Ask::Create { project: 2, batch: Box::new([depending(&[CHAT])]) });
+    ask_as(
+        &mut world,
+        sign_in,
+        210,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(2),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([depending(&[CHAT])])),
+            },
+        ),
+    );
     refusal(&world, people::Refusal::Unknown);
     world.close();
 }
@@ -641,7 +665,15 @@ fn owner(world: &mut World) -> u64 {
     jig_core_world::fixtures::second_party(world, b"second-party", people::Role::Owner)
 }
 fn withdraw(world: &mut World, sign_in: u64, proposal: u64) {
-    ask_as(world, sign_in, WITHDRAW_REQUEST, people::Ask::Withdraw { project: PROJECT, proposal });
+    ask_as(
+        world,
+        sign_in,
+        WITHDRAW_REQUEST,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Withdraw { proposal },
+        ),
+    );
 }
 
 #[test]
@@ -739,11 +771,16 @@ fn a_proposed_batch_giving_as_allowed_is_not_well_formed() {
         &mut world,
         sign_in,
         PROPOSE_REQUEST,
-        people::Ask::Propose {
-            project: PROJECT,
-            action: people::Action::Batch(Box::new([batch])),
-            reason: b"fund it".as_slice().into(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"fund it".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(Box::new(
+                    [batch],
+                ))),
+            },
+        ),
     );
     refusal(&world, people::Refusal::NotWellFormed { at: FIRST_MEMBER, why: people::Malformed::ProposedAsAllowed });
 }
@@ -756,11 +793,16 @@ fn a_proposal_no_role_may_accept_is_refused_at_admission() {
         &mut world,
         sign_in,
         PROPOSE_REQUEST,
-        people::Ask::Propose {
-            project: PROJECT,
-            action: people::Action::Batch(Box::new([people_member(b"batch", 150)])),
-            reason: b"fund it".as_slice().into(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"fund it".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(Box::new(
+                    [people_member(b"batch", 150)],
+                ))),
+            },
+        ),
     );
     refusal(
         &world,
@@ -781,11 +823,16 @@ fn a_proposal_beyond_the_project_ceiling_is_refused_naming_nobody() {
         &mut world,
         sign_in,
         PROPOSE_REQUEST,
-        people::Ask::Propose {
-            project: PROJECT,
-            action: people::Action::Batch(Box::new([people_member(b"batch", 150)])),
-            reason: b"fund it".as_slice().into(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"fund it".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(Box::new(
+                    [people_member(b"batch", 150)],
+                ))),
+            },
+        ),
     );
     refusal(
         &world,
@@ -805,11 +852,16 @@ fn a_proposed_batch_is_refused_while_nobody_holds_its_escalations() {
         &mut world,
         sign_in,
         PROPOSE_REQUEST,
-        people::Ask::Propose {
-            project: PROJECT,
-            action: people::Action::Batch(Box::new([people_member(b"batch", 150)])),
-            reason: b"fund it".as_slice().into(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"fund it".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(Box::new(
+                    [people_member(b"batch", 150)],
+                ))),
+            },
+        ),
     );
     refusal(&world, people::Refusal::NoEscalationHolder);
 }
@@ -821,11 +873,16 @@ fn an_observers_propose_is_refused_by_role() {
         &mut world,
         sign_in,
         PROPOSE_REQUEST,
-        people::Ask::Propose {
-            project: PROJECT,
-            action: people::Action::Batch(Box::new([people_member(b"batch", 150)])),
-            reason: b"fund it".as_slice().into(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"fund it".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(Box::new(
+                    [people_member(b"batch", 150)],
+                ))),
+            },
+        ),
     );
     refusal(&world, people::Refusal::Role { held: Some(people::Role::Observer) });
 }
@@ -922,11 +979,18 @@ fn propose_amendment(world: &mut World, sign_in: u64) -> u64 {
         world,
         sign_in,
         PROPOSE_REQUEST,
-        people::Ask::Propose {
-            project: PROJECT,
-            action: people::Action::Amend { task: FIRST, revision, amendment: Box::new(widening()) },
-            reason: b"please widen".as_slice().into(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"please widen".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Amend {
+                    task: FIRST,
+                    revision,
+                    amendment: Box::new(widening()),
+                },
+            },
+        ),
     );
     let Some(people::Reply::Outcome(people::Outcome::Proposed { proposal, to: OWNER_ROLE })) =
         world.people_answers.last()
@@ -945,7 +1009,14 @@ fn a_widening_amendment_beyond_the_role_is_refused_naming_who_may_accept() {
         &mut world,
         sign_in,
         AMEND_REQUEST,
-        people::Ask::Amend { project: PROJECT, task: FIRST, revision, amendment: widening(), release: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Amend {
+                task: FIRST,
+                revision,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(widening()), release: None },
+            },
+        ),
     );
     refusal(
         &world,
@@ -1015,7 +1086,14 @@ fn a_partys_widening_amendment_is_proposed_by_the_party_and_accepted() {
         &mut world,
         member_sign_in,
         AMEND_REQUEST,
-        people::Ask::Amend { project: PROJECT, task: FIRST, revision, amendment: widening(), release: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Amend {
+                task: FIRST,
+                revision,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(widening()), release: None },
+            },
+        ),
     );
     refusal(
         &world,
@@ -1079,7 +1157,15 @@ fn a_partys_gathering_is_created_and_concluded_with_cancel_tree_reach() {
         }
         let sign_in = world.sign_in.expect("signed in");
         let target = if case == 3 { CHAT } else { FIRST };
-        ask_as(&mut world, sign_in, 81, people::Ask::Conclude { project: PROJECT, task: target });
+        ask_as(
+            &mut world,
+            sign_in,
+            81,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Conclude { task: target },
+            ),
+        );
         match case {
             1 => refusal(&world, people::Refusal::Unknown),
             3 => refusal(&world, people::Refusal::NotWellFormed { at: 0, why: people::Malformed::EndedBy }),
@@ -1088,7 +1174,15 @@ fn a_partys_gathering_is_created_and_concluded_with_cancel_tree_reach() {
                     world.people_answers.last(),
                     Some(&people::Reply::Outcome(people::Outcome::Concluded { task: FIRST }))
                 );
-                ask_as(&mut world, sign_in, 82, people::Ask::Conclude { project: PROJECT, task: FIRST });
+                ask_as(
+                    &mut world,
+                    sign_in,
+                    82,
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                        jig_domain_contract::ops::Op::Conclude { task: FIRST },
+                    ),
+                );
                 assert!(matches!(
                     world.people_answers.last(),
                     Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Ended { .. })))

@@ -71,7 +71,13 @@ fn the_deployment_document_shows_its_signed_in_source_moving() {
     let Some(people::Reply::Outcome(people::Outcome::AccountSignInStarted { source, .. })) = ask(
         &mut world,
         40,
-        people::Ask::AccountSignIn { holder: people::AccountHolder::Deployment, provider: PROVIDER },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountSignIn {
+                holder: people::AccountHolder::Deployment,
+                provider: PROVIDER,
+            },
+        ),
     )
     .cloned() else {
         panic!("deployment sign-in")
@@ -83,10 +89,13 @@ fn the_deployment_document_shows_its_signed_in_source_moving() {
     ask(
         &mut world,
         50,
-        people::Ask::AccountChange {
-            holder: people::AccountHolder::Deployment,
-            change: people::AccountChange::MoveOut { account },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Deployment,
+                change: people::AccountChange::MoveOut { account },
+            },
+        ),
     );
     let core::documents::Document::Deployment(document) = delivered(&world, DEPLOYMENT_WATCH) else {
         panic!("deployment document")

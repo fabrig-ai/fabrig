@@ -313,12 +313,19 @@ fn jig_busy_is_asked_again() {
 fn a_deleted_project_fails_the_row() {
     let mut d = driver(true);
     made(&mut d);
-    d.send(engine::Event::Party(engine::PartyInput::Ask {
+    d.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(52)),
+                sign_in: d.session(),
+                key: [52; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(52)),
-        sign_in: d.session(),
-        key: [52; 16],
-        ask: people::Ask::RemoveProject { project: 1, grace: None },
+        kinds: Box::new([]),
     }));
     d.settle();
     event(&mut d, forge::Event::MakingAdopt { key: key() });

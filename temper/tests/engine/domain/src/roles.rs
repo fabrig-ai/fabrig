@@ -77,7 +77,7 @@ impl Settings {
 struct Input {
     owner: usize,
     key: [u8; 16],
-    ask: people::Ask,
+    ask: jig_domain_people::PartyIntent,
 }
 
 /// One loop with actual root outputs, paged Store, authenticated outside people,
@@ -342,12 +342,23 @@ impl World {
 
     fn dispatch(&mut self, to: Token, input: &Input) {
         self.queue(
-            engine::Event::Party(engine::PartyInput::Ask {
+            engine::Event::Party(engine::PartyInput::Act {
+                act: Box::new({
+                    let intent = input.ask.clone();
+                    jig_domain_contract::ops::Act {
+                        by: jig_domain_contract::ops::Actor::Party {
+                            reply: ReplyTo::new(to),
+                            sign_in: self.sessions[input.owner],
+                            key: input.key,
+                        },
+                        scope: intent.scope,
+                        ops: intent.ops,
+                        compound: intent.compound,
+                    }
+                }),
+                carrying: None,
                 models: Box::new([]),
-                reply_to: ReplyTo::new(to),
-                sign_in: self.sessions[input.owner],
-                key: input.key,
-                ask: input.ask.clone(),
+                kinds: Box::new([]),
             }),
             0,
         );
@@ -357,9 +368,16 @@ impl World {
     /// names the scenario's independently expected requester-to-final-role move;
     /// unchanged/final/rejected rows are expected to emit no task writes
     /// (jig's domain/people/acts.md, section 1).
-    pub fn ask(&mut self, owner: usize, key: u8, ask: people::Ask, reply: people::Reply, reroute: bool) {
+    pub fn ask(
+        &mut self,
+        owner: usize,
+        key: u8,
+        ask: jig_domain_people::PartyIntent,
+        reply: people::Reply,
+        reroute: bool,
+    ) {
         let replacement = if matches!(reply, people::Reply::Outcome(people::Outcome::RolesSet { .. })) {
-            let people::Ask::SetRoles { holdings, .. } = &ask else {
+            let Some(jig_domain_contract::ops::Op::SetRoles { holdings }) = ask.single() else {
                 panic!("role success requires SetRoles");
             };
             let mut changed = BTreeMap::new();
@@ -704,10 +722,12 @@ pub fn reroute_replayed(settings: Settings, winner: usize) -> World {
     let mut first = World::new(settings);
     let mut replay = World::new(settings);
     for world in [&mut first, &mut replay] {
-        let ask = people::Ask::SetRoles {
-            project: 1,
-            holdings: Box::new([people::Holding { person: world.people[winner], role: people::Role::Owner }]),
-        };
+        let ask = jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([people::Holding { person: world.people[winner], role: people::Role::Owner }]),
+            },
+        );
         world.ask(
             winner,
             70,

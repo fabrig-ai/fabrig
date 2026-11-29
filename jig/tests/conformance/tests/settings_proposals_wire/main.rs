@@ -57,7 +57,7 @@ fn send_proposal(project: u32) -> (Peer, Token) {
 fn deployment_settings_items_reach_the_core_whole() {
     let (mut peer, exchange) = send_proposal(0);
     let event = peer.take_core();
-    let Some(core::Event::ProposeSettings { change, .. }) = event else {
+    let Some(core::Event::Act { act: _, carrying: Some(core::Carrying::Proposed(change)), .. }) = event else {
         panic!("settings event: {event:?}; answer {:?}", peer.answered(exchange))
     };
     assert_eq!(change.against, 1);
@@ -86,16 +86,29 @@ fn a_real_pending_review_survives_both_wire_translations() {
         project: 0,
         holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
     })));
-    world.send(root::Event::Core(core::Event::ProposeSettings {
-        reply_to: ReplyTo::new(Token::new(700)),
-        sign_in: owner,
-        key: [7; 16],
-        digest: [7; 32],
-        change: Box::new(s::Proposed {
+    world.send(root::Event::Core({
+        let change = Box::new(s::Proposed {
             against: 1,
             items: Box::new([s::Item { setting: s::Setting::Template(2), edit: s::Edit::Removed }]),
             reason: b"review the removal".as_slice().into(),
-        }),
+        });
+        core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(700)),
+                    sign_in: owner,
+                    key: [7; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::Propose {
+                    proposed: jig_domain_contract::ops::Proposed::Settings { against: change.against, digest: [7; 32] },
+                    reason: change.reason.clone(),
+                    as_holder: false,
+                },
+            )),
+            carrying: Some(core::Carrying::Proposed(change)),
+            models: Box::new([]),
+        }
     }));
     let Some(people::Reply::Outcome(people::Outcome::Proposed { proposal, .. })) = world.people_answers.last() else {
         panic!("settings proposal")

@@ -358,12 +358,14 @@ fn a_procedure_asked_to_finish_by_a_grace_steps_as_on_an_amendment() {
     crate::read_support::request(
         &mut world,
         75,
-        jig_domain_people::Ask::Cancel {
-            project: 1,
-            task: procedure,
-            reason: b"finish procedure".as_slice().into(),
-            grace: Some(CANCEL_GRACE),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: procedure,
+                reason: b"finish procedure".as_slice().into(),
+                grace: Some(CANCEL_GRACE),
+            },
+        ),
     );
     assert_eq!(world.procedure_inputs.len(), before + 1);
     let (step, _, _, context) = world.procedure_inputs.last().expect("finish wake");
@@ -653,13 +655,17 @@ fn a_party_amendment_dropping_a_started_from_dependency_is_refused_naming_it() {
     crate::read_support::request(
         &mut world,
         91,
-        people::Ask::Amend {
-            project: 1,
-            task: procedure,
-            revision: before.revisions.spec,
-            amendment: party_amendment,
-            release: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: procedure,
+                revision: before.revisions.spec,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(party_amendment),
+                    release: None,
+                },
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),

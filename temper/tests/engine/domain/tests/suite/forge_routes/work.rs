@@ -603,19 +603,39 @@ executor = { agent = "careful", model = "second-sol", effort = "low" }
 fn prerequisite(world: &mut World, key: u8) -> u64 {
     const OWNER: u64 = 1; // The first person in the world, signed in by adoption.
     // A person can report or fail a prerequisite without provisioning an agent run.
-    let people::Ask::Create { project, mut batch } = adoption_chat(world) else { panic!("creation fixture") };
+    let intent = adoption_chat(world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("creation fixture")
+    };
     let member = &mut batch[0];
     member.executor = people::TaskExecutor::Person(people::PersonAddress::Person(OWNER));
     member.flags = people::Flags::PLAIN;
     member.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    let outcome = milestones::ask(world, key, people::Ask::Create { project, batch });
+    let outcome = milestones::ask(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let people::Outcome::Created { first, .. } = outcome else { panic!("prerequisite refused: {outcome:?}") };
     first
 }
 
 fn end_dependency(world: &mut World, key: u8, task: u64, result: people::PersonResult) {
     let revision = live_task(world, task).revisions.person;
-    let outcome = milestones::ask(world, key, people::Ask::AnswerPerson { project: PROJECT, task, revision, result });
+    let outcome = milestones::ask(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::AnswerPerson { task, revision, result },
+        ),
+    );
     assert_eq!(outcome, people::Outcome::PersonAnswered { task });
 }
 
@@ -839,12 +859,23 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     assert_eq!(world.root.core().work(gather).unwrap().revision, 0);
 
     let ask = adoption_chat(&world);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(158)),
+                    sign_in: world.signed_in.unwrap(),
+                    key: [158; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(158)),
-        sign_in: world.signed_in.unwrap(),
-        key: [158; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     let plain = (0..BOUND)
         .find_map(|_| {

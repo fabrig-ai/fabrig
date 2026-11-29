@@ -112,7 +112,11 @@ fn driver(producers: &[(u32, Option<&[u8]>)]) -> (Driver, jig_domain_core::Templ
 }
 
 fn start(driver: &mut Driver, session: u64, template: &jig_domain_core::Template, key: u8, charter: u32) -> u64 {
-    let people::Ask::Create { project, mut batch } = driver.chat_ask(PROJECT, b"Keep the work in order") else {
+    let intent = driver.chat_ask(PROJECT, b"Keep the work in order");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("task fixture")
     };
     let member = &mut batch[0];
@@ -129,12 +133,26 @@ fn start(driver: &mut Driver, session: u64, template: &jig_domain_core::Template
     member.budget = people::Budget::Named;
     member.authority.spend = 1;
     driver.delivered.clear();
-    driver.send(Event::Party(PartyInput::Ask {
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: session,
-        key: [key; 16],
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: session,
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        ask: people::Ask::Create { project, batch },
+        kinds: Box::new([]),
     }));
     driver.settle();
     driver
@@ -150,12 +168,26 @@ fn start(driver: &mut Driver, session: u64, template: &jig_domain_core::Template
 }
 
 fn cancel(driver: &mut Driver, session: u64, key: u8, task: u64) {
-    driver.send(Event::Party(PartyInput::Ask {
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: session,
-        key: [key; 16],
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Cancel { task, reason: b"Done".as_slice().into(), grace: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: session,
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        ask: people::Ask::Cancel { project: PROJECT, task, reason: b"Done".as_slice().into(), grace: None },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(driver.store.rows.contains_key(&engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(task)))));

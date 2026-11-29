@@ -277,9 +277,22 @@ fn assert_landed(world: &World, landing: u64, changes: &[u64]) {
 // Expiring the worker's git identity fences its claim, not the atomic admission.
 pub(crate) fn marked_prepare() -> (World, u64, u64) {
     let mut world = turn_world();
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("chat") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("chat")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let (change, producer) = pushed_change(&mut world, &chat, 95);
     world.send(engine::Event::Credential { number: 1, generation: 2, valid: Duration::ZERO });
     finish_producer(&mut world, &producer, forge_world::REPO);
@@ -637,24 +650,42 @@ fn a_prepare_answer_kept_before_restart_is_read_without_asking_again() {
     world.close();
 }
 
-pub(super) fn person(world: &mut World, key: u8, ask: people::Ask) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+pub(super) fn person(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn releasing_a_stopped_landing_replaces_its_cancelled_prepare_once() {
     let (mut world, change, landing) = marked_prepare();
     let first = start_prepare(&mut world, landing);
     person(
         &mut world,
         96,
-        people::Ask::Stop { project: 1, task: landing, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: landing, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     for _ in 0..PAIR_TICKS {
         world.tick();
@@ -667,12 +698,14 @@ fn releasing_a_stopped_landing_replaces_its_cancelled_prepare_once() {
     person(
         &mut world,
         97,
-        people::Ask::Cancel {
-            project: 1,
-            task: first.0,
-            reason: b"end prepare while its landing is stopped".as_slice().into(),
-            grace: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: first.0,
+                reason: b"end prepare while its landing is stopped".as_slice().into(),
+                grace: None,
+            },
+        ),
     );
     let job = world.jobs.pop().expect("stopped worker's job");
     let event = world.protocol.answer_job(
@@ -711,7 +744,14 @@ fn releasing_a_stopped_landing_replaces_its_cancelled_prepare_once() {
     assert_eq!(claimed_attempts(&world, first.0), [first.1]);
     assert!(world.jobs.is_empty(), "prepare absent at release");
     let revision = task_row(&world, landing).expect("held landing").revisions.hold;
-    person(&mut world, 98, people::Ask::Release { project: 1, task: landing, revision, again: None });
+    person(
+        &mut world,
+        98,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: landing, revision, again: None },
+        ),
+    );
     assert_eq!(await_prepare(&mut world), landing);
     let replacement = (world.jobs[0].run.raw(), world.jobs[0].attempt.raw());
     assert_ne!(replacement.0, first.0);
@@ -794,9 +834,22 @@ fn ready_unmade_pair(tier: Option<Tier>) -> (World, [forge_top::ChangeRow; 2]) {
     world.send(worker_hello(&world));
     world.until(Until::Ready);
     world.root.hold_landings(true);
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("chat") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("chat")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let (a, producer_a) = pushed_change(&mut world, &chat, 95);
     let (b, producer_b) = pushed_change(&mut world, &chat, 96);
     finish_producer(&mut world, &producer_a, forge_world::REPO);
@@ -1139,9 +1192,22 @@ fn a_taskless_turn_reading_its_base_ends_without_landing() {
 #[test]
 fn an_engine_restarts_in_each_turn_landing_phase() {
     let mut world = turn_world();
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("chat") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("chat")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     for (call, cut) in [(95, Cut::Preparing), (96, Cut::Proving), (97, Cut::Turn)] {
         let (change, producer) = pushed_change(&mut world, &chat, call);
         finish_producer(&mut world, &producer, forge_world::REPO);
@@ -1240,33 +1306,61 @@ fn four_goals_land_together_after_loading_batch_four() {
         changes.push(change);
         producers.push(producer);
     }
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("latch chat") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("latch chat")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(20) };
-    let latch_run = assigned_chat(&mut world, 96, people::Ask::Create { project, batch });
+    let latch_run = assigned_chat(
+        &mut world,
+        96,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let latch = latch_run.task;
     for (index, change) in changes.iter().enumerate() {
-        world.send(engine::Event::Party(engine::PartyInput::Ask {
+        world.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Amend {
+                        task: *change,
+                        revision: live_task(&world, *change).revisions.spec,
+                        change: jig_domain_contract::ops::Amending::People {
+                            amendment: Box::new(people::Amendment {
+                                tracked: None,
+                                addressed: None,
+                                instructions: None,
+                                spec: None,
+                                wake: None,
+                                dependencies: Some(Box::new([latch])),
+                                authority: None,
+                                llm: None,
+                                reason: b"Ready together".as_slice().into(),
+                            }),
+                            release: None,
+                        },
+                    },
+                );
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(300 + *change)),
+                        sign_in: world.signed_in.expect("owner"),
+                        key: [u8::try_from(index + 100).expect("key"); 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(300 + *change)),
-            sign_in: world.signed_in.expect("owner"),
-            key: [u8::try_from(index + 100).expect("key"); 16],
-            ask: people::Ask::Amend {
-                project: 1,
-                task: *change,
-                revision: live_task(&world, *change).revisions.spec,
-                release: None,
-                amendment: people::Amendment {
-                    tracked: None,
-                    addressed: None,
-                    instructions: None,
-                    spec: None,
-                    wake: None,
-                    dependencies: Some(Box::new([latch])),
-                    authority: None,
-                    llm: None,
-                    reason: b"Ready together".as_slice().into(),
-                },
-            },
+            kinds: Box::new([]),
         }));
         world.until(Until::Ready);
         assert_eq!(live_task(&world, *change).waiting_on.as_ref(), [latch]);
@@ -1342,9 +1436,22 @@ fn a_quiet_proving_landing_lists_its_gate_wait_in_the_core_task_document() {
     use temper_client_protocol_wire::waits::{LANDING_RUN, THING_GATE, THING_RUN};
 
     let mut world = turn_world_with_gate_latency(Some(Duration::from_secs(120)));
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("chat") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("chat")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let (_, producer) = pushed_change(&mut world, &chat, 95);
     finish_producer(&mut world, &producer, forge_world::REPO);
     let landing = await_prepare(&mut world);

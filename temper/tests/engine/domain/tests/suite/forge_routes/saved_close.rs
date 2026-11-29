@@ -50,12 +50,26 @@ fn a_retried_repairs_saved_branch_is_deleted_as_it_closes() {
 fn a_change_cancelled_before_its_first_push_deletes_no_branch() {
     let (mut world, _, producer, branch) = change_world(false, 1000, None);
     let tasks::Party::Task(change) = live_task(&world, producer.task).requester else { panic!("change") };
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel { task: change, reason: b"stop".as_slice().into(), grace: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(96)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [96; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(96)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [96; 16],
-        ask: people::Ask::Cancel { project: 1, task: change, reason: b"stop".as_slice().into(), grace: None },
+        kinds: Box::new([]),
     }));
     let event = world.protocol.answer(
         Token::new(7),

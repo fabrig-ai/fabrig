@@ -6,7 +6,6 @@ use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
 use jig_domain_core::engine::{self, In, Out, Peer, application, host::Hosting};
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use skein_lib::{Decision, Env, List, Queue};
@@ -235,12 +234,14 @@ pub(super) fn route_connector(
             connector::Out::ApplicationRelease { request, project, release } => {
                 work.push(Work::Core(core::Event::ApplicationPart {
                     request,
-                    ask: Box::new(people::Ask::Release {
-                        project,
-                        task: release.task,
-                        revision: release.revision,
-                        again: release.again,
-                    }),
+                    ops: Box::new(jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(project),
+                        jig_domain_contract::ops::Op::Release {
+                            task: release.task,
+                            revision: release.revision,
+                            again: release.again,
+                        },
+                    )),
                 }));
             }
             connector::Out::Topic { token, resources } => {

@@ -304,20 +304,33 @@ fn changed(engine: &mut Engine, agents: &s::AgentFigures, against: u32) {
         size: agents.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"),
         value: own::Value::AgentFigures(agents.clone()),
     };
-    engine.step(root::Event::Party(root::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(101)),
-        sign_in: 1,
-        key: [u8::try_from(against).unwrap(); 16],
-        digest: [u8::try_from(against).unwrap(); 32],
-        kinds: Box::new([root::KindValue { kind: 21, scope: 0, number: 1, value }]),
-        change: Box::new(settings::Change {
+    engine.step(root::Event::Party({
+        let change = Box::new(settings::Change {
             against,
             items: Box::new([settings::Item {
                 setting: settings::Setting::Application { kind: 21, scope: 0, number: 1 },
                 edit: settings::Edit::Set(settings::Value::Application(Box::new([]))),
             }]),
             running: settings::Running::Stays,
-        }),
+        });
+        root::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(101)),
+                    sign_in: 1,
+                    key: [u8::try_from(against).unwrap(); 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [u8::try_from(against).unwrap(); 32],
+                    projects: settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::new([root::KindValue { kind: 21, scope: 0, number: 1, value }]),
+        }
     }));
     assert_eq!(
         settle(engine).as_slice(),
@@ -536,20 +549,33 @@ fn provider_restore_and_owner_changes_reach_the_shell_without_changing_running_f
     signed_in(engine);
     let mut provider = restored[0].clone();
     provider.endpoints[0].address = jig_protocol_config::EndpointAddress::Socket(([127, 0, 0, 1], 8082).into());
-    engine.step(root::Event::Party(root::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(101)),
-        sign_in: 1,
-        key: [1; 16],
-        digest: [1; 32],
-        kinds: Box::new([]),
-        change: Box::new(settings::Change {
+    engine.step(root::Event::Party({
+        let change = Box::new(settings::Change {
             against: 1,
             running: settings::Running::Stays,
             items: Box::new([settings::Item {
                 setting: settings::Setting::Provider(1),
                 edit: settings::Edit::Set(settings::Value::Provider(Box::new(provider.clone()))),
             }]),
-        }),
+        });
+        root::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(101)),
+                    sign_in: 1,
+                    key: [1; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [1; 32],
+                    projects: settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }
     }));
     assert_eq!(settle(engine).as_slice(), &[Reply::Outcome(people::Outcome::SettingsChanged { revision: 2 })]);
     let expected: Box<[_]> = Box::new([provider]);
@@ -601,13 +627,8 @@ fn local_copy_follows_owner_changes_and_repairs_a_different_restore() {
     );
     assert!(reader.is_empty());
     signed_in(engine);
-    engine.step(root::Event::Party(root::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(101)),
-        sign_in: 1,
-        key: [1; 16],
-        digest: [1; 32],
-        kinds: Box::new([]),
-        change: Box::new(settings::Change {
+    engine.step(root::Event::Party({
+        let change = Box::new(settings::Change {
             against: 1,
             items: Box::new([settings::Item {
                 setting: settings::Setting::Worker(1),
@@ -620,7 +641,25 @@ fn local_copy_follows_owner_changes_and_repairs_a_different_restore() {
                 }))),
             }]),
             running: settings::Running::Stays,
-        }),
+        });
+        root::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(101)),
+                    sign_in: 1,
+                    key: [1; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [1; 32],
+                    projects: settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }
     }));
     assert_eq!(settle(engine).as_slice(), &[Reply::Outcome(people::Outcome::SettingsChanged { revision: 2 })]);
     let (written, bytes) = engine.take_local_write().expect("owner change keeps copy");

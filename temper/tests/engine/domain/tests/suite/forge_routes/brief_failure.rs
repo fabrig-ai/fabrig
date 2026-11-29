@@ -201,12 +201,26 @@ fn a_repair_with_neither_section_ends_held_naming_the_reason() {
     assert_eq!(panel.step, forge_top::PanelStep::Repairing(temper_engine_domain_forge_change::Repair::Ci));
     assert_eq!(panel.hold, None, "the repair's failure hold is independent of the change's stall");
     world.fail_brief_reads = None;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(94)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [94; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(94)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [94; 16],
-        ask: people::Ask::Release { project: 1, task, revision, again: None },
+        kinds: Box::new([]),
     }));
     for _ in 0..STEPS {
         world.tick();

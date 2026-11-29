@@ -12,15 +12,25 @@ fn a_forked_snapshot_replays_to_the_durable_rows() {
 
 #[test]
 fn serialized_outside_fields_preserve_values_but_not_list_capacity() {
-    use jig_domain_people::{Ask, Operation};
     use skein_lib::List;
     let mut world = replay::fresh(Scenario::LateCopy, Cut::None, 81, false).expect("fresh story");
     let ask = |capacity| {
         let mut operations = List::with_capacity(capacity);
         operations
-            .push(Operation::Message { task: 1, words: b"List {\n    capacity: 42,\n}".as_slice().into() })
+            .push(jig_domain_contract::ops::Op::Message {
+                task: 1,
+                words: b"List {\n    capacity: 42,\n}".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            })
             .expect("one item fits");
-        (1, Ask::Compound { project: 1, operations })
+        (
+            1,
+            jig_domain_people::PartyIntent {
+                scope: jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops: operations,
+                compound: true,
+            },
+        )
     };
     world.peers.pending_asks.push(ask(1));
     let original = replay::outside(&world);

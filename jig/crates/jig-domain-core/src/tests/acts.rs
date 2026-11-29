@@ -312,9 +312,18 @@ fn an_observers_core_role_refusals_match_their_offers() {
     );
     finish_people(&mut core.people, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people });
     for (index, ask) in [
-        people::Ask::SetPool { project: 1, person: 1, budget: 1 },
-        people::Ask::SetRoles { project: 1, holdings: Box::new([]) },
-        people::Ask::MakeService { project: 1, name: b"service".as_slice().into(), role: people::Role::Member },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops::Op::SetPool { person: 1, budget: 1 },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops::Op::SetRoles { holdings: Box::new([]) },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops::Op::MakeService { name: b"service".as_slice().into(), role: people::Role::Member },
+        ),
     ]
     .into_iter()
     .enumerate()
@@ -326,7 +335,7 @@ fn an_observers_core_role_refusals_match_their_offers() {
                 1,
                 1,
                 Some(people::Role::Observer),
-                ask.clone().into_intent().single().unwrap(),
+                ask.clone().single().unwrap(),
                 Wall::EPOCH
             ),
             Err(expected.clone())
@@ -337,13 +346,19 @@ fn an_observers_core_role_refusals_match_their_offers() {
             let out = step(
                 &mut core,
                 &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
-                Event::People(people::Event::Ask {
+                Event::Act {
+                    act: Box::new({
+                        let intent = ask.clone();
+                        ops::Act {
+                            by: ops::Actor::Party { reply: ReplyTo::new(Token::new(77)), sign_in: 9, key },
+                            scope: intent.scope,
+                            ops: intent.ops,
+                            compound: intent.compound,
+                        }
+                    }),
+                    carrying: None,
                     models: Box::new([]),
-                    reply_to: ReplyTo::new(Token::new(77)),
-                    sign_in: 9,
-                    key,
-                    ask: ask.clone(),
-                }),
+                },
             );
             let mut replied = false;
             let mut saved = 0;
@@ -656,24 +671,30 @@ fn sign_in(core: &mut Core, limits: &Limits) {
     assert_eq!(core.people.person(9, Time::ZERO, Wall::EPOCH), Some(1));
 }
 
-fn ask_now(core: &mut Core, limits: &Limits, key: u8, ask: people::Ask) -> people::Outcome {
+fn ask_now(core: &mut Core, limits: &Limits, key: u8, ask: jig_domain_people::PartyIntent) -> people::Outcome {
     let people::Reply::Outcome(outcome) = ask_reply(core, limits, key, ask) else {
         panic!("one terminal keyed outcome")
     };
     outcome
 }
 
-fn ask_reply(core: &mut Core, limits: &Limits, key: u8, ask: people::Ask) -> people::Reply {
+fn ask_reply(core: &mut Core, limits: &Limits, key: u8, ask: jig_domain_people::PartyIntent) -> people::Reply {
     let out = step(
         core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
-        Event::People(people::Event::Ask {
+        Event::Act {
+            act: Box::new({
+                let intent = ask;
+                ops::Act {
+                    by: ops::Actor::Party { reply: ReplyTo::new(Token::new(101)), sign_in: 9, key: [key; 16] },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(101)),
-            sign_in: 9,
-            key: [key; 16],
-            ask,
-        }),
+        },
     );
     for row in &out {
         if let Request::Held(held) = row
@@ -731,13 +752,15 @@ fn offered_proposal_decisions_are_made_at_the_named_holder_and_another_holder_is
                 &mut core,
                 &limits,
                 1,
-                people::Ask::DecideProposal {
-                    project: 1,
-                    proposer: Proposer::Task(2),
-                    proposal: 10,
-                    decision: choice,
-                    running: None
-                }
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    ops::Op::DecideProposal {
+                        proposer: Proposer::Task(2),
+                        proposal: 10,
+                        decision: choice,
+                        running: None
+                    }
+                )
             ),
             people::Outcome::ProposalDecided {
                 proposer: Proposer::Task(2),
@@ -776,7 +799,10 @@ fn adopted_move_task() -> (Core, Limits) {
             &mut core,
             &limits,
             1,
-            people::Ask::Move { project: 1, task: 5, reason: b"take responsibility".as_slice().into() }
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops::Op::Move { task: 5, reason: b"take responsibility".as_slice().into() }
+            )
         ),
         people::Outcome::Moved { task: 5 }
     );
@@ -977,19 +1003,20 @@ fn keyed_proposal(core: &mut Core, limits: &Limits, key: u8, proposer: Proposer)
     step(
         core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
-        Event::People(people::Event::Ask {
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(101)), sign_in: 9, key: [key; 16] },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops::Op::DecideProposal {
+                    proposer,
+                    proposal: 10,
+                    decision: people::ProposalDecision::Reject { reason: b"no".as_slice().into() },
+                    running: None,
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(101)),
-            sign_in: 9,
-            key: [key; 16],
-            ask: people::Ask::DecideProposal {
-                project: 1,
-                proposer,
-                proposal: 10,
-                decision: people::ProposalDecision::Reject { reason: b"no".as_slice().into() },
-                running: None,
-            },
-        }),
+        },
     )
 }
 
@@ -1191,7 +1218,10 @@ fn a_procedure_repeat_is_refused_before_authority_and_its_uncertain_effect_keeps
     );
     send_task(&mut core, &limits, tasks::Event::Hold { task: 1, why: tasks::Hold::Procedure });
     let mut procedure = core.tasks.task(1).expect("procedure made").clone();
-    let ask = people::Ask::Release { project: 1, task: 1, revision: procedure.revisions.hold, again: Some(true) };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        ops::Op::Release { task: 1, revision: procedure.revisions.hold, again: Some(true) },
+    );
     let refusal = people::Refusal::NotOffered;
     assert_eq!(
         core.control_admit(
@@ -1202,10 +1232,7 @@ fn a_procedure_repeat_is_refused_before_authority_and_its_uncertain_effect_keeps
         ),
         Err(refusal.clone())
     );
-    assert_eq!(
-        offers::request(&core, &limits, 1, 1, None, ask.into_intent().single().unwrap(), Wall::EPOCH),
-        Err(refusal)
-    );
+    assert_eq!(offers::request(&core, &limits, 1, 1, None, ask.single().unwrap(), Wall::EPOCH), Err(refusal));
     assert_eq!(revisions::release_run(&procedure, None), Ok(()));
     let tasks::Phase::Held { why, .. } = &mut procedure.phase else { panic!("held fixture") };
     *why = tasks::Hold::Uncertain { entry: 1 };
@@ -1265,7 +1292,10 @@ fn measure_lifts_the_named_hold_and_replays_only_the_kept_answer() {
     }
     let before = core.tasks.task(7).unwrap().clone();
     assert_eq!(before.revisions.hold, 3);
-    let stale = people::Ask::Measure { project: 1, task: 7, revision: 2 };
+    let stale = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        ops::Op::Measure { task: 7, revision: 2 },
+    );
     assert_eq!(
         ask_now(&mut core, &limits, 3, stale),
         people::Outcome::Refused(people::Refusal::Moved {
@@ -1273,7 +1303,10 @@ fn measure_lifts_the_named_hold_and_replays_only_the_kept_answer() {
         })
     );
     assert_eq!(core.tasks.task(7).unwrap(), &before);
-    let measure = people::Ask::Measure { project: 1, task: 7, revision: 3 };
+    let measure = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        ops::Op::Measure { task: 7, revision: 3 },
+    );
     assert_eq!(ask_now(&mut core, &limits, 4, measure.clone()), people::Outcome::Released { task: 7 });
     let due = core.tasks.task(7).unwrap();
     assert_eq!(due.phase, tasks::Phase::Active(tasks::Active::Due));
@@ -1283,7 +1316,10 @@ fn measure_lifts_the_named_hold_and_replays_only_the_kept_answer() {
     let held_again = core.tasks.task(7).unwrap().clone();
     assert_eq!(held_again.revisions.hold, 4);
     assert_eq!(ask_now(&mut core, &limits, 4, measure), people::Outcome::Released { task: 7 });
-    let changed = people::Ask::Measure { project: 1, task: 7, revision: 4 };
+    let changed = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        ops::Op::Measure { task: 7, revision: 4 },
+    );
     assert_eq!(ask_reply(&mut core, &limits, 4, changed), people::Reply::Refused(people::Refusal::KeyConflict));
     assert_eq!(core.tasks.task(7).unwrap(), &held_again);
 }
@@ -1321,7 +1357,10 @@ fn measure_is_not_offered_on_placed_uncertain_or_nonprocedure_holds() {
             assert!(core.tasks.placed_on(7).is_some());
         }
         let before = core.tasks.task(7).unwrap().clone();
-        let ask = people::Ask::Measure { project: 1, task: 7, revision };
+        let ask = jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops::Op::Measure { task: 7, revision },
+        );
         assert_eq!(ask_now(&mut core, &limits, 5, ask), people::Outcome::Refused(people::Refusal::NotOffered));
         assert_eq!(core.tasks.task(7).unwrap(), &before);
     }
@@ -1347,7 +1386,10 @@ fn measure_accepts_the_waiting_escalation_holder_without_release_standing() {
     authority::step(&mut core.authority, authority::Event::Policy { project: 1, policy }, &mut out);
     assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: 1 }));
     holding(&mut core, &limits, people::Role::Policy { role: 5 });
-    let ask = people::Ask::Measure { project: 1, task: 7, revision };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        ops::Op::Measure { task: 7, revision },
+    );
     assert_eq!(ask_now(&mut core, &limits, 2, ask.clone()), people::Outcome::Refused(people::Refusal::Unknown));
     send_task(
         &mut core,
@@ -1491,13 +1533,20 @@ fn person_task_and_escalation_gets_share_the_engine_load_room() {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut engine = Engine::from_core(core);
     let mut out = Queue::uncapped();
-    let escalation = people::Ask::DecideEscalation {
-        project: 1,
-        task: MISSING,
-        revision: REVISION,
-        decision: people::EscalationDecision::Pass,
-    };
-    for (key, ask) in [(1, people::Ask::TakePerson { project: 1, task: MISSING }), (2, escalation.clone())] {
+    let escalation = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        ops::Op::DecideEscalation { task: MISSING, revision: REVISION, decision: people::EscalationDecision::Pass },
+    );
+    for (key, ask) in [
+        (
+            1,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops::Op::TakePerson { task: MISSING },
+            ),
+        ),
+        (2, escalation.clone()),
+    ] {
         engine::step(&mut engine, &env, In::Core(point_ask(key, ask)), &mut out);
     }
     let Some(Out::Held(Peer::Store(engine_store::Out::Load { load, range }))) = out.pop() else {
@@ -1525,14 +1574,20 @@ fn person_task_and_escalation_gets_share_the_engine_load_room() {
     assert_point_reply(&mut out, missing);
 }
 
-fn point_ask(key: u8, ask: people::Ask) -> Event {
-    Event::People(people::Event::Ask {
+fn point_ask(key: u8, ask: jig_domain_people::PartyIntent) -> Event {
+    Event::Act {
+        act: Box::new({
+            let intent = ask;
+            ops::Act {
+                by: ops::Actor::Party { reply: ReplyTo::new(Token::new(u64::from(key))), sign_in: 9, key: [key; 16] },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: 9,
-        key: [key; 16],
-        ask,
-    })
+    }
 }
 
 fn assert_point_reply(out: &mut Queue<crate::engine::Out>, expected: people::Reply) {

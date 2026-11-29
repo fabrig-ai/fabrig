@@ -23,7 +23,16 @@ fn world(seed: u64) -> World {
 }
 
 fn create(world: &mut World, budget: u64) -> u64 {
-    ask(world, 10, people::Ask::Create { project: PROJECT, batch: Box::new([people_member(b"work", budget)]) });
+    ask(
+        world,
+        10,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([people_member(b"work", budget)])),
+            },
+        ),
+    );
     let Some(people::Reply::Outcome(people::Outcome::Created { first, .. })) = world.people_answers.last() else {
         panic!("created task: {:?}", world.people_answers.last())
     };
@@ -34,7 +43,14 @@ fn owner(world: &mut World, open: bool) {
     let sign_in = second_party(world, b"widening-owner", people::Role::Owner);
     world.sign_in = Some(sign_in);
     if open {
-        ask(world, 11, people::Ask::SetPool { project: PROJECT, person: OTHER, budget: 500 });
+        ask(
+            world,
+            11,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::SetPool { person: OTHER, budget: 500 },
+            ),
+        );
         assert_eq!(
             world.people_answers.last(),
             Some(&people::Reply::Outcome(people::Outcome::PoolSet { project: PROJECT, person: OTHER }))
@@ -53,11 +69,26 @@ fn amend(world: &mut World, task: u64, key: u8, amendment: people::Amendment, co
     let request = if compound {
         let mut operations = List::with_capacity(1);
         operations
-            .push(people::Operation::Amend { task, revision, amendment: Box::new(amendment), release: None })
+            .push(jig_domain_contract::ops::Op::Amend {
+                task,
+                revision,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(amendment), release: None },
+            })
             .expect("one operation");
-        people::Ask::Compound { project: PROJECT, operations }
+        jig_domain_people::PartyIntent {
+            scope: jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            ops: operations,
+            compound: true,
+        }
     } else {
-        people::Ask::Amend { project: PROJECT, task, revision, amendment, release: None }
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(amendment), release: None },
+            },
+        )
     };
     ask(world, key, request);
     if compound {
@@ -159,11 +190,26 @@ fn an_authority_only_widening_opens_the_owners_pool_in_its_decision() {
         let request = if compound {
             let mut operations = List::with_capacity(1);
             operations
-                .push(people::Operation::Amend { task, revision, amendment: Box::new(change), release: None })
+                .push(jig_domain_contract::ops::Op::Amend {
+                    task,
+                    revision,
+                    change: jig_domain_contract::ops::Amending::People { amendment: Box::new(change), release: None },
+                })
                 .expect("one operation");
-            people::Ask::Compound { project: PROJECT, operations }
+            jig_domain_people::PartyIntent {
+                scope: jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                ops: operations,
+                compound: true,
+            }
         } else {
-            people::Ask::Amend { project: PROJECT, task, revision, amendment: change, release: None }
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Amend {
+                    task,
+                    revision,
+                    change: jig_domain_contract::ops::Amending::People { amendment: Box::new(change), release: None },
+                },
+            )
         };
         ask(&mut world, 12, request);
         assert_eq!(world.people_answers.len(), answers, "no reply before the opening decision commits");

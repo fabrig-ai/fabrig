@@ -169,7 +169,7 @@ impl WalkingReferee {
         else {
             return Err("chat reply before keyed answer commit");
         };
-        if intent.as_ref() != &crate::walking::chat(1, QUESTION).into_intent()
+        if intent.as_ref() != &crate::walking::chat(1, QUESTION)
             || *outcome
                 != (people::Outcome::Created {
                     first: task,

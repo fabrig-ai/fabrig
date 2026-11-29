@@ -372,12 +372,14 @@ fn key_conflict_requires_immediate_refusal_and_preserves_the_saved_winner() {
     let archive = archives(&world)[0];
     let to = Token::new(999);
     let key = people::RequestKey { person: archive.by, key: [10; 16] };
-    let conflict = people::Ask::DecideEscalation {
-        project: 1,
-        task: archive.task,
-        revision: archive.revision,
-        decision: people::EscalationDecision::Reject { reason: REASON.into() },
-    };
+    let conflict = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::DecideEscalation {
+            task: archive.task,
+            revision: archive.revision,
+            decision: people::EscalationDecision::Reject { reason: REASON.into() },
+        },
+    );
     let mut referee = before_decision(&world, archive);
     referee.key_conflict(&world.store.rows, to, key.person, key.key, conflict.clone());
     assert_eq!(
@@ -396,7 +398,7 @@ fn key_conflict_requires_immediate_refusal_and_preserves_the_saved_winner() {
             panic!("original saved winner");
         };
         if changed_ask {
-            **intent = conflict.clone().into_intent();
+            **intent = conflict.clone();
         } else {
             *outcome = people::Outcome::Refused(people::Refusal::KeyConflict);
         }
@@ -496,12 +498,19 @@ fn a_release_naming_an_old_hold_revision_is_answered_moved() {
     let first = driver.task(child).expect("held delegate").revisions.hold;
     // The stopping person owns the placed hold; their release permits the
     // second stop, while the stale agent call still tests revision checking.
-    driver.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Ask {
+    driver.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(Token::new(STOP_REPLY)),
+                sign_in: driver.session(),
+                key: [43; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: child, revision: first, again: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(Token::new(STOP_REPLY)),
-        sign_in: driver.session(),
-        key: [43; 16],
-        ask: people::Ask::Release { project: 1, task: child, revision: first, again: None },
+        kinds: Box::new([]),
     }));
     for _ in 0..60 {
         driver.advance(true);
@@ -522,12 +531,19 @@ fn a_release_naming_an_old_hold_revision_is_answered_moved() {
 }
 
 fn stop_delegate(driver: &mut temper_engine_domain_world::direct::Driver, child: u64, key: [u8; 16]) {
-    driver.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Ask {
+    driver.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(Token::new(STOP_REPLY)),
+                sign_in: driver.session(),
+                key,
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: child, reason: Box::from(b"Parking the task".as_slice()) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(Token::new(STOP_REPLY)),
-        sign_in: driver.session(),
-        key,
-        ask: people::Ask::Stop { project: 1, task: child, reason: Box::from(b"Parking the task".as_slice()) },
+        kinds: Box::new([]),
     }));
     driver.settle();
 }

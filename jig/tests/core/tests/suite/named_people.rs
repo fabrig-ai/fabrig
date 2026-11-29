@@ -52,7 +52,11 @@ fn world() -> World {
     let (config, limits) = configuration();
     let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks);
     let mut initial = jig_test_profile::fixtures::create_chat(&creating, PROJECT, 0, b"caller".as_slice().into());
-    let people::Ask::Create { batch, .. } = &mut initial else { panic!("initial caller") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        initial.ops.get_mut(0)
+    else {
+        panic!("initial caller")
+    };
     let caller = batch.first_mut().expect("one caller");
     caller.authority.delegation = people::Delegation {
         kinds: Box::new([people::Executor::Charter(1), people::Executor::Procedure(1), people::Executor::Role(ROLE)]),
@@ -68,7 +72,14 @@ fn world() -> World {
     });
     let mut member = jig_test_profile::fixtures::people_member(b"check the answer", 0);
     member.executor = people::TaskExecutor::Person(people::PersonAddress::Role(ROLE));
-    ask(&mut world, 51, people::Ask::Create { project: PROJECT, batch: Box::new([member]) });
+    ask(
+        &mut world,
+        51,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+        ),
+    );
     world
 }
 
@@ -100,13 +111,17 @@ fn amend(world: &mut World, person: u64) -> Option<Refusal> {
     ask(
         world,
         52,
-        people::Ask::Amend {
-            project: PROJECT,
-            task: PERSON_TASK,
-            revision,
-            amendment: amendment(person),
-            release: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Amend {
+                task: PERSON_TASK,
+                revision,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(amendment(person)),
+                    release: None,
+                },
+            },
+        ),
     );
     match world.people_answers.last() {
         Some(people::Reply::Outcome(people::Outcome::Amended { .. })) => None,
@@ -150,7 +165,14 @@ fn person_reply(world: &World) -> Option<Refusal> {
 fn party_create(world: &mut World, person: u64) -> Option<Refusal> {
     let mut member = jig_test_profile::fixtures::people_member(b"a named executor", 0);
     member.executor = people::TaskExecutor::Person(people::PersonAddress::Person(person));
-    ask(world, 52, people::Ask::Create { project: PROJECT, batch: Box::new([member]) });
+    ask(
+        world,
+        52,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+        ),
+    );
     person_reply(world)
 }
 
@@ -158,10 +180,12 @@ fn roles(world: &mut World, person: u64) -> Option<Refusal> {
     ask(
         world,
         52,
-        people::Ask::SetRoles {
-            project: PROJECT,
-            holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
+            },
+        ),
     );
     person_reply(world)
 }
@@ -170,17 +194,27 @@ fn compound_amend(world: &mut World, person: u64) -> Option<Refusal> {
     // A staged first operation must not escape a later unknown-person refusal.
     let mut operations = List::with_capacity(2);
     operations
-        .push(people::Operation::Stop { task: 1, reason: Box::from(b"Parking the task".as_slice()) })
+        .push(jig_domain_contract::ops::Op::Stop { task: 1, reason: Box::from(b"Parking the task".as_slice()) })
         .expect("first operation");
     operations
-        .push(people::Operation::Amend {
+        .push(jig_domain_contract::ops::Op::Amend {
             task: PERSON_TASK,
             revision: live_row(world, PERSON_TASK).revisions.spec,
-            amendment: Box::new(amendment(person)),
-            release: None,
+            change: jig_domain_contract::ops::Amending::People {
+                amendment: Box::new(amendment(person)),
+                release: None,
+            },
         })
         .expect("second operation");
-    ask(world, 52, people::Ask::Compound { project: PROJECT, operations });
+    ask(
+        world,
+        52,
+        jig_domain_people::PartyIntent {
+            scope: jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            ops: operations,
+            compound: true,
+        },
+    );
     person_reply(world)
 }
 
@@ -327,15 +361,18 @@ fn party_proposed_amend(world: &mut World, person: u64) -> Option<Refusal> {
     ask(
         world,
         52,
-        people::Ask::Propose {
-            project: PROJECT,
-            action: people::Action::Amend {
-                task: PERSON_TASK,
-                revision: live_row(world, PERSON_TASK).revisions.spec,
-                amendment: Box::new(amendment(person)),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"review the address".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Amend {
+                    task: PERSON_TASK,
+                    revision: live_row(world, PERSON_TASK).revisions.spec,
+                    amendment: Box::new(amendment(person)),
+                },
             },
-            reason: b"review the address".as_slice().into(),
-        },
+        ),
     );
     person_reply(world)
 }

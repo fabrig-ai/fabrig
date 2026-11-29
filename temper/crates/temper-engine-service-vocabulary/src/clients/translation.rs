@@ -1,5 +1,6 @@
 //! Clients' events and the root's party vocabulary, without retained state.
 use alloc::boxed::Box;
+use jig_domain_contract::ops::Actor;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_protocol_engine_clients as kit;
@@ -15,41 +16,33 @@ pub fn moved_bytes(limits: &jig_protocol_config::Limits) -> u64 {
 /// event on this boundary aborts the component instead of deciding root work.
 pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> {
     let value = match event {
-        core::Event::ProposeSettings { reply_to, sign_in, key, digest, change } => {
-            let kinds = match kind_values(&change.items) {
+        core::Event::Act { act, carrying, models } => {
+            if !is_party(&act.by) {
+                return Err(Box::new(kit::Event::Abort));
+            }
+            let items: &[core::settings::Item] = match &carrying {
+                Some(core::Carrying::Settings(change)) => &change.items,
+                Some(core::Carrying::Proposed(change)) => &change.items,
+                None | Some(core::Carrying::Key(_) | core::Carrying::Model(_)) => &[],
+                Some(core::Carrying::Application { .. }) => return Err(Box::new(kit::Event::Abort)),
+            };
+            let kinds = match kind_values(items) {
                 Ok(kinds) => kinds,
                 Err(why) => {
-                    return Err(Box::new(kit::Event::Reply { to: reply_to, reply: people::Reply::Refused(why) }));
+                    let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };
+                    return Err(Box::new(kit::Event::Reply { to: reply, reply: people::Reply::Refused(why) }));
                 }
             };
-            root::PartyInput::ProposeSettings { reply_to, sign_in, key, digest, change, kinds }
-        }
-        core::Event::ChangeModel { reply_to, sign_in, key, digest, act } => {
-            root::PartyInput::ChangeModel { reply_to, sign_in, key, digest, act }
-        }
-        core::Event::ChangeSettings { reply_to, sign_in, key, digest, change } => {
-            let kinds = match kind_values(&change.items) {
-                Ok(kinds) => kinds,
-                Err(why) => {
-                    return Err(Box::new(kit::Event::Reply { to: reply_to, reply: people::Reply::Refused(why) }));
-                }
-            };
-            root::PartyInput::ChangeSettings { reply_to, sign_in, key, digest, change, kinds }
+            root::PartyInput::Act { act, carrying, models, kinds }
         }
         core::Event::SignIn { until, reply_to, identity, held } => {
             root::PartyInput::SignedIn { until, reply_to, identity, held }
-        }
-        core::Event::People(people::Event::Ask { reply_to, sign_in, key, ask, models }) => {
-            root::PartyInput::Ask { reply_to, sign_in, key, ask, models }
         }
         core::Event::People(people::Event::Whose { reply_to, sign_in }) => {
             root::PartyInput::Whose { reply_to, sign_in }
         }
         core::Event::People(people::Event::SignOut { reply_to, sign_in }) => {
             root::PartyInput::SignOut { reply_to, sign_in }
-        }
-        core::Event::Key { reply_to, sign_in, key, ask, carried } => {
-            root::PartyInput::Key { reply_to, sign_in, key, ask, carried }
         }
         core::Event::PublicRead { reply, read } => root::PartyInput::PublicRead { reply, read },
         core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, read } => {
@@ -73,7 +66,6 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::Waits { .. }
         | core::Event::Marked { .. }
         | core::Event::PublicDurable { .. }
-        | core::Event::Application { .. }
         | core::Event::ApplicationPart { .. }
         | core::Event::ProjectionSettled { .. }
         | core::Event::EffectStart { .. }
@@ -94,10 +86,16 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::Account(..)
         | core::Event::View(..)
         | core::Event::Notes(..)
-        | core::Event::Read { reader: core::reads::Reader::Run { .. }, .. }
-        | core::Event::Act { .. } => return Err(Box::new(kit::Event::Abort)),
+        | core::Event::Read { reader: core::reads::Reader::Run { .. }, .. } => return Err(Box::new(kit::Event::Abort)),
     };
     Ok(value)
+}
+
+fn is_party(by: &Actor) -> bool {
+    match by {
+        Actor::Party { .. } => true,
+        Actor::Deployment { .. } | Actor::Run { .. } => false,
+    }
 }
 
 /// Decode complete values at the schema ceilings before the root routes them
@@ -218,13 +216,12 @@ pub fn not_ready(input: root::PartyInput) -> Option<kit::Event> {
         root::PartyInput::Whose { reply_to, .. } => {
             Some(kit::Event::Reply { to: reply_to, reply: people::Reply::Again(people::Again::NotReady) })
         }
+        root::PartyInput::Act { act, .. } => {
+            let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };
+            Some(kit::Event::Reply { to: reply, reply: people::Reply::Again(people::Again::NotReady) })
+        }
         root::PartyInput::SignedIn { reply_to, .. }
         | root::PartyInput::SignOut { reply_to, .. }
-        | root::PartyInput::Ask { reply_to, .. }
-        | root::PartyInput::ProposeSettings { reply_to, .. }
-        | root::PartyInput::ChangeModel { reply_to, .. }
-        | root::PartyInput::ChangeSettings { reply_to, .. }
-        | root::PartyInput::Key { reply_to, .. }
         | root::PartyInput::Application { reply_to, .. } => {
             Some(kit::Event::Reply { to: reply_to, reply: people::Reply::Again(people::Again::NotReady) })
         }
@@ -267,19 +264,33 @@ mod tests {
 
     #[test]
     fn an_owner_settings_request_crosses_the_clients_boundary() {
-        let event = core::Event::ChangeSettings {
-            reply_to: ReplyTo::new(Token::new(1)),
-            sign_in: 2,
-            key: [3; 16],
-            digest: [4; 32],
-            change: Box::new(core::settings::Change {
+        let event = {
+            let change = Box::new(core::settings::Change {
                 against: 5,
                 items: Box::new([]),
                 running: core::settings::Running::Stays,
-            }),
+            });
+            core::Event::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    Actor::Party { reply: ReplyTo::new(Token::new(1)), sign_in: 2, key: [3; 16] },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [4; 32],
+                        projects: core::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(core::Carrying::Settings(change)),
+                models: Box::new([]),
+            }
         };
         let input = to_root(event).expect("client settings request");
-        let root::PartyInput::ChangeSettings { sign_in, key, digest, change, .. } = &input else {
+        let root::PartyInput::Act { act, carrying: Some(jig_domain_core::Carrying::Settings(change)), .. } = &input
+        else {
+            panic!("settings request")
+        };
+        let Actor::Party { sign_in, key, .. } = &act.by else { panic!("settings request") };
+        let [jig_domain_contract::ops::Op::ChangeSettings { digest, .. }] = act.ops.as_slice() else {
             panic!("settings request")
         };
         assert_eq!((*sign_in, *key, *digest, change.against), (2, [3; 16], [4; 32], 5));
@@ -314,21 +325,32 @@ mod tests {
         ] {
             let bytes = temper_engine_smith::kinds::encode(&value);
             let size = u32::try_from(bytes.len()).expect("ways encoding");
-            let event = core::Event::ChangeSettings {
-                reply_to: ReplyTo::new(Token::new(1)),
-                sign_in: 2,
-                key: [3; 16],
-                digest: [4; 32],
-                change: Box::new(core::settings::Change {
+            let event = {
+                let change = Box::new(core::settings::Change {
                     against: 5,
                     running: core::settings::Running::Stays,
                     items: Box::new([core::settings::Item {
                         setting: core::settings::Setting::Application { kind, scope, number },
                         edit: core::settings::Edit::Set(core::settings::Value::Application(bytes)),
                     }]),
-                }),
+                });
+                core::Event::Act {
+                    act: Box::new(jig_domain_contract::ops::Act::one(
+                        Actor::Party { reply: ReplyTo::new(Token::new(1)), sign_in: 2, key: [3; 16] },
+                        jig_domain_contract::requests::ApplicationScope::Deployment,
+                        jig_domain_contract::ops::Op::ChangeSettings {
+                            against: change.against,
+                            digest: [4; 32],
+                            projects: core::settings::application::projects(&change.items),
+                        },
+                    )),
+                    carrying: Some(core::Carrying::Settings(change)),
+                    models: Box::new([]),
+                }
             };
-            let root::PartyInput::ChangeSettings { kinds, .. } = to_root(event).expect("client ways") else {
+            let root::PartyInput::Act { act: _, carrying: Some(jig_domain_core::Carrying::Settings(_)), kinds, .. } =
+                to_root(event).expect("client ways")
+            else {
                 panic!("settings change")
             };
             assert_eq!(

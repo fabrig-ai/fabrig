@@ -1053,12 +1053,23 @@ impl World {
                 self.referee.signed_in(&self.store.rows, person, sign_in).expect("durable sign-in");
                 self.session = Some(sign_in);
                 self.queue(
-                    engine::Event::Party(engine::PartyInput::Ask {
+                    engine::Event::Party(engine::PartyInput::Act {
+                        act: Box::new({
+                            let intent = crate::walking::chat(1, QUESTION);
+                            jig_domain_contract::ops::Act {
+                                by: jig_domain_contract::ops::Actor::Party {
+                                    reply: ReplyTo::new(Token::new(102)),
+                                    sign_in,
+                                    key: [5; 16],
+                                },
+                                scope: intent.scope,
+                                ops: intent.ops,
+                                compound: intent.compound,
+                            }
+                        }),
+                        carrying: None,
                         models: Box::new([]),
-                        reply_to: ReplyTo::new(Token::new(102)),
-                        sign_in,
-                        key: [5; 16],
-                        ask: crate::walking::chat(1, QUESTION),
+                        kinds: Box::new([]),
                     }),
                     0,
                 );

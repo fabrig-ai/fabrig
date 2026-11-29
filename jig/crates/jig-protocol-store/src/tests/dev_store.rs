@@ -630,11 +630,21 @@ fn old_stop_compound_and_leave_answers_open_with_the_default_reason() {
     let events = disk.request(&mut old, fixtures::commit(1, Box::new([fixtures::header(1)])));
     let [Event::Committed { number: 1, .. }] = events.as_ref() else { panic!("first commit: {events:?}") };
     let mut operations = skein_lib::List::with_capacity(1);
-    operations.push(people::Operation::Stop { task: 8, reason: Box::new([]) }).unwrap();
+    operations.push(jig_domain_contract::ops::Op::Stop { task: 8, reason: Box::new([]) }).unwrap();
     let old_asks = [
-        people::Ask::Stop { project: 3, task: 8, reason: Box::new([]) },
-        people::Ask::Compound { project: 3, operations },
-        people::Ask::Leave { project: 3, task: 8 },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::Stop { task: 8, reason: Box::new([]) },
+        ),
+        jig_domain_people::PartyIntent {
+            scope: jig_domain_contract::requests::ApplicationScope::Project(3),
+            ops: operations,
+            compound: true,
+        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::Leave { task: 8 },
+        ),
     ];
     let rows = old_asks
         .into_iter()
@@ -642,7 +652,7 @@ fn old_stop_compound_and_leave_answers_open_with_the_default_reason() {
         .map(|(index, ask)| {
             Record::People(people::Stored::Answer {
                 key: people::RequestKey { person: ALICE, key: [u8::try_from(index).unwrap(); 16] },
-                intent: Box::new(ask.into_intent()),
+                intent: Box::new(ask),
                 models: Box::new([]),
                 outcome: people::Outcome::Stopped { task: 8 },
                 at: skein_lib::Wall::EPOCH,

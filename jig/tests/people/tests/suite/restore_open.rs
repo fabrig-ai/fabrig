@@ -4,8 +4,8 @@ use jig_domain_contract::{
     requests::ApplicationScope,
 };
 use jig_domain_people::{
-    self as people, Ask, Domain, Event, Key, Outcome, Refusal, Reply, Request, RequestKey, Stored, TaskExecutor, fire,
-    step,
+    self as people, Domain, Event, Key, Outcome, PartyIntent, Refusal, Reply, Request, RequestKey, Stored,
+    TaskExecutor, fire, step,
 };
 use jig_people_world::{
     LIMITS,
@@ -33,29 +33,39 @@ fn complete(domain: &mut Domain, env: &Env<people::Limits>) {
     }
 }
 
-fn answers(executor: TaskExecutor, conversation: bool) -> [(Ask, Outcome); 2] {
+fn answers(executor: TaskExecutor, conversation: bool) -> [(PartyIntent, Outcome); 2] {
     let mut member = people_member(WORDS, 1);
     member.executor = executor;
     member.flags.ended_by = people::EndedBy::Requester;
     member.flags.conversation = conversation;
     [
         (
-            Ask::Create { project: PROJECT, batch: Box::new([member.clone()]) },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(Box::new([member.clone()])),
+                },
+            ),
             Outcome::Created { first: TASK, last: TASK, given: None },
         ),
         (
-            Ask::Propose {
-                project: PROJECT,
-                action: people::Action::Batch(Box::new([member])),
-                reason: b"proposed work".as_slice().into(),
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Propose {
+                    reason: b"proposed work".as_slice().into(),
+                    as_holder: false,
+                    proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(
+                        Box::new([member]),
+                    )),
+                },
+            ),
             Outcome::Proposed { proposal: PROPOSAL, to: 0 },
         ),
     ]
 }
 
-fn answer(ask: Ask, outcome: Outcome) -> Stored {
-    Stored::Answer { key: KEY, intent: Box::new(ask.into_intent()), models: Box::new([]), outcome, at: Wall::EPOCH }
+fn answer(ask: PartyIntent, outcome: Outcome) -> Stored {
+    Stored::Answer { key: KEY, intent: Box::new(ask), models: Box::new([]), outcome, at: Wall::EPOCH }
 }
 
 #[test]
@@ -82,7 +92,22 @@ fn a_restored_open_answer_replays_its_batch_once() {
         step(
             &mut domain,
             &env,
-            Event::Ask { reply_to: ReplyTo::new(token), sign_in: SIGN_IN, key: KEY.key, ask, models: Box::new([]) },
+            Event::Act {
+                act: Box::new({
+                    let intent = ask;
+                    jig_domain_contract::ops::Act {
+                        by: jig_domain_contract::ops::Actor::Party {
+                            reply: ReplyTo::new(token),
+                            sign_in: SIGN_IN,
+                            key: KEY.key,
+                        },
+                        scope: intent.scope,
+                        ops: intent.ops,
+                        compound: intent.compound,
+                    }
+                }),
+                models: Box::new([]),
+            },
             &mut out,
         );
         assert_eq!(out.len(), 1, "replay routes and saves nothing");

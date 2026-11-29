@@ -166,14 +166,14 @@ fn selected_projections_and_stored_diagnostics_replay_by_seed() -> Result<(), Ca
             p::Event::Restore {
                 record: p::Stored::Answer {
                     key,
-                    intent: Box::new(
-                        p::Ask::Say {
-                            project: PROJECT,
+                    intent: Box::new(jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                        jig_domain_contract::ops::Op::Message {
                             task: 1,
                             words: vec![0; usize::try_from(held).expect("bounded word fixture")].into(),
-                        }
-                        .into_intent(),
-                    ),
+                            kind: jig_domain_contract::ops::MessageKind::Words,
+                        },
+                    )),
                     models: Box::new([]),
                     outcome: p::Outcome::SignedOut,
                     at: Wall::EPOCH,

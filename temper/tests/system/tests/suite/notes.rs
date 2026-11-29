@@ -214,7 +214,10 @@ fn reply(record: &TurnRecord, expected: &str) {
 
 fn follow_up(world: &mut World) {
     let stopped = world.notes_act(
-        people::Ask::Stop { project: 1, task: 1, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: 1, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
         [70; 16],
     );
     assert_eq!(stopped, people::Reply::Outcome(people::Outcome::Stopped { task: 1 }));
@@ -223,28 +226,32 @@ fn follow_up(world: &mut World) {
     assert_eq!(held.hold.expect("the person's hold").revision, 1);
     assert_eq!(held.spec_revision, 0);
     let amended = world.notes_act(
-        people::Ask::Amend {
-            project: 1,
-            task: 1,
-            revision: 0,
-            release: None,
-            amendment: people::Amendment {
-                tracked: None,
-                addressed: None,
-                instructions: None,
-                spec: Some(people::Spec {
-                    words: b"Revise line 40 of the existing document.".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                    asks: false,
-                }),
-                wake: None,
-                dependencies: None,
-                authority: None,
-                llm: None,
-                reason: b"Continue this chat from its document.".as_slice().into(),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: 1,
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        tracked: None,
+                        addressed: None,
+                        instructions: None,
+                        spec: Some(people::Spec {
+                            words: b"Revise line 40 of the existing document.".as_slice().into(),
+                            parameters: Box::new([]),
+                            inputs: Box::new([]),
+                            asks: false,
+                        }),
+                        wake: None,
+                        dependencies: None,
+                        authority: None,
+                        llm: None,
+                        reason: b"Continue this chat from its document.".as_slice().into(),
+                    }),
+                    release: None,
+                },
             },
-        },
+        ),
         [71; 16],
     );
     assert_eq!(amended, people::Reply::Outcome(people::Outcome::Amended { task: 1, released: false }));
@@ -253,7 +260,13 @@ fn follow_up(world: &mut World) {
         cue: INDEX.as_bytes().into(),
         turns: Box::new([call("note", &range(REPLACEMENT, 5, 40, 1)), sentence(REVISED)]),
     });
-    let released = world.notes_act(people::Ask::Release { project: 1, task: 1, revision: 1, again: None }, [72; 16]);
+    let released = world.notes_act(
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: 1, revision: 1, again: None },
+        ),
+        [72; 16],
+    );
     assert_eq!(released, people::Reply::Outcome(people::Outcome::Released { task: 1 }));
     world.run();
 }
@@ -308,7 +321,10 @@ fn a_long_document_is_built_in_parts_and_revised_by_a_fresh_run() {
     pane(&mut world, TITLE, 6, &revised_body);
     eprintln!("note body: {} bytes; fresh revision: {} bytes", body.len(), revised_body.len());
     let stopped = world.notes_act(
-        people::Ask::Stop { project: 1, task: 1, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: 1, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
         [73; 16],
     );
     assert_eq!(stopped, people::Reply::Outcome(people::Outcome::Stopped { task: 1 }));

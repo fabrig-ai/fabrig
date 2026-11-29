@@ -1,6 +1,5 @@
 use jig_domain_people::{
-    Ask, Domain, Entry, EntryKind, Event, Holding, Identity, IdentityKey, Limits, Outcome, Request, Role, Whom, fire,
-    step,
+    Domain, Entry, EntryKind, Event, Holding, Identity, IdentityKey, Limits, Outcome, Request, Role, Whom, fire, step,
 };
 use jig_people_world::{
     LIMITS,
@@ -74,15 +73,17 @@ impl Measured {
     fn ask(&mut self, key: u8) -> Option<Token> {
         let reply_to = self.to();
         let words = vec![1; skein_lib::length::usize_of(self.env.limits.words)].into_boxed_slice();
-        self.event(Event::Ask {
+        self.event(Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in: 1, key: [key; 16] },
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(Box::new([
+                        jig_people_world::fixtures::people_member(&words, 1),
+                    ])),
+                },
+            )),
             models: Box::new([]),
-            reply_to,
-            sign_in: 1,
-            key: [key; 16],
-            ask: Ask::Create {
-                project: PROJECT,
-                batch: Box::new([jig_people_world::fixtures::people_member(&words, 1)]),
-            },
         })
     }
 }
@@ -314,12 +315,16 @@ fn retained_account_sign_in_answers_keep_their_longest_addresses() {
     for key in 0..u8::try_from(LIMITS.requests).expect("tiny request bound") {
         let reply_to = test.to();
         let request = test
-            .event(Event::Ask {
+            .event(Event::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in: 1, key: [key; 16] },
+                    jig_domain_contract::requests::ApplicationScope::Own,
+                    jig_domain_contract::ops::Op::AccountSignIn {
+                        holder: jig_domain_people::AccountHolder::Own,
+                        provider: 3,
+                    },
+                )),
                 models: Box::new([]),
-                reply_to,
-                sign_in: 1,
-                key: [key; 16],
-                ask: Ask::AccountSignIn { holder: jig_domain_people::AccountHolder::Own, provider: 3 },
             })
             .expect("account sign-in admitted");
         let address = vec![b'a'; skein_lib::length::usize_of(jig_domain_people::ADDRESS)].into_boxed_slice();
@@ -330,12 +335,16 @@ fn retained_account_sign_in_answers_keep_their_longest_addresses() {
     }
     let reply_to = test.to();
     assert!(
-        test.event(Event::Ask {
-            models: Box::new([]),
-            reply_to,
-            sign_in: 1,
-            key: [0; 16],
-            ask: Ask::AccountSignIn { holder: jig_domain_people::AccountHolder::Own, provider: 3 }
+        test.event(Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in: 1, key: [0; 16] },
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountSignIn {
+                    holder: jig_domain_people::AccountHolder::Own,
+                    provider: 3
+                }
+            )),
+            models: Box::new([])
         })
         .is_none()
     );

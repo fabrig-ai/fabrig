@@ -554,13 +554,19 @@ mod view_tests {
         let mut event = core::Event::People(people::Event::CloseProject { project: 1 });
         observer.inner.inbound(|| panic!("event reads no row"), 0, &mut event).expect("valid observation");
 
-        let mut event = core::Event::People(people::Event::Ask {
+        let mut event = core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(1)),
+                    sign_in: 1,
+                    key: [1; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 1 } },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(1)),
-            sign_in: 1,
-            key: [1; 16],
-            ask: people::Ask::MarkSeen { seen: people::Seen::Results { through: 1 } },
-        });
+        };
         let views = Cell::new(0);
         observer
             .inner

@@ -47,7 +47,15 @@ fn each_owner_pause_ask_is_carried_and_its_document_follows_the_worker() {
     linked(&mut world);
     for (key, mode) in [(1, PauseMode::Pause), (2, PauseMode::Drain), (3, PauseMode::Drain)] {
         assert_eq!(
-            ask(&mut world, signed, key, people::Ask::PauseWorker { worker: 1, mode }),
+            ask(
+                &mut world,
+                signed,
+                key,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::PauseWorker { worker: 1, mode }
+                )
+            ),
             people::Reply::Outcome(people::Outcome::WorkerPauseAsked { worker: 1 })
         );
         assert_eq!(world.worker_pauses.last(), Some(&(CHANNEL, mode)));
@@ -59,7 +67,15 @@ fn each_owner_pause_ask_is_carried_and_its_document_follows_the_worker() {
         assert_eq!(pause(&mut world, signed), state);
     }
     assert_eq!(
-        ask(&mut world, signed, 4, people::Ask::PauseWorker { worker: 1, mode: PauseMode::Resume }),
+        ask(
+            &mut world,
+            signed,
+            4,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::PauseWorker { worker: 1, mode: PauseMode::Resume }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::WorkerPauseAsked { worker: 1 })
     );
     assert_eq!(world.worker_pauses.last(), Some(&(CHANNEL, PauseMode::Resume)));
@@ -77,7 +93,15 @@ fn unlinked_workers_and_nonowners_are_refused_before_a_pause_is_carried() {
     let signed = sign_in(&mut world);
     for (key, worker) in [(1, 0), (2, 1), (3, 2)] {
         assert_eq!(
-            ask(&mut world, signed, key, people::Ask::PauseWorker { worker, mode: PauseMode::Pause }),
+            ask(
+                &mut world,
+                signed,
+                key,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::PauseWorker { worker, mode: PauseMode::Pause }
+                )
+            ),
             people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unlinked { worker }))
         );
     }
@@ -87,7 +111,15 @@ fn unlinked_workers_and_nonowners_are_refused_before_a_pause_is_carried() {
         holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
     })));
     assert_eq!(
-        ask(&mut world, signed, 4, people::Ask::PauseWorker { worker: 1, mode: PauseMode::Drain }),
+        ask(
+            &mut world,
+            signed,
+            4,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::PauseWorker { worker: 1, mode: PauseMode::Drain }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: Some(people::Role::Member) }))
     );
     assert_eq!(world.worker_pauses.len(), 0);

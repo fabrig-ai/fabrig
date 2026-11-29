@@ -694,12 +694,12 @@ fn assert_acceptance_key(world: &mut StoryWorld, replayed: bool) {
         .iter()
         .filter(|(_, _, ask)| {
             matches!(
-                ask,
-                people::Ask::DecideProposal {
+                ask.single(),
+                Some(jig_domain_contract::ops::Op::DecideProposal {
                     proposer: people::Proposer::Task(task),
                     decision: people::ProposalDecision::Accept,
                     ..
-                } if *task == remedy
+                }) if *task == remedy
             )
         })
         .collect();
@@ -728,7 +728,7 @@ fn assert_acceptance_key(world: &mut StoryWorld, replayed: bool) {
         .collect();
     assert_eq!(answers.len(), 1, "one actual keyed acceptance answer");
     assert_eq!(answers[0].0.person, 1);
-    assert_eq!(answers[0].1.as_ref(), &ask.clone().into_intent());
+    assert_eq!(answers[0].1.as_ref(), &ask.clone());
     assert!(matches!(
         answers[0].2,
         people::Outcome::ProposalDecided {

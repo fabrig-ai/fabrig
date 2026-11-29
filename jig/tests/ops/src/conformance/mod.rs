@@ -836,24 +836,29 @@ impl Application for Ops {
                     )
                     && peers.asked_accept.insert((row.number, proposal.number))
                 {
-                    events.push(Input::Event(root::Event::Core(core::Event::People(people::Event::Ask {
+                    events.push(Input::Event(root::Event::Core(core::Event::Act {
+                        act: Box::new(jig_domain_contract::ops::Act::one(
+                            jig_domain_contract::ops::Actor::Party {
+                                reply: ReplyTo::new(Token::new(200)),
+                                sign_in,
+                                key: {
+                                    let mut key = [0; 16];
+                                    key[..8].copy_from_slice(&row.number.to_be_bytes());
+                                    key[8..].copy_from_slice(&proposal.number.to_be_bytes());
+                                    key
+                                },
+                            },
+                            jig_domain_contract::requests::ApplicationScope::Project(1),
+                            jig_domain_contract::ops::Op::DecideProposal {
+                                proposer: people::Proposer::Task(row.number),
+                                proposal: proposal.number,
+                                decision: people::ProposalDecision::Accept,
+                                running: None,
+                            },
+                        )),
+                        carrying: None,
                         models: Box::new([]),
-                        reply_to: ReplyTo::new(Token::new(200)),
-                        sign_in,
-                        key: {
-                            let mut key = [0; 16];
-                            key[..8].copy_from_slice(&row.number.to_be_bytes());
-                            key[8..].copy_from_slice(&proposal.number.to_be_bytes());
-                            key
-                        },
-                        ask: people::Ask::DecideProposal {
-                            project: 1,
-                            proposer: people::Proposer::Task(row.number),
-                            proposal: proposal.number,
-                            decision: people::ProposalDecision::Accept,
-                            running: None,
-                        },
-                    }))));
+                    })));
                 }
             }
         }
@@ -1097,13 +1102,23 @@ fn alert_documents(seed: u64, cut: jig_conformance::Cut, documents: bool) -> jig
             b"checkout".as_slice().into(),
         ))]),
     }));
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(101)),
+                    sign_in: world.peers.sign_in.expect("on-call session"),
+                    key: [2; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(101)),
-        sign_in: world.peers.sign_in.expect("on-call session"),
-        key: [2; 16],
-        ask,
-    })));
+    }));
     world.drain().unwrap_or_else(|error| panic!("watch: {error:?}\n{}", world.trace.join("\n")));
     for number in [7, 8, 9] {
         world.send(root::Event::Observability(obs::Event::System(obs::SystemEvent::Alert {

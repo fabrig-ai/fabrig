@@ -310,7 +310,11 @@ fn conversation(seed: u64) -> World {
     let (configuration, limits) = jig_core_world::world::fixture(seed, false);
     let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
     let mut initial = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"a chat".as_slice().into());
-    let people::Ask::Create { batch, .. } = &mut initial else { panic!("conversation create") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        initial.ops.get_mut(0)
+    else {
+        panic!("conversation create")
+    };
     let member = batch.first_mut().expect("one conversation");
     member.flags.ended_by = people::EndedBy::Requester;
     World::new(Setup { seed, configuration: Some(configuration), limits, initial: Some(initial), ..Setup::default() })
@@ -502,7 +506,10 @@ fn a_placed_hold_waits_on_its_owner_without_an_escalation_alarm() {
     jig_core_world::fixtures::ask(
         &mut world,
         91,
-        jig_domain_people::Ask::Stop { project: 1, task, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     let inspection = inspect(&world, 11736);
     let wait = waiting(&inspection, task, "held: placed");
@@ -517,7 +524,10 @@ fn closing_names_the_cores_host_and_the_tasks_own_words() {
     jig_core_world::fixtures::ask(
         &mut world,
         92,
-        jig_domain_people::Ask::Cancel { project: 1, task, reason: Box::new([]), grace: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task, reason: Box::new([]), grace: None },
+        ),
     );
     let inspection = inspect(&world, 11737);
     assert_eq!(waiting(&inspection, task, "closing on its run").wakes, [Wake::Party("host 7".into())]);

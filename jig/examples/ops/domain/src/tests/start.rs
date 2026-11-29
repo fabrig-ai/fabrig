@@ -105,19 +105,32 @@ fn a_charter_change_fits_before_it_can_apply() {
         step(
             &mut domain,
             &env,
-            Event::Core(core::Event::ChangeSettings {
-                reply_to: skein_lib::ReplyTo::new(Token::new(u64::from(key))),
-                sign_in,
-                key: [key; 16],
-                digest: [key; 32],
-                change: Box::new(core::settings::Change {
+            Event::Core({
+                let change = Box::new(core::settings::Change {
                     against,
                     running: core::settings::Running::Stays,
                     items: Box::new([core::settings::Item {
                         setting,
                         edit: core::settings::Edit::Set(charter_overlay(short)),
                     }]),
-                }),
+                });
+                core::Event::Act {
+                    act: Box::new(jig_domain_contract::ops::Act::one(
+                        jig_domain_contract::ops::Actor::Party {
+                            reply: skein_lib::ReplyTo::new(Token::new(u64::from(key))),
+                            sign_in,
+                            key: [key; 16],
+                        },
+                        jig_domain_contract::requests::ApplicationScope::Deployment,
+                        jig_domain_contract::ops::Op::ChangeSettings {
+                            against: change.against,
+                            digest: [key; 32],
+                            projects: core::settings::application::projects(&change.items),
+                        },
+                    )),
+                    carrying: Some(core::Carrying::Settings(change)),
+                    models: Box::new([]),
+                }
             }),
         );
         let outputs = super::settle(&mut domain, &env);

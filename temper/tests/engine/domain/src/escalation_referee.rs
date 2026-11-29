@@ -66,7 +66,7 @@ impl Story {
 struct AskReply {
     person: u64,
     key: [u8; 16],
-    ask: people::Ask,
+    ask: jig_domain_people::PartyIntent,
     terminal: ExpectedTerminal,
 }
 
@@ -171,7 +171,14 @@ impl Referee {
     /// Register the exact keyed ask and independently expected terminal before
     /// dispatch, including stale winners and refusals (jig's domain/people/acts.md,
     /// section 1).
-    pub fn ask(&mut self, to: Token, person: u64, key: [u8; 16], ask: people::Ask, outcome: people::Outcome) {
+    pub fn ask(
+        &mut self,
+        to: Token,
+        person: u64,
+        key: [u8; 16],
+        ask: jig_domain_people::PartyIntent,
+        outcome: people::Outcome,
+    ) {
         assert!(
             self.asks.insert(to, AskReply { person, key, ask, terminal: ExpectedTerminal::Outcome(outcome) }).is_none(),
             "one fresh reply right per script ask"
@@ -187,7 +194,7 @@ impl Referee {
         to: Token,
         person: u64,
         key: [u8; 16],
-        ask: people::Ask,
+        ask: jig_domain_people::PartyIntent,
     ) {
         let Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
             intent: saved_intent,
@@ -198,11 +205,7 @@ impl Referee {
         else {
             panic!("key-conflict probe follows its durable winning answer");
         };
-        assert_ne!(
-            saved_intent.as_ref(),
-            &ask.clone().into_intent(),
-            "conflicting probe changes the request under the original key"
-        );
+        assert_ne!(saved_intent.as_ref(), &ask.clone(), "conflicting probe changes the request under the original key");
         let terminal = ExpectedTerminal::KeyConflict {
             saved_intent: saved_intent.as_ref().clone(),
             saved_outcome: outcome.clone(),
@@ -268,7 +271,7 @@ impl Referee {
         if record.requester != tasks::Party::Person(person) || record.spec.words.as_ref() != QUESTION {
             return Err("start differs from requester script");
         }
-        if !matches!(rows.get(&Key::Core(jig_domain_core::Key::People(people::Key::Answer(people::RequestKey { person, key: [5; 16] })))), Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { intent, outcome, .. }))) if intent.as_ref() == &crate::walking::chat(1, QUESTION).into_intent() && *outcome == (people::Outcome::Created { first: number, last: number, given: Some(people::Given { task: number, amount: 500 }) }))
+        if !matches!(rows.get(&Key::Core(jig_domain_core::Key::People(people::Key::Answer(people::RequestKey { person, key: [5; 16] })))), Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { intent, outcome, .. }))) if intent.as_ref() == &crate::walking::chat(1, QUESTION) && *outcome == (people::Outcome::Created { first: number, last: number, given: Some(people::Given { task: number, amount: 500 }) }))
         {
             return Err("start without its atomic keyed answer");
         }
@@ -579,9 +582,7 @@ impl Referee {
                 if reply != people::Reply::Refused(people::Refusal::KeyConflict) {
                     return Err("key conflict requires the immediate refusal wrapper");
                 }
-                if intent.as_ref() == &expected.ask.clone().into_intent()
-                    || intent.as_ref() != saved_intent
-                    || saved != saved_outcome
+                if intent.as_ref() == &expected.ask.clone() || intent.as_ref() != saved_intent || saved != saved_outcome
                 {
                     return Err("key conflict changed the original durable winner");
                 }
@@ -593,7 +594,7 @@ impl Referee {
                 if undated(replied.clone()) != undated(outcome.clone()) {
                     return Err("keyed terminal differs from independently expected outcome wrapper");
                 }
-                if intent.as_ref() != &expected.ask.clone().into_intent() || *saved != replied {
+                if intent.as_ref() != &expected.ask.clone() || *saved != replied {
                     return Err("keyed terminal and durable answer differ");
                 }
                 if let people::Outcome::EscalationDecided { task, revision, by, choice: answer, .. } = *outcome {

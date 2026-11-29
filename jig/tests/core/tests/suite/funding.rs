@@ -32,13 +32,23 @@ fn a_role_raise_after_reserved_cuts_and_chat_end_answers_and_allows_a_later_act(
     ask(
         &mut world,
         25,
-        people::Ask::ChangePolicy { project: 1, change: people::PolicyChange::RoleSpend { role: 0, period_spend: 0 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::RoleSpend { role: 0, period_spend: 0 },
+            },
+        ),
     );
     assert_eq!(ledger(&world, pool).numbers.budget, 125);
     ask(
         &mut world,
         26,
-        people::Ask::ChangePolicy { project: 1, change: people::PolicyChange::ProjectSpend { period_spend: 0 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::ProjectSpend { period_spend: 0 },
+            },
+        ),
     );
     assert_eq!(ledger(&world, period).numbers.budget, 125);
     jig_core_world::fixtures::finish_chat(&mut world, 5, b"reserved cut completed");
@@ -47,16 +57,23 @@ fn a_role_raise_after_reserved_cuts_and_chat_end_answers_and_allows_a_later_act(
     ask(
         &mut world,
         27,
-        people::Ask::ChangePolicy { project: 1, change: people::PolicyChange::ProjectSpend { period_spend: 1000 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::ProjectSpend { period_spend: 1000 },
+            },
+        ),
     );
     assert_eq!(ledger(&world, period).numbers.budget, 1000);
     ask(
         &mut world,
         28,
-        people::Ask::ChangePolicy {
-            project: 1,
-            change: people::PolicyChange::RoleSpend { role: 0, period_spend: 500 },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::RoleSpend { role: 0, period_spend: 500 },
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -64,7 +81,14 @@ fn a_role_raise_after_reserved_cuts_and_chat_end_answers_and_allows_a_later_act(
     );
     assert_eq!(ledger(&world, pool).numbers.budget, 500);
     assert_eq!(ledger(&world, period).numbers.reserved, 500);
-    ask(&mut world, 29, people::Ask::SetPool { project: 1, person: 1, budget: 400 });
+    ask(
+        &mut world,
+        29,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person: 1, budget: 400 },
+        ),
+    );
     assert_eq!(
         world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::PoolSet { project: 1, person: 1 }))
@@ -79,8 +103,22 @@ fn two_projects_with_different_spends_fund_their_own_periods() {
     world.send(root::Event::Core(core::Event::Period { project: 1, period: 2, budget: 800, next: None }));
     world.send(root::Event::Core(core::Event::Period { project: 2, period: 9, budget: 600, next: None }));
     world.restart_with(two_projects(601).0);
-    ask(&mut world, 1, people::Ask::SetPool { project: 1, person: 1, budget: 100 });
-    ask(&mut world, 2, people::Ask::SetPool { project: 2, person: 1, budget: 200 });
+    ask(
+        &mut world,
+        1,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person: 1, budget: 100 },
+        ),
+    );
+    ask(
+        &mut world,
+        2,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(2),
+            jig_domain_contract::ops::Op::SetPool { person: 1, budget: 200 },
+        ),
+    );
     let first = tasks::Funder::Period { project: 1, period: 2 };
     let second = tasks::Funder::Period { project: 2, period: 9 };
     assert_eq!(ledger(&world, first).numbers.budget, 800);
@@ -127,7 +165,14 @@ fn a_whole_role_edit_resizes_the_open_pool_and_the_next() {
     });
     let initial = tasks::Funder::Pool { project: 1, person: 1, period: 1 };
     assert_eq!(ledger(&world, initial).numbers.budget, 500);
-    ask(&mut world, 3, people::Ask::ChangePolicy { project: 1, change: people::PolicyChange::Role(changed_role()) });
+    ask(
+        &mut world,
+        3,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy { change: people::PolicyChange::Role(changed_role()) },
+        ),
+    );
     assert_eq!(ledger(&world, initial).numbers.budget, 175);
     world.send(root::Event::Core(core::Event::Period { project: 1, period: 2, budget: 1000, next: None }));
     let funded_goal = jig_core_world::fixtures::goal(
@@ -191,7 +236,12 @@ fn a_raised_project_funds_its_next_chat() {
     ask(
         &mut world,
         8,
-        people::Ask::ChangePolicy { project: 1, change: people::PolicyChange::ProjectSpend { period_spend: 1000 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::ProjectSpend { period_spend: 1000 },
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -230,7 +280,14 @@ fn a_cut_below_what_is_used_funds_nothing_more_and_takes_nothing_back() {
     });
     jig_core_world::fixtures::finish_chat(&mut world, 25, b"finished chat");
     jig_core_world::fixtures::second_party(&mut world, b"second-party", people::Role::Owner);
-    ask(&mut world, 13, people::Ask::SetPool { project: 1, person: 3, budget: 250 });
+    ask(
+        &mut world,
+        13,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person: 3, budget: 250 },
+        ),
+    );
     let period = tasks::Funder::Period { project: 1, period: 1 };
     let pool = tasks::Funder::Pool { project: 1, person: 1, period: 1 };
     let before = *ledger(&world, period);
@@ -241,7 +298,12 @@ fn a_cut_below_what_is_used_funds_nothing_more_and_takes_nothing_back() {
     ask(
         &mut world,
         10,
-        people::Ask::ChangePolicy { project: 1, change: people::PolicyChange::ProjectSpend { period_spend: 500 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::ProjectSpend { period_spend: 500 },
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -277,7 +339,12 @@ fn a_raise_survives_a_restart() {
     ask(
         &mut world,
         12,
-        people::Ask::ChangePolicy { project: 1, change: people::PolicyChange::ProjectSpend { period_spend: 1000 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::ProjectSpend { period_spend: 1000 },
+            },
+        ),
     );
     let mut config = jig_test_profile::config(606);
     config.core.seed_projects[0].policy.policy.period_spend = 500;
@@ -303,11 +370,23 @@ fn a_roles_raise_resizes_its_parties_pools_one_set_by_hand_among_them() {
         ..Setup::default()
     });
     jig_core_world::fixtures::second_party(&mut world, b"second-party", people::Role::Owner);
-    ask(&mut world, 14, people::Ask::SetPool { project: 1, person: 3, budget: 250 });
+    ask(
+        &mut world,
+        14,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person: 3, budget: 250 },
+        ),
+    );
     ask(
         &mut world,
         15,
-        people::Ask::ChangePolicy { project: 1, change: people::PolicyChange::ProjectSpend { period_spend: 1000 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::ProjectSpend { period_spend: 1000 },
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -323,10 +402,12 @@ fn a_roles_raise_resizes_its_parties_pools_one_set_by_hand_among_them() {
     ask(
         &mut world,
         16,
-        people::Ask::ChangePolicy {
-            project: 1,
-            change: people::PolicyChange::RoleSpend { role: 0, period_spend: 500 },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::RoleSpend { role: 0, period_spend: 500 },
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -354,7 +435,14 @@ fn a_roles_raise_past_the_periods_room_is_refused_whole_and_writes_nothing() {
     let owner = world.sign_in;
     jig_core_world::fixtures::second_party(&mut world, b"second-party", people::Role::Owner);
     world.sign_in = owner;
-    ask(&mut world, 17, people::Ask::SetPool { project: 1, person: 3, budget: 400 });
+    ask(
+        &mut world,
+        17,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person: 3, budget: 400 },
+        ),
+    );
     let period = tasks::Funder::Period { project: 1, period: 1 };
     let pools = [
         tasks::Funder::Pool { project: 1, person: 1, period: 1 },
@@ -368,10 +456,12 @@ fn a_roles_raise_past_the_periods_room_is_refused_whole_and_writes_nothing() {
     ask(
         &mut world,
         18,
-        people::Ask::ChangePolicy {
-            project: 1,
-            change: people::PolicyChange::RoleSpend { role: 0, period_spend: 600 },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::RoleSpend { role: 0, period_spend: 600 },
+            },
+        ),
     );
     let refusal =
         people::Refusal::Authority { proposable: None, lacking: people::Lack::Budget { needs: 400, left: 200 } };
@@ -413,8 +503,22 @@ fn a_roles_cut_keeps_each_pool_at_what_it_used() {
     });
     jig_core_world::fixtures::finish_chat(&mut world, 25, b"finished chat");
     jig_core_world::fixtures::second_party(&mut world, b"second-party", people::Role::Owner);
-    ask(&mut world, 19, people::Ask::SetPool { project: 1, person: 1, budget: 25 });
-    ask(&mut world, 20, people::Ask::SetPool { project: 1, person: 3, budget: 500 });
+    ask(
+        &mut world,
+        19,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person: 1, budget: 25 },
+        ),
+    );
+    ask(
+        &mut world,
+        20,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person: 3, budget: 500 },
+        ),
+    );
     let period = tasks::Funder::Period { project: 1, period: 1 };
     let first = tasks::Funder::Pool { project: 1, person: 1, period: 1 };
     let second = tasks::Funder::Pool { project: 1, person: 3, period: 1 };
@@ -435,7 +539,12 @@ fn a_roles_cut_keeps_each_pool_at_what_it_used() {
     ask(
         &mut world,
         21,
-        people::Ask::ChangePolicy { project: 1, change: people::PolicyChange::RoleSpend { role: 0, period_spend: 10 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::RoleSpend { role: 0, period_spend: 10 },
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -462,8 +571,22 @@ fn a_roles_cut_funds_a_hand_set_pools_raise_from_another_pools_cut() {
         ..Setup::default()
     });
     jig_core_world::fixtures::second_party(&mut world, b"second-party", people::Role::Owner);
-    ask(&mut world, 22, people::Ask::SetPool { project: 1, person: 1, budget: 250 });
-    ask(&mut world, 23, people::Ask::SetPool { project: 1, person: 3, budget: 500 });
+    ask(
+        &mut world,
+        22,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person: 1, budget: 250 },
+        ),
+    );
+    ask(
+        &mut world,
+        23,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person: 3, budget: 500 },
+        ),
+    );
     let period = tasks::Funder::Period { project: 1, period: 1 };
     let period_before = *ledger(&world, period);
     assert_eq!(period_before.numbers.reserved, period_before.numbers.budget);
@@ -475,10 +598,12 @@ fn a_roles_cut_funds_a_hand_set_pools_raise_from_another_pools_cut() {
     ask(
         &mut world,
         24,
-        people::Ask::ChangePolicy {
-            project: 1,
-            change: people::PolicyChange::RoleSpend { role: 0, period_spend: 375 },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::RoleSpend { role: 0, period_spend: 375 },
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),

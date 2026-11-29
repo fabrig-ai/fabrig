@@ -22,13 +22,15 @@ fn a_second_party_proposal_request_reads_the_original_committed_decision_after_r
     ask(
         &mut world,
         81,
-        people::Ask::DecideProposal {
-            project: 1,
-            proposer,
-            proposal,
-            decision: people::ProposalDecision::Reject { reason: b"first choice".as_slice().into() },
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer,
+                proposal,
+                decision: people::ProposalDecision::Reject { reason: b"first choice".as_slice().into() },
+                running: None,
+            },
+        ),
     );
     let key = root::Key::Core(core::Key::Core(core::CoreKey::ProposalDecision { proposer, proposal }));
     let original = *match world.store.rows.get(&key) {
@@ -43,13 +45,15 @@ fn a_second_party_proposal_request_reads_the_original_committed_decision_after_r
         &mut world,
         sign_in,
         82,
-        people::Ask::DecideProposal {
-            project: 1,
-            proposer,
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer,
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -76,13 +80,15 @@ fn a_second_party_proposal_request_reads_the_original_committed_decision_after_r
             &mut world,
             sign_in,
             request,
-            people::Ask::DecideProposal {
-                project: 1,
-                proposer: maker,
-                proposal: number,
-                decision: people::ProposalDecision::Accept,
-                running: None,
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer: maker,
+                    proposal: number,
+                    decision: people::ProposalDecision::Accept,
+                    running: None,
+                },
+            ),
         );
         assert_eq!(
             world.people_answers.last(),

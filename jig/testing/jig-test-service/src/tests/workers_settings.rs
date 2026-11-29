@@ -22,16 +22,29 @@ pub(super) fn setting(places: u32) -> s::WorkerSetting {
 }
 pub(super) fn change(driven: &mut Driven, serial: u128, edit: s::Edit) {
     let against = fixtures::engine(&mut driven.service).domain.settings().newest();
-    driven.party(core::Event::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(u64::try_from(serial).unwrap())),
-        sign_in: driven.sign_in.raw(),
-        key: serial.to_be_bytes(),
-        digest: [u8::try_from(serial).unwrap(); 32],
-        change: Box::new(s::Change {
+    driven.party({
+        let change = Box::new(s::Change {
             against,
             running: s::Running::Stays,
             items: Box::new([s::Item { setting: s::Setting::Worker(1), edit }]),
-        }),
+        });
+        core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::try_from(serial).unwrap())),
+                    sign_in: driven.sign_in.raw(),
+                    key: serial.to_be_bytes(),
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [u8::try_from(serial).unwrap(); 32],
+                    projects: core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(core::Carrying::Settings(change)),
+            models: Box::new([]),
+        }
     });
     driven.commit_all();
 }

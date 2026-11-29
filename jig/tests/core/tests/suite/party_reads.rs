@@ -49,7 +49,10 @@ fn fixture(role: Option<people::Role>) -> (World, u64, u64, u64) {
         seed: SEED,
         configuration: Some(config),
         limits,
-        initial: Some(people::Ask::MarkSeen { seen: people::Seen::Results { through: 0 } }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 0 } },
+        )),
         require_assignment: false,
         ..Setup::default()
     });
@@ -121,12 +124,16 @@ fn edit(world: &mut World, sign_in: u64, key: u8, name: u64, change: people::Not
         world,
         sign_in,
         key,
-        people::Ask::EditNote {
-            project: 0,
-            name,
-            scope: Box::new(people::NoteScope::Party { party: PERSON }),
-            change: Box::new(change),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(0),
+            jig_domain_contract::ops::Op::EditNote {
+                name,
+                change: Box::new(change),
+                place: Box::new(jig_domain_contract::ops::NotePlace::People(people::NoteScope::Party {
+                    party: PERSON,
+                })),
+            },
+        ),
     );
 }
 

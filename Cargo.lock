@@ -748,6 +748,7 @@ version = "0.0.0"
 dependencies = [
  "jig-core-kit",
  "jig-domain-accounts",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-link",
  "jig-domain-people",
@@ -781,6 +782,7 @@ dependencies = [
  "jig-client-protocol-kit",
  "jig-client-test-records",
  "jig-domain-accounts",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-host",
@@ -1592,6 +1594,7 @@ dependencies = [
  "jig-client-protocol-wire",
  "jig-domain-accounts",
  "jig-domain-authority",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-people",
@@ -2042,6 +2045,7 @@ name = "jig-protocol-charter"
 version = "0.0.0"
 dependencies = [
  "jig-domain-brief",
+ "jig-domain-contract",
  "jig-domain-core-vocabulary",
  "jig-domain-fleet",
  "jig-domain-host",
@@ -2129,6 +2133,7 @@ dependencies = [
  "jig-client-view",
  "jig-domain-accounts",
  "jig-domain-authority",
+ "jig-domain-contract",
  "jig-domain-core-vocabulary",
  "jig-domain-fleet",
  "jig-domain-link",
@@ -2189,6 +2194,7 @@ version = "0.0.0"
 dependencies = [
  "jig-domain-accounts",
  "jig-domain-authority",
+ "jig-domain-contract",
  "jig-domain-core-vocabulary",
  "jig-domain-fleet",
  "jig-domain-link",
@@ -2450,6 +2456,7 @@ version = "0.0.0"
 dependencies = [
  "jig-core-kit",
  "jig-domain-authority",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-people",
  "jig-domain-tasks",
@@ -6793,6 +6800,7 @@ version = "0.0.0"
 dependencies = [
  "jig-conformance",
  "jig-domain-authority",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-host",
  "jig-domain-link",
@@ -6928,6 +6936,7 @@ dependencies = [
  "jig-domain-accounts",
  "jig-domain-authority",
  "jig-domain-brief",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-host",
@@ -7339,6 +7348,7 @@ dependencies = [
  "jig-domain-accounts",
  "jig-domain-authority",
  "jig-domain-brief",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-host",
@@ -7420,6 +7430,7 @@ version = "0.0.0"
 dependencies = [
  "jig-client-protocol-wire",
  "jig-domain-accounts",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-host",
@@ -8496,6 +8507,7 @@ dependencies = [
  "jig-domain-accounts",
  "jig-domain-authority",
  "jig-domain-brief",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-host",
@@ -8716,6 +8728,7 @@ dependencies = [
  "jig-domain-accounts",
  "jig-domain-authority",
  "jig-domain-brief",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-host",

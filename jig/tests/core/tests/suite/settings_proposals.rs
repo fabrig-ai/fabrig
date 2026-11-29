@@ -197,7 +197,11 @@ fn a_runs_proposal_belongs_as_a_partys_does() {
             },
         })));
         let mut goal = fixtures::chat(&world, 1, b"Review settings".as_slice().into());
-        let people::Ask::Create { batch, .. } = &mut goal else { panic!("goal creation") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            goal.ops.get_mut(0)
+        else {
+            panic!("goal creation")
+        };
         batch[0].flags.conversation = false;
         batch[0].flags.listed = true;
         batch[0].budget = people::Budget::Named;
@@ -387,7 +391,7 @@ fn rejected_settings_keep_the_reason_and_notify_the_project_member() {
     let item = template_edit(&world, 8);
     let withdrawn = proposed(&propose(&mut world, signed, 2, 1, Box::new([item])));
     assert!(matches!(
-        ask(&mut world, signed, 3, people::Ask::Withdraw { project: 0, proposal: withdrawn }),
+        ask(&mut world, signed, 3, jig_domain_people::PartyIntent::one(jig_domain_contract::requests::ApplicationScope::Project(0), jig_domain_contract::ops::Op::Withdraw { proposal: withdrawn })),
         people::Reply::Outcome(people::Outcome::Withdrawn { proposal }) if proposal == withdrawn
     ));
     assert!(!world.store.rows.contains_key(&proposal_set_key(member, withdrawn)));
@@ -725,7 +729,10 @@ fn ordinary_party_proposal_history_stays_private_to_its_proposer() {
     let mut world = start(64);
     let owner = sign_in(&mut world);
     let (_, other) = party(&mut world, b"other-owner", Some((1, people::Role::Owner)));
-    let people::Ask::Create { project, mut batch } = fixtures::chat(&world, 1, b"proposed chat".as_slice().into())
+    let intent = fixtures::chat(&world, 1, b"proposed chat".as_slice().into());
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
     else {
         panic!("chat batch")
     };
@@ -735,7 +742,14 @@ fn ordinary_party_proposal_history_stays_private_to_its_proposer() {
         &mut world,
         owner,
         1,
-        people::Ask::Propose { project, action: people::Action::Batch(batch), reason: b"Review".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"Review".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(batch)),
+            },
+        ),
     ) else {
         panic!("ordinary proposal")
     };
@@ -743,13 +757,15 @@ fn ordinary_party_proposal_history_stays_private_to_its_proposer() {
         &mut world,
         owner,
         2,
-        people::Ask::DecideProposal {
-            project,
-            proposer: people::Proposer::Party(OWNER),
-            proposal,
-            decision: people::ProposalDecision::Reject { reason: b"Keep it".as_slice().into() },
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(OWNER),
+                proposal,
+                decision: people::ProposalDecision::Reject { reason: b"Keep it".as_slice().into() },
+                running: None,
+            },
+        ),
     );
     let point = reads::Read::Proposal { proposer: people::Proposer::Party(OWNER), proposal };
     assert_eq!(read(&mut world, other, point.clone()), reads::Answer::None(reads::Why::Unknown));
@@ -759,13 +775,15 @@ fn ordinary_party_proposal_history_stays_private_to_its_proposer() {
             &mut world,
             owner,
             3,
-            people::Ask::DecideProposal {
-                project,
-                proposer: people::Proposer::Party(OWNER),
-                proposal,
-                decision: people::ProposalDecision::Accept,
-                running: Some(people::Running::Stays),
-            }
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer: people::Proposer::Party(OWNER),
+                    proposal,
+                    decision: people::ProposalDecision::Accept,
+                    running: Some(people::Running::Stays)
+                }
+            )
         ),
         people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
             at: 0,
@@ -1072,13 +1090,15 @@ fn an_owners_decision_of_a_replaced_proposal_changes_nothing() {
         &mut world,
         signed,
         103,
-        people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Task(task),
-            proposal: fresh,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Stays),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(task),
+                proposal: fresh,
+                decision: people::ProposalDecision::Accept,
+                running: Some(people::Running::Stays),
+            },
+        ),
     ));
     assert_eq!(world.domain.settings().newest(), 2);
     assert_eq!(
@@ -1137,13 +1157,15 @@ fn run_decide(
         world,
         signed,
         102,
-        people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Task(task),
-            proposal,
-            decision,
-            running,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(task),
+                proposal,
+                decision,
+                running,
+            },
+        ),
     )
 }
 fn task_set(task: u64, proposal: u64) -> root::Key {
@@ -1519,12 +1541,26 @@ fn a_runs_settings_proposal_reason_is_read_whole_after_restart() {
     }
 }
 fn party_reason_proposal(world: &mut World, signed: u64, item: settings::Item, reason: &str) -> u64 {
-    world.send(root::Event::Core(core::Event::ProposeSettings {
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(SEED)),
-        sign_in: signed,
-        key: [1; 16],
-        digest: [1; 32],
-        change: Box::new(settings::Proposed { against: 1, items: Box::new([item]), reason: reason.as_bytes().into() }),
+    world.send(root::Event::Core({
+        let change =
+            Box::new(settings::Proposed { against: 1, items: Box::new([item]), reason: reason.as_bytes().into() });
+        core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(SEED)),
+                    sign_in: signed,
+                    key: [1; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::Propose {
+                    proposed: jig_domain_contract::ops::Proposed::Settings { against: change.against, digest: [1; 32] },
+                    reason: change.reason.clone(),
+                    as_holder: false,
+                },
+            )),
+            carrying: Some(core::Carrying::Proposed(change)),
+            models: Box::new([]),
+        }
     }));
     let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
         world.client_peer.as_mut().expect("client").delivered.pop().expect("proposal reply")

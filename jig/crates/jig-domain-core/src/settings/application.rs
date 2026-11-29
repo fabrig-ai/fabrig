@@ -15,30 +15,6 @@ use crate::{
 use jig_domain_people as people;
 use skein_lib::{Env, Id, List, Map, Queue, Slab, Token};
 
-pub(crate) fn projects(items: &[super::Item]) -> Box<[u32]> {
-    let mut names = Map::with_capacity(u32::try_from(items.len()).expect("bounded settings items"));
-    for item in items {
-        let scope = match item.setting {
-            Setting::ProjectPolicy { project } => project,
-            Setting::Application { scope, .. } => scope,
-            Setting::Charter(_)
-            | Setting::Template(_)
-            | Setting::Policy(_)
-            | Setting::Provider(_)
-            | Setting::Worker(_)
-            | Setting::Model(_)
-            | Setting::Rules
-            | Setting::Limits => people::DEPLOYMENT,
-        };
-        names.insert(scope, ()).expect("one scope per item");
-    }
-    let mut result = List::with_capacity(names.len());
-    for (&scope, ()) in &names {
-        result.push(scope).expect("unique scopes");
-    }
-    result.into_boxed()
-}
-
 /// The core checks names, scopes, bytes and retained slots before asking a connector.
 pub(crate) fn check(core: &Core, items: &[super::Item]) -> Result<(), Failure> {
     for item in items {

@@ -151,12 +151,19 @@ fn each_wait_names_the_gate_that_holds_it() {
 }
 
 fn input() -> temper_engine_domain::Event {
-    temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Ask {
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(72)),
+    temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(skein_lib::Token::new(72)),
+                sign_in: 99,
+                key: [7; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([]) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        sign_in: 99,
-        key: [7; 16],
-        ask: jig_domain_people::Ask::SetRoles { project: 1, holdings: Box::new([]) },
+        kinds: Box::new([]),
     })
 }
 

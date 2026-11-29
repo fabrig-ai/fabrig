@@ -14,13 +14,23 @@ use skein_lib::{ReplyTo, Time, Token, Wall};
 fn a_chats_flags_and_last_activity_survive_a_cold_restart() {
     let mut world = World::new(Setup { seed: 171, ..Setup::default() });
     world.set_clock(Time::from_nanos(9_000_000_000), Wall::from_nanos(9_000_000_000));
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(8001)),
+                sign_in: world.sign_in.expect("signed in"),
+                key: [1; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: 1,
+                words: b"heard at nine".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(8001)),
-        sign_in: world.sign_in.expect("signed in"),
-        key: [1; 16],
-        ask: people::Ask::Say { project: 1, task: 1, words: b"heard at nine".as_slice().into() },
-    })));
+    }));
     world.restart(171, false);
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) =
         &world.store.rows[&root::Key::Core(core::Key::Tasks(tasks::Key::Live(1)))]
@@ -51,7 +61,19 @@ fn a_tasks_document_says_when_it_was_made() {
     world.reads = Some(jig_core_world::reads::Parties::new(world.store.applied));
     world.set_clock(Time::from_nanos(9_000_000_000), last_activity);
     let signed = world.sign_in.expect("signed-in caller");
-    ask_as(&mut world, signed, 2, people::Ask::Say { project: 1, task: 1, words: b"heard at nine".as_slice().into() });
+    ask_as(
+        &mut world,
+        signed,
+        2,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: 1,
+                words: b"heard at nine".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     assert_task_times(&mut world, made, last_activity);
     world.restart(171, false);
     assert_task_times(&mut world, made, last_activity);
@@ -109,7 +131,15 @@ fn member_decides(world: &mut World, owner: u64, key: u8, decides: authority::Pr
         requests: authority::Requests::ALL.0,
         decides: decides.0,
     };
-    ask_as(world, owner, key, people::Ask::ChangePolicy { project: PROJECT, change: people::PolicyChange::Role(role) });
+    ask_as(
+        world,
+        owner,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::ChangePolicy { change: people::PolicyChange::Role(role) },
+        ),
+    );
     assert_eq!(
         world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::PolicyChanged { project: PROJECT }))

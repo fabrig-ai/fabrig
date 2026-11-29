@@ -58,15 +58,22 @@ fn configured(config: engine::Config, provider: u32) -> Driver {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Key {
-        reply_to: ReplyTo::new(Token::new(95)),
-        sign_in: driver.session(),
-        key: [95; 16],
-        ask: Box::new(people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::AddKey { provider, join: None, digest: [8; 32] },
-        }),
-        carried: core::Carried { number: 1_u64 << 63, digest: [8; 32] },
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(95)),
+                sign_in: driver.session(),
+                key: [95; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::AddKey { provider, join: None, digest: [8; 32] },
+            },
+        )),
+        carrying: Some(jig_domain_core::Carrying::Key(core::Carried { number: 1_u64 << 63, digest: [8; 32] })),
+        models: Box::new([]),
+        kinds: Box::new([]),
     }));
     driver.settle();
     driver.hello(Token::new(7));
@@ -262,12 +269,19 @@ fn active(driver: &mut Driver, run: &engine::Assignment) {
 }
 
 fn change(driver: &mut Driver, change: people::AccountChange, key: u8) {
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: driver.session(),
-        key: [key; 16],
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(u64::from(key))),
+                sign_in: driver.session(),
+                key: [key; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange { holder: people::AccountHolder::Own, change },
+        )),
+        carrying: None,
         models: Box::new([]),
-        ask: people::Ask::AccountChange { holder: people::AccountHolder::Own, change },
+        kinds: Box::new([]),
     }));
     driver.pump();
 }
@@ -473,15 +487,25 @@ fn removing_the_account_cancels_it() {
 }
 
 fn add_account(driver: &mut Driver, provider: u32, key: u8) {
-    driver.send(engine::Event::Party(engine::PartyInput::Key {
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: driver.session(),
-        key: [key; 16],
-        ask: Box::new(people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::AddKey { provider, join: None, digest: [key; 32] },
-        }),
-        carried: core::Carried { number: (1_u64 << 63) + u64::from(key), digest: [key; 32] },
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(u64::from(key))),
+                sign_in: driver.session(),
+                key: [key; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::AddKey { provider, join: None, digest: [key; 32] },
+            },
+        )),
+        carrying: Some(jig_domain_core::Carrying::Key(core::Carried {
+            number: (1_u64 << 63) + u64::from(key),
+            digest: [key; 32],
+        })),
+        models: Box::new([]),
+        kinds: Box::new([]),
     }));
     driver.settle();
 }

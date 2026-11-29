@@ -27,10 +27,18 @@ fn settings_requests_reach_the_core_and_keep_its_stale_fact() {
         value: None,
     };
     let socket = peer.post(b"/jig/v1/request", encoded!(&keyed), Some(&bearer));
-    let Some(jig_domain_core::Event::ChangeSettings { reply_to, sign_in, key, digest, change }) = peer.take_core()
+    let Some(jig_domain_core::Event::Act { act, carrying: Some(jig_domain_core::Carrying::Settings(change)), .. }) =
+        peer.take_core()
     else {
         panic!("settings ingress")
     };
+    let jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key, .. } = act.by else {
+        panic!("settings ingress")
+    };
+    let [jig_domain_contract::ops::Op::ChangeSettings { digest, .. }] = act.ops.as_slice() else {
+        panic!("settings ingress")
+    };
+    let digest = *digest;
     assert_eq!(sign_in, fixtures::FIRST_SIGN_IN);
     assert_eq!(key, [7; 16]);
     assert_eq!(digest, skein_lib::sha256::digest(&encoded!(&ask)));

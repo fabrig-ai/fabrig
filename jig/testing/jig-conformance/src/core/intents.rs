@@ -28,19 +28,26 @@ pub struct Intents {
 
 impl Intents {
     pub fn inbound_core(&mut self, store: &super::Store<'_>, event: &mut core::Event) -> Vec<r::Observed> {
-        if let core::Event::People(people::Event::Ask { models: _, reply_to, sign_in, key, ask }) = event {
-            let person = signed_party(store, *sign_in);
-            return person.map_or_else(Vec::new, |person| {
-                let mut observed = named::placed_party(store, ask);
-                observed.extend(self.party(reply_to, person, *key, ask));
-                observed
-            });
+        let core::Event::Act { act, carrying, .. } = event else { return Vec::new() };
+        let ops::Actor::Party { reply, sign_in, key } = &mut act.by else { return Vec::new() };
+        let Some(person) = signed_party(store, *sign_in) else { return Vec::new() };
+        if let Some(core::Carrying::Proposed(_)) = carrying {
+            return self.party_proposal(reply, person, *key);
         }
-        if let core::Event::ProposeSettings { reply_to, sign_in, key, .. } = event {
-            let person = signed_party(store, *sign_in);
-            return person.map_or_else(Vec::new, |person| self.party_proposal(reply_to, person, *key));
+        if carrying.is_some() {
+            return Vec::new();
         }
-        Vec::new()
+        let mut observed = Vec::new();
+        if !act.compound
+            && let [op] = act.ops.as_slice()
+        {
+            observed.extend(named::placed_party(store, op));
+            if matches!(op, ops::Op::Propose { .. }) {
+                observed.extend(self.party_proposal(reply, person, *key));
+            }
+        }
+        observed.extend(named::party(act.ops.as_slice(), act.compound));
+        observed
     }
     pub fn submitted(&mut self, number: Option<u64>, named: Vec<super::NamedRevision>) {
         self.named.submitted(number, named);
@@ -48,20 +55,6 @@ impl Intents {
     pub fn durable(&mut self, store: &super::Store<'_>) -> Vec<r::Observed> {
         let mut observed = self.named.durable(store.applied);
         observed.extend(store.rows.values().copied().flat_map(|row| self.record(row)));
-        observed
-    }
-
-    pub fn party(
-        &mut self,
-        reply: &mut skein_lib::ReplyTo,
-        person: u64,
-        key: [u8; 16],
-        ask: &people::Ask,
-    ) -> Vec<r::Observed> {
-        let mut observed = named::party(ask);
-        if matches!(ask, people::Ask::Propose { .. }) {
-            observed.extend(self.party_proposal(reply, person, key));
-        }
         observed
     }
 

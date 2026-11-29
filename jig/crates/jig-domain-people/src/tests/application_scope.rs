@@ -17,8 +17,8 @@ fn signed_in(holding: Option<u32>) -> Test {
     test
 }
 
-fn application(scope: ApplicationScope) -> Ask {
-    Ask::Application { scope, connector: CONNECTOR, digest: [8; 32] }
+fn application(scope: ApplicationScope) -> PartyIntent {
+    PartyIntent::one(scope, jig_domain_contract::ops::Op::Application { connector: CONNECTOR, digest: [8; 32] })
 }
 
 fn assert_admitted(test: &mut Test, scope: ApplicationScope, project: u32, role: Option<Role>) {
@@ -31,7 +31,7 @@ fn assert_admitted(test: &mut Test, scope: ApplicationScope, project: u32, role:
             None
         }
     });
-    assert_eq!(routed, Some((PARTY, project, role, &ask.into_intent())));
+    assert_eq!(routed, Some((PARTY, project, role, &ask)));
 }
 
 #[test]

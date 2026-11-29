@@ -5,8 +5,8 @@ use jig_domain_contract::{
     requests::ApplicationScope,
 };
 use jig_domain_people::{
-    self as p, ActGrant, ActKey, ActKind, Ask, DeletionStep, Domain, Event, Holding, KeptDeletion, Key, Outcome,
-    Refusal, Reply, Request, RequestKey, Role, Stored,
+    self as p, ActGrant, ActKey, ActKind, DeletionStep, Domain, Event, Holding, KeptDeletion, Key, Outcome,
+    PartyIntent, Refusal, Reply, Request, RequestKey, Role, Stored,
 };
 use jig_people_world::{
     LIMITS,
@@ -63,8 +63,19 @@ impl People {
         self.domain.reclaim();
         requests
     }
-    fn ask(&mut self, key: u8, ask: Ask) -> Vec<Request> {
-        self.send(Event::Ask { reply_to: to(), sign_in: SIGN_IN, key: [key; 16], ask, models: Box::new([]) })
+    fn ask(&mut self, key: u8, ask: PartyIntent) -> Vec<Request> {
+        self.send(Event::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party { reply: to(), sign_in: SIGN_IN, key: [key; 16] },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            models: Box::new([]),
+        })
     }
     fn act(&mut self, key: u8, (scope, op): (ApplicationScope, Op)) -> Vec<Request> {
         self.send(Event::Act {
@@ -98,8 +109,11 @@ fn route(rows: &[Request]) -> Token {
         })
         .expect("one admitted flight")
 }
-fn rename(project: u32) -> Ask {
-    Ask::Rename { project, name: "Renamed".into() }
+fn rename(project: u32) -> PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Rename { name: "Renamed".into() },
+    )
 }
 fn adoption() -> p::Adoption {
     p::Adoption {
@@ -222,6 +236,7 @@ fn too_many_deletion_rows_refuse_the_start() {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the same deletion check runs against every affected operation")]
 fn a_closed_project_refuses_party_asks_as_one_never_made() {
     let mut people = People::new();
     let pending = route(&people.ask(99, rename(PROJECT)));
@@ -236,60 +251,149 @@ fn a_closed_project_refuses_party_asks_as_one_never_made() {
     for project in [PROJECT, 99] {
         let mut operations = List::with_capacity(1);
         operations
-            .push(p::Operation::Stop { task: 1, reason: Box::from(b"Parking the task".as_slice()) })
+            .push(jig_domain_contract::ops::Op::Stop { task: 1, reason: Box::from(b"Parking the task".as_slice()) })
             .expect("one operation");
         for ask in [
-            Ask::Compound { project, operations },
-            Ask::EditNote {
-                project,
-                name: 1,
-                scope: Box::new(p::NoteScope::Project),
-                change: Box::new(p::NoteChange::Delete { recalled: 1 }),
+            jig_domain_people::PartyIntent {
+                scope: jig_domain_contract::requests::ApplicationScope::Project(project),
+                ops: operations,
+                compound: true,
             },
-            Ask::MakeService { project, name: b"service".as_slice().into(), role: Role::Member },
-            Ask::ChangePolicy { project, change: p::PolicyChange::ProjectSpend { period_spend: 1 } },
-            Ask::SetPool { project, person: PERSON, budget: 1 },
-            Ask::DecideEscalation { project, task: 1, revision: 1, decision: p::EscalationDecision::Pass },
-            Ask::DecideProposal {
-                project,
-                proposer: p::Proposer::Party(PERSON),
-                proposal: 1,
-                decision: p::ProposalDecision::Pass,
-                running: None,
-            },
-            Ask::AnswerQuestion { project, task: 1, question: 1, words: b"answer".as_slice().into() },
-            Ask::Amend {
-                project,
-                task: 1,
-                revision: 1,
-                amendment: jig_people_world::fixtures::person_unchanged(b""),
-                release: None,
-            },
-            Ask::Move { project, task: 1, reason: Box::new([]) },
-            Ask::TakePerson { project, task: 1 },
-            Ask::HandBackPerson { project, task: 1 },
-            Ask::AnswerPerson {
-                project,
-                task: 1,
-                revision: 1,
-                result: p::PersonResult::Report { words: Box::new([]) },
-            },
-            Ask::Release { project, task: 1, revision: 1, again: None },
-            Ask::Propose {
-                project,
-                action: p::Action::Batch(Box::new([people_member(b"work", 1)])),
-                reason: Box::new([]),
-            },
-            Ask::Withdraw { project, proposal: 1 },
-            Ask::SetRoles { project, holdings: Box::new([]) },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::EditNote {
+                    name: 1,
+                    change: Box::new(p::NoteChange::Delete { recalled: 1 }),
+                    place: Box::new(jig_domain_contract::ops::NotePlace::People(p::NoteScope::Project)),
+                },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::MakeService { name: b"service".as_slice().into(), role: Role::Member },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::ChangePolicy {
+                    change: p::PolicyChange::ProjectSpend { period_spend: 1 },
+                },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::SetPool { person: PERSON, budget: 1 },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::DecideEscalation {
+                    task: 1,
+                    revision: 1,
+                    decision: p::EscalationDecision::Pass,
+                },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer: p::Proposer::Party(PERSON),
+                    proposal: 1,
+                    decision: p::ProposalDecision::Pass,
+                    running: None,
+                },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Message {
+                    task: 1,
+                    words: b"answer".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Answer { question: 1 },
+                },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Amend {
+                    task: 1,
+                    revision: 1,
+                    change: jig_domain_contract::ops::Amending::People {
+                        amendment: Box::new(jig_people_world::fixtures::person_unchanged(b"")),
+                        release: None,
+                    },
+                },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Move { task: 1, reason: Box::new([]) },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::TakePerson { task: 1 },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::HandBackPerson { task: 1 },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::AnswerPerson {
+                    task: 1,
+                    revision: 1,
+                    result: p::PersonResult::Report { words: Box::new([]) },
+                },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Release { task: 1, revision: 1, again: None },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Propose {
+                    reason: Box::new([]),
+                    as_holder: false,
+                    proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(
+                        Box::new([people_member(b"work", 1)]),
+                    )),
+                },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Withdraw { proposal: 1 },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([]) },
+            ),
             rename(project),
-            Ask::RemoveProject { project, grace: None },
-            Ask::Adopt { project, adoption: adoption() },
-            Ask::Create { project, batch: Box::new([people_member(b"work", 1)]) },
-            Ask::Cancel { project, task: 1, grace: None, reason: Box::new([]) },
-            Ask::Stop { project, task: 1, reason: Box::from(b"Parking the task".as_slice()) },
-            Ask::Say { project, task: 1, words: b"hello".as_slice().into() },
-            Ask::Application { scope: p::ApplicationScope::Project(project), connector: CONNECTOR, digest: [0; 32] },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::RemoveProject { grace: None },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Adopt { adoption: adoption() },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(Box::new([people_member(b"work", 1)])),
+                },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Cancel { task: 1, grace: None, reason: Box::new([]) },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Stop { task: 1, reason: Box::from(b"Parking the task".as_slice()) },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Message {
+                    task: 1,
+                    words: b"hello".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            ),
+            jig_domain_people::PartyIntent::one(
+                p::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Application { connector: CONNECTOR, digest: [0; 32] },
+            ),
         ] {
             assert_eq!(people.ask(1, ask), [Request::Reply { to: to(), reply: Reply::Refused(Refusal::Unknown) }]);
         }
@@ -307,7 +411,14 @@ fn forgetting_a_project_erases_its_retained_answers_and_acts() {
     let mut people = People::new();
     for (key, ask, outcome) in [
         (1, rename(PROJECT), Outcome::Renamed { project: PROJECT }),
-        (2, Ask::MakeProject { name: "Made".into(), policy: 1 }, Outcome::ProjectMade { project: PROJECT }),
+        (
+            2,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MakeProject { name: "Made".into(), policy: 1, maker: None },
+            ),
+            Outcome::ProjectMade { project: PROJECT },
+        ),
         (3, rename(OTHER), Outcome::Renamed { project: OTHER }),
     ] {
         let request = route(&people.ask(key, ask));
@@ -368,7 +479,10 @@ fn a_removal_answer_outlives_its_deletion_only_for_the_owner() {
     for connector in [false, true] {
         let mut people = People::new();
         let act = (ApplicationScope::Project(PROJECT), Op::RemoveProject { grace: None });
-        let ask = Ask::RemoveProject { project: PROJECT, grace: None };
+        let ask = jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        );
         let admitted = if connector { people.act(1, act.clone()) } else { people.ask(1, ask.clone()) };
         let request = route(&admitted);
         let outcome = Outcome::ProjectRemoved { project: PROJECT };
@@ -416,7 +530,10 @@ fn a_removal_answer_outlives_its_deletion_only_for_the_owner() {
 #[test]
 fn an_owner_may_ask_to_remove_a_project_and_a_member_may_not() {
     let mut people = People::new();
-    let ask = Ask::RemoveProject { project: PROJECT, grace: None };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    );
     let request = route(&people.ask(1, ask.clone()));
     let outcome = Outcome::ProjectRemoved { project: PROJECT };
     people.send(Event::Decided { request, outcome: outcome.clone() });

@@ -179,17 +179,30 @@ fn an_answer_starts_a_fresh_owner_that_recalls_its_plan_with_ordered_successful_
     let before = attempts(&driver, a);
     assert_eq!(before.len(), 1);
     assert_eq!(before[0].end, Some(tasks::EndKind::Parked));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: director.task,
+                    words: b"green light".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Answer { question },
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(953)),
+                    sign_in: driver.session(),
+                    key: [95; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(953)),
-        sign_in: driver.session(),
-        key: [95; 16],
-        ask: people::Ask::AnswerQuestion {
-            project: 1,
-            task: director.task,
-            question,
-            words: b"green light".as_slice().into(),
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     let fresh = driver.last_assignment();

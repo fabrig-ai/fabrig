@@ -217,7 +217,10 @@ fn a_connector_procedure_programmed_with_an_undeclared_job_hears_its_step_refuse
     crate::read_support::request(
         &mut world,
         91,
-        jig_domain_people::Ask::Cancel { project: 1, task, reason: b"story complete".as_slice().into(), grace: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task, reason: b"story complete".as_slice().into(), grace: None },
+        ),
     );
 }
 
@@ -416,12 +419,14 @@ fn cancelling_the_requesters_subtree_ends_a_running_job_at_once() {
     crate::read_support::request(
         &mut world,
         92,
-        jig_domain_people::Ask::Cancel {
-            project: 1,
-            task: ancestor,
-            reason: b"cancel subtree".as_slice().into(),
-            grace: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: ancestor,
+                reason: b"cancel subtree".as_slice().into(),
+                grace: None,
+            },
+        ),
     );
     assert!(world.cancellations.contains(&(task, attempt)));
     assert!(live_row(&world, task).inbox.is_empty());

@@ -218,23 +218,39 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
     // Both requests enter the world's queue before its store can answer the first load.
     let edit = template_edit(&world, 9);
     world.send_all(vec![
-        root::Event::Core(core::Event::People(people::Event::Ask {
+        root::Event::Core(core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(41)),
+                    sign_in: owner,
+                    key: [2; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::Restore { revision: 1, reason: REASON.into() },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(41)),
-            sign_in: owner,
-            key: [2; 16],
-            ask: people::Ask::Restore { revision: 1, reason: REASON.into() },
-        })),
-        root::Event::Core(core::Event::ChangeSettings {
-            reply_to: ReplyTo::new(Token::new(42)),
-            sign_in: owner,
-            key: [3; 16],
-            digest: [3; 32],
-            change: Box::new(settings::Change {
-                against: 2,
-                items: Box::new([edit]),
-                running: settings::Running::Stays,
-            }),
+        }),
+        root::Event::Core({
+            let change =
+                Box::new(settings::Change { against: 2, items: Box::new([edit]), running: settings::Running::Stays });
+            core::Event::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(42)),
+                        sign_in: owner,
+                        key: [3; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [3; 32],
+                        projects: core::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(core::Carrying::Settings(change)),
+                models: Box::new([]),
+            }
         }),
     ]);
     let replies = &world.client_peer.as_ref().expect("client").delivered;
@@ -252,7 +268,15 @@ fn a_restore_past_the_whole_set_is_refused_too_large() {
     config.core.defaults.rules.period_spend = 300;
     let (mut world, owner) = configured(config, &limits);
     assert_eq!(
-        ask(&mut world, owner, 1, people::Ask::MakeProject { name: "Second project".into(), policy: 1 }),
+        ask(
+            &mut world,
+            owner,
+            1,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MakeProject { name: "Second project".into(), policy: 1, maker: None }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::ProjectMade { project: SECOND })
     );
     for (project, against) in [(PROJECT, 1), (SECOND, 2)] {

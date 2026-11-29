@@ -473,12 +473,23 @@ fn a_notes_page_waiting_for_its_owner() -> crate::Service {
     fixtures::settle_root(&mut service, &mut Queue::with_capacity(32));
     service.engine.as_mut().expect("engine").step(root::Event::Party(root::PartyInput::Delivered { watcher: WATCHER }));
     fixtures::settle_root(&mut service, &mut Queue::with_capacity(32));
-    service.engine.as_mut().expect("engine").step(root::Event::Party(root::PartyInput::Ask {
+    service.engine.as_mut().expect("engine").step(root::Event::Party(root::PartyInput::Act {
+        act: Box::new({
+            let intent = fixtures::chat(1, b"question");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(101)),
+                    sign_in: 1,
+                    key: [31; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(101)),
-        sign_in: 1,
-        key: [31; 16],
-        ask: fixtures::chat(1, b"question"),
+        kinds: Box::new([]),
     }));
     // Startup is settled; the created task's preparation now reads its notes.
     for _ in 0..OWNER_PASSES {

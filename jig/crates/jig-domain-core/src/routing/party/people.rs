@@ -86,7 +86,6 @@ pub(crate) fn route_people(
         | people::Event::Roles { .. }
         | people::Event::Act { .. }
         | people::Event::Whose { .. }
-        | people::Event::Ask { .. }
         | people::Event::Restore { .. }) => other,
     };
     let mut child = Queue::uncapped();

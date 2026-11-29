@@ -402,7 +402,11 @@ fn the_news_of_standing_work_and_a_conversation_without_a_deadline_does_not_hold
     let chat = world.task();
     world.park_for_message(0);
     let mut request = jig_core_world::fixtures::chat(&world, 1, b"keep watching".as_slice().into());
-    let people::Ask::Create { batch, .. } = &mut request else { panic!("create standing work") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        request.ops.get_mut(0)
+    else {
+        panic!("create standing work")
+    };
     let member = &mut batch[0];
     member.flags.ended_by = people::EndedBy::Standing;
     member.flags.conversation = false;
@@ -528,7 +532,16 @@ fn a_due_wait_for_a_host_or_an_account_without_a_reset_holds_at_two_hours() {
         world.send(root::Event::Core(event));
         let task = 2;
         let member = jig_test_profile::fixtures::people_member(b"due without a run", 10);
-        ask(&mut world, 77, people::Ask::Create { project: 1, batch: Box::new([member]) });
+        ask(
+            &mut world,
+            77,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(Box::new([member])),
+                },
+            ),
+        );
         let wait = world.domain.core().waits(task).first.expect("due wait");
         assert_eq!(wait.kind, kind);
         let at = plus(wait.since, RUN);
@@ -652,12 +665,16 @@ struct QuestionTree {
 fn question_tree(seed: u64, cap: Option<Wall>) -> QuestionTree {
     let (configuration, limits) = jig_core_world::faults::plan_fixture(seed);
     let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
-    let people::Ask::Create { project, mut batch } = jig_test_profile::fixtures::create_chat(
+    let intent = jig_test_profile::fixtures::create_chat(
         &creating,
         QUESTION_PROJECT,
         LAST_ROLE,
         b"Decide for the plan".as_slice().into(),
-    ) else {
+    );
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         unreachable!()
     };
     batch[0].flags = people::Flags::PLAIN;
@@ -665,7 +682,10 @@ fn question_tree(seed: u64, cap: Option<Wall>) -> QuestionTree {
         seed,
         configuration: Some(configuration),
         limits,
-        initial: Some(people::Ask::Create { project, batch }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
         ..Setup::default()
     });
     let covering = world.assignments[0];
@@ -790,12 +810,14 @@ fn a_role_holders_answer_settles_the_original_question() {
         b"person",
         b"Person",
     ));
-    let answer = people::Ask::AnswerQuestion {
-        project: QUESTION_PROJECT,
-        task: tree.asker,
-        question: tree.question,
-        words: ANSWER_TEXT.into(),
-    };
+    let answer = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(QUESTION_PROJECT),
+        jig_domain_contract::ops::Op::Message {
+            task: tree.asker,
+            words: ANSWER_TEXT.into(),
+            kind: jig_domain_contract::ops::MessageKind::Answer { question: tree.question },
+        },
+    );
     ask(&mut tree.world, 95, answer.clone());
     assert!(live_row(&tree.world, tree.asker).questions.is_empty(), "{:?}", tree.world.people_answers.last());
     ask(&mut tree.world, 96, answer);

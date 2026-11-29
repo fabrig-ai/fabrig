@@ -158,13 +158,24 @@ fn ended_producer(world: &World, task: u64) -> Box<tasks::TaskRecord> {
         .expect("producer's stored end")
 }
 
-fn party(world: &mut World, number: u8, ask: people::Ask) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+fn party(world: &mut World, number: u8, ask: jig_domain_people::PartyIntent) {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(number))),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [number; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(number))),
-        sign_in: world.signed_in.expect("owner"),
-        key: [number; 16],
-        ask,
+        kinds: Box::new([]),
     }));
 }
 
@@ -200,7 +211,10 @@ fn release_with_result_in_record(placed: bool) {
         party(
             &mut world,
             170,
-            people::Ask::Stop { project: 1, task, reason: Box::from(b"Parking the task".as_slice()) },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Stop { task, reason: Box::from(b"Parking the task".as_slice()) },
+            ),
         );
     } else {
         let bound = world.env.limits.forge.change_policy.stall;
@@ -263,7 +277,14 @@ fn release_with_result_in_record(placed: bool) {
     world.forge_reads = Some(Vec::new());
     let revision = live_task(&world, task).revisions.hold;
     let released_at = world.env.wall;
-    party(&mut world, 171, people::Ask::Release { project: 1, task, revision, again: None });
+    party(
+        &mut world,
+        171,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task, revision, again: None },
+        ),
+    );
     for _ in 0..STEPS {
         world.tick();
         if row(&world, task).pull.is_some() && world.store.pending.is_empty() {
@@ -360,7 +381,14 @@ fn a_release_recovering_an_old_end_starts_a_fresh_stall_allowance() {
     projection.title = Box::new([]);
     seed_projection(&mut world, projection);
     let revision = live_task(&world, task).revisions.hold;
-    party(&mut world, 172, people::Ask::Release { project: 1, task, revision, again: None });
+    party(
+        &mut world,
+        172,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task, revision, again: None },
+        ),
+    );
     world.advance_ticks(100);
     assert!(!matches!(row(&world, task).change.state, State::Held { .. }));
     let released = world

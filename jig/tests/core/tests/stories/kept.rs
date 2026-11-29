@@ -40,11 +40,15 @@ fn a_persons_answer_is_refused_while_kept_and_taken_after_met() {
     let dependency = delegate(&mut world, parent, 2, dependency);
     amend_dependency(&mut world, parent, choice, dependency);
     let before = live_row(&world, choice).clone();
-    let answer = |revision| people::Ask::AnswerPerson {
-        project: 1,
-        task: choice,
-        revision,
-        result: people::PersonResult::Report { words: b"answered".as_slice().into() },
+    let answer = |revision| {
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::AnswerPerson {
+                task: choice,
+                revision,
+                result: people::PersonResult::Report { words: b"answered".as_slice().into() },
+            },
+        )
     };
     ask(&mut world, 210, answer(before.revisions.person));
     jig_core_world::fixtures::refusal(&world, people::Refusal::Kept { pending: Box::new([dependency]) });
@@ -220,7 +224,18 @@ fn an_idle_kept_agents_inbox_waits_without_waking_then_delivers_after_met() {
     amend_dependency(&mut world, parent, kept, dependency);
     let assigned = world.assignments.len();
     let delivered = world.inbound.len();
-    ask(&mut world, 212, people::Ask::Say { project: 1, task: kept, words: b"waiting words".as_slice().into() });
+    ask(
+        &mut world,
+        212,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: kept,
+                words: b"waiting words".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     let message = live_row(&world, kept)
         .inbox
         .iter()

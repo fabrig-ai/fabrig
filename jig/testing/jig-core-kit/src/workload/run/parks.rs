@@ -262,12 +262,14 @@ impl Driver {
                         self.ask(
                             world,
                             self.workload.tasks[park.target].party,
-                            requests::Ask::Cancel {
-                                project: 1,
-                                task: number,
-                                reason: b"end before answer".as_slice().into(),
-                                grace: None,
-                            },
+                            requests::PartyIntent::one(
+                                jig_domain_contract::requests::ApplicationScope::Project(1),
+                                jig_domain_contract::ops::Op::Cancel {
+                                    task: number,
+                                    reason: b"end before answer".as_slice().into(),
+                                    grace: None,
+                                },
+                            ),
                         )?;
                         self.parks[index].stage = Stage::Ending;
                     } else if park.kind == faults::COORDINATOR_ENDS_WHILE_A_CHILD_WAITS {

@@ -242,7 +242,7 @@ mod tests {
     use crate::{Event, tests::fixtures};
     use jig_domain_core as core;
     use jig_domain_host::LinkUp as Up;
-    use jig_domain_people as people;
+
     use skein_lib::{ReplyTo, Token};
 
     #[test]
@@ -254,18 +254,26 @@ mod tests {
         for _ in 0..commits {
             domain.engine.core_mut().counters.next_commit();
         }
-        let event = Event::Core(core::Event::People(people::Event::Ask {
+        let event = Event::Core(core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(7)), sign_in: 1, key: [1; 16] },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: 1,
+                    words: b"kept".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(7)),
-            sign_in: 1,
-            key: [1; 16],
-            ask: people::Ask::Say { project: 1, task: 1, words: b"kept".as_slice().into() },
-        }));
+        });
         let event = try_step(&mut domain, &env, event).expect_err("new work waits at the watermark");
-        let Event::Core(core::Event::People(people::Event::Ask { ask, .. })) = &event else {
+        let Event::Core(core::Event::Act { act, carrying: None, .. }) = &event else {
             panic!("unadmitted input returns to its owner");
         };
-        let people::Ask::Say { words, .. } = ask else {
+        let [jig_domain_contract::ops::Op::Message { words, kind: jig_domain_contract::ops::MessageKind::Words, .. }] =
+            act.ops.as_slice()
+        else {
             panic!("same party input");
         };
         assert_eq!(words.as_ref(), b"kept");

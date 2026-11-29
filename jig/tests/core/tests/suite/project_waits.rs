@@ -123,13 +123,15 @@ fn project(seed: u64, rows: u32) -> Project {
         &mut world,
         owner,
         41,
-        people::Ask::DecideProposal {
-            project: PROJECT,
-            proposer: people::Proposer::Task(root.0),
-            proposal,
-            decision: people::ProposalDecision::Pass,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(root.0),
+                proposal,
+                decision: people::ProposalDecision::Pass,
+                running: None,
+            },
+        ),
     );
     let asker = agent(&world, b"ask the requester");
     let asker = delegate(&mut world, root, 2, asker);
@@ -384,7 +386,14 @@ fn a_waits_page_is_held_until_its_preceding_commit_is_durable() {
         &mut world,
         sign_in,
         1,
-        people::Ask::Say { project: PROJECT, task, words: b"not yet durable".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"not yet durable".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     assert_eq!(world.reached_cut, Some(Cut::Submitted(number)));
     ask(&mut world, 1, reads::Read::Waits { query: QUERY, after: None });

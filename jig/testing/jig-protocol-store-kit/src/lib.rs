@@ -593,7 +593,11 @@ fn people_amend_proposal() -> people::PartyIntent {
     )
 }
 
-#[expect(clippy::assigning_clones, reason = "the fixture's staged body stays unchanged across the crate move")]
+#[expect(
+    clippy::assigning_clones,
+    clippy::too_many_lines,
+    reason = "one fixture covers the retained operation layouts"
+)]
 #[must_use]
 pub fn people_intents() -> Box<[people::PartyIntent]> {
     use people::Proposer;

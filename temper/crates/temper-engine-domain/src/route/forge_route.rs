@@ -27,7 +27,7 @@ pub(super) const STATUS_CHARTER: u32 = 9;
 use jig_domain_contract::{Connector, Up, effects, lifecycle, parts, projections, resources};
 use jig_domain_core::effects::connector::EffectDescription;
 
-pub use forge::routing::adopt_repository_ask;
+pub use forge::routing::adopt_repository_part;
 pub(crate) use forge::routing::{
     adoption_failure, adoption_parts, append, branch_parts, branch_what, catch_up_commit, change_delegate_status,
     change_follows, change_hold_event, change_parameters, change_source, child_authority, decimal, effect_access,

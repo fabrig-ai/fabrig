@@ -198,7 +198,7 @@ impl Engine {
                 self.event(Event::Secrets(answer));
             }
             Request::Core(event) => {
-                if let core::Event::Key { carried, .. } = &*event {
+                if let core::Event::Act { carrying: Some(core::Carrying::Key(carried)), .. } = &*event {
                     assert_eq!(
                         skein_lib::sha256::digest(
                             self.carried.get(&carried.number).expect("account key kept before core input").expose()
@@ -286,17 +286,15 @@ impl Engine {
         self.rules.domain(&event).expect("no authentication secret in a root input");
         let to = if let root::Event::Core(
             core::Event::SignIn { reply_to, .. }
-            | core::Event::ProposeSettings { reply_to, .. }
-            | core::Event::ChangeModel { reply_to, .. }
-            | core::Event::ChangeSettings { reply_to, .. }
-            | core::Event::Key { reply_to, .. }
-            | core::Event::People(
-                jig_domain_people::Event::Ask { reply_to, .. } | jig_domain_people::Event::SignOut { reply_to, .. },
-            ),
+            | core::Event::People(jig_domain_people::Event::SignOut { reply_to, .. }),
         )
         | root::Event::Application { reply_to, .. } = &mut event
         {
             Some(reply_to)
+        } else if let root::Event::Core(core::Event::Act { act, .. }) = &mut event
+            && let jig_domain_contract::ops::Actor::Party { reply, .. } = &mut act.by
+        {
+            Some(reply)
         } else if let root::Event::ReadApplication { reply, .. }
         | root::Event::Core(core::Event::Read {
             reader: core::reads::Reader::Party { reply, .. }, ..
@@ -325,10 +323,8 @@ impl Engine {
         }
         if matches!(
             &event,
-            root::Event::Core(core::Event::People(jig_domain_people::Event::Ask {
-                ask: jig_domain_people::Ask::AccountSignIn { .. },
-                ..
-            }))
+            root::Event::Core(core::Event::Act { act, carrying: None, .. })
+                if !act.compound && matches!(act.ops.as_slice(), [jig_domain_contract::ops::Op::AccountSignIn { .. }])
         ) && let Some(burst) = &mut self.account_sign_in_burst
         {
             burst.push(event);
@@ -451,11 +447,6 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::PublicRead { .. }
         | core::Event::PublicDurable { .. }
         | core::Event::Act { .. }
-        | core::Event::ProposeSettings { .. }
-        | core::Event::ChangeModel { .. }
-        | core::Event::ChangeSettings { .. }
-        | core::Event::Key { .. }
-        | core::Event::Application { .. }
         | core::Event::ApplicationPart { .. }
         | core::Event::ProjectionSettled { .. }
         | core::Event::EffectStart { .. }

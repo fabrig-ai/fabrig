@@ -1121,33 +1121,51 @@ fn raise_run_funding(world: &mut World) {
     use jig_domain_core::settings;
     let mut rules = world.domain.settings().rules().clone();
     rules.period_spend *= 2;
-    world.send(root::Event::Core(core::Event::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(160)),
-        sign_in: world.session(),
-        key: [160; 16],
-        digest: [160; 32],
-        change: Box::new(settings::Change {
+    world.send(root::Event::Core({
+        let change = Box::new(settings::Change {
             against: world.domain.settings().newest(),
             running: settings::Running::Stays,
             items: Box::new([settings::Item {
                 setting: settings::Setting::Rules,
                 edit: settings::Edit::Set(settings::Value::Rules(Box::new(rules))),
             }]),
-        }),
+        });
+        core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(160)),
+                    sign_in: world.session(),
+                    key: [160; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [160; 32],
+                    projects: core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(core::Carrying::Settings(change)),
+            models: Box::new([]),
+        }
     }));
     assert_eq!(world.domain.settings().newest(), 2);
     crate::read_support::request(
         world,
         161,
-        jig_domain_people::Ask::ChangePolicy {
-            project: 1,
-            change: jig_domain_people::PolicyChange::ProjectSpend { period_spend: RAISED_PROJECT_SPEND },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: jig_domain_people::PolicyChange::ProjectSpend { period_spend: RAISED_PROJECT_SPEND },
+            },
+        ),
     );
     crate::read_support::request(
         world,
         162,
-        jig_domain_people::Ask::SetPool { project: 1, person: 1, budget: REPLENISHED_POOL },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person: 1, budget: REPLENISHED_POOL },
+        ),
     );
 }
 
@@ -1163,14 +1181,23 @@ pub(super) fn funding_wait(world: &mut World, task: u64) -> Option<core::documen
 }
 
 fn release_funding_task(world: &mut World, task: u64) {
-    use jig_domain_people::Ask;
     crate::read_support::request(
         world,
         165,
-        Ask::Stop { project: 1, task, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     let revision = jig_core_world::fixtures::live_row(world, task).revisions.hold;
-    crate::read_support::request(world, 166, Ask::Release { project: 1, task, revision, again: None });
+    crate::read_support::request(
+        world,
+        166,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task, revision, again: None },
+        ),
+    );
     assert!(matches!(
         world.people_answers.last(),
         Some(jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Released { .. }))
@@ -1264,7 +1291,10 @@ fn replenished_work() -> World {
     crate::read_support::request(
         &mut world,
         159,
-        jig_domain_people::Ask::SetPool { project: 1, person: 1, budget: CALLER_BUDGET },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person: 1, budget: CALLER_BUDGET },
+        ),
     );
     assert!(matches!(
         world.people_answers.last(),

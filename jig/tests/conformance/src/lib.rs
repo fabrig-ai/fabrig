@@ -235,7 +235,7 @@ pub struct Neighbours {
     pub calls: Vec<core::CallPart>,
     pub hold_writes: bool,
     pub pending_writes: Vec<(u16, connector::SystemRequest)>,
-    pub pending_asks: Vec<(u8, people::Ask)>,
+    pub pending_asks: Vec<(u8, jig_domain_people::PartyIntent)>,
     pub next_fault: jig_test_system::Fault,
     pub scenario: Option<Scenario>,
     pub children: Vec<u64>,

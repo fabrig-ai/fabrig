@@ -94,8 +94,7 @@ pub(crate) enum CarriedRequest {
         carried_digest: [u8; 32],
     },
     AccountKey {
-        key: [u8; 16],
-        ask: Box<jig_domain_people::Ask>,
+        act: Box<jig_domain_contract::ops::Act>,
         digest: [u8; 32],
     },
 }

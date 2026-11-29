@@ -1,19 +1,23 @@
-use jig_domain_people::{Ask, Operation, Outcome, Refusal, Reply};
+use jig_domain_people::{Outcome, PartyIntent, Refusal, Reply};
 use jig_people_world::{
     Settings, World,
     fixtures::{PROJECT, SIGN_IN, member},
 };
 use skein_lib::List;
 
-fn compound() -> Ask {
+fn compound() -> PartyIntent {
     let mut operations = List::with_capacity(2);
     operations
-        .push(Operation::Stop { task: 1, reason: Box::from(b"Parking the task".as_slice()) })
+        .push(jig_domain_contract::ops::Op::Stop { task: 1, reason: Box::from(b"Parking the task".as_slice()) })
         .expect("first operation");
     operations
-        .push(Operation::Stop { task: 2, reason: Box::from(b"Parking the task".as_slice()) })
+        .push(jig_domain_contract::ops::Op::Stop { task: 2, reason: Box::from(b"Parking the task".as_slice()) })
         .expect("second operation");
-    Ask::Compound { project: PROJECT, operations }
+    jig_domain_people::PartyIntent {
+        scope: jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        ops: operations,
+        compound: true,
+    }
 }
 #[test]
 fn a_compound_answered_before_a_restart_is_answered_once_after_it() {

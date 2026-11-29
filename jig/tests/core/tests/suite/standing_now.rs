@@ -56,7 +56,11 @@ fn transcript_text(bytes: &[u8]) -> Option<Box<[u8]>> {
 
 fn create(world: &mut World, signed: u64, key: u8, ending: people::EndedBy, spend: u64) -> u64 {
     let mut ask = fixtures::chat(world, 1, b"Keep watching".as_slice().into());
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("creation fixture") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("creation fixture")
+    };
     let member = &mut batch[0];
     member.flags.ended_by = ending;
     member.flags.conversation = ending == people::EndedBy::Requester;
@@ -79,8 +83,19 @@ fn create(world: &mut World, signed: u64, key: u8, ending: people::EndedBy, spen
 fn wake(world: &mut World, key: u8) -> u64 {
     let task = world.assigned.as_ref().expect("assigned").task;
     let signed = world.sign_in.expect("signed in");
-    let answer =
-        support::ask(world, signed, key, people::Ask::Say { project: 1, task, words: b"Continue".as_slice().into() });
+    let answer = support::ask(
+        world,
+        signed,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"Continue".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     let people::Reply::Outcome(people::Outcome::Said { message, .. }) = answer else {
         panic!(
             "wake {key}: {answer:?}; phase {:?}; immediate {:?}",

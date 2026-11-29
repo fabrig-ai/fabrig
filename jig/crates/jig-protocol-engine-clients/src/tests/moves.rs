@@ -19,10 +19,18 @@ fn outgoing(exchange: &mut Exchange) -> (Token, ReplyTo) {
     )));
     exchange.authenticate();
     let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core ask") };
-    let core::Event::People(p::Event::Ask { reply_to, ask, .. }) = *event else { panic!("people ask") };
+    let core::Event::Act { act, carrying: None, .. } = *event else { panic!("people ask") };
+    let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("people ask") };
+    let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
     assert_eq!(
         ask,
-        p::Ask::AccountChange { holder: p::AccountHolder::Own, change: p::AccountChange::MoveOut { account: 19 } }
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: p::AccountHolder::Own,
+                change: p::AccountChange::MoveOut { account: 19 }
+            }
+        )
     );
     (owner, reply_to)
 }
@@ -148,10 +156,20 @@ fn a_move_in_keeps_its_value_and_erases_a_replays_unused_value() {
             &mut exchange.out,
         );
         let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core key") };
-        let core::Event::Key { reply_to, ask, carried, .. } = *event else { panic!("carried key") };
+        let core::Event::Act { act, carrying: Some(core::Carrying::Key(carried)), .. } = *event else {
+            panic!("carried key")
+        };
+        let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("carried key") };
+        let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
         assert_eq!(
-            *ask,
-            p::Ask::AccountChange { holder: p::AccountHolder::Own, change: p::AccountChange::MoveIn { digest } }
+            ask,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountChange {
+                    holder: p::AccountHolder::Own,
+                    change: p::AccountChange::MoveIn { digest }
+                }
+            )
         );
         assert_eq!(carried, core::Carried { number, digest });
         if replay == 1 {
@@ -191,7 +209,13 @@ fn written_decodes_its_move_number() {
     let ask = change(w::AccountChange::Written(w::AccountChangeWritten { number: 23 }));
     assert_eq!(
         crate::translate::asks::ask(ask, &f::models(), &f::wire()),
-        Ok(p::Ask::AccountChange { holder: p::AccountHolder::Own, change: p::AccountChange::Written { number: 23 } })
+        Ok(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: p::AccountHolder::Own,
+                change: p::AccountChange::Written { number: 23 }
+            }
+        ))
     );
 }
 #[test]

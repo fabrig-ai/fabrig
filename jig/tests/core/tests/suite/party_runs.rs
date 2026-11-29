@@ -27,7 +27,9 @@ fn caller(mode: Caller) -> (World, notes::Scope) {
     let (mut world, signed, task) = settings_run_with_limits(true, None, run_configuration().1);
     let asking = core::ToolFamilies::JIG.ask.0;
     if !matches!(mode, Caller::WithoutAsking) {
-        let people::Ask::Create { batch, .. } = fixtures::chat(&world, 1, b"Keep preferences".as_slice().into()) else {
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            fixtures::chat(&world, 1, b"Keep preferences".as_slice().into()).ops.into_boxed().into_iter().next()
+        else {
             panic!("creation fixture")
         };
         let mut granted = batch[0].authority.clone();
@@ -40,8 +42,22 @@ fn caller(mode: Caller) -> (World, notes::Scope) {
             ..jig_test_profile::fixtures::person_unchanged(b"Keep preferences")
         };
         let revision = fixtures::live_row(&world, task).revisions.spec;
-        let reply =
-            ask(&mut world, signed, 102, people::Ask::Amend { project: 1, task, revision, amendment, release: None });
+        let reply = ask(
+            &mut world,
+            signed,
+            102,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Amend {
+                    task,
+                    revision,
+                    change: jig_domain_contract::ops::Amending::People {
+                        amendment: Box::new(amendment),
+                        release: None,
+                    },
+                },
+            ),
+        );
         assert!(matches!(reply, people::Reply::Outcome(people::Outcome::Amended { .. })), "{reply:?}");
     }
     if matches!(mode, Caller::Delegate) {

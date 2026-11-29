@@ -37,17 +37,33 @@ fn an_asking_chat_reads_a_proposal() {
             }
             "unknown" => 999,
             "party waiting" => {
-                world.driver.send(Event::Party(PartyInput::ProposeSettings {
-                    reply_to: ReplyTo::new(Token::new(24)),
-                    sign_in: world.owner,
-                    key: [24; 16],
-                    digest: [24; 32],
-                    kinds: Box::new([]),
-                    change: Box::new(s::Proposed {
+                world.driver.send(Event::Party({
+                    let change = Box::new(s::Proposed {
                         against: 2,
                         items: Box::new([owner_charter(b"Keep proposals reviewable.")]),
                         reason: REASON.as_bytes().into(),
-                    }),
+                    });
+                    PartyInput::Act {
+                        act: Box::new(jig_domain_contract::ops::Act::one(
+                            jig_domain_contract::ops::Actor::Party {
+                                reply: ReplyTo::new(Token::new(24)),
+                                sign_in: world.owner,
+                                key: [24; 16],
+                            },
+                            jig_domain_contract::requests::ApplicationScope::Deployment,
+                            jig_domain_contract::ops::Op::Propose {
+                                proposed: jig_domain_contract::ops::Proposed::Settings {
+                                    against: change.against,
+                                    digest: [24; 32],
+                                },
+                                reason: change.reason.clone(),
+                                as_holder: false,
+                            },
+                        )),
+                        carrying: Some(jig_domain_core::Carrying::Proposed(change)),
+                        models: Box::new([]),
+                        kinds: Box::new([]),
+                    }
                 }));
                 world.driver.settle();
                 let people::Reply::Outcome(people::Outcome::Proposed { proposal, .. }) = world.reply(24) else {
@@ -61,15 +77,17 @@ fn an_asking_chat_reads_a_proposal() {
                 world.ask(
                     world.owner,
                     25,
-                    people::Ask::DecideProposal {
-                        project: people::DEPLOYMENT,
-                        proposer: people::Proposer::Party(OWNER_PERSON),
-                        proposal,
-                        decision: people::ProposalDecision::Reject {
-                            reason: b"Keep each change complete.".as_slice().into(),
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+                        jig_domain_contract::ops::Op::DecideProposal {
+                            proposer: people::Proposer::Party(OWNER_PERSON),
+                            proposal,
+                            decision: people::ProposalDecision::Reject {
+                                reason: b"Keep each change complete.".as_slice().into(),
+                            },
+                            running: None,
                         },
-                        running: None,
-                    },
+                    ),
                 );
                 assert!(matches!(world.reply(25), people::Reply::Outcome(people::Outcome::ProposalDecided { .. })));
                 proposal

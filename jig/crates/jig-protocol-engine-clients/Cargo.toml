@@ -22,6 +22,7 @@ jig-domain-core-vocabulary.workspace = true
 jig-domain-notes.workspace = true
 jig-protocol-store.workspace = true
 jig-protocol-transcript.workspace = true
+jig-domain-contract.workspace = true
 jig-domain-people.workspace = true
 jig-domain-views.workspace = true
 

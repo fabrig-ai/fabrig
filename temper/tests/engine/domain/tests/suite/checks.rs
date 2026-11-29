@@ -1525,17 +1525,23 @@ fn conflict_read(room_waiter: Option<u64>) -> (World, u64, Time, Time) {
         .saturating_add(world.root.forge().inspection_limits().change_policy.stall);
     world.jump(world.root.forge().inspection_limits().change_policy.stall);
     world.sign_in();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(skein_lib::Token::new(951)),
+                sign_in: world.signed_in.expect("person"),
+                key: [96; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: child,
+                reason: b"finish pushing".as_slice().into(),
+                grace: None,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(951)),
-        sign_in: world.signed_in.expect("person"),
-        key: [96; 16],
-        ask: jig_domain_people::Ask::Cancel {
-            project: 1,
-            task: child,
-            reason: b"finish pushing".as_slice().into(),
-            grace: None,
-        },
+        kinds: Box::new([]),
     }));
     for _ in 0..1000 {
         world.tick();

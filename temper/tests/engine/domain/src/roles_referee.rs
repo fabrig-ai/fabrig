@@ -25,7 +25,7 @@ pub struct Replacement {
 struct Obligation {
     person: u64,
     key: [u8; 16],
-    ask: people::Ask,
+    ask: jig_domain_people::PartyIntent,
     reply: people::Reply,
     replacement: Option<Replacement>,
 }
@@ -57,7 +57,7 @@ impl Referee {
         to: Token,
         person: u64,
         key: [u8; 16],
-        ask: people::Ask,
+        ask: jig_domain_people::PartyIntent,
         reply: people::Reply,
         replacement: Option<Replacement>,
     ) {
@@ -217,7 +217,7 @@ impl Referee {
             self.asks.values().find(|obligation| {
                 obligation.person == key.person
                     && obligation.key == key.key
-                    && obligation.ask.clone().into_intent() == **intent
+                    && obligation.ask.clone() == **intent
                     && obligation.reply == people::Reply::Outcome(outcome.clone())
             })
         });
@@ -226,10 +226,10 @@ impl Referee {
         }
         let replacement = expected.and_then(|obligation| obligation.replacement.as_ref());
         if let Some(replacement) = replacement {
-            let Some(Obligation { ask: people::Ask::SetRoles { project, .. }, .. }) = expected else {
+            let Some((project, _)) = expected.and_then(|obligation| obligation.ask.roster()) else {
                 return Err("role success has no outside request");
             };
-            if role_rows.len() != 1 || role_rows[0].0 != *project {
+            if role_rows.len() != 1 || role_rows[0].0 != project {
                 return Err("keyed role success lacks its roles row");
             }
             if role_rows[0].1.as_ref() != replacement.holdings.as_ref() {
@@ -445,7 +445,7 @@ impl Referee {
                 }
             }
             people::Reply::Outcome(outcome) => {
-                if !matches!(rows.get(&answer_key), Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { intent, outcome: saved, .. }))) if intent.as_ref() == &obligation.ask.clone().into_intent() && *saved == outcome)
+                if !matches!(rows.get(&answer_key), Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { intent, outcome: saved, .. }))) if intent.as_ref() == &obligation.ask.clone() && *saved == outcome)
                 {
                     return Err("role terminal before exact durable keyed answer");
                 }

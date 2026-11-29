@@ -276,8 +276,14 @@ fn a_restore_ask_enters_the_people_vocabulary() {
     let bytes = f::encode_ask(&ask);
     let ask = w::Ask::decode(&limits, &mut Reader::new(&bytes)).unwrap();
     let named = translate::asks::named(ask, &f::models(), &limits).unwrap();
-    assert!(named.models.is_empty());
-    assert_eq!(named.ask, p::Ask::Restore { revision: 3, reason: Box::from("restore λ".as_bytes()) });
+    assert!(named.1.is_empty());
+    assert_eq!(
+        named.0,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::Restore { revision: 3, reason: Box::from("restore λ".as_bytes()) }
+        )
+    );
 }
 #[test]
 fn a_restored_outcome_and_a_forgotten_refusal_reach_the_wire() {

@@ -162,15 +162,21 @@ fn a_connector_removes_a_deployment_account_and_not_a_persons() {
     let people::Outcome::AccountKeyKept { source } = *answered(&world) else { panic!("key kept") };
     let account = world.domain.accounts().source(source).expect("bounded deployment act fixture").account;
     // A party's key travels through the same carried-value entrance.
-    world.send(root::Event::Core(core::Event::Key {
-        reply_to: ReplyTo::new(Token::new(1000)),
-        sign_in: world.sign_in.expect("bounded deployment act fixture"),
-        key: [KEY + 2; 16],
-        ask: Box::new(people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::AddKey { provider: PROVIDER, join: None, digest: [8; 32] },
-        }),
-        carried: core::Carried { number: (1_u64 << 63) + 1, digest: [8; 32] },
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(1000)),
+                sign_in: world.sign_in.expect("bounded deployment act fixture"),
+                key: [KEY + 2; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::AddKey { provider: PROVIDER, join: None, digest: [8; 32] },
+            },
+        )),
+        carrying: Some(core::Carrying::Key(core::Carried { number: (1_u64 << 63) + 1, digest: [8; 32] })),
+        models: Box::new([]),
     }));
     let people::Reply::Outcome(people::Outcome::AccountKeyKept { source: own }) =
         *world.people_answers.last().expect("bounded deployment act fixture")

@@ -101,7 +101,13 @@ fn started_world_with_words(
     }));
     // jig's Creating fixture supplies authority but hard-codes its own chat contract
     // and ending. Apply the stock template's fields instead of inheriting those.
-    let people::Ask::Create { project, mut batch } = world.chat(PROJECT, words) else { panic!("chat batch") };
+    let intent = world.chat(PROJECT, words);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("chat batch")
+    };
     let template = &defaults.templates[0];
     let jig_domain_people::TemplateExecutor::Charter(charter) = template.executor else { panic!("stock charter") };
     let tasks::Contract::Report { words } = template.contract else { panic!("stock report") };
@@ -121,7 +127,14 @@ fn started_world_with_words(
         None => None,
         Some(_) => panic!("stock takes its charter model"),
     };
-    let chat = assigned_chat(&mut world, CHAT_KEY, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        CHAT_KEY,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     (world, chat)
 }
 
@@ -515,12 +528,30 @@ fn agree_plan(world: &mut World, chat: u64, work: &engine::Assignment) {
         tasks::Phase::Active(tasks::Active::Idle),
         "reading the question does not end the goal"
     );
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Message {
+                    task: chat.task,
+                    words: GO_AHEAD.into(),
+                    kind: jig_domain_contract::ops::MessageKind::Answer { question },
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(ANSWER_KEY))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [ANSWER_KEY; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(ANSWER_KEY))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [ANSWER_KEY; 16],
-        ask: people::Ask::AnswerQuestion { project: PROJECT, task: chat.task, question, words: GO_AHEAD.into() },
+        kinds: Box::new([]),
     }));
     advance(world);
     let chat = admitted(world, chat.task);
@@ -845,12 +876,30 @@ fn person_answers(world: &mut World, chat: u64, question: u64) {
 }
 
 fn person_answers_with(world: &mut World, chat: u64, question: u64, words: &[u8]) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Message {
+                    task: chat,
+                    words: words.into(),
+                    kind: jig_domain_contract::ops::MessageKind::Answer { question },
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(ANSWER_KEY))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [ANSWER_KEY; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(ANSWER_KEY))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [ANSWER_KEY; 16],
-        ask: people::Ask::AnswerQuestion { project: PROJECT, task: chat, question, words: words.into() },
+        kinds: Box::new([]),
     }));
     advance(world);
 }
@@ -1003,20 +1052,33 @@ fn an_agreed_goal_asks_in_its_reserve_turn() {
     // This story reaches the reserve with a short run, within the fake's 32-turn script bound.
     let mut short = defaults().charters[0].clone();
     short.policy.turns = 8;
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(300)),
-        sign_in: world.signed_in.expect("deployment owner"),
-        key: [30; 16],
-        digest: [30; 32],
-        change: Box::new(s::Change {
+    world.send(engine::Event::Party({
+        let change = Box::new(s::Change {
             against: 1,
             items: Box::new([s::Item {
                 setting: s::Setting::Charter(1),
                 edit: s::Edit::Set(s::Value::Charter(Box::new(short))),
             }]),
             running: s::Running::Stays,
-        }),
-        kinds: Box::new([]),
+        });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(300)),
+                    sign_in: world.signed_in.expect("deployment owner"),
+                    key: [30; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [30; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }
     }));
     world.until(Until::Ready);
     let task = goal(&mut world, &chat, false);

@@ -24,7 +24,7 @@ fn root_task(world: &mut World, project: u32, sign_in: u64, role: people::Role, 
     request_root(world, sign_in, request)
 }
 
-fn request_root(world: &mut World, sign_in: u64, request: people::Ask) -> u64 {
+fn request_root(world: &mut World, sign_in: u64, request: jig_domain_people::PartyIntent) -> u64 {
     ask_as(world, sign_in, ROOT_KEY, request);
     let Some(people::Reply::Outcome(people::Outcome::Created { first, last, .. })) = world.people_answers.last() else {
         panic!("root was not created: {:?}", world.people_answers.last());
@@ -136,7 +136,15 @@ fn watch(world: &mut World, run: (u64, u64), completion: u32, target: u64, held:
 }
 
 fn set_roles(world: &mut World, owner: u64, key: u8, holdings: Box<[people::Holding]>) {
-    ask_as(world, owner, key, people::Ask::SetRoles { project: PROJECT, holdings });
+    ask_as(
+        world,
+        owner,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::SetRoles { holdings },
+        ),
+    );
     assert_eq!(
         world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::RolesSet { project: PROJECT }))
@@ -161,7 +169,11 @@ fn losing_project_reading_ends_only_the_reading_watch_and_its_last_notice_surviv
     let owner = world.sign_in.expect("owner signed in");
     let signed = second_party(&mut world, b"member who watches", people::Role::Member);
     let mut ask = chat_for(&world, PROJECT, people::Role::Member.number(), b"watch the other tree".as_slice().into());
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat creation") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("chat creation")
+    };
     batch[0].wake = Some(people::WakePolicy {
         words: people::WakeRule::Never,
         notices: people::WakeRule::Batch { count: 2, age: Duration::from_secs(60) },
@@ -310,10 +322,12 @@ fn removing_the_tree_requesters_role_removes_new_reading_reach() {
         &mut world,
         owner,
         49,
-        people::Ask::SetRoles {
-            project: PROJECT,
-            holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),

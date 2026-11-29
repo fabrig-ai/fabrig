@@ -157,12 +157,23 @@ fn saved_policy(bytes: u64, project: bool) -> Driver {
         "the byte-heavy setting was committed through ChangeSettings"
     );
     if project {
-        driver.send(Event::Party(PartyInput::Ask {
-            reply_to: ReplyTo::new(Token::new(21)),
-            sign_in: driver.session(),
-            key: [21; 16],
+        driver.send(Event::Party(PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(21)),
+                    sign_in: driver.session(),
+                    key: [21; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MakeProject {
+                    name: "Saved policy".into(),
+                    policy: SAVED_POLICY_NUMBER,
+                    maker: None,
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            ask: people::Ask::MakeProject { name: "Saved policy".into(), policy: SAVED_POLICY_NUMBER },
+            kinds: Box::new([]),
         }));
         driver.settle();
         assert!(
@@ -337,6 +348,10 @@ fn set_policy_tools(policy: &mut authority::Policy, tools: authority::Tools) {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn an_owner_of_a_deployment_with_no_project_makes_one_from_policy_1() {
     let mut driver = deployment_without_projects();
     let llm = jig_protocol_config::Llm {
@@ -368,13 +383,8 @@ fn an_owner_of_a_deployment_with_no_project_makes_one_from_policy_1() {
     rules.ceiling.tools = widened;
     policy.policy.ceiling.tools = widened;
     set_policy_tools(&mut policy.policy, widened);
-    driver.send(Event::Party(PartyInput::ChangeSettings {
-        kinds: Box::default(),
-        reply_to: ReplyTo::new(Token::new(30)),
-        sign_in: driver.session(),
-        key: [30; 16],
-        digest: [30; 32],
-        change: Box::new(s::Change {
+    driver.send(Event::Party({
+        let change = Box::new(s::Change {
             against: 1,
             items: Box::new([
                 s::Item { setting: s::Setting::Rules, edit: s::Edit::Set(s::Value::Rules(Box::new(rules))) },
@@ -384,16 +394,45 @@ fn an_owner_of_a_deployment_with_no_project_makes_one_from_policy_1() {
                 },
             ]),
             running: s::Running::Stays,
-        }),
+        });
+        PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(30)),
+                    sign_in: driver.session(),
+                    key: [30; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [30; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::default(),
+        }
     }));
     driver.settle();
     assert_eq!(head(&driver).number, 2, "the deployment owner changed both settings");
-    driver.send(Event::Party(PartyInput::Ask {
-        reply_to: ReplyTo::new(Token::new(31)),
-        sign_in: driver.session(),
-        key: [31; 16],
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(31)),
+                sign_in: driver.session(),
+                key: [31; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject {
+                name: "First project".into(),
+                policy: POLICY_NUMBER,
+                maker: None,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        ask: people::Ask::MakeProject { name: "First project".into(), policy: POLICY_NUMBER },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(driver.delivered.iter().any(|delivery| matches!(
@@ -407,12 +446,23 @@ fn an_owner_of_a_deployment_with_no_project_makes_one_from_policy_1() {
     };
     assert_eq!(value.ceiling.tools, widened.0);
     let ask = walking::chat(1, b"Use the widened tools");
-    driver.send(Event::Party(PartyInput::Ask {
-        reply_to: ReplyTo::new(Token::new(32)),
-        sign_in: driver.session(),
-        key: [32; 16],
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(32)),
+                    sign_in: driver.session(),
+                    key: [32; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        ask,
+        kinds: Box::new([]),
     }));
     driver.pump(); // An admitted agent task awaits a worker's capacity.
     let task = driver.task(1).expect("the first project admits its owner's task");
@@ -446,13 +496,26 @@ fn rules(minimum: u64) -> s::Item {
     s::Item { setting: s::Setting::Rules, edit: s::Edit::Set(rule_value(minimum)) }
 }
 fn change(driver: &mut Driver, against: u32, key: u8, item: s::Item) {
-    driver.send(Event::Party(PartyInput::ChangeSettings {
-        kinds: Box::default(),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: driver.session(),
-        key: [key; 16],
-        digest: [key; 32],
-        change: Box::new(s::Change { against, items: Box::new([item]), running: s::Running::Stays }),
+    driver.send(Event::Party({
+        let change = Box::new(s::Change { against, items: Box::new([item]), running: s::Running::Stays });
+        PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [key; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::default(),
+        }
     }));
     driver.settle();
 }
@@ -711,12 +774,19 @@ fn settings_agent(allowed: bool) -> (Driver, engine::Assignment) {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    driver.send(Event::Party(PartyInput::Ask {
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(991)),
+                sign_in: driver.session(),
+                key: [91; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Settings project".into(), policy: 1, maker: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(991)),
-        sign_in: driver.session(),
-        key: [91; 16],
-        ask: people::Ask::MakeProject { name: "Settings project".into(), policy: 1 },
+        kinds: Box::new([]),
     }));
     driver.settle();
     driver.period();
@@ -728,15 +798,30 @@ fn settings_agent(allowed: bool) -> (Driver, engine::Assignment) {
         1,
         b"Read settings",
     );
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("settings chat") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("settings chat")
+    };
     let people::TemplateExecutor::Charter(charter) = template.executor else { panic!("settings template") };
     batch[0].executor = people::TaskExecutor::Agent { charter };
-    driver.send(Event::Party(PartyInput::Ask {
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(992)),
+                    sign_in: driver.session(),
+                    key: [92; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(992)),
-        sign_in: driver.session(),
-        key: [92; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
     let run = driver.last_assignment();
@@ -765,18 +850,24 @@ fn owner_reviews_run_proposal(driver: &mut Driver, task: u64, proposal: u64) {
         }
     }
     assert!(reviewed, "the owner reads the real settings review");
-    driver.send(Event::Party(PartyInput::Ask {
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(996)),
+                sign_in: driver.session(),
+                key: [96; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(task),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: Some(people::Running::Stays),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(996)),
-        sign_in: driver.session(),
-        key: [96; 16],
-        ask: people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Task(task),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Stays),
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     let mut accepted = false;

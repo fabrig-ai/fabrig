@@ -589,12 +589,14 @@ fn milestone(world: &mut World) {
     let _ = milestones::ask(
         world,
         111,
-        people::Ask::Cancel {
-            project: PROJECT,
-            task: gather,
-            reason: b"Milestone delivered".as_slice().into(),
-            grace: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Cancel {
+                task: gather,
+                reason: b"Milestone delivered".as_slice().into(),
+                grace: None,
+            },
+        ),
     );
     wait_ended(world, gather);
 }

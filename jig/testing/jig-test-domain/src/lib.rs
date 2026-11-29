@@ -827,15 +827,14 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 if number == 1 || number == 2 {
                     work.push(Work::Connector { number, event: connector::Event::ApplicationPrepare { owner, value } });
                 }
-                work.push(Work::Core(core::Event::Application {
-                    reply_to,
-                    sign_in,
-                    key,
-                    scope,
-                    connector: number,
-                    digest,
-                    owner,
-                    carried,
+                work.push(Work::Core(core::Event::Act {
+                    act: Box::new(jig_domain_contract::ops::Act::one(
+                        jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
+                        scope,
+                        jig_domain_contract::ops::Op::Application { connector: number, digest },
+                    )),
+                    carrying: Some(core::Carrying::Application { owner, carried }),
+                    models: Box::new([]),
                 }));
             }
             Work::ConnectorFire { number } => {

@@ -66,14 +66,16 @@ impl World {
             self.workload.as_mut().expect("workload").answered.insert(task);
             self.workload_enqueue(
                 party,
-                people::Ask::AnswerPerson {
-                    project: 1,
-                    task,
-                    revision,
-                    result: people::PersonResult::Report {
-                        words: b"The batch of changes has started.".as_slice().into(),
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::AnswerPerson {
+                        task,
+                        revision,
+                        result: people::PersonResult::Report {
+                            words: b"The batch of changes has started.".as_slice().into(),
+                        },
                     },
-                },
+                ),
             );
         } else {
             eprintln!("goal {owner}: admitting the deferred change batch at {:?}", self.env.now);
@@ -83,11 +85,14 @@ impl World {
             // the batch exists would make the closer instead (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
             self.workload_enqueue(
                 party,
-                people::Ask::Say {
-                    project: 1,
-                    task: owner,
-                    words: b"There is room for the changes.".as_slice().into(),
-                },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Message {
+                        task: owner,
+                        words: b"There is room for the changes.".as_slice().into(),
+                        kind: jig_domain_contract::ops::MessageKind::Words,
+                    },
+                ),
             );
         }
     }

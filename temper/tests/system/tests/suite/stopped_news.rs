@@ -1,6 +1,5 @@
 //! A released owner's first model query takes both queued endings once.
 //! Contract: temper/docs/design/testing/checks.md, 1.
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Finish, Line, Part, Query, Script, Turn};
 use skein_lib::{ReplyTo, Token};
@@ -58,13 +57,24 @@ fn configured() -> (Driver, engine::Assignment) {
     (root, owner)
 }
 
-fn person(root: &mut Driver, key: u8, ask: people::Ask) {
-    root.send(engine::Event::Party(engine::PartyInput::Ask {
+fn person(root: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
+    root.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: root.session(),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: root.session(),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     root.settle();
 }
@@ -97,7 +107,10 @@ fn only_the_first_query_after_release_carries_both_endings() {
     person(
         &mut root,
         81,
-        people::Ask::Stop { project: 1, task: owner.task, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: owner.task, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     root.answer(CHANNEL, owner.task, owner.attempt, 0, tasks::End::Parked, engine::Parts::none());
     root.settle();
@@ -131,7 +144,14 @@ fn only_the_first_query_after_release_carries_both_endings() {
         1,
         "no query can start while held"
     );
-    person(&mut root, 82, people::Ask::Release { project: 1, task: owner.task, revision, again: None });
+    person(
+        &mut root,
+        82,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: owner.task, revision, again: None },
+        ),
+    );
     let resumed = root.last_assignment();
     assert_eq!(resumed.task, owner.task);
     let call = |name: &[u8], arguments: &[u8]| Turn {

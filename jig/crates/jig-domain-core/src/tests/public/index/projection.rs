@@ -83,7 +83,10 @@ fn a_public_rename_preserves_ended_history_and_updates_the_name() {
         person: 1,
         project: 1,
         role: Some(people::Role::Owner),
-        intent: Box::new(people::Ask::Rename { project: 1, name: Box::from("Public project name") }.into_intent()),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Rename { name: Box::from("Public project name") },
+        )),
         models: Box::new([]),
     });
     let mut work = Queue::uncapped();

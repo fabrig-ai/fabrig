@@ -303,13 +303,23 @@ impl Driven {
         self.service.end()
     }
     pub fn chat(&mut self, number: u64, words: &[u8]) {
-        self.party(core::Event::People(people::Event::Ask {
+        self.party(core::Event::Act {
+            act: Box::new({
+                let intent = chat(1, words);
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(number)),
+                        sign_in: self.sign_in.raw(),
+                        key: u128::from(number).to_be_bytes(),
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(number)),
-            sign_in: self.sign_in.raw(),
-            key: u128::from(number).to_be_bytes(),
-            ask: chat(1, words),
-        }));
+        });
     }
 }
 
@@ -682,7 +692,7 @@ pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
     }
 }
 
-pub fn chat(project: u32, words: &[u8]) -> jig_domain_people::Ask {
+pub fn chat(project: u32, words: &[u8]) -> jig_domain_people::PartyIntent {
     use jig_domain_people as people;
     let mut member = people_member(words, 0);
     member.budget = people::Budget::AsAllowed { cap: None };
@@ -696,7 +706,10 @@ pub fn chat(project: u32, words: &[u8]) -> jig_domain_people::Ask {
         retention: people::Retention::Kept,
     };
     member.label = jig_client::shapes::CHAT;
-    people::Ask::Create { project, batch: Box::new([member]) }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+    )
 }
 
 pub(super) mod server;

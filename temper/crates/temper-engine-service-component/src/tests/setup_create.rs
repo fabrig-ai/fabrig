@@ -931,31 +931,42 @@ fn propose_approval(service: &mut crate::Service, key: u8, against: u32, people:
     use jig_domain_core::settings as s;
     let value = approval_value(people);
     let bytes = temper_engine_smith::kinds::encode(&value);
-    owner_reply(
-        service,
-        root::PartyInput::ProposeSettings {
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: 1,
-            key: [key; 16],
-            digest: [key; 32],
-            change: Box::new(s::Proposed {
-                against,
-                items: Box::new([s::Item {
-                    setting: s::Setting::Application { kind: 1, scope: 0, number: 1 },
-                    edit: s::Edit::Set(s::Value::Application(bytes.clone())),
-                }]),
-                reason: b"Every change gets one owner review; approval survives clean automatic updates."
-                    .as_slice()
-                    .into(),
-            }),
+    owner_reply(service, {
+        let change = Box::new(s::Proposed {
+            against,
+            items: Box::new([s::Item {
+                setting: s::Setting::Application { kind: 1, scope: 0, number: 1 },
+                edit: s::Edit::Set(s::Value::Application(bytes.clone())),
+            }]),
+            reason: b"Every change gets one owner review; approval survives clean automatic updates.".as_slice().into(),
+        });
+        root::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: 1,
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::Propose {
+                    proposed: jig_domain_contract::ops::Proposed::Settings {
+                        against: change.against,
+                        digest: [key; 32],
+                    },
+                    reason: change.reason.clone(),
+                    as_holder: false,
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Proposed(change)),
+            models: Box::new([]),
             kinds: Box::new([root::KindValue {
                 kind: 1,
                 scope: 0,
                 number: 1,
                 value: domain::settings::SizedValue { value, size: u32::try_from(bytes.len()).unwrap() },
             }]),
-        },
-    )
+        }
+    })
 }
 
 fn pending_approval(service: &mut crate::Service, key: u8, against: u32, required: u32) -> u64 {
@@ -973,18 +984,24 @@ fn pending_approval(service: &mut crate::Service, key: u8, against: u32, require
 fn accept_approval(service: &mut crate::Service, key: u8, proposal: u64) -> people::Reply {
     owner_reply(
         service,
-        root::PartyInput::Ask {
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: 1,
-            key: [key; 16],
+        root::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: 1,
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(0),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer: people::Proposer::Party(1),
+                    proposal,
+                    decision: people::ProposalDecision::Accept,
+                    running: Some(people::Running::Stays),
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            ask: people::Ask::DecideProposal {
-                project: 0,
-                proposer: people::Proposer::Party(1),
-                proposal,
-                decision: people::ProposalDecision::Accept,
-                running: Some(people::Running::Stays),
-            },
+            kinds: Box::new([]),
         },
     )
 }

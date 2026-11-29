@@ -31,10 +31,19 @@ fn party_core_declaring(resources: &[u16]) -> (Core, Env<Limits>) {
     (core, env)
 }
 
-fn symbolic_goal(connector: u16) -> people::Ask {
-    let people::Ask::Create { project, mut batch } = goal() else { panic!("goal creation") };
+fn symbolic_goal(connector: u16) -> jig_domain_people::PartyIntent {
+    let intent = goal();
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal creation")
+    };
     batch[0].symbols = Box::new([people::Symbol { connector, symbol: OWN_RESOURCE }]);
-    people::Ask::Create { project, batch }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    )
 }
 
 fn holdings_request(mut out: Queue<Request>) -> Token {
@@ -107,7 +116,10 @@ fn a_persons_batch_beneath_a_child_asks_each_members_holdings_under_the_tree_roo
     let mut out = ask(
         &mut core,
         &env,
-        people::Ask::Delegate { project: 1, task: CHILD, batch: Box::new([member.clone(), member]) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Delegate { task: CHILD, batch: Box::new([member.clone(), member]) },
+        ),
     );
     for number in [3, 4] {
         let mut request = None;
@@ -208,10 +220,24 @@ fn an_unnamed_holdings_failure_keeps_the_persons_holds_refusal() {
 
 #[test]
 fn a_project_deleted_while_its_connectors_answer_refuses_the_batch() {
-    let people::Ask::Create { project, batch } = goal() else { panic!("goal creation") };
-    for creation in
-        [goal(), people::Ask::Propose { project, action: people::Action::Batch(batch), reason: Box::new([]) }]
-    {
+    let intent = goal();
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal creation")
+    };
+    for creation in [
+        goal(),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Propose {
+                reason: Box::new([]),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(batch)),
+            },
+        ),
+    ] {
         let (mut core, env) = party_core();
         let request = holdings_request(ask(&mut core, &env, creation));
         let mut work = Queue::uncapped();
@@ -486,7 +512,13 @@ fn symbol_asks(mut out: Queue<Request>) -> Box<[SymbolAsk]> {
 #[test]
 fn a_proposals_members_keep_their_symbol_order_and_tracking_separately() {
     let (mut core, env) = party_core();
-    let people::Ask::Create { project, mut batch } = symbolic_goal(FIRST_CONNECTOR) else { panic!("goal") };
+    let intent = symbolic_goal(FIRST_CONNECTOR);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal")
+    };
     let tracked = batch[0].clone();
     let mut untracked = fixtures::member(b"untracked", 100);
     untracked.symbols = Box::new([
@@ -497,7 +529,14 @@ fn a_proposals_members_keep_their_symbol_order_and_tracking_separately() {
     let mut out = ask(
         &mut core,
         &env,
-        people::Ask::Propose { project, action: people::Action::Batch(batch), reason: Box::new([]) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Propose {
+                reason: Box::new([]),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(batch)),
+            },
+        ),
     );
     let mut request = None;
     let mut first = Queue::uncapped();

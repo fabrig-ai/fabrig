@@ -618,25 +618,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Err(answer) => return answer,
     };
     match event {
-        Event::ChangeModel { reply_to, sign_in, key, digest, act } => {
-            party::legacy::change_model(core, env, work, Actor::Party { reply: reply_to, sign_in, key }, digest, act)
-        }
-        Event::ChangeSettings { reply_to, sign_in, key, digest, change } => party::legacy::change_settings(
-            core,
-            env,
-            work,
-            Actor::Party { reply: reply_to, sign_in, key },
-            digest,
-            change,
-        ),
-        Event::ProposeSettings { reply_to, sign_in, key, digest, change } => party::legacy::propose_settings(
-            core,
-            env,
-            work,
-            Actor::Party { reply: reply_to, sign_in, key },
-            digest,
-            change,
-        ),
         Event::MoveRecipes { root, recipes } => {
             let mut child = Queue::uncapped();
             let result = core.tasks.move_recipes(&env.with(env.limits.tasks), root, recipes, &mut child);
@@ -657,21 +638,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             Actor::Run { .. } => run::calls::act(core, env, work, *act, carrying, &models),
             Actor::Deployment { .. } => party::deployment_acts::start(core, env, work, None, act, carrying, models),
         },
-        Event::Key { reply_to, sign_in, key, ask, carried } => {
-            party::legacy::key(core, env, work, Actor::Party { reply: reply_to, sign_in, key }, *ask, carried)
-        }
-        Event::Application { reply_to, sign_in, key, scope, connector, digest, owner, carried } => {
-            party::legacy::application(
-                core,
-                env,
-                work,
-                Actor::Party { reply: reply_to, sign_in, key },
-                scope,
-                (connector, digest),
-                (owner, carried),
-            )
-        }
-        Event::ApplicationPart { request, ask } => party::legacy::application_part(core, env, work, request, *ask),
+        Event::ApplicationPart { request, ops } => application_routes::part(core, env, work, request, *ops),
         Event::EffectStart { owner, connector, origin } => crate::effects::start(core, env, owner, connector, origin),
         Event::SubscribeTopic { to, key, connector, topic, resources } => {
             effect::topics::subscribe(core, env, work, to, key, (connector, topic), &resources)
@@ -740,9 +707,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         }
         Event::Period { project, period, budget, next } => route_period(core, work, project, period, budget, next),
         Event::People(people::Event::Act { .. }) => unreachable!("outside acts enter through Event::Act or Up::Act"),
-        Event::People(people::Event::Ask { reply_to, sign_in, key, ask, models }) => {
-            party::legacy::ask(core, env, work, Actor::Party { reply: reply_to, sign_in, key }, ask, models)
-        }
         Event::People(event) => route_people(core, env, work, event),
         Event::Fleet(event) => {
             let mut out = route_fleet(core, env, work, event);

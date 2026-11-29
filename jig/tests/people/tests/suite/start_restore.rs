@@ -1,5 +1,5 @@
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
-use jig_domain_people::{Ask, EndedBy, Lack, Outcome, Refusal, Reply, TaskExecutor};
+use jig_domain_people::{EndedBy, Lack, Outcome, Refusal, Reply, TaskExecutor};
 use jig_people_world::{
     Settings, World,
     fixtures::{OWNER, PERSON, PROJECT, SIGN_IN, member, people_member},
@@ -18,7 +18,10 @@ fn writer_refusal_replays_after_the_start_without_routing_or_writing() {
             member.flags.ended_by = EndedBy::Requester;
             member.flags.conversation = true;
         }
-        let ask = Ask::Create { project: PROJECT, batch: Box::new([member]) };
+        let ask = jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+        );
         let call = world.request(SIGN_IN, [14; 16], ask.clone());
         world.commit_all();
         let reply = world.reply(call).expect("durable request replied");
@@ -92,10 +95,13 @@ fn explicit_start_one_row_pages_hold_no_expired_keys_as_the_range_grows() {
                         Stored::Answer {
                             key: RequestKey { person: 999, key },
                             models: Box::new([]),
-                            intent: Box::new(
-                                Ask::Stop { project: 0, task: 0, reason: Box::from(b"Parking the task".as_slice()) }
-                                    .into_intent(),
-                            ),
+                            intent: Box::new(jig_domain_people::PartyIntent::one(
+                                jig_domain_contract::requests::ApplicationScope::Project(0),
+                                jig_domain_contract::ops::Op::Stop {
+                                    task: 0,
+                                    reason: Box::from(b"Parking the task".as_slice()),
+                                },
+                            )),
                             outcome: Outcome::Stopped { task: 0 },
                             at: Wall::EPOCH,
                         },

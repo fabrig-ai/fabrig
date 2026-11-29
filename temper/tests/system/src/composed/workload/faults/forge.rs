@@ -1,6 +1,6 @@
 //! Forge faults on the composed world's forge calls (temper/docs/design/testing/composed-catalogue.md, 2).
 use super::{Faults, World, forge_faults as kinds, stale};
-use crate::composed::{Key, engine, people, tasks};
+use crate::composed::{Key, engine, tasks};
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_forge::api;
 use skein_lib::{Duration, Env, Time, Token, Wall};
@@ -506,7 +506,13 @@ impl World {
         let target = f.target(kinds::CLOSE_REFUSED).expect("refused close target");
         let party = self.workload().goal(target).expect("refused close goal").party;
         eprintln!("close refusal: {party:?} releases task {task} for pull {number} at {:?}", self.env.now);
-        self.workload_enqueue(party, people::Ask::Release { project: 1, task, revision, again: None });
+        self.workload_enqueue(
+            party,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task, revision, again: None },
+            ),
+        );
         f.close_permission_restored = None;
     }
 
@@ -717,7 +723,13 @@ impl World {
             f.ledger.stop(injection, self.env.now).expect("silent gate reached its timeout");
             f.stopped(self.env.now);
             f.silent_run = None;
-            self.workload_enqueue(party, people::Ask::Release { project: 1, task, revision, again: None });
+            self.workload_enqueue(
+                party,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Release { task, revision, again: None },
+                ),
+            );
         }
     }
 
@@ -769,7 +781,10 @@ impl World {
             let revision = row.revisions.hold;
             self.workload_enqueue(
                 temper_workload::draw::Party::First,
-                people::Ask::Release { project: 1, task, revision, again: None },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Release { task, revision, again: None },
+                ),
             );
             f.stale_release = None;
         }
@@ -796,7 +811,10 @@ impl World {
                 // Only release the hold whose other-user close this run restored.
                 self.workload_enqueue(
                     temper_workload::draw::Party::First,
-                    people::Ask::Release { project: 1, task, revision, again: None },
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::Release { task, revision, again: None },
+                    ),
                 );
                 f.restored = None;
             }

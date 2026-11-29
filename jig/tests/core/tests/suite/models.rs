@@ -96,7 +96,15 @@ fn make(world: &mut World, signed: u64, model: Option<u8>) -> u64 {
 fn make_choice(world: &mut World, signed: u64, key: u8, llm: Option<people::LlmChoice>) -> u64 {
     let mut member = jig_test_profile::fixtures::people_member(b"catalogue task", 20);
     member.llm = llm;
-    let reply = ask(world, signed, key, people::Ask::Create { project: 1, batch: Box::new([member]) });
+    let reply = ask(
+        world,
+        signed,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+        ),
+    );
     let people::Reply::Outcome(people::Outcome::Created { first, .. }) = reply else { panic!("created: {reply:?}") };
     first
 }
@@ -324,7 +332,15 @@ fn only_tasks_whose_named_speed_disappeared_stay_behind() {
     value.model.speeds = Box::new([value.model.speeds[0].clone()]);
     apply(&mut world, signed, set(value));
     assert_eq!(
-        ask(&mut world, signed, 96, people::Ask::MoveToNewest { revision: BEFORE }),
+        ask(
+            &mut world,
+            signed,
+            96,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MoveToNewest { revision: BEFORE }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::MovedToNewest { newest: AFTER, moved: 3, stayed: 2 })
     );
     for (task, revision) in tasks {
@@ -340,7 +356,15 @@ fn a_reordered_speed_list_keeps_the_runs_named_speed() {
     value.model.speeds.reverse();
     let expected = value.model.speeds[0].clone();
     apply(&mut world, signed, set(value));
-    let moved = ask(&mut world, signed, 92, people::Ask::MoveToNewest { revision: BEFORE });
+    let moved = ask(
+        &mut world,
+        signed,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MoveToNewest { revision: BEFORE },
+        ),
+    );
     assert_eq!(moved, people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 3, moved: 1, stayed: 0 }));
     host(&mut world);
     let assigned = world.assigned.as_ref().expect("moved task runs");
@@ -417,7 +441,15 @@ fn a_number_no_setting_has_is_a_hole() {
         main: people::ModelEffort { model: 31, effort: None, speed: None },
         subagents: Box::new([]),
     });
-    let reply = ask(&mut world, signed, 90, people::Ask::Create { project: 1, batch: Box::new([member]) });
+    let reply = ask(
+        &mut world,
+        signed,
+        90,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+        ),
+    );
     assert!(
         matches!(
             reply,
@@ -473,16 +505,26 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
     engine::step(
         world.domain.engine_mut(),
         &env,
-        In::Core(core::Event::ChangeSettings {
-            reply_to: ReplyTo::new(Token::new(SEED)),
-            sign_in: signed,
-            key: [21; 16],
-            digest: [21; 32],
-            change: Box::new(s::Change {
-                against: 1,
-                items: Box::new([set(value.clone())]),
-                running: s::Running::Stays,
-            }),
+        In::Core({
+            let change =
+                Box::new(s::Change { against: 1, items: Box::new([set(value.clone())]), running: s::Running::Stays });
+            core::Event::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(SEED)),
+                        sign_in: signed,
+                        key: [21; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [21; 32],
+                        projects: core::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(core::Carrying::Settings(change)),
+                models: Box::new([]),
+            }
         }),
         &mut out,
     );

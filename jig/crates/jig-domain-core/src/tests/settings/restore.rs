@@ -87,13 +87,15 @@ fn ask(core: &mut Core, limits: &Limits, revision: u32, key: u8) -> Box<[Request
     send(
         core,
         limits,
-        Event::People(people::Event::Ask {
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: 10,
-            key: [key; 16],
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(u64::from(key))), sign_in: 10, key: [key; 16] },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                ops::Op::Restore { revision, reason: b"review".as_slice().into() },
+            )),
+            carrying: None,
             models: Box::default(),
-            ask: people::Ask::Restore { revision, reason: b"review".as_slice().into() },
-        }),
+        },
     )
 }
 fn outcome(output: &[Request]) -> people::Outcome {
@@ -428,21 +430,26 @@ fn erasing_a_revision_from_the_history_tells_connectors_to_forget_what_it_replac
     let (mut core, mut limits) = fixture(2);
     limits.settings.history = 0;
     let value = charter(&core, 1, b"changed");
-    let output = send(
-        &mut core,
-        &limits,
-        Event::ChangeSettings {
-            reply_to: ReplyTo::new(Token::new(99)),
-            sign_in: 10,
-            key: [1; 16],
-            digest: [1; 32],
-            change: Box::new(s::Change {
-                against: 2,
-                items: Box::new([s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(value) }]),
-                running: s::Running::Stays,
-            }),
-        },
-    );
+    let output = send(&mut core, &limits, {
+        let change = Box::new(s::Change {
+            against: 2,
+            items: Box::new([s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(value) }]),
+            running: s::Running::Stays,
+        });
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(99)), sign_in: 10, key: [1; 16] },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [1; 32],
+                    projects: crate::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(Carrying::Settings(change)),
+            models: Box::new([]),
+        }
+    });
     assert_eq!(outcome(&output), people::Outcome::SettingsChanged { revision: 3 });
     let mut forgets = 0_u32;
     for request in &output {
@@ -596,13 +603,15 @@ fn a_restore_reason_is_cut_at_a_character_boundary() {
     let output = send(
         &mut core,
         &limits,
-        Event::People(people::Event::Ask {
-            reply_to: ReplyTo::new(Token::new(1)),
-            sign_in: 10,
-            key: [1; 16],
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(1)), sign_in: 10, key: [1; 16] },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                ops::Op::Restore { revision: 1, reason: "ééé".as_bytes().into() },
+            )),
+            carrying: None,
             models: Box::default(),
-            ask: people::Ask::Restore { revision: 1, reason: "ééé".as_bytes().into() },
-        }),
+        },
     );
     let output = page(&mut core, &limits, &output, Box::new([revision]));
     let (proposal, _) = restored(&core, &output);

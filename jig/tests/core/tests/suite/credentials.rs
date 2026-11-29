@@ -157,12 +157,15 @@ fn signing(seed: u64) -> World {
     World::new(Setup { seed, configuration: Some(config), limits, ..Setup::default() })
 }
 const PROVIDER: u32 = 3;
-fn ask(world: &mut World, key: u8, ask: people::Ask) -> Option<&people::Reply> {
+fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) -> Option<&people::Reply> {
     jig_core_world::fixtures::ask(world, key, ask);
     world.people_answers.last()
 }
 fn signed_in(world: &mut World) -> (u32, u32) {
-    let sign_in = people::Ask::AccountSignIn { holder: people::AccountHolder::Own, provider: PROVIDER };
+    let sign_in = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Own,
+        jig_domain_contract::ops::Op::AccountSignIn { holder: people::AccountHolder::Own, provider: PROVIDER },
+    );
     let Some(people::Reply::Outcome(people::Outcome::AccountSignInStarted { source, address })) =
         ask(world, 40, sign_in).cloned()
     else {
@@ -189,7 +192,10 @@ fn a_partys_sign_in_reaches_the_accounts_child_and_its_account_is_saved() {
 fn a_partys_sign_out_removes_its_source_and_account() {
     let mut world = signing(155);
     let (account, source) = signed_in(&mut world);
-    let sign_out = people::Ask::AccountSignOut { holder: people::AccountHolder::Own, source };
+    let sign_out = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Own,
+        jig_domain_contract::ops::Op::AccountSignOut { holder: people::AccountHolder::Own, source },
+    );
     assert_eq!(
         ask(&mut world, 41, sign_out),
         Some(&people::Reply::Outcome(people::Outcome::AccountSignedOut {
@@ -239,7 +245,15 @@ fn accounts_document(world: &World, watcher: u64) -> &core::documents::Accounts 
 }
 fn start_account(world: &mut World) -> u32 {
     let sign_in = world.sign_in.expect("signed in");
-    ask_as(world, sign_in, 42, people::Ask::AccountSignIn { holder: people::AccountHolder::Own, provider: PROVIDER });
+    ask_as(
+        world,
+        sign_in,
+        42,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountSignIn { holder: people::AccountHolder::Own, provider: PROVIDER },
+        ),
+    );
     // The independent component answers within send; the first watch delivery remains in flight.
     world
         .domain
@@ -347,7 +361,15 @@ fn the_deployment_watch_shows_the_deployments_accounts_and_not_a_partys_own() {
     assert!(!deployment.accounts.iter().any(|account| account.number == own));
     assert!(deployment.accounts.iter().all(|account| account.holder == accounts::Holder::Deployment));
     take(&mut world, OWN_WATCH);
-    ask_as(&mut world, sign_in, 43, people::Ask::AccountSignOut { holder: people::AccountHolder::Own, source });
+    ask_as(
+        &mut world,
+        sign_in,
+        43,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountSignOut { holder: people::AccountHolder::Own, source },
+        ),
+    );
     assert!(accounts_document(&world, OWN_WATCH).accounts.is_empty());
 }
 
@@ -392,27 +414,43 @@ fn a_plans_uses_naming_another_person_are_refused_naming_the_providers_rule() {
     let answer = ask(
         &mut world,
         41,
-        people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::SetUses { account, uses: Some(Box::new([people::Use::Party(other)])) },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::SetUses { account, uses: Some(Box::new([people::Use::Party(other)])) },
+            },
+        ),
     );
     assert_eq!(answer, Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Provider))));
 }
 
-fn llm_key(digest: u8) -> people::Ask {
-    people::Ask::AccountChange {
-        holder: people::AccountHolder::Own,
-        change: people::AccountChange::AddKey { provider: PROVIDER, join: None, digest: [digest; 32] },
-    }
+fn llm_key(digest: u8) -> jig_domain_people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Own,
+        jig_domain_contract::ops::Op::AccountChange {
+            holder: people::AccountHolder::Own,
+            change: people::AccountChange::AddKey { provider: PROVIDER, join: None, digest: [digest; 32] },
+        },
+    )
 }
-fn carry(world: &mut World, key: u8, ask: people::Ask, number: u64, digest: u8) {
-    world.send(root::Event::Core(core::Event::Key {
-        reply_to: skein_lib::ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.sign_in.expect("signed in"),
-        key: [key; 16],
-        ask: Box::new(ask),
-        carried: core::Carried { number, digest: [digest; 32] },
+fn carry(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent, number: u64, digest: u8) {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.sign_in.expect("signed in"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: Some(core::Carrying::Key(core::Carried { number, digest: [digest; 32] })),
+        models: Box::new([]),
     }));
 }
 fn unused_before_answer(world: &World, before: usize, number: u64) {
@@ -432,10 +470,13 @@ fn a_key_ask_routes_to_the_child_and_is_answered() {
     carry(
         &mut world,
         41,
-        people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::ReplaceKey { source, digest: [8; 32] },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::ReplaceKey { source, digest: [8; 32] },
+            },
+        ),
         (1_u64 << 63) + 1,
         8,
     );
@@ -470,10 +511,13 @@ fn a_refused_key_ask_returns_its_carried_value_unused() {
     carry(
         &mut world,
         42,
-        people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::AddKey { provider: 99, join: None, digest: [7; 32] },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::AddKey { provider: 99, join: None, digest: [7; 32] },
+            },
+        ),
         (1_u64 << 63) + 2,
         7,
     );
@@ -507,10 +551,13 @@ fn a_key_ask_people_does_not_admit_returns_it_unused() {
     carry(
         &mut world,
         42,
-        people::Ask::AccountChange {
-            holder: people::AccountHolder::Deployment,
-            change: people::AccountChange::AddKey { provider: PROVIDER, join: None, digest: [7; 32] },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Deployment,
+                change: people::AccountChange::AddKey { provider: PROVIDER, join: None, digest: [7; 32] },
+            },
+        ),
         (1_u64 << 63) + 10,
         7,
     );
@@ -531,15 +578,25 @@ fn an_llm_key_ask_with_the_wrong_envelope_is_not_offered() {
         ask(
             &mut world,
             41,
-            people::Ask::AccountChange {
-                holder: people::AccountHolder::Own,
-                change: people::AccountChange::ReplaceKey { source: 99, digest: [7; 32] }
-            }
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountChange {
+                    holder: people::AccountHolder::Own,
+                    change: people::AccountChange::ReplaceKey { source: 99, digest: [7; 32] }
+                }
+            )
         ),
         Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered)))
     );
     for (key, ask, digest) in [
-        (42, people::Ask::AccountSignIn { holder: people::AccountHolder::Own, provider: PROVIDER }, 7),
+        (
+            42,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountSignIn { holder: people::AccountHolder::Own, provider: PROVIDER },
+            ),
+            7,
+        ),
         (43, llm_key(7), 8),
     ] {
         let before = world.people_answers.len();
@@ -564,13 +621,16 @@ fn a_keys_uses_may_name_any_known_party_or_project() {
         ask(
             &mut world,
             41,
-            people::Ask::AccountChange {
-                holder: people::AccountHolder::Own,
-                change: people::AccountChange::SetUses {
-                    account,
-                    uses: Some(Box::new([people::Use::Party(other), people::Use::Project(1)]))
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountChange {
+                    holder: people::AccountHolder::Own,
+                    change: people::AccountChange::SetUses {
+                        account,
+                        uses: Some(Box::new([people::Use::Party(other), people::Use::Project(1)]))
+                    }
                 }
-            }
+            )
         ),
         Some(&people::Reply::Outcome(people::Outcome::AccountChanged))
     );
@@ -602,7 +662,10 @@ fn a_carried_llm_key_of_another_holders_shape_is_not_offered() {
         carry(
             &mut world,
             41 + u8::try_from(at).expect("two account changes"),
-            people::Ask::AccountChange { holder: people::AccountHolder::Own, change },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountChange { holder: people::AccountHolder::Own, change },
+            ),
             number,
             7,
         );
@@ -664,10 +727,13 @@ fn a_source_switch_keeps_the_account_and_committed_conversation() {
     carry(
         &mut world,
         41,
-        people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::AddKey { provider: PROVIDER, join: Some(account), digest: [8; 32] },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::AddKey { provider: PROVIDER, join: Some(account), digest: [8; 32] },
+            },
+        ),
         (1_u64 << 63) + 1,
         8,
     );
@@ -679,10 +745,13 @@ fn a_source_switch_keeps_the_account_and_committed_conversation() {
     ask(
         &mut world,
         42,
-        people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::MoveSource { account, source: second, place: 0 },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::MoveSource { account, source: second, place: 0 },
+            },
+        ),
     );
     world.say(91);
     let assignment = world.assigned.as_ref().expect("own LLM key assigns the task");
@@ -734,10 +803,13 @@ fn a_terminal_source_limit_waits_without_a_try_until_resume() {
     ask(
         &mut world,
         41,
-        people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::Resume { source },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::Resume { source },
+            },
+        ),
     );
     assert_eq!(world.assignments.len(), count + 1);
 }
@@ -860,6 +932,10 @@ fn source_limit_wall_survives_a_corrected_accounts_watch_clock() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn a_sign_in_is_finished_by_its_starters_pasted_address() {
     fn reply(world: &World) -> &people::Reply {
         world
@@ -886,7 +962,14 @@ fn a_sign_in_is_finished_by_its_starters_pasted_address() {
     watch(&mut world, second, OTHER_WATCH, core::documents::Watched::Accounts);
     take(&mut world, OWN_WATCH);
     take(&mut world, OTHER_WATCH);
-    ask(&mut world, 70, people::Ask::AccountSignIn { holder: people::AccountHolder::Own, provider: PROVIDER });
+    ask(
+        &mut world,
+        70,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountSignIn { holder: people::AccountHolder::Own, provider: PROVIDER },
+        ),
+    );
     let Some(people::Reply::Outcome(people::Outcome::AccountSignInStarted { source, .. })) =
         Some(reply(&world).clone())
     else {
@@ -905,10 +988,13 @@ fn a_sign_in_is_finished_by_its_starters_pasted_address() {
         carry(
             &mut world,
             key,
-            people::Ask::AccountChange {
-                holder: people::AccountHolder::Own,
-                change: people::AccountChange::FinishSignIn { source, digest: [key; 32] },
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountChange {
+                    holder: people::AccountHolder::Own,
+                    change: people::AccountChange::FinishSignIn { source, digest: [key; 32] },
+                },
+            ),
             number,
             key,
         );

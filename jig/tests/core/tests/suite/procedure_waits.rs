@@ -181,12 +181,14 @@ fn an_invalid_wait_report_is_refused_whole_and_the_sender_is_told_why() {
     crate::read_support::request(
         &mut world,
         1,
-        jig_domain_people::Ask::Cancel {
-            project: 1,
-            task: procedure,
-            reason: b"no longer needed".as_slice().into(),
-            grace: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: procedure,
+                reason: b"no longer needed".as_slice().into(),
+                grace: None,
+            },
+        ),
     );
     assert!(world.domain.core().tasks.task(procedure).is_none());
     report(&mut world, 1, procedure, Box::new([room]));

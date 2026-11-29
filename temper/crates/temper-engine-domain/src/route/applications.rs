@@ -106,15 +106,14 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
     }
     domain.application_carried = carried;
     domain.application = Some((owner, request));
-    domain.work.push(Work::Core(core::Event::Application {
-        reply_to,
-        sign_in,
-        key,
-        scope,
-        connector: domain.config.forge_connector,
-        digest,
-        owner,
-        carried,
+    domain.work.push(Work::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
+            scope,
+            jig_domain_contract::ops::Op::Application { connector: domain.config.forge_connector, digest },
+        )),
+        carrying: Some(core::Carrying::Application { owner, carried }),
+        models: Box::new([]),
     }));
 }
 
@@ -337,8 +336,8 @@ pub(super) fn part(
     adoption: forge::Adoption,
     repository: skein_forge::api::Repository,
 ) {
-    match forge_route::adopt_repository_ask(adoption, repository, domain.config.forge_connector) {
-        Some(ask) => domain.work.push(Work::Core(core::Event::ApplicationPart { request, ask: Box::new(ask) })),
+    match forge_route::adopt_repository_part(adoption, repository, domain.config.forge_connector) {
+        Some(ops) => domain.work.push(Work::Core(core::Event::ApplicationPart { request, ops: Box::new(ops) })),
         None => domain.work.push(Work::Forge(forge::Event::ApplicationAnswered {
             request,
             outcome: people::Outcome::Refused(people::Refusal::Unknown),

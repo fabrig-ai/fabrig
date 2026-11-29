@@ -30,13 +30,23 @@ fn sign_in(token: u64) -> root::Event {
 }
 
 fn ask(world: &World, sign_in: u64, token: u64) -> root::Event {
-    root::Event::Core(core::Event::People(people::Event::Ask {
+    root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = jig_core_world::fixtures::chat(world, 1, UTF8_TEXTS[0].into());
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(token)),
+                    sign_in,
+                    key: KEY,
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(token)),
-        sign_in,
-        key: KEY,
-        ask: jig_core_world::fixtures::chat(world, 1, UTF8_TEXTS[0].into()),
-    }))
+    })
 }
 
 fn reply(world: &mut World, token: u64) -> (Option<u64>, people::Reply) {
@@ -186,7 +196,7 @@ fn finishing_held_original_pages_restores_real_authentication_and_admission() {
     assert!(matches!(reply(&mut world, 7105).1, people::Reply::Outcome(people::Outcome::Created { .. })));
     assert!(world.store.rows.values().any(|row| matches!(row,
         root::Record::Core(core::Record::People(people::Stored::Answer { key, intent, .. }))
-        if key.key == KEY && **intent == jig_core_world::fixtures::chat(&world, 1, UTF8_TEXTS[0].into()).into_intent()
+        if key.key == KEY && **intent == jig_core_world::fixtures::chat(&world, 1, UTF8_TEXTS[0].into())
     )));
 }
 
@@ -198,7 +208,7 @@ fn default_restore_replays_the_same_durable_whole_request_without_making_it_twic
     assert!(matches!(answer, people::Reply::Outcome(people::Outcome::Created { .. })));
     assert!(world.store.rows.values().any(|row| matches!(row,
         root::Record::Core(core::Record::People(people::Stored::Answer { key, intent, .. }))
-        if key.key == KEY && **intent == jig_core_world::fixtures::chat(&world, 1, UTF8_TEXTS[0].into()).into_intent()
+        if key.key == KEY && **intent == jig_core_world::fixtures::chat(&world, 1, UTF8_TEXTS[0].into())
     )));
     let rows = world.store.rows.clone();
     let applied = world.store.applied;

@@ -46,7 +46,7 @@ pub struct Setup {
     pub requirement: bool,
     pub configuration: Option<root::Config>,
     pub limits: root::Limits,
-    pub initial: Option<people::Ask>,
+    pub initial: Option<jig_domain_people::PartyIntent>,
     pub rows: Option<Box<[root::Record]>>,
     pub startup: Option<fn(&mut root::Domain)>,
     pub owner_sets: jig_protocol_store::OwnerSets,
@@ -197,7 +197,7 @@ pub struct World {
     pub projections: Vec<(usize, u16, core::ProjectionFeed)>,
     pub hold_projection_settlements: bool,
     pub sign_in: Option<u64>,
-    pub initial_ask: people::Ask,
+    pub initial_ask: jig_domain_people::PartyIntent,
     pub(crate) creating: jig_test_profile::fixtures::Creating,
     pub people_answers: Vec<people::Reply>,
     /// Correlated replies for independently interleaved workload requests.
@@ -914,19 +914,24 @@ impl World {
         } else {
             people::ProposalDecision::Reject { reason: b"not now".as_slice().into() }
         };
-        self.send(root::Event::Core(core::Event::People(people::Event::Ask {
+        self.send(root::Event::Core(core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(request) + 230)),
+                    sign_in: self.sign_in.expect("signed-in person"),
+                    key: [request; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer: people::Proposer::Task(self.call_key(1).task),
+                    proposal,
+                    decision,
+                    running: None,
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(u64::from(request) + 230)),
-            sign_in: self.sign_in.expect("signed-in person"),
-            key: [request; 16],
-            ask: people::Ask::DecideProposal {
-                project: 1,
-                proposer: people::Proposer::Task(self.call_key(1).task),
-                proposal,
-                decision,
-                running: None,
-            },
-        })));
+        }));
     }
 
     /// Cross the call's absolute deadline while its committed write is pending.
@@ -1006,13 +1011,23 @@ impl World {
         let mut text = [0; 4];
         let words = char::from(key).encode_utf8(&mut text);
         let task = self.assigned.as_ref().expect("assigned chat").task;
-        self.send(root::Event::Core(core::Event::People(people::Event::Ask {
+        self.send(root::Event::Core(core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(3000 + u64::from(key))),
+                    sign_in: self.sign_in.expect("signed in"),
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task,
+                    words: Box::from(words.as_bytes()),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(3000 + u64::from(key))),
-            sign_in: self.sign_in.expect("signed in"),
-            key: [key; 16],
-            ask: people::Ask::Say { project: 1, task, words: Box::from(words.as_bytes()) },
-        })));
+        }));
         self.people_answers
             .iter()
             .rev()

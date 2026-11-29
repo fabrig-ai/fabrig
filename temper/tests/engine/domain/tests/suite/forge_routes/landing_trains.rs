@@ -28,7 +28,11 @@ fn goal_world_with_gate(limits: &StoryLimits, gate: Gate) -> (World, engine::Ass
     world.send(hello);
     let mut ask = goal_branch::goal_request(&world, true);
     if gate.agent {
-        let people::Ask::Create { batch, .. } = &mut ask else { panic!("goal request") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            ask.ops.get_mut(0)
+        else {
+            panic!("goal request")
+        };
         batch[0].budget = people::Budget::AsAllowed { cap: Some(500) };
     }
     let goal = assigned_chat(&mut world, 92, ask);
@@ -131,33 +135,61 @@ pub(crate) fn dependency_across_trains() -> (World, u64, u64, u64) {
         ..StoryLimits::default()
     });
     world.manual_prepare_jobs();
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("chat") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("chat")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(200) };
-    let chat = assigned_chat(&mut world, 93, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        93,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let (upstream, producer_upstream) = goal_landing::producing_into_goal(&mut world, &goal, &branch, 101, b"upstream");
     let (dependent, producer_dependent) = main_producer(&mut world, &chat, 102, b"dependent");
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Amend {
+                    task: dependent,
+                    revision: live_task(&world, dependent).revisions.spec,
+                    change: jig_domain_contract::ops::Amending::People {
+                        amendment: Box::new(people::Amendment {
+                            tracked: None,
+                            addressed: None,
+                            instructions: None,
+                            spec: None,
+                            wake: None,
+                            dependencies: Some(Box::new([upstream])),
+                            authority: None,
+                            llm: None,
+                            reason: b"Land the goal branch change first".as_slice().into(),
+                        }),
+                        release: None,
+                    },
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(950)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [95; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(950)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [95; 16],
-        ask: people::Ask::Amend {
-            project: 1,
-            task: dependent,
-            revision: live_task(&world, dependent).revisions.spec,
-            release: None,
-            amendment: people::Amendment {
-                tracked: None,
-                addressed: None,
-                instructions: None,
-                spec: None,
-                wake: None,
-                dependencies: Some(Box::new([upstream])),
-                authority: None,
-                llm: None,
-                reason: b"Land the goal branch change first".as_slice().into(),
-            },
-        },
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
     assert_eq!(live_task(&world, dependent).waiting_on.as_ref(), [upstream]);
@@ -383,13 +415,8 @@ fn drill_15_an_owner_widens_its_own_project_roles_for_template_four_goal_trains(
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     let prior = settings_revision(&world);
     assert_eq!(live_task(&world, goal.task).settings.task, prior);
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        kinds: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(950)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [95; 16],
-        digest: [95; 32],
-        change: Box::new(s::Change {
+    world.send(engine::Event::Party({
+        let change = Box::new(s::Change {
             against: prior,
             running: s::Running::Stays,
             items: Box::new([
@@ -403,7 +430,25 @@ fn drill_15_an_owner_widens_its_own_project_roles_for_template_four_goal_trains(
                     edit: s::Edit::Set(s::Value::Policy(Box::new(own.clone()))),
                 },
             ]),
-        }),
+        });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(950)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [95; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [95; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }
     }));
     world.until(Until::Ready);
     assert_eq!(settings_revision(&world), prior + 1, "one owner act: {:?}", world.web_replies);

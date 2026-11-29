@@ -80,6 +80,10 @@ impl Peers {
         events
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the party peer builds each scripted operation and checks its reply envelope"
+    )]
     fn party_event(&mut self, index: usize, up: parties::Up) -> root::Event {
         self.requests.push(up.clone());
         match up {
@@ -99,12 +103,16 @@ impl Peers {
             parties::Up::Request { to, sign_in, project, key, ask } => {
                 assert!(self.party_flights.insert(to, index).is_none());
                 let ask = match ask {
-                    parties::Ask::SeeResults { through } => {
-                        people::Ask::MarkSeen { seen: people::Seen::Results { through } }
-                    }
-                    parties::Ask::SeeConversation { task, through } => {
-                        people::Ask::MarkSeen { seen: people::Seen::Conversation { task: task_number(task), through } }
-                    }
+                    parties::Ask::SeeResults { through } => jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Own,
+                        jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+                    ),
+                    parties::Ask::SeeConversation { task, through } => jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Own,
+                        jig_domain_contract::ops::Op::Seen {
+                            seen: people::Seen::Conversation { task: task_number(task), through },
+                        },
+                    ),
                     parties::Ask::Chat { words } => jig_test_profile::fixtures::create_chat(
                         self.creating.as_ref().expect("fixture creating authority"),
                         project,
@@ -112,12 +120,19 @@ impl Peers {
                         words,
                     ),
                     parties::Ask::Goal { words, budget, priority, deadline } => {
-                        let people::Ask::Create { mut batch, .. } = jig_test_profile::fixtures::create_chat(
+                        let Some(jig_domain_contract::ops::Op::Create {
+                            batch: jig_domain_contract::ops::Batch::People(mut batch),
+                        }) = jig_test_profile::fixtures::create_chat(
                             self.creating.as_ref().expect("fixture creating authority"),
                             project,
                             role_number(self.parties[index].role),
                             words,
-                        ) else {
+                        )
+                        .ops
+                        .into_boxed()
+                        .into_iter()
+                        .next()
+                        else {
                             unreachable!()
                         };
                         let member = &mut batch[0];
@@ -128,52 +143,78 @@ impl Peers {
                         member.flags.listed = true;
                         member.label = jig_client_test_records::GOAL;
                         member.tracked = Some(priority);
-                        people::Ask::Create { project, batch }
+                        jig_domain_people::PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Project(project),
+                            jig_domain_contract::ops::Op::Create {
+                                batch: jig_domain_contract::ops::Batch::People(batch),
+                            },
+                        )
                     }
                     parties::Ask::Say { task, words, release, .. } => say(project, task_number(task), words, release),
-                    parties::Ask::Cancel { task, grace } => people::Ask::Cancel {
-                        project,
-                        task: task_number(task),
-                        reason: b"cancelled".as_slice().into(),
-                        grace,
-                    },
-                    parties::Ask::Stop { task, reason } => {
-                        people::Ask::Stop { project, task: task_number(task), reason }
-                    }
-                    parties::Ask::Release { task, revision, again } => {
-                        people::Ask::Release { project, task: task_number(task), revision, again }
-                    }
+                    parties::Ask::Cancel { task, grace } => jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(project),
+                        jig_domain_contract::ops::Op::Cancel {
+                            task: task_number(task),
+                            reason: b"cancelled".as_slice().into(),
+                            grace,
+                        },
+                    ),
+                    parties::Ask::Stop { task, reason } => jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(project),
+                        jig_domain_contract::ops::Op::Stop { task: task_number(task), reason },
+                    ),
+                    parties::Ask::Release { task, revision, again } => jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(project),
+                        jig_domain_contract::ops::Op::Release { task: task_number(task), revision, again },
+                    ),
                     parties::Ask::Close { task, disposals } => closing(project, task, disposals),
-                    parties::Ask::Take { task } => people::Ask::TakePerson { project, task: task_number(task) },
-                    parties::Ask::Choose { task, revision, code, words } => people::Ask::AnswerPerson {
-                        project,
-                        task: task_number(task),
-                        revision,
-                        result: people::PersonResult::Verdict { code, words },
-                    },
+                    parties::Ask::Take { task } => jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(project),
+                        jig_domain_contract::ops::Op::TakePerson { task: task_number(task) },
+                    ),
+                    parties::Ask::Choose { task, revision, code, words } => jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(project),
+                        jig_domain_contract::ops::Op::AnswerPerson {
+                            task: task_number(task),
+                            revision,
+                            result: people::PersonResult::Verdict { code, words },
+                        },
+                    ),
                     parties::Ask::Decide { .. } => panic!("party resolves its visible proposal"),
-                    parties::Ask::Decision { proposer, proposal, accept } => people::Ask::DecideProposal {
-                        project,
-                        proposer: match proposer {
-                            parties::Proposer::Task(number) => people::Proposer::Task(number),
-                            parties::Proposer::Party(number) => people::Proposer::Party(number),
+                    parties::Ask::Decision { proposer, proposal, accept } => jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(project),
+                        jig_domain_contract::ops::Op::DecideProposal {
+                            proposer: match proposer {
+                                parties::Proposer::Task(number) => people::Proposer::Task(number),
+                                parties::Proposer::Party(number) => people::Proposer::Party(number),
+                            },
+                            proposal,
+                            decision: if accept {
+                                people::ProposalDecision::Accept
+                            } else {
+                                people::ProposalDecision::Reject { reason: b"not now".as_slice().into() }
+                            },
+                            running: None,
                         },
-                        proposal,
-                        decision: if accept {
-                            people::ProposalDecision::Accept
-                        } else {
-                            people::ProposalDecision::Reject { reason: b"not now".as_slice().into() }
-                        },
-                        running: None,
-                    },
+                    ),
                 };
-                root::Event::Core(core::Event::People(people::Event::Ask {
+                root::Event::Core(core::Event::Act {
+                    act: Box::new({
+                        let intent = ask;
+                        jig_domain_contract::ops::Act {
+                            by: jig_domain_contract::ops::Actor::Party {
+                                reply: ReplyTo::new(Token::new(to)),
+                                sign_in,
+                                key,
+                            },
+                            scope: intent.scope,
+                            ops: intent.ops,
+                            compound: intent.compound,
+                        }
+                    }),
+                    carrying: None,
                     models: Box::new([]),
-                    reply_to: ReplyTo::new(Token::new(to)),
-                    sign_in,
-                    key,
-                    ask,
-                }))
+                })
             }
         }
     }
@@ -813,40 +854,61 @@ pub fn journal(limits: &mut root::Limits) {
 }
 
 // Words and a named release share one atomic party request.
-fn say(project: u32, task: u64, words: Box<[u8]>, release: Option<u64>) -> people::Ask {
+fn say(project: u32, task: u64, words: Box<[u8]>, release: Option<u64>) -> jig_domain_people::PartyIntent {
     match release {
         Some(revision) => {
             let mut operations = skein_lib::List::with_capacity(2);
-            operations.push(people::Operation::Message { task, words }).expect("two word and release operations");
             operations
-                .push(people::Operation::Release { task, revision, again: None })
+                .push(jig_domain_contract::ops::Op::Message {
+                    task,
+                    words,
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                })
                 .expect("two word and release operations");
-            people::Ask::Compound { project, operations }
+            operations
+                .push(jig_domain_contract::ops::Op::Release { task, revision, again: None })
+                .expect("two word and release operations");
+            jig_domain_people::PartyIntent {
+                scope: jig_domain_contract::requests::ApplicationScope::Project(project),
+                ops: operations,
+                compound: true,
+            }
         }
-        None => people::Ask::Say { project, task, words },
+        None => jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Message { task, words, kind: jig_domain_contract::ops::MessageKind::Words },
+        ),
     }
 }
 
-fn closing(project: u32, task: parties::Task, disposals: Box<[parties::DelegateChoice]>) -> people::Ask {
+fn closing(
+    project: u32,
+    task: parties::Task,
+    disposals: Box<[parties::DelegateChoice]>,
+) -> jig_domain_people::PartyIntent {
     let mut operations = skein_lib::List::with_capacity(u32::try_from(disposals.len() + 1).expect("scripted cohort"));
     for disposal in disposals {
         let task = task_number(disposal.task);
         let reason = b"Finish this chat.".as_slice().into();
         operations
             .push(match disposal.keep {
-                parties::Keep::Cancel => people::Operation::Cancel { task, reason, grace: None },
-                parties::Keep::MakeMine => people::Operation::Move { task, reason },
+                parties::Keep::Cancel => jig_domain_contract::ops::Op::Cancel { task, reason, grace: None },
+                parties::Keep::MakeMine => jig_domain_contract::ops::Op::Move { task, reason },
             })
             .expect("cohort room");
     }
     operations
-        .push(people::Operation::Cancel {
+        .push(jig_domain_contract::ops::Op::Cancel {
             task: task_number(task),
             reason: b"Finish this chat.".as_slice().into(),
             grace: Some(Duration::from_secs(5)),
         })
         .expect("chat last");
-    people::Ask::Compound { project, operations }
+    jig_domain_people::PartyIntent {
+        scope: jig_domain_contract::requests::ApplicationScope::Project(project),
+        ops: operations,
+        compound: true,
+    }
 }
 
 fn party_ceiling_dimension(value: people::CeilingDimension) -> parties::CeilingDimension {

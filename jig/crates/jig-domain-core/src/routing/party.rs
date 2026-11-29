@@ -15,7 +15,6 @@ pub(crate) mod ended;
 pub(crate) mod holdings;
 pub(crate) mod inputs;
 pub(crate) mod key_routes;
-pub(crate) mod legacy;
 pub(crate) mod people;
 pub(crate) mod projects;
 pub(crate) mod proposal_revisions;

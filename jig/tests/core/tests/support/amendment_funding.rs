@@ -135,16 +135,20 @@ pub(crate) fn request(world: &mut World, task: u64, authority: &c::Authority, ke
     ask(
         world,
         key,
-        people::Ask::Amend {
-            project: 1,
-            task,
-            revision,
-            release: None,
-            amendment: people::Amendment {
-                authority: Some(person(authority)),
-                ..jig_test_profile::fixtures::person_unchanged(b"funded amendment")
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        authority: Some(person(authority)),
+                        ..jig_test_profile::fixtures::person_unchanged(b"funded amendment")
+                    }),
+                    release: None,
+                },
             },
-        },
+        ),
     );
 }
 
@@ -291,7 +295,10 @@ pub(crate) fn case(seed: u64) {
         ask(
             &mut world,
             102,
-            people::Ask::SetPool { project: 1, person: amender, budget: if own { 100 + left } else { left } },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::SetPool { person: amender, budget: if own { 100 + left } else { left } },
+            ),
         );
         assert!(matches!(world.people_answers.last(), Some(people::Reply::Outcome(people::Outcome::PoolSet { .. }))));
         for case in 0..10_u8 {

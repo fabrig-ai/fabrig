@@ -24,18 +24,29 @@ fn an_adoption_of_a_repository_the_forge_lacks_is_refused_as_not_found() {
 #[test]
 fn a_partys_own_adopt_ask_is_refused_as_not_offered() {
     let mut driver = driver();
-    let ask = engine::adopt_repository_ask(
+    let ask = engine::adopt_repository_part(
         fixtures::adoption(1),
         skein_forge::api::Repository { forge: 1, repository: 2 },
         0,
     )
     .expect("adoption");
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(95)),
+                    sign_in: driver.session(),
+                    key: [95; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(95)),
-        sign_in: driver.session(),
-        key: [95; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(driver.delivered.iter().any(|delivery| matches!(
@@ -77,20 +88,26 @@ fn a_repository_adopted_seeds_its_collaborators_into_roles() {
 #[test]
 fn policy_maps_connector_permissions_to_seeded_roles_after_restart() {
     let mut driver = driver();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
-        models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(94)),
-        sign_in: driver.session(),
-        key: [94; 16],
-        ask: people::Ask::ChangePolicy {
-            project: 1,
-            change: people::PolicyChange::Permissions {
-                mappings: Box::new([
-                    people::PermissionRole { connector: 0, permission: 3, role: 3 },
-                    people::PermissionRole { connector: 0, permission: 2, role: 1 },
-                ]),
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(94)),
+                sign_in: driver.session(),
+                key: [94; 16],
             },
-        },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::Permissions {
+                    mappings: Box::new([
+                        people::PermissionRole { connector: 0, permission: 3, role: 3 },
+                        people::PermissionRole { connector: 0, permission: 2, role: 1 },
+                    ]),
+                },
+            },
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(

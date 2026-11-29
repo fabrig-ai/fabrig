@@ -39,12 +39,13 @@ fn pending(core: &mut Core, limits: &Limits) -> Token {
     people::step(
         &mut core.people,
         &env,
-        people::Event::Ask {
+        people::Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(77)), sign_in: 9, key: [1; 16] },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops::Op::Stop { task: 1, reason: Box::from(b"Parking the task".as_slice()) },
+            )),
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(77)),
-            sign_in: 9,
-            key: [1; 16],
-            ask: people::Ask::Stop { project: 1, task: 1, reason: Box::from(b"Parking the task".as_slice()) },
         },
         &mut out,
     );
@@ -439,15 +440,14 @@ fn an_application_part_uses_the_people_childs_request_when_its_core_handle_diffe
     let mut out = step(
         &mut core,
         &env,
-        Event::Application {
-            reply_to: ReplyTo::new(Token::new(91)),
-            sign_in: 9,
-            key: [2; 16],
-            scope: people::ApplicationScope::Own,
-            connector: 1,
-            digest: [3; 32],
-            owner: Token::new(92),
-            carried: None,
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: 9, key: [2; 16] },
+                people::ApplicationScope::Own,
+                ops::Op::Application { connector: 1, digest: [3; 32] },
+            )),
+            carrying: Some(Carrying::Application { owner: Token::new(92), carried: None }),
+            models: Box::new([]),
         },
     );
     let mut admitted = None;
@@ -463,8 +463,17 @@ fn an_application_part_uses_the_people_childs_request_when_its_core_handle_diffe
     let (request, token) = admitted.expect("application admitted");
     for through in [0, 1] {
         let seen = people::Seen::Results { through };
-        let mut part =
-            step(&mut core, &env, Event::ApplicationPart { request, ask: Box::new(people::Ask::MarkSeen { seen }) });
+        let mut part = step(
+            &mut core,
+            &env,
+            Event::ApplicationPart {
+                request,
+                ops: Box::new(jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Own,
+                    ops::Op::Seen { seen },
+                )),
+            },
+        );
         let Some(Request::Ask {
             connector: 1,
             ask:
@@ -493,7 +502,10 @@ fn an_application_part_uses_the_people_childs_request_when_its_core_handle_diffe
             &env,
             Event::ApplicationPart {
                 request,
-                ask: Box::new(people::Ask::MarkSeen { seen: people::Seen::Results { through: 2 } }),
+                ops: Box::new(jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Own,
+                    ops::Op::Seen { seen: people::Seen::Results { through: 2 } }
+                ))
             }
         )
         .is_empty()
@@ -511,15 +523,14 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     let mut out = step(
         &mut core,
         &env,
-        Event::Application {
-            reply_to: ReplyTo::new(Token::new(91)),
-            sign_in: 9,
-            key: [2; 16],
-            scope: people::ApplicationScope::Project(1),
-            connector: 1,
-            digest: [3; 32],
-            owner: Token::new(92),
-            carried: None,
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: 9, key: [2; 16] },
+                people::ApplicationScope::Project(1),
+                ops::Op::Application { connector: 1, digest: [3; 32] },
+            )),
+            carrying: Some(Carrying::Application { owner: Token::new(92), carried: None }),
+            models: Box::new([]),
         },
     );
     let mut admitted = None;
@@ -538,14 +549,16 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
         &env,
         Event::ApplicationPart {
             request: application,
-            ask: Box::new(people::Ask::Adopt {
-                project: 1,
-                adoption: people::Adoption {
-                    resource: people::ResourceName { connector: 1, path: Box::new([Box::from(&b"resource"[..])]) },
-                    role: people::ResourceRole::Context,
-                    options: Box::new([]),
+            ops: Box::new(jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops::Op::Adopt {
+                    adoption: people::Adoption {
+                        resource: people::ResourceName { connector: 1, path: Box::new([Box::from(&b"resource"[..])]) },
+                        role: people::ResourceRole::Context,
+                        options: Box::new([]),
+                    },
                 },
-            }),
+            )),
         },
     );
     let first = out.pop();

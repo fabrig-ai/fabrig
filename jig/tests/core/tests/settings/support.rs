@@ -94,11 +94,16 @@ pub(super) fn sign_in(world: &mut World) -> u64 {
 pub(super) fn request_key(number: u32) -> [u8; 16] {
     u128::from(number).to_be_bytes()
 }
-pub(super) fn ask(world: &mut World, signed: u64, key: u8, ask: people::Ask) -> people::Reply {
+pub(super) fn ask(world: &mut World, signed: u64, key: u8, ask: jig_domain_people::PartyIntent) -> people::Reply {
     ask_key(world, signed, [key; 16], ask)
 }
 /// Submit a deciding act with a full-width key and return its reply after the world settles.
-pub(super) fn ask_key(world: &mut World, signed: u64, key: [u8; 16], ask: people::Ask) -> people::Reply {
+pub(super) fn ask_key(
+    world: &mut World,
+    signed: u64,
+    key: [u8; 16],
+    ask: jig_domain_people::PartyIntent,
+) -> people::Reply {
     world.send(ask_event(signed, key, ask));
     let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
         world.client_peer.as_mut().expect("settings story fixture").delivered.pop().expect("settings story fixture")
@@ -212,16 +217,29 @@ pub(super) fn propose(
     against: u32,
     items: Box<[settings::Item]>,
 ) -> people::Reply {
-    world.send(root::Event::Core(core::Event::ProposeSettings {
-        reply_to: ReplyTo::new(Token::new(SEED)),
-        sign_in: signed,
-        key: [request_key; 16],
-        digest: [request_key; 32],
-        change: Box::new(settings::Proposed {
-            against,
-            items,
-            reason: b"Please review these settings".as_slice().into(),
-        }),
+    world.send(root::Event::Core({
+        let change =
+            Box::new(settings::Proposed { against, items, reason: b"Please review these settings".as_slice().into() });
+        core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(SEED)),
+                    sign_in: signed,
+                    key: [request_key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::Propose {
+                    proposed: jig_domain_contract::ops::Proposed::Settings {
+                        against: change.against,
+                        digest: [request_key; 32],
+                    },
+                    reason: change.reason.clone(),
+                    as_holder: false,
+                },
+            )),
+            carrying: Some(core::Carrying::Proposed(change)),
+            models: Box::new([]),
+        }
     }));
     let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
         world.client_peer.as_mut().expect("client").delivered.pop().expect("proposal reply")
@@ -231,7 +249,15 @@ pub(super) fn propose(
     reply
 }
 pub(super) fn restore(world: &mut World, signed: u64, key: u8, revision: u32, reason: &[u8]) -> people::Reply {
-    ask(world, signed, key, people::Ask::Restore { revision, reason: reason.into() })
+    ask(
+        world,
+        signed,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::Restore { revision, reason: reason.into() },
+        ),
+    )
 }
 pub(super) fn restored(reply: &people::Reply) -> (u64, Box<[settings::Setting]>) {
     let people::Reply::Outcome(people::Outcome::Restored { proposal, to, left_out }) = reply else {
@@ -286,13 +312,15 @@ pub(super) fn decide(
         world,
         signed,
         request_key,
-        people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Party(proposer),
-            proposal,
-            decision,
-            running,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(proposer),
+                proposal,
+                decision,
+                running,
+            },
+        ),
     )
 }
 pub(super) fn read(world: &mut World, signed: u64, value: reads::Read) -> reads::Answer {
@@ -454,8 +482,13 @@ pub(super) fn settings_run_with_limits(
 }
 pub(super) fn settings_goal(world: &mut World, signed: u64, project: u32, key: u8, settings_family: bool) -> u64 {
     let mut goal = fixtures::chat(world, 1, b"Review the settings".as_slice().into());
-    let people::Ask::Create { project: goal_project, batch } = &mut goal else { panic!("goal creation") };
-    *goal_project = project;
+    let intent = &mut goal;
+    intent.scope = people::ApplicationScope::Project(project);
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        (intent).ops.get_mut(0)
+    else {
+        panic!("goal creation")
+    };
     batch[0].flags.conversation = false;
     batch[0].flags.listed = true;
     batch[0].budget = people::Budget::Named;
@@ -674,7 +707,14 @@ impl RequestWorld {
     pub(super) fn visibility(&mut self, signed: u64, number: u32) {
         let public = number.is_multiple_of(2);
         assert_eq!(
-            self.send(ask_event(signed, request_key(number), people::Ask::SetVisibility { project: 1, public })),
+            self.send(ask_event(
+                signed,
+                request_key(number),
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::SetVisibility { public }
+                )
+            )),
             Some(people::Reply::Outcome(people::Outcome::VisibilitySet { project: 1, public }))
         );
     }
@@ -697,23 +737,42 @@ fn request_domain(mut config: root::Config, limits: &root::Limits) -> root::Doma
     root::Domain::new(config, limits)
 }
 
-fn ask_event(signed: u64, key: [u8; 16], ask: people::Ask) -> root::Event {
-    root::Event::Core(core::Event::People(people::Event::Ask {
+fn ask_event(signed: u64, key: [u8; 16], ask: jig_domain_people::PartyIntent) -> root::Event {
+    root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(SEED)),
+                    sign_in: signed,
+                    key,
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(SEED)),
-        sign_in: signed,
-        key,
-        ask,
-    }))
+    })
 }
 
 fn change_event(signed: u64, key: [u8; 16], against: u32, items: Box<[settings::Item]>) -> root::Event {
-    root::Event::Core(core::Event::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(SEED)),
-        sign_in: signed,
-        key,
-        digest: [key, key].concat().try_into().expect("digest width"),
-        change: Box::new(settings::Change { against, items, running: settings::Running::Stays }),
+    root::Event::Core({
+        let change = Box::new(settings::Change { against, items, running: settings::Running::Stays });
+        core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed, key },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [key, key].concat().try_into().expect("digest width"),
+                    projects: core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(core::Carrying::Settings(change)),
+            models: Box::new([]),
+        }
     })
 }
 

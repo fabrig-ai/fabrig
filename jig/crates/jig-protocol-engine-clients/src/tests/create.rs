@@ -8,7 +8,11 @@ fn a_create_reaches_the_people_child_with_each_task_s_fields() {
     let (wire, expected) = f::create_ask();
     let decoded = asks::ask(wire, &f::models(), &f::wire()).expect("valid wire create");
     assert_eq!(decoded, expected);
-    let p::Ask::Create { batch, .. } = decoded else { panic!("decoded create") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        decoded.ops.into_boxed().into_iter().next()
+    else {
+        panic!("decoded create")
+    };
     for member in &batch {
         assert!(member.recipe.is_none());
         assert!(member.recipes.is_none());
@@ -43,7 +47,11 @@ fn a_new_tasks_symbols_reach_the_people_member() {
     let symbols = [p::Symbol { connector: 7, symbol: 3 }, p::Symbol { connector: 2, symbol: 11 }];
     for values in [&[][..], &symbols[..]] {
         let ask = create_with_symbols(values);
-        let p::Ask::Create { batch, .. } = asks::ask(ask, &f::models(), &f::wire()).unwrap() else { panic!("create") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            asks::ask(ask, &f::models(), &f::wire()).unwrap().ops.into_boxed().into_iter().next()
+        else {
+            panic!("create")
+        };
         assert_eq!(batch[0].symbols.as_ref(), values);
     }
 }
@@ -94,7 +102,11 @@ fn a_new_tasks_closer_crosses_the_wire_both_ways() {
     task.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).unwrap();
     let rows = List::from_boxed(Box::new([bytes.finish()]));
     let ask = w::Ask::Create(w::Create { project: create.project, tasks: f::pieces(rows.as_slice()) });
-    let p::Ask::Create { batch, .. } = asks::ask(ask, &f::models(), &limits).unwrap() else { panic!("create") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        asks::ask(ask, &f::models(), &limits).unwrap().ops.into_boxed().into_iter().next()
+    else {
+        panic!("create")
+    };
     assert_eq!(batch[0].flags.ended_by, p::EndedBy::Closer(p::Closer { connector: 1, code: 6 }));
 }
 #[test]

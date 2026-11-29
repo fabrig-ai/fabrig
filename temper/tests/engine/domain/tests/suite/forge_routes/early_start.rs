@@ -145,12 +145,30 @@ pub(super) fn continue_producer(world: &mut World, producer: &engine::Assignment
     let mut key = [0; 16];
     key[..8].copy_from_slice(&producer.task.to_le_bytes());
     key[8..].copy_from_slice(&producer.attempt.to_le_bytes());
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: producer.task,
+                    words: b"Continue the change".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(951)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key,
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(951)),
-        sign_in: world.signed_in.expect("owner session"),
-        key,
-        ask: people::Ask::Say { project: 1, task: producer.task, words: b"Continue the change".as_slice().into() },
+        kinds: Box::new([]),
     }));
     for _ in 0..STEPS {
         world.tick();
@@ -195,9 +213,22 @@ pub(super) fn goal_world() -> (World, engine::Assignment, Box<[u8]>, u64) {
 }
 
 fn goal_world_in(mut world: World) -> (World, engine::Assignment, Box<[u8]>, u64) {
-    let people::Ask::Create { project, mut batch } = goal_request(&world, true) else { panic!("goal template") };
+    let intent = goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal template")
+    };
     batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     world.until(Until::Ready);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     let main = branch_tip(&mut world, &branch);
@@ -352,17 +383,30 @@ fn landed(world: &mut World, task: u64) {
 }
 
 pub(super) fn stop(world: &mut World, goal: &engine::Assignment) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel {
+                    task: goal.task,
+                    reason: b"Story observed".as_slice().into(),
+                    grace: None,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(99)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [99; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(99)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [99; 16],
-        ask: people::Ask::Cancel {
-            project: 1,
-            task: goal.task,
-            reason: b"Story observed".as_slice().into(),
-            grace: None,
-        },
+        kinds: Box::new([]),
     }));
     // Cancellation drains internal work; hosted terminals need no quiet-time window.
     world.until(Until::Ready);

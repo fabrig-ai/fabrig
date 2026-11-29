@@ -572,30 +572,6 @@ pub enum Event {
         task: u64,
         waits: List<crate::Reported>,
     },
-    /// One model act at the newest revision (domain/engine/settings-catalogue.md, 1).
-    ChangeModel {
-        reply_to: ReplyTo,
-        sign_in: u64,
-        key: [u8; 16],
-        digest: [u8; 32],
-        act: crate::settings::catalogue::ModelAct,
-    },
-    /// Owner settings value held only while people admits its keyed digest.
-    ChangeSettings {
-        reply_to: ReplyTo,
-        sign_in: u64,
-        key: [u8; 16],
-        digest: [u8; 32],
-        change: Box<crate::settings::Change>,
-    },
-    /// A whole proposed set, held only while people admits its keyed digest.
-    ProposeSettings {
-        reply_to: ReplyTo,
-        sign_in: u64,
-        key: [u8; 16],
-        digest: [u8; 32],
-        change: Box<crate::settings::Proposed>,
-    },
     /// Commit a restored release before opening; `room` is the settings restore's write budget.
     SettingsCommit {
         room: u32,
@@ -620,31 +596,10 @@ pub enum Event {
         reader: crate::reads::Reader,
         read: crate::reads::Read,
     },
-    /// Admit an application request by metadata; its owner retains the value.
-    /// A value the request carried is named by its number and digest only.
-    Application {
-        reply_to: ReplyTo,
-        sign_in: u64,
-        key: [u8; 16],
-        scope: jig_domain_people::ApplicationScope,
-        connector: u16,
-        digest: [u8; 32],
-        owner: Token,
-        carried: Option<Carried>,
-    },
-    /// An LLM key ask whose value is already in the secrets' store. People keeps
-    /// only the ask's digest; the accounts child receives the carried number.
-    Key {
-        reply_to: ReplyTo,
-        sign_in: u64,
-        key: [u8; 16],
-        ask: Box<people::Ask>,
-        carried: Carried,
-    },
     /// A connector asks the core within the admitted party decision.
     ApplicationPart {
         request: Token,
-        ask: Box<people::Ask>,
+        ops: Box<people::PartyIntent>,
     },
     /// A connector's final projection write has settled, or its project has no home there.
     ProjectionSettled {
@@ -877,13 +832,8 @@ impl Event {
             Self::Account(event) => account_new_work(event),
             Self::View(event) => view_new_work(event),
             Self::Notes(event) => notes_new_work(event),
-            Self::ChangeModel { .. }
-            | Self::ChangeSettings { .. }
-            | Self::ProposeSettings { .. }
-            | Self::Read { .. }
+            Self::Read { .. }
             | Self::PublicRead { .. }
-            | Self::Application { .. }
-            | Self::Key { .. }
             | Self::EffectStart { .. }
             | Self::SubscribeTopic { .. }
             | Self::SignIn { .. }
@@ -1083,8 +1033,7 @@ fn people_new_work(event: &people::Event) -> bool {
         | people::Event::SignedIn { .. }
         | people::Event::Whose { .. }
         | people::Event::SignOut { .. }
-        | people::Event::Roles { .. }
-        | people::Event::Ask { .. } => true,
+        | people::Event::Roles { .. } => true,
         people::Event::Deleting { .. }
         | people::Event::CloseProject { .. }
         | people::Event::ForgetProject { .. }
@@ -1273,13 +1222,15 @@ mod admission_tests {
             (Event::Unwatch { watcher: Token::new(1) }, false),
             (Event::Fleet(fleet::Event::Lost { channel: Token::new(1) }), false),
             (
-                Event::People(people::Event::Ask {
-                    reply_to,
-                    sign_in: 1,
-                    key: [1; 16],
+                Event::Act {
+                    act: Box::new(jig_domain_contract::ops::Act::one(
+                        jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in: 1, key: [1; 16] },
+                        jig_domain_contract::requests::ApplicationScope::Own,
+                        jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 0 } },
+                    )),
+                    carrying: None,
                     models: Box::new([]),
-                    ask: people::Ask::MarkSeen { seen: people::Seen::Results { through: 0 } },
-                }),
+                },
                 true,
             ),
             (Event::Period { project: 1, period: 1, budget: 0, next: None }, true),

@@ -82,27 +82,47 @@ fn propose(core: &mut Core, limits: &Limits, items: Box<[s::Item]>) -> Box<[Requ
     send(
         core,
         limits,
-        Event::ProposeSettings {
-            reply_to: ReplyTo::new(Token::new(91)),
-            sign_in: 10,
-            key: [1; 16],
-            digest: [1; 32],
-            change: Box::new(s::Proposed { against: 1, reason: b"review".as_slice().into(), items }),
+        {
+            let change = Box::new(s::Proposed { against: 1, reason: b"review".as_slice().into(), items });
+            Event::Act {
+                act: Box::new(ops::Act::one(
+                    ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: 10, key: [1; 16] },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    ops::Op::Propose {
+                        proposed: ops::Proposed::Settings { against: change.against, digest: [1; 32] },
+                        reason: change.reason.clone(),
+                        as_holder: false,
+                    },
+                )),
+                carrying: Some(Carrying::Proposed(change)),
+                models: Box::new([]),
+            }
         },
         Box::default(),
     )
 }
-fn ask(core: &mut Core, limits: &Limits, ask: people::Ask, answers: Box<[Box<[connector::Judged]>]>) -> Box<[Request]> {
+fn ask(
+    core: &mut Core,
+    limits: &Limits,
+    ask: jig_domain_people::PartyIntent,
+    answers: Box<[Box<[connector::Judged]>]>,
+) -> Box<[Request]> {
     send(
         core,
         limits,
-        Event::People(people::Event::Ask {
-            reply_to: ReplyTo::new(Token::new(92)),
-            sign_in: 10,
-            key: [2; 16],
+        Event::Act {
+            act: Box::new({
+                let intent = ask;
+                ops::Act {
+                    by: ops::Actor::Party { reply: ReplyTo::new(Token::new(92)), sign_in: 10, key: [2; 16] },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::default(),
-            ask,
-        }),
+        },
         answers,
     )
 }
@@ -121,18 +141,15 @@ fn proposed(output: &[Request]) -> u32 {
     assert_eq!(to, people::Role::Owner.number());
     u32::try_from(proposal).unwrap()
 }
-fn decision(proposal: u32, decision: people::ProposalDecision) -> people::Ask {
+fn decision(proposal: u32, decision: people::ProposalDecision) -> jig_domain_people::PartyIntent {
     let running = match decision {
         people::ProposalDecision::Accept => Some(people::Running::Stays),
         people::ProposalDecision::Reject { .. } | people::ProposalDecision::Pass => None,
     };
-    people::Ask::DecideProposal {
-        project: 0,
-        proposer: Proposer::Party(1),
-        proposal: u64::from(proposal),
-        decision,
-        running,
-    }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(0),
+        ops::Op::DecideProposal { proposer: Proposer::Party(1), proposal: u64::from(proposal), decision, running },
+    )
 }
 fn drops(output: &[Request]) -> Box<[(u16, u64)]> {
     let mut drops = List::with_capacity(8);
@@ -276,12 +293,21 @@ fn application_proposal_withdrawn_by_a_revision_drops_each_connector_once() {
     let output = send(
         &mut core,
         &limits,
-        Event::ChangeSettings {
-            reply_to: ReplyTo::new(Token::new(93)),
-            sign_in: 10,
-            key: [2; 16],
-            digest: [2; 32],
-            change: Box::new(s::Change { against: 1, items: Box::new([set(1, 4)]), running: s::Running::Stays }),
+        {
+            let change = Box::new(s::Change { against: 1, items: Box::new([set(1, 4)]), running: s::Running::Stays });
+            Event::Act {
+                act: Box::new(ops::Act::one(
+                    ops::Actor::Party { reply: ReplyTo::new(Token::new(93)), sign_in: 10, key: [2; 16] },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [2; 32],
+                        projects: crate::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(Carrying::Settings(change)),
+                models: Box::new([]),
+            }
         },
         Box::new([Box::new([connector::Judged::Accept { size: 5, charters: Box::default() }])]),
     );
@@ -297,7 +323,10 @@ fn application_proposal_rejected_or_withdrawn_drops_each_connector_once() {
         let proposal = proposed(&propose(&mut core, &limits, Box::new([set(1, 1), set(2, 2), set(3, 3)])));
         let key = core.settings_proposals.get(&(Proposer::Party(1), proposal)).unwrap().key.unwrap();
         let action = if withdraw {
-            people::Ask::Withdraw { project: 0, proposal: u64::from(proposal) }
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(0),
+                ops::Op::Withdraw { proposal: u64::from(proposal) },
+            )
         } else {
             decision(proposal, people::ProposalDecision::Reject { reason: b"later".as_slice().into() })
         };

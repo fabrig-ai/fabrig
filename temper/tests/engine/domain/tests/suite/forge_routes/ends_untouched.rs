@@ -5,12 +5,25 @@ use temper_engine_domain_world::ends::{Bound, Expect};
 const BOUND: Bound = Bound { minutes: 10, steps: 4000 };
 
 fn goal(world: &mut World, key: u8) -> engine::Assignment {
-    let people::Ask::Create { project, mut batch } = adoption_chat(world) else { panic!("goal batch") };
+    let intent = adoption_chat(world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal batch")
+    };
     batch[0].flags = people::Flags { listed: true, ..people::Flags::PLAIN };
     batch[0].label = 2;
     batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
     batch[0].contract = people::Contract::Report { words: 128 };
-    assigned_chat(world, key, people::Ask::Create { project, batch })
+    assigned_chat(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    )
 }
 
 #[test]

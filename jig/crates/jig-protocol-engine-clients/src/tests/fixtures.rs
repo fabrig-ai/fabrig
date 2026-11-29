@@ -268,7 +268,7 @@ pub fn sign_in_token(sign_in: u64) -> Box<[u8]> {
     token.finish()
 }
 
-pub fn other_asks() -> [(w::Ask, people::Ask); 17] {
+pub fn other_asks() -> [(w::Ask, people::PartyIntent); 17] {
     let mut holdings = List::with_capacity(1);
     holdings
         .push(w::Holding { party: 7, role: w::HeldRole::Policy(w::HeldRolePolicy { role: u32::MAX }) })
@@ -295,77 +295,112 @@ pub fn other_asks() -> [(w::Ask, people::Ask); 17] {
         edit_note_case(references),
     ]
 }
-fn write_case() -> (w::Ask, people::Ask) {
-    use jig_domain_people as p;
+fn write_case() -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::Message(w::Message { project: 3, task: 8, words: Box::from(b"say".as_slice()) }),
-        p::Ask::Say { project: 3, task: 8, words: Box::from(b"say".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::Message {
+                task: 8,
+                words: Box::from(b"say".as_slice()),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     )
 }
-fn answer_question_case() -> (w::Ask, people::Ask) {
-    use jig_domain_people as p;
+fn answer_question_case() -> (w::Ask, people::PartyIntent) {
     (
         answer(w::AnswerOn::Question(w::AnswerQuestion {
             task: 8,
             message: 19,
             words: Box::from(b"answer".as_slice()),
         })),
-        p::Ask::AnswerQuestion { project: 3, task: 8, question: 19, words: Box::from(b"answer".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::Message {
+                task: 8,
+                words: Box::from(b"answer".as_slice()),
+                kind: jig_domain_contract::ops::MessageKind::Answer { question: 19 },
+            },
+        ),
     )
 }
-fn take_case() -> (w::Ask, people::Ask) {
-    use jig_domain_people as p;
-    (w::Ask::Take(w::Take { project: 3, task: 8 }), p::Ask::TakePerson { project: 3, task: 8 })
+fn take_case() -> (w::Ask, people::PartyIntent) {
+    (
+        w::Ask::Take(w::Take { project: 3, task: 8 }),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::TakePerson { task: 8 },
+        ),
+    )
 }
-fn hand_back_case() -> (w::Ask, people::Ask) {
-    use jig_domain_people as p;
-    (w::Ask::HandBack(w::HandBack { project: 3, task: 8 }), p::Ask::HandBackPerson { project: 3, task: 8 })
+fn hand_back_case() -> (w::Ask, people::PartyIntent) {
+    (
+        w::Ask::HandBack(w::HandBack { project: 3, task: 8 }),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::HandBackPerson { task: 8 },
+        ),
+    )
 }
-fn release_case() -> (w::Ask, people::Ask) {
-    use jig_domain_people as p;
+fn release_case() -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::Release(w::Release { project: 3, task: 8, revision: revision(6), again: Some(false) }),
-        p::Ask::Release { project: 3, task: 8, revision: 6, again: Some(false) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::Release { task: 8, revision: 6, again: Some(false) },
+        ),
     )
 }
-fn stop_case() -> (w::Ask, people::Ask) {
-    use jig_domain_people as p;
+fn stop_case() -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::Stop(w::Stop { project: 3, task: 8, reason: Box::from(b"Parking the task".as_slice()) }),
-        p::Ask::Stop { project: 3, task: 8, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::Stop { task: 8, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     )
 }
-fn cancel_case() -> (w::Ask, people::Ask) {
-    use jig_domain_people as p;
+fn cancel_case() -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::Cancel(w::Cancel { grace: None, project: 3, task: 8, reason: Box::from(b"cancel".as_slice()) }),
-        p::Ask::Cancel { project: 3, task: 8, reason: Box::from(b"cancel".as_slice()), grace: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::Cancel { task: 8, reason: Box::from(b"cancel".as_slice()), grace: None },
+        ),
     )
 }
-fn take_over_case() -> (w::Ask, people::Ask) {
-    use jig_domain_people as p;
+fn take_over_case() -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::MoveTask(w::Move { project: 3, task: 8, reason: Box::from(b"take".as_slice()) }),
-        p::Ask::Move { project: 3, task: 8, reason: Box::from(b"take".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::Move { task: 8, reason: Box::from(b"take".as_slice()) },
+        ),
     )
 }
-fn set_pool_case() -> (w::Ask, people::Ask) {
-    use jig_domain_people as p;
+fn set_pool_case() -> (w::Ask, people::PartyIntent) {
     (
         w::Ask::SetPool(w::SetPool { project: 3, party: u64::MAX, budget: u64::MAX }),
-        p::Ask::SetPool { project: 3, person: u64::MAX, budget: u64::MAX },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::SetPool { person: u64::MAX, budget: u64::MAX },
+        ),
     )
 }
-fn mark_seen_case() -> (w::Ask, people::Ask) {
+fn mark_seen_case() -> (w::Ask, people::PartyIntent) {
     use jig_domain_people as p;
     (
         w::Ask::Seen(w::Seen {
             through: w::SeenThrough::Conversation(w::SeenConversation { task: 8, through: u64::MAX }),
         }),
-        p::Ask::MarkSeen { seen: p::Seen::Conversation { task: 8, through: u64::MAX } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: p::Seen::Conversation { task: 8, through: u64::MAX } },
+        ),
     )
 }
-fn answer_person_case() -> (w::Ask, people::Ask) {
+fn answer_person_case() -> (w::Ask, people::PartyIntent) {
     use jig_domain_people as p;
     (
         answer(w::AnswerOn::Person(w::AnswerPerson {
@@ -376,15 +411,17 @@ fn answer_person_case() -> (w::Ask, people::Ask) {
                 words: Some(Box::new([])),
             }),
         })),
-        p::Ask::AnswerPerson {
-            project: 3,
-            task: 8,
-            revision: 6,
-            result: p::PersonResult::Approved { state: Box::new([255, 0]), words: Some(Box::new([])) },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::AnswerPerson {
+                task: 8,
+                revision: 6,
+                result: p::PersonResult::Approved { state: Box::new([255, 0]), words: Some(Box::new([])) },
+            },
+        ),
     )
 }
-fn decide_proposal_case() -> (w::Ask, people::Ask) {
+fn decide_proposal_case() -> (w::Ask, people::PartyIntent) {
     use jig_domain_people as p;
     (
         decide(w::DecideOn::Proposal(w::DecideProposal {
@@ -392,26 +429,30 @@ fn decide_proposal_case() -> (w::Ask, people::Ask) {
             decision: w::Decision::Accepted,
             running: None,
         })),
-        p::Ask::DecideProposal {
-            project: 3,
-            proposer: p::Proposer::Party(u64::MAX),
-            proposal: 5,
-            decision: p::ProposalDecision::Accept,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: p::Proposer::Party(u64::MAX),
+                proposal: 5,
+                decision: p::ProposalDecision::Accept,
+                running: None,
+            },
+        ),
     )
 }
-fn set_roles_case(holdings: List<w::Holding>) -> (w::Ask, people::Ask) {
+fn set_roles_case(holdings: List<w::Holding>) -> (w::Ask, people::PartyIntent) {
     use jig_domain_people as p;
     (
         w::Ask::SetRoles(w::SetRoles { project: 3, holdings }),
-        p::Ask::SetRoles {
-            project: 3,
-            holdings: Box::new([p::Holding { person: 7, role: p::Role::Policy { role: u32::MAX } }]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([p::Holding { person: 7, role: p::Role::Policy { role: u32::MAX } }]),
+            },
+        ),
     )
 }
-fn make_service_case() -> (w::Ask, people::Ask) {
+fn make_service_case() -> (w::Ask, people::PartyIntent) {
     use jig_domain_people as p;
     (
         w::Ask::MakeService(w::MakeService {
@@ -419,20 +460,28 @@ fn make_service_case() -> (w::Ask, people::Ask) {
             name: Box::from(b"service".as_slice()),
             role: w::HeldRole::Owner,
         }),
-        p::Ask::MakeService { project: 3, name: Box::from(b"service".as_slice()), role: p::Role::Owner },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::MakeService { name: Box::from(b"service".as_slice()), role: p::Role::Owner },
+        ),
     )
 }
-fn change_policy_case() -> (w::Ask, people::Ask) {
+fn change_policy_case() -> (w::Ask, people::PartyIntent) {
     use jig_domain_people as p;
     (
         w::Ask::ChangePolicy(w::ChangePolicy {
             project: 3,
             edit: w::PolicyEdit::ProjectSpend(w::PolicyEditProjectSpend { period_spend: u64::MAX }),
         }),
-        p::Ask::ChangePolicy { project: 3, change: p::PolicyChange::ProjectSpend { period_spend: u64::MAX } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: p::PolicyChange::ProjectSpend { period_spend: u64::MAX },
+            },
+        ),
     )
 }
-fn delete_note_case() -> (w::Ask, people::Ask) {
+fn delete_note_case() -> (w::Ask, people::PartyIntent) {
     use jig_domain_people as p;
     (
         w::Ask::DeleteNote(w::DeleteNote {
@@ -441,15 +490,17 @@ fn delete_note_case() -> (w::Ask, people::Ask) {
             scope: w::NoteScope::Task(w::NoteScopeTask { project: 3, task: 8 }),
             revision: revision(u64::from(u32::MAX)),
         }),
-        p::Ask::EditNote {
-            project: 3,
-            name: 9,
-            scope: Box::new(p::NoteScope::Goal { goal: 8 }),
-            change: Box::new(p::NoteChange::Delete { recalled: u32::MAX }),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::EditNote {
+                name: 9,
+                change: Box::new(p::NoteChange::Delete { recalled: u32::MAX }),
+                place: Box::new(jig_domain_contract::ops::NotePlace::People(p::NoteScope::Goal { goal: 8 })),
+            },
+        ),
     )
 }
-fn edit_note_case(references: List<u64>) -> (w::Ask, people::Ask) {
+fn edit_note_case(references: List<u64>) -> (w::Ask, people::PartyIntent) {
     use jig_domain_people as p;
     (
         w::Ask::EditNote(w::EditNote {
@@ -461,21 +512,23 @@ fn edit_note_case(references: List<u64>) -> (w::Ask, people::Ask) {
             body: Box::new([]),
             references,
         }),
-        p::Ask::EditNote {
-            project: 3,
-            name: 9,
-            scope: Box::new(p::NoteScope::Deployment),
-            change: Box::new(p::NoteChange::Correct {
-                description: Box::new([]),
-                body: Box::new([]),
-                references: Box::new([u64::MAX]),
-                recalled: 6,
-            }),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::EditNote {
+                name: 9,
+                change: Box::new(p::NoteChange::Correct {
+                    description: Box::new([]),
+                    body: Box::new([]),
+                    references: Box::new([u64::MAX]),
+                    recalled: 6,
+                }),
+                place: Box::new(jig_domain_contract::ops::NotePlace::People(p::NoteScope::Deployment)),
+            },
+        ),
     )
 }
 
-pub fn authority_ask() -> (w::Ask, people::Ask) {
+pub fn authority_ask() -> (w::Ask, people::PartyIntent) {
     let pattern = w::Pattern {
         segments: List::with_capacity(0),
         last: w::PatternEnd::Open(w::PatternEndOpen { value: Box::new([255, 0]) }),
@@ -519,34 +572,36 @@ fn piece(bytes: &[u8]) -> Box<[u8]> {
     skein_codec::piece::write(&mut writer, bytes).expect("piece");
     writer.finish()
 }
-fn expected_authority() -> people::Ask {
+fn expected_authority() -> people::PartyIntent {
     use jig_domain_people as p;
-    p::Ask::ChangePolicy {
-        project: 3,
-        change: p::PolicyChange::Role(p::PolicyRole {
-            number: 11,
-            period_spend: 12,
-            requests: 13,
-            decides: 14,
-            authority: p::Authority {
-                tools: u64::MAX,
-                models: None,
-                grants: Box::new([p::Grant {
-                    connector: 5,
-                    kind: 6,
-                    pattern: p::Pattern { segments: Box::new([]), last: p::Last::Open(Box::new([255, 0])) },
-                }]),
-                delegation: p::Delegation { kinds: Box::new([p::Executor::Role(u32::MAX)]), tasks: 9, depth: 10 },
-                spend: u64::MAX,
-                deadline: Some(Wall::from_nanos(99)),
-                notes: 255,
-                note_resources: Box::new([p::ResourceScope {
-                    connector: 7,
-                    pattern: p::Pattern { segments: Box::new([]), last: p::Last::Open(Box::new([255, 0])) },
-                }]),
-            },
-        }),
-    }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(3),
+        jig_domain_contract::ops::Op::ChangePolicy {
+            change: p::PolicyChange::Role(p::PolicyRole {
+                number: 11,
+                period_spend: 12,
+                requests: 13,
+                decides: 14,
+                authority: p::Authority {
+                    tools: u64::MAX,
+                    models: None,
+                    grants: Box::new([p::Grant {
+                        connector: 5,
+                        kind: 6,
+                        pattern: p::Pattern { segments: Box::new([]), last: p::Last::Open(Box::new([255, 0])) },
+                    }]),
+                    delegation: p::Delegation { kinds: Box::new([p::Executor::Role(u32::MAX)]), tasks: 9, depth: 10 },
+                    spend: u64::MAX,
+                    deadline: Some(Wall::from_nanos(99)),
+                    notes: 255,
+                    note_resources: Box::new([p::ResourceScope {
+                        connector: 7,
+                        pattern: p::Pattern { segments: Box::new([]), last: p::Last::Open(Box::new([255, 0])) },
+                    }]),
+                },
+            }),
+        },
+    )
 }
 pub fn malformed_piece() -> w::Ask {
     w::Ask::ChangePolicy(w::ChangePolicy {
@@ -569,7 +624,10 @@ impl Exchange {
         let Some(Request::Core(event)) = self.out.pop() else {
             panic!("core ask");
         };
-        let core::Event::People(people::Event::Ask { reply_to, .. }) = *event else {
+        let core::Event::Act { act, carrying: None, .. } = *event else {
+            panic!("expected ask");
+        };
+        let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else {
             panic!("expected ask");
         };
         (owner, reply_to)

@@ -113,7 +113,14 @@ fn acts_keys_are_the_connectors_own() {
     world.commit_all();
     world.act(CONNECTOR, KEY, close());
     world.act(OTHER, KEY, close());
-    world.request(100, KEY, jig_domain_people::Ask::MarkSeen { seen: jig_domain_people::Seen::Results { through: 0 } });
+    world.request(
+        100,
+        KEY,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: jig_domain_people::Seen::Results { through: 0 } },
+        ),
+    );
     assert_eq!(world.stats().routes, 3);
     assert_eq!(world.acts.len(), 2);
     world.decide_acts(&DECIDED);
@@ -212,7 +219,10 @@ fn acts_share_the_answer_room_and_retention() {
     let blocked = world.request(
         PARTY_SIGN_IN,
         KEY,
-        jig_domain_people::Ask::Cancel { project: PROJECT, task: TASK, grace: None, reason: Box::new([]) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Cancel { task: TASK, grace: None, reason: Box::new([]) },
+        ),
     );
     assert_eq!(world.reply(blocked), Some(Reply::Again(Again::Full { held: ANSWER_PLACES, room_at: ACT_WALL })));
     world.decide_acts(&DECIDED);
@@ -302,7 +312,10 @@ fn full_party_answers_name_the_oldest_deployment_answer_expiry() {
     let blocked = world.request(
         PARTY_SIGN_IN,
         PARTY_KEY,
-        jig_domain_people::Ask::Cancel { project: PROJECT, task: TASK, grace: None, reason: Box::new([]) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Cancel { task: TASK, grace: None, reason: Box::new([]) },
+        ),
     );
     assert_eq!(
         world.reply(blocked),

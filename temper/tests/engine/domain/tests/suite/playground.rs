@@ -222,15 +222,18 @@ fn the_scripted_account_uses_name_the_playground_project_alone() {
 #[test]
 fn a_held_deployment_account_is_not_added_again() {
     let (mut d, sign_in) = driver(true);
-    d.send(engine::Event::Party(engine::PartyInput::Key {
-        reply_to: ReplyTo::new(Token::new(90)),
-        sign_in,
-        key: [90; 16],
-        ask: Box::new(people::Ask::AccountChange {
-            holder: people::AccountHolder::Deployment,
-            change: people::AccountChange::AddKey { provider: 1, join: None, digest: [7; 32] },
-        }),
-        carried: core::Carried { number: 90, digest: [7; 32] },
+    d.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(90)), sign_in, key: [90; 16] },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Deployment,
+                change: people::AccountChange::AddKey { provider: 1, join: None, digest: [7; 32] },
+            },
+        )),
+        carrying: Some(jig_domain_core::Carrying::Key(core::Carried { number: 90, digest: [7; 32] })),
+        models: Box::new([]),
+        kinds: Box::new([]),
     }));
     d.settle();
     start(&mut d, sign_in);

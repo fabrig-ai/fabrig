@@ -23,12 +23,14 @@ fn a_partys_cancel_with_a_grace_ends_the_chat_when_the_grace_ends() {
     request(
         &mut world,
         CANCEL,
-        people::Ask::Cancel {
-            project: PROJECT,
-            task,
-            reason: b"wrap up".as_slice().into(),
-            grace: Some(Duration::from_secs(5)),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Cancel {
+                task,
+                reason: b"wrap up".as_slice().into(),
+                grace: Some(Duration::from_secs(5)),
+            },
+        ),
     );
     assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::Cancelled { task })));
     assert_eq!(live_row(&world, task).grace.as_ref().expect("finish requested").reason.as_ref(), b"wrap up");
@@ -55,16 +57,20 @@ fn a_maintainer_tracks_a_task_by_amendment() {
     request(
         &mut world,
         AMEND,
-        people::Ask::Amend {
-            project: PROJECT,
-            task,
-            revision,
-            amendment: people::Amendment {
-                tracked: Some(people::Tracking::Tracked { priority: 7 }),
-                ..person_unchanged(b"tracked")
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        tracked: Some(people::Tracking::Tracked { priority: 7 }),
+                        ..person_unchanged(b"tracked")
+                    }),
+                    release: None,
+                },
             },
-            release: None,
-        },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -80,12 +86,14 @@ fn a_grace_past_the_limit_is_refused_naming_it() {
     request(
         &mut world,
         CANCEL,
-        people::Ask::Cancel {
-            project: PROJECT,
-            task,
-            reason: b"wrap up".as_slice().into(),
-            grace: Some(Duration::from_secs(601)),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Cancel {
+                task,
+                reason: b"wrap up".as_slice().into(),
+                grace: Some(Duration::from_secs(601)),
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -96,12 +104,16 @@ fn a_grace_past_the_limit_is_refused_naming_it() {
     assert_eq!(live_row(&world, task).grace, None);
 }
 
-fn compound(operations: impl IntoIterator<Item = people::Operation>) -> people::Ask {
+fn compound(operations: impl IntoIterator<Item = jig_domain_contract::ops::Op>) -> jig_domain_people::PartyIntent {
     let mut bounded = skein_lib::List::with_capacity(3);
     for operation in operations {
         bounded.push(operation).expect("three test operations");
     }
-    people::Ask::Compound { project: PROJECT, operations: bounded }
+    jig_domain_people::PartyIntent {
+        scope: jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        ops: bounded,
+        compound: true,
+    }
 }
 
 fn compound_world(seed: u64) -> jig_core_world::world::World {
@@ -110,11 +122,11 @@ fn compound_world(seed: u64) -> jig_core_world::world::World {
     jig_core_world::world::World::new(Setup { seed, configuration: Some(config), limits, ..Setup::default() })
 }
 
-fn closing(chat: u64, cancelled: u64, moved: u64) -> people::Ask {
+fn closing(chat: u64, cancelled: u64, moved: u64) -> jig_domain_people::PartyIntent {
     compound([
-        people::Operation::Cancel { task: cancelled, reason: b"done".as_slice().into(), grace: None },
-        people::Operation::Move { task: moved, reason: b"continue".as_slice().into() },
-        people::Operation::Cancel {
+        jig_domain_contract::ops::Op::Cancel { task: cancelled, reason: b"done".as_slice().into(), grace: None },
+        jig_domain_contract::ops::Op::Move { task: moved, reason: b"continue".as_slice().into() },
+        jig_domain_contract::ops::Op::Cancel {
             task: chat,
             reason: b"finish".as_slice().into(),
             grace: Some(Duration::from_secs(5)),
@@ -151,8 +163,12 @@ fn a_compound_refused_at_its_second_operation_makes_nothing() {
         &mut world,
         12,
         compound([
-            people::Operation::Message { task: chat, words: b"unmade".as_slice().into() },
-            people::Operation::Cancel {
+            jig_domain_contract::ops::Op::Message {
+                task: chat,
+                words: b"unmade".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+            jig_domain_contract::ops::Op::Cancel {
                 task: chat,
                 reason: b"end".as_slice().into(),
                 grace: Some(Duration::from_secs(601)),
@@ -192,8 +208,8 @@ fn a_compound_naming_another_projects_task_is_refused_at_its_place() {
         &mut world,
         14,
         compound([
-            people::Operation::Stop { task: first, reason: Box::from(b"Parking the task".as_slice()) },
-            people::Operation::Stop { task: second, reason: Box::from(b"Parking the task".as_slice()) },
+            jig_domain_contract::ops::Op::Stop { task: first, reason: Box::from(b"Parking the task".as_slice()) },
+            jig_domain_contract::ops::Op::Stop { task: second, reason: Box::from(b"Parking the task".as_slice()) },
         ]),
     );
     assert_eq!(
@@ -208,14 +224,16 @@ fn a_compound_reorders_two_goals_at_once() {
     let mut world = compound_world(1110);
     let chat = world.assignments[0].0;
     let (first, second) = delegate_pair(&mut world);
-    let track = |task, priority| people::Operation::Amend {
+    let track = |task, priority| jig_domain_contract::ops::Op::Amend {
         task,
         revision: 0,
-        amendment: Box::new(people::Amendment {
-            tracked: Some(people::Tracking::Tracked { priority }),
-            ..person_unchanged(b"order")
-        }),
-        release: None,
+        change: jig_domain_contract::ops::Amending::People {
+            amendment: Box::new(people::Amendment {
+                tracked: Some(people::Tracking::Tracked { priority }),
+                ..person_unchanged(b"order")
+            }),
+            release: None,
+        },
     };
     request(&mut world, 15, compound([track(first, 1), track(second, 2)]));
     request(&mut world, 16, compound([track(first, 2), track(second, 1)]));
@@ -263,16 +281,18 @@ fn a_tasks_refusal_precedes_a_later_core_refusal_in_a_compound() {
         &mut world,
         18,
         compound([
-            people::Operation::Amend {
+            jig_domain_contract::ops::Op::Amend {
                 task: chat,
                 revision: 0,
-                amendment: Box::new(people::Amendment {
-                    dependencies: Some(Box::new([chat])),
-                    ..person_unchanged(b"cycle")
-                }),
-                release: None,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        dependencies: Some(Box::new([chat])),
+                        ..person_unchanged(b"cycle")
+                    }),
+                    release: None,
+                },
             },
-            people::Operation::Stop { task: u64::MAX, reason: Box::from(b"Parking the task".as_slice()) },
+            jig_domain_contract::ops::Op::Stop { task: u64::MAX, reason: Box::from(b"Parking the task".as_slice()) },
         ]),
     );
     assert_eq!(
@@ -289,19 +309,21 @@ fn a_tasks_refusal_precedes_a_later_core_refusal_in_a_compound() {
 fn an_earlier_compound_amendment_sets_the_next_spec_revision() {
     let mut world = world(1113);
     let task = world.assigned.as_ref().expect("chat").task;
-    let edit = |revision, words: &[u8]| people::Operation::Amend {
+    let edit = |revision, words: &[u8]| jig_domain_contract::ops::Op::Amend {
         task,
         revision,
-        release: None,
-        amendment: Box::new(people::Amendment {
-            spec: Some(people::Spec {
-                asks: false,
-                words: words.into(),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
+        change: jig_domain_contract::ops::Amending::People {
+            amendment: Box::new(people::Amendment {
+                spec: Some(people::Spec {
+                    asks: false,
+                    words: words.into(),
+                    parameters: Box::new([]),
+                    inputs: Box::new([]),
+                }),
+                ..person_unchanged(b"edit")
             }),
-            ..person_unchanged(b"edit")
-        }),
+            release: None,
+        },
     };
     request(&mut world, 19, compound([edit(0, b"first"), edit(1, b"second")]));
     assert_eq!(live_row(&world, task).revisions.spec, 2);
@@ -329,7 +351,10 @@ fn another_requester(world: &mut jig_core_world::world::World) -> u64 {
 fn a_moved_conversation_starts_its_new_requester_with_nothing_read() {
     let mut world = world(1116);
     let task = world.assigned.as_ref().expect("conversation").task;
-    let ask = people::Ask::Move { project: PROJECT, task, reason: b"continue".as_slice().into() };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::Move { task, reason: b"continue".as_slice().into() },
+    );
     assert_moved_read(&mut world, task, ask);
 }
 
@@ -337,17 +362,22 @@ fn a_moved_conversation_starts_its_new_requester_with_nothing_read() {
 fn a_compound_moved_conversation_starts_its_new_requester_with_nothing_read() {
     let mut world = world(1116);
     let task = world.assigned.as_ref().expect("conversation").task;
-    let ask = compound([people::Operation::Move { task, reason: b"continue".as_slice().into() }]);
+    let ask = compound([jig_domain_contract::ops::Op::Move { task, reason: b"continue".as_slice().into() }]);
     assert_moved_read(&mut world, task, ask);
 }
 
-fn assert_moved_read(world: &mut jig_core_world::world::World, task: u64, ask: people::Ask) {
+fn assert_moved_read(world: &mut jig_core_world::world::World, task: u64, ask: jig_domain_people::PartyIntent) {
     world.turn(FIRST_MOVE_TURN, 0, None, b"unread after move");
     let second = another_requester(world);
     request(
         world,
         MARK_BEFORE_MOVE,
-        people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: u64::from(FIRST_MOVE_TURN) } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen {
+                seen: people::Seen::Conversation { task, through: u64::from(FIRST_MOVE_TURN) },
+            },
+        ),
     );
     assert!(
         world
@@ -417,7 +447,18 @@ fn a_legacy_ask_and_a_party_act_share_one_retained_answer() {
     let mut world = world(1112);
     let task = world.assigned.as_ref().expect("chat").task;
     let words: Box<[u8]> = Box::from(b"the same request".as_slice());
-    request(&mut world, 41, people::Ask::Say { project: PROJECT, task, words: words.clone() });
+    request(
+        &mut world,
+        41,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: words.clone(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     let first = world.people_answers.last().expect("legacy answer").clone();
     assert!(matches!(first, people::Reply::Outcome(people::Outcome::Said { task: named, .. }) if named == task));
     let before = world.store.rows.clone();
@@ -443,7 +484,18 @@ fn an_operation_not_offered_to_parties_does_not_consume_their_key_or_answer_room
     assert!(!world.store.rows.contains_key(&answer_key(42)));
     assert_eq!(world.store.rows, before);
 
-    request(&mut world, 42, people::Ask::Say { project: PROJECT, task, words: Box::from(b"new".as_slice()) });
+    request(
+        &mut world,
+        42,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: Box::from(b"new".as_slice()),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     assert!(matches!(world.people_answers.last(), Some(people::Reply::Outcome(people::Outcome::Said { .. }))));
     assert!(world.store.rows.contains_key(&answer_key(42)));
     let before = world.store.rows.clone();

@@ -203,10 +203,13 @@ fn a_party_request_is_returned_busy_at_the_watermark() {
     let _next_period = fill_to_watermark(&mut driven);
     driven.chat(101, b"retained");
     let event = driven.busy.pop().expect("unadmitted party input");
-    let jig_test_domain::Event::Core(core::Event::People(jig_domain_people::Event::Ask { ask, .. })) = *event else {
+    let jig_test_domain::Event::Core(core::Event::Act { act, carrying: None, .. }) = *event else {
         panic!("busy returns the same party request");
     };
-    let jig_domain_people::Ask::Create { batch, .. } = ask else {
+    let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.into_boxed().into_iter().next()
+    else {
         panic!("same chat request");
     };
     assert_eq!(batch[0].words.as_ref(), b"retained");

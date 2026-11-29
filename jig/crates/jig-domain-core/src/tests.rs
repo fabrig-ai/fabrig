@@ -3931,12 +3931,13 @@ fn deployment_capacity_carries_keyed_refusal_identity_time_and_bounded_omissions
         people::step(
             &mut core.people,
             &env,
-            people::Event::Ask {
+            people::Event::Act {
+                act: Box::new(ops::Act::one(
+                    ops::Actor::Party { reply: ReplyTo::new(Token::new(501)), sign_in: 20, key: [key; 16] },
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    ops::Op::Create { batch: ops::Batch::People(Box::new([fixtures::member(b"chat", 1)])) },
+                )),
                 models: Box::new([]),
-                reply_to: ReplyTo::new(Token::new(501)),
-                sign_in: 20,
-                key: [key; 16],
-                ask: people::Ask::Create { project: 1, batch: Box::new([fixtures::member(b"chat", 1)]) },
             },
             &mut out,
         );

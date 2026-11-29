@@ -30,7 +30,10 @@ fn an_absent_application_part_is_unknown() {
             &mut domain,
             &env(),
             Token::new(1),
-            Ask::Stop { project: 1, task: 1, reason: Box::from(b"Paused".as_slice()) }.into_intent()
+            PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                Op::Stop { task: 1, reason: Box::from(b"Paused".as_slice()) }
+            )
         ),
         Err(Outcome::Refused(Refusal::Unknown))
     );
@@ -99,7 +102,10 @@ fn the_start_preserves_direct_noop_and_refusal_behavior() {
             &mut domain,
             &env,
             Token::new(1),
-            Ask::Stop { project: 1, task: 1, reason: Box::from(b"Paused".as_slice()) }.into_intent()
+            PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                Op::Stop { task: 1, reason: Box::from(b"Paused".as_slice()) }
+            )
         ),
         Err(Outcome::Refused(Refusal::Unknown))
     );
@@ -137,9 +143,10 @@ fn explicit_start_keeps_fixed_expiry_through_forward_and_backward_clock_changes(
             Stored::SignIn { number: 1, person: 1, expires: Wall::from_nanos(Duration::from_secs(121).as_nanos()) },
             Stored::Answer {
                 key: RequestKey { person: 1, key: [1; 16] },
-                intent: Box::new(
-                    Ask::Stop { project: 0, task: 0, reason: Box::from(b"Paused".as_slice()) }.into_intent(),
-                ),
+                intent: Box::new(PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(0),
+                    Op::Stop { task: 0, reason: Box::from(b"Paused".as_slice()) },
+                )),
                 models: Box::new([]),
                 outcome: Outcome::Stopped { task: 0 },
                 at: Wall::from_nanos(Duration::from_secs(1).as_nanos()),
@@ -186,7 +193,14 @@ fn explicit_start_skips_all_expired_families_before_live_fit() {
             Stored::SignIn { number, person: 999, expires: start },
             Stored::Answer {
                 key: RequestKey { person: 999, key: [u8::try_from(number).unwrap(); 16] },
-                intent: Box::new(Ask::Say { project: 0, task: 0, words: Box::new([0; 100]) }.into_intent()),
+                intent: Box::new(PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(0),
+                    Op::Message {
+                        task: 0,
+                        words: Box::new([0; 100]),
+                        kind: jig_domain_contract::ops::MessageKind::Words,
+                    },
+                )),
                 models: Box::new([]),
                 outcome: Outcome::SignedOut,
                 at: Wall::EPOCH,
@@ -245,10 +259,10 @@ fn person(number: u64) -> Stored {
         },
     }
 }
-fn answer(key: u8, ask: Ask, outcome: Outcome) -> Stored {
+fn answer(key: u8, ask: PartyIntent, outcome: Outcome) -> Stored {
     Stored::Answer {
         key: RequestKey { person: 1, key: [key; 16] },
-        intent: Box::new(ask.into_intent()),
+        intent: Box::new(ask),
         models: Box::new([]),
         outcome,
         at: Wall::EPOCH,
@@ -264,7 +278,10 @@ fn new_start(env: &Env<Limits>) -> (Domain, Queue<Request>) {
 fn explicit_start_links_a_roles_answer_to_its_kept_deletion() {
     let env = env();
     let (mut domain, mut out) = new_start(&env);
-    let ask = Ask::SetRoles { project: 4, holdings: Box::new([Holding { person: 2, role: Role::Member }]) };
+    let ask = PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(4),
+        Op::SetRoles { holdings: Box::new([Holding { person: 2, role: Role::Member }]) },
+    );
     let rows = [
         person(1),
         person(2),
@@ -286,11 +303,20 @@ fn explicit_start_links_a_roles_answer_to_its_kept_deletion() {
     step(
         &mut domain,
         &env,
-        Event::Ask {
-            reply_to: skein_lib::ReplyTo::new(Token::new(1)),
-            sign_in: 1,
-            key: [1; 16],
-            ask,
+        Event::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: skein_lib::ReplyTo::new(Token::new(1)),
+                        sign_in: 1,
+                        key: [1; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
             models: Box::new([]),
         },
         &mut out,
@@ -315,7 +341,10 @@ fn explicit_start_requires_a_roster_or_kept_deletion_for_a_roles_answer() {
             person(2),
             answer(
                 1,
-                Ask::SetRoles { project: 4, holdings: Box::new([Holding { person: 2, role: Role::Member }]) },
+                PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(4),
+                    Op::SetRoles { holdings: Box::new([Holding { person: 2, role: Role::Member }]) },
+                ),
                 Outcome::RolesSet { project: 4 },
             ),
         ] {
@@ -345,7 +374,10 @@ fn explicit_start_kept_deletion_does_not_excuse_a_missing_roster_person() {
         Stored::Deletion { project: 4, step: DeletionStep::Tasks, grace: None },
         answer(
             1,
-            Ask::SetRoles { project: 4, holdings: Box::new([Holding { person: 2, role: Role::Member }]) },
+            PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(4),
+                Op::SetRoles { holdings: Box::new([Holding { person: 2, role: Role::Member }]) },
+            ),
             Outcome::RolesSet { project: 4 },
         ),
     ] {
@@ -413,11 +445,16 @@ fn explicit_empty_start_blocks_admission_and_roles_until_completion() {
         step(
             &mut domain,
             &env,
-            Event::Ask {
-                reply_to: skein_lib::ReplyTo::new(Token::new(1)),
-                sign_in: 1,
-                key: [1; 16],
-                ask: Ask::Stop { project: 1, task: 1, reason: Box::from(b"Paused".as_slice()) },
+            Event::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: skein_lib::ReplyTo::new(Token::new(1)),
+                        sign_in: 1,
+                        key: [1; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    Op::Stop { task: 1, reason: Box::from(b"Paused".as_slice()) },
+                )),
                 models: Box::new([]),
             },
             &mut out,
@@ -440,7 +477,10 @@ fn explicit_start_fits_names_without_canonical_or_selector_judgments() {
     load(&mut domain, &env, person(1), &mut out);
     let row = Stored::Answer {
         key: RequestKey { person: 1, key: [1; 16] },
-        intent: Box::new(Ask::Say { project: 0, task: 0, words: Box::new([]) }.into_intent()),
+        intent: Box::new(PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(0),
+            Op::Message { task: 0, words: Box::new([]), kind: jig_domain_contract::ops::MessageKind::Words },
+        )),
         models: Box::new([Box::from(b"z".as_slice()), Box::from(b"z".as_slice()), Box::new([])]),
         outcome: Outcome::Stopped { task: 99 },
         at: Wall::EPOCH,
@@ -463,13 +503,27 @@ fn explicit_start_checks_nested_bytes_and_shared_request_capacity() {
         load(
             &mut domain,
             &env,
-            answer(1, Ask::Say { project: 1, task: 1, words }, Outcome::Said { task: 1, message: 1 }),
+            answer(
+                1,
+                PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    Op::Message { task: 1, words, kind: jig_domain_contract::ops::MessageKind::Words },
+                ),
+                Outcome::Said { task: 1, message: 1 },
+            ),
             &mut out,
         );
         assert!(out.is_empty(), "exact bytes and count fit");
         let row = if oversized {
             let words = skein_lib::bytes::zeroed(usize::try_from(env.limits.words + 1).unwrap());
-            answer(2, Ask::Say { project: 1, task: 1, words }, Outcome::Said { task: 1, message: 1 })
+            answer(
+                2,
+                PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    Op::Message { task: 1, words, kind: jig_domain_contract::ops::MessageKind::Words },
+                ),
+                Outcome::Said { task: 1, message: 1 },
+            )
         } else {
             Stored::Acted {
                 key: ActKey { connector: 1, key: [1; 16] },
@@ -519,7 +573,10 @@ fn explicit_start_all_families_use_equality_and_keep_identity_after_signin_expir
         Stored::SignIn { number: 1, person: 1, expires: env.wall },
         answer(
             1,
-            Ask::Stop { project: 0, task: 0, reason: Box::from(b"Paused".as_slice()) },
+            PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(0),
+                Op::Stop { task: 0, reason: Box::from(b"Paused".as_slice()) },
+            ),
             Outcome::Stopped { task: 0 },
         ),
         Stored::Acted {
@@ -560,7 +617,10 @@ fn explicit_start_live_answer_and_act_expire_only_through_timers_after_open() {
             Stored::SignIn { number: 1, person: 1, expires: Wall::from_nanos(1) },
             answer(
                 1,
-                Ask::Stop { project: 0, task: 0, reason: Box::from(b"Paused".as_slice()) },
+                PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(0),
+                    Op::Stop { task: 0, reason: Box::from(b"Paused".as_slice()) },
+                ),
                 Outcome::Stopped { task: 0 },
             ),
             Stored::Acted {
@@ -601,7 +661,10 @@ fn explicit_start_live_answer_and_act_expire_only_through_timers_after_open() {
 
 #[test]
 fn explicit_start_refuses_each_required_local_link_before_sweep() {
-    let roster_ask = Ask::SetRoles { project: 9, holdings: Box::new([Holding { person: 99, role: Role::Member }]) };
+    let roster_ask = PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(9),
+        Op::SetRoles { holdings: Box::new([Holding { person: 99, role: Role::Member }]) },
+    );
     for (row, target) in [
         (
             Stored::Roles { project: 1, holdings: Box::new([Holding { person: 99, role: Role::Member }]) },
@@ -612,9 +675,10 @@ fn explicit_start_refuses_each_required_local_link_before_sweep() {
         (
             Stored::Answer {
                 key: RequestKey { person: 99, key: [1; 16] },
-                intent: Box::new(
-                    Ask::Stop { project: 1, task: 1, reason: Box::from(b"Paused".as_slice()) }.into_intent(),
-                ),
+                intent: Box::new(PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    Op::Stop { task: 1, reason: Box::from(b"Paused".as_slice()) },
+                )),
                 models: Box::new([]),
                 outcome: Outcome::Stopped { task: 1 },
                 at: Wall::EPOCH,
@@ -624,7 +688,10 @@ fn explicit_start_refuses_each_required_local_link_before_sweep() {
         (
             answer(
                 1,
-                Ask::MakeService { project: 0, name: Box::new([]), role: Role::Member },
+                PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(0),
+                    Op::MakeService { name: Box::new([]), role: Role::Member },
+                ),
                 Outcome::ServiceMade { person: 99 },
             ),
             Key::Person(99),
@@ -673,6 +740,10 @@ fn copies<T: Clone + core::fmt::Debug>(value: T, count: u32) -> Box<[T]> {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one restore sequence checks complete scoped intents and their retained facts"
+)]
 fn explicit_start_nested_representation_bounds_are_exact() {
     for field in 0_u8..7 {
         for extra in [0_u32, 1] {
@@ -681,7 +752,10 @@ fn explicit_start_nested_representation_bounds_are_exact() {
             load(&mut domain, &env, person(1), &mut out);
             let mut row = answer(
                 1,
-                Ask::Stop { project: 0, task: 0, reason: Box::from(b"Paused".as_slice()) },
+                PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(0),
+                    Op::Stop { task: 0, reason: Box::from(b"Paused".as_slice()) },
+                ),
                 Outcome::Stopped { task: 0 },
             );
             match field {
@@ -699,21 +773,42 @@ fn explicit_start_nested_representation_bounds_are_exact() {
                         Some(skein_lib::bytes::zeroed(usize::try_from(LIMITS.amendment_bytes + extra).unwrap()));
                     row = answer(
                         1,
-                        Ask::Amend { project: 0, task: 0, revision: 0, amendment, release: None },
+                        PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Project(0),
+                            Op::Amend {
+                                task: 0,
+                                revision: 0,
+                                change: jig_domain_contract::ops::Amending::People {
+                                    amendment: Box::new(amendment),
+                                    release: None,
+                                },
+                            },
+                        ),
                         Outcome::Amended { task: 0, released: false },
                     );
                 }
                 3 => {
                     row = answer(
                         1,
-                        Ask::Create { project: 0, batch: copies(fixtures::member(b""), LIMITS.batch + extra) },
+                        PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Project(0),
+                            Op::Create {
+                                batch: jig_domain_contract::ops::Batch::People(copies(
+                                    fixtures::member(b""),
+                                    LIMITS.batch + extra,
+                                )),
+                            },
+                        ),
                         Outcome::Refused(Refusal::Unknown),
                     );
                 }
                 4 => {
                     row = answer(
                         1,
-                        Ask::Stop { project: 0, task: 0, reason: Box::from(b"Paused".as_slice()) },
+                        PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Project(0),
+                            Op::Stop { task: 0, reason: Box::from(b"Paused".as_slice()) },
+                        ),
                         Outcome::AccountSignInStarted {
                             source: 0,
                             address: skein_lib::bytes::zeroed(usize::try_from(ADDRESS + extra).unwrap()),
@@ -836,7 +931,10 @@ fn selected_capacity_details_include_the_incoming_row() {
                 RestoreBound::ReadConversations => Stored::ReadConversation { party: 1, task: number, through: 0 },
                 RestoreBound::Requests if number == 1 => answer(
                     1,
-                    Ask::Stop { project: 0, task: 0, reason: Box::from(b"Paused".as_slice()) },
+                    PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(0),
+                        Op::Stop { task: 0, reason: Box::from(b"Paused".as_slice()) },
+                    ),
                     Outcome::SignedOut,
                 ),
                 RestoreBound::Requests => Stored::Acted {
@@ -899,11 +997,18 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                     });
                     env.limits.amendment_bytes = 4096;
                     (
-                        Ask::Propose {
-                            project: 1,
-                            action: Action::Amend { task: 1, revision: 0, amendment: Box::new(amendment) },
-                            reason: Box::new([]),
-                        },
+                        PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Project(1),
+                            Op::Propose {
+                                reason: Box::new([]),
+                                as_holder: false,
+                                proposed: jig_domain_contract::ops::Proposed::Amend {
+                                    task: 1,
+                                    revision: 0,
+                                    amendment: Box::new(amendment),
+                                },
+                            },
+                        ),
                         Outcome::SignedOut,
                         RestoreBound::Subagents,
                         MODELS + extra,
@@ -923,7 +1028,17 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                     });
                     env.limits.amendment_bytes = held - extra;
                     (
-                        Ask::Amend { project: 1, task: 1, revision: 0, amendment, release: None },
+                        PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Project(1),
+                            Op::Amend {
+                                task: 1,
+                                revision: 0,
+                                change: jig_domain_contract::ops::Amending::People {
+                                    amendment: Box::new(amendment),
+                                    release: None,
+                                },
+                            },
+                        ),
                         Outcome::SignedOut,
                         RestoreBound::AmendmentBytes,
                         held,
@@ -943,7 +1058,17 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                     });
                     env.limits.amendment_bytes = 4096;
                     (
-                        Ask::Amend { project: 1, task: 1, revision: 0, amendment, release: None },
+                        PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Project(1),
+                            Op::Amend {
+                                task: 1,
+                                revision: 0,
+                                change: jig_domain_contract::ops::Amending::People {
+                                    amendment: Box::new(amendment),
+                                    release: None,
+                                },
+                            },
+                        ),
                         Outcome::SignedOut,
                         RestoreBound::Subagents,
                         MODELS + extra,
@@ -951,15 +1076,16 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                     )
                 }
                 1 => (
-                    Ask::Compound {
-                        project: 0,
-                        operations: {
+                    PartyIntent {
+                        scope: jig_domain_contract::requests::ApplicationScope::Project(0),
+                        ops: {
                             let mut ops = skein_lib::List::with_capacity(LIMITS.operations + extra);
                             for _ in 0..LIMITS.operations + extra {
-                                ops.push(Operation::Stop { task: 1, reason: Box::from(b"Paused".as_slice()) }).unwrap();
+                                ops.push(Op::Stop { task: 1, reason: Box::from(b"Paused".as_slice()) }).unwrap();
                             }
                             ops
                         },
+                        compound: true,
                     },
                     Outcome::SignedOut,
                     RestoreBound::Operations,
@@ -967,37 +1093,45 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                     LIMITS.operations,
                 ),
                 2 => (
-                    Ask::Propose {
-                        project: 1,
-                        action: Action::Batch(Box::new([fixtures::member(&skein_lib::bytes::zeroed(
-                            usize::try_from(LIMITS.words + extra).unwrap(),
-                        ))])),
-                        reason: Box::new([]),
-                    },
+                    PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        Op::Propose {
+                            reason: Box::new([]),
+                            as_holder: false,
+                            proposed: jig_domain_contract::ops::Proposed::Batch(
+                                jig_domain_contract::ops::Batch::People(Box::new([fixtures::member(
+                                    &skein_lib::bytes::zeroed(usize::try_from(LIMITS.words + extra).unwrap()),
+                                )])),
+                            ),
+                        },
+                    ),
                     Outcome::SignedOut,
                     RestoreBound::Words,
                     LIMITS.words + extra,
                     LIMITS.words,
                 ),
                 3 => (
-                    Ask::Rename {
-                        project: 1,
-                        name: "a".repeat(NAME_BYTES + usize::try_from(extra).unwrap()).into_boxed_str(),
-                    },
+                    PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        Op::Rename { name: "a".repeat(NAME_BYTES + usize::try_from(extra).unwrap()).into_boxed_str() },
+                    ),
                     Outcome::SignedOut,
                     RestoreBound::NameBytes,
                     u32::try_from(NAME_BYTES).unwrap() + extra,
                     u32::try_from(NAME_BYTES).unwrap(),
                 ),
                 4 => (
-                    Ask::AccountChange {
-                        holder: AccountHolder::Own,
-                        change: AccountChange::DeclareProgram {
-                            provider: 0,
-                            join: None,
-                            name: skein_lib::bytes::zeroed(32 + usize::try_from(extra).unwrap()),
+                    PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Own,
+                        Op::AccountChange {
+                            holder: AccountHolder::Own,
+                            change: AccountChange::DeclareProgram {
+                                provider: 0,
+                                join: None,
+                                name: skein_lib::bytes::zeroed(32 + usize::try_from(extra).unwrap()),
+                            },
                         },
-                    },
+                    ),
                     Outcome::SignedOut,
                     RestoreBound::ProgramNameBytes,
                     32 + extra,
@@ -1006,13 +1140,16 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                 5 => {
                     env.limits.words = 4096;
                     (
-                        Ask::AccountChange {
-                            holder: AccountHolder::Own,
-                            change: AccountChange::SetUses {
-                                account: 0,
-                                uses: Some(copies(Use::Party(1), USES + extra)),
+                        PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Own,
+                            Op::AccountChange {
+                                holder: AccountHolder::Own,
+                                change: AccountChange::SetUses {
+                                    account: 0,
+                                    uses: Some(copies(Use::Party(1), USES + extra)),
+                                },
                             },
-                        },
+                        ),
                         Outcome::SignedOut,
                         RestoreBound::Uses,
                         USES + extra,
@@ -1020,7 +1157,10 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                     )
                 }
                 6 => (
-                    Ask::Stop { project: 0, task: 0, reason: Box::from(b"Paused".as_slice()) },
+                    PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(0),
+                        Op::Stop { task: 0, reason: Box::from(b"Paused".as_slice()) },
+                    ),
                     Outcome::AccountRemoved {
                         confirmed: false,
                         failed_hosts: copies(
@@ -1033,7 +1173,10 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                     LIMITS.program_hosts,
                 ),
                 7 => (
-                    Ask::Stop { project: 0, task: 0, reason: Box::from(b"Paused".as_slice()) },
+                    PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(0),
+                        Op::Stop { task: 0, reason: Box::from(b"Paused".as_slice()) },
+                    ),
                     Outcome::AccountSignedOut {
                         confirmed: false,
                         failed_hosts: Box::new([AccountHostFailure {
@@ -1048,7 +1191,10 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                     LIMITS.program_host_name_bytes,
                 ),
                 8 => (
-                    Ask::Stop { project: 0, task: 0, reason: Box::from(b"Paused".as_slice()) },
+                    PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(0),
+                        Op::Stop { task: 0, reason: Box::from(b"Paused".as_slice()) },
+                    ),
                     Outcome::CompoundRefused {
                         at: 0,
                         why: Refusal::Circle { tasks: copies(7_u64, NAMED_TASKS + extra), cut: false },
@@ -1058,7 +1204,10 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                     NAMED_TASKS,
                 ),
                 9 => (
-                    Ask::Stop { project: 0, task: 0, reason: Box::from(b"Paused".as_slice()) },
+                    PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(0),
+                        Op::Stop { task: 0, reason: Box::from(b"Paused".as_slice()) },
+                    ),
                     Outcome::Refused(Refusal::Kept { pending: copies(7_u64, 64 + extra) }),
                     RestoreBound::KeptPending,
                     64 + extra,
@@ -1069,11 +1218,18 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                     amendment.instructions =
                         Some(skein_lib::bytes::zeroed(usize::try_from(LIMITS.amendment_bytes + extra).unwrap()));
                     (
-                        Ask::Propose {
-                            project: 1,
-                            action: Action::Amend { task: 1, revision: 0, amendment: Box::new(amendment) },
-                            reason: Box::new([]),
-                        },
+                        PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Project(1),
+                            Op::Propose {
+                                reason: Box::new([]),
+                                as_holder: false,
+                                proposed: jig_domain_contract::ops::Proposed::Amend {
+                                    task: 1,
+                                    revision: 0,
+                                    amendment: Box::new(amendment),
+                                },
+                            },
+                        ),
                         Outcome::SignedOut,
                         RestoreBound::AmendmentBytes,
                         LIMITS.amendment_bytes + extra,
@@ -1081,15 +1237,19 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                     )
                 }
                 11 => (
-                    Ask::AnswerPerson {
-                        project: 1,
-                        task: 1,
-                        revision: 0,
-                        result: PersonResult::Approved {
-                            state: Box::new([0]),
-                            words: Some(skein_lib::bytes::zeroed(usize::try_from(LIMITS.words - 1 + extra).unwrap())),
+                    PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        Op::AnswerPerson {
+                            task: 1,
+                            revision: 0,
+                            result: PersonResult::Approved {
+                                state: Box::new([0]),
+                                words: Some(skein_lib::bytes::zeroed(
+                                    usize::try_from(LIMITS.words - 1 + extra).unwrap(),
+                                )),
+                            },
                         },
-                    },
+                    ),
                     Outcome::SignedOut,
                     RestoreBound::Words,
                     LIMITS.words + extra,
@@ -1098,11 +1258,15 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                 12 => {
                     env.limits.words = 32;
                     (
-                        Ask::MakeService {
-                            project: 1,
-                            name: skein_lib::bytes::zeroed(usize::try_from(LIMITS.identity_bytes - 8 + extra).unwrap()),
-                            role: Role::Member,
-                        },
+                        PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Project(1),
+                            Op::MakeService {
+                                name: skein_lib::bytes::zeroed(
+                                    usize::try_from(LIMITS.identity_bytes - 8 + extra).unwrap(),
+                                ),
+                                role: Role::Member,
+                            },
+                        ),
                         Outcome::SignedOut,
                         RestoreBound::IdentityBytes,
                         LIMITS.identity_bytes + extra,
@@ -1157,7 +1321,14 @@ fn selected_adoption_owned_bytes_keep_answer_and_act_keys_at_the_bound() {
                     at: Wall::EPOCH,
                 }
             } else {
-                answer(28, Ask::Adopt { project: 1, adoption }, Outcome::Adopted { project: 1 })
+                answer(
+                    28,
+                    PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        Op::Adopt { adoption },
+                    ),
+                    Outcome::Adopted { project: 1 },
+                )
             };
             let key = row.key();
             let (mut domain, mut out) = new_start(&env);
@@ -1197,39 +1368,43 @@ fn selected_note_and_policy_owned_bytes_keep_the_outer_key_at_the_bound() {
             let limit = usize::try_from(env.limits.amendment_bytes).unwrap();
             let slot = size_of::<Box<[u8]>>();
             let ask = if policy {
-                Ask::ChangePolicy {
-                    project: 1,
-                    change: PolicyChange::Projections {
-                        grants: Box::new([Grant {
+                PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    Op::ChangePolicy {
+                        change: PolicyChange::Projections {
+                            grants: Box::new([Grant {
+                                connector: 1,
+                                kind: 1,
+                                pattern: Pattern {
+                                    segments: Box::new([Box::from(b"p".as_slice())]),
+                                    last: Last::Exact(skein_lib::bytes::zeroed(
+                                        limit - size_of::<Grant>() - slot - 1 + extra,
+                                    )),
+                                },
+                            }]),
+                        },
+                    },
+                )
+            } else {
+                PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    Op::EditNote {
+                        name: 9,
+                        change: Box::new(NoteChange::Correct {
+                            description: Box::new([8]),
+                            references: Box::new([7]),
+                            recalled: 1,
+                            body: skein_lib::bytes::zeroed(limit - slot - 3 - size_of::<u64>() + extra),
+                        }),
+                        place: Box::new(jig_domain_contract::ops::NotePlace::People(NoteScope::Resources {
                             connector: 1,
-                            kind: 1,
                             pattern: Pattern {
                                 segments: Box::new([Box::from(b"p".as_slice())]),
-                                last: Last::Exact(skein_lib::bytes::zeroed(
-                                    limit - size_of::<Grant>() - slot - 1 + extra,
-                                )),
+                                last: Last::Open(Box::new([7])),
                             },
-                        }]),
+                        })),
                     },
-                }
-            } else {
-                Ask::EditNote {
-                    project: 1,
-                    name: 9,
-                    scope: Box::new(NoteScope::Resources {
-                        connector: 1,
-                        pattern: Pattern {
-                            segments: Box::new([Box::from(b"p".as_slice())]),
-                            last: Last::Open(Box::new([7])),
-                        },
-                    }),
-                    change: Box::new(NoteChange::Correct {
-                        description: Box::new([8]),
-                        references: Box::new([7]),
-                        recalled: 1,
-                        body: skein_lib::bytes::zeroed(limit - slot - 3 - size_of::<u64>() + extra),
-                    }),
-                }
+                )
             };
             let outcome = if policy { Outcome::PolicyChanged { project: 1 } } else { Outcome::NoteEdited { name: 9 } };
             let row = answer(31, ask, outcome);
@@ -1271,10 +1446,16 @@ fn selected_account_use_owned_bytes_fit_exactly_or_name_the_outer_answer() {
         env.limits.words = held - extra;
         let row = answer(
             32,
-            Ask::AccountChange {
-                holder: AccountHolder::Own,
-                change: AccountChange::SetUses { account: 1, uses: Some(Box::new([Use::Party(1), Use::Project(1)])) },
-            },
+            PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                Op::AccountChange {
+                    holder: AccountHolder::Own,
+                    change: AccountChange::SetUses {
+                        account: 1,
+                        uses: Some(Box::new([Use::Party(1), Use::Project(1)])),
+                    },
+                },
+            ),
             Outcome::AccountChanged,
         );
         let key = row.key();
@@ -1317,7 +1498,10 @@ fn retained_answer_view_borrows_outcomes_in_key_order() {
             &env,
             answer(
                 person,
-                Ask::Stop { project: 1, task: 7, reason: Box::from(b"Paused".as_slice()) },
+                PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    Op::Stop { task: 7, reason: Box::from(b"Paused".as_slice()) },
+                ),
                 Outcome::Stopped { task: 7 },
             ),
             &mut out,
@@ -1355,7 +1539,10 @@ fn restored_task_words_use_the_spec_bound() {
         &env,
         answer(
             1,
-            Ask::Create { project: 1, batch: Box::new([member]) },
+            PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+            ),
             Outcome::Created { first: 1, last: 1, given: None },
         ),
         &mut out,

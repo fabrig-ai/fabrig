@@ -38,7 +38,19 @@ fn action(world: &mut World, run: (u64, u64), completion: u32, action: ops::Op) 
 
 fn say(world: &mut World, task: u64, key: u8) -> u64 {
     let sign_in = world.sign_in.expect("signed in");
-    ask_as(world, sign_in, key, people::Ask::Say { project: 1, task, words: b"next".as_slice().into() });
+    ask_as(
+        world,
+        sign_in,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"next".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     world
         .people_answers
         .iter()

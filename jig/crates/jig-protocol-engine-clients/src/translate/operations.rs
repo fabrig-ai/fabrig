@@ -4,32 +4,27 @@ use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
+use jig_domain_contract::ops::{Amending, Batch, MessageKind, Op, Proposed};
 use jig_domain_people as p;
 use skein_lib::List;
 
-pub(super) fn answer(project: u32, on: w::AnswerOn) -> p::Ask {
+pub(super) fn answer(on: w::AnswerOn) -> Op {
     match on {
         w::AnswerOn::Question(value) => {
             let v = value;
-            p::Ask::AnswerQuestion { project, task: v.task, question: v.message, words: v.words }
+            Op::Message { task: v.task, words: v.words, kind: MessageKind::Answer { question: v.message } }
         }
         w::AnswerOn::Person(value) => {
             let v = value;
-            p::Ask::AnswerPerson {
-                project,
-                task: v.task,
-                revision: v.revision.value,
-                result: asks::person_answer(v.answer),
-            }
+            Op::AnswerPerson { task: v.task, revision: v.revision.value, result: asks::person_answer(v.answer) }
         }
     }
 }
-pub(super) fn decide(project: u32, on: w::DecideOn) -> Result<p::Ask, Untranslatable> {
+pub(super) fn decide(on: w::DecideOn) -> Result<Op, Untranslatable> {
     Ok(match on {
         w::DecideOn::Proposal(value) => {
             let v = value;
-            p::Ask::DecideProposal {
-                project,
+            Op::DecideProposal {
                 proposer: asks::proposer(&v.proposal.proposer),
                 proposal: v.proposal.number,
                 decision: asks::proposal_decision(v.decision)?,
@@ -41,8 +36,7 @@ pub(super) fn decide(project: u32, on: w::DecideOn) -> Result<p::Ask, Untranslat
         }
         w::DecideOn::Escalation(value) => {
             let v = value;
-            p::Ask::DecideEscalation {
-                project,
+            Op::DecideEscalation {
                 task: v.task,
                 revision: v.revision.value,
                 decision: asks::escalation_decision(v.decision)?,
@@ -80,7 +74,7 @@ pub(super) fn compound(
     models: &[crate::Model],
     limits: &w::Limits,
     names: &mut List<Box<[u8]>>,
-) -> Result<p::Ask, Untranslatable> {
+) -> Result<List<Op>, Untranslatable> {
     let path = w::paths::COMPOUND_OPERATIONS;
     let mut reader = skein_lib::Reader::new(value.operations.as_ref());
     let mut decoded = List::with_capacity(asks::count(value.operations.as_ref(), path)?);
@@ -92,36 +86,38 @@ pub(super) fn compound(
         decoded.push(operation).expect("pieces bounded by bytes");
     }
     let mut operations = List::with_capacity(decoded.len());
-    for operation in decoded.into_boxed() {
-        operations.push(operation_to_people(operation, value.project, models, limits, names)?).expect("same capacity");
+    for piece in decoded.into_boxed() {
+        operations.push(operation(piece, value.project, models, limits, names)?).expect("same capacity");
     }
-    Ok(p::Ask::Compound { project: value.project, operations })
+    Ok(operations)
 }
-fn operation_to_people(
+fn operation(
     value: w::Operation,
     project: u32,
     models: &[crate::Model],
     limits: &w::Limits,
     names: &mut List<Box<[u8]>>,
-) -> Result<p::Operation, Untranslatable> {
+) -> Result<Op, Untranslatable> {
     if operation_project(&value) != project {
         return Err(Untranslatable { path: w::paths::COMPOUND_OPERATIONS });
     }
     Ok(match value {
-        w::Operation::Message(v) => p::Operation::Message { task: v.task, words: v.words },
-        w::Operation::Amend(v) => p::Operation::Amend {
+        w::Operation::Message(v) => Op::Message { task: v.task, words: v.words, kind: MessageKind::Words },
+        w::Operation::Amend(v) => Op::Amend {
             task: v.task,
             revision: match v.revision {
                 Some(v) => v.value,
                 None => 0,
             },
-            amendment: Box::new(asks::amendment(v.change, v.reason, models, limits, names)?),
-            release: None,
+            change: Amending::People {
+                amendment: Box::new(asks::amendment(v.change, v.reason, models, limits, names)?),
+                release: None,
+            },
         },
-        w::Operation::Cancel(v) => p::Operation::Cancel { task: v.task, reason: v.reason, grace: v.grace },
-        w::Operation::Release(v) => p::Operation::Release { task: v.task, revision: v.revision.value, again: v.again },
-        w::Operation::Stop(v) => p::Operation::Stop { task: v.task, reason: v.reason },
-        w::Operation::MoveTask(v) => p::Operation::Move { task: v.task, reason: v.reason },
+        w::Operation::Cancel(v) => Op::Cancel { task: v.task, reason: v.reason, grace: v.grace },
+        w::Operation::Release(v) => Op::Release { task: v.task, revision: v.revision.value, again: v.again },
+        w::Operation::Stop(v) => Op::Stop { task: v.task, reason: v.reason },
+        w::Operation::MoveTask(v) => Op::Move { task: v.task, reason: v.reason },
     })
 }
 fn operation_project(value: &w::Operation) -> u32 {
@@ -235,20 +231,16 @@ pub(super) fn create(
     models: &[crate::Model],
     limits: &w::Limits,
     names: &mut List<Box<[u8]>>,
-) -> Result<p::Ask, Untranslatable> {
-    Ok(p::Ask::Create {
-        project: value.project,
-        batch: batch(value.tasks.as_ref(), w::paths::CREATE_TASKS, models, limits, names)?,
-    })
+) -> Result<Op, Untranslatable> {
+    Ok(Op::Create { batch: Batch::People(batch(value.tasks.as_ref(), w::paths::CREATE_TASKS, models, limits, names)?) })
 }
 pub(super) fn delegate(
     value: w::Delegate,
     models: &[crate::Model],
     limits: &w::Limits,
     names: &mut List<Box<[u8]>>,
-) -> Result<p::Ask, Untranslatable> {
-    Ok(p::Ask::Delegate {
-        project: value.project,
+) -> Result<Op, Untranslatable> {
+    Ok(Op::Delegate {
         task: value.task,
         batch: batch(value.tasks.as_ref(), w::paths::DELEGATE_TASKS, models, limits, names)?,
     })
@@ -327,7 +319,7 @@ pub(super) fn propose(
     models: &[crate::Model],
     limits: &w::Limits,
     names: &mut List<Box<[u8]>>,
-) -> Result<p::Ask, Untranslatable> {
+) -> Result<Op, Untranslatable> {
     let digest = match &value.action {
         w::ProposeAction::Settings(_) => {
             let record = w::Ask::Propose(value.clone());
@@ -340,16 +332,20 @@ pub(super) fn propose(
         w::ProposeAction::Batch(_) | w::ProposeAction::Amendment(_) => [0; 32],
     };
     let v = value;
-    let action = match v.action {
-        w::ProposeAction::Settings(value) => p::Action::Settings { against: value.against, digest },
-        w::ProposeAction::Batch(value) => {
-            p::Action::Batch(batch(value.tasks.as_ref(), w::paths::PROPOSE_BATCH_TASKS, models, limits, names)?)
-        }
-        w::ProposeAction::Amendment(value) => p::Action::Amend {
+    let proposed = match v.action {
+        w::ProposeAction::Settings(value) => Proposed::Settings { against: value.against, digest },
+        w::ProposeAction::Batch(value) => Proposed::Batch(Batch::People(batch(
+            value.tasks.as_ref(),
+            w::paths::PROPOSE_BATCH_TASKS,
+            models,
+            limits,
+            names,
+        )?)),
+        w::ProposeAction::Amendment(value) => Proposed::Amend {
             task: value.task,
             revision: value.revision.value,
             amendment: Box::new(asks::amendment(value.change, v.reason.clone(), models, limits, names)?),
         },
     };
-    Ok(p::Ask::Propose { project: v.project, action, reason: v.reason })
+    Ok(Op::Propose { proposed, reason: v.reason, as_holder: false })
 }

@@ -129,12 +129,21 @@ fn change_key(
 ) -> Box<[Request]> {
     let previous = core.current.newest();
     let mut events = Queue::uncapped();
-    let event = Event::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(91)),
-        sign_in: 10,
-        key,
-        digest: [u8::try_from(previous).unwrap(); 32],
-        change: Box::new(s::Change { against: previous, items, running: s::Running::Stays }),
+    let event = {
+        let change = Box::new(s::Change { against: previous, items, running: s::Running::Stays });
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: 10, key },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [u8::try_from(previous).unwrap(); 32],
+                    projects: crate::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(Carrying::Settings(change)),
+            models: Box::new([]),
+        }
     };
     let mut script = answers.into_iter();
     let mut output = List::with_capacity(256);

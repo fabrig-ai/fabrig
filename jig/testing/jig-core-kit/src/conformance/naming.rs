@@ -253,7 +253,14 @@ mod tests {
         for record in [
             root::Record::Core(core::Record::People(people::Stored::Answer {
                 key: request,
-                intent: Box::new(people::Ask::Say { project, task, words: Box::new([]) }.into_intent()),
+                intent: Box::new(jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(project),
+                    jig_domain_contract::ops::Op::Message {
+                        task,
+                        words: Box::new([]),
+                        kind: jig_domain_contract::ops::MessageKind::Words,
+                    },
+                )),
                 models: Box::new([]),
                 outcome: people::Outcome::Said { task, message: 1 },
                 at: Wall::EPOCH,

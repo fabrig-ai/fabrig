@@ -52,8 +52,12 @@ fn stock_world() -> (World, core::settings::Defaults) {
     (world, stock)
 }
 
-fn from_template(world: &World, stock: &core::settings::Defaults, number: u32) -> people::Ask {
-    let people::Ask::Create { project, mut batch } = world.chat(PROJECT, b"Work at fabrig scale") else {
+fn from_template(world: &World, stock: &core::settings::Defaults, number: u32) -> jig_domain_people::PartyIntent {
+    let intent = world.chat(PROJECT, b"Work at fabrig scale");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("one root task")
     };
     let template = stock.templates.iter().find(|template| template.number == number).expect("stock template");
@@ -91,16 +95,30 @@ fn from_template(world: &World, stock: &core::settings::Defaults, number: u32) -
     member.label = template.label;
     member.tracked = template.tracked;
     member.llm = None;
-    people::Ask::Create { project, batch }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    )
 }
 
-fn ask(world: &mut World, key: u8, ask: people::Ask) -> people::Outcome {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) -> people::Outcome {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     for _ in 0..STEPS {
         world.tick();
@@ -294,10 +312,22 @@ fn eighty_chats_are_funded_at_once() {
     let mut operations = List::with_capacity(u32::from(CHATS));
     for task in &chats {
         operations
-            .push(people::Operation::Cancel { task: *task, reason: b"Story complete".as_slice().into(), grace: None })
+            .push(jig_domain_contract::ops::Op::Cancel {
+                task: *task,
+                reason: b"Story complete".as_slice().into(),
+                grace: None,
+            })
             .expect("eighty cleanup operations");
     }
-    let _ = ask(&mut world, CHATS + 2, people::Ask::Compound { project: PROJECT, operations });
+    let _ = ask(
+        &mut world,
+        CHATS + 2,
+        jig_domain_people::PartyIntent {
+            scope: jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            ops: operations,
+            compound: true,
+        },
+    );
     for task in chats {
         ended(&mut world, task);
     }
@@ -382,7 +412,14 @@ fn a_goal_tree_takes_384_tasks() {
     let outcome = ask(
         &mut world,
         2,
-        people::Ask::Cancel { project: PROJECT, task: goal, reason: b"Story complete".as_slice().into(), grace: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Cancel {
+                task: goal,
+                reason: b"Story complete".as_slice().into(),
+                grace: None,
+            },
+        ),
     );
     assert_eq!(outcome, people::Outcome::Cancelled { task: goal });
     let event = world.protocol.answer(WORKER, run.task, run.attempt, 0, tasks::End::Parked, engine::Parts::none());

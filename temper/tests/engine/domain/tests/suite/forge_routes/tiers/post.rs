@@ -153,12 +153,26 @@ fn runner_fault_posts_pending_before_held_then_replaces_it() {
     world.fake_env.limits.setup_faults = 0;
     sign_in(&mut world);
     let revision = task(&world, run_task).revisions.hold;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task: run_task, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(111)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [111; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(111)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [111; 16],
-        ask: people::Ask::Release { project: 1, task: run_task, revision, again: None },
+        kinds: Box::new([]),
     }));
     posted(&mut world, 1);
     let verdict = status(&world, tip).expect("tip status");

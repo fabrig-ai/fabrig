@@ -9,8 +9,8 @@ mod ended;
 use crate::fixtures::{OWNER, OWNER_RELOGIN, PROJECT, SECOND, SECOND_SIGN_IN, SIGN_IN};
 use crate::referee::{People, RouteKind, Seen, Stimulus};
 use jig_domain_people::{
-    self as people, Again, Ask, Domain, Entry, Event, Holding, Identity, IdentityKey, InitialOwner, Key, Lack, Limits,
-    Outcome, ProposalChoice, ProposalDecision, Refusal, Reply, Request, RequestKey, Role, Seed, Stored,
+    self as people, Again, Domain, Entry, Event, Holding, Identity, IdentityKey, InitialOwner, Key, Lack, Limits,
+    Outcome, PartyIntent, ProposalChoice, ProposalDecision, Refusal, Reply, Request, RequestKey, Role, Seed, Stored,
 };
 use skein_lib::{Duration, Env, Queue, ReplyTo, Rng, Time, Token, Wall};
 use skein_world::domain::{Referee, Trace};
@@ -490,7 +490,7 @@ impl World {
         self.grants = grants;
         self.restart();
     }
-    pub fn request(&mut self, sign_in: u64, key: [u8; 16], ask: Ask) -> u64 {
+    pub fn request(&mut self, sign_in: u64, key: [u8; 16], ask: PartyIntent) -> u64 {
         let (call, reply_to) = self.call();
         let person = self
             .records
@@ -518,7 +518,18 @@ impl World {
             })
             .unwrap_or(0);
         self.context = Some(RequestKey { person, key });
-        self.send(Event::Ask { models: Box::new([]), reply_to, sign_in, key, ask });
+        self.send(Event::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            models: Box::new([]),
+        });
         self.context = None;
         call
     }
