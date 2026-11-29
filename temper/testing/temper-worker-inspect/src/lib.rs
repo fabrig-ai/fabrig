@@ -132,7 +132,7 @@ pub fn inspect_disk(checkout: &Domain, limits: &Limits, disk: &Checkout, into: &
         .map(|(id, ws)| (id.token(), ws.is_trusted() && !busy.contains(&id.token())))
         .collect();
     let occupied_slots: BTreeSet<_> = cached.keys().map(|token| token.raw() >> 32).collect();
-    for (path, _) in disk.files() {
+    for (path, _) in disk.regular_files() {
         if let Some((workspace, relative)) = layout::workspace_file(path) {
             if relative.ends_with(b".lock") {
                 locks.entries.push(lock(path, cached.get(&workspace).copied().unwrap_or(false)));
@@ -203,7 +203,7 @@ fn lock(path: &[u8], trusted: bool) -> Entry {
 
 fn repository_git(path: &[u8]) -> Option<(&[u8], &[u8])> {
     let marker = b"/.git/";
-    let at = path.windows(marker.len()).position(|part| part == marker)?;
+    let at = skein_lib::bytes::find(path, marker)?;
     Some((path.get(..at)?, path.get(at + marker.len()..)?))
 }
 

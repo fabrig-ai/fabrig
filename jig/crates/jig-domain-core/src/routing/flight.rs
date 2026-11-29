@@ -29,7 +29,6 @@ pub(crate) enum Flight {
     Creating { request: Token, route: super::Creation },
     AwaitingResources(crate::effects::resources::Batch),
     CreatingDelegates { request: Token, route: super::DelegateCreation },
-    Workspace { task: u64, attempt: u64 },
     ProcedureCreation { task: u64, step: u64, route: super::ProcedureCreation },
     EffectStaging,
     Effect { route: Box<crate::effects::Flight> },
@@ -68,8 +67,7 @@ impl Core {
         for (_, flight) in &self.flights {
             match flight.kind() {
                 Kind::Party | Kind::Key | Kind::Application | Kind::Watch => {}
-                Kind::Workspace
-                | Kind::ProcedureCreation
+                Kind::ProcedureCreation
                 | Kind::Task
                 | Kind::EndedMark
                 | Kind::ResultRead
@@ -213,7 +211,6 @@ impl Flight {
                 },
             ),
             Self::CreatingDelegates { route, .. } => ("creating delegates", Some(route.key.task)),
-            Self::Workspace { task, .. } => ("workspace", Some(*task)),
             Self::ProcedureCreation { task, .. } => ("procedure creation", Some(*task)),
             Self::EffectStaging => ("effect staging", None),
             Self::Effect { route } => ("effect", route.inspection_owner()),
@@ -563,7 +560,6 @@ impl Core {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
-    Workspace,
     ProcedureCreation,
     Task,
     Party,
@@ -607,7 +603,6 @@ impl Flight {
             Self::Creating { .. } => Kind::Creating,
             Self::AwaitingResources(_) => Kind::AwaitingResources,
             Self::CreatingDelegates { .. } => Kind::CreatingDelegates,
-            Self::Workspace { .. } => Kind::Workspace,
             Self::ProcedureCreation { .. } => Kind::ProcedureCreation,
             Self::EffectStaging => Kind::EffectStaging,
             Self::Effect { .. } => Kind::Effect,
@@ -633,17 +628,6 @@ impl Core {
     pub(crate) fn land_task(&mut self, token: Token) -> Option<Flight> {
         self.land_kind(token, Kind::Task)
     }
-    #[expect(clippy::wildcard_enum_match_arm, reason = "select one continuation by its external identity")]
-    pub(crate) fn workspace_flight(&self, task: u64) -> Option<(Token, u64)> {
-        for (id, flight) in &self.flights {
-            match flight {
-                Flight::Workspace { task: owner, attempt } if *owner == task => return Some((id.token(), *attempt)),
-                _ => {}
-            }
-        }
-        None
-    }
-
     #[expect(clippy::wildcard_enum_match_arm, reason = "select one continuation by its external identity")]
     pub(crate) fn procedure_creation_token(&self, task: u64, step: u64) -> Option<Token> {
         for (id, flight) in &self.flights {

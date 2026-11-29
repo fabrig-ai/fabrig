@@ -68,17 +68,11 @@ pub(crate) fn refused(
         refuse_flight(core, env, token, flight, problem, pending, out);
         return;
     }
-    if core.claiming.remove(&token.raw()).is_some() {
-        core.restore_replaced_proof(token.raw());
-        out.push(Request::Now(Box::new(Now::DropAssignment { task: token.raw() })));
+    if crate::routing::run::claim::discard(core, token.raw(), out) {
         let mut follow = Queue::uncapped();
         let event = crate::routing::run::preparation::preparation_failure(
             token.raw(),
-            jig_domain_brief::GatherFailure {
-                fate: jig_domain_brief::GatherFate::Capacity,
-                section: b"claim",
-                words: Box::from(b"refused".as_slice()),
-            },
+            crate::routing::run::claim::failure(),
             out,
         );
         crate::routing::step::step_tasks(core, env, event, &mut follow);
@@ -170,7 +164,6 @@ fn refuse_flight(
         | Flight::EffectStaging
         | Flight::Effect { .. }
         | Flight::Note(_)
-        | Flight::Workspace { .. }
         | Flight::ProcedureCreation { .. }
         | Flight::SettingsOffering { .. }
         | Flight::Retired

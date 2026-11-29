@@ -32,7 +32,8 @@ and refuse unknown or cyclic task chains without writing anything.
   may name any party or project in its uses: a key is the customer's to
   provision for its own authorized users, billed to the key's owner
   (providers.md, 3.1). A key that should pay for more than a plan's
-  account may is an account of its own.
+  account may is an account of its own. Setting more than 16 uses on an
+  account is refused by the accounts child as `Uses`.
 - **A project in a key's uses** pays for all the work inside that
   project: the project's own automatic work, and every party's work
   there, whoever the payer. It pays for nothing outside it, the same

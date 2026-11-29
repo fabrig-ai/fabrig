@@ -224,7 +224,7 @@ pub fn place(core: &[Planned], documents: &[u16], plans: &[ConnectorPlan], secti
         }
     }
     for plan in plans {
-        let valid = valid_plan(plan, documents, sections);
+        let valid = valid_plan(plan.connector, &plan.sections, documents, sections);
         let previous = ordered.insert(plan.connector, (plan, valid)).expect("bounded connector numbers");
         assert!(previous.is_none(), "one plan per connector");
         if !valid {
@@ -298,19 +298,21 @@ fn no_room(ordered: &Map<u16, (&ConnectorPlan, bool)>) -> Placing {
     }
 }
 
-fn valid_plan(plan: &ConnectorPlan, documents: &[u16], sections: u32) -> bool {
-    if plan.sections.len() > skein_lib::length::usize_of(sections) {
+/// Check the offered sections before retaining the connector's workspace.
+#[must_use]
+pub fn valid_plan(connector: u16, offered: &[Section], documents: &[u16], sections: u32) -> bool {
+    if offered.len() > skein_lib::length::usize_of(sections) {
         return false;
     }
     let mut tokens = Set::with_capacity(sections);
     let mut planned_documents = Set::with_capacity(sections);
-    for section in &plan.sections {
+    for section in offered {
         if !tokens.insert(section.token).expect("measured plan") {
             return false;
         }
         if let Some(index) = section.document
             && (section.required
-                || documents.get(usize::from(index)) != Some(&plan.connector)
+                || documents.get(usize::from(index)) != Some(&connector)
                 || !planned_documents.insert(index).expect("measured plan"))
         {
             return false;

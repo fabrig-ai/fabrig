@@ -509,14 +509,20 @@ fn a_charter_both_kinds_may_run_claims_the_engine_when_only_its_slot_is_free() {
 
 #[test]
 fn a_claim_for_the_engine_is_placed_only_on_the_engine() {
+    const THROUGH_CLAIM: u32 = 3; // Creation, preparation, and then claim.
     let mut world = both_host_world(150);
     let assigned = world.assignments.len();
-    world.store.fault(jig_core_world::Fault::Hold { commits: 2 });
+    world.store.fault(jig_core_world::Fault::Hold { commits: THROUGH_CLAIM });
     world.delegate_agent(2, b"keep the claimed kind");
-    world.release_commits();
-    assert_eq!(world.assignments.len(), assigned, "claim waits for its completion");
     let task = delegate_task(&world);
+    let proof = root::Key::Core(core::Key::Core(core::CoreKey::RunProof(task)));
+    while !world.store.rows.contains_key(&proof) {
+        let number = world.store.release_held().expect("one pre-claim completion");
+        world.send(root::Event::Committed { number, fill: 0 });
+    }
+    assert_eq!(world.assignments.len(), assigned, "claim waits for its completion");
     worker_with_affinity(&mut world, task);
+    world.store.fault(jig_core_world::Fault::Hold { commits: 0 });
     world.release_commits();
     assert_eq!(world.assigned.as_ref().expect("delegate assigned").task, task);
     assert_eq!(current_claim_host(&world), jig_domain_fleet::HostKind::Engine);

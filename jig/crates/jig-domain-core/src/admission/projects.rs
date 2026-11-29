@@ -43,7 +43,11 @@ impl Core {
         }
         name_shape(&name)?;
         let configured = self.current.policy(number).ok_or(people::Refusal::Unknown)?;
-        if self.projects.len() >= limits.authority.projects
+        // A kept deletion holds its place even after its roles and policy are erased.
+        let occupied = self.projects.len().saturating_add(self.deletions.len());
+        // People also holds the deployment's roster, which is not a project.
+        let project_limit = limits.authority.projects.min(limits.people.projects.saturating_sub(1));
+        if occupied >= project_limit
             || !self.people.project_room()
             || limits.people.holdings == 0
             || self.counters.deployment.projects >= u64::from(u32::MAX)

@@ -1251,11 +1251,11 @@ fn replaced_funding_workspace(old_first: bool) {
     release_funding_task(&mut world, task);
     let current = world.domain.take_workspace().expect("released preparation in flight");
     if old_first {
-        world.send(root::Event::Core(old));
-        world.send(root::Event::Core(current));
+        world.send(old);
+        world.send(current);
     } else {
-        world.send(root::Event::Core(current));
-        world.send(root::Event::Core(old));
+        world.send(current);
+        world.send(old);
     }
     world.advance(skein_lib::Duration::from_secs(1));
     assert_funded_assignment(&world, task);

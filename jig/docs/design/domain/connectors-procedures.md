@@ -49,10 +49,10 @@ is not among its task's dependencies refuses the step whole (1.3).
   (tasks/changes.md);
 - when its last step was refused, with why (1.3);
 - when room it was refused for frees: a step whose batch was refused
-  for a count that frees on its own (the live tasks in the deployment or
-  in its project, tasks/README.md, section 4; never its tree's allotment, which
-  counts every task the tree made and never frees) is told so, and
-  its task waits for that room as a condition (1.4): a task ending that
+  for the deployment's `tasks.tasks` or its project's `tasks.project_tasks`
+  (tasks/README.md, section 4; never its tree's allotment, which counts every
+  task the tree made and never frees) is told so, and its task keeps a `room`
+  wait record with its bound (`engine/waits.md`, 2, 5 and 6). A task ending that
   frees a place wakes the procedures waiting on it, one per place freed,
   in the order they were refused, each stepping again on the facts as
   they are then; the waiters are its live procedure tasks, so their
@@ -77,6 +77,9 @@ One decision, committed with its new state:
   share `Limits::spec_bytes`. Parameters, inputs and `asks` do not change;
   this adds no revision, amendment, message, wake or amendment history;
 - effects, described and kept for the outbox (`connectors-effects.md`, 1.1);
+  if `tasks.tasks` procedure effect proposals are already in flight,
+  the core tells the connector to drop the effect with a `Proposal`
+  refusal, and the procedure goes idle;
 - batches of delegates: agents for what needs judgement (a triage, a
   diagnosis, a repair), people for what needs a decision, each task
   with what a party's `Create` names (tasks/README.md, section 4);

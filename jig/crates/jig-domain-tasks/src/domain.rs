@@ -1233,25 +1233,24 @@ pub(crate) fn entrance(domain: &Domain, to: ReplyTo, number: u64) -> Result<Repl
     Ok(to)
 }
 
-pub(crate) fn activate(domain: &mut Domain, number: u64, out: &mut Queue<Request>) {
-    let offered = match record(domain, number).expect("activation names live task").inbox.last() {
-        Some(word) => Some(word.number),
-        None => None,
-    };
-    match record(domain, number).expect("activation names live task").executor {
-        crate::Executor::Procedure { .. } => {
-            let task = task_mut(domain, number).expect("live procedure");
-            task.procedure_offered = offered;
-            task.procedure_woken = false;
-        }
-        crate::Executor::Agent { .. } | crate::Executor::Person(_) | crate::Executor::Job { .. } => {}
-    }
+pub(crate) fn activate(domain: &Domain, number: u64, out: &mut Queue<Request>) {
     if let Some(context) = domain.run_context(number) {
         out.push(Request::Activate { context });
     }
 }
 
 impl Domain {
+    /// Fence the inbox at the procedure's hand-off (domain/tasks/lifecycle.md, 3).
+    pub fn offer_procedure(&mut self, context: &crate::RunContext) {
+        assert!(self.procedure_due(context.task).is_some(), "only a due procedure can be offered");
+        let task = task_mut(self, context.task).expect("offered procedure is live");
+        task.procedure_offered = match context.inbox.last() {
+            Some(word) => Some(word.number),
+            None => None,
+        };
+        task.procedure_woken = false;
+    }
+
     /// The newest word a run of this task reads: its own inbox's and the proposals and
     /// escalations waiting on it, which never enter that inbox. A preparation's context
     /// carries it as `last_message`, and stays current while it is unchanged.

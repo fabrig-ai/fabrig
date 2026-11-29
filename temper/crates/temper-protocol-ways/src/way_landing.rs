@@ -59,17 +59,25 @@ fn approval(file: &mut File, value: Value, roles: &mut Set<u32>) -> Option<Appro
         people = file.whole(raw, b"people", 1, 16, b"a whole number from 1 to 16");
     }
     let freshness = match file.value(table, b"freshness") {
-        Some(raw) => match file.string(raw) {
-            Some(b"exact") => Some(Freshness::Exact),
-            Some(b"clean") => Some(Freshness::Clean),
-            Some(_) | None => {
-                file.bad(raw, b"freshness", b"`exact` or `clean`");
-                None
-            }
-        },
-        None => Some(Freshness::Clean),
+        Some(raw) => freshness(file, raw)?,
+        None => Freshness::Clean,
     };
-    Some(Approval { role: role?, people: people?, freshness: freshness? })
+    Some(Approval { role: role?, people: people?, freshness })
+}
+
+pub(crate) fn freshness(file: &mut File, raw: Value) -> Option<Freshness> {
+    match file.string(raw) {
+        Some(b"exact") => Some(Freshness::Exact),
+        Some(b"clean") => Some(Freshness::Clean),
+        Some(_) | None => {
+            file.bad(raw, b"freshness", b"`exact` or `clean`");
+            None
+        }
+    }
+}
+
+pub(crate) fn lens(file: &mut File, raw: Value) -> Option<Box<[u8]>> {
+    file.text(raw, b"lens", 120, b"1 to 120 bytes of text with no control character")
 }
 
 pub(crate) fn into(file: &mut File, value: Value) -> Option<Into> {

@@ -21,7 +21,7 @@ use jig_domain_core::engine::{self, Admit, Engine, In, store as engine_store};
 use jig_domain_fleet as fleet;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
-use skein_lib::{Decision, Env, Journal, List, Map, Queue, ReplyTo, Token, Wall};
+use skein_lib::{Decision, Env, Journal, List, Queue, ReplyTo, Token, Wall};
 
 /// A store address owned by the core or one numbered connector.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -355,7 +355,6 @@ impl Config {
 #[derive(Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "catalogue release and restart progress are independent")]
 pub struct Domain {
-    scripted_workspaces: Option<Queue<core::Event>>,
     brief_failures: Queue<(u64, jig_domain_brief::GatherFailure)>,
     hub_link: jig_domain_hub_link::Link,
     engine: Engine,
@@ -366,7 +365,6 @@ pub struct Domain {
     catalogue_pending: bool,
     store_answers: Queue<Box<Event>>,
     busy: Queue<Box<Event>>,
-    workspace_writes: Map<u64, Box<[tasks::Name]>>,
     public_reads: u32,
     decision_wrote: bool,
     decision_numbering: Option<u64>,
@@ -431,7 +429,11 @@ impl Domain {
 
     /// Hold workspace completions for deterministic preparation interleavings.
     pub fn script_workspaces(&mut self) {
-        self.scripted_workspaces = Some(Queue::uncapped());
+        self.first.script_plans();
+    }
+
+    pub const fn refuse_next_claim(&mut self) {
+        self.first.refuse_next_claim();
     }
 
     /// Fail each brief assembly until the world clears the script.
@@ -445,8 +447,9 @@ impl Domain {
     }
 
     /// Take one held completion; the world delivers it through the root's entrance.
-    pub fn take_workspace(&mut self) -> Option<core::Event> {
-        self.scripted_workspaces.as_mut()?.pop()
+    pub fn take_workspace(&mut self) -> Option<Event> {
+        let event = self.first.take_plan()?;
+        Some(Event::Connector { number: 1, event })
     }
 
     /// The composed engine, for the world's timer queries.
@@ -599,7 +602,6 @@ impl Domain {
             }
         }
         Domain {
-            scripted_workspaces: None,
             brief_failures: Queue::uncapped(),
             hub_link: jig_domain_hub_link::Link::new(
                 jig_domain_hub_link::Limits {
@@ -617,7 +619,6 @@ impl Domain {
             catalogue_pending: false,
             store_answers: Queue::uncapped(),
             busy: Queue::uncapped(),
-            workspace_writes: Map::with_capacity(limits.core.tasks.tasks),
             public_reads: 0,
             decision_wrote: false,
             decision_numbering: None,
@@ -650,13 +651,26 @@ impl Domain {
         self.engine.core_mut().reclaim();
     }
 
+    /// Engine timers use the same admission as new inputs.
+    #[must_use]
+    pub fn timer_admission(&self, limits: &Limits) -> Admit {
+        if admission::admits(self, limits) { Admit::All } else { Admit::Finishing }
+    }
+
     /// Whether no work can advance without another input. An assignment may
     /// still wait for a host whose next hello supplies its capacity.
     #[must_use]
     pub fn quiescent(&self) -> bool {
         self.journal.idle()
             && self.now.is_empty()
-            && (!self.ready() || (!self.engine.core().due_ready() && !self.engine.core().finish_owed()))
+            && (!self.ready()
+                || (engine::due(
+                    &self.engine,
+                    self.engine.core().inspection_now(),
+                    self.engine.core().inspection_wall(),
+                    Admit::All,
+                ) != Some(core::Timer::Activate)
+                    && !self.engine.core().finish_owed()))
     }
 }
 
@@ -1066,21 +1080,25 @@ fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {
             decide(domain, env, Work::ConnectorResume { number });
             return;
         }
-        if let Some(context) = domain.engine.core_mut().take_due() {
-            decide(domain, env, Work::Core(core::Event::Activate { context, ready: true }));
+        let admit = domain.timer_admission(&env.limits);
+        let timer = engine::due(&domain.engine, env.now, env.wall, admit);
+        if timer == Some(core::Timer::Activate) {
+            decide(domain, env, Work::Timer(core::Timer::Activate));
             return;
         }
         if domain.engine.core().fleet.ready_to_resume(!domain.engine.core().settling())
             || domain.engine.core().finish_owed()
-            || timers_due(domain, env)
+            || timers_due(domain, env, admit, timer)
         {
             decide(domain, env, Work::ResumeFleet);
         }
     }
 }
 
-fn timers_due(domain: &Domain, env: &Env<Limits>) -> bool {
-    if engine::due(&domain.engine, env.now, env.wall, Admit::All).is_some() {
+fn timers_due(domain: &Domain, env: &Env<Limits>, admit: Admit, timer: Option<core::Timer>) -> bool {
+    if timer.is_some()
+        || (admit == Admit::Finishing && engine::due(&domain.engine, env.now, env.wall, Admit::All).is_some())
+    {
         return true;
     }
     for (_, due) in domain.connector_deadlines() {
@@ -1136,6 +1154,7 @@ fn hold(decision: &mut Decision<Write, Delivery>, value: Delivery) {
 
 // The translations below are deliberately exhaustive: a new boundary variant
 // must make the testing application say how it crosses its root.
+mod assemble;
 mod client_documents;
 pub mod link;
 mod messages;

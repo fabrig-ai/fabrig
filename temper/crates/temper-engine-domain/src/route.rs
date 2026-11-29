@@ -40,8 +40,8 @@ pub(crate) mod ways;
 pub(crate) mod work;
 use crate::assemble::take_payload;
 use crate::boundary::{
-    Call, EscalationChoice, Event, ForgeWorkspace, MessageForm, Payload, PreparedWorkspace, ProposalChoice,
-    ProposedAction, Request, Tool, Work,
+    Call, EscalationChoice, Event, ForgeWorkspace, MessageForm, Payload, ProposalChoice, ProposedAction, Request, Tool,
+    Work,
 };
 use crate::domain::{
     Domain, close, emit, forge_release_ending, internal, journal_outputs, now, route, save, step_released,
@@ -565,7 +565,7 @@ fn route_engine_with_job(
                 let replaced = save(decision, &env.limits, Write::Erase(Key::Core(key)));
                 domain.release_bytes(replaced, "erased write's turn body was held");
             }
-            core::Request::Ask { connector, ask } => asks::application(domain, env, decision, connector, ask),
+            core::Request::Ask { connector: _, ask } => asks::application(domain, env, decision, ask),
             core::Request::Held(output) => {
                 let Some(output) = making::held(domain, *output) else { continue };
                 if let core::Held::PublicRead { reply, answer } = output {
@@ -705,7 +705,6 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             Work::ProjectGoal(goal) => forge_route::project_goal(domain, env, &goal, decision),
             Work::GoalSubscribe(subscriber) => forge_route::goal_subscribed(domain, env, subscriber),
             Work::AgreedGoal(read) => goal::ready(domain, env, *read),
-            Work::Activate { context, ready } => activate(domain, env, decision, context, ready),
             Work::CloserReportReady { task } => forge_route::resume_closer_step(domain, env, decision, task),
             Work::ChangeFromLoaded { task, row } => crate::changes_from::loaded(domain, env, decision, task, row),
         }
@@ -716,25 +715,6 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
     if let Some(ceiling) = counters.connector_candidate_ceiling() {
         counters.retain_connector_candidates(domain.forge.last_change_candidate(ceiling));
     }
-}
-
-/// One activation’s step, with the root’s readiness.
-fn activate(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    context: Box<tasks::RunContext>,
-    ready: bool,
-) {
-    let due = match domain.engine.core().tasks.task(context.task) {
-        Some(task) => task.phase == tasks::Phase::Active(tasks::Active::Due),
-        None => false,
-    };
-    if !domain.engine.core().settling() && ready && due && domain.forge.design_workspace_waiting(context.task) {
-        forge_event(domain, env, decision, forge::Event::GoalReleased { task: context.task });
-    }
-    let routed = crate::engine::step(&mut domain.engine, env, In::Core(core::Event::Activate { context, ready }));
-    route_engine_requests(domain, env, decision, routed);
 }
 
 pub(crate) fn call_answer(domain: &Domain, key: CallKey) -> Option<CallAnswer> {

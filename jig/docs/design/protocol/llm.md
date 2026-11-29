@@ -231,8 +231,10 @@ engine's protocol layer
   Only access tokens come out of the driver, each with its generation and
   how long it is valid.
 - **A key needs no driver.** It goes from the secrets' store into the
-  table (5.3) at start, and from a request as it is added or replaced. A
-  *none* source holds nothing.
+  table (5.3) at start, and from a request as it is added or replaced.
+  The tables of key sources and pending adoptions each use the driver's
+  `accounts` limit; a key that needs a place in a full table is answered
+  `NotStored`. A *none* source holds nothing.
 
 ### 5.2 The translation
 
@@ -329,8 +331,10 @@ engine's protocol layer
   ), and the core hands the accounts child its number. The
   child admits it only from the party who started that sign-in, while
   it waits, one at a time; the routing reads the address and hands it
-  to the driver as a `redirected` (skein's `oauth/accounts.md`, 5). The
-  clients' component erases it once the request is answered, whatever
+  to the driver as a `redirected` (skein's `oauth/accounts.md`, 5). If
+  the finish's table of pending address reads is full at the driver's
+  `accounts` limit, the finish is refused `NotWaiting`. The clients'
+  component erases the address once the request is answered, whatever
   the answer: the core leaves every finish unused, as it leaves a
   refused key's value. The driver checks it as its listener checks a
   redirect, against the address the listener bound, and takes it or
@@ -444,8 +448,9 @@ engine's protocol layer
   row: the source keeps its moving hold until the first grant after the
   refresh, so a restart before it refreshes again. A refresh refused as
   sign in again leaves the source needing sign-in.
-- **In.** The carried value is read from the secrets' store and
-  decoded. It is this application's when its name is the one the root
+- **In.** At the driver's `accounts` limit for incoming moves, one that
+  needs a new place is refused "not ours". Otherwise the carried value
+  is read from the secrets' store and decoded. It is this application's when its name is the one the root
   gave, its issuer a configured LLM provider's registration's, and its
   client id the one that registration refreshes the record with; the
   child then hears the LLM provider, the subject and the display name,

@@ -54,8 +54,10 @@ fn outputs(
             }
             link::Request::Assigned { channel, assignment } => {
                 permanent(channel);
-                let assignment = crate::assemble::assignment(domain, env, &assignment).expect("validated charter");
-                Released::Host(host::Event::Down(host::LinkDown::Assign { assignment }))
+                match crate::assemble::encode_assignment(domain, env, &assignment) {
+                    Some(assignment) => Released::Host(host::Event::Down(host::LinkDown::Assign { assignment })),
+                    None => invalid_assignment(domain, env, channel, assignment.task, assignment.attempt),
+                }
             }
             link::Request::AssignedJob { channel, job } => {
                 permanent(channel);
@@ -97,6 +99,28 @@ fn outputs(
             now(domain, Output::ToChild(released));
         }
     }
+}
+
+fn invalid_assignment(domain: &mut Domain, env: &Env<Limits>, channel: Token, task: u64, attempt: u64) -> Released {
+    let mut out = Queue::uncapped();
+    link::step(
+        &mut domain.hub_link,
+        env.now,
+        link::Event::Receive {
+            channel,
+            payload: link::Payload::Answer {
+                task,
+                attempt,
+                cumulative: 0,
+                end: link::Ending::Scripted(jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid)),
+                read: None,
+                refused: Box::new([]),
+            },
+        },
+        &mut out,
+    );
+    let Some(link::Request::Core(event)) = out.pop() else { unreachable!("an assignment failure ends its attempt") };
+    Released::Core(event)
 }
 
 pub(crate) fn fire(

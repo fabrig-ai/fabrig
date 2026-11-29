@@ -57,7 +57,13 @@ again. Words alone do not release it (../people/acts.md, 1).
   (../connectors.md, 14). A batch is made once every resource its
   members hold has a report; until then it waits whole, making no task
   and reserving no funding, its reply kept, and each report that comes
-  tries it again against the state as it is then.
+  tries it again against the state as it is then. If `tasks.tasks` batches
+  already wait for reports, the next batch that needs to wait is refused
+  whole as `Busy`, with cause `CreationFlights` and the bound.
+  The core's role map and the tasks child's access map each keep
+  `tasks.resource_reports` entries keyed by project and resource. A report
+  that would exceed either map's room is refused to its connector, naming
+  the map and its bound; access not kept in the full map fails closed.
 - **Kept while named or pinned.** An entry is kept while a live task's
   holdings name it or a waiting batch pins it. The core pins a batch's
   names as it takes the batch to be made, before it makes it or parks
@@ -93,9 +99,11 @@ again. Words alone do not release it (../people/acts.md, 1).
   taking does (../connectors-effects.md, 1.7). One that fails for good holds the
   task, saying why (`lifecycle-holds.md`, 1).
 - **Queues are ordered** by the priority of the goal each task serves
-  (../model.md, 6.2), then by when it began to wait, and bounded per
-  resource. A task waiting past its bound is held (`lifecycle-holds.md`, 1), and its
-  requester hears why.
+  (../model.md, 6.2), then by when it began to wait. A batch that would
+  add a waiter past a resource's `tasks.hold_waiters` is refused whole as
+  `Holds`, with cause `HoldWaiters` and the bound. A task waiting past
+  `tasks.hold_wait` is held (`lifecycle-holds.md`, 1), and its requester
+  hears why.
 - **A queue is joined once the dependencies are done.** A waiting task
   given another (`changes.md`) leaves its queues, keeping when it began to
   wait, and comes back at its place once its dependencies are done
@@ -175,7 +183,10 @@ person to read until its tree's root closes.
 ## 6. Pools that shrink
 
 A pool's slots are its system's to say, and may fall below the number of
-tasks holding it: a quota cut, a machine gone.
+tasks holding it: a quota cut, a machine gone. The tasks child keeps
+counts for at most `tasks.pools` names. A report of a new name past that
+room is refused to its connector, naming the table and its bound; a
+report for a name already kept still updates its count.
 
 - **Holders keep their slots.** Nothing the core admitted is taken back
   by a fact: the tasks holding the pool keep their holds.

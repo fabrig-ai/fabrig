@@ -319,6 +319,7 @@ fn a_stored_question_of_an_ended_asker_no_longer_exempts_the_stall() {
     let (mut world, _, task, producer) = preparing(false);
     waiting(&mut world, task, &producer, false);
     let ended = ended_producer(&world, task);
+    world.drain_cut();
     let mut projection = row(&world, task).clone();
     projection.title = Box::new([]);
     projection.delegate = Some((ended.number, temper_engine_domain_forge_change::Delegate::Produce));

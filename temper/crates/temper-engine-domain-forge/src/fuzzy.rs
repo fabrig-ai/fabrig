@@ -534,7 +534,7 @@ fn way_rules_never_weaken_a_floor_wait_or_refusal() {
         JudgeVerdict, Touched,
         change_way::{WayCharter, WayGate, WayPathRule, way_gate_number},
     };
-    use temper_engine_domain_forge_change::{GateReport, Status};
+    use temper_engine_domain_forge_change::{Freshness as GateFreshness, GateReport, Status};
     use tests::standing::{fixture, keep, rule, way};
     let (mut d, mut facts) = fixture();
     let head = facts.head.unwrap();
@@ -579,13 +579,22 @@ fn way_rules_never_weaken_a_floor_wait_or_refusal() {
             patterns: Box::new([b"docs/**".as_slice().into()]),
             landing: policy.landing.clone(),
             gates: Box::new([b"lens".as_slice().into()]),
+            unless_only: rng.chance(500),
         }]);
         policy.gates = Box::new([WayGate {
             name: b"lens".as_slice().into(),
             defaults: true,
             path_only: rng.chance(500),
             charter: WayCharter::Project(b"lens".as_slice().into()),
+            blocking: rng.chance(500),
+            freshness: if rng.chance(500) { GateFreshness::Exact } else { GateFreshness::Clean },
+            lens: if rng.chance(500) { Some(b"data safety".as_slice().into()) } else { None },
         }]);
+        if facts.touched.whole {
+            let path = if facts.touched.way_rules == 1 { b"docs/a.md".as_slice() } else { b"src/lib.rs" };
+            facts.touched.way_rules = 0;
+            policy.touch(&[path.into()], &mut facts.touched);
+        }
         for requirement in [5, 6] {
             d.changes.get_mut(&task).unwrap().way_policy = None;
             let floor = d.judge_landing(5, requirement, 0, task, head, &facts, reviews).unwrap();

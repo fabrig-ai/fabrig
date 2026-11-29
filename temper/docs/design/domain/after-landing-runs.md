@@ -8,7 +8,8 @@ This document holds tier definitions, scheduling and run reports, split from [`a
   each a name (letters, digits, `-` and `_`, at most 32 bytes), a
   workflow's file, its ignored paths, its report: the
   name of the artifact its run uploads and its format, a JUnit file or
-  one test id per line; and the branch it follows.
+  one test id per line; and the branch it follows. A setting past
+  `forge.tiers.tiers` is refused, naming that limit.
 - **The branch a tier follows** (`../draft/reference-code-production.notes.md`, N5) is named by
   the tier, `branch`, a branch of its repository; absent, it is the
   landing branch the repository's adoption names (`forge/adoption.md`), its
