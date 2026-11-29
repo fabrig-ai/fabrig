@@ -333,7 +333,7 @@ impl State {
 
 impl Domain {
     /// The current outage's wall start, for the worlds' inspection adapter
-    /// (temper/docs/design/domain/forge/contracts.md, 2).
+    /// (temper/docs/design/domain/forge/keeping-up.md, 5).
     #[must_use]
     pub fn inspection_outage(&self, forge: u16) -> Option<Wall> {
         let (_, wall) = since(self, forge)?;
