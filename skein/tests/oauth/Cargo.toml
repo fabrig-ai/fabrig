@@ -17,6 +17,7 @@ skein-oauth.workspace = true
 skein-fake-oauth.workspace = true
 
 [dev-dependencies]
+skein-codec-memory.workspace = true
 skein-codegen.workspace = true
 skein-codec.workspace = true
 skein-llm.workspace = true

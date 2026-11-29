@@ -29,6 +29,7 @@ skein-io.workspace = true
 skein-heap.workspace = true
 
 [dev-dependencies]
+skein-codec-memory.workspace = true
 jig-domain-link.workspace = true
 jig-protocol-config.workspace = true
 skein-codegen.workspace = true

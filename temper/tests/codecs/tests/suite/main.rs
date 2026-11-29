@@ -25,7 +25,4 @@ mod fuzzy {
     mod worker_wire;
 }
 
-mod codec_memory {
-    include!("../../../../../skein/testing/codec-memory.rs");
-}
 mod largest_memory;

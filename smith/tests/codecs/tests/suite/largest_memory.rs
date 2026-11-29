@@ -1,8 +1,8 @@
 //! Largest values at the ceilings, or at the largest clamp under the cap.
 //! The drift tests pin ceiling bounds in the families' bounds files.
 
-use super::codec_memory::family;
 use skein_codec::Record;
+use skein_codec_memory::family;
 
 const CAP: u64 = 64 * 1024 * 1024;
 

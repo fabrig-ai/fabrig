@@ -19,7 +19,4 @@ mod fuzzy {
     mod events;
 }
 
-mod codec_memory {
-    include!("../../../../../skein/testing/codec-memory.rs");
-}
 mod largest_memory;
