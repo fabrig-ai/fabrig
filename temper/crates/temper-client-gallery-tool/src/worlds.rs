@@ -5194,7 +5194,7 @@ fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::ChangesPanel {
     }
     v::ChangesPanel {
         catching_up: None,
-        landed_default: List::with_capacity(0),
+        landed_default: landed.clone(),
         landed_default_more: 0,
         project: PROJECT,
         landing: b"main".as_slice().into(),

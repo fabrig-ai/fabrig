@@ -52,7 +52,7 @@ fn branch_words(panel: &w::ChangesPanel, words: &Words, fallback: Word) -> Box<[
         None => words.say(fallback, &[]),
     }
 }
-/// The facts shared by Home and Changes (client/pages/README.md).
+/// The landing line's facts (temper/docs/design/client/forge/pages.md, Changes).
 #[derive(Debug)]
 pub struct LandingFacts<'a> {
     pub queued: u64,
@@ -65,7 +65,7 @@ impl<'a> LandingFacts<'a> {
     pub fn panel(panel: &'a w::ChangesPanel, red: &'a [&'a [u8]]) -> Self {
         Self {
             queued: queued(panel),
-            last: match panel.landed.get(0) {
+            last: match panel.landed_default.get(0) {
                 Some(last) => Some(Wall::from_nanos(last.at)),
                 None => None,
             },

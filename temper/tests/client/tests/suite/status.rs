@@ -86,34 +86,38 @@ impl Story {
     fn land(&mut self) {
         let goal = self.front.begin_status_landing();
         self.pump();
+        self.finish_landing(goal, goal);
+        let Record::Forge { row } = self
+            .front
+            .engine
+            .store
+            .rows
+            .get(&StoreKey::Forge(forge::Key::ProjectFacts { project: PROJECT }))
+            .expect("the landing committed project facts")
+        else {
+            panic!("forge facts")
+        };
+        let forge::Stored::ProjectFacts(row) = row.as_ref() else { panic!("project facts row") };
+        assert_eq!(row.landed, 1, "the real landing counted once");
+        assert!(
+            self.front.engine.store.rows.values().any(|record| {
+                matches!(record, Record::Forge { row } if matches!(row.as_ref(),
+                forge::Stored::LandingLog(log) if log.landings.iter()
+                    .any(|landing| landing.changes.iter().any(|change| change.task == goal))))
+            }),
+            "the real landing log holds the change"
+        );
+    }
+
+    fn finish_landing(&mut self, root: u64, change: u64) {
         for _ in 0..LANDING_ROUNDS {
-            self.front.approve_status_landing(goal);
+            self.front.approve_status_landing(root);
             self.after(self.front.engine.env.limits.forge.client.poll);
-            if self.front.engine.task(goal).is_none() {
-                let Record::Forge { row } = self
-                    .front
-                    .engine
-                    .store
-                    .rows
-                    .get(&StoreKey::Forge(forge::Key::ProjectFacts { project: PROJECT }))
-                    .expect("the landing committed project facts")
-                else {
-                    panic!("forge facts")
-                };
-                let forge::Stored::ProjectFacts(row) = row.as_ref() else { panic!("project facts row") };
-                assert_eq!(row.landed, 1, "the real landing counted once");
-                assert!(
-                    self.front.engine.store.rows.values().any(|record| {
-                        matches!(record, Record::Forge { row } if matches!(row.as_ref(),
-                        forge::Stored::LandingLog(log) if log.landings.iter()
-                            .any(|landing| landing.changes.iter().any(|change| change.task == goal))))
-                    }),
-                    "the real landing log holds the change"
-                );
+            if self.front.engine.task(change).is_none() {
                 return;
             }
         }
-        panic!("the change did not land");
+        panic!("change {change} did not land: {:?}", self.front.engine.store.change(change));
     }
 
     fn event(&mut self, who: ClientId, event: temper_client_world::app::Event) {
@@ -501,6 +505,35 @@ fn entering_home_looks_once_and_shows_status() {
     assert_eq!(story.front.status_looks(CLIENT), 1, "the settled Home sends no second look");
 }
 
+#[test]
+fn returning_home_counts_a_goal_once_when_its_branch_lands_into_main() {
+    let mut story = Story::new();
+    story.front = Joint::with_status_goal_landing(fixtures::SEED, story.env.limits);
+    story.enter();
+    let first = story.looked(fixtures::PARTY).expect("first sitting");
+    story.go(CLIENT, fixtures::inbox());
+    let goal = story.front.begin_status_goal();
+    story.pump();
+    let child = story.front.status_goal_change(goal, false);
+    story.pump();
+    story.front.push_status_child(child);
+    let child_landing = story.front.engine.store.change(child).expect("child change");
+    assert_eq!(child_landing.goal, Some(goal));
+    assert_ne!(&*child_landing.base, b"main");
+    story.finish_landing(goal, child);
+    let landing = story.front.status_goal_change(goal, true);
+    let whole = story.front.engine.store.change(landing).expect("whole goal landing");
+    assert_eq!((&*whole.branch, &*whole.base), (&*child_landing.base, b"main".as_slice()));
+    story.finish_landing(goal, landing);
+    story.after(Duration::from_secs(31 * 60));
+    story.go(CLIENT, Address::Home { project: PROJECT });
+    let status = story.shown();
+    assert_eq!(status.previous, Some(first.latest.as_nanos()));
+    assert_eq!((status.landed, status.main, status.seen_main), (2, 1, 0));
+    let words = story.words();
+    assert!(words.contains("One piece of work landed since you last looked."), "{words}");
+}
+
 impl Story {
     fn across() -> Self {
         let mut story = Self::new();
@@ -840,7 +873,7 @@ fn a_restart_keeps_the_rows() {
         "a fresh Home has no Skip button"
     );
     let words = story.words();
-    assert!(words.contains("One change landed since you last looked. Nothing needs you."), "{words}");
+    assert!(words.contains("One piece of work landed since you last looked. Nothing needs you."), "{words}");
     assert!(words.contains("Landing: "), "{words}");
     assert!(!words.contains("nothing has landed yet"), "{words}");
     assert_eq!(story.shown(), document, "a fresh Home reads the restored rows");
@@ -928,7 +961,7 @@ fn an_unpaid_status_run_leaves_home_saying_when_the_last_change_landed_and_why_n
     temper_client_view::build(person, story.probes[CLIENT.0].root.person(), story.env.wall, &mut Queue::uncapped());
     let tree = Temper::tree(&view);
     assert!(tree.nodes().iter().any(|node| node.role == skein_ui::Role::Heading { level: 1 }
-        && node.name.as_deref() == Some(b"The last change landed 31 minutes ago. Nothing needs you.")));
+        && node.name.as_deref() == Some(b"The last piece of work landed 31 minutes ago. Nothing needs you.")));
     let text: Vec<u8> =
         tree.nodes().iter().flat_map(|node| node.text.iter()).flat_map(|run| run.text.iter().copied()).collect();
     let text = String::from_utf8(text).expect("Home words");

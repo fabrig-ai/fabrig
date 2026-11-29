@@ -21,11 +21,15 @@ mod follows;
 fn name(project: u32) -> Box<[u8]> {
     bytes::concat(&[b"Project ", Decimal::of(u64::from(project)).as_bytes()])
 }
-fn shown(project: u32, landed: u64, seen: u64, previous: Option<u64>, last: Option<u64>) -> Project {
-    let mut document = crate::tests::fixtures::status::document(landed, seen, None);
+fn shown(project: u32, main: u64, seen_main: u64, previous: Option<u64>, last: Option<u64>) -> Project {
+    let mut document =
+        crate::tests::fixtures::status::document(main.saturating_add(10), seen_main.saturating_add(4), None);
     document.project = project;
+    document.main = main;
+    document.seen_main = seen_main;
     document.previous = previous;
-    document.last_landed = last;
+    document.last_landed = Some(110);
+    document.last_main = last;
     project_status(document)
 }
 fn project_status(document: w::ProjectStatus) -> Project {
@@ -69,7 +73,7 @@ fn intro_counts_only_shown_projects_since_their_looks() {
         ),
         (
             "two projects",
-            Box::new([shown(FIRST, 2, 1, None, None), shown(SECOND, 3, 1, None, None)]),
+            Box::new([shown(FIRST, 2, 1, None, None), shown(SECOND, 3, 1, None, None), shown(THIRD, 3, 3, None, None)]),
             expected_intro(Landed::Across { count: 3, projects: 2 }, None),
         ),
         (
@@ -86,7 +90,7 @@ fn intro_counts_only_shown_projects_since_their_looks() {
             Box::new([
                 shown(FIRST, 4, 4, Some(80), Some(70)),
                 shown(SECOND, 3, 3, Some(90), Some(75)),
-                shown(THIRD, 0, 0, Some(100), Some(110)),
+                shown(THIRD, 0, 0, Some(100), None),
             ]),
             expected_intro(Landed::Last { at: Wall::from_nanos(75) }, Some(100)),
         ),

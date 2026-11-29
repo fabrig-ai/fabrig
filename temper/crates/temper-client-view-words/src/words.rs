@@ -2420,7 +2420,7 @@ const PHRASES: u32 = 2966;
 // Landing waits add 17 literal segments (client/web/public.md, 3).
 const SEGMENTS: u32 = 5529;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 68972;
+const ENGLISH_BYTES: u32 = 69049;
 const ALL: [Word; 2212] = [
     Word::WorkMilestoneLede,
     Word::MsGoals,
@@ -6956,6 +6956,10 @@ const FOLLOW_WORDS: [Word; 12] = [
 ];
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
+    // Home's landed count is a number word or a decimal u64 (client/pages/home.md, 1.1).
+    if word == Word::HomeLandedMany && kind == HoleKind::Name {
+        return Ok(20);
+    }
     // A goal's reds retain wire-bounded titles, tiers and drop reasons (client/pages/goal.md, 2).
     if kind == HoleKind::Name {
         let bounds = temper_client_protocol_wire::v1::CEILINGS;
@@ -8247,11 +8251,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
             &[b"Each project's brief, its first line \xc2\xb7 the newest, ", b"'s, by the status agent at ", b""],
             &[Name, Name],
         ),
-        Word::AllHomePhoneLanded => (&[b"", b" changes landed."], &[Number]),
-        Word::AllHomePhoneOne => (&[b"One change landed."], &[]),
-        Word::AllHomeAcross => (&[b"", b" changes landed across ", b" projects."], &[Number, Name]),
-        Word::AllHomeIn => (&[b"", b" changes landed in ", b"."], &[Number, Name]),
-        Word::AllHomeOne => (&[b"One change landed in ", b"."], &[Name]),
+        Word::AllHomePhoneLanded => (&[b"", b" pieces of work landed."], &[Number]),
+        Word::AllHomePhoneOne => (&[b"One piece of work landed."], &[]),
+        Word::AllHomeAcross => (&[b"", b" pieces of work landed across ", b" projects."], &[Number, Name]),
+        Word::AllHomeIn => (&[b"", b" pieces of work landed in ", b"."], &[Number, Name]),
+        Word::AllHomeOne => (&[b"One piece of work landed in ", b"."], &[Name]),
         Word::AllHomeAway => (&[b"", b" \xc2\xb7 away ", b" to ", b""], &[Name, Name, Name]),
         Word::AllHomePhoneLooked => (&[b"", b" \xc2\xb7 last looked ", b" ago"], &[Name, Name]),
         Word::AllHomePhoneByline => (&[b"The status agent, ", b""], &[Name]),
@@ -8359,10 +8363,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeNone => (&[b"Until one is in, temper talks and plans but changes no code."], &[]),
         Word::HomeAdoptLink => (&[b"Adopt"], &[]),
         Word::HomeLooked => (&[b"", b" \xc2\xb7 you last looked ", b" ago"], &[Name, Name]),
-        Word::HomeLandedLast => (&[b"The last change landed ", b" ago."], &[Name]),
-        Word::HomeLandedNow => (&[b"The last change landed just now."], &[]),
-        Word::HomeLandedOne => (&[b"One change landed since you last looked."], &[]),
-        Word::HomeLandedMany => (&[b"", b" changes landed since you last looked."], &[Number]),
+        Word::HomeLandedLast => (&[b"The last piece of work landed ", b" ago."], &[Name]),
+        Word::HomeLandedNow => (&[b"The last piece of work landed just now."], &[]),
+        Word::HomeLandedOne => (&[b"One piece of work landed since you last looked."], &[]),
+        Word::HomeLandedMany => (&[b"", b" pieces of work landed since you last looked."], &[Name]),
         Word::HomeTryStopped => (&[b"", b" didn\xe2\x80\x99t answer when tried"], &[Name]),
         Word::HomeByline => (&[b"Written by the status agent at ", b""], &[Name]),
         Word::HomeUnpaid => (&[b"No brief: no account pays for your work here."], &[]),
@@ -9053,8 +9057,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeDecidedCount => (&[b"Decided for you \xc2\xb7 ", b""], &[Number]),
         Word::HomeDecidedMany => (&[b"", b" things were decided for you."], &[Name]),
         Word::HomeDecidedOne => (&[b"One thing was decided for you."], &[]),
-        Word::HomeAwayLandedMany => (&[b"", b" changes landed."], &[Number]),
-        Word::HomeAwayLandedOne => (&[b"One change landed."], &[]),
+        Word::HomeAwayLandedMany => (&[b"", b" pieces of work landed."], &[Number]),
+        Word::HomeAwayLandedOne => (&[b"One piece of work landed."], &[]),
         Word::HomeAwayNow => (&[b"now"], &[]),
         Word::HomeAwaySpan => (&[b"While you were away \xc2\xb7 ", b" to ", b""], &[Name, Name]),
         Word::HomeAway => (&[b"While you were away"], &[]),

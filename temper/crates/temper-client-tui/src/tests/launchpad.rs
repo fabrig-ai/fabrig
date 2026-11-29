@@ -37,11 +37,11 @@ const LEDE: &str = "csv-export is two of three tasks in; one waits on you.";
 fn status(brief: bool) -> w::ProjectStatus {
     w::ProjectStatus {
         project: PROJECT,
-        landed: 3,
+        landed: 9,
         main: 3,
-        seen: if brief { 0 } else { 3 },
+        seen: 4,
         seen_main: if brief { 0 } else { 3 },
-        last_landed: Some(BRIEF_AT),
+        last_landed: Some(BRIEF_AT + MINUTE),
         last_main: Some(BRIEF_AT),
         previous: Some(0),
         queued: 0,
@@ -301,8 +301,11 @@ fn home_team(
                 let other = Some(&subject) == d::forge::status::watch(OTHER_PROJECT, &f::limits().forge).as_ref();
                 if other {
                     parts.project = OTHER_PROJECT;
-                    parts.landed = 1;
-                    parts.seen = u64::from(!brief);
+                    parts.landed = 5;
+                    parts.seen = 2;
+                    parts.main = 1;
+                    parts.seen_main = u64::from(!brief);
+                    parts.last_main = Some(NOW.as_nanos().saturating_sub(MINUTE));
                 }
                 if let Some(brief) = parts.brief {
                     let mut brief = brief;
@@ -311,7 +314,8 @@ fn home_team(
                     if other {
                         brief.sentence = b"One change landed in shop.".as_slice().into();
                         brief.at = 480 * MINUTE;
-                        brief.landed = 1;
+                        brief.landed = 4;
+                        brief.main = 1;
                     }
                     parts.brief = Some(brief);
                 }
@@ -606,7 +610,7 @@ fn the_launchpad_says_each_state() {
             &other_playground,
             &ordinary,
             &[
-                "3 changes landed in Hello. Nothing needs you.",
+                "3 pieces of work landed in Hello. Nothing needs you.",
                 "Hello: csv-export is two of three tasks in; one waits on you.",
                 "written by the status agent 07:42 · /brief",
             ][..],
@@ -617,7 +621,7 @@ fn the_launchpad_says_each_state() {
             &starting_playground,
             &ordinary,
             &[
-                "3 changes landed in Hello. Nothing needs you.",
+                "3 pieces of work landed in Hello. Nothing needs you.",
                 "Hello: csv-export is two of three tasks in; one waits on you.",
                 "written by the status agent 07:42 · /brief",
             ][..],
@@ -628,7 +632,7 @@ fn the_launchpad_says_each_state() {
             &needs,
             &ordinary,
             &[
-                "The last change landed 2 hours ago. Two things need you.",
+                "The last piece of work landed 2 hours ago. Two things need you.",
                 "Needs you",
                 "? Hello   csv-export: comma or semicolon? · asked 9 h 42 min ago",
                 "• Hello   Held task: Held task  /needs walks them",
@@ -648,7 +652,7 @@ fn the_launchpad_says_each_state() {
             &brief,
             &ordinary,
             &[
-                "3 changes landed in Hello. Nothing needs you.",
+                "3 pieces of work landed in Hello. Nothing needs you.",
                 "Hello: csv-export is two of three tasks in; one waits on you.",
                 "written by the status agent 07:42 · /brief",
             ][..],
@@ -658,7 +662,7 @@ fn the_launchpad_says_each_state() {
             "no brief",
             &headline,
             &ordinary,
-            &["The last change landed 2 hours ago. Nothing needs you."][..],
+            &["The last piece of work landed 2 hours ago. Nothing needs you."][..],
             Some(Wall::from_nanos(583 * MINUTE)),
         ),
         ("unanswered", &unanswered, &ordinary, &[][..], None),
@@ -1658,12 +1662,12 @@ fn the_header_joins_new_briefs_across_projects() {
         (
             Some(true),
             &[
-                "4 changes landed across two projects. Nothing needs you.",
+                "4 pieces of work landed across two projects. Nothing needs you.",
                 "shop: Coupons are two of three in. Hello: csv-export is two of three tasks in; one waits on you.",
                 "written by the status agent 08:00 · /brief",
             ][..],
         ),
-        (Some(false), &["The last change landed 2 hours ago. Nothing needs you."][..]),
+        (Some(false), &["The last piece of work landed a minute ago. Nothing needs you."][..]),
         (None, &[][..]),
     ] {
         let root =
