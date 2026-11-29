@@ -7223,6 +7223,7 @@ dependencies = [
  "temper-protocol-reaches",
  "temper-protocol-store",
  "temper-protocol-temper-dir",
+ "temper-protocol-ways",
  "temper-protocol-worker-wire",
  "temper-service-core",
  "temper-worker-checkout-world",

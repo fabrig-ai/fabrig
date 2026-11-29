@@ -417,6 +417,23 @@ impl Domain {
         self.forge.home(project)
     }
 
+    /// A work's way over a repository of its project (temper/docs/design/protocol/contracts.md, 2).
+    #[must_use]
+    pub fn work_path(&self, root: u64, party: u64, repository: Option<&[u8]>) -> Option<crate::ways::Path> {
+        let work = self.tasks().work_record(root)?;
+        if work.root != root {
+            return None;
+        }
+        let start = crate::ways::way_start(&work.recipes, &work.start)?;
+        let repository = match repository {
+            Some(name) => Some(forge_route::named_repository(self, work.project, Some(name)).ok()?),
+            None => None,
+        };
+        let mut inputs = crate::route::ways::inputs(self, work.project, party, &[], repository.as_ref(), None);
+        inputs.start = crate::ways::Start::Way(Box::new(start));
+        Some(crate::ways::derive(&inputs))
+    }
+
     /// The connector's retained method revision for a project.
     #[must_use]
     pub fn project_temper_revision(&self, project: u32) -> Option<&forge::DotTemperRevision> {

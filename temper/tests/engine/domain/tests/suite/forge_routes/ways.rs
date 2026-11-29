@@ -216,7 +216,7 @@ fn stock_way(name: &[u8]) -> &'static [u8] {
     stock_ways().iter().find(|way| way.name == name).expect("stock way").text
 }
 
-fn charter(settings: &[u8], words: &[u8]) -> Box<[u8]> {
+pub(super) fn charter(settings: &[u8], words: &[u8]) -> Box<[u8]> {
     skein_lib::bytes::concat(&[b"+++\nsettings = '", settings, b"'\n+++\n", words, b"\n"])
 }
 
@@ -234,7 +234,7 @@ fn until<T>(world: &mut World, what: &str, observed: impl Fn(&World) -> Option<T
     panic!("did not observe {what}; call errors: {:?}", world.call_errors);
 }
 
-fn application(world: &mut World, key: u8, request: w::Request) -> forge_top::WorkOutcome {
+pub(super) fn application(world: &mut World, key: u8, request: w::Request) -> forge_top::WorkOutcome {
     let tag = Token::new(u64::from(key));
     let scope = if matches!(request, w::Request::MoveWork(_)) {
         people::ApplicationScope::Deployment
@@ -269,7 +269,7 @@ fn application(world: &mut World, key: u8, request: w::Request) -> forge_top::Wo
     outcome
 }
 
-fn start_request(command: w::Command, budget: u64, words: &[u8]) -> w::StartWork {
+pub(super) fn start_request(command: w::Command, budget: u64, words: &[u8]) -> w::StartWork {
     w::StartWork {
         project: PROJECT,
         command,
@@ -338,7 +338,7 @@ pub(super) fn produce(
     head
 }
 
-fn reviewer(world: &mut World, task: u64, next: usize, expected: &[u8]) -> engine::Assignment {
+pub(super) fn reviewer(world: &mut World, task: u64, next: usize, expected: &[u8]) -> engine::Assignment {
     let run = next_assignment(world, next);
     assert_eq!(live_task(world, run.task).requester, tasks::Party::Task(task));
     assert!(matches!(live_task(world, run.task).contract, tasks::Contract::Verdict { .. }));
@@ -346,7 +346,7 @@ fn reviewer(world: &mut World, task: u64, next: usize, expected: &[u8]) -> engin
     run
 }
 
-fn approve(world: &mut World, run: &engine::Assignment) {
+pub(super) fn approve(world: &mut World, run: &engine::Assignment) {
     finish_run(
         world,
         run,
@@ -354,11 +354,11 @@ fn approve(world: &mut World, run: &engine::Assignment) {
     );
 }
 
-fn floor_words(world: &World) -> Box<[u8]> {
+pub(super) fn floor_words(world: &World) -> Box<[u8]> {
     world.root.core().charter(4).expect("deployment reviewer").policy.instructions.clone()
 }
 
-fn landed(world: &mut World, task: u64) {
+pub(super) fn landed(world: &mut World, task: u64) {
     until(world, &format!("change T{task} landing"), |world| {
         matches!(change_row(world, task).change.state, State::Landed { .. }).then_some(())
     });
