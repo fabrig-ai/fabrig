@@ -355,7 +355,7 @@ fn populate_page(
                         .unwrap();
                     let panel = w::ChangesPanel {
                         catching_up: None,
-                        landed_default: skein_lib::List::with_capacity(0),
+                        landed_default: landed.clone(),
                         landed_default_more: 0,
                         project: subject.project,
                         landing: b"main".as_slice().into(),
