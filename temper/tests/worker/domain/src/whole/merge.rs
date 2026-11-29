@@ -135,6 +135,7 @@ fn assign(world: &mut World, head: u64, base: u64, program: &[u8], find: bool) -
             rerun: None,
             hook_timeout_max_seconds: 3600,
             repositories: Box::new([wire::Repository {
+                copy: false,
                 qualified: None,
                 admit: false,
                 tag: 0,
@@ -144,6 +145,7 @@ fn assign(world: &mut World, head: u64, base: u64, program: &[u8], find: bool) -
                 git: None,
                 start: wire::Start::Merge { branch: b"topic".as_slice().into(), base: translate::commit(base).raw() },
                 access: wire::Access::Writable {
+                    offer: None,
                     push: b"topic".as_slice().into(),
                     landing: None,
                     expected: Some(translate::commit(head).raw()),

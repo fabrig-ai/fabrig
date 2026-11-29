@@ -24,6 +24,7 @@ fn assignment(hook: bool, push: bool) -> Event {
         landing: None,
         delivered: None,
         pin: Some(PIN.raw()),
+        offer: None,
     };
     Event::AssignJob {
         job: host::JobAssignment {
@@ -108,6 +109,8 @@ fn offer(h: &mut Harness, event: Event) -> Request {
             | Op::Brings { .. }
             | Op::DiffPaths { .. }
             | Op::Tracked { .. }
+            | Op::Replay { .. }
+            | Op::FinishHook { .. }
             | Op::Merge { .. }
             | Op::Commit { .. }
             | Op::Push { .. }) => panic!("unexpected git before finish: {other:?}"),

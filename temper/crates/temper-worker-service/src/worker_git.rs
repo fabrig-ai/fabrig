@@ -80,6 +80,7 @@ pub(crate) fn identity(op: &git::Op) -> Option<u32> {
         git::Op::Store { identity, .. }
         | git::Op::CheckOut { identity, .. }
         | git::Op::Merge { identity, .. }
+        | git::Op::Replay { identity, .. }
         | git::Op::Fetch { identity, .. }
         | git::Op::Counts { identity, .. }
         | git::Op::Create { identity, .. }
@@ -97,6 +98,7 @@ pub(crate) fn identity(op: &git::Op) -> Option<u32> {
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
         | git::Op::Message { .. }
+        | git::Op::FinishHook { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. } => None,
     }
@@ -117,6 +119,7 @@ pub(crate) fn pick(
         git::Op::Store { remote, account, .. } => (remote.as_ref(), account),
         git::Op::CheckOut { at, account, .. }
         | git::Op::Merge { at, account, .. }
+        | git::Op::Replay { at, account, .. }
         | git::Op::Fetch { at, account, .. }
         | git::Op::Counts { at, account, .. }
         | git::Op::Create { at, account, .. }
@@ -142,6 +145,7 @@ pub(crate) fn pick(
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
         | git::Op::Message { .. }
+        | git::Op::FinishHook { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. } => {
             return Ok(None);

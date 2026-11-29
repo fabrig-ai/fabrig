@@ -43,8 +43,8 @@ mod limits;
 mod tests;
 
 pub use boundary::{
-    Candidate, CandidateMember, CandidateSpec, Combination, Conflicts, Event, Failure, Landing, Message, Outcome,
-    Prepared, Refusal, Repository, Request, SAVED, Spec, Start,
+    Admission, Candidate, CandidateMember, CandidateSpec, Combination, Conflicts, Event, Failure, FinishHook, Landing,
+    Message, OfferTarget, Outcome, Prepared, Refusal, Repository, Request, SAVED, Spec, Start,
 };
 pub use cache::{Store, Workspace};
 pub use domain::{Domain, step};

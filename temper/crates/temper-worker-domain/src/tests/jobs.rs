@@ -58,6 +58,7 @@ fn assignment(decoded: bool, writable: bool) -> Event {
     let mut items = fixtures::items(&[b"home", b"work"]);
     if writable {
         items.repositories[1].access = wire::Access::Writable {
+            offer: None,
             push: Box::from(b"topic".as_slice()),
             landing: None,
             expected: None,
@@ -115,6 +116,7 @@ fn git(h: &mut Harness, initial: Box<[Request]>, stale: bool) -> Box<[Request]> 
                 }
                 Op::PushLeased { .. } | Op::Tracked { .. } => panic!("this fixture does not finish"),
                 Op::DiffPaths { .. } => panic!("this job scripts no design delivery"),
+                Op::Replay { .. } | Op::FinishHook { .. } => unreachable!("not a copy"),
                 Op::Brings { .. } => Done::Brings { brings: false },
                 Op::Message { .. } => panic!("this fixture has no commit messages"),
                 Op::Look { .. } | Op::IsAncestor { .. } => Done::IsAncestor { contains: true },
@@ -397,6 +399,7 @@ fn a_delivering_job_with_several_writable_repositories_pushes_nothing() {
     let mut event = assignment(true, true);
     let Event::AssignJob { items: Ok(items), .. } = &mut event else { panic!("decoded items") };
     items.repositories[0].access = wire::Access::Writable {
+        offer: None,
         push: Box::from(b"topic".as_slice()),
         landing: None,
         expected: None,
@@ -518,6 +521,8 @@ fn merge_and_close_jobs_wait_for_admission_before_delivering() {
             assert_eq!(
                 *ask,
                 wire::Ask::Admit {
+                    offer: None,
+                    rewind: false,
                     tag: 1,
                     branch: b"topic".as_slice().into(),
                     expected: Some(tip.raw()),

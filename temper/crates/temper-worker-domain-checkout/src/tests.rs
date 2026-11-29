@@ -1,6 +1,7 @@
 //! Feed the domain events, inspect the requests that come out.
 
 mod admission;
+mod copies;
 mod kept;
 
 use alloc::boxed::Box;
@@ -161,6 +162,8 @@ impl Harness {
                 | Op::Clone { .. }
                 | Op::Create { .. }
                 | Op::CheckOut { .. }
+                | Op::Replay { .. }
+                | Op::FinishHook { .. }
                 | Op::Push { .. } => Done::Succeeded,
                 Op::Brings { .. }
                 | Op::DiffPaths { .. }
@@ -264,6 +267,8 @@ fn bytes(text: &[u8]) -> Box<[u8]> {
 fn repository(name: &[u8], writable: bool) -> Repository {
     let push = if writable { Some(bytes(b"main")) } else { None };
     Repository {
+        copy: false,
+        offer: None,
         admit: false,
         prefixes: Box::new([]),
         save: Some(bytes(b"saved/1")),
@@ -399,6 +404,8 @@ fn workspace_of(op: &Op) -> Token {
         | Op::Counts { at, .. }
         | Op::Create { at, .. }
         | Op::CheckOut { at, .. }
+        | Op::Replay { at, .. }
+        | Op::FinishHook { at, .. }
         | Op::Look { at, .. }
         | Op::DiffPaths { at, .. }
         | Op::Message { at, .. }
@@ -454,8 +461,14 @@ fn a_new_workspace_is_made_then_each_repository_cloned_fetched_and_checked_out()
         account: None,
     };
     assert_eq!(h.next(hold, Done::Succeeded), fetch_a);
-    let check_out_a =
-        Op::CheckOut { at: place(workspace, b"a"), commit: commit(1), clean: true, identity: 0, account: None };
+    let check_out_a = Op::CheckOut {
+        keep_ignored: false,
+        at: place(workspace, b"a"),
+        commit: commit(1),
+        clean: true,
+        identity: 0,
+        account: None,
+    };
     assert_eq!(h.replaced(hold, commit(1)), check_out_a);
     let fetch_b = Op::Fetch {
         store: store_token(b"b"),
@@ -467,13 +480,22 @@ fn a_new_workspace_is_made_then_each_repository_cloned_fetched_and_checked_out()
         account: None,
     };
     assert_eq!(h.next(hold, Done::Succeeded), fetch_b);
-    let check_out_b =
-        Op::CheckOut { at: place(workspace, b"b"), commit: commit(2), clean: true, identity: 0, account: None };
+    let check_out_b = Op::CheckOut {
+        keep_ignored: false,
+        at: place(workspace, b"b"),
+        commit: commit(2),
+        clean: true,
+        identity: 0,
+        account: None,
+    };
     assert_eq!(h.next(hold, Done::Fetched { commit: commit(2) }), check_out_b);
     let ready = h.one(Event::Done { owner: hold, done: Done::Succeeded });
     assert_eq!(
         ready,
-        Request::Prepared { client: Token::new(7), prepared: Prepared::Ready { workspace, conflicts: Box::new([]) } }
+        Request::Prepared {
+            client: Token::new(7),
+            prepared: Prepared::Ready { replayed: Box::new([]), workspace, conflicts: Box::new([]) }
+        }
     );
     assert_eq!((h.domain.workspaces(), h.domain.idle(), h.domain.holds()), (1, 0, 1));
 }
@@ -741,7 +763,10 @@ fn a_missing_base_branch_is_created_from_the_default_branch() {
         panic!("read the push branch before pinning it")
     };
     let check_out = h.replaced(hold, commit(1));
-    assert_eq!(check_out, Op::CheckOut { at, commit: commit(9), clean: true, identity: 0, account: None });
+    assert_eq!(
+        check_out,
+        Op::CheckOut { keep_ignored: false, at, commit: commit(9), clean: true, identity: 0, account: None }
+    );
     let ready = prepared(h.one(Event::Done { owner: hold, done: Done::Succeeded }));
     let Prepared::Ready { .. } = ready else { panic!("ready: {ready:?}") };
 }
@@ -964,6 +989,7 @@ fn a_push_commits_the_tree_on_its_start_and_pushes_it_to_the_push_branch() {
     assert_eq!((&*title, &*body, identity), (&b"Fix it"[..], &b"Because."[..], 0));
     let push = h.next(hold, Done::Committed { commit: commit(11) });
     let expected = Op::Push {
+        rewind: false,
         at,
         remote: remote(b"a"),
         commit: commit(11),
@@ -1094,6 +1120,7 @@ fn a_tasks_delivery_outlives_its_hold_and_a_worker_restart() {
         assert_eq!(
             h.next(hold, Done::Unchanged),
             Op::Push {
+                rewind: false,
                 at,
                 remote: remote(b"a"),
                 commit: commit(11),
@@ -1284,6 +1311,8 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
             | Op::Clone { .. }
             | Op::CheckOut { .. }
             | Op::Create { .. }
+            | Op::Replay { .. }
+            | Op::FinishHook { .. }
             | Op::Push { .. } => Done::Succeeded,
         };
         seen.push(op).expect("uncapped observations");
@@ -1431,6 +1460,8 @@ fn a_named_pin_reuses_a_fetched_start_or_push_commit() {
                 | Op::DiffPaths { .. }
                 | Op::Merge { .. }
                 | Op::Commit { .. }
+                | Op::Replay { .. }
+                | Op::FinishHook { .. }
                 | Op::Push { .. } => {}
             }
         }
@@ -1476,6 +1507,8 @@ fn saved_and_resolution_starts_fetch_the_named_pin_before_checkout() {
                 | Op::DiffPaths { .. }
                 | Op::Merge { .. }
                 | Op::Commit { .. }
+                | Op::Replay { .. }
+                | Op::FinishHook { .. }
                 | Op::Push { .. } => {}
             }
         }
@@ -1639,6 +1672,8 @@ fn pin_count(ops: &List<Op>) -> usize {
             | Op::DiffPaths { .. }
             | Op::Merge { .. }
             | Op::Commit { .. }
+            | Op::Replay { .. }
+            | Op::FinishHook { .. }
             | Op::Push { .. } => {}
         }
     }
@@ -1757,6 +1792,8 @@ fn landing_fetch_failures_fail_preparation_and_never_fall_back() {
                     | Op::Create { .. }
                     | Op::Merge { .. }
                     | Op::Commit { .. }
+                    | Op::Replay { .. }
+                    | Op::FinishHook { .. }
                     | Op::Push { .. }) => panic!("pin must precede the run: {other:?}"),
                 };
                 op = h.next(hold, done);
@@ -1782,7 +1819,7 @@ fn supplied_landing_cannot_invent_eligibility_or_change_saved_semantics() {
             Start::Branch { .. } => (true, false, false),
             Start::Saved { .. } => (false, true, false),
             Start::Prepare { .. } | Start::Merge { .. } | Start::Merged { .. } => (false, false, true),
-            Start::Base { .. } | Start::Commit { .. } => (false, false, false),
+            Start::Base { .. } | Start::Replay { .. } | Start::Commit { .. } => (false, false, false),
         };
         let mut h = Harness::new(MERGES);
         let repo = Repository { start, ..retry_repository() };
@@ -2310,7 +2347,7 @@ fn merge_preparation_transfers_conflict_paths_and_facts_keep_only_counts() {
     assert_eq!(theirs, commit(7));
     let files = Box::new([bytes(b"src/a"), bytes(b"src/b")]);
     let ready = h.one(Event::Done { owner: hold, done: Done::Conflicted { files, cut: false } });
-    let Request::Prepared { prepared: Prepared::Ready { workspace, conflicts }, .. } = ready else {
+    let Request::Prepared { prepared: Prepared::Ready { replayed: _, workspace, conflicts }, .. } = ready else {
         panic!("ready with conflicts")
     };
     assert_eq!(
@@ -2484,6 +2521,7 @@ fn each_git_op_carries_its_repositorys_account() {
 fn assert_account(op: Op, expected: Option<u64>, kind: Kind) {
     assert_eq!(op.kind(), kind);
     match op {
+        Op::Replay { .. } | Op::FinishHook { .. } => panic!("not a copy operation"),
         Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
         Op::Fetch { account, .. }
         | Op::Counts { account, .. }
@@ -3102,7 +3140,7 @@ fn queued_prepare_starts_when_ready_with_a_fresh_deadline_and_its_own_facts() {
             requests.get(0),
             Some(&Request::Prepared {
                 client: Token::new(1),
-                prepared: Prepared::Ready { workspace, conflicts: Box::new([]) },
+                prepared: Prepared::Ready { replayed: Box::new([]), workspace, conflicts: Box::new([]) },
             })
         );
         let Some(Request::Io { owner, op, deadline }) = requests.get(1) else { panic!("the queued prepare starts") };
@@ -3420,6 +3458,8 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
                 | Op::Commit { .. }
                 | Op::Message { .. }
                 | Op::Brings { .. }
+                | Op::Replay { .. }
+                | Op::FinishHook { .. }
                 | Op::Push { .. } => panic!("branch preparation only"),
             };
             match h.one(Event::Done { owner: hold, done }) {

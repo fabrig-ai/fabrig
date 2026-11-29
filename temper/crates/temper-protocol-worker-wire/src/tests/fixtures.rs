@@ -23,6 +23,7 @@ pub fn limits() -> v1::Limits {
 pub fn repository(tag: u64, remote: Box<[u8]>) -> v1::Repository {
     let branch = v1::Branch { branch: Box::from(&b"main"[..]) };
     let writable = v1::Writable {
+        offer: None,
         push: Box::from(&b"temper/work"[..]),
         expected: None,
         landing: None,
@@ -30,6 +31,7 @@ pub fn repository(tag: u64, remote: Box<[u8]>) -> v1::Repository {
         pin: None,
     };
     v1::Repository {
+        copy: false,
         admit: false,
         save: None,
         tag,

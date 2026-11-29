@@ -99,6 +99,7 @@ pub enum Command {
         commit: git::Commit,
     },
     Clean,
+    Copy(crate::copies::Command),
     Merge {
         theirs: git::Commit,
     },
@@ -165,6 +166,8 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
         | git::Op::Counts { at, .. }
         | git::Op::Create { at, .. }
         | git::Op::CheckOut { at, .. }
+        | git::Op::Replay { at, .. }
+        | git::Op::FinishHook { at, .. }
         | git::Op::Look { at, .. }
         | git::Op::DiffPaths { at, .. }
         | git::Op::Tracked { at, .. }
@@ -205,6 +208,8 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
             | git::Op::Counts { .. }
             | git::Op::Create { .. }
             | git::Op::CheckOut { .. }
+            | git::Op::Replay { .. }
+            | git::Op::FinishHook { .. }
             | git::Op::Merge { .. }
             | git::Op::Message { .. }
             | git::Op::Commit { .. }
@@ -226,6 +231,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
         | Command::DeleteCounts
         | Command::Version
         | Command::CheckOut { .. }
+        | Command::Copy(..)
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
@@ -300,7 +306,7 @@ fn fetch(out: &mut List<Box<[u8]>>, remote: &[u8], filter: &[u8], source: &[u8],
 fn push(out: &mut List<Box<[u8]>>, bytes: &[u8]) {
     out.push(Box::from(bytes)).expect("fixed vector fits its capacity");
 }
-fn words(out: &mut List<Box<[u8]>>, bytes: &[&[u8]]) {
+pub(crate) fn words(out: &mut List<Box<[u8]>>, bytes: &[&[u8]]) {
     for byte in bytes {
         push(out, byte);
     }
@@ -328,6 +334,7 @@ pub(crate) const fn word(command: &Command) -> &'static [u8] {
         Command::UpdateRef { .. } | Command::UpdateCounts { .. } | Command::DeleteCounts => b"update-ref",
         Command::Create { .. } | Command::Push { .. } => b"push",
         Command::CheckOut { .. } => b"checkout",
+        Command::Copy(command) => command.subject(),
         Command::Clean => b"clean",
         Command::Merge { .. } => b"merge",
         Command::DiffPaths { .. } => b"diff-tree",
@@ -382,6 +389,8 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
         | git::Op::Point { at, .. }
         | git::Op::Create { at, .. }
         | git::Op::CheckOut { at, .. }
+        | git::Op::Replay { at, .. }
+        | git::Op::FinishHook { at, .. }
         | git::Op::DiffPaths { at, .. }
         | git::Op::Tracked { at, .. }
         | git::Op::Message { at, .. }
@@ -399,6 +408,7 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
 #[must_use]
 pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option<&[u8]>) -> Box<[Box<[u8]>]> {
     let extra = match command {
+        Command::Copy(crate::copies::Command::Replay { .. }) => 14,
         Command::BringsList { bases, .. } => u32::try_from(bases.len()).expect("bounded merge-base stdout"),
         Command::Reds(_)
         | Command::CountObjects { .. }
@@ -421,6 +431,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
         | Command::FetchCounts { .. }
         | Command::Create { .. }
         | Command::CheckOut { .. }
+        | Command::Copy(..)
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
@@ -441,8 +452,11 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
     for setting in SETTINGS {
         words(&mut out, &[b"-c", setting]);
     }
-    if let Command::CheckOut { .. } | Command::Merge { .. } | Command::MergeHistory { .. } | Command::Repack { .. } =
-        command
+    if let Command::CheckOut { .. }
+    | Command::Copy(crate::copies::Command::Replay { .. } | crate::copies::Command::Abort { .. })
+    | Command::Merge { .. }
+    | Command::MergeHistory { .. }
+    | Command::Repack { .. } = command
     {
         words(&mut out, &[b"-c", b"remote.origin.promisor=true"]);
     }
@@ -538,6 +552,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
         }
         Command::CheckOut { commit } => words(&mut out, &[b"checkout", b"--force", b"--detach", &hex(*commit)]),
         Command::Clean => words(&mut out, &[b"clean", b"-ffdxq"]),
+        Command::Copy(command) => command.arguments(&mut out),
         Command::Merge { theirs } => words(&mut out, &[b"merge", b"--no-commit", b"--no-ff", b"--", &hex(*theirs)]),
         Command::MergeHistory { theirs } => words(
             &mut out,
@@ -629,6 +644,7 @@ pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option
 pub fn environment(home: &[u8], kind: Option<git::Kind>, identity: Option<&Identity>) -> Box<[Box<[u8]>]> {
     environment_for(home, kind, identity, true, None)
 }
+#[expect(clippy::too_many_lines, reason = "git environments are a single table of allowed credentials and variables")]
 pub(crate) fn environment_for(
     home: &[u8],
     kind: Option<git::Kind>,
@@ -645,6 +661,7 @@ pub(crate) fn environment_for(
             | git::Kind::Commit
             | git::Kind::Push
             | git::Kind::CheckOut
+            | git::Kind::Replay
             | git::Kind::Merge,
         ) => identity,
         None
@@ -655,6 +672,7 @@ pub(crate) fn environment_for(
             | git::Kind::Point
             | git::Kind::Clone
             | git::Kind::Look
+            | git::Kind::FinishHook
             | git::Kind::DiffPaths
             | git::Kind::Message
             | git::Kind::Brings
@@ -701,6 +719,7 @@ pub(crate) fn environment_for(
             | git::Kind::Create
             | git::Kind::Push
             | git::Kind::CheckOut
+            | git::Kind::Replay
             | git::Kind::Merge,
         ) => {
             if let Some(identity) = identity
@@ -724,6 +743,7 @@ pub(crate) fn environment_for(
             | git::Kind::Point
             | git::Kind::Clone
             | git::Kind::Look
+            | git::Kind::FinishHook
             | git::Kind::DiffPaths
             | git::Kind::Message
             | git::Kind::Brings

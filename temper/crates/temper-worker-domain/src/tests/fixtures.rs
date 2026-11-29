@@ -148,6 +148,7 @@ pub fn items(names: &[&[u8]]) -> wire::Workspace {
     let mut repositories = List::with_capacity(u32::try_from(names.len()).expect("a few names"));
     for (tag, name) in names.iter().enumerate() {
         let repository = wire::Repository {
+            copy: false,
             qualified: None,
             admit: false,
             save: None,
@@ -178,7 +179,7 @@ pub fn refused(why: &[u8]) -> Request {
             spent: 0,
             ending: host::Ending::Refused(refusal),
         },
-        work: wire::Work { landed: Box::new([]), saved: None },
+        work: wire::Work { replayed: Box::new([]), landed: Box::new([]), saved: None },
         preparation: None,
     }
 }

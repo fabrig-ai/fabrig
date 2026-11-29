@@ -48,6 +48,8 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Op::DiffPaths { .. }
             | Op::Merge { .. }
             | Op::Commit { .. }
+            | Op::Replay { .. }
+            | Op::FinishHook { .. }
             | Op::Push { .. }) => panic!("unexpected prepare: {other:?}"),
         };
         match h.one(Event::Done { owner: hold, done }) {

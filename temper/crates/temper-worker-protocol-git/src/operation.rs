@@ -213,6 +213,8 @@ impl Operation {
             | git::Done::IsAncestor { .. }
             | git::Done::Message { .. }
             | git::Done::Brings { .. }
+            | git::Done::Replayed { .. }
+            | git::Done::FinishHook { .. }
             | git::Done::Merged
             | git::Done::Conflicted { .. }
             | git::Done::Succeeded
@@ -238,7 +240,7 @@ impl Operation {
         }
         match self.command {
             Command::SnapshotFetch { .. } => Some(git::Kind::Fetch),
-            Command::Clean => None,
+            Command::Clean | Command::Copy(crate::copies::Command::Clean) => None,
             Command::Unmerged if kind == Some(git::Kind::Merge) => None,
             Command::Reds(_)
             | Command::SnapshotHead
@@ -260,6 +262,7 @@ impl Operation {
             | Command::FetchCounts { .. }
             | Command::Create { .. }
             | Command::CheckOut { .. }
+            | Command::Copy(..)
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
             | Command::Unmerged
@@ -301,6 +304,7 @@ impl Operation {
             | Command::FetchCounts { .. }
             | Command::Create { .. }
             | Command::CheckOut { .. }
+            | Command::Copy(..)
             | Command::Clean
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
@@ -341,6 +345,7 @@ impl Operation {
             | Command::FetchCounts { .. }
             | Command::Create { .. }
             | Command::CheckOut { .. }
+            | Command::Copy(..)
             | Command::Clean
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
@@ -370,6 +375,8 @@ impl Operation {
                     | git::Op::Counts { .. }
                     | git::Op::Create { .. }
                     | git::Op::CheckOut { .. }
+                    | git::Op::Replay { .. }
+                    | git::Op::FinishHook { .. }
                     | git::Op::Look { .. }
                     | git::Op::DiffPaths { .. }
                     | git::Op::Tracked { .. }
@@ -462,7 +469,7 @@ impl Operation {
         } else {
             self.command == Command::Unmerged
                 && match &self.op {
-                    Some(git::Op::Merge { .. } | git::Op::Commit { .. }) => true,
+                    Some(git::Op::Merge { .. } | git::Op::Replay { .. } | git::Op::Commit { .. }) => true,
                     Some(
                         git::Op::Store { .. }
                         | git::Op::Keep { .. }
@@ -477,6 +484,7 @@ impl Operation {
                         | git::Op::Counts { .. }
                         | git::Op::Create { .. }
                         | git::Op::CheckOut { .. }
+                        | git::Op::FinishHook { .. }
                         | git::Op::DiffPaths { .. }
                         | git::Op::Tracked { .. }
                         | git::Op::Message { .. }
@@ -489,6 +497,12 @@ impl Operation {
                 }
         };
         let invalid = match self.command {
+            Command::Copy(crate::copies::Command::HookLink { .. }) => {
+                if child.dropped > 0 && child.exited == Some(kernel::Exit::Code(0)) {
+                    return Next::End(git::Done::FinishHook { finish: checkout::FinishHook::Other });
+                }
+                false
+            }
             Command::ReadMessage { .. } => {
                 if child.dropped > 0 && child.exited == Some(kernel::Exit::Code(0)) {
                     return Next::End(git::Done::Message { message: None });
@@ -518,6 +532,15 @@ impl Operation {
             | Command::FetchCounts { .. }
             | Command::Create { .. }
             | Command::CheckOut { .. }
+            | Command::Copy(
+                crate::copies::Command::Clean
+                | crate::copies::Command::Quit
+                | crate::copies::Command::Replay { .. }
+                | crate::copies::Command::Head
+                | crate::copies::Command::Abort { .. }
+                | crate::copies::Command::HookDirectory { .. }
+                | crate::copies::Command::HookEntries { .. },
+            )
             | Command::Clean
             | Command::Unmerged
             | Command::UpdateIndex { .. }
@@ -549,7 +572,10 @@ impl Operation {
                     } else {
                         sequence::after(op, &self.command, code, stdout, &tail, child.stderr.dropped(), checkout)
                     };
-                    if let Next::End(git::Done::Conflicted { cut, .. }) | Next::Scan { cut, .. } = &mut next {
+                    if let Next::End(git::Done::Conflicted { cut, .. })
+                    | Next::Scan { cut, .. }
+                    | Next::Run(Command::Copy(crate::copies::Command::Abort { cut, .. })) = &mut next
+                    {
                         *cut |= child.dropped > 0;
                     }
                     next
@@ -562,6 +588,7 @@ impl Operation {
     fn delimiter(&self) -> u8 {
         match self.command {
             Command::Unmerged | Command::DiffPaths { .. } | Command::Tracked { .. } => 0,
+            Command::Copy(ref command) => command.delimiter(),
             Command::Reds(_)
             | Command::SnapshotHead
             | Command::SnapshotMerge { .. }

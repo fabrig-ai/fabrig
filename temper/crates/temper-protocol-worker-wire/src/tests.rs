@@ -43,6 +43,8 @@ fn limits_take_each_bound_from_its_source_field() {
         fixtures::limits(),
         v1::Limits {
             merge_branch: 16,
+            replay_branch: 16,
+            target_branch: 16,
             merged_branch: 16,
             merged_heads: 64,
             branch_branch: 16,
@@ -62,6 +64,7 @@ fn limits_take_each_bound_from_its_source_field() {
             guide_commit: 256,
             guide_path: 256,
             left_landed: 2,
+            left_replayed: 2,
             guides_guides: 2,
             files_files: 2,
             files_files_item: 8,
@@ -87,6 +90,8 @@ fn limits_take_each_bound_from_its_source_field() {
             red_key: 12,
             red_head: 32,
             admit_branch: 16,
+            offer_facts_title: 256,
+            offer_facts_body: 16384,
             unadmitted_words: 512,
         }
     );
@@ -213,6 +218,7 @@ fn largest_writable_items_count_the_own_delivery_head() {
     use skein_lib::bytes::zeroed;
     let limits = v1::Limits { prefixes_branches: 0, merged_heads: 0, ..fixtures::limits() };
     let writable = v1::Writable {
+        offer: None,
         push: zeroed(usize::try_from(limits.writable_push).unwrap()),
         expected: Some([1; 32]),
         landing: Some(zeroed(usize::try_from(limits.writable_landing_some).unwrap())),
@@ -224,6 +230,7 @@ fn largest_writable_items_count_the_own_delivery_head() {
         v1::Writable::encoded_bound(&limits).unwrap()
     );
     let repository = v1::Repository {
+        copy: false,
         tag: 7,
         name: zeroed(usize::try_from(limits.repository_name).unwrap()),
         remote: zeroed(usize::try_from(limits.repository_remote).unwrap()),
@@ -350,6 +357,7 @@ fn landing_branch_uses_the_name_bound_and_largest_items_count_it() {
     let limits = v1::Limits { prefixes_branches: 0, ..fixtures::limits() };
     for length in [16, 17] {
         let parts = v1::Writable {
+            offer: None,
             push: Box::from(&b"topic"[..]),
             expected: None,
             landing: Some(skein_lib::bytes::zeroed(length)),

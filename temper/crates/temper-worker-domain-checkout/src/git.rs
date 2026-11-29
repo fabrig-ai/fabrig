@@ -99,9 +99,15 @@ pub enum Op {
     Create { at: Place, remote: Box<[u8]>, branch: Box<[u8]>, commit: Commit, identity: u32, account: Option<u64> },
     /// Make the repository's working tree exactly `commit`'s tree: what is not
     /// in it is removed, including untracked nested repositories. HEAD is
-    /// detached at commit, and the merge state is cleared. With `clean: false`,
+    /// detached at commit, and the merge state is cleared. A copy keeps ignored files.
+    /// With `clean: false`,
     /// the caller supplies a newly cloned repository in an empty workspace.
-    CheckOut { at: Place, commit: Commit, clean: bool, identity: u32, account: Option<u64> },
+    CheckOut { at: Place, commit: Commit, clean: bool, keep_ignored: bool, identity: u32, account: Option<u64> },
+    /// Replay a detached checkout's commits after `from` onto `onto`. Conflicts
+    /// are named and the replay aborted before returning to the caller.
+    Replay { at: Place, from: Commit, onto: Commit, identity: u32, account: Option<u64> },
+    /// Read the finish hook's relation from the checked commit, not the live files.
+    FinishHook { at: Place, commit: Commit },
     /// Whether fetched ancestor is contained in commit, including equality. Local and read-only.
     IsAncestor { at: Place, ancestor: Commit, commit: Commit },
     /// Read a fetched commit's stored message. Local and read-only.
@@ -135,17 +141,19 @@ pub enum Op {
         identity: u32,
         snapshot: Option<Snapshot>,
     },
-    /// Push `commit` to `branch` on the forge, as a fast-forward, never forced:
+    /// Push `commit` to `branch` on the forge, normally as a fast-forward:
     /// a branch that does not exist is created, and one that is not an
     /// ancestor of `commit` is left where it is, and the operation ends in
     /// `Rejected`. A supplied `expected` is an additional exact old-head
-    /// condition, including when ordinary ancestry would permit the push.
+    /// condition, including when ordinary ancestry would permit the push. A replay
+    /// may rewind, but only under a supplied lease.
     Push {
         at: Place,
         remote: Box<[u8]>,
         commit: Commit,
         branch: Box<[u8]>,
         expected: Option<Commit>,
+        rewind: bool,
         identity: u32,
         account: Option<u64>,
     },
@@ -237,32 +245,62 @@ pub enum Want {
 #[expect(clippy::large_enum_variant, reason = "diagnostics stay inline with a fixed byte capacity")]
 pub enum Done {
     /// A snapshot's second parent is no longer reached by the remote. Nothing staged.
-    ParentUnreachable { head: Commit, merging: Option<Commit>, parent: Commit },
+    ParentUnreachable {
+        head: Commit,
+        merging: Option<Commit>,
+        parent: Commit,
+    },
     /// A bounded results file, removed after reading; one extra byte marks oversize.
-    Results { bytes: Option<Box<[u8]>> },
+    Results {
+        bytes: Option<Box<[u8]>>,
+    },
     /// Complete changed-path list, bounded by the checkout's conflict/path limits.
-    Paths { files: Box<[Box<[u8]>]> },
+    Paths {
+        files: Box<[Box<[u8]>]>,
+    },
     /// The directory holds the requested remote.
-    Looked { holds: bool },
+    Looked {
+        holds: bool,
+    },
     /// The standalone local ancestry query.
-    IsAncestor { contains: bool },
+    IsAncestor {
+        contains: bool,
+    },
     /// Raw message bytes, or none if the invocation's stdout exceeded its cap.
-    Message { message: Option<Box<[u8]>> },
+    Message {
+        message: Option<Box<[u8]>>,
+    },
     /// The local upstream contribution query.
-    Brings { brings: bool },
+    Brings {
+        brings: bool,
+    },
     /// Merge has no unresolved paths; the next explicit merge commit still
     /// records both parents. No commit was made by the merge operation.
     Merged,
     /// Merge left conflicts, or a merge commit refused remaining markers.
     /// Paths are bounded by the checkout's conflict/path limits; cut records
     /// a retained prefix rather than the whole listing.
-    Conflicted { files: Box<[Box<[u8]>]>, cut: bool },
+    Conflicted {
+        files: Box<[Box<[u8]>]>,
+        cut: bool,
+    },
     /// `Make`, `Store`, `Clone`, `Create`, `CheckOut`, `Push`: done as asked.
     Succeeded,
     /// `Fetch`, `Counts`: what was asked for is at `commit`, now in the repository.
-    Fetched { commit: Commit },
+    Fetched {
+        commit: Commit,
+    },
+    /// `Replay`: the new detached head, ready for a leased push.
+    Replayed {
+        commit: Commit,
+    },
+    FinishHook {
+        finish: crate::FinishHook,
+    },
     /// `Commit`: the tree is committed as `commit`.
-    Committed { commit: Commit },
+    Committed {
+        commit: Commit,
+    },
     /// `Commit`: the tree is its parent's, and nothing was committed.
     Unchanged,
     /// `Create`: the branch exists already, and was left where it is.
@@ -271,9 +309,14 @@ pub enum Done {
     /// not be a fast-forward; nothing was pushed.
     Rejected,
     /// The operation did not do what it was asked.
-    Failed { fault: Fault },
+    Failed {
+        fault: Fault,
+    },
     /// Failed, with the bounded tail of git output supplied by io.
-    FailedWithOutput { fault: Fault, diagnostic: PushDiagnostic },
+    FailedWithOutput {
+        fault: Fault,
+        diagnostic: PushDiagnostic,
+    },
 }
 
 /// Why an operation failed.
@@ -336,6 +379,8 @@ pub enum Kind {
     Pack,
     Create,
     CheckOut,
+    Replay,
+    FinishHook,
     Merge,
     IsAncestor,
     Message,
@@ -362,6 +407,8 @@ impl Op {
             Op::Pack { .. } => Kind::Pack,
             Op::Create { .. } => Kind::Create,
             Op::CheckOut { .. } => Kind::CheckOut,
+            Op::Replay { .. } => Kind::Replay,
+            Op::FinishHook { .. } => Kind::FinishHook,
             Op::Merge { .. } => Kind::Merge,
             Op::IsAncestor { .. } => Kind::IsAncestor,
             Op::Message { .. } => Kind::Message,
@@ -383,6 +430,7 @@ impl Op {
             | Op::Push { .. }
             | Op::PushLeased { .. }
             | Op::CheckOut { .. }
+            | Op::Replay { .. }
             | Op::Merge { .. } => true,
             Op::Commit { snapshot, .. } => snapshot.is_some(),
             Op::Reds { .. }
@@ -395,6 +443,7 @@ impl Op {
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
             | Op::DiffPaths { .. }
+            | Op::FinishHook { .. }
             | Op::Tracked { .. }
             | Op::Keep { .. }
             | Op::Make { .. } => false,

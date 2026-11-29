@@ -2288,6 +2288,8 @@ impl World {
         let (number, event) = self.protocol.admit(
             attempt,
             worker_wire::Admit {
+                offer: None,
+                rewind: false,
                 tag,
                 branch: branch.into(),
                 expected: expected.map(translate::commit),

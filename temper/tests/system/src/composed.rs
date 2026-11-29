@@ -2351,6 +2351,8 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::Point { .. }
         | Op::Keep { .. }
         | Op::Make { .. }
+        | Op::Replay { .. }
+        | Op::FinishHook { .. }
         | Op::CheckOut { .. }
         | Op::Look { .. }
         | Op::DiffPaths { .. }

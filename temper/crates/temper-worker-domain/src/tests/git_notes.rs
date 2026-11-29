@@ -38,6 +38,8 @@ fn prepare_done(op: &Op) -> Done {
         | Op::Brings { .. }
         | Op::DiffPaths { .. }
         | Op::Merge { .. }
+        | Op::Replay { .. }
+        | Op::FinishHook { .. }
         | Op::Commit { .. }
         | Op::Push { .. }
         | Op::Tracked { .. }
@@ -180,7 +182,14 @@ fn a_prepared_hold_notes_counts_fetch_and_check_out_before_forwarding_io() {
             Some(Git::Fetch { want: Want::Default, into: Into::Landing }),
         ),
         (
-            Op::CheckOut { at: at.clone(), commit: COMMIT, clean: true, identity: 0, account: None },
+            Op::CheckOut {
+                keep_ignored: false,
+                at: at.clone(),
+                commit: COMMIT,
+                clean: true,
+                identity: 0,
+                account: None,
+            },
             Some(Git::CheckOut { commit: COMMIT }),
         ),
         (
@@ -199,6 +208,7 @@ fn a_prepared_hold_notes_counts_fetch_and_check_out_before_forwarding_io() {
         (Op::Merge { at: at.clone(), theirs: COMMIT, identity: 0, account: None }, None),
         (
             Op::Push {
+                rewind: false,
                 at,
                 remote: b"org/app".as_slice().into(),
                 commit: COMMIT,

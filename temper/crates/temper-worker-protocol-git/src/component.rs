@@ -279,6 +279,7 @@ impl Component {
         let needs_identity = match &op {
             git::Op::Store { .. }
             | git::Op::CheckOut { .. }
+            | git::Op::Replay { .. }
             | git::Op::Merge { .. }
             | git::Op::Fetch { .. }
             | git::Op::Counts { .. }
@@ -295,6 +296,7 @@ impl Component {
             | git::Op::Clone { .. }
             | git::Op::Look { .. }
             | git::Op::DiffPaths { .. }
+            | git::Op::FinishHook { .. }
             | git::Op::Tracked { .. }
             | git::Op::Message { .. }
             | git::Op::Brings { .. }
@@ -618,6 +620,8 @@ impl Component {
                     | git::Op::Counts { .. }
                     | git::Op::Create { .. }
                     | git::Op::CheckOut { .. }
+                    | git::Op::Replay { .. }
+                    | git::Op::FinishHook { .. }
                     | git::Op::Look { .. }
                     | git::Op::DiffPaths { .. }
                     | git::Op::Tracked { .. }

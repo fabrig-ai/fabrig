@@ -35,7 +35,16 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
     if !reader.is_empty() {
         return None;
     }
-    worker_wire::ask_to_domain(ask).ok()
+    Some(match ask {
+        v1::Ask::Reds => engine::wire::Ask::Reds,
+        v1::Ask::Results(results) => engine::wire::Ask::Results(worker_wire::check_results_to_domain(results).ok()?),
+        v1::Ask::Landed(v1::Head { head }) => engine::wire::Ask::Landed { head },
+        v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer: None, rewind: false }) => {
+            engine::wire::Ask::Admit { tag, branch, expected, commit }
+        }
+        // Copy-specific admissions have no writer until the forge fills and admits them.
+        v1::Ask::Admit(_) => return None,
+    })
 }
 
 pub(crate) fn head_to_domain(head: Box<[u8]>) -> Result<Box<[u8]>, Reason> {
@@ -143,6 +152,7 @@ fn repository_item(
                 landing: repository.landing.clone(),
                 delivered: repository.delivered,
                 pin: repository.pin,
+                offer: None,
             }),
             None => v1::Access::ReadOnly,
         }
@@ -154,6 +164,7 @@ fn repository_item(
         v1::Access::Prefixes(v1::Prefixes { branches })
     };
     Ok(v1::Repository {
+        copy: false,
         admit: repository.push.is_some() || !repository.prefixes.is_empty(),
         save: if save { repository.save.clone() } else { None },
         tag: repository.tag,
@@ -171,18 +182,24 @@ fn repository_item(
 }
 fn start(start: &engine::ForgeStart, limits: &v1::Limits) -> Result<v1::Start, v1::Problem> {
     use engine::ForgeStart;
-    match start {
-        ForgeStart::Merged { heads, .. } if heads.len() > skein_lib::usize_of(limits.merged_heads) => {
-            return Err(problem(v1::paths::MERGED_HEADS));
+    Ok(match start {
+        ForgeStart::Base(branch) => v1::Start::Base(v1::Branch { branch: branch.clone() }),
+        ForgeStart::Branch(branch) => v1::Start::Branch(v1::Branch { branch: branch.clone() }),
+        ForgeStart::Saved(branch) => v1::Start::Saved(v1::Branch { branch: branch.clone() }),
+        ForgeStart::Commit(commit) => v1::Start::Commit(v1::Commit { commit: *commit }),
+        ForgeStart::Merge { branch, base } => v1::Start::Merge(v1::Merge { branch: branch.clone(), base: *base }),
+        ForgeStart::Merged { branch, heads } => {
+            let Ok(count) = u32::try_from(heads.len()) else { return Err(problem(v1::paths::MERGED_HEADS)) };
+            if count > limits.merged_heads {
+                return Err(problem(v1::paths::MERGED_HEADS));
+            }
+            let mut held = List::with_capacity(count);
+            for head in heads {
+                held.push(*head).expect("measured heads");
+            }
+            v1::Start::Merged(v1::Merged { branch: branch.clone(), heads: held })
         }
-        ForgeStart::Commit(_)
-        | ForgeStart::Base(_)
-        | ForgeStart::Branch(_)
-        | ForgeStart::Saved(_)
-        | ForgeStart::Merge { .. }
-        | ForgeStart::Merged { .. } => (),
-    }
-    worker_wire::start_to_record(start)
+    })
 }
 fn problem(path: v1::Path) -> v1::Problem {
     path.problem(Reason::Bound)
@@ -451,7 +468,7 @@ mod tests {
         for checked in [false, true] {
             let mut landed = List::with_capacity(1);
             landed.push(v1::Landed { tag: 7, commit: [3; 32], checked }).expect("room");
-            let left = v1::Left { landed };
+            let left = v1::Left { replayed: List::with_capacity(0), landed };
             assert_eq!(
                 parts(Some(left), None, None).pushed.as_ref(),
                 &[temper_engine_domain_forge::Pushed { tag: 7, commit: [3; 32], checked }]

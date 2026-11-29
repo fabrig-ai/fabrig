@@ -128,7 +128,7 @@ fn refused(domain: &mut Domain, run: Token, attempt: Token, refusal: host::JobRe
         run,
         attempt,
         answer,
-        work: wire::Work { landed: Box::new([]), saved: None },
+        work: wire::Work { landed: Box::new([]), saved: None, replayed: Box::new([]) },
         preparation: None,
     });
 }

@@ -67,6 +67,8 @@ pub fn workspace(op: &Op) -> Option<Token> {
         | Op::Counts { at, .. }
         | Op::Create { at, .. }
         | Op::CheckOut { at, .. }
+        | Op::Replay { at, .. }
+        | Op::FinishHook { at, .. }
         | Op::Look { at, .. }
         | Op::DiffPaths { at, .. }
         | Op::Tracked { at, .. }
@@ -86,6 +88,7 @@ pub fn identity(op: &Op) -> Option<u32> {
     match op {
         Op::Store { identity, .. }
         | Op::CheckOut { identity, .. }
+        | Op::Replay { identity, .. }
         | Op::Merge { identity, .. }
         | Op::Fetch { identity, .. }
         | Op::Counts { identity, .. }
@@ -104,6 +107,7 @@ pub fn identity(op: &Op) -> Option<u32> {
         | Op::DiffPaths { .. }
         | Op::Tracked { .. }
         | Op::Message { .. }
+        | Op::FinishHook { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. } => None,
     }
@@ -128,11 +132,13 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Keep { .. }
         | Op::Make { .. }
         | Op::CheckOut { .. }
+        | Op::Replay { .. }
         | Op::Merge { .. }
         | Op::Look { .. }
         | Op::DiffPaths { .. }
         | Op::Tracked { .. }
         | Op::Message { .. }
+        | Op::FinishHook { .. }
         | Op::Brings { .. }
         | Op::IsAncestor { .. } => None,
     }
@@ -147,6 +153,7 @@ pub fn perform(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Chec
 #[expect(clippy::too_many_lines, reason = "the world translates every checkout operation in one table")]
 fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Checkout, op: Op) -> Done {
     match op {
+        Op::Replay { .. } | Op::FinishHook { .. } => panic!("copy sequences are exercised with real git"),
         Op::Tracked { .. } | Op::PushLeased { .. } => panic!("finish git is scripted at the worker boundary"),
         Op::Keep { workspace, mark } => {
             let path = format!("kept/{}", workspace.raw());
@@ -377,7 +384,7 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                 }
             }
         }
-        Op::Push { at, remote, commit, branch, expected, identity: _, account: _ } => {
+        Op::Push { rewind: _, at, remote, commit, branch, expected, identity: _, account: _ } => {
             assert_cloned(disk, &at);
             let pushed = match expected {
                 Some(expected) => {

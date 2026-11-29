@@ -26,7 +26,7 @@ fn fetch(into: Into) -> Op {
     }
 }
 fn check_out(head: u64) -> Op {
-    Op::CheckOut { at: place(), commit: commit(head), clean: true, identity: 1, account: None }
+    Op::CheckOut { keep_ignored: false, at: place(), commit: commit(head), clean: true, identity: 1, account: None }
 }
 fn merge(head: u64) -> Op {
     Op::Merge { at: place(), theirs: commit(head), identity: 1, account: None }

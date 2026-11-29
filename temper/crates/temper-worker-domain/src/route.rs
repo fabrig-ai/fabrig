@@ -202,7 +202,7 @@ fn refuse(run: Token, attempt: Token, refusal: host::Refusal, out: &mut Queue<Re
         spent: 0,
         ending: host::Ending::Refused(refusal),
     };
-    let work = wire::Work { landed: Box::new([]), saved: None };
+    let work = wire::Work { landed: Box::new([]), saved: None, replayed: Box::new([]) };
     out.push(Request::Answer { run, attempt, answer, work, preparation: None });
 }
 
@@ -394,7 +394,8 @@ fn note_unprepared(run: Token, attempt: Token, ending: &host::Ending, out: &mut 
 
 /// A run's answer, from the hub, with temper's parts beside it. A refusal
 /// keeps nothing: its items go.
-fn answered(domain: &mut Domain, run: Token, attempt: Token, answer: host::RunAnswer, out: &mut Queue<Request>) {
+fn answered(domain: &mut Domain, run: Token, attempt: Token, mut answer: host::RunAnswer, out: &mut Queue<Request>) {
+    workspace::name_replays(domain, run, attempt, &mut answer.ending);
     let (work, preparation) = workspace::parts(domain, &answer);
     let refused = match answer.ending {
         host::Ending::Refused(_) => true,
@@ -432,6 +433,8 @@ fn note_git(domain: &Domain, hold: Token, op: &checkout::git::Op, out: &mut Queu
         | Op::DiffPaths { .. }
         | Op::Tracked { .. }
         | Op::Merge { .. }
+        | Op::Replay { .. }
+        | Op::FinishHook { .. }
         | Op::Commit { .. }
         | Op::Push { .. }
         | Op::PushLeased { .. } => return,
@@ -448,8 +451,10 @@ fn note_git(domain: &Domain, hold: Token, op: &checkout::git::Op, out: &mut Queu
 /// One of the checkout's requests: out to io, or to the host.
 fn from_checkout(domain: &mut Domain, env: &Env<Limits>, request: checkout::Request, out: &mut Queue<Request>) {
     match request {
-        checkout::Request::AdmitPush { client, hold, repository, branch, expected, commit } => {
-            crate::push_admission::start(domain, env, client, hold, repository, branch, expected, commit, out);
+        checkout::Request::AdmitPush { client, hold, repository, branch, expected, commit, admission } => {
+            crate::push_admission::start(
+                domain, env, client, hold, repository, branch, expected, commit, admission, out,
+            );
         }
         checkout::Request::WithdrawAdmission { client } => crate::push_admission::withdraw(domain, client),
         checkout::Request::DependencyLanded { client, head } => {

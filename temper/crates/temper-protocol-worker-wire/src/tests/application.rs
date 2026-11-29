@@ -22,7 +22,7 @@ fn payloads() -> [(Carried, &'static str, Box<[u8]>); 9] {
     let items = fixtures::items(1);
     let mut landed = List::with_capacity(1);
     landed.push(v1::Landed { tag: 17, commit: [3; 32], checked: true }).unwrap();
-    let left = v1::Left { landed };
+    let left = v1::Left { replayed: List::with_capacity(0), landed };
     let mut repositories = List::with_capacity(1);
     repositories.push(v1::SavedRepository { tag: 19, from_saved: true, landing: v1::Landing::Moved }).unwrap();
     let saved = v1::Saved { repositories };
@@ -304,7 +304,8 @@ fn push_admission_keeps_the_wire_version_and_defaults_old_items() {
     use jig_protocol_worker_wire::layouts::{Cause, Nested};
     use skein_codec::{layout::Mode, schema::parse};
     let engine = parse(wire::TEXT.as_bytes()).unwrap();
-    let (before, field) = wire::TEXT.split_once(" admit:").expect("the appended Repository field");
+    let without_copy = before_copies();
+    let (before, field) = without_copy.split_once(" admit:").expect("the appended Repository field");
     let (_, after) = field.split_once(" }").expect("the end of Repository");
     let text = format!("{before} }}{after}")
         .replace("record Admit { tag: u64 branch: bytes 1024 expected: option fixed 32 commit: fixed 32 }\n", "")
@@ -333,12 +334,78 @@ fn push_admission_keeps_the_wire_version_and_defaults_old_items() {
     assert_eq!(out.as_slice(), []);
 }
 
+// The deployed shape before the copy fields, with admission still present.
+#[expect(clippy::disallowed_types, reason = "the layout fixture derives a schema text for the previous worker")]
+fn before_copies() -> String {
+    wire::TEXT
+        .replace("record Replay { branch: bytes 1024 from: fixed 32 onto: fixed 32 }\n", "")
+        .replace(", replay: Replay", "")
+        .replace("record Target { branch: bytes 1024 expected: option fixed 32 }\n", "")
+        .replace(" offer: option Target = none", "")
+        .replace(" copy: bool = false", "")
+        .replace("record Replayed { tag: u64 conflicts: Files }\n", "")
+        .replace(" replayed: list 64 Replayed = []", "")
+        .replace("enum FinishHook { same, other, none }\n", "")
+        .replace("record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook }\n", "")
+        .replace(" offer: option OfferFacts = none rewind: bool = false", "")
+}
+
+#[test]
+fn an_older_worker_cannot_drop_copy_marks_targets_or_replay_starts() {
+    use jig_protocol_worker_wire::layouts::{Cause, Nested};
+    use skein_codec::{layout::Mode, schema::parse};
+    let engine = parse(wire::TEXT.as_bytes()).unwrap();
+    let worker = parse(before_copies().as_bytes()).unwrap();
+    let mut peer = peer(&worker);
+    let mut out = skein_lib::Buffer::with_capacity(1024);
+    let root = Nested::Carried(Carried::Items);
+    let mut value = fixtures::items(1);
+    let bytes = crate::items(&value);
+    peer.down(root, &bytes, &mut out).expect("defaults fit the previous layout");
+    let current = transcode(Mode::Read, &worker, &engine, "Items", out.as_slice());
+    assert_eq!(v1::Items::decode(&fixtures::limits(), &mut skein_lib::Reader::new(&current)).unwrap(), value);
+
+    let ordinary = value.repositories.get(0).unwrap().clone();
+    let v1::Access::Writable(writable) = ordinary.access.clone() else { panic!("writable fixture") };
+    let offered = v1::Access::Writable(v1::Writable {
+        offer: Some(v1::Target { branch: b"offer".as_slice().into(), expected: Some([2; 32]) }),
+        ..writable
+    });
+    let replay = v1::Start::Replay(v1::Replay { branch: b"copy".as_slice().into(), from: [1; 32], onto: [2; 32] });
+    for (item, cause) in [
+        (v1::Repository { copy: true, ..ordinary.clone() }, Cause::Field),
+        (v1::Repository { access: offered, ..ordinary.clone() }, Cause::Field),
+        (v1::Repository { start: replay, ..ordinary }, Cause::Variant),
+    ] {
+        *value.repositories.get_mut(0).unwrap() = item;
+        let bytes = crate::items(&value);
+        assert_eq!(v1::Items::decode(&fixtures::limits(), &mut skein_lib::Reader::new(&bytes)).unwrap(), value);
+        out.clear();
+        let problem = peer.down(root, &bytes, &mut out).expect_err("the run waits for a worker that keeps the item");
+        assert_eq!(problem.cause, cause);
+        assert!(out.as_slice().is_empty(), "refusal sends no partial items");
+    }
+}
+
 #[test]
 fn admission_ask_and_answers_round_trip() {
     let limits = fixtures::limits();
-    for expected in [None, Some([2; 32])] {
-        let ask =
-            v1::Ask::Admit(v1::Admit { tag: 4, branch: b"change/7".as_slice().into(), expected, commit: [3; 32] });
+    let facts = v1::OfferFacts {
+        title: b"Offer".as_slice().into(),
+        body: b"Checked".as_slice().into(),
+        finish: v1::FinishHook::Same,
+    };
+    for (expected, offer, rewind) in
+        [(None, None, false), (Some([2; 32]), Some(facts), false), (Some([2; 32]), None, true)]
+    {
+        let ask = v1::Ask::Admit(v1::Admit {
+            offer,
+            rewind,
+            tag: 4,
+            branch: b"change/7".as_slice().into(),
+            expected,
+            commit: [3; 32],
+        });
         let bytes = crate::ask(&ask);
         let mut reader = skein_lib::Reader::new(&bytes);
         assert_eq!(v1::Ask::decode(&limits, &mut reader).unwrap(), ask);

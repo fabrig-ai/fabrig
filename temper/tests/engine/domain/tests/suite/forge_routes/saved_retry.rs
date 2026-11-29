@@ -208,6 +208,8 @@ impl Workspace {
             rerun: None,
             key: run.workstream.to_be_bytes().into(),
             repositories: Box::new([checkout::Repository {
+                copy: false,
+                offer: None,
                 admit: repository.push.is_some() || !repository.prefixes.is_empty(),
                 name: repository.name.clone(),
                 remote: b"org/repo".as_slice().into(),

@@ -9,6 +9,7 @@ use temper_worker_domain_checkout::git::{Commit, Done, Op, Reds};
 pub(crate) fn prepared() -> Harness {
     let mut items = fixtures::items(&[b"app", b"reference"]);
     items.repositories[0].access = wire::Access::Writable {
+        offer: None,
         push: Box::from(b"topic".as_slice()),
         landing: Some(Box::from(b"goal".as_slice())),
         expected: None,
@@ -20,7 +21,14 @@ pub(crate) fn prepared() -> Harness {
 fn prepared_items(items: wire::Workspace) -> Harness {
     prepared_with(Harness::new(), items)
 }
-fn prepared_with(mut h: Harness, items: wire::Workspace) -> Harness {
+fn prepared_with(h: Harness, items: wire::Workspace) -> Harness {
+    prepared_with_replay(h, items, None)
+}
+fn prepared_with_replay(mut h: Harness, items: wire::Workspace, conflict: Option<&[u8]>) -> Harness {
+    if conflict.is_some() {
+        h.env.limits.checkout.conflicts = 2;
+        h.env.limits.checkout.path_bytes = 64;
+    }
     h.env.limits.host.application_ask_bytes = 4;
     h.env.limits.host.application_answer_bytes = 64;
     let rows = h.step(Event::Assign { assignment: fixtures::assignment(true, Box::new([])), items: Ok(items) });
@@ -39,7 +47,9 @@ fn prepared_with(mut h: Harness, items: wire::Workspace) -> Harness {
                 };
                 Done::Fetched { commit }
             } else if let Op::IsAncestor { .. } = op {
-                Done::IsAncestor { contains: false }
+                Done::IsAncestor { contains: conflict.is_some() }
+            } else if let Op::Replay { .. } = op {
+                Done::Conflicted { files: Box::new([conflict.expect("replay fixture").into()]), cut: false }
             } else if let Op::Merge { .. } = op {
                 Done::Merged
             } else if let Op::Commit { .. } = op {
@@ -59,6 +69,60 @@ fn prepared_with(mut h: Harness, items: wire::Workspace) -> Harness {
     }
     panic!("prepared agent starts");
 }
+const COPY_TAG: u64 = 173;
+
+fn copy_items() -> wire::Workspace {
+    let mut items = fixtures::items(&[b"app"]);
+    let copy = items.repositories.first_mut().expect("the copy");
+    copy.copy = true;
+    copy.admit = true;
+    copy.tag = COPY_TAG;
+    copy.access = wire::Access::Writable {
+        push: b"copy".as_slice().into(),
+        expected: Some([1; 32]),
+        landing: None,
+        delivered: None,
+        pin: None,
+        offer: Some(wire::Target { branch: b"offer".as_slice().into(), expected: Some([2; 32]) }),
+    };
+    items
+}
+
+#[test]
+fn a_conflicted_replay_has_left_even_without_a_delivery() {
+    const CONFLICT: &[u8] = b"src/conflicted";
+    let mut items = copy_items();
+    items.repositories.first_mut().expect("the copy").start =
+        wire::Start::Replay { branch: b"copy".as_slice().into(), from: [1; 32], onto: [3; 32] };
+    let mut h = prepared_with_replay(Harness::new(), items, Some(CONFLICT));
+    h.say(fixtures::parked(0));
+    let rows = h.gone();
+    for row in rows {
+        if let Request::Answer { answer, work, .. } = row {
+            let host::Ending::Parked { work: names } = answer.ending else { panic!("the run parked") };
+            assert!(names.left.is_some(), "the answer names its replay part");
+            assert_eq!(
+                work.replayed.as_ref(),
+                &[wire::Replayed { tag: COPY_TAG, conflicts: Box::new([CONFLICT.into()]) }]
+            );
+            assert!(work.landed.is_empty(), "no delivery was needed to report the replay");
+            return;
+        }
+    }
+    panic!("parked answer");
+}
+
+#[test]
+fn a_refused_copy_check_reports_without_starting_a_write() {
+    let mut h = prepared_items(copy_items());
+    let hold = checking(&mut h);
+    reading(&mut h);
+    let rows = h.step(Event::Done { owner: hold, done: Done::Results { bytes: Some(file("refused")) } });
+    let (_, _, report) = results(rows);
+    assert_eq!(report.tag, COPY_TAG);
+    assert_eq!(report.verdict, wire::Verdict::Refused);
+}
+
 pub(crate) fn notify(h: &mut Harness, operation: agent::Operation) -> Box<[Request]> {
     let owner = h.owner.unwrap();
     crate::agents::up(
@@ -368,6 +432,7 @@ fn two_writable() -> Harness {
     for (repository, tag) in items.repositories.iter_mut().zip([20, 10]) {
         repository.tag = tag;
         repository.access = wire::Access::Writable {
+            offer: None,
             push: Box::from(b"topic".as_slice()),
             expected: None,
             landing: Some(Box::from(b"goal".as_slice())),

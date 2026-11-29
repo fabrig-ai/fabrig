@@ -732,6 +732,8 @@ impl World {
             };
             let push = if writable { Some(base.clone().into()) } else { None };
             let spec = Repository {
+                copy: false,
+                offer: None,
                 admit: false,
                 prefixes: Box::new([]),
                 save: Some(saved.clone().into()),
@@ -767,6 +769,8 @@ impl World {
             match self.rng.below(7) {
                 0 => key = Vec::new(),
                 1 => repositories.push(Repository {
+                    copy: false,
+                    offer: None,
                     admit: false,
                     prefixes: Box::new([]),
                     save: Some(saved.clone().into()),
@@ -1295,6 +1299,8 @@ impl World {
             | Op::Tracked { .. }
             | Op::PushLeased { .. }
             | Op::Message { .. }
+            | Op::Replay { .. }
+            | Op::FinishHook { .. }
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
             | Op::Merge { .. } => {
@@ -1362,6 +1368,8 @@ impl World {
                 | Done::ParentUnreachable { .. }
                 | Done::Looked { .. }
                 | Done::Message { .. }
+                | Done::Replayed { .. }
+                | Done::FinishHook { .. }
                 | Done::Brings { .. }
                 | Done::IsAncestor { .. }
                 | Done::Merged
@@ -1429,6 +1437,8 @@ impl World {
             | Op::DiffPaths { .. }
             | Op::Tracked { .. }
             | Op::Message { .. }
+            | Op::Replay { .. }
+            | Op::FinishHook { .. }
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
             | Op::Merge { .. } => None,
@@ -1530,6 +1540,8 @@ impl World {
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
             | Done::Message { .. }
+            | Done::Replayed { .. }
+            | Done::FinishHook { .. }
             | Done::Brings { .. }
             | Done::IsAncestor { .. }
             | Done::Merged
@@ -1582,6 +1594,8 @@ impl World {
                     | Kind::Counts
                     | Kind::Create
                     | Kind::CheckOut
+                    | Kind::Replay
+                    | Kind::FinishHook
                     | Kind::Commit
                     | Kind::Push
                     | Kind::Look

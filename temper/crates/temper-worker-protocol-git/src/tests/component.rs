@@ -218,6 +218,7 @@ fn checkout_and_clean_deadlines_name_the_invocation_in_flight() {
         component.down(Request::Io {
             owner: fixtures::OWNER,
             op: git::Op::CheckOut {
+                keep_ignored: false,
                 at: fixtures::at(),
                 commit: fixtures::COMMIT,
                 clean: true,
@@ -258,7 +259,14 @@ fn a_cancel_during_a_queued_clean_spawn_names_clean() {
     let mut component = fixtures::Started::new();
     component.down(Request::Io {
         owner: fixtures::OWNER,
-        op: git::Op::CheckOut { at: fixtures::at(), commit: fixtures::COMMIT, clean: true, identity: 1, account: None },
+        op: git::Op::CheckOut {
+            keep_ignored: false,
+            at: fixtures::at(),
+            commit: fixtures::COMMIT,
+            clean: true,
+            identity: 1,
+            account: None,
+        },
         deadline: fixtures::DEADLINE,
         identity: Some(fixtures::identity()),
     });
@@ -351,7 +359,14 @@ fn a_cancel_between_invocations_starts_no_further_one() {
     let mut component = fixtures::Started::new();
     component.down(Request::Io {
         owner: fixtures::OWNER,
-        op: git::Op::CheckOut { at: fixtures::at(), commit: fixtures::COMMIT, clean: true, identity: 1, account: None },
+        op: git::Op::CheckOut {
+            keep_ignored: false,
+            at: fixtures::at(),
+            commit: fixtures::COMMIT,
+            clean: true,
+            identity: 1,
+            account: None,
+        },
         deadline: fixtures::DEADLINE,
         identity: Some(fixtures::identity()),
     });
@@ -701,8 +716,14 @@ fn history_fetch_failure_names_log_and_keeps_the_object() {
 
 #[test]
 fn only_the_promisor_invocations_receive_lazy_fetch_credentials() {
-    let checkout =
-        git::Op::CheckOut { at: fixtures::at(), commit: fixtures::COMMIT, clean: true, identity: 1, account: None };
+    let checkout = git::Op::CheckOut {
+        keep_ignored: false,
+        at: fixtures::at(),
+        commit: fixtures::COMMIT,
+        clean: true,
+        identity: 1,
+        account: None,
+    };
     for (op, invocations) in [
         (checkout, [(0, true, b"checkout".as_slice()), (0, false, b"clean")].as_slice()),
         (merge(), &[(1, true, b"merge".as_slice()), (0, true, b"log"), (0, false, b"diff-files")]),

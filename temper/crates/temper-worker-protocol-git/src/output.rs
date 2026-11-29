@@ -293,7 +293,8 @@ fn classify_failure(tail: &[u8], cut: u64, kind: git::Kind) -> Result<(), git::F
         | git::Kind::IsAncestor
         | git::Kind::Keep
         | git::Kind::Make
-        | git::Kind::Commit => {
+        | git::Kind::Commit
+        | git::Kind::FinishHook => {
             return Err(git::Fault::Broken);
         }
         git::Kind::Store
@@ -302,7 +303,8 @@ fn classify_failure(tail: &[u8], cut: u64, kind: git::Kind) -> Result<(), git::F
         | git::Kind::Create
         | git::Kind::Push
         | git::Kind::CheckOut
-        | git::Kind::Merge => {}
+        | git::Kind::Merge
+        | git::Kind::Replay => {}
     }
     let mut end = tail.len();
     for (at, byte) in tail.iter().enumerate().rev() {

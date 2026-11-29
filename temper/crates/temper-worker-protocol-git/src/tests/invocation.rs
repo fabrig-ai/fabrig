@@ -308,6 +308,7 @@ fn each_command_s_arguments_are_git_md_s_vector() {
             | Command::Create { .. }
             | Command::CheckOut { .. }
             | Command::Clean
+            | Command::Copy(..)
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
             | Command::Unmerged

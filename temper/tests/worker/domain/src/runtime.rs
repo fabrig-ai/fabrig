@@ -443,6 +443,7 @@ impl World {
 
     fn git(&mut self, op: Op) -> Done {
         match op {
+            Op::Replay { .. } | Op::FinishHook { .. } => unreachable!("not a copy fixture"),
             Op::Reds { .. }
             | Op::Reset { .. }
             | Op::Pack { .. }
@@ -537,6 +538,7 @@ impl World {
 
     fn assign(&mut self) -> Result<(), String> {
         let repository = wire::Repository {
+            copy: false,
             qualified: None,
             admit: false,
             save: Some(Box::from(&b"saved"[..])),
@@ -552,6 +554,7 @@ impl World {
                 wire::Start::Base { branch: Box::from(&b"main"[..]) }
             },
             access: wire::Access::Writable {
+                offer: None,
                 push: Box::from(&b"topic"[..]),
                 expected: Some(HEAD),
                 landing: None,

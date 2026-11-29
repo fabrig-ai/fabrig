@@ -47,6 +47,8 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
     let limits = v1::Limits {
         repository_name: bounds.name_bytes,
         merge_branch: bounds.name_bytes,
+        replay_branch: bounds.name_bytes,
+        target_branch: bounds.name_bytes,
         merged_branch: bounds.name_bytes,
         merged_heads: v1::CEILINGS.merged_heads,
         branch_branch: bounds.name_bytes,
@@ -65,6 +67,7 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         guide_commit: v1::CEILINGS.guide_commit,
         guide_path: v1::CEILINGS.guide_path,
         left_landed: bounds.repositories,
+        left_replayed: bounds.repositories,
         guides_guides: bounds.repositories,
         saved_repositories: bounds.repositories,
         files_files: bounds.conflicts,
@@ -90,6 +93,8 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         red_key: bounds.red_key_bytes,
         red_head: v1::CEILINGS.red_head,
         admit_branch: bounds.name_bytes,
+        offer_facts_title: v1::CEILINGS.offer_facts_title,
+        offer_facts_body: v1::CEILINGS.offer_facts_body,
         unadmitted_words: v1::CEILINGS.unadmitted_words,
     };
     match v1::check_limits(&limits) {
@@ -115,7 +120,7 @@ pub struct Largest {
 pub fn largest(limits: &v1::Limits) -> Option<Largest> {
     Some(Largest {
         items: narrow(v1::Items::encoded_bound(limits)?)?,
-        left: narrow(v1::Left::encoded_bound(limits)?)?,
+        left: left_bound(limits)?,
         saved: narrow(v1::Saved::encoded_bound(limits)?)?,
         resource: narrow(v1::Preparation::encoded_bound(limits)?)?,
         grant: narrow(v1::Identity::encoded_bound(limits)?)?,
@@ -125,6 +130,14 @@ pub fn largest(limits: &v1::Limits) -> Option<Largest> {
         ask: narrow(v1::Ask::encoded_bound(&v1::CEILINGS)?)?,
         answer: narrow(v1::Answer::encoded_bound(limits)?)?,
     })
+}
+
+/// A replay report keeps whole paths up to the outer wire's frozen room.
+pub const LEFT_BYTES: u32 = jig_protocol_worker_wire::v22::CEILINGS.work_left_some;
+
+#[must_use]
+pub fn left_bound(limits: &v1::Limits) -> Option<u32> {
+    narrow(v1::Left::encoded_bound(limits)?.min(u64::from(LEFT_BYTES)))
 }
 
 fn narrow(bytes: u64) -> Option<u32> {
