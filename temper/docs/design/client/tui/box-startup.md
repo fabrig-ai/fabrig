@@ -63,11 +63,11 @@ as the body's room draws it; then a stop):
     half up, are "━" in the ink, with no token, and the rest "─"
     (`tui-faint`).
   - *The estimate,* the browser's loader's (skein's `ui/web/bundle.md`,
-    3, *The line*), its rounding too: once more than 3 s have passed
-    since the first report with a byte, S = (TOTAL − DONE) / DONE × the
-    time since that report; under 5 s, no estimate; under a minute, N is
-    S to the nearest 5 s, "about N s left"; else S to the nearest minute,
-    "about N min left".
+    3, *The line*), its rounding too: once 3 s have passed since the
+    first report with a byte, S = (TOTAL − DONE) / DONE × the time since
+    that report; under 5 s, no estimate; under a minute, N is S to the
+    nearest 5 s, "about N s left"; else S to the nearest minute, "about N
+    min left".
   - *Waiting:* no byte for 15 s, counted from the latest report whose
     DONE grew or else the download's first: "waiting for SITE…"
     (`tui-hint`) in the place of the figure and the estimate, the bar
@@ -87,8 +87,9 @@ as the body's room draws it; then a stop):
     it was told in (`box.md`, 11, *The stage's surface*), and the row is
     read against the turn's wall clock; the TUI wakes for each change no
     report brings, a second after the download's first report, 3 s after
-    its first byte, 15 s after its last, and once a second while an
-    estimate stands.
+    its first byte, 15 s after its last, once a second while an estimate
+    stands, and, while S is under 5 s, when S would reach 5 s with no
+    byte more.
   - *Failed:* "temper-box could not start: WHY" (`tui-refused`), WHY read
     as UTF-8 with a replacement for each invalid byte, and under it
     "Ctrl+C closes; temper then says what to do." (`tui-hint`), in the
