@@ -1,3 +1,6 @@
+#[path = "fuzzy/recipe_choice.rs"]
+mod recipe_choice;
+
 use super::*;
 use skein_lib::Rng;
 use temper_protocol_temper_dir::{WayRule, write_change};

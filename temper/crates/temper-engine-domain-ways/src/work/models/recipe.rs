@@ -54,7 +54,7 @@ fn overlay(
                     named.speed = None;
                 }
                 Err(why) => {
-                    ignored.push(bytes::concat(&[b"--model ", name, b": ", &why])).expect("one line per model flag")
+                    ignored.push(bytes::concat(&[b"--model ", name, b": ", &why])).expect("one line per model flag");
                 }
             }
         }

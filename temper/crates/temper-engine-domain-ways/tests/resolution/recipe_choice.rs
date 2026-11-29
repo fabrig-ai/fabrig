@@ -1,5 +1,4 @@
 //! Choice of models at a creation (temper/docs/design/domain/ways/README.md, 3).
-#![cfg(test)]
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,
@@ -10,22 +9,22 @@ use jig_domain_core_vocabulary::{Charter, Model, Speed};
 use jig_domain_tasks::{CharterModels, DeclaredSpeed, Domain, Kept, LlmChoice, LlmLater, ModelEffort, Models};
 use skein_lib::Name;
 use temper_engine_domain_ways::work::models::recipe_choice;
-use temper_protocol_temper_dir::{WayLlm, read_llm};
+use temper_protocol_temper_dir::read_llm;
 
-const CHARTER: u32 = 1;
-const FIRST: u8 = 0;
-const ALT: u8 = 2;
-const OTHER: u8 = 3;
+pub(super) const CHARTER: u32 = 1;
+pub(super) const FIRST: u8 = 0;
+pub(super) const ALT: u8 = 2;
+pub(super) const OTHER: u8 = 3;
 const HIGH: Option<u8> = Some(1);
 const LOW: Option<u8> = Some(0);
 const BOTH: Models = Models::Named(0b0101);
 const ONLY_FIRST: Models = Models::Named(0b0001);
 const ONLY_ALT: Models = Models::Named(0b0100);
 
-struct Fixture {
-    tasks: Domain,
-    catalogue: [Model; 4],
-    charter: Charter,
+pub(super) struct Fixture {
+    pub(super) tasks: Domain,
+    pub(super) catalogue: [Model; 4],
+    pub(super) charter: Charter,
 }
 
 impl Fixture {
@@ -33,7 +32,7 @@ impl Fixture {
         Self::with_catalogue(catalogue(), resumes, primary, extra)
     }
 
-    fn with_catalogue(catalogue: [Model; 4], resumes: bool, primary: u8, extra: Option<u8>) -> Self {
+    pub(super) fn with_catalogue(catalogue: [Model; 4], resumes: bool, primary: u8, extra: Option<u8>) -> Self {
         let configured: Box<[_]> = [Some(primary), extra].into_iter().flatten().collect();
         let mut charter = jig_test_profile::config(1).core.defaults.charters[0].clone();
         charter.name = Some(b"builder".as_slice().into());
@@ -81,7 +80,7 @@ impl Fixture {
     }
 }
 
-fn catalogue() -> [Model; 4] {
+pub(super) fn catalogue() -> [Model; 4] {
     let mut first = jig_test_profile::scripted_model();
     first.name = b"first".as_slice().into();
     let mut alt = first.clone();
@@ -215,73 +214,4 @@ fn resuming_charter_drops_later_whole() {
         fixture.choice("model = 'first'\n[later]\nmodel = 'unknown'\nsub_agents = [{model = 'other'}]\n", Models::All);
     assert_eq!(kept, Some(main_choice(pick(FIRST, HIGH, None))));
     assert_eq!(ignored, ["later: charter builder resumes, so its runs take one choice"]);
-}
-
-mod fuzzy {
-    use super::*;
-    use skein_lib::Rng;
-    use temper_protocol_temper_dir::WayModel;
-
-    const SEEDS: u64 = 128;
-    const NAMES: &[&[u8]] = &[b"first", b"alt", b"other", b"missing"];
-    const EFFORTS: &[&[u8]] = &[b"low", b"high", b"undeclared"];
-    const SPEEDS: &[&[u8]] = &[b"standard", b"fast", b"swift", b"warp"];
-
-    fn option(rng: &mut Rng, names: &[&[u8]]) -> Option<Box<[u8]>> {
-        let at = usize::try_from(rng.below(u64::try_from(names.len().saturating_add(1)).unwrap())).unwrap();
-        names.get(at).map(|name| Box::from(*name))
-    }
-
-    fn choice(rng: &mut Rng) -> WayLlm {
-        WayLlm {
-            model: option(rng, NAMES),
-            effort: option(rng, EFFORTS),
-            speed: option(rng, SPEEDS),
-            sub_agents: NAMES
-                .iter()
-                .filter_map(|name| {
-                    if rng.chance(500) {
-                        Some(WayModel {
-                            model: (*name).into(),
-                            effort: option(rng, EFFORTS),
-                            speed: option(rng, SPEEDS),
-                        })
-                    } else {
-                        None
-                    }
-                })
-                .collect(),
-            later: None,
-        }
-    }
-
-    #[test]
-    fn kept_parts_pass_the_tasks_check_for_every_seed() {
-        let mut some = false;
-        let mut none = false;
-        for seed in 0..SEEDS {
-            let mut rng = Rng::new(seed);
-            let primary = [FIRST, ALT, OTHER][usize::try_from(rng.below(3)).unwrap()];
-            let extra = [FIRST, ALT, OTHER].into_iter().find(|i| *i != primary && rng.chance(500));
-            let mut catalogue = catalogue();
-            if rng.chance(500) {
-                catalogue[usize::from(ALT)].efforts.reverse();
-            }
-            if rng.chance(500) {
-                catalogue.swap(usize::from(FIRST), usize::from(ALT));
-            }
-            let fixture = Fixture::with_catalogue(catalogue, rng.chance(500), primary, extra);
-            let models = if rng.chance(500) { Models::All } else { Models::Named(rng.below(16)) };
-            let mut named = choice(&mut rng);
-            named.later = rng.chance(500).then(|| Box::new(choice(&mut rng)));
-            let (kept, _) = recipe_choice(&fixture.tasks, &fixture.catalogue, &fixture.charter, models, &named);
-            if let Some(kept) = &kept {
-                assert_eq!(fixture.tasks.check_llm(CHARTER, models, kept), Ok(()), "seed {seed}");
-                some = true;
-            } else {
-                none = true;
-            }
-        }
-        assert!(some && none, "seeds cover both keeping and dropping a choice");
-    }
 }

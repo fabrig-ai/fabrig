@@ -10,6 +10,8 @@
 mod fuzzy;
 #[path = "resolution/landing.rs"]
 mod landing;
+#[path = "resolution/recipe_choice.rs"]
+mod recipe_choice;
 
 use jig_domain_core_vocabulary::{GATHERING, RECURRING, settings::templates::Template};
 use jig_domain_tasks::{
@@ -320,7 +322,7 @@ fn change_text_keeps_the_producer_and_gate_recipes_models_by_name() {
     })
     .unwrap();
     let change = change(&work, b"change");
-    let models = temper_protocol_temper_dir::read_llm;
+    let models = read_llm;
     assert_eq!(
         change.producer_llm,
         Some(
