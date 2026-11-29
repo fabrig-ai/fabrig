@@ -8,165 +8,201 @@ Home: "the most important thing is that Home stays compact", "mostly a
 Work" or "a 'complete' summary of everything in compact form, highlighting
 / making more prominent or detailed what needs the most attention". Of the
 two drawn, the user chose the second, and "count what reached main on both
-pages". Its pages are the mockups in `../client/web/home-at-a-glance/`.
-It revises `home-for-a-person.md`, section 2's Home, where each piece of
-work drew its goals and their headlines, and wins where they differ until
-its goals fold it in. `steady-pages.md` makes the same pages fast.
+pages". Its pages are the mockups in `../client/web/home-at-a-glance/`. It
+revises `home-for-a-person.md`'s sections 2 and 3 for a project's Home,
+where each piece of work drew its goals and their headlines and each need
+its card, and `what-reaches-you.md`, section 6 for Home's decided rows, and
+wins where they differ until its goals fold it in. `steady-pages.md` makes
+the same pages fast.
 
 ## 1. In one page
 
 - **Home is you since you last looked; Work is the project, all of it**
-  (section 2). The same pieces of work on both: a line on Home, a card on
-  Work.
+  (section 2): the same pieces of work, a line on Home, a card on Work.
 - **The headline is the client's** (section 3): what reached main since you
-  last looked, and how many things need you. The brief is the lede.
+  last looked, and how many things need you. The brief follows it.
 - **Needs you, compact** (section 4): the most urgent need whole, each other
-  a line with its recommended answer.
+  a line, in Needs you's order, severity drawn.
 - **Decided for you,** a line each (section 5).
 - **Where things stand** (section 6): every piece of work in flight on one
   line, what needs attention first, with why.
 - **What needs attention is code's** (section 7), the same on Home and
   Work, and Work draws it first too (section 8).
 - **Landed means reached main** (section 9), on every page.
-- **Words for a person** (section 10): the brief's, the goals' headlines,
-  Work's cards.
+- **Words for a person** (section 10): the brief's and the goals'.
 
 ## 2. Home and Work
 
 - **Home** is what a person reads first: what changed since they last
   looked, what needs them, what was decided for them, and where each piece
-  of work stands, in about two and a half laptop screens. It draws no agent's prose but the
-  brief and Needs you's questions (`whole-story.md`, 6).
+  of work stands, in about three laptop screens. Its prose is the
+  brief and Needs you's questions alone, as the whole story's Home has it
+  (`surfaces.md`, 3).
 - **Work** is the project's work, all of it: each piece of work as a card
   with its headline, goals, waits and landings (`../client/pages/work.md`,
   1).
 - **The same pieces on both,** drawn differently: a line on Home, its card
-  on Work. A line links to its card's page.
-- **Under one-door,** Where things stand becomes "Where you left off": the
-  person's chats first, each with its work's state, then work started
-  directly (`one-door.md`, 8.2). Its lines are drawn as section 6 says.
+  on Work. A line opens its piece's page.
+- **This draft is a project's Home.** Home on All projects keeps its own
+  intro and rows (`../client/pages/home-across-projects.md`).
+- **Under one-door,** the terminal's launchpad has "Where you left off"
+  (`one-door.md`, 8.1) and the web's frames are the user's design
+  (`one-door.md`, 8.2); there, Where things stand would lead with the
+  person's chats, each with its work's state, drawn as section 6 says.
 
 ## 3. The intro
 
 - **The kicker,** as today: the day and time, then "you last looked SPAN
   ago" (`../client/pages/home.md`, 1.1).
 - **The headline, always the client's:** the landed sentence, then the
-  needs sentence, "Five pieces of work landed since you last looked. Six
-  things need you." Its count is section 9's: what reached main since
-  `previous`. "One piece of work landed…", "The last piece of work landed
-  SPAN ago." with none since, nothing with nothing landed. The needs
-  sentence is today's (`../client/pages/home.md`, 1.1). The brief's
-  `sentence` is no longer Home's headline.
-- **The lede,** a brief new to the person, as today, with its byline
-  "Written by the status agent at 17:31"; none otherwise. A reload draws the
-  headline at once from `status`'s first delivery (`steady-pages.md`, 5),
-  and the lede joins when a new brief is written.
+  needs sentence: "Five pieces of work landed since you last looked. Five
+  things need you." Its count is section 9's, since the `previous` that
+  `status`'s first delivery names; the look, sent beside, moves nothing on
+  the page, and the headline changes only when a landing or a need does.
+  "One piece of work landed…"; "The last piece of work landed SPAN ago."
+  with none since; nothing with nothing landed. The needs sentence is
+  today's (`../client/pages/home.md`, 1.1). A brief's `sentence` no longer
+  heads the page.
+- **The brief,** new to the person as today: its `sentence` then its
+  `lede`, one paragraph under the headline, and the byline "Written by the
+  status agent at 17:31". A brief written before this draft's words
+  (section 10) is drawn the same way. Where nothing pays, the unpaid line
+  and its Accounts link stand in its place, as today.
+- **Away's intro** keeps its own kicker and headline
+  (`../client/pages/home-decisions.md`, 1, *On Home*), its counts section
+  9's.
 
 ## 4. Needs you
 
-- **Its head,** "Needs you · 6" in the signal colour, and "All needs".
-- **The most urgent first, whole:** the first card of Needs you's order,
-  drawn as Needs you draws it, its acts in place
-  (`../client/pages/needs-you.md`, 1.2).
-- **Each other, one line:** its question in one sentence (agents write it
-  so, `../domain/agent/charter.md`, 4), its age, and its recommended answer
-  as one button that answers in place; "Answer", opening it on Needs you,
-  where it has none or needs words. Its kind is in the line's title. At
-  most five lines, then "N more" to Needs you.
-- **The triager's why line,** once under them, as today.
-- **On a phone,** the question on its own line, the age and the button
-  beneath it.
+- **Its head,** as today: "Needs you · 5" in the signal colour, the
+  findings' severities counted, "2 high · 5 medium", each its glyph, and
+  "All needs" (`../client/pages/home.md`, 1.1;
+  `../client/pages/home-findings.md`, 1). The answered lines and their
+  Undo stay under it.
+- **Needs you's order,** its merge of the inbox, approvals and findings,
+  severity first (`../client/pages/needs-you.md`, 1): the first is drawn
+  whole, as Needs you draws its card.
+- **Each other, one line:** its severity's glyph where it concerns
+  findings, its short text in one sentence, its age, and its first act as
+  Needs you's card offers it, by kind: an answer's recommended choice,
+  "Release" for a held task, "Review on GitHub ↗" for an approval, a
+  finding's own act. What Needs you confirms is confirmed here too. A row
+  with no single act, or one that needs words, has "Answer", opening it on
+  Needs you. The line opens in place to show the rest of its acts.
+- **At most five lines,** then "N more" to Needs you.
+- **A reason said once:** the why line under the lines that share it, as
+  today, "Stop asking" where that reason allows it; a line with another
+  reason shows it when opened.
+- **On a phone,** the text on its own line, the age and the act beneath.
 
 ## 5. Decided for you
 
-- **One line each:** the time, what was decided in one sentence, the piece
-  of work it was for, muted, and "Overturn" in place. Its why and what was
-  allowed open with the line.
-- **At most three,** then "All decided" to the page
+- **Today's rows, cut to three:** the decisions of the last 24 hours, the
+  newest three in the order they were decided
   (`../client/pages/home-decisions.md`, 1).
+- **One line each:** the time, what was decided in one sentence, the piece
+  of work it was for, muted, and "Overturn" where the row offers it today.
+  The line opens in place, by keyboard too, to show the question, why,
+  what was allowed and whether its work has ended (`what-reaches-you.md`,
+  6).
+- **"All decided"** to where every decision shows.
 
 ## 6. Where things stand
 
-- **Its head,** "Where things stand · 7 in flight", and "Work".
-- **A line per piece of work in flight,** a milestone, a goal of none, a
-  chat's work under one-door: its mark, its name, "+N" in the good colour
-  for its goals landed since the person last looked, its strip
-  (`milestones.md`), its count "11 / 23", and its state word, Work's
-  (`../client/pages/work.md`, 1).
-- **What needs attention first:** marked "!" in the signal colour, its
-  reason on one line beneath (section 7); then the rest by their latest
-  activity.
-- **What ended since the person last looked,** ticked, its end's time, "done
-  15:03".
-- **As many lines as the list's window,** 16, then "N more in Work". No
-  agent's headline: they are Work's.
+- **Work's In flight, a line each** (`../client/pages/work.md`, 1): a
+  milestone, a goal of none, a change of none, a chat holding changes; in
+  the order of section 7, then by latest activity, at most 16, then "N more
+  in Work". Its head "Where things stand · 7 in flight" and a link to
+  Work.
+- **A line:** its mark, its name, "+N" in the good colour for its pieces
+  that reached main since the person last looked (section 9, "9+" past
+  nine), its strip (`milestones.md`), its count "4 / 23", and Work's
+  state word.
+- **What needs attention:** marked "!" in the signal colour, its reason on
+  one line beneath (section 7). Work with reds owed stays here while they
+  are.
+- **Then what ended since the person last looked,** at most three, newest
+  first, ticked, with Work's state word and time: "complete 15:03" for a
+  milestone, "landed 15:03" for a goal.
+- **No agent's headline:** they are Work's.
 
 ## 7. What needs attention
 
-- **Code's facts, never an agent's words,** the first that matches, of the
-  piece of work or any goal of it:
-  - *held:* its chip held for funds, a person or resources: "Held 3 h:
-    its change into main waits on you.", "Held: it needs funds.";
-  - *failed:* a goal ended failed, or a change refused at its gate and not
-    retried: "A goal failed at 14:20.";
-  - *being repaired:* a change of it at a repair stop
-    (`../domain/forge/change/branch-path.md`, 3): "Being repaired: its
-    combined work failed its tests.", "review" for a review's;
-  - *waits on you:* a need of it on the person's Needs you: "Waits on you:
-    two questions.";
-  - *reds owed:* a milestone's reds after landing
+- **Code's facts, never an agent's words,** the first that holds of the
+  piece of work or any goal or change of it, over all of them, not only
+  those a part lists:
+  - *held:* a chip held, by its hold's category and since when, or a forge
+    hold, by its cause and time: "Held 3 h: Forge could not release its
+    resources.";
+  - *failed:* a goal ended failed: "A goal failed at 14:20.";
+  - *being repaired:* a change repairing (`../domain/forge/change/repairs.md`,
+    1), by why, in its panel's words: "Repairing: CI failed at its updated
+    head.";
+  - *waits on you:* one of the person's open needs names it: "Waits on
+    you: two questions.";
+  - *reds owed:* its milestone's reds after landing
     (`../client/pages/milestone.md`, 2): "Two reds after landing owed."
-- **Carried on its row:** the engine makes the fact and its time on the
-  goal's and milestone's parts (`../client/forge/parts.md`, 2), so neither
-  page reads for it.
-- **Its reason's words** are fixed per fact and filled with code's facts,
-  how long and how many, one function shared by Home and Work, the
-  browser's and the terminal's.
+
+  Within a fact, the oldest first. A gate's refusal is no failure: it
+  repairs or holds, and says so.
+- **Where each comes from:** the engine joins held, failed, repairing and
+  reds over a piece's goals and changes onto its row's part, marked as
+  they change and as they clear, under the part's visibility. *Waits on
+  you* is the reader's own: the client joins it from the needs it holds
+  (section 4), never the part.
+- **Its words** are fixed per fact and filled with code's facts, one
+  function shared by Home and Work, the browser and the terminal.
 
 ## 8. Work
 
 - **Its intro,** the client's: "Seven in flight, eight landed this week.",
   the landing line, the filters. No lede.
 - **What needs attention first,** its card outlined in the signal colour,
-  its reason the card's first line in it, above the agent's headline.
-- **A card says each thing once:** its from line "milestone · NAME · 11 of 23
-  goals · lands as one", then its headline alone, never the count again
-  or a cut title; folds "11 wait their turn", "1 waits its turn", "11 done,
-  the last at 14:58".
+  its reason the card's first line, above the agent's headline.
+- **A card says each thing once:** its from line keeps the milestone's
+  count and state, "milestone · NAME · 4 of 23 goals · whole"; its body
+  is the headline alone, not repeating the count. Folds read "11 wait
+  their turn", "1 waits its turn", "4 done, the last at 14:58", and open
+  to their goals' rows as today. Landed this week's link stays "All".
 
 ## 9. Landed means reached main
 
-- **One count on every page:** a landing counts where it moved a
-  repository's landing branch, its main (`../client/forge/records.md`, 9,
-  `landed_default`). `status`'s `landed` and `seen`, and a brief's
-  `landed`, count those alone (`../client/forge/records.md`, 11), as Work's
-  Landed this week does.
+- **One unit on every page:** a piece of work that reached a repository's
+  landing branch, its main, Work's Landed this week's unit: a goal's
+  changes landing into main count once for the goal, a change of no goal
+  once (`../client/forge/records.md`, 9, `landed_default`). Home's
+  headline, "+N", the brief's count and its input, and the landing line's
+  "last landed" all use it.
 - **A landing into a goal's own branch** is the goal's progress, drawn as
   its goals done.
+- **A count of its own,** beside today's all-branch count, which stays for
+  what still reads it: kept from the upgrade on, its look's baselines
+  starting at the person's first look after it, so that look counts from
+  the upgrade. A brief written before is judged new by its `at` alone.
 - On dev.fabrig.ai on 2026-11-29, Home said 130 changes landed in six hours,
   every branch counted, where Work said eight that week.
 
 ## 10. Words for a person
 
 - **The brief** (the stock status agent's, `../domain/forge/attention.md`,
-  3): two or three sentences of what moved for the person. Past a few
-  landings, what they moved, never their titles; no UTC times, no kinds'
-  codes, no count the headline says.
+  3), from landings into main alone: what moved for the person in two or
+  three sentences; at most three landings named, by what they did, never
+  by their titles; no UTC times, no kinds' codes, no count the headline
+  says. Findings-only news stays in it.
 - **A goal's headline** (`../domain/agent/charter.md`, 4): what the work does
   for the project, not which suite or tier failed.
-- **Fixed words:** "All goals" with no "+"; "lands as one" for a milestone
-  that lands whole.
+- **"All goals"** with no "+".
 
 ## 11. Not this draft's
 
 - **Speed:** `steady-pages.md`.
-- **The chat's lines and New:** `one-door.md`, 8.2, on the user's design of
-  the web.
+- **The chat's lines and New on the web:** `one-door.md`, 8.2, on the user's
+  design.
 - **The TUI's launchpad,** its own design's.
 
 ## 12. Open questions
 
-- **The most urgent need:** default, the first of Needs you's order.
-- **A decision's why on a phone:** default, the line opens to show it.
 - **Where things stand past its window:** default, 16 lines, then "N more in
   Work".
+- **How long ended work stays:** default, while it ended since the person
+  last looked, at most three.

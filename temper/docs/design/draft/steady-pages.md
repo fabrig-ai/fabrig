@@ -10,166 +10,181 @@ again should be fast"; and of Work, "the Work page too makes a lot of
 requests once loaded, to keep up-to-date, several per second".
 `page-round-trips.md` holds Work's load to a budget. This draft holds an
 open page to one while it stays open, Home's load to Work's, and a tab
-shown again to one, and answers that draft's section 10. Home's look is
-`home-at-a-glance.md`'s.
+shown again to one. It revises `page-round-trips.md`'s sections 4 (a part
+not made), 5 (the needs' selection) and 7 (its tests), answers its section
+10, and wins where they differ. Home's look is `home-at-a-glance.md`'s.
 
 ## 1. In one page
 
 - **A delivery says something new** (section 3): a watch's document equal
-  to the one its client last took is not sent, and a row's part the
-  engine couldn't make this time counts as the one it last sent. The rule
-  is jig's, so every page gains.
-- **A page reads again only what changed** (section 4): no read follows a
-  delivery that changed nothing it depends on, and what one delivery
-  starts goes in one exchange.
+  to the one its client last took is not sent, a part not made is made
+  again rather than sent missing, and no mark is lost. The rule is jig's,
+  so every page gains.
+- **A page reads again only what changed** (section 4): a project's needs
+  come from one watch of the inbox by project, on Home and Work alike, in
+  place of reads after the rail's deliveries.
 - **Home on Work's budget** (section 5): the inbox's rows carry what their
-  cards draw, as task rows carry their parts; Home's needs come from one
-  watch; its status is drawn from its first delivery.
-- **A tab shown again draws at once** (section 6): it keeps what it drew,
-  says nothing of a stream it let go itself, and reopens its watches
-  naming what it holds, so that only what changed comes back.
-- **Proved by focused tests** (section 7): each page's load in its waves,
-  an open page's update in one exchange or none, a tab's return in one
-  batch, whatever the project's size.
+  cards draw, Decided for you's rows theirs, and the status is drawn from
+  its first delivery.
+- **A tab shown again draws at once** (section 6): it draws what it holds,
+  says nothing of a stream it let go itself, and gets back only what
+  changed.
+- **Proved by focused tests** (section 7), whatever the project's size.
 
 ## 2. What an open page costs today
 
 Two recordings of fabrig's project on dev.fabrig.ai that day, read outside
-this repository; the figures are theirs.
+this repository, give the figures; the code gives the causes.
 
 - **Work, left open a minute** (59 s, no act): 128 reads after its batch,
   about two a second, 126 of them the same 19 bytes: the needs' selection
-  (`page-round-trips.md`, 5), read again at every delivery of the rail's
-  `inbox` watch, which the engine sent about twice a second with nothing
-  in it changed. The milestones' list was delivered 174 times, 82 of them
+  (`page-round-trips.md`, 5). It is read again at every `Changed` of the
+  rail's `inbox` handle after its first, and jig also tells `Changed` as a
+  watch goes behind and back (jig's `client/domain/client/watches.md`).
+  The engine delivered that watch about twice a second with nothing in it
+  changed. The milestones' list was delivered 174 times, 82 of them
   unchanged, 9.5 MB; another document 200 times, never changing.
 - **Home, left open 80 s:** 115 requests, each answered in 2 to 7 s, and
   569 deliveries, 11.8 MB.
-  - The goals' list flipped 115 times between its rows with their parts,
-    80 KB, and without them, 3 KB (`../client/forge/parts.md`, 5); one
-    milestone's row 108 times, with its headline and without.
-  - The inbox's two watches, the rail's and Home's own, were delivered
-    135 and 132 times, each identical to the last, and each delivery
-    started Home's needs again: two reads by the project, their pages, then
-    a read per card (`../client/pages/home.md`, 1.1, *Needs you*).
-  - It never settled: in 80 s Needs you was never drawn, and the headline
-    said the project's name where its needs belong.
-- **The brief** is drawn only once `Looked` is answered and `status`
-  delivered (`../client/pages/home.md`, 1.1): at 9.6 s, then replaced at
-  42.9 s by the one the look had started.
+  - The goals' list went 115 times between its rows with their parts, 80
+    KB, and without them, 3 KB, on the wire; the parts already decoded
+    stay drawn (`../client/forge/parts.md`, 5).
+  - Home's own `inbox` watch, beside the rail's, was delivered 132 times,
+    each identical to the last, and each delivery started Home's needs
+    again: the needs and the updates read by the project, the needs paged,
+    then each card read, and sometimes its whole text or its source task
+    (`../client/pages/home.md`, 1.1, *Needs you*). It never settled: in
+    80 s Needs you was never drawn, and the headline said the project's
+    name where its needs belong.
+- **The brief** is drawn only once the `Looked` request has ended,
+  answered, refused or unknown, and `status` is delivered
+  (`../client/pages/home.md`, 1.1): at 9.6 s, then replaced at 42.9 s by
+  the one the look had started.
 - **A hidden tab** lets its stream go a minute after it is hidden (skein's
-  `ui/web/effects.md`, 1), and the rail says the page is offline. Shown
-  again, it opens a new stream and every watch again, each delivering its
-  whole document, and Home's needs start over.
+  `ui/web/effects.md`, 1), as any drop: the rail says "Offline" and the
+  watches are held behind. Shown again, it reconnects as after any drop,
+  opens every watch again, each delivering its whole document, and Home's
+  needs start over.
 - **The engine's own work grows with the project:** `status`'s queue count
-  is the `changes` subject's, built whole to be counted
+  is the `changes` subject's view, built whole to be counted
   (`../client/forge/records.md`, 11).
 
 ## 3. A delivery says something new
 
-- **Equal is not sent** (jig's `client/domain/contract/watches.md`, 1.2):
-  beside a watch's mark and window, the engine keeps the digest of the
-  document its client last took. A delivery computed equal to it is not
-  sent, and the watch waits for its next mark. Deliveries stay whole
-  documents, level-triggered, with nothing missed: the next one sent has
-  every change.
-- **A part not made is no change** (jig's
-  `client/domain/contract/parts.md`): a row whose part is `busy` this time
-  is compared as if it carried the part last sent for it. A delivery whose
-  only difference is parts not made is not sent; one with another change
-  is sent with them not made, and the client keeps the parts it decoded
-  (`../client/forge/parts.md`, 5). Per row, the engine keeps a digest,
-  never the part.
+jig's whole-document watches (jig's `client/domain/contract/watches.md`,
+1.2); a turn's text read by offset keeps its own rules.
+
+- **Equal is not sent:** the engine keeps the digest of the document a
+  watch's client last took, over everything the client draws from: the
+  layout, the subject, the window, each row's identity and fields, its
+  parts, and the document's marks, an ended group's among them. A delivery
+  made equal to it is not sent. Deliveries stay whole documents,
+  level-triggered, nothing missed.
+- **No mark is lost:** a watch marked while its document is being made
+  makes it again once that one is sent or skipped. The digest moves when
+  a delivery is taken, as today's one-in-flight rule counts it.
+- **A part not made is made again:** a row's part refused as `busy` is
+  compared as the part last sent for that row, and the engine marks the
+  watch again when the load that refused it frees, so no part is left
+  stale. A part that has nothing to be made from says so, apart from one
+  not made. Per row and part kind the engine keeps a digest, never the
+  part, and drops it as the row leaves the window.
 - **What marks a watch is unchanged:** a decision touching a party's
-  entries still marks its inbox, and the engine still computes the
-  document. The comparison spares the wire and the client; narrowing the
-  marks is section 10's.
-- **A watch reopened naming what it holds** (section 6) is answered
-  unchanged, with no document, where its digest matches.
+  entries still marks its inbox, and the engine still makes the document
+  to compare it. The wire and the client are spared; the engine's time is
+  not (section 10).
 
 ## 4. A page reads again only what changed
 
-- **A read follows a change, never a delivery alone:** the needs'
-  selection is read again when the inbox's document changed or `me`'s
-  `needs_total` moved, which section 3 makes the same as a delivery; the
-  client also counts a move only where the document's bytes differ from
-  the last it took, so an engine of the version before costs no reads.
-- **One delivery, one exchange at most:** the reads a delivery starts go
-  in one batch, as a page's load does (`page-round-trips.md`, 3).
-- **Ended groups by their mark** stay as they are
-  (`../client/forge/parts.md`, 6).
+- **A project's needs, one watch:** jig's `inbox` subject is watched by
+  project, as the read filters it, by project membership before the
+  window, a row of several projects in each; with its totals and its cut.
+  Home's needs and Work's needs' selection both come from it, so the
+  selection is no read at all, and its race with the rail's watch goes, the
+  departure `page-round-trips.status.md` records for it. The rail keeps
+  its party-wide watch for its count.
+- **A delivery starts no read** but what its own document asks: an ended
+  group's mark moving, or a row whose card the page opens.
+- **What a delivery starts goes in one exchange,** as a page's load does
+  (`page-round-trips.md`, 3).
 
 ## 5. Home on Work's budget
 
 - **The inbox's rows carry their cards** (`page-round-trips.md`, 10, its
-  default): each row of jig's `inbox` subject, its watch's and its read's,
-  carries what its card draws, the question, proposal, escalation, person
-  task or result and its source's line, as an application's part made by
-  the engine's root through its connector, marked when what it is made
-  from changes, as task rows carry theirs (`page-round-trips.md`, 4). No
-  read per card.
-- **Home's needs from one watch:** the inbox watched filtered by the
-  project, its rows whole, in place of Home's party-wide watch, its reads
-  by the project and their pages. The rail keeps its own watch for its
-  count.
-- **Decided for you's rows** carry what they draw the same way, in place
-  of a read per row (`../client/pages/home-decisions.md`, 1).
+  default): each row of the project's `inbox` watch carries jig's own
+  fields for its card, the question and its choices, the proposal, the
+  escalation, the person task, the held task and why, the result, to their
+  bounds, with a continuation where the text is cut; and temper's part,
+  its source's line and from line, made by the engine's root as task rows'
+  parts are, under the same visibility, bounds and marks. Approvals and
+  findings keep their own subjects, merged in Needs you's order
+  (`../client/pages/needs-you.md`, 1).
+- **Decided for you's rows** carry their task's title, lineage and ending in
+  temper's `decided` document, marked as those change, in place of a read
+  per task (`../client/pages/home-decisions.md`, 1).
 - **Status from its first delivery:** the intro is drawn from `status` as
-  soon as it is delivered, without waiting for `Looked`'s answer; the look
-  is still sent once on entering. `home-at-a-glance.md`, section 3 says
-  what the intro reads, and it is never blank: its headline is the
-  client's.
-- **The queue counted as a count:** `status`'s `queued` is kept as the
-  landing queue moves, not by building `changes` whole.
+  soon as it comes, never waiting for the look. `home-at-a-glance.md`,
+  section 3 says which sitting its headline counts, so the look moves
+  nothing on the page.
+- **The queue counted, not built:** `status`'s `queued` equals the
+  `changes` view's queue, every member untruncated, both landing ways and
+  their eligibility, kept as the queues move, from the same rules.
 - **The budget:** Home's cold open, a reload among them, is drawn whole in
   two waves of two requests after its page and bundle, as Work's
-  (`page-round-trips.md`, 2), whatever the project's size: the stream,
-  then one batch.
+  (`page-round-trips.md`, 2), whatever the project's size: the stream, then
+  one batch. The look is the person's act, sent beside the batch, outside
+  the count as kept requests are, and only once To begin is gone.
 
 ## 6. A tab shown again
 
-- **Kept over HTTP/2 and later:** where one connection carries the origin's
-  streams, a hidden tab keeps its stream. Its deliveries, now only of
-  changes, are taken and not drawn; the page draws once, when shown. Over
+- **Drawn at once:** a tab shown draws what it holds, at once, and says
+  nothing of the stream it let go. "Offline" is the link failing to come
+  back, never a stream the tab let go.
+- **Kept where it costs nothing:** where the browser shows the page's
+  stream shares one connection with others, HTTP/2 or later, a hidden tab
+  keeps it; its deliveries, now only of changes, are taken and not drawn,
+  and the page draws once when shown. Where it can't tell, or over
   HTTP/1.1, where each stream holds one of the six or so connections an
-  origin gets, it lets its stream go after its delay, as today (skein's
-  `ui/web/effects.md`, 1). The platform tells the application which it
-  has. dev.fabrig.ai answered over HTTP/2 on 2026-11-29.
-- **A stream let go is not offline:** the page keeps drawing what it holds
-  and the rail says nothing of it. Offline is a stream that fails to come
-  back, or a watch refused.
-- **Coming back:** the new stream's hello, then one batch reopening the
-  page's watches, each naming the digest of the document it holds. Those
-  unchanged answer so, and only what changed is delivered; Home's needs
-  don't start over. A browser that froze the hidden tab whole comes back
-  the same way.
+  origin gets, it lets the stream go after its delay. dev.fabrig.ai
+  answered over HTTP/2 on 2026-11-29.
+- **Coming back** is a resume through skein, jig and temper, not a drop:
+  the new stream's hello checks the party and the layout again; then one
+  batch reopens the page's watches, each naming the digest of the document
+  the client decoded and holds. Each is admitted afresh, its visibility
+  checked, and answered unchanged only where the document made now, parts
+  made, equals it; otherwise it is delivered whole, as a first delivery.
+  An ended group's mark that moved asks its read, as on any delivery.
+- **A frozen tab** whose stream survived carries on; one the browser
+  discarded opens cold.
 
 ## 7. Proving it
 
-Focused tests beside Work's budget (`page-round-trips.md`, 7), on a small
-project and on one at the client's bounds:
+Focused tests beside Work's budget, on a small project and on one at the
+client's bounds, each a test contract the goal that builds it names:
 
 - **Home's cold open** in its two waves, drawn whole, under each of its
-  states.
-- **An open page,** Home, Work, Goals and Changes, sends nothing across a
-  run of deliveries that change nothing, at most one exchange for a change
-  in a list or a new need, and draws the change.
-- **A hidden tab** with its stream kept draws nothing until shown, then
-  once; one whose stream went comes back in one batch, drawn whole from
-  the deliveries of what changed alone, with no offline drawn between.
-- **jig's watches:** a mark that leaves the document equal sends nothing;
-  a row whose part is busy sends nothing; a reopening naming a matching
-  digest is answered unchanged; and in a fuzzy world of decisions, the
-  last document a client took always equals the subject's state once
-  quiet.
+  states, the look in either order with `status`'s first delivery.
+- **An open page,** Home, Work, Goals and Changes: no request across a run
+  of deliveries that change nothing; at most one exchange for a change in
+  a list or a new need; a need replaced outside the rail's window drawn.
+- **A tab:** kept and hidden, it draws nothing until shown, then once; let
+  go, it comes back in one batch, drawn from what changed alone, with no
+  "Offline" between.
+- **jig's watches:** an equal delivery not sent; a mark during an equal
+  making kept; a part busy then freed delivered; an ended group's mark
+  moving with unchanged rows sent; a reopening matching, not matching, and
+  no longer visible; and a fuzzy world in which, once quiet, the last
+  document a client took is the subject's state.
 
 ## 8. Upgrades
 
-- **The client wire moves:** a watch's opening names a digest and its
-  answer may be unchanged; the inbox's rows gain their parts. At
-  dev.fabrig.ai's redeploy an open page of the version before is refused
-  by name and reloads (`page-round-trips.md`, 8).
-- **Nothing stored moves:** the digests live with the watches, in memory.
+- **The client wire's layout moves,** named by its fingerprint, no version
+  moving (`../protocol/wires.md`, 9): an inbox watched by project, its
+  rows' fields and part, a watch reopened by digest and answered
+  unchanged. At dev.fabrig.ai's redeploy an open page of the build before
+  is refused by name and reloads once.
+- **Nothing stored moves:** the digests live with the watches, in memory,
+  and `queued` is made again at start.
 
 ## 9. Not this draft's
 
@@ -181,8 +196,8 @@ project and on one at the client's bounds:
 ## 10. Open questions
 
 - **Narrower marks:** a decision touching a party's entries marks its
-  inbox even when no row of it changes, and the engine computes the
-  document to find it equal. Default: compare first (section 3), and
-  narrow the marks only if the engine's time shows it.
+  inbox even when no row of it changes, and the engine makes the document
+  to find it equal. Default: compare first (section 3), and narrow the
+  marks only if the engine's time shows it.
 - **One stream for an origin's tabs over HTTP/1.1,** shared between them.
   Default: no; such a tab lets its stream go, as today.

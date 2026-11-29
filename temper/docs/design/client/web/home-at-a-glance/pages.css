@@ -33,7 +33,7 @@
 /* One line a piece of work: mark, name, strip, count and state; a reason under what needs attention. */
 .mock-glance { margin: 0; padding: 0; list-style: none; }
 .mock-glance > li { border-bottom: 1px solid var(--gf-line); }
-.mock-glance > li > a { display: grid; grid-template-columns: 18px minmax(0, 1fr) 150px 52px 84px; align-items: center; column-gap: 12px; padding: 9px 0; color: var(--gf-ink); text-decoration: none; }
+.mock-glance > li > a { display: grid; grid-template-columns: 18px minmax(0, 1fr) 150px 52px 108px; align-items: center; column-gap: 12px; padding: 9px 0; color: var(--gf-ink); text-decoration: none; }
 .mock-glance > li > a:hover .mock-name { text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
 .mock-glance .mock-mark { font: 13px/1 var(--gf-mono); color: var(--gf-faint); text-align: center; }
 .mock-glance .mock-name { font-size: 15px; line-height: 1.4; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -54,9 +54,19 @@
   .mock-glance .mock-why { grid-row: 3; }
 }
 
-/* Decided for you in one line each. */
+/* A need's line: its severity's glyph, or its place kept. */
+.mock-lines .temper-severity, .mock-lines .mock-nosev { flex: none; width: 14px; }
+@media (max-width: 760px) { .mock-lines .temper-severity, .mock-lines .mock-nosev { order: 2; } }
+#app > .temper-home .mock-head .temper-home-sevs { margin-left: auto; display: inline-flex; gap: 14px; }
+#app > .temper-home .mock-head .temper-home-sevs > span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Decided for you in one line each, opening in place. */
 .mock-decided { margin: 0; padding: 0; list-style: none; }
 .mock-decided > li { display: flex; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--gf-line); font-size: 14.5px; line-height: 1.45; }
+.mock-decided details { flex: 1; min-width: 0; }
+.mock-decided summary { display: flex; gap: 12px; cursor: pointer; list-style: none; }
+.mock-decided summary::-webkit-details-marker { display: none; }
+.mock-decided .mock-open { margin: 6px 0 2px 86px; color: var(--gf-muted); font-size: 13.5px; }
 .mock-decided .mock-when { flex: none; width: 74px; font: 11.5px/1.5 var(--gf-mono); color: var(--gf-faint); }
 .mock-decided .mock-took { flex: 1; min-width: 0; }
 .mock-decided .mock-took > span { color: var(--gf-muted); }
@@ -64,6 +74,7 @@
 
 /* Work: a card's quiet facts on its from line. */
 .mock-quiet { color: var(--gf-faint); }
+
 /* Work: a card that needs attention says why first, in the signal's colour. */
 #app .temper-work-card.mock-attn-card { border-color: var(--gf-signal-line); }
 #app .mock-attn-line { margin: 0; font-size: 14px; line-height: 1.45; font-weight: 500; color: var(--gf-signal); }

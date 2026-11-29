@@ -1,6 +1,6 @@
 # page-round-trips: status
 
-2026-11-18. Where the design lags or departs from [page-round-trips.md](page-round-trips.md).
+2026-11-29. Where the design lags or departs from [page-round-trips.md](page-round-trips.md).
 
 - **Design lags:** 10: `../client/pages/home.md`, 1.1 reads a card at a time and holds Home to no budget; `steady-pages.md`, section 5 carries it, with this draft's default.
 - **Design departs:**
