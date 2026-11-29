@@ -16,6 +16,7 @@ pub struct PrepareMember {
     pub head: api::Commit,
     pub message: Box<[u8]>,
     pub squash: Box<[u8]>,
+    pub combine: Combine,
     pub head_trailers: bool,
 }
 #[derive(Debug)]
@@ -65,6 +66,13 @@ pub fn request(
             continue;
         }
         let change = forge.change(member.change)?;
+        let mut member_combine = combine;
+        if let Some(way) = &change.way_policy
+            && let Some(share) = &way.share
+            && let Some(own) = share.combine
+        {
+            member_combine = own;
+        }
         let head = member.head?;
         let position = u16::try_from(index).expect("bounded members");
         let mut trailers = b"".as_slice();
@@ -97,7 +105,8 @@ pub fn request(
                 head,
                 message,
                 squash,
-                head_trailers: combine == Combine::Squash
+                combine: member_combine,
+                head_trailers: member_combine == Combine::Squash
                     && temper_protocol_member_message::trailers(&change.report).is_empty(),
             })
             .ok()?;
@@ -149,10 +158,7 @@ fn encode(json: &mut Encoder, request: &PrepareRequest) {
     json.key(b"from");
     json.string(&commit_text(&request.from));
     json.key(b"combine");
-    json.string(match request.combine {
-        Combine::Merge => b"merge",
-        Combine::Squash => b"squash",
-    });
+    json.string(combine_text(request.combine));
     if let Some(upstream) = &request.train_upstream {
         json.key(b"train_upstream");
         json.string(&commit_text(upstream));
@@ -173,6 +179,10 @@ fn encode(json: &mut Encoder, request: &PrepareRequest) {
         json.string(&member.message);
         json.key(b"squash");
         json.string(&member.squash);
+        if member.combine != request.combine {
+            json.key(b"combine");
+            json.string(combine_text(member.combine));
+        }
         if member.head_trailers {
             json.key(b"head_trailers");
             json.boolean(true);
@@ -187,6 +197,13 @@ fn encode(json: &mut Encoder, request: &PrepareRequest) {
     json.array_start();
     json.array_end();
     json.object_end();
+}
+
+fn combine_text(combine: Combine) -> &'static [u8] {
+    match combine {
+        Combine::Merge => b"merge",
+        Combine::Squash => b"squash",
+    }
 }
 
 /// Read the per-member outcomes from the first job result in the inbox.
@@ -269,6 +286,7 @@ mod tests {
                 head: [2; 32],
                 message: b"Merge \"title\"\n\nLanded".as_slice().into(),
                 squash: b"title\n\nTemper-Change: 12".as_slice().into(),
+                combine: Combine::Squash,
                 head_trailers,
             }]),
         }
