@@ -271,8 +271,7 @@ fn resume_from(out: &Queue<Out>) -> Resume {
     panic!("a held continuation: {out:?}");
 }
 
-#[test]
-fn a_turn_writes_its_body_before_its_held_acknowledgement() {
+fn stray() -> (Engine, Env<Limits>, crate::Assignment) {
     let (mut engine, env, assembled) = committed_claim(true);
     let Assembled::Run { assignment, .. } = assembled else { panic!("a durable claim") };
     let attempt = Token::new(assignment.attempt);
@@ -299,6 +298,13 @@ fn a_turn_writes_its_body_before_its_held_acknowledgement() {
     let attempts = engine.core().fleet.attempt_views().into_boxed();
     let [reported] = attempts.as_ref() else { panic!("the worker lists one stray: {hello_out:?} {attempts:?}") };
     assert_eq!((reported.run, reported.attempt, reported.state), (RUN, attempt, fleet::AttemptState::Stray));
+    (engine, env, *assignment)
+}
+
+#[test]
+fn a_turn_writes_its_body_before_its_held_acknowledgement() {
+    let (mut engine, env, assignment) = stray();
+    let attempt = Token::new(assignment.attempt);
     let before = engine.core().transcript_bytes();
     let waiting = host(&mut engine, &env, FIRST, turn(attempt));
     assert!(waiting.is_empty(), "the listed run's turn waits for adoption: {waiting:?}");
@@ -307,18 +313,14 @@ fn a_turn_writes_its_body_before_its_held_acknowledgement() {
         before.checked_add(9).expect("fixture body bytes"),
         "a turn received before adoption stays charged to the engine"
     );
-    let mut unrelated = Queue::uncapped();
-    unrelated.push(Request::Now(Box::new(Now::Link(crate::LinkNow::RefusedPayload {
-        request: Token::new(1),
-        problem: tasks::Problem {
-            task: None,
-            why: tasks::Refusal::Attempt,
-            blocked_by: None,
-            recipe: None,
-            capacity: None,
-        },
-    }))));
-    engine::append(&mut engine, &env, unrelated, &mut Queue::uncapped());
+    let request = Token::new(1);
+    let problem = problem();
+    let forwarded = refuse(&mut engine, &env, request, problem.clone());
+    let [Out::Core(Request::Now(now))] = forwarded.as_ref() else { panic!("only the root refusal: {forwarded:?}") };
+    let Now::Link(crate::LinkNow::RefusedPayload { request: got, problem: why }) = now.as_ref() else {
+        panic!("unchanged root refusal: {now:?}");
+    };
+    assert_eq!((*got, why), (request, &problem));
     assert_eq!(
         engine.core().transcript_bytes(),
         before.checked_add(9).expect("fixture body bytes"),
@@ -388,7 +390,14 @@ fn a_parked_host_gets_an_ack_only_after_its_reading_returns() {
     for output in &out {
         if let Out::Now(Peer::Host(
             FIRST,
-            Down::Answer { payload: token, run: RUN, attempt: actual, end: Some(tasks::End::Parked), .. },
+            Down::Answer {
+                payload: token,
+                run: RUN,
+                attempt: actual,
+                end: Some(tasks::End::Parked),
+                receipt: None,
+                ..
+            },
         )) = output
         {
             assert_eq!(*actual, attempt);
@@ -567,4 +576,142 @@ fn a_turn_over_host_payload_room_is_busy_and_not_retained() {
     assert_eq!(actual, attempt);
     assert!(out.is_empty(), "over-room turn produces only busy");
     assert_eq!(engine.core().transcript_bytes(), before, "no body was kept");
+}
+
+fn receipted(attempt: Token, id: u64, invalid: bool) -> host::In {
+    let host::In::Up(up) = ending(
+        attempt,
+        link::Ending::Ended { outcome: b"result".as_slice().into(), work: link::Work { left: None, saved: None } },
+    ) else {
+        unreachable!("wire answer")
+    };
+    host::In::Receipted { up, receipt: Token::new(id), invalid }
+}
+
+fn receipts(out: &[Out]) -> Box<[(&'static str, Token)]> {
+    let mut found = Queue::uncapped();
+    for output in out {
+        if let Out::Now(Peer::Host(FIRST, Down::Answer { receipt: Some(id), .. })) = output {
+            found.push(("answered", *id));
+        }
+        if let Out::Now(Peer::Host(FIRST, Down::Dropped { receipt })) = output {
+            found.push(("dropped", *receipt));
+        }
+    }
+    found.into_boxed()
+}
+
+fn assert_no_answer(out: &[Out]) {
+    for output in out {
+        if let Out::Now(Peer::Host(_, Down::Answer { .. })) = output {
+            panic!("discarded answer was handed out: {output:?}");
+        }
+    }
+}
+
+#[test]
+fn the_fenced_answer_returns_its_receipt_and_not_the_duplicates_or_stale_ones() {
+    let (mut engine, env, assignment) = stray();
+    let attempt = Token::new(assignment.attempt);
+    let pending = host(&mut engine, &env, FIRST, receipted(attempt, 1, false));
+    assert!(receipts(&pending.into_boxed()).is_empty(), "a stray answer waits for adoption");
+    for (attempt, id) in [(attempt, 2), (Token::new(99), 3)] {
+        let out = host(&mut engine, &env, FIRST, receipted(attempt, id, false)).into_boxed();
+        assert_eq!(receipts(&out).as_ref(), &[("dropped", Token::new(id))]);
+        assert_no_answer(&out);
+    }
+    let adopted = step(
+        &mut engine,
+        &env,
+        In::Core(Event::Fleet(fleet::Event::Adopt {
+            reply_to: ReplyTo::new(RUN),
+            run: RUN,
+            attempt,
+            worker: Some(0),
+            kept: 0,
+            kept_part: 0,
+            kind: fleet::HostKind::Worker,
+            worked: false,
+            holds: Box::new([]),
+            grants: assignment.grants,
+        })),
+    );
+    assert_eq!(receipts(&adopted.into_boxed()).as_ref(), &[("answered", Token::new(1))]);
+    assert!(receipts(&place(&mut engine, &env).into_boxed()).is_empty(), "a fenced receipt leaves only once");
+}
+
+fn problem() -> tasks::Problem {
+    tasks::Problem { task: None, why: tasks::Refusal::Attempt, blocked_by: None, recipe: None, capacity: None }
+}
+
+fn refuse(engine: &mut Engine, env: &Env<Limits>, request: Token, problem: tasks::Problem) -> Box<[Out]> {
+    let mut requests = Queue::uncapped();
+    requests.push(Request::Now(Box::new(Now::Link(crate::LinkNow::RefusedPayload { request, problem }))));
+    let mut out = Queue::uncapped();
+    engine::append(engine, env, requests, &mut out);
+    out.into_boxed()
+}
+
+#[test]
+fn an_unfenced_answer_returns_its_receipt_once_on_refusal_or_link_loss() {
+    for loss in [false, true] {
+        let (mut engine, env, assignment) = stray();
+        let attempt = Token::new(assignment.attempt);
+        let out = host(&mut engine, &env, FIRST, receipted(attempt, 9, false));
+        assert!(out.is_empty(), "the answer waits for adoption");
+        // The first answer is the first retained payload in the host namespace.
+        let payload = Token::tagged(15, 1).unwrap();
+        let out = if loss {
+            host(&mut engine, &env, FIRST, host::In::Lost).into_boxed()
+        } else {
+            refuse(&mut engine, &env, payload, problem())
+        };
+        assert_eq!(receipts(&out).as_ref(), &[("dropped", Token::new(9))]);
+        assert_no_answer(&out);
+        let after = host(&mut engine, &env, FIRST, host::In::Lost);
+        assert!(receipts(&after.into_boxed()).is_empty(), "a second disposal cannot return the receipt again");
+    }
+}
+
+#[test]
+fn invalid_answer_parts_change_the_fleets_reading_not_the_wire_ending() {
+    let (mut engine, env, attempt) = assigned();
+    for _ in 0..env.limits.fleet.facts {
+        let _pending = engine.core_mut().fleet.pop_fact();
+    }
+    let out = host(&mut engine, &env, FIRST, receipted(attempt, 1, true)).into_boxed();
+    assert_eq!(receipts(&out).as_ref(), &[("answered", Token::new(1))]);
+    let mut opaque = false;
+    for output in &out {
+        if let Out::Now(Peer::Host(FIRST, Down::Answer { ending: Ending::Run(ending), end: None, .. })) = output
+            && let link::Ending::Ended { .. } = ending.as_ref()
+        {
+            opaque = true;
+        }
+    }
+    assert!(opaque, "the original wire terminal is handed out");
+    let mut failed = false;
+    for _ in 0..env.limits.fleet.facts {
+        let Some(fact) = engine.core_mut().fleet.pop_fact() else { break };
+        if let fleet::Fact::Answered { answer } = fact {
+            assert_eq!(answer, fleet::Answer::Failed { turned: None });
+            failed = true;
+        }
+    }
+    assert!(failed, "fleet classified the fenced terminal");
+}
+
+#[test]
+fn a_receipted_non_answer_steps_and_immediately_returns_its_receipt() {
+    let (mut engine, env) = fresh(Box::new([]));
+    hello(&mut engine, &env, FIRST, 0, Box::new([]));
+    let out = host(
+        &mut engine,
+        &env,
+        FIRST,
+        host::In::Receipted { up: link::LinkUp::Draining, receipt: Token::new(1), invalid: true },
+    )
+    .into_boxed();
+    assert_eq!(receipts(&out).as_ref(), &[("dropped", Token::new(1))]);
+    assert!(first_view(&engine).unwrap().draining, "the link record still drains its host");
 }

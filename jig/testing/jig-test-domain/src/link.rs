@@ -57,6 +57,7 @@ pub(super) fn delivery(Channel(channel): Channel, down: Down, writes: bool) -> D
         Down::PartBusy { run, attempt, part } => Delivery::Core(core::Held::PartBusy { channel, run, attempt, part }),
         Down::Refuse { hello } => Delivery::Core(core::Held::Refuse { channel, hello }),
         Down::Answer { .. } => unreachable!("the root reads an answer in its decision"),
+        Down::Dropped { .. } => unreachable!("this root does not keep answer parts"),
     }
 }
 

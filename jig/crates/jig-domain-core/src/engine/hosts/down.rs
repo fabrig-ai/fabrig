@@ -113,7 +113,7 @@ pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue
         Held::PartBusy { channel, run, attempt, part } => (channel, Down::PartBusy { run, attempt, part }),
         Held::TurnBusy { channel, run, attempt, turn } => (channel, Down::TurnBusy { run, attempt, turn }),
         Held::Refuse { channel, hello } => {
-            link.channels.remove(&channel);
+            link.disconnect(channel, out);
             (channel, Down::Refuse { hello })
         }
         Held::Acted { .. }
@@ -247,7 +247,9 @@ fn handout(link: &mut Link, value: LinkNow, pending: &mut Queue<Event>, out: &mu
             return;
         }
         LinkNow::DropPayload { payload } => {
-            drop(link.take(payload));
+            if let Some(Payload::Answer(answer)) = link.take(payload) {
+                link.drop_receipt(answer.channel, payload, out);
+            }
             return;
         }
         LinkNow::PartPayload { run, attempt, part, body } => {
@@ -276,12 +278,19 @@ fn handout(link: &mut Link, value: LinkNow, pending: &mut Queue<Event>, out: &mu
             let payload = match link.take(request) {
                 Some(Payload::Turn { task, attempt, turn, .. }) => Some(PayloadRefusal::Turn { task, attempt, turn }),
                 Some(Payload::Answer(answer)) => {
+                    link.drop_receipt(answer.channel, request, out);
                     Some(PayloadRefusal::Answer { task: answer.task, attempt: answer.attempt })
                 }
                 Some(Payload::Busy | Payload::Part(_) | Payload::InboxWord(_) | Payload::SettledCall(_)) => {
                     unreachable!("turn or terminal")
                 }
-                None => None,
+                None => {
+                    out.push(Out::Core(Request::Now(Box::new(Now::Link(LinkNow::RefusedPayload {
+                        request,
+                        problem,
+                    })))));
+                    return;
+                }
             };
             Event::RefusedPayload { request, problem, payload }
         }

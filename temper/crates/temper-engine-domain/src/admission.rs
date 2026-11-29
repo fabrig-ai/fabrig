@@ -10,7 +10,7 @@ pub use temper_engine_domain_boundary::completes;
 
 /// Hand new work back unchanged at the watermark. Store answers and released
 /// continuations are always taken. Other completions wait only for earlier
-/// hand-offs/store answers and, if they keep a payload, its slab slot.
+/// hand-offs and store answers; the engine answers if it has no room for a body.
 #[expect(clippy::result_large_err, reason = "the service admission boundary returns the original event by value")]
 pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<(), Event> {
     domain.changed();
@@ -70,21 +70,7 @@ pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<
         | Event::Stop) => {
             let ordered = domain.work.is_empty() && domain.store_answers.is_empty();
             let admitted = if completes(&event) { ordered } else { admits(domain, &env.limits) };
-            let keeps_payload = match &event {
-                Event::Worker(input) => crate::link::keeps_payload(input),
-                Event::Party(_)
-                | Event::Account(_)
-                | Event::Credential { .. }
-                | Event::Forge(_)
-                | Event::Setup { .. }
-                | Event::Restart { .. }
-                | Event::Stop
-                | Event::Store(_)
-                | Event::Released(_)
-                | Event::LimitsRaised
-                | Event::Resume => false,
-            };
-            if !admitted || keeps_payload && !crate::link::room(domain) {
+            if !admitted {
                 return Err(event);
             }
             step(domain, env, event);

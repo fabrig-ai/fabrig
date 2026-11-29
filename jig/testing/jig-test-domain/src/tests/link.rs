@@ -297,7 +297,7 @@ fn read_end(value: host::LinkUp) -> tasks::End {
     while let Some(out) = output.pop() {
         if let Out::Now(Peer::Host(
             CHANNEL,
-            Down::Answer { run: fixtures::RUN, attempt: fixtures::ATTEMPT, payload, ending, end },
+            Down::Answer { run: fixtures::RUN, attempt: fixtures::ATTEMPT, payload, ending, end, receipt: None },
         )) = out
         {
             link::answer(&mut domain, CHANNEL, payload, ending, end, &mut work);

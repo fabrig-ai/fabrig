@@ -55,6 +55,7 @@ pub(crate) fn delivery(domain: &Domain, env: &Env<Limits>, channel: Channel, dow
         Down::PartBusy { run, attempt, part } => HostOutput::PartBusy { run, attempt, part },
         Down::Refuse { hello } => HostOutput::Refuse { hello },
         Down::Answer { .. } => unreachable!("the root reads an answer in its decision"),
+        Down::Dropped { .. } => unreachable!("this root does not keep answer parts"),
     };
     Output::Host { channel, output }
 }

@@ -15,18 +15,19 @@ pub struct Channel(pub Token);
 pub enum In {
     Hello { worker: u32, hello: link::Hello },
     Up(link::LinkUp),
+    Receipted { up: link::LinkUp, receipt: Token, invalid: bool },
     Mismatch,
     Lost,
     Answer { payload: Token, end: tasks::End, saved: Option<Box<[tasks::SavedResource]>>, invalid_saved: bool },
 }
 
-#[derive(Hash, Debug)]
+#[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Hosting {
     Assembled(Assembled),
     Answered { to: ReplyTo, answer: Option<SettledCall> },
 }
 
-#[derive(Hash, Debug)]
+#[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Assembled {
     Run { assignment: Box<Assignment>, workstream: u64, kinds: fleet::Kinds, version: fleet::Version },
     Job(Box<Job>),
@@ -82,6 +83,11 @@ pub enum Down {
         attempt: Token,
         ending: Ending,
         end: Option<tasks::End>,
+        receipt: Option<Token>,
+    },
+    /// Application parts for an answer are no longer needed.
+    Dropped {
+        receipt: Token,
     },
 }
 

@@ -61,6 +61,11 @@ impl Engine {
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
     match input {
         In::Core(event) => core_event(engine, env, event, out),
+        In::Host(channel, host::In::Receipted { receipt, .. })
+            if engine.core.hosting.port.is_some() && engine.core.start_failure().is_some() =>
+        {
+            out.push(Out::Now(Peer::Host(channel, host::Down::Dropped { receipt })));
+        }
         In::Host(channel, input) => {
             if let Some(link) = &mut engine.core.hosting.port
                 && let Some(event) = hosts::input(link, channel, input, out)

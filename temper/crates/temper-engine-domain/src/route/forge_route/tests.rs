@@ -937,9 +937,9 @@ fn a_workspace_repository_copies_the_tasks_delivery() {
 #[test]
 fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
     use super::{Work, forge, forge_change as change};
+    use core::engine::{In, host as port};
     use jig_domain_core as core;
     use jig_domain_host as host;
-    use jig_domain_hub_link as hub;
     use skein_lib::{Queue, Token};
     let (mut domain, env) = two_forges();
     let mut row = change_row(None);
@@ -972,18 +972,12 @@ fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
         },
         &mut out,
     );
-    let payload = domain.hub_link.retain(crate::Payload::Answer {
-        task: 41,
-        attempt: 1,
-        cumulative: 0,
-        read: None,
-        refused: Box::new([]),
-        end: hub::Ending::Link(host::Ending::Parked { work: host::Work { left: None, saved: None } }),
-    });
+    let receipt = domain.fresh_part();
+    let payload = Token::new(37);
     domain
         .answer_parts
         .insert(
-            payload,
+            receipt,
             crate::Parts {
                 saved: None,
                 pushed: Box::new([forge::Pushed { tag: forge::tag(3, 1), commit: SHA1, checked: true }]),
@@ -991,8 +985,21 @@ fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
             },
         )
         .unwrap();
-    crate::link::answer(&mut domain, Token::new(41), Token::new(1), payload, None, skein_lib::Duration::ZERO);
-    let Some(Work::Core(core::Event::AnswerPayload { end, .. })) = domain.work.pop() else { panic!("parked answer") };
+    crate::link::now(
+        &mut domain,
+        port::Channel(Token::new(7)),
+        port::Down::Answer {
+            run: Token::new(41),
+            attempt: Token::new(1),
+            payload,
+            receipt: Some(receipt),
+            ending: port::Ending::Run(Box::new(host::Ending::Parked { work: host::Work { left: None, saved: None } })),
+            end: Some(jig_domain_tasks::End::Parked),
+        },
+    );
+    let Some(Work::Engine(In::Host(_, port::In::Answer { end, .. }), None)) = domain.work.pop() else {
+        panic!("parked answer")
+    };
     assert_eq!(end, jig_domain_tasks::End::Parked);
     // The core's terminal acknowledgement asks Lost for parked and ended answers alike.
     let connector = domain.config.forge_connector;

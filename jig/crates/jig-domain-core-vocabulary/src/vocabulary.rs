@@ -20,7 +20,7 @@ use jig_domain_views as views;
 use skein_lib::{List, ReplyTo, Token, Wall};
 
 /// The root's assembled, worker assignment.
-#[derive(Hash, Debug)]
+#[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Assignment {
     pub live: crate::LiveAsk,
     /// Ordered sections selected by the brief child, typed until protocol routing.

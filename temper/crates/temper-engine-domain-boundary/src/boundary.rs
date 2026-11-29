@@ -198,8 +198,8 @@ pub enum StoreInput {
     Engine(engine_store::In),
 }
 
-/// The three inputs of a worker channel, in the hub's vocabulary (jig's
-/// `domain/hosts/README.md`, 2, and `domain/hosts/hub.md`, 4).
+/// A worker channel's lifecycle and records, in the link's vocabulary
+/// (jig's `domain/hosts/README.md`, 2, and `domain/hosts/hub.md`, 4).
 #[derive(Hash, Debug)]
 pub enum Link {
     Mismatch,
@@ -213,6 +213,25 @@ pub enum Link {
         parts: Parts,
     },
     Lost,
+}
+
+impl Link {
+    /// Translate the worker boundary into the engine's port, returning only the
+    /// application parts that must wait for the engine's receipt.
+    #[must_use]
+    pub fn into_host(self, receipt: Token, saved: u32, pushed: u32) -> (core::engine::host::In, Option<Parts>) {
+        use core::engine::host::In;
+        match self {
+            Self::Mismatch => (In::Mismatch, None),
+            Self::Hello { worker, hello } => (In::Hello { worker, hello }, None),
+            Self::Lost => (In::Lost, None),
+            Self::Up { up: up @ (host::LinkUp::Answer { .. } | host::LinkUp::JobAnswer { .. }), parts } => {
+                let invalid = !parts.within(saved, pushed);
+                (In::Receipted { up, receipt, invalid }, Some(parts))
+            }
+            Self::Up { up, .. } => (In::Up(up), None),
+        }
+    }
 }
 
 /// Temper's application parts beside a hub answer, named by its work tokens
@@ -229,6 +248,16 @@ pub struct Parts {
 }
 
 impl Parts {
+    /// Both of the answer's variable-length application parts fit their owners' limits.
+    #[must_use]
+    pub fn within(&self, saved: u32, pushed: u32) -> bool {
+        let saved = match &self.saved {
+            Some(tags) => tags.len() <= skein_lib::usize_of(saved),
+            None => true,
+        };
+        saved && self.pushed.len() <= skein_lib::usize_of(pushed)
+    }
+
     /// A record that carries no application part.
     #[must_use]
     pub fn none() -> Parts {
@@ -412,7 +441,7 @@ pub enum WorkerInput {
     DecodedHostCall { to: ReplyTo, body: Call },
     /// The protocol rendered a decided call's answer for its host.
     RenderedHostCall { to: ReplyTo, answer: jig_domain_core::SettledAnswer },
-    /// The protocol read an ended answer's opaque outcome after the fleet fenced it.
+    /// The protocol read the fenced outcome, echoing the root's continuation.
     ResultRead { payload: Token, end: tasks::End },
 }
 /// A keyed request owned by the root, or forwarded to the forge (client/engine.md).
@@ -892,7 +921,7 @@ pub enum StoreRequest {
 pub enum WorkerRequest {
     Settings(Box<[core::settings::WorkerSetting]>),
     Host(Box<HostRequest>),
-    /// Read an ended answer's opaque outcome in the protocol routing.
+    /// Read an ended answer's opaque outcome and echo its root continuation.
     ReadResult {
         payload: Token,
         outcome: Box<[u8]>,
@@ -958,7 +987,7 @@ pub fn delivery_output(delivery: Delivery) -> Request {
         | Delivery::ForgeCommitted { .. }
         | Delivery::TakeForgeAdoption { .. }
         | Delivery::Fleet(_)
-        | Delivery::Relay { .. }
+        | Delivery::Hosting(_)
         | Delivery::Resume(_)
         | Delivery::EngineStore(
             engine_store::Out::Switch | engine_store::Out::Load { range: engine_store::Range::Start { .. }, .. },

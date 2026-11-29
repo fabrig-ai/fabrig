@@ -196,6 +196,9 @@ fn route_now(domain: &mut Domain, now: core::Now, work: &mut Queue<Work>) {
             })));
         }
         core::Now::NoteBusy { to, .. } => crate::stopping::call(to, work),
+        core::Now::Link(core::LinkNow::RefusedPayload { .. })
+        | core::Now::DropAssignment { .. }
+        | core::Now::RestoreRefused => {}
         core::Now::Link(_)
         | core::Now::PartBusy { .. }
         | core::Now::RelayBusy { .. }
@@ -205,7 +208,6 @@ fn route_now(domain: &mut Domain, now: core::Now, work: &mut Queue<Work>) {
         core::Now::BriefFailed { task, failure } => {
             domain.brief_failures.push((task, failure));
         }
-        core::Now::DropAssignment { .. } | core::Now::RestoreRefused => {}
 
         other @ (core::Now::SettledCallRefused { .. }
         | core::Now::Call { .. }

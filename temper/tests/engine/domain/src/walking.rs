@@ -1168,7 +1168,7 @@ impl World {
             | Delivery::FindingsOwned { .. }
             | Delivery::ForgeCommitted { .. }
             | Delivery::TakeForgeAdoption { .. }
-            | Delivery::Relay { .. }
+            | Delivery::Hosting(_)
             | Delivery::Load { .. } => {
                 panic!("internal handoff leaked to world")
             }

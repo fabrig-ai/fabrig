@@ -19,7 +19,9 @@ pub fn class(event: &Event) -> Class {
             | crate::link::Event::Lost
             | crate::link::Event::Mismatch
             | crate::link::Event::Answer { .. } => Class::Admitted,
-            crate::link::Event::Up(record) => Class::of(record.new_work()),
+            crate::link::Event::Up(record) | crate::link::Event::Receipted { up: record, .. } => {
+                Class::of(record.new_work())
+            }
         },
         Event::Connector { event, .. } => match event.admission_class() {
             Some(class) => class,

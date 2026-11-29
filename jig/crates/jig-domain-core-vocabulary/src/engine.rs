@@ -27,7 +27,7 @@ impl In {
         };
         match self {
             Self::Core(event) => event.new_work(),
-            Self::Host(_, host::In::Up(up)) => up.new_work(),
+            Self::Host(_, host::In::Up(up) | host::In::Receipted { up, .. }) => up.new_work(),
             Self::Host(_, host::In::Hello { .. } | host::In::Mismatch | host::In::Lost | host::In::Answer { .. })
             | Self::Hosting(_)
             | Self::Store(_)

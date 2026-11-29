@@ -588,7 +588,7 @@ fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
     assert_eq!(row.attempt, 0);
     assert_eq!(row.tries, tasks::Tries::NONE);
     assert!(domain.run_workspaces.is_empty());
-    assert!(domain.hub_link.assignment(task).is_none());
+    assert!(!domain.assignment_parts.contains_key(&task));
     assert!(domain.engine.core().proofs.get(&task).is_none());
 }
 
@@ -693,7 +693,8 @@ fn prepared_document(handoff: DocumentHandoff) -> (crate::Assignment, u32, Box<[
         outputs.push(output);
     }
     route(&mut domain, &env, outputs);
-    let assignment = crate::link::take_assignment(&mut domain, task).expect("prepared assignment");
+    let prepared = super::prepared_assignment(&mut domain, &env.limits.journal);
+    let assignment = crate::link::assignment(&mut domain, *prepared);
     assert_eq!(domain.held_bytes(), crate::budget::section_bytes(&assignment.sections));
     assert!(domain.brief_document_titles.is_empty());
     domain.reclaim();

@@ -16,7 +16,7 @@ pub fn class(event: &Event) -> Class {
         Event::Observability(event) => observability_class(event),
         Event::Infrastructure(event) => infrastructure_class(event),
         Event::Host { input, .. } => match input {
-            host::In::Up(up) => Class::of(up.new_work()),
+            host::In::Up(up) | host::In::Receipted { up, .. } => Class::of(up.new_work()),
             host::In::Hello { .. } | host::In::Mismatch | host::In::Lost | host::In::Answer { .. } => Class::Admitted,
         },
         Event::WatchApplication { .. }

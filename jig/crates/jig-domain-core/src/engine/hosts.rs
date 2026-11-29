@@ -3,7 +3,7 @@
 
 use super::{
     Out, Peer, Resume,
-    host::{Assembled, Channel, Hosting, In, Job},
+    host::{Assembled, Channel, Down, Hosting, In, Job},
 };
 use crate::{Assignment, Event, Limits, SettledCall};
 use alloc::boxed::Box;
@@ -51,6 +51,7 @@ pub(super) struct Link {
     runs: Map<u64, Box<Assignment>>,
     jobs: Map<u64, Box<Job>>,
     payloads: Map<Token, Payload>,
+    receipts: Map<Token, Map<Token, Token>>,
     payload_limit: u32,
     next_payload: u64,
     bytes: u64,
@@ -69,6 +70,7 @@ impl Link {
             // Terminals, relayed answers and words complete admitted work. Only
             // a new turn or part may be refused for want of payload room.
             payloads: Map::uncapped(),
+            receipts: Map::uncapped(),
             payload_limit: limits.fleet.turns.checked_add(limits.fleet.attempts).expect("host payload room"),
             next_payload: 1,
             bytes: 0,
@@ -111,6 +113,40 @@ impl Link {
         Some(payload)
     }
 
+    fn keep_receipt(&mut self, channel: Token, payload: Token, receipt: Token) {
+        if !self.receipts.contains_key(&channel) {
+            self.receipts.insert(channel, Map::uncapped()).expect("uncapped receipt channels");
+        }
+        let receipts = self.receipts.get_mut(&channel).expect("receipt channel");
+        receipts.insert(payload, receipt).expect("one receipt per answer");
+    }
+
+    fn take_receipt(&mut self, channel: Token, payload: Token) -> Option<Token> {
+        let receipts = self.receipts.get_mut(&channel)?;
+        let receipt = receipts.remove(&payload);
+        if receipts.is_empty() {
+            self.receipts.remove(&channel);
+        }
+        receipt
+    }
+
+    fn drop_receipt(&mut self, channel: Token, payload: Token, out: &mut Queue<Out>) {
+        if let Some(receipt) = self.take_receipt(channel, payload) {
+            dropped(channel, receipt, out);
+        }
+    }
+
+    fn disconnect(&mut self, channel: Token, out: &mut Queue<Out>) {
+        self.channels.remove(&channel);
+        if let Some(receipts) = self.receipts.remove(&channel) {
+            // A retained fleet answer can still be adopted, but the application
+            // no longer owes any parts for this link.
+            for (_, &receipt) in &receipts {
+                dropped(channel, receipt, out);
+            }
+        }
+    }
+
     fn hold(&mut self, event: fleet::Event, out: &mut Queue<Out>) {
         let token = Token::new(self.next_resume);
         self.next_resume = self.next_resume.checked_add(1).expect("host continuation names");
@@ -126,6 +162,10 @@ impl Link {
     }
 }
 
+fn dropped(channel: Token, receipt: Token, out: &mut Queue<Out>) {
+    out.push(Out::Now(Peer::Host(Channel(channel), Down::Dropped { receipt })));
+}
+
 pub(super) fn input(link: &mut Link, Channel(channel): Channel, input: In, out: &mut Queue<Out>) -> Option<Event> {
     let event = match input {
         In::Hello { worker, hello } => {
@@ -133,11 +173,14 @@ pub(super) fn input(link: &mut Link, Channel(channel): Channel, input: In, out: 
             fleet::Event::Hello { channel, worker, hello }
         }
         In::Lost => {
-            link.channels.remove(&channel);
+            link.disconnect(channel, out);
             fleet::Event::Lost { channel }
         }
         In::Mismatch => fleet::Event::Mismatch { channel },
-        In::Up(up) => return payload::up(link, channel, up, out),
+        In::Up(up) => return payload::up(link, channel, up, None, out),
+        In::Receipted { up, receipt, invalid } => {
+            return payload::up(link, channel, up, Some(payload::Receipt { receipt, invalid }), out);
+        }
         In::Answer { payload, end, saved, invalid_saved } => {
             return payload::result(link, channel, payload, end, saved, invalid_saved);
         }
