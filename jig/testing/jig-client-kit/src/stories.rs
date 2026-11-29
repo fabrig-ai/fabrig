@@ -1075,7 +1075,7 @@ fn incident_world_with_second(seed: u64, second: Option<u64>) -> World<Test, Scr
     }
     world.front().compositions.insert(
         jig_client_test_domain::first::Address { project: 1, item: 1 },
-        f::PageComposition { task: 9, second, proposals: list([]) },
+        f::PageComposition { lead: ObjectKey::Task(9), second, proposals: list([]) },
     );
     let mut family = world.front().engine.application().clone();
     let item = f::Subject { scope: f::Scope::Project(1), kind: f::Kind::Item(1) };

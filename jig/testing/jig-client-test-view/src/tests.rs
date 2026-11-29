@@ -137,12 +137,15 @@ fn family_document(root: &mut Domain, proposal_count: u64) -> Vec<Request> {
     family_document_with_second(root, proposal_count, None)
 }
 fn family_document_with_second(root: &mut Domain, proposal_count: u64, second: Option<u64>) -> Vec<Request> {
-    let rows =
-        drive(root, Event::Went { place: Place::Address(Address::First(first::Address { project: 3, item: 5 })) });
     let proposals = list(
         (2..2_u64.checked_add(proposal_count).unwrap())
             .map(|number| ProposalKey { proposer: Proposer::Task(9), number }),
     );
+    composed_page(root, family::PageComposition { lead: ObjectKey::Task(9), second, proposals })
+}
+fn composed_page(root: &mut Domain, composition: family::PageComposition) -> Vec<Request> {
+    let address = first::Address { project: 3, item: 5 };
+    let rows = drive(root, Event::Went { place: Place::Address(Address::First(address)) });
     drive(
         root,
         Event::First(first::Event::Read {
@@ -161,13 +164,7 @@ fn family_document_with_second(root: &mut Domain, proposal_count: u64, second: O
             )),
         }),
     );
-    drive(
-        root,
-        Event::First(first::Event::Compose {
-            address: first::Address { project: 3, item: 5 },
-            composition: family::PageComposition { task: 9, second, proposals },
-        }),
-    )
+    drive(root, Event::First(first::Event::Compose { address, composition }))
 }
 
 fn owner_authority() -> AuthorityDocument {
@@ -424,6 +421,62 @@ fn a_family_page_holding_jig_cards_holding_parts_fits_and_diffs_to_nothing() {
         4
     );
     assert_eq!(patches(&mut view, &root).len(), 0);
+}
+#[test]
+fn a_family_slot_draws_the_ended_escalation_it_names() {
+    const TASK: u64 = 9;
+    let mut root = ready();
+    let key = ObjectKey::Escalation(TASK);
+    let rows = composed_page(&mut root, family::PageComposition { lead: key, second: None, proposals: list([]) });
+    let read = rows
+        .into_iter()
+        .find_map(|row| {
+            if let Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
+                        down:
+                            jig_client::Down::Read {
+                                read,
+                                what: jig_client::Readable::Jig(Read::Escalation { task: TASK }),
+                            },
+                    },
+            } = row
+            {
+                Some(read)
+            } else {
+                None
+            }
+        })
+        .expect("naming the escalation reads that object");
+    let decision = EscalationDecisionRecord {
+        project: 3,
+        requester: 7,
+        task: TASK,
+        revision: 1,
+        by: 2,
+        at: Wall::EPOCH,
+        decision: EscalationDecision::Reject { reason: text(b"Leave held") },
+    };
+    let ended = Ended {
+        key,
+        value: EndedValue::Escalation { task: Box::new(task()), decision, hold: None },
+        at: Some(Wall::EPOCH),
+        by: Some(Requester::Person(2)),
+    };
+    drive(
+        &mut root,
+        Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::ReadDone {
+                    read,
+                    result: jig_client::Readout::Jig(ReadResult::Value(ReadValue::Ended(Box::new(ended)))),
+                },
+            },
+        },
+    );
+    let mut view = view();
+    patches(&mut view, &root);
+    assert!(contains(&view, b"Ended escalation"));
 }
 #[test]
 fn the_drawing_has_a_named_readable_fallback_and_bounded_owner_bytes() {

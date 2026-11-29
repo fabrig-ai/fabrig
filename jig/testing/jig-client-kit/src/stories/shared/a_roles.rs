@@ -258,14 +258,20 @@ pub fn a_delegate_s_escalation_record_names_the_person_who_asked<F: Front<Test>>
         ],
     );
     finish(world);
-    // The application names the record so the page reads the ended escalation afresh.
+    // An application names the object and gives its card a slot (jig/docs/design/client/domain/root.md, 7).
+    let address = jig_client_test_domain::first::Address { project: 1, item: 1 };
     world.event(
         client,
-        jig_client_test_domain::Event::Jig(jig_client_view::Event::Named {
-            objects: crate::test::list([jig_client_domain::contract::ObjectKey::Escalation(DELEGATE)]),
-            sections: crate::test::list([]),
+        jig_client_test_domain::Event::First(jig_client_test_domain::first::Event::Compose {
+            address,
+            composition: jig_client_test_domain::family::PageComposition {
+                lead: jig_client_domain::contract::ObjectKey::Escalation(DELEGATE),
+                second: None,
+                proposals: crate::test::list([]),
+            },
         }),
     );
+    world.go(client, Address::First(address));
     world.person(
         client,
         vec![
