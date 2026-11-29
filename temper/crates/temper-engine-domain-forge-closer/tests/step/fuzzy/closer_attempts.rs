@@ -1,12 +1,28 @@
 //! A closer's attempt bound over seeded endings (temper/docs/design/domain/forge/branches-closer.md, 1).
+use alloc::collections::BTreeSet;
 use skein_lib::Rng;
 use temper_engine_domain_forge_closer::{
     Child, CloseJob, Closer, Decision, Facts, LandingCheck, ReportFields, ReportRead, Running, Step, step,
 };
 
+fn held(decision: &Decision) -> bool {
+    match decision {
+        Decision::Hold(_) => true,
+        Decision::ReadReport
+        | Decision::HoldReport
+        | Decision::Check
+        | Decision::Wait
+        | Decision::Make(_)
+        | Decision::Supersede { .. }
+        | Decision::SkipClose { .. }
+        | Decision::Wake { .. }
+        | Decision::Report => false,
+    }
+}
+
 #[test]
 fn seeded_step_endings_hold_only_for_the_branch_or_the_bound() {
-    let mut covered = std::collections::BTreeSet::new();
+    let mut covered = BTreeSet::new();
     for seed in 0..8 {
         let mut rng = Rng::new(seed);
         let bound = u8::try_from(rng.below(4) + 1).expect("bound 1 through 4");
@@ -64,13 +80,13 @@ fn seeded_step_endings_hold_only_for_the_branch_or_the_bound() {
             let mut s = step(&closer, &f);
             let must_hold = branch || count >= u32::from(bound);
             assert_eq!(
-                matches!(s.decision, Decision::Hold(_)),
+                held(&s.decision),
                 must_hold,
                 "seed {seed}, bound {bound}, ending {count}, failed {failed}, reason {reason}"
             );
             if must_hold {
                 assert!(since_release <= u32::from(bound), "seed {seed}: too many changes between releases");
-                assert!(matches!(step(&s.closer, &f).decision, Decision::Hold(_)));
+                assert!(held(&step(&s.closer, &f).decision));
                 f.released = true;
                 since_release = 0;
             } else if f.pending {
@@ -91,12 +107,30 @@ fn seeded_step_endings_hold_only_for_the_branch_or_the_bound() {
             assert!(since_release <= u32::from(bound), "seed {seed}: made past its bound without a release");
         }
     }
+    assert_coverage(&covered);
+}
+
+fn assert_coverage(covered: &BTreeSet<(u8, bool, u64)>) {
     for bound in 1..=4 {
-        assert!(covered.iter().any(|(seen, _, _)| *seen == bound), "seed set covers bound {bound}");
+        let mut seen_bound = false;
+        for (seen, _, _) in covered {
+            if *seen == bound {
+                seen_bound = true;
+                break;
+            }
+        }
+        assert!(seen_bound, "seed set covers bound {bound}");
     }
     for failed in [false, true] {
         for reason in 0..3 {
-            assert!(covered.iter().any(|(_, seen, hold)| *seen == failed && *hold == reason));
+            let mut seen_ending = false;
+            for (_, seen, hold) in covered {
+                if *seen == failed && *hold == reason {
+                    seen_ending = true;
+                    break;
+                }
+            }
+            assert!(seen_ending);
         }
     }
 }

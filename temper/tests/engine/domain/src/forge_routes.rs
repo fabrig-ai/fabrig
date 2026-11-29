@@ -135,6 +135,7 @@ pub struct World {
     pub(crate) workload_deadlines: Option<crate::outcome::Deadlines>,
     restart_calls: Option<Vec<(fake::Event, fake::Config)>>,
     checks: crate::checks::Checks,
+    inspection: skein_world::inspect::Inspection,
     /// Optional bounds sweep, sampled at every checked quiet point.
     pub(crate) bounds: Option<(Vec<skein_world::faults::Kind>, skein_world::faults::FaultLedger)>,
     iteration: u64,
@@ -304,6 +305,8 @@ pub struct StoryLimits {
     /// Workers configured before startup; individual hellos still admit them.
     pub worker_settings: Option<Box<[jig_domain_core::settings::WorkerSetting]>>,
     pub close_job: Option<(Option<Box<[u8]>>, bool)>,
+    pub head_job: bool,
+    pub merge_command: Option<&'static [u8]>,
     pub goal_closer: bool,
     pub goal_question_room: Option<GoalQuestionRoom>,
     /// Ceiling for a scripted change tree deeper than the default four levels.
@@ -434,6 +437,30 @@ fn configure_close_job(
         }
     }
     crate::oracle::config::landing(config, 1).close_job = command.map(Into::into);
+    limits.documents = paths::document_limits(limits.documents, limits);
+}
+
+fn configure_head_job(config: &mut engine::Config, limits: &mut engine::Limits) {
+    let bound = temper_engine_service_vocabulary::limits::head_bound();
+    limits.tasks.spec_bytes = limits.tasks.spec_bytes.max(bound.spec);
+    let result = limits.tasks.result_bytes.max(bound.result);
+    let growth = result - limits.tasks.result_bytes;
+    limits.tasks.result_bytes = result;
+    limits.tasks.inbox_bytes += growth * limits.tasks.inbox_messages;
+    let mut jobs = config.core.jobs.to_vec();
+    jobs.push(bound);
+    config.core.jobs = jobs.into_boxed_slice();
+    let kinds = &mut config.core.defaults.rules.ceiling.delegation.kinds;
+    let mut extended = kinds.to_vec();
+    extended.push(authority::Executor::Job(bound.kind.0));
+    let count = u32::try_from(extended.len()).expect("fixture executors");
+    limits.tasks.executor_kinds = limits.tasks.executor_kinds.max(count);
+    limits.authority.executors = limits.authority.executors.max(count);
+    *kinds = extended.into_boxed_slice();
+    for project in &mut config.core.seed_projects {
+        project.policy.policy.ceiling.delegation.kinds.clone_from(kinds);
+        project.policy.policy.roles[0].authority.delegation.kinds.clone_from(kinds);
+    }
     limits.documents = paths::document_limits(limits.documents, limits);
 }
 
@@ -1617,7 +1644,7 @@ impl World {
         stock: Option<(&jig_domain_core::settings::Defaults, &engine::Model, Option<&engine::Limits>)>,
         charter_documents: &[jig_domain_core::Document],
     ) -> Self {
-        let [(bootstrap, mut limits), (mut config, _)] =
+        let [(mut bootstrap, mut limits), (mut config, _)] =
             Self::configurations(with_read, with_change, gate, documents, timing, stock, charter_documents);
         let StoryLimits { turn, tier, across, library_gate_latency, tasks, landing_members, slots, .. } = *timing;
         let mut fake_config = forge_world::fake_config();
@@ -1833,6 +1860,16 @@ impl World {
         if timing.goal_question_room.is_some() {
             store_limits = question_codec(&limits);
         }
+        if timing.head_job {
+            configure_head_job(&mut config, &mut limits);
+            fit_close_carriers(&mut limits);
+            store_limits = limits;
+            // The head-job fixture opens from the same configuration as its cold root.
+            bootstrap = crate::oracle::config::copy(&config);
+        }
+        if let Some(command) = timing.merge_command {
+            crate::oracle::config::landing(&mut config, 1).merge_job = Some(command.into());
+        }
         let store =
             temper_engine_domain_world::fixtures::restored_over(Store::with_limits(&store_limits), bootstrap, &limits);
         if landing_members == Some(0) {
@@ -1847,6 +1884,7 @@ impl World {
             workload_deadlines: None,
             restart_calls: None,
             checks,
+            inspection: skein_world::inspect::Inspection::new("engine", temper_engine_inspect::KINDS),
             bounds: None,
             iteration: 0,
             ends,
@@ -2436,34 +2474,6 @@ impl World {
     pub fn with_close_job(mut self, command: Option<&[u8]>, authority: bool) -> Self {
         assert_eq!(self.env.now, Time::ZERO, "close configuration precedes startup");
         configure_close_job(&mut self.restart_config, &mut self.env.limits, command, authority);
-        self.with_job_config()
-    }
-
-    /// Configure the head job and the goal's authority to delegate it.
-    #[must_use]
-    pub fn with_head_job(mut self) -> Self {
-        assert_eq!(self.env.now, Time::ZERO, "head configuration precedes startup");
-        let bound = temper_engine_service_vocabulary::limits::head_bound();
-        self.env.limits.tasks.spec_bytes = self.env.limits.tasks.spec_bytes.max(bound.spec);
-        let result = self.env.limits.tasks.result_bytes.max(bound.result);
-        let growth = result - self.env.limits.tasks.result_bytes;
-        self.env.limits.tasks.result_bytes = result;
-        self.env.limits.tasks.inbox_bytes += growth * self.env.limits.tasks.inbox_messages;
-        let mut jobs = self.restart_config.core.jobs.to_vec();
-        jobs.push(bound);
-        self.restart_config.core.jobs = jobs.into_boxed_slice();
-        let kinds = &mut self.restart_config.core.defaults.rules.ceiling.delegation.kinds;
-        let mut extended = kinds.to_vec();
-        extended.push(authority::Executor::Job(bound.kind.0));
-        let count = u32::try_from(extended.len()).expect("fixture executors");
-        self.env.limits.tasks.executor_kinds = self.env.limits.tasks.executor_kinds.max(count);
-        self.env.limits.authority.executors = self.env.limits.authority.executors.max(count);
-        *kinds = extended.into_boxed_slice();
-        for project in &mut self.restart_config.core.seed_projects {
-            project.policy.policy.ceiling.delegation.kinds.clone_from(kinds);
-            project.policy.policy.roles[0].authority.delegation.kinds.clone_from(kinds);
-        }
-        self.env.limits.documents = paths::document_limits(self.env.limits.documents, &self.env.limits);
         self.with_job_config()
     }
 
@@ -3569,13 +3579,18 @@ impl World {
             return;
         }
         if !checked {
-            self.checks.quiet(&self.root, self.env.now, self.iteration).unwrap_or_else(|finding| panic!("{finding}"));
+            self.checks
+                .quiet_reusing(&self.root, self.env.now, self.iteration, &mut self.inspection, &[])
+                .unwrap_or_else(|finding| panic!("{finding}"));
             self.checked_quiet = Some(point);
         }
         if let Some((kinds, ledger)) = &mut self.bounds {
-            let mut inspection = skein_world::inspect::Inspection::new("engine", temper_engine_inspect::KINDS);
-            temper_engine_inspect::inspect(&self.root, &mut inspection);
-            ledger.saturation(kinds, &[&inspection], self.env.now).expect("monotonic quiet points");
+            // A just-checked snapshot already has the tables the saturation ledger reads.
+            if checked {
+                self.inspection.reset();
+                temper_engine_inspect::inspect(&self.root, &mut self.inspection);
+            }
+            ledger.saturation(kinds, &[&self.inspection], self.env.now).expect("monotonic quiet points");
         }
     }
 

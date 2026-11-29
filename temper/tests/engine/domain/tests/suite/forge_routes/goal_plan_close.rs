@@ -60,13 +60,11 @@ fn fixture(jobs: Box<[jig_domain_link::JobBound]>, project_plan: bool) -> (World
             merge_kind: merge,
             merge_authority: merge,
             landing_deployment: Some(rules),
+            head_job: true,
+            merge_command: merge.then_some(b".temper/merge"),
             ..StoryLimits::default()
         },
-    )
-    .with_head_job();
-    if merge {
-        world = world.with_merge_job(b".temper/merge");
-    }
+    );
     world.adopt();
     if project_plan {
         super::goal_landing::project_plan(&mut world);

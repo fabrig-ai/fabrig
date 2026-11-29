@@ -46,13 +46,11 @@ pub(super) fn goal_after(
             merge_kind: update,
             merge_authority: update,
             landing_deployment: Some(rules),
+            head_job: true,
+            merge_command: update.then_some(b".temper/merge"),
             ..StoryLimits::default()
         },
-    )
-    .with_head_job();
-    if update {
-        world = world.with_merge_job(b".temper/merge");
-    }
+    );
     world.adopt();
     before_goal(&mut world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));

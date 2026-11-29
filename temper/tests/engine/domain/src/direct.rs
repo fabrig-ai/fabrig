@@ -59,6 +59,7 @@ pub struct Driver {
     /// Outputs collected, including deliveries that need no reply or commit.
     pub(crate) collected: u64,
     checks: crate::checks::Checks,
+    inspection: skein_world::inspect::Inspection,
     iteration: u64,
 }
 
@@ -178,6 +179,7 @@ impl Driver {
             period_sent: false,
             collected: 0,
             checks: crate::checks::Checks::new(config_seed),
+            inspection: skein_world::inspect::Inspection::new("engine", temper_engine_inspect::KINDS),
             iteration: 0,
         }
     }
@@ -516,7 +518,9 @@ impl Driver {
 
     pub(crate) fn check_quiet(&mut self) {
         self.checks.observe_wall(self.store.record_wall);
-        self.checks.quiet(&self.root, self.env.now, self.iteration).unwrap_or_else(|finding| panic!("{finding}"));
+        self.checks
+            .quiet_reusing(&self.root, self.env.now, self.iteration, &mut self.inspection, &[])
+            .unwrap_or_else(|finding| panic!("{finding}"));
     }
 
     /// The restart oracle's immediate-work fence. Quiescent also waits for
