@@ -1,6 +1,7 @@
 //! The fleet and named-call records as read in the core world.
 
 use jig_core_world::fixtures::{ask, finish_chat};
+use jig_domain_core::engine::{In, host::Hosting};
 use jig_domain_people as people;
 use skein_world::inspect::{Inspection, Release, Table};
 use smith_channel::Record;
@@ -59,16 +60,15 @@ fn a_relayed_call_leaves_an_answer_for_the_next_attempt() {
         key,
         part: core::CallPart::Unavailable,
     }));
-    world.send(root::Event::Core(core::Event::SettledCall {
+    world.send(root::Event::Engine(In::Hosting(Hosting::Rendered {
         to: ReplyTo::new(right),
         key,
-        name,
         call: core::SettledCall {
             serial: 0,
             tool: b"deliver".as_slice().into(),
             answer: core::SettledAnswer::Delivery { outcome: core::DeliveryOutcome::Delivered, evidence: Box::new([]) },
         },
-    }));
+    })));
     world.park_for_message(0);
     world.say(74);
     let successor = world.assigned.as_ref().expect("successor");

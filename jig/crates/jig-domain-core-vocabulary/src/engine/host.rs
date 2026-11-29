@@ -1,6 +1,6 @@
 //! The engine's in-process hosts' port (`jig/docs/design/domain/engine/vocabulary.md`, 2.7).
 
-use crate::{Assignment, Delegate, NamedAction, SettledAnswer, SettledCall};
+use crate::{Assignment, CallKey, Delegate, NamedAction, SettledAnswer, SettledCall};
 use alloc::boxed::Box;
 use jig_domain_contract::Connector;
 use jig_domain_fleet as fleet;
@@ -62,7 +62,16 @@ pub enum Decoded {
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Hosting {
     Assembled(Assembled),
-    Answered { to: ReplyTo, answer: Option<SettledCall> },
+    Answered {
+        to: ReplyTo,
+        answer: Option<SettledCall>,
+    },
+    /// The protocol layer rendered the answer to a recorded call.
+    Rendered {
+        to: ReplyTo,
+        key: CallKey,
+        call: SettledCall,
+    },
 }
 
 #[derive(PartialEq, Eq, Hash, Debug)]

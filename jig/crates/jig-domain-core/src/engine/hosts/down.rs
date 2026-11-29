@@ -110,7 +110,6 @@ pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue
         | Held::CarriedUnused { .. }
         | Held::Delivery { .. }
         | Held::WatchEnded { .. }
-        | Held::SettledCall { .. }
         | Held::Claimed(_)
         | Held::SourceSignedOut { .. }
         | Held::PeopleReply { .. }

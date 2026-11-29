@@ -197,7 +197,6 @@ pub fn held_event(held: core::Held) -> Option<Event> {
         | core::Held::PublicRead { .. }
         | core::Held::PublicWait { .. }
         | core::Held::Applied { .. }
-        | core::Held::SettledCall { .. }
         | core::Held::Claimed(_)
         | core::Held::Assign { .. }
         | core::Held::Grant { .. }

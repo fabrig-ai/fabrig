@@ -75,7 +75,6 @@ fn has_watch_end(out: &[Request]) -> bool {
                 | Held::CarriedUnused { .. }
                 | Held::Delivery { .. }
                 | Held::Connector(_, _)
-                | Held::SettledCall { .. }
                 | Held::Claimed(_)
                 | Held::Assign { .. }
                 | Held::Grant { .. }

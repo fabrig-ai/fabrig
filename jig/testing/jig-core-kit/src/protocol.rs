@@ -1,5 +1,8 @@
 //! Protocol routing stand-in: bytes enter here before the fleet's fence.
-use core::engine::host;
+use core::engine::{
+    In,
+    host::{self, Hosting},
+};
 use jig_domain_contract::{Connector, requests};
 use jig_domain_core as core;
 use jig_protocol_tools as tools;
@@ -190,16 +193,15 @@ impl Stand {
                         key,
                         part: core::CallPart::Unavailable,
                     }),
-                    root::Event::Core(core::Event::SettledCall {
+                    root::Event::Engine(In::Hosting(Hosting::Rendered {
                         to: ReplyTo::new(token),
                         key,
-                        name: call.name,
                         call: core::SettledCall {
                             serial: 0,
                             tool: call.tool,
                             answer: core::SettledAnswer::Host { error: false, body: call.input },
                         },
-                    }),
+                    })),
                 ])
             }
             requests::Ask::Drop { owner } => {
@@ -246,10 +248,10 @@ impl Stand {
         durable: bool,
     ) -> Option<root::Event> {
         let to = ReplyTo::new(to);
-        let (_, name, tool) = self.calls.remove(&key)?;
+        let (_, _, tool) = self.calls.remove(&key)?;
         let call = jig_conformance::core::peers::settled_answer(tool, tools::render(part));
         Some(if durable {
-            root::Event::Core(core::Event::SettledCall { to, key, name, call })
+            root::Event::Engine(In::Hosting(Hosting::Rendered { to, key, call }))
         } else {
             root::Event::CallAnswered { to, call }
         })

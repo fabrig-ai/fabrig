@@ -124,6 +124,8 @@ pub enum Event {
         tool: Box<[u8]>,
         read: observability::Read,
     },
+    /// A rendered answer returns by the engine's hosts port.
+    Hosting(Hosting),
     /// A rendered no-record answer, for a read or an undecodable call.
     CallAnswered {
         to: ReplyTo,

@@ -162,8 +162,6 @@ fn route_held(domain: &mut Domain, decision: &mut Decision<Write, Delivery>, hel
     } else if let core::Held::Claimed(claimed) = held {
         let assembled = crate::assemble::assemble(domain, *claimed);
         hold(decision, Delivery::Hosting(Hosting::Assembled(assembled)));
-    } else if let core::Held::SettledCall { to, call, .. } = held {
-        hold(decision, Delivery::Hosting(Hosting::Answered { to, answer: Some(call) }));
     } else {
         if let core::Held::Store(_) = held {
             unreachable!("loads cross the store port");

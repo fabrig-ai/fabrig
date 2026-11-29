@@ -613,6 +613,129 @@ fn a_decoded_action_is_decided_and_relayed_once() {
     assert_eq!((*actual, call.as_ref(), answer.as_ref()), (attempt, b"n1".as_slice(), Some(&expected)));
 }
 
+#[test]
+fn a_rendered_call_commits_its_bytes_before_the_engine_relays_them() {
+    use crate::Write;
+
+    let (mut engine, env, attempt) = assigned();
+    let (to, key) = admit_staged(&mut engine, &env, attempt, b"opaque name");
+    let to = retain_part(&mut engine, &env, to, key);
+    let before = engine.core().transcript_bytes();
+    let call = terminal(false, b"ok");
+    let bytes = call.owned_bytes().expect("bounded answer");
+    let input = In::Hosting(Hosting::Rendered { to, key, call: call.clone() });
+    assert!(!input.new_work());
+    let mut out = step(&mut engine, &env, input);
+    let Some(Out::Write(write @ Write::Save(Record::Core(CoreRecord::Call(_))))) = out.pop() else {
+        panic!("the rendered call writes its record")
+    };
+    let Write::Save(Record::Core(CoreRecord::Call(record))) = &write else { unreachable!() };
+    assert_eq!(record.key, key);
+    assert_eq!(record.part, crate::CallPart::Unavailable);
+    let saved = record.settled.as_ref().expect("the write keeps the answer");
+    assert_ne!(saved.serial, 0);
+    assert_eq!(saved.tool, call.tool);
+    assert_eq!(saved.answer, call.answer);
+    let expected = saved.clone();
+    let Some(Out::Held(Peer::Resume(resume))) = out.pop() else { panic!("the relay waits for a resume") };
+    assert!(out.is_empty(), "the root has no settlement output or early relay");
+    assert_eq!(engine.core().transcript_bytes(), before.checked_add(bytes).unwrap());
+
+    let mut journal = Journal::uncapped(32, 0);
+    let mut decision = journal.decide();
+    decision.push_write(write);
+    decision.push_held(resume);
+    journal.accept(decision);
+    let mut ready = Queue::uncapped();
+    let commit = journal.commit().expect("settlement commit");
+    journal.release(&mut ready);
+    assert!(ready.is_empty());
+    journal.committed(commit.number);
+    journal.release(&mut ready);
+    let resume = ready.pop().expect("one durable resume");
+    assert!(ready.is_empty());
+    let out = step(&mut engine, &env, In::Resume(resume)).into_boxed();
+    let [Out::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] = out.as_ref() else {
+        panic!("one relayed answer: {out:?}");
+    };
+    assert_eq!((*actual, call.as_ref(), answer.as_ref()), (attempt, b"opaque name".as_slice(), Some(&expected)));
+    assert_eq!(engine.core().transcript_bytes(), before);
+    assert!(step(&mut engine, &env, In::Resume(resume)).is_empty(), "a resume is consumed once");
+}
+
+fn admit_staged(engine: &mut Engine, env: &Env<Limits>, attempt: Token, name: &[u8]) -> (ReplyTo, crate::CallKey) {
+    let mut out = host(engine, env, FIRST, staged(attempt, name));
+    let Some(Out::Ask(
+        CONNECTOR,
+        jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Call { to, key, .. }),
+    )) = out.pop()
+    else {
+        panic!("one staged call admitted");
+    };
+    assert!(out.is_empty());
+    (to, key)
+}
+
+fn retain_part(engine: &mut Engine, env: &Env<Limits>, to: ReplyTo, key: crate::CallKey) -> ReplyTo {
+    let out = step(engine, env, In::Core(Event::NamedAnswer { to, key, part: crate::CallPart::Unavailable }));
+    for output in out.into_boxed() {
+        if let Out::Core(Request::Held(held)) = output
+            && let Held::CallAnswer { to, key: decided, .. } = *held
+        {
+            assert_eq!(decided, key);
+            return to;
+        }
+    }
+    panic!("the call has a retained part")
+}
+
+#[test]
+fn a_rendered_call_refused_on_part_size_or_serials_preserves_its_live_address() {
+    let call = terminal(false, b"ok");
+    for (name, part, over_bound, exhausted) in [
+        (b"missing part".as_slice(), false, false, false),
+        (b"over bound".as_slice(), true, true, false),
+        (b"out of serials".as_slice(), true, false, true),
+    ] {
+        let (mut engine, mut env, attempt) = assigned();
+        if over_bound {
+            env.limits.call_answer_bytes = 1;
+        }
+        let (to, key) = admit_staged(&mut engine, &env, attempt, name);
+        let to = if part { retain_part(&mut engine, &env, to, key) } else { to };
+        if exhausted {
+            engine.core_mut().counters.deployment.calls = u64::MAX;
+        }
+        let right = to.into_token();
+        let mut out = step(
+            &mut engine,
+            &env,
+            In::Hosting(Hosting::Rendered { to: ReplyTo::new(right), key, call: call.clone() }),
+        );
+        let Some(Out::Core(Request::Now(refused))) = out.pop() else { panic!("one settlement refusal: {name:?}") };
+        let Now::SettledCallRefused { to, key: refused_key, name: refused_name, tool } = *refused else {
+            panic!("settlement refusal address")
+        };
+        let token = to.into_token();
+        assert_eq!((token, refused_key, refused_name.as_ref(), &tool), (right, key, name, &call.tool));
+        assert!(out.is_empty(), "a refusal writes nothing and holds nothing");
+        assert!(!engine.core().call_settled.contains_key(&key));
+
+        let refusal = terminal(true, b"busy");
+        let out = step(
+            &mut engine,
+            &env,
+            In::Hosting(Hosting::Answered { to: ReplyTo::new(token), answer: Some(refusal.clone()) }),
+        )
+        .into_boxed();
+        let [Out::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] = out.as_ref()
+        else {
+            panic!("the root can still answer the original call: {out:?}");
+        };
+        assert_eq!((*actual, call.as_ref(), answer.as_ref()), (attempt, name, Some(&refusal)));
+    }
+}
+
 fn terminal(error: bool, body: &[u8]) -> SettledCall {
     SettledCall {
         serial: 0,

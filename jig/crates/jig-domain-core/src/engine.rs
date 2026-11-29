@@ -63,13 +63,20 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
         In::Hosting(host::Hosting::Answered { to, answer }) => {
             hosts::calls::answered(&mut engine.core, to, answer, out);
         }
-        In::Hosting(input) => {
-            let event = hosts::hosting(&mut engine.core.hosting.port, input);
+        In::Hosting(host::Hosting::Rendered { to, key, call }) => {
+            hosts::calls::rendered(&mut engine.core, &env.limits, to, key, call, out);
+        }
+        In::Hosting(host::Hosting::Assembled(input)) => {
+            let event = hosts::assembled(&mut engine.core.hosting.port, input);
             core_event(engine, env, event, out);
         }
         In::Resume(resume) if resume.0.raw() >= hosts::RESUME_START => {
-            if let Some(event) = engine.core.hosting.port.resume(resume.0) {
-                core_event(engine, env, Event::Fleet(event), out);
+            match engine.core.hosting.port.resume(resume.0) {
+                Some(hosts::Continuation::Fleet(event)) => core_event(engine, env, Event::Fleet(event), out),
+                Some(hosts::Continuation::Relay { to, call }) => {
+                    hosts::calls::answered(&mut engine.core, to, Some(call), out);
+                }
+                None => {}
             }
         }
         input @ (In::Store(_) | In::Connector(..) | In::Resume(_)) => {
@@ -200,7 +207,6 @@ fn output(request: Request) -> Out {
             | Held::CarriedUnused { .. }
             | Held::Delivery { .. }
             | Held::WatchEnded { .. }
-            | Held::SettledCall { .. }
             | Held::Claimed(_)
             | Held::Assign { .. }
             | Held::ReadUsage { .. }

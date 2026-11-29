@@ -666,9 +666,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             )
         }
         Event::ApplicationPart { request, ask } => application_routes::part(core, env, work, request, *ask),
-        Event::SettledCall { to, key, name, call } => {
-            crate::runs::conversation::settle(core, &env.limits, to, key, name, call)
-        }
         Event::EffectStart { owner, connector, origin } => crate::effects::start(core, env, owner, connector, origin),
         Event::SubscribeTopic { to, key, connector, topic, resources } => {
             effect::topics::subscribe(core, env, work, to, key, (connector, topic), &resources)

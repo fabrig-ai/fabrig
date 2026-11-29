@@ -3,9 +3,9 @@
 
 use super::{
     Out, Peer, Resume,
-    host::{Assembled, Channel, Down, Hosting, In, Job},
+    host::{Assembled, Channel, Down, In, Job},
 };
-use crate::{Assignment, Event, Limits};
+use crate::{Assignment, Event, Limits, SettledCall};
 use alloc::boxed::Box;
 use jig_domain_fleet as fleet;
 use jig_domain_link as wire;
@@ -47,8 +47,14 @@ pub(super) struct Link {
     bytes: u64,
     pieces_dropped: u64,
     channels: Map<Token, ()>,
-    continuations: Map<Token, (fleet::Event, u64)>,
+    continuations: Map<Token, (Continuation, u64)>,
     next_resume: u64,
+}
+
+#[derive(Hash, Debug)]
+pub(super) enum Continuation {
+    Fleet(fleet::Event),
+    Relay { to: ReplyTo, call: SettledCall },
 }
 
 impl Link {
@@ -134,20 +140,29 @@ impl Link {
     }
 
     fn hold_counted(&mut self, event: fleet::Event, bytes: u64, out: &mut Queue<Out>) {
+        self.keep(Continuation::Fleet(event), bytes, out);
+    }
+
+    fn hold_answer(&mut self, to: ReplyTo, call: SettledCall, out: &mut Queue<Out>) {
+        let bytes = call.owned_bytes().expect("a bounded call's owned bytes");
+        self.keep(Continuation::Relay { to, call }, bytes, out);
+    }
+
+    fn keep(&mut self, continuation: Continuation, bytes: u64, out: &mut Queue<Out>) {
         let token = Token::new(self.next_resume);
         self.next_resume = self.next_resume.checked_add(1).expect("host continuation names");
         self.bytes = self.bytes.checked_add(bytes).expect("held continuation bytes fit u64");
         assert!(
-            self.continuations.insert(token, (event, bytes)).expect("uncapped host continuations").is_none(),
+            self.continuations.insert(token, (continuation, bytes)).expect("uncapped host continuations").is_none(),
             "fresh continuation name"
         );
         out.push(Out::Held(Peer::Resume(Resume(token))));
     }
 
-    pub(super) fn resume(&mut self, token: Token) -> Option<fleet::Event> {
-        let (event, bytes) = self.continuations.remove(&token)?;
+    pub(super) fn resume(&mut self, token: Token) -> Option<Continuation> {
+        let (continuation, bytes) = self.continuations.remove(&token)?;
         self.release_bytes(bytes);
-        Some(event)
+        Some(continuation)
     }
 }
 
@@ -178,9 +193,9 @@ pub(super) fn input(link: &mut Link, Channel(channel): Channel, input: In, out: 
     Some(Event::Fleet(event))
 }
 
-pub(super) fn hosting(link: &mut Link, input: Hosting) -> Event {
+pub(super) fn assembled(link: &mut Link, input: Assembled) -> Event {
     Event::Fleet(match input {
-        Hosting::Assembled(Assembled::Run { assignment, workstream, kinds, version }) => {
+        Assembled::Run { assignment, workstream, kinds, version } => {
             let task = assignment.task;
             let run = Token::new(task);
             let attempt = Token::new(assignment.attempt);
@@ -199,7 +214,7 @@ pub(super) fn hosting(link: &mut Link, input: Hosting) -> Event {
                 version,
             }
         }
-        Hosting::Assembled(Assembled::Job(job)) => {
+        Assembled::Job(job) => {
             let task = job.task;
             let run = Token::new(task);
             let attempt = Token::new(job.attempt);
@@ -213,7 +228,6 @@ pub(super) fn hosting(link: &mut Link, input: Hosting) -> Event {
             link.jobs.insert(task, job).expect("one assembled job per claim");
             fleet::Event::StartJob { reply_to: ReplyTo::new(run), run, attempt, workstream, job: bound, adopt: false }
         }
-        Hosting::Answered { .. } => unreachable!("relayed answers use their own port"),
     })
 }
 

@@ -1,6 +1,7 @@
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_core as core;
+use jig_domain_core::engine::{In, host::Hosting};
 use jig_domain_link::{Form, Hello, Scheme};
 use jig_domain_link::{JobBound, JobKind};
 use jig_domain_tasks as tasks;
@@ -95,12 +96,7 @@ fn settled_delivery_evidence_survives_restart_and_resume_until_a_turn_carries_it
         tool: b"deliver".as_slice().into(),
         answer: core::SettledAnswer::Delivery { outcome: core::DeliveryOutcome::Delivered, evidence: evidence.clone() },
     };
-    world.send(root::Event::Core(core::Event::SettledCall {
-        to: ReplyTo::new(right),
-        key,
-        name: b"call-name".as_slice().into(),
-        call: settled,
-    }));
+    world.send(root::Event::Engine(In::Hosting(Hosting::Rendered { to: ReplyTo::new(right), key, call: settled })));
     assert_eq!(world.host_answers.len(), 1);
     let saved = world.host_answers[0].1.clone();
     assert_ne!(saved.serial, 0);
@@ -302,31 +298,29 @@ fn settled_answers_resume_in_commit_order_and_a_replay_preserves_exact_bytes() {
             key,
             part: core::CallPart::Unavailable,
         }));
-        world.send(root::Event::Core(core::Event::SettledCall {
+        world.send(root::Event::Engine(In::Hosting(Hosting::Rendered {
             to: ReplyTo::new(right),
             key,
-            name: name.into(),
             call: core::SettledCall {
                 serial: 0,
                 tool: b"read".as_slice().into(),
                 answer: core::SettledAnswer::Host { error: true, body: b"exact original".as_slice().into() },
             },
-        }));
+        })));
     }
     let first = world.host_answers[0].1.clone();
     let key = world.call_key(4);
     let right = world.host_call(b"first", b"read", b"{}", false);
     let before = world.store.applied;
-    world.send(root::Event::Core(core::Event::SettledCall {
+    world.send(root::Event::Engine(In::Hosting(Hosting::Rendered {
         to: ReplyTo::new(right),
         key,
-        name: b"first".as_slice().into(),
         call: core::SettledCall {
             serial: 0,
             tool: b"read".as_slice().into(),
             answer: core::SettledAnswer::Host { error: false, body: b"different rendering".as_slice().into() },
         },
-    }));
+    })));
     assert_eq!(world.host_answers.last().expect("replayed answer").1, first);
     assert_eq!(world.store.applied, before);
     world.park_for_message(0);

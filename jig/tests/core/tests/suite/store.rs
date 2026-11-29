@@ -3,6 +3,7 @@ use jig_core_world::fixtures::finish_chat;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_core as core;
+use jig_domain_core::engine::{In, host::Hosting};
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
 use skein_lib::{ReplyTo, Token};
@@ -157,16 +158,15 @@ fn a_runs_write_answer_waits_for_an_unrelated_commit_in_flight() {
         key,
         part: core::CallPart::Unavailable,
     }));
-    world.send(root::Event::Core(core::Event::SettledCall {
+    world.send(root::Event::Engine(In::Hosting(Hosting::Rendered {
         to: ReplyTo::new(right),
         key,
-        name: b"write-held".as_slice().into(),
         call: core::SettledCall {
             serial: 0,
             tool: b"write".as_slice().into(),
             answer: core::SettledAnswer::Host { error: false, body: b"done".as_slice().into() },
         },
-    }));
+    })));
     assert!(world.host_answers.is_empty(), "writes wait behind the earlier commit");
     world.release_commits();
     assert_eq!(world.host_answers.len(), 1);

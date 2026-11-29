@@ -338,7 +338,6 @@ impl Application for OpsApplication {
                 | core::Held::PublicRead { .. }
                 | core::Held::PublicWait { .. }
                 | core::Held::Applied { .. }
-                | core::Held::SettledCall { .. }
                 | core::Held::Claimed(_)
                 | core::Held::Assign { .. }
                 | core::Held::Grant { .. }

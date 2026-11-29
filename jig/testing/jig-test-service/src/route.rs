@@ -280,9 +280,7 @@ fn core_held(engine: &mut Engine, held: core::Held) {
         if let Some(event) = engine.tools.render(to, key, &part, true) {
             engine.events.push(event);
         }
-    } else if let core::Held::SettledCall { .. } | core::Held::NotesWritten { .. } | core::Held::NotesDeleted { .. } =
-        held
-    {
+    } else if let core::Held::NotesWritten { .. } | core::Held::NotesDeleted { .. } = held {
         stop::unavailable(engine, b"accounts");
     } else if let core::Held::Applied { .. }
     | core::Held::ApplicationDelivery { .. }

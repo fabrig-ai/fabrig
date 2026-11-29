@@ -129,10 +129,10 @@ impl Stand {
     }
 
     pub fn answer(&mut self, to: ReplyTo, key: core::CallKey, part: &core::CallPart, durable: bool) -> root::Event {
-        let (_, name, tool) = self.calls.remove(&key).expect("protocol call envelope");
+        let (_, _, tool) = self.calls.remove(&key).expect("protocol call envelope");
         let call = jig_conformance::core::peers::settled_answer(tool, protocol::render(part));
         if durable {
-            root::Event::Core(core::Event::SettledCall { to, key, name, call })
+            root::Event::Hosting(host::Hosting::Rendered { to, key, call })
         } else {
             root::Event::CallAnswered { to, call }
         }

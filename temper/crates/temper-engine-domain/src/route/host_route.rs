@@ -465,7 +465,7 @@ pub(crate) fn render(domain: &mut Domain, limits: &Limits, decision: &mut Decisi
         && let Some(call) = domain.engine.core().call_settled.get(&key).cloned()
     {
         drop(domain.call_renders.remove(&right));
-        settled(limits, decision, to, call);
+        hold_answer(limits, decision, to, call);
         return;
     }
     if let FlightRender::Settings { see: Some(see), from, .. } = &flight.render {
@@ -597,7 +597,7 @@ pub(crate) fn rendered(domain: &mut Domain, to: ReplyTo, answer: SettledAnswer) 
         };
     }
     if fits && recorded {
-        domain.work.push(Work::Core(jig_domain_core::Event::SettledCall { to, key, name: flight.name, call }));
+        domain.work.push(Work::Engine(In::Hosting(Hosting::Rendered { to, key, call }), None));
     } else {
         answered(domain, to, Some(call));
     }
@@ -727,7 +727,7 @@ pub(crate) fn answered(domain: &mut Domain, to: ReplyTo, answer: Option<SettledC
     domain.work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer }), None));
 }
 
-pub(crate) fn settled(limits: &Limits, decision: &mut Decision, to: ReplyTo, call: SettledCall) {
+fn hold_answer(limits: &Limits, decision: &mut Decision, to: ReplyTo, call: SettledCall) {
     emit(decision, limits, Delivery::Hosting(Hosting::Answered { to, answer: Some(call) }));
 }
 
@@ -738,7 +738,7 @@ pub(crate) fn refused(limits: &Limits, decision: &mut Decision, to: ReplyTo, too
         tool,
         answer: SettledAnswer::Host { error: true, body: Box::from(b"busy".as_slice()) },
     };
-    settled(limits, decision, to, call);
+    hold_answer(limits, decision, to, call);
 }
 
 /// A read's owned value crosses the journal door before any durable decision.

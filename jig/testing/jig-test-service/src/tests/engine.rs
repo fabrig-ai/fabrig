@@ -629,7 +629,7 @@ fn a_calls_terminal_keeps_its_live_address_only_for_settlement() {
     let mut tools = tools(&config);
     let key = core::CallKey { task: 2, attempt: 3, completion: 7, position: 2 };
     for durable in [false, true] {
-        let decoded = decode_call(&mut tools, br#"{"target":3,"reason":"no longer needed"}"#);
+        decode_call(&mut tools, br#"{"target":3,"reason":"no longer needed"}"#);
         let event = tools
             .render(skein_lib::ReplyTo::new(skein_lib::Token::new(11)), key, &core::CallPart::Controlled, durable)
             .expect("rendered terminal");
@@ -637,12 +637,16 @@ fn a_calls_terminal_keeps_its_live_address_only_for_settlement() {
             assert_eq!(to.into_token(), skein_lib::Token::new(11));
             (call, false)
         } else {
-            let jig_test_domain::Event::Core(core::Event::SettledCall { to, key: named, name, call }) = event else {
+            let jig_test_domain::Event::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Rendered {
+                to,
+                key: named,
+                call,
+            })) = event
+            else {
                 panic!("rendered call route");
             };
             assert_eq!(to.into_token(), skein_lib::Token::new(11));
             assert_eq!(named, key);
-            assert_eq!(name, decoded.name);
             (call, true)
         };
         assert_eq!(seen, durable);

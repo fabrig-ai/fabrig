@@ -4,7 +4,8 @@ use crate::engine::{
     Engine, Out, Peer, core_event,
     host::{Call, Channel, Decoded, Down},
 };
-use crate::{CallKey, Core, Event, Limits, SettledAnswer, SettledCall};
+use crate::{CallKey, Core, CoreRecord, Event, Limits, Now, Record, Request, SettledAnswer, SettledCall, Write};
+use alloc::boxed::Box;
 use jig_domain_contract::{Ask, requests};
 use jig_domain_fleet::{self as fleet, CallRefused};
 use skein_lib::{Env, Queue, ReplyTo, Token, Wall, bytes::copy_of};
@@ -73,6 +74,43 @@ pub(in crate::engine) fn call(
 
 fn key(run: Token, attempt: Token, completion: u32, position: u32) -> CallKey {
     CallKey { task: run.raw(), attempt: attempt.raw(), completion, position }
+}
+
+pub(in crate::engine) fn rendered(
+    core: &mut Core,
+    limits: &Limits,
+    to: ReplyTo,
+    key: CallKey,
+    call: SettledCall,
+    out: &mut Queue<Out>,
+) {
+    core.start_input();
+    if core.start_failure().is_some() {
+        return;
+    }
+    if core.stopping {
+        answered(core, to, None, out);
+        return;
+    }
+    match crate::runs::conversation::settle(core, limits, key, call) {
+        Ok((call, record)) => {
+            if let Some(record) = record {
+                out.push(Out::Write(Write::Save(Record::Core(CoreRecord::Call(record)))));
+            }
+            // Even a replay can name a row whose commit has not reached the store yet.
+            core.hosting.port.hold_answer(to, call, out);
+        }
+        Err(tool) => {
+            let token = to.into_token();
+            let name = copy_of(fleet::pending_call_name(&core.fleet, token).expect("rendered call is pending"));
+            out.push(Out::Core(Request::Now(Box::new(Now::SettledCallRefused {
+                to: ReplyTo::new(token),
+                key,
+                name,
+                tool,
+            }))));
+        }
+    }
 }
 
 pub(in crate::engine) fn answered(core: &mut Core, to: ReplyTo, answer: Option<SettledCall>, out: &mut Queue<Out>) {

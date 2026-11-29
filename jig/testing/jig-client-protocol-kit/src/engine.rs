@@ -456,7 +456,6 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::Application { .. }
         | core::Event::ApplicationPart { .. }
         | core::Event::ProjectionSettled { .. }
-        | core::Event::SettledCall { .. }
         | core::Event::EffectStart { .. }
         | core::Event::EffectDeadline
         | core::Event::SignIn { .. }

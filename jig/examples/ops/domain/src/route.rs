@@ -177,6 +177,7 @@ fn event_in(
                 })),
             )));
         }
+        Event::Hosting(input) => work.push(Work::Engine(In::Hosting(input))),
         Event::CallAnswered { to, call } => {
             work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer: Some(call) })));
         }
@@ -367,10 +368,6 @@ fn core_held(domain: &mut Domain, decision: &mut Decision<Write, Output>, value:
     }
     if let core::Held::Claimed(claimed) = value {
         child(decision, Released::Hosting(Hosting::Assembled(crate::assemble::assemble(*claimed))));
-        return;
-    }
-    if let core::Held::SettledCall { to, call, .. } = value {
-        child(decision, Released::Hosting(Hosting::Answered { to, answer: Some(call) }));
         return;
     }
     if let core::Held::CallAnswer { .. }

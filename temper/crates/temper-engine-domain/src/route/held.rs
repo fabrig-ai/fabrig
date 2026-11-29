@@ -1,6 +1,6 @@
 //! The core's held outputs, each released after its decision commits
 //! (jig's `domain/root.md`, 4; `testing/jig-test-domain/src/routes.rs`).
-use super::{Decision, Delivery, Domain, Env, Limits, emit, forge_route, host_route, relay_call};
+use super::{Decision, Delivery, Domain, Env, Limits, emit, forge_route, relay_call};
 use jig_domain_core as core;
 use jig_domain_core::engine::host::Hosting;
 
@@ -18,10 +18,6 @@ pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         core::Held::PublicWait { read } => emit(decision, &env.limits, Delivery::PublicWait { read }),
         core::Held::SourceSignedOut { to, channel, name, result } => {
             emit(decision, &env.limits, Delivery::SourceSignedOut { to, channel, name, result });
-        }
-
-        core::Held::SettledCall { to, call, .. } => {
-            host_route::settled(&env.limits, decision, to, call);
         }
         core::Held::PeopleReply { to, reply } => {
             let token = to.into_token();

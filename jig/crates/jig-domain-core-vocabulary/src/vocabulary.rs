@@ -161,12 +161,6 @@ pub enum Held {
         why: views::End,
     },
 
-    /// A rendered answer and all opaque evidence have reached the store.
-    SettledCall {
-        to: ReplyTo,
-        key: CallKey,
-        call: crate::SettledCall,
-    },
     /// A claimed host receives the parent's conversation references.
     Assign {
         channel: Token,
@@ -675,13 +669,6 @@ pub enum Event {
         goal: u64,
         connector: u16,
     },
-    /// A protocol-rendered answer; its live reply address is never retained (protocol/store/records.md, 1).
-    SettledCall {
-        to: ReplyTo,
-        key: CallKey,
-        name: Box<[u8]>,
-        call: crate::SettledCall,
-    },
     /// A connector owns the decoded effect under this transient owner.
     EffectStart {
         owner: Token,
@@ -1102,7 +1089,6 @@ impl Event {
             | Self::PublicDurable { .. }
             | Self::ApplicationPart { .. }
             | Self::ProjectionSettled { .. }
-            | Self::SettledCall { .. }
             | Self::EffectDeadline
             | Self::Unwatch { .. }
             | Self::Delivered { .. }

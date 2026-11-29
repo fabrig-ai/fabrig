@@ -167,6 +167,12 @@ pub fn admit_call(
     Ok(ReplyTo::new(id.token()))
 }
 
+/// The worker's name for a pending call, for a refusal that leaves its reply with the parent.
+#[must_use]
+pub fn pending_call_name(domain: &Domain, token: Token) -> Option<&[u8]> {
+    Some(&domain.calls.get(Id::from_token(token))?.name)
+}
+
 /// Retire a pending call once, returning its route only while still live.
 ///
 /// # Panics

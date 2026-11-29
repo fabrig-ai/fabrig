@@ -31,6 +31,7 @@ pub fn class(event: &Event) -> Class {
         | Event::ObservabilityTimer
         | Event::InfrastructureTimer
         | Event::ConnectorRead { .. }
+        | Event::Hosting(_)
         | Event::CallAnswered { .. } => Class::Admitted,
     }
 }
@@ -197,6 +198,7 @@ fn split(domain: &Domain, env: &Env<Limits>, event: Event) -> (Event, Option<Eve
         | Event::ObservabilityTimer
         | Event::InfrastructureTimer
         | Event::ConnectorRead { .. }
+        | Event::Hosting(_)
         | Event::CallAnswered { .. }
         | Event::Effect { .. } => unreachable!("only a mixed fact is split"),
     }

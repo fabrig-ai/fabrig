@@ -263,6 +263,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
         | Event::ReadApplication { .. }
         | Event::Application { .. }
         | Event::ConnectorRead { .. }
+        | Event::Hosting(_)
         | Event::CallAnswered { .. }
         | Event::Core(_)
         | Event::Infrastructure(_)
