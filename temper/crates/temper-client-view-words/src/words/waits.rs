@@ -141,7 +141,8 @@ impl Words {
                 Some(owner) => self.say(Word::WaitThingOwner, &[Hole::Number(owner)]),
                 None => Box::default(),
             };
-            text = concat(&[&text, separator, &name, join, number.as_bytes(), &owner]);
+            let suffix = if thing.what == waits::THING_FRESH_READS { waits::thing_suffix(thing.what) } else { b"" };
+            text = concat(&[&text, separator, &name, join, number.as_bytes(), suffix, &owner]);
             separator = b", ";
         }
         text
@@ -154,6 +155,7 @@ impl Words {
                 c::Unbounded::Standing => self.say(Word::WaitStanding, &[]),
                 c::Unbounded::Behind(task) => self.say(Word::WaitBehindTask, &[Hole::Number(task)]),
                 c::Unbounded::OperatorHold => self.say(Word::WaitOperatorHold, &[]),
+                c::Unbounded::Outage => self.say(Word::WaitOutage, &[]),
             },
             c::waits::Bound::At { at, then } if at > times.now => {
                 let word = match then {

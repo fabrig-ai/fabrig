@@ -442,7 +442,7 @@ enum LandingWaitFor { nothing, release, ready, turn, prepare, prefixes, open, cl
 enum LandingWaitThen { hold, pass_up, overdue, give_up }
 record LandingWaitAt { at: u64 then: LandingWaitThen }
 record LandingWaitBehind { task: u64 }
-enum LandingWaitUnbounded { no_deadline, standing, behind: LandingWaitBehind, operator_hold }
+enum LandingWaitUnbounded { no_deadline, standing, behind: LandingWaitBehind, operator_hold, outage }
 record LandingWaitNone { reason: LandingWaitUnbounded }
 enum LandingWaitBound { at: LandingWaitAt, none: LandingWaitNone }
 record LandingWait { on: LandingWaitFor change: option u64 gate: option bytes 256 run: option u64 landing: option u64 since: option u64 = none bound: option LandingWaitBound = none }

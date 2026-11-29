@@ -4,7 +4,18 @@ use skein_codec::{
     layout::{Mode, Plan, Workspace},
     schema::{self, Schema},
 };
-use skein_lib::{Buffer, List};
+use skein_lib::{Buffer, List, Reader};
+use w::Record as _;
+
+#[test]
+fn the_landing_outage_reason_round_trips_as_the_fifth_tag() {
+    let bytes = w::LandingWaitUnbounded::Outage.encode(&w::CEILINGS).expect("unit reason fits");
+    assert_eq!(bytes.as_ref(), &[4]);
+    assert_eq!(
+        w::LandingWaitUnbounded::decode(&w::CEILINGS, &mut Reader::new(&bytes)),
+        Ok(w::LandingWaitUnbounded::Outage)
+    );
+}
 
 #[test]
 fn the_previous_landing_layouts_read_without_wait_timing_or_a_line_wait() {

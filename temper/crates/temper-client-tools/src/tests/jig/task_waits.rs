@@ -167,7 +167,7 @@ const YOU: HolderCase = (Some(Holder::Person(f::PARTY)), " · hears you", r#"{"p
 const PROJECT_ROLE: HolderCase =
     (Some(Holder::Role { project: 2, role: 7 }), " · hears role 7 in project 2", r#"{"role":{"project":2,"role":7}}"#);
 const KINDS: usize = 12;
-const BOUND_FORMS: usize = 8;
+const BOUND_FORMS: usize = 9;
 const OMITTED: u32 = 2;
 fn object_cases() -> [ObjectCase; KINDS] {
     [
@@ -232,10 +232,11 @@ fn object_cases() -> [ObjectCase; KINDS] {
                 things: list([
                     c::Thing { what: 77, number: 51, owner: None },
                     c::Thing { what: 8, number: 52, owner: Some(ANSWERER) },
+                    c::Thing { what: temper_client_protocol_wire::waits::THING_FRESH_READS, number: 1, owner: None },
                 ]),
             },
-            "step 5: thing 77 51, forge 52 of task 34",
-            r#""procedure":{"step":5,"things":[{"what":77,"number":51,"owner":null},{"what":8,"number":52,"owner":34}]}"#,
+            "step 5: thing 77 51, forge 52 of task 34, forge 1's fresh reads",
+            r#""procedure":{"step":5,"things":[{"what":77,"number":51,"owner":null},{"what":8,"number":52,"owner":34},{"what":13,"number":1,"owner":null}]}"#,
             UNHEARD,
         ),
         (
@@ -281,6 +282,7 @@ fn bound_cases() -> [(Bound, &'static str, &'static str); BOUND_FORMS] {
             "gives up at 2026-10-24 19:02 UTC",
             r#""at":1792868520000000000,"then":"give_up""#,
         ),
+        (Bound::None(Unbounded::Outage), "no bound: behind an outage", r#""none":"outage""#),
     ]
 }
 
