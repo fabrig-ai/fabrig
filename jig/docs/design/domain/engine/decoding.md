@@ -50,7 +50,7 @@
 
 ## 8. Charters' sizes, at configuration
 
-An application that assembles its charters with `jig-protocol-charter` checks, as it is configured, that a charter's encoded bound under its configured limits (`skein/docs/foundation/programming-model.md`, 6.3) fits the room its hosts give a charter, and refuses to start otherwise; so an assembled charter always encodes, and no assignment fails for its size. temper checks its own at its start (`temper/docs/design/domain/agent/room.md`, 4). No root checks an assembled charter before a claim.
+An application that assembles its charters with `jig-protocol-charter` checks, at its start and wherever its charters' settings are applied (changed or restored), that each charter it may assemble fits the room its hosts give a charter: its fixed parts' encoded size under its policy, with its brief's budget (`skein/docs/foundation/programming-model.md`, 6.3), not the sum of every field's ceiling. It refuses the start, or the settings, as it refuses an invalid value there; so an assembled charter always encodes, and no assignment fails for its size. temper checks its own the same way (`temper/docs/design/domain/agent/room.md`, 4). No root checks an assembled charter before a claim.
 
 ## 9. Why
 
