@@ -315,6 +315,17 @@ pub fn outage_probe(d: &mut Domain, clock: &Env<Limits>) -> Token {
     panic!("an independent forge read should be admitted");
 }
 
+pub fn away_and_back(d: &mut Domain, clock: &mut Env<Limits>, elapsed: Duration) {
+    use skein_forge::api::{Answer, Error};
+    let lost = outage_probe(d, clock);
+    answer_at(d, clock, lost, Err(Error::Unavailable));
+    assert_eq!(d.inspection_outage(REPO.forge), Some(clock.wall));
+    advance(d, clock, elapsed);
+    let found = outage_probe(d, clock);
+    answer_at(d, clock, found, Ok(Answer::Commit(BASE)));
+    assert_eq!(d.inspection_outage(REPO.forge), None);
+}
+
 pub fn answer_at(
     d: &mut Domain,
     env: &Env<Limits>,

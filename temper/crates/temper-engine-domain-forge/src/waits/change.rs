@@ -227,7 +227,8 @@ fn step_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32, observe
     let end = if let Some(clock) = clock
         && !plain
     {
-        after(clock.at, clock.remaining(clock.at, limits))
+        let outage = outage::within_wall(d, row.repository.forge, clock.at, env.wall);
+        after(after(clock.at, clock.remaining(clock.at, limits)), outage)
     } else {
         after(since, limits.stall)
     };

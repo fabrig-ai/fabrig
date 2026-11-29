@@ -3001,6 +3001,36 @@ fn a_queued_gate_only_expires_after_its_running_time_passes_the_bound() {
 }
 
 #[test]
+fn a_gate_only_times_out_for_running_outside_its_forges_outage() {
+    use skein_forge::api::RunState;
+    // The clocked gate has a five-second timeout. Two seconds run before the outage.
+    const BEFORE: Duration = Duration::from_secs(2);
+    const REMAINING: Duration = Duration::from_secs(3);
+    const OUTAGE: Duration = Duration::from_secs(30);
+    const PAST: Duration = Duration::from_nanos(1);
+    let (mut d, key, mut run) = clocked_gate();
+    let mut clock = fixtures::gather_clock();
+    run.state = RunState::Running;
+    poll_clocked_gate(&mut d, &clock, &run);
+    fixtures::advance(&mut d, &mut clock, BEFORE);
+    fixtures::away_and_back(&mut d, &mut clock, OUTAGE);
+
+    let resumed = poll_clocked_gate(&mut d, &clock, &run);
+    let counted = d.landing.flights.get(&key).unwrap().clock;
+    assert!(
+        matches!(resumed, policy::Decision::Wait { on: policy::Awaited::Run { .. }, .. }),
+        "{resumed:?}: {counted:?}"
+    );
+    fixtures::advance(&mut d, &mut clock, REMAINING);
+    assert!(matches!(poll_clocked_gate(&mut d, &clock, &run), policy::Decision::Wait { .. }));
+    fixtures::advance(&mut d, &mut clock, PAST);
+    assert_eq!(
+        poll_clocked_gate(&mut d, &clock, &run),
+        policy::Decision::Hold(policy::Hold::Timeout { member: 0, gate: 0, run: run.number })
+    );
+}
+
+#[test]
 fn a_gate_waiting_past_its_runner_bound_names_the_wait() {
     let (mut d, _, run) = clocked_gate();
     let mut clock = env();

@@ -89,6 +89,19 @@ pub(crate) fn within_wall(d: &Domain, forge: u16, from: Wall, to: Wall) -> Durat
     overlap(d, forge, from.as_nanos(), to.as_nanos(), true)
 }
 
+/// The time an execution clock should skip since its last reading.
+pub(crate) fn execution_gap(
+    d: &Domain,
+    forge: u16,
+    clock: Option<temper_engine_domain_forge_change::Clock>,
+    now: Wall,
+) -> Duration {
+    match clock {
+        Some(clock) => within_wall(d, forge, clock.at, now),
+        None => Duration::ZERO,
+    }
+}
+
 /// A wall-clock figure has no deadline during an outage. Otherwise all
 /// recorded spans have ended, so count their full overlap after `start`.
 pub(crate) fn wall_bound(d: &Domain, forge: u16, start: Wall, figure: Duration) -> Option<Wall> {

@@ -28,7 +28,7 @@ fn row(state: State) -> ChangeRow {
     row
 }
 
-fn opened(state: State) -> ChangeRow {
+pub(super) fn opened(state: State) -> ChangeRow {
     let mut row = row(state);
     row.pull = Some(PULL);
     row
@@ -196,10 +196,11 @@ fn reads_reset(d: &mut Domain, clock: &Env<Limits>, branch: &[u8], old: skein_fo
     take(fixtures::answer_at(d, clock, call, Ok(Answer::Commit(old))))
 }
 
-fn answer_gather(d: &mut Domain, clock: &Env<Limits>, execution: Option<RunState>) -> Box<[Request]> {
+pub(super) fn answer_gather(d: &mut Domain, clock: &Env<Limits>, execution: Option<RunState>) -> Box<[Request]> {
     const GATHER_READS: u32 = 9; // branch, base, pull, checks, execution run, base CI, ancestry, paths, reviews
+    const STALL_READS: u32 = 2; // fresh checks and the linked job's state when checking stalls
     let link = skein_forge::api::JobAttempt { head: HEAD, run: RUN, job: 41, attempt: 2 };
-    for _ in 0..GATHER_READS {
+    for _ in 0..GATHER_READS + STALL_READS {
         let (call, op) = fixtures::next_at(d, clock);
         let answer = match op {
             Op::Read(Read::Branch { branch }) => {
@@ -224,6 +225,7 @@ fn answer_gather(d: &mut Domain, clock: &Env<Limits>, execution: Option<RunState
                 run.jobs[0].state = execution.expect("an execution reading");
                 Ok(Answer::Run(run))
             }
+            Op::Read(Read::JobState { attempt }) if attempt == link => Err(Error::Missing),
             Op::Read(Read::Commits { .. }) => Ok(Answer::Commits { commits: Box::new([]), more: false }),
             Op::Read(Read::Reviews { .. }) => Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }),
             other @ (Op::Read(_) | Op::Write(_)) => panic!("unexpected gather operation {other:?}"),

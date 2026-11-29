@@ -33,10 +33,17 @@ pub struct Clock {
 }
 
 impl Clock {
-    /// Count the interval since the last reading to what it saw; start afresh on
-    /// a new wait, head, run or attempt (stalls.md, 2.2).
+    /// Count the interval since the last reading, less `outage`, to what it saw.
+    /// Start afresh on a new wait, head, run or attempt (stalls.md, 2.2).
     #[must_use]
-    pub fn observe(clock: Option<Clock>, since: Wall, head: Commit, reading: Reading, now: Wall) -> Clock {
+    pub fn observe(
+        clock: Option<Clock>,
+        since: Wall,
+        head: Commit,
+        reading: Reading,
+        now: Wall,
+        outage: Duration,
+    ) -> Clock {
         let mut next = Clock {
             since,
             head,
@@ -55,48 +62,55 @@ impl Clock {
             next.run = clock.run.max(reading.run);
             next.attempt = clock.attempt.max(reading.attempt);
             if reading.run <= clock.run && reading.attempt <= clock.attempt {
-                next.ran = clock.ran(now);
-                next.waited = clock.waited(now);
-                next.unknown = clock.unknown(now);
+                let counted = clock.counted(now, outage);
+                next.ran = counted.ran;
+                next.waited = counted.waited;
+                next.unknown = counted.unknown;
             }
         }
         next
     }
 
+    /// Project the last reading through `now`, excluding outage time in the open interval.
+    #[must_use]
+    pub fn counted(self, now: Wall, outage: Duration) -> Clock {
+        let elapsed = now.as_nanos().saturating_sub(self.at.as_nanos()).saturating_sub(outage.as_nanos());
+        let elapsed = Duration::from_nanos(elapsed);
+        let mut counted = Clock { at: now, ..self };
+        match self.seen {
+            Execution::Running => counted.ran = self.ran.saturating_add(elapsed),
+            Execution::Waiting => counted.waited = self.waited.saturating_add(elapsed),
+            Execution::Unknown => counted.unknown = self.unknown.saturating_add(elapsed),
+        }
+        counted
+    }
+
     /// Running time at `now`, including only the open interval if it was running.
     #[must_use]
     pub fn ran(&self, now: Wall) -> Duration {
-        match self.seen {
-            Execution::Running => self.ran.saturating_add(self.elapsed(now)),
-            Execution::Unknown | Execution::Waiting => self.ran,
-        }
+        self.counted(now, Duration::ZERO).ran
     }
 
     /// Waiting time at `now`, including only the open interval if it was waiting.
     #[must_use]
     pub fn waited(&self, now: Wall) -> Duration {
-        match self.seen {
-            Execution::Waiting => self.waited.saturating_add(self.elapsed(now)),
-            Execution::Unknown | Execution::Running => self.waited,
-        }
+        self.counted(now, Duration::ZERO).waited
     }
 
     /// Unknown time at `now`, including only the open interval if it was unknown.
     #[must_use]
     pub fn unknown(&self, now: Wall) -> Duration {
-        match self.seen {
-            Execution::Unknown => self.unknown.saturating_add(self.elapsed(now)),
-            Execution::Waiting | Execution::Running => self.unknown,
-        }
+        self.counted(now, Duration::ZERO).unknown
     }
 
     /// Time to the execution or runner bound if the last reading continues (stalls.md, 2.3).
     #[must_use]
     pub fn remaining(&self, now: Wall, limits: &crate::Limits) -> Duration {
-        let unknown = self.unknown(now).as_nanos();
+        let clock = self.counted(now, Duration::ZERO);
+        let unknown = clock.unknown.as_nanos();
         let grace = limits.unknown_grace.as_nanos();
-        let counted = self.ran(now).as_nanos().saturating_add(unknown.saturating_sub(grace));
-        let waited = self.waited(now).as_nanos();
+        let counted = clock.ran.as_nanos().saturating_add(unknown.saturating_sub(grace));
+        let waited = clock.waited.as_nanos();
         let stall = limits.stall.as_nanos();
         let runner = limits.runner_wait.as_nanos();
         if counted >= stall || waited >= runner {
@@ -108,9 +122,5 @@ impl Clock {
             Execution::Waiting => runner.saturating_sub(waited),
         };
         Duration::from_nanos(remaining)
-    }
-
-    fn elapsed(&self, now: Wall) -> Duration {
-        Duration::from_nanos(now.as_nanos().saturating_sub(self.at.as_nanos()))
     }
 }

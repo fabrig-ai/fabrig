@@ -82,6 +82,7 @@ fn a_gate_report_tracks_its_runner_wait_then_its_running_deadline() {
     use jig_domain_core_vocabulary::waits::AtBound;
     use skein_forge::api::RunState;
     use temper_client_protocol_wire::waits::{LANDING_RUN, THING_GATE, THING_RUN};
+    const OUTAGE: Duration = Duration::from_secs(4);
     let (mut d, _, mut run) = clocked_gate();
     let mut clock = env();
     let since = clock.wall;
@@ -117,8 +118,10 @@ fn a_gate_report_tracks_its_runner_wait_then_its_running_deadline() {
     let out = connection(&mut d, &clock, false);
     assert_eq!(wait_report(&out, LANDING), Some([behind.clone()].as_slice()));
     assert_panel_wait(&d, &clock, LANDING, LandingWaitFor::Run, Some(&behind));
+    // This span extends the running bound even before another run reading arrives.
+    clock = outbox_room::later(&clock, OUTAGE);
     let out = connection(&mut d, &clock, true);
-    assert_eq!(wait_report(&out, LANDING), Some([wait(since, running_at)].as_slice()));
+    assert_eq!(wait_report(&out, LANDING), Some([wait(since, advanced_wall(running_at, OUTAGE))].as_slice()));
 }
 
 fn connection(d: &mut Domain, clock: &Env<Limits>, connected: bool) -> Box<[Request]> {

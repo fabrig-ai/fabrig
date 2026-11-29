@@ -2329,17 +2329,19 @@ fn advance(
             }
             let writer = d.writers.get(&key.repository.forge).copied().unwrap_or(0);
             // Another landing can have completed this key while this read was in flight.
-            let Some(flight) = d.landing.flights.get_mut(&key) else {
+            let Some(flight) = d.landing.flights.get(&key) else {
                 p.stage = Stage::Collect;
                 collect(d, env, owner, p, out);
                 return;
             };
+            let outage = crate::domain::outage::execution_gap(d, flight.repository.forge, flight.clock, env.wall);
+            let flight = d.landing.flights.get_mut(&key).expect("known flight");
             let previous_run = match &flight.run {
                 Some(run) => Some(run.id),
                 None => None,
             };
             let listing = if let Ok(api::Answer::Runs { .. }) = &answer { true } else { false };
-            let ended = flight.answered(answer, writer, env.now, env.wall, env.limits.client.lifetime);
+            let ended = flight.answered(answer, writer, env.now, env.wall, env.limits.client.lifetime, outage);
             let next = if listing && pages < env.limits.client.rows { flight.read() } else { None };
             let candidate = flight.commit;
             let current_run = match &flight.run {
@@ -3668,11 +3670,10 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                     }
                     let gate_timeout = d.landing_gate_timeout(row.landing.project);
                     if row.room.is_none()
-                        && let Some(clock) = flight.clock
-                        && (clock.ran(env.wall) > gate_timeout
-                            || clock.waited(env.wall) >= env.limits.change_policy.runner_wait)
                         && flight.outcome.is_none()
                         && flight.run.is_some()
+                        && let Some(clock) = flight.counting_clock(d, env.wall)
+                        && (clock.ran > gate_timeout || clock.waited >= env.limits.change_policy.runner_wait)
                     {
                         fact.expired = Some(fact.run);
                     }

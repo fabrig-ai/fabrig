@@ -6510,6 +6510,12 @@ fn resume_change_after_outage(
         let moved = crate::waits::step_bound(prior, elapsed);
         let row = d.changes.get_mut(&task).expect("known change");
         row.change.since = moved;
+        // The outage moves the origin of the same wait; it does not start a new one.
+        if let Some(clock) = &mut row.change.clock
+            && clock.since == prior
+        {
+            clock.since = moved;
+        }
         if let change::State::Landed { since, .. } = &mut row.change.state {
             *since = crate::waits::step_bound(*since, outage::gap(*since, start, env.wall));
         }
@@ -7708,6 +7714,7 @@ fn change_facts(
             Some(gather) => Some(gather.reading()),
             None => None,
         },
+        execution_outage: outage::execution_gap(d, row.repository.forge, row.change.clock, env.wall),
         base_ci: change::Ci {
             head: base_tip,
             status: if !has_ci || !requires.ci || row.base_repair { change::Status::Passed } else { pending.base_ci },

@@ -345,7 +345,8 @@ pub(crate) fn answered(
                 }
             } else {
                 let writer = d.writers.get(&row.repository.forge).copied().unwrap_or(0);
-                let _ended = follow.answered(answer, writer, env.now, env.wall, env.limits.client.lifetime);
+                let outage = crate::domain::outage::execution_gap(d, follow.repository.forge, follow.clock, env.wall);
+                let _ended = follow.answered(answer, writer, env.now, env.wall, env.limits.client.lifetime, outage);
                 match follow.outcome {
                     Some(key::Verdict::Passed) => finish(d, env, row, source, &follow, None, out),
                     Some(key::Verdict::Fault(reason)) => {
