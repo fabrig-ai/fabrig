@@ -58,7 +58,7 @@ class = "decide"
 Copy the way into the project's home repository and land the files.
 
 ```
-temper ctl way copy hand-it-over
+temper ctl DIR way copy hand-it-over
 ```
 
 ## milestone
@@ -116,7 +116,7 @@ class = "decide"
 Copy the way into the project's home repository and land the files.
 
 ```
-temper ctl way copy milestone
+temper ctl DIR way copy milestone
 ```
 
 ## owner-approved-milestone
@@ -169,7 +169,7 @@ contract = "verdict"
 Copy the way into the project's home repository and land the files.
 
 ```
-temper ctl way copy owner-approved-milestone
+temper ctl DIR way copy owner-approved-milestone
 ```
 
 ## docs-fast-lane
@@ -326,10 +326,10 @@ Write these defaults in `.temper/ways.toml` in the project's home and land them 
 Copy any missing stock charters from your deployment (temper help ctl-charter).
 The floor must stop requiring CI for the default to take effect.
 
-Replace project number 1 in the settings file with your project's number and propose the settings to its owners.
+Replace project number 1 in the settings file with your project's number and propose the settings to its owners. The reason is optional.
 
 ```
-temper ctl settings propose FILE --against REVISION --key KEY
+temper ctl DIR settings propose FILE REASON --against REVISION --key KEY
 ```
 
 ## sensitive-paths
@@ -434,10 +434,10 @@ Require two owners' approvals for changes touching these paths, whatever the way
 Keep these settings outside the project files.
 A project that accepts that a landing may change this requirement can instead write a `[[defaults.rules]]` rule with `sets` in `.temper/ways.toml`.
 
-Replace project number 1 in the settings file with your project's number and propose the settings to its owners.
+Replace project number 1 in the settings file with your project's number and propose the settings to its owners. The reason is optional.
 
 ```
-temper ctl settings propose FILE --against REVISION --key KEY
+temper ctl DIR settings propose FILE REASON --against REVISION --key KEY
 ```
 
 ## second-opinion
@@ -488,7 +488,7 @@ Review the change for data safety alone: what it stores, migrates, deletes or ex
 Copy the way into the project's home repository and land the files.
 
 ```
-temper ctl way copy second-opinion
+temper ctl DIR way copy second-opinion
 ```
 
 ## hotfix
@@ -549,7 +549,7 @@ findings = "ask-away"
 Copy the way into the project's home repository and land the files.
 
 ```
-temper ctl way copy careful-newcomer
+temper ctl DIR way copy careful-newcomer
 ```
 
 ## standing-triage

@@ -195,7 +195,7 @@ fn taking(entry: &GalleryEntry, out: &mut Writer) -> Result<(), Overflow> {
     match entry.kind {
         GalleryKind::Way => {
             out.put(
-                b"\nCopy the way into the project's home repository and land the files.\n\n```\ntemper ctl way copy ",
+                b"\nCopy the way into the project's home repository and land the files.\n\n```\ntemper ctl DIR way copy ",
             )?;
             out.put(entry.name)?;
             out.put(b"\n```\n")?;
@@ -212,7 +212,7 @@ fn taking(entry: &GalleryEntry, out: &mut Writer) -> Result<(), Overflow> {
     }
     for file in entry.files {
         if file.path == b"settings.json" {
-            return out.put(b"\nReplace project number 1 in the settings file with your project's number and propose the settings to its owners.\n\n```\ntemper ctl settings propose FILE --against REVISION --key KEY\n```\n");
+            return out.put(b"\nReplace project number 1 in the settings file with your project's number and propose the settings to its owners. The reason is optional.\n\n```\ntemper ctl DIR settings propose FILE REASON --against REVISION --key KEY\n```\n");
         }
     }
     Ok(())
