@@ -220,9 +220,10 @@ Their forms are today's:
 ### 4.4 The reference documents
 
 Each binary's `<binary>-args.md` and `<binary>-env.md` are rendered
-from its table into `temper/docs/design/cli/`, with temper's common and
-test documents (`skein/docs/foundation/cli.md`, 8), and checked against
-it byte for byte in its crate's tests.
+from its table into its crate's `reference/`, as
+`skein/docs/foundation/cli.md`, 8 places them, and checked against it
+byte for byte in that crate's tests, read from the crate's own
+directory (`../cli/README.md`, 9).
 
 ## 5. Its callers
 

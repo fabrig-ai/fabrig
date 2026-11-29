@@ -49,7 +49,7 @@ fn table_is_tempers_test_set() {
 
 #[test]
 fn document_is_the_table() {
-    let path = skein_scratch::paths::tree().join("docs/design/cli/test-env.md");
+    let path = skein_scratch::paths::package().join("reference").join("test-env.md");
     let rendered = TESTS.document();
     if rewrite() {
         std::fs::write(path, rendered).expect("write test table document");

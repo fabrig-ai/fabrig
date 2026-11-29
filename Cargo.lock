@@ -5768,10 +5768,12 @@ name = "temper-agent-shell"
 version = "0.0.0"
 dependencies = [
  "skein-io",
+ "skein-scratch",
  "skein-shell",
  "smith-agent-shell",
  "temper-launcher",
  "temper-shell",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -9083,6 +9085,7 @@ dependencies = [
  "temper-service-core",
  "temper-service-shell",
  "temper-shell",
+ "temper-test-env",
  "temper-worker-domain",
  "temper-worker-service",
 ]

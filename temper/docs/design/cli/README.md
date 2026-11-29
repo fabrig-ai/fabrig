@@ -32,11 +32,11 @@ the client's.
   `temper-engine`, `temper-worker`, `temper-agent` and the client,
   `temper` (7), and the variables each declares (8).
 - **Generated:** each binary's `<binary>-args.md` and `<binary>-env.md`,
-  and the tree's common environment document, beside this page, checked
-  byte for byte (9).
+  in its table's crate, under `reference/`, checked byte for byte there
+  (9).
 - **The test set:** `temper-test-env`'s table of the `TEMPER_TEST_*`
   variables, through which temper's tests read the environment, and its
-  generated `test-env` (11).
+  generated `test-env`, in that crate (11).
 
 ## 2. The binaries and their crates
 
@@ -521,27 +521,28 @@ pub const SITE: skein_shell::Variable;
 
 ## 9. The generated documents
 
-Beside this page, rendered by skein (`skein/docs/design/runtime/shell-table.md`,
-1.3):
+In each table's crate, under `reference/`, rendered by skein
+(`skein/docs/design/runtime/shell-table.md`, 1.3) and placed as
+`skein/docs/foundation/cli.md`, 8 has them:
 
-- each binary's arguments document, `<binary>-args.md` for each of the
-  five binaries, each checked byte for byte against its table in its
-  crate's tests;
-- each binary's environment document, `<binary>-env.md`, and the tree's
-  common environment document, `common-env` (`skein/docs/foundation/cli.md`,
-  8), which each depend on every table of the tree, checked in
-  `temper-box-shell`'s tests from the tree's tables in this order:
-  `TABLE`, `temper_engine_shell::ENGINE`, `temper_worker_shell::WORKER`,
-  `temper_agent_shell::AGENT` and `temper_client_shell::CLIENT`. The
-  list is those tests' own, not the library's: `temper-client-shell` is
-  a dev-dependency of `temper-box-shell`, so that the box links no
-  client crate it doesn't run (`ctl`'s `temper-client-shell-cli` and the
-  line client's terminal it does);
+- each binary's arguments document, `<binary>-args.md`, and its
+  environment document, `<binary>-env.md`, rendered from its own table
+  alone, so that the environment document lists every variable the
+  binary reads or sets, those the tree's other binaries read too among
+  them. Both are checked byte for byte in the tests of the crate that
+  holds the table, read from that crate's directory: the five binaries'
+  in `temper-box-shell`, `temper-engine-shell`, `temper-worker-shell`,
+  `temper-agent-shell` and `temper-client-shell` (2), and the tools'
+  alike, `temper-qa`'s in `temper-qa-tool` and
+  `temper-playground-serve`'s in `temper-playground-serve-tool`
+  (`../testing/tools.md`, 4.4). temper keeps no common environment page;
 - the test set's document, `test-env`, from
-  `temper_test_env::TESTS`, checked in `temper-test-env`'s tests (11.1).
+  `temper_test_env::TESTS`, in `temper-test-env` and checked in its
+  tests (11.1).
 
-`SKEIN_CODEGEN_WRITE=1` rewrites them, as it does the help's generated
-pages. A change to an entry changes its documents in the same commit.
+`SKEIN_CODEGEN_WRITE=1` rewrites them where they are, as it does the
+help's generated pages. A change to an entry changes its documents in
+the same commit.
 The help page `commands` (`../protocol/documentation.md`, 8) is
 `commands_page(&TABLE)`, checked the same way.
 
@@ -619,9 +620,10 @@ through it (6 and 8).
 - **Each is read:** by a test or a harness through 11.2, by one of
   temper's tools, or by a script. One that nothing reads leaves the
   table, as `TEMPER_TEST_CLAUDE` does (11.3).
-- **Its document:** `test-env`, beside this page, is
+- **Its document:** `test-env`, in the crate's `reference/`, is
   `TESTS.document()` (`skein/docs/design/runtime/shell-table.md`, 1.3),
-  checked byte for byte in `temper-test-env`'s tests and rewritten when
+  checked byte for byte in `temper-test-env`'s tests, read from the
+  crate's own directory, and rewritten there when
   11.2's `rewrite()` is on, as `README.md`, section 9's documents are. Check 5
   (`skein/docs/foundation/cli.md`, 9) reads it with the others.
 

@@ -219,14 +219,13 @@ mod tests {
     #[test]
     fn the_reference_documents_match_the_table() {
         let write = temper_test_env::rewrite();
-        let directory = skein_scratch::paths::tree().join("docs/design/cli");
+        let directory = skein_scratch::paths::package().join("reference");
         for (name, rendered) in [
             ("temper-playground-serve-args.md", TABLE.arguments_document()),
             ("temper-playground-serve-env.md", TABLE.environment_document(&[&TABLE])),
         ] {
             let path = directory.join(name);
             if write {
-                fs::create_dir_all(&directory).expect("reference directory");
                 fs::write(&path, &rendered).expect("write table reference");
             } else {
                 assert_eq!(
