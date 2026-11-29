@@ -76,3 +76,12 @@ fn seeded_pull_watch_swaps_preserve_names_only_until_release() {
     })
     .unwrap_or_else(|case| panic!("{case}"));
 }
+
+#[test]
+fn seeded_prepared_heads_follow_the_source_across_restarts() {
+    cases(skein_world::this_test!("seeded_prepared_heads_follow_the_source_across_restarts"), 0..18, |seed| {
+        crate::simulation::prepared_head_story(seed);
+        Ok::<(), Infallible>(())
+    })
+    .unwrap_or_else(|case| panic!("{case}"));
+}

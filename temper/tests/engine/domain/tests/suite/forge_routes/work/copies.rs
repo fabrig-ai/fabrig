@@ -438,7 +438,7 @@ fn finish_is_placed_only_with_kind_five_and_keeps_the_offer_replaced_while_waiti
     let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change }) = outcome else {
         panic!("opening from finish other: {outcome:?}");
     };
-    let pinned = world.store.change(change).unwrap().source.unwrap();
+    let pinned = world.store.change(change).unwrap().opened_source.unwrap();
     assert_eq!((pinned.at, pinned.finish), (Some(offer.commit), Some(offer.base)));
     let branch = format!("temper/{change}/c{change}").into_bytes();
     let next = say(&mut world, task, 193);

@@ -40,6 +40,7 @@ pub(crate) fn passed_making() -> (World, u64, Box<[u8]>) {
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
     world.hold_write_answers = Some(HoldWrite::All);
     let first = created(&mut world, 90, 100);
+    // The making reads the tip and the pinned .goal entry before it writes.
     for _ in 0..STEPS {
         if !world.held_write_answers.is_empty() {
             break;
@@ -49,7 +50,13 @@ pub(crate) fn passed_making() -> (World, u64, Box<[u8]>) {
     assert!(!world.held_write_answers.is_empty(), "another write occupies the only outbox place");
     let goal = created(&mut world, GOAL_REQUEST, GOAL_BUDGET);
     let branch = format!("temper/{goal}/g{goal}").into_bytes().into_boxed_slice();
-    world.advance_ticks(20);
+    for _ in 0..STEPS {
+        if world.root.forge().making_waits(goal) {
+            break;
+        }
+        world.tick();
+    }
+    assert!(world.root.forge().making_waits(goal), "the second making waits for the outbox place");
     assert!(forge_hold(&world, &branch).is_some(), "the waiting goal took its branch");
     assert_eq!(creations(&world, &branch), 0);
     assert_eq!(

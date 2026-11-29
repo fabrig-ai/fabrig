@@ -285,6 +285,7 @@ impl Round {
                 },
                 task: 99,
                 writer: None,
+                dot_goal: forge::DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 drift: None,
                 beside: None,

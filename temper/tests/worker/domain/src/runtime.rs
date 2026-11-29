@@ -473,7 +473,12 @@ impl World {
                 Done::Fetched { commit: Commit::new(commit) }
             }
             Op::PushLeased { .. } | Op::Tracked { .. } => panic!("this fixture does not run finish"),
-            Op::Brings { .. } | Op::Look { .. } | Op::DiffPaths { .. } | Op::IsAncestor { .. } | Op::Message { .. } => {
+            Op::ProjectHead { .. }
+            | Op::Brings { .. }
+            | Op::Look { .. }
+            | Op::DiffPaths { .. }
+            | Op::IsAncestor { .. }
+            | Op::Message { .. } => {
                 panic!("this fixture has no producer retry")
             }
             Op::Merge { theirs, .. } => {

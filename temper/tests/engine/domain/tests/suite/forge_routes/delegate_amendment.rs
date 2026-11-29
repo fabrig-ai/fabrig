@@ -48,7 +48,7 @@ pub(super) fn amend(world: &mut World, requester: &engine::Assignment, change: u
         world.call_errors
     );
     for _ in 0..TICKS {
-        world.tick();
+        tick_through_read_retry(world);
         if live_task(world, change).inbox.is_empty() && world.store.pending.is_empty() {
             return;
         }
@@ -111,18 +111,22 @@ pub(super) fn assert_amended(
     (*message).clone()
 }
 
+fn tick_through_read_retry(world: &mut World) {
+    // When the change waits for queued reads, follow their deadline rather
+    // than spending the helper's ticks short of it.
+    if world.pending.is_empty()
+        && world.events.is_empty()
+        && world.store.pending.is_empty()
+        && let Some(due) = world.root.next_deadline(&world.env)
+    {
+        world.advance_to(world.env.now.max(due));
+    }
+    world.tick();
+}
+
 pub(super) fn next_attempt(world: &mut World, repair: &engine::Assignment) -> engine::Assignment {
     for _ in 0..TICKS {
-        // When preparation waits for queued reads, follow their existing
-        // deadline rather than spending this helper's ticks short of it.
-        if world.pending.is_empty()
-            && world.events.is_empty()
-            && world.store.pending.is_empty()
-            && let Some(due) = world.root.next_deadline(&world.env)
-        {
-            world.advance_to(world.env.now.max(due));
-        }
-        world.tick();
+        tick_through_read_retry(world);
         if let Some(run) = world.assigned.iter().find(|run| run.task == repair.task && run.attempt > repair.attempt) {
             return run.clone();
         }

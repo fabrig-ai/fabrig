@@ -1,8 +1,11 @@
-// Codec owners' largest-root memory checks (skein/docs/design/data/codec/golden.md, section 1).
-// Included by each world's test binary, with its counting allocator installed.
+//! Codec owners' largest-root memory checks (skein/docs/design/data/codec/golden.md, 1).
+//! Each caller installs its own counting allocator.
+
+#[doc(hidden)]
+pub use {skein_codegen, skein_heap, skein_lib};
 
 /// Find the largest common clamp that fits, bisecting the remaining interval.
-pub(crate) fn select<L>(
+pub fn select<L>(
     family: &str,
     root: &str,
     cap: u64,
@@ -28,6 +31,8 @@ pub(crate) fn select<L>(
     (lower(low), Some(low))
 }
 
+/// Check that a decoded value measures and encodes back to the same bytes.
+#[macro_export]
 macro_rules! round_trip {
     ($value:ident, $limits:ident, $bytes:ident, $label:ident) => {{
         let length = $value.measure(&$limits).unwrap_or_else(|why| panic!("{}: measure: {why:?}", $label));
@@ -39,25 +44,26 @@ macro_rules! round_trip {
 
 /// The type list dispatches every schema root through its generated decoder.
 /// The family's drift test pins the ceiling bounds.
+#[macro_export]
 macro_rules! family {
     ($cap:expr, $text:expr, $module:path, roots [$($root:ident),+ $(,)?]) => {{
         use $module as codec;
-        let schema = &skein_codegen::values($text).schema;
+        let schema = &$crate::skein_codegen::values($text).schema;
         let lower = |k| codec::CEILINGS.at_most(k);
-        let roots = skein_codegen::roots(schema);
+        let roots = $crate::skein_codegen::roots(schema);
         let expected = [$(stringify!($root)),+];
         assert_eq!(roots, expected, "{}: generated decoder coverage", schema.family);
         for root in roots {
             let label = format!("{}/{}", schema.family, root);
             match root.as_str() {
                 $(stringify!($root) => {
-                    let (limits, k) = super::codec_memory::select(
+                    let (limits, k) = $crate::select(
                         &schema.family, &root, $cap, codec::CEILINGS,
                         lower,
                         |limits| codec::$root::encoded_bound(limits).expect("valid encoded limits"),
                     );
                     let values = limits.values();
-                    let variants = skein_codegen::largest_variants(schema, &root, values.as_slice())
+                    let variants = $crate::skein_codegen::largest_variants(schema, &root, values.as_slice())
                         .unwrap_or_else(|why| panic!("{label}: largest variants: {why:?}"));
                     let encoded = codec::$root::encoded_bound(&limits).expect("encoded bound");
                     let bound = codec::$root::decoded_bound(&limits).expect("decoded bound");
@@ -67,8 +73,8 @@ macro_rules! family {
                     for (index, bytes) in variants.into_iter().enumerate() {
                         let label = format!("{label} variant {index}");
                         let encoded = bytes.len();
-                        let mut reader = skein_lib::Reader::new(&bytes);
-                        let meter = skein_heap::Meter::new();
+                        let mut reader = $crate::skein_lib::Reader::new(&bytes);
+                        let meter = $crate::skein_heap::Meter::new();
                         let measured = {
                             meter.start();
                             let value = codec::$root::decode(&limits, &mut reader);
@@ -78,7 +84,7 @@ macro_rules! family {
                             assert!(measured.peak() <= bound,
                                 "{label}: k={k:?}, limits={:?}, peak={}, bound={bound}",
                                 values.as_slice(), measured.peak());
-                            super::codec_memory::round_trip!(value, limits, bytes, label);
+                            $crate::round_trip!(value, limits, bytes, label);
                             measured
                         };
                         assert_eq!(meter.held(), 0, "{label}: decoded allocations released");
@@ -93,5 +99,3 @@ macro_rules! family {
         }
     }};
 }
-
-pub(crate) use {family, round_trip};

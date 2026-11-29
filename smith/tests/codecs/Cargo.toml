@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dev-dependencies]
+skein-codec-memory.workspace = true
 smith-local-protocol.workspace = true
 skein-scratch.workspace = true
 skein-codegen.workspace = true

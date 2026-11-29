@@ -10,7 +10,7 @@ use skein_lib::{List, Queue};
 // The checking delegate is a fence before the branch make, including after restore.
 pub(super) fn finish_gate(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) -> bool {
     let Some(row) = d.changes.get_mut(&task) else { return false };
-    let Some(crate::ChangeSource { finish: Some(_), .. }) = &row.source else { return false };
+    let Some(crate::ChangeSource { finish: Some(_), .. }) = &row.opened_source else { return false };
     if row.change.state != (change::State::Taking { requested: false }) {
         return false;
     }
@@ -33,6 +33,7 @@ pub(super) fn finish_gate(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mu
             _,
             change::Delegate::Produce
             | change::Delegate::Close
+            | change::Delegate::Head { .. }
             | change::Delegate::Merge { .. }
             | change::Delegate::Repair(_)
             | change::Delegate::Resolve { .. }
@@ -108,7 +109,7 @@ pub(super) fn answered(
     out: &mut Queue<Request>,
 ) {
     let mut row = d.changes.get(&pending.task).expect("taking row").clone();
-    let source = row.source.as_ref().expect("taking has a source");
+    let source = row.opened_source.as_ref().expect("taking has a source");
     let head = match result {
         Ok(Answer::Commit(head)) => Some(head),
         Err(Error::Missing) => None,
@@ -253,7 +254,7 @@ fn read_error(
 fn words(row: &ChangeRow, why: &[u8]) -> Box<[u8]> {
     let mut words = List::uncapped();
     put(&mut words, b"taking ");
-    put(&mut words, &row.source.as_ref().expect("taking source").branch);
+    put(&mut words, &row.opened_source.as_ref().expect("taking source").branch);
     put(&mut words, b": ");
     put(&mut words, why);
     crate::text::fit(&words.into_boxed(), 512, b"...")

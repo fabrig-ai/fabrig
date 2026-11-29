@@ -277,7 +277,10 @@ pub fn delegate(
                 None
             }
         }
-        forge_change::Delegate::Merge { .. } | forge_change::Delegate::Close | forge_change::Delegate::Finish => None,
+        forge_change::Delegate::Merge { .. }
+        | forge_change::Delegate::Close
+        | forge_change::Delegate::Head { .. }
+        | forge_change::Delegate::Finish => None,
     }
 }
 

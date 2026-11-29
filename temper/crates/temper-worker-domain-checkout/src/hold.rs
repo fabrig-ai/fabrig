@@ -142,6 +142,7 @@ mod candidate;
 mod catch_up;
 mod design;
 mod detail;
+mod head;
 mod offer;
 pub(crate) mod pre_merge;
 mod replay;
@@ -364,6 +365,10 @@ enum PrepareStep {
     Candidate {
         repository: u32,
         step: candidate::Step,
+    },
+    Head {
+        repository: u32,
+        step: head::Step,
     },
     Store {
         repository: u32,
@@ -1120,6 +1125,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
                 | PrepareStep::Pack { .. }
                 | PrepareStep::Reds { .. }
                 | PrepareStep::Candidate { .. }
+                | PrepareStep::Head { .. }
                 | PrepareStep::Look { .. }
                 | PrepareStep::Make
                 | PrepareStep::Clone { .. }
@@ -1336,7 +1342,7 @@ fn pushed_fact(client: Token, to: Target, outcome: &Outcome) -> Fact {
 fn ending(done: &Done) -> Ending {
     match done {
         Done::ParentUnreachable { .. } => Ending::Failed { fault: Fault::Refused },
-        Done::Paths { files } => Ending::Paths { files: count(files.len()) },
+        Done::Paths { files, .. } => Ending::Paths { files: count(files.len()) },
         Done::Looked { holds } => Ending::Looked { holds: *holds },
         Done::IsAncestor { contains } => Ending::IsAncestor { contains: *contains },
         Done::Brings { brings } => Ending::Brings { brings: *brings },
@@ -1378,10 +1384,7 @@ fn paths_fit(files: &[Box<[u8]>], limits: &Limits) -> bool {
         return false;
     }
     for (position, file) in files.iter().enumerate() {
-        let Ok(length) = u32::try_from(file.len()) else {
-            return false;
-        };
-        if length == 0 || length > limits.path_bytes {
+        if !path_fits(file, limits) {
             return false;
         }
         for earlier in files.iter().take(position) {
@@ -1393,14 +1396,20 @@ fn paths_fit(files: &[Box<[u8]>], limits: &Limits) -> bool {
     true
 }
 
+fn path_fits(path: &[u8], limits: &Limits) -> bool {
+    let Ok(length) = u32::try_from(path.len()) else { return false };
+    length != 0 && length <= limits.path_bytes
+}
+
 fn bounded_done(done: Done, limits: &Limits, state: &State) -> Done {
     match done {
-        Done::Paths { files } => {
-            if files.is_empty() || paths_fit(&files, limits) {
-                Done::Paths { files }
-            } else {
-                Done::Failed { fault: Fault::Broken }
-            }
+        Done::Paths { files, goal_plan } => {
+            let fits = match files.as_ref() {
+                [] => goal_plan.is_none(),
+                [path] => path_fits(path, limits),
+                _ => false,
+            };
+            if fits { Done::Paths { files, goal_plan } } else { Done::Failed { fault: Fault::Broken } }
         }
         Done::Conflicted { files, cut } => {
             if cut
@@ -1476,6 +1485,9 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
     }
     if let PrepareStep::Candidate { repository, step } = step {
         return candidate::after(holding, repository, step, done);
+    }
+    if let PrepareStep::Head { repository, step } = step {
+        return head::after(holding, repository, step, done);
     }
     if let PrepareStep::Replay { repository, step } = step {
         return replay::after(holding, repository, step, done);
@@ -1575,7 +1587,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
         PrepareStep::Mark | PrepareStep::Marked => unreachable!("mark completes outside repository preparation"),
         PrepareStep::Pack { repository, .. } => Next::Ready { pack_from: after(repository) },
         PrepareStep::Reds { .. } => unreachable!("reds settled above"),
-        PrepareStep::Candidate { .. } | PrepareStep::Replay { .. } => {
+        PrepareStep::Candidate { .. } | PrepareStep::Head { .. } | PrepareStep::Replay { .. } => {
             unreachable!("special preparation was dispatched before the fetch memo")
         }
         PrepareStep::Store { repository, look } => match done {
@@ -2241,6 +2253,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
         | PrepareStep::Pack { .. }
         | PrepareStep::Reds { .. }
         | PrepareStep::Candidate { .. }
+        | PrepareStep::Head { .. }
         | PrepareStep::Store { .. }
         | PrepareStep::Look { .. }
         | PrepareStep::Make
@@ -2284,6 +2297,7 @@ fn checked_out_merge(holding: &mut Holding, repository: u32, ours: Commit, base:
         Start::Base { .. }
         | Start::Branch { .. }
         | Start::Prepare { .. }
+        | Start::Head { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. } => {
@@ -2300,6 +2314,7 @@ fn start_want(start: &Start) -> Want {
         | Start::Saved { branch }
         | Start::Merge { branch, .. }
         | Start::Replay { branch, .. }
+        | Start::Head { branch, .. }
         | Start::Merged { branch, .. } => Want::Branch { branch: copy_of(branch) },
         Start::Commit { commit } => Want::Commit { commit: *commit },
         Start::Prepare { request } => Want::Commit { commit: request.from },
@@ -2325,6 +2340,7 @@ fn remember_fetch(holding: &mut Holding, step: PrepareStep, commit: Commit) {
         | PrepareStep::Marked
         | PrepareStep::Reds { .. }
         | PrepareStep::Candidate { .. }
+        | PrepareStep::Head { .. }
         | PrepareStep::Store { .. }
         | PrepareStep::Look { .. }
         | PrepareStep::Make
@@ -2413,10 +2429,13 @@ fn fetch_base(holding: &Holding, repository: u32, ours: Commit, base: Commit, he
 }
 
 /// Pin writable items after their start; a producer merge keeps its contained-resume path.
-fn fetched_start(holding: &Holding, repository: u32, ours: Commit) -> Next {
+fn fetched_start(holding: &mut Holding, repository: u32, ours: Commit) -> Next {
     let spec = nth(holding, repository);
     if let Start::Prepare { .. } = spec.start {
         return candidate::first(repository);
+    }
+    if let Start::Head { .. } = spec.start {
+        return head::begin(holding, repository, ours);
     }
     if let Start::Replay { .. } = spec.start {
         return replay::first(holding, repository, ours);
@@ -2426,6 +2445,7 @@ fn fetched_start(holding: &Holding, repository: u32, ours: Commit) -> Next {
         Start::Base { .. }
         | Start::Branch { .. }
         | Start::Prepare { .. }
+        | Start::Head { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
@@ -2451,6 +2471,7 @@ fn after_start(holding: &Holding, repository: u32, ours: Commit, pin: Option<Com
         Start::Base { .. }
         | Start::Branch { .. }
         | Start::Prepare { .. }
+        | Start::Head { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. } => {
@@ -2479,7 +2500,11 @@ fn after_replaced_pin(holding: &Holding, repository: u32, ours: Commit, pushed: 
         Start::Saved { .. } | Start::Replay { .. } => {
             Next::Step(PrepareStep::CheckOut { repository, commit: ours, landing: None, pushed })
         }
-        Start::Base { .. } | Start::Branch { .. } | Start::Prepare { .. } | Start::Commit { .. } => {
+        Start::Base { .. }
+        | Start::Branch { .. }
+        | Start::Prepare { .. }
+        | Start::Head { .. }
+        | Start::Commit { .. } => {
             let pushed = if nth(holding, repository).copy { pushed } else { Some(ours) };
             Next::Step(PrepareStep::CheckOut { repository, commit: ours, landing: None, pushed })
         }
@@ -2706,6 +2731,7 @@ fn prepare_step(
             },
         },
         PrepareStep::Candidate { repository, step } => candidate::op(holding, repository, step),
+        PrepareStep::Head { repository, step } => head::op(holding, repository, step),
         PrepareStep::Replay { repository, step: replay::Step::Admit { old, commit } } => {
             admission::ask_with(
                 holding,
@@ -2975,6 +3001,21 @@ fn push_from(
         };
         if !writable {
             push.landings.push(Landing::Unchanged).expect("room for each repository's landing");
+            continue;
+        }
+        if let Start::Head { .. } = spec.start {
+            let current = tips(holding, repository);
+            let landing = match &push.to {
+                To::Branches if current.expected != current.pushed => Landing::Moved,
+                To::Branches => {
+                    if let Some(commit) = unpushed(holding, &push.to, repository) {
+                        return push_commit(holding, id, push, repository, commit, env, out);
+                    }
+                    landed_before(holding, &push.to, repository)
+                }
+                To::Saved | To::Unchecked => Landing::Refused,
+            };
+            push.landings.push(landing).expect("room for each repository's landing");
             continue;
         }
         if design::repository(spec) && unchecked_head(&push.to) {
@@ -3617,6 +3658,13 @@ fn fits(spec: &Spec, limits: &Limits) -> bool {
                     && repository.landing.is_none()
                     && candidate::fits(repository, request, limits)
             }
+            Start::Head { branch, request } => {
+                repositories == 1
+                    && repository.push.as_deref() == Some(branch)
+                    && repository.expected.is_some()
+                    && repository.save.is_none()
+                    && skein_lib::len_u64(request.title.len()) <= u64::from(limits.message_bytes)
+            }
             Start::Commit { .. } => true,
             Start::Replay { branch, .. } => {
                 repository.copy
@@ -3690,7 +3738,8 @@ fn component(name: &[u8]) -> bool {
 fn matches_prepare(start: &Start) -> bool {
     match start {
         Start::Prepare { .. } => true,
-        Start::Base { .. }
+        Start::Head { .. }
+        | Start::Base { .. }
         | Start::Branch { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
@@ -3731,6 +3780,7 @@ fn landing_branch(repository: &Repository) -> Option<&[u8]> {
         Start::Base { .. }
         | Start::Saved { .. }
         | Start::Prepare { .. }
+        | Start::Head { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Merge { .. }
@@ -3746,6 +3796,7 @@ fn creates_base(holding: &Holding, repository: u32) -> bool {
         Start::Base { .. } => true,
         Start::Branch { .. }
         | Start::Prepare { .. }
+        | Start::Head { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }

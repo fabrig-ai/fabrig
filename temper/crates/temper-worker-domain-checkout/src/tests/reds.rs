@@ -48,6 +48,7 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Op::DiffPaths { .. }
             | Op::Contents { .. }
             | Op::Merge { .. }
+            | Op::ProjectHead { .. }
             | Op::Commit { .. }
             | Op::Replay { .. }
             | Op::FinishHook { .. }

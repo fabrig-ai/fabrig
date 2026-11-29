@@ -624,6 +624,7 @@ impl Domain {
         let mut prepare_kind = None;
         let mut merge_kind = None;
         let mut close_kind = None;
+        let mut head_kind = None;
         let mut finish_kind = None;
         for bound in &config.core.jobs {
             if bound.kind.0 == forge::PREPARE_KIND {
@@ -637,6 +638,9 @@ impl Domain {
             }
             if bound.kind.0 == forge::FINISH_KIND {
                 finish_kind = Some(*bound);
+            }
+            if bound.kind.0 == forge::HEAD_KIND {
+                head_kind = Some(*bound);
             }
             if bound.kind.0 == forge::MERGE_KIND {
                 merge_kind = Some(*bound);
@@ -655,6 +659,7 @@ impl Domain {
             merge_kind,
             close_kind,
             finish_kind,
+            head_kind,
             forge_connector,
             ways_stock: config.ways_stock,
         };

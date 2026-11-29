@@ -8,8 +8,7 @@ use super::{
 };
 use alloc::boxed::Box;
 
-mod change;
-pub(super) use change::{
+pub(super) use forge::hold_account::{
     account as change_account, fallback as change_fallback, fallback_reason as change_fallback_reason,
     questions_account, replay as replay_judgement,
 };
@@ -161,7 +160,7 @@ fn drift_words(domain: &Domain, resource: &forge::Name, recorded: Option<&forge:
         if let forge::DriftChange::Branch { .. } = drift.change
             && let Some(entry) = domain.forge.nearest_write(resource)
         {
-            change::last_write(&mut words, entry);
+            forge::hold_account::last_write(&mut words, entry);
         }
     }
     append(&mut words, b"; ");
@@ -302,12 +301,15 @@ pub(crate) fn start_refused(domain: &mut Domain, task: u64) {
             why: tasks::Hold::EffectFailed,
             source: Box::new(source(domain, Some(account.entry), account.words.clone())),
         }));
-    } else if let Some(context) = domain.engine.core().tasks.run_context(task)
-        && let Some(words) = super::close::refusal(domain, &context)
-    {
-        hold(domain, task, words);
     } else {
-        hold(domain, task, b"change procedure cannot start from its repository and branch parameters");
+        let words = match domain.engine.core().tasks.run_context(task) {
+            Some(context) if super::prepared_parameter_conflict(&context.spec.parameters) => {
+                Some(b"malformed prepared landing parameter 22: another source or producer was also given.".as_slice())
+            }
+            Some(context) => super::close::refusal(domain, &context),
+            None => None,
+        };
+        hold(domain, task, words.unwrap_or(b"change procedure cannot start from its repository and branch parameters"));
     }
 }
 
@@ -343,7 +345,9 @@ pub(in crate::route) fn hold_changed_charter(
         Some(Delegate::Produce | Delegate::Repair(_) | Delegate::Resolve { .. }) => {
             (b"producer", row.producing_charter, &row.producing_llm)
         }
-        Some(Delegate::Merge { .. } | Delegate::Close | Delegate::Finish) | None => return false,
+        Some(Delegate::Merge { .. } | Delegate::Close | Delegate::Head { .. } | Delegate::Finish) | None => {
+            return false;
+        }
     };
     let model_and_speed = match refusal {
         jig_domain_core::StepRefusal::Denied { findings, .. }

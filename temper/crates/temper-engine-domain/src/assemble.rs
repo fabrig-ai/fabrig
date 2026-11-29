@@ -310,6 +310,7 @@ fn plan_home_access(
     context: &parts::Preparation,
     parent: Option<u64>,
     design: bool,
+    project_dot_goal: bool,
     plan: &mut List<parts::Section>,
 ) {
     let Some(home) = domain.forge.home(context.project) else { return };
@@ -323,7 +324,7 @@ fn plan_home_access(
     if !design && forge_route::unheld_run_branch(domain, &env.limits, context.root, context.task, home) != Some(true) {
         return;
     }
-    let source = forge::BriefSource::Home { repository: home.provider, design };
+    let source = forge::BriefSource::Home { repository: home.provider, design, project_dot_goal };
     let limit = forge_brief_budget(&ForgeBriefKind::Home, &domain.limits.brief.budgets);
     plan_forge_section(domain, context.task, source, None, 5, limit, plan);
 }
@@ -369,6 +370,7 @@ pub(crate) fn finish_brief_plan(
     context: &parts::Preparation,
     workspace: parts::Workspace,
     design: bool,
+    project_dot_goal: bool,
 ) {
     let parent = match context.requester {
         ops::Party::Task(parent) => Some(parent),
@@ -377,7 +379,7 @@ pub(crate) fn finish_brief_plan(
     let mut plan =
         List::with_capacity(u32::try_from(context.documents.len()).expect("bounded documents").saturating_add(3));
     if let ops::Executor::Agent { .. } = context.executor {
-        plan_home_access(domain, env, context, parent, design, &mut plan);
+        plan_home_access(domain, env, context, parent, design, project_dot_goal, &mut plan);
         bind_documents(domain, context, &mut plan);
         if let Some(parent) = parent {
             plan_delegate(domain, context, parent, &mut plan);
@@ -414,6 +416,7 @@ fn plan_delegate(domain: &mut Domain, context: &parts::Preparation, parent: u64,
         | forge_change::Delegate::Merge { .. }
         | forge_change::Delegate::Produce
         | forge_change::Delegate::Close
+        | forge_change::Delegate::Head { .. }
         | forge_change::Delegate::Finish
         | forge_change::Delegate::Gate { .. } => None,
     };

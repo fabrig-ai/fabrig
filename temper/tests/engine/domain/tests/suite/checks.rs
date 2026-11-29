@@ -469,6 +469,7 @@ fn held_branch(ended: bool) -> (World, forge::Name) {
         name: name.clone(),
         task: super::reconcile::UNMADE,
         writer: None,
+        dot_goal: forge::DotGoal::Unrecorded,
         design_writers: Box::new([]),
         beside: None,
         drift: None,

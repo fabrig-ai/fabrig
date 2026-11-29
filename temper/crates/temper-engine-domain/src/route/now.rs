@@ -1,6 +1,6 @@
 //! The core's immediate outputs: payload reads, preparation and the door
 //! (jig's `domain/root.md`, 4; `testing/jig-test-domain/src/routes.rs`).
-use super::{CallAnswer, Decision, Domain, Env, Limits, List, Request, forge_route, relay_call};
+use super::{CallAnswer, Decision, Domain, Env, Limits, List, Request, forge, forge_route, relay_call};
 use crate::assemble::finish_brief_plan;
 use alloc::boxed::Box;
 use jig_domain_brief as brief;
@@ -145,9 +145,20 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
     } else {
         None
     };
-    let design = match &workspace {
-        Some(workspace) => !workspace.designs.is_empty(),
-        None => false,
+    let (design, project_dot_goal) = match &workspace {
+        Some(workspace) if !workspace.designs.is_empty() => {
+            let mut project_dot_goal = false;
+            if let Some(home) = domain.forge.home(context.project) {
+                for branch in &workspace.designs {
+                    if branch.forge == home.provider.forge && branch.repository == home.provider.repository {
+                        project_dot_goal = domain.forge.dot_goal(branch) == forge::DotGoal::Project;
+                        break;
+                    }
+                }
+            }
+            (true, project_dot_goal)
+        }
+        Some(_) | None => (false, false),
     };
     let workspace = match workspace {
         Some(workspace) => match keep_workspace(domain, env, context.task, workspace) {
@@ -156,7 +167,7 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
         },
         None => parts::Workspace::Unprepared,
     };
-    finish_brief_plan(domain, env, &context, workspace, design);
+    finish_brief_plan(domain, env, &context, workspace, design, project_dot_goal);
 }
 
 fn keep_workspace(

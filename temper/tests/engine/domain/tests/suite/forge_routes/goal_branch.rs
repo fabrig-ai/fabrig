@@ -117,7 +117,12 @@ fn stock_goal_world() -> (World, jig_domain_people::PartyIntent) {
 
 /// Start the stock draft-goal template with its held branch.
 pub(super) fn running_stock_goal() -> (World, engine::Assignment, Box<[u8]>) {
+    running_stock_goal_after(|_| {})
+}
+
+pub(super) fn running_stock_goal_after(before: fn(&mut World)) -> (World, engine::Assignment, Box<[u8]>) {
     let (mut world, request) = stock_goal_world();
+    before(&mut world);
     let outcome = ask(&mut world, GOAL_REQUEST, request);
     let people::Outcome::Created { first: goal, last, .. } = outcome else {
         panic!("stock goal must be admitted: {outcome:?}")
@@ -371,6 +376,29 @@ fn a_modifying_goals_first_run_waits_for_making_and_writes_design() {
         .find(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Home))
         .expect("design delivery line");
     assert_eq!(home.body, engine::BriefBody::Text(b"deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.".as_slice().into()));
+    early_start::stop(&mut world, &goal);
+}
+
+#[test]
+fn a_design_brief_says_when_dot_goal_belongs_to_the_project() {
+    let (mut world, request) = stock_goal_world();
+    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b".goal/project.md", b"Project content", 1)
+        .expect("main gains the project's .goal directory");
+    ask(&mut world, GOAL_REQUEST, request);
+    let goal = reviews::next_assignment(&mut world, FIRST_RUN);
+    let home = goal
+        .sections
+        .iter()
+        .find(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Home))
+        .expect("design delivery lines");
+    assert_eq!(
+        home.body,
+        engine::BriefBody::Text(
+            b"deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.\nThis goal holds no .goal/: its base held one as the goal began, so .goal/ is the project's, ordinary content."
+                .as_slice()
+                .into()
+        )
+    );
     early_start::stop(&mut world, &goal);
 }
 

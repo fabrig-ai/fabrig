@@ -8,19 +8,17 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-skein-fail-stop.workspace = true
 skein-lib.workspace = true
 skein-io.workspace = true
 skein-sim.workspace = true
 skein-world.workspace = true
 skein-fake-machine.workspace = true
-# The shared process fixture validates inherited listeners through startup.
-skein-shell.workspace = true
+skein-process-fixture.workspace = true
 
-# The counting allocator, for tests/memory.rs.
 [dev-dependencies]
-skein-heap.workspace = true
+skein-heap.workspace = true # The counting allocator, for tests/memory.rs.
 skein-scratch.workspace = true
+skein-shell.workspace = true
 
 [lints.rust] # harness: tools/lints/design.md, 2.2
 unsafe_code = "forbid"
@@ -44,4 +42,3 @@ disallowed_methods = "deny"
 [[bin]]
 test = false
 name = "io_process_fixture"
-path = "../conformance/real/src/bin/process_fixture.rs"

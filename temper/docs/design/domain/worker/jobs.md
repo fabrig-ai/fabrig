@@ -10,6 +10,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
 | 2, key | a gate's key at a candidate, by the project's key command (`../landing-proof.md`, 1.1) | the repository, the candidate, the gate, the command and the home's revision | the key |
 | 3, merge | a merge of a base into a head, the conflicts the project's merge command knows settled (`../forge/change/repairs.md`) | the command, the head and the base | the files settled, and a record of each left, its kind and, for a deletion or a rename, the side and the commit that made it (`../../protocol/tooling.md`, 4.1), carried as bytes and parsed by no reader |
 | 4, close | what a goal leaves in its branch settled by the project's close command, before its landing (`../forge/branches-closer.md`, 1) | the command, the close request and whether it asks for a typed refusal and for an outdated finding | the files settled, or the close check's refusal or outdated finding (`../../protocol/tooling.md`, 4.2) |
+| 5, head | a prepared landing's head: its source's tip with `.goal/` as the base holds it (`../forge/goal-plan.md`, 4) | the goal, the source's tip and the base's tip | none |
 
 ## 1. Job declarations, commands and delivery
 
@@ -18,7 +19,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
   `../../protocol/tooling.md`, section 2) and whether it delivers. The hello
   declares each with the worker's limits for jobs: its spec's and
   result's bytes and its longest deadline. Prepare and key are the first
-  two, by the table, merge the third and close the fourth; a worker
+  two, by the table, merge the third, close the fourth and head the
+  fifth; a worker
   declares a kind only once it is built, and none before. A kind's
   meaning to a worker is fixed by its number: a change of it is a new
   kind, so a job is never placed on a worker of a build that reads it
@@ -230,6 +232,30 @@ smith's agent processes, and declares in its hello the kinds it runs:
   declares it only where its tasks limits hold those bounds, as kind
   3's. The engine learns the prefixes from the branches, read afresh,
   and the conflicts from the result (`../landing-prepare.md`, 1.2).
+- **The head kind,** kind 5, verb `head`, delivering, temper's own: its
+  spec's command is empty and the job runs no process. Its request is
+  `{"version": 1, "goal": G, "source": "HEX", "base": "HEX"}`, G the
+  goal's task number and the two commits in 40 or 64 lowercase
+  hexadecimal digits, which the worker reads; a request of another form
+  is refused as invalid. Its checkout holds one repository, the
+  prepared landing's, under its own name, writable to the change's own
+  branch alone, at the tip the item expects, with the source and the
+  base fetched by their commits beside it. It sets the tree, merging
+  nothing: the source's tree, with the root's `.goal` entry replaced by
+  the base's, or removed where the base's root holds none. Where the tip
+  is not the source, already holds that tree and contains the source,
+  it delivers nothing and the job is done. Otherwise it commits that
+  tree, even where the tip is the source and its tree that tree, so the
+  first head is always a commit whose parent is the source, the repository's
+  identity its author, its message `Prepare goal G's landing at S`, S
+  the source's first 12 hexadecimal digits, its parents the tip and the
+  source, or the source alone where the tip is the source, and pushes
+  it as a fast-forward onto the branch, a producer's push. Its result is
+  empty; the engine learns its head from the branch, read afresh
+  (`../forge/goal-plan.md`, 4). Its bounds, the engine's declaration and
+  the worker's alike: a spec of 4,096 bytes, a result of 512 and a
+  deadline of 10 minutes, the small profile's constants; the engine
+  declares it only where its tasks limits hold those bounds, as kind 3's.
 
 ## 3. Writing the spec and bounding the request
 

@@ -385,6 +385,7 @@ fn await_landed(world: &mut World, task: u64) {
 #[test]
 fn a_milestones_goal_lands_its_changes_on_its_tree_branch_then_lands_it_whole() {
     let mut world = world();
+    goal_landing::project_plan(&mut world);
     let milestone = milestone(&mut world, b"Store shape");
     let main = goal_branch::branch_tip(&mut world, b"main");
     let goal = goal(&mut world, milestone, true);

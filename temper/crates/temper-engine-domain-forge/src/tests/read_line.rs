@@ -110,6 +110,7 @@ impl Pressure {
                     writer: Some(Writer::Run { task: WRITER, attempt: WRITER_ATTEMPT }),
                     drift: None,
                     beside: None,
+                    dot_goal: DotGoal::Unrecorded,
                     design_writers: Box::new([]),
                 },
             )
@@ -140,8 +141,12 @@ impl Pressure {
     }
 
     fn free(&mut self) {
+        self.answer(Ok(Answer::Commit(TIP)));
+    }
+
+    fn answer(&mut self, result: Result<Answer, Error>) {
         let call = self.calls.pop().expect("a call is out");
-        fixtures::answer_at(&mut self.d, &self.clock, call, Ok(Answer::Commit(TIP)));
+        fixtures::answer_at(&mut self.d, &self.clock, call, result);
     }
 
     fn send(&mut self) -> Op {
@@ -271,6 +276,106 @@ fn a_head_refused_by_the_reserve_yields_without_losing_its_place() {
     p.calls.push(poll);
     p.advance(1);
     assert_eq!(p.send(), Op::Read(branch(GOAL_BRANCH)), "the deadline wakes the same head");
+}
+
+#[test]
+fn a_closers_pinned_plan_read_keeps_its_place_and_the_head_listing() {
+    use fixtures::{BASE, HEAD};
+    use skein_forge::api::{CommitMessage, Entry, EntryKind};
+    use temper_engine_domain_forge_closer::LandingCheck;
+
+    const CLOSER: u64 = 90;
+    const GOAL: u64 = 89;
+    const STEP: u64 = 1;
+    const PLAN: &[u8] = b"plan.md";
+    const READS_BEFORE_BASE_LIST: u32 = 5;
+    const RESERVE: u32 = 1;
+    let mut clock = clock();
+    clock.limits.client.window = Duration::from_secs(3);
+    clock.limits.client.reserve = RESERVE;
+    clock.limits.client.rate = STOCK_PENDING + READS_BEFORE_BASE_LIST + RESERVE;
+    let mut p = Pressure::adopted(clock, adopted());
+    for _ in 0..STOCK_PENDING {
+        p.free();
+    }
+    let name = goal_branch::name(GOAL_BRANCH);
+    p.d.holds
+        .insert(
+            name.clone(),
+            Hold {
+                name,
+                task: GOAL,
+                writer: None,
+                drift: None,
+                beside: None,
+                dot_goal: DotGoal::Goal,
+                design_writers: Box::new([]),
+            },
+        )
+        .expect("the goal holds its branch");
+    p.step(Event::Closer { row: closer::closer(CLOSER, GOAL, false) });
+    p.step(Event::CheckCloser {
+        task: CLOSER,
+        step: STEP,
+        repository: REPO,
+        branch: GOAL_BRANCH.into(),
+        base: b"main".as_slice().into(),
+    });
+    for (read, answer) in [
+        (branch(GOAL_BRANCH), Answer::Commit(HEAD)),
+        (branch(b"main"), Answer::Commit(BASE)),
+        (
+            Read::Commits { before: BASE, after: HEAD, page: 1 },
+            Answer::Commits {
+                commits: Box::new([CommitMessage { id: HEAD, parents: Box::new([]), message: Box::new([]) }]),
+                more: false,
+            },
+        ),
+        (
+            Read::Compare { before: BASE, after: HEAD },
+            Answer::Compare {
+                before: BASE,
+                after: HEAD,
+                ahead: 1,
+                behind: 0,
+                files: Box::new([b"src/lib.rs".as_slice().into()]),
+                changed: 1,
+            },
+        ),
+    ] {
+        assert_eq!(p.send(), Op::Read(read));
+        p.answer(Ok(answer));
+    }
+    assert_eq!(p.send(), Op::Read(dot_goal::read_bounded(HEAD, p.clock.limits.client.answer_bytes)));
+    p.watch();
+    p.answer(Ok(Answer::Directory {
+        head: HEAD,
+        path: b".goal".as_slice().into(),
+        entries: Box::new([Entry { name: PLAN.into(), kind: EntryKind::File }]),
+        truncated: false,
+    }));
+    assert_eq!(p.d.closer_checked(CLOSER, STEP), None, "Busy must not end the check or restart it at the tips");
+    let (owner, _) = p.d.closing.reads.iter().next().expect("the same closer read");
+    let waiter = domain::read_line::Waiter::Closer(*owner);
+    assert_eq!(p.d.read_line.retry_at(waiter), Some(p.clock.now.saturating_add(p.clock.limits.client.backoff)));
+    p.making(LATER, LATER_BRANCH);
+    p.advance(1);
+    assert_eq!(p.d.read_line.ready_head(), Some(waiter));
+    assert_eq!(p.send(), Op::Read(branch(WATCHED)), "the reserve still refuses the head");
+    assert_eq!(p.d.closer_checked(CLOSER, STEP), None, "a second Busy must keep the queued read");
+    p.free();
+    assert_eq!(p.d.read_line.ready_head(), Some(waiter), "the second refusal keeps the first place");
+
+    p.advance(2);
+    assert_eq!(p.d.read_line.ready_head(), Some(waiter), "the next window starts with the same head");
+    assert_eq!(p.send(), Op::Read(dot_goal::read_bounded(BASE, p.clock.limits.client.answer_bytes)));
+    p.answer(Err(Error::Missing));
+    assert_eq!(
+        p.d.closer_checked(CLOSER, STEP),
+        Some(&Ok(LandingCheck::Prepared { files: Box::new([PLAN.into()]), others: 0 })),
+        "the base answer combines with the retained head listing"
+    );
+    assert_eq!(p.send(), Op::Read(branch(LATER_BRANCH)), "the later making takes the next turn");
 }
 
 #[test]

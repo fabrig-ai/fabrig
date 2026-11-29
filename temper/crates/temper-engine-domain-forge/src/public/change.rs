@@ -169,9 +169,12 @@ fn hold_kind(why: c::Cause) -> w::PublicHold {
         c::Cause::BranchMissing => w::PublicHold::Missing,
         c::Cause::PullClosed => w::PublicHold::Closed,
         c::Cause::Retargeted => w::PublicHold::Retargeted,
-        c::Cause::Copy { .. } | c::Cause::Failed | c::Cause::Runner | c::Cause::RedStands | c::Cause::CloseRefused => {
-            w::PublicHold::Failed
-        }
+        c::Cause::Copy { .. }
+        | c::Cause::Failed
+        | c::Cause::Runner
+        | c::Cause::RedStands
+        | c::Cause::CloseRefused
+        | c::Cause::GoalBase => w::PublicHold::Failed,
         c::Cause::Rejected => w::PublicHold::Rejected,
         c::Cause::Authority(_) => w::PublicHold::Authority,
         c::Cause::Questions => w::PublicHold::Questions,
