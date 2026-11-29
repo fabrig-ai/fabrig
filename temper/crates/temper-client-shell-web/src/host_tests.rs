@@ -665,6 +665,7 @@ fn the_small_window_setting_names_a_valid_narrower_window() {
 #[test]
 fn validity_accepts_stock_limits_and_refuses_invalid_edges() {
     let mut client = limits::client();
+    assert_eq!(client.client.domain.authority, 24);
     assert!(limits::valid(&client));
     client.forge.field_bytes = 6; // The client refuses a field too small for its form.
     assert!(!limits::valid(&client));

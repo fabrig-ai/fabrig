@@ -236,7 +236,9 @@ pub fn decode(
         let no_arguments: Vec<u8> = arguments.iter().copied().filter(|byte| !byte.is_ascii_whitespace()).collect();
         return if no_arguments == b"{}" { agent::Decoded::Served { ask: run::Ask::Wait } } else { invalid() };
     }
-    if name == b"sub_agent" && served.contains(&agent::Served::SubAgent) {
+    if name == b"sub_agent"
+        && (served.contains(&agent::Served::SubAgent) || served.contains(&agent::Served::InspectAgent))
+    {
         let Some(brief) = field(arguments, b"brief") else { return invalid() };
         let has = |word: &[u8]| skein_lib::bytes::find(arguments, word).is_some();
         let families = run::charter::Families {

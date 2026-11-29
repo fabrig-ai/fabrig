@@ -79,9 +79,11 @@ const STOCK_FORGE_WRITES: u32 = 9_754;
 // Holds the stock goal agent's instructions, four parts and resolved model.
 const STOCK_RUN_BYTES: u32 = 32_768;
 
+/// The world's own charter for the settings family, distinct from the stock charters.
+pub const SETTINGS_CHARTER: u32 = 19;
+
 /// The settings family's tools run on a world's charter (temper/docs/design/testing/checks.md, 4).
 pub fn add_settings_charter(defaults: &mut jig_domain_core::settings::Defaults) {
-    const SETTINGS_CHARTER: u32 = 17;
     const SETTINGS_TEMPLATE: u32 = 12;
     let mut charter = defaults.charters[0].clone();
     charter.number = SETTINGS_CHARTER;
@@ -151,6 +153,7 @@ pub struct World {
     pub documents: Vec<(Token, jig_domain_core::documents::Document)>,
     /// Answers to milestone totals reads at the party boundary.
     pub milestone_reads: Vec<Option<forge_top::MilestoneTotals>>,
+    copy_reads: Vec<(ReplyTo, Option<Box<forge_top::CopyView>>)>,
     oracle_watcher: u64,
     broken: bool,
     oracle_running: bool,
@@ -1117,8 +1120,8 @@ impl World {
                             .filter(|kind| *kind != authority::Executor::Job(1))
                             .collect();
                     }
-                    limits.authority.executors = 22;
-                    limits.tasks.executor_kinds = 22;
+                    limits.authority.executors = crate::kinds::STOCK_EXECUTORS;
+                    limits.tasks.executor_kinds = crate::kinds::STOCK_EXECUTORS;
                     policy.ceiling = rules.ceiling.clone();
                     let rule = engine::LandingRule {
                         sets: Box::new([]),
@@ -1438,7 +1441,7 @@ impl World {
                         .expect("stock standing template"),
                 );
                 config.core.defaults.templates = templates.into_boxed_slice();
-                limits.tasks.charters = 16;
+                limits.tasks.charters = crate::kinds::STOCK_CHARTER_NUMBER;
                 limits.authority.executors += 2;
                 limits.tasks.executor_kinds += 2;
                 let rules = &mut config.core.defaults.rules;
@@ -1861,6 +1864,7 @@ impl World {
             forges_documents: Vec::new(),
             documents: Vec::new(),
             milestone_reads: Vec::new(),
+            copy_reads: Vec::new(),
             oracle_watcher: 0x4e33,
             broken: false,
             oracle_running: false,
@@ -3185,6 +3189,9 @@ impl World {
                     }
                     Delivery::Read { reply, answer } => self.reads.push((reply, answer)),
                     Delivery::Document { watcher, document } => self.documents.push((watcher, *document)),
+                    Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::Copy(copy) } => {
+                        self.copy_reads.push((reply, copy));
+                    }
                     Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Milestone(totals), .. } => {
                         self.milestone_reads.push(totals);
                     }
@@ -4696,6 +4703,24 @@ impl World {
             self.tick();
         }
         panic!("party read did not finish");
+    }
+
+    /// Join the copy record through the same authenticated read as ctl's task details.
+    pub(crate) fn party_copy(&mut self, project: u32, task: u64) -> Option<Box<forge_top::CopyView>> {
+        const REPLY: Token = Token::new(0x4e32);
+        self.send(engine::Event::Party(engine::PartyInput::ForgeRead {
+            reply: ReplyTo::new(REPLY),
+            sign_in: self.signed_in.expect("reader session"),
+            scope: people::ApplicationScope::Project(project),
+            query: engine::ForgeRead::Copy { task },
+        }));
+        for _ in 0..STEPS {
+            if let Some(index) = self.copy_reads.iter().position(|(found, _)| *found == ReplyTo::new(REPLY)) {
+                return self.copy_reads.remove(index).1;
+            }
+            self.tick();
+        }
+        panic!("copy read did not finish");
     }
 
     /// Inspect the transport evidence under the same party read caps, also for live tasks.
