@@ -103,3 +103,8 @@
   list; its fresh sitting's model item was refused out of shape, and no
   focused test builds the kit's settings files from the stock and has the
   settings admit them. [in flight: change 15450]
+- **Not yet:** 2: the Claude Code story's box looks for the lent login
+  in `programs` in its data directory, not in the login's parent, so
+  the source is never usable. Its ready check wants a host named
+  `worker` where the box's is `local`, and the script doesn't check the
+  login's parent is private. [in flight: change 23786]
