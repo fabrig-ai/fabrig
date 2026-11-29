@@ -235,6 +235,7 @@ fn step_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32, observe
     }
     if let State::Ready { .. } = row.change.state
         && row.asks.is_empty()
+        && row.pending.is_none()
         && let Some(landing) = d.landing_of(row.task)
     {
         return behind(phase, since, Some(landing));
