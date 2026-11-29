@@ -116,12 +116,12 @@ Every component's files and processes go through it:
 - **The `job` slot:** `job`'s number in a body is the menu's numeric
   slot `job` (`skein/docs/design/testing/fakes/drawn-agent.md`, 2),
   between `job ` and a space, as the product renders a job
-  (`domain/session.md`, 10), within a job number's bounds, 1 to the
+  (`domain/session-world.md`), within a job number's bounds, 1 to the
   largest `u32`. Its never-issued value, 999999, is past any number a
   world's session issues, and its weight is a tenth. So a drawn `job`
   call names a job its conversation was shown, stale or not, or one no
   kit issued, and the session world records the class of each
-  (`domain/session.md`, 10) beside the slot's draw in the fake's
+  (`domain/session-world.md`) beside the slot's draw in the fake's
   capture where it captures.
 - **The seeds it draws from:** smith's session world gives the fake
   the parts of its seed's streams (`skein/docs/design/testing/sweeps.md`,
@@ -389,7 +389,7 @@ The strategy's two suites (testing-strategy.md, section 8) make the gate:
   under faults; the run's world also draws message timings, budgets and
   shares (domain/run.md, section 12), the session's world its usage,
   appended sizes, rendered sizes and their bytes-to-token ratios
-  (domain/session.md, section 10), and the tools' world
+  (domain/session-world.md), and the tools' world
   its jobs' polls, stops and ends among edits (domain/tools.md, section
   7).
 
