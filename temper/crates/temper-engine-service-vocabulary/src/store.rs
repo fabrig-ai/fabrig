@@ -269,6 +269,16 @@ mod sizing_tests {
     }
 
     #[test]
+    fn deployment_stock_keeps_the_snapshot_ceiling_for_both_maps() {
+        // configuration/limit-settings.md, 3: the stock deployment cap, not a record bound.
+        const CEILING: u64 = 16_777_216;
+        let (jig, own) = crate::limits::store_base(None, temper_service_core::derived::STOCK).expect("stock base");
+        let root = crate::limits::engine(&jig, &own).expect("stock engine limits");
+        let limits = super::layout(&root, &root.forge, &jig.store).expect("stock store layout");
+        assert_eq!((limits.store.snapshot_after, limits.secrets.snapshot_after), (CEILING, CEILING));
+    }
+
+    #[test]
     fn admission_carries_the_laid_out_limits_and_codec_view() {
         let (root, _, stock) = crate::tests::fixtures::store_limits();
         let mut custom = stock;

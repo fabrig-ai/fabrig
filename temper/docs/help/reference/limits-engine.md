@@ -14,6 +14,8 @@ temper sizes the engine's watch rooms itself: a stream holds 31 watches, and the
 
 ## store
 
+The store starts a snapshot for each map when the log since its last snapshot started reaches twice the map's encoded size, with a 64 KiB minimum and a ceiling of 16,777,216 bytes. After a crash, replay can exceed that threshold by the triggering commit and any commits made while the snapshot was in progress. After a settled stop, there is no log to replay.
+
 | Name | Unit | Stock | Applies | Bounds |
 |---|---|---|---|---|
 | `store.checkpoints.keep` | count | 2 | next start | Bounds the newest completed checkpoints kept by the store. |
