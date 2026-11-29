@@ -3,12 +3,6 @@
 2026-11-29. Where the tree's code lags or departs from [box.md](box.md).
 
 
-- **Not yet:** 1, *The seam*, and 11, *The TUI's state*, *The stage's
-  surface* and *The recording*: `Start.site`, resolved by
-  `temper-client-shell` before the front starts, told to the TUI's
-  state and recorded as the start fact `site`; `Told::Stage`'s `at`,
-  and the download's times the state keeps from it. 11, *Its tests*:
-  the box's row's [in flight: change 23750].
 - **Not yet:** *`/log`*: in front, Enter on the welcome's box
   with words that name no command, or with none, sends nothing and
   leaves `/log`'s note standing, where `box.md` has it stand until the next

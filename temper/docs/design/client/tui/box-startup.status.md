@@ -2,13 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [box-startup.md](box-startup.md).
 
-- **Not yet:** 1, *The box's row*, *On the welcome* and *The box's
-  start on the quiet line*; 2, *The box's step under way*; 3, the lead
-  before the link: the look request `tui-box-download`'s row where the
-  link will come, timed by the view, and its lead. The code draws the
-  stage's line on the welcome's quiet line, "The link comes here once
-  the box has started." in the link's place, and the stage's line as
-  the box's step under way [in flight: change 23750].
 - **Design departs:** 1, *The box's row*, and 2, *The box's step under
   way*, from the look request `tui-box-download` of 2026-11-27: its
   hand-made 80-column pages draw the row to the window's last column,
