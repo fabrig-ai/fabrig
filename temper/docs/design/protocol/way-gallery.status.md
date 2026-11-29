@@ -7,7 +7,7 @@
 - **Not yet:** 5: the fuzzy test of a way's path over seeded floors [in flight: change 23904].
 - **Not yet:** 5: the stories' check of stops, every built entry landed in a world, and Hand it over's story [in flight: change 23920].
 - **Not yet:** 5: the story of `second-opinion` [in flight: change 23921].
-- **Not yet:** 5: the story of `careful-newcomer`.
+- **Not yet:** 5: the story of `careful-newcomer` [in flight: change 24033].
 - **Not yet:** 5: `second-opinion`'s story counting two reviews, the floor's judging the way's `review` too [in flight: change 23994].
 - **Not yet:** 5: the stories of `milestone` and `owner-approved-milestone` [in flight: change 23922].
 - **Not yet:** 5: the stories of `docs-fast-lane` and `sensitive-paths` [in flight: change 23923].
