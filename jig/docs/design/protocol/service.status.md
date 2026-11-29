@@ -1,8 +1,10 @@
 # service: status
 
-2026-11-26. Where jig's code lags or departs from [service.md](service.md).
+2026-11-29. Where jig's code lags or departs from [service.md](service.md).
 
 
+
+- **Not yet:** 5: the drain's store close snapshots both maps before its drivers close, in temper's engine and jig's reference service [in flight: change 23605]
 
 Sections 5 and 10 have no known gap in settling in-process agent claims
 before the engine reports drained. The one-process drain story checks

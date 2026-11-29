@@ -1,8 +1,10 @@
 # kv: status
 
-2026-11-23. Where skein's code lags or departs from [kv.md](kv.md).
+2026-11-29. Where skein's code lags or departs from [kv.md](kv.md).
 
 
+- **Not yet:** 2, 5, 9: the `Snapshot` request an owner asks before a settled stop, answered `Snapshotted` once a snapshot holding every commit answered before it has finished, and its world tests [in flight: change 23602]
+- **Not yet:** 9: a world where the ceiling binds below twice the map, its snapshot starting once the log passes the ceiling [in flight: change 23603]
 - **Not yet:** 9: the model-map referee across simulated-disk commits,
   loads, snapshots and crash recovery, commits racing every snapshot
   chunk, and the recovered value check over the real ring. In
