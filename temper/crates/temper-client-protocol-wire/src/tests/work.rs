@@ -7,6 +7,10 @@ use skein_codec::{
 use skein_lib::{Buffer, Duration, List, Reader};
 use w::Record;
 
+fn ignored(line: &[u8]) -> List<Box<[u8]>> {
+    List::from_boxed(Box::new([line.into()]))
+}
+
 fn start(deadline: w::WorkDeadline, after: List<u64>) -> w::Requesting {
     w::Requesting {
         request: w::Request::StartWork(w::StartWork {
@@ -89,9 +93,11 @@ fn work_wire_round_trips_without_moving_existing_tags() {
                 headline: b"Give it".as_slice().into(),
                 line: Some(b"Plan and hand it over.".as_slice().into()),
                 default: true,
+                ignored: ignored(b"build: model no-such: the deployment holds no such model"),
             }])),
             state,
             refused: Some(b"ways.toml:2: a fault".as_slice().into()),
+            ignored: ignored(b"gate: model extra: charter reviewer's settings offer no such model"),
         };
         let encoded = record.encode(limits).unwrap();
         let mut reader = Reader::new(&encoded);
@@ -149,4 +155,50 @@ fn work_wire_round_trips_without_moving_existing_tags() {
         read.convert(&record, &mut bytes, &mut work).unwrap();
         assert_eq!(bytes.as_slice(), record.as_ref(), "earlier choices keep their tags and payloads");
     }
+}
+
+#[test]
+fn ways_ignored_fields_drop_and_default_across_layouts() {
+    let prior = CLIENT_SCHEMA.replace(" ignored: list 8 text 480 = []", "");
+    let old = schema::parse(prior.as_bytes()).expect("layout without the two fields");
+    let current = schema::parse(CLIENT_SCHEMA.as_bytes()).expect("current wire");
+    let old_root = old.root(b"Ways", None).unwrap();
+    let current_root = current.root(b"Ways", None).unwrap();
+    let to_prior = Plan::between(Mode::Read, &current, current_root, &[], &old, old_root, &[]).unwrap();
+    let to_current = Plan::between(Mode::Read, &old, old_root, &[], &current, current_root, &[]).unwrap();
+
+    let build = b"build: model extra: the deployment holds no such model";
+    let review = b"review: model extra: charter reviewer's settings offer no such model";
+    let way = w::OfferedWay {
+        name: b"give".as_slice().into(),
+        command: Some(w::Command::Change),
+        headline: b"Give it".as_slice().into(),
+        line: None,
+        default: true,
+        ignored: ignored(build),
+    };
+    let mut next = way.clone();
+    next.name = b"another".as_slice().into();
+    next.ignored = List::with_capacity(0);
+    let mut ways = w::Ways {
+        state: w::WaysState::Own(w::OwnWays { revision: 3, source: b"acme/shop at 123456789abc".as_slice().into() }),
+        refused: None,
+        offered: List::from_boxed(Box::new([way, next])),
+        ignored: ignored(review),
+    };
+    let encoded = ways.encode(&w::CEILINGS).unwrap();
+    let mut work = Workspace::new();
+    let mut prior_bytes = Buffer::with_capacity(512);
+    assert!(work.fit(&to_prior));
+    to_prior.convert(&encoded, &mut prior_bytes, &mut work).unwrap();
+    assert_eq!(encoded.len() - prior_bytes.as_slice().len(), build.len() + review.len() + 5 * size_of::<u32>());
+
+    let mut current_bytes = Buffer::with_capacity(512);
+    assert!(work.fit(&to_current));
+    to_current.convert(prior_bytes.as_slice(), &mut current_bytes, &mut work).unwrap();
+    ways.ignored = List::with_capacity(0);
+    ways.offered.get_mut(0).unwrap().ignored = List::with_capacity(0);
+    let mut reader = Reader::new(current_bytes.as_slice());
+    assert_eq!(w::Ways::decode(&w::CEILINGS, &mut reader), Ok(ways));
+    assert!(reader.is_empty());
 }

@@ -4,6 +4,7 @@ use engine::{Application, ApplicationAnswer, StartWork, WorkCommand as Command, 
 use forge_top::{ApplicationOutcome, WorkOutcome};
 use jig_domain_core as core;
 use skein_lib::Wall;
+use temper_client_protocol_wire::v1::{self as wire, Record as _};
 use temper_engine_domain::ways::{WORK_LANDING, WorkDeadline, WorkValues};
 
 const PROJECT: u32 = 1;
@@ -173,6 +174,116 @@ fn ways(world: &mut World) -> engine::WorkWays {
         world.tick();
     }
     panic!("ways didn't answer: {:?}", world.reads);
+}
+
+#[test]
+fn ways_preview_model_drops_before_any_work_starts() {
+    const OFFERS: &[u8] = b"offer = ['give', 'clean']
+[defaults.gates]
+base = ['review']
+[tasks.review]
+executor = { agent = 'review', model = 'extra' }
+contract = 'verdict'
+";
+    const GIVE_WITH_MODELS: &[u8] = b"headline = 'Give it'
+start = 'change'
+[tasks.change]
+executor = 'change'
+into = 'base'
+producer = 'build'
+[tasks.build]
+executor = { agent = 'careful', model = 'no-such' }
+contract = 'change'
+[tasks.check]
+executor = { agent = { instructions = ['review'] }, settings = 'implementer', model = 'extra', effort = 'absurd', speed = 'warp' }
+";
+    const CLEAN: &[u8] = b"headline = 'Get it done'
+start = 'build'
+[tasks.build]
+executor = { agent = 'careful', model = 'extra' }
+";
+    let mut defaults = goal_branch::stock_defaults();
+    let reviewer = defaults.charters.iter_mut().find(|charter| charter.name.as_deref() == Some(b"reviewer")).unwrap();
+    reviewer.rest = false;
+    let mut world = method_world(
+        unadopted_with(&defaults).with_producer_model(b"extra"),
+        &[
+            (WAY_FILE, OFFERS),
+            (CHARTER, CHARTER_WORDS),
+            (b".temper/charters/review.md", b"+++\nsettings = 'reviewer'\n+++\nReview it.\n"),
+            (b".temper/ways/give.toml", GIVE_WITH_MODELS),
+            (b".temper/ways/clean.toml", CLEAN),
+        ],
+    );
+    let revision = world.root.project_temper_revision(PROJECT).expect("adopted method").number;
+    let read = ways(&mut world);
+    assert!(matches!(read.state, WorkWaysState::Own { revision: listed, .. } if listed == revision));
+    assert_eq!(read.offered.iter().map(|way| way.name.as_ref()).collect::<Vec<_>>(), [b"give".as_slice(), b"clean"]);
+    let dropped = [
+        b"build: model no-such: the deployment holds no such model".as_slice(),
+        b"check: effort absurd: model extra declares no such effort; speed warp: model extra declares no such speed",
+    ];
+    let gates = [b"review: model extra: charter reviewer's settings offer no such model".as_slice()];
+    assert_eq!(read.offered[0].ignored.iter().map(Box::as_ref).collect::<Vec<_>>(), dropped);
+    assert!(read.offered[1].ignored.is_empty());
+    assert_eq!(read.ignored.iter().map(Box::as_ref).collect::<Vec<_>>(), gates);
+
+    let bytes = temper_engine_service_vocabulary::family::forge_read(
+        engine::ForgeReadAnswer::Ways(Box::new(read)),
+        b"",
+        &wire::CEILINGS,
+    )
+    .expect("the Way read fits the wire");
+    let answer = wire::Ways::decode(&wire::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("the wire Ways");
+    assert_eq!(answer.ignored.as_slice().iter().map(Box::as_ref).collect::<Vec<_>>(), gates);
+    assert_eq!(answer.offered.as_slice()[0].ignored.as_slice().iter().map(Box::as_ref).collect::<Vec<_>>(), dropped);
+    assert!(answer.offered.as_slice()[1].ignored.is_empty());
+    world.close();
+}
+
+#[test]
+fn ways_preview_bounds_lines_at_utf8_boundaries() {
+    const RECIPES: usize = 8;
+    const CEILING: usize = 480;
+    let glyphs = "界".repeat(40);
+    let sub_agents = (0..RECIPES).map(|i| format!("{{ model = '{i}{glyphs}' }}")).collect::<Vec<_>>().join(", ");
+    let mut way = format!(
+        "headline = 'Long names'\nstart = 'lengthy'\n[tasks.lengthy.executor]\nagent = 'careful'\nsub_agents = [{sub_agents}]\n"
+    );
+    let mut offers = "offer = ['many']\n".to_owned();
+    for i in 0..RECIPES {
+        write!(
+            offers,
+            "[tasks.gate{i}]\nexecutor = {{ agent = 'careful', model = 'no-such' }}\ncontract = 'verdict'\n"
+        )
+        .unwrap();
+        if i > 0 {
+            write!(way, "[tasks.extra{i}]\nexecutor = {{ agent = 'careful', model = 'no-such' }}\n").unwrap();
+        }
+    }
+    let mut world = method_world(
+        unadopted(),
+        &[(WAY_FILE, offers.as_bytes()), (CHARTER, CHARTER_WORDS), (b".temper/ways/many.toml", way.as_bytes())],
+    );
+    let read = ways(&mut world);
+    let [many] = read.offered.as_ref() else { panic!("expected one offered way: {read:?}") };
+    assert_eq!(read.ignored.len(), RECIPES);
+    assert_eq!(many.ignored.len(), RECIPES);
+    let line = std::str::from_utf8(&many.ignored[0]).expect("a truncated line is still UTF-8");
+    // Byte 477 would end inside the third sub-agent's next ideograph.
+    let expected = format!(
+        "lengthy: sub-agent model 0{glyphs}: the deployment holds no such model; \
+         sub-agent model 1{glyphs}: the deployment holds no such model; sub-agent model 2{}…",
+        "界".repeat(33),
+    );
+    assert_eq!(line, expected);
+    assert_eq!(line.len(), CEILING - 2);
+    assert!(
+        wire::Ways::encoded_bound(&wire::CEILINGS).unwrap()
+            <= u64::from(jig_client_protocol_wire::v44::CEILINGS.owned_record),
+        "even 64 offers with all ignored lines must fit the enclosing read"
+    );
+    world.close();
 }
 
 #[test]
@@ -613,6 +724,8 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     let mut world = world();
     let available = ways(&mut world);
     assert_eq!(available.state, WorkWaysState::Stock);
+    assert!(available.ignored.is_empty());
+    assert!(available.offered.iter().all(|way| way.ignored.is_empty()));
     assert_eq!(
         available.offered.iter().map(|way| way.name.as_ref()).collect::<Vec<_>>(),
         [b"hand-it-over".as_slice(), b"milestone"]
