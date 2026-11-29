@@ -1189,17 +1189,16 @@ impl Caller {
         }
         if let Step::Call { argv, .. } = step
             && argv.1.success
+            && self.calls[index].exit != Some(Exit::Code(0))
         {
             let call = &self.calls[index];
-            assert_eq!(
-                call.exit,
-                Some(Exit::Code(0)),
+            return Err(format!(
                 "call {index} argv={:?} exit={:?} stdout={} stderr={}",
                 self.diagnostic_argv(argv),
                 call.exit,
                 String::from_utf8_lossy(&call.stdout),
                 String::from_utf8_lossy(&call.stderr)
-            );
+            ));
         }
         if let Step::Call { argv, .. } | Step::Until { argv, .. } = step
             && (self.activity.is_some()

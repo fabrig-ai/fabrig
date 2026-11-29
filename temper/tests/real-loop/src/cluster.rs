@@ -72,7 +72,6 @@ fn run_with(workers: &[&'static str], run: impl FnOnce(&[crate::Scratch]) -> cra
     }
     let scratch: Vec<_> = std::iter::once("engine").chain(workers.iter().copied()).map(crate::Scratch::new).collect();
     let outcome = run(&scratch);
-    crate::git::share(None);
     let mut scratch = scratch.into_iter();
     let ran = crate::checked(crate::Ran { outcome, scratch: scratch.next().expect("engine scratch") });
     let cluster = Cluster { ran, _scratch: scratch.collect() };
