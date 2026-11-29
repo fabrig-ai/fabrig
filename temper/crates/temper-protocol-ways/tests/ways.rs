@@ -14,6 +14,9 @@ use temper_protocol_ways::{
     stock_ways, write_grant,
 };
 
+#[path = "gallery/mod.rs"]
+mod gallery;
+
 const BASE: &str = "headline = 'Fast'\nstart = 'build'\n[tasks.build]\nexecutor = { agent = 'implementer' }\n";
 
 fn task<'a>(tasks: &'a [Recipe], name: &[u8]) -> &'a Recipe {

@@ -1,0 +1,28 @@
+format = 1
+headline = "Everything asks you first"
+start = "change"
+
+[tasks.change]
+executor = "change"
+into = "base"
+producer = "build"
+gates = ["review"]
+questions = "up"
+landing = { ci = true, up_to_date = true }
+
+[tasks.build]
+executor = { agent = "implementer" }
+contract = "change"
+
+[tasks.review]
+executor = { agent = "reviewer" }
+contract = "verdict"
+
+[reaches]
+wording = "ask-away"
+retry = "ask-away"
+tests = "ask-away"
+implementation = "ask-away"
+dependency = "ask-away"
+departure = "ask-away"
+findings = "ask-away"
