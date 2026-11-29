@@ -390,6 +390,12 @@ as well, every time.
   place of the project's (`../forge/attention.md`, 5 and 6): the
   path sets' classes, the fixed waits and Always ask still apply, the
   strictest winning.
+- **A change's builder** is judged for the change's person requester
+  where the change is work of a way of the project's own `ways.toml`
+  (`../forge/attention.md`, 5): a stock way's change, and a project
+  without the file, ask as before (the requester, 2026-11-29).
+- **The classes alone:** who holds a work's escalations, its progress
+  cadence and its push stay later (`../../draft/ways.md`, 14).
 - **`decided`'s `under`** keeps each table's numbering: it names a path
   set's item by its number in the project's classes, as `settings
   project-classes` shows it, and a kind's item by its number in the

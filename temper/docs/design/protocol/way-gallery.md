@@ -145,7 +145,9 @@ Focused, with fuzzy where it says.
     (`../domain/ways/README.md`, 7), and `safety` by its charter, its
     lens in its review's words.
   - `careful-newcomer`: a producer's decision of a kind Hand it over
-    decides reaching its requester, away.
+    decides reaching its requester, away, judged for them by the way's
+    `[reaches]` (`../domain/forge/attention.md`, 5); Hand it over's in a
+    project without `ways.toml` asked as before.
   - `milestone`: a goal's change into its branch, then the branch
     landing whole.
   - `owner-approved-milestone`: the branch waiting for an owner; a

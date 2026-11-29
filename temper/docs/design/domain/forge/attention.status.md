@@ -15,6 +15,8 @@
 
 - **Not yet:** 5: a standing role's Decided rows for its person and Overturn waking it, held by no story (`../agent/standing.md`, section 3).
 
+- **Not yet:** 5: a change's builder in work of a way of the project's own `ways.toml` finds no person, so its decisions are asked unjudged.
+
 - **Not yet:** 7.4: mail and the digest: no `Told` row, no `application.mail`, no mail sent; left by N3b, whose push took the six changes it was given.
 
 - **Not yet:** 5: a call answered ask at the bound, with no row past
