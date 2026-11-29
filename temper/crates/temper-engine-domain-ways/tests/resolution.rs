@@ -261,6 +261,9 @@ scope = "deployment"
                 charter: charter(b"reviewer", CharterScope::Deployment),
                 path_only: false,
                 llm: None,
+                advisory: false,
+                freshness: Freshness::Clean,
+                lens: None,
             }]),
             rules: Box::default(),
         }

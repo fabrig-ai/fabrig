@@ -54,6 +54,7 @@ pub struct DefaultSet {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DefaultRule {
     pub sets: Box<[Name]>,
+    pub unless_only: Option<bool>,
     pub ci: Option<bool>,
     pub up_to_date: Option<bool>,
     pub gates: Option<Box<[Name]>>,
@@ -110,6 +111,9 @@ pub struct Recipe {
     pub deadline: Option<u32>,
     pub priority: Option<u32>,
     pub tracked: Option<bool>,
+    pub lens: Option<Box<[u8]>>,
+    pub advisory: Option<bool>,
+    pub freshness: Option<Freshness>,
     pub gathers: Option<Name>,
     pub into: Option<Into>,
     pub producer: Option<Name>,
@@ -241,6 +245,9 @@ pub struct WayGate {
     pub charter: GateCharter,
     pub path_only: bool,
     pub llm: Option<WayLlm>,
+    pub advisory: bool,
+    pub freshness: Freshness,
+    pub lens: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -265,6 +272,7 @@ pub enum CharterScope {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WayRule {
     pub patterns: Box<[Box<[u8]>]>,
+    pub unless_only: bool,
     pub ci: bool,
     pub up_to_date: bool,
     pub approvals: Box<[Approval]>,

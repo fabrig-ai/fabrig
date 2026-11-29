@@ -836,6 +836,8 @@ mod fuzzy {
 
     #[test]
     fn mutating_one_good_member_names_its_one_fault() {
+        const GATE: &str = "holds = ['branch']\ngates = ['review']\n[tasks.review]\nexecutor = { agent = 'reviewer' }\ncontract = 'verdict'\nlens = 'data safety'\nadvisory = true\nfreshness = 'exact'\n";
+        const DEFAULTS: &str = "offer = ['fast']\n[[defaults.sets]]\nname = 'docs'\npatterns = ['docs/**']\n[[defaults.rules]]\nsets = ['docs']\nci = true\nunless_only = true\n";
         for seed in 0..SEEDS {
             let mut rng = Rng::new(seed);
             let good = format!(
@@ -844,9 +846,7 @@ mod fuzzy {
                 rng.below(100_000)
             );
             let deployment = deployment();
-            let (reading, _) = ways::project(good.as_bytes()).read(FILE_BYTES);
-            assert!(reading.judge(Home::Here, &deployment).faults.is_empty(), "seed {seed}: the original way reads");
-            let (from, to, line, why) = pick(
+            let old_member = pick(
                 &mut rng,
                 &[
                     ("deadline = 60", "deadline = 59", 6, "`deadline`: whole seconds from 60 to 31,536,000"),
@@ -862,12 +862,51 @@ mod fuzzy {
                     ("start = 'build'", "start = 'other'", 2, "`start` names `other`, which is no recipe of this way"),
                 ],
             );
-            let changed = good.replace(from, to);
-            let (reading, _) = ways::project(changed.as_bytes()).read(FILE_BYTES);
-            let judged = reading.judge(Home::Here, &deployment);
-            assert_eq!(judged.faults.len(), 1, "seed {seed}: {judged:?}");
-            assert_eq!((judged.faults[0].line, judged.faults[0].why.as_ref()), (line, why.as_bytes()), "seed {seed}");
-            assert_eq!(judged.more, 0, "seed {seed}");
+            // Gate member lines follow the build recipe; defaults are in a separate file.
+            let gate_offset = u32::try_from(good.lines().count()).expect("short way fixture");
+            let new_member = pick(
+                &mut rng,
+                &[
+                    (
+                        "lens = 'data safety'",
+                        "lens = ''",
+                        gate_offset + 6,
+                        "`lens`: 1 to 120 bytes of text with no control character",
+                    ),
+                    ("advisory = true", "advisory = 'yes'", gate_offset + 7, "`advisory`: a boolean"),
+                    ("freshness = 'exact'", "freshness = 'stale'", gate_offset + 8, "`freshness`: `exact` or `clean`"),
+                    ("unless_only = true", "unless_only = 1", 8, "`unless_only`: a boolean"),
+                ],
+            );
+            let with_gate = format!("{good}{GATE}");
+            for (way, defaults, (from, to, line, why)) in
+                [(good.as_str(), None, old_member), (with_gate.as_str(), Some(DEFAULTS), new_member)]
+            {
+                let (reading, _) = project_with_defaults(way, defaults).read(FILE_BYTES);
+                let judged = reading.judge(Home::Here, &deployment);
+                assert_eq!(judged, Verdict { method: true, faults: Box::new([]), more: 0 }, "seed {seed}: original");
+                assert_eq!(judged, reading.judge(Home::Here, &deployment), "seed {seed}: replay");
+
+                let changed = way.replace(from, to);
+                let changed_defaults = defaults.map(|text| text.replace(from, to));
+                let (reading, _) = project_with_defaults(&changed, changed_defaults.as_deref()).read(FILE_BYTES);
+                let judged = reading.judge(Home::Here, &deployment);
+                assert_eq!(judged.faults.len(), 1, "seed {seed}: {judged:?}");
+                assert_eq!(
+                    (judged.faults[0].line, judged.faults[0].why.as_ref()),
+                    (line, why.as_bytes()),
+                    "seed {seed}"
+                );
+                assert_eq!(judged.more, 0, "seed {seed}");
+            }
         }
+    }
+
+    fn project_with_defaults(way: &str, defaults: Option<&str>) -> Tree {
+        let mut tree = ways::project(way.as_bytes());
+        if let Some(defaults) = defaults {
+            tree.file(OFFERS, defaults.as_bytes());
+        }
+        tree
     }
 }

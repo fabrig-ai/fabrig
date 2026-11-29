@@ -662,6 +662,9 @@ fn way_policy(rng: &mut Rng) -> Option<Box<forge::change_way::ChangeWay>> {
             charter: WayCharter::Deployment(2),
             path_only: false,
             llm,
+            blocking: variant == 0,
+            freshness: temper_engine_domain_forge_change::Freshness::Exact,
+            lens: None,
         }]),
         rules: Box::new([]),
     }))

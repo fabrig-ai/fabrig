@@ -218,45 +218,72 @@ fn a_change_layout_without_source_or_kept_defaults_both_to_none() {
 }
 
 #[test]
-fn a_change_layout_without_gate_models_defaults_them_to_none() {
-    use skein_codec::layout::{Mode, Plan, Workspace};
-    use temper_engine_domain_forge_vocabulary::change_way::{ChangeWay, WayCharter, WayGate, WayRequirements};
+fn a_change_cold_without_gate_models_defaults_them_to_none() {
+    use super::fixtures;
+    use temper_engine_domain_forge_change::State;
 
-    let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
-    let gate = family.current.lines().find(|line| line.starts_with("record WayGate {")).unwrap();
-    let before = family
-        .current
-        .replace(gate, "record WayGate { name: bytes 64 defaults: bool charter: WayCharter path_only: bool }");
-    assert_ne!(before, family.current);
-    let old = skein_codec::schema::parse(before.as_bytes()).unwrap();
-    let new = skein_codec::schema::parse(family.current.as_bytes()).unwrap();
+    let current = way_layout();
+    let before = current.replacen("record WayGate { llm: option LlmChoice = none ", "record WayGate { ", 1);
+    assert_ne!(before, current);
+    let mut row = fixtures::change_row(State::Ended);
+    row.way_policy = Some(Box::new(fixtures::recorded_way_policy()));
+    let stored = fixtures::change_cold(row.clone());
+    row.way_policy.as_mut().unwrap().gates[0].llm = None;
+    assert_eq!(read_earlier_way_layout(&before, &stored), fixtures::change_cold(row));
+}
+
+#[test]
+fn a_change_cold_at_the_previous_way_layout_keeps_the_old_gate_and_path_rules() {
+    use super::fixtures;
+    use temper_engine_domain_forge_change::{Freshness, State};
+
+    let current = way_layout();
+    let mut before = current.to_owned();
+    for (record, added) in [("record WayGate {", " blocking:"), ("record WayPathRule {", " unless_only:")] {
+        let line = current.lines().find(|line| line.starts_with(record)).unwrap();
+        let (fields, _) = line.split_once(added).unwrap();
+        before = before.replacen(line, &[fields, " }"].concat(), 1);
+    }
+    let mut row = fixtures::change_row(State::Producing { requested: true });
+    row.way_policy = Some(Box::new(fixtures::recorded_way_policy()));
+    let stored = fixtures::change_cold(row.clone());
+    let way = row.way_policy.as_mut().unwrap();
+    way.gates[0].blocking = true;
+    way.gates[0].freshness = Freshness::Exact;
+    way.gates[0].lens = None;
+    way.rules[0].unless_only = false;
+    assert_eq!(read_earlier_way_layout(&before, &stored), fixtures::change_cold(row));
+}
+
+fn way_layout() -> &'static str {
+    crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current
+}
+
+fn read_earlier_way_layout(
+    before: &str,
+    stored: &temper_engine_domain_forge::Stored,
+) -> temper_engine_domain_forge::Stored {
+    use super::fixtures;
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+
+    let old = schema::parse(before.as_bytes()).unwrap();
+    let new = schema::parse(way_layout().as_bytes()).unwrap();
     let old_root = old.root(b"Row", Some(b"change_cold")).unwrap();
     let new_root = new.root(b"Row", Some(b"change_cold")).unwrap();
-    let mut row = super::fixtures::change_row(temper_engine_domain_forge_change::State::Ended);
-    row.way_policy = Some(Box::new(ChangeWay {
-        producer: None,
-        landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
-        gates: Box::new([WayGate {
-            name: b"review".as_slice().into(),
-            defaults: false,
-            charter: WayCharter::Deployment(2),
-            path_only: false,
-            llm: None,
-        }]),
-        rules: Box::new([]),
-    }));
-    let stored = super::fixtures::change_cold(row);
-    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("way gate models have a default");
-    let mut work = Workspace::new();
     let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let mut work = Workspace::new();
     assert!(work.fit(&write_old));
     let mut earlier = skein_lib::Buffer::with_capacity(4096);
-    write_old.convert(&crate::records::encode(&stored), &mut earlier, &mut work).unwrap();
+    write_old.convert(&crate::records::encode(stored), &mut earlier, &mut work).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("the new fields default");
     assert!(work.fit(&read_old));
     let mut current = skein_lib::Buffer::with_capacity(4096);
     read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
-    let bounds = crate::bounds(&super::fixtures::LIMITS, super::fixtures::LIMITS.client.op_bytes).unwrap();
-    assert_eq!(crate::records::decode(current.as_slice(), &bounds), Ok(stored));
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    crate::records::decode(current.as_slice(), &bounds).unwrap()
 }
 
 #[test]

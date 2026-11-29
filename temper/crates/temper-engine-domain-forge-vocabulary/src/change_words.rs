@@ -241,7 +241,12 @@ pub fn review_words(
     };
     let number = skein_lib::Decimal::of(pull);
     let head = commit_text(head);
-    let identity: [&[u8]; 9] = [
+    let lens = review_lens(row, gate);
+    let (lens_opening, lens, lens_end): (&[u8], &[u8], &[u8]) = match lens {
+        Some(lens) => (b"Judge it by this lens: ", lens, b"\n"),
+        None => (b"", b"", b""),
+    };
+    let identity: [&[u8]; 12] = [
         b"Review this change at the named head\nPull request: #",
         number.as_bytes(),
         b"\nBranch: ",
@@ -251,6 +256,9 @@ pub fn review_words(
         b"\nHead: ",
         &head,
         b"\n",
+        lens_opening,
+        lens,
+        lens_end,
     ];
     for part in identity {
         // The identity is required; a too-small spec cannot start an unnamed review.
@@ -265,6 +273,10 @@ pub fn review_words(
     );
     append(&mut words, &row.title);
     Some(words.into_boxed())
+}
+
+fn review_lens(row: &forge::ChangeRow, gate: u64) -> Option<&[u8]> {
+    row.way_policy.as_ref()?.gate(gate)?.lens.as_deref()
 }
 
 /// The gate's kind uses the same words as the change panel.
@@ -295,8 +307,12 @@ fn repair_opening(row: &forge::ChangeRow, why: forge_change::Repair) -> Option<B
         forge_change::GateKind::Person => b"approval",
         forge_change::GateKind::Check | forge_change::GateKind::Follow => b"check",
     };
+    let (lens_opening, lens): (&[u8], &[u8]) = match review_lens(row, number) {
+        Some(lens) => (b" by its lens: ", lens),
+        None => (b"", b""),
+    };
     let number = skein_lib::Decimal::of(number);
-    let parts: [&[u8]; 5] = [b"Repair gate ", number.as_bytes(), b" (", kind, b") at "];
+    let parts: [&[u8]; 7] = [b"Repair gate ", number.as_bytes(), b" (", kind, lens_opening, lens, b") at "];
     let mut length = 0_usize;
     for part in parts {
         length = length.checked_add(part.len())?;

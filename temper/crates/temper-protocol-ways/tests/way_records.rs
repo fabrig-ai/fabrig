@@ -12,7 +12,7 @@ use temper_protocol_ways::{
     WayLlm, WayModel, WayRule, read_change, read_classes, read_llm, write_change, write_classes, write_llm,
 };
 
-// Frozen work text, including the two distinct review names and an escaped pattern.
+// A work text from before the gate and rule members, including a path-only gate and an escaped pattern.
 const EXAMPLE: &[u8] = br#"into = "parent"
 questions = "none"
 
@@ -36,6 +36,7 @@ from = "defaults"
 name = "review"
 charter = "stock-reviewer"
 scope = "deployment"
+path_only = true
 
 [[rules]]
 patterns = ["docs/\"first\"\\last/**", "src/**"]
@@ -47,7 +48,7 @@ gates = ["review"]
 
 #[test]
 fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
-    let value = WayChange {
+    let mut value = WayChange {
         into: Into::Parent,
         producer: Some(GateCharter { name: b"fast-build".as_slice().into(), scope: CharterScope::Composed }),
         producer_llm: None,
@@ -64,17 +65,24 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
                 charter: GateCharter { name: b"reviewer".as_slice().into(), scope: CharterScope::Project },
                 path_only: false,
                 llm: None,
+                advisory: false,
+                freshness: Freshness::Exact,
+                lens: None,
             },
             WayGate {
                 from: GateFrom::Defaults,
                 name: b"review".as_slice().into(),
                 charter: GateCharter { name: b"stock-reviewer".as_slice().into(), scope: CharterScope::Deployment },
-                path_only: false,
+                path_only: true,
                 llm: None,
+                advisory: false,
+                freshness: Freshness::Exact,
+                lens: None,
             },
         ]),
         rules: Box::new([WayRule {
             patterns: Box::new([b"docs/\"first\"\\last/**".as_slice().into(), b"src/**".as_slice().into()]),
+            unless_only: false,
             ci: false,
             up_to_date: true,
             approvals: Box::new([Approval { role: 42, people: 2, freshness: Freshness::Exact }]),
@@ -82,7 +90,28 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
         }]),
     };
     assert_eq!(read_change(EXAMPLE).unwrap(), value);
-    assert_eq!(write_change(&value).as_ref(), EXAMPLE);
+    let blocking = write_change(&value);
+    assert_eq!(gate_and_rule_members(&blocking), [r#"freshness = "exact""#; 2]);
+    let blocking_text = core::str::from_utf8(&blocking).unwrap();
+    assert_eq!(blocking_text.replace("freshness = \"exact\"\n", "").as_bytes(), EXAMPLE);
+    assert_eq!(read_change(&blocking).unwrap(), value);
+
+    value.gates[1].advisory = true;
+    value.gates[1].freshness = Freshness::Clean;
+    value.gates[1].lens = Some(r#"Check "café" in sql\schema"#.as_bytes().into());
+    value.rules[0].unless_only = true;
+    let text = write_change(&value);
+    assert_eq!(
+        gate_and_rule_members(&text),
+        [
+            r#"freshness = "exact""#,
+            "advisory = true",
+            r#"freshness = "clean""#,
+            r#"lens = "Check \"café\" in sql\\schema""#,
+            "unless_only = true",
+        ],
+    );
+    assert_eq!(read_change(&text).unwrap(), value);
     let branch = WayChange {
         into: Into::Base,
         producer: None,
@@ -93,6 +122,14 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
         landing: ResolvedLanding { ci: false, up_to_date: false, approvals: Box::new([]) },
     };
     assert_eq!(read_change(&write_change(&branch)).unwrap(), branch);
+}
+
+fn gate_and_rule_members(text: &[u8]) -> Vec<&str> {
+    core::str::from_utf8(text)
+        .unwrap()
+        .lines()
+        .filter(|line| ["advisory", "freshness", "lens", "unless_only"].iter().any(|key| line.starts_with(key)))
+        .collect()
 }
 
 #[test]
@@ -124,7 +161,8 @@ model = "later-light"
 
     let wanted = core::str::from_utf8(EXAMPLE).unwrap()
         .replace("scope = \"composed\"\n", "scope = \"composed\"\nmodel = \"build\"\neffort = \"medium\"\n\n[[producer.sub_agents]]\nmodel = \"helper\"\nspeed = \"standard\"\n")
-        .replace("scope = \"project\"\n", "scope = \"project\"\nspeed = \"fast\"\n\n[[gates.sub_agents]]\nmodel = \"review-helper\"\n");
+        .replace("path_only = true\n", "path_only = true\nfreshness = \"exact\"\n")
+        .replace("scope = \"project\"\n", "scope = \"project\"\nfreshness = \"exact\"\nspeed = \"fast\"\n\n[[gates.sub_agents]]\nmodel = \"review-helper\"\n");
     let mut change = read_change(EXAMPLE).unwrap();
     change.producer_llm = Some(
         read_llm(b"model = 'build'\neffort = 'medium'\nsub_agents = [{ model = 'helper', speed = 'standard' }]")
@@ -151,6 +189,7 @@ fn change_record_roles_refuse_later() {
 fn record_rules_require_gates_from_defaults_even_when_way_names_match() {
     let text = core::str::from_utf8(EXAMPLE)
         .unwrap()
+        .replace("path_only = true\n", "")
         .replace("from = \"defaults\"\nname = \"review\"", "from = \"defaults\"\nname = \"house-review\"");
     let faults = read_change(text.as_bytes()).unwrap_err();
     assert_eq!(faults.len(), 1);
@@ -160,13 +199,12 @@ fn record_rules_require_gates_from_defaults_even_when_way_names_match() {
 
 #[test]
 fn path_only_gate_is_recorded_and_requires_a_default_rule() {
-    let mut change = read_change(EXAMPLE).unwrap();
-    assert!(!change.gates[1].path_only, "an omitted flag reads as false");
-    change.gates[1].path_only = true;
-    let text = write_change(&change);
-    let text = core::str::from_utf8(&text).unwrap();
+    let change = read_change(EXAMPLE).unwrap();
+    let written = write_change(&change);
+    let text = core::str::from_utf8(&written).unwrap();
     assert!(text.contains("scope = \"deployment\"\npath_only = true\n"));
-    assert_eq!(read_change(text.as_bytes()), Ok(change));
+    assert!(!read_change(text.replace("path_only = true\n", "").as_bytes()).unwrap().gates[1].path_only);
+    assert_eq!(read_change(&written), Ok(change));
 
     for (old, new, expected) in [
         (
@@ -354,6 +392,9 @@ mod fuzzy {
                 charter: GateCharter { name: format!("a-charter-{i}").into_bytes().into(), scope: pick(rng, &SCOPES) },
                 path_only: false,
                 llm: rng.chance(500).then(|| models(rng)),
+                advisory: rng.chance(500),
+                freshness: pick(rng, &[Freshness::Exact, Freshness::Clean]),
+                lens: rng.chance(500).then(|| format!("{i}: follow \"les données\" in src\\db").into_bytes().into()),
             })
             .collect();
         let rules = (0..rng.below(9))
@@ -361,6 +402,7 @@ mod fuzzy {
                 patterns: (0..=rng.below(36))
                     .map(|_| (0..=rng.below(80)).map(|_| pick(rng, b"a b9\"\\\x00\x7f\n")).collect())
                     .collect(),
+                unless_only: rng.chance(500),
                 ci: rng.chance(500),
                 up_to_date: rng.chance(500),
                 approvals: approvals(rng),
@@ -375,6 +417,9 @@ mod fuzzy {
 
     #[test]
     fn change_values_round_trip_for_each_seed_and_at_the_text_bound() {
+        // The writer's bounds allow 17 gates, each with 120 lens bytes, beside eight rules.
+        const GATES: u32 = 17;
+        const LENS_BYTES: usize = 120;
         for seed in 0..SEEDS {
             let mut rng = Rng::new(seed);
             let value = change(&mut rng);
@@ -404,13 +449,16 @@ mod fuzzy {
 
         let mut value = read_change(EXAMPLE).unwrap();
         value.producer_llm = Some(largest.clone());
-        value.gates = (0..17_u8)
+        value.gates = (0..GATES)
             .map(|i| WayGate {
                 from: if i < 8 { GateFrom::Way } else { GateFrom::Defaults },
                 name: format!("gate-{i}").into_bytes().into(),
                 charter: value.gates[0].charter.clone(),
                 path_only: (8..16).contains(&i),
                 llm: Some(largest.clone()),
+                advisory: true,
+                freshness: Freshness::Clean,
+                lens: Some(vec![b'"'; LENS_BYTES].into_boxed_slice()),
             })
             .collect();
         let approvals: Box<[_]> =
@@ -419,6 +467,7 @@ mod fuzzy {
         value.rules = vec![
             WayRule {
                 patterns: vec![vec![0_u8; 80].into_boxed_slice(); 36].into_boxed_slice(),
+                unless_only: true,
                 ci: true,
                 up_to_date: false,
                 approvals,
