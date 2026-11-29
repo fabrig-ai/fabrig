@@ -26,6 +26,17 @@ pub(crate) fn work(
     match item {
         Work::Event(event) => event_in(domain, env, decision, event, work),
         Work::Core(event) => {
+            let event = match domain.charter_room.settings(&domain.engine.core().current, event) {
+                Ok(event) => event,
+                Err((to, at, setting, failure)) => {
+                    let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
+                    held(
+                        decision,
+                        Output::Core(core::Held::PeopleReply { to, reply: jig_domain_people::Reply::Refused(why) }),
+                    );
+                    return;
+                }
+            };
             let mut out = Queue::uncapped();
             engine::step(&mut domain.engine, &env.with(env.limits.core), In::Core(event), &mut out);
             engine_out(domain, env, decision, out, work);
@@ -197,6 +208,14 @@ fn engine_out(
             Out::Now(Peer::Application(report)) => match report {
                 application::Out::Numbered { commits } => domain.restored_commits = Some(commits),
                 application::Out::Start { phase } => {
+                    if domain.start_phase() == Some(core::start::Phase::LoadCore)
+                        && phase != Some(core::start::Phase::LoadCore)
+                        && let Err(failure) = domain.charter_room.current(&domain.engine.core().current)
+                    {
+                        domain.start_failure = Some((core::start::Phase::LoadCore, failure.restore_failure()));
+                        domain.journal.stop();
+                        return;
+                    }
                     domain.start = crate::domain::StartState::Reported(phase);
                     #[cfg(test)]
                     if let Some(phase) = phase {

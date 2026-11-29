@@ -45,6 +45,144 @@ pub(super) fn settings_items(domain: &Domain) -> Box<[store::Item]> {
     items.into_boxed()
 }
 
+fn exact_charter_room() -> (Domain, Env<Limits>, u64) {
+    let (config, mut limits) = super::fixture_configuration(1);
+    let stock = Domain::new(config.clone(), &limits).unwrap();
+    let charter = &config.core.defaults.charters[0];
+    let models = core::settings::catalogue::entries(&stock.engine.core().current);
+    let bound = stock.charter_room.encoded_bound(charter, &models).unwrap();
+    limits.charter_bytes = bound;
+    (
+        Domain::new(config, &limits).unwrap(),
+        Env { limits, now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH },
+        bound,
+    )
+}
+
+fn charter_overlay(short: bool) -> core::settings::Value {
+    let mut overlay = core::settings::Overlay::empty();
+    overlay.waiting = Some(skein_lib::Duration::from_secs(3));
+    if !short {
+        overlay.instructions = b"extra".as_slice().into();
+    }
+    core::settings::Value::Overlay(Box::new(overlay))
+}
+
+#[test]
+fn a_charter_change_fits_before_it_can_apply() {
+    use jig_domain_people as people;
+    let (mut domain, env, room) = exact_charter_room();
+    step(&mut domain, &env, Event::Restart { pending: false });
+    super::settle(&mut domain, &env);
+    let identity = people::Identity {
+        key: people::IdentityKey { provider: 0, subject: 7_u64.to_be_bytes().into() },
+        login: b"person".as_slice().into(),
+        name: b"Person".as_slice().into(),
+    };
+    step(
+        &mut domain,
+        &env,
+        Event::Core(core::Event::SignIn {
+            reply_to: skein_lib::ReplyTo::new(Token::new(101)),
+            identity,
+            held: None,
+            until: None,
+        }),
+    );
+    let mut sign_in = None;
+    for output in super::settle(&mut domain, &env) {
+        if let Output::Core(core::Held::PeopleReply {
+            reply: people::Reply::SignedIn { sign_in: session, .. }, ..
+        }) = output
+        {
+            sign_in = Some(session);
+        }
+    }
+    let sign_in = sign_in.expect("owner sign-in");
+    let setting = core::settings::Setting::Charter(1);
+    for (key, short) in [(1_u8, true), (2, false)] {
+        let against = domain.engine.core().current.newest();
+        step(
+            &mut domain,
+            &env,
+            Event::Core(core::Event::ChangeSettings {
+                reply_to: skein_lib::ReplyTo::new(Token::new(u64::from(key))),
+                sign_in,
+                key: [key; 16],
+                digest: [key; 32],
+                change: Box::new(core::settings::Change {
+                    against,
+                    running: core::settings::Running::Stays,
+                    items: Box::new([core::settings::Item {
+                        setting,
+                        edit: core::settings::Edit::Set(charter_overlay(short)),
+                    }]),
+                }),
+            }),
+        );
+        let outputs = super::settle(&mut domain, &env);
+        if short {
+            assert!(domain.engine.core().current.changed(setting), "fitting charter applied: {outputs:?}");
+            assert!(domain.engine.core().current.newest() > against);
+        } else {
+            let expected = jig_protocol_charter::Unfit { charter: 1, bound: Some(room + 7), room }.words();
+            let mut refused = false;
+            for output in &outputs {
+                if let Output::Core(core::Held::PeopleReply {
+                    reply: people::Reply::Refused(people::Refusal::Judged { at: 0, setting: named, why }),
+                    ..
+                }) = output
+                {
+                    assert_eq!((*named, why.as_ref()), (setting, expected.as_ref()));
+                    refused = true;
+                }
+            }
+            assert!(refused, "oversize charter refusal: {outputs:?}");
+            assert_eq!(domain.engine.core().current.newest(), against);
+        }
+    }
+}
+
+#[test]
+fn a_restored_charter_fits_before_the_start_leaves_load_core() {
+    for short in [true, false] {
+        let (mut domain, env, _) = exact_charter_room();
+        let load = load_core(&mut domain, &env);
+        let settings = settings_items(&domain);
+        let mut rows = List::with_capacity(u32::try_from(settings.len() + 1).unwrap());
+        for item in settings {
+            rows.push(item).unwrap();
+        }
+        let setting = core::settings::Setting::Charter(1);
+        rows.push(store::Item::Record(core::Record::Core(core::CoreRecord::Settings(
+            core::settings::Record::Changed {
+                setting,
+                changed: core::settings::Changed { value: Some(charter_overlay(short)), revision: 1 },
+            },
+        ))))
+        .unwrap();
+        step(&mut domain, &env, page(load, rows.into_boxed(), None));
+        let outputs = super::settle(&mut domain, &env);
+        if short {
+            assert!(domain.ready(), "fitting restore opens: {:?}, {outputs:?}", domain.start_failure());
+            assert!(domain.engine.core().current.changed(setting));
+        } else {
+            assert!(!domain.ready());
+            let [Output::Stop] = outputs.as_ref() else { panic!("oversize restore: {outputs:?}") };
+            assert_eq!(
+                domain.start_failure(),
+                Some((
+                    Phase::LoadCore,
+                    core::start::Failure::Settings {
+                        failure: core::settings::Failure { setting, fault: core::settings::Fault::Shape, detail: None },
+                        changed: true,
+                    }
+                ))
+            );
+        }
+    }
+}
+
 #[test]
 fn the_seed_and_its_start_continuation_share_one_decision() {
     let (mut domain, env) = fixture();

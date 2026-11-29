@@ -173,6 +173,20 @@ pub(super) fn number(bytes: &[u8]) -> Option<u32> {
     }
     Some(value)
 }
+pub(super) fn charter_room(engine: &jig_protocol_config::Engine) -> charter::Room {
+    let mut room = charter::Room::new(charter::limits(), &engine.limits.core, engine.limits.hub.charter_bytes);
+    for endpoint in &engine.llm.endpoints {
+        room.endpoint(&endpoint.name);
+    }
+    for declaration in kit::declarations() {
+        let family = family(declaration.name);
+        if family != 0 {
+            room.tool(family, declaration.name, declaration.description, declaration.schema);
+        }
+    }
+    room
+}
+
 pub(super) fn charter(value: root::Assignment, names: &[EndpointName], deployment: &[u8; 16]) -> Option<Assignment> {
     let tools = declarations(value.run.policy.call_timeout, value.run.authority.tools.0)?;
     let parts = charter::RootParts { tools, endpoints: names, deployment, limits: &charter::limits() };

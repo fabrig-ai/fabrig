@@ -12,6 +12,7 @@ use skein_lib::{List, Queue, Time, Token};
 pub(super) struct Workers {
     pub(super) host: kit::host::Workers,
     deployment: [u8; 16],
+    charter_bytes: u64,
     endpoints: List<jig_protocol_charter::EndpointName>,
 }
 /// Immutable channel setup; each reader starts with empty peer caches.
@@ -68,7 +69,7 @@ impl Workers {
                 })
                 .expect("endpoint count");
         }
-        Ok(Self { host, deployment, endpoints })
+        Ok(Self { host, deployment, charter_bytes: u64::from(limits.sizes.charter), endpoints })
     }
     pub fn down(&mut self, now: Time, event: kit::Event, events: &mut Queue<root::Event>) {
         self.host.down(now, event);
@@ -103,12 +104,15 @@ impl Workers {
         value: root::Assignment,
         values: &Values,
     ) -> Option<kit::Event> {
-        Some(delivery(
-            now,
-            channel,
-            host::LinkDown::Assign { assignment: tools::charter(value, self.endpoints.as_slice(), &self.deployment)? },
-            values,
-        ))
+        // A missing endpoint binding or an invalid field (for example,
+        // non-UTF-8 text) still prevents encoding after the room check.
+        let assignment = tools::charter(value, self.endpoints.as_slice(), &self.deployment)?;
+        // Provider lists can update the catalogue inside the core without
+        // an application refusal. Keep the room backstop for such settings.
+        if skein_lib::len_u64(assignment.assignment.charter.len()) > self.charter_bytes {
+            return None;
+        }
+        Some(delivery(now, channel, host::LinkDown::Assign { assignment }, values))
     }
     pub fn send(
         &mut self,

@@ -15,6 +15,8 @@ pub struct Engine {
     pub(crate) admission: Option<skein_lib::Token>,
     pub(crate) values: crate::values::Values,
     pub(crate) tools: crate::tools::Tools,
+    pub(crate) charter_room: jig_protocol_charter::Room,
+    check_restored_room: Option<()>,
     aborted: Option<()>,
     pub(crate) env: Env<root::Limits>,
     pub(crate) store: crate::store::Store,
@@ -48,6 +50,7 @@ impl Engine {
         children: Children,
         values: crate::values::Values,
         store: crate::store::Store,
+        charter_room: jig_protocol_charter::Room,
     ) -> Self {
         let Children { accounts, workers, clients } = children;
         let mut events = Queue::uncapped();
@@ -62,6 +65,8 @@ impl Engine {
             admission: None,
             values,
             tools: crate::tools::Tools::new(&limits.core),
+            charter_room,
+            check_restored_room: Some(()),
             aborted: None,
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
             store,
@@ -128,8 +133,28 @@ impl Engine {
         self.values.accounts.granted(account, generation, value, expires).expect("a grant within the table's bounds");
     }
 
+    fn checked_settings(&mut self, event: root::Event) -> Option<root::Event> {
+        if !self.domain.ready() {
+            return Some(event);
+        }
+        let root::Event::Core(event) = event else { return Some(event) };
+        match self.charter_room.settings(self.domain.settings(), event) {
+            Ok(event) => Some(root::Event::Core(event)),
+            Err((to, at, setting, failure)) => {
+                let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
+                let reply = jig_domain_people::Reply::Refused(why);
+                route::request(
+                    self,
+                    root::Request::Deliver(root::Delivery::Core(core::Held::PeopleReply { to, reply })),
+                );
+                None
+            }
+        }
+    }
+
     pub(crate) fn step(&mut self, event: root::Event) {
         self.root_steps = self.root_steps.wrapping_add(1);
+        let Some(event) = self.checked_settings(event) else { return };
         let watcher = match &mut self.clients {
             Some(clients) => clients.root_event(&event),
             None => None,
@@ -349,7 +374,9 @@ pub fn iterate(engine: &mut Engine, now: Time, wall: Wall) {
         && let Some(event) = engine.parties.pop()
     {
         engine.root_steps = engine.root_steps.wrapping_add(1);
-        if let Err(event) = root::try_step(&mut engine.domain, &engine.env, root::Event::Core(event)) {
+        if let Some(event) = engine.checked_settings(root::Event::Core(event))
+            && let Err(event) = root::try_step(&mut engine.domain, &engine.env, event)
+        {
             engine.outputs.push(PartyOutput::Busy(Box::new(event)));
         }
     } else if engine.domain.ready()
@@ -411,6 +438,17 @@ fn release(engine: &mut Engine) {
             break;
         }
         root::release(&mut engine.domain, &engine.env, &mut engine.requests);
+        if engine.domain.start_phase() != Some(core::start::Phase::LoadCore)
+            && (engine.domain.start_phase().is_some() || engine.domain.ready())
+            && engine.check_restored_room.take().is_some()
+            && let Err(failure) = engine.charter_room.current(engine.domain.settings())
+        {
+            engine.end = Some(End::Stopped(crate::Stop::StartCore {
+                phase: Some(core::start::Phase::LoadCore),
+                failure: failure.restore_failure(),
+            }));
+            break;
+        }
         if !engine.first_periods.is_empty() && engine.domain.restored_deployment() {
             engine.first_periods.truncate(0);
         }

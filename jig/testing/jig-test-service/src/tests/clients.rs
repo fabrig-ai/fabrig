@@ -460,7 +460,8 @@ fn prepared_over(clients: bool, stores: Option<jig_protocol_store::Stores>) -> c
         f::seeds().seed,
     );
     let children = engine::Children { accounts: None, workers: None, clients };
-    let mut engine = crate::Engine::new(root, &limits.root, systems, children, values, store);
+    let mut engine =
+        crate::Engine::new(root, &limits.root, systems, children, values, store, crate::tools::charter_room(&config));
     match stores {
         Some(stores) => f::open_memory_store(&mut engine, stores),
         None => f::memory_store(&mut engine),

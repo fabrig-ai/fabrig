@@ -18,6 +18,14 @@ fn fixture() -> (Domain, Env<Limits>) {
 }
 
 fn fixture_with_commits(commits: u32) -> (Domain, Env<Limits>) {
+    let (config, limits) = fixture_configuration(commits);
+    (
+        Domain::new(config, &limits).expect("fixture core configuration"),
+        Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
+    )
+}
+
+pub(crate) fn fixture_configuration(commits: u32) -> (Config, Limits) {
     let mut core_limits = jig_test_profile::limits().core;
     core_limits.fleet.engine_slots = 1;
     core_limits.tasks.hold_kinds = 3;
@@ -52,10 +60,7 @@ fn fixture_with_commits(commits: u32) -> (Domain, Env<Limits>) {
     config.core.own_worker = Some(1);
     config.core.defaults.workers[0].digest = None;
     config.core.defaults.charters[0].hosts = jig_domain_fleet::Kinds::Engine;
-    (
-        Domain::new(config, &limits).expect("fixture core configuration"),
-        Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
-    )
+    (config, limits)
 }
 
 fn take(domain: &mut Domain, env: &Env<Limits>) -> Box<[Output]> {
@@ -531,7 +536,7 @@ fn worker_hello() -> Event {
 
 fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     use jig_domain_people as people;
-    let (mut domain, mut env) = fixture();
+    let (mut domain, env) = fixture();
     step(&mut domain, &env, Event::Restart { pending: false });
     let records = jig_test_profile::fixtures::account_rows(&jig_test_profile::config(17).core.settings.llm_providers);
     let mut items = List::with_capacity(u32::try_from(records.len()).expect("fixture row count"));
@@ -598,7 +603,7 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     }
     let sign_in = sign_in.expect("signed in");
     if unencodable {
-        env.limits.charter.section_body = 1;
+        domain.charter_endpoints = Box::new([]);
     }
     step(
         &mut domain,

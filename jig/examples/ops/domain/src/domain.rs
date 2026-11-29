@@ -3,7 +3,7 @@
 //! (domain/root.md, 3–4; skein's `programming-model.md`, 7.2).
 use crate::{Event, Limits, Output, Record, Released, Store, Write};
 use alloc::boxed::Box;
-use jig_domain_contract::{self as jig, StartProblem};
+use jig_domain_contract as jig;
 use jig_domain_core as core;
 use jig_domain_core::engine::{self, Admit, Engine, In, store as engine_store};
 use jig_ops_domain_connectors::{Connector, number};
@@ -32,6 +32,13 @@ pub struct Config {
     pub charter_endpoints: Box<[jig_protocol_charter::EndpointName]>,
 }
 
+/// A refused application configuration.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartProblem {
+    Core(jig::StartProblem),
+    CharterRoom(jig_protocol_charter::Unfit),
+}
+
 /// The application's admission gate, distinct from the core's start phase.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum StartState {
@@ -54,6 +61,7 @@ pub struct Domain {
     pub(crate) journal: Journal<Write, Output>,
     pub(crate) charter_endpoints: Box<[jig_protocol_charter::EndpointName]>,
     pub(crate) tools: Box<[jig_protocol_charter::Tool]>,
+    pub(crate) charter_room: jig_protocol_charter::Room,
     pub(crate) read_calls: Map<Token, crate::assemble::ReadCall>,
     next_token: u64,
     pub(crate) wrote: bool,
@@ -73,8 +81,28 @@ impl Domain {
     /// Construct without issuing a request; the caller supplies the first input.
     ///
     /// # Errors
-    /// The engine refuses its worker membership or connector declarations.
+    /// The charter does not fit the hub, or the engine refuses its worker
+    /// membership or connector declarations.
     pub fn new(config: Config, limits: &Limits) -> Result<Self, StartProblem> {
+        let mut charter_room = jig_protocol_charter::Room::new(limits.charter, &limits.core, limits.charter_bytes);
+        for endpoint in &config.charter_endpoints {
+            charter_room.endpoint(&endpoint.name);
+        }
+        for tool in &config.tools {
+            charter_room.tool(0, &tool.name, &tool.description, &tool.schema);
+        }
+        let stock_models;
+        let models = if config.core.defaults.models.is_empty() {
+            stock_models = core::settings::catalogue::defaults(&config.core.settings);
+            stock_models.as_ref()
+        } else {
+            config.core.defaults.models.as_ref()
+        };
+        for charter in &config.core.defaults.charters {
+            if let Err(failure) = charter_room.check(charter, models) {
+                return Err(StartProblem::CharterRoom(failure));
+            }
+        }
         assert!(limits.routes > 0, "nonempty route");
         assert!(config.environment_close_grace <= limits.core.tasks.grace, "environment close grace bound");
         assert!(
@@ -102,7 +130,10 @@ impl Domain {
         assert!(tool_bytes <= limits.charter_bytes, "configured tools fit the charter byte bound");
         let deployment = config.core.deployment;
         let declarations = crate::translate::declarations(config.backend, limits);
-        let engine = Engine::new(config.core, &declarations, &limits.core)?;
+        let engine = match Engine::new(config.core, &declarations, &limits.core) {
+            Ok(engine) => engine,
+            Err(problem) => return Err(StartProblem::Core(problem)),
+        };
         assert!(
             limits.core.tasks.inbox_messages
                 <= observability::message_capacity(&limits.observability).expect("watch news bound"),
@@ -123,6 +154,7 @@ impl Domain {
             journal: Journal::uncapped(limits.release, 0),
             charter_endpoints: config.charter_endpoints,
             tools: config.tools,
+            charter_room,
             read_calls: Map::uncapped(),
             next_token: 1,
             wrote: false,
@@ -381,4 +413,24 @@ pub(crate) fn child(decision: &mut Decision<Write, Output>, value: Released) {
 }
 pub(crate) fn now(domain: &mut Domain, value: Output) {
     domain.journal.now(value).expect("bounded door drained by each domain iteration");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starts_only_with_room_for_the_encoded_charter() {
+        let (config, mut limits) = crate::tests::fixture_configuration(1);
+        let domain = Domain::new(config.clone(), &limits).expect("stock configuration");
+        let charter = &config.core.defaults.charters[0];
+        let models = core::settings::catalogue::entries(&domain.engine.core().current);
+        let bound = domain.charter_room.encoded_bound(charter, &models).expect("stock charter bound");
+        limits.charter_bytes = bound;
+        Domain::new(config.clone(), &limits).expect("the bound fits exactly");
+        let room = bound - 1;
+        limits.charter_bytes = room;
+        let failure = jig_protocol_charter::Unfit { charter: charter.number, bound: Some(bound), room };
+        assert_eq!(Domain::new(config, &limits).unwrap_err(), StartProblem::CharterRoom(failure));
+    }
 }

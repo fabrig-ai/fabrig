@@ -410,6 +410,25 @@ fn encoded_assignment(
     (assignment, values)
 }
 #[test]
+fn a_missing_charter_endpoint_still_refuses_an_assignment() {
+    let config = fixtures::config();
+    let mut workers = fixtures::workers(&config);
+    let mut assignment = fixtures::assignment(&config);
+    assignment.run.policy.model.endpoint = u32::MAX;
+    let (task, attempt) = (assignment.task, assignment.attempt);
+    let channel = skein_lib::Token::new(17);
+    let mut events = skein_lib::Queue::uncapped();
+    workers.assignment(skein_lib::Time::ZERO, channel, assignment, &fixtures::values(), &mut events);
+    let Some(jig_test_domain::Event::Answer { channel: found, task: run, attempt: tried, end, .. }) = events.pop()
+    else {
+        panic!("the unencodable charter ends its own attempt");
+    };
+    assert_eq!((found, run, tried), (channel, task, attempt));
+    assert_eq!(end, jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid));
+    assert!(events.is_empty());
+}
+
+#[test]
 fn an_assignment_leaves_with_its_charter_encoded_and_grants_filled() {
     let (assignment, grants) = encoded_assignment(3, Box::default());
     let decoded = smith_protocol_channel::decode_charter(
