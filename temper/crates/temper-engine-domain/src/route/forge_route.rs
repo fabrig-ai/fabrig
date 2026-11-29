@@ -1327,7 +1327,9 @@ pub(crate) fn run_workspace(
             saved_branch,
         };
         let mut item = domain.forge.workspace_item(seed.clone())?;
+        // Only goal design delivery can fall back to a read-only checkout.
         if item.delivers
+            && item.copy.is_none()
             && let Some(branch) = &item.push
             && !may_push(domain, env, context, repository, branch)
         {
