@@ -109,7 +109,10 @@ A closed set, so that every view, test and tool reads the same names.
   A procedure reports beside a live delegate only what it knows that
   delegate stands behind, an answer it holds for it among them
   (temper's `domain/forge/waits.md`, 4), so its report comes before the
-  delegate's wait, and its line names it.
+  delegate's wait, and its line names it where no earlier group's wait
+  comes first. An answer held behind a dependency the task is kept for
+  comes after that `dependency` wait, which its line names first: the
+  same task holds both, and the report stays among the task's own.
 
   A task is **working** while its run is live and not waiting: it has its
   `party` and `question` waits, and, kept, its `dependency` waits, since

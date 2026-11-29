@@ -56,7 +56,9 @@ its own, a goal branch's making and a release's cleanup.
   waits are its waits then (jig's `waits.md`, 4). The one exception is
   an answer a change's or a closer's relay holds (4, 6): the task
   reports it while its delegate lives, and jig lists it before the
-  delegate's wait, so the task's line names it.
+  delegate's wait, so the task's line names it; held behind a dependency
+  the change is kept for, its line names that `dependency` wait first,
+  the same blocker (jig's `waits.md`, 4).
 - **When:** after each step the top takes for the task, and after each
   event that moves one of its waits without a step: it joins or leaves
   the outbox's line, an entry holding its room settles or that entry's
