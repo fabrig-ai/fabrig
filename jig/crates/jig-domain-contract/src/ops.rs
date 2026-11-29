@@ -964,6 +964,12 @@ impl Flags {
     /// Ordinary work: no conversation, not listed, kept.
     pub const PLAIN: Flags =
         Flags { ended_by: EndedBy::Result, conversation: false, listed: false, retention: Retention::Kept };
+
+    /// Its result ends it, but a park waits for its requester's words.
+    #[must_use]
+    pub fn result_conversation(self) -> bool {
+        self.conversation && self.ended_by == EndedBy::Result
+    }
 }
 
 /// How long an ended task is retained (domain/people/README.md, section 5; protocol/store/growth.md, section 1.1).

@@ -14,6 +14,7 @@ fn assignment(charter: &engine::Charter, ended_by: tasks::EndedBy) -> engine::As
         run: Box::new(engine::RunCharter {
             revision: 1,
             ended_by,
+            conversation: false,
             sources: Box::new([Some(1)]),
             accounts: Box::new([]),
             placement: jig_domain_fleet::PlacementConstraint {

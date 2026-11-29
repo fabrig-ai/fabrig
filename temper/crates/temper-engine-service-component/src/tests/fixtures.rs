@@ -1005,6 +1005,7 @@ pub fn assignment_with_settings(
         run: Box::new(temper_engine_domain::RunCharter {
             revision: 1,
             ended_by: jig_domain_tasks::EndedBy::Result,
+            conversation: false,
             sources: Box::new([Some(1)]),
             accounts: Box::new([jig_domain_authority::AccountBinding { provider: 1, account: 1, source: 1 }]),
             placement: jig_domain_fleet::PlacementConstraint {

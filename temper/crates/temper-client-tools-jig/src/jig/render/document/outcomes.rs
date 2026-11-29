@@ -63,6 +63,15 @@ pub(super) fn encode_recipient(value: &jig_client::contract::Recipient, out: &mu
 #[expect(clippy::too_many_lines, reason = "one exhaustive encoding of jig's refusal vocabulary")]
 pub(super) fn encode_refusal(value: &jig_client::contract::Refusal, out: &mut Encoder, budget: &mut super::Cut) {
     match value {
+        jig_client::contract::Refusal::NotRequester { person } => {
+            out.object_start();
+            out.key(b"not_requester");
+            out.object_start();
+            out.key(b"person");
+            out.unsigned(*person);
+            out.object_end();
+            out.object_end();
+        }
         jig_client::contract::Refusal::QuestionAnswered { question, by } => {
             out.object_start();
             out.key(b"question_answered");

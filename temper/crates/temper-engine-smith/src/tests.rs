@@ -35,6 +35,7 @@ fn assignment() -> engine::Assignment {
         run: Box::new(engine::RunCharter {
             revision: 1,
             ended_by: jig_domain_tasks::EndedBy::Result,
+            conversation: false,
             sources: Box::new([Some(1)]),
             accounts: Box::new([jig_domain_authority::AccountBinding { provider: 1, account: 1, source: 1 }]),
             placement: jig_domain_fleet::PlacementConstraint {

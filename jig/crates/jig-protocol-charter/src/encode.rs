@@ -127,7 +127,7 @@ pub fn encode(source: run::Charter, names: &[EndpointName], limits: &wire::Limit
     let charter = wire::Charter {
         check_timeout: None,
         mode: mapped::mode_to_record(&source.mode),
-        conversation: false,
+        conversation: source.conversation,
         instructions: source.instructions,
         brief,
         tools: tools(source.grants)?,

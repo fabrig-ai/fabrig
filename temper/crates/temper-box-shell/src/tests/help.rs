@@ -357,6 +357,7 @@ fn tester_recipe_copies_a_stock_charter_without_landing_tools() {
         run: Box::new(engine::RunCharter {
             revision: 1,
             ended_by: tasks::EndedBy::Result,
+            conversation: false,
             sources: core::iter::once(None).chain(coding.policy.alternatives.iter().map(|_| None)).collect(),
             accounts: Box::new([]),
             placement: jig_domain_fleet::PlacementConstraint {

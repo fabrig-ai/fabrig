@@ -180,6 +180,16 @@ fn a_lifted_outcome_names_the_hold_and_released_count() {
 }
 
 #[test]
+fn a_nonrequester_refusal_names_the_person_who_may_talk() {
+    let book = book(Box::new([words::english()]));
+    let refusal = crate::contract::Refusal::NotRequester { person: 123 };
+    assert_eq!(
+        book.say(0, Word::refusal(&refusal).id(), &[Hole::Number(123)]).unwrap().text.as_ref(),
+        b"Only person 123 talks with this task."
+    );
+}
+
+#[test]
 fn a_ceiling_refusal_has_its_own_english_phrase() {
     let refusal = crate::contract::Refusal::Authority {
         lacking: crate::contract::Lacking::Ceiling {

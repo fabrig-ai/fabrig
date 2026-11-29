@@ -1069,6 +1069,7 @@ pub(crate) const NOTHING_AWAITED_WORDS: &[u8] =
 
 pub(crate) fn nothing_awaited(domain: &Domain, row: &crate::TaskRecord) -> bool {
     if row.phase != Phase::Active(Active::Idle)
+        || row.flags.result_conversation()
         || !ends::for_record(row).finishes_alone()
         || !row.questions.is_empty()
         || !row.delegates.is_empty()

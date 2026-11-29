@@ -14,7 +14,7 @@ pub use decision::DecisionWord;
 use skein_lib::List;
 use skein_ui::phrases::{HoleKind, HoleShape, Language, PhraseId, PhraseShape};
 /// Phrase count, for a caller composing a bounded phrasebook.
-pub const PHRASES: u32 = 151;
+pub const PHRASES: u32 = 152;
 /// Owner of jig's public enum vocabulary.
 pub const OWNER: skein_ui::Owner = skein_ui::Owner { number: 65_537 };
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +52,7 @@ pub enum HoldWord {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RefusalWord {
+    NotRequester,
     QuestionAnsweredByTask,
     QuestionAnsweredByPerson,
     Unlinked,
@@ -161,6 +162,7 @@ impl Word {
     #[must_use]
     pub fn refusal(value: &Refusal) -> Self {
         Self::Refusal(match value {
+            Refusal::NotRequester { .. } => RefusalWord::NotRequester,
             Refusal::QuestionAnswered { by, .. } => match by {
                 QuestionAnswerer::Task(_) => RefusalWord::QuestionAnsweredByTask,
                 QuestionAnswerer::Person(_) => RefusalWord::QuestionAnsweredByPerson,
@@ -266,7 +268,7 @@ impl Word {
     }
 }
 /// All public words, for composing phrasebook capacities without allocation.
-pub const ALL: [Word; 151] = [
+pub const ALL: [Word; 152] = [
     Word::Refusal(RefusalWord::Judged),
     Word::Refusal(RefusalWord::Stale),
     Word::Refusal(RefusalWord::Forgotten),
@@ -327,6 +329,7 @@ pub const ALL: [Word; 151] = [
     Word::Refusal(RefusalWord::Role),
     Word::Refusal(RefusalWord::Taken),
     Word::Refusal(RefusalWord::NotWaiting),
+    Word::Refusal(RefusalWord::NotRequester),
     Word::Refusal(RefusalWord::NoFurther),
     Word::Refusal(RefusalWord::Ceiling),
     Word::Refusal(RefusalWord::Authority),

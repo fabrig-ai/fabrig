@@ -139,6 +139,7 @@ fn measurement_charter() -> run::Charter {
     let max = charter::CONTRACT_TEXT_MAX;
     let charter = charter::Charter {
         mode: run::Mode::Finite,
+        conversation: false,
         instructions: Box::new([]),
         brief: Box::new([]),
         tools: Box::new([]),

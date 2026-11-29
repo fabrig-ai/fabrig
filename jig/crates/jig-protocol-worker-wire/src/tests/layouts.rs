@@ -221,6 +221,7 @@ fn an_older_agent_keeps_only_charters_without_a_speed() {
 #[test]
 fn an_older_agent_keeps_only_charters_without_conversation() {
     use smith_charter::v5 as charter;
+    const WORDS: &[u8] = b"the worker's layout cannot keep smith-charter Charter.conversation: field";
     let older = parse(&replace(smith_charter::SCHEMA, "    conversation: bool = false\n", ""));
     let current = parse(smith_charter::SCHEMA);
     let mut peer = Plans::new(&[crate::SCHEMA, smith_charter::SCHEMA], &List::uncapped())
@@ -241,12 +242,18 @@ fn an_older_agent_keeps_only_charters_without_conversation() {
     let restored = charter::Charter::decode(&smith_charter::CEILINGS, &mut Reader::new(restored.as_slice()))
         .expect("converted charter");
     assert_eq!(restored, value);
+    value.mode = charter::Mode::Finite;
     value.conversation = true;
     let bytes = value.encode(&smith_charter::CEILINGS).expect("current layout holds conversation");
     let refused = peer.down(Nested::Charter, &bytes, &mut converted).expect_err("true must be kept");
     assert_eq!(refused.cause, Cause::Field);
-    assert_eq!(&*refused.kept(), b"the worker's layout cannot keep smith-charter Charter.conversation: field");
+    assert_eq!(&*refused.kept(), WORDS);
     assert!(converted.is_empty());
+    let gaps = peer.gaps();
+    assert_eq!(gaps.len(), 1);
+    let gap = gaps.get(0).expect("one charter gap");
+    assert_eq!((gap.site, gap.why), (Site::Charter, Refused::Field));
+    assert_eq!(&*gap.words(), WORDS);
 }
 
 #[test]

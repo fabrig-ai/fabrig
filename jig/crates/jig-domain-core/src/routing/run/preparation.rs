@@ -276,9 +276,11 @@ pub(crate) fn workspace_prepared(
     }
     policy.instructions = instructions;
     policy.resume = resume;
+    let row = core.tasks.task(task).expect("prepared task");
     let run = RunCharter {
-        revision: core.tasks.task(task).expect("prepared task").settings.run.expect("prepared revision"),
+        revision: row.settings.run.expect("prepared revision"),
         ended_by: context.ended_by,
+        conversation: row.flags.conversation,
         sources: sources.into_boxed(),
         accounts: allowance.choice.accounts,
         placement: allowance.choice.placement,
@@ -287,7 +289,6 @@ pub(crate) fn workspace_prepared(
         authority: context.authority,
         budget: allowance.spend,
     };
-    let row = core.tasks.task(task).expect("prepared task");
     let source = match core.project_charter_set(row.project, row.charters) {
         Some(set) => set.source.clone(),
         None => Box::new([]),
@@ -298,11 +299,7 @@ pub(crate) fn workspace_prepared(
         "one pending claim per task"
     );
     out.push(Request::Now(Box::new(Now::RunPrepared {
-        live: crate::LiveAsk {
-            text: core.tasks.task(task).expect("live task").flags.conversation,
-            reasoning: false,
-            input: core.tasks.task(task).expect("live task").flags.conversation,
-        },
+        live: crate::LiveAsk { text: run.conversation, reasoning: false, input: run.conversation },
         task,
         attempt,
         conversation,

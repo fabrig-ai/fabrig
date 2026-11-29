@@ -149,7 +149,7 @@ pub fn charter(charter: Charter) -> Option<run::Charter> {
     Some(run::Charter {
         check_timeout: None,
         mode: charter.mode,
-        conversation: false,
+        conversation: charter.conversation,
         resume: charter.resumes,
         waiting: charter.waiting,
         instructions: charter.instructions,
