@@ -9,7 +9,7 @@ use smith_domain_run::{self as run, charter};
 type Row = (Vec<(&'static str, Option<Value>)>, &'static str);
 
 pub(super) fn fixture() -> Value {
-    let mut d: Value = serde_json::from_slice(include_bytes!("../../../../docs/examples/owned.json")).unwrap();
+    let mut d: Value = serde_json::from_slice(temper_service_core::startup::OWNED.as_bytes()).unwrap();
     d["world_providers"] = temper_agent_fixtures::providers::stock();
     d["world_providers"]["providers"].as_array_mut().unwrap().truncate(1);
     d["world_providers"]["endpoints"].as_array_mut().unwrap().truncate(1);

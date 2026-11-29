@@ -6,5 +6,6 @@
   - 2, 7: nothing reads `Look-hold`. Whoever starts requests' goals
     reads the trailers, keeps dependent requests held and stops at the
     first held request;
-    `scripts/look-refresh.sh` refreshes and drops by `Look-request`
-    and the print, not by holds.
+    `cargo run --locked --quiet -p temper-client-journeys --
+    look-refresh` refreshes and drops by `Look-request` and the print,
+    not by holds.

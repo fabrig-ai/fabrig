@@ -120,9 +120,9 @@ fn start(arguments: &[Box<[u8]>], host: &mut Host, pid: u32) -> Result<u8, Stop>
     };
     for (name, value) in [(b"prepared".as_slice(), &options.prepared), (b"within", &options.within)] {
         if !value.is_empty() {
-            host.err(
-                &[b"journey-pages.sh: --".as_slice(), name, b" has no effect: temper-client-walk pages walks no box\n"]
-                    .concat(),
+            diagnostic(
+                host,
+                &[b"--".as_slice(), name, b" has no effect: temper-client-walk pages walks no box"].concat(),
             );
         }
     }

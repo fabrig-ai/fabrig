@@ -5934,8 +5934,10 @@ dependencies = [
  "temper-client-shell-cli",
  "temper-client-shell-terminal",
  "temper-config-shell",
+ "temper-docs",
  "temper-engine-domain-forge",
  "temper-engine-service",
+ "temper-engine-service-stock",
  "temper-engine-service-vocabulary",
  "temper-engine-shell",
  "temper-fake",
@@ -5961,7 +5963,6 @@ dependencies = [
 name = "temper-box-machine"
 version = "0.0.0"
 dependencies = [
- "jig-boundary",
  "jig-protocol-config",
  "skein-fake-machine",
  "skein-io",
@@ -6208,6 +6209,7 @@ dependencies = [
  "temper-client-domain",
  "temper-client-protocol-wire",
  "temper-client-shell-terminal",
+ "temper-client-shell-web",
  "temper-client-view",
  "temper-client-view-kit",
  "temper-fixtures",
@@ -6427,6 +6429,7 @@ dependencies = [
  "temper-client-redaction",
  "temper-client-view",
  "temper-client-view-kit",
+ "temper-client-view-words",
  "wasm-bindgen",
  "web-sys",
 ]
@@ -7242,6 +7245,7 @@ dependencies = [
  "temper-client-protocol-wire",
  "temper-client-tools",
  "temper-config-shell",
+ "temper-docs",
  "temper-engine-domain",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
@@ -7484,6 +7488,7 @@ dependencies = [
  "temper-client-protocol-wire",
  "temper-client-tools",
  "temper-config-shell",
+ "temper-docs",
  "temper-engine-domain",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-landing",
@@ -7533,6 +7538,7 @@ dependencies = [
  "temper-client-view-kit",
  "temper-client-view-parts",
  "temper-config-shell",
+ "temper-docs",
  "temper-engine-domain",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
@@ -7792,6 +7798,7 @@ dependencies = [
  "temper-init",
  "temper-limits-fixtures",
  "temper-protocol-store",
+ "temper-service-core",
 ]
 
 [[package]]
@@ -7980,6 +7987,7 @@ dependencies = [
  "smith-domain",
  "temper-agent-fixtures",
  "temper-config-shell",
+ "temper-docs",
  "temper-fetch",
  "temper-service-core",
 ]
@@ -8219,6 +8227,7 @@ dependencies = [
  "temper-client-domain-forge",
  "temper-client-shell-web",
  "temper-client-view",
+ "temper-playground-serve-tool",
  "wasm-bindgen",
  "web-sys",
 ]

@@ -6,11 +6,12 @@ smith/docs/design/benchmarks/agents.md CODEX_HOME/AGENTS.md # codex-cli's file u
 temper/crates/temper-engine-domain-forge-landing/src/tests/key.rs crates.md # a test's path, as data
 temper/docs/design/client/pages/settings-proposals.md process.md # a charter's document in an example, quoted
 temper/docs/design/domain/landing-proof.md crates/x/README.md # an ignored path, as an example
-temper/docs/help/landing.md crates/x/README.md # an ignored path, as an example
+temper/crates/temper-docs/help/landing.md crates/x/README.md # an ignored path, as an example
 temper/docs/design/testing/real-loop.md changes/1.md # the walk repository's file, as data
 temper/docs/design/draft/configuring.md process.md # a charter's document in an example, quoted
 temper/docs/design/draft/dashboards.md status-page.md # an adopted repository's document, the test's data
 # History kept on purpose.
+temper/docs/design/draft/stock-charters.md ../../examples/reference/README.md # the draft keeps the reference example's pre-move location
 temper/docs/design/draft/own-files.md common-env.md # the common page asked about in section 10 is gone (skein/docs/foundation/cli.md, 8)
 temper/docs/design/draft/own-files.execution.md common-env.md # the common page asked about in own-files.md, 10 is gone (skein/docs/foundation/cli.md, 8)
 temper/docs/design/draft/archive/checkpoints.md ../redeploy.md # the retired redeploy tool's design, readable at the commit that removed it

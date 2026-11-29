@@ -17,7 +17,6 @@ fn the_page_leaves_room_for_more_fields() {
 
 #[test]
 fn the_page_is_what_fields_renders() {
-    let checked_in = include_str!("../../../../docs/help/reference/settings-fields.md");
     let limits = temper_client_tools::limits::form();
     let speed = fields::resolve(b"template.llm.main.speed").expect("model_effort speed field");
     assert_eq!(speed.shape, Shape::ModelEffort);
@@ -34,10 +33,10 @@ fn the_page_is_what_fields_renders() {
     let rendered = fields::page(&limits);
     let rendered = std::str::from_utf8(&rendered).expect("printable ASCII page");
     if temper_test_env::rewrite() {
-        let path = skein_scratch::paths::tree().join("docs/help/reference/settings-fields.md");
-        std::fs::write(path, rendered).expect("write settings fields reference");
+        super::write_reference("settings-fields", rendered);
         return;
     }
+    let checked_in = temper_docs::find(b"settings-fields").expect("settings-fields page").text;
     if checked_in != rendered {
         let mut line = 1;
         for (left, right) in checked_in.lines().zip(rendered.lines()) {

@@ -492,8 +492,12 @@ not itself valid JSON):
 Its `engine.limits` names the overrides `limits.md` asks. The worker
 takes its limits and agent configuration from the engine's figures
 (`figures.md`), so its part names neither `limits` nor `agent`.
-The owned example, `docs/examples/owned.json`, is a whole document for
+The owned example, `owned.json`, is a whole document for
 one owned Forgejo's place, with its own values (../setup/init.md, 4).
+It lives in `temper-service-core`, `temper/crates/temper-service-core/`,
+which owns the document's shape (`../services.md`, 3) and exports the
+example's text as `temper_service_core::startup::OWNED`, a `pub const`,
+for the tests that start from it.
 
 ## 9. Open questions
 

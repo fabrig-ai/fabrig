@@ -11,12 +11,15 @@ place (jig's `domain/engine/overlays.md`).
 
 ## 1. Applying the reference settings
 
-- **A settings file,** `docs/examples/reference/settings.json`, in the
+- **A settings file,** the reference example's `settings.json`, in the
   form `temper ctl settings apply` reads (`../../client/ctl/tools-acts.md`, 1;
   `../../client/ctl/overlays.md`, 1). An owner applies it once, after the
   deployment's first start, as a walk on fabrig's box does
   (`../../draft/v0.1.0.md`, 2.1); a later edition is applied the same
-  way. It holds:
+  way. The example's files (`settings.json`, `room.json`, `landing.json`,
+  `project.json` and their README) live in `temper-docs`' `reference/`,
+  `temper/crates/temper-docs/reference/`, which exports them to the tests
+  that read them (`../documentation.md`, 3). The settings file holds:
   - *charter 5's overlay, the goal's agent's:* the reference's model,
     Opus 5.5 as the document configures it, with no alternatives; its
     documents, `AGENTS.md`'s "1. In one page" and the code's rules,
@@ -104,7 +107,7 @@ place (jig's `domain/engine/overlays.md`).
   naming a branch (`branch`, exactly `main`, as above: `settings-kinds.md`, 1), in place
   of the stock's rule 1 over every branch, whose CI and review would
   hold every merge into a goal's branch (`stock.md`).
-  `docs/examples/reference/landing.json` is the document's
+  `temper/crates/temper-docs/reference/landing.json` is the document's
   `application.landing` (`engine.md`), which the walk's document carries:
   project 1's `flakes`, `none`, since
   fabrig's checks run only tests that replay
@@ -129,7 +132,7 @@ place (jig's `domain/engine/overlays.md`).
   defaults.
 - **The profile, whole** (`../../draft/reference-code-production.md`,
   section 14; `../../draft/reference-code-production.notes.md`, N21): a box is set up for the
-  reference from `docs/examples/reference/` and the repository's own
+  reference from `temper/crates/temper-docs/reference/` and the repository's own
   files:
   - the reference's figures as `limits` and `temper-limits` settings over
     the stock (`limit-settings.md`, 2), confirmed through ctl, never merged

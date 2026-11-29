@@ -1,3 +1,4 @@
+use super::{check_reference, reference_matches, write_reference};
 use crate::{Command, TABLE, configure_with, fake};
 
 use skein_shell::{Reach, Set};
@@ -278,17 +279,7 @@ fn the_page_commands_is_what_the_table_renders() {
         &temper_agent_shell::AGENT,
         &TABLE,
     ]);
-    let write = temper_test_env::rewrite();
-    if write {
-        let path = skein_scratch::paths::tree().join("docs/help/reference/commands.md");
-        std::fs::write(path, &rendered).expect("write commands reference");
-        return;
-    }
-    assert_eq!(
-        include_str!("../../../../docs/help/reference/commands.md"),
-        rendered,
-        "the page should be:\n{rendered}"
-    );
+    reference_matches("commands", &rendered);
 }
 
 #[test]
@@ -298,16 +289,7 @@ fn the_page_host_tools_is_what_the_declarations_render() {
     let mut out = skein_lib::Writer::new(measured.written());
     temper_engine_smith::reference(&mut out).expect("host-tools fits measured length");
     let rendered = String::from_utf8(out.finish().into_vec()).expect("reference UTF-8");
-    if temper_test_env::rewrite() {
-        let path = skein_scratch::paths::tree().join("docs/help/reference/host-tools.md");
-        std::fs::write(path, &rendered).expect("write host-tools reference");
-        return;
-    }
-    assert_eq!(
-        include_str!("../../../../docs/help/reference/host-tools.md"),
-        rendered,
-        "the page should be:\n{rendered}"
-    );
+    reference_matches("host-tools", &rendered);
 }
 
 #[test]
@@ -317,12 +299,7 @@ fn the_page_see_is_what_the_addresses_render() {
     let mut out = skein_lib::Writer::new(measured.written());
     temper_engine_smith::see_reference(&mut out).expect("see fits measured length");
     let rendered = String::from_utf8(out.finish().into_vec()).expect("reference UTF-8");
-    if temper_test_env::rewrite() {
-        let path = skein_scratch::paths::tree().join("docs/help/reference/see.md");
-        std::fs::write(path, &rendered).expect("write see reference");
-        return;
-    }
-    assert_eq!(include_str!("../../../../docs/help/reference/see.md"), rendered, "the page should be:\n{rendered}");
+    reference_matches("see", &rendered);
 }
 
 #[test]
@@ -337,19 +314,7 @@ fn the_page_way_gallery_is_what_the_table_renders() {
     gallery_reference(&mut out).expect("way-gallery fits its measured length");
     gallery_reference(&mut Writer::new(len.checked_sub(1).expect("nonempty page"))).expect_err("one byte short");
     let rendered = String::from_utf8(out.finish().into_vec()).expect("reference UTF-8");
-    let path = skein_scratch::paths::tree().join("docs/help/reference/way-gallery.md");
-    if temper_test_env::rewrite() {
-        std::fs::write(path, &rendered).expect("write way-gallery reference");
-        return;
-    }
-    assert_eq!(
-        std::fs::read_to_string(path).expect("way-gallery reference"),
-        rendered,
-        "the page should be:\n{rendered}; regenerate with SKEIN_CODEGEN_WRITE=1 and this test"
-    );
-    let page = temper_docs::find(b"way-gallery").expect("compiled way-gallery reference");
-    assert_eq!(page.kind, temper_docs::Kind::Reference);
-    assert_eq!(page.text, rendered, "the compiled page should be:\n{rendered}");
+    reference_matches("way-gallery", &rendered);
 }
 
 #[test]
@@ -364,73 +329,31 @@ fn the_page_way_file_is_what_the_names_render() {
     way_file_reference(&mut out).expect("way-file fits its measured length");
     way_file_reference(&mut Writer::new(len.checked_sub(1).expect("nonempty page"))).expect_err("one byte short");
     let rendered = String::from_utf8(out.finish().into_vec()).expect("reference UTF-8");
-    let path = skein_scratch::paths::tree().join("docs/help/reference/way-file.md");
-    if temper_test_env::rewrite() {
-        std::fs::write(path, &rendered).expect("write way-file reference");
-        return;
-    }
-    assert_eq!(
-        std::fs::read_to_string(path).expect("way-file reference"),
-        rendered,
-        "the page should be:\n{rendered}; regenerate with SKEIN_CODEGEN_WRITE=1 and this test"
-    );
-    let page = temper_docs::find(b"way-file").expect("compiled way-file reference");
-    assert_eq!(page.kind, temper_docs::Kind::Reference);
-    assert_eq!(page.text, rendered, "the compiled page should be:\n{rendered}");
+    reference_matches("way-file", &rendered);
 }
 
 #[test]
 fn every_ctl_group_page_is_what_the_table_renders() {
     use temper_client_tools::{help, table::GROUPS};
-    let directory = skein_scratch::paths::tree().join("docs/help/reference");
-    if temper_test_env::rewrite() {
-        for group in GROUPS {
-            let mut measured =
-                skein_lib::Writer::new(usize::try_from(temper_client_tools::limits::TEXT).expect("text bound"));
-            help::reference(group, &mut measured).expect("reference within renderer's text bound");
-            let mut out = skein_lib::Writer::new(measured.written());
-            help::reference(group, &mut out).expect("reference within renderer's text bound");
-            let name = format!("ctl-{}", core::str::from_utf8(group.name).expect("group name"));
-            std::fs::write(directory.join(name).with_extension("md"), out.finish()).expect("write group reference");
-        }
-        return;
-    }
+    let write = temper_test_env::rewrite();
     let expected = GROUPS
         .iter()
         .map(|group| format!("ctl-{}", core::str::from_utf8(group.name).expect("group name")))
         .collect::<Vec<_>>();
-    if temper_test_env::rewrite() {
-        for (group, name) in GROUPS.iter().zip(&expected) {
-            let mut measured =
-                skein_lib::Writer::new(usize::try_from(temper_client_tools::limits::TEXT).expect("text bound"));
-            help::reference(group, &mut measured).expect("reference within text bound");
-            let mut out = skein_lib::Writer::new(measured.written());
-            help::reference(group, &mut out).expect("measured reference");
-            std::fs::write(directory.join(name).with_extension("md"), out.finish()).expect("write group reference");
+    if !write {
+        // temper-docs checks that PAGES contains exactly the files in help/.
+        let compiled = temper_docs::PAGES
+            .iter()
+            .filter(|page| page.name.starts_with("ctl-"))
+            .map(|page| page.name)
+            .collect::<Vec<_>>();
+        assert_eq!(compiled, expected, "compiled group pages follow GROUPS' order");
+        let commands = temper_docs::PAGES.iter().position(|page| page.name == "commands").expect("commands page");
+        for (page, name) in temper_docs::PAGES[commands + 1..][..expected.len()].iter().zip(&expected) {
+            assert_eq!(page.name, name, "group pages immediately follow commands");
         }
     }
-    let mut files = std::fs::read_dir(&directory)
-        .expect("reference directory")
-        .map(|entry| entry.expect("reference file").path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "md"))
-        .map(|path| path.file_stem().expect("page name").to_str().expect("ASCII name").to_owned())
-        .filter(|name| name.starts_with("ctl-"))
-        .collect::<Vec<_>>();
-    files.sort();
-    let mut sorted = expected.clone();
-    sorted.sort();
-    assert_eq!(files, sorted, "the group pages and GROUPS are the same set");
-    let compiled = temper_docs::PAGES
-        .iter()
-        .filter(|page| page.name.starts_with("ctl-"))
-        .map(|page| page.name)
-        .collect::<Vec<_>>();
-    assert_eq!(compiled, expected, "compiled group pages follow GROUPS' order");
-    let commands = temper_docs::PAGES.iter().position(|page| page.name == "commands").expect("commands page");
-    for (index, (group, name)) in GROUPS.iter().zip(&expected).enumerate() {
-        let page = &temper_docs::PAGES[commands + 1 + index];
-        assert_eq!(page.name, name, "group pages immediately follow commands");
-        assert_eq!(page.kind, temper_docs::Kind::Reference, "{name}");
+    for (group, name) in GROUPS.iter().zip(&expected) {
         let mut measured =
             skein_lib::Writer::new(usize::try_from(temper_client_tools::limits::TEXT).expect("text bound"));
         help::reference(group, &mut measured).expect("reference within renderer's text bound");
@@ -438,14 +361,10 @@ fn every_ctl_group_page_is_what_the_table_renders() {
         help::reference(group, &mut out).expect("reference within renderer's text bound");
         let rendered = String::from_utf8(out.finish().into_vec()).expect("reference UTF-8");
         assert!(rendered.len() <= temper_docs::PAGE_BYTES, "{name}: {} bytes", rendered.len());
-        let path = directory.join(name).with_extension("md");
-        if !temper_test_env::rewrite() {
-            assert_eq!(
-                std::fs::read_to_string(path).expect("group page"),
-                rendered,
-                "{name} should be:\n{rendered}; regenerate with SKEIN_CODEGEN_WRITE=1 and this test"
-            );
-            assert_eq!(page.text, rendered, "compiled {name} should be:\n{rendered}");
+        if write {
+            write_reference(name, &rendered);
+        } else {
+            check_reference(name, &rendered);
         }
     }
 }

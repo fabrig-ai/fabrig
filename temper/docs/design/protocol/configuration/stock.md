@@ -277,7 +277,7 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
 ## 7. Limits and floors
 
 - **The box's limits for that work.** `temper-box init`'s document, and
-  `docs/examples/owned.json`, name the `standard` profiles, jig's and
+  `temper/crates/temper-service-core/owned.json`, name the `standard` profiles, jig's and
   temper's (`limits.md`; jig's `protocol/limits.md`),
   sized for a project of fabrig's scale: its own development,
   measured over three days (1,834 Codex runs and 636 Claude

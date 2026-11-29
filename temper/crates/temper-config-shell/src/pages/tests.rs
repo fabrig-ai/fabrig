@@ -107,14 +107,14 @@ fn configuration_is_the_table_reference() {
             ))
         );
     }
-    let page = skein_scratch::paths::tree().join("docs/help/reference/configuration.md");
     if temper_test_env::rewrite() {
-        std::fs::write(page, rendered).expect("write reference");
+        let path = skein_scratch::paths::tree().join("crates/temper-docs/help/reference/configuration.md");
+        std::fs::write(path, rendered).expect("write reference");
     } else {
         assert_eq!(
-            std::fs::read(page).expect("configuration page"),
-            rendered.as_ref(),
-            "regenerate with SKEIN_CODEGEN_WRITE=1 and this test"
+            temper_docs::find(b"configuration").expect("configuration page").text,
+            text,
+            "the page should be:\n{text}\nregenerate with SKEIN_CODEGEN_WRITE=1 and this test"
         );
     }
 }

@@ -1233,7 +1233,7 @@ fn triage_lists_ctl_groups_from_the_merge_tree_before_web_and_tui() {
     run.tick();
     land(&mut run, 2, 7);
     for name in ["ctl-task.md", "ctl-project.md", "ctl.md", "help.md", "ctl-no.txt", "ctl-directory/README.md"] {
-        run.git.file_at(2, &format!("temper/docs/help/reference/{name}"), b"# Reference");
+        run.git.file_at(2, &format!("temper/crates/temper-docs/help/reference/{name}"), b"# Reference");
     }
     run.tick();
     let ledger = world.ledger();
@@ -1243,7 +1243,7 @@ fn triage_lists_ctl_groups_from_the_merge_tree_before_web_and_tui() {
     assert!(surfaces.find("- ctl: project:").expect("ctl first") < surfaces.find("- web:").expect("web"));
     assert!(surfaces.find("- web:").expect("web") < surfaces.find("- tui:").expect("tui"));
     for words in [
-        "- ctl: task: temper/docs/help/reference/ctl-task.md",
+        "- ctl: task: temper/crates/temper-docs/help/reference/ctl-task.md",
         "temper/docs/design/client/ctl/README.md",
         "temper/docs/design/client/ctl/tools.md",
         "through ctl, the web client or the TUI, ctl first",
@@ -1261,7 +1261,7 @@ fn triage_catalogue(ctl_only: bool) -> (World, Loop) {
     let mut run = world.start(baseline(), &[Agent::Never]);
     run.tick();
     land(&mut run, 2, 7);
-    run.git.file_at(2, "temper/docs/help/reference/ctl-task.md", b"# Task\n");
+    run.git.file_at(2, "temper/crates/temper-docs/help/reference/ctl-task.md", b"# Task\n");
     for (name, recipe) in [
         ("ctl-root", "recipe 1\ncheck\nctl task list\n"),
         ("ctl-chain", "recipe 1\nafter \"ctl-root\"\ncheck\nctl task list\n"),
@@ -1318,7 +1318,7 @@ fn ctl_only_triage_lists_its_surfaces_and_walkable_chains() {
         brief.split("## Surfaces\n\n").nth(1).expect("surfaces").split("\n## Setups").next().expect("section");
     assert_eq!(
         surfaces,
-        "- ctl: task: temper/docs/help/reference/ctl-task.md\n- ctl design: temper/docs/design/client/ctl/README.md; temper/docs/design/client/ctl/tools.md\n"
+        "- ctl: task: temper/crates/temper-docs/help/reference/ctl-task.md\n- ctl design: temper/docs/design/client/ctl/README.md; temper/docs/design/client/ctl/tools.md\n"
     );
     let setups =
         brief.split("## Setups\n\n").nth(1).expect("setups").split("\n## Queued cases").next().expect("section");

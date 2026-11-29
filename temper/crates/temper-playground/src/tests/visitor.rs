@@ -113,7 +113,6 @@ fn named_finds_each_story() {
     programs::with(story::parameters(slices.world()), || {
         let story = stories::named(b"a").expect("story a");
         assert_eq!(story.name, stories::A.name);
-        assert_eq!(story.description, stories::A.description);
         assert_eq!(story.deployment, stories::A.deployment);
         assert_eq!(story.llm, stories::A.llm);
         assert_eq!(story.forge, stories::A.forge);

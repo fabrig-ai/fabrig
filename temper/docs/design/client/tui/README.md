@@ -34,7 +34,7 @@ it (`pages/README.md`). `temper-box open` stays the tests' line client
   at rest*), else at the origin its directory keeps (`directory.md`, 1), an engine on
   loopback or a deployment by name, else at
   `http://127.0.0.1:8367`, the clients' port `temper-box init` prefers
-  (`../../../help/reference/commands.md`). So on a machine with no box
+  (`../../../../crates/temper-docs/help/reference/commands.md`). So on a machine with no box
   running, bare `temper` goes back to the deployment last used.
   Otherwise it prints the line it
   printed before the TUI, `temper: no command; temper --help lists
