@@ -179,7 +179,7 @@ In order, for every file of section 2:
   `temper/docs/examples/formats/` that its base holds is changed or
   gone, comparing bytes; a new file or directory passes. Its base is the
   landing's, found as the host tools' contracts check finds it
-  (`tests/boundary/tests/host_tools.rs`). A fixture found wrong after
+  (`tests/boundary/tests/repository/host_tools.rs`). A fixture found wrong after
   its release stays: the next format's fixtures show the right form.
 - **Each is read by its reader's tests** (section 8).
 

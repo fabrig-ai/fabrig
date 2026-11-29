@@ -6,6 +6,30 @@ use std::path::{Component, Path, PathBuf};
 
 use serde_json::Value;
 
+pub mod binaries;
+pub mod check_counts;
+pub mod cli;
+pub mod cli_names;
+pub mod client_layouts;
+pub mod codec_arrays;
+pub mod codec_impls;
+pub mod codecs;
+pub mod decoders;
+pub mod direction;
+pub mod fail_stop;
+pub mod features;
+pub mod fixture_paths;
+pub mod formats;
+pub mod generated_tests;
+pub mod host_tools;
+pub mod layers;
+pub mod outward;
+pub mod reads;
+pub mod schema_texts;
+pub mod shared_test_code;
+pub mod sizes;
+pub mod skein_worlds;
+
 /// The destination commit supplied by the landing gate. Local runs choose their own Git base.
 #[must_use]
 pub fn gate_landing_base() -> Option<String> {

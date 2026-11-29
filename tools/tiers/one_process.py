@@ -456,8 +456,9 @@ def place(binary_id, manifest_path, workspace_root, table):
     """Place one binary by the ordered rules in tools/tiers/budgets.md, 3."""
     relative = Path(manifest_path).relative_to(workspace_root)
     tree = relative.parts[0]
-    if tree not in ('skein', 'smith', 'jig', 'temper', 'hearth'):
-        return 'repository', 'checks'
+    if tree not in CPU['GROUPS'] or tree == 'repository':
+        layer = CPU['REPOSITORY_STEP_LAYER'] if binary_id == CPU['REPOSITORY_STEP'] else 'checks'
+        return 'repository', layer
     if '::' not in binary_id or '::bin/' in binary_id:
         return tree, 'step'
     return tree, table.get(tree, {}).get(binary_id) if table is not None else None
@@ -512,6 +513,13 @@ def cargo_test_roots(cargo, selection, env):
     return roots
 
 
+def runs_layer(layer, selected_layers):
+    """The repository step follows checks, not a layer of its own (tools/tiers/layers.md, 9.1)."""
+    if layer == CPU['REPOSITORY_STEP_LAYER']:
+        layer = 'checks'
+    return CPU['layer_selected'](layer, selected_layers)
+
+
 def profile_target_groups(selection, metadata, filters, cargo, env, table=None, selected_layers=None, layer_omissions=None):
     """Skip integration targets that neither delivery profile can select."""
     members = {package['name']: package for package in metadata['packages']}
@@ -533,7 +541,7 @@ def profile_target_groups(selection, metadata, filters, cargo, env, table=None, 
                 continue
             fields = dict(package=name, binary=target['name'], binary_id=binary, kind='test')
             _, layer = place(binary, package['manifest_path'], metadata['workspace_root'], table)
-            excluded_layer = selected_layers is not None and layer is not None and layer not in selected_layers
+            excluded_layer = not runs_layer(layer, selected_layers)
             if excluded_layer:
                 excluded.add(binary)
             if excluded_layer or (target['kind'] == ['test'] and not any(matches(fields) for matches in filters)):
@@ -1054,10 +1062,11 @@ def lanes(plan, directory):
                             position = next((index for index, waiting in enumerate(jobs)
                                              if waiting['kind'] != 'alone' and job_order(waiting) > job_order(job)), len(jobs))
                             jobs.insert(position, job)
-                        for item in reversed(list(child.done.values())):
-                            if plan.get('alone_diagnostics', True) and item['outcome'] in ('failed', 'crashed') and item['before']:
-                                test = next(t for t in child.job['tests'] if t['name'] == item['test_name'])
-                                jobs.insert(0, dict(child.job, tests=[test], kind='alone'))
+                        if plan.get('alone_diagnostics', True) and child.job['binary']['binary_id'] != CPU['REPOSITORY_STEP']:
+                            for item in reversed(list(child.done.values())):
+                                if item['outcome'] in ('failed', 'crashed') and item['before']:
+                                    test = next(t for t in child.job['tests'] if t['name'] == item['test_name'])
+                                    jobs.insert(0, dict(child.job, tests=[test], kind='alone'))
             emit('end')
     finally:
         for child in active:
@@ -1217,7 +1226,7 @@ def listed_plan(command, env, profile, limits, config, walls, layers, picks=None
                      caller_filter or picks is not None, groups, settings, table)
     kept = []
     for binary in plan['binaries']:
-        if selected_layers is not None and binary['layer'] is not None and binary['layer'] not in selected_layers:
+        if not runs_layer(binary['layer'], selected_layers):
             layer_omissions.add(binary['binary_id'])
         else:
             kept.append(binary)
@@ -1270,7 +1279,8 @@ def alone_at_base(head_directory, command, env, directory, config=Path('.config/
     """Run a head's flagged tests at this checkout, with no suite (references.md, 5)."""
     head = json.loads((Path(head_directory) / 'results.json').read_text())
     picks = sorted((entry['binary_id'], entry['test_name'], 'base')
-                   for entry in head['references'] if entry['why'] == 'flagged')
+                   for entry in head['references']
+                   if entry['why'] == 'flagged' and entry['binary_id'] != CPU['REPOSITORY_STEP'])
     profile = head['profile']
     directory = Path(directory).resolve()
     if directory.exists():
@@ -1326,9 +1336,9 @@ def pick_references(tests, ledger):
         return []
     picked = []
     for test in tests:
-        if test['outcome'] != 'passed':
-            continue
         binary, name = test['binary_id'], test['test_name']
+        if test['outcome'] != 'passed' or binary == CPU['REPOSITORY_STEP']:
+            continue
         walls = ledger['binaries'].get(binary, {}).get('tests', {}).get(name)
         if walls is None:
             picked.append((binary, name, 'new'))

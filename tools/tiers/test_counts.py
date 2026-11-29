@@ -145,6 +145,17 @@ class ExportTests(CountsRepository):
             'layer\tdefault\ttemper\tstep\t60000000000\t1200000000',
         ])
 
+    def test_export_excludes_repository_step_even_in_an_old_ledger(self):
+        step, checks = 'fabrig-boundary::repository', 'fabrig-boundary::sizes'
+        ledger = self.ledger(**{
+            step: ('repository', 'checks', [9], [(self.first, 2000)]),
+            checks: ('repository', 'checks', [1], [(self.first, 100)]),
+        })
+        data, table = counts.export({'default': ledger}, [self.first], {})
+        self.assertEqual(set(data['profiles']['default']['binaries']), {checks})
+        self.assertIn('layer\tdefault\trepository\tchecks\t100\t1000000000\n', table)
+        self.assertNotIn(step, table)
+
     def test_export_command_reads_main_and_round_trips(self):
         (self.root / 'tools/tiers').mkdir(parents=True)
         (self.root / 'tools/tiers/budgets.toml').write_text(

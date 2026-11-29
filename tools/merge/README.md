@@ -41,9 +41,10 @@ command must produce a nonempty regular file without conflict markers; the job
 preserves the conflicted file's mode, moves the fresh module into place, and
 stages that module alone. An unavailable or failed build or command, or invalid
 output, leaves the conflicted bytes, mode and index untouched. A staging failure
-restores the conflicted bytes and mode. `fabrig-boundary`'s `merge_codecs` test
-checks the list against tracked generated headers and reproduces each module
-from its listed texts.
+restores the conflicted bytes and mode. The repository step's
+`merge_codecs::the_merge_list_reproduces_every_generated_codec`
+(`tests/boundary/tests/repository/merge_codecs.rs`) checks the list against
+tracked generated headers and reproduces each module from its listed texts.
 
 The journeys' rule knows the files the journeys' writer alone writes
 (temper/docs/design/client/journey-writer.md, 2): under

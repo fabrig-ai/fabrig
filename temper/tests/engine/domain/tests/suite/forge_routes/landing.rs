@@ -159,12 +159,17 @@ pub(super) fn hello_prepare(slots: u32) -> engine::Event {
     else {
         panic!("hello")
     };
+    hello.jobs = Box::new([prepare_bound()]);
+    event
+}
+
+pub(super) fn prepare_bound() -> jig_domain_link::JobBound {
     let mut bound = protocol::merge_bound();
     bound.kind = jig_domain_link::JobKind(1);
     bound.deadline = Duration::from_secs(600);
-    hello.jobs = Box::new([bound]);
-    event
+    bound
 }
+
 pub(crate) fn produced_turn_change(landing_members: Option<u32>) -> (World, u64) {
     produced_turn_change_with(&StoryLimits { turn: true, landing_members, ..StoryLimits::default() })
 }

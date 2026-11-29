@@ -333,3 +333,59 @@ fn two_goals_land_in_one_green_turn() {
     let forge_top::GateProof::Passed(proof) = &gate.proof else { panic!("passed gate proof: {gate:?}") };
     assert_eq!(proof.id, run.id);
 }
+
+#[test]
+fn a_ways_share_splits_three_ready_changes_across_two_turns() {
+    use super::super::{goal_branch, goal_closes, reviews, ways, work};
+    const BATCH: u16 = 3; // All three changes fit in the project batch, but only two in the way's share.
+    const HEAD_FILES: u32 = 16; // Room for the repository method and every change's own path.
+    const TURNS: [usize; 2] = [2, 1]; // The way's at_most of two leaves one for the next landing.
+    let mut limits = temper_engine_domain_world::forge_routes::box_limits();
+    limits.forge.landing_members = u32::from(BATCH);
+    limits.forge.resources_per_task = u32::from(BATCH) + 1; // Prefixes plus main.
+    let world = World::configured_stock_turn_with(
+        &goal_branch::stock_defaults(),
+        &stock::box_model(),
+        &limits,
+        StoryLimits { batch: Some(BATCH), forge_files: Some(HEAD_FILES), ..StoryLimits::default() },
+    )
+    .with_landing_deployment(Box::new([]))
+    .with_landing_held(true);
+    let mut world = work::sharing_method(world);
+    let spend = world.root.core().authority.rules().maximum_run_spend;
+    goal_closes::hello_goal_worker(&mut world, Token::new(7), 0, spend, Box::new([prepare_bound()]));
+
+    let changes = [(101, b"first".as_slice()), (102, b"second"), (103, b"third")].map(|(key, path)| {
+        let task = work::start_sharing_change(&mut world, key, path, None);
+        let producer = reviews::producer_for(&mut world, task);
+        ways::produce(&mut world, task, &producer, &[(path, b"fixed")], raw::Check::Passed);
+        task
+    });
+    for _ in 0..PAIR_TICKS {
+        if batch_waiting(&world, &changes) {
+            break;
+        }
+        world.tick();
+    }
+    assert!(batch_waiting(&world, &changes), "all three changes wait before forming");
+    world.release_landings();
+    for _ in 0..PAIR_TICKS {
+        restarts::tick(&mut world);
+        if changes.iter().all(|task| ended(&world, *task))
+            && landing_rows(&world).iter().all(|row| ended(&world, row.landing.task))
+        {
+            break;
+        }
+    }
+    let landings = landing_rows(&world);
+    assert_eq!(landings.len(), TURNS.len(), "two turns: {landings:?}");
+    let mut landed = Vec::new();
+    for (row, size) in landings.iter().zip(TURNS) {
+        assert_eq!(row.landing.phase, forge_top::LandingPhase::Landed);
+        assert_eq!(row.landing.members.len(), size);
+        landed.extend(row.landing.members.iter().map(|member| member.change));
+    }
+    landed.sort_unstable();
+    assert_eq!(landed, changes);
+    world.close();
+}

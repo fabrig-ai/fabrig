@@ -394,6 +394,8 @@ pub struct StoryLimits {
     pub forge_body_bytes: Option<u32>,
     /// Saved and delivered producer branches may coexist with landing branches.
     pub forge_branches: Option<u32>,
+    pub forge_statuses: Option<u32>,
+    pub forge_peer_calls: Option<u32>,
     /// CI contexts whose real fake-forge jobs run at every pushed head.
     pub ci_contexts: Option<&'static [&'static [u8]]>,
     pub kinds: bool,
@@ -1734,6 +1736,12 @@ impl World {
         if let Some(bytes) = timing.forge_body_bytes {
             fake_config.limits.body_bytes = bytes;
         }
+        if let Some(statuses) = timing.forge_statuses {
+            fake_config.limits.statuses = statuses;
+        }
+        if let Some(calls) = timing.forge_peer_calls {
+            fake_config.limits.calls = calls;
+        }
         if turn {
             fake_config.limits.branches = fake_config.limits.branches.max(2 * u32::from(timing.batch.unwrap_or(1)) + 2);
             fake_config.limits.workflows = 1;
@@ -2275,7 +2283,8 @@ impl World {
                 };
                 commits.iter().any(|commit| self.fake.is_ancestor(commit.id, head))
             });
-            let squash = request["combine"] == "squash" && !brings;
+            let combine = member.get("combine").unwrap_or(&request["combine"]);
+            let squash = combine == "squash" && !brings;
             let message = member[if squash { "squash" } else { "message" }].as_str().expect("member message");
             let candidate = fake::commit_tree(
                 &mut self.fake,

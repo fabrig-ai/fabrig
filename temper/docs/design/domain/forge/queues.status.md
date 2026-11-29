@@ -1,6 +1,6 @@
 # queues: status
 
-2026-11-11. Where the tree's code lags or departs from [queues.md](queues.md).
+2026-11-29. Where the tree's code lags or departs from [queues.md](queues.md).
 
 - **Not yet:**
   -  the request-to-repair fuzzy coverage remains `change/gates.status.md`, 1.

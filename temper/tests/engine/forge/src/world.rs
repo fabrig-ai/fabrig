@@ -714,6 +714,11 @@ impl World {
         self.restart();
     }
 
+    pub fn limit_landing_members(&mut self, members: u32) {
+        self.env.limits.landing_members = members;
+        self.restart();
+    }
+
     /// Include entry saves in `seen` to check their order against restart stages.
     pub fn observe_entry_saves(&mut self) {
         self.observe_entry_saves = true;

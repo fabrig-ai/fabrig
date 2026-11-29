@@ -7,7 +7,7 @@ pub(super) use fixtures::TuiWorld;
 use fixtures::{absent, fixture_recording, fixture_with_marks_and_secret, fixture_with_secret, stale_recording};
 use temper_client_journeys_kit as fixtures;
 
-use crate::JOURNEYS;
+use crate::repository::descriptions;
 use skein_scratch::Scratch;
 use std::{
     collections::BTreeMap,
@@ -131,29 +131,6 @@ fn an_unreadable_recording_is_refused_by_print() {
         Err(crate::Refusal::Proof { name, refusal: journey::Refusal::Unreadable(_) }) if name == "welcome"
     ));
     assert!(output.nodes.is_empty());
-}
-
-#[test]
-fn the_overlay_is_empty() {
-    let overlay = fs::read(Path::new(JOURNEYS).join("overlay.css")).expect("committed overlay.css");
-    assert!(
-        overlay.is_empty(),
-        "overlay.css holds a request: move its rules into temper.css or task-pages.css, and empty it"
-    );
-}
-#[test]
-fn every_journey_has_its_description() {
-    descriptions(Path::new(JOURNEYS)).expect("committed journey descriptions");
-}
-#[test]
-fn the_tui_overlay_is_empty() {
-    let overlay = fs::read(Path::new(crate::TUI_JOURNEYS).join("overlay.css")).expect("committed TUI overlay.css");
-    assert!(overlay.is_empty(), "TUI overlay.css holds a request; move its rules into the theme and empty it");
-}
-
-#[test]
-fn every_tui_journey_has_its_description() {
-    descriptions(Path::new(crate::TUI_JOURNEYS)).expect("committed TUI journey descriptions");
 }
 
 #[test]
@@ -371,20 +348,6 @@ fn stale_replays_use_the_proofs_safe_refusal() {
         crate::run::refusal(tui),
         "terminal is stale at turn 5, line 23: recorded send, asked stream; record it again (client/tui/journeys.md, 8)"
     );
-}
-
-fn descriptions(root: &Path) -> Result<(), String> {
-    for entry in fs::read_dir(root).map_err(|why| why.to_string())? {
-        let entry = entry.map_err(|why| why.to_string())?;
-        let path = entry.path();
-        if entry.file_type().map_err(|why| why.to_string())?.is_dir()
-            && path.join("walk").is_file()
-            && !fs::read_to_string(path.join("README.md")).is_ok_and(|text| !text.trim().is_empty())
-        {
-            return Err(format!("{} needs a README.md holding its description", path.display()));
-        }
-    }
-    Ok(())
 }
 
 fn tui_sources(root: &Path) -> Result<(), String> {

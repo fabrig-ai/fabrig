@@ -10,6 +10,7 @@ import sys
 import tomllib
 
 
+CPU = runpy.run_path(str(Path(__file__).resolve().with_name('cpu.py')))
 INSTRUCTION_GROWTH_FLOOR = 1_000_000_000
 
 
@@ -51,7 +52,7 @@ def binaries(data, profile, commit):
         return {}
     window = commits[:commits.index(commit) + 1]
     result = {}
-    for binary, entry in data['profiles'].get(profile, {}).get('binaries', {}).items():
+    for binary, entry in CPU['budget_binaries'](data['profiles'].get(profile, {}).get('binaries', {})).items():
         for landed in reversed(window):
             if landed in entry['counts']:
                 result[binary] = dict(tree=entry['tree'], layer=entry['layer'],
@@ -82,7 +83,7 @@ def export(ledgers, commits, profiles):
     for profile in ('default', 'fuzzy'):
         ledger = ledgers.get(profile, {})
         placed = {}
-        for binary, entry in sorted(ledger.get('binaries', {}).items()):
+        for binary, entry in sorted(CPU['budget_binaries'](ledger.get('binaries', {})).items()):
             figures, carried = {}, None
             for landed in entry['counts']:
                 if landed['commit'] in window:
@@ -122,14 +123,13 @@ def main(arguments):
     write.add_argument('--head', default='HEAD', metavar='REV')
     write.add_argument('--out', required=True, type=Path)
     options = parser.parse_args(arguments)
-    cpu = runpy.run_path(str(Path(__file__).resolve().with_name('cpu.py')))
     try:
         ledgers = {}
         for given in options.ledger:
             profile, separator, path = given.partition('=')
             if not separator or profile not in ('default', 'fuzzy') or profile in ledgers:
                 raise ValueError(f'--ledger takes default=PATH or fuzzy=PATH once each, got {given!r}')
-            ledgers[profile] = cpu['ledger'](path)
+            ledgers[profile] = CPU['ledger'](path)
             if ledgers[profile]['profile'] != profile:
                 raise ValueError(f'{path} is the {ledgers[profile]["profile"]} ledger, not {profile}')
         listed = subprocess.run(('git', 'rev-list', '--first-parent', '--max-count=20', options.head, '--'),

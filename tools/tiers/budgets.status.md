@@ -1,6 +1,6 @@
 # budgets: status
 
-2026-11-27. Where the code lags or departs from [budgets.md](budgets.md).
+2026-11-29. Where the code lags or departs from [budgets.md](budgets.md).
 
 Section 9's accepted level floors the held instruction budget at main and
 at the head, so the held budget can exceed the ceiling. The fold keeps

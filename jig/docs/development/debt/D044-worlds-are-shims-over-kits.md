@@ -27,7 +27,7 @@ The spot review of debt-24 (2026-11-06, merge `683f4e8b92`, finding 2)
 reports 46,295 lines moved into jig kits for net +79, and mutually cyclic
 client-kit modules, so a fixture change still breaks dependents. Its real
 gains stand: the directory predicts what's a kit, there are no aliases,
-and no shipping crate depends on a kit (`jig/tests/boundary/src/tests/kits.rs`).
+and no shipping crate depends on a kit (`jig/tests/boundary/src/repository/kits.rs`).
 
 ## Why it matters
 

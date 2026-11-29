@@ -1,0 +1,33 @@
+//! The repository step: the one program that checks the real repository (tools/repository-step/design.md).
+
+mod binaries;
+mod check_counts;
+mod cli;
+mod cli_names;
+mod client_layouts;
+mod codec_arrays;
+mod codec_impls;
+mod codecs;
+mod configuration;
+mod direction;
+mod fail_stop;
+mod features;
+mod fixture_paths;
+mod formats;
+mod generated_tests;
+mod hearth;
+mod host_tools;
+mod jig;
+mod journey_walk;
+mod journeys;
+mod layers;
+mod lints;
+mod merge_codecs;
+mod outward;
+mod profiles;
+mod reads;
+mod schema_texts;
+mod shared_test_code;
+mod sizes;
+mod skein_worlds;
+mod temper;

@@ -1,5 +1,8 @@
 //! Derived trains against the independent forge (domain/landing.md, 4.1, domain/landing-turn.md, 2, domain/landing.md, 15).
-use temper_engine_domain_forge as top;
+use temper_engine_domain_forge::{
+    self as top,
+    change_way::{ChangeShare, ChangeWay, WayRequirements},
+};
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_landing as landing;
 use temper_engine_forge_world::{
@@ -293,6 +296,115 @@ fn selection_takes_whole_units_and_passes_refusals() {
     let world = batched();
     let words = world.unit_words(&[1, 2, 3, 4]);
     assert!(String::from_utf8(words.into_vec()).unwrap().contains("forge.landing_members"));
+}
+
+pub(super) fn recorded(way: Option<&[u8]>, share: Option<ChangeShare>) -> ChangeWay {
+    ChangeWay {
+        producer: None,
+        landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
+        gates: Box::new([]),
+        rules: Box::new([]),
+        way: way.map(Into::into),
+        priority: None,
+        share,
+    }
+}
+
+pub(super) fn shared_ready(world: &mut World, task: u64, way: ChangeWay) {
+    landings::ready_on_with_way(world, task, format!("temper/{task}").as_bytes(), b"main", Some(Box::new(way)));
+}
+
+fn share(alone: bool, with: Option<&[&[u8]]>, at_most: Option<u16>) -> ChangeShare {
+    ChangeShare {
+        alone,
+        with: with.map(|names| names.iter().map(|name| (*name).into()).collect()),
+        at_most,
+        combine: None,
+    }
+}
+
+const NIGHT: &[u8] = b"night-batch";
+const HAND: &[u8] = b"hand-it-over";
+
+fn night() -> ChangeWay {
+    recorded(Some(NIGHT), Some(share(false, Some(&[NIGHT]), Some(4))))
+}
+
+fn shared_train(batch: u16, ways: impl IntoIterator<Item = ChangeWay>) -> World {
+    let mut world = landings::turn_in(World::batch_turn(11, None));
+    world.limit_landings(4);
+    world.batch(batch);
+    for (index, way) in ways.into_iter().enumerate() {
+        shared_ready(&mut world, CHANGE + u64::try_from(index).expect("fixture change count"), way);
+    }
+    world
+}
+
+fn assert_train(world: &mut World, expected: &[&[u64]]) {
+    let mut trains = Trains::default();
+    for (index, members_expected) in expected.iter().enumerate() {
+        let landing = LANDING + u64::try_from(index).expect("fixture landing count");
+        trains.judge(world);
+        assert_eq!(members(world, landing), *members_expected, "landing {landing}");
+        assert_eq!(trains.held, [], "a share mismatch waits, never holds a change");
+        if index + 1 < expected.len() {
+            world.ended_landing_fixture(landing);
+        }
+    }
+}
+
+#[test]
+fn shares_cap_the_total_members_in_both_directions() {
+    for caps in [[Some(2); 4], [Some(2), None, None, None], [None, None, Some(2), None]] {
+        let ways = caps.map(|cap| recorded(Some(NIGHT), cap.map(|cap| share(false, None, Some(cap)))));
+        let mut world = shared_train(4, ways);
+        assert_train(&mut world, &[&[CHANGE, CHANGE + 1], &[CHANGE + 2, CHANGE + 3]]);
+    }
+}
+
+#[test]
+fn shares_keep_an_alone_unit_separate_on_either_side() {
+    let alone = recorded(Some(NIGHT), Some(share(true, None, None)));
+    let open = recorded(Some(HAND), None);
+    let mut first = shared_train(4, [alone.clone(), open.clone(), open.clone()]);
+    assert_train(&mut first, &[&[CHANGE], &[CHANGE + 1, CHANGE + 2]]);
+    let mut second = shared_train(4, [open.clone(), alone, open]);
+    assert_train(&mut second, &[&[CHANGE], &[CHANGE + 1], &[CHANGE + 2]]);
+}
+
+#[test]
+fn shares_stop_at_the_first_incompatible_way_without_skipping_it() {
+    let mut world = shared_train(4, [night(), night(), recorded(Some(HAND), None), night()]);
+    assert_train(&mut world, &[&[CHANGE, CHANGE + 1], &[CHANGE + 2], &[CHANGE + 3]]);
+}
+
+#[test]
+fn shares_require_the_joining_way_to_admit_the_previous_way() {
+    let mut world = shared_train(4, [recorded(Some(HAND), None), night()]);
+    assert_train(&mut world, &[&[CHANGE], &[CHANGE + 1]]);
+}
+
+#[test]
+fn shares_with_named_ways_reject_a_change_of_no_way() {
+    let unnamed = recorded(None, None);
+    let mut restricted = shared_train(4, [night(), unnamed.clone()]);
+    assert_train(&mut restricted, &[&[CHANGE], &[CHANGE + 1]]);
+    let mut open = shared_train(4, [recorded(Some(NIGHT), Some(share(false, None, None))), unnamed]);
+    assert_train(&mut open, &[&[CHANGE, CHANGE + 1]]);
+}
+
+#[test]
+fn shares_do_not_split_or_refuse_the_first_sealed_unit() {
+    let capped = recorded(Some(NIGHT), Some(share(false, None, Some(1))));
+    let units = [top::WaitingUnit { task: CHANGE, changes: Box::new([CHANGE, CHANGE + 1]), refused: false }];
+    // Supply the sealed shape of a `with` closure; this test starts at packing, not at closure formation.
+    for batch in [1, 4] {
+        let mut world = shared_train(batch, [capped.clone(), capped.clone()]);
+        let mut trains = Trains::default();
+        assert!(trains.judge_units(&mut world, REPO, b"main", &units));
+        assert_eq!(members(&world, LANDING), [CHANGE, CHANGE + 1]);
+        assert!(world.landing(LANDING).landing.members.iter().all(|member| member.unit == 0));
+    }
 }
 
 const NEWER: u64 = LANDING + 1;

@@ -737,12 +737,17 @@ pub(crate) fn project_goal(
     }));
 }
 
-/// Move live changes with their goal, independently of its issue projection (domain/forge/queues.md).
+/// Move live changes that follow their goal, independently of its issue projection (domain/forge/queues.md).
 fn goal_priorities(domain: &mut Domain, feed: &jig_domain_core::ProjectionFeed) {
     let priority = i32::try_from(feed.goal.priority).unwrap_or(i32::MAX);
     for task in &feed.plan {
         let Some(row) = domain.forge.change(task.number) else { continue };
         if row.priority == priority {
+            continue;
+        }
+        if let Some(policy) = &row.way_policy
+            && policy.priority.is_some()
+        {
             continue;
         }
         match row.change.state {
@@ -2203,6 +2208,9 @@ fn change_start(
         llm.producer = recorded.producing_llm;
         if let Some(forge::change_way::WayCharter::Deployment(number)) = &recorded.way.producer {
             producer = Some(*number);
+        }
+        if let Some(own) = recorded.way.priority {
+            priority = i32::try_from(own).unwrap_or(i32::MAX);
         }
         Some(recorded.way)
     } else {

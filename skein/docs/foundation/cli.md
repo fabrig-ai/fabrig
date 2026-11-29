@@ -330,9 +330,9 @@ otherwise.
    `<tree>/bin/<name>/main.rs`, in a package named `<name>` with no
    library and no other binary.
 2. **`main.rs`:** every binary target's source is at most 30 lines, the
-   same files `fail_stop.rs` reads.
-3. **No features:** every workspace manifest, read as `direction.rs`
-   reads them: no `[features]` table, no `optional`, `default-features`
+   same files `tests/boundary/tests/repository/fail_stop.rs` reads.
+3. **No features:** every workspace manifest, read as in
+   `tests/boundary/tests/repository/direction.rs`: no `[features]` table, no `optional`, `default-features`
    or `features` on a member's dependency, and none on a workspace
    crate's entry in the root's `[workspace.dependencies]`. An external
    crate's entry there may choose its features. A member's dependency

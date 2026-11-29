@@ -1,14 +1,16 @@
 //! Gallery worlds and the comparison of drawn and taken stops.
 use super::{StoryLimits, World, engine, fake, forge_top, raw, stock, translate, work};
 use engine::ways::{Opens, Path, Step, Stop};
-use temper_engine_domain_forge_change::{State, Status};
-use temper_protocol_ways::{AgentCharter, Executor, GalleryEntry, GalleryKind, gallery};
+use temper_engine_domain_forge_change::{State, Status, Way};
+use temper_engine_domain_forge_landing::Proof;
+use temper_protocol_ways::{AgentCharter, Executor, GalleryFile, GalleryKind, gallery};
 
 mod hand_it_over;
 mod milestones;
 mod reviews;
 mod rules;
 mod triage;
+mod turns;
 
 const PROJECT: u32 = 1;
 const REPO: &[u8] = b"org/repo";
@@ -21,33 +23,66 @@ pub(crate) fn gallery_world(entry: &[u8]) -> World {
 
 /// Set the owner roster before adopting the home or applying its settings.
 pub(crate) fn gallery_world_with_owners(name: &[u8], owners: u32) -> World {
-    let entry = gallery().iter().find(|entry| entry.name == name).expect("gallery entry");
-    assert!(entry.needs.is_none(), "held gallery entry: {}", String::from_utf8_lossy(name));
-    let defaults = super::goal_branch::stock_defaults();
-    let limits = temper_engine_domain_world::forge_routes::box_limits();
-    let world = World::configured_stock_limits_with(
-        &defaults,
+    gallery_world_with(&[name], owners, &super::goal_branch::stock_defaults(), StoryLimits::default())
+}
+
+fn gallery_world_with(
+    names: &[&[u8]],
+    owners: u32,
+    defaults: &jig_domain_core::settings::Defaults,
+    timing: StoryLimits,
+) -> World {
+    let entries: Vec<_> = names
+        .iter()
+        .map(|name| {
+            let entry = gallery().iter().find(|entry| entry.name == *name).expect("gallery entry");
+            assert!(entry.needs.is_none(), "held gallery entry: {}", String::from_utf8_lossy(name));
+            entry
+        })
+        .collect();
+    let mut limits = temper_engine_domain_world::forge_routes::box_limits();
+    let world = if timing.turn {
+        let batch = u32::from(timing.batch.expect("gallery turn batch"));
+        limits.forge.landing_members = limits.forge.landing_members.max(batch);
+        limits.forge.resources_per_task = limits.forge.resources_per_task.max(batch + 1);
+        // The restart oracle reads every row, including the closers and the prepared prefixes.
+        limits.loads.rows = 32;
+        World::configured_stock_turn_with
+    } else {
+        World::configured_stock_limits_with
+    }(
+        defaults,
         &stock::box_model(),
         &limits,
-        StoryLimits {
-            forge_files: Some(16),
-            forge_users: Some(if owners == 2 { 4 } else { 3 }),
-            ..StoryLimits::default()
-        },
+        StoryLimits { forge_files: Some(16), forge_users: Some(if owners == 2 { 4 } else { 3 }), ..timing },
     );
     // This entry supplies the floor. A separate deployment CI rule would
     // still require CI on docs-only changes, whatever its settings say.
-    let world = if entry.name == b"docs-fast-lane" { world.with_landing_deployment(Box::default()) } else { world };
+    let world = if names.contains(&b"docs-fast-lane".as_slice()) {
+        world.with_landing_deployment(Box::default())
+    } else {
+        world
+    };
     let mut world = world.with_settings_owner_configured(&forge_top::user_key(1, 7), |config| {
         let base = &config.core.settings.models[0];
         let alias = |name: &[u8]| engine::Model { name: name.into(), ..base.clone() };
         // Scripted workers use one fake endpoint, with these names available by settings charter.
         let opus = alias(b"claude-opus-5-5");
-        let sol = alias(b"gpt-6.2-sol");
-        config.core.settings.models = Box::new([base.clone(), opus.clone(), sol.clone()]);
+        let sonnet = alias(b"claude-sonnet-5-5");
+        let mut sol = alias(b"gpt-6.2-sol");
+        sol.speeds = Box::new([jig_domain_core::Speed {
+            name: b"ultrafast".as_slice().into(),
+            also: Box::new([]),
+            input_price: base.input_price + 1,
+            cached_price: base.cached_price,
+            cache_write_price: base.cache_write_price,
+            output_price: base.output_price,
+        }]);
+        config.core.settings.models = Box::new([base.clone(), opus.clone(), sol.clone(), sonnet.clone()]);
         for charter in &mut config.core.defaults.charters {
             match charter.name.as_deref() {
-                Some(b"goal" | b"reviewer") => charter.policy.alternatives = Box::new([opus.clone()]),
+                Some(b"goal") => charter.policy.alternatives = Box::new([opus.clone(), sonnet.clone()]),
+                Some(b"reviewer") => charter.policy.alternatives = Box::new([opus.clone()]),
                 Some(b"implementer") => charter.policy.alternatives = Box::new([sol.clone()]),
                 _ => {}
             }
@@ -61,14 +96,17 @@ pub(crate) fn gallery_world_with_owners(name: &[u8], owners: u32) -> World {
         }
         _ => panic!("gallery worlds take one or two owners"),
     }
-    // A non-stock way is taken as `way copy` writes it in an empty directory (temper/docs/design/client/ctl/ways.md, 3).
-    let offer = (entry.kind == GalleryKind::Way
-        && !matches!(name, b"hand-it-over" | b"milestone")
-        && !entry.files.iter().any(|file| file.path == WAYS))
-    .then(|| [b"offer = [\"".as_slice(), name, b"\"]\n"].concat());
-    let charters = stock_charters(entry, &defaults.charters);
-    let files: Vec<_> = entry
-        .files
+    // Offer the copied ways as `way copy` does (temper/docs/design/client/ctl/ways.md, 3).
+    let gallery_files: Vec<_> = entries.iter().flat_map(|entry| entry.files).collect();
+    let offer = (entries.iter().all(|entry| entry.kind == GalleryKind::Way)
+        && !matches!(names, [b"hand-it-over" | b"milestone"])
+        && !gallery_files.iter().any(|file| file.path == WAYS))
+    .then(|| {
+        let names: Vec<_> = names.iter().map(|name| std::str::from_utf8(name).expect("way name")).collect();
+        format!("offer = {names:?}\n").into_bytes()
+    });
+    let charters = stock_charters(&gallery_files, &defaults.charters);
+    let files: Vec<_> = gallery_files
         .iter()
         .filter(|file| file.path.starts_with(b".temper/"))
         .map(|file| (file.path, file.text))
@@ -80,16 +118,16 @@ pub(crate) fn gallery_world_with_owners(name: &[u8], owners: u32) -> World {
     }
     world = work::method_world(world, &files);
     let good = world.root.project_temper_revision(PROJECT).expect("good home read");
-    assert!(good.refused.is_none(), "{}: {:?}", String::from_utf8_lossy(name), good.refused);
-    if let Some(file) = entry.files.iter().find(|file| file.path == SETTINGS) {
+    assert!(good.refused.is_none(), "{:?}", good.refused);
+    if let Some(file) = gallery_files.iter().find(|file| file.path == SETTINGS) {
         apply_settings(&mut world, file.text);
     }
     world
 }
 
-fn stock_charters(entry: &GalleryEntry, charters: &[jig_domain_core::Charter]) -> Vec<(Vec<u8>, Box<[u8]>)> {
+fn stock_charters(files: &[&GalleryFile], charters: &[jig_domain_core::Charter]) -> Vec<(Vec<u8>, Box<[u8]>)> {
     let mut names = std::collections::BTreeSet::new();
-    for file in entry.files {
+    for file in files {
         let recipes = if file.path == WAYS {
             temper_protocol_ways::read_ways_toml(file.text).expect("gallery defaults").tasks
         } else if let Some(name) = file.path.strip_prefix(b".temper/ways/").and_then(|path| path.strip_suffix(b".toml"))
@@ -251,7 +289,9 @@ pub(crate) fn assert_taken(world: &World, root: u64, party: u64, changes: &[u64]
                 }
             }
         }
-        let ci = row.ci.is_some_and(|ci| ci.status == Status::Passed);
+        let turn = row.base == repository.landing && world.root.landing_way(PROJECT) == Way::Turn;
+        // Under turn the drawn check is the candidate's proof, not the pushed head's CI facts.
+        let ci = !turn && row.ci.is_some_and(|ci| ci.status == Status::Passed);
         if ci {
             taken.push(Taken::Step(Step::Check));
         }
@@ -287,6 +327,10 @@ pub(crate) fn assert_taken(world: &World, root: u64, party: u64, changes: &[u64]
             }
         }
         taken.extend(approvals);
+        if turn {
+            taken.extend(turn_stops(world, &row));
+            continue;
+        }
         if !row.resolution_tasks.is_empty() {
             taken.extend([Taken::Step(Step::Conflict), Taken::Step(Step::Resolve)]);
         }
@@ -303,6 +347,32 @@ pub(crate) fn assert_taken(world: &World, root: u64, party: u64, changes: &[u64]
         let taken: Vec<_> = taken.iter().map(Taken::name).collect();
         panic!("work T{root}, changes {changes:?}: {why}\ndrawn: {drawn:?}\ntaken: {taken:?}");
     }
+}
+
+fn turn_stops(world: &World, change: &forge_top::ChangeRow) -> impl Iterator<Item = Taken> {
+    let turns = super::landing::landing_rows(world);
+    let (turn, member) = turns
+        .iter()
+        .find_map(|row| {
+            let members = &row.landing.members;
+            members
+                .iter()
+                .find(|member| member.change == change.task && member.landed.is_some())
+                .map(|member| (members, member))
+        })
+        .expect("the landed turn member");
+    // Proving the whole stack runs its test gates on the top candidate.
+    let proved = turn.iter().flat_map(|prefix| &prefix.gates).any(|gate| matches!(gate.proof, Proof::Passed { .. }));
+    [
+        member.candidate.map(|_| Step::Prepare),
+        (!change.resolution_tasks.is_empty()).then_some(Step::Resolve),
+        proved.then_some(Step::Prove),
+        Some(Step::Turn),
+        Some(Step::Branch),
+    ]
+    .into_iter()
+    .flatten()
+    .map(Taken::Step)
 }
 
 fn stop(step: Step, words: &[u8], opens: Opens, needed: bool, over: &[u8]) -> Stop {
@@ -387,6 +457,8 @@ fn every_built_gallery_entry_reads_good() {
         }
         let copied = match entry.name {
             b"second-opinion" => Some(b"offer = [\"second-opinion\"]\n".as_slice()),
+            b"hotfix" => Some(b"offer = [\"hotfix\"]\n".as_slice()),
+            b"night-batch" => Some(b"offer = [\"night-batch\"]\n".as_slice()),
             b"careful-newcomer" => Some(b"offer = [\"careful-newcomer\"]\n".as_slice()),
             b"owner-approved-milestone" => Some(b"offer = [\"owner-approved-milestone\"]\n".as_slice()),
             _ => None,

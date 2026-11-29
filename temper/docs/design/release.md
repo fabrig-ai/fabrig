@@ -90,9 +90,8 @@ file the site serves beside it (5.1). The site that links them is
   `testing/tools.md`, 3 and 4); the client's
   passes `line`'s line, which its crate prints as it is. No library
   names a build identity of its own, and no package outside
-  `temper/bin/` depends on `temper-version` in any of its tables: a row
-  of the boundary test's direction rule fails one that does
-  (`tests/boundary/tests/direction.rs`). A binary's package's own
+  `temper/bin/` depends on `temper-version` in any of its tables:
+  `tests/boundary/tests/repository/direction.rs` checks that restriction. A binary's package's own
   tests, which Cargo builds against every dependency of their package,
   recompile with it, as `temper-version`'s own do; nothing they link
   does.
