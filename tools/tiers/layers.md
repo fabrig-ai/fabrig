@@ -104,7 +104,7 @@ The gate runs the layers that replay, and the real loop and end to end run after
 
 ## 7. The boundary check
 
-A focused test of `fabrig-boundary`, `tests/boundary/tests/layers.rs` (`.config/gate/README.md`, the gate's 16th item), reads `cargo metadata --no-deps --format-version 1 --locked`, `tools/tiers/layers.toml`, `.config/nextest.toml` and `tools/tiers/packages.toml`, and lists, each naming the binary's id or the line and why:
+A focused test of `fabrig-boundary`, `tests/boundary/tests/repository/layers.rs` (`.config/gate/README.md`, the gate's 16th item), reads `cargo metadata --no-deps --format-version 1 --locked`, `tools/tiers/layers.toml`, `.config/nextest.toml` and `tools/tiers/packages.toml`, and lists, each naming the binary's id or the line and why:
 
 - a test binary of a tree, placed by no rule, with no line;
 - a line naming no test binary of the workspace, or one placed by rule (section 4);

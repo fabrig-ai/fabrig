@@ -79,11 +79,11 @@ manifests of the crates that use them. Prose reaches
 tests only where `.config/gate/read-by-tests.txt` or the fixture readers
 declare it. It runs the Python suites of changed Python files alone, runs the
 tests through one-process and judges instruction growth at the goal's base
-(section 4.1). Only candidate checks run in the snapshot. The boundary tests that compare landed
-client layouts, retained host-tool contracts, released format fixtures, and
-stored-schema changes require repository history. At landing, those tests read the
-exact destination commit supplied by the gate in `CI_GATE_LANDING_BASE`. Their
-current-tree validators and fixture tests still run.
+(section 4.1). Only candidate checks run in the snapshot. Close omits the
+repository step's three tests that compare landed client layouts, retained
+host-tool contracts and released format fixtures (`tools/repository-step/design.md`, 2).
+At landing, those tests read the exact destination commit supplied by the gate in
+`CI_GATE_LANDING_BASE`. Their current-tree validators and fixture tests still run at close.
 Close reads main's published counts from the checkout's `refs/temper/counts`
 alone, once a run, for its base and its budgets alike, and fetches
 nothing (*Only what its checkout holds*, below). Where the checkout holds
@@ -383,7 +383,7 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
   - **Why it needs no test:** a test that reads a Markdown file by path
     or compiles it in declares it (*Declared readers*, above), which makes
     it a code input; of the boundary packages' tests, only
-    `fabrig-boundary`'s outward scan (`tests/boundary/tests/outward.rs`)
+    `fabrig-boundary`'s outward scan (`tests/boundary/tests/repository/outward.rs`)
     reads undeclared Markdown under `docs/`, and check 6 gives its verdict
     with no build (`tools/outward/design.md`, 1).
   - **Why under `docs/`:** `fabrig-boundary`'s `cli_names` test scans
@@ -617,9 +617,9 @@ failure, when observed, in the Git directory’s `temper/repair-trial-result.jso
    - **1:** the scan found a name: one failure, its log the scan's
      output, the verdict's lines (`tools/outward/design.md`, 3). It stands
      for the Rust test the delivery does not run, and is named and keyed
-     as that test's failure would be: `test fabrig-boundary::outward
-     no_file_names_the_lab`, binary id `fabrig-boundary::outward`, name
-     `no_file_names_the_lab`, so that a goal's red naming that test
+     as that test's failure would be: `test fabrig-boundary::repository outward::no_file_names_the_lab`,
+     binary id `fabrig-boundary::repository`, name `outward::no_file_names_the_lab`,
+     so that a goal's red naming that test
      inherits it (section 5) and the failures file keys it as a test
      (section 6);
    - **any other:** a failure of the check itself, `check outward`, its

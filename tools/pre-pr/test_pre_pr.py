@@ -99,12 +99,10 @@ class Packages(unittest.TestCase):
     def test_boundary_filter_keeps_candidate_checks_and_the_profile(self):
         flag, expression = PLAN.workspace_filter(['fabrig-boundary', 'leaf'])
         self.assertEqual(flag, '-E')
-        self.assertIn('default() & not (package(=fabrig-boundary)', expression)
-        self.assertIn('test(=client_versions_are_frozen)', expression)
-        self.assertIn('test(=released_format_fixtures_are_frozen)', expression)
-        self.assertNotIn('changing_one_byte_of_a_released_fixture_is_refused', expression)
-        self.assertNotIn('a_field_added_at_the_same_version_passes', expression)
-        self.assertNotIn('generated_patch_modules_are_current', expression)
+        self.assertEqual(expression, 'default() & not (package(=fabrig-boundary) & '
+                         '((binary(=repository) & (test(=client_layouts::client_versions_are_frozen) | '
+                         'test(=formats::released_format_fixtures_are_frozen) | '
+                         'test(=host_tools::host_tool_contract_history_is_kept)))))')
         self.assertEqual(PLAN.workspace_filter(['leaf']), [])
 
     def test_nested_test_helper_stays_with_its_owner(self):
@@ -221,7 +219,7 @@ class Delivery(unittest.TestCase):
             for run, expected in [
                 (lambda: PRE.baselines('skein', self.root, {}), 'old-forms skein flavor'),
                 (lambda: PRE.citations('tree', self.root, {}), 'citations'),
-                (lambda: PRE.outward(self.root, {}), 'test fabrig-boundary::outward no_file_names_the_lab'),
+                (lambda: PRE.outward(self.root, {}), 'test fabrig-boundary::repository outward::no_file_names_the_lab'),
             ]:
                 with self.subTest(expected=expected):
                     _, errors = run()
@@ -751,7 +749,7 @@ class Delivery(unittest.TestCase):
         self.assertEqual((receipt['comparison'], receipt['base'], receipt['destination']), ('tree-only', None, None))
 
     def test_known_outward_failure_requires_a_complete_scan(self):
-        key = ('test', 'fabrig-boundary::outward', 'no_file_names_the_lab')
+        key = ('test', 'fabrig-boundary::repository', 'outward::no_file_names_the_lab')
         with mock.patch.object(PRE, 'outward', return_value=(0, [])) as outward, \
              mock.patch.object(PRE, 'citations', return_value=(0, [])):
             PRE.workspace_checks(self.root, ['other'], 'tree', {}, self.errors, self.outcomes, [key])

@@ -1441,7 +1441,7 @@ The repository keeps the gate's walls in `.config/gate/walls.toml`, 270 s
 for `default` and 215 s for `fuzzy`, which the gate passes to both suites
 (`.config/gate/README.md`, item 4). Every other run reads the profiles' own
 `global-timeout` in `.config/nextest.toml`, three times the gate's walls:
-810 s and 645 s. `tests/boundary/tests/profiles.rs` holds that: each profile
+810 s and 645 s. `tests/boundary/tests/repository/profiles.rs` holds that: each profile
 the walls file names is one of `.config/nextest.toml`'s, whose own
 `global-timeout` is three times its wall.
 

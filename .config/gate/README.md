@@ -70,7 +70,7 @@ with product or build inputs also run the regular Gate. A failed replay is red.
 6. **Citations:** `python3 -I -B tools/citations/citations.py --all`, at 0 broken.
    Rules: `DESIGN.md`, 4; `tools/citations/README.md`.
 7. **The outward check:** `tools/tiers/one-process default -p fabrig-boundary`,
-   part of item 4's focused suite. Rule: `tests/boundary/tests/outward.rs`'s module doc and `AGENTS.md`, 1.
+   part of item 4's focused suite. Rule: `tests/boundary/tests/repository/outward.rs`'s module doc and `AGENTS.md`, 1.
    The rule is absolute: any match fails, and the check has no inventory.
 8. **Lint profiles and the count of catches:** `python3 -I -B tools/lints/lints.py` and
    `python3 -I -B tools/lints/panics.py`, each at 0 findings, and their tests,
@@ -107,7 +107,7 @@ with product or build inputs also run the regular Gate. A failed replay is red.
     exceptions.
 16. **The layers check:** `tools/tiers/one-process default -p fabrig-boundary`,
     part of item 4's focused suite. Rule: `tools/tiers/layers.md`, 7, and
-    `tests/boundary/tests/layers.rs`: every test binary of a tree has its layer
+    `tests/boundary/tests/repository/layers.rs`: every test binary of a tree has its layer
     in `tools/tiers/layers.toml`, by rule or by its line, and every line names a
     test binary of its tree, placed by no rule, at a layer the file names.
 17. **The figures:** `python3 -I -B tools/tiers/figures.py --base BASE`, on
@@ -125,7 +125,7 @@ with product or build inputs also run the regular Gate. A failed replay is red.
     `tools/merge/README.md` and `temper/docs/design/protocol/tooling.md`, 4.1.
 19. **The released format fixtures' check:** `tools/tiers/one-process default -p fabrig-boundary`,
     part of item 4's focused suite. Rule: `temper/docs/design/protocol/configuration/file-formats.md`, 7,
-    and `tests/boundary/tests/formats.rs`: each fixture in the landing base stays at its path with the
+    and `tests/boundary/tests/repository/formats.rs`: each fixture in the landing base stays at its path with the
     same bytes. New files and directories pass.
 
 ## The gate's lists

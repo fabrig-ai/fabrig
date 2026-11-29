@@ -834,6 +834,9 @@ def journeys(root, paths, base):
     return [failure('journeys', '\n'.join(log))]
 
 
+OUTWARD_KEY = ('fabrig-boundary::repository', 'outward::no_file_names_the_lab')
+
+
 def outward(root, env, paths=None):
     """A policy change or a known outward failure requires the repository-wide scan."""
     args = ['python3', '-I', '-B', 'tools/outward/outward.py']
@@ -851,8 +854,7 @@ def outward(root, env, paths=None):
             print(log, end='', flush=True)
         code = result.returncode
     if code == 1:
-        errors = [failure('test fabrig-boundary::outward no_file_names_the_lab', log,
-                          ('fabrig-boundary::outward', 'no_file_names_the_lab'))]
+        errors = [failure('test ' + ' '.join(OUTWARD_KEY), log, OUTWARD_KEY)]
     else:
         errors = command_errors('outward', code, log, name='check outward')
     return code, errors
@@ -1381,7 +1383,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
     if paths:
         errors += timed('citations', lambda: citations(tree_id, root, env, base_id))[1]
     if paths:
-        key = ('fabrig-boundary::outward', 'no_file_names_the_lab')
+        key = OUTWARD_KEY
         full_scan = ('test', *key) in reds or any(p.startswith('tools/outward/') for p in paths)
         rc, found = timed('outward', lambda: outward(root, env, None if full_scan else paths))
         errors += found
