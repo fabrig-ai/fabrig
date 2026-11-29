@@ -1,5 +1,5 @@
 # pages: status
 
-2026-11-21. Where the tree's code lags or departs from [pages.md](pages.md).
+2026-11-29. Where the tree's code lags or departs from [pages.md](pages.md).
 
-No gap.
+- **Not yet:** *Changes*, the landing's line: "last landed" is the newest landing into any branch [in flight: change 24735].

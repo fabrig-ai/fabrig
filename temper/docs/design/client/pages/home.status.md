@@ -1,6 +1,6 @@
 # home: status
 
-2026-11-19. Where the tree's code lags or departs from [home.md](home.md).
+2026-11-29. Where the tree's code lags or departs from [home.md](home.md).
 
 
 
@@ -11,3 +11,4 @@
 - **Not yet:** 1, *The cards* and *On a phone*: an approval's size [in flight: change 535].
 - **Not yet:** 1: *A deleted project*: Home and How work runs say "Project N is not one of yours." for a deleted project, reading nothing [in flight: change 636].
 - **Not yet:** 1, *The cards*: a held card's question is its title, which its from line names, not why it's held, and a person task's card draws its title as its question [in flight: change 7579].
+- **Not yet:** 1.1, *the headline* and *The foot*: the landed sentence counts the changes landed into every landing branch, a brief is new by its `landed`, and the foot reads `last_landed` [in flight: change 24735].

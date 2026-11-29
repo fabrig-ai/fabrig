@@ -1,6 +1,6 @@
 # charter: status
 
-2026-11-28. Where the tree's code lags or departs from [charter.md](charter.md).
+2026-11-29. Where the tree's code lags or departs from [charter.md](charter.md).
 
 
 - **Not yet:** 4, *How long a check may take*: no run's charter names a
@@ -30,3 +30,4 @@
   is shortened, with file or test references and the cuts named under Left,
   where the request asks for nothing lost. The stock's instructions alone
   decide what a model cuts and lists; no tool checks that list.
+- **Not yet:** 4, *Words a person reads first*: charters 1 and 5 ask for a report headline in the work's own terms, and charter 9 for a brief that starts with the count [in flight: change 24724].
