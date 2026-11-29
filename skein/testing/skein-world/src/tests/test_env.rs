@@ -16,7 +16,7 @@ fn table_is_skeins_fuzzy_test_set() {
 #[test]
 #[expect(clippy::disallowed_methods, reason = "a test harness: reads SKEIN_CODEGEN_WRITE, the codegen rewrite switch")]
 fn document_is_the_table() {
-    let path = skein_scratch::paths::tree().join("docs/design/cli/test-env.md");
+    let path = skein_scratch::paths::package().join("reference/test-env.md");
     let rendered = TESTS.document();
     if std::env::var_os("SKEIN_CODEGEN_WRITE").is_some_and(|value| value == "1") {
         std::fs::create_dir_all(path.parent().expect("test table document has a parent"))
