@@ -29,6 +29,7 @@ pub mod limits;
 mod making;
 mod milestone;
 pub mod recovery;
+mod role_grant;
 pub mod root;
 mod settings;
 pub mod table;
