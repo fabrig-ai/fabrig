@@ -81,8 +81,10 @@
     top-level record's decoder over arbitrary bytes, and over the
     fixed-rule values with bytes changed, cut or grown. It never panics,
     and what decodes encodes back to the same bytes;
-  - **memory:** each owner's suite includes `skein/testing/codec-memory.rs`
-    by relative path, test code outside any crate. This harness holds
+  - **memory:** each owner's suite depends on `skein-codec-memory`
+    (`skein/testing/skein-codec-memory`), with its counting allocator
+    installed, so that a change to the harness reruns exactly its users.
+    This harness holds
     the choice of limits under the test's cap, the largest clamp
     `Limits::at_most` (`README.md`, section 4) fits under it, the family
     check over all roots, and the round trip; a root's bounds at the

@@ -368,8 +368,9 @@ second, which is why it is skein's (../../foundation/testing-strategy.md, 7).
   that unwinds may have the kit end the rest sooner (../examples.md, 6),
   never alone, and no test exercises that path, which a test of the
   process ending covers. skein's
-  process fixture (`tests/conformance/real`, built for the worlds as
-  `world_process_fixture`) ties its `never`, `fork-live` and
+  process fixture (`testing/skein-process-fixture`, built by each
+  package that runs it as a binary of its own, `world_process_fixture`
+  for the worlds) ties its `never`, `fork-live` and
   `supervise-*` modes so; a descendant that only sleeps its bounded
   minute ends by itself.
 - **The highest tiers check paths** through the real loop and shipped
